@@ -2,13 +2,12 @@
   "neurons": {
     "neurons": {
       "currentBrain": "vant"
-    },
-    "mode": "dual"
+    }
   },
   "stack": [
     "vant",
     "nova"
   ],
   "mode": "dual",
-  "updated": "2026-07-24T05:46:44.718Z"
+  "updated": "2026-07-24T06:10:18.081Z"
 }
