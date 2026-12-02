@@ -1231,3 +1231,59 @@ from the same survey (`lib/network.js` redirects, `lib/webhooks.js` replay, `lib
 `lib/qos.js`, `lib/mcp.js`). **Read the open PR list before writing a plan**, and comment the overlap
 onto the issue so the next agent does not re-do it. The lanes that stayed clear were the ones whose
 files no one else held: `.github/`, `bin/health.js`, `lib/gate.js`, `lib/traveler.js`.
+
+## Discovery: 2026-12-02 - Family pin adoption (nine engines, two moved, nine places to true)
+
+Asked to get vant current with the family, the honest first move is to check what "current" means:
+compare npm's `latest` tag AND each repo's default-branch `package.json` (they agreed here, so
+nothing was "committed but unpublished"). Result: seven of nine were already newest - `prestruct
+1.6.0`, `freestruct 1.5.0`, `packstruct 1.1.3`, `crashtest 1.4.0`, `memstruct 1.0.0`, `gamestruct
+1.5.1`, `govstruct 1.1.1` - and only `eyestruct` (1.3.2 -> 1.4.0) and `poststruct` (1.2.0 -> 1.3.1)
+had shipped.
+
+### A pin lives in nine places, and five of them drift
+`package.json` is the one everybody updates; the census around it is what rots.
+1. `package.json` + `package-lock.json`
+2. `scripts/audit-deps.js` `FAMILY_PINS` (depstruct's cross-check; it compares MAJOR only, so a
+   minor drift passes silently - update it anyway or the census lies)
+3. `govstruct/compliance/vant.json` (the evidence map's `pin` fields)
+4. `packs/README.md` (the STRUCT toolchain table at the top)
+5. the lane that RUNS the tool: `.github/workflows/eyes-spot.yml` had `npx -y eyestruct@1.1.0`
+   while the dev-dependency was 1.3.2 - a nightly job three minors behind its own family
+6. step names/comments: `.github/workflows/test.yml`, `docs/operations/ci.md`
+7. `poststruct.config.js` header, `labs/.eyes/README.md`, `README.md`
+8. `docs/freestruct.config.yml` (claimed "live on the pinned 1.3.0" while `docs/package.json`
+   resolves `^1.5.0`)
+9. the stamped feeds - see below
+
+Dated wave entries (the `packs/README.md` log) keep their era wording; only live pins move.
+
+### What the two cuts actually meant
+- **eyestruct 1.4.0** (session-and-canon): `spot --session`, `overlay: clean`, `walk --json`
+  baseline pairing. Vant uses none of them (its eye ledger is empty by design: 0 artifacts, 0 rows),
+  so the adoption is the pin plus the nightly lane. Checked that the flags that lane passes
+  (`--viewport`, `--browser-exec`) still exist in 1.4.0 - a bump that renames a flag breaks a
+  workflow no test covers.
+- **poststruct 1.3.1**: 1.3.0 was never tagged, so its arc ships here. One attribute reader
+  replaces per-module regexes (false FAILs on `rel='canonical'`, `<LINK REL=...>`, unquoted `href`,
+  `rel` token lists), empty frontmatter is legal, a wrong-shaped config refuses by name, and the
+  audit became a pure function of tree content (sorted walks). Vant's verdict did not move: 0 FAIL
+  / 17 warn.
+
+### Lock laws (both npm majors agree on this normalization)
+`npm install` rewrote ~180 lines that had nothing to do with the bump: the committed lock nests
+`ansi-regex`/`strip-ansi`/`ansi-styles` under `cliui`/`string-width`/`wrap-ansi`, and both npm 10
+and npm 12 hoist them. Since both majors produce the same result, it is a genuine normalization,
+not drift - accept it, and prove CI will take it with `npx npm@10 ci --dry-run` (a lock npm 10
+cannot resolve fails there, before a push).
+
+### Restamp law
+`poststruct`'s feed row is a measurement of the BAKED dist, so any copy change (a changelog entry
+included) moves it. `npm run build:home && npm run struct:stamp -- --rows poststruct` after the
+copy is final; `struct:check` pins the result. `--rows deps` after a `package.json` pin change.
+
+### Verification for this pass
+`lint:deps`, `govstruct lint/check/surface --verify/doctor`, `struct:check`, `packs:lint` (24 packs
+/ 335 ids), `packs:audit`, `test:eyes`, `lint:coverage`, `lint:helpers`, `lint:surface`,
+`lint:docs`, `lint`, `lint:web`, `lint:home`, `web/home` 99 tests, `web/dashboard` 183 tests.
+Wall: **266 suites, 266 passed, 349.4s**.
