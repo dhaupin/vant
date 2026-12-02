@@ -842,6 +842,21 @@ asyncTest('escrow: execute() refuses with a coded VantError (the unbound `errors
     return { success: o.a === 'VantError' && o.b === 'VantError' && !!o.ac && o.ac === o.bc, error: JSON.stringify(o) };
 });
 
+asyncTest('escrow: a context naming a service is gated by the circuit (CircuitBreaker was never imported)', async () => {
+    const c = escrowChild(`
+        const escrow = require(${ESCROW_LIB});
+        (async () => {
+            const out = {};
+            try { const r = await escrow.beforeExecute({ agentId: 'libnet-svc', operation: 'read', service: 'libnet-db' });
+                  out.allowed = r.allowed; out.open = r.results.circuit && r.results.circuit.open; } catch (e) { out.err = e.message; }
+            try { out.isOpen = escrow.isOpen('libnet-db'); } catch (e) { out.err2 = e.message; }
+            console.log('RESULT ' + JSON.stringify(out));
+        })();`);
+    if (c.error) return c;
+    const o = c.out;
+    return { success: o.allowed === true && o.open === false && o.isOpen === false && !o.err && !o.err2, error: JSON.stringify(o) };
+});
+
 // ==== main ==============================================================
 
 (async () => {
