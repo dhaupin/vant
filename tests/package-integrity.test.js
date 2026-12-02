@@ -75,6 +75,16 @@ async function main() {
         assert(imageMajor >= floor, `image node:${imageMajor} is older than the engines floor ${PKG.engines.node}`);
     });
 
+    await test('the Dockerfile never mkdirs a file path (state.json stays a file)', async () => {
+        // Strip comments first: the pin's own explanation names the bad shape.
+        const docker = fs.readFileSync(path.join(ROOT, 'Dockerfile'), 'utf8')
+            .split('\n').filter((l) => !l.trim().startsWith('#')).join('\n');
+        const mkdirs = docker.match(/mkdir\s+-p[^&|;\n]*/g) || [];
+        for (const line of mkdirs) {
+            assert(!/\.json\b/.test(line), `mkdir -p creates a file path as a directory: ${line.trim()}`);
+        }
+    });
+
     await test('every Dockerfile base image is digest-pinned', async () => {
         const docker = fs.readFileSync(path.join(ROOT, 'Dockerfile'), 'utf8');
         const froms = docker.split('\n').filter((l) => /^FROM\s/.test(l));
