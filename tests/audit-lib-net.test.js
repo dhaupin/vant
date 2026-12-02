@@ -460,6 +460,39 @@ asyncTest('habitat: RLS policy lookup ignores inherited names (anonymous could W
     return { success: viaCan === false, error: 'async can() still allows toString write' };
 });
 
+// ==== lib/sandbox.js ====================================================
+
+/** Run `body` in a fresh process on a throwaway brain (escrow spends persist
+ *  there), then remove that brain; returns the last `RESULT <json>` line. */
+let _scratchSeq = 0;
+function _scratchChild(body) {
+    const cp = require('child_process');
+    const fs = require('fs');
+    const brainName = 'libnet-sb-' + process.pid + '-' + (++_scratchSeq);
+    const r = cp.spawnSync(process.execPath, ['-e', body], {
+        cwd: ROOT, encoding: 'utf8', timeout: 30000,
+        env: { ...process.env, VANT_GATE_QUIET: '1', VANT_BRAIN: brainName }
+    });
+    try { fs.rmSync(path.join(ROOT, 'models', 'private', brainName), { recursive: true, force: true }); } catch (_e) { /* best effort */ }
+    const m = /RESULT (\{.*\})/.exec(String(r.stdout || ''));
+    if (!m) throw new Error('child: ' + String(r.stdout || '').slice(-200) + String(r.stderr || '').slice(0, 300));
+    return JSON.parse(m[1]);
+}
+
+asyncTest('sandbox: execute() enforces the read quota (the async limiter verdict was read as a truthy Promise)', async () => {
+    const out = _scratchChild(`
+        const { Sandbox } = require(${JSON.stringify(path.join(ROOT, 'lib', 'sandbox'))});
+        (async () => {
+            const sb = new Sandbox({ agentId: 'libnet-quota', capabilities: { canRead: true }, readQuota: 2 });
+            let ok = 0; const refused = [];
+            for (let i = 0; i < 5; i++) {
+                try { await sb.execute(async () => 1, { type: 'read' }); ok++; } catch (e) { refused.push(e.message); }
+            }
+            console.log('RESULT ' + JSON.stringify({ ok, refused }));
+        })();`);
+    return { success: out.ok === 2 && out.refused.length === 3 && out.refused.every((m) => /quota_limit/.test(m)), error: JSON.stringify(out) };
+});
+
 // ==== main ==============================================================
 
 (async () => {
