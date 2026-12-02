@@ -207,6 +207,33 @@ asyncTest('network: measureLatency measures the network on every sample, not the
     return { success: out.hits === 3 && out.ms >= 100 && out.ms < 10000, error: JSON.stringify(out) };
 });
 
+// ==== lib/remote.js =====================================================
+
+/** Run `body` in a fresh node process; returns {ms, stdout, stderr, status}. */
+function _timedChild(body) {
+    const cp = require('child_process');
+    const t0 = Date.now();
+    const r = cp.spawnSync(process.execPath, ['-e', body], { cwd: ROOT, encoding: 'utf8', timeout: 30000, env: { ...process.env, VANT_GATE_QUIET: '1' } });
+    return { ms: Date.now() - t0, stdout: String(r.stdout || ''), stderr: String(r.stderr || ''), status: r.status };
+}
+
+asyncTest('remote: GitProvider._requestJson clears its race timer (process lingered the full timeout after every request)', async () => {
+    const body = `
+        const http = require('http');
+        const network = require(${JSON.stringify(path.join(ROOT, 'lib', 'network'))});
+        const { GitProvider } = require(${JSON.stringify(path.join(ROOT, 'lib', 'remote'))});
+        const srv = http.createServer((req, res) => { res.setHeader('Connection', 'close'); res.end('{"ok":true}'); });
+        srv.listen(0, '127.0.0.1', async () => {
+            network.setAllowedDomains(['127.0.0.1']);
+            const out = await new GitProvider({})._requestJson('http://127.0.0.1:' + srv.address().port + '/', { timeoutMs: 9000 });
+            console.log('RESULT ' + JSON.stringify(out));
+            srv.close();
+        });`;
+    const r = _timedChild(body);
+    if (!/RESULT \{"ok":true\}/.test(r.stdout)) return { error: 'request failed: ' + r.stdout.slice(-200) + r.stderr.slice(0, 200) };
+    return { success: r.ms < 6000, error: 'process exited only after ' + r.ms + 'ms (the 9000ms race timer held the loop)' };
+});
+
 // ==== main ==============================================================
 
 (async () => {
