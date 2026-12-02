@@ -346,6 +346,37 @@ test('compact() treats a resolved marker as acked', () => {
     } finally { rm(base); }
 });
 
+// lib/state/checkpoint.js SnapshottedLog (the snapshotted wal.log under
+// MeshTree's persistent mode): recover() never resumed the append counter,
+// so a restarted instance appended seq 1, 2, ... -- at or below the
+// snapshot boundary -- and the NEXT recover() skipped those records as
+// "covered by snapshot": every post-restart append was lost.
+test('SnapshottedLog: appends after a recover() survive the next recover()', () => {
+    const { SnapshottedLog } = require('../lib/state/checkpoint');
+    const base = mk();
+    try {
+        const open = () => {
+            const st = { items: [] };
+            const log = new SnapshottedLog({
+                dir: base, everyN: 3, keepK: 3,
+                applyRecord: (r) => st.items.push(r.v),
+                serialize: () => JSON.stringify(st.items),
+                restore: (s) => { st.items = JSON.parse(s); }
+            });
+            log.recover();
+            return { log, st };
+        };
+        const first = open();
+        for (const v of ['r1', 'r2', 'r3', 'r4']) first.log.append({ v }); // snapshot at seq 3
+        const second = open();
+        if (second.st.items.join(',') !== 'r1,r2,r3,r4') return { success: false, error: 'first recover: ' + second.st.items };
+        second.log.append({ v: 'r5' });
+        const third = open();
+        if (third.st.items.join(',') !== 'r1,r2,r3,r4,r5') return { success: false, error: 'post-restart append lost: ' + third.st.items };
+        return true;
+    } finally { rm(base); }
+});
+
 // cleanup any registry series from these tests
 try { require('../lib/metrics').reset(); } catch (e) { /* noop */ }
 
