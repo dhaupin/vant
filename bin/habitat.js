@@ -159,7 +159,7 @@ function run() {
             const [agentId, ttlArg] = [args[2], args[3]];
             if (!agentId) { console.error('Usage: vant habitat token mint <agentId> [ttlMs]'); process.exit(1); }
             try {
-                const t = h.mintToken(agentId, ttlArg ? { ttlMs: parseInt(ttlMs, 10) } : {});
+                const t = h.mintToken(agentId, ttlArg ? { ttlMs: parseInt(ttlArg, 10) } : {});
                 console.log('✓ Token minted for', agentId, '(workspace: ' + t.workspace + ')');
                 console.log('  token:', t.token);
                 console.log('  expires:', new Date(t.expiresAt).toISOString());
