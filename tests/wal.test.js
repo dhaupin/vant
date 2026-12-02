@@ -377,6 +377,36 @@ test('SnapshottedLog: appends after a recover() survive the next recover()', () 
     } finally { rm(base); }
 });
 
+// recover() tolerates a torn LAST line (crash mid-append) but left it in
+// place: the next append glued its record onto the partial line, making it
+// corruption MID-file, and every later recover() refused (E_LOG_DENIED).
+test('SnapshottedLog: a torn tail does not brick the log after more appends', () => {
+    const { SnapshottedLog } = require('../lib/state/checkpoint');
+    const base = mk();
+    try {
+        const open = () => {
+            const st = { items: [] };
+            const log = new SnapshottedLog({
+                dir: base, everyN: 100, keepK: 3,
+                applyRecord: (r) => st.items.push(r.v),
+                serialize: () => JSON.stringify(st.items),
+                restore: (s) => { st.items = JSON.parse(s); }
+            });
+            log.recover();
+            return { log, st };
+        };
+        open().log.append({ v: 'r1' });
+        fs.appendFileSync(path.join(base, 'wal.log'), '{"seq":2,"v":"r2-tor'); // crash mid-append
+        const second = open();
+        second.log.append({ v: 'r3' });
+        second.log.append({ v: 'r4' });
+        const third = open();
+        return third.st.items.join(',') === 'r1,r3,r4' || { success: false, error: 'recovered ' + third.st.items };
+    } catch (e) {
+        return { success: false, error: (e.code || '') + ' ' + e.message };
+    } finally { rm(base); }
+});
+
 // cleanup any registry series from these tests
 try { require('../lib/metrics').reset(); } catch (e) { /* noop */ }
 
