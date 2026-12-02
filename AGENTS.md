@@ -1191,3 +1191,48 @@ byte-identical afterwards (`md5sum -c` before/after).
 - Test isolation is a product property, not a nicety: any suite that touches teams/genesis/
   registry/consensus/forum state must declare a scratch brain, and structural pins are the
   only thing that keeps the next suite from forgetting.
+
+## Discovery: 2026-12-02 - Leak sweep, run BY the mesh (scanner as a capability)
+
+Asked "look for other private leaks — the repo and the mesh", the four-node mesh did the sweep
+itself: each node ran the new `scripts/scan-leaks.js` against a different target through a fixed
+`POST /scan` control route (not remote exec — the route runs ONE named script, target pinned under
+`/workspace`), reported JSON, and the host published the aggregate to the forum and put it to a
+consensus vote (`leak-triage-2026-12-02`: 4-0 `act`, trail linked).
+
+### The scanner (`scripts/scan-leaks.js`, pinned by `tests/scan-leaks.test.js`, 8 pins)
+`node scripts/scan-leaks.js [--json] [--target <dir>]` — exit 1 on any fail.
+- `tracked-private` — a private path (`models/private`, `secrets/`, `.env*`, `*.pem|key`) is tracked.
+- `ignore-coverage` — `models/private` is not gitignored (a `git add .` would commit the brain).
+  Resolves `git rev-parse --show-toplevel` FIRST: pointing `--target` at a subdirectory
+  (`models/`) must not invent a phantom leak (the first distributed scan did exactly that — fixed,
+  pinned).
+- `secret-patterns` — private-key blocks, AWS/GitHub/Slack/Google tokens. A PEM **header
+  constant** (`agent-keys.js` `'-----BEGIN PRIVATE KEY-----'`) is NOT a key: the block match
+  requires a base64 body line (pinned both ways).
+- `secret-assign`, `home-path`, `readable-secret`, `brain-in-tree` (info), `history-private`.
+
+### Findings
+- **P1 (open, needs the operator): `git history` still carries 49 private brain paths**
+  (`models/private/{identity,lessons,goals,.audit.json,…}`, July 2026 commits). They were deleted
+  from HEAD ("Remove tracked private files") but the BLOBS remain fetchable by anyone who clones.
+  No credentials in those blobs (sampled: identity/lessons/audit content only), so this is a
+  privacy leak, not a credential leak. Remediation (destructive, force-push — NOT done unilaterally):
+  `git filter-repo --path models/private --path secrets --invert-paths` then force-push + rotate
+  any collaborator clones. `history-private` reports it as a warn with that command inline.
+- **P2 (fixed):** the scanner mis-reported `ignore-coverage` for a subdirectory target.
+- **P3 (noted):** a member's checkout was stale (it still had the `/home/<dev>/` comment), which is
+  how a distributed scan earns its keep — refresh member checkouts before a sweep.
+- **Clean:** no secret-shaped strings in tracked files (after the one `/home/daytona/` PII comment
+  in `lib/brain.js` was generalized), no ring secret in any mesh log, `secrets/*.txt` are 0600,
+  crew-bus/webhook bind loopback by default (`VANT_WEBHOOK_BIND` is the explicit opt-out), and the
+  mesh control door binds `127.0.0.1` only.
+
+### Testing laws learned this round
+- A "leak scanner" that fails on the repo's own PEM header constant trains everyone to ignore it;
+  match the block, not the header, and pin both directions.
+- Gitignore semantics are repo-root semantics: always resolve `--show-toplevel` before
+  `git check-ignore`, or a subdirectory target lies.
+- History is a leak surface that HEAD-only checks cannot see: `git log --all --name-only` is the
+  cheap detector, `filter-repo` is the only real fix, and it needs explicit operator consent.
+- A distributed scan across independent checkouts surfaces stale-copy drift for free.
