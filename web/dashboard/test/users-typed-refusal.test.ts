@@ -1,0 +1,49 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { ApiError, users } from "../src/api";
+
+/**
+ * The users module (src/modules/users) renders the admin gate's typed
+ * refusals in plain words by keying on the code in the ApiError message:
+ * E_FORBIDDEN -> "this surface is admin-only ...", E_NO_SESSION -> "you are
+ * signed out ...". Regression: readJson never read the refusal body and
+ * shortRefusal answered every 401/403 with the same code-less line, so
+ * neither branch could ever fire - a signed-in viewer and a signed-out
+ * visitor both got "refused: identity not valid for this surface".
+ */
+
+async function refusalOf(p: Promise<unknown>): Promise<ApiError> {
+  try {
+    await p;
+  } catch (e) {
+    return e as ApiError;
+  }
+  throw new Error("expected a refusal");
+}
+
+afterEach(() => vi.unstubAllGlobals());
+
+describe("users(): the admin gate's typed refusal reaches the module", () => {
+  it("403 E_FORBIDDEN keeps its code (and the identity wording)", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () =>
+      new Response(JSON.stringify({ error: "E_FORBIDDEN", detail: "this surface is admin-only", support: null }), { status: 403 }),
+    ));
+    const err = await refusalOf(users());
+    expect(err.status).toBe(403);
+    expect(err.message).toContain("E_FORBIDDEN");
+    expect(err.message).toContain("identity not valid");
+  });
+
+  it("401 E_NO_SESSION keeps its code", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () =>
+      new Response(JSON.stringify({ error: "E_NO_SESSION", detail: "no live dashboard session" }), { status: 401 }),
+    ));
+    const err = await refusalOf(users());
+    expect(err.message).toContain("E_NO_SESSION");
+  });
+
+  it("a code-less 401 keeps the plain identity line", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("unauthorized", { status: 401 })));
+    const err = await refusalOf(users());
+    expect(err.message).toBe("refused: identity not valid for this surface");
+  });
+});
