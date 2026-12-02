@@ -868,6 +868,20 @@ asyncTest('vaf: sanitizeString strips control characters (unbound `vaf` threw; t
     return { success: out === 'abcde\tf\ng' && pat instanceof RegExp, error: JSON.stringify(out) };
 });
 
+// ==== lib/sandbox.js (isolate) ==========================================
+
+asyncTest('sandbox: isolate() returns a locked-down child sandbox (unbound `sandbox` threw ReferenceError)', async () => {
+    const sb = require(path.join(ROOT, 'lib', 'sandbox'));
+    let child;
+    try { child = sb.isolate({}); } catch (e) { return { error: e.message }; }
+    const caps = child && child.capabilities || {};
+    return {
+        success: !!child && child.agentId.startsWith(sb.defaultSandbox.agentId + '-') &&
+            caps.canRead === true && caps.canWrite === false && caps.canNetwork === false && caps.canSpawn === false,
+        error: JSON.stringify({ id: child && child.agentId, caps })
+    };
+});
+
 // ==== main ==============================================================
 
 (async () => {
