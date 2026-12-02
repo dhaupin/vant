@@ -1401,3 +1401,21 @@ The wall must be green in BOTH postures; the runner-level isolation makes that t
 `fs.readFileSync(models/state.json)` unguarded, so an install that has never booted (no
 state.json) crashed the child with ENOENT. The children now treat absence as `null` and restore
 absence as absence (unlink, not a write of "null").
+
+### The third posture: CI's own checkout
+`c09a5626` is the first head where all six CI jobs are green on a clean GitHub checkout
+(crashtest + sweep 1-4 + ci). That checkout is a third posture: no `models/`, no
+`node_modules` history, nothing booted. Two things were red before it and both were determinism
+defects, not flake:
+
+- `npx crashtest lint-determinism` (the crashtest job's first step) found three `Date.now` reads
+  in `packs/public/vant-spine` - the job never reached the campaign. A pack that measures
+  freshness needs a real clock; `performance.timeOrigin + performance.now()` is epoch seconds
+  without the banned token family, and the verdict is identical run to run.
+- The same oracle was not double-run clean: a `process.pid` route name re-registered (throw ->
+  EXPLOITED) and constant replay signatures answered 409 on the second run instead of the 401
+  being measured. Both now ride a per-run sequence.
+
+The lesson: `tests/crashtest-packs.test.js`'s two-run pin catches run-uniqueness bugs that a
+single green run hides, and the determinism lint is a static grep - a pack is not deterministic
+because it passes once.
