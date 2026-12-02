@@ -75,6 +75,20 @@ asyncTest('server: POST /call on a Server with registered routes never dies on a
     return { success: g.status === 200 && g.body === '{"pong":true}', error: 'route answer ' + g.status + ' ' + g.body };
 });
 
+asyncTest('server: POST /call honors an exhausted escrow budget (canSpend\'s {allowed:false} object was truthy -> never refused)', async () => {
+    const { Server } = require(path.join(ROOT, 'lib', 'server'));
+    const { Escrow } = require(path.join(ROOT, 'lib', 'escrow'));
+    const s = new Server({ port: 0, requestTimeout: 60000 });
+    s._escrow = new Escrow({ defaultBudget: 0 }); // the operator's freeze posture
+    const r = await drive(s, fakePair({ url: '/call', method: 'POST' }), '{"tool":"__no_such_tool__","args":{}}');
+    if (r.status !== 429) return { error: 'expected 429 on a zero budget, got ' + r.status + ' ' + r.body.slice(0, 120) };
+    // a funded budget still admits the write
+    const ok = new Server({ port: 0, requestTimeout: 60000 });
+    ok._escrow = new Escrow({ defaultBudget: 1000 });
+    const r2 = await drive(ok, fakePair({ url: '/call', method: 'POST' }), '{"tool":"__no_such_tool__","args":{}}');
+    return { success: r2.status === 200, error: 'funded budget answered ' + r2.status };
+});
+
 asyncTest('server: Server.Static constructs and contains paths (was ReferenceError: path is not defined)', async () => {
     const fs = require('fs');
     const os = require('os');
