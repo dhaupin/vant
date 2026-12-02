@@ -1037,3 +1037,30 @@ Every dependabot PR in this session was computed against `main`, which lags `axo
 
 ### Workspace quirk: `git fetch origin` may not update remote-tracking refs here
 After a merge on GitHub, `origin/staging` stayed at its old SHA through a plain `git fetch origin --quiet` (no error). Use an explicit refspec (`git fetch origin refs/heads/staging:refs/remotes/origin/staging refs/heads/main:refs/remotes/origin/main`) or `git ls-remote origin` to confirm the real remote tip before trusting a comparison.
+
+## Discovery: 2026-12-01 - Pass 394 (three approved items: freshness header, escrow zero budgets, the FRAME pass)
+
+### The zero-is-a-value class (escrow) - check every `||` default on a budget/cap
+`lib/escrow.js` resolved `defaultBudget: options.defaultBudget || 1000` and, in `getBudget`, a per-agent row the same way (`perAgentBudget[id] || defaultBudget`). Zero is a VALUE in every one of these knobs:
+- `defaultBudget: 0` is `lib/leisure.js`'s token-play gate: "ONLY identities the operator explicitly funded pass". Probe-verified pre-fix: `escrow.create({ defaultBudget: 0 }).canSpend('brain:unfunded', 1)` answered `{allowed: true, available: 1000}` - the gate that exists to stop an agent running up the operator's bill failed open.
+- a per-agent row of 0 is a freeze; `maxHolds: 0` is "no holds" and admitted 100.
+
+Fix shape: `_numOr(v, dflt)` (undefined/null/'' -> dflt, then `Number.isFinite`), presence-checked per-agent lookup. `holdTimeout`/`maxHolds` got the same treatment.
+
+### A declared config knob with no reader is a lie - and it hid the freeze
+`VANT_ESCROW_DEFAULT_BUDGET` was declared twice in `lib/config.js` (the env map and the settings table) and read by NOTHING: `vant config get escrow.defaultBudget` answered 0 while every `new Escrow()` used 1000. The constructor now resolves its default from config. `creditMode` was the other direction (declared + stored, never consulted) and was removed rather than left pretending. When walking a config block, grep each key for a reader; `grep -rn VANT_X_ lib bin | grep -v lib/config.js` returning empty is the tell.
+
+### Pins
+`tests/escrow-zero-budget.test.js` (6; 4 fail pre-fix, the 1000-default and funded-limit controls hold both ways) + the `vant-spine/escrow-zero-budget-freeze` crashtest row (REFUSED, pure lib).
+
+### The FRAME pass (prd-web.md 3.3-5c + section 10) landed as one commit
+- `web/dashboard/src/frame/nav.ts`: categories computed from the registry (`categoryOf` = `navCategory ?? section`); `navRoot()` drops empty categories; `moduleGroups()` gives the >8-row render-order "More" subheader. Depth stays two.
+- `web/dashboard/src/frame/uistate.ts`: per-property localStorage (`bolete-ui:<property>`) with validated reads (category must be a known id, route must start with "/", instances are bounded strings; `__proto__` dropped). `routeToRestore` refuses to override an explicit navigation.
+- Deploy stamp: `__BUILD_STAMP__` via Vite `define` from `loadEnv` (`VANT_BUILD_STAMP` || `CF_PAGES_COMMIT_SHA` || "dev"); `withBuildStamp` appends `?h=` on every bridge call; `functions/api/build.ts` answers `context.env` (Pages env, NOT `process` - functions read env from `context.env` and `process` is untyped here); `stampsAgree` returns null when unverifiable so a dev build never raises a false alarm.
+- Vite config has NO node imports: `loadEnv(mode, ".", "")` replaces `process.cwd()`, which keeps `tsc -b --noEmit` green without `@types/node`.
+- Pins: `web/dashboard/test/{nav-hierarchy,uistate,build-stamp}.test.ts` (24), dashboard suite 183 green.
+
+### Gate notes this round
+- Root `npm run lint` reports 9 pre-existing warnings, 0 errors.
+- `lint:docs`, `lint:changelog` (regen `web/home/scripts/parse-changelog.mjs` first), `lint:surface`, `lint:claims`, `lint:deps`, `ledger:gate`, `struct:check` all green after the pass.
+- The dashboard's `dist/` is gitignored (`web/*/dist/`), so a local build leaves no tree churn.
