@@ -1993,6 +1993,13 @@ const EXPECTED = {
         // Both fixed; self-contained lib row (one ephemeral loopback socket,
         // the vant-relay precedent), strict REFUSED.
         'webhook-intake-secret-and-filter-posture': 'REFUSED',
+        // (follow-up pass, 2026-12-01) the ts-less freshness residual: a
+        // payload with no numeric ts had no freshness horizon, so a captured
+        // signed request replayed once its signature left the dedupe pool. A
+        // route can now declare `timestampHeader`, which the intake requires
+        // and enforces (stale/missing/malformed = 401). Self-contained lib row
+        // + one ephemeral loopback socket. Strict REFUSED.
+        'webhook-timestamp-header-freshness': 'REFUSED',
         // (round-5 audit, 2026-11-02) envelope + HMAC totality: verifyEnvelope
         // threw a raw TypeError on a non-serializable envelope and hmacSign
         // threw ERR_INVALID_ARG_TYPE on a missing key (hmacVerify on a
