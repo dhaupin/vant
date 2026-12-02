@@ -24,6 +24,11 @@ const os = require('os');
 
 const ROOT = path.resolve(__dirname, '..');
 
+// A suite that writes protocol state must not write the operator's live
+// brain (teams/orgchart, genesis topology, node-registry). Pass 378's
+// scratch-brain mints a throwaway brain and reaps it on exit.
+require('./scratch-brain').scratchBrain('crew-bus-' + Date.now().toString(36));
+
 const results = { passed: 0, failed: 0 };
 const failures = [];
 
