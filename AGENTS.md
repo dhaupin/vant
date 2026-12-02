@@ -969,3 +969,28 @@ or a raw string compare:
   bracket-aware, covers `169.254` metadata + IPv6 ULA/link-local) over a
   hand-rolled prefix list, and fail CLOSED if it is unavailable.
 
+
+## Discovery: 2026-12-01 - #410 (the battery's swallowed failures, and the gate that learned to read)
+
+### F1 (HIGH): the escrow durability row minted into a brain the consumer never read
+
+`packs/public/vant-carriers` `traveler-scope-escrow-durability` minted its approval through a cwd-relative `require('lib/escrow.js')` while the traveler (`T`) was captured at the REPO root. In any real checkout `models/state.json` names a working brain, so `escrow` (sandbox state) and `T` (repo state) resolved DIFFERENT `currentBrain` values: the approval landed in a directory the traveler never opened and the row reported `not_found` on a library that was behaving correctly. Fixed by minting through the pack's own module instance (the same one `T.advance` consumes with) and refusing to continue when `save()` does not answer `{saved:true}` instead of discarding the verdict. Repro: seed `models/state.json` with `{"stack":["flint"],"currentBrain":"flint"}`, then `CRASHTEST_PACKS_JSON=1 node tests/crashtest-packs.test.js` = 429/1 pre-fix, 430/0 post-fix.
+
+### F2 (HIGH): `endEvolutionSession()` swallowed a ReferenceError
+
+`lib/brain.js` called `_getMemory()` - a helper that only exists in `lib/context.js` - inside a catch that downgraded the failure to one `console.warn`. The memory half of every evolution session was dead code. Fixed with a lazy `getMemory()` accessor (memory requires brain, so the require cannot be static) plus a `memoryRecorded` field the caller can inspect. The module's deferred auto-start also clobbered an explicitly started session; auto now means "ensure one exists", never "replace".
+
+Pin: `tests/brain-evolution-memory.test.js` - five assertions, four fail pre-fix.
+
+### F3 (MEDIUM): the crashtest gate never read a green run's output
+
+`tests/ci-crashtest-gate.js` only surfaced output when a phase failed, so a green suite printed ~11.4k `[WARN]` lines unread - exactly where a swallowed failure hides. New Phase C censuses every `[WARN]`/`[ERROR]` line and the sandbox fail-open posture notice, normalizes generated ids, and fails on a NEW class, a count beyond 120% of the reviewed baseline (`WARNING_CENSUS_BASELINE`), or any `[ERROR]` line.
+
+### Testing laws
+
+- A pack row that needs a module must obtain it through the SAME instance its consumer uses. A bare `require` inside a pack resolves against the pack's cwd, not the module the pack captured at ROOT.
+- Grade warnings, not just exit codes. The census is the receipt.
+- On Node 24 (npm 12) `npm pack --json` answers an OBJECT keyed by package name; npm 10 (Node 22, CI) answers an array. `tests/release-verify.test.js` now normalizes both.
+- `node tests/ci.js` is the wall's precondition: without the seed `state-persistence` #224 fails on a bare checkout (CI runs it as an explicit step before the shards).
+- In this sandbox, logs written under /tmp vanished while `tests/ci.js` ran; write long-run logs under /workspace.
+- #404's dependabot fix lives on `staging` as 92a6db7e and was ported to axolotl.
