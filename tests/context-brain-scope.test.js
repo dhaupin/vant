@@ -71,5 +71,29 @@ const LEAN = '{ includeTools: false, includeHistory: false, includeDynamic: fals
     fs.rmSync(root, { recursive: true, force: true });
 }
 
+// ---- 2: buildBrain() leaves the persisted stack as it found it ----
+// pushBrain() persists the stack; the old finally called removeBrain() with
+// NO name (a no-op), so an unstacked brain stayed on models/state.json.
+{
+    const root = makeRoot();
+    const r = runRoot(root, `
+        const fs = require('fs');
+        const context = require(${JSON.stringify(path.join(REPO, 'lib', 'context.js'))});
+        const brain = require(${JSON.stringify(path.join(REPO, 'lib', 'brain.js'))});
+        (async () => {
+            await context.buildBrain('beta', ${LEAN});
+            await context.buildBrain('alpha', ${LEAN}); // already stacked: must stay
+            await new Promise((res) => setTimeout(res, 200)); // let the stack save land
+            const disk = JSON.parse(fs.readFileSync('models/state.json', 'utf8'));
+            console.log(JSON.stringify({ mem: brain.getStack(), disk: disk.stack }));
+        })().catch((e) => { console.log(JSON.stringify({ error: e.message })); });
+    `);
+    const out = lastJson(r.stdout);
+    check('buildBrain() does not leave the built brain on the stack (memory + state.json)',
+        out && JSON.stringify(out.mem) === '["alpha"]' && JSON.stringify(out.disk) === '["alpha"]',
+        JSON.stringify(out) + ' ' + String(r.stderr || '').slice(-200));
+    fs.rmSync(root, { recursive: true, force: true });
+}
+
 console.log(`\ncontext-brain-scope: ${failures === 0 ? 'ALL PINS PASS' : `${failures} pin(s) failed`}`);
 process.exit(failures === 0 ? 0 : 1);
