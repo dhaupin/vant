@@ -906,6 +906,8 @@ The mesh was the least-exercised surface before fleet handoff: every existing pi
 
 The acts: presence (every pod registers the other two — the registry is the trust anchor consensus's requireRegistry reads), agora (A proposes; B and C PULL the topic from A over crew.state request/reply, vote, A pulls back, and a second round converges on the same votes and hash), economy (A lists; B debits its OWN escrow and sends the settlement invoice; A records the owner-claim — frame.md §4 sovereignty), federation (each pod's shareable report shows 3 nodes and the passed topic), idempotency (a re-pull of the same snapshot adopts nothing new) and resilience (a stopped pod refuses a pull honestly, and the local view still builds with that peer down).
 
+The pod plumbing (free loopback port, run-scoped scratch brain, JSON-line child RPC) lives in `scripts/pilot/pods.js` — ONE home, shared with `pilot:pods`, `pilot:relay` and `pilot:keyless-ride` (their `reservePort` copies are gone). A pilot is a SCENARIO over that harness, never another copy of it; `pilot:mesh` takes `--nodes N` so a bigger fleet runs the same acts (5 pods verified). Pins: `tests/mesh-pilot-harness.test.js`.
+
 Two REAL defects the pilot found and this pass fixed:
 
 ### M1 (medium): presence counted ROWS, so a 3-pod mesh reported 6 peers
