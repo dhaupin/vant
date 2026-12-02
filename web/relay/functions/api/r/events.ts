@@ -44,6 +44,18 @@ const _HAS_CONTROL_CHARS = new RegExp(
     'u',
 );
 
+/** A rooted path still resolves RELATIVE to the origin it is joined with:
+ *  "//host/x" (and "/\host/x", which the URL parser reads the same way)
+ *  is a scheme-relative reference that swaps the guarded host out. The
+ *  joined URL must keep the checked origin, or the path is refused. */
+function keepsOrigin(path: string, target: URL): boolean {
+    try {
+        return new URL(path, target).origin === target.origin;
+    } catch (_e) {
+        return false;
+    }
+}
+
 function json(status: number, payload: unknown): Response {
     // Small-arm hardening (pass 234, kept): every stream refusal answers
     // no-sniff and no-referrer (nothing here reveals the stream's contents).
@@ -150,7 +162,8 @@ export const onRequestGet: Handler = async (context) => {
             });
         }
     }
-    if (!path.startsWith("/") || path.length > 512 || path.includes("..") || _HAS_CONTROL_CHARS.test(path)) {
+    if (!path.startsWith("/") || path.length > 512 || path.includes("..") || _HAS_CONTROL_CHARS.test(path)
+        || !keepsOrigin(path, target)) {
         return json(400, { ok: false, error: "Stream path must be a rooted, sane URL path." });
     }
 
