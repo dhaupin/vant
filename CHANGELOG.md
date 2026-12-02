@@ -19,9 +19,11 @@ Verified discriminating on a80ff859: a redeclared const in `lib/` exits 1 from e
 
 ### Added: `web-dashboard` and `web-relay` lanes
 
-Two parallel jobs, so the wall stays a MAX rather than a sum. `web/dashboard` (20 test files) runs typecheck, its vitest suite, its own eslint config and the Pages build; `web/relay` runs typecheck, its own lint and the build, with the pins step marked in place for the day it grows a test script. Each installs only its own app's dependencies, with `cache-dependency-path` scoped to its own lockfile; the pod's `package.json` stays untouched, per the one-way boundary.
+Two parallel jobs, so the wall stays a MAX rather than a sum. `web/dashboard` (25 test files, 183 pins) runs typecheck, its vitest suite and the Pages build; `web/relay` runs typecheck and the build, with the pins step marked in place for the day it grows a test script. Each installs only its own app's dependencies, with `cache-dependency-path` scoped to its own lockfile; the pod's `package.json` stays untouched, per the one-way boundary.
 
 Verified discriminating: a type error in `web/dashboard/src` exits 1 from the typecheck step, and a type error in `web/relay/src/main.ts` exits 1 from the build step.
+
+No lint step lives in these jobs, and the first CI run is the receipt for why: neither app declares `eslint` (or an eslint config of its own), so `npm run lint` inside an app resolves the pod's binary and the pod's root config from the parent `node_modules`. In an isolated job that is `sh: 1: eslint: not found`, and in a full tree it lints exactly the file set `lint:web` already covers in the `ci` job. The app scripts are still not self-contained, which is worth fixing on its own terms.
 
 ### Added: a `ceiling` lane on Node 24
 
