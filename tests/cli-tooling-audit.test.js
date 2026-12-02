@@ -156,6 +156,22 @@ test('event: two jobs enqueued back to back get distinct ids (getJob returns eac
     assert(q.stats().total === 2, 'queue total ' + q.stats().total + ', expected 2');
 });
 
+// ---- lib/search.js -------------------------------------------------------
+test('search: refused hybrid queries release the recursion guard (no permanent lockout)', async () => {
+    const search = require('../lib/search');
+    const guard = require('../lib/recursion');
+    const before = guard.getDepth('search');
+    const hybrid = new search.Hybrid();
+    for (let i = 0; i < 12; i++) {
+        try { await hybrid.search('x'.repeat(600)); } catch (e) { /* refused: too long */ }
+        try { await hybrid.search(''); } catch (e) { /* refused: empty */ }
+    }
+    assert(guard.getDepth('search') === before, 'search guard leaked to depth ' + guard.getDepth('search'));
+    let err = null;
+    try { await hybrid.search('vant'); } catch (e) { err = e; }
+    assert(!err || !/recursion depth/i.test(err.message), 'a valid query is locked out: ' + (err && err.message));
+});
+
 (async () => {
     for (const run of pending) await run();
     console.log(`\n=== CLI + tooling audit pins: ${results.passed} passed, ${results.failed} failed ===\n`);
