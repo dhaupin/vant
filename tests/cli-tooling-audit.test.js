@@ -311,6 +311,38 @@ test('telegram.startPolling() actually starts polling (no "audit is not defined"
     assert(out.attempts >= 1, 'polling never asked the API for updates');
 });
 
+test('branch.checkout() CLI path: typed refusal for a missing branch, real create otherwise', () => {
+    const fs = require('fs');
+    const os = require('os');
+    const repo = fs.mkdtempSync(path.join(os.tmpdir(), 'vant-cli-checkout-'));
+    try {
+        const g = (a) => spawnSync('git', a, { cwd: repo, encoding: 'utf8' });
+        g(['init', '-q']);
+        g(['checkout', '-q', '-b', 'main']);
+        fs.writeFileSync(path.join(repo, 'README'), 'x\n');
+        g(['add', 'README']);
+        g(['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', 'commit', '-q', '-m', 'init']);
+        const lib = JSON.stringify(path.join(ROOT, 'lib', 'branch.js'));
+        const script = "const b = require(" + lib + ");\n" +
+            "(async () => { const out = {};\n" +
+            "  try { await b.checkout('cli-audit-missing', false); out.missing = 'no-throw'; } catch (e) { out.missing = e.code || e.name + ': ' + e.message; }\n" +
+            "  try { out.created = await b.checkout('cli-audit-new', true); } catch (e) { out.created = 'threw ' + (e.code || e.name) + ': ' + e.message; }\n" +
+            "  console.log('RESULT ' + JSON.stringify(out)); })();";
+        const r = spawnSync(process.execPath, ['-e', script], {
+            cwd: repo, encoding: 'utf8', timeout: 60000, env: { ...process.env, VANT_GATE_QUIET: '1' }
+        });
+        const line = String(r.stdout || '').split('\n').find((l) => l.startsWith('RESULT '));
+        assert(line, 'no result line: ' + String(r.stderr || '').slice(-300));
+        const out = JSON.parse(line.slice(7));
+        assert(out.missing === 'BRANCH_NOT_FOUND', 'missing branch: ' + out.missing);
+        assert(out.created === 'agents/cli-audit-new', 'create: ' + out.created);
+        const cur = g(['branch', '--show-current']).stdout.trim();
+        assert(cur === 'agents/cli-audit-new', 'checkout did not land, on ' + cur);
+    } finally {
+        fs.rmSync(repo, { recursive: true, force: true });
+    }
+});
+
 // ---- lib/pipeline.js runtime operator ------------------------------------
 test('pipeline.initLayers() honors config gates when no config is passed in', () => {
     // Child process: the flags and any layer it starts stay out of this suite.
