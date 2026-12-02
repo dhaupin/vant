@@ -137,5 +137,29 @@ test('the config version advances so the ledger `from` is correct on the next lo
     return true;
 });
 
+// logSuccession() pushed into ledger.successions unconditionally, but
+// getLedger() answers a CORRUPT .ledger.json with { entries: [] } (and a
+// parseable ledger may lack the list): `succession log` died on a TypeError.
+test('logSuccession survives a corrupt or list-less .ledger.json', () => {
+    const succession = require(path.join(ROOT, 'lib', 'succession'));
+    const brain = require(path.join(ROOT, 'lib', 'brain'));
+    const ledgerPath = path.resolve(brain.getBrainPath(), '.ledger.json');
+    fs.mkdirSync(path.dirname(ledgerPath), { recursive: true });
+    try {
+        for (const content of ['{corrupt', '{}']) {
+            fs.writeFileSync(ledgerPath, content);
+            const ledger = succession.logSuccession('9.9.9', 'probe');
+            if (!ledger || !Array.isArray(ledger.successions) || ledger.successions.length !== 1) {
+                return { error: JSON.stringify(content) + ' -> ' + JSON.stringify(ledger) };
+            }
+            const onDisk = JSON.parse(fs.readFileSync(ledgerPath, 'utf8'));
+            if (onDisk.active !== '9.9.9') return { error: 'ledger not written for ' + JSON.stringify(content) };
+        }
+        return true;
+    } finally {
+        fs.rmSync(ledgerPath, { force: true });
+    }
+});
+
 console.log(`\n  ${results.passed} passed, ${results.failed} failed\n`);
 process.exit(results.failed > 0 ? 1 : 0);

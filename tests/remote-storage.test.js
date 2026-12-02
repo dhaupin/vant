@@ -312,6 +312,22 @@ test('secret hygiene in errors: injected client throwing cannot leak config secr
     }
 });
 
+// Every other pin injects a client, which is how a broken production
+// require hid: _getClient() loaded './connectors/s3' relative to
+// lib/storage/ (a path that does not exist), so a configured store with NO
+// injected client could never build its S3 client. Construction is local
+// (no network), so the real path is safe to exercise.
+test('real client: a configured store builds its S3 client (no injection)', () => {
+    const s = new RemoteStorage({
+        provider: 's3', bucket: 'vant-probe', region: 'us-east-1',
+        accessKeyId: 'AKIDEXAMPLE', secretAccessKey: 'not-a-real-secret'
+    });
+    let client = null, err = null;
+    try { client = s._getClient(); } catch (e) { err = e; }
+    if (err) return { success: false, error: (err.code || '') + ' ' + err.message.split('\n')[0] };
+    return { success: !!client && typeof client === 'object', error: 'no client' };
+});
+
 (async () => {
     await _chain;
     console.log(`\n  ${results.passed} passed, ${results.failed} failed`);
