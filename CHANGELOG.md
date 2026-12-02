@@ -7,6 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 
+## [Unreleased] - the family pins ride the newest cuts
+
+Seven of the nine family engines were already at their newest published cut; two were not. `eyestruct` sat on `1.3.2` while `1.4.0` shipped, and `poststruct` sat on `1.2.0` while `1.3.1` shipped. The rest - `prestruct 1.6.0`, `freestruct 1.5.0`, `packstruct 1.1.3`, `crashtest 1.4.0`, `memstruct 1.0.0`, `gamestruct 1.5.1`, `govstruct 1.1.1` - are the newest tarball on npm and the newest version on each repo's default branch, so this pass pins them where they stand and moves only the two that moved.
+
+### Changed: eyestruct 1.3.2 -> 1.4.0 (the session-and-canon cut)
+
+The new cut adds `spot --session` (capture a page a browser is already showing), an `overlay: clean` route key (cut a route's canon without the element-id annotation), and a `walk --json` baseline pairing. Vant takes none of the three as a feature - its eye ledger is empty by design (0 artifacts, 0 rows) and its capture verbs are LAN-local - but it takes the pin, and the CI lane that rides it: `.github/workflows/eyes-spot.yml` was still running `npx -y eyestruct@1.1.0`, three minors behind the dev-dependency in the same family. Both spots now name `1.4.0`. The gate verdict is unchanged: `gate: 0 visual artifact(s) all explained by 0 ledger row(s); pin ghcr.io/fleet/pinned-chromium:2026-10`.
+
+### Changed: poststruct 1.2.0 -> 1.3.1 (valid markup stops failing)
+
+`1.3.0` was never tagged, so its arc ships inside `1.3.1`: one attribute reader replaces the per-module regexes that each assumed double quotes, lowercase names and `rel` before `href` - so `rel='canonical'`, `<LINK REL=...>`, an unquoted `href` and a `rel` token list are read instead of reported missing. Empty frontmatter blocks are legal, a wrong-shaped config refuses by name instead of throwing a raw `TypeError` with a temp path in it, and the audit became a pure function of tree content (sorted walks, so finding order no longer depends on the filesystem the dist landed on). Vant's baked home dist re-measures at the same verdict: **0 fail / 17 warn**, the warns being the demoted `language/dash-class` rows plus the `head/h1-absent` and description-length rows the house copy already carried. The stamped feed row moves with it, as the CI comment demands.
+
+### Changed: the census that names the pins
+
+A pin lives in more than one place, and five of them had drifted: `scripts/audit-deps.js`'s `FAMILY_PINS` (the depstruct cross-check), `govstruct/compliance/vant.json` (the evidence map), `packs/README.md`'s STRUCT toolchain table, `.github/workflows/eyes-spot.yml`, and the step names and comments in `.github/workflows/test.yml`, `docs/operations/ci.md`, `poststruct.config.js`, `labs/.eyes/README.md` and `README.md` (which still said `eyestruct@0.9`). All now name `eyestruct@1.4.0` and `poststruct@1.3.1`. The dated wave entries in `packs/README.md` keep their era wording, per the house rule.
+
+### Verified
+
+`npm ci` clean on the regenerated lock. `lint:deps` (17 declared deps, all ledgered, family pins matching), `govstruct lint && check && surface --verify && doctor`, `struct:check`, `packs:lint` (24 packs, 335 ids), `packs:audit`, `test:eyes`, `lint:coverage`, `lint:helpers`, `lint:surface`, `lint:docs` - all green. Full wall: 269 suites, 269 passed, 386.8s (measured on the rebased tree).
 ## [Unreleased] - the traveler crosses the mesh
 
 ### Added: a traveler can be handed to a peer over the crew bus
