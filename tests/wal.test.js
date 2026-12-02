@@ -307,6 +307,45 @@ test('pass 215: compact() all-acked truncate also sweeps blob dir', () => {
     } finally { rm(base); }
 });
 
+// The `resolved` marker a replay appends closes the intent. Pre-fix, the
+// NEXT reopen treated that marker (last record for the file) as a pending
+// intent: applyFn(undefined, ...) ran, `replayed` counted a phantom replay,
+// and another marker was appended on every open; compact() also counted it
+// as pending, so an oversized journal could never be truncated.
+test('resolved marker is not re-replayed on the next open', () => {
+    const base = mk();
+    try {
+        new Wal(base, { enabled: true }).intent('write', 'r.txt', 'payload'); // crash point
+        const ops = [];
+        const apply = (op, file, p) => { ops.push(op); fs.writeFileSync(path.join(base, file), p); };
+        const s1 = new Wal(base, { enabled: true }).replay(apply);
+        if (s1.replayed !== 1) return { success: false, error: `first replay ${s1.replayed}` };
+        const s2 = new Wal(base, { enabled: true }).replay(apply);
+        if (s2.replayed !== 0) return { success: false, error: `phantom replay on reopen (${s2.replayed}, ops ${JSON.stringify(ops)})` };
+        if (ops.length !== 1) return { success: false, error: `applyFn called ${ops.length}x` };
+        return true;
+    } finally { rm(base); }
+});
+
+test('compact() treats a resolved marker as acked', () => {
+    const base = mk();
+    try {
+        const w = new Wal(base, { enabled: true });
+        fs.mkdirSync(path.join(base, '.wal'), { recursive: true });
+        const lines = [];
+        for (let i = 0; i < 40000; i++) {
+            lines.push(JSON.stringify({ seq: i, op: 'write', file: `f${i}.txt`, ts: Date.now() }));
+            lines.push(JSON.stringify({ seq: i, done: true, file: `f${i}.txt`, ts: Date.now() }));
+        }
+        lines.push(JSON.stringify({ seq: 1, op: 'write', file: 'r.txt', ts: Date.now(), inline: 'x' }));
+        lines.push(JSON.stringify({ seq: 1, file: 'r.txt', resolved: true, ts: Date.now() }));
+        fs.writeFileSync(path.join(base, '.wal', 'wal.log'), lines.join('\n') + '\n');
+        const r = w.compact();
+        if (!r.compacted) return { success: false, error: `not compacted: ${JSON.stringify(r)}` };
+        return true;
+    } finally { rm(base); }
+});
+
 // cleanup any registry series from these tests
 try { require('../lib/metrics').reset(); } catch (e) { /* noop */ }
 
