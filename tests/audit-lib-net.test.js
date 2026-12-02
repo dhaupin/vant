@@ -132,6 +132,18 @@ asyncTest('server: an explicit port 0 binds an ephemeral port (was silently the 
     }
 });
 
+asyncTest('server: routed handlers receive req.query (GET /market/listings filters were always dropped)', async () => {
+    const { Server } = require(path.join(ROOT, 'lib', 'server'));
+    const s = new Server({ port: 0, requestTimeout: 60000 });
+    s.route('/echo', (req, res) => res.json({ query: req.query === undefined ? 'UNDEFINED' : req.query }), 'get');
+    const r = await drive(s, fakePair({ url: '/echo?type=skill&query=rust', method: 'GET' }));
+    const r2 = await drive(s, fakePair({ url: '/echo', method: 'GET' }));
+    return {
+        success: r.body === '{"query":{"type":"skill","query":"rust"}}' && r2.body === '{"query":{}}',
+        error: r.body + ' / ' + r2.body
+    };
+});
+
 asyncTest('server: Server.Static constructs and contains paths (was ReferenceError: path is not defined)', async () => {
     const fs = require('fs');
     const os = require('os');
