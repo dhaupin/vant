@@ -36,9 +36,12 @@ function esc(s: string): string {
     .replace(/'/g, "&#39;");
 }
 
-/** The one URL vet: http(s)+mailto only, nothing laughs back. */
+/** The one URL vet: http(s)+mailto only, nothing laughs back. `raw` is
+ *  cut from the ALREADY-escaped line (inline() escapes first), so it is
+ *  attribute-safe as-is; escaping it again turned every `&` into
+ *  `&amp;amp;` and broke query strings. */
 function safeUrl(raw: string): string | null {
-  const u = esc(raw.trim());
+  const u = raw.trim();
   if (/^https?:\/\//i.test(u)) return u;
   if (/^mailto:[^\s@]+@[^\s@]+\.[^\s@]+$/i.test(u)) return u;
   return null;
@@ -52,7 +55,7 @@ function inline(s: string): string {
   out = out.replace(/(^|[^*\w])\*([^*\n]+)\*(?!\w)/g, (_m, pre: string, i: string) => `${pre}<em>${i}</em>`);
   out = out.replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, (_m, alt: string, url: string) => {
     const u = safeUrl(url);
-    return u ? `<img src="${u}" alt="${alt}" loading="lazy" />` : esc(alt);
+    return u ? `<img src="${u}" alt="${alt}" loading="lazy" />` : alt;
   });
   out = out.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_m, text: string, url: string) => {
     const u = safeUrl(url);
