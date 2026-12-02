@@ -7,6 +7,57 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 
+## [Unreleased] - the node gate reads the floor
+
+### Fixed: the CI gate's supported-node list was a literal that rotted
+
+`tests/ci.js` held `supportedNode: ['18','20','22']`. Node 18 fell below the `engines.node` floor (`>=20.19.0`), and Node 24 - the runtime the container image now ships - was never added, so the gate warned and exited 2 on a runtime the code runs green: measured 2026-12-02 on Node 24.22.2, `node tests/ci.js` reported 529 passed / 0 failed / 1 warning / exit 2. The gate now reads `engines.node` from `package.json` and compares major.minor, so any line at or above the published floor passes and only a genuinely old runtime warns. It is importable without running the battery, which is what lets the pins drive the predicate directly.
+
+Pins: `tests/ci-node-floor.test.js` (6) - the gate floor equals the engines floor, at-floor passes, a newer major passes, one minor below refuses, an older major refuses, and a `v`-prefixed version parses.
+
+### Fixed: the home changelog json had drifted one heading behind
+
+The merged tree carried `_headingCount: 126` while `CHANGELOG.md` had 127 headings, so `npm run lint:changelog` failed on `axolotl`. Regenerated with `npm run build:home`; the parity gate is green again.
+
+## [Unreleased] - the image rides the LTS line
+
+### Changed: base image `node:22-alpine` to `node:24-alpine` (digest-pinned)
+
+Node 24 is the active LTS line and the one the runtime should ship on; 22 still receives backports but is on its way out. The base moves to `node:24-alpine@sha256:da569d43...` - still the multi-arch index, so amd64 and arm64 both resolve, and dependabot's docker ecosystem keeps the digest fresh. `engines.node` stays `>=20.19.0`: the floor is the oldest line the code runs on, not the line the image ships.
+
+Dependabot opened `node:25-alpine` on 2026-12-02. Odd-numbered Node majors are the short-lived Current line, never LTS, so that PR was declined; `tests/package-integrity.test.js` now pins the image to an even (LTS) major so the next one is refused by the gate rather than by memory.
+
+### Added: the image VERIFY lane can be run by hand
+
+`docker.yml` gains `workflow_dispatch`. The VERIFY lane is the only place a Dockerfile change is graded, and a `pull_request` event does not always reach Actions - three dependabot PRs opened on 2026-12-02 produced no runs at all, while the same trees passed the moment the wall was dispatched by hand. An image claim is now gateable on demand instead of only on an event that may not fire.
+
+## [Unreleased] - pass 397 (the first five minutes, walked as a stranger)
+
+A fresh clone, a fresh HOME and no TTY: the walk a new user actually makes. Five surfaces failed it, all of them in the direction of "the install looks broken when it is fine".
+
+### Fixed: `vant init` with no terminal exited 0 having written nothing
+
+A piped or redirected stdin has no TTY to answer on, so readline resolved every prompt as EOF: the wizard printed `GitHub repo (...):` and exited 0 without writing `config.ini`, `.env`, the operator grant, the summary or the cheatsheet. Agents are the majority first-runners and they never have a terminal, so the one command written for them was the one that silently did nothing. It now detects the missing TTY, runs the `--yes` defaults, and says which path ran (`No terminal detected (stdin is not a TTY) - running the --yes defaults`), with the interactive branch untouched for a real terminal.
+
+### Fixed: health called a brand-new install DIVERGED
+
+`vant health` anchors an integrity baseline on its first run, and the bootstrap commands write brain CONTENT afterwards: `vant init` writes `models/private/<brain>/config.json`, and `vant start` seeds `identity.md`, `goals.md`, `lessons.md` and `start.md` into an empty brain. Both are inside the verifier's content root, so the next `vant health` reported `DIVERGED from last anchor` in red with a `node -e ... anchorNow()` recipe, for files the install itself had just written. The command that writes now owns the baseline: `init` and the `start` seed leave a baseline behind (a new `anchorBootstrapBaseline` helper only fires while the install has none, and the seed path fires only when it actually seeded, so neither can bless a pre-existing change). Health itself is unchanged and stays strict - tampering right after the first anchor must still DIVERGE, which the `vant-state-wiring/brainverify-health-lifecycle` crashtest row pins from the outside.
+
+### Fixed: the untouched-sandbox advisory printed twice on every command
+
+`lib/gate.js` latched its advisory by scope, and `config` plus `storage` both consult the same untouched stub, so every fresh command opened with the identical sentence twice. The latch is keyed by message now: one message, one line, and a different message still warns. The same duplication had a second source: the dispatcher's early delegations (`help`, `api`, `mcp`) spawned without the `VANT_GATE_QUIET` marker the main route already set (issue #230 fixed only that route), so `vant help <cmd>` printed the parent's advisory and then the child's. All four spawns now share one child env.
+
+### Fixed: an unconfigured `vant sync` did not say what was missing
+
+`vant sync --push` (the SLEEP step the cheatsheet names) answered `Config not set. Run vant setup first.` - true, unhelpful, and pointed at the wrong wizard. `getRemoteUrl()` returns null for an absent `GITHUB_REPO` OR an absent `GITHUB_TOKEN`, and the message named neither. It now lists the missing half by name and points at `vant init` plus `.env`; the exit code stays 1.
+
+### Added: `Start here` in the banner, and init/qc in `vant help`
+
+`vant init` (the First Five Minutes wizard, #182) and `vant qc` (the first-user battery, #181 Part B) were routed and documented, but invisible in both help surfaces - a new user saw a hundred commands and no first move. The bare banner now opens with `Start here:` naming `vant init`, `vant qc` and `vant start`, and `vant help` lists both as commands.
+
+The docs follow the same three steps: `docs/getting-started/quick-start.md` runs init (interactive, or `--yes` / piped stdin when no terminal answers) then `vant qc` before `vant start`, and `docs/getting-started/agent-onboarding.md` gained a Step 0 for the fresh clone that has no config, no `.env` and no operator grant.
+
+Pins: `tests/onboard-first-run.test.js` (11; seven fail against the pre-fix tree, the four controls hold both ways).
 ## [Unreleased] - pass 396 (the artifact is the release: the second bin, the tarball, and the policy)
 
 ### Fixed: the `mcp` bin could not run as a command
@@ -102,6 +153,35 @@ Pin: `tests/mesh-tally-portability.test.js` (3; 2 fail pre-fix, the third pins t
 `reservePort` was byte-identical in three pilots, each pilot carried its own fixed brain literals and a reset-at-start loop, and the mesh pilot was about to become the fourth copy. The harness now owns the three seams every pilot shares - a free loopback port, a run-scoped scratch brain (`mintBrain`, reaped on exit) and a JSON-line child-pod driver (`Pod`) - and `pilot:pods`, `pilot:relay` and `pilot:keyless-ride` import it (their copies, fixed names and reset loops are gone, so parallel runs and crashes leave no residue). A pilot is a SCENARIO over the harness, never another copy of it. `pilot:mesh` refuses to boot a node without `VANT_BRAIN`, so a manual run cannot write the operator's brain.
 
 Pin: `tests/mesh-pilot-harness.test.js` (3).
+
+## [Unreleased] - pass 395 (the engines ride the family's correctness round, and the docs audit learns to see a site)
+
+### Changed: prestruct 1.6.0 and freestruct 1.5.0 (vant#431)
+
+Vant was the last repo in the family still on the old engines. Both bumps are the same shape: a correctness round that turns a green build that shipped the wrong head into a refusal, so the interesting work is what the new audits catch on this tree (below).
+
+- `web/home/package.json` pins prestruct `1.6.0` EXACT, not a caret. The gate allows either; exact is the honest form here because `web/home/src/islands.js` is a vendored copy of the engine's init template and its header must name the version it was copied from. A caret pin lets the installed engine drift past the vendored file, which is precisely the drift the freshness check exists to catch.
+- The vendored `islands.js` header moves `prestruct@1.5.1` to `prestruct@1.6.0`. The engine body is byte-identical (diffed against the 1.6.0 tarball's `init/src/islands.js`), so this is a header-only re-vendor, the same shape as 1.3.0 to 1.5.1.
+- `docs/package.json` moves freestruct `1.4.1` to `^1.5.0` with the lock re-resolved, and `.github/workflows/docs.yml` moves its lane SHA to `733c0fe` (freestruct v1.5.0) with `freestruct-version: '1.5.0'`.
+- The docs caller now names `pagefind-version: '1.6.0'` instead of inheriting the lane's default. The lane defaulted to 1.5.2 while `docs/package.json` already declared `^1.6.0`, so CI indexed the shipped site with one binary and a local rebuild with another. Both say 1.6.0 now.
+- `DEPLOY.md`'s runbook follows: the prose pin and the hand-run recovery install both name `freestruct@1.5.0` + `pagefind@1.6.0`, so a reader who rebuilds by hand no longer reinstalls the old engine.
+- `web/home/ssr.config.js`'s `breadcrumb` comment told the truth of a pin two cuts back ("inert-but-safe on the current prestruct@1.3.0 pin"). The key is live, and 1.6.0 is the cut that fixed the trail's three defects (it keeps the served trailing slash, skips segments that are not routes, and labels the tail from `meta.crumbName` rather than `meta.title`).
+
+### Fixed: the docs baked one `<title>` twice, and freestruct 1.5.0 fails that now
+
+`docs/reference/storage.md` and `docs/operations/storage.md` both carried `title: Storage`, so both pages baked `<title>Storage</title>`. 1.5.0's audit grades a site instead of one page at a time, and a duplicate `<title>` is a FAIL there because Google shows one and suppresses the rest. Nothing caught it before because a duplicate only exists BETWEEN two pages. The reference page is now `Storage API` (its h1 and its nav row move with it, matching the `Locks API` / `Compute API` siblings); the operations page keeps `Storage`, and it is the only one.
+
+### Fixed: the family pin records had drifted from the tools that actually run
+
+`scripts/audit-deps.js` `FAMILY_PINS` and `govstruct/compliance/vant.json` still recorded crashtest 1.3.0, eyestruct 1.1.0, packstruct 1.1.0, poststruct 1.1.0 and govstruct 1.1.0 while the manifest and the lock resolve 1.4.0, 1.3.2, 1.1.3, 1.2.0 and 1.1.1. The ledger's pin law only compares majors, so nothing failed: a silent drift of exactly the class the ledger exists to catch. Both records now name the resolved line, and `packs/README.md` follows (its three crashtest references to 1.4.0, the STRUCT table to packstruct 1.1.3 / eyestruct 1.3.2 / poststruct 1.2.0 / govstruct 1.1.1 / monoforge 1.2.0, and the pack census to the 335 ids `npm run packs:lint` actually prints). The dated history further down that file keeps its era wording.
+
+The same drift reached the tool that stamps the audit board: `scripts/struct-feed-stamp.js` ran `npx -y packstruct@1.1.0` while the repo pins 1.1.3, so a restamp graded the packs with an engine one cut behind the ledger. It now runs the pinned line, and the restamped row is honest about what moved: 333 to 335 ids censused and 6/9 to 7/10 conformance honored (3 pinned known findings unchanged), both flavors plus their `.sha256` sidecars, `struct:check` green.
+
+### Also: the home stats strip refreshed
+
+`web/home/src/generated/stats.json` is a committed build artifact (the same posture as `changelog.json`). `build:home` refreshed it to the tree's real counts: lib modules 194 to 196, doc pages 127 to 128, test suites 245 to 259.
+
+Verified: `lint:prestruct` and its 8-case battery, `build:home` (12/12 pages, the 1.6.0 audit at 0 failures / 14 warnings), poststruct over the new dist (0 fail / 17 warn), `lint:docs`, `lint:surface`, `lint:claims`, `lint:pins`, `lint:changelog`, `lint:deps`, `lint:home`, `struct:check`, and govstruct `lint` / `check` / `surface --verify`. The docs lane itself builds in CI (no Ruby here); `freestruct validate` accepts `docs/freestruct.config.yml` on 1.5.0, and no config change was required (the `site.url` is well-formed, which is the one cherry-pick 1.5.0 names).
 
 ## [Unreleased] - pass 394 (the battery's swallowed failures get a voice, vant#410)
 

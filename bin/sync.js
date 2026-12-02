@@ -129,6 +129,20 @@ function git(args) {
 }
 
 /**
+ * Name WHICH piece of sync config is missing. `getRemoteUrl` answers null for
+ * either an absent repo or an absent token, and the old one-line message sent
+ * a first-runner to `vant setup` without saying which half was empty.
+ */
+function describeMissingConfig() {
+    const repo = loadConfig().GITHUB_REPO;
+    const missing = [];
+    if (!repo) missing.push('GITHUB_REPO (the brain repo, e.g. you/your-brain)');
+    if (!process.env.GITHUB_TOKEN) missing.push('GITHUB_TOKEN (repo scope)');
+    return 'Sync is not configured - missing ' + missing.join(' and ') + '.\n' +
+        '        Run `vant init` to write config.ini, then put the token in .env (or export it).';
+}
+
+/**
  * Get remote URL with token
  */
 function getRemoteUrl() {
@@ -153,7 +167,7 @@ function getRemoteUrl() {
 function pull() {
     const url = getRemoteUrl();
     if (!url) {
-        console.log('Config not set. Run vant setup first.');
+        console.log(describeMissingConfig());
         return { success: false, error: 'No config' };
     }
     
@@ -204,7 +218,7 @@ function push(message = 'Vant update') {
     vaf.check(message, {type: "string", name: "message", maxLength: 200});
     const url = getRemoteUrl();
     if (!url) {
-        console.log('Config not set. Run vant setup first.');
+        console.log(describeMissingConfig());
         return { success: false, error: 'No config' };
     }
     
