@@ -71,6 +71,14 @@ test('mcp --stdio enforces the declared inputSchema (brain_read without name)', 
         'stdio dispatch skipped schema validation: ' + JSON.stringify(res));
 });
 
+test('mcp --stdio error replies echo the request id (JSON-RPC 2.0), not null', () => {
+    // A traversal path makes the door's security chain THROW, which lands
+    // in the stdio catch: the id was parsed, so it must ride the error.
+    const res = stdioCall({ jsonrpc: '2.0', method: 'vant_storage_read', params: { path: '../../etc/passwd' }, id: 77 });
+    assert(res.error, 'expected an error reply: ' + JSON.stringify(res));
+    assert(res.id === 77, 'error reply dropped the request id: ' + JSON.stringify(res));
+});
+
 (async () => {
     for (const run of pending) await run();
     console.log(`\n=== CLI + tooling audit pins: ${results.passed} passed, ${results.failed} failed ===\n`);

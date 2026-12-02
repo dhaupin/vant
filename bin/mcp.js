@@ -85,12 +85,17 @@ if (mode === 'stdio') {
     process.stdin.setEncoding('utf8');
     process.stdin.on('data', chunk => buffer += chunk);
     process.stdin.on('end', async () => {
+        // Hoisted so the error reply below can echo it: JSON-RPC 2.0 says
+        // the error response carries the request's id whenever it could be
+        // read (null only for parse errors / invalid requests).
+        let id;
         try {
             // Use format.js for flexible parsing (yaml/json)
             const parsed = format.parse(buffer, { validate: false });
             const request = parsed.data || JSON.parse(buffer);  // Fallback
-            const { method, params = {}, id } = request;
-            
+            const { method, params = {} } = request;
+            id = request.id;
+
             const tools = mcp.methods;
             // Method names in tools map have prefixes (brain_, context_, etc.)
             // Don't strip prefixes - use method name as-is
@@ -107,7 +112,7 @@ if (mode === 'stdio') {
             const result = await mcp.execute(method, params);
             console.log(JSON.stringify({ jsonrpc: '2.0', result, id }));
         } catch (e) {
-            console.log(JSON.stringify({ jsonrpc: '2.0', error: { code: -32603, message: e.message }, id: null }));
+            console.log(JSON.stringify({ jsonrpc: '2.0', error: { code: -32603, message: e.message }, id: id === undefined ? null : id }));
         }
     });
 } else {
