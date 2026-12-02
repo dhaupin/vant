@@ -7,6 +7,22 @@
       "kind": "unreleased",
       "version": null,
       "date": null,
+      "title": "the image rides the LTS line",
+      "sections": [
+        {
+          "name": "Changed: base image `node:22-alpine` to `node:24-alpine` (digest-pinned)",
+          "items": []
+        },
+        {
+          "name": "Added: the image VERIFY lane can be run by hand",
+          "items": []
+        }
+      ]
+    },
+    {
+      "kind": "unreleased",
+      "version": null,
+      "date": null,
       "title": "pass 397 (the first five minutes, walked as a stranger)",
       "sections": [
         {
