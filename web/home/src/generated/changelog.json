@@ -1,7 +1,7 @@
 {
   "_source": "CHANGELOG.md (root), parsed, never hand-copied; regenerate with npm run build:home",
   "_generatedBy": "web/home/scripts/parse-changelog.mjs",
-  "_headingCount": 134,
+  "_headingCount": 135,
   "entries": [
     {
       "kind": "unreleased",
@@ -155,6 +155,49 @@
         {
           "name": "Added: `Start here` in the banner, and init/qc in `vant help`",
           "items": []
+        }
+      ]
+    },
+    {
+      "kind": "unreleased",
+      "version": null,
+      "date": null,
+      "title": "pass 399 (measured performance pass - leaks, hot paths, CLI startup and the home bundle)",
+      "sections": [
+        {
+          "name": "Changed: Network, request and security surface",
+          "items": [
+            "`vaf`: stop re-scanning input that decoding left unchanged",
+            "`server`: shield each keep-alive socket once, not once per request"
+          ]
+        },
+        {
+          "name": "Changed: State, persistence and storage",
+          "items": [
+            "`state`: index the anchor ledger instead of re-reading it per persist",
+            "`cache`: stop appending a duplicate eviction slot on every re-set",
+            "`memory`: drop capped experiences from the per-type index too",
+            "`grants`: answer allows() from one ledger read instead of two",
+            "`storage`: answer has()/read() existence from the containment lstat"
+          ]
+        },
+        {
+          "name": "Changed: CLI, tooling and the rest of lib",
+          "items": [
+            "`search`: lowercase each corpus doc once, not once per query",
+            "`cli`: skip lib/vaf hydration for the in-process vant built-ins",
+            "`cli`: load lib/mcp after the mcp --help exit, not before",
+            "`scripts`: run the `npm run check` syntax gate 4-wide",
+            "`cli`: vant help <cmd> skips the dispatcher's vaf load too",
+            "`tests`: start the ci.js server-bin smokes together, not back to back"
+          ]
+        },
+        {
+          "name": "Changed: Web (dashboard, home, relay, kit)",
+          "items": [
+            "`web/home`: load the three.js hero scene lazily, off the main chunk",
+            "`dashboard`: read audit-ledger and account rows concurrently"
+          ]
         }
       ]
     },
