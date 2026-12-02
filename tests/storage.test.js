@@ -547,6 +547,27 @@ test('brain storage: append() extends a write()-created entry instead of replaci
     }
 });
 
+// StateStorage.get*() read from disk, but set*() wrote back the snapshot
+// taken at construction: a second instance's set() erased every key the
+// first had saved since (lost update across instances / processes).
+test('state storage: set() on one instance keeps keys another instance saved', () => {
+    const fs = require('fs');
+    const os = require('os');
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vant-statelost-'));
+    try {
+        const { StateStorage } = require(path.join(ROOT, 'lib', 'storage'));
+        const opts = { privatePath: path.join(dir, 'p.json'), publicPath: path.join(dir, 'q.json') };
+        const a = new StateStorage(opts);
+        const b = new StateStorage(opts);
+        a.set('task', 'A');
+        b.setStatic('tier', 'v1');
+        const ok = a.get('task') === 'A' && a.getStatic('tier') === 'v1';
+        return { success: ok, error: fs.readFileSync(opts.privatePath, 'utf8') };
+    } finally {
+        fs.rmSync(dir, { recursive: true, force: true });
+    }
+});
+
 // ============================================
 // SUMMARY
 // ============================================
