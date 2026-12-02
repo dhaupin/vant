@@ -446,6 +446,29 @@ asyncTest('forget: a deleted anchor is a dangling claim (delete-is-loud at the r
     return true;
 });
 
+// (leak) remember() capped `experiences` at maxExperiences but its per-type
+// index (`patterns`) kept every experience ever remembered: unbounded growth
+// in a long-lived process, find({type}) answering from dropped rows, and
+// getStats().semantic.types summing past the cap.
+asyncTest('remember: the per-type index honours the maxExperiences cap', async () => {
+    const { Memory } = require('../lib/memory');
+    const m = new Memory();
+    await new Promise((r) => setTimeout(r, 20)); // let the constructor's _load settle
+    m.experiences = [];
+    m.patterns = new Map();
+    m.maxExperiences = 10;
+    m._save = async () => {}; // the cap is in-memory; keep this pin off the disk
+    for (let i = 0; i < 35; i++) await m.remember(i % 2 ? 'odd' : 'even', { n: i });
+    const indexed = [...m.patterns.values()].reduce((a, arr) => a + arr.length, 0);
+    const types = m.getStats().semantic.types;
+    assert(m.experiences.length === 10, 'experiences not capped: ' + m.experiences.length);
+    assert(indexed === 10, 'per-type index retained ' + indexed + ' experiences past the cap of 10');
+    assert(types.even + types.odd === 10, 'stats types sum past the cap: ' + JSON.stringify(types));
+    const odd = await m.find('n', { type: 'odd', topK: 100 });
+    assert(odd.length === 5 && odd.every((r) => r.data.n >= 25), 'find(type) answered from dropped rows: ' + JSON.stringify(odd.map((r) => r.data.n)));
+    return true;
+});
+
 (async () => {
     await _runAsyncTests();
     console.log(`\nPassed:  ${results.passed}`);
