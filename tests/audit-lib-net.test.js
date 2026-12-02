@@ -926,6 +926,32 @@ asyncTest('encrypt: a non-numeric expiresIn still mints an expiring token (NaN c
     return { success: Object.values(out).every(okExp) && noExp === null, error: JSON.stringify({ out, noExp }) };
 });
 
+// ==== lib/secret.js =====================================================
+
+asyncTest('secret: get() honors a sandbox that denies canRead (the gate tested the function, never called it)', async () => {
+    const cp = require('child_process');
+    const body = `
+        const sb = require(${JSON.stringify(path.join(ROOT, 'lib', 'sandbox'))});
+        const secret = require(${JSON.stringify(path.join(ROOT, 'lib', 'secret'))});
+        (async () => {
+            const out = {};
+            try { out.open = await secret.get('libnetprobe'); } catch (e) { out.openErr = e.message; }
+            sb.defaultSandbox.capabilities.canRead = false;
+            sb.defaultSandbox.scopes = sb.defaultSandbox.scopes.filter((x) => x !== 'read');
+            out.canRead = sb.canRead();
+            try { out.closed = await secret.get('libnetprobe'); } catch (e) { out.closedErr = e.message; }
+            console.log('RESULT ' + JSON.stringify(out));
+        })();`;
+    const r = cp.spawnSync(process.execPath, ['-e', body], {
+        encoding: 'utf8', timeout: 30000,
+        env: { ...process.env, VANT_GATE_QUIET: '1', VANT_LIBNETPROBE_PASSWORD: 'libnet-pw' }
+    });
+    const m = /RESULT (\{.*\})/.exec(String(r.stdout || ''));
+    if (!m) return { error: 'child: ' + String(r.stdout || '').slice(-200) + String(r.stderr || '').slice(0, 300) };
+    const o = JSON.parse(m[1]);
+    return { success: o.open === 'libnet-pw' && o.canRead === false && o.closed === undefined && /read permission/.test(o.closedErr || ''), error: JSON.stringify(o) };
+});
+
 // ==== main ==============================================================
 
 (async () => {
