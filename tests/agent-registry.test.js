@@ -87,6 +87,18 @@ const trust = require('../lib/trust');
     // ── 6: known seeds survive restore/clear ─────────────────────────────
     ok('known-agent seed present', !!reg.get('Athena'));
 
+    // ── 7: remove() sticks ───────────────────────────────────────────────
+    // remove() persists through persistMerged, whose merge adopted every
+    // disk row missing from memory -- including the row being removed. The
+    // agent came straight back (in memory AND on disk) while remove()
+    // reported { removed: true }.
+    await reg.register({ name: 'PinGone', type: 'Tester' });
+    const rm = reg.remove('PinGone');
+    const diskRows = fs.existsSync(stateFile) ? JSON.parse(fs.readFileSync(stateFile, 'utf8')).agents || [] : [];
+    ok('remove() is not undone by the persist merge',
+        rm.removed === true && !reg.get('PinGone') && !diskRows.some((a) => a.name === 'PinGone'),
+        'in memory: ' + !!reg.get('PinGone') + ', on disk: ' + diskRows.some((a) => a.name === 'PinGone'));
+
     console.log(`\n=== agent-registry pins: ${pass} passed, ${fail} failed ===`);
     process.exit(fail ? 1 : 0);
 })().catch(e => { console.error('agent-registry pins crashed:', e.message); process.exit(1); });
