@@ -202,6 +202,30 @@ test('tempo: decimal durations parse as written ("0.5h" is 30 min, not 5 h)', ()
     assert(refused, 'a number starting mid-number (".5h") must be refused, not read as 5h');
 });
 
+// ---- lib/pipeline.js runtime operator ------------------------------------
+test('pipeline.initLayers() honors config gates when no config is passed in', () => {
+    // Child process: the flags and any layer it starts stay out of this suite.
+    const script = [
+        "const config = require('./lib/config');",
+        "for (const g of ['sudo','sandbox','format','qos','escrow','audit','legal','mcp','brain','consensus']) config.set(g, false);",
+        "const p = require('./lib/pipeline');",
+        "p.initLayers().then(async (r) => {",
+        "  console.log('RESULT ' + JSON.stringify({ gates: r.gates, layers: r.layers }));",
+        "  await p.runtimeStop(); process.exit(0);",
+        "}).catch((e) => { console.log('RESULT ' + JSON.stringify({ error: e.message })); process.exit(0); });"
+    ].join('\n');
+    const r = spawnSync(process.execPath, ['-e', script], {
+        cwd: ROOT, encoding: 'utf8', timeout: 60000, env: { ...process.env, VANT_GATE_QUIET: '1' }
+    });
+    const line = String(r.stdout || '').split('\n').find((l) => l.startsWith('RESULT '));
+    assert(line, 'no result line: ' + String(r.stderr || '').slice(-300));
+    const out = JSON.parse(line.slice(7));
+    assert(!out.error, 'initLayers threw: ' + out.error);
+    assert(out.gates.mcp === false && !out.layers.includes('mcp'),
+        'config gate mcp=false ignored (layers: ' + out.layers.join(',') + ')');
+    assert(Object.values(out.gates).every((v) => v === false), 'gates ignored config: ' + JSON.stringify(out.gates));
+});
+
 // ---- bin/search.js: flag values are not query words ----------------------
 test('vant search --hyde: a -t/--max-tokens value never joins the query', () => {
     const r = runBin('search.js', ['--hyde', 'brain', '-t', '500']);
