@@ -92,6 +92,42 @@ asyncTest('server: Server.Static constructs and contains paths (was ReferenceErr
     }
 });
 
+// ==== lib/network.js ====================================================
+
+/**
+ * Run `fn(base)` against a throwaway loopback HTTP server. The SSRF wall
+ * admits 127.0.0.1 only through the operator allowlist, which is restored
+ * afterwards; `system: true` on the fetches skips the sandbox net gate.
+ */
+async function withLoopbackServer(handler, fn) {
+    const http = require('http');
+    const network = require(path.join(ROOT, 'lib', 'network'));
+    const srv = http.createServer(handler);
+    await new Promise((r) => srv.listen(0, '127.0.0.1', r));
+    const prev = network.getAllowedDomains();
+    network.setAllowedDomains(['127.0.0.1', 'localhost']);
+    try {
+        return await fn('http://127.0.0.1:' + srv.address().port, network, srv);
+    } finally {
+        network.setAllowedDomains(prev);
+        await new Promise((r) => srv.close(r));
+    }
+}
+
+asyncTest('network: fetch decodes a multi-byte UTF-8 char split across chunks (was U+FFFD garbage)', async () => {
+    const text = 'héllo 世界';
+    return withLoopbackServer((req, res) => {
+        const buf = Buffer.from(text, 'utf8');
+        const cut = buf.indexOf(Buffer.from('世', 'utf8')) + 1; // mid-character
+        res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' });
+        res.write(buf.subarray(0, cut));
+        setTimeout(() => res.end(buf.subarray(cut)), 30);
+    }, async (base, network) => {
+        const got = await network.fetch(base + '/split', { system: true, cache: false, circuit: false });
+        return { success: got === text, error: 'got ' + JSON.stringify(got) };
+    });
+});
+
 // ==== main ==============================================================
 
 (async () => {
