@@ -39,7 +39,12 @@ async function run() {
             console.log('  ✗ Validation failed:');
             for (const r of schemaResult.results) {
                 if (!r.valid) {
-                    console.log('    ' + r.file + ': ' + r.errors.join(', '));
+                    // validateFile's not-found / bad-name / parse-error
+                    // results carry a single `error` (no `errors` array, no
+                    // `file`); reading `.errors.join` on them crashed the
+                    // whole command with a TypeError.
+                    const why = Array.isArray(r.errors) ? r.errors.join(', ') : String(r.error || 'invalid');
+                    console.log('    ' + (r.file || 'schema') + ': ' + why);
                 }
             }
         }
