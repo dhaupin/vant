@@ -1067,3 +1067,52 @@ member ballot: it casts the HOST's agent on the member's ledger, so it reports
 - A shared registry file makes a two-node identity test non-discriminating: give the
   member child its OWN brain (`VANT_BRAIN=<scratch>`), else the host's rows mask the defect.
 - Full sweep after the fixes: 266 suites / 266 passed.
+
+## Discovery: 2026-12-02 - The CI truth pass (the gates CI never ran)
+
+The `ci` job ran 14 gates and skipped 7 that `check:battery` ran by hand, so a dead doc link, an
+undocumented MCP tool, a lock-path leak, a parse error or a drifted struct feed merged green. Two
+frontends (`web/dashboard`, `web/relay`) were never installed, typechecked, tested or built in CI at
+all, and `engines.node` (`>=20.19.0`) is an open upper bound that CI tested at two points only.
+
+### What landed (`.github/workflows/test.yml`, one PR, four commits)
+
+- **`ci` job, three new steps**: eslint (`lint` + `lint:web`), the three `lint:docs` halves CI never
+  ran (`check-docs-style.js`, `check-docs-links.js`, `check-docs-frontmatter.js`), and the surface
+  census (`lint:coverage`, `lint:helpers`, `lint:locks`, `struct:check`). ~8.4s combined.
+- **`web-dashboard` + `web-relay` jobs** (parallel, so the wall stays a MAX not a sum): each installs
+  only its own app's deps with `cache-dependency-path` on its own lockfile. Dashboard: typecheck ->
+  vitest -> its own lint -> build. Relay: typecheck -> lint -> build (no test script yet).
+- **`ceiling` job on Node 24**: smoke doors + `release-verify` on every push/PR, one wall shard on
+  main + the weekly cron (mirrors `floor`'s cadence).
+
+### Facts worth keeping
+
+- **`lint:web` needs no per-app install.** It resolves the ROOT eslint config + typescript-eslint,
+  so it runs in 2.2s even with only `web/home/node_modules` present. If an app ever moves its lint
+  config into its own package, the `npm ci --prefix` belongs in that step.
+- **`lint:docs` is five scripts**, and CI already ran two of them as their own steps
+  (`check-language.js`, `check-docs-truthfulness.js` at `test.yml:175`/`:178`). Call the other three
+  directly; `npm run lint:docs` in CI would duplicate the two.
+- **The eslint ruleset is deliberately narrow**: `no-undef`, `no-empty`, `no-case-declarations`,
+  `no-const-assign`, `no-dupe-keys` and the eslint-10 newcomers are all OFF; `no-unused-vars` is a
+  WARNING. So "prove the lint gate bites" with a redeclared const (parse error / `no-redeclare`),
+  never with an undefined global - `notDefined();` passes clean.
+- **This container is node 24.22.2 / npm 12.2.2, CI is node 22 / npm 10.** That is the whole reason
+  the `ceiling` lane exists: `npm pack --json` answers an OBJECT keyed by package name on npm 12 and
+  an ARRAY on npm 10, and `tests/release-verify.test.js` normalizes both. Proved the object branch
+  live here by deleting it: the suite fails with "npm pack --json answered no pack row".
+- **`node tests/ci.js` wipes `/tmp`** (it exercises the temp cleaner), so a log written under /tmp
+  during that run vanishes. Write long-run logs under `/workspace`.
+- **Running the battery dirties `models/public/vant/boot/axolotl-*.svg`** (a generated boot
+  artifact). It is tracked; revert it before committing anything else, or it rides the PR.
+- Wall after this pass: see the tail of this file's previous entry for the shape; the change touches
+  only workflow + changelog, so the suite count is unchanged.
+
+### The overlap lesson
+
+A parallel agent's audit PR (#469, 129 files, 120 fixes) already covered five of the issues filed
+from the same survey (`lib/network.js` redirects, `lib/webhooks.js` replay, `lib/server.js`,
+`lib/qos.js`, `lib/mcp.js`). **Read the open PR list before writing a plan**, and comment the overlap
+onto the issue so the next agent does not re-do it. The lanes that stayed clear were the ones whose
+files no one else held: `.github/`, `bin/health.js`, `lib/gate.js`, `lib/traveler.js`.

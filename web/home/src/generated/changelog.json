@@ -1,8 +1,28 @@
 {
   "_source": "CHANGELOG.md (root), parsed, never hand-copied; regenerate with npm run build:home",
   "_generatedBy": "web/home/scripts/parse-changelog.mjs",
-  "_headingCount": 129,
+  "_headingCount": 130,
   "entries": [
+    {
+      "kind": "unreleased",
+      "version": null,
+      "date": null,
+      "title": "the gates CI never ran",
+      "sections": [
+        {
+          "name": "Added: the lint, docs and census gates in CI",
+          "items": []
+        },
+        {
+          "name": "Added: `web-dashboard` and `web-relay` lanes",
+          "items": []
+        },
+        {
+          "name": "Added: a `ceiling` lane on Node 24",
+          "items": []
+        }
+      ]
+    },
     {
       "kind": "unreleased",
       "version": null,
