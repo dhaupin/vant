@@ -78,9 +78,11 @@ export function sanitizeOwnedHtml(dirty: string): string {
     .replace(/<script[^>]*>/gi, "")
     .replace(/<\/script\s*>/gi, "");
   out = out.replace(/<(iframe|object|embed|link|meta)[^>]*>([\s\S]*?<\/\1[^>]*>)?/gi, "");
-  out = out.replace(/\son[a-z]+\s*=\s*"[^"]*"/gi, "")
-    .replace(/\son[a-z]+\s*=\s*'[^']*'/gi, "")
-    .replace(/\son[a-z]+\s*=\s*[^\s>]+/gi, "");
+  // an attribute starts after whitespace, "/" or a closing quote (the HTML
+  // parser reads <svg/onload=..> and <img src="x"onerror=..> as handlers)
+  out = out.replace(/([\s/"'])on[a-z]+\s*=\s*"[^"]*"/gi, "$1")
+    .replace(/([\s/"'])on[a-z]+\s*=\s*'[^']*'/gi, "$1")
+    .replace(/([\s/"'])on[a-z]+\s*=\s*[^\s>]+/gi, "$1");
   out = out.replace(/(href|src)\s*=\s*("javascript:[^"]*"|'javascript:[^']*'|javascript:[^\s>]*)/gi, '$1="#"');
   out = out.replace(/(href|src)\s*=\s*("data:[^"]*"|'data:[^']*'|data:[^\s>]*)/gi, '$1="#"');
   return out;
