@@ -4,14 +4,22 @@ name: VANT CI
 # job serialized ~14 independent gates behind the suite wall (227 suites /
 # 450s serial on this tree, all green; the 20 slowest suites are 73% of the
 # wall — forum-decisions-persistence alone 86.6s, the livefire timers ~110s).
-# Two jobs now run IN PARALLEL:
-#   ci    — the gates: security, smoke doors, packs/poststruct/govstruct/
-#           dep-ledger/changelog/claims/language/docs/ledger checks.
-#   sweep — the suite wall as a 4-way round-robin shard matrix
-#           (tests/run-all.js --shard=N/4). Each shard is its own runner with
-#           its own checkout, so the order-independence seam (tests/slate.js)
-#           never has two suites racing one workspace; the per-suite count of
-#           each shard's own receipts proves the split covers every suite.
+# The lanes, all parallel (wall time is a MAX, not a sum):
+#   ci            — the gates: security, smoke doors, packs/poststruct/
+#                   govstruct/dep-ledger/changelog/claims/language/docs/lint/
+#                   coverage/helpers/locks/struct/ledger checks.
+#   web-dashboard — the dashboard app alone: typecheck, pins, lint, build.
+#   web-relay     — the relay app alone: typecheck, lint, build.
+#   sweep         — the suite wall as a 4-way round-robin shard matrix
+#                   (tests/run-all.js --shard=N/4). Each shard is its own runner
+#                   with its own checkout, so the order-independence seam
+#                   (tests/slate.js) never has two suites racing one workspace;
+#                   the per-suite count of each shard's own receipts proves the
+#                   split covers every suite.
+#   floor         — the FULL wall on the oldest supported node (main + weekly).
+#   ceiling       — the fast lane on the newest supported node (24), because
+#                   engines.node is an open upper bound.
+#   crashtest     — the attack packs under one known-findings whitelist.
 # Concurrency cancels in-flight runs when a newer push lands on the same
 # branch/PR so stale runs don't burn Actions minutes.
 on:
@@ -362,6 +370,43 @@ jobs:
 
       - name: Suite wall on the floor (single job, every suite)
         run: node tests/run-all.js
+
+  # The OTHER end of the same claim. `engines.node` is an OPEN upper bound
+  # (`>=20.19.0`), so every future major is inside the published promise and
+  # outside the test: `ci` and `sweep` pin 22, `floor` pins 20.19, and nothing
+  # ran on 24. That gap already bit once - on Node 24 / npm 12 `npm pack
+  # --json` answers an OBJECT keyed by package name where npm 10 answers an
+  # array, and tests/release-verify.test.js normalizes both. The object branch
+  # had never run in CI, because CI is npm 10.
+  #
+  # Cadence mirrors `floor` for the same reason: a ceiling rots in months, not
+  # minutes. PRs keep their single sweep on 22; this lane runs the fast,
+  # version-sensitive half on every push/PR (npm ci + smoke doors +
+  # release-verify, ~45s) and adds one wall shard on main and the weekly cron.
+  ceiling:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Node (the newest supported major)
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Smoke doors (also the wall's baseline seed)
+        run: node tests/ci.js
+
+      - name: Release verify (npm-pack shape differs between npm 12 and npm 10)
+        run: node tests/release-verify.test.js
+
+      - name: Suite wall shard 1/4 (the broad net; main + schedule only)
+        if: github.event_name == 'schedule' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+        run: node tests/run-all.js --shard=1/4
 
   # The crashtest pack matrix as its OWN gate (separate runner budget from
   # the main suite wall): the strict contract table + the REAL harness run
