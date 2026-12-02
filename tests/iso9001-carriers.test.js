@@ -42,7 +42,9 @@ function clause(id, title, fn) {
         });
 }
 
-const mint = (lot) => travel.mint({ to: 'station_alpha', from: 'origin_vant', body: { lot } });
+// `slots` is what enters the content address; `now` makes the birth
+// timestamp explicit so identity pins are laws, not millisecond races.
+const mint = (lot) => travel.mint({ from: 'origin_vant', slots: { lot }, now: 1796180000000 + lot.length });
 
 (async () => {
     console.log('\n\ud83d\udccb ISO 9001 evidence matrix (carrier system)\n');
@@ -65,9 +67,19 @@ const mint = (lot) => travel.mint({ to: 'station_alpha', from: 'origin_vant', bo
         const back = carriers.decode('json', art);
         const pkt = back.traveler || back;
         assert.strictEqual(pkt.id, t.id, 'the content address survives the carrier');
-        // Identity is derived from content + its ledger (the ledger carries the
-        // birth timestamp), so a DIFFERENT document must derive a different id.
-        assert.notStrictEqual(mint('P-3-other').id, t.id, 'a different document derives a different identity');
+        // Identity is derived from content + its ledger: same content at the
+        // same ts is the SAME address (idempotent), and a different document
+        // at the same ts is a different address.
+        assert.strictEqual(travel.mint({ from: 'origin_vant', slots: { lot: 'P-3' }, now: 1796180000003 }).id, t.id,
+            'same content + same ledger = same address');
+        assert.notStrictEqual(travel.mint({ from: 'origin_vant', slots: { lot: 'P-3-other' }, now: 1796180000003 }).id, t.id,
+            'a different document derives a different identity');
+        // A caller's `body` must not be silently dropped: it folds into slots
+        // and therefore enters the address (it used to vanish).
+        const withBody = travel.mint({ from: 'origin_vant', body: { lot: 'B-1' }, now: 1796180000003 });
+        assert.deepStrictEqual(withBody.slots, { body: { lot: 'B-1' } }, 'body lands in the packet');
+        assert.notStrictEqual(withBody.id, travel.mint({ from: 'origin_vant', body: { lot: 'B-2' }, now: 1796180000003 }).id,
+            'a different body is a different document');
         return 'content-addressed id survives encode/decode; identity is derived, not assigned';
     });
 
