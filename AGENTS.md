@@ -1133,3 +1133,47 @@ member ballot: it casts the HOST's agent on the member's ledger, so it reports
   `models/private/vant/state` mid-flight; a CLI demo that lands a ledger in the
   DEFAULT brain while the sweep runs will lose its files. Use a scratch brain
   (`VANT_BRAIN=<name>`) for manual demos too.
+
+## Discovery 2026-12-02 - The brain pin stops being radioactive (four layers)
+
+The lab failure had two independent causes, and fixing either one alone would
+have left the other live: an ambient `VANT_BRAIN` retargeted the process
+silently, AND the identity layer minted a fresh keypair whenever it could not
+read its state. The second is what turned a stale env var into "the host
+became a stranger". Both are closed now, plus the ergonomics.
+
+### The four layers (PR: feat/brain-pin-safety)
+1. **Identity fails closed.** `agent-keys._hydrate()` reports
+   `absent | loaded | unreadable`; `ensure()` refuses `unreadable` with
+   `E_KEYS_STATE_UNREADABLE` instead of minting. Escape:
+   `VANT_ALLOW_KEY_REINIT=1`. `hydrateStatus()` is the diagnostic.
+   The old comment said "never throw out of hydrate" - that was the bug: a
+   wrong brain and a corrupt file looked identical to a fresh one.
+2. **The pin is validated and loud.** `getBrainPath()` now applies
+   `_validBrainSegment` (state-store and `getPublicPath()` already did; the
+   private env branch did not, so `VANT_BRAIN=../../etc` escaped). A live pin
+   writes ONE stderr line (`[brain] <name> (<path>) via <source>`);
+   `VANT_BRAIN_STRICT=1` turns a missing pinned brain into `E_BRAIN_MISSING`.
+3. **Scratch brains are marked.** `tests/scratch-brain.js` writes
+   `.vant-scratch` and sets `VANT_ALLOW_SCRATCH_BRAIN=1` +
+   `VANT_BRAIN_QUIET=1` (the harness is the one legitimate place to run on a
+   throwaway brain). `vant mcp`, `vant node`, `vant headless` refuse a marked
+   brain with `E_BRAIN_SCRATCH` (exit 3) before spawning anything.
+4. **Humans get a flag.** `vant --brain <name> <cmd>` (strips the flag from
+   argv, sets `VANT_BRAIN` + `VANT_BRAIN_SOURCE=--brain`); `vant brain current
+   [--json]` prints name/path/source/exists/scratch/mode; `vant health` names
+   the pin.
+
+### Laws learned
+- **Env is the machine channel; a flag is the human channel.** Anything a
+  person has to remember to unset is a bug waiting for a Tuesday.
+- **A silent fallback is a fail-open.** `catch (e) { /* start empty */ }` in a
+  loader is the same class as the swallowed-throw gate (round 10): the comment
+  made it look deliberate.
+- **Mark, don't guess.** Scratch-ness is a marker file the harness writes, not
+  a name pattern the product infers. `pin-*` could be a real brain.
+- Pins: `tests/brain-pin-safety.test.js` (13). 12 fail against the pre-fix
+  tree (verified by stashing the 7 source files); the 13th is the control that
+  an unset pin stays quiet. Full sweep after: 270 suites / 270 passed.
+- Escapes are all explicit and named in the refusal message: strict off,
+  `VANT_ALLOW_SCRATCH_BRAIN=1`, `VANT_ALLOW_KEY_REINIT=1`, `VANT_BRAIN_QUIET=1`.

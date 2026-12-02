@@ -80,7 +80,18 @@ function scratchBrain(name) {
     // The brain must EXIST: libs that write through a target path refuse a
     // missing directory (writeTo round-trips would silently no-op), so mint
     // the tree here instead of making every suite mkdir it.
-    try { fs.mkdirSync(path.join(ROOT, 'models', 'private', name), { recursive: true }); } catch (_e) { /* best effort */ }
+    try {
+        const dir = path.join(ROOT, 'models', 'private', name);
+        fs.mkdirSync(dir, { recursive: true });
+        // The marker is what lets a long-lived service (bin/mcp.js, bin/node.js)
+        // refuse a throwaway brain. A suite that spawns such a service is doing
+        // it on purpose, so the harness is the one place the override is set.
+        fs.writeFileSync(path.join(dir, '.vant-scratch'), 'scratch brain minted by tests/scratch-brain.js\n');
+        process.env.VANT_ALLOW_SCRATCH_BRAIN = '1';
+        // Suites are exactly where the pin banner is noise; a pin that wants
+        // to read it clears this explicitly.
+        process.env.VANT_BRAIN_QUIET = '1';
+    } catch (_e) { /* best effort */ }
     if (!_armed.has(name)) {
         _armed.add(name);
         process.once('exit', () => { reapScratchBrain(name); });
