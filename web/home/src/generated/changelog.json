@@ -1,7 +1,7 @@
 {
   "_source": "CHANGELOG.md (root), parsed, never hand-copied; regenerate with npm run build:home",
   "_generatedBy": "web/home/scripts/parse-changelog.mjs",
-  "_headingCount": 133,
+  "_headingCount": 134,
   "entries": [
     {
       "kind": "unreleased",
@@ -9,6 +9,30 @@
       "date": null,
       "title": "the brain pin stops being radioactive",
       "sections": []
+    },
+    {
+      "kind": "unreleased",
+      "version": null,
+      "date": null,
+      "title": "the family pins ride the newest cuts",
+      "sections": [
+        {
+          "name": "Changed: eyestruct 1.3.2 -> 1.4.0 (the session-and-canon cut)",
+          "items": []
+        },
+        {
+          "name": "Changed: poststruct 1.2.0 -> 1.3.1 (valid markup stops failing)",
+          "items": []
+        },
+        {
+          "name": "Changed: the census that names the pins",
+          "items": []
+        },
+        {
+          "name": "Verified",
+          "items": []
+        }
+      ]
     },
     {
       "kind": "unreleased",

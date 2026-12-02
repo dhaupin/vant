@@ -32,7 +32,7 @@ linkCheck: true
 
 # Auto BreadcrumbList JSON-LD (vant#362): a trail from the URL tree
 # (site root -> path segments -> page title; the home page ships none).
-# Carried since freestruct 1.1.0, so it is live on the pinned 1.3.0.
+# Carried since freestruct 1.1.0, so it is live on the pinned 1.5.0.
 # Missing-only: a page that already ships its own BreadcrumbList is untouched.
 breadcrumb: true
 
