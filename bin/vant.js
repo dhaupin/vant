@@ -317,14 +317,15 @@ let cmd = (!args[0] || args[0] === '-h' || args[0] === '--help') ? 'help' : args
 // ROUTED nouns, never an excuse to die unhandled. Route the refusal
 // honestly instead: same shape as the dispatcher's unknown-command block
 // (echo + edit-distance suggestions + help pointer), exit 1.
-// (perf) The in-process built-ins (the help banner and --version) answer
-// from static text and are fixed literals that always pass this rail, so
-// they skip loading lib/vaf: its require hydrates config, sandbox, brain and
-// storage, ~40ms of a ~60ms `vant --version`. Every other verb (including
-// `help <cmd>` and every spawned subcommand) is checked exactly as before.
-const _inProcessBuiltin = cmd === 'version' || cmd === '--version' || cmd === '-v' ||
-    cmd === 'vant' || (cmd === 'help' && !args[1]);
-if (cmd && !_inProcessBuiltin) {
+// (perf) The help and version built-ins are fixed literals that always pass
+// this rail and never touch the runtime, so they skip loading lib/vaf: its
+// require hydrates config, sandbox, brain and storage, ~40ms of a ~60ms
+// `vant --version`. `help <cmd>` hands off to bin/help.js, which runs its
+// own vaf check (and prints the one sandbox advisory) itself. Every other
+// verb is checked exactly as before.
+const _staticBuiltin = cmd === 'help' || cmd === 'version' || cmd === '--version' ||
+    cmd === '-v' || cmd === 'vant';
+if (cmd && !_staticBuiltin) {
     try {
         require('../lib/vaf').check(cmd, {type: "string", name: "cmd", maxLength: 20});
     } catch (e) {
