@@ -1,8 +1,36 @@
 {
   "_source": "CHANGELOG.md (root), parsed, never hand-copied; regenerate with npm run build:home",
   "_generatedBy": "web/home/scripts/parse-changelog.mjs",
-  "_headingCount": 129,
+  "_headingCount": 131,
   "entries": [
+    {
+      "kind": "unreleased",
+      "version": null,
+      "date": null,
+      "title": "the traveler crosses the mesh",
+      "sections": [
+        {
+          "name": "Added: a traveler can be handed to a peer over the crew bus",
+          "items": []
+        }
+      ]
+    },
+    {
+      "kind": "unreleased",
+      "version": null,
+      "date": null,
+      "title": "the mesh keeps its keys and its ledgers",
+      "sections": [
+        {
+          "name": "Fixed: a re-keyed principal was bricked on every peer that had pinned it",
+          "items": []
+        },
+        {
+          "name": "Fixed: a remote ballot needed a manual topic push first",
+          "items": []
+        }
+      ]
+    },
     {
       "kind": "unreleased",
       "version": null,
