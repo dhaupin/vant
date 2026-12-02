@@ -81,7 +81,10 @@ function packTree() {
         throw new Error(`npm pack failed (exit ${r.status}): ${(r.stderr || '').trim().slice(-200)}`);
     }
     const out = JSON.parse(r.stdout);
-    const row = Array.isArray(out) ? out[0] : out;
+    // npm <=11 answers an array; npm 12 (bundled with Node 24) answers an
+    // object keyed by package name.
+    const row = Array.isArray(out) ? out[0] : (out && out.filename ? out : Object.values(out || {})[0]);
+    if (!row) throw new Error(`npm pack --json answered no pack row: ${String(r.stdout).slice(0, 200)}`);
     const tgz = path.join(seeds, row.filename);
     if (!fs.existsSync(tgz)) throw new Error(`npm pack produced no tarball: ${r.stderr.trim().slice(-200)}`);
     return tgz;

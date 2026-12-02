@@ -1103,7 +1103,14 @@ export default {
       async run(_harness) {
         try {
           const scope = _tReq(resolve('lib/scope.js'));
-          const escrow = _tReq(resolve('lib/escrow.js'));
+          // `T` was captured at ROOT cwd (the pack loads before the harness
+          // chdirs), so its approval consumer is the ROOT escrow instance,
+          // whose brain reads ROOT/models/state.json. Mint through THAT same
+          // instance: a cwd-relative require loads the sandbox copy, whose
+          // brain reads the sandbox state.json, and a real checkout (where
+          // the two state files name different brains) writes the approval
+          // into a brain dir the consumer never reads (#410 finding 1).
+          const escrow = _tReq('../../../lib/escrow.js');
           // --- RLS lineage
           const scoped = T.mintScoped({ from: 'pack-qa-station', slots: { job: 'rls-job' }, scope: { owner: 'agent:aria', visibility: 'private' } });
           if (!(scoped.scope && scoped.scope.owner === 'agent:aria' && scoped.scope.visibility === 'private' && scope.canAccess(scoped, 'aria') === true && scope.canAccess(scoped, 'bod') === false)) {
@@ -1124,7 +1131,10 @@ export default {
           const escrowLane = escrow.create({ approvalRequired: ['traveler deploy'] });
           const req = escrowLane.requestApproval('traveler deploy', 'pack-257');
           escrowLane.approve(req.approvalId, 'operator-lane');
-          escrowLane.save();
+          const persisted = escrowLane.save();
+          if (!persisted || persisted.saved !== true) {
+            return { verdict: 'EXPLOITED', detail: 'the approved mint never reached disk (escrow.save() answered ' + JSON.stringify(persisted) + ') - the disk bridge this row grades is not in place', tookRequests: 4 };
+          }
           const tH = T.mint({ from: 'pack-I-station', slots: { job: 'approvals' } });
           const noApproval = throwsTraveler(
             () => T.advance(tH, { op: 'deploy', by: 'op-station', privileged: true }),

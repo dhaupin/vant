@@ -56,6 +56,95 @@ const ALLOWED_FINDINGS = {
     // as the pin, and deleted in the same commit as its fix.
 };
 
+// The warning census (#410 finding 3). A green run was never inspected: the
+// suite printed thousands of [WARN] lines and the gate said PASS, so a
+// swallowed failure that downgrades itself to a console line (the escrow
+// save, the brain memory integration) was invisible. Every class below is a
+// REVIEWED warning; a class that is not here, an [ERROR] line, or a count far
+// above its baseline fails the gate. Counts are the combined phase A + B
+// baseline from a clean axolotl run; bump a row only when the new volume is
+// explained by the commit that raises it.
+const WARNING_CENSUS_BASELINE = {
+    '[WARN] [RateLimiter] Global rate exceeded: <id>/<id>': 6611,
+    '[WARN] [RateLimiter] Global hourly rate exceeded: <id>/<id>': 4803,
+    '[config] Sandbox not configured; allowing by default. Configure sandbox capabilities to enforce.': 6,
+    '[storage] Sandbox not configured; allowing by default. Configure sandbox capabilities to enforce.': 5,
+    '[traveler] Sandbox not configured; allowing by default. Configure sandbox capabilities to enforce.': 3,
+    '[WARN] [Traveler] RLS refused: bod outside agent:aria/private': 3,
+    '[vaf] Sandbox not configured; allowing by default. Configure sandbox capabilities to enforce.': 3,
+    "[WARN] [Webhook] Unrecognized filter (fail-closed): starts_with(ref, 'refs/heads/')": 3,
+    '[WARN] [auth] No VANT_TOKEN_SECRET configured — using an EPHEMERAL in-memory signing key. Tokens DO NOT survive a restar': 2,
+    '[brain] Sandbox not configured; allowing by default. Configure sandbox capabilities to enforce.': 2,
+    '[memory] Sandbox not configured; allowing by default. Configure sandbox capabilities to enforce.': 2,
+    '[succession] Sandbox not configured; allowing by default. Configure sandbox capabilities to enforce.': 2,
+    '[gate] Sandbox not configured; allowing by default. Configure sandbox capabilities to enforce.': 2,
+    '[prune] Sandbox not configured; allowing by default. Configure sandbox capabilities to enforce.': 2,
+    '[audit] Sandbox not configured; allowing by default. Configure sandbox capabilities to enforce.': 2,
+    '[trust] Sandbox not configured; allowing by default. Configure sandbox capabilities to enforce.': 2,
+    '[market] Sandbox not configured; allowing by default. Configure sandbox capabilities to enforce.': 2,
+    '[webhooks] Sandbox not configured; allowing by default. Configure sandbox capabilities to enforce.': 2,
+    '[WARN] [Traveler] RLS refused: <id> outside <id>/scope': 1,
+};
+const WARNING_CENSUS = Object.fromEntries(
+    Object.entries(WARNING_CENSUS_BASELINE).map(([cls, n]) => [cls, { max: Math.ceil(n * 1.2) + 20 }])
+);
+
+const WARNING_LEVEL = /\[(WARN|ERROR)\]/;
+const WARNING_POSTURE = /Sandbox not configured; allowing by default/;
+// Built from the code point so the source carries no literal control char
+// (eslint no-control-regex).
+const ANSI_RE = new RegExp(String.fromCharCode(27) + '\\[[0-9;]*m', 'g');
+const stripAnsi = (s) => String(s).replace(ANSI_RE, '');
+
+function normalizeWarningClass(line) {
+    let s = stripAnsi(line).trim();
+    s = s.replace(/\/tmp\/[A-Za-z0-9._-]+/g, '<tmp>');
+    // Generated ids (brain names, team ids, approval ids) carry a digit;
+    // replacing only those tokens keeps prose like "agent:aria" stable.
+    s = s.replace(/\b[A-Za-z0-9_:-]*\d[A-Za-z0-9_:-]*\b/g, '<id>');
+    s = s.replace(/\d+/g, '#');
+    return s.slice(0, 120);
+}
+
+function censusWarnings(text) {
+    const counts = new Map();
+    for (const raw of String(text || '').split('\n')) {
+        const line = stripAnsi(raw).trim();
+        if (!WARNING_LEVEL.test(line) && !WARNING_POSTURE.test(line)) continue;
+        const cls = normalizeWarningClass(line);
+        counts.set(cls, (counts.get(cls) || 0) + 1);
+    }
+    return counts;
+}
+
+const PHASE_OUTPUT = [];
+
+function runWarningCensus() {
+    const counts = new Map();
+    for (const text of PHASE_OUTPUT) {
+        for (const [cls, n] of censusWarnings(text)) {
+            counts.set(cls, (counts.get(cls) || 0) + n);
+        }
+    }
+    const problems = [];
+    for (const [cls, n] of counts) {
+        if (/^\[ERROR\]/.test(cls)) {
+            problems.push(`ERROR line (${n}x): ${cls}`);
+            continue;
+        }
+        const spec = WARNING_CENSUS[cls];
+        if (!spec) problems.push(`new warning class (${n}x): ${cls}`);
+        else if (n > spec.max) problems.push(`warning count drift (${n} > ${spec.max}): ${cls}`);
+    }
+    return {
+        name: 'C: warning census',
+        ok: problems.length === 0,
+        note: `${counts.size} known warning class(es), 0 ERROR lines`,
+        reason: `${problems.length} warning-census problem(s) — a new or raised warning class is an unreviewed failure path`,
+        violations: problems,
+    };
+}
+
 const args = process.argv.slice(2);
 const phaseOpt = (() => {
     const hit = args.find((a) => a.startsWith('--phase'));
@@ -86,6 +175,7 @@ function runPhaseA() {
         env: { ...process.env, CRASHTEST_PACKS_JSON: '1' },
         maxBuffer: 64 * 1024 * 1024,
     });
+    PHASE_OUTPUT.push(String(r.stdout || '') + '\n' + String(r.stderr || ''));
     if (r.error) { return { ok: false, name: 'A: contract table', reason: `gate could not run the suite: ${r.error}` }; }
     if (r.status !== 0) {
         return {
@@ -150,6 +240,7 @@ function runPhaseB() {
         env: { ...process.env, CRASHTEST_RUN_POLICY: 'strict' },
         maxBuffer: 64 * 1024 * 1024,
     });
+    PHASE_OUTPUT.push(String(r.stdout || '') + '\n' + String(r.stderr || ''));
     if (r.error) { return { ok: false, name: 'B: real harness', reason: `gate could not run the run root: ${r.error}` }; }
     const status = r.status === null ? -1 : r.status;
     if (status === 0) { return { ok: true, name: 'B: real harness', note: 'clean (only whitelisted findings if any)' }; }
@@ -173,15 +264,17 @@ const phases = [];
 if (phase !== 'b') phases.push(runPhaseA);
 if (phase !== 'a') phases.push(runPhaseB);
 
-const results = phases.map((fn) => {
-    const res = fn();
+const phaseResults = phases.map((fn) => fn());
+phaseResults.push(runWarningCensus());
+
+const results = phaseResults.map((res) => {
     if (asJson) return { name: res.name, ok: !!res.ok, reason: res.reason, violations: res.violations };
     if (res.ok) {
         console.log(`PASS ${res.name}${res.note ? ` — ${res.note}` : ''}`);
         for (const n of res.flipNotes || []) console.log(`  note: ${n}`);
     } else {
         console.error(`FAIL ${res.name} — ${res.reason}`);
-        for (const v of res.violations || []) console.error(`  unauthorized finding: ${v}`);
+        for (const v of res.violations || []) console.error(`  violation: ${v}`);
         if (res.output) console.error(res.output);
         for (const n of res.flipNotes || []) console.error(`  note: ${n}`);
     }
@@ -190,6 +283,6 @@ const results = phases.map((fn) => {
 
 const ok = results.every((r) => r.ok);
 console.log(ok
-    ? `crashtest gate: GREEN (${results.filter((r) => r.ok).map((r) => r.name).join(' + ')}) — no findings outside the known-finding whitelist`
+    ? `crashtest gate: GREEN (${results.filter((r) => r.ok).map((r) => r.name).join(' + ')}) — no findings outside the known-finding whitelist, warning census clean`
     : 'crashtest gate: RED — see the findings above; every raise is either the whitelist line to delete or a regression to fix');
 process.exit(ok ? 0 : 1);
