@@ -77,6 +77,17 @@ function token(): string | undefined {
   return getState().tokens[getState().property];
 }
 
+/** The bridge picks the pod per request from ?p= (functions/lib/bridge.ts
+ *  bridgeOptions) and answers "local" without it, so every property-scoped
+ *  bridge call names the ACTIVE property - the same pod its token() is
+ *  for. The default property keeps the bare URL (the bridge's own
+ *  default). */
+function forProperty(path: string): string {
+  const property = getState().property;
+  if (!property || property === "local") return path;
+  return `${path}${path.includes("?") ? "&" : "?"}p=${encodeURIComponent(property)}`;
+}
+
 function headers(json: boolean): HeadersInit {
   const h: Record<string, string> = {};
   if (json) h["Content-Type"] = "application/json";
@@ -161,7 +172,7 @@ async function execDoorDirect(tool: string, args: Record<string, unknown> = {}):
 async function execDirect(tool: string, args: Record<string, unknown> = {}): Promise<unknown> {
   let res: Response;
   try {
-    res = await fetch(withBuildStamp("/api/mcp/exec"), {
+    res = await fetch(withBuildStamp(forProperty("/api/mcp/exec")), {
       method: "POST",
       headers: headers(true),
       body: JSON.stringify(tool === undefined ? undefined : { tool, args }),
@@ -183,7 +194,7 @@ async function execDirect(tool: string, args: Record<string, unknown> = {}): Pro
 
 /** GET /api/mcp/tools through the Worker proxy. */
 export async function tools() {
-  return readJson("/api/mcp/tools", ToolsOut);
+  return readJson(forProperty("/api/mcp/tools"), ToolsOut);
 }
 
 // (pass 261) THE TRAVELER door surface (typed): the dashboard talks to the
@@ -270,7 +281,7 @@ export async function travelerAuditOf(id: string): Promise<unknown> {
 
 /** GET /api/health through the Worker proxy. */
 export async function health() {
-  return readJson("/api/health", HealthOut);
+  return readJson(forProperty("/api/health"), HealthOut);
 }
 
 /** GET /api/breakers - the edge's per-property breaker view (3.6). */
@@ -461,7 +472,7 @@ export type BridgeReply = NonNullable<z.infer<typeof BridgeAck>["reply"]>;
 async function bridgeSend(event: string, payload: Record<string, unknown>): Promise<BridgeReply> {
   let res: Response;
   try {
-    res = await fetch(withBuildStamp("/api/r/relay"), {
+    res = await fetch(withBuildStamp(forProperty("/api/r/relay")), {
       method: "POST",
       headers: headers(true),
       body: JSON.stringify({
