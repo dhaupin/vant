@@ -248,8 +248,10 @@ async function main() {
 
     console.log('\n--- PHASES ---\n');
 
+    // Independence is the property under test, not a literal name: the host
+    // install's active brain is whatever the operator's stack says.
     phase('0. two installs boot INDEPENDENTLY (two brains, two repos)',
-        obs.hostBrain === 'vant' && obs.joinBrain === 'cairn',
+        Boolean(obs.hostBrain) && Boolean(obs.joinBrain) && obs.hostBrain !== obs.joinBrain,
         'A=' + obs.hostBrain + ' B=' + obs.joinBrain);
 
     phase('1. genesis join ceremony ACROSS the install boundary (secret out-of-band)',

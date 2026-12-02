@@ -28,6 +28,11 @@ const path = require('path');
 const fs = require('fs');
 
 const ROOT = path.resolve(__dirname, '..');
+
+// A suite that writes protocol state must not write the operator's live
+// brain (teams/orgchart, genesis topology, node-registry). Pass 378's
+// scratch-brain mints a throwaway brain and reaps it on exit.
+const BRAIN = require('./scratch-brain').scratchBrain('agora-sync-' + Date.now().toString(36));
 const results = { passed: 0, failed: 0 };
 
 function test(name, fn) {
@@ -50,8 +55,8 @@ require(path.join(ROOT, 'lib', 'sandbox')).defaultSandbox.setCapabilities({
 });
 
 // Clean brain state BEFORE requiring modules (load-on-init races rm).
-fs.rmSync(path.join(ROOT, 'models', 'private', 'vant', 'state'), { recursive: true, force: true });
-fs.rmSync(path.join(ROOT, 'models', 'private', 'vant', 'orgchart'), { recursive: true, force: true });
+fs.rmSync(path.join(ROOT, 'models', 'private', BRAIN, 'state'), { recursive: true, force: true });
+fs.rmSync(path.join(ROOT, 'models', 'private', BRAIN, 'orgchart'), { recursive: true, force: true });
 
 const consensus = require(path.join(ROOT, 'lib', 'consensus'));
 const sync = require(path.join(ROOT, 'lib', 'agora-sync'));

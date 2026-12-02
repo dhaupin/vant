@@ -22,6 +22,11 @@ const path = require('path');
 const fs = require('fs');
 
 const ROOT = path.resolve(__dirname, '..');
+
+// A suite that writes protocol state must not write the operator's live
+// brain (teams/orgchart, genesis topology, node-registry). Pass 378's
+// scratch-brain mints a throwaway brain and reaps it on exit.
+const BRAIN = require('./scratch-brain').scratchBrain('scope-' + Date.now().toString(36));
 const results = { passed: 0, failed: 0 };
 
 function test(name, fn) {
@@ -47,7 +52,7 @@ sandbox.defaultSandbox.setCapabilities({ canRead: true, canWrite: true });
 const teams = require(path.join(ROOT, 'lib', 'teams'));
 const scope = require(path.join(ROOT, 'lib', 'scope'));
 
-const ORGCHART_DIR = path.join(ROOT, 'models', 'private', 'vant', 'orgchart');
+const ORGCHART_DIR = path.join(ROOT, 'models', 'private', BRAIN, 'orgchart');
 
 // ---------- 1. normalize ----------
 test('normalize: canonical shape + defaults', () => {

@@ -23,9 +23,17 @@
  */
 
 const path = require('path');
-const fs = require('fs');
 
 const ROOT = path.resolve(__dirname, '..');
+// Port arbitration: a live mesh may hold the historical 4890-4899 range.
+// Derive a per-run base so the suite never fights the operator's install.
+const BASE_PORT = 20000 + (process.pid % 10000);
+
+
+// A suite that writes protocol state must not write the operator's live
+// brain (teams/orgchart, genesis topology, node-registry). Pass 378's
+// scratch-brain mints a throwaway brain and reaps it on exit.
+require('./scratch-brain').scratchBrain('genesis-ring-' + Date.now().toString(36));
 const results = { passed: 0, failed: 0 };
 
 function test(name, fn) {
@@ -48,8 +56,9 @@ require(path.join(ROOT, 'lib', 'sandbox')).defaultSandbox.setCapabilities({
     canRead: true, canWrite: true, canNetwork: true, canTrade: true, canSpawn: true
 });
 
-fs.rmSync(path.join(ROOT, 'models', 'private', 'vant', 'state'), { recursive: true, force: true });
-fs.rmSync(path.join(ROOT, 'models', 'private', 'vant', 'orgchart'), { recursive: true, force: true });
+// The scratch brain above starts empty — never wipe a REAL brain here. The
+// pre-pass-378 shape deleted models/private/vant/{state,orgchart} on every
+// run, which destroyed the operator's own org chart and protocol state.
 
 const genesis = require(path.join(ROOT, 'lib', 'genesis'));
 const crewBusMod = require(path.join(ROOT, 'lib', 'crew-bus'));
@@ -89,8 +98,8 @@ async function main() {
     BUSES['new-member'] = memberBus;
 
     const pair = await genesis.create({
-        name: 'ring-host', agentId: 'host-a', port: 4890,
-        joiner: { name: 'standing', agentId: 'standing-a', port: 4891 }
+        name: 'ring-host', agentId: 'host-a', port: BASE_PORT,
+        joiner: { name: 'standing', agentId: 'standing-a', port: BASE_PORT + 1 }
     });
     assert(pair.ok, 'create failed: ' + JSON.stringify(pair));
     agoraSync.install(defaultBus);
@@ -101,12 +110,12 @@ async function main() {
     wireBus(memberBus);
 
     // Standing member boots with the pair secret (as join would).
-    standingBus.configure({ name: 'standing', port: 4891, secret: pair.secret, agentId: 'standing-a' });
-    standingBus.registerNode({ name: 'ring-host', url: 'http://127.0.0.1:4890', secret: pair.secret });
-    registry.register({ id: 'standing-a', name: 'standing', host: 'h', port: 4891 });
+    standingBus.configure({ name: 'standing', port: BASE_PORT + 1, secret: pair.secret, agentId: 'standing-a' });
+    standingBus.registerNode({ name: 'ring-host', url: 'http://127.0.0.1:' + BASE_PORT, secret: pair.secret });
+    registry.register({ id: 'standing-a', name: 'standing', host: 'h', port: BASE_PORT + 1 });
 
     await test('admit reuses the RING secret (never forks it); topology appends the member', async () => {
-        const r = await genesis.admit({ member: { name: 'new-member', agentId: 'member-a', port: 4892 } });
+        const r = await genesis.admit({ member: { name: 'new-member', agentId: 'member-a', port: BASE_PORT + 2 } });
         assert(r.ok, 'admit failed: ' + JSON.stringify(r));
         assert(r.secret === pair.secret, 'admit FORKED the ring — handed a different secret!');
         const t = genesis.status();
@@ -133,6 +142,29 @@ async function main() {
         assert(r3.ok === false && /ring_secret_unavailable/.test(r3.reason), 'expected structured refusal: ' + JSON.stringify(r3));
     });
 
+    await test('admit RESOLVES the JV refs it acks (ids + team scope, never raw labels)', async () => {
+        // A member persists the JV it is ACKED with. If admit acks the
+        // caller's raw labels, the member's scope owner is 'team:crew' —
+        // not a real team id — so a team-scoped payload can never resolve
+        // for it. Same resolution create()'s JV path already does.
+        const teams = require(path.join(ROOT, 'lib', 'teams'));
+        const org = teams.createOrg('jv-ack-org');
+        const dept = teams.createDept('jv-ack-dept', { org: org.id });
+        const team = teams.createTeam('jv-ack-team', { dept: dept.id });
+        try {
+            const r = await genesis.admit({
+                member: { name: 'jv-member', agentId: 'jv-a', port: 4895, jv: { org: 'jv-ack-org', dept: 'jv-ack-dept', team: 'jv-ack-team' } }
+            });
+            assert(r.ok, 'admit failed: ' + JSON.stringify(r));
+            assert(r.topology.jv && r.topology.jv.org === org.id, 'ack kept a raw org label: ' + JSON.stringify(r.topology.jv));
+            assert(r.topology.jv.dept === dept.id, 'ack kept a raw dept label');
+            assert(r.topology.jv.team === team.id, 'ack kept a raw team label');
+            assert(r.topology.jv.scope && r.topology.jv.scope.owner === 'team:' + team.id, 'scope owner is not the real team id');
+        } finally {
+            teams.deleteOrg(org.id);
+        }
+    });
+
     await test('admit→accept round-trip: TWO REAL PROCESSES — the ack proves ring membership', async () => {
         // genesis is one-node-per-process by design (create/join/accept all
         // boot the module-singleton bus), so the round-trip is live-fired
@@ -144,10 +176,10 @@ async function main() {
         // via VANT_MESH_SECRET: admit's env fallback then reuses it verbatim
         // (never forks). The host child boots its bus MANUALLY (configure +
         // listen) instead of create() — create would mint a fresh secret and
-        // fork the ring. Host listens on 4899; the parent still holds 4890.
+        // fork the ring. Host listens on ${BASE_PORT + 9}; the parent still holds ${BASE_PORT}.
         process.env.VANT_MESH_SECRET = SHARED; // children inherit it
-        const HOST_PORT = 4899;
-        const childScript = (role) => `\nrequire('${ROOT}/lib/sandbox.js').defaultSandbox.setCapabilities({ canRead: true, canWrite: true, canNetwork: true, canTrade: true });\nconst genesis = require('${ROOT}/lib/genesis');\nconst network = require('${ROOT}/lib/network');\ntry { network.setAllowedDomains(['127.0.0.1']); } catch (e) {}\n(async () => {\n  if ('${role}' === 'host') {\n    const crewBus = require('${ROOT}/lib/crew-bus');\n    crewBus.configure({ name: 'ring-host', port: ${HOST_PORT}, secret: '${SHARED}', agentId: 'host-a' });\n    await crewBus.listen(${HOST_PORT});\n    const adm = await genesis.admit({ member: { name: 'wire-member', agentId: 'wire-member-a', port: 4898 } });\n    if (!adm.ok) throw new Error('admit failed: ' + adm.reason);\n    if (adm.secret !== '${SHARED}') throw new Error('admit FORKED the ring secret over env');\n    console.log('HOST_ADMITTED:true');\n    // Stay up for the member's hello + ack round-trip.\n    await new Promise((r) => setTimeout(r, 6000));\n    const reg = require('${ROOT}/lib/node-registry');\n    reg.refresh({ force: true });\n    const vetted = !!reg.get('wire-member-a');\n    console.log('HOST_VETTED:' + vetted);\n    process.exit(0);\n  } else {\n    const acc = await genesis.accept({\n      host: 'ring-host', hostPort: ${HOST_PORT}, secret: '${SHARED}',\n      name: 'wire-member', agentId: 'wire-member-a', port: 4898, timeoutMs: 8000\n    });\n    console.log('MEMBER_ACKED:' + (acc.ok && acc.acked));\n    console.log('MEMBER_RING:' + (acc.topology && acc.topology.ring === true));\n    process.exit(acc.ok && acc.acked ? 0 : 1);\n  }\n})().catch((e) => { console.error('CHILD_FAIL:' + e.message); process.exit(1); });\n`;
+        const HOST_PORT = BASE_PORT + 9;
+        const childScript = (role) => `\nrequire('${ROOT}/lib/sandbox.js').defaultSandbox.setCapabilities({ canRead: true, canWrite: true, canNetwork: true, canTrade: true });\nconst genesis = require('${ROOT}/lib/genesis');\nconst network = require('${ROOT}/lib/network');\ntry { network.setAllowedDomains(['127.0.0.1']); } catch (e) {}\n(async () => {\n  if ('${role}' === 'host') {\n    const crewBus = require('${ROOT}/lib/crew-bus');\n    crewBus.configure({ name: 'ring-host', port: ${HOST_PORT}, secret: '${SHARED}', agentId: 'host-a' });\n    await crewBus.listen(${HOST_PORT});\n    const adm = await genesis.admit({ member: { name: 'wire-member', agentId: 'wire-member-a', port: ${BASE_PORT + 8}, jv: { org: 'org_wire', dept: 'dept_wire', team: null } } });\n    if (!adm.ok) throw new Error('admit failed: ' + adm.reason);\n    if (adm.secret !== '${SHARED}') throw new Error('admit FORKED the ring secret over env');\n    console.log('HOST_ADMITTED:true');\n    // Stay up for the member's hello + ack round-trip.\n    await new Promise((r) => setTimeout(r, 6000));\n    const reg = require('${ROOT}/lib/node-registry');\n    reg.refresh({ force: true });\n    const vetted = !!reg.get('wire-member-a');\n    console.log('HOST_VETTED:' + vetted);\n    process.exit(0);\n  } else {\n    const acc = await genesis.accept({\n      host: 'ring-host', hostPort: ${HOST_PORT}, secret: '${SHARED}',\n      name: 'wire-member', agentId: 'wire-member-a', port: ${BASE_PORT + 8}, timeoutMs: 8000\n    });\n    console.log('MEMBER_ACKED:' + (acc.ok && acc.acked));\n    console.log('MEMBER_RING:' + (acc.topology && acc.topology.ring === true));\n    console.log('MEMBER_JV:' + JSON.stringify(acc.jv));\n    console.log('MEMBER_TOPO_JV:' + JSON.stringify(acc.topology && acc.topology.jv));\n    process.exit(acc.ok && acc.acked ? 0 : 1);\n  }\n})().catch((e) => { console.error('CHILD_FAIL:' + e.message); process.exit(1); });\n`;
         const run = (script) => new Promise((resolve) => {
             const child = spawn(process.execPath, ['-e', script], { cwd: ROOT, stdio: ['pipe', 'pipe', 'pipe'] });
             let out = '';
@@ -164,6 +196,11 @@ async function main() {
         assert(/HOST_VETTED:true/.test(hostOut), 'host did not vet the member over the wire: ' + hostOut.slice(-200));
         assert(/MEMBER_ACKED:true/.test(memberOut), 'member not acked: ' + memberOut.slice(-200));
         assert(/MEMBER_RING:true/.test(memberOut), 'ring flag not recorded: ' + memberOut.slice(-200));
+        // The member must carry the JV the host ACKED (the same rule join
+        // already follows). Pre-fix accept discarded the ack's jv, so a ring
+        // member's own `genesis status` could not name its team.
+        assert(/"org":"org_wire"/.test(memberOut) && /MEMBER_TOPO_JV:.*org_wire/.test(memberOut),
+            'ring member did not persist the acked JV: ' + memberOut.slice(-300));
     });
 
     await test('member.intro: a standing member adopts an UNKNOWN principal merge-only', async () => {
@@ -225,7 +262,7 @@ async function main() {
         registry.unregister('ghost-principal');
         standingBus._state.dispatchers.get('member.intro')({
             from: 'ring-host', type: 'member.intro',
-            payload: { member: { name: 'ring-host', agentId: 'ghost-principal', url: 'http://127.0.0.1:4899' } }
+            payload: { member: { name: 'ring-host', agentId: 'ghost-principal', url: 'http://127.0.0.1:' + (BASE_PORT + 9) } }
         });
         await wait(30);
         assert(!registry.get('ghost-principal'), 'SELF-INTRO ADOPTED: a node forged its own principal');

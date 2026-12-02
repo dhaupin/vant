@@ -1,4 +1,7 @@
 #!/usr/bin/env node
+// Hermetic: this suite owns its brain; the operator's active brain is never touched.
+require('./scratch-brain').scratchBrain('rb-market-settle-contracts');
+
 /**
  * Market SETTLE-BY-THE-RECORD pins (wave C, vant#333 + vant#334).
  *

@@ -1,4 +1,7 @@
 #!/usr/bin/env node
+// Hermetic: this suite owns its brain; the operator's active brain is never touched.
+require('./scratch-brain').scratchBrain('rb-first-run-consent');
+
 /**
  * First-run seed consent + brain-name pins (issues #257 / #297).
  *

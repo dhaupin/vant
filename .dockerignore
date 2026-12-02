@@ -1,0 +1,46 @@
+# Docker build context hygiene.
+#
+# The daemon receives the whole context before any COPY runs, so everything
+# here is bytes (and, for models/private, MEMORY) that must never leave the
+# operator's machine. The Dockerfile only COPYs: package.json,
+# package-lock.json, bin/, lib/, models/public/, index.js, the *.ini examples,
+# .env.example and README.md - keep every one of those out of this file.
+
+# Operator brain and runtime state (the crown jewels; never in an image context)
+models/private
+models/state.json
+models/backup
+models/backup-receipts.json
+storage
+tmp
+temp
+.agent_tmp
+
+# VCS and CI metadata
+.git
+.github
+
+# Dependencies (the image installs its own with npm ci --omit=dev)
+node_modules
+**/node_modules
+web/*/node_modules
+
+# Secrets and local env (the example file IS shipped on purpose)
+.env
+.env.*
+!.env.example
+
+# Dev, test, and doc trees (not copied by the Dockerfile)
+tests
+labs
+packs
+docs
+web
+bundles
+scripts
+
+# Local noise
+*.log
+*.tgz
+entropy-adaptive-*
+.DS_Store

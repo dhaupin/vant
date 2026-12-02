@@ -1,4 +1,7 @@
 #!/usr/bin/env node
+// Hermetic: this suite owns its brain; the operator's active brain is never touched.
+require('./scratch-brain').scratchBrain('rb-qc-cli-contracts');
+
 /**
  * Rook QC issue family 168–171 — CLI contract pins (QC pass 206)
  *
