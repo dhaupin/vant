@@ -393,6 +393,25 @@ asyncTest('repos seat: mount flags the repo mounted and unmount clears it', asyn
     return { success: mountedOk && clearedOk };
 });
 
+// BrainStorage.write() mkdir'ed the RAW category before _getFilePath ran its
+// traversal check: a refused '../../..' category still created a directory
+// OUTSIDE the brain root.
+test('brain storage: a refused traversal category creates nothing outside the root', () => {
+    const fs = require('fs');
+    const os = require('os');
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'vant-brainstore-'));
+    try {
+        const { BrainStorage } = require(path.join(ROOT, 'lib', 'storage'));
+        const b = new BrainStorage({ basePath: path.join(tmp, 'models', 'private', 'vant') });
+        let refused = false;
+        try { b.write('../../../escaped-dir', 'k', 'x'); } catch (e) { refused = /traversal/i.test(e.message); }
+        const escaped = fs.existsSync(path.join(tmp, 'escaped-dir'));
+        return { success: refused && !escaped, error: 'refused=' + refused + ' escapedDirCreated=' + escaped };
+    } finally {
+        fs.rmSync(tmp, { recursive: true, force: true });
+    }
+});
+
 // VectorStorage's local fallback hashes text through lib/hash; the Wave D
 // split left require('./hash') relative to lib/storage/ (no such file), so
 // every sync add()/search() threw "Cannot find module './hash'".
