@@ -202,6 +202,21 @@ test('tempo: decimal durations parse as written ("0.5h" is 30 min, not 5 h)', ()
     assert(refused, 'a number starting mid-number (".5h") must be refused, not read as 5h');
 });
 
+// ---- bin/habitat.js token mint [ttlMs] -----------------------------------
+test('vant habitat token mint <agent> <ttlMs> mints with that TTL (no ReferenceError)', () => {
+    const spawn = runBin('agents.js', ['spawn', 'cli-audit-ttl']);
+    const agentId = (String(spawn.stdout).match(/agent_[a-z0-9]+/) || [])[0];
+    assert(agentId, 'could not spawn a scratch agent: ' + String(spawn.stdout + spawn.stderr).slice(-300));
+    const before = Date.now();
+    const r = runBin('habitat.js', ['token', 'mint', agentId, '60000']);
+    const out = String(r.stdout) + String(r.stderr);
+    assert(!/ttlMs is not defined/.test(out), 'mint with a TTL threw a ReferenceError');
+    assert(r.status === 0, 'mint with a TTL failed (status ' + r.status + '): ' + out.slice(-300));
+    const exp = Date.parse((out.match(/expires:\s*(\S+)/) || [])[1]);
+    assert(Number.isFinite(exp) && exp - before <= 5 * 60 * 1000,
+        'token does not carry the 60s TTL (expires ' + new Date(exp).toISOString() + ')');
+});
+
 // ---- lib/pipeline.js runtime operator ------------------------------------
 test('pipeline.initLayers() honors config gates when no config is passed in', () => {
     // Child process: the flags and any layer it starts stay out of this suite.
