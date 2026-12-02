@@ -9,6 +9,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased] - pass 394 (the battery's swallowed failures get a voice, vant#410)
 
+### Added: a freshness header for webhook sources that never stamp their body
+
+Round 4c recorded the residual honestly: HMAC over bytes with no timestamp has no freshness horizon of its own, so a captured signed request is refused only while its signature sits in the dedupe pool. Routes whose source stamps in a header can now declare it - `register({ timestampHeader: 'X-Slack-Request-Timestamp' })` - and the intake requires and enforces it: stale, future-dated, missing and malformed headers all answer 401, and seconds-vs-milliseconds is read by magnitude. A payload `ts` still wins where present, a route with neither keeps the dedupe-only posture (`VANT_WEBHOOK_REPLAY_TTL_MS`, default 24h), and `GET /info/<route>` now reports which posture a route is in. A `timestampHeader` that is not a usable header name refuses at register rather than silently degrading the route.
+
+Pins: `tests/webhook-freshness-header.test.js` (11; 8 fail pre-fix, the three controls hold both ways) and the `vant-spine/webhook-timestamp-header-freshness` crashtest row (REFUSED, pure gate + live socket).
+
+### Changed: dependabot targets `axolotl`
+
+All six update entries now carry `target-branch: axolotl`. Computed against `main` - which lags the dev branch by dozens of commits - every PR arrived stale: #413-#416 were already present, #419/#421 superseded, #417/#418/#420 needed hand rebuilds. `staging` and `main` receive the bumps through promotion.
+
 ### Fixed: the escrow durability row minted into a brain the consumer never read (vant#410 finding 1)
 
 `vant-carriers/traveler-scope-escrow-durability` minted its approval through a cwd-relative `require('lib/escrow.js')` while the traveler it drives (`T`) was captured at the REPO root, so in any real checkout - where `models/state.json` names a working brain - the writer resolved `vant` from the sandbox state file and the consumer resolved the checkout's brain from the root state file. The approval landed in a directory the consumer never opened, and the row reported `not_found` on a library that was behaving correctly. The row now mints through the pack's own module instance (the same one `T.advance` consumes with) and refuses to continue when `escrow.save()` does not answer `{saved:true}` instead of discarding the verdict.
