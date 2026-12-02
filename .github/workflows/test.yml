@@ -236,6 +236,14 @@ jobs:
   # separate: the wall stays a MAX, not a sum. Each installs ONLY its own app's
   # deps — the one-way boundary (the pod never requires anything under web/,
   # and no app's deps ride the root package.json).
+  #
+  # NO lint step here, and that is a finding rather than an omission: neither
+  # app declares `eslint` (or an eslint config of its own), so `npm run lint`
+  # inside the app resolves the POD's binary and the POD's root config from the
+  # parent node_modules — and `lint:web` in the `ci` job already lints exactly
+  # the same file set with that same config. Running it here failed with
+  # `sh: 1: eslint: not found` on the first CI run of this lane, which is the
+  # receipt for the redundancy.
   web-dashboard:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -261,9 +269,6 @@ jobs:
       - name: Pins (vitest run, 20 files)
         run: npm --prefix web/dashboard run test
 
-      - name: Lint (the app's own config; root `lint:web` is a different ruleset)
-        run: npm --prefix web/dashboard run lint
-
       - name: Build (the deploy artifact)
         run: npm --prefix web/dashboard run build
 
@@ -285,9 +290,6 @@ jobs:
 
       - name: Typecheck
         run: npm --prefix web/relay run typecheck
-
-      - name: Lint (the app's own config; root `lint:web` is a different ruleset)
-        run: npm --prefix web/relay run lint
 
       # No pins step yet: web/relay has no test script. It is a tracked gap
       # (the "web/relay has no tests at all" issue), and this lane is where the
