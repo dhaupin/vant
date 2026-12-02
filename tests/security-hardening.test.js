@@ -1,4 +1,7 @@
 #!/usr/bin/env node
+// Hermetic: this suite owns its brain; the operator's active brain is never touched.
+require('./scratch-brain').scratchBrain('rb-security-hardening');
+
 /**
  * Security Hardening Tests (referenced by labs/TASKS.md + labs/archives/audits/AUDIT_FINDINGS.md P0/P1)
  *

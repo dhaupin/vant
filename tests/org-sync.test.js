@@ -29,6 +29,10 @@ const path = require('path');
 const fs = require('fs');
 
 const ROOT = path.resolve(__dirname, '..');
+const { brainPath } = require('./brain-path');
+// Hermetic: this suite owns its brain; it never reads or writes the operator's.
+require('./scratch-brain').scratchBrain('rb-org-sync');
+
 const results = { passed: 0, failed: 0 };
 
 function test(name, fn) {
@@ -52,7 +56,7 @@ require(path.join(ROOT, 'lib', 'sandbox')).defaultSandbox.setCapabilities({
 
 // Wipe protocol state (test convention) — org chart AND the replica.
 for (const dir of ['state', 'orgchart']) {
-    fs.rmSync(path.join(ROOT, 'models', 'private', 'vant', dir), { recursive: true, force: true });
+    fs.rmSync(brainPath(dir), { recursive: true, force: true });
 }
 
 const orgSync = require(path.join(ROOT, 'lib', 'org-sync'));
@@ -145,7 +149,7 @@ async function main() {
         deliverModel(steward, member, buildGroupModel(999));  // older
         assert(orgSync.replicaStatus().generation === 1000, 'older generation was adopted');
         // Newer stickiness: the persisted file carries the generation.
-        const statePath = path.join(ROOT, 'models', 'private', 'vant', orgSync.REPLICA_STATE_FILE);
+        const statePath = brainPath(orgSync.REPLICA_STATE_FILE);
         const raw = JSON.parse(fs.readFileSync(statePath, 'utf8'));
         assert(raw.kind === 'vant-protocol-state' && raw.module === 'org-sync' && raw.generation === 1000, 'replica not kind-marked/persisted');
     });
@@ -220,7 +224,7 @@ async function main() {
     });
 
     await test('durability: the replica survives a fresh module instance', async () => {
-        const statePath = path.join(ROOT, 'models', 'private', 'vant', orgSync.REPLICA_STATE_FILE);
+        const statePath = brainPath(orgSync.REPLICA_STATE_FILE);
         const raw = JSON.parse(fs.readFileSync(statePath, 'utf8'));
         assert(raw.generation === 2001 && Array.isArray(raw.assignments) && raw.assignments.length === 1, 'unexpected persisted replica');
         const fresh = {};

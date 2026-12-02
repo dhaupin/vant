@@ -20,6 +20,7 @@
  */
 
 const SCRATCH_BRAIN = require('./scratch-brain').scratchBrain('ag-test-' + Date.now().toString(36));
+const BRAIN = SCRATCH_BRAIN;
 
 const path = require('path');
 const { spawnSync } = require('child_process');

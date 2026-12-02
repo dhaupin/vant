@@ -1,7 +1,9 @@
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import { Link, useLocation } from "@tanstack/react-router";
-import { Menu as MenuIcon } from "lucide-react";
-import { MODULES, SECTIONS } from "./registry";
+import { ChevronLeft, ChevronRight, Menu as MenuIcon } from "lucide-react";
+import { MODULES } from "./registry";
+import { NAV_CATEGORIES, moduleGroups, modulesIn, navRoot, type NavCategoryId } from "./nav";
+import { loadUiState, routeToRestore, setUiCategory, setUiRoute } from "./uistate";
 import { Footer } from "./Footer";
 import { ErrorBoundary } from "./ErrorBoundary";
 import { PanelSkeleton } from "./ui";
@@ -10,6 +12,7 @@ import { useRouter } from "@tanstack/react-router";
 import { actions, useApp } from "../state";
 import { Help } from "./Tooltip";
 import { setDesiredProperty } from "./events";
+import { BUILD_STAMP, stampsAgree, withBuildStamp } from "../lib/build";
 import { usePropertyList } from "./Properties";
 
 /**
@@ -22,6 +25,9 @@ import { usePropertyList } from "./Properties";
 export function Frame({ children }: { children?: React.ReactNode }) {
   const theme = useApp((s) => s.theme);
   const property = useApp((s) => s.property);
+  // (3.3-5c) the nav hierarchy: null = the root (category) sidebar. The
+  // last open category is remembered per property (10, ui-state memory).
+  const [category, setCategory] = useState<NavCategoryId | null>(() => loadUiState(property).category);
   // The module menu: open by default on desktop, collapsed on phones
   // (viewport economy — CF-dashboard pattern). The burger toggles BOTH
   // sizes: on <sm it opens a left drawer, on ≥sm it collapses/shows
@@ -38,15 +44,38 @@ export function Frame({ children }: { children?: React.ReactNode }) {
     document.documentElement.classList.toggle("dark", dark);
   }, [theme]);
 
+  // A property switch re-reads ITS remembered sidebar (positions are per
+  // property, like the theme prefs).
+  useEffect(() => {
+    setCategory(loadUiState(property).category);
+  }, [property]);
+
+  const openCategory = (id: NavCategoryId | null) => {
+    setCategory(id);
+    setUiCategory(property, id);
+  };
+
   return (
     <AuthGate>
       <PropertySync />
+      <DeployCheck>
       <div className="flex min-h-screen flex-col">
-        <TopBar property={property} navOpen={navOpen} onToggleNav={() => setNavOpen((v) => !v)} />
+        <TopBar
+          property={property}
+          navOpen={navOpen}
+          onToggleNav={() => setNavOpen((v) => !v)}
+          onHome={() => openCategory(null)}
+        />
         {/* the frame owns the one SSE connection: property change -> reconnect (3.4) */}
         <BoardConnection property={property} />
+        <RouteMemory property={property} />
         <div className="mx-auto flex w-full max-w-5xl flex-1 gap-6 px-4 py-4">
-          <SideNav open={navOpen} onClose={() => setNavOpen(false)} />
+          <SideNav
+            open={navOpen}
+            onClose={() => setNavOpen(false)}
+            category={category}
+            onOpenCategory={openCategory}
+          />
           <main id="main" className="min-w-0 flex-1">
             <ErrorBoundary>
               <Suspense fallback={<PanelSkeleton />}>
@@ -57,7 +86,56 @@ export function Frame({ children }: { children?: React.ReactNode }) {
         </div>
         <Footer />
       </div>
+      </DeployCheck>
     </AuthGate>
+  );
+}
+
+/** (prd-web.md 10, layer 3) The shell and the bridge must agree on the
+ *  deploy stamp. A disagreement is a CDN pinning one half of the deploy
+ *  against the other - the honest answer is a stale-deploy state, not a
+ *  half-working frame. Unverifiable (a "dev" build) never alarms. */
+function DeployCheck({ children }: { children: React.ReactNode }) {
+  const [staleApi, setStaleApi] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    fetch(withBuildStamp("/api/build"), { headers: { accept: "application/json" } })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((body: unknown) => {
+        if (!live || !body || typeof body !== "object") return;
+        const api = (body as { stamp?: unknown }).stamp;
+        if (stampsAgree(BUILD_STAMP, typeof api === "string" ? api : null) === false) {
+          setStaleApi(api as string);
+        }
+      })
+      .catch(() => {
+        // unreachable bridge: the module pages own their own error states
+      });
+    return () => {
+      live = false;
+    };
+  }, []);
+  if (staleApi) return <StaleDeploy api={staleApi} />;
+  return <>{children}</>;
+}
+
+function StaleDeploy({ api }: { api: string }) {
+  return (
+    <div className="mx-auto flex min-h-screen max-w-md flex-col justify-center gap-4 px-6">
+      <h1 className="text-lg font-semibold tracking-tight">Stale deploy</h1>
+      <p className="text-sm text-ink-soft">
+        This page was built from one version of the app and the API answered from
+        another ({BUILD_STAMP} vs {api}). A cache is holding one half of the deploy
+        back. A hard refresh loads a matched pair.
+      </p>
+      <button
+        type="button"
+        onClick={() => window.location.reload()}
+        className="self-start rounded-md border border-line px-3 py-1.5 text-sm hover:bg-ink/5"
+      >
+        Hard refresh
+      </button>
+    </div>
   );
 }
 
@@ -67,6 +145,32 @@ function PropertySync() {
   useEffect(() => {
     actions.switchPropertyFromUrl();
   }, [location.pathname]);
+  return null;
+}
+
+/** UI-state memory (prd-web.md 10): remember the last module route per
+ *  property and restore it when the person lands on the root - unless they
+ *  explicitly navigated somewhere (a deep link, or 3.5's returnTo, wins).
+ *  Positions, never payloads. */
+function RouteMemory({ property }: { property: string }) {
+  const router = useRouter();
+  const location = useLocation();
+  const boot = useMemo(
+    () => ({ path: location.pathname, state: loadUiState(property) }),
+    // boot-only per property: re-running on every navigation would loop
+    // // eslint-disable-next-line react-hooks/exhaustive-deps
+    [property],
+  );
+  useEffect(() => {
+    const target = routeToRestore(boot.state, boot.path, MODULES.map((m) => m.route));
+    if (!target) return;
+    const search = new URLSearchParams(window.location.search);
+    search.set("p", property);
+    router.history.replace(`${target}?${search.toString()}`);
+  }, [boot, property, router]);
+  useEffect(() => {
+    if (location.pathname !== "/") setUiRoute(property, location.pathname);
+  }, [property, location.pathname]);
   return null;
 }
 
@@ -85,7 +189,17 @@ function BoardConnection({ property }: { property: string }) {
   return null;
 }
 
-function TopBar({ property, navOpen, onToggleNav }: { property: string; navOpen: boolean; onToggleNav: () => void }) {
+function TopBar({
+  property,
+  navOpen,
+  onToggleNav,
+  onHome,
+}: {
+  property: string;
+  navOpen: boolean;
+  onToggleNav: () => void;
+  onHome: () => void;
+}) {
   return (
     <header className="border-b border-line bg-surface">
       <div className="mx-auto flex max-w-5xl items-center gap-3 px-4 py-3">
@@ -98,7 +212,8 @@ function TopBar({ property, navOpen, onToggleNav }: { property: string; navOpen:
         >
           <MenuIcon size={16} />
         </button>
-        <Link to="/" className="flex items-center gap-2 font-semibold tracking-tight">
+        {/* the brand mark is also the way back to the root sidebar (5c) */}
+        <Link to="/" onClick={onHome} className="flex items-center gap-2 font-semibold tracking-tight">
           {/* (wave 19.25) the 96px cut of the master bolete art: the spot
               renders at 24px, so the browser was pulling the 221KB master
               for a stamp. One small creature, everywhere. */}
@@ -166,114 +281,98 @@ function PropertySwitcher({ active }: { active: string }) {
   );
 }
 
-function SideNav({ open, onClose }: { open: boolean; onClose: () => void }) {
+function SideNav({
+  open,
+  onClose,
+  category,
+  onOpenCategory,
+}: {
+  open: boolean;
+  onClose: () => void;
+  category: NavCategoryId | null;
+  onOpenCategory: (id: NavCategoryId | null) => void;
+}) {
   const location = useLocation();
   // ONE nav truth (registry), two presentations:
   //   ≥sm: static column, burger toggles it open/closed (CF-dashboard)
   //   <sm: left drawer overlay, burger opens, backdrop click closes
+  // and two DEPTHS (3.3-5c): the root lists categories, a category lists
+  // its modules. Never deeper.
+  const active = (route: string) =>
+    route === "/" ? location.pathname === "/" : location.pathname.startsWith(route);
+  const current = category ? NAV_CATEGORIES.find((c) => c.id === category) ?? null : null;
   const nav = (
     <nav aria-label="Modules" className="w-44 shrink-0 space-y-4 pt-1">
-      {SECTIONS.map((section) => {
-        const items = MODULES.filter((m) => m.section === section);
-        if (items.length === 0) return null;
-        return (
-          <div key={section}>
-            <p className="mb-1 px-2 text-[10px] font-semibold uppercase tracking-wider text-ink-soft">
-              {section}
-            </p>
-            <ul className="space-y-0.5">
-              {items.map((m) => {
-                const active =
-                  m.route === "/" ? location.pathname === "/" : location.pathname.startsWith(m.route);
-                const Icon = m.icon;
-                return (
-                  <li key={m.id}>
-                    <Link
-                      to={m.route}
-                      onClick={onClose}
-                      className={`flex items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-ink/5 ${
-                        active ? "bg-ink/10 font-medium" : "text-ink-soft"
-                      }`}
-                    >
-                      <Icon size={15} />
-                      {m.title}
-                    </Link>
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
-        );
-      })}
-      {/* Frame-owned crosslinks (passes 296/313): one of three crosslinked
-          sites - the Brain dashboard is THIS surface; out-links ride
-          target=_blank so a click never nukes an in-flight session. */}
-      <div>
-        <p className="mb-1 px-2 text-[10px] font-semibold uppercase tracking-wider text-ink-soft">
-          Sites
-        </p>
-        <ul className="space-y-0.5">
-          <li>
-            <a
-              href="https://vant.creadev.org"
-              rel="noopener"
-              target="_blank"
-              onClick={onClose}
-              className="flex items-center gap-2 rounded-md px-2 py-1.5 text-sm text-ink-soft hover:bg-ink/5"
-            >
-              Vant Home
-            </a>
-          </li>
-          <li>
-            <a
-              href="https://docs.creadev.org/vant"
-              rel="noopener"
-              target="_blank"
-              onClick={onClose}
-              className="flex items-center gap-2 rounded-md px-2 py-1.5 text-sm text-ink-soft hover:bg-ink/5"
-            >
-              Docs
-            </a>
-          </li>
-          <li>
-            {/* The status board (vant#260 wave 19): the twelve-surface uptime
-                board, now including the six sibling family sites. */}
-            <a
-              href="https://vant.creadev.org/status"
-              rel="noopener"
-              target="_blank"
-              onClick={onClose}
-              className="flex items-center gap-2 rounded-md px-2 py-1.5 text-sm text-ink-soft hover:bg-ink/5"
-            >
-              Status
-            </a>
-          </li>
-          <li>
-            {/* The ailment checker (vant#260 wave 18): paste CLI output, get
-                the known-issue rows back - dashboard-side crosslink. */}
-            <a
-              href="https://vant.creadev.org/ailments"
-              rel="noopener"
-              target="_blank"
-              onClick={onClose}
-              className="flex items-center gap-2 rounded-md px-2 py-1.5 text-sm text-ink-soft hover:bg-ink/5"
-            >
-              Ailment checker
-            </a>
-          </li>
-          <li>
-            <a
-              href="https://github.com/dhaupin/vant/issues"
-              rel="noopener"
-              target="_blank"
-              onClick={onClose}
-              className="flex items-center gap-2 rounded-md px-2 py-1.5 text-sm text-ink-soft hover:bg-ink/5"
-            >
-              Contact
-            </a>
-          </li>
-        </ul>
-      </div>
+      {current ? (
+        <div>
+          <button
+            type="button"
+            onClick={() => onOpenCategory(null)}
+            className="mb-1 flex w-full items-center gap-1 rounded-md px-2 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-ink-soft hover:bg-ink/5"
+          >
+            <ChevronLeft size={13} />
+            {current.label}
+          </button>
+          {moduleGroups(current.id).map((group, gi) => (
+            <div key={group.label ?? gi}>
+              {group.label ? (
+                <p className="mb-1 mt-2 px-2 text-[10px] font-semibold uppercase tracking-wider text-ink-soft">
+                  {group.label}
+                </p>
+              ) : null}
+              <ul className="space-y-0.5">
+                {group.items.map((m) => {
+                  const Icon = m.icon;
+                  return (
+                    <li key={m.id}>
+                      <Link
+                        to={m.route}
+                        onClick={onClose}
+                        className={`flex items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-ink/5 ${
+                          active(m.route) ? "bg-ink/10 font-medium" : "text-ink-soft"
+                        }`}
+                      >
+                        <Icon size={15} />
+                        {m.title}
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div>
+          <p className="mb-1 px-2 text-[10px] font-semibold uppercase tracking-wider text-ink-soft">
+            Modules
+          </p>
+          <ul className="space-y-0.5">
+            {navRoot().map((c) => {
+              const Icon = c.icon;
+              return (
+                <li key={c.id}>
+                  <button
+                    type="button"
+                    onClick={() => onOpenCategory(c.id)}
+                    className={`flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-ink/5 ${
+                      modulesIn(c.id).some((m) => active(m.route))
+                        ? "bg-ink/5 font-medium text-ink"
+                        : "text-ink-soft"
+                    }`}
+                  >
+                    <Icon size={15} />
+                    <span className="flex-1 text-left">{c.label}</span>
+                    <span className="text-[10px] tabular-nums text-ink-soft">{c.count}</span>
+                    <ChevronRight size={13} />
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      )}
+      {!current ? <SitesCrosslinks onClose={onClose} /> : null}
     </nav>
   );
   return (
@@ -298,5 +397,43 @@ function SideNav({ open, onClose }: { open: boolean; onClose: () => void }) {
         </div>
       </div>
     </>
+  );
+}
+
+/** Frame-owned crosslinks (passes 296/313): one of three crosslinked sites -
+ *  the Brain dashboard is THIS surface; out-links ride target=_blank so a
+ *  click never nukes an in-flight session. Root sidebar only (5c). */
+function SitesCrosslinks({ onClose }: { onClose: () => void }) {
+  const links = [
+    ["https://vant.creadev.org", "Vant Home"],
+    ["https://docs.creadev.org/vant", "Docs"],
+    // The status board (vant#260 wave 19): the twelve-surface uptime board.
+    ["https://vant.creadev.org/status", "Status"],
+    // The ailment checker (vant#260 wave 18): paste CLI output, get the
+    // known-issue rows back - dashboard-side crosslink.
+    ["https://vant.creadev.org/ailments", "Ailment checker"],
+    ["https://github.com/dhaupin/vant/issues", "Contact"],
+  ] as const;
+  return (
+    <div>
+      <p className="mb-1 px-2 text-[10px] font-semibold uppercase tracking-wider text-ink-soft">
+        Sites
+      </p>
+      <ul className="space-y-0.5">
+        {links.map(([href, label]) => (
+          <li key={href}>
+            <a
+              href={href}
+              rel="noopener"
+              target="_blank"
+              onClick={onClose}
+              className="flex items-center gap-2 rounded-md px-2 py-1.5 text-sm text-ink-soft hover:bg-ink/5"
+            >
+              {label}
+            </a>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }

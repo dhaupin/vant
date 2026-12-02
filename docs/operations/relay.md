@@ -110,6 +110,7 @@ const r = await relay.send(
 
 - The SSRF posture is NOT new code: `network.fetch` already refused loopback/RFC1918/link-local/IP literals and DNS-rebinding before r/2 existed - hop forwards simply inherit it. The lab escape (`relay.allowPrivateOrigins`) widens BOTH dials together (the scheme rule + network's private-IP wall); public posture keeps the full wall.
 - Replay is NOT new code: the webhook transport's `_replayCheck` refuses byte-identical signed envelopes (409) and stale envelopes (401) for every route; the ride adds the inner-nonce TTL cache (rung 2) on top.
+- Freshness has two shapes: a payload `ts` (crew envelopes) is checked against the 5-minute window, and a route whose source stamps in a HEADER declares `timestampHeader` at register (Slack-style `X-Slack-Request-Timestamp`) - the header is then required and enforced, so a body with no `ts` still has a horizon. A route with neither is dedupe-only: a captured envelope is re-refused for `VANT_WEBHOOK_REPLAY_TTL_MS` (default 24h, one-week ceiling) and only replays after that. `GET /info/<route>` reports which posture a route is in.
 - The door stays the door: rides dispatch through the pod's own MCP door over loopback - its full auth chain executes; the relay layer margins nothing around auth.
 - The relay stays BLIND: the gate secret is spent at verification, the channel key is never held, and every body it carries is ciphertext.
 

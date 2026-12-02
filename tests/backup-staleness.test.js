@@ -1,4 +1,7 @@
 'use strict';
+// Hermetic: this suite owns its brain; the operator's active brain is never touched.
+require('./scratch-brain').scratchBrain('rb-backup-staleness');
+
 
 /**
  * Regression pins for issue #252's staleness invariant ("using brain

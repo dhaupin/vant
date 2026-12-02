@@ -16,6 +16,9 @@
  * flips the finding-shaped pins (verified below).
  */
 
+// Protocol state must land in a throwaway brain, never the operator's.
+require('./scratch-brain').scratchBrain('forum-exports-' + Date.now().toString(36));
+
 const forumMod = require('../lib/forum');
 const consensusMod = require('../lib/consensus');
 
