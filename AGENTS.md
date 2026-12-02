@@ -948,4 +948,4 @@ A node carries TWO registry rows: the crew-bus transport self-registration (`cre
 - Sweep **261/261** on Node 24.22.2 (includes the new pins) and **261/261** on Node 20.19.5 (the declared floor).
 - Crashtest gate GREEN (A contract table + B real harness + C warning census, 0 ERROR lines). Pilots: mesh 18/18 (`--nodes 5`: 20/20), pods 18/18, relay 17/17, keyless 7/7, mfg 19/19, pairing 9/9.
 - `npm audit --omit=dev`: 0 vulnerabilities. Lints: surface/docs/claims/helpers/deps/pins/changelog/home + struct:check green.
-- `pilot:pages` not run here (it npm-ci's the web apps; needs network installs), and Docker daemon is absent in this sandbox, so the image change is pinned statically, not built.
+- The container is BUILT and smoke-tested locally: `node:22-alpine`, `npm ci --omit=dev` inside the image, `VANT_VERSION=0.8.6`, `vant --version` = 0.8.6, label = 0.8.6. Building it caught the pre-FROM `ARG VERSION` scope bug (LABEL/ENV expanded to empty) - the image had shipped a blank version label. `pilot:pages` not run here (it npm-ci's the web apps; needs network installs).

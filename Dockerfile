@@ -29,6 +29,9 @@
 
 ARG VERSION=0.8.6
 FROM node:22-alpine
+# Re-declare inside the stage: a pre-FROM ARG is visible to FROM only, so
+# LABEL/ENV ${VERSION} below would otherwise expand to an empty string.
+ARG VERSION
 
 LABEL maintainer="VANT Project"
 LABEL description="VANT AI Agent System - Open Source"
