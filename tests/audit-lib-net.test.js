@@ -359,6 +359,35 @@ asyncTest('mcp: the 33rd event tap answers 429 cleanly (was ERR_HTTP_HEADERS_SEN
     }
 });
 
+asyncTest('mcp: a tap that hits its cool-off is closed and releases its slot + bus listener (was leaked forever)', async () => {
+    const http = require('http');
+    const mcp = require(path.join(ROOT, 'lib', 'mcp'));
+    const ev = require(path.join(ROOT, 'lib', 'event'));
+    const taps = () => (ev.defaultEvent._handlers.get('*') || []).length;
+    const { port, server } = await mcp.start({ port: 0, bind: '127.0.0.1' });
+    const base = taps();
+    let ended = false;
+    const conn = http.get({ host: '127.0.0.1', port, path: '/mcp/events?beat=500', agent: false }, (res) => {
+        res.on('data', () => {});
+        res.on('end', () => { ended = true; });
+        res.on('error', () => {});
+    });
+    conn.on('error', () => {});
+    try {
+        await new Promise((r) => setTimeout(r, 200));
+        if (taps() - base !== 1) return { error: 'tap never subscribed' };
+        // the per-connection cool-off: 5000 dashboard-family events
+        for (let i = 0; i < 5005; i++) ev.emit('era:libnet-probe', { id: 'x' + i });
+        for (let i = 0; i < 40 && !ended; i++) await new Promise((r) => setTimeout(r, 50));
+        conn.destroy();
+        await new Promise((r) => setTimeout(r, 200));
+        return { success: ended && taps() - base === 0, error: 'stream ended: ' + ended + ', leaked bus listeners: ' + (taps() - base) };
+    } finally {
+        conn.destroy();
+        await new Promise((r) => server.close(r));
+    }
+});
+
 // ==== main ==============================================================
 
 (async () => {
