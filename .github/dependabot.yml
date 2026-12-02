@@ -16,11 +16,18 @@
 # templates are excluded - their package.json files are test data, not
 # toolchains). The github-actions ecosystem moves the SHA-pinned refs
 # (packstruct#69) without a hand-edit.
+#
+# Every update targets `axolotl`, the dev branch. Left on the default (`main`,
+# which lags by dozens of commits) dependabot computes every PR against a tree
+# that no longer exists, so most arrive already satisfied or superseded and
+# each needs a hand rebuild on `axolotl` (the 2026-12-01 sweep: #413-#421 were
+# all stale this way). `staging` and `main` receive these through promotion.
 
 version: 2
 updates:
   - package-ecosystem: npm
     directory: /
+    target-branch: axolotl
     schedule:
       interval: weekly
       day: monday
@@ -37,6 +44,7 @@ updates:
 
   - package-ecosystem: npm
     directory: /web/home
+    target-branch: axolotl
     schedule:
       interval: weekly
       day: monday
@@ -53,6 +61,7 @@ updates:
 
   - package-ecosystem: npm
     directory: /web/dashboard
+    target-branch: axolotl
     schedule:
       interval: weekly
       day: monday
@@ -69,6 +78,7 @@ updates:
 
   - package-ecosystem: npm
     directory: /web/relay
+    target-branch: axolotl
     schedule:
       interval: weekly
       day: monday
@@ -85,6 +95,7 @@ updates:
 
   - package-ecosystem: npm
     directory: /docs
+    target-branch: axolotl
     schedule:
       interval: weekly
       day: monday
@@ -101,6 +112,7 @@ updates:
 
   - package-ecosystem: github-actions
     directory: /
+    target-branch: axolotl
     schedule:
       interval: weekly
       day: monday
