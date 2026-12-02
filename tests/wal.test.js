@@ -346,6 +346,24 @@ test('compact() treats a resolved marker as acked', () => {
     } finally { rm(base); }
 });
 
+// A crash mid-append leaves a torn journal line with no newline. The next
+// process's first intent was appended straight after it: glued onto the
+// partial bytes, it was dropped by replay together with the torn line --
+// so a SECOND crash before that write landed was unrecoverable.
+test('crash recovery survives a torn journal tail from an earlier crash', () => {
+    const base = mk();
+    try {
+        const s1 = new FileStorage({ basePath: base, wal: true });
+        s1.write('a.txt', 'A');
+        fs.appendFileSync(path.join(base, '.wal', 'wal.log'), '{"seq":3,"op":"write","file":"x.txt","ts":1,"inli');
+        const s2 = new FileStorage({ basePath: base, wal: true });
+        s2._wal.intent('write', 'b.txt', 'B-recovered'); // crash before the write lands
+        const s3 = new FileStorage({ basePath: base, wal: true });
+        const got = s3.read('b.txt');
+        return got === 'B-recovered' || { success: false, error: 'intent after torn tail lost (b.txt=' + JSON.stringify(got) + ')' };
+    } finally { rm(base); }
+});
+
 // lib/state/checkpoint.js SnapshottedLog (the snapshotted wal.log under
 // MeshTree's persistent mode): recover() never resumed the append counter,
 // so a restarted instance appended seq 1, 2, ... -- at or below the
