@@ -58,6 +58,28 @@ async function main() {
         assert.strictEqual(fs.existsSync(dir), false, 'brain survived the reap: ' + dir);
     });
 
+    await test('reapBrains also reaps the PUBLIC counterpart a boot created', async () => {
+        const name = mintBrain('harness-pub');
+        const pub = path.join(ROOT, 'models', 'public', name, 'boot');
+        fs.mkdirSync(pub, { recursive: true });
+        fs.writeFileSync(path.join(pub, 'plate.svg'), '<svg/>');
+        reapBrains();
+        assert.strictEqual(fs.existsSync(path.join(ROOT, 'models', 'public', name)), false,
+            'public residue survived the reap: models/public/' + name);
+    });
+
+    await test('reapBrains never deletes a public brain that existed before the mint', async () => {
+        const name = 'harness-keep-' + Date.now().toString(36);
+        const pub = path.join(ROOT, 'models', 'public', name);
+        fs.mkdirSync(pub, { recursive: true });
+        fs.writeFileSync(path.join(pub, 'identity.md'), 'pre-existing');
+        mintBrain('harness-keep', { name });
+        reapBrains();
+        assert.strictEqual(fs.existsSync(path.join(pub, 'identity.md')), true,
+            'reap deleted a pre-existing public brain: models/public/' + name);
+        fs.rmSync(pub, { recursive: true, force: true });
+    });
+
     console.log(`\n=== pilot harness: ${pass} passed, ${fail} failed ===\n`);
     process.exit(fail ? 1 : 0);
 }

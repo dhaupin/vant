@@ -233,6 +233,35 @@ jobs:
       - name: Suite wall shard ${{ matrix.shard }}/4
         run: node tests/run-all.js --shard=${{ matrix.shard }}/4
 
+  # The engines floor is a published claim (package.json engines.node), so it
+  # gets its own lane: the FULL wall on the OLDEST supported node. PRs stay on
+  # 22 (one sweep per PR); the floor runs on pushes to main and on the weekly
+  # schedule - a floor rots in months, not minutes, and main is where the
+  # release line lives. Measured before wiring: 20.19.5 answers 261/261
+  # locally; Node 18.20.8 answers 257/261 (crc32 + ESM detection), which is
+  # why the floor moved to 20.19 in the first place.
+  floor:
+    if: github.event_name == 'schedule' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Node (the declared floor)
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '20.19'
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Baseline seed (the wall's precondition)
+        run: node tests/ci.js
+
+      - name: Suite wall on the floor (single job, every suite)
+        run: node tests/run-all.js
+
   # The crashtest pack matrix as its OWN gate (separate runner budget from
   # the main suite wall): the strict contract table + the REAL harness run
   # root, under one known-findings whitelist — any finding outside it is a

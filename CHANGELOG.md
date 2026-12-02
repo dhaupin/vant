@@ -39,6 +39,34 @@ Pins: `tests/package-integrity.test.js` compares the running node against the de
 
 Pin: `tests/package-integrity.test.js` refuses a Dockerfile that expands `${VERSION}` after `FROM` without re-declaring it in the stage.
 
+### Fixed: the wall was not honest on an empty install
+
+The sweep runs every suite against its own empty scratch brain, and `embed-projection` failed there while passing on a populated one: `search.semantic`'s empty-corpus early return answered `{ results: [], context: '' }` - no `memories`, no `projection` key - so a consumer reading `out.projection` got `undefined` instead of the honest null the suite's own contract pins. Two fixes, one pin each:
+
+- `lib/search.js`: the empty-corpus return is now key-honest (`results`, `memories`, `context`, `projection: null`), so "no corpus" is distinguishable from "shape drift" on any install.
+- `tests/embed-projection.test.js`: the suite now mints its own scratch brain and seeds one identity document before the search pins, so it answers the same on an empty install as on a full one (verified with a foreign `VANT_BRAIN` set).
+- `lib/brain.js` `getPublicPath()` gains an OPT-IN full pin: with `VANT_PUBLIC_PIN=1`, `VANT_BRAIN` pins the public half to the same brain. Before this a suite on its own scratch brain still read the OPERATOR's active public tree, so the answer depended on whose brain was active. Opt-in on purpose - install-level flows (migration, onboarding, succession) legitimately read the OS template while a private brain is pinned, so an implicit pin broke them (measured: two suites went red before the opt-in).
+
+New pin: `tests/search-empty-corpus.test.js` (4 pins, hermetic) fails 4/4 against the pre-fix `lib/search.js`.
+
+### Added: the self-building frame, dogfooded
+
+`tests/three-agent-org.test.js` spawns three reusable subagents through the install's own crew (`lib/agents`), each provisioned into its own habitat workspace at spawn, and puts them through both scenarios against real code: the ISO 9001 line (a scoped traveler routed through four stations signed by the agents themselves, every station a delegated work item that is completed and approved) and the mesh org (three registry nodes ratify the line through consensus, then the auditor walk certifies the letter). Workspace isolation is asserted - a `ws-line` record is readable by the line steward and invisible to the other two contexts - and the crew is terminated at the end. 12 pins, hermetic (scratch brain).
+
+### Fixed: the pilots left a public brain behind
+
+The pilot harness reaped only `models/private/<minted>`, but a boot of a minted brain writes `models/public/<minted>/boot/...`, and `models/public` is TRACKED: `models/public/meshtest` was sitting in `git status` as untracked residue. `reapBrains` now removes the public counterpart when the run created it, leaves a public brain that existed before the mint alone, and the harness pin covers both halves (5 pins).
+
+### Added: CI lanes for the claims this pass made
+
+- **The engines floor gets a lane.** `test.yml` gains a `floor` job that runs the FULL wall on Node 20.19 (pushes to `main` and the weekly schedule; PRs stay on 22, one sweep each). The claim in `engines.node` is now enforced by the thing that would break it.
+- **The image gets a lane.** `docker.yml` gains a `verify` job that builds the image and smokes it (`VANT_VERSION`, `vant --version`, the OCI version label) on every PR and on pushes to `axolotl`/`staging`. Before this, the push job was gated to non-PR events and the dev branches were not in its trigger list, so a broken Dockerfile was discovered only after merge. Publishing stays gated to `main`, the `release/v*` lines and tags.
+- **The base image is digest-pinned** (`node:22-alpine@sha256:1314...`), and dependabot's docker ecosystem now bumps it weekly so the pin cannot rot.
+
+### Fixed: the Pages walk caught an undocumented edge variable
+
+`npm run pilot:pages` (the DEPLOY.md §12 local half) was RED on `env surface truth`: `functions/api/build.ts` reads `VANT_BUILD_STAMP`, the doc contract only covered `CF_PAGES_COMMIT_SHA`, and the dashboard README is not one of the two files the row accepts. Documented in `web/dashboard/functions/README.md` next to the other deploy knobs. The walk is now 7/7 GREEN (relay build, dashboard build via bun, no-wrangler law, vendored kit, env surface, secret hygiene, owner checklist).
+
 ### Added: an enterprise security policy
 
 `.github/SECURITY.md` grew from a disclosure note into a working contract: supported versions (0.8.x, Node >= 20.19, Linux as the tested platform), reporting through private advisories with the posture the reporter tested, response targets by severity, in/out-of-scope lists, and - the part that matters for review - a trust-model table naming the enforcement point for every boundary (MCP chain, capabilities, VAF, storage, shell, SSRF wall, guests, webhooks, relay, crew bus, crypto). It also lists the known documented postures (unconfigured sandbox advisory, `sync` network fail-open, loopback binds, non-secret `/info`, guest write-without-authority) so they are not filed as findings, plus an operator hardening checklist, the security-testing lanes, and a safe-harbor statement. README links it from the Links section.

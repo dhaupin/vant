@@ -35,6 +35,11 @@ const ROOT = path.resolve(__dirname, '..', '..');
 const RUN_ID = Date.now().toString(36) + '-' + process.pid.toString(36);
 let _seq = 0;
 const _brains = new Set();
+// Brains whose PUBLIC counterpart (models/public/<name>) already existed when
+// minted. Boot writes public assets for the active brain even when the brain
+// lives in models/private, and models/public is TRACKED, so a reap that only
+// removed the private dir left committed-looking residue behind.
+const _publicSeen = new Map();
 let _armed = false;
 
 /** A loopback port that answers free right now (bind-then-release). */
@@ -49,11 +54,16 @@ function reservePort() {
     });
 }
 
-/** Mint a run-scoped scratch brain under models/private and arm its reap. */
-function mintBrain(label) {
-    const name = `${label}-${RUN_ID}-${++_seq}`;
+/**
+ * Mint a run-scoped scratch brain under models/private and arm its reap.
+ * `opts.name` exists for the residue pin (prove a pre-existing public brain
+ * is never reaped); production callers pass only the label.
+ */
+function mintBrain(label, opts = {}) {
+    const name = opts.name || `${label}-${RUN_ID}-${++_seq}`;
     fs.mkdirSync(path.join(ROOT, 'models', 'private', name), { recursive: true });
     _brains.add(name);
+    _publicSeen.set(name, fs.existsSync(path.join(ROOT, 'models', 'public', name)));
     if (!_armed) {
         _armed = true;
         process.once('exit', reapBrains);
@@ -64,8 +74,12 @@ function mintBrain(label) {
 function reapBrains() {
     for (const name of _brains) {
         try { fs.rmSync(path.join(ROOT, 'models', 'private', name), { recursive: true, force: true }); } catch (_e) { /* residue is the sweep's to find */ }
+        if (!_publicSeen.get(name)) {
+            try { fs.rmSync(path.join(ROOT, 'models', 'public', name), { recursive: true, force: true }); } catch (_e) { /* residue is the sweep's to find */ }
+        }
     }
     _brains.clear();
+    _publicSeen.clear();
 }
 
 /**

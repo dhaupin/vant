@@ -2,22 +2,60 @@ name: Build and Push VANT
 
 on:
   push:
-    branches: [main, release/v0.8.2, release/v0.8.4]
+    # axolotl/staging ride the list so the VERIFY job (build-only) covers the
+    # dev and integration lanes; the push-to-Hub job below is gated to
+    # main/tags/release lines and never fires from them.
+    branches: [main, staging, axolotl, release/v0.8.2, release/v0.8.4]
     tags:
       - 'v*'
       - 'checkpoint-*'
   pull_request:
-    branches: [main]
+    # PR CI keys on the base branch: work PRs target axolotl, promotion PRs
+    # target staging/main. The verify job below builds (never pushes) so a
+    # Dockerfile that cannot build is caught before it reaches main.
+    branches: [main, staging, axolotl]
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: 'true'
 
 jobs:
+  # The image must BUILD on every PR. The push job below is gated to
+  # non-PR events, so before this job existed a broken Dockerfile was only
+  # discovered after merge. Build-only: no login, no push, no secrets.
+  verify:
+    if: >-
+      github.event_name == 'pull_request' ||
+      (github.event_name == 'push' &&
+       (github.ref == 'refs/heads/axolotl' || github.ref == 'refs/heads/staging'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Build image (no push)
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          docker build --build-arg VERSION="$VERSION" -t vant:ci .
+
+      - name: Smoke the built image
+        run: |
+          VERSION=$(node -p 'require("./package.json").version')
+          test "$(docker run --rm vant:ci node -p 'process.env.VANT_VERSION')" = "$VERSION"
+          docker run --rm vant:ci node bin/vant.js --version
+          LABEL=$(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.version"}}' vant:ci)
+          test "$LABEL" = "$VERSION"
+
   build:
     runs-on: ubuntu-latest
 
-    # Only build on push to main, release/v0.8.2, or tags
-    if: github.event_name != 'pull_request'
+    # Publish only from the release lines: main, the release/v* branches, or
+    # a tag. The verify job above owns every other lane.
+    if: >-
+      github.event_name == 'push' &&
+      (github.ref == 'refs/heads/main' ||
+       startsWith(github.ref, 'refs/tags/') ||
+       github.ref == 'refs/heads/release/v0.8.2' ||
+       github.ref == 'refs/heads/release/v0.8.4')
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
