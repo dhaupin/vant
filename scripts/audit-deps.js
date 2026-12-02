@@ -22,7 +22,7 @@
  *   code    — require()/import of the package in lib/, bin/, scripts/, tests/
  *   cli     — npx invocation or @pin mention in package.json scripts,
  *             .github/workflows, or spawn argv in scripts/
- *   config  — consumed by root config: .eslintrc.json, poststruct.config.js,
+ *   config  — consumed by root config: eslint.config.mjs, poststruct.config.js,
  *             govstruct.config.json
  *   ledger  — recorded in packs/README.md or govstruct/compliance/vant.json
  * A dep needs evidence AUTHORIZED BY ITS LANE (code lanes want code/cli,
@@ -65,7 +65,7 @@ const asJson = process.argv.includes('--json');
 // ---- the ledger (the law) ----
 // lane: 'code'  — required by pod code at runtime
 //       'ci'    — runs/arms a CI or gate lane (workflows, npm scripts, stamps)
-//       'config'— consumed by root toolchain config (.eslintrc.json et al)
+//       'config'— consumed by root toolchain config (eslint.config.mjs et al)
 //       'peer'  — peer support for a consumer above (stated where)
 //       'record'- recorded by a ledger surface (packs/README.md), no lane
 const LEDGER = {
@@ -83,7 +83,7 @@ const LEDGER = {
     },
     '@typescript-eslint/eslint-plugin': {
         lane: 'config',
-        note: 'the TS-tree lint teeth for web/**/*.{ts,tsx} in the root .eslintrc override (lint:web lane)',
+        note: 'the TS-tree lint teeth for web/**/*.{ts,tsx} in the root eslint.config.mjs block (lint:web lane)',
     },
     '@typescript-eslint/parser': {
         lane: 'config',
@@ -95,7 +95,11 @@ const LEDGER = {
     },
     'eslint': {
         lane: 'config',
-        note: 'the pod linter: lint, lint:fix, lint:web over the root .eslintrc contract',
+        note: 'the pod linter: lint, lint:fix, lint:web over the root eslint.config.mjs contract',
+    },
+    '@eslint/js': {
+        lane: 'config',
+        note: 'the recommended ruleset eslint.config.mjs spreads (eslint 10 flat config; eslint 8 folded it into the binary)',
     },
     'eslint-plugin-react-hooks': {
         lane: 'config',
@@ -241,7 +245,7 @@ function evidenceFor(name) {
         });
     }
     // root config
-    for (const rel of ['.eslintrc.json', 'poststruct.config.js', 'govstruct.config.json']) {
+    for (const rel of ['eslint.config.mjs', 'poststruct.config.js', 'govstruct.config.json']) {
         const src = read(rel);
         if (src && re.test(src)) sites.config.push(rel);
     }
@@ -572,7 +576,7 @@ function emit({ declared, ledgerNames }) {
         findings: findings.map((f) => ({ id: f.id, page: f.page, level: f.level, message: f.message })),
         _census: {
             by: 'scripts/audit-deps.js',
-            from: 'package.json + package-lock.json + .eslintrc.json + lib/bin/scripts/test + .github/workflows + packs/README.md + govstruct/compliance/vant.json',
+            from: 'package.json + package-lock.json + eslint.config.mjs + lib/bin/scripts/test + .github/workflows + packs/README.md + govstruct/compliance/vant.json',
             legend: 'the census runs offline over files on disk; the ledger is the law — a dep rides only through a conscious LEDGER row with lane + honest note',
         },
     };
