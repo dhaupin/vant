@@ -1,4 +1,7 @@
 #!/usr/bin/env node
+// Hermetic: this suite owns its brain; the operator's active brain is never touched.
+require('./scratch-brain').scratchBrain('rb-memory-durable');
+
 /**
  * Memory STANDING pins (wave A, vant#336).
  *

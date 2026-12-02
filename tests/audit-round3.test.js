@@ -1,5 +1,8 @@
 #!/usr/bin/env node
 'use strict';
+// Hermetic: this suite owns its brain; the operator's active brain is never touched.
+require('./scratch-brain').scratchBrain('rb-audit-round3');
+
 
 /**
  * Round-3 audit pins (MCP door: dead security chain + write misclassification).

@@ -1,4 +1,7 @@
 #!/usr/bin/env node
+// Hermetic: this suite owns its brain; the operator's active brain is never touched.
+require('./scratch-brain').scratchBrain('rb-market-debit');
+
 /**
  * Market escrow debit-on-trade tests (pass 48, next-wave candidate 1)
  *

@@ -53,6 +53,10 @@ const fs = require('fs');
 const { spawn } = require('child_process');
 
 const ROOT = path.resolve(__dirname, '..');
+const { brainPath, activeBrainName } = require('./brain-path');
+// Hermetic: this suite owns its brain; it never reads or writes the operator's.
+require('./scratch-brain').scratchBrain('rb-live-fire-regressions');
+
 const results = { passed: 0, failed: 0 };
 
 function test(name, fn) {
@@ -74,8 +78,8 @@ require(path.join(ROOT, 'lib', 'sandbox')).defaultSandbox.setCapabilities({
     canRead: true, canWrite: true, canNetwork: true, canTrade: true
 });
 // Clean shared state BEFORE requiring modules (load-on-init races rm).
-fs.rmSync(path.join(ROOT, 'models', 'private', 'vant', 'state'), { recursive: true, force: true });
-fs.rmSync(path.join(ROOT, 'models', 'private', 'vant', 'orgchart'), { recursive: true, force: true });
+fs.rmSync(brainPath('state'), { recursive: true, force: true });
+fs.rmSync(brainPath('orgchart'), { recursive: true, force: true });
 
 const consensus = require(path.join(ROOT, 'lib', 'consensus'));
 const trust = require(path.join(ROOT, 'lib', 'trust'));
@@ -155,7 +159,7 @@ async function main() {
     // ---------- 4+5: brain.writeTo + format.serialize ----------
     const PROBE_KEY = 'livefire-writeto-' + Date.now().toString(36);
     await test('brain.writeTo round-trips a STRING into the target brain (read-back)', async () => {
-        const r = await brain.writeTo({ name: 'vant', type: 'private' }, PROBE_KEY, 'live-fire string body ' + PROBE_KEY);
+        const r = await brain.writeTo({ name: activeBrainName(), type: 'private' }, PROBE_KEY, 'live-fire string body ' + PROBE_KEY);
         assert(r && r.success !== false && !r.error, 'writeTo failed: ' + JSON.stringify(r).slice(0, 120));
         const back = await brain.read(PROBE_KEY);
         assert(back && back.content === 'live-fire string body ' + PROBE_KEY,
@@ -164,7 +168,7 @@ async function main() {
 
     await test('brain.writeTo round-trips an OBJECT (json) into the target brain', async () => {
         const payload = { live: true, n: 41 };
-        const r = await brain.writeTo({ name: 'vant', type: 'private' }, PROBE_KEY + '-obj', payload);
+        const r = await brain.writeTo({ name: activeBrainName(), type: 'private' }, PROBE_KEY + '-obj', payload);
         assert(r && !r.error, 'writeTo failed: ' + JSON.stringify(r).slice(0, 120));
         const back = await brain.read(PROBE_KEY + '-obj');
         assert(back && back.data && back.data.live === true && back.data.n === 41,
@@ -225,8 +229,8 @@ async function main() {
     });
 
     // cleanup probe files (private brain is gitignored; keep the tree tidy)
-    try { fs.unlinkSync(path.join(ROOT, 'models', 'private', 'vant', PROBE_KEY + '.md')); } catch (e) {}
-    try { fs.unlinkSync(path.join(ROOT, 'models', 'private', 'vant', PROBE_KEY + '-obj.json')); } catch (e) {}
+    try { fs.unlinkSync(brainPath(PROBE_KEY + '.md')); } catch (e) {}
+    try { fs.unlinkSync(brainPath(PROBE_KEY + '-obj.json')); } catch (e) {}
 
     // ---------- 6: MCP server posture (bind + gates), real child process ----------
     const MCP_PORT = 48000 + (process.pid % 4000);
@@ -494,8 +498,8 @@ async function main() {
     child2.kill('SIGTERM');
 
     // cleanup shared state touched by this suite
-    try { fs.rmSync(path.join(ROOT, 'models', 'private', 'vant', 'state'), { recursive: true, force: true }); } catch (e) {}
-    try { fs.rmSync(path.join(ROOT, 'models', 'private', 'vant', 'orgchart'), { recursive: true, force: true }); } catch (e) {}
+    try { fs.rmSync(brainPath('state'), { recursive: true, force: true }); } catch (e) {}
+    try { fs.rmSync(brainPath('orgchart'), { recursive: true, force: true }); } catch (e) {}
 
     console.log(`\n=== Live-fire regressions: ${results.passed} passed, ${results.failed} failed ===\n`);
     process.exit(results.failed > 0 ? 1 : 0);
