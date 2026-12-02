@@ -113,6 +113,39 @@ test('vant dispatcher runs its children on its own node (no PATH lookup of `node
     }
 });
 
+// ---- lib/event.js: once() and unsubscribe-during-emit ---------------------
+test('event: a once() handler does not make the NEXT handler miss the same emit', () => {
+    const { Event } = require('../lib/event');
+    const bus = new Event();
+    const seen = [];
+    bus.once('cli-audit:x', () => seen.push('once'));
+    bus.on('cli-audit:x', () => seen.push('second'));
+    const n = bus.emit('cli-audit:x', {});
+    assert(seen.join(',') === 'once,second', 'handlers fired: ' + JSON.stringify(seen));
+    assert(n === 2, 'emit reported ' + n + ' handlers, expected 2');
+});
+
+test('event: a self-removing wildcard tap does not skip the next tap', () => {
+    const { Event } = require('../lib/event');
+    const bus = new Event();
+    const seen = [];
+    const first = () => { seen.push('first'); bus.off('*', first); };
+    bus.on('*', first);
+    bus.on('*', () => seen.push('second'));
+    bus.emit('cli-audit:y', {});
+    assert(seen.join(',') === 'first,second', 'taps fired: ' + JSON.stringify(seen));
+});
+
+test('event: a throwing once() handler still runs exactly once', () => {
+    const { Event } = require('../lib/event');
+    const bus = new Event();
+    let calls = 0;
+    bus.once('cli-audit:z', () => { calls++; throw new Error('boom'); });
+    bus.emit('cli-audit:z', {});
+    bus.emit('cli-audit:z', {});
+    assert(calls === 1, 'once() handler ran ' + calls + ' times');
+});
+
 (async () => {
     for (const run of pending) await run();
     console.log(`\n=== CLI + tooling audit pins: ${results.passed} passed, ${results.failed} failed ===\n`);
