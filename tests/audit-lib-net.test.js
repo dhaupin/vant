@@ -434,6 +434,18 @@ asyncTest('habitat: context() stops resolving a signed token once it expires (th
     }
 });
 
+asyncTest('habitat: RLS policy lookup ignores inherited names (anonymous could WRITE "constructor"/"toString"/...)', async () => {
+    const Habitat = require(path.join(ROOT, 'lib', 'habitat'));
+    const h = new Habitat({ persistence: false });
+    const anon = { userId: 'libnet-anon', workspace: 'default', roles: [] };
+    if (h.canSync(anon, 'notes', 'write') !== false) return { error: 'baseline: default policy should refuse anonymous writes' };
+    const leaked = ['constructor', 'toString', 'valueOf', 'hasOwnProperty', '__proto__']
+        .filter((r) => h.canSync(anon, r, 'write') !== false || h.containerAdmits(anon, r) !== true);
+    if (leaked.length) return { error: 'inherited names bypass the default policy: ' + leaked.join(',') };
+    const viaCan = await h.can(anon, 'toString', 'write');
+    return { success: viaCan === false, error: 'async can() still allows toString write' };
+});
+
 // ==== main ==============================================================
 
 (async () => {
