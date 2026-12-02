@@ -30,6 +30,10 @@
           "items": []
         },
         {
+          "name": "Fixed: `vant brain pop` printed success but never persisted",
+          "items": []
+        },
+        {
           "name": "Fixed: the image shipped `models/state.json` as a directory",
           "items": []
         },
