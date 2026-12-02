@@ -85,6 +85,48 @@ test('safeWriteHorcrux accepts anchorRoot override (user-tree artifacts)', () =>
     return { success: typeof safeWriteHorcrux === 'function' };
 });
 
+// safeWriteHorcrux chdirs into its anchor so transform's cwd-relative paths
+// agree with it. The new-target branch only restored the caller's cwd on
+// SUCCESS: a failed encode or round-trip left the process stranded in the
+// anchor dir. (Async, so it runs in a child like the probes below.)
+const CWD_RESTORE_PROBE = `
+(async () => {
+    const fs = require('fs'), os = require('os'), path = require('path');
+    const { safeWriteHorcrux } = require('./lib/horcrux-safe');
+    const anchorDir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'vant-hs-anchor-')));
+    const before = process.cwd();
+    try {
+        const cases = [
+            ['encode', { encode: async () => { throw new Error('encode boom'); }, decode: async () => ({}) }],
+            ['decode', { encode: async (rel) => { fs.writeFileSync(rel, 'x'); return { size: 1 }; },
+                         decode: async () => { throw new Error('decode boom'); } }],
+        ];
+        for (const [which, cbs] of cases) {
+            let threw = false;
+            try { await safeWriteHorcrux(which + '.svg', { anchorRoot: anchorDir, ...cbs }); } catch (e) { threw = true; }
+            if (!threw) throw new Error(which + ' failure did not throw');
+            if (process.cwd() !== before) throw new Error('cwd left in anchor after ' + which + ' failure: ' + process.cwd());
+        }
+    } finally {
+        process.chdir(before);
+        fs.rmSync(anchorDir, { recursive: true, force: true });
+    }
+    console.log('PASS cwd-restore');
+})().catch(e => { console.error('FAIL:' + e.message); process.exit(1); });
+`;
+
+test('safeWriteHorcrux restores cwd when a new-target write fails', () => {
+    let out;
+    try {
+        out = runInRepo(ROOT, CWD_RESTORE_PROBE);
+    } catch (e) {
+        const lines = String((e.stderr || '') + (e.stdout || '')).split('\n').filter(l => /FAIL/.test(l));
+        throw new Error(lines.join(' | ') || e.message.split('\n')[0]);
+    }
+    if (!/PASS cwd-restore/.test(out)) throw new Error('probe did not pass');
+    return { success: true };
+});
+
 // ============================================
 // FULL CREATE SAFETY SCENARIO (isolated repo copy)
 // ============================================
