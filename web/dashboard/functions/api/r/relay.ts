@@ -140,7 +140,8 @@ interface CrewEnvelope {
  *  translated door call crosses to the pod's /api/mcp/exec with the
  *  SERVER-side delegated bearer — the browser never holds a credential
  *  (pass-237 doctrine). The LAST forward's body is the answer: ok rides
- *  2xx + no error object; anything else is typed UPST. */
+ *  2xx + no error object; anything else is typed UPST, and the FIRST
+ *  refused call stops the family there. */
 async function forwardDoorCalls(
     context: PagesContext,
     doorCalls: Array<{ tool: string; args: unknown }>,
@@ -148,6 +149,9 @@ async function forwardDoorCalls(
     const tBridge = Date.now();
     let lastUp: Response | null = null;
     let lastErr = "";
+    let text = "";
+    let parsed: unknown = null;
+    let doorOk = false;
     // The pod door is the authority: the bridge resolves the credential
     // from THIS request (podTokenFor reads Authorization, then the bound
     // session cookie). Rebuilding the request without them forwarded every
@@ -178,12 +182,15 @@ async function forwardDoorCalls(
             lastErr = e instanceof Error ? e.message : "bridge forward threw";
             lastUp = null;
         }
+        text = lastUp ? await lastUp.text() : "";
+        parsed = null;
+        try { parsed = text ? JSON.parse(text) : null; } catch (_e) { parsed = null; }
+        doorOk = !!lastUp && lastUp.status >= 200 && lastUp.status < 300
+            && !(parsed && typeof parsed === "object" && (parsed as { error?: unknown }).error);
+        // a refused call ends the family (the pod's _dispatchBridge law):
+        // a later success must never mask it behind a delivered ack
+        if (!doorOk) break;
     }
-    const text = lastUp ? await lastUp.text() : "";
-    let parsed: unknown = null;
-    try { parsed = text ? JSON.parse(text) : null; } catch (_e) { parsed = null; }
-    const doorOk = !!lastUp && lastUp.status >= 200 && lastUp.status < 300
-        && !(parsed && typeof parsed === "object" && (parsed as { error?: unknown }).error);
     return {
         ok: doorOk,
         parsed,
