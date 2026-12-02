@@ -407,6 +407,26 @@ test('SnapshottedLog: a torn tail does not brick the log after more appends', ()
     } finally { rm(base); }
 });
 
+// lib/state/anchor.js (the state-store root-anchor ledger) is append-only
+// JSONL too: an anchor appended after a torn line was glued onto it and
+// skipped by the reader -- the newest anchor vanished.
+test('StateAnchor: an anchor written after a torn line is not lost', () => {
+    const { StateAnchor } = require('../lib/state/anchor');
+    const base = mk();
+    try {
+        const ledger = path.join(base, '.state-anchor.jsonl');
+        const a = new StateAnchor(ledger);
+        a.anchor('a'.repeat(64), 'first');
+        fs.appendFileSync(ledger, '{"root_hash":"bbbb'); // crash mid-append
+        a.anchor('c'.repeat(64), 'after-crash');
+        const last = a.last();
+        if (last.state !== 'PRESENT' || last.entry.cause !== 'after-crash') {
+            return { success: false, error: 'last anchor = ' + JSON.stringify(last.entry && last.entry.cause) };
+        }
+        return a.chain().length === 2 || { success: false, error: 'chain length ' + a.chain().length };
+    } finally { rm(base); }
+});
+
 // cleanup any registry series from these tests
 try { require('../lib/metrics').reset(); } catch (e) { /* noop */ }
 
