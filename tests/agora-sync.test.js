@@ -314,6 +314,7 @@ async function main() {
         // VOTE leg: a spoofed "accepted" verdict (error null, tally 99)
         // must not resolve the voter's promise; the real owner's ack does.
         const voteP = sync.vote(bus, 'stub-peer', 'p49-rt', 'yes', { timeoutMs: 250 });
+        await new Promise((r) => setImmediate(r)); // the auto-push lands first
         const vreq = sent.filter((s) => s.type === 'vote').pop();
         assert(vreq && vreq.payload.reqId, 'vote envelope malformed');
         handlers.get('vote.ack')({
@@ -325,6 +326,7 @@ async function main() {
         const vTimedOut = await voteP;
         assert(vTimedOut.voted === false && vTimedOut.reason === 'timeout', 'vote resolved wrong: ' + JSON.stringify(vTimedOut));
         const vote2P = sync.vote(bus, 'stub-peer', 'p49-rt', 'yes', { timeoutMs: 2000, agentId: 'rt-b' });
+        await new Promise((r) => setImmediate(r)); // the auto-push lands first
         const vreq2 = sent.filter((s) => s.type === 'vote').pop();
         handlers.get('vote.ack')({
             from: 'stub-peer',
