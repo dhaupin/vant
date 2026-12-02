@@ -514,6 +514,34 @@ asyncTest('sandbox: execute() enforces maxConcurrent (the slot was released befo
     };
 });
 
+// ==== lib/connectors/s3.js ==============================================
+
+/** Run `fn(seen)` with global fetch replaced by a path-style S3 stand-in:
+ *  the bucket root answers `listXml`, any other path is an object 404. */
+async function withS3Fetch(listXml, fn) {
+    const prev = globalThis.fetch;
+    const seen = [];
+    globalThis.fetch = async (url, init) => {
+        seen.push((init && init.method) + ' ' + url);
+        const u = new URL(url);
+        if (u.pathname === '/vant' || u.pathname === '/vant/') return new Response(listXml, { status: 200 });
+        return new Response('<Error><Code>NoSuchKey</Code></Error>', { status: 404 });
+    };
+    try { return await fn(seen); } finally { globalThis.fetch = prev; }
+}
+
+asyncTest('s3: list() lists the bucket root (was GET <bucket>/x - a GetObject on key "x", always [])', async () => {
+    const s3 = require(path.join(ROOT, 'lib', 'connectors', 's3'));
+    const xml = '<ListBucketResult><Contents><Key>brains/a.md</Key><Size>3</Size><ETag>"e"</ETag></Contents></ListBucketResult>';
+    return withS3Fetch(xml, async (seen) => {
+        const c = s3.createClient({ provider: 'minio', endpoint: 'http://127.0.0.1:9000', bucket: 'vant', accessKeyId: 'AK', secretAccessKey: 'SK' });
+        const items = await c.list();
+        const url = new URL(seen[0].split(' ')[1]);
+        if (url.pathname !== '/vant/') return { error: 'list addressed ' + url.pathname + ' (not the bucket root)' };
+        return { success: items.length === 1 && items[0].key === 'brains/a.md', error: 'listing ' + JSON.stringify(items) };
+    });
+});
+
 // ==== main ==============================================================
 
 (async () => {
