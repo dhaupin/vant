@@ -221,6 +221,42 @@ test('incremental backup without outputPath lands under the scheduler backupPath
     }
 });
 
+// The scheduler's _runBackup called toHorcrux({ password, outputPath }):
+// an options-only call takes toHorcrux's no-path branch, which writes
+// NOTHING and returns JSON -- the statSync that follows threw ENOENT, so
+// every scheduled (cron / entropy) backup failed without a byte landing.
+const SCHEDULED_RUN = `
+(async () => {
+    process.env.VANT_BRAIN_PASSWORD = 'rb-scheduled-backup-pw';
+    const backup = require('./lib/backup');
+    const fs = require('fs');
+    const s = backup.getInstance({ schedules: [], activeBrainWatchdog: false, entropyThreshold: 1e9 });
+    s.start();
+    try {
+        const b = await s._runBackup('manual');
+        if (!b || !fs.existsSync(b.filepath) || !(b.size > 0)) throw new Error('no backup landed: ' + JSON.stringify(b));
+        console.log('PASS scheduled-run');
+    } finally { s.stop(); }
+})().catch(e => { console.error('FAIL:' + e.message); process.exit(1); });
+`;
+
+test('scheduled _runBackup writes (and validates) the horcrux file', () => {
+    const dir = makeIsolatedRepo();
+    try {
+        let out;
+        try {
+            out = runInRepo(dir, SCHEDULED_RUN);
+        } catch (e) {
+            const lines = String((e.stderr || '') + (e.stdout || '')).split('\n').filter(l => /FAIL/.test(l));
+            throw new Error(lines.join(' | ') || e.message.split('\n')[0]);
+        }
+        if (!/PASS scheduled-run/.test(out)) throw new Error('scenario did not pass');
+        return { success: true };
+    } finally {
+        try { fs.rmSync(dir, { recursive: true, force: true }); } catch (e) { /* ignore */ }
+    }
+});
+
 // ============================================
 // RATE LIMITER ENFORCEMENT (the never-fired check)
 // ============================================
