@@ -1,8 +1,32 @@
 {
   "_source": "CHANGELOG.md (root), parsed, never hand-copied; regenerate with npm run build:home",
   "_generatedBy": "web/home/scripts/parse-changelog.mjs",
-  "_headingCount": 121,
+  "_headingCount": 122,
   "entries": [
+    {
+      "kind": "unreleased",
+      "version": null,
+      "date": null,
+      "title": "pass 394 (the battery's swallowed failures get a voice, vant#410)",
+      "sections": [
+        {
+          "name": "Fixed: the escrow durability row minted into a brain the consumer never read (vant#410 finding 1)",
+          "items": []
+        },
+        {
+          "name": "Fixed: `endEvolutionSession()` swallowed a ReferenceError and lost every session record (vant#410 finding 2)",
+          "items": []
+        },
+        {
+          "name": "Added: a warning census in the crashtest gate (vant#410 finding 3)",
+          "items": []
+        },
+        {
+          "name": "Fixed: the github-actions dependabot group no longer swallows majors (vant#404)",
+          "items": []
+        }
+      ]
+    },
     {
       "kind": "unreleased",
       "version": null,
