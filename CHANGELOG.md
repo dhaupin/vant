@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 
+## [Unreleased] - the node gate reads the floor
+
+### Fixed: the CI gate's supported-node list was a literal that rotted
+
+`tests/ci.js` held `supportedNode: ['18','20','22']`. Node 18 fell below the `engines.node` floor (`>=20.19.0`), and Node 24 - the runtime the container image now ships - was never added, so the gate warned and exited 2 on a runtime the code runs green: measured 2026-12-02 on Node 24.22.2, `node tests/ci.js` reported 529 passed / 0 failed / 1 warning / exit 2. The gate now reads `engines.node` from `package.json` and compares major.minor, so any line at or above the published floor passes and only a genuinely old runtime warns. It is importable without running the battery, which is what lets the pins drive the predicate directly.
+
+Pins: `tests/ci-node-floor.test.js` (6) - the gate floor equals the engines floor, at-floor passes, a newer major passes, one minor below refuses, an older major refuses, and a `v`-prefixed version parses.
+
+### Fixed: the home changelog json had drifted one heading behind
+
+The merged tree carried `_headingCount: 126` while `CHANGELOG.md` had 127 headings, so `npm run lint:changelog` failed on `axolotl`. Regenerated with `npm run build:home`; the parity gate is green again.
+
 ## [Unreleased] - the image rides the LTS line
 
 ### Changed: base image `node:22-alpine` to `node:24-alpine` (digest-pinned)
