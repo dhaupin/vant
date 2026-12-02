@@ -7,6 +7,60 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 
+## [Unreleased] - the traveler crosses the mesh
+
+### Added: a traveler can be handed to a peer over the crew bus
+
+The traveler names three carriers - stations, pods, and the mesh - but only two existed. Stations were local `hop`s, pods rode `relay.travel` into a door's append-only store, and a mesh peer had no way to receive a job envelope at all. `traveler.install(bus)` and `traveler.sendTraveler(bus, node, packet)` add the third leg with the door's own landing law: the receiver re-derives the content address BEFORE anything lands, only a registered peer may land one, and the store stays append-only.
+
+A re-landing of the same id answers `already: true` instead of refusing - a transport retries, and an idempotent landing is what makes a retry safe without weakening the append-only rule. `sendTraveler` refuses to ship a packet that fails its own address, so a bent envelope never reaches the wire; if a hostile sender bypasses the helper, the receiver refuses it anyway (`E_TRAVELER_ADDRESS`) and writes nothing.
+
+Pins: `tests/traveler-mesh.test.js` (3, real two-process crew bus) - a traveler crosses and lands in the peer's store with exactly one body; re-landing is idempotent and does not grow the store; a bent packet neither ships nor lands. All three fail against the pre-fix `lib/traveler.js`.
+
+## [Unreleased] - the mesh keeps its keys and its ledgers
+
+### Fixed: a re-keyed principal was bricked on every peer that had pinned it
+
+`agent-keys.enroll()` pinned a peer's public key once and refused every later
+change - deliberate anti-substitution, but it left no way to rotate. A host
+that re-keyed (or re-installed) could not be verified by any peer that had
+met it before: every ballot failed `E_BAD_SIGNATURE` forever, and the only
+recovery was deleting the peer's local state by hand. The four-node lab hit
+exactly this.
+
+A pinned key now changes along a **rotation chain**: `agent-keys.rotate()`
+mints a new keypair and records the hop `{old, new, ts}` signed by the OLD
+private key, so only the holder can rotate and a peer that pinned the old key
+can follow the chain forward. `enroll(principal, pem, {chain})` walks it from
+its own pin; every other change is still refused. The chain rides the existing
+ceremony - the genesis hello and ack and the ring `member.intro` - so a member
+that meets a re-keyed host simply adopts the new key on the next handshake.
+`vant keys list|show|rotate` exposes it, and the chain persists with the pins.
+
+Pins: `tests/agent-keys-rotation.test.js` (9) - a valid chain moves the pin; no
+chain does not (immutability preserved); a forged chain, an unrelated chain and
+a backwards walk are refused; a two-hop chain lands on the latest key; the
+chain persists; and a member that pre-pinned the OLD host key adopts the NEW
+one from the ack over a real two-process wire. Seven fail against the pre-fix
+`lib/agent-keys.js`/`lib/genesis.js`.
+
+### Fixed: a remote ballot needed a manual topic push first
+
+A peer could only record a ballot for a topic it already held: `agora-sync.vote`
+sent the ballot alone, so the owner answered `Vote not found` until an operator
+pushed the topic by hand (one extra call per topic, and the live lab's host
+ballot timed out for want of it). A ballot now implies the ledger, in both
+directions: the asker pushes the topic before the ballot (merge-only,
+idempotent, best-effort), and an owner that still does not hold the topic pulls
+it from the voter and retries the ballot exactly once. A topic that exists
+nowhere still refuses cleanly - the pull is not a retry loop.
+
+Pins: `tests/agora-topic-auto.test.js` (3, real two-process wire) - a ballot
+lands on a peer that never received the topic; with the push disabled the pull
+backstop still recovers it; a nonexistent topic refuses with `Vote not found`
+and leaves no phantom ledger. The first two fail against the pre-fix
+`lib/agora-sync.js`.
+
 ## [Unreleased] - the mesh names its principals
 
 ### Fixed: a host that reused genesis state could not cast its own ballot

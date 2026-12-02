@@ -241,6 +241,7 @@ const COMMANDS = {
     // (duplicate-key footgun). bin/api.js remains reachable for utilities
     // (status/routes/call/docs) via its documented direct invocation.
     agents: 'agents.js',
+    keys: 'keys.js',          // vote-signing identity: list/show/rotate (lib/agent-keys)
     error: 'error.js',
     escrow: 'escrow.js',
     nature: 'nature.js',

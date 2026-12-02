@@ -156,6 +156,7 @@ State entries are TTL-cached; set `ttl`/`expiresAt` through the memory lib API (
 | `vant run` | Banner + quickstart pointing to `vant start`/`vant node` (a stub by design; `-p`/`-m` in the usage line are accepted but not wired) |
 | `vant node` | Persistent node (continuous run with brain loaded) |
 | `vant agents` | Multi-agent management (list, spawn, kill, info, status, prune - real, persisted) |
+| `vant keys` | Vote-signing identity (list, show, rotate - rotation is signed by the key it replaces, so peers follow the chain) |
 | `vant islands` | Island component boot |
 | `vant mcp` | MCP server for AI tools |
 | `vant headless` | Serving pod front door (#187): MCP door as THE API, REST health-only, node registration, pairing code, one honest auth posture |
@@ -180,6 +181,10 @@ vant agents list
 vant agents spawn <name> [--role r] [--brain b]   # Real spawn; self-grants caps; persists
 vant agents kill <id>                              # Real terminate; persists
 vant agents info <id>
+
+vant keys list                    # Local principals + enrolled peers + chain lengths
+vant keys show <principal>        # Public key, pinned key, rotation chain
+vant keys rotate <principal>      # Re-key locally; peers follow the signed chain
 
 vant islands                # Show islands
 vant islands-boot           # Boot islands (auto; --prompt <p>, --island <n>, --list)
