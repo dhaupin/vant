@@ -185,7 +185,7 @@ The main <> staging flow (the staging rule — poststruct#32's canon, adopted fl
 - **`axolotl` is the free-bird dev branch.** Batch passes land there before any PR exists, so CI covers its pushes; nothing ships from it directly.
 - **`agent-*`** are per-agent working branches for memory work (below). Other head names (`fix/*`, anything) are fine too: PR CI keys on the PR's **base**, so every PR into `axolotl`, `staging`, or `main` gates regardless of what its head branch is called.
 
-**After every promotion, the sync is a required step, not a repair.** A merge-commit promotion puts a commit on `main` that `staging` lacks, so the two drift by one on every promotion even when the flow is followed exactly:
+**After every promotion, the sync is a required step, not a repair.** A merge-commit promotion puts a commit on `main` that `staging` lacks, so the two drift by one on every promotion even when the flow is followed exactly. `.github/workflows/staging-ff-sync.yml` now does it automatically on every push to `main` (and restores `staging` if a `--delete-branch` ever removes it). The manual command is the fallback:
 
 ```bash
 git push origin origin/main:staging   # fast-forward, non-destructive
