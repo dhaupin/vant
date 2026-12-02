@@ -344,7 +344,7 @@ if (cmd === 'help' && args[1]) {
     // (MODULE_NOT_FOUND). And without the return below, the parent fell
     // through to its own banner + process.exit(0), racing/losing the child's
     // specific help output.
-    const child = spawn('node', [path.join(BIN_DIR, 'help.js'), helpCmd], { stdio: 'inherit' });
+    const child = spawn(process.execPath, [path.join(BIN_DIR, 'help.js'), helpCmd], { stdio: 'inherit' });
     child.on('exit', (code, signal) => process.exit(_childExitCode(code, signal)));
     return;
 }
@@ -720,7 +720,7 @@ if (!script) {
         // handler swallowed its subcommands too.
         if (cmd === 'api' && args[1]) {
             const sub = args[1].replace(/[^a-zA-Z0-9_-]/g, '');
-            const child = spawn('node', [path.join(BIN_DIR, 'api.js'), sub, ...args.slice(2)], { stdio: 'inherit' });
+            const child = spawn(process.execPath, [path.join(BIN_DIR, 'api.js'), sub, ...args.slice(2)], { stdio: 'inherit' });
             child.on('exit', (code, signal) => process.exit(_childExitCode(code, signal)));
             return;
         }
@@ -729,7 +729,7 @@ if (!script) {
         // started the HTTP server. bin/mcp.js owns those paths (stdio mode,
         // -h/--help, -p/--port) — delegate to it instead.
         if (cmd === 'mcp' && args.length > 1) {
-            const mcpChild = spawn('node', [path.join(BIN_DIR, 'mcp.js'), ...args.slice(1)], { stdio: 'inherit' });
+            const mcpChild = spawn(process.execPath, [path.join(BIN_DIR, 'mcp.js'), ...args.slice(1)], { stdio: 'inherit' });
             mcpChild.on('exit', (code, signal) => process.exit(_childExitCode(code, signal)));
             return;
         }
@@ -823,7 +823,12 @@ if (!script) {
 }
 
 const scriptPath = path.join(BIN_DIR, script);
-const child = spawn('node', [scriptPath, ...process.argv.slice(3)], {
+// process.execPath, not a PATH lookup of 'node': `vant` started by an
+// absolute node binary under a minimal PATH (cron, systemd units, a
+// version manager shim) crashed on an unhandled spawn ENOENT, and a
+// different `node` earlier on PATH silently ran the child on another
+// runtime than the dispatcher's.
+const child = spawn(process.execPath, [scriptPath, ...process.argv.slice(3)], {
     stdio: 'inherit',
     env: {
         ...process.env,

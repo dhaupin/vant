@@ -97,6 +97,22 @@ test('vant dispatcher: a child killed by a signal is NOT reported as exit 0', ()
     }
 });
 
+test('vant dispatcher runs its children on its own node (no PATH lookup of `node`)', () => {
+    const fs = require('fs');
+    const os = require('os');
+    const emptyBin = fs.mkdtempSync(path.join(os.tmpdir(), 'vant-cli-nopath-'));
+    try {
+        // node started by absolute path, PATH holding no `node` at all
+        // (the cron / systemd shape).
+        const r = runBin('vant.js', ['zen'], { env: { PATH: emptyBin } });
+        const all = String(r.stdout || '') + String(r.stderr || '');
+        assert(!/spawn node ENOENT/.test(all), 'dispatcher crashed looking up `node` on PATH');
+        assert(r.status === 0, 'vant zen failed without node on PATH (status ' + r.status + '): ' + all.slice(-200));
+    } finally {
+        fs.rmSync(emptyBin, { recursive: true, force: true });
+    }
+});
+
 (async () => {
     for (const run of pending) await run();
     console.log(`\n=== CLI + tooling audit pins: ${results.passed} passed, ${results.failed} failed ===\n`);
