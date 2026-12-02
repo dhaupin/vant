@@ -21,7 +21,7 @@
         "vite": ">=5"
     },
     "devDependencies": {
-        "@vitejs/plugin-react": "^4.7.0",
+        "@vitejs/plugin-react": "^6.3.0",
         "eslint": "^10.15.0",
         "eslint-plugin-react": "^7.37.5",
         "prestruct": "1.5.1",
