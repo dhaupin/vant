@@ -1082,7 +1082,12 @@ all, and `engines.node` (`>=20.19.0`) is an open upper bound that CI tested at t
   census (`lint:coverage`, `lint:helpers`, `lint:locks`, `struct:check`). ~8.4s combined.
 - **`web-dashboard` + `web-relay` jobs** (parallel, so the wall stays a MAX not a sum): each installs
   only its own app's deps with `cache-dependency-path` on its own lockfile. Dashboard: typecheck ->
-  vitest -> its own lint -> build. Relay: typecheck -> lint -> build (no test script yet).
+  vitest (25 files / 183 pins) -> build. Relay: typecheck -> build (no test script yet).
+- **Neither web app declares `eslint` or an eslint config of its own.** `npm --prefix web/dashboard
+  run lint` resolves the POD's binary + root config through the parent `node_modules`, so it only
+  works in a tree with root deps installed, and it lints exactly what `lint:web` already lints. An
+  isolated job fails `sh: 1: eslint: not found`. Do not add a per-app lint step; the app scripts
+  being non-self-contained is its own (filed) wart.
 - **`ceiling` job on Node 24**: smoke doors + `release-verify` on every push/PR, one wall shard on
   main + the weekly cron (mirrors `floor`'s cadence).
 
