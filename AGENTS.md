@@ -902,9 +902,9 @@ The lesson: `tests/crashtest-packs.test.js`'s two-run pin catches run-uniqueness
 
 ## Discovery: 2026-12-01 - Mesh dogfood pilot (three pods, one mesh)
 
-The mesh was the least-exercised surface before fleet handoff: every existing pilot put TWO pods on one corridor (traveler, relay, carriers), and the mesh's own legs (presence, cross-node agora, settlement, the federated view) had only in-process suites. `npm run pilot:mesh` (`scripts/pilot-mesh.js`) is the fix: THREE real pod processes, each with its own brain, crew-bus port, registry and escrow books, driven over stdin JSON lines. 15 acts, 0 mocked stores:
+The mesh was the least-exercised surface before fleet handoff: every existing pilot put TWO pods on one corridor (traveler, relay, carriers), and the mesh's own legs (presence, cross-node agora, settlement, the federated view) had only in-process suites. `npm run pilot:mesh` (`scripts/pilot-mesh.js`) is the fix: THREE real pod processes, each with its own brain, crew-bus port, registry and escrow books, driven over stdin JSON lines. 18 acts, 0 mocked stores:
 
-  I.   PRESENCE   - every pod registers the other two; registry is the trust anchor consensus's requireRegistry reads. II.  AGORA      - A proposes; B and C PULL the topic from A (crew.state request/reply), vote, A pulls back, second round converges: same votes, same hash on all three. III. ECONOMY    - A lists; B debits its OWN escrow and sends the settlement invoice; A records the owner-claim (frame.md §4 sovereignty). IV.  FEDERATION - each pod's shareable report shows 3 nodes + the passed topic.
+The acts: presence (every pod registers the other two — the registry is the trust anchor consensus's requireRegistry reads), agora (A proposes; B and C PULL the topic from A over crew.state request/reply, vote, A pulls back, and a second round converges on the same votes and hash), economy (A lists; B debits its OWN escrow and sends the settlement invoice; A records the owner-claim — frame.md §4 sovereignty), federation (each pod's shareable report shows 3 nodes and the passed topic), idempotency (a re-pull of the same snapshot adopts nothing new) and resilience (a stopped pod refuses a pull honestly, and the local view still builds with that peer down).
 
 Two REAL defects the pilot found and this pass fixed:
 
@@ -921,5 +921,5 @@ A node carries TWO registry rows: the crew-bus transport self-registration (`cre
 - Mesh pilots are the cheap way to find presence/verify defects: in-process suites share one store, so they never see node-local state disagree.
 
 ### Verification
-- `npm run pilot:mesh`: 15/15 green (was 3/15 before the fixes; the pilot's own act bugs were fixed as they surfaced).
+- `npm run pilot:mesh`: 18/18 green (was 3/15 before the fixes; the pilot's own act bugs were fixed as they surfaced).
 - Full sweep green; lint:surface/docs/claims/deps/pins/helpers green.
