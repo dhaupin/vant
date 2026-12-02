@@ -54,6 +54,21 @@ describe("the lander store lib (functions/lib/lander.ts)", () => {
     expect(out).not.toContain("<iframe");
   });
 
+  it("sanitizeOwnedHtml drops on* handlers the HTML parser reads without a space before them", () => {
+    // "/" and a closing quote both separate attributes in HTML: <svg/onload=..>
+    // and <img src="x"onerror=..> run their handler in every browser
+    for (const dirty of [
+      "<svg/onload=alert(1)>",
+      "<img/src=x/onerror=alert(1)>",
+      "<img src=\"x\"onerror=\"alert(1)\">",
+      "<b title='t'onmouseover='alert(1)'>b</b>",
+    ]) {
+      expect(sanitizeOwnedHtml(dirty)).not.toMatch(/on(load|error|mouseover)/i);
+    }
+    // ordinary text and attributes that merely contain "on" stay intact
+    expect(sanitizeOwnedHtml('<p class="one">once upon a time</p>')).toBe('<p class="one">once upon a time</p>');
+  });
+
   it("shapeLander: typed refusals name the problem, guarded by the caps", () => {
     expect(shapeLander({}).error).toMatch(/E_LANDER_EMPTY/);
     expect(shapeLander("nope").error).toMatch(/E_LANDER_SHAPE/);

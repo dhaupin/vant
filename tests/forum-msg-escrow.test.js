@@ -60,13 +60,24 @@ async function main() {
         escrow.recordSpend(agentId, 2);
 
         const forum = new forumMod.Forum();
+        const blockedEvents = [];
+        const onBlocked = (d) => blockedEvents.push(d);
+        require('../lib/event').on('forum:escrow:blocked', onBlocked);
         const res = await forum.publish('Budget dry pin', 'body', { agentId });
+        require('../lib/event').off('forum:escrow:blocked', onBlocked);
         if (res.published === true) {
             console.error('  ✗ pin2 opt-in bite: spent-out agent still published — escrow gate did not bite');
             process.exit(1);
         }
         assert.strictEqual(res.reason, 'escrow_denied', 'reason escrow_denied, got ' + JSON.stringify(res));
         console.log('  ✓ spent-out agent denied with reason escrow_denied (gate bites when budget exists)');
+        // The header contract: the block EMITS forum:escrow:blocked (the
+        // emit called an undefined _emit helper inside a try, so it never fired).
+        if (!blockedEvents.some((d) => d && d.agentId === agentId && d.action === 'publish')) {
+            console.error('  ✗ pin2 opt-in bite: no forum:escrow:blocked event for the denied publish — got ' + JSON.stringify(blockedEvents));
+            process.exit(1);
+        }
+        console.log('  ✓ the denied publish emits forum:escrow:blocked');
     }
 
     // ---- Pin 3: msg thread conversation created + post lands ----
