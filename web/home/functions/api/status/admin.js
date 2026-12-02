@@ -75,7 +75,7 @@ export async function onRequestPost(context) {
             }
             case 'endpoint.reset': {
                 await db.prepare('DELETE FROM status_endpoints').run()
-                await seedDefaults(db)
+                await seedDefaults(db, { force: true })
                 return json(200, { ok: true, reset: true, endpoints: await getEndpoints(db) })
             }
             case 'check.run': {
