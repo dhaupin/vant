@@ -278,6 +278,23 @@ async function main() {
                 topics: ((r.agora && r.agora.topics) || []).map((t) => `${t.topic}:${t.votes}:${t.status}`),
                 err: r.error || null
             }))));
+
+        // V. IDEMPOTENCY - a re-pull of the same snapshot must not duplicate.
+        const again = await pods[1].call('pull', { peer: 'mesh-a', topic });
+        const after = await pods[1].call('topic', { topic });
+        act('V. idempotency - a re-pull adopts nothing new',
+            again && again.pulled === true && again.merged && again.merged.adopted === 0 && after.votes.length === 3,
+            JSON.stringify({ again, after }));
+
+        // VI. RESILIENCE - a dead peer degrades the view, never hangs it.
+        pods[2].stop();
+        const deadPull = await pods[0].call('pull', { peer: 'mesh-c', topic });
+        act('VI. resilience - a pull from a stopped pod refuses honestly',
+            deadPull && deadPull.pulled === false, JSON.stringify(deadPull));
+        const stillUp = await pods[0].call('report');
+        act('VI. resilience - the local view still builds with a peer down',
+            stillUp.ok && stillUp.registry.count === 3 && Array.isArray(stillUp.agora.topics),
+            JSON.stringify({ count: stillUp.registry && stillUp.registry.count }));
     } catch (e) {
         act('pilot completed without throwing', false, e.message);
     } finally {
