@@ -10,6 +10,10 @@
       "title": "pass 394 (the battery's swallowed failures get a voice, vant#410)",
       "sections": [
         {
+          "name": "Added: the nav hierarchy, UI-state memory, and the deploy-stamp breaker (the FRAME pass)",
+          "items": []
+        },
+        {
           "name": "Fixed: a zero escrow budget was read as \"unset\", so a freeze granted 1000 units",
           "items": []
         },
