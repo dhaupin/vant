@@ -11,7 +11,7 @@ import { AuthGate } from "./AuthGate";
 import { useRouter } from "@tanstack/react-router";
 import { actions, getState, useApp } from "../state";
 import { Help } from "./Tooltip";
-import { setDesiredProperty } from "./events";
+import { closeBoard, setDesiredProperty } from "./events";
 import { BUILD_STAMP, stampsAgree, withBuildStamp } from "../lib/build";
 import { usePropertyList } from "./Properties";
 
@@ -188,7 +188,12 @@ function BoardConnection({ property }: { property: string }) {
   const bound = useApp((s) => s.boundFor.includes(s.property));
   const open = !!token || (!!account && bound);
   useEffect(() => {
-    if (open) setDesiredProperty(property);
+    if (!open) return;
+    setDesiredProperty(property);
+    // sign-out unmounts the frame (or drops `open`): the stream goes with
+    // it, or the signed-out tab keeps the pod's SSE slot and the next
+    // sign-in reuses the old identity's stream
+    return () => closeBoard();
   }, [property, open]);
   return null;
 }
