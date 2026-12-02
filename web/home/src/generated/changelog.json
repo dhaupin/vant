@@ -1,8 +1,36 @@
 {
   "_source": "CHANGELOG.md (root), parsed, never hand-copied; regenerate with npm run build:home",
   "_generatedBy": "web/home/scripts/parse-changelog.mjs",
-  "_headingCount": 124,
+  "_headingCount": 125,
   "entries": [
+    {
+      "kind": "unreleased",
+      "version": null,
+      "date": null,
+      "title": "pass 397 (the first five minutes, walked as a stranger)",
+      "sections": [
+        {
+          "name": "Fixed: `vant init` with no terminal exited 0 having written nothing",
+          "items": []
+        },
+        {
+          "name": "Fixed: health called a brand-new install DIVERGED",
+          "items": []
+        },
+        {
+          "name": "Fixed: the untouched-sandbox advisory printed twice on every command",
+          "items": []
+        },
+        {
+          "name": "Fixed: an unconfigured `vant sync` did not say what was missing",
+          "items": []
+        },
+        {
+          "name": "Added: `Start here` in the banner, and init/qc in `vant help`",
+          "items": []
+        }
+      ]
+    },
     {
       "kind": "unreleased",
       "version": null,
