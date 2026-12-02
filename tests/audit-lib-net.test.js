@@ -128,6 +128,35 @@ asyncTest('network: fetch decodes a multi-byte UTF-8 char split across chunks (w
     });
 });
 
+asyncTest('network: a relative redirect Location resolves against the request URL (was "domain not allowed - /next")', async () => {
+    return withLoopbackServer((req, res) => {
+        if (req.url === '/start') { res.writeHead(302, { Location: '/next' }); res.end('moved'); return; }
+        if (req.url === '/next') { res.writeHead(200); res.end('arrived'); return; }
+        res.writeHead(404); res.end();
+    }, async (base, network) => {
+        const got = await network.fetch(base + '/start', { system: true, cache: false, circuit: false });
+        return { success: got === 'arrived', error: 'got ' + JSON.stringify(got) };
+    });
+});
+
+asyncTest('network: a redirect loop fails after a bounded number of hops (was unbounded recursion, never settled)', async () => {
+    let hops = 0;
+    return withLoopbackServer((req, res) => {
+        hops++;
+        res.writeHead(302, { Location: 'http://127.0.0.1:' + req.socket.localPort + req.url });
+        res.end();
+    }, async (base, network) => {
+        let timer;
+        const outcome = await Promise.race([
+            network.fetch(base + '/loop', { system: true, cache: false, circuit: false })
+                .then(() => 'resolved', (e) => 'rejected: ' + e.message),
+            new Promise((r) => { timer = setTimeout(() => r('still following after 5s'), 5000); })
+        ]);
+        clearTimeout(timer);
+        return { success: /too many redirects/.test(outcome) && hops <= 11, error: outcome + ' (hops ' + hops + ')' };
+    });
+});
+
 // ==== main ==============================================================
 
 (async () => {
