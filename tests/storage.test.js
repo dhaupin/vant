@@ -393,6 +393,18 @@ asyncTest('repos seat: mount flags the repo mounted and unmount clears it', asyn
     return { success: mountedOk && clearedOk };
 });
 
+// VectorStorage's local fallback hashes text through lib/hash; the Wave D
+// split left require('./hash') relative to lib/storage/ (no such file), so
+// every sync add()/search() threw "Cannot find module './hash'".
+test('vector storage: local add() + search() work without a connector', () => {
+    const { VectorStorage } = require(path.join(ROOT, 'lib', 'storage'));
+    const v = new VectorStorage();
+    v.add('doc-a', 'the quick brown fox');
+    v.add('doc-b', 'an unrelated sentence');
+    const hits = v.search('the quick brown fox', { topK: 1 });
+    return { success: hits.length === 1 && hits[0].id === 'doc-a', error: JSON.stringify(hits) };
+});
+
 // ReposStorage.pull() referenced getStorage/audit, which the Wave D split
 // never bound in lib/storage/remote.js: `vant repos --pull` threw a
 // ReferenceError instead of honoring the storage.autoSync opt-in gate.
