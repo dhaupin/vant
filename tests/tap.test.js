@@ -1,4 +1,10 @@
 #!/usr/bin/env node
+// Hermetic: this suite owns its brain; the operator's active brain is never touched.
+require('./scratch-brain').scratchBrain('rb-tap');
+// Deterministic signing key: an ephemeral per-process key makes a token
+// minted by one module instance unverifiable by the next.
+process.env.VANT_TOKEN_SECRET = process.env.VANT_TOKEN_SECRET || 'tap-test-secret-0123456789abcdef0123456789abcdef';
+
 /**
  * Event tap — H2 of #185 (the event stream IS the dashboard).
  *
@@ -62,7 +68,9 @@ async function run() {
         const res401 = await fetch(base + '/mcp/events?beat=500');
         assert.strictEqual(res401.status, 401, 'no-credential tap = 401 when requireKey is on');
 
-        const active = (() => { try { return require(path.join(ROOT, 'lib', 'brain')).getCurrentBrain(); } catch (e) { return 'vant'; } })();
+        // Resolve the ACTIVE brain the way the libs do (getCurrentBrain is the
+        // stale resolver: it ignores VANT_BRAIN, so the guest landed in the wrong brain).
+        const active = require('./active-brain').resolveActiveBrain(ROOT);
         const prevActiveLedger = (() => { try { return fs.readFileSync(guests._ledgerPath(active), 'utf8'); } catch (e) { return null; } })();
         const DOPT = { brain: active };
         const guestIssue = guests.issue('board-watcher-' + Date.now().toString(36), { ...DOPT, role: 'observer' });

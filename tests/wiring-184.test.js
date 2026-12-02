@@ -24,6 +24,10 @@ const path = require('path');
 const fs = require('fs');
 
 const ROOT = path.resolve(__dirname, '..');
+const { brainPath } = require('./brain-path');
+// Hermetic: this suite owns its brain; it never reads or writes the operator's.
+require('./scratch-brain').scratchBrain('rb-wiring-184');
+
 const results = { passed: 0, failed: 0 };
 
 function test(name, fn) {
@@ -47,7 +51,7 @@ async function main() {
 
     await test('hot: first treeFor is a miss; second read HITS with an identical root', async () => {
         stateStore.treeHot.clear();
-        fs.rmSync(path.join(ROOT, 'models', 'private', 'vant', PIN_FILE), { force: true });
+        fs.rmSync(brainPath(PIN_FILE), { force: true });
         stateStore.persist({ moduleName: 'wiring184', stateFile: PIN_FILE, data: { n: 1 } });
         stateStore.treeHot.clear();
 
@@ -65,7 +69,7 @@ async function main() {
     await test('hot: external tamper changes the fingerprint — NO stale cache blessing', async () => {
         stateStore.treeHot.clear();
         stateStore.treeFor(PIN_FILE); // warm cache
-        fs.writeFileSync(path.join(ROOT, 'models', 'private', 'vant', PIN_FILE),
+        fs.writeFileSync(brainPath(PIN_FILE),
             JSON.stringify({ kind: 'vant-protocol-state', module: 'wiring184', n: 42, savedAt: 1 }, null, 2));
         const r3 = stateStore.treeFor(PIN_FILE);
         const v = r3.tree && r3.tree.get('/wiring184/n');

@@ -172,7 +172,7 @@ Every listener binds to `127.0.0.1` by default on bare installs (the Docker imag
 
 ### The webhook relay lane (r/2, optional)
 
-With a posture armed (`vant config set relay.enabled true`, then `vant relay gate` + `vant relay channel`), every server boot mounts the relay face onto the webhook transport: the pod serves the HMAC-gated `POST /relay` route (sealed `relay.ride` inside e2e envelopes + blind `relay.hop` ciphertext forwarding), and `vant relay status` prints the posture truth. The origin policy (docs/operations/relay.md): https-only by default; `relay.intranetOrigins true` — the recommended LAN-scope posture — admits plain http ONLY for loopback/RFC1918 hop targets while cloud metadata (169.254/16) stays refused in EVERY posture; `relay.allowPrivateOrigins` is the full lab escape, never a default. Group-track runs prove the lane on real pods: `npm run pilot:relay` (16 P3 lane pins + the intranet posture pin), `npm run pilot:pods` (raster across keyed doors) and `npm run pilot:mfg` (the carrier line).
+With a posture armed (`vant config set relay.enabled true`, then `vant relay gate` + `vant relay channel`), every server boot mounts the relay face onto the webhook transport: the pod serves the HMAC-gated `POST /relay` route (sealed `relay.ride` inside e2e envelopes + blind `relay.hop` ciphertext forwarding), and `vant relay status` prints the posture truth. The origin policy (docs/operations/relay.md): https-only by default; `relay.intranetOrigins true` — the recommended LAN-scope posture — admits plain http ONLY for loopback/RFC1918 hop targets while cloud metadata (169.254/16) stays refused in EVERY posture; `relay.allowPrivateOrigins` is the full lab escape, never a default. Group-track runs prove the lane on real pods: `npm run pilot:relay` (16 P3 lane pins + the intranet posture pin), `npm run pilot:pods` (raster across keyed doors), `npm run pilot:mfg` (the carrier line) and `npm run pilot:mesh` (a fleet of real pods on one mesh - presence, agora sync, settlement, federated status, idempotent re-pull, a dead peer degrading honestly; `node scripts/pilot-mesh.js --nodes 5` for a bigger fleet).
 
 ## 5. Brain Sync (Git Providers)
 
@@ -592,6 +592,56 @@ npm run lint:docs
 ```
 
 The **Freestruct docs site itself** (freestruct.creadev.org, crosslinked from the docs footer) is its own project — the flagship site of the same engine that post-renders this repo's docs. Nothing in this repo builds it.
+
+---
+
+## 14. Cutting a Release (the frame)
+
+The frame is modeled on the family rig (`dhaupin/coreforge`: the landing/docs plumbing plus the CI/release ladder the struct family ships from). A vant cut is four gates in order; none of them is skippable, and each one has a machine receipt.
+
+### 14.1 The wall, in BOTH postures
+
+Environment determinism is a release gate, not a nicety. The wall must be green on a machine that has never booted vant AND on an install that has. Since pass 367 every suite owns its brain (`tests/scratch-brain.js`, and `tests/run-all.js` mints one per suite), so the operator's active brain cannot change the answer:
+
+```bash
+# posture A - an operator install (models/state.json exists, any active brain)
+node tests/run-all.js          # 257 suites, 0 failed
+
+# posture B - a fresh clone (no models/state.json at all)
+mv models/state.json /tmp/state.bak
+node tests/run-all.js          # 257 suites, 0 failed
+mv /tmp/state.bak models/state.json
+```
+
+Both numbers are the gate. One posture green and the other red means a suite is still reading the operator's brain.
+
+### 14.2 Version truth
+
+`package.json` is the version. The tag must equal it (`v0.8.6`), and `tests/version.test.js` holds the tree honest. The docs frontmatter is stamped from the same value (`vant docs-build`), so the site, the tarball, and the tag cannot disagree.
+
+### 14.3 Changelog stamp
+
+Every pass lands a `## [Unreleased]` section. The release notes are EXTRACTED from those sections by `scripts/release-notes.js` — an empty extraction refuses the cut, so a release body that disagrees with the changelog is impossible by construction. Stamp `[Unreleased]` to `[0.8.6] - <date>` in the same commit as the tag.
+
+### 14.4 The publish ladder (`.github/workflows/release.yml`)
+
+Three jobs, tag-driven:
+
+| job | what it proves |
+|-----|----------------|
+| `publish` | npm Trusted Publishing (OIDC, no token exists); `prepublishOnly` runs the battery, so a red tree cannot mint a tarball; tag == packaged version; already-served versions skip loudly instead of failing a re-run |
+| `release` | the GH release object is cut from the pushed tag with notes extracted from the changelog, and the EXACT served tarball attached |
+| `verify` | registry latest == this tree, served sha512 == registry integrity, provenance present, the full pack ladder on the served tarball, and the GH source tarball diffs byte-identical against `git archive` of the release commit |
+
+The maiden cut of the 0.8.6 line is MANUAL-FIRST by the owner's ruling (vant#275): publish from a machine, then push the tag, so `verify` judges what is already served. `workflow_dispatch` with `mode=verify-only` re-runs the trust ladder against what is published without minting anything.
+
+### 14.5 Promotion and the staging sync
+
+`axolotl` → PR → `staging` → promotion PR → `main`. Every deploy job gates itself to `main`. After a promotion, `.github/workflows/staging-ff-sync.yml` fast-forwards `staging` to `main` automatically (and restores it if a `--delete-branch` ever removes it). The manual command remains as the fallback:
+
+```bash
+git push origin origin/main:staging   # fast-forward, non-destructive
+```
 
 ---
 

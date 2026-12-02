@@ -5,6 +5,8 @@
  * fork folds through the parent seed, hostile input fails closed typed.
  */
 const assert = require('assert');
+// Protocol state must land in a throwaway brain, never the operator's.
+require('./scratch-brain').scratchBrain('genesis-snap-' + Date.now().toString(36));
 const { genesisSnapshot, forkSnapshot, GENESIS_CELL_COUNT } = require('../lib/state/genesis-snapshot');
 const { SeedChain } = require('../lib/state/seeds');
 

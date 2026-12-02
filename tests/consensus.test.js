@@ -5,6 +5,10 @@
 
 const path = require('path');
 const ROOT = path.resolve(__dirname, '..');
+// A suite that writes protocol state must not write the operator's live
+// brain: mint a throwaway one and point every pinned path at it.
+const BRAIN = require('./scratch-brain').scratchBrain('consensus-' + Date.now().toString(36));
+
 
 const results = { passed: 0, failed: 0, tests: [] };
 

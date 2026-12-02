@@ -57,7 +57,7 @@ function main() {
         case 'ls': {
             // Adopt peers registered by other processes first (throttled).
             registry.refresh();
-            const nodes = registry.list();
+            const nodes = registry.listNodes();
             const alive = nodes.filter(n => n.status === 'alive').length;
             console.log('Registered Nodes: (' + nodes.length + ', ' + alive + ' alive)');
             if (nodes.length === 0) console.log('  (none — register with: vant node-registry register)');

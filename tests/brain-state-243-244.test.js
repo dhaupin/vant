@@ -1,4 +1,7 @@
 'use strict';
+// Hermetic: this suite owns its brain; the operator's active brain is never touched.
+require('./scratch-brain').scratchBrain('rb-brain-state-243-244');
+
 
 /**
  * Regression pins for issues #243 + #244 (two sightings of the same
@@ -108,6 +111,23 @@ function runRoot(root, body) {
     fs.rmSync(root, { recursive: true, force: true });
 }
 
+// ---- #243 (pop half): a removal persists, so the next boot cannot resurrect ----
+{
+    const root = makeRoot({ stack: ['echo', 'vant'], currentBrain: 'vant' });
+    const r = runRoot(root, `
+        const brain = require(require('path').join(${JSON.stringify(REPO)}, 'lib', 'brain.js'));
+        const mem = brain.removeBrain('echo');
+        const fs = require('fs');
+        const disk = JSON.parse(fs.readFileSync(require('path').join(${JSON.stringify(root)}, 'models', 'state.json'), 'utf8'));
+        console.log(JSON.stringify({ mem, disk: disk.stack }));
+    `);
+    let d = null;
+    try { d = JSON.parse(r.stdout.trim().split('\n').pop()); } catch (e) { /* surfaced below */ }
+    check('#243: pop persists the removal to models/state.json', r.status === 0 && d && JSON.stringify(d.disk) === JSON.stringify(['vant']), d ? `disk=${JSON.stringify(d.disk)}` : `${r.stdout} ${r.stderr}`.slice(0, 200));
+    check('#243: in-memory stack agrees with the persisted stack after pop', d && JSON.stringify(d.mem) === JSON.stringify(d.disk), d && JSON.stringify(d.mem));
+    fs.rmSync(root, { recursive: true, force: true });
+}
+
 // ---- #244: missing state.json is a friendly default, NOT a schema fault ----
 {
     const root = makeRoot(null);
@@ -122,6 +142,23 @@ function runRoot(root, body) {
     let d = null;
     try { d = JSON.parse(r.stdout.trim().split('\n').pop()); } catch (e) { /* surfaced below */ }
     check('#244: fresh defaults still apply (stack [vant], current vant)', d && JSON.stringify(d.stack) === JSON.stringify(['vant']) && d.current === 'vant', d ? JSON.stringify(d) : r.stdout.slice(0, 200));
+    fs.rmSync(root, { recursive: true, force: true });
+}
+
+// ---- #244: an EMPTY state.json is a fresh install, NOT corruption ----
+{
+    // The container image ships a touched state.json, so an empty file is the
+    // shape a real install boots with; it must not raise the corrupt banner.
+    const root = makeRoot(null);
+    fs.writeFileSync(path.join(root, 'models', 'state.json'), '');
+    const r = runRoot(root, `
+        const brain = require(require('path').join(${JSON.stringify(REPO)}, 'lib', 'brain.js'));
+        console.log(JSON.stringify({ stack: brain.getStack(), current: brain.getCurrentBrain ? brain.getCurrentBrain() : brain.currentBrain() }));
+    `);
+    check('#244: an EMPTY state.json boots with NO schema-fault banner', r.stderr.indexOf('schema fault') === -1, r.stderr.slice(0, 200));
+    let d = null;
+    try { d = JSON.parse(r.stdout.trim().split('\n').pop()); } catch (e) { /* surfaced below */ }
+    check('#244: empty file takes the fresh defaults (stack [vant], current vant)', d && JSON.stringify(d.stack) === JSON.stringify(['vant']) && d.current === 'vant', d ? JSON.stringify(d) : r.stdout.slice(0, 200));
     fs.rmSync(root, { recursive: true, force: true });
 }
 

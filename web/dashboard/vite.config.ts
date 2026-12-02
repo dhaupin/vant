@@ -1,16 +1,25 @@
-import { defineConfig } from "vite";
+import { defineConfig, loadEnv } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 
-// (pass 286) The Pages deploy log warned that the entry chunk crossed the
-// 500 kB line (index-Cyk2qST7.js 581.97 kB — the framework + app shell
-// all in one). Real split, not a warning-limit raise: the versioned
-// framework families lift out into their own cache-stable chunks, sized
-// under the warn line, and the app shell shrinks with them. Rolldown's
-// forward API is output.codeSplitting (advancedChunks is its deprecated
-// alias); vite exposes it at build.rolldownOptions.output.
-export default defineConfig({
+/**
+ * (prd-web.md 10, cache-busting framework) The deploy stamp. The shell bakes
+ * it at build time; the Pages bridge answers the same value from ITS runtime
+ * env (/api/build). Cloudflare Pages supplies CF_PAGES_COMMIT_SHA to both
+ * sides of a deploy, so the two agree on a matched deploy and disagree when a
+ * CDN pins an old shell against a new functions bundle. `VANT_BUILD_STAMP`
+ * overrides it (self-hosted bridges that do not run on Pages). No stamp means
+ * "dev" - unverifiable, never a false alarm. It changes only when the content
+ * does, never per request.
+ */
+const stampOf = (env: Record<string, string>): string => {
+  const raw = env.VANT_BUILD_STAMP || env.CF_PAGES_COMMIT_SHA || "";
+  return raw ? raw.slice(0, 16) : "dev";
+};
+
+export default defineConfig(({ mode }) => ({
   plugins: [react(), tailwindcss()],
+  define: { __BUILD_STAMP__: JSON.stringify(stampOf(loadEnv(mode, ".", ""))) },
   build: {
     outDir: "dist",
     sourcemap: false,
@@ -35,4 +44,4 @@ export default defineConfig({
       },
     },
   },
-});
+}));

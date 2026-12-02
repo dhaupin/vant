@@ -31,24 +31,18 @@
 
 'use strict';
 
-process.env.VANT_BRAIN = 'pilot-relay-b';   // the harness's own brain; pods scope by env
-
 const { spawn } = require('child_process');
+const { reservePort, mintBrain } = require('./pilot/pods');
 const http = require('http');
-const net = require('net');
 const path = require('path');
-const fsMod = require('fs');
 const crypto = require('crypto');
 
-const BRAIN_A = 'pilot-relay-a';
-const BRAIN_B = 'pilot-relay-b';
+const BRAIN_A = mintBrain('pilot-relay-a');
+const BRAIN_B = mintBrain('pilot-relay-b');
+process.env.VANT_BRAIN = BRAIN_B;   // the harness's own brain; pods scope by env
 const CHANNEL = 'pilot-keyless-channel-key-w6no4g2u7m';  // the PAIRING key (rider + both pods)
 const GATE_A = 'pilot-keyless-gate-A-9c2f7e5b1a';        // pod A's relay gate — the RIDER NEVER SEES IT
 const GATE_B = 'pilot-keyless-gate-B-4d8e6c30f7';
-
-for (const b of [BRAIN_A, BRAIN_B]) {
-    fsMod.rmSync(path.join('models', 'private', b), { recursive: true, force: true });
-}
 
 console.log('\n🔐 VANT KEYLESS-RIDE PILOT — sealed lane on real pods; the rider holds only the pairing channel key\n');
 
@@ -74,16 +68,6 @@ function getBody(port, route) {
     });
 }
 
-function reservePort() {
-    return new Promise((resolve, reject) => {
-        const srv = net.createServer();
-        srv.listen(0, '127.0.0.1', () => {
-            const p = srv.address().port;
-            srv.close(() => resolve(p));
-        });
-        srv.on('error', reject);
-    });
-}
 
 function post(port, raw, headers) {
     return new Promise((resolve) => {
@@ -169,7 +153,7 @@ function bootFullPod(brain, ports) {
                 VANT_WEBHOOK_PORT: String(ports.webhook),
                 VANT_MCP_REQUIRE_KEY: 'true',
                 VANT_MCP_API_KEY: 'pilot-keyless-mcp-key-' + brain,
-                VANT_RELAY_GATE: (ports.gate = ports.gate), // settled by the caller below
+                VANT_RELAY_GATE: ports.gate, // settled by the caller below
                 VANT_RELAY_CHANNEL: CHANNEL
             }),
             stdio: ['ignore', 'pipe', 'pipe']

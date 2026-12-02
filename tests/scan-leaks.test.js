@@ -1,0 +1,109 @@
+#!/usr/bin/env node
+/**
+ * scripts/scan-leaks.js pins.
+ *
+ * The scanner is the thing that answers "is the brain still private?", so it
+ * must (a) catch a real leak, (b) not cry wolf on the repo's own PEM-header
+ * constant or on crashtest fixtures, and (c) refuse to bless a tree whose
+ * brain is not gitignored.
+ */
+const assert = require('assert');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { execFileSync, spawnSync } = require('child_process');
+
+const ROOT = path.resolve(__dirname, '..');
+const SCANNER = path.join(ROOT, 'scripts', 'scan-leaks.js');
+
+let passed = 0, failed = 0;
+function test(name, fn) {
+    try { fn(); passed++; console.log('  \u2713 ' + name); }
+    catch (e) { failed++; console.log('  \u2717 ' + name + ': ' + e.message.split('\n')[0]); }
+}
+
+function sandbox() {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'scan-leaks-'));
+    execFileSync('git', ['init', '-q'], { cwd: dir });
+    fs.mkdirSync(path.join(dir, 'models', 'private'), { recursive: true });
+    fs.writeFileSync(path.join(dir, '.gitignore'), 'models/private/\n');
+    fs.writeFileSync(path.join(dir, 'index.js'), 'module.exports = 1;\n');
+    fs.writeFileSync(path.join(dir, 'models', 'private', 'identity.md'), '# private\n');
+    execFileSync('git', ['add', 'index.js', '.gitignore'], { cwd: dir });
+    return dir;
+}
+function scan(dir) {
+    const r = spawnSync(process.execPath, [SCANNER, '--json', '--target', dir], { encoding: 'utf8' });
+    return { code: r.status, report: JSON.parse(r.stdout) };
+}
+const ids = (report) => report.findings.map((f) => f.id);
+
+test('a clean tree with an ignored brain passes', () => {
+    const dir = sandbox();
+    const { code, report } = scan(dir);
+    assert.strictEqual(code, 0, 'expected exit 0, got ' + code + ' ' + JSON.stringify(report.findings));
+    assert.strictEqual(report.counts.fail, 0);
+    assert.ok(!ids(report).includes('ignore-coverage'));
+    assert.ok(ids(report).includes('brain-in-tree'), 'the untracked brain should be reported as info');
+});
+
+test('a tracked AWS key fails', () => {
+    const dir = sandbox();
+    fs.writeFileSync(path.join(dir, 'leak.js'), "const k = 'AKIA" + 'Q'.repeat(16) + "';\n");
+    execFileSync('git', ['add', 'leak.js'], { cwd: dir });
+    const { code, report } = scan(dir);
+    assert.strictEqual(code, 1, 'a real key must fail the scan');
+    assert.ok(ids(report).includes('aws-access-key'));
+});
+
+test('a PEM header CONSTANT alone is not a key (no false positive)', () => {
+    const dir = sandbox();
+    fs.writeFileSync(path.join(dir, 'keys.js'), "const H = '-----BEGIN PRIVATE KEY-----';\nmodule.exports = H;\n");
+    execFileSync('git', ['add', 'keys.js'], { cwd: dir });
+    const { code, report } = scan(dir);
+    assert.strictEqual(code, 0, 'a header constant must not fail: ' + JSON.stringify(report.findings));
+    assert.ok(!ids(report).includes('private-key-block'));
+});
+
+test('a real PEM key block fails', () => {
+    const dir = sandbox();
+    const body = 'MIIEowIBAAKCAQEA' + 'a'.repeat(64);
+    fs.writeFileSync(path.join(dir, 'k.pem.txt'), '-----BEGIN RSA PRIVATE KEY-----\n' + body + '\n-----END RSA PRIVATE KEY-----\n');
+    execFileSync('git', ['add', 'k.pem.txt'], { cwd: dir });
+    const { code, report } = scan(dir);
+    assert.strictEqual(code, 1);
+    assert.ok(ids(report).includes('private-key-block'));
+});
+
+test('a tracked private path fails', () => {
+    const dir = sandbox();
+    execFileSync('git', ['add', '-f', 'models/private/identity.md'], { cwd: dir });
+    const { code, report } = scan(dir);
+    assert.strictEqual(code, 1);
+    assert.ok(ids(report).includes('tracked-private'));
+});
+
+test('a tree whose brain is NOT gitignored fails ignore-coverage', () => {
+    const dir = sandbox();
+    fs.writeFileSync(path.join(dir, '.gitignore'), '# nothing\n');
+    execFileSync('git', ['add', '.gitignore'], { cwd: dir });
+    const { code, report } = scan(dir);
+    assert.strictEqual(code, 1);
+    assert.ok(ids(report).includes('ignore-coverage'));
+});
+
+test('a subdirectory target does not invent an ignore-coverage leak', () => {
+    const dir = sandbox();
+    const sub = path.join(dir, 'models');
+    const { code, report } = scan(sub);
+    assert.strictEqual(code, 0, 'a subdir target must not fail: ' + JSON.stringify(report.findings));
+    assert.ok(!ids(report).includes('ignore-coverage'), 'ignore rules are repo-root rules');
+});
+
+test('the vant tree itself has no fail-severity leak', () => {
+    const { code, report } = scan(ROOT);
+    assert.strictEqual(code, 0, 'vant tree fails the leak scan: ' + JSON.stringify(report.findings.filter((f) => f.severity === 'fail')));
+});
+
+console.log('\n=== leak scan: ' + passed + ' passed, ' + failed + ' failed ===\n');
+process.exit(failed ? 1 : 0);

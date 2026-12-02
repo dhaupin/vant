@@ -28,7 +28,13 @@
 # For direct TLS, mount certs and set VANT_SERVER_CERT/VANT_SERVER_KEY.
 
 ARG VERSION=0.8.6
-FROM node:20-alpine
+# Base pinned by digest (the multi-arch index, so amd64 and arm64 both
+# resolve): a floating tag can silently change the runtime under a
+# released image. dependabot's docker ecosystem bumps this line weekly.
+FROM node:22-alpine@sha256:1314fb30ec37592d5845e5a160d522c0e680972aa534549940b8d73bde88481a
+# Re-declare inside the stage: a pre-FROM ARG is visible to FROM only, so
+# LABEL/ENV ${VERSION} below would otherwise expand to an empty string.
+ARG VERSION
 
 LABEL maintainer="VANT Project"
 LABEL description="VANT AI Agent System - Open Source"
@@ -81,8 +87,12 @@ RUN if [ "$(uname -m)" = "aarch64" ]; then \
     fi
 
 # Non-root runtime: chown app tree (models/private is runtime-writable state)
+# NOTE: state.json is a FILE. `mkdir -p .../state.json` created a DIRECTORY
+# with that name (and `touch` on an existing dir succeeds silently), so the
+# image shipped a brain state path the runtime could never read: every start
+# logged an EISDIR schema fault and the brain pointer never persisted.
 RUN addgroup -S vant && adduser -S -G vant vant \
-    && mkdir -p /app/models/private /app/models/state.json \
+    && mkdir -p /app/models/private \
     && touch /app/models/state.json \
     && chown -R vant:vant /app
 USER vant

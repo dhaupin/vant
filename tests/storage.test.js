@@ -1,10 +1,14 @@
 #!/usr/bin/env node
+// Hermetic: this suite owns its brain; the operator's active brain is never touched.
+require('./scratch-brain').scratchBrain('rb-storage');
+
 /**
  * Storage Module Unit Tests
  */
 
 const path = require('path');
 const ROOT = path.resolve(__dirname, '..');
+const { brainPath, activeBrainName } = require('./brain-path');
 
 const results = { passed: 0, failed: 0, skipped: 0, tests: [] };
 const _asyncTests = [];
@@ -208,7 +212,7 @@ asyncTest('storage: readSecured returns null for missing file', async () => {
 
 asyncTest('storage: writeSecured writes and readSecured reads back', async () => {
     const Storage = require(path.join(ROOT, 'lib', 'storage'));
-    const tmpBase = path.join(ROOT, 'models', 'private', 'vant', '.test-tmp');
+    const tmpBase = brainPath('.test-tmp');
     require('fs').mkdirSync(tmpBase, { recursive: true });
     const s = Storage.get('file', { basePath: tmpBase });
     const f = 'pipeline-test-' + Date.now() + '.md';
@@ -225,7 +229,7 @@ asyncTest('storage: writeSecured writes and readSecured reads back', async () =>
 
 asyncTest('storage: deleteSecured removes a file', async () => {
     const Storage = require(path.join(ROOT, 'lib', 'storage'));
-    const tmpBase = path.join(ROOT, 'models', 'private', 'vant', '.test-tmp');
+    const tmpBase = brainPath('.test-tmp');
     require('fs').mkdirSync(tmpBase, { recursive: true });
     const s = Storage.get('file', { basePath: tmpBase });
     const f = 'pipeline-delete-' + Date.now() + '.md';

@@ -1,4 +1,7 @@
 #!/usr/bin/env node
+// Hermetic: this suite owns its brain; the operator's active brain is never touched.
+require('./scratch-brain').scratchBrain('rb-nervous-system');
+
 /**
  * Nervous System pins (pass 206, issue #183 - Parts A + B)
  *
