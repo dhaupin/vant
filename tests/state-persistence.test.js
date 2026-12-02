@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+// Hermetic: this suite owns its brain; the operator's active brain is never touched.
+require('./scratch-brain').scratchBrain('rb-state-persistence');
 /**
  * Protocol State Persistence Tests (pass 37 / prd-vant-os Wave 2)
  *

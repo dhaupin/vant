@@ -1317,3 +1317,60 @@ arbitration, timing pins) and **release mechanics** (version 0.8.6 with an Unrel
 since pass 394, and no tag since v0.8.2). Fix the 16 suites to pin their own brain (the
 `tests/scratch-brain.js` lane), make the wall a required gate run in BOTH postures (fresh clone AND
 `vant start`ed install), and the cut is a checklist rather than a gamble.
+
+## Discovery: 2026-12-02 - Environment determinism pass (the wall now belongs to the suite, not the operator)
+
+The release-readiness measurement named the blocker: 16 suites hardcoded `models/private/vant`
+while the libs under test resolved the ACTIVE brain (VANT_BRAIN > state.json currentBrain), so
+the wall was honest only on a tree nobody had started. This pass made the wall deterministic
+and pushed it from 239/257 to 257/257 (serial wall, 354s, 0 failed).
+
+### The lane
+- `tests/brain-path.js` - resolves the active brain the way the libs do
+  (`VANT_BRAIN` > `models/state.json` currentBrain > `vant`). Suites call
+  `brainPath('state/x.json')` instead of hardcoding `models/private/vant/...`.
+- `tests/scratch-brain.js` now MINTS the brain directory at pin time. Without the dir, libs
+  that write through a target path refused the write and `writeTo` round-trips silently no-op'd.
+- 27 suites now pin their own scratch brain (`scratchBrain('rb-<suite>')`) and read through
+  `brainPath()`; they never touch the operator's brain and never depend on its name.
+
+### Real defects the pass surfaced (all fixed)
+- **`lib/islands.js` `_getStackPaths()`** walked only the STACK, never the ACTIVE brain, while
+  `createIsland()` writes through `brain.getBrainPath()`. create+load returned null on any
+  brain outside the stack (a fresh brain, a VANT_BRAIN-pinned runtime). The active brain is now
+  first in the walk.
+- **`lib/islands.js` `createIsland({ content })` DROPPED the content** and wrote a TODO stub.
+  Same silent-drop class as `travel.mint({ body })`. Caller content now lands.
+- **`lib/state-store.js` `hydrate()`** probed `store.has(file)` BEFORE the capability gate: a
+  locked-down sandbox got an early `{loaded:false}` instead of the documented `E_STATE_READ`,
+  and could probe file existence. `read()` now runs first; absence is decided after the gate.
+- **`labs/mesh/cross-install-real-run.js`** asserted `hostBrain === 'vant'`. Independence is
+  the property under test, not a literal name.
+- **`tests/genesis-ring.test.js`** hardcoded 4890-4899 and lost to a live mesh (`EADDRINUSE`).
+  Ports are now derived per run (`20000 + pid % 10000`).
+
+### Posture note
+Serial wall is the authoritative number (CI shards run on separate checkouts). Four shards in
+ONE working tree share `models/private/islands.json` and CPU, and timing-sensitive suites
+(memory, tap, market-debit, second-boot) can flake there - they pass individually. Do not grade
+a release from same-tree parallel shards.
+
+### Follow-up (the systemic half)
+The durable fix is a runner-level default: `run-all.js` mints a scratch brain per suite so a
+NEW suite is isolated even without a pin. That needs the remaining hardcoded `models/private/vant`
+suites migrated to `brainPath()` first (33 files reference the literal; 27 are pinned now).
+
+### Final measurement + the last three finds
+Serial wall after the pass: **257 suites, 257 passed, 0 failed, 354s** (started from 239/257).
+
+- **`tests/tap.test.js`** issued its guest in `brain.getCurrentBrain()` - the stale resolver that
+  IGNORES VANT_BRAIN - while the server validated against the active brain, so a valid guest
+  token 401'd. Now uses `tests/active-brain.js` (the libs' own order). The suite also pins a
+  deterministic `VANT_TOKEN_SECRET` (an ephemeral per-process key cannot verify a token minted
+  by another module instance).
+- **`market-debit`** failed only after other suites had spent budget in the SAME brain: an
+  unpinned suite writes into whatever brain is active, so state ACCUMULATES across runs. Pinned;
+  the residue it had left in `models/private/meshtest` (19 pin/test artifacts) was removed.
+- That residue is the proof of the leak: suites that never pin were writing `pin-*`, `noteb0-*`,
+  `test-*.json.md` files into the operator's brain. A suite that pins owns its brain; a suite
+  that does not owns the operator's.

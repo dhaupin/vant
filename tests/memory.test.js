@@ -1,4 +1,7 @@
 #!/usr/bin/env node
+// Hermetic: this suite owns its brain; the operator's active brain is never touched.
+require('./scratch-brain').scratchBrain('rb-memory');
+
 /**
  * Memory Module Unit Tests
  * Tests for unified memory API (state, learn, address, locate)
