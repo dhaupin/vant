@@ -118,6 +118,20 @@ asyncTest('server: listen() on a busy port rejects and tells the Server\'s error
     }
 });
 
+asyncTest('server: an explicit port 0 binds an ephemeral port (was silently the configured 3456)', async () => {
+    const { Server } = require(path.join(ROOT, 'lib', 'server'));
+    const s = new Server({ port: 0, host: '127.0.0.1' });
+    let heardPort = null;
+    s.on('listening', (addr) => { heardPort = addr.port; });
+    try {
+        await s.listen();
+        const bound = s.address().port;
+        return { success: bound !== 0 && bound !== 3456 && heardPort === bound, error: 'bound ' + bound + ', listening event port ' + heardPort };
+    } finally {
+        await s.stop();
+    }
+});
+
 asyncTest('server: Server.Static constructs and contains paths (was ReferenceError: path is not defined)', async () => {
     const fs = require('fs');
     const os = require('os');
