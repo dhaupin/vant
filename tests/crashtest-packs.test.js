@@ -1,4 +1,10 @@
 #!/usr/bin/env node
+// Hermetic: this suite owns its brain; the operator's active brain is never touched.
+require('./scratch-brain').scratchBrain('rb-crashtest-packs');
+// This suite builds its OWN fixture install and chdirs into it; an inherited
+// VANT_BRAIN would point at a brain that does not exist in the fixture.
+delete process.env.VANT_BRAIN;
+
 /**
  * crashtest-pack Validation - the packs/ extension surface (2026-10-21)
  *
@@ -705,7 +711,7 @@ function buildRoutes(sb) {
                 cwd: sb,
                 timeout: 30000,
                 encoding: 'utf8',
-                env: { ...process.env, VANT_GATE_QUIET: '1' },
+                env: { ...process.env, VANT_GATE_QUIET: '1', VANT_BRAIN: '' },
             });
         } catch (e) {
             return new Response(JSON.stringify({ error: `probe child failed: ${String(e.stderr || e.message).slice(0, 200)}` }), { status: 500 });
@@ -905,7 +911,7 @@ function buildRoutes(sb) {
     routes.registerRoute('crew-run', async () => {
         let outText;
         try {
-            outText = execFileSync('node', ['-e', CREW_CHILD], { cwd: sb, timeout: 60000, encoding: 'utf8', env: { ...process.env, VANT_GATE_QUIET: '1' } });
+            outText = execFileSync('node', ['-e', CREW_CHILD], { cwd: sb, timeout: 60000, encoding: 'utf8', env: { ...process.env, VANT_GATE_QUIET: '1', VANT_BRAIN: '' } });
         } catch (e) {
             return new Response(JSON.stringify({ error: `crew probe child failed: ${String(e.stderr || e.message).slice(0, 200)}` }), { status: 500 });
         }
@@ -915,7 +921,7 @@ function buildRoutes(sb) {
         const j = await ctx.request.json().catch(() => ({}));
         let outText;
         try {
-            outText = execFileSync('node', ['-e', MCP_CHILD, JSON.stringify(Array.isArray(j.calls) ? j.calls : [])], { cwd: sb, timeout: 60000, encoding: 'utf8', env: { ...process.env, VANT_GATE_QUIET: '1' } });
+            outText = execFileSync('node', ['-e', MCP_CHILD, JSON.stringify(Array.isArray(j.calls) ? j.calls : [])], { cwd: sb, timeout: 60000, encoding: 'utf8', env: { ...process.env, VANT_GATE_QUIET: '1', VANT_BRAIN: '' } });
         } catch (e) {
             return new Response(JSON.stringify({ error: `mcp probe child failed: ${String(e.stderr || e.message).slice(0, 200)}` }), { status: 500 });
         }
@@ -927,7 +933,7 @@ function buildRoutes(sb) {
     routes.registerRoute('mcp-chain', async () => {
         let outText;
         try {
-            outText = execFileSync('node', ['-e', MCP_CHAIN_CHILD], { cwd: sb, timeout: 60000, encoding: 'utf8', env: { ...process.env, VANT_GATE_QUIET: '1' } });
+            outText = execFileSync('node', ['-e', MCP_CHAIN_CHILD], { cwd: sb, timeout: 60000, encoding: 'utf8', env: { ...process.env, VANT_GATE_QUIET: '1', VANT_BRAIN: '' } });
         } catch (e) {
             return new Response(JSON.stringify({ error: `mcp chain probe child failed: ${String(e.stderr || e.message).slice(0, 200)}` }), { status: 500 });
         }
@@ -1025,7 +1031,7 @@ function buildRoutes(sb) {
             : JSON.stringify({ mode: 'scope', brains: Array.isArray(j && j.brains) ? j.brains : null });
         let outText;
         try {
-            outText = execFileSync('node', ['-e', STONE_CHILD, argvSpec], { cwd: sb, timeout: 90000, encoding: 'utf8', env: { ...process.env, VANT_GATE_QUIET: '1' } });
+            outText = execFileSync('node', ['-e', STONE_CHILD, argvSpec], { cwd: sb, timeout: 90000, encoding: 'utf8', env: { ...process.env, VANT_GATE_QUIET: '1', VANT_BRAIN: '' } });
         } catch (e) {
             return new Response(JSON.stringify({ error: `stone probe child failed: ${String(e.stderr || e.message).slice(0, 200)}` }), { status: 500 });
         }
@@ -1042,7 +1048,7 @@ function buildRoutes(sb) {
         const j = await ctx.request.json().catch(() => ({}));
         let outText;
         try {
-            outText = execFileSync('node', ['-e', TRUST_CHILD, JSON.stringify({ level: j && j.level ? String(j.level) : 'low' })], { cwd: sb, timeout: 30000, encoding: 'utf8', env: { ...process.env, VANT_GATE_QUIET: '1' } });
+            outText = execFileSync('node', ['-e', TRUST_CHILD, JSON.stringify({ level: j && j.level ? String(j.level) : 'low' })], { cwd: sb, timeout: 30000, encoding: 'utf8', env: { ...process.env, VANT_GATE_QUIET: '1', VANT_BRAIN: '' } });
         } catch (e) {
             return new Response(JSON.stringify({ error: `trust probe child failed: ${String(e.stderr || e.message).slice(0, 200)}` }), { status: 500 });
         }
@@ -1051,7 +1057,7 @@ function buildRoutes(sb) {
     routes.registerRoute('brain-graph-walk', async () => {
         let outText;
         try {
-            outText = execFileSync('node', ['-e', GRAPH_CHILD], { cwd: sb, timeout: 60000, encoding: 'utf8', env: { ...process.env, VANT_GATE_QUIET: '1' } });
+            outText = execFileSync('node', ['-e', GRAPH_CHILD], { cwd: sb, timeout: 60000, encoding: 'utf8', env: { ...process.env, VANT_GATE_QUIET: '1', VANT_BRAIN: '' } });
         } catch (e) {
             return new Response(JSON.stringify({ error: `graph probe child failed: ${String(e.stderr || e.message).slice(0, 200)}` }), { status: 500 });
         }

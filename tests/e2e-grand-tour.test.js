@@ -1,4 +1,7 @@
 #!/usr/bin/env node
+// Hermetic: this suite owns its brain; the operator's active brain is never touched.
+require('./scratch-brain').scratchBrain('rb-e2e-grand-tour');
+
 /**
  * E2E GRAND TOUR (pass 119) — the whole system, exercised live.
  *

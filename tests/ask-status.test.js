@@ -1,4 +1,7 @@
 #!/usr/bin/env node
+// Hermetic: this suite owns its brain; the operator's active brain is never touched.
+require('./scratch-brain').scratchBrain('rb-ask-status');
+
 /**
  * Ask-peers status legs tests (pass 68, Wave G — frame §5 gap: ask-peers)
  *
@@ -23,6 +26,7 @@ const path = require('path');
 const fs = require('fs');
 
 const ROOT = path.resolve(__dirname, '..');
+const { brainPath, activeBrainName } = require('./brain-path');
 const results = { passed: 0, failed: 0 };
 
 function test(name, fn) {
@@ -45,8 +49,8 @@ require(path.join(ROOT, 'lib', 'sandbox')).defaultSandbox.setCapabilities({
     canRead: true, canWrite: true, canNetwork: true, canTrade: true, canSpawn: true
 });
 
-fs.rmSync(path.join(ROOT, 'models', 'private', 'vant', 'state'), { recursive: true, force: true });
-fs.rmSync(path.join(ROOT, 'models', 'private', 'vant', 'orgchart'), { recursive: true, force: true });
+fs.rmSync(brainPath('state'), { recursive: true, force: true });
+fs.rmSync(brainPath('orgchart'), { recursive: true, force: true });
 
 const crewBusMod = require(path.join(ROOT, 'lib', 'crew-bus'));
 const agoraSync = require(path.join(ROOT, 'lib', 'agora-sync'));
