@@ -379,7 +379,10 @@ if (cmd === 'help' && args[1]) {
     // (MODULE_NOT_FOUND). And without the return below, the parent fell
     // through to its own banner + process.exit(0), racing/losing the child's
     // specific help output.
-    const child = spawn('node', [path.join(BIN_DIR, 'help.js'), helpCmd], { stdio: 'inherit', env: CHILD_ENV });
+    // The parent skips lib/vaf for `help` (startup win), so the child carries
+    // the invocation's advisory: inherit the operator's posture rather than
+    // forcing VANT_GATE_QUIET (which silenced it entirely - zero advisories).
+    const child = spawn('node', [path.join(BIN_DIR, 'help.js'), helpCmd], { stdio: 'inherit', env: { ...process.env } });
     child.on('exit', (code) => process.exit(code || 0));
     return;
 }
