@@ -393,6 +393,29 @@ asyncTest('repos seat: mount flags the repo mounted and unmount clears it', asyn
     return { success: mountedOk && clearedOk };
 });
 
+// StateStorage's object-form setCurrent()/setStatic() sanitize through
+// _sanitizeObject(), which called a bare `_vaf` the Wave D split never
+// carried into lib/storage/state.js -- every object-form call threw
+// ReferenceError. The sanitizer must also still strip __proto__.
+test('state storage: object-form setCurrent/setStatic persist (and stay sanitized)', () => {
+    const fs = require('fs');
+    const os = require('os');
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vant-statestore-'));
+    try {
+        const { StateStorage } = require(path.join(ROOT, 'lib', 'storage'));
+        const s = new StateStorage({ privatePath: path.join(dir, 'p', '.state.json'), publicPath: path.join(dir, 'q', '.state.json') });
+        s.setCurrent(JSON.parse('{"task":"probe","__proto__":{"polluted":true}}'));
+        s.setStatic({ tier: 'v1' });
+        const onDisk = JSON.parse(fs.readFileSync(path.join(dir, 'p', '.state.json'), 'utf8'));
+        const ok = s.getCurrent('task') === 'probe' && s.getStatic('tier') === 'v1' &&
+            onDisk.current.task === 'probe' && ({}).polluted === undefined &&
+            !Object.prototype.hasOwnProperty.call(onDisk.current, '__proto__');
+        return { success: ok, error: JSON.stringify(onDisk) };
+    } finally {
+        fs.rmSync(dir, { recursive: true, force: true });
+    }
+});
+
 // ============================================
 // SUMMARY
 // ============================================
