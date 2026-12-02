@@ -198,6 +198,23 @@ git push origin origin/main:staging   # fast-forward, non-destructive
 3. Commit with prefix: `agent-yourname: Did thing X`
 4. Open a PR into `staging` (or push straight to `axolotl` for batch work — CI covers both lanes)
 
+**Lanes (the branch-per-agent architecture that avoids the clobber):**
+
+Parallel agent sessions share one repo, so a shared branch means a shared
+working tree means clobbered brain writes. The mechanism that already exists:
+
+| Surface | What it does |
+|---|---|
+| `vant branch status/auto/commit/push/pr` (`bin/branch-manager.js`) | the BRAIN's git-backed branching: `auto` cuts `agent-<brains>-<ts36>` the moment brain files are dirty, so two sessions never commit onto the same ref |
+| `vant git-branch list/create/switch/delete` (`bin/branch.js`) | repo-CODE branches (unroutable as `vant branch` — that name is the brain manager) |
+| `lib/brain-lock.js` (`vant lock`) | the authorization lease: who may write the brain right now |
+| `lib/lock.js` | the cross-process mutex behind every state write |
+
+Long-lived lanes (alpha/beta/gamma OpenHands sessions) are plain refs cut from
+`staging` (`agent-alpha`, `agent-beta`, `agent-gamma`): one lane per session,
+PRs back into `staging`. `vant branch auto` remains the per-write safety net
+inside a lane.
+
 ---
 
 ## Trust Levels
