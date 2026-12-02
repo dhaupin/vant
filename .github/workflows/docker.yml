@@ -44,6 +44,10 @@ jobs:
           docker run --rm vant:ci node bin/vant.js --version
           LABEL=$(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.version"}}' vant:ci)
           test "$LABEL" = "$VERSION"
+          # state.json must be a FILE: the image once shipped it as a directory
+          # (mkdir -p on the path), so every start logged an EISDIR schema fault
+          # and the brain pointer never persisted.
+          docker run --rm vant:ci node -e 'process.exit(require("fs").statSync("models/state.json").isDirectory() ? 1 : 0)'
 
   build:
     runs-on: ubuntu-latest

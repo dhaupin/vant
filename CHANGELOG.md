@@ -39,6 +39,10 @@ Pins: `tests/package-integrity.test.js` compares the running node against the de
 
 Pin: `tests/package-integrity.test.js` refuses a Dockerfile that expands `${VERSION}` after `FROM` without re-declaring it in the stage.
 
+### Fixed: the image shipped `models/state.json` as a directory
+
+The Dockerfile's runtime-user step ran `mkdir -p /app/models/private /app/models/state.json` and then `touch` on the same path - `mkdir` made a DIRECTORY named `state.json`, and `touch` on an existing directory succeeds silently. Every container start therefore logged `[brain] state.json schema fault - unreadable (EISDIR)`, the brain pointer never persisted, and nothing failed. The `docker verify` lane caught it on its first real run (the smoke asserts `VANT_VERSION`, which still answered). Fixed: only `models/private` is mkdir'd; `touch` creates the file. Pinned twice: `tests/package-integrity.test.js` refuses any `mkdir -p` argument that names a `.json` path (comments stripped first), and the CI smoke now asserts `state.json` is not a directory inside the built image.
+
 ### Fixed: the wall was not honest on an empty install
 
 The sweep runs every suite against its own empty scratch brain, and `embed-projection` failed there while passing on a populated one: `search.semantic`'s empty-corpus early return answered `{ results: [], context: '' }` - no `memories`, no `projection` key - so a consumer reading `out.projection` got `undefined` instead of the honest null the suite's own contract pins. Two fixes, one pin each:

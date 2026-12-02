@@ -87,8 +87,12 @@ RUN if [ "$(uname -m)" = "aarch64" ]; then \
     fi
 
 # Non-root runtime: chown app tree (models/private is runtime-writable state)
+# NOTE: state.json is a FILE. `mkdir -p .../state.json` created a DIRECTORY
+# with that name (and `touch` on an existing dir succeeds silently), so the
+# image shipped a brain state path the runtime could never read: every start
+# logged an EISDIR schema fault and the brain pointer never persisted.
 RUN addgroup -S vant && adduser -S -G vant vant \
-    && mkdir -p /app/models/private /app/models/state.json \
+    && mkdir -p /app/models/private \
     && touch /app/models/state.json \
     && chown -R vant:vant /app
 USER vant

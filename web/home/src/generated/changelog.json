@@ -30,6 +30,10 @@
           "items": []
         },
         {
+          "name": "Fixed: the image shipped `models/state.json` as a directory",
+          "items": []
+        },
+        {
           "name": "Fixed: the wall was not honest on an empty install",
           "items": [
             "`lib/search.js`: the empty-corpus return is now key-honest (`results`, `memories`, `context`, `projection: null`), so \"no corpus\" is distinguishable from \"shape drift\" on any install.",
