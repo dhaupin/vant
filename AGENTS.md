@@ -1067,3 +1067,59 @@ member ballot: it casts the HOST's agent on the member's ledger, so it reports
 - A shared registry file makes a two-node identity test non-discriminating: give the
   member child its OWN brain (`VANT_BRAIN=<scratch>`), else the host's rows mask the defect.
 - Full sweep after the fixes: 266 suites / 266 passed.
+
+## Discovery 2026-12-02 - Mesh lab round 2 (rotation, ledger ergonomics, traveler compat)
+
+### Key rotation (PR #474)
+- The gap: `agent-keys.enroll()` pinned once and refused every change (correct
+  anti-substitution) with NO rotation path, so a re-keyed host was bricked on
+  every peer that had met it (`E_BAD_SIGNATURE` forever; recovery = delete local
+  state by hand). Alpha hit this in the lab.
+- The fix: `rotate(principal)` mints a keypair and records the hop
+  `{old,new,ts}` SIGNED BY THE OLD PRIVATE KEY, so only the holder can rotate.
+  `enroll(pem,{chain})` walks the chain FROM OUR OWN PIN; anything else refuses.
+  Backwards walks, unrelated chains and forged hops refuse.
+- The chain rides the EXISTING ceremony (genesis hello, genesis ack,
+  `member.intro`) - no new wire event. `chainFor(principal)` is the sender side.
+- `vant keys list|show|rotate` (`bin/keys.js`). A new bin needs a
+  `docs/reference/cli.md` row or `lint:coverage` fails.
+- Live proof (2026-12-02): host `mesh-coordinator` rotated
+  `98f656527e5c` -> `b7d3908c44f8`; all three members pre-pinned the OLD key and
+  every one adopted the NEW key on re-admit. Ballots then passed 2/2 (threshold).
+
+### Topic ergonomics: a ballot implies the ledger
+- `agora-sync.vote()` now (a) pushes the topic first (merge-only, idempotent,
+  best-effort) and (b) on `Vote not found`, pulls the topic from the VOTER and
+  retries EXACTLY once. A topic that exists nowhere still refuses cleanly.
+- Consequence for harnesses: the ballot leaves on a LATER microtask than the
+  `vote()` call. A stub-bus test that inspects `sent` synchronously must tick
+  (`await new Promise(r=>setImmediate(r))`) first - `agora-sync` and
+  `agora-distributed` needed exactly that, and the failure reads "vote envelope
+  never sent", which looks like a lost message rather than a timing change.
+
+### Traveler x mesh compatibility (measured, not guessed)
+- The traveler's wire path is the POD RELAY: `relay.travel` -> the kit shape
+  guard -> `brain_write` slot `traveler-<64hex>-trN.json` -> the door re-derives
+  the address (`T.verify`) and lands it in the append-only store
+  (`state/travelers/<id>.json` + a pin-ledger row). Verified live on a door:
+  landing returns `via: 'traveler-store'`; a one-byte edit refuses
+  `E_TRAVELER_ADDRESS` ("refuse, never cross").
+- ISO 8.5.2 spine verified end to end: `traveler open` (coord) then `hop --by`
+  alpha/beta/gamma gives seq 1..4, a NEW content address per hop, and
+  `status` prints the station/time trace from the pin ledger. Append-only: the
+  same id re-persists as a refusal.
+- THE GAP: the CREW BUS (mesh) carries no traveler envelope. The design intent
+  ("across nodes/mesh/pods") is met for pods (relay) and for local stations,
+  but a mesh peer has no `traveler.land`. That is the next lane, not a defect
+  in the existing flow.
+
+### Lab law added: `VANT_BRAIN` is radioactive across commands
+- A persistent shell keeps `VANT_BRAIN` set. This round it pointed the mesh HOST
+  at a deleted scratch brain, so the host minted a FRESH keypair in memory and
+  every member refused the ack (`chain 0`, pin unchanged) - it looked exactly
+  like a broken rotation chain. `unset VANT_BRAIN` before any lab or gate run,
+  and re-check `brain.getBrainPath()` if a key fingerprint surprises you.
+- Second lab law: a test suite in `tests/run-all.js` can wipe
+  `models/private/vant/state` mid-flight; a CLI demo that lands a ledger in the
+  DEFAULT brain while the sweep runs will lose its files. Use a scratch brain
+  (`VANT_BRAIN=<name>`) for manual demos too.
