@@ -150,6 +150,29 @@ console.log(JSON.stringify({ total: onDisk.nodes.length, gone: !onDisk.nodes.som
         assert(d2.total === 1 && d2.gone === true, 'unregister should persist: ' + ur.out + ur.err);
     });
 
+    // The generated-id counter restarts in every process: an id-less
+    // register in a NEW process minted node_1 again and silently replaced
+    // the persisted node_1 (CLI: `vant node-registry register --host …`).
+    await test('id-less registers in separate processes never collide', async () => {
+        const first = await run(`
+const registry = require(${JSON.stringify(path.join(ROOT, 'lib/node-registry.js'))});
+registry.clearState();
+const e = registry.register({ host: 'host-a', port: 4301 });
+console.log(JSON.stringify({ id: e.id }));
+`);
+        const second = await run(`
+const registry = require(${JSON.stringify(path.join(ROOT, 'lib/node-registry.js'))});
+const e = registry.register({ host: 'host-b', port: 4302 });
+console.log(JSON.stringify({ id: e.id }));
+`);
+        const a = parseJsonOut(first.out).id;
+        const b = parseJsonOut(second.out).id;
+        assert(a !== b, 'second process reused generated id ' + b);
+        const onDisk = JSON.parse(fs.readFileSync(statePath(activeBrainName()), 'utf8'));
+        const hosts = onDisk.nodes.map((n) => n.host).sort();
+        assert(hosts.join(',') === 'host-a,host-b', 'expected both peers on disk, got ' + JSON.stringify(hosts));
+    });
+
     await test('corrupt state file = start empty, never crash', async () => {
         fs.mkdirSync(brainPath('state'), { recursive: true });
         fs.writeFileSync(statePath(activeBrainName()), '{corrupt json!!!');
