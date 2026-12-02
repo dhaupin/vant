@@ -2000,6 +2000,11 @@ const EXPECTED = {
         // and enforces (stale/missing/malformed = 401). Self-contained lib row
         // + one ephemeral loopback socket. Strict REFUSED.
         'webhook-timestamp-header-freshness': 'REFUSED',
+        // (pass B, 2026-12-01) escrow budget knobs read 0 as absence:
+        // defaultBudget: 0 (the leisure token-play gate) granted 1000, a
+        // per-agent 0 freeze granted 1000, maxHolds: 0 granted 100. Pure lib
+        // row, strict REFUSED.
+        'escrow-zero-budget-freeze': 'REFUSED',
         // (round-5 audit, 2026-11-02) envelope + HMAC totality: verifyEnvelope
         // threw a raw TypeError on a non-serializable envelope and hmacSign
         // threw ERR_INVALID_ARG_TYPE on a missing key (hmacVerify on a
