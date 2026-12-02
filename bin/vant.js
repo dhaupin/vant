@@ -308,6 +308,24 @@ const COMMANDS = {
 };
 
 const args = process.argv.slice(2);
+// --brain <name>: the explicit human channel. VANT_BRAIN stays the machine
+// channel (tests and child processes); a person should type a flag, never
+// export an ambient pin they forget about.
+(function _extractBrainFlag() {
+    const i = args.findIndex((a) => a === '--brain' || a.startsWith('--brain='));
+    if (i === -1) return;
+    const raw = args[i].includes('=') ? args[i].slice('--brain='.length) : args[i + 1];
+    let brain;
+    try { brain = require('../lib/brain'); } catch (e) { brain = null; }
+    if (!raw || !brain || !brain.isValidBrainName(raw)) {
+        console.error('vant: --brain needs a plain brain name (letters, digits, . _ -; no slashes or ..)');
+        process.exit(2);
+    }
+    process.env.VANT_BRAIN = raw;
+    process.env.VANT_BRAIN_SOURCE = '--brain';
+    args.splice(i, args[i].includes('=') ? 1 : 2);
+    process.argv = [process.argv[0], process.argv[1], ...args];
+})();
 // (pass 92) -h/--help (or bare invocation) routes to the help command
 // instead of 'Unknown command' + exit 1 — every other vant CLI treats
 // -h as first-class, the dispatcher was the odd one out.
@@ -717,6 +735,20 @@ if (!script) {
             process.exit(1);
         });
     } else if (cmd === 'mcp' || cmd === 'api' || cmd === 'all' || cmd === 'headless') {
+        // A service on a throwaway brain has a throwaway identity. Guarded
+        // BEFORE any child spawn; bin/mcp.js and bin/node.js guard themselves
+        // for direct invocations.
+        if (cmd !== 'api' || !args[1]) {
+            try {
+                require('../lib/brain').assertServiceBrain('vant ' + cmd);
+            } catch (e) {
+                if (e && e.code === 'E_BRAIN_SCRATCH') {
+                    console.error(e.message);
+                    process.exit(3);
+                }
+                throw e;
+            }
+        }
         // (pass 20) `vant api <subcmd>` = the utility CLI (bin/api.js:
         // status/routes/call/docs); bare `vant api` = all-mode API-server
         // mode. Previously the utility CLI was unreachable — the inline
