@@ -276,7 +276,7 @@ Clients authenticate with `X-API-Key: <key>` or `Authorization: Bearer <key>`.
 | `vant transform` | Data gather and horcrux packaging |
 | `vant compress` | Entropy encoder for brain files (.vpatch) |
 | `vant stego` | Steganography encode/decode for images |
-| `vant brain` | Brain mode control (dual/public/private/remote) |
+| `vant brain` | Brain mode control (dual/public/private/remote); `vant brain current` prints the active brain, its path, and WHY it is active (`--brain`, `VANT_BRAIN`, or the state.json stack) |
 | `vant format` | Format detection and conversion |
 | `vant schema` | JSON/YAML schema validation |
 | `vant universe` | Genesis snapshots + stored scenario manifests: derive/fork a world's deterministic identity; record/diff/resume content-addressed manifests; resume `--materialize` restores recorded cell values escrow-gated (Wave U3) (`bin/universe.js`) |
@@ -350,7 +350,30 @@ vant stego encode <input.txt> <image.png>   # Encode text in image
 vant stego decode <stego.png>               # Decode from image
 
 vant brain mode dual            # dual | public | private | remote
+vant brain current              # name, path, source, mode (--json for scripts)
 ```
+
+### Picking a brain (`--brain` vs `VANT_BRAIN`)
+
+`--brain <name>` is the channel for humans; `VANT_BRAIN` is the channel for
+tests and child processes. Both pin the same thing, and the pin is never
+silent: a pinned process writes one `[brain] <name> (<path>) via <source>`
+line to stderr, and `vant health` names the pin in its output.
+
+```bash
+vant --brain research health   # one command, no ambient state left behind
+vant brain current --json      # { name, path, source, exists, scratch, mode }
+```
+
+Guard rails, all fail-closed:
+
+| Env | Effect |
+|-----|--------|
+| `VANT_BRAIN_STRICT=1` | A pinned brain that does not exist is a refusal (`E_BRAIN_MISSING`), never an implicitly created empty brain |
+| `VANT_ALLOW_SCRATCH_BRAIN=1` | Allow `vant mcp` / `vant node` / `vant headless` on a test brain (scratch brains carry a `.vant-scratch` marker and are refused otherwise) |
+| `VANT_ALLOW_KEY_REINIT=1` | Allow `agent-keys` to mint over an unreadable `state/agent-keys.json` (default: refuse, `E_KEYS_STATE_UNREADABLE`) |
+| `VANT_BRAIN_QUIET=1` | Suppress the one-line pin banner |
+
 
 ## Network and messaging
 
