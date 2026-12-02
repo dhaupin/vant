@@ -122,7 +122,7 @@ test('accepts the caret floor ^1.3.0 (at the floor, not below it)', () => {
     if (r.exit !== 0) return new Error(`expected PASS for ^1.3.0: ${r.out}`);
 });
 
-test('accepts an exact 1.3.0 pin (what the site carries today)', () => {
+test('accepts an exact pin at the floor (1.3.0)', () => {
     const r = runGuard(fixture({ pin: '1.3.0' }));
     if (r.exit !== 0) return new Error(`expected PASS for 1.3.0: ${r.out}`);
 });
