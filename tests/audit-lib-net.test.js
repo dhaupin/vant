@@ -89,6 +89,35 @@ asyncTest('server: POST /call honors an exhausted escrow budget (canSpend\'s {al
     return { success: r2.status === 200, error: 'funded budget answered ' + r2.status };
 });
 
+asyncTest('server: listen() on a busy port rejects and tells the Server\'s error subscribers (was an uncaught EADDRINUSE)', async () => {
+    const http = require('http');
+    const { Server } = require(path.join(ROOT, 'lib', 'server'));
+    const blocker = http.createServer(() => {});
+    await new Promise((r) => blocker.listen(0, '127.0.0.1', r));
+    const busy = blocker.address().port;
+    const uncaught = [];
+    const onUncaught = (e) => { uncaught.push(e && e.code); };
+    process.on('uncaughtException', onUncaught);
+    try {
+        const s = new Server({ port: busy, host: '127.0.0.1' });
+        const heard = [];
+        s.on('error', (e) => heard.push(e && e.code));
+        let timer;
+        const outcome = await Promise.race([
+            s.listen().then(() => 'listened', (e) => 'rejected ' + (e && e.code)),
+            new Promise((r) => { timer = setTimeout(() => r('never settled'), 3000); })
+        ]);
+        clearTimeout(timer);
+        return {
+            success: outcome === 'rejected EADDRINUSE' && heard[0] === 'EADDRINUSE' && uncaught.length === 0 && s.getStatus().running === false,
+            error: JSON.stringify({ outcome, heard, uncaught, running: s.getStatus().running })
+        };
+    } finally {
+        process.removeListener('uncaughtException', onUncaught);
+        await new Promise((r) => blocker.close(r));
+    }
+});
+
 asyncTest('server: Server.Static constructs and contains paths (was ReferenceError: path is not defined)', async () => {
     const fs = require('fs');
     const os = require('os');
