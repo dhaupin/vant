@@ -157,6 +157,32 @@ asyncTest('network: a redirect loop fails after a bounded number of hops (was un
     });
 });
 
+asyncTest('network: a cross-origin redirect drops Authorization/Cookie (was forwarded to the redirect target)', async () => {
+    const http = require('http');
+    let seen = null;
+    const other = http.createServer((req, res) => { seen = { auth: req.headers.authorization, cookie: req.headers.cookie, keep: req.headers['x-keep'] }; res.end('other'); });
+    await new Promise((r) => other.listen(0, '127.0.0.1', r));
+    let sameOrigin = null;
+    try {
+        return await withLoopbackServer((req, res) => {
+            if (req.url === '/cross') { res.writeHead(302, { Location: 'http://localhost:' + other.address().port + '/x' }); res.end(); return; }
+            if (req.url === '/same') { res.writeHead(302, { Location: '/landed' }); res.end(); return; }
+            if (req.url === '/landed') { sameOrigin = req.headers.authorization; res.end('landed'); return; }
+            res.writeHead(404); res.end();
+        }, async (base, network) => {
+            const headers = { Authorization: 'Bearer SECRET', Cookie: 'sid=1', 'X-Keep': 'yes' };
+            const body = await network.fetch(base + '/cross', { system: true, cache: false, circuit: false, headers });
+            await network.fetch(base + '/same', { system: true, cache: false, circuit: false, headers });
+            if (body !== 'other' || !seen) return { error: 'redirect not followed: ' + JSON.stringify(body) };
+            if (seen.auth || seen.cookie) return { error: 'credentials leaked cross-origin: ' + JSON.stringify(seen) };
+            if (seen.keep !== 'yes') return { error: 'non-credential header dropped: ' + JSON.stringify(seen) };
+            return { success: sameOrigin === 'Bearer SECRET', error: 'same-origin hop lost Authorization: ' + sameOrigin };
+        });
+    } finally {
+        await new Promise((r) => other.close(r));
+    }
+});
+
 // ==== main ==============================================================
 
 (async () => {
