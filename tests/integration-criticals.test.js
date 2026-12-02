@@ -34,6 +34,10 @@ const fs = require('fs');
 const os = require('os');
 const { execFileSync } = require('child_process');
 const ROOT = path.resolve(__dirname, '..');
+const { brainPath } = require('./brain-path');
+// Hermetic: this suite owns its brain; it never reads or writes the operator's.
+require('./scratch-brain').scratchBrain('rb-integration-criticals');
+
 
 const results = { passed: 0, failed: 0 };
 let _chain = Promise.resolve();
@@ -124,7 +128,7 @@ test('islands 1-2: create+load roundtrip through the storage chain', () => {
     return Promise.resolve(islands.createIsland(name, { content: `# ${name} body` }))
         .then(created => {
             if (!created || created.error) return { success: false, error: `create: ${JSON.stringify(created)}` };
-            cleanupFns.push(() => { try { fs.rmSync(path.join(ROOT, 'models', 'private', 'vant', `${name}.md`), { force: true }); } catch (e) {} });
+            cleanupFns.push(() => { try { fs.rmSync(brainPath(`${name}.md`), { force: true }); } catch (e) {} });
             return islands.load(name).then(loaded => {
                 if (typeof loaded === 'string' && loaded.includes(`${name} body`)) return true;
                 if (loaded && typeof loaded.content === 'string') return true;

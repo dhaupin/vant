@@ -21,6 +21,10 @@ const path = require('path');
 const fs = require('fs');
 
 const ROOT = process.cwd();
+const { brainPath, activeBrainName } = require('./brain-path');
+// Hermetic: this suite owns its brain; it never reads or writes the operator's.
+require('./scratch-brain').scratchBrain('rb-registry-persistence');
+
 const results = { passed: 0, failed: 0 };
 const failures = [];
 
@@ -109,12 +113,12 @@ async function main() {
     // Clean slate for this suite's state (wave1-other is a throwaway brain
     // created below; vant's state subdir is shared repo runtime state)
     fs.rmSync(path.join(ROOT, 'models/private/wave1-other'), { recursive: true, force: true });
-    fs.rmSync(path.join(ROOT, 'models/private/vant/state'), { recursive: true, force: true });
+    fs.rmSync(brainPath('state'), { recursive: true, force: true });
 
     await test('round-trip: peer table survives a real process death', async () => {
         const w = await run(CHILD_ROUNDTRIP);
         assert(lastLine(w.out) === 'WROTE', 'writer failed: ' + w.out + w.err);
-        assert(fs.existsSync(statePath('vant')), 'state file should exist on disk');
+        assert(fs.existsSync(statePath(activeBrainName())), 'state file should exist on disk');
 
         const r = await run(CHILD_READ); // brand-new process, cold module state
         const data = parseJsonOut(r.out);
@@ -126,7 +130,7 @@ async function main() {
         const heartbeatScript = `
 const registry = require(${JSON.stringify(path.join(ROOT, 'lib/node-registry.js'))});
 registry.heartbeat('survivor_a');
-const onDisk = JSON.parse(require('fs').readFileSync(${JSON.stringify(statePath('vant'))}, 'utf8'));
+const onDisk = JSON.parse(require('fs').readFileSync(${JSON.stringify(statePath(activeBrainName()))}, 'utf8'));
 const a = onDisk.nodes.find(n => n.id === 'survivor_a');
 console.log(JSON.stringify({ status: a.status, total: onDisk.nodes.length }));
 `;
@@ -138,7 +142,7 @@ console.log(JSON.stringify({ status: a.status, total: onDisk.nodes.length }));
         const unregScript = `
 const registry = require(${JSON.stringify(path.join(ROOT, 'lib/node-registry.js'))});
 registry.unregister('survivor_b');
-const onDisk = JSON.parse(require('fs').readFileSync(${JSON.stringify(statePath('vant'))}, 'utf8'));
+const onDisk = JSON.parse(require('fs').readFileSync(${JSON.stringify(statePath(activeBrainName()))}, 'utf8'));
 console.log(JSON.stringify({ total: onDisk.nodes.length, gone: !onDisk.nodes.some(n => n.id === 'survivor_b') }));
 `;
         const ur = await run(unregScript);
@@ -147,8 +151,8 @@ console.log(JSON.stringify({ total: onDisk.nodes.length, gone: !onDisk.nodes.som
     });
 
     await test('corrupt state file = start empty, never crash', async () => {
-        fs.mkdirSync(path.join(ROOT, 'models/private/vant/state'), { recursive: true });
-        fs.writeFileSync(statePath('vant'), '{corrupt json!!!');
+        fs.mkdirSync(brainPath('state'), { recursive: true });
+        fs.writeFileSync(statePath(activeBrainName()), '{corrupt json!!!');
         const r = await run(CHILD_READ);
         const data = JSON.parse(r.out);
         assert(data.n === 0, 'corrupt file should hydrate zero peers, got ' + data.n);
@@ -170,6 +174,7 @@ console.log(JSON.stringify({ total: onDisk.nodes.length, gone: !onDisk.nodes.som
         // semantics: env override > active brain).
         fs.mkdirSync(path.join(ROOT, 'models/private/wave1-other'), { recursive: true });
         const otherBrainScript = `
+delete process.env.VANT_BRAIN;   // this child proves the ON-DISK brain switch
 const brain = require(${JSON.stringify(path.join(ROOT, 'lib/brain.js'))});
 brain.pushBrain('wave1-other', 'private');
 brain.currentBrain('wave1-other');
@@ -181,7 +186,7 @@ console.log('WROTE_OTHER');
         const w = await run(otherBrainScript);
         assert(lastLine(w.out) === 'WROTE_OTHER', 'other-brain writer failed: ' + w.out + w.err);
         assert(fs.existsSync(statePath('wave1-other')), 'other brain should have its own state file');
-        assert(!fs.readFileSync(statePath('vant'), 'utf8').includes('other-peer'), 'vant table must not contain other brain peers');
+        assert(!fs.readFileSync(statePath(activeBrainName()), 'utf8').includes('other-peer'), 'vant table must not contain other brain peers');
 
         const r = await run(CHILD_READ);
         const data = parseJsonOut(r.out);
@@ -214,7 +219,7 @@ bus.stop().then(() => {
 
     // Cleanup: this suite's state files (other suites' models/ state untouched)
     fs.rmSync(path.join(ROOT, 'models/private/wave1-other'), { recursive: true, force: true });
-    fs.rmSync(path.join(ROOT, 'models/private/vant/state'), { recursive: true, force: true });
+    fs.rmSync(brainPath('state'), { recursive: true, force: true });
 
     console.log(`\n${'='.repeat(50)}`);
     console.log(`Registry persistence: ${results.passed} passed, ${results.failed} failed`);

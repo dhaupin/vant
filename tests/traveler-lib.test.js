@@ -1,4 +1,7 @@
 #!/usr/bin/env node
+// Hermetic: this suite owns its brain; the operator's active brain is never touched.
+require('./scratch-brain').scratchBrain('rb-traveler-lib');
+
 /**
  * TRAVELER LIB SUITE — TRIMMED (2026-10-27 retirement pass).
  *

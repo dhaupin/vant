@@ -25,6 +25,10 @@ const path = require('path');
 const fs = require('fs');
 
 const ROOT = path.resolve(__dirname, '..');
+const { brainPath } = require('./brain-path');
+// Hermetic: this suite owns its brain; it never reads or writes the operator's.
+require('./scratch-brain').scratchBrain('rb-teams-refresh');
+
 const results = { passed: 0, failed: 0 };
 
 function test(name, fn) {
@@ -46,14 +50,14 @@ require(path.join(ROOT, 'lib', 'sandbox')).defaultSandbox.setCapabilities({
 });
 
 // Clean brain state BEFORE requiring modules (load-on-init races rm).
-fs.rmSync(path.join(ROOT, 'models', 'private', 'vant', 'orgchart'), { recursive: true, force: true });
-fs.rmSync(path.join(ROOT, 'models', 'private', 'vant', 'state'), { recursive: true, force: true });
+fs.rmSync(brainPath('orgchart'), { recursive: true, force: true });
+fs.rmSync(brainPath('state'), { recursive: true, force: true });
 
 const teams = require(path.join(ROOT, 'lib', 'teams'));
 const scope = require(path.join(ROOT, 'lib', 'scope'));
 const escrowMod = require(path.join(ROOT, 'lib', 'escrow'));
 
-const TEAMS_FILE = path.join(ROOT, 'models', 'private', 'vant', 'orgchart', 'teams.json');
+const TEAMS_FILE = brainPath('orgchart', 'teams.json');
 const settle = (ms) => new Promise((r) => setTimeout(r, ms)); // _saveTeams is async (fire-and-forget)
 
 async function main() {

@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+
 /**
  * Test-slate isolation tests (pass 292 — the sweep-order seam pin)
  *
