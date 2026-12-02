@@ -217,6 +217,76 @@ jobs:
         # even when the week's commits never touched a ledger.
         run: npm run ledger:gate
 
+  # The two frontends that are NOT web/home. CI gated exactly one app, so
+  # `web/dashboard` (20 test files) and `web/relay` were never installed,
+  # typechecked, tested or built here — AGENTS.md said so out loud: "CI does
+  # not build relay/dashboard - only web/home - so a local build is the only
+  # signal for those two." Both deploy to Cloudflare Pages, so a broken build
+  # reached production behind a green PR.
+  #
+  # Separate jobs, not steps in `ci`, for the same reason the sweep shards are
+  # separate: the wall stays a MAX, not a sum. Each installs ONLY its own app's
+  # deps — the one-way boundary (the pod never requires anything under web/,
+  # and no app's deps ride the root package.json).
+  web-dashboard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: web/dashboard/package-lock.json
+
+      - name: Install (the app's own deps, never the pod's)
+        run: npm ci --prefix web/dashboard
+
+      - name: Typecheck (fast fail, before the suite)
+        # `build` re-runs `tsc -b --noEmit` because vite cannot bundle an
+        # untypechecked tree; this step exists so a type error names itself
+        # instead of surfacing as a failed build.
+        run: npm --prefix web/dashboard run typecheck
+
+      - name: Pins (vitest run, 20 files)
+        run: npm --prefix web/dashboard run test
+
+      - name: Lint (the app's own config; root `lint:web` is a different ruleset)
+        run: npm --prefix web/dashboard run lint
+
+      - name: Build (the deploy artifact)
+        run: npm --prefix web/dashboard run build
+
+  web-relay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: web/relay/package-lock.json
+
+      - name: Install (the app's own deps, never the pod's)
+        run: npm ci --prefix web/relay
+
+      - name: Typecheck
+        run: npm --prefix web/relay run typecheck
+
+      - name: Lint (the app's own config; root `lint:web` is a different ruleset)
+        run: npm --prefix web/relay run lint
+
+      # No pins step yet: web/relay has no test script. It is a tracked gap
+      # (the "web/relay has no tests at all" issue), and this lane is where the
+      # suite will run once it exists — add the step in the same PR.
+      - name: Build (the deploy artifact)
+        run: npm --prefix web/relay run build
+
   # The suite wall, NOT a bare serial run: (pass 293) the old `for f in …`
   # chain ran 217 suites in ONE shared environment, so suite N's
   # brain-pointer/roster residue became suite N+1's environment and sweep
