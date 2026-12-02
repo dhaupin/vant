@@ -128,6 +128,23 @@ function runRoot(root, body) {
     fs.rmSync(root, { recursive: true, force: true });
 }
 
+// ---- #244: an EMPTY state.json is a fresh install, NOT corruption ----
+{
+    // The container image ships a touched state.json, so an empty file is the
+    // shape a real install boots with; it must not raise the corrupt banner.
+    const root = makeRoot(null);
+    fs.writeFileSync(path.join(root, 'models', 'state.json'), '');
+    const r = runRoot(root, `
+        const brain = require(require('path').join(${JSON.stringify(REPO)}, 'lib', 'brain.js'));
+        console.log(JSON.stringify({ stack: brain.getStack(), current: brain.getCurrentBrain ? brain.getCurrentBrain() : brain.currentBrain() }));
+    `);
+    check('#244: an EMPTY state.json boots with NO schema-fault banner', r.stderr.indexOf('schema fault') === -1, r.stderr.slice(0, 200));
+    let d = null;
+    try { d = JSON.parse(r.stdout.trim().split('\n').pop()); } catch (e) { /* surfaced below */ }
+    check('#244: empty file takes the fresh defaults (stack [vant], current vant)', d && JSON.stringify(d.stack) === JSON.stringify(['vant']) && d.current === 'vant', d ? JSON.stringify(d) : r.stdout.slice(0, 200));
+    fs.rmSync(root, { recursive: true, force: true });
+}
+
 // ---- #244: a REAL corrupt file still faults loudly — with the cause in full ----
 {
     const root = makeRoot(null);
