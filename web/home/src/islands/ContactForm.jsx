@@ -38,8 +38,12 @@ function makeUrl({ name, email, topic, message }, title) {
 }
 
 export default function ContactForm() {
-    const a = Math.floor(2 + Math.random() * 7)
-    const b = Math.floor(2 + Math.random() * 7)
+    // drawn ONCE per mount: every keystroke re-renders, and a pair drawn in
+    // the render body changed the question under the visitor's answer
+    const [[a, b]] = useState(() => [
+        Math.floor(2 + Math.random() * 7),
+        Math.floor(2 + Math.random() * 7),
+    ])
 
     const [values, setValues] = useState({ name: '', email: '', topic: 'question', message: '' })
     const [sum, setSum] = useState('')
