@@ -395,6 +395,41 @@ test('vant node: --mcp-port/-i values are range-checked, not a crash', () => {
     assert(bad.status === 1 && /Invalid mcpPort/.test(badOut), 'bad port not refused cleanly: ' + badOut.slice(-200));
 });
 
+// ---- lib/resolution.js entry lookup --------------------------------------
+// Child process with the PUBLIC half pinned to this suite's scratch brain
+// (resolution edits the public tree), so nothing tracked is touched.
+function resolveInScratch(lines, calls) {
+    const fs = require('fs');
+    const pubDir = path.join(ROOT, 'models', 'public', process.env.VANT_BRAIN);
+    fs.mkdirSync(pubDir, { recursive: true });
+    const file = path.join(pubDir, 'cli-audit-res.md');
+    fs.writeFileSync(file, lines.join('\n'));
+    try {
+        const script = "const r = require(" + JSON.stringify(path.join(ROOT, 'lib', 'resolution.js')) + ");\n" +
+            "const out = " + JSON.stringify(calls) + ".map((e) => { const x = r.resolve('cli-audit-res', e, 'pin'); " +
+            "return { foundType: x.foundType || null, foundAt: x.foundAt === undefined ? null : x.foundAt, note: x.file_note || null }; });\n" +
+            "console.log('RESULT ' + JSON.stringify(out));";
+        const r = spawnSync(process.execPath, ['-e', script], {
+            cwd: ROOT, encoding: 'utf8', timeout: 60000,
+            env: { ...process.env, VANT_GATE_QUIET: '1', VANT_PUBLIC_PIN: '1' }
+        });
+        const line = String(r.stdout || '').split('\n').find((l) => l.startsWith('RESULT '));
+        assert(line, 'no result line: ' + String(r.stderr || '').slice(-300));
+        return JSON.parse(line.slice(7));
+    } finally {
+        fs.rmSync(file, { force: true });
+        fs.rmSync(path.join(pubDir, '.resolution.json'), { force: true });
+    }
+}
+
+test('resolution: a "## heading" entry is found AT the heading, not an earlier mention', () => {
+    const [hit] = resolveInScratch(
+        ['# Notes', 'Intro text that mentions Use tabs in passing', '', '## Use tabs', 'body', ''],
+        ['Use tabs']);
+    assert(hit.foundType === 'heading' && hit.foundAt === 3,
+        'heading lookup missed: ' + JSON.stringify(hit));
+});
+
 // ---- lib/pipeline.js runtime operator ------------------------------------
 test('pipeline.initLayers() honors config gates when no config is passed in', () => {
     // Child process: the flags and any layer it starts stay out of this suite.
