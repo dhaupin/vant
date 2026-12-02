@@ -7,6 +7,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 
+## [Unreleased] - pass 394 (the battery's swallowed failures get a voice, vant#410)
+
+### Fixed: the escrow durability row minted into a brain the consumer never read (vant#410 finding 1)
+
+`vant-carriers/traveler-scope-escrow-durability` minted its approval through a cwd-relative `require('lib/escrow.js')` while the traveler it drives (`T`) was captured at the REPO root, so in any real checkout - where `models/state.json` names a working brain - the writer resolved `vant` from the sandbox state file and the consumer resolved the checkout's brain from the root state file. The approval landed in a directory the consumer never opened, and the row reported `not_found` on a library that was behaving correctly. The row now mints through the pack's own module instance (the same one `T.advance` consumes with) and refuses to continue when `escrow.save()` does not answer `{saved:true}` instead of discarding the verdict.
+
+Repro: seed `models/state.json` with `{"stack":["flint"],"currentBrain":"flint"}` and run `CRASHTEST_PACKS_JSON=1 node tests/crashtest-packs.test.js` - pre-fix 429 passed / 1 failed with the issue's exact `not_found` message, post-fix 430 / 0.
+
+### Fixed: `endEvolutionSession()` swallowed a ReferenceError and lost every session record (vant#410 finding 2)
+
+`lib/brain.js` called `_getMemory()` - a helper that only exists in `lib/context.js` - inside a catch that downgraded the failure to one `console.warn`. The memory half of the evolution session was dead code on every run. A lazy `getMemory()` (the house pattern: memory requires brain, so the require cannot be static) now resolves `lib/memory`, and the session record reaches `memory.query('evolution/session-<id>')`. The module's deferred auto-start also no longer replaces an explicitly started session - auto means "ensure one exists".
+
+Pin: `tests/brain-evolution-memory.test.js` - five assertions; four fail pre-fix (the auto-start clobber, the swallowed warning, the missing record, and the summary id).
+
+### Added: a warning census in the crashtest gate (vant#410 finding 3)
+
+`tests/ci-crashtest-gate.js` inspected output only when a phase failed, so a green run printed ~11.4k `[WARN]` lines unread. Phase C now censuses every `[WARN]`/`[ERROR]` line and the sandbox fail-open posture notice, normalizes generated ids, and fails on a new class, a count beyond 120% of the reviewed baseline, or any `[ERROR]` line.
+
+### Fixed: the github-actions dependabot group no longer swallows majors (vant#404)
+
+Ported from `staging` 92a6db7e: the group carried `patterns: ["*"]` without `update-types`, contradicting the file's own header. It now filters to minor/patch like the npm groups above it.
+
 ## [Unreleased] - pass 393 (the family seam grows a principal, and the brain's store merges)
 
 ### Added: `principal` on the world seam - vant can drive a named agent body (vant#363)
