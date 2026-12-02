@@ -169,7 +169,11 @@ export const onRequestGet: Handler = async (context) => {
 
     // 5. the stream-through: GET upstream, pipe BYTES verbatim (blind both
     //    directions; the gate secret never rides upstream). SSE is long-
-    //    lived: the connect timeout applies only to first-byte reachability.
+    //    lived: the connect timeout applies only to first-byte reachability
+    //    (AbortSignal.timeout would also abort the BODY, killing every live
+    //    stream HOP_TIMEOUT_MS in) - so the timer is cleared once headers land.
+    const connect = new AbortController();
+    const connectTimer = setTimeout(() => connect.abort(new Error("connect timeout")), HOP_TIMEOUT_MS);
     const up = await fetch(new URL(path, target), {
         method: "GET",
         headers: {
@@ -177,11 +181,12 @@ export const onRequestGet: Handler = async (context) => {
             "cache-control": "no-store",
             "x-vant-relay": "r/2",
         },
-        signal: AbortSignal.timeout(HOP_TIMEOUT_MS),
+        signal: connect.signal,
     }).then(
         (r) => r,
         (e) => e
     );
+    clearTimeout(connectTimer);
     if (up instanceof Error || !(up instanceof Response)) {
         return json(502, { ok: false, error: "The stream target could not be reached." });
     }
