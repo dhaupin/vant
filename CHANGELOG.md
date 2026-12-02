@@ -7,6 +7,37 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 
+## [Unreleased] - pass 399 (measured performance pass - leaks, hot paths, CLI startup and the home bundle)
+
+Each change was measured before it landed; commit bodies carry the before/after numbers and the method. Output, durability and locking behaviour are unchanged, with two noted exceptions: `vant --help`/`--version` no longer print the sandbox advisories (they were a side effect of loading the runtime), and `mcp --help` no longer prints connector-load lines ahead of its banner.
+
+### Changed: Network, request and security surface
+
+- `vaf`: stop re-scanning input that decoding left unchanged
+- `server`: shield each keep-alive socket once, not once per request
+
+### Changed: State, persistence and storage
+
+- `state`: index the anchor ledger instead of re-reading it per persist
+- `cache`: stop appending a duplicate eviction slot on every re-set
+- `memory`: drop capped experiences from the per-type index too
+- `grants`: answer allows() from one ledger read instead of two
+- `storage`: answer has()/read() existence from the containment lstat
+
+### Changed: CLI, tooling and the rest of lib
+
+- `search`: lowercase each corpus doc once, not once per query
+- `cli`: skip lib/vaf hydration for the in-process vant built-ins
+- `cli`: load lib/mcp after the mcp --help exit, not before
+- `scripts`: run the `npm run check` syntax gate 4-wide
+- `cli`: vant help <cmd> skips the dispatcher's vaf load too
+- `tests`: start the ci.js server-bin smokes together, not back to back
+
+### Changed: Web (dashboard, home, relay, kit)
+
+- `web/home`: load the three.js hero scene lazily, off the main chunk
+- `dashboard`: read audit-ledger and account rows concurrently
+
 ## [Unreleased] - pass 396 (the artifact is the release: the second bin, the tarball, and the policy)
 
 ### Fixed: the `mcp` bin could not run as a command
