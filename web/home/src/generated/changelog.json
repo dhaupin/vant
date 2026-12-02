@@ -1,8 +1,24 @@
 {
   "_source": "CHANGELOG.md (root), parsed, never hand-copied; regenerate with npm run build:home",
   "_generatedBy": "web/home/scripts/parse-changelog.mjs",
-  "_headingCount": 128,
+  "_headingCount": 129,
   "entries": [
+    {
+      "kind": "unreleased",
+      "version": null,
+      "date": null,
+      "title": "the mesh names its principals",
+      "sections": [
+        {
+          "name": "Fixed: a host that reused genesis state could not cast its own ballot",
+          "items": []
+        },
+        {
+          "name": "Fixed: the admit ack named the node, not the host's agent",
+          "items": []
+        }
+      ]
+    },
     {
       "kind": "unreleased",
       "version": null,
