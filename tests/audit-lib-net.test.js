@@ -493,6 +493,27 @@ asyncTest('sandbox: execute() enforces the read quota (the async limiter verdict
     return { success: out.ok === 2 && out.refused.length === 3 && out.refused.every((m) => /quota_limit/.test(m)), error: JSON.stringify(out) };
 });
 
+asyncTest('sandbox: execute() enforces maxConcurrent (the slot was released before the op ran) and keeps op errors intact', async () => {
+    const out = _scratchChild(`
+        const { Sandbox } = require(${JSON.stringify(path.join(ROOT, 'lib', 'sandbox'))});
+        (async () => {
+            const sb = new Sandbox({ agentId: 'libnet-conc', capabilities: { canRead: true }, readQuota: 100, maxConcurrent: 1 });
+            let inside = null;
+            const slow = () => new Promise((r) => setTimeout(() => { inside = sb._activeOps; r('done'); }, 120));
+            const settled = await Promise.allSettled([1, 2, 3].map(() => sb.execute(slow, { type: 'read' })));
+            const admitted = settled.filter((s) => s.status === 'fulfilled').length;
+            const refused = settled.filter((s) => s.status === 'rejected').map((s) => s.reason.message);
+            let opError = null;
+            try { await sb.execute(async () => { throw new Error('libnet-boom'); }, { type: 'read' }); } catch (e) { opError = e.message; }
+            console.log('RESULT ' + JSON.stringify({ admitted, refused, inside, after: sb._activeOps, opError }));
+        })();`);
+    return {
+        success: out.admitted === 1 && out.refused.length === 2 && out.refused.every((m) => /concurrency_limit/.test(m))
+            && out.inside === 1 && out.after === 0 && out.opError === 'libnet-boom',
+        error: JSON.stringify(out)
+    };
+});
+
 // ==== main ==============================================================
 
 (async () => {
