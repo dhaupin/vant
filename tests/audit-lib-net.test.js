@@ -771,6 +771,37 @@ asyncTest('security/gates: an ALLOWED decision raises trust (it applied the nega
     }
 });
 
+// ==== lib/trust.js ======================================================
+
+asyncTest('trust: setRequired(action, 0) really opens the action (the falsy 0 fell back to the 0.3 default)', async () => {
+    const fs = require('fs');
+    const os = require('os');
+    const cp = require('child_process');
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'vant-libnet-trust-'));
+    try {
+        const body = `
+            const trust = require(${JSON.stringify(path.join(ROOT, 'lib', 'trust'))});
+            trust.record('libnet-low', 'probe', { positive: false, value: 0.4 }); // 0.5 -> 0.1
+            trust.setRequired('libnet-open-action', 0);
+            console.log('RESULT ' + JSON.stringify({
+                score: trust.getScore('libnet-low'),
+                open: trust.can('libnet-low', 'libnet-open-action'),
+                unset: trust.can('libnet-low', 'libnet-unset-action')
+            }));`;
+        const r = cp.spawnSync(process.execPath, ['-e', body], {
+            cwd: root, encoding: 'utf8', timeout: 30000,
+            env: { ...process.env, VANT_GATE_QUIET: '1', VANT_REPO_ROOT: root, VANT_BRAIN: 'libnet-trust' }
+        });
+        const m = /RESULT (\{.*\})/.exec(String(r.stdout || ''));
+        if (!m) return { error: 'child: ' + String(r.stdout || '').slice(-200) + String(r.stderr || '').slice(0, 300) };
+        const out = JSON.parse(m[1]);
+        // a 0 threshold admits the low-score agent; an unset action keeps the 0.3 default
+        return { success: out.score < 0.3 && out.open === true && out.unset === false, error: JSON.stringify(out) };
+    } finally {
+        fs.rmSync(root, { recursive: true, force: true });
+    }
+});
+
 // ==== main ==============================================================
 
 (async () => {
