@@ -21,22 +21,31 @@ npm ci
 npm link        # puts the `vant` command on your PATH
 ```
 
-## 2. Configure
-
-Create a `.env` file with your GitHub credentials (a token with repo scope; the brain repo can be any GitHub repo you own):
+## 2. Configure: the first five minutes
 
 ```bash
-VANT_GITHUB_REPO=your-username/your-brain-repo
-GITHUB_TOKEN=ghp_xxxxxxxxxxxx
+vant init
 ```
 
-Or run interactive setup:
+The wizard writes `config.ini` (non-secret settings), a commented `.env` skeleton (secrets live there, never in `config.ini`), and the persisted operator grant that stops the next process from bouncing on its own writes. It collects no secrets: put `GITHUB_TOKEN` (repo scope) and `VANT_GITHUB_REPO` in `.env` when you are ready to sync.
+
+With no terminal attached (an agent, a pipe, CI), `vant init` runs those same defaults instead of waiting on prompts you cannot answer:
 
 ```bash
-vant setup
+vant init --yes        # or simply: vant init < /dev/null
 ```
 
-## 3. Run
+A piped stdin does the same thing. `vant setup` still exists and asks the same questions interactively.
+
+## 3. Prove it works
+
+```bash
+vant qc
+```
+
+Nine end-to-end round-trips (memory, sync status, governance, forum, encrypt, horcrux, universe, escrow, config), each in a fresh process. `9 passed, 0 failed` means the install is wired correctly; anything else names the door that is not.
+
+## 4. Run
 
 Start Vant to load your brain and begin:
 
