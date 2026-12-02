@@ -1,8 +1,28 @@
 {
   "_source": "CHANGELOG.md (root), parsed, never hand-copied; regenerate with npm run build:home",
   "_generatedBy": "web/home/scripts/parse-changelog.mjs",
-  "_headingCount": 124,
+  "_headingCount": 125,
   "entries": [
+    {
+      "kind": "unreleased",
+      "version": null,
+      "date": null,
+      "title": "pass 397 (struct engines advance: prestruct 1.6.0 + freestruct 1.5.0, vant#431)",
+      "sections": [
+        {
+          "name": "Changed: web/home adopts prestruct `^1.6.0`",
+          "items": []
+        },
+        {
+          "name": "Changed: the docs lane runs freestruct 1.5.0",
+          "items": []
+        },
+        {
+          "name": "Fixed: crashtest version drift in the ledgers",
+          "items": []
+        }
+      ]
+    },
     {
       "kind": "unreleased",
       "version": null,

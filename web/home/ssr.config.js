@@ -38,10 +38,12 @@ export default {
     keywords: 'agent OS, AI agents, agent memory, MCP, markdown memory, open source',
 
     // Auto BreadcrumbList JSON-LD (vant#362): the engine's injectMeta owns the
-    // route path, so it builds the per-route trail (site root -> segments ->
-    // page title; the lander ships none). Inert-but-safe on the current
-    // prestruct@1.3.0 pin (a non-fatal unknown-key warning) and live on the
-    // cut after it. Missing-only: a route with its own BreadcrumbList is untouched.
+    // route path, so it builds the per-route trail (site root -> segments that
+    // are real routes -> the route's meta.crumbName, else the humanized last
+    // segment; the lander ships none). prestruct 1.6.0 (prestruct#139) dropped
+    // the old meta.title leaf, which carried the wordmark, so routes whose
+    // segment is not their name set crumbName. Missing-only: a route with its
+    // own BreadcrumbList is untouched.
     breadcrumb: true,
 
     appLayoutPath: '/src/AppLayout.jsx',
@@ -118,6 +120,7 @@ export default {
             changefreq: 'yearly',
             meta: {
                 title: 'Terms of Use - Vant',
+                crumbName: 'Terms of Use',
                 description:
                     'Terms of use for the Vant project and this site: open source software provided without warranty; you are responsible for everything your AI does.',
             },
@@ -148,6 +151,7 @@ export default {
             changefreq: 'daily',
             meta: {
                 title: 'Struct audit - Vant',
+                crumbName: 'Struct audit',
                 description:
                     'The four STRUCT families combined on one page: packstruct conformance, the crashtest packs floor, the eyestruct vision battery, and the poststruct shipped audit. All four cards ride live stamped emits.',
             },
@@ -167,6 +171,7 @@ priority: '0.6',
 changefreq: 'monthly',
 meta: {
 title: 'Ailment checker - Vant',
+crumbName: 'Ailment checker',
 description:
 'Paste vant CLI output, get the known-issue rows back: what it means, how bad it is, where it is tracked. Client-side matcher, nothing leaves the paste box.',
 },

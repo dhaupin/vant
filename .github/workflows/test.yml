@@ -281,7 +281,7 @@ jobs:
           cache: npm
 
       - name: Install dependencies
-        # crashtest@1.3.0 ships on npm — the consumption path (the S0→S1
+        # crashtest@1.4.0 ships on npm — the consumption path (the S0→S1
         # v1.0.x→v1.1.0 adoption, vant#249) — so the CI gate runs the
         # REAL pack loader + two-pod Harness + expectation tables straight
         # from the installed package, no clone step.
