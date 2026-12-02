@@ -172,6 +172,19 @@ test('search: refused hybrid queries release the recursion guard (no permanent l
     assert(!err || !/recursion depth/i.test(err.message), 'a valid query is locked out: ' + (err && err.message));
 });
 
+// ---- bin/search.js: flag values are not query words ----------------------
+test('vant search --hyde: a -t/--max-tokens value never joins the query', () => {
+    const r = runBin('search.js', ['--hyde', 'brain', '-t', '500']);
+    assert(r.status === 0, 'search --hyde failed: ' + String(r.stderr).slice(-200));
+    assert(/=== HyDE: brain ===/.test(r.stdout), 'query polluted by the flag value: ' + (String(r.stdout).match(/=== HyDE:[^\n]*/) || [''])[0]);
+});
+
+test('vant search --hybrid: a -l/--limit value never joins the query', () => {
+    const r = runBin('search.js', ['--hybrid', 'brain', '-l', '3']);
+    assert(r.status === 0, 'search --hybrid failed: ' + String(r.stderr).slice(-200));
+    assert(/=== Hybrid Search: brain ===/.test(r.stdout), 'query polluted by the flag value: ' + (String(r.stdout).match(/=== Hybrid Search:[^\n]*/) || [''])[0]);
+});
+
 (async () => {
     for (const run of pending) await run();
     console.log(`\n=== CLI + tooling audit pins: ${results.passed} passed, ${results.failed} failed ===\n`);
