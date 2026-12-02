@@ -188,6 +188,20 @@ test('embed: cosine similarity with a zero vector is 0, never NaN', async () => 
     assert(ranked[0].id === 'high', 'ranking scrambled: ' + ranked.map((r) => r.id + '=' + r.score).join(' '));
 });
 
+// ---- lib/tempo.js: owner durations ---------------------------------------
+test('tempo: decimal durations parse as written ("0.5h" is 30 min, not 5 h)', () => {
+    const tempo = require('../lib/tempo');
+    const MIN = 60000;
+    const cases = { '0.5h': 30 * MIN, '1.5 hours': 90 * MIN, '2.5m': 150000, '1h 30m': 90 * MIN, '90s': 90000 };
+    for (const [spec, want] of Object.entries(cases)) {
+        const got = tempo.parseDuration(spec);
+        assert(got === want, `parseDuration(${JSON.stringify(spec)}) = ${got}ms, expected ${want}ms`);
+    }
+    let refused = false;
+    try { tempo.parseDuration('.5h'); } catch (e) { refused = true; }
+    assert(refused, 'a number starting mid-number (".5h") must be refused, not read as 5h');
+});
+
 // ---- bin/search.js: flag values are not query words ----------------------
 test('vant search --hyde: a -t/--max-tokens value never joins the query', () => {
     const r = runBin('search.js', ['--hyde', 'brain', '-t', '500']);
