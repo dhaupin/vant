@@ -393,6 +393,29 @@ asyncTest('repos seat: mount flags the repo mounted and unmount clears it', asyn
     return { success: mountedOk && clearedOk };
 });
 
+// ConfigStorage.set() walked dotted keys with obj = obj[part]: '__proto__.x'
+// or 'constructor.prototype.x' landed on Object.prototype. transform.restore
+// replays every key of a backup's configStorage section through set(), so a
+// crafted backup polluted every object in the restoring process.
+test('config storage: dotted keys cannot reach Object.prototype', () => {
+    const fs = require('fs');
+    const os = require('os');
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vant-cfgstore-'));
+    try {
+        const { ConfigStorage } = require(path.join(ROOT, 'lib', 'storage'));
+        const c = new ConfigStorage({ filePath: path.join(dir, 'vant.config.js') });
+        for (const k of ['__proto__.vantPolluted', 'constructor.prototype.vantPolluted']) {
+            try { c.set(k, true); } catch (e) { /* refusal is the fix */ }
+        }
+        const polluted = ({}).vantPolluted !== undefined;
+        delete Object.prototype.vantPolluted; // never leak into later pins
+        c.set('storage.autoSync', true);
+        return { success: !polluted && c.get('storage.autoSync') === true, error: 'polluted=' + polluted };
+    } finally {
+        fs.rmSync(dir, { recursive: true, force: true });
+    }
+});
+
 // BrainStorage.write() mkdir'ed the RAW category before _getFilePath ran its
 // traversal check: a refused '../../..' category still created a directory
 // OUTSIDE the brain root.
