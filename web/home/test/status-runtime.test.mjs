@@ -1,19 +1,23 @@
 /**
  * web/home/test/status-runtime.test.mjs
  * =====================================
- * Pins for the RUNTIME half of the status monitor (functions/_lib/status.js),
- * driven against a small in-memory D1 double that answers exactly the
- * statements the monitor issues (an unknown statement throws, so a new
- * query can never be silently faked).
+ * Pins for the RUNTIME half of the status monitor (functions/_lib/status.js
+ * and the admin door), driven against a small in-memory D1 double that
+ * answers exactly the statements the monitor issues (an unknown statement
+ * throws, so a new query can never be silently faked).
  *
  *   - getSummary's headline `overall` must be the worst KNOWN endpoint state
  *     (it used to hand overallStatus() bare strings, which it reads as
  *     `s.state` -> undefined -> 'unknown', so the board said "No probe data
  *     yet" over a live outage, forever)
+ *   - admin endpoint.reset must put the owner-named defaults back (it used to
+ *     delete every endpoint and then call seedDefaults, whose version gate
+ *     had already been stamped, so the reset left an EMPTY board)
  */
 import { describe, expect, it } from 'vitest'
 import { getSummary } from '../functions/_lib/status.js'
-import { utcDay } from '../functions/_lib/status-math.js'
+import { MONITOR_DEFAULTS, utcDay } from '../functions/_lib/status-math.js'
+import { onRequestPost as adminPost } from '../functions/api/status/admin.js'
 
 function fakeD1(seed = {}) {
     const t = {
@@ -112,5 +116,29 @@ describe('getSummary: the overall headline', () => {
     it('no checks at all is honestly "unknown"', async () => {
         const summary = await getSummary(fakeD1({ endpoints: [endpoint(1, 'home')] }))
         expect(summary.overall).toBe('unknown')
+    })
+})
+
+describe('admin endpoint.reset: the defaults come back', () => {
+    it('restores every owner-named default on an already-seeded board', async () => {
+        const db = fakeD1()
+        const call = (body) => adminPost({
+            env: { DB: db, STATUS_ADMIN_KEY: 'k'.repeat(16) },
+            request: new Request('https://vant.example/api/status/admin', {
+                method: 'POST',
+                headers: { 'content-type': 'application/json', 'x-admin-key': 'k'.repeat(16) },
+                body: JSON.stringify(body),
+            }),
+        })
+        // first admin call seeds the defaults (and stamps the defaults version)
+        const removed = await (await call({ action: 'endpoint.remove', target: MONITOR_DEFAULTS[0].name })).json()
+        expect(removed.ok).toBe(true)
+        expect(removed.endpoints).toHaveLength(MONITOR_DEFAULTS.length - 1)
+
+        const res = await call({ action: 'endpoint.reset' })
+        const out = await res.json()
+        expect(res.status).toBe(200)
+        expect(out.reset).toBe(true)
+        expect(out.endpoints.map((e) => e.name).sort()).toEqual(MONITOR_DEFAULTS.map((e) => e.name).sort())
     })
 })
