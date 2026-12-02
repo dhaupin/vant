@@ -515,6 +515,19 @@ test('state storage: object-form setCurrent/setStatic persist (and stay sanitize
     }
 });
 
+// _cosineSimilarity divided 0/0 for a zero vector (embed returns all-zero
+// vectors for stopword-only text like "a b"), scoring the doc NaN; NaN
+// poisons the sort comparator, so a zero-vector doc outranked an exact match.
+asyncTest('vector storage: a zero-vector doc cannot outrank an exact match', async () => {
+    const { VectorStorage } = require(path.join(ROOT, 'lib', 'storage'));
+    const v = new VectorStorage();
+    await v.addAsync('zero', 'a b');
+    await v.addAsync('good', 'hello world vant memory');
+    const hits = await v.searchAsync('hello world vant memory', { topK: 2 });
+    const ok = hits[0].id === 'good' && hits.every(h => Number.isFinite(h.score));
+    return { success: ok, error: JSON.stringify(hits.map(h => [h.id, h.score])) };
+});
+
 // ============================================
 // SUMMARY
 // ============================================
