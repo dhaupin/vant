@@ -542,6 +542,29 @@ asyncTest('s3: list() lists the bucket root (was GET <bucket>/x - a GetObject on
     });
 });
 
+asyncTest('s3: _parseListXml keeps the FIRST object of a real ListObjectsV2 body (the top-level <Prefix> swallowed it)', async () => {
+    const s3 = require(path.join(ROOT, 'lib', 'connectors', 's3'));
+    // AWS element order: Name, Prefix, KeyCount, ..., Contents (ETag before Size)
+    const xml = '<?xml version="1.0" encoding="UTF-8"?>' +
+        '<ListBucketResult xmlns="http://s3.amazonaws.com/doc/2006-03-01/">' +
+        '<Name>vant</Name><Prefix>brains/</Prefix><KeyCount>2</KeyCount><MaxKeys>1000</MaxKeys>' +
+        '<Delimiter>/</Delimiter><IsTruncated>false</IsTruncated>' +
+        '<Contents><Key>brains/identity.md</Key><LastModified>2026-01-01T00:00:00.000Z</LastModified>' +
+        '<ETag>&quot;e1&quot;</ETag><Size>12</Size><StorageClass>STANDARD</StorageClass></Contents>' +
+        '<Contents><Key>brains/notes.md</Key><LastModified>2026-01-01T00:00:00.000Z</LastModified>' +
+        '<ETag>&quot;e2&quot;</ETag><Size>7</Size><StorageClass>STANDARD</StorageClass></Contents>' +
+        '<CommonPrefixes><Prefix>brains/sub/</Prefix></CommonPrefixes>' +
+        '</ListBucketResult>';
+    const items = s3._parseListXml(xml, 'brains/');
+    const keys = items.map((i) => i.key);
+    const first = items.find((i) => i.key === 'brains/identity.md');
+    const sub = items.find((i) => i.key === 'brains/sub/');
+    return {
+        success: keys.length === 3 && first && first.size === 12 && sub && sub.size === undefined && !keys.includes('brains/'),
+        error: JSON.stringify(items)
+    };
+});
+
 // ==== main ==============================================================
 
 (async () => {
