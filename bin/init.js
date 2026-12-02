@@ -36,6 +36,13 @@ const version = require('../lib/version');
 const CONFIG_FILE = 'config.ini';
 const ENV_FILE = '.env';
 const YES = process.argv.includes('--yes');
+// A piped or redirected stdin has no terminal to answer on: readline resolves
+// every prompt as EOF, so the interactive path printed one question and exited
+// 0 having written nothing. Run the --yes defaults instead and say which path
+// ran, so `vant init < /dev/null` (and an agent driving the CLI) is never a
+// silent no-op.
+const NO_TTY = !YES && !process.stdin.isTTY;
+const NON_INTERACTIVE = YES || NO_TTY;
 
 // setup.js's template fields, mirrored verbatim so config.ini written by
 // either door parses identically (REPLACE_ME slots are intentionally
@@ -118,18 +125,24 @@ async function interactiveSteps(rl) {
 }
 
 async function main() {
-    const banner = YES ? 'vant init --yes (non-interactive)' : 'vant init';
+    const banner = YES ? 'vant init --yes (non-interactive)'
+        : NO_TTY ? 'vant init (no terminal — --yes defaults)'
+        : 'vant init';
     console.log('\n┌─────────────────────────────────────────┐');
     console.log('│  First Five Minutes — ' + banner);
     console.log('└─────────────────────────────────────────┘\n');
+    if (NO_TTY) {
+        console.log('  No terminal detected (stdin is not a TTY) — running the --yes defaults.');
+        console.log('  Rerun `vant init` in a terminal to answer the optional GitHub/transport questions.\n');
+    }
 
-    const rl = !YES ? readline.createInterface({ input: process.stdin, output: process.stdout }) : null;
+    const rl = !NON_INTERACTIVE ? readline.createInterface({ input: process.stdin, output: process.stdout }) : null;
 
     // a. config.ini --------------------------------------------
     if (fs.existsSync(CONFIG_FILE)) {
         ok(CONFIG_FILE + ' exists — kept (rerun `vant setup` to rewrite it)');
     } else {
-        const answers = YES ? { repo: '', room: '', passphrase: '' } : await interactiveSteps(rl);
+        const answers = NON_INTERACTIVE ? { repo: '', room: '', passphrase: '' } : await interactiveSteps(rl);
         writeConfig(answers.repo, answers.room, answers.passphrase);
         ok(CONFIG_FILE + ' written' + (answers.repo ? ' (repo: ' + answers.repo + ')' : ' (repo TBD — set `GITHUB_REPO` before syncing)'));
     }
@@ -139,7 +152,7 @@ async function main() {
         ok(ENV_FILE + ' exists — kept');
     } else {
         fs.writeFileSync(ENV_FILE, ENV_TEMPLATE);
-        ok(ENV_FILE + ' skeleton written (commented placeholders only — add keys via ' + (YES ? 'VANT_* env or the config' : 'the config, never in config.ini') + ')');
+        ok(ENV_FILE + ' skeleton written (commented placeholders only — add keys via ' + (NON_INTERACTIVE ? 'VANT_* env or the config' : 'the config, never in config.ini') + ')');
     }
 
     // c. persisted operator grant (the #119-cousin bounce killer) -----------
@@ -172,7 +185,7 @@ async function main() {
     // d. echo the allow-by-default honesty callout (#182 sandbox honesty) --
     try {
         const sandbox = require('../lib/sandbox');
-        if (!sandbox.canWrite() && !YES) warn('sandbox: allowing-by-default this run — the persisted grant above fixes the NEXT process');
+        if (!sandbox.canWrite() && !NON_INTERACTIVE) warn('sandbox: allowing-by-default this run — the persisted grant above fixes the NEXT process');
     } catch (e) { /* sandbox absent is itself honest */ }
 
     const hadRl = !!rl;
@@ -181,7 +194,9 @@ async function main() {
     // e. summary + remaining-warning count ---------------------------------
     try {
         const health = require('child_process').spawnSync('node', [path.join(__dirname, 'health.js')], {
-            cwd: process.cwd(), encoding: 'utf8', timeout: 30000
+            cwd: process.cwd(), encoding: 'utf8', timeout: 30000,
+            // one invocation, one advisory: the parent already printed it
+            env: { ...process.env, VANT_GATE_QUIET: '1' }
         });
         const warnsFound = ((health.stdout || '').match(/⚠/g) || []).length;
         console.log('\n=== init summary ===');
@@ -194,7 +209,18 @@ async function main() {
         warn('health validation step failed: ' + e.message);
     }
 
-    // f. the cheatsheet (the wake→work→sleep loop, previously doc-implied only)
+    // f. leave a real integrity baseline ----------------------------------
+    // init WRITES brain content (models/private/<brain>/config.json), so a
+    // health anchor taken before it no longer matches and the next `vant
+    // health` on a brand-new install opened with DIVERGED. The command that
+    // wrote the file owns the baseline; see lib/state/brain-verify
+    // anchorBootstrapBaseline (it only fires while the install has none).
+    try {
+        const { anchorBootstrapBaseline } = require('../lib/state/brain-verify');
+        anchorBootstrapBaseline(require('../lib/brain').getBrainPath(), 'vant init complete');
+    } catch (e) { /* an anchor is a bonus; init never fails over it */ }
+
+    // g. the cheatsheet (the wake→work→sleep loop, previously doc-implied only)
     for (const line of CHEATSHEET) console.log(line);
 
     const fatal = warnings.some((w) => /NOT persisted|failed:/i.test(w));

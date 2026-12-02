@@ -179,7 +179,7 @@ Full guide: https://docs.creadev.org/vant/getting-started/agent-onboarding
 async function _maybeSeed(args) {
     if (_seedDecision(args) === 'never') {
         console.log('[Start] Seeding disabled (--no-seed / VANT_SEED=off).');
-        return;
+        return false;
     }
 
     let defaultName = 'vant';
@@ -195,7 +195,7 @@ async function _maybeSeed(args) {
     const target = await _resolveSeedTarget(args, ask, defaultName);
     if (!target) {
         console.log('[Start] Skipped starter brain seed (run "vant start" again anytime).');
-        return;
+        return false;
     }
     const seeded = _seedStarterBrain(target.name); // idempotent: no-ops on a brain with content
 
@@ -213,6 +213,7 @@ async function _maybeSeed(args) {
             console.log(`[Start] Could not set "${target.name}" current: ${e.message.split('\n')[0]}`);
         }
     }
+    return !!seeded;
 }
 
 /**
@@ -287,7 +288,21 @@ function main() {
     };
 
     const proceed = () => showInstallState().then(runHealth);
-    const boot = async () => { await _maybeSeed(args); await proceed(); };
+    const boot = async () => {
+        const seeded = await _maybeSeed(args);
+        if (seeded) {
+            // The seed just wrote the starter brain, so the integrity baseline
+            // health took earlier no longer matches and the first `vant health`
+            // a new user ran opened with DIVERGED. The command that wrote owns
+            // the baseline (a seed only fires on an empty brain, so this can
+            // never bless a pre-existing change).
+            try {
+                const brainPath = require('../lib/brain').getBrainPath();
+                new (require('../lib/state/brain-verify').BrainVerifier)(brainPath).anchorNow('vant start seed');
+            } catch (e) { /* an anchor is a bonus; startup never fails over it */ }
+        }
+        await proceed();
+    };
 
     if (!doMigrate) {
         boot();
