@@ -33,6 +33,12 @@ The container had the matching lie: `FROM node:20-alpine` floated a line whose e
 
 Pins: `tests/package-integrity.test.js` compares the running node against the declared floor as major.minor (not just major) and refuses a Dockerfile base image older than the floor.
 
+### Fixed: the image's version label and env were empty
+
+`ARG VERSION=0.8.6` was declared before `FROM`, which makes it visible to `FROM` only: inside the stage, `LABEL org.opencontainers.image.version="${VERSION}"` and `ENV VANT_VERSION=${VERSION}` both expanded to empty strings, so every published image carried a blank version. Building the image surfaced it (BuildKit's `UndefinedVar` warning); the stage now re-declares `ARG VERSION`. Verified by building from the tree and running the image: `VANT_VERSION=0.8.6`, `vant --version` answers `0.8.6`, and the image label reads `0.8.6`.
+
+Pin: `tests/package-integrity.test.js` refuses a Dockerfile that expands `${VERSION}` after `FROM` without re-declaring it in the stage.
+
 ### Added: an enterprise security policy
 
 `.github/SECURITY.md` grew from a disclosure note into a working contract: supported versions (0.8.x, Node >= 20.19, Linux as the tested platform), reporting through private advisories with the posture the reporter tested, response targets by severity, in/out-of-scope lists, and - the part that matters for review - a trust-model table naming the enforcement point for every boundary (MCP chain, capabilities, VAF, storage, shell, SSRF wall, guests, webhooks, relay, crew bus, crypto). It also lists the known documented postures (unconfigured sandbox advisory, `sync` network fail-open, loopback binds, non-secret `/info`, guest write-without-authority) so they are not filed as findings, plus an operator hardening checklist, the security-testing lanes, and a safe-harbor statement. README links it from the Links section.

@@ -75,6 +75,14 @@ async function main() {
         assert(imageMajor >= floor, `image node:${imageMajor} is older than the engines floor ${PKG.engines.node}`);
     });
 
+    await test('the Dockerfile brings its VERSION arg into the stage', async () => {
+        const docker = fs.readFileSync(path.join(ROOT, 'Dockerfile'), 'utf8');
+        if (!/\$\{VERSION\}/.test(docker)) return;
+        const stage = docker.slice(docker.search(/^FROM /m));
+        assert(/^ARG VERSION\b/m.test(stage),
+            'Dockerfile expands ${VERSION} after FROM but never re-declares "ARG VERSION" in the stage');
+    });
+
     await test('publish metadata is complete and points at real places', async () => {
         assert.strictEqual(PKG.name, 'vant-os');
         assert(PKG.description && PKG.description.length > 30, 'description too thin');

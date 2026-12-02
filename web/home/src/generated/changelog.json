@@ -26,6 +26,10 @@
           "items": []
         },
         {
+          "name": "Fixed: the image's version label and env were empty",
+          "items": []
+        },
+        {
           "name": "Added: an enterprise security policy",
           "items": []
         }
