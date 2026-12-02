@@ -1,4 +1,7 @@
 #!/usr/bin/env node
+// Hermetic: this suite owns its brain; the operator's active brain is never touched.
+require('./scratch-brain').scratchBrain('rb-sudo-integration');
+
 /**
  * Sudo Integration Tests (referenced by labs/TASKS.md handoff - previously missing)
  *

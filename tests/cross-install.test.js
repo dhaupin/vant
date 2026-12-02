@@ -1,4 +1,7 @@
 #!/usr/bin/env node
+// Hermetic: this suite owns its brain; the operator's active brain is never touched.
+require('./scratch-brain').scratchBrain('rb-cross-install');
+
 /**
  * CROSS-INSTALL FEDERATION (pass 386) — two INDEPENDENT vant installs
  *

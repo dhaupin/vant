@@ -1,4 +1,7 @@
 #!/usr/bin/env node
+// Hermetic: this suite owns its brain; the operator's active brain is never touched.
+require('./scratch-brain').scratchBrain('rb-sync-pull');
+
 /**
  * Sync pull/rebase real-implementation tests (audit P2 #23, #24)
  *
