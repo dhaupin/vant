@@ -565,6 +565,35 @@ asyncTest('s3: _parseListXml keeps the FIRST object of a real ListObjectsV2 body
     };
 });
 
+// ==== lib/connectors/{github,gitea,gitlab}.js ===========================
+
+asyncTest('connectors: an SCP-style SSH origin (git@host:owner/repo.git) detects owner/repo (owner was "host:owner")', async () => {
+    const cp = require('child_process');
+    const saved = { GITHUB_REPO: process.env.GITHUB_REPO, GITEA_REPO: process.env.GITEA_REPO, GITLAB_REPO: process.env.GITLAB_REPO };
+    delete process.env.GITHUB_REPO; delete process.env.GITEA_REPO; delete process.env.GITLAB_REPO;
+    const orig = cp.execSync;
+    const detect = (remote, build) => {
+        cp.execSync = (cmd, opts) => (/remote get-url origin/.test(String(cmd)) ? remote + '\n' : orig(cmd, opts));
+        try { return build(); } finally { cp.execSync = orig; }
+    };
+    try {
+        const { GitHubProvider } = require(path.join(ROOT, 'lib', 'connectors', 'github'));
+        const { GiteaProvider } = require(path.join(ROOT, 'lib', 'connectors', 'gitea'));
+        const { GitLabProvider } = require(path.join(ROOT, 'lib', 'connectors', 'gitlab'));
+        const gh = detect('git@github.com:acme/widgets.git', () => new GitHubProvider({}));
+        const gt = detect('git@gitea.example.com:acme/widgets.git', () => new GiteaProvider({}));
+        const gl = detect('git@gitlab.com:acme/widgets.git', () => new GitLabProvider({}));
+        const got = { github: [gh.owner, gh.repoName], gitea: gt.repo, gitlab: gl.repo };
+        return {
+            success: gh.owner === 'acme' && gh.repoName === 'widgets' && gt.repo === 'acme/widgets' && gl.repo === 'acme/widgets',
+            error: JSON.stringify(got)
+        };
+    } finally {
+        cp.execSync = orig;
+        for (const [k, v] of Object.entries(saved)) { if (v === undefined) delete process.env[k]; else process.env[k] = v; }
+    }
+});
+
 // ==== main ==============================================================
 
 (async () => {
