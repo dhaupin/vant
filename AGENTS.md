@@ -1282,3 +1282,38 @@ carriers-pass / escrow / escrow-kernel / escrow-zero-budget / traveler / travele
   only the route rows reports a phantom gap at seq 1 — a usage law, not a defect.
 - A spec exercise is worth more as a matrix of mechanisms than as a checklist: the ISO walk is what
   surfaced R12-1, which no carrier test had noticed because every carrier test only tested refusal.
+
+## Discovery: 2026-12-02 - Release-readiness measurement (the wall is green only on a tree nobody has started)
+
+Asked "can 0.8.6 ship without being a bugfest", the wall was measured instead of guessed:
+`node tests/run-all.js` → **257 suites, 239 passed, 18 failed** in a working install.
+
+### The 18, classified by experiment (not opinion)
+- **16 of 18: one file — `models/state.json` with a non-`vant` active brain.** Remove
+  `models/state.json` (or set `currentBrain:'vant'`) and all 16 go green: audit-round2/3,
+  cross-install, integration-criticals, ledger-persistence, notices, org-sync,
+  registry-persistence, remote-storage, security-chain, security-hardening, state-persistence,
+  sudo-integration, teams-refresh, wiring-184, live-fire-regressions. They hardcode the `vant`
+  brain; any operator who uses the multi-brain feature (or any second brain, e.g. a test brain)
+  gets 16 red suites. CI stays green because a fresh clone has no `models/state.json`.
+  **This is the release blocker: the wall's verdict depends on the operator's active brain.**
+- **1 of 18: port arbitration.** `genesis-ring` binds 4890 and died with EADDRINUSE because a
+  live mesh held it. A suite must pick a free port or skip with a named reason.
+- **1 of 18: a flaky pin of mine** (see below).
+
+### Fixed here
+- `travel.mint({ body })` SILENTLY DROPPED `body` (and `to`): only `slots` and `now` entered the
+  packet, so a caller following the documented shape carried an empty document. `body` now folds
+  into `slots.body` and enters the content address; pinned in the ISO suite. This is why my first
+  ISO identity pin was flaky — two mints in the same millisecond were byte-identical.
+- The ISO 7.5.2 pin now mints with explicit `slots` + `now`, so identity is a law:
+  same content + same ts = same address; different document = different address.
+
+### The release question, answered
+Green on 239/257 with three named causes and zero of them structural in `lib/`; the library itself
+shows no TODO/FIXME and the crashtest fleet stands at 0 EXPLOITED. What stands between axolotl and a
+0.8.6 cut is not code quality but **environment determinism** (active-brain assumptions, port
+arbitration, timing pins) and **release mechanics** (version 0.8.6 with an Unreleased changelog
+since pass 394, and no tag since v0.8.2). Fix the 16 suites to pin their own brain (the
+`tests/scratch-brain.js` lane), make the wall a required gate run in BOTH postures (fresh clone AND
+`vant start`ed install), and the cut is a checklist rather than a gamble.
