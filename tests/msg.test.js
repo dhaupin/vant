@@ -329,6 +329,20 @@ function openEra(intent) {
         return { success: again.channelOwner(ch) === 'dept:cs_' + u214, error: 'owner=' + again.channelOwner(ch) };
     });
 
+    // clear() dropped the channel + owner in memory only: channels persist
+    // (issue #170), so the next process's hydrate resurrected both.
+    await testA('CS: clear() is durable — a restart does not resurrect the channel or its owner', async () => {
+        const msg0 = loadMsg();
+        const ch = 'cs_cleared_' + u214;
+        msg0.send(ch, { from: 'x', content: 'y' }, { scopeOwner: 'dept:cs_' + u214 });
+        msg0.clear(ch);
+        const again = loadMsg();
+        return {
+            success: again.channelMessages(ch).length === 0 && again.channelOwner(ch) === null,
+            error: 'messages=' + again.channelMessages(ch).length + ' owner=' + again.channelOwner(ch)
+        };
+    });
+
     console.log('\n--- RESULTS ---\n');
     console.log(`  Passed:  ${results.passed}`);
     console.log(`  Failed:  ${results.failed}`);
