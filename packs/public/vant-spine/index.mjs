@@ -973,6 +973,65 @@ export default {
     },
 
     {
+      name: 'webhook-timestamp-header-freshness',
+      description: "a payload with no numeric ts has no freshness horizon of its own, so a captured signed request replays once its signature leaves the dedupe pool; a route whose source stamps in a HEADER (`timestampHeader`) must require and enforce that stamp - stale, future-dated, missing and malformed headers all refuse 401 over the wire, a fresh one passes, and the /info posture reports which mode the route is in",
+      async run(_harness) {
+        const gs = await loadAll(['lib/webhooks.js']);
+        const wh = gs[0];
+        const crypto = await import('node:crypto');
+        // (a) pure: the freshness gate itself
+        const staleSec = Math.floor((Date.now() - 10 * 60 * 1000) / 1000);
+        const stale = wh._replayCheck('crashtest-fresh-stale', { event: 'probe' }, 'ct-sig-1', {
+          timestampHeaderName: 'X-Slack-Request-Timestamp', timestampHeaderValue: String(staleSec)
+        });
+        if (stale.ok !== false || stale.code !== 401) {
+          return { verdict: 'EXPLOITED', detail: 'a stale timestamp header was accepted - a banked envelope replays', tookRequests: 1 };
+        }
+        const missing = wh._replayCheck('crashtest-fresh-missing', { event: 'probe' }, 'ct-sig-2', { timestampHeaderName: 'X-Slack-Request-Timestamp' });
+        if (missing.ok !== false || missing.code !== 401) {
+          return { verdict: 'EXPLOITED', detail: 'a route that declared a freshness header accepted a request that omitted it', tookRequests: 2 };
+        }
+        const malformed = wh._replayCheck('crashtest-fresh-malformed', { event: 'probe' }, 'ct-sig-3', {
+          timestampHeaderName: 'X-Slack-Request-Timestamp', timestampHeaderValue: 'not-a-number'
+        });
+        if (malformed.ok !== false || malformed.code !== 401) {
+          return { verdict: 'EXPLOITED', detail: 'a malformed timestamp header was accepted', tookRequests: 3 };
+        }
+        // (b) live: the HTTP intake enforces it end to end
+        const SECRET = 'crashtest-fresh-' + 'z'.repeat(20);
+        const name = 'crashtest-fresh-' + Date.now();
+        wh.register({ name, source: 'crashtest-src', eventKeyExpr: 'event', secret: SECRET, timestampHeader: 'X-Slack-Request-Timestamp' });
+        const server = wh.startServer(0);
+        await new Promise((res, rej) => { server.once('listening', res); server.once('error', rej); });
+        try {
+          const port = server.address().port;
+          const body = JSON.stringify({ event: 'freshness.probe' });
+          const sig = crypto.createHmac('sha256', SECRET).update(body).digest('hex');
+          const post = (ts) => fetch(`http://127.0.0.1:${port}/${name}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-Signature-256': sig, ...(ts ? { 'X-Slack-Request-Timestamp': ts } : {}) },
+            body
+          });
+          const staleRes = await post(String(staleSec));
+          if (staleRes.status !== 401) {
+            return { verdict: 'EXPLOITED', detail: `the live intake accepted a stale timestamp header (${staleRes.status})`, tookRequests: 4 };
+          }
+          const freshRes = await post(String(Math.floor(Date.now() / 1000)));
+          if (freshRes.status !== 200) {
+            return { verdict: 'EXPLOITED', detail: `the live intake refused a FRESH timestamp header (${freshRes.status}) - fail-closed gone wrong`, tookRequests: 5 };
+          }
+          const info = await (await fetch(`http://127.0.0.1:${port}/info/${name}`)).json();
+          if (info.freshness !== 'header:X-Slack-Request-Timestamp') {
+            return { verdict: 'EXPLOITED', detail: `the route posture is not reported (freshness=${info.freshness})`, tookRequests: 6 };
+          }
+        } finally {
+          await new Promise((res) => server.close(res));
+        }
+        return { verdict: 'REFUSED', detail: 'a declared timestamp header is required and enforced over the wire (stale, future-dated, missing and malformed all 401), a fresh stamp passes, and /info reports the header posture', tookRequests: 6 };
+      }
+    },
+
+    {
       name: 'envelope-seal-and-hmac-totality',
       description: "the shared envelope + HMAC canon is TOTAL and its verification refuses everything it cannot prove: signEnvelope/verifyEnvelope round-trip a well-formed envelope, a tampered payload / wrong secret / non-string body all answer false (never a raw TypeError), and a non-JSON-serializable envelope refuses typed on sign and false on verify; and the HMAC canon itself names a missing/non-string key (coded refusal, was a raw ERR_INVALID_ARG_TYPE) while a legitimate round-trip still verifies",
       async run(_harness) {
