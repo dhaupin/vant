@@ -1,8 +1,60 @@
 {
   "_source": "CHANGELOG.md (root), parsed, never hand-copied; regenerate with npm run build:home",
   "_generatedBy": "web/home/scripts/parse-changelog.mjs",
-  "_headingCount": 122,
+  "_headingCount": 124,
   "entries": [
+    {
+      "kind": "unreleased",
+      "version": null,
+      "date": null,
+      "title": "pass 396 (the artifact is the release: the second bin, the tarball, and the policy)",
+      "sections": [
+        {
+          "name": "Fixed: the `mcp` bin could not run as a command",
+          "items": []
+        },
+        {
+          "name": "Fixed: the tarball shipped dev lockfiles and build caches",
+          "items": []
+        },
+        {
+          "name": "Added: package integrity pins and honest publish metadata",
+          "items": []
+        },
+        {
+          "name": "Fixed: `engines.node` promised 18; the code needs 20.19",
+          "items": []
+        },
+        {
+          "name": "Added: an enterprise security policy",
+          "items": []
+        }
+      ]
+    },
+    {
+      "kind": "unreleased",
+      "version": null,
+      "date": null,
+      "title": "pass 395 (the mesh gets a dogfood pilot, and one harness for every pilot)",
+      "sections": [
+        {
+          "name": "Added: `npm run pilot:mesh` - N real pods on one wire",
+          "items": []
+        },
+        {
+          "name": "Fixed: presence counted registry ROWS, so a 3-pod mesh reported 6 peers",
+          "items": []
+        },
+        {
+          "name": "Fixed: the tally hash covered node-local bookkeeping",
+          "items": []
+        },
+        {
+          "name": "Added: one pilot harness (`scripts/pilot/pods.js`)",
+          "items": []
+        }
+      ]
+    },
     {
       "kind": "unreleased",
       "version": null,

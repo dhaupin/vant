@@ -7,6 +7,60 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 
+## [Unreleased] - pass 396 (the artifact is the release: the second bin, the tarball, and the policy)
+
+### Fixed: the `mcp` bin could not run as a command
+
+`package.json` declares two bins, `vant` and `mcp`. `bin/vant.js` carried a shebang and mode 100755; `bin/mcp.js` carried neither. A local `npm install` symlinks `node_modules/.bin/mcp` straight at the file, so executing it handed JavaScript to the shell: probe-verified `./node_modules/.bin/mcp --version` answered `/acp-node: Permission denied` and `models: not found`, then exited 0 - a broken command that looks like it worked. The file now opens with `#!/usr/bin/env node` and is executable, so the installed shim runs the real server.
+
+Pin: `tests/package-integrity.test.js` asserts every declared bin exists and opens with a node shebang.
+
+### Fixed: the tarball shipped dev lockfiles and build caches
+
+`npm pack` included `web/*/package-lock.json` (3 files) and `web/*/tsconfig.tsbuildinfo` (2 files) - build artifacts of the frontends, never runtime. The `files` allowlist now negates them: 660 files / 9.6 MB became 655 / 9.3 MB, and the pin holds the line (no `node_modules/`, `models/`, `.env`, `.git`, logs, lockfiles, build caches, or tarballs). The container context got the same treatment: a `.dockerignore` now keeps `models/private` (the operator's memory), `.git`, `.env*`, dependencies and dev trees out of the build context, which the daemon receives in full before any `COPY` runs.
+
+### Added: package integrity pins and honest publish metadata
+
+`tests/package-integrity.test.js` (6 pins) reads the REAL `npm pack --dry-run` file list rather than trusting the `files` array: version is single-sourced (`package.json` === `lib/version.js`), every bin exists with a shebang, `engines.node` parses and the running node satisfies it, publish metadata is complete and https, the tarball ships the runtime (`index.js`, `bin/vant.js`, `bin/mcp.js`, `lib/vant.js`, `lib/brain.js`, `LICENSE`, `README.md`), and the tarball carries no operator data or caches. `description` now states the product instead of calling itself a CLI; `homepage` points at the site; `bugs.url` is declared.
+
+Verified end to end: `npm pack` -> install the tarball in an empty project -> `vant --version` answers `0.8.6`, `mcp --help` exits 0, `require('vant-os')` loads the API.
+
+### Fixed: `engines.node` promised 18; the code needs 20.19
+
+The manifest declared `node >= 18`, CI only ever ran 22, and nothing measured the gap. A full suite run on the official 18.20.8 binary answered 257/261: `hash-canon` died on `zlib.crc32 is not a function` (core since 20.15), `packs-host-loader` refused an ESM pack because module syntax detection was not enabled by default until 20.19, and two timing-dependent suites (`brain-lock`, `crew-bus`) followed the slow path down. The same four suites are green on 20.19.5, and so is the whole wall - so the honest floor is `>=20.19.0`, and that is what `engines.node` now says.
+
+The container had the matching lie: `FROM node:20-alpine` floated a line whose early minors cannot run this code. It is now `node:22-alpine`, a maintained LTS line.
+
+Pins: `tests/package-integrity.test.js` compares the running node against the declared floor as major.minor (not just major) and refuses a Dockerfile base image older than the floor.
+
+### Added: an enterprise security policy
+
+`.github/SECURITY.md` grew from a disclosure note into a working contract: supported versions (0.8.x, Node >= 20.19, Linux as the tested platform), reporting through private advisories with the posture the reporter tested, response targets by severity, in/out-of-scope lists, and - the part that matters for review - a trust-model table naming the enforcement point for every boundary (MCP chain, capabilities, VAF, storage, shell, SSRF wall, guests, webhooks, relay, crew bus, crypto). It also lists the known documented postures (unconfigured sandbox advisory, `sync` network fail-open, loopback binds, non-secret `/info`, guest write-without-authority) so they are not filed as findings, plus an operator hardening checklist, the security-testing lanes, and a safe-harbor statement. README links it from the Links section.
+
+## [Unreleased] - pass 395 (the mesh gets a dogfood pilot, and one harness for every pilot)
+
+### Added: `npm run pilot:mesh` - N real pods on one wire
+
+The mesh was the least-exercised surface before fleet handoff: every pilot put TWO pods on one corridor (traveler, relay, carriers), and the mesh's own legs - presence, cross-node agora, settlement, the federated view - had only in-process suites, which share one store and therefore never see node-local state disagree. The pilot runs a FLEET of real processes, each with its own brain, crew-bus port, registry and escrow books, driven over stdin JSON lines: presence (every pod registers every other), agora (pod 1 proposes; the rest pull it over `crew.state`, vote, and a second round converges on identical votes AND hash), economy (the buyer debits its OWN escrow and sends the settlement invoice; the owner records the claim), federation (each shareable report sees N nodes and the passed topic), idempotency (a re-pull adopts nothing) and resilience (a stopped pod refuses a pull honestly; the local view still builds). 18 acts at N=3, 20 at N=5 (`--nodes 5`), zero mocked stores.
+
+### Fixed: presence counted registry ROWS, so a 3-pod mesh reported 6 peers
+
+A node carries two registry rows - the crew-bus transport self-registration (`crew_<name>`) and its vetted identity - and every presence surface counted rows: `vant mesh status` printed "6 node(s)" for three pods, `getStats().total` inflated, and `nodes_list` showed each peer twice. `node-registry.listNodes()` now returns one canonical row per name (principal id beats the `crew_` transport id, freshest `lastSeen` breaks ties) and `getStats()`, both mesh-status builders, the `nodes_list` tool and `vant nodes list` read it. `list()` keeps its id-keyed contract.
+
+Pin: `tests/mesh-presence-dedup.test.js` (5; all fail pre-fix).
+
+### Fixed: the tally hash covered node-local bookkeeping
+
+`consensus._hashTally` hashed the whole tally result, including `unverifiedBallots` - which ballots THIS node could cryptographically verify. agora-sync's transport verify compares the owner's stamped hash with the asker's re-derived one, so an HONEST pull reported `verified:false` whenever the asker lacked the owner's enrolled key (the migration window). The pilot measured it: the only differing field between owner and asker was `unverifiedBallots` 0 vs 1. The hash now covers the portable tally result; the counter stays on the returned tally as observability.
+
+Pin: `tests/mesh-tally-portability.test.js` (3; 2 fail pre-fix, the third pins that the field is still surfaced).
+
+### Added: one pilot harness (`scripts/pilot/pods.js`)
+
+`reservePort` was byte-identical in three pilots, each pilot carried its own fixed brain literals and a reset-at-start loop, and the mesh pilot was about to become the fourth copy. The harness now owns the three seams every pilot shares - a free loopback port, a run-scoped scratch brain (`mintBrain`, reaped on exit) and a JSON-line child-pod driver (`Pod`) - and `pilot:pods`, `pilot:relay` and `pilot:keyless-ride` import it (their copies, fixed names and reset loops are gone, so parallel runs and crashes leave no residue). A pilot is a SCENARIO over the harness, never another copy of it. `pilot:mesh` refuses to boot a node without `VANT_BRAIN`, so a manual run cannot write the operator's brain.
+
+Pin: `tests/mesh-pilot-harness.test.js` (3).
+
 ## [Unreleased] - pass 394 (the battery's swallowed failures get a voice, vant#410)
 
 ### Added: the nav hierarchy, UI-state memory, and the deploy-stamp breaker (the FRAME pass)
