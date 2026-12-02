@@ -9,6 +9,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased] - pass 394 (the battery's swallowed failures get a voice, vant#410)
 
+### Fixed: a zero escrow budget was read as "unset", so a freeze granted 1000 units
+
+`Escrow` resolved `defaultBudget: options.defaultBudget || 1000`, and `getBudget` resolved a per-agent row the same way. Zero is a VALUE in these knobs: `defaultBudget: 0` is the "only explicitly funded identities may spend" posture that `lib/leisure.js`'s token-play gate is built on, and a per-agent 0 is a freeze. Both silently became the 1000-unit default - probe-verified `create({ defaultBudget: 0 }).canSpend('brain:unfunded', 1)` answered `allowed: true, available: 1000`, so the gate that exists to stop an agent running up the operator's bill failed open. `maxHolds: 0` had the same shape (admitted 100). Knobs now resolve by presence then finite-ness; an explicitly funded identity still spends inside its limit.
+
+Pins: `tests/escrow-zero-budget.test.js` (6; 4 fail pre-fix, both controls hold) and the `vant-spine/escrow-zero-budget-freeze` crashtest row (REFUSED).
+
+### Fixed: the operator's escrow freeze knob reached nothing
+
+`VANT_ESCROW_DEFAULT_BUDGET` was declared in `lib/config.js` (both the env map and the settings table) with no reader: `vant config get escrow.defaultBudget` answered `0` while every `new Escrow()` used 1000. The constructor now resolves its default from config, so `VANT_ESCROW_DEFAULT_BUDGET=0` (or `vant config set escrow.defaultBudget 0`) actually freezes spending. The `creditMode` knob was the opposite kind of lie - declared in config and stored on the instance, but never consulted by any code path - and is removed rather than left pretending.
+
 ### Added: a freshness header for webhook sources that never stamp their body
 
 Round 4c recorded the residual honestly: HMAC over bytes with no timestamp has no freshness horizon of its own, so a captured signed request is refused only while its signature sits in the dedupe pool. Routes whose source stamps in a header can now declare it - `register({ timestampHeader: 'X-Slack-Request-Timestamp' })` - and the intake requires and enforces it: stale, future-dated, missing and malformed headers all answer 401, and seconds-vs-milliseconds is read by magnitude. A payload `ts` still wins where present, a route with neither keeps the dedupe-only posture (`VANT_WEBHOOK_REPLAY_TTL_MS`, default 24h), and `GET /info/<route>` now reports which posture a route is in. A `timestampHeader` that is not a usable header name refuses at register rather than silently degrading the route.
