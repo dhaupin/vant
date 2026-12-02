@@ -413,6 +413,27 @@ asyncTest('mcp: VANT_MCP_REQUIRE_KEY=1 (the documented spelling) arms the /mcp/e
     }
 });
 
+// ==== lib/habitat.js ====================================================
+
+asyncTest('habitat: context() stops resolving a signed token once it expires (the cache outlived exp)', async () => {
+    const prev = process.env.VANT_TOKEN_SECRET;
+    const secret = 'libnet-habitat-secret-0123456789abcdef';
+    process.env.VANT_TOKEN_SECRET = secret;
+    try {
+        const Habitat = require(path.join(ROOT, 'lib', 'habitat'));
+        const Encrypt = require(path.join(ROOT, 'lib', 'encrypt'));
+        const h = new Habitat({ persistence: false });
+        const token = Encrypt.signToken({ userId: 'libnet-alice', roles: ['admin'] }, secret, 1000);
+        const fresh = await h.context(token);
+        if (fresh.userId !== 'libnet-alice') return { error: 'fresh token did not resolve: ' + JSON.stringify(fresh) };
+        await new Promise((r) => setTimeout(r, 1200));
+        const stale = await h.context(token);
+        return { success: stale.userId === 'anonymous' && stale.roles.length === 0, error: 'expired token still resolves: ' + JSON.stringify(stale) };
+    } finally {
+        if (prev === undefined) delete process.env.VANT_TOKEN_SECRET; else process.env.VANT_TOKEN_SECRET = prev;
+    }
+});
+
 // ==== main ==============================================================
 
 (async () => {
