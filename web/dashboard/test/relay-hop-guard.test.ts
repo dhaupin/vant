@@ -13,6 +13,10 @@ import { isHardPrivateIp, isPrivateIp } from "../functions/lib/relay-contract.cj
  *        (hex groups), and the kit only knew the dotted ::ffff:a.b.c.d
  *        spelling, so every v4-mapped/compatible/NAT64 literal of a
  *        loopback, RFC1918 or metadata address judged PUBLIC.
+ *   G2 - the hop path is joined with `new URL(path, origin)`, so a path
+ *        that starts with "//" (or "/\") is a protocol-relative reference
+ *        that REPLACES the guarded host: origin https://example.com +
+ *        path //169.254.169.254/x fetched the metadata address.
  */
 
 const GATE = "k".repeat(32);
@@ -72,5 +76,26 @@ describe("kit isPrivateIp: IPv4 embedded in IPv6 literals", () => {
     expect(res.status).toBe(200);
     expect(ack.reply?.code).toBe("E_RELAY_BAD_ORIGIN");
     expect(fetchSpy).not.toHaveBeenCalled();
+  });
+});
+
+describe("hop path: it may never re-target the guarded origin", () => {
+  for (const path of ["//169.254.169.254/latest/meta-data/", "/\\169.254.169.254/latest", "//evil.example.net/x"]) {
+    it(`G2: path ${JSON.stringify(path)} refuses typed BAD_PATH, never fetching`, async () => {
+      const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("{}", { status: 200 }));
+      const res = await onRequestPost(signedHop({ origin: "https://up.example.com", path }));
+      const ack = (await res.json()) as { reply?: { ok?: boolean; code?: string } };
+      expect(res.status).toBe(200);
+      expect(ack.reply?.code).toBe("E_RELAY_BAD_PATH");
+      expect(fetchSpy).not.toHaveBeenCalled();
+    });
+  }
+
+  it("G2b: a plain rooted path still forwards to origin + path", async () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("{\"pong\":true}", { status: 200 }));
+    const res = await onRequestPost(signedHop({ origin: "https://up.example.com", path: "/relay?x=1" }));
+    const ack = (await res.json()) as { reply?: { ok?: boolean } };
+    expect(ack.reply?.ok).toBe(true);
+    expect(String(fetchSpy.mock.calls[0][0])).toBe("https://up.example.com/relay?x=1");
   });
 });
