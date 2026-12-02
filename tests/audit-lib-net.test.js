@@ -942,10 +942,17 @@ asyncTest('secret: get() honors a sandbox that denies canRead (the gate tested t
             try { out.closed = await secret.get('libnetprobe'); } catch (e) { out.closedErr = e.message; }
             console.log('RESULT ' + JSON.stringify(out));
         })();`;
+    // Hermetic cwd: persistent-grants reads models/private/<brain>/grants.jsonl
+    // relative to cwd, and `vant org grant --persist` leaves one behind in a
+    // working tree - which made can() allow the read the pin expects to refuse.
+    const os = require('os');
+    const fs = require('fs');
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'vant-libnet-'));
     const r = cp.spawnSync(process.execPath, ['-e', body], {
-        encoding: 'utf8', timeout: 30000,
+        encoding: 'utf8', timeout: 30000, cwd: tmp,
         env: { ...process.env, VANT_GATE_QUIET: '1', VANT_LIBNETPROBE_PASSWORD: 'libnet-pw' }
     });
+    fs.rmSync(tmp, { recursive: true, force: true });
     const m = /RESULT (\{.*\})/.exec(String(r.stdout || ''));
     if (!m) return { error: 'child: ' + String(r.stdout || '').slice(-200) + String(r.stderr || '').slice(0, 300) };
     const o = JSON.parse(m[1]);
