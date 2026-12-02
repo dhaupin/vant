@@ -460,6 +460,22 @@ asyncTest('mcp: VANT_MCP_REQUIRE_KEY=1 (the documented spelling) arms the /mcp/e
     }
 });
 
+// ==== lib/vaf.js ========================================================
+
+asyncTest('vaf: checkRateLimit admits exactly MAX_REQUESTS_PER_MINUTE (was limit + 1) and counts this request in remaining', async () => {
+    const vaf = require(path.join(ROOT, 'lib', 'vaf'));
+    const limit = vaf.getStatus().config.maxRequestsPerMinute;
+    const ip = '198.51.100.' + (process.pid % 250); // TEST-NET-2, unique per run
+    let admitted = 0;
+    let first = null;
+    for (let i = 0; i < limit + 10; i++) {
+        const r = vaf.checkRateLimit(ip, 'libnet');
+        if (i === 0) first = r;
+        if (r.allowed) admitted++;
+    }
+    return { success: admitted === limit && first.remaining === limit - 1, error: 'limit ' + limit + ', admitted ' + admitted + ', first remaining ' + first.remaining };
+});
+
 // ==== lib/habitat.js ====================================================
 
 asyncTest('habitat: context() stops resolving a signed token once it expires (the cache outlived exp)', async () => {
