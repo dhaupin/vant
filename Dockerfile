@@ -28,7 +28,7 @@
 # For direct TLS, mount certs and set VANT_SERVER_CERT/VANT_SERVER_KEY.
 
 ARG VERSION=0.8.6
-FROM node:20-alpine
+FROM node:22-alpine
 
 LABEL maintainer="VANT Project"
 LABEL description="VANT AI Agent System - Open Source"
