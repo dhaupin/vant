@@ -121,6 +121,16 @@ function checkModel() {
 
     if (found) {
         console.log('  ' + theme.status.ok('Brain exists at ' + brainPath));
+        // Provenance: an ambient VANT_BRAIN is invisible otherwise, and the
+        // wrong one is how an identity gets silently re-minted.
+        try {
+            const b = require('../lib/brain');
+            const envBrain = process.env.VANT_BRAIN;
+            if (envBrain) {
+                const src = process.env.VANT_BRAIN_SOURCE === '--brain' ? '--brain' : 'VANT_BRAIN';
+                console.log('  ' + theme.status.warn('Pinned by ' + src + ': ' + envBrain + (b.isScratchBrain(envBrain) ? ' (SCRATCH — throwaway brain)' : '')));
+            }
+        } catch (e) { /* provenance is a courtesy, never a failure */ }
         if (layeredPublicPath) {
             console.log('  ' + theme.status.ok('Starter content layered from public template ' + layeredPublicPath));
         } else if (!markerFound) {

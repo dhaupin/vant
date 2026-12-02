@@ -81,6 +81,16 @@ Options:
 
 const vaf = require("../lib/vaf");
 const { env: vantEnv } = require("../lib/config");
+// A node on a throwaway brain is a node with a throwaway identity.
+try {
+    require('../lib/brain').assertServiceBrain('the node runner');
+} catch (e) {
+    if (e && e.code === 'E_BRAIN_SCRATCH') {
+        console.error(e.message);
+        process.exit(3);
+    }
+    throw e;
+}
 // Validate CLI args
 for (const arg of args) {
     if (arg.startsWith("--mcp-port=") || arg.startsWith("-p=") || arg.startsWith("-p")) {
