@@ -303,6 +303,31 @@ asyncTest('network: a cross-origin redirect drops Authorization/Cookie (was forw
     }
 });
 
+asyncTest('network: the SSRF wall vets the address the socket dials (a name DNS-resolved public but getaddrinfo-local reached loopback)', async () => {
+    const http = require('http');
+    const dns = require('dns');
+    const network = require(path.join(ROOT, 'lib', 'network'));
+    let hit = false;
+    const srv = http.createServer((req, res) => { hit = true; res.end('INTERNAL'); });
+    await new Promise((r) => srv.listen(0, '127.0.0.1', r));
+    // The DNS servers say "public" (or know nothing, as for /etc/hosts
+    // names); getaddrinfo - what the socket uses - says 127.0.0.1.
+    const r4 = dns.resolve4, r6 = dns.resolve6;
+    dns.resolve4 = (h, cb) => cb(null, ['93.184.216.34']);
+    dns.resolve6 = (h, cb) => cb(Object.assign(new Error('ENODATA'), { code: 'ENODATA' }));
+    const prev = network.getAllowedDomains();
+    network.setAllowedDomains([]);
+    try {
+        const outcome = await network.fetch('http://localhost:' + srv.address().port + '/', { system: true, cache: false, circuit: false })
+            .then((b) => 'resolved: ' + b, (e) => 'rejected: ' + e.message);
+        return { success: !hit && /internal IP 127\.0\.0\.1/.test(outcome), error: outcome };
+    } finally {
+        dns.resolve4 = r4; dns.resolve6 = r6;
+        network.setAllowedDomains(prev);
+        await new Promise((r) => srv.close(r));
+    }
+});
+
 asyncTest('network: measureLatency measures the network on every sample, not the response cache (was ~0ms)', async () => {
     // Fresh process: the probe has to grant canNetwork on the default
     // sandbox (measureLatency is a user-space fetch), and that grant must
