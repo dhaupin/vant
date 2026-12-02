@@ -39,9 +39,12 @@ export default {
 
     // Auto BreadcrumbList JSON-LD (vant#362): the engine's injectMeta owns the
     // route path, so it builds the per-route trail (site root -> segments ->
-    // page title; the lander ships none). Inert-but-safe on the current
-    // prestruct@1.3.0 pin (a non-fatal unknown-key warning) and live on the
-    // cut after it. Missing-only: a route with its own BreadcrumbList is untouched.
+    // crumb; the lander ships none). Live on prestruct@1.6.0, which fixed the
+    // trail's three defects (vant#139): it keeps the trailing slash the host
+    // answers on, skips segments that are not routes, and labels the tail from
+    // meta.crumbName (humanized segment fallback) instead of meta.title, which
+    // carries the wordmark. Missing-only: a route with its own BreadcrumbList
+    // is untouched.
     breadcrumb: true,
 
     appLayoutPath: '/src/AppLayout.jsx',

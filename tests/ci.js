@@ -42,9 +42,20 @@ const args = process.argv.slice(2);
 // CONFIGURATION
 // ============================================
 
+// The supported Node line is the published engines floor, read from
+// package.json, never a hand-kept list: the old literal (['18','20','22'])
+// went stale the moment the floor moved to >=20.19 and again when the image
+// moved to node:24-alpine, and a stale list makes this gate red on a runtime
+// the code actually supports (measured 2026-12-02 on Node 24.22.2: 529 passed,
+// 0 failed, 1 warning, exit 2).
+const PKG = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
+const NODE_FLOOR = String((PKG.engines && PKG.engines.node) || '').match(/(\d+)(?:\.(\d+))?/) || [];
+const FLOOR_MAJOR = Number(NODE_FLOOR[1] || 0);
+const FLOOR_MINOR = Number(NODE_FLOOR[2] || 0);
+
 const CONFIG = {
-  /** @type {string[]} - Supported Node.js versions */
-  supportedNode: ['18', '20', '22'],
+  /** @type {string} - The engines floor every supported runtime must meet */
+  nodeFloor: `${FLOOR_MAJOR}.${FLOOR_MINOR}`,
   
   /** @type {number} - Test timeout in ms */
   testTimeout: 5000,
@@ -397,14 +408,18 @@ async function _testSecurityTests() {
 /**
  * Check Node.js version is supported
  */
+function nodeMeetsFloor(version) {
+  const [major, minor] = String(version).replace(/^v/, '').split('.').map(Number);
+  return major > FLOOR_MAJOR || (major === FLOOR_MAJOR && minor >= FLOOR_MINOR);
+}
+
 function checkNodeVersion() {
-  const version = process.version.slice(1).split('.')[0];
-  const supported = CONFIG.supportedNode.includes(version);
-  
-  if (supported) {
-    pass(`node:${version}`);
+  const version = process.version.slice(1);
+
+  if (nodeMeetsFloor(version)) {
+    pass(`node:${version.split('.')[0]} (>= engines floor ${CONFIG.nodeFloor})`);
   } else {
-    warn(`node:${version}`, `Not in supported list: ${CONFIG.supportedNode.join(', ')}`);
+    warn(`node:${version}`, `below the engines floor ${PKG.engines.node}`);
   }
 }
 
@@ -525,7 +540,12 @@ async function main() {
   process.exit(0);
 }
 
-main().catch(e => {
-  console.error(e);
-  process.exit(1);
-});
+if (require.main === module) {
+  main().catch(e => {
+    console.error(e);
+    process.exit(1);
+  });
+} else {
+  // Imported by a pin: expose the predicate without running the battery.
+  module.exports = { nodeMeetsFloor, CONFIG, FLOOR_MAJOR, FLOOR_MINOR };
+}

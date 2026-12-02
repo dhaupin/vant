@@ -75,6 +75,18 @@ async function main() {
         assert(imageMajor >= floor, `image node:${imageMajor} is older than the engines floor ${PKG.engines.node}`);
     });
 
+    await test('the container image rides an LTS (even-numbered) node line', async () => {
+        // Node's release law: even majors are LTS, odd majors are the
+        // short-lived Current line. An image is a released artifact, so it
+        // must sit on a line that gets security backports (node:25 was
+        // proposed by dependabot on 2026-12-02 and declined for this reason).
+        const docker = fs.readFileSync(path.join(ROOT, 'Dockerfile'), 'utf8');
+        const m = docker.match(/^FROM node:(\d+)/m);
+        assert(m, 'Dockerfile has no node:<major> base image');
+        const major = Number(m[1]);
+        assert(major % 2 === 0, `image node:${major} is an odd-numbered (non-LTS) line`);
+    });
+
     await test('the Dockerfile never mkdirs a file path (state.json stays a file)', async () => {
         // Strip comments first: the pin's own explanation names the bad shape.
         const docker = fs.readFileSync(path.join(ROOT, 'Dockerfile'), 'utf8')
