@@ -1388,3 +1388,16 @@ Fallout the change exposed (both fixed):
   read). The suite now deletes VANT_BRAIN and its child probes pass `VANT_BRAIN: ''`.
 
 Wall with runner-level isolation: **257 suites, 257 passed, 0 failed, 350s**.
+
+### Posture matrix (the release gate)
+The wall must be green in BOTH postures; the runner-level isolation makes that true.
+
+| Posture | Suites | Result |
+|---|---|---|
+| operator install (`models/state.json` currentBrain=meshtest) | 257 | **257 passed, 0 failed** |
+| fresh clone (no `models/state.json` at all) | 257 | **257 passed, 0 failed** |
+
+`state-persistence` was the only fresh-clone failure: its `#224` children did
+`fs.readFileSync(models/state.json)` unguarded, so an install that has never booted (no
+state.json) crashed the child with ENOENT. The children now treat absence as `null` and restore
+absence as absence (unlink, not a write of "null").
