@@ -393,6 +393,30 @@ asyncTest('repos seat: mount flags the repo mounted and unmount clears it', asyn
     return { success: mountedOk && clearedOk };
 });
 
+// ReposStorage.pull() referenced getStorage/audit, which the Wave D split
+// never bound in lib/storage/remote.js: `vant repos --pull` threw a
+// ReferenceError instead of honoring the storage.autoSync opt-in gate.
+asyncTest('repos seat: pull answers the autoSync gate (no ReferenceError)', async () => {
+    const fs = require('fs');
+    const os = require('os');
+    const tmpRepos = fs.mkdtempSync(path.join(os.tmpdir(), 'vant-repos-'));
+    try {
+        const { ReposStorage } = require(path.join(ROOT, 'lib', 'storage'));
+        const repos = new ReposStorage({ reposDir: tmpRepos });
+        repos.register('vant', 'https://github.com/dhaupin/vant');
+        await repos.mount('vant');
+        let err = null;
+        let out = null;
+        try { out = await repos.pull(); } catch (e) { err = e; }
+        // autoSync defaults to false: the documented refusal, never a crash.
+        const gated = err && !(err instanceof ReferenceError) && /Auto-sync disabled/.test(err.message);
+        const pulled = !err && Array.isArray(out);
+        return { success: gated || pulled, error: err ? err.constructor.name + ': ' + err.message : JSON.stringify(out) };
+    } finally {
+        fs.rmSync(tmpRepos, { recursive: true, force: true });
+    }
+});
+
 // StateStorage's object-form setCurrent()/setStatic() sanitize through
 // _sanitizeObject(), which called a bare `_vaf` the Wave D split never
 // carried into lib/storage/state.js -- every object-form call threw
