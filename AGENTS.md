@@ -1064,3 +1064,65 @@ Fix shape: `_numOr(v, dflt)` (undefined/null/'' -> dflt, then `Number.isFinite`)
 - Root `npm run lint` reports 9 pre-existing warnings, 0 errors.
 - `lint:docs`, `lint:changelog` (regen `web/home/scripts/parse-changelog.mjs` first), `lint:surface`, `lint:claims`, `lint:deps`, `ledger:gate`, `struct:check` all green after the pass.
 - The dashboard's `dist/` is gitignored (`web/*/dist/`), so a local build leaves no tree churn.
+
+## Discovery: 2026-12-01 - The four-node mesh, dogfooded (ring admit defects)
+
+Ran a real four-install mesh in this sandbox: one host (`mesh-coord`) + three
+members (`alpha`, `beta`, `gamma`), each a separate vant checkout with its own
+private brain, all vetted into ONE org (`mesh-lab`) → dept (`research`) →
+team (`crew`). Three OpenHands subagents each stood up their own node and
+joined. Tooling lives outside the repo at `/workspace/mesh` (not tracked).
+
+### R11-1 (medium): `accept` discarded the JV the host acked
+`lib/genesis.js accept` wrote `jv: null` into the member's topology, while
+`join` already persisted `ack.jv`. So a ring member's own `genesis status`
+could not name its team, even though the ack had vetted it. Fixed: persist
+`ack.jv` and return it (same rule as `join`). Pin: the two-process round-trip
+now carries a synthetic JV and asserts it lands in both `acc.jv` and the
+topology.
+
+### R11-2 (medium): `admit` acked RAW labels, never resolved ids
+`create` resolves the JV (real `org_/dept_/team_` ids + `scope.owner`) before
+acking; `admit` acked whatever the caller passed. With `--jv mesh-lab,research,
+crew` the members persisted `{org:'mesh-lab',...,team:'crew'}` and
+`scope.owner: 'team:crew'` — not a team id — so nothing could ever scope to it.
+Fixed: `_resolveJv()` maps refs (name OR id) through `lib/teams` before the
+admit state is stored, so the ack, the host topology, and the member topology
+all carry ids + scope. Unresolvable refs pass through untouched (never throws).
+Pin: admit with label refs asserts ids + `scope.owner === 'team:'+id`.
+
+### Finding (documented, NOT fixed): team-scoped payloads do not cross installs
+Probe receipt: the host broadcast with `scope: {owner:'team:<id>',
+visibility:'scope'}` → every member acked `received:true, handlers:1,
+dispatched:0`. `scope.canAccess` → `_resolveMembersFresh` resolves a team ref
+through the LOCAL `lib/teams` store, and a member install has neither the org
+record nor the assignment (the JV lives only in its topology). So a ring member
+receives only UNSCOPED payloads today. The fix is a federation decision
+(gossip membership, or let the resolver trust the locally-acked JV for its own
+self membership) — not a one-liner, so it stays a follow-up. Unscoped
+broadcasts deliver to all three members (`dispatched:1` each).
+
+### Operational laws learned
+- **A persisted operator grant binds to the ACTIVE brain.** `vant org grant
+  --persist` writes the durable ledger + config under the CURRENT brain, so
+  grant → switch brain → boot leaves the new brain read-only
+  (`ECAP: write not allowed`, and the topology silently fails to persist).
+  All three subagents hit this independently. Grant AFTER the switch, or
+  re-run the grant in the new brain.
+- **Ring admission is one rite at a time** (the host holds a single
+  `_admitHelloState`; a second `admit` before the first member accepts
+  overwrites it — the existing pin "hello from an unexpected joiner is
+  ignored" is the same rule). Sequence: admit → member accepts → next admit.
+- **Never run the repo's genesis tests while a live mesh is up.** They bind
+  4890/4899 and write `models/private/<brain>/state/{genesis,node-registry}.json`
+  from the repo cwd — a live host's topology gets clobbered by `ring-host`.
+  Run them in a throwaway copy (`git clone` to /tmp) or with the mesh down.
+- Member start needs its own `admit` first; `member.intro` carries only the
+  public key, and `mesh.hello` from the member is what proves the return path.
+
+### Pins
+`tests/genesis-ring.test.js` — 10/10 (was 9); both new pins verified
+DISCRIMINATING by reverting each half in a temp copy (JV persistence fails the
+round-trip pin; `_resolveJv` fails the admit pin). Related suites green:
+genesis-ceremony 5, genesis-snapshot 11, crew-bus 20, mesh-status 7,
+agora-sync 8, agora-distributed 8, consensus-read-scope 9, scope 9.
