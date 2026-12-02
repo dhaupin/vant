@@ -1,6 +1,6 @@
 # labs/.eyes/ — the visual memory
 
-Owned by **eyestruct** (npm `eyestruct@^0.9.0`, dev-dependency). The crashtest pattern aimed at appearance instead of attackability.
+Owned by **eyestruct** (npm `eyestruct@^1.4.0`, dev-dependency). The crashtest pattern aimed at appearance instead of attackability.
 
 - `manifest.yml` — the pin (browser image + renderer) and the first-doors route x view x theme matrix. Hand-editable; captures refuse to run under any pin other than the one the baselines were cut under.
 - `ledger.json` — append-only rows (adopt proposals, ratified canon, wave rows). **Canon is CI-cut**: baselines are only adopted through the ledger, never silently replaced.
