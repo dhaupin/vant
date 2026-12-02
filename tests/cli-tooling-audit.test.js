@@ -343,6 +343,46 @@ test('branch.checkout() CLI path: typed refusal for a missing branch, real creat
     }
 });
 
+test('branch.merge() run ON main merges without forcing a checkout + pull', () => {
+    const fs = require('fs');
+    const os = require('os');
+    const repo = fs.mkdtempSync(path.join(os.tmpdir(), 'vant-cli-merge-'));
+    try {
+        const g = (a) => spawnSync('git', a, { cwd: repo, encoding: 'utf8' });
+        const commitAll = (m) => g(['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', 'commit', '-q', '-am', m]);
+        g(['init', '-q']);
+        g(['checkout', '-q', '-b', 'main']);
+        fs.writeFileSync(path.join(repo, 'README'), 'x\n');
+        g(['add', 'README']);
+        commitAll('init');
+        g(['checkout', '-q', '-b', 'agents/cli-audit']);
+        fs.writeFileSync(path.join(repo, 'README'), 'y\n');
+        commitAll('agent work');
+        g(['checkout', '-q', 'main']);
+        const lib = JSON.stringify(path.join(ROOT, 'lib', 'branch.js'));
+        // No remote exists: a merge run ON main must not need `pull origin`.
+        const script = "const b = require(" + lib + ");\n" +
+            "(async () => { const out = {};\n" +
+            "  try { out.merge = await b.merge('cli-audit'); } catch (e) { out.merge = 'threw ' + (e.code || e.name) + ': ' + e.message.slice(0, 160); }\n" +
+            "  console.log('RESULT ' + JSON.stringify(out)); })();";
+        const r = spawnSync(process.execPath, ['-e', script], {
+            cwd: repo, encoding: 'utf8', timeout: 60000,
+            // The merge commit is made by lib/branch's own `git merge`: pin
+            // an identity and turn off any host-level commit signing.
+            env: { ...process.env, VANT_GATE_QUIET: '1', GIT_TERMINAL_PROMPT: '0',
+                GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t',
+                GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: 'commit.gpgsign', GIT_CONFIG_VALUE_0: 'false' }
+        });
+        const line = String(r.stdout || '').split('\n').find((l) => l.startsWith('RESULT '));
+        assert(line, 'no result line: ' + String(r.stderr || '').slice(-300));
+        const out = JSON.parse(line.slice(7));
+        assert(out.merge === true, 'merge on main: ' + out.merge);
+        assert(fs.readFileSync(path.join(repo, 'README'), 'utf8') === 'y\n', 'merge did not land the agent branch');
+    } finally {
+        fs.rmSync(repo, { recursive: true, force: true });
+    }
+});
+
 // ---- lib/pipeline.js runtime operator ------------------------------------
 test('pipeline.initLayers() honors config gates when no config is passed in', () => {
     // Child process: the flags and any layer it starts stay out of this suite.
