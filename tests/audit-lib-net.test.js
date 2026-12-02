@@ -317,6 +317,48 @@ asyncTest('webhooks: a route whose name starts with "info" receives its signed P
     return { success: out.informer === 200 && out.plain === 200 && out.info === 200, error: JSON.stringify(out) };
 });
 
+// ==== lib/mcp.js (the HTTP door) ========================================
+
+/** Open `n` SSE taps on the MCP door; resolves with each answer's status. */
+async function _openTaps(port, n, conns) {
+    const http = require('http');
+    const statuses = [];
+    for (let i = 0; i < n; i++) {
+        await new Promise((resolve) => {
+            const r = http.get({ host: '127.0.0.1', port, path: '/mcp/events?beat=15000', agent: false }, (res) => {
+                statuses.push(res.statusCode);
+                res.on('error', () => {});
+                res.once('data', () => resolve());
+                if (res.statusCode !== 200) res.resume();
+            });
+            r.on('error', (e) => { statuses.push('error ' + e.code); resolve(); });
+            conns.push(r);
+        });
+    }
+    return statuses;
+}
+
+asyncTest('mcp: the 33rd event tap answers 429 cleanly (was ERR_HTTP_HEADERS_SENT unhandled rejection after a 200)', async () => {
+    const mcp = require(path.join(ROOT, 'lib', 'mcp'));
+    const rejections = [];
+    const onRej = (e) => { rejections.push((e && (e.code || e.message)) || String(e)); };
+    process.on('unhandledRejection', onRej);
+    const { port, server } = await mcp.start({ port: 0, bind: '127.0.0.1' });
+    const conns = [];
+    try {
+        const statuses = await _openTaps(port, 34, conns);
+        await new Promise((r) => setTimeout(r, 100));
+        const tail = statuses.slice(32);
+        if (rejections.length) return { error: 'unhandled rejection(s): ' + rejections.join(',') };
+        return { success: statuses.slice(0, 32).every((s) => s === 200) && tail.every((s) => s === 429), error: 'statuses ' + statuses.join(',') };
+    } finally {
+        process.removeListener('unhandledRejection', onRej);
+        conns.forEach((c) => c.destroy());
+        await new Promise((r) => setTimeout(r, 100));
+        await new Promise((r) => server.close(r));
+    }
+});
+
 // ==== main ==============================================================
 
 (async () => {
