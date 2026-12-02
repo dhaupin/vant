@@ -232,29 +232,13 @@ function detailLine(combined, patterns) {
 }
 
 /**
- * Test a binary runs
- *
- * Judged on EXIT SEMANTICS, never on stdout. The old "any stdout = pass"
- * rule was environment-fragile: a leftover .circuit-auth.json INFO line made
- * the same binary flip between pass/fail across machines, and a
- * loudly-failing server passed as long as it printed before dying.
- *
+ * Spawn a binary the smoke way: no args, per-binary budget, SIGKILL watchdog.
  * @param {string} name - Binary name
- * @param {object} [options] - Test options
+ * @returns {Promise<object>} { code, signal, out, err, watchdog, error? }
  */
-async function testBin(name, options = {}) {
-  const { category = CATEGORIES.SMOKE } = options;
-
-  const fullName = `${category}:${name}`;
+function runBin(name) {
   const binPath = path.join(ROOT, 'bin', name + '.js');
-
-  // Check file exists
-  if (!fs.existsSync(binPath)) {
-    fail(fullName, 'File not found');
-    return;
-  }
-
-  const result = await new Promise(resolve => {
+  return new Promise(resolve => {
     const budget = binBudget(name);
     // stdin: 'ignore' -> reads from the child see immediate EOF. Interactive
     // CLIs (setup.js) block on readline waiting for input, and a piped stdin
@@ -287,6 +271,33 @@ async function testBin(name, options = {}) {
       resolve({ code: -1, signal: null, out, err, watchdog, error: e.message });
     });
   });
+}
+
+/**
+ * Test a binary runs
+ *
+ * Judged on EXIT SEMANTICS, never on stdout. The old "any stdout = pass"
+ * rule was environment-fragile: a leftover .circuit-auth.json INFO line made
+ * the same binary flip between pass/fail across machines, and a
+ * loudly-failing server passed as long as it printed before dying.
+ *
+ * @param {string} name - Binary name
+ * @param {object} [options] - Test options
+ * @param {Promise<object>|null} [started] - a runBin() already in flight
+ */
+async function testBin(name, options = {}, started = null) {
+  const { category = CATEGORIES.SMOKE } = options;
+
+  const fullName = `${category}:${name}`;
+  const binPath = path.join(ROOT, 'bin', name + '.js');
+
+  // Check file exists
+  if (!fs.existsSync(binPath)) {
+    fail(fullName, 'File not found');
+    return;
+  }
+
+  const result = await (started || runBin(name));
 
   // Spawn failure: binary genuinely cannot run
   if (result.error) {
@@ -493,8 +504,21 @@ async function main() {
       .filter(f => f.endsWith('.js'))
       .map(f => f.replace('.js', ''));
 
-    for (const bin of bins) {
-      if (options.bins.length === 0 || options.bins.includes(bin)) {
+    // (perf) A SERVER_BINS smoke passes by staying alive to its watchdog, so
+    // each one costs its whole budget (~5s); back to back that was ~15s of a
+    // ~27s run. When the first one comes up, all of them start together and
+    // are awaited before the loop moves on (they never overlap a non-server
+    // binary); each result is still judged and printed in its own place.
+    const selected = bins.filter(bin => options.bins.length === 0 || options.bins.includes(bin));
+    let serverRuns = null;
+    for (const bin of selected) {
+      if (SERVER_BINS.has(bin)) {
+        if (!serverRuns) {
+          serverRuns = new Map(selected.filter(b => SERVER_BINS.has(b)).map(b => [b, runBin(b)]));
+          await Promise.all(serverRuns.values());
+        }
+        await testBin(bin, {}, serverRuns.get(bin));
+      } else {
         await testBin(bin);
       }
     }
