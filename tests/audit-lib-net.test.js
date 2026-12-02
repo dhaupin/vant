@@ -34,6 +34,47 @@ console.log('\n🔒 AUDIT: LIB NETWORK / SECURITY SURFACE\n');
 
 // ==== lib/server.js =====================================================
 
+/** A fake request (EventEmitter with url/method) + a recording res. */
+function fakePair(o) {
+    const EventEmitter = require('events');
+    const req = new EventEmitter();
+    req.url = o.url;
+    req.method = o.method || 'GET';
+    req.headers = o.headers || {};
+    req.socket = { remoteAddress: '127.0.0.1' };
+    req.setTimeout = function () { /* the pins never run the clock */ };
+    const res = {
+        headers: {}, status: null, body: '',
+        setHeader(k, v) { this.headers[k] = v; },
+        writeHead(s, h) { this.status = s; Object.assign(this.headers, h || {}); },
+        end(d) { this.body = String(d); }
+    };
+    return { req, res };
+}
+async function drive(server, pair, body) {
+    const p = server._handleRequest(pair.req, pair.res);
+    if (body !== undefined) pair.req.emit('data', Buffer.from(body));
+    pair.req.emit('end');
+    await p;
+    // the 'end' handler is async — wait for it to write the answer
+    for (let i = 0; i < 200 && pair.res.status === null; i++) await new Promise((r) => setTimeout(r, 10));
+    return pair.res;
+}
+
+asyncTest('server: POST /call on a Server with registered routes never dies on an unbound `sandbox` (was 500 ReferenceError)', async () => {
+    const { Server } = require(path.join(ROOT, 'lib', 'server'));
+    const s = new Server({ port: 0, requestTimeout: 60000 });
+    s.route('/ping', (req, res) => res.json({ pong: true }), 'get');
+    // an unknown tool keeps the pin hermetic: the fallback dispatcher
+    // answers a typed error instead of running anything
+    const r = await drive(s, fakePair({ url: '/call', method: 'POST' }), '{"tool":"__no_such_tool__","args":{}}');
+    if (/sandbox is not defined|is not a function/.test(r.body)) return { error: 'dispatcher crashed: ' + r.status + ' ' + r.body.slice(0, 160) };
+    if (r.status !== 200) return { error: 'expected the fallback dispatcher to answer, got ' + r.status + ' ' + r.body.slice(0, 160) };
+    // and the registered route still answers
+    const g = await drive(s, fakePair({ url: '/ping', method: 'GET' }));
+    return { success: g.status === 200 && g.body === '{"pong":true}', error: 'route answer ' + g.status + ' ' + g.body };
+});
+
 asyncTest('server: Server.Static constructs and contains paths (was ReferenceError: path is not defined)', async () => {
     const fs = require('fs');
     const os = require('os');
