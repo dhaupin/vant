@@ -146,6 +146,16 @@ test('event: a throwing once() handler still runs exactly once', () => {
     assert(calls === 1, 'once() handler ran ' + calls + ' times');
 });
 
+test('event: two jobs enqueued back to back get distinct ids (getJob returns each)', () => {
+    const { Queue } = require('../lib/event');
+    const q = new Queue();
+    const a = q.enqueue('cli-audit', { n: 1 });
+    const b = q.enqueue('cli-audit', { n: 2 });
+    assert(a.id !== b.id, 'job id collision: ' + a.id);
+    assert(q.get(a.id) === a && q.get(b.id) === b, 'getJob returned the wrong job');
+    assert(q.stats().total === 2, 'queue total ' + q.stats().total + ', expected 2');
+});
+
 (async () => {
     for (const run of pending) await run();
     console.log(`\n=== CLI + tooling audit pins: ${results.passed} passed, ${results.failed} failed ===\n`);
