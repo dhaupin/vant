@@ -4,14 +4,22 @@ name: VANT CI
 # job serialized ~14 independent gates behind the suite wall (227 suites /
 # 450s serial on this tree, all green; the 20 slowest suites are 73% of the
 # wall — forum-decisions-persistence alone 86.6s, the livefire timers ~110s).
-# Two jobs now run IN PARALLEL:
-#   ci    — the gates: security, smoke doors, packs/poststruct/govstruct/
-#           dep-ledger/changelog/claims/language/docs/ledger checks.
-#   sweep — the suite wall as a 4-way round-robin shard matrix
-#           (tests/run-all.js --shard=N/4). Each shard is its own runner with
-#           its own checkout, so the order-independence seam (tests/slate.js)
-#           never has two suites racing one workspace; the per-suite count of
-#           each shard's own receipts proves the split covers every suite.
+# The lanes, all parallel (wall time is a MAX, not a sum):
+#   ci            — the gates: security, smoke doors, packs/poststruct/
+#                   govstruct/dep-ledger/changelog/claims/language/docs/lint/
+#                   coverage/helpers/locks/struct/ledger checks.
+#   web-dashboard — the dashboard app alone: typecheck, pins, lint, build.
+#   web-relay     — the relay app alone: typecheck, lint, build.
+#   sweep         — the suite wall as a 4-way round-robin shard matrix
+#                   (tests/run-all.js --shard=N/4). Each shard is its own runner
+#                   with its own checkout, so the order-independence seam
+#                   (tests/slate.js) never has two suites racing one workspace;
+#                   the per-suite count of each shard's own receipts proves the
+#                   split covers every suite.
+#   floor         — the FULL wall on the oldest supported node (main + weekly).
+#   ceiling       — the fast lane on the newest supported node (24), because
+#                   engines.node is an open upper bound.
+#   crashtest     — the attack packs under one known-findings whitelist.
 # Concurrency cancels in-flight runs when a newer push lands on the same
 # branch/PR so stale runs don't burn Actions minutes.
 on:
@@ -177,6 +185,37 @@ jobs:
       - name: Docs truthfulness gate (doc promises resolve to real tree, R3-F9)
         run: node scripts/check-docs-truthfulness.js
 
+      - name: Lint (eslint over lib/ + tests/, and the web apps)
+        # `lint:web` resolves the ROOT eslint config + typescript-eslint, so it
+        # needs no per-app install (measured 2.2s here, with only web/home's
+        # node_modules present). If an app ever moves its lint config into its
+        # own package, the `npm ci --prefix` belongs in THIS step.
+        run: |
+          npm run lint
+          npm run lint:web
+
+      - name: Docs style, links and frontmatter (the three halves CI never ran)
+        # `lint:docs` is five scripts; check-language.js and
+        # check-docs-truthfulness.js already run above as their own steps, so
+        # running `npm run lint:docs` here would duplicate them. These three ran
+        # NOWHERE in CI before this step: a dead link, a broken table or a bad
+        # frontmatter block merged green.
+        run: |
+          node scripts/check-docs-style.js
+          node scripts/check-docs-links.js
+          node scripts/check-docs-frontmatter.js
+
+      - name: Surface census gates (doc coverage, stateful helpers, locks, struct feeds)
+        # The rest of `check:battery`'s local half: an MCP tool or bin with no
+        # docs, a throwaway helper on a stateful class, a lock path that bypasses
+        # lock.pathFor, or a struct feed whose stamp drifted. All offline, all
+        # sub-second (measured 0.9s combined).
+        run: |
+          npm run lint:coverage
+          npm run lint:helpers
+          npm run lint:locks
+          npm run struct:check
+
       - name: Pass-ledger open-items gate (drift is machine-visible, pass-354 arc)
         # The pass-ledger census reads the REAL ledger docs and pins them
         # to a committed snapshot: any open-item open/close/line-move must
@@ -185,6 +224,78 @@ jobs:
         # weekly cron re-runs this job, so drift is re-measured weekly
         # even when the week's commits never touched a ledger.
         run: npm run ledger:gate
+
+  # The two frontends that are NOT web/home. CI gated exactly one app, so
+  # `web/dashboard` (20 test files) and `web/relay` were never installed,
+  # typechecked, tested or built here — AGENTS.md said so out loud: "CI does
+  # not build relay/dashboard - only web/home - so a local build is the only
+  # signal for those two." Both deploy to Cloudflare Pages, so a broken build
+  # reached production behind a green PR.
+  #
+  # Separate jobs, not steps in `ci`, for the same reason the sweep shards are
+  # separate: the wall stays a MAX, not a sum. Each installs ONLY its own app's
+  # deps — the one-way boundary (the pod never requires anything under web/,
+  # and no app's deps ride the root package.json).
+  #
+  # NO lint step here, and that is a finding rather than an omission: neither
+  # app declares `eslint` (or an eslint config of its own), so `npm run lint`
+  # inside the app resolves the POD's binary and the POD's root config from the
+  # parent node_modules — and `lint:web` in the `ci` job already lints exactly
+  # the same file set with that same config. Running it here failed with
+  # `sh: 1: eslint: not found` on the first CI run of this lane, which is the
+  # receipt for the redundancy.
+  web-dashboard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: web/dashboard/package-lock.json
+
+      - name: Install (the app's own deps, never the pod's)
+        run: npm ci --prefix web/dashboard
+
+      - name: Typecheck (fast fail, before the suite)
+        # `build` re-runs `tsc -b --noEmit` because vite cannot bundle an
+        # untypechecked tree; this step exists so a type error names itself
+        # instead of surfacing as a failed build.
+        run: npm --prefix web/dashboard run typecheck
+
+      - name: Pins (vitest run, 20 files)
+        run: npm --prefix web/dashboard run test
+
+      - name: Build (the deploy artifact)
+        run: npm --prefix web/dashboard run build
+
+  web-relay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: web/relay/package-lock.json
+
+      - name: Install (the app's own deps, never the pod's)
+        run: npm ci --prefix web/relay
+
+      - name: Typecheck
+        run: npm --prefix web/relay run typecheck
+
+      # No pins step yet: web/relay has no test script. It is a tracked gap
+      # (the "web/relay has no tests at all" issue), and this lane is where the
+      # suite will run once it exists — add the step in the same PR.
+      - name: Build (the deploy artifact)
+        run: npm --prefix web/relay run build
 
   # The suite wall, NOT a bare serial run: (pass 293) the old `for f in …`
   # chain ran 217 suites in ONE shared environment, so suite N's
@@ -261,6 +372,43 @@ jobs:
 
       - name: Suite wall on the floor (single job, every suite)
         run: node tests/run-all.js
+
+  # The OTHER end of the same claim. `engines.node` is an OPEN upper bound
+  # (`>=20.19.0`), so every future major is inside the published promise and
+  # outside the test: `ci` and `sweep` pin 22, `floor` pins 20.19, and nothing
+  # ran on 24. That gap already bit once - on Node 24 / npm 12 `npm pack
+  # --json` answers an OBJECT keyed by package name where npm 10 answers an
+  # array, and tests/release-verify.test.js normalizes both. The object branch
+  # had never run in CI, because CI is npm 10.
+  #
+  # Cadence mirrors `floor` for the same reason: a ceiling rots in months, not
+  # minutes. PRs keep their single sweep on 22; this lane runs the fast,
+  # version-sensitive half on every push/PR (npm ci + smoke doors +
+  # release-verify, ~45s) and adds one wall shard on main and the weekly cron.
+  ceiling:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Node (the newest supported major)
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Smoke doors (also the wall's baseline seed)
+        run: node tests/ci.js
+
+      - name: Release verify (npm-pack shape differs between npm 12 and npm 10)
+        run: node tests/release-verify.test.js
+
+      - name: Suite wall shard 1/4 (the broad net; main + schedule only)
+        if: github.event_name == 'schedule' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+        run: node tests/run-all.js --shard=1/4
 
   # The crashtest pack matrix as its OWN gate (separate runner budget from
   # the main suite wall): the strict contract table + the REAL harness run
