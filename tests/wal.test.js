@@ -445,6 +445,29 @@ test('StateAnchor: an anchor written after a torn line is not lost', () => {
     } finally { rm(base); }
 });
 
+// lib/state/mesh.js: the SnapshottedLog snapshot carried only the tree, not
+// the LWW authority table. After a restart that restored from a snapshot the
+// mesh had forgotten every earlier winner, so an OLDER-epoch write (clock
+// skew) was accepted over the newer one.
+test('MeshTree: LWW authority survives a snapshot restore', () => {
+    const { MeshTree } = require('../lib/state/mesh');
+    const base = mk();
+    try {
+        let now = 1000;
+        const m1 = new MeshTree({ dir: base, everyN: 1, silent: true, now: () => now });
+        m1.write('r', 'a', '/mesh/r/doc', { v: 'winner' });
+        now = 2000;
+        m1.heartbeat('r', 'a'); // snapshot boundary is past the write
+        now = 500;              // skewed peer clock
+        const m2 = new MeshTree({ dir: base, everyN: 1, silent: true, now: () => now });
+        if (!m2.persistenceInfo().recovery.fromSnapshot) return { success: false, error: 'no snapshot restore happened' };
+        const w = m2.write('r', 'b', '/mesh/r/doc', { v: 'stale' });
+        const got = m2.tree.get('/mesh/r/doc').value;
+        return (w.accepted === false && got._writer === 'a') ||
+            { success: false, error: 'stale write ' + JSON.stringify(w) + ' -> ' + JSON.stringify(got) };
+    } finally { rm(base); }
+});
+
 // cleanup any registry series from these tests
 try { require('../lib/metrics').reset(); } catch (e) { /* noop */ }
 
