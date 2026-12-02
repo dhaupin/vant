@@ -24,6 +24,10 @@ const path = require('path');
 const fs = require('fs');
 
 const ROOT = path.resolve(__dirname, '..');
+// A suite that writes protocol state must not write the operator's live
+// brain: mint a throwaway one and point every pinned path at it.
+const BRAIN = require('./scratch-brain').scratchBrain('forum-dec-' + Date.now().toString(36));
+
 // (pass 287) every forum store pin here targets the ACTIVE brain via the
 // shared seam (VANT_BRAIN env > state.json > 'vant') — the forum lib rides
 // state-store's path-active resolver, so the hardcoded 'vant' pins
@@ -260,7 +264,7 @@ async function main() {
         assert(forumMod.forum.listThreadLinks().length > 0, 'precondition: links present');
         forumMod.clearState();
         assert(forumMod.forum.listThreadLinks().length === 0, 'clearState left thread links');
-        assert(!fs.existsSync(path.join(ROOT, 'models', 'private', 'vant', 'state', 'forum-threads.json')), 'clearState left forum-threads.json on disk');
+        assert(!fs.existsSync(path.join(ROOT, 'models', 'private', BRAIN, 'state', 'forum-threads.json')), 'clearState left forum-threads.json on disk');
     });
 
     console.log(`\n=== Forum decision persistence: ${results.passed} passed, ${results.failed} failed ===\n`);

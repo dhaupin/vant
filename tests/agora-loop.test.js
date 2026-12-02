@@ -22,6 +22,10 @@ const path = require('path');
 const fs = require('fs');
 
 const ROOT = path.resolve(__dirname, '..');
+// A suite that writes protocol state must not write the operator's live
+// brain: mint a throwaway one and point every pinned path at it.
+const BRAIN = require('./scratch-brain').scratchBrain('agora-loop-' + Date.now().toString(36));
+
 const results = { passed: 0, failed: 0 };
 
 function test(name, fn) {
@@ -45,8 +49,8 @@ require(path.join(ROOT, 'lib', 'sandbox')).defaultSandbox.setCapabilities({
 });
 
 // Clean orgchart + state BEFORE requiring teams (its load-on-init races rm).
-fs.rmSync(path.join(ROOT, 'models', 'private', 'vant', 'orgchart'), { recursive: true, force: true });
-fs.rmSync(path.join(ROOT, 'models', 'private', 'vant', 'state'), { recursive: true, force: true });
+fs.rmSync(path.join(ROOT, 'models', 'private', BRAIN, 'orgchart'), { recursive: true, force: true });
+fs.rmSync(path.join(ROOT, 'models', 'private', BRAIN, 'state'), { recursive: true, force: true });
 
 const teams = require(path.join(ROOT, 'lib', 'teams'));
 const _scope = require(path.join(ROOT, 'lib', 'scope'));
@@ -189,8 +193,8 @@ async function main() {
     teams.unassign('aria');
     teams.unassign('volt');
     teams.unassign('juno');
-    fs.rmSync(path.join(ROOT, 'models', 'private', 'vant', 'orgchart'), { recursive: true, force: true });
-    fs.rmSync(path.join(ROOT, 'models', 'private', 'vant', 'state'), { recursive: true, force: true });
+    fs.rmSync(path.join(ROOT, 'models', 'private', BRAIN, 'orgchart'), { recursive: true, force: true });
+    fs.rmSync(path.join(ROOT, 'models', 'private', BRAIN, 'state'), { recursive: true, force: true });
 
     console.log(`\n=== Agora loop: ${results.passed} passed, ${results.failed} failed ===\n`);
     process.exit(results.failed > 0 ? 1 : 0);
