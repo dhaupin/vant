@@ -393,6 +393,56 @@ asyncTest('repos seat: mount flags the repo mounted and unmount clears it', asyn
     return { success: mountedOk && clearedOk };
 });
 
+// perf(storage): has()/read() answer existence from the containment lstat
+// instead of a second existsSync probe (and a miss no longer throws ENOENT).
+// The verdicts must be the old ones for present / absent / final symlink /
+// dangling symlink / symlinked dir / file-as-dir (ENOTDIR) paths.
+asyncTest('FileStorage has()/read() verdicts unchanged, one existence probe', async () => {
+    const fs = require('fs');
+    const os = require('os');
+    const { FileStorage } = require(path.join(ROOT, 'lib', 'storage'));
+    const base = fs.mkdtempSync(path.join(os.tmpdir(), 'vant-has-'));
+    const outside = fs.mkdtempSync(path.join(os.tmpdir(), 'vant-has-out-'));
+    try {
+        fs.mkdirSync(path.join(base, 'sub'));
+        fs.writeFileSync(path.join(base, 'sub', 'a.md'), 'A');
+        fs.writeFileSync(path.join(base, 'plain'), 'P');
+        fs.writeFileSync(path.join(outside, 'x.md'), 'X');
+        fs.symlinkSync(path.join(base, 'sub', 'a.md'), path.join(base, 'sub', 'link.md'));
+        fs.symlinkSync(path.join(base, 'sub', 'gone.md'), path.join(base, 'sub', 'dangling.md'));
+        fs.symlinkSync(outside, path.join(base, 'linkdir'));
+        const s = new FileStorage({ basePath: base });
+        const throws = (f) => { try { f(); return false; } catch (e) { return /Security/.test(e.message); } };
+        const origExists = fs.existsSync;
+        let probes = 0;
+        fs.existsSync = function () { probes++; return origExists.apply(this, arguments); };
+        let verdicts;
+        try {
+            verdicts = [
+                s.has('sub/a.md') === true,
+                s.has('sub/missing.md') === false,
+                s.has('missing-dir/x.md') === false,
+                s.has('sub/link.md') === false,
+                s.has('sub/dangling.md') === false,
+                s.has('linkdir/x.md') === false,
+                s.read('sub/a.md') === 'A',
+                s.read('sub/missing.md') === null,
+                throws(() => s.read('sub/link.md')),
+                throws(() => s.read('sub/dangling.md')),
+                throws(() => s.read('linkdir/x.md'))
+            ];
+        } finally { fs.existsSync = origExists; }
+        // ENOTDIR (a file used as a dir) is an ignored lstat error: still absent
+        const enotdir = s.has('plain/x.md') === false && s.read('plain/x.md') === null;
+        // base: one existsSync per has()/read() that passed the checks (5)
+        return { success: verdicts.every(Boolean) && enotdir && probes === 0,
+            error: `verdicts=${verdicts.map(Number).join('')} enotdir=${enotdir} existsSync probes=${probes}` };
+    } finally {
+        fs.rmSync(base, { recursive: true, force: true });
+        fs.rmSync(outside, { recursive: true, force: true });
+    }
+});
+
 // ============================================
 // SUMMARY
 // ============================================
