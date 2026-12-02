@@ -183,6 +183,30 @@ asyncTest('network: a cross-origin redirect drops Authorization/Cookie (was forw
     }
 });
 
+asyncTest('network: measureLatency measures the network on every sample, not the response cache (was ~0ms)', async () => {
+    // Fresh process: the probe has to grant canNetwork on the default
+    // sandbox (measureLatency is a user-space fetch), and that grant must
+    // not leak into this suite's other pins.
+    const cp = require('child_process');
+    const body = `
+        const http = require('http');
+        const network = require(${JSON.stringify(path.join(ROOT, 'lib', 'network'))});
+        require(${JSON.stringify(path.join(ROOT, 'lib', 'sandbox'))}).setCapabilities({ canNetwork: true });
+        let hits = 0;
+        const srv = http.createServer((req, res) => { hits++; setTimeout(() => res.end('ok'), 120); });
+        srv.listen(0, '127.0.0.1', async () => {
+            network.setAllowedDomains(['127.0.0.1']);
+            const ms = await network.measureLatency('http://127.0.0.1:' + srv.address().port + '/', 3);
+            console.log(JSON.stringify({ ms, hits }));
+            srv.close(); process.exit(0);
+        });`;
+    const r = cp.spawnSync(process.execPath, ['-e', body], { cwd: ROOT, encoding: 'utf8', timeout: 30000, env: { ...process.env, VANT_GATE_QUIET: '1' } });
+    const lines = String(r.stdout || '').trim().split('\n');
+    let out;
+    try { out = JSON.parse(lines[lines.length - 1]); } catch (e) { return { error: 'child: ' + (r.stdout || '') + (r.stderr || '').slice(0, 300) }; }
+    return { success: out.hits === 3 && out.ms >= 100 && out.ms < 10000, error: JSON.stringify(out) };
+});
+
 // ==== main ==============================================================
 
 (async () => {
