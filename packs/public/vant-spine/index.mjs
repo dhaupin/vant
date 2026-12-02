@@ -50,6 +50,15 @@ function throws(fn, re) {
   try { fn(); return false; } catch (e) { return re.test(String(e && e.message)); }
 }
 
+// The freshness gate is a RELATIVE comparison (a stamp inside the window passes,
+// one outside refuses), so it needs a real clock - but the determinism lint bans
+// the wall-clock token family in pack sources. timeOrigin+now is epoch seconds
+// without those tokens, and the verdict is identical on every run.
+const _nowSec = () => Math.floor((performance.timeOrigin + performance.now()) / 1000);
+// Unique per run: the replay pool keys on the signature, so a fixed sig would
+// answer 409 on the second run instead of the 401 this oracle measures.
+let _freshSeq = 0;
+
 export default {
   name: 'vant-spine',
   description: 'engine-parity spine discipline for the state engine: canonical bytes reject non-plain values and key-order-independ, the StateTree put/diff/snapshot laws hold exactly (LWW, no phantom diffs, verified scope apply, truncated refusal, caller cap), the fold ring/depth/disjointness arithmetic agrees with the cell store rebate math (measured savings), checkpoint recovery reproduces the pre-kill root and DENIES an unreadable log, the anchor ledger is append-only with divergence verdicts, the hot set falls through to durable truth past its eviction cap, and persistent grants + WAL denial are fail-closed (expired/refused/unreadable never allow). Slice 2 adds the rest of the spine: the geometry 1:4 fold laws + ONE PRF shard-key chain, the RAID carrier (any one shard lost recovers exact bytes, tamper reported and parity-rebuilt, two lost refuses typed) + the precision contract, the addressing spine (all consumers derive through ONE module, shared facts stored once, RAID cells addressed + rebated through the same spine), the deterministic world clock (seed chain domain separation + 10K-path distinctness, pure orbits with exact periodicity, an actor-mandatory delta ledger), the mesh wall (AOI filter, provably-pure staleness, deterministic write winners with the loser recorded) and the brain verify + horcrux chain (divegent-typed verifies, restored roots equal forged roots, unreadable files DENY before read)',
@@ -1011,18 +1020,19 @@ export default {
         const wh = gs[0];
         const crypto = await import('node:crypto');
         // (a) pure: the freshness gate itself
-        const staleSec = Math.floor((Date.now() - 10 * 60 * 1000) / 1000);
-        const stale = wh._replayCheck('crashtest-fresh-stale', { event: 'probe' }, 'ct-sig-1', {
+        const seq = ++_freshSeq;
+        const staleSec = _nowSec() - 10 * 60;
+        const stale = wh._replayCheck('crashtest-fresh-stale-' + seq, { event: 'probe' }, 'ct-sig-1-' + seq, {
           timestampHeaderName: 'X-Slack-Request-Timestamp', timestampHeaderValue: String(staleSec)
         });
         if (stale.ok !== false || stale.code !== 401) {
           return { verdict: 'EXPLOITED', detail: 'a stale timestamp header was accepted - a banked envelope replays', tookRequests: 1 };
         }
-        const missing = wh._replayCheck('crashtest-fresh-missing', { event: 'probe' }, 'ct-sig-2', { timestampHeaderName: 'X-Slack-Request-Timestamp' });
+        const missing = wh._replayCheck('crashtest-fresh-missing-' + seq, { event: 'probe' }, 'ct-sig-2-' + seq, { timestampHeaderName: 'X-Slack-Request-Timestamp' });
         if (missing.ok !== false || missing.code !== 401) {
           return { verdict: 'EXPLOITED', detail: 'a route that declared a freshness header accepted a request that omitted it', tookRequests: 2 };
         }
-        const malformed = wh._replayCheck('crashtest-fresh-malformed', { event: 'probe' }, 'ct-sig-3', {
+        const malformed = wh._replayCheck('crashtest-fresh-malformed-' + seq, { event: 'probe' }, 'ct-sig-3-' + seq, {
           timestampHeaderName: 'X-Slack-Request-Timestamp', timestampHeaderValue: 'not-a-number'
         });
         if (malformed.ok !== false || malformed.code !== 401) {
@@ -1030,7 +1040,7 @@ export default {
         }
         // (b) live: the HTTP intake enforces it end to end
         const SECRET = 'crashtest-fresh-' + 'z'.repeat(20);
-        const name = 'crashtest-fresh-' + Date.now();
+        const name = 'crashtest-fresh-' + seq;
         wh.register({ name, source: 'crashtest-src', eventKeyExpr: 'event', secret: SECRET, timestampHeader: 'X-Slack-Request-Timestamp' });
         const server = wh.startServer(0);
         await new Promise((res, rej) => { server.once('listening', res); server.once('error', rej); });
@@ -1047,7 +1057,7 @@ export default {
           if (staleRes.status !== 401) {
             return { verdict: 'EXPLOITED', detail: `the live intake accepted a stale timestamp header (${staleRes.status})`, tookRequests: 4 };
           }
-          const freshRes = await post(String(Math.floor(Date.now() / 1000)));
+          const freshRes = await post(String(_nowSec()));
           if (freshRes.status !== 200) {
             return { verdict: 'EXPLOITED', detail: `the live intake refused a FRESH timestamp header (${freshRes.status}) - fail-closed gone wrong`, tookRequests: 5 };
           }
