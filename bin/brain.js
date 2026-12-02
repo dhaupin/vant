@@ -128,7 +128,43 @@ if (multiBrainCmds.includes(subcmd)) {
         console.error('Error:', e.message);
         process.exit(1);
     });
-} else if (subcmd === 'mode' && !args[1]) {
+} else if (subcmd === 'current') {
+        // Which brain is this process actually on, and WHY? The env pin is
+        // ambient; this is the one place an operator can see its verdict.
+        const fs = require('fs');
+        const path = require('path');
+        const envBrain = process.env.VANT_BRAIN;
+        const source = envBrain
+            ? (process.env.VANT_BRAIN_SOURCE === '--brain' ? '--brain' : 'VANT_BRAIN')
+            : 'state.json stack';
+        let brainPath;
+        try {
+            brainPath = brain.getBrainPath();
+        } catch (e) {
+            console.error('Refused: ' + e.message);
+            process.exit(1);
+        }
+        const exists = fs.existsSync(path.resolve(brainPath));
+        const name = envBrain || path.basename(brainPath);
+        if (process.argv.includes('--json')) {
+            console.log(JSON.stringify({
+                name,
+                path: brainPath,
+                source,
+                exists,
+                scratch: brain.isScratchBrain(name),
+                mode: brain.getMode()
+            }, null, 2));
+            return;
+        }
+        console.log('brain:   ' + name);
+        console.log('path:    ' + brainPath + (exists ? '' : '   (MISSING)'));
+        console.log('source:  ' + source);
+        console.log('mode:    ' + brain.getMode());
+        if (brain.isScratchBrain(name)) {
+            console.log('kind:    scratch (minted by tests; deleted on exit)');
+        }
+    } else if (subcmd === 'mode' && !args[1]) {
         // Show current mode
         const mode = brain.getMode();
         console.log('Current mode:', mode);

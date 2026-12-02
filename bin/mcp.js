@@ -79,6 +79,18 @@ Headless Mode (issue #187 - the pod, not "REST without MCP"):
     process.exit(0);
 }
 
+// A door on a throwaway brain has a throwaway identity: refuse unless the
+// caller is a test harness (VANT_ALLOW_SCRATCH_BRAIN) or opts out explicitly.
+try {
+    require('../lib/brain').assertServiceBrain('the MCP door');
+} catch (e) {
+    if (e && e.code === 'E_BRAIN_SCRATCH') {
+        console.error(e.message);
+        process.exit(3);
+    }
+    throw e;
+}
+
 if (mode === 'stdio') {
     // STDIO mode - read JSON/YAML from stdin, write to stdout
     let buffer = '';
