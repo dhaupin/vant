@@ -594,6 +594,30 @@ asyncTest('connectors: an SCP-style SSH origin (git@host:owner/repo.git) detects
     }
 });
 
+asyncTest('connectors: subprocess output keeps multi-byte UTF-8 intact across pipe chunks (was U+FFFD at 64 KiB boundaries)', async () => {
+    const fs = require('fs');
+    const os = require('os');
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vant-libnet-conn-'));
+    try {
+        // BaseConnector.execute (python/ruby/php/go/julia/rust eval path) —
+        // driven through a node-backed subclass so the pin needs no extra runtime
+        const { BaseConnector } = require(path.join(ROOT, 'lib', 'connectors', 'base'));
+        class NodeArgv extends BaseConnector { getCmd() { return process.execPath; } getArgs(code) { return ['-e', code]; } }
+        const viaBase = await new NodeArgv().execute("process.stdout.write('\\u4e16'.repeat(100000))", { timeout: 20000 });
+        // NodeConnector.run (script-file path; same pattern in every connector's run())
+        const script = path.join(dir, 'emit.js');
+        fs.writeFileSync(script, "process.stdout.write('\\u4e16'.repeat(100000))");
+        const viaRun = await require(path.join(ROOT, 'lib', 'connectors', 'node')).run(script);
+        const bad = (s) => (String(s).match(/�/g) || []).length;
+        return {
+            success: viaBase.stdout.length === 100000 && bad(viaBase.stdout) === 0 && viaRun.stdout.length === 100000 && bad(viaRun.stdout) === 0,
+            error: JSON.stringify({ base: [viaBase.stdout.length, bad(viaBase.stdout)], run: [viaRun.stdout.length, bad(viaRun.stdout)] })
+        };
+    } finally {
+        fs.rmSync(dir, { recursive: true, force: true });
+    }
+});
+
 // ==== lib/security/gates.js =============================================
 
 asyncTest('security/gates: an ALLOWED decision raises trust (it applied the negative penalty, same as a block)', async () => {
