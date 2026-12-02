@@ -1,4 +1,7 @@
 #!/usr/bin/env node
+// Hermetic: this suite owns its brain; the operator's active brain is never touched.
+require('./scratch-brain').scratchBrain('rb-settlement');
+
 /**
  * Cross-node settlement tests (pass 67, frame §5 gap 4 — weights & measures)
  *
@@ -32,6 +35,7 @@ const path = require('path');
 const fs = require('fs');
 
 const ROOT = path.resolve(__dirname, '..');
+const { brainPath, activeBrainName } = require('./brain-path');
 const results = { passed: 0, failed: 0 };
 
 function test(name, fn) {
@@ -56,8 +60,8 @@ require(path.join(ROOT, 'lib', 'sandbox')).defaultSandbox.setCapabilities({
 
 // Clean brain state BEFORE requiring modules (load-on-init races rm):
 // settlement claims + market listings + escrow budgets.
-fs.rmSync(path.join(ROOT, 'models', 'private', 'vant', 'state'), { recursive: true, force: true });
-fs.rmSync(path.join(ROOT, 'models', 'private', 'vant', 'orgchart'), { recursive: true, force: true });
+fs.rmSync(brainPath('state'), { recursive: true, force: true });
+fs.rmSync(brainPath('orgchart'), { recursive: true, force: true });
 
 const crewBusMod = require(path.join(ROOT, 'lib', 'crew-bus'));
 const settlement = require(path.join(ROOT, 'lib', 'settlement'));

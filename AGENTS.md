@@ -1374,3 +1374,17 @@ Serial wall after the pass: **257 suites, 257 passed, 0 failed, 354s** (started 
 - That residue is the proof of the leak: suites that never pin were writing `pin-*`, `noteb0-*`,
   `test-*.json.md` files into the operator's brain. A suite that pins owns its brain; a suite
   that does not owns the operator's.
+
+### The systemic half landed (runner-level isolation)
+`tests/run-all.js` now mints a scratch brain per suite (`sw<pid>-<n>`), creates the directory,
+and reaps it after the suite. A NEW suite is isolated even if nobody remembers to pin it.
+`slate.test.js` is the one exemption (`REAL_TREE_SUITES`): its whole job is capture/restore of
+the live models tree.
+
+Fallout the change exposed (both fixed):
+- `kernel-wiring` scanned a brain dir the runner had not minted -> the runner now mkdirs it.
+- `crashtest-packs` builds its OWN fixture install and `chdir`s into it, so an inherited
+  VANT_BRAIN pointed at a brain the fixture does not have (public shadow won the private-first
+  read). The suite now deletes VANT_BRAIN and its child probes pass `VANT_BRAIN: ''`.
+
+Wall with runner-level isolation: **257 suites, 257 passed, 0 failed, 350s**.
