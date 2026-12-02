@@ -345,7 +345,7 @@ if (cmd === 'help' && args[1]) {
     // through to its own banner + process.exit(0), racing/losing the child's
     // specific help output.
     const child = spawn('node', [path.join(BIN_DIR, 'help.js'), helpCmd], { stdio: 'inherit' });
-    child.on('exit', (code) => process.exit(code || 0));
+    child.on('exit', (code, signal) => process.exit(_childExitCode(code, signal)));
     return;
 }
 
@@ -680,6 +680,17 @@ function _editDistance(a, b) {
     return dp[m][n];
 }
 
+// The dispatcher's exit code for a finished child. A child killed by a
+// signal reports code === null; `code || 0` turned that crash (OOM-killer
+// SIGKILL, SIGSEGV, an external kill) into exit 0 = success for every
+// script and supervisor reading `vant <cmd>`'s status. Shell convention:
+// 128 + signal number.
+function _childExitCode(code, signal) {
+    if (typeof code === 'number') return code;
+    const signum = signal ? require('os').constants.signals[signal] : undefined;
+    return typeof signum === 'number' ? 128 + signum : 1;
+}
+
 const script = COMMANDS[cmd];
 if (!script) {
     // Built-in commands
@@ -710,7 +721,7 @@ if (!script) {
         if (cmd === 'api' && args[1]) {
             const sub = args[1].replace(/[^a-zA-Z0-9_-]/g, '');
             const child = spawn('node', [path.join(BIN_DIR, 'api.js'), sub, ...args.slice(2)], { stdio: 'inherit' });
-            child.on('exit', (code) => process.exit(code || 0));
+            child.on('exit', (code, signal) => process.exit(_childExitCode(code, signal)));
             return;
         }
         // (pass 128) `vant mcp --stdio` and `vant mcp --help` previously fell
@@ -719,7 +730,7 @@ if (!script) {
         // -h/--help, -p/--port) — delegate to it instead.
         if (cmd === 'mcp' && args.length > 1) {
             const mcpChild = spawn('node', [path.join(BIN_DIR, 'mcp.js'), ...args.slice(1)], { stdio: 'inherit' });
-            mcpChild.on('exit', (code) => process.exit(code || 0));
+            mcpChild.on('exit', (code, signal) => process.exit(_childExitCode(code, signal)));
             return;
         }
         // All-mode handler
@@ -834,4 +845,4 @@ const child = spawn('node', [scriptPath, ...process.argv.slice(3)], {
     // install directory instead of the user's project.
 });
 
-child.on('exit', (code) => process.exit(code || 0));
+child.on('exit', (code, signal) => process.exit(_childExitCode(code, signal)));

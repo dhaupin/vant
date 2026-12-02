@@ -79,6 +79,24 @@ test('mcp --stdio error replies echo the request id (JSON-RPC 2.0), not null', (
     assert(res.id === 77, 'error reply dropped the request id: ' + JSON.stringify(res));
 });
 
+// ---- bin/vant.js dispatcher: the child's fate is the command's status ----
+test('vant dispatcher: a child killed by a signal is NOT reported as exit 0', () => {
+    const fs = require('fs');
+    const os = require('os');
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vant-cli-audit-'));
+    const preload = path.join(dir, 'selfkill.js');
+    // NODE_OPTIONS reaches the dispatcher AND the routed child; only the
+    // child (not bin/vant.js itself) SIGKILLs itself.
+    fs.writeFileSync(preload, "if (!/vant\\.js$/.test(process.argv[1] || '')) process.kill(process.pid, 'SIGKILL');\n");
+    try {
+        const r = runBin('vant.js', ['zen'], { env: { NODE_OPTIONS: '--require ' + preload } });
+        assert(r.status !== 0, 'dispatcher exited 0 for a SIGKILLed child (status ' + r.status + ')');
+        assert(r.status === 128 + os.constants.signals.SIGKILL, 'expected 128+SIGKILL, got ' + r.status);
+    } finally {
+        fs.rmSync(dir, { recursive: true, force: true });
+    }
+});
+
 (async () => {
     for (const run of pending) await run();
     console.log(`\n=== CLI + tooling audit pins: ${results.passed} passed, ${results.failed} failed ===\n`);
