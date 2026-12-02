@@ -6,6 +6,7 @@ import {
   createRouter,
   Outlet,
   RouterProvider,
+  retainSearchParams,
 } from "@tanstack/react-router";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import "./styles/index.css";
@@ -28,6 +29,9 @@ const rootRoute = createRootRoute({
         ? search.p
         : undefined,
   }),
+  // A <Link to="/x"> builds a FRESH search by default; without this every
+  // module navigation dropped ?p= and a reload landed back on "local".
+  search: { middlewares: [retainSearchParams(["p"])] },
   component: () => (
     <QueryClientProvider client={queryClient}>
       <FrameWithOutlet />

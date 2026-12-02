@@ -9,7 +9,7 @@ import { ErrorBoundary } from "./ErrorBoundary";
 import { PanelSkeleton } from "./ui";
 import { AuthGate } from "./AuthGate";
 import { useRouter } from "@tanstack/react-router";
-import { actions, useApp } from "../state";
+import { actions, getState, useApp } from "../state";
 import { Help } from "./Tooltip";
 import { setDesiredProperty } from "./events";
 import { BUILD_STAMP, stampsAgree, withBuildStamp } from "../lib/build";
@@ -141,10 +141,14 @@ function StaleDeploy({ api }: { api: string }) {
 
 /** The active property rides the URL (?p=) so route + view persist (3.4). */
 function PropertySync() {
-  const location = useLocation();
+  // Keyed on the ROUTER's ?p=, not on the pathname: the switcher changes
+  // only the search (same route), so a pathname-keyed effect never ran on
+  // a switch; and the browser URL commits a microtask after the router's
+  // location, so re-reading window.location here could see the old URL.
+  const property = useLocation().search.p ?? "local";
   useEffect(() => {
-    actions.switchPropertyFromUrl();
-  }, [location.pathname]);
+    if (getState().property !== property) actions.switchProperty(property);
+  }, [property]);
   return null;
 }
 
