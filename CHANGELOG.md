@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased] - the node gate reads the floor
 
+### Changed: Agent time is a house rule
+
+`AGENTS.md` carries the maintainer policy near the top, before "Your Job": stop when done, stop when stuck, spend budget on understanding, leave the trail. It is prose policy from the maintainers, not a battery check (railyard#125).
+
 ### Fixed: the CI gate's supported-node list was a literal that rotted
 
 `tests/ci.js` held `supportedNode: ['18','20','22']`. Node 18 fell below the `engines.node` floor (`>=20.19.0`), and Node 24 - the runtime the container image now ships - was never added, so the gate warned and exited 2 on a runtime the code runs green: measured 2026-12-02 on Node 24.22.2, `node tests/ci.js` reported 529 passed / 0 failed / 1 warning / exit 2. The gate now reads `engines.node` from `package.json` and compares major.minor, so any line at or above the published floor passes and only a genuinely old runtime warns. It is importable without running the battery, which is what lets the pins drive the predicate directly.
