@@ -594,6 +594,37 @@ asyncTest('connectors: an SCP-style SSH origin (git@host:owner/repo.git) detects
     }
 });
 
+// ==== lib/security/gates.js =============================================
+
+asyncTest('security/gates: an ALLOWED decision raises trust (it applied the negative penalty, same as a block)', async () => {
+    const fs = require('fs');
+    const os = require('os');
+    const cp = require('child_process');
+    // Hermetic root: gates persist .agent_tmp/ in cwd, trust persists under
+    // the repo-root anchor - both land in a throwaway dir.
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'vant-libnet-gates-'));
+    try {
+        const body = `
+            const { SecurityGates } = require(${JSON.stringify(path.join(ROOT, 'lib', 'security', 'gates'))});
+            const trust = require(${JSON.stringify(path.join(ROOT, 'lib', 'trust'))});
+            const g = new SecurityGates();
+            const before = trust.getScore('libnet-ok');
+            g.decide('libnet-ok', 'connect', true, 'vetted');
+            g.decide('libnet-bad', 'connect', false, 'refused');
+            console.log('RESULT ' + JSON.stringify({ before, allowed: trust.getScore('libnet-ok'), blocked: trust.getScore('libnet-bad') }));`;
+        const r = cp.spawnSync(process.execPath, ['-e', body], {
+            cwd: root, encoding: 'utf8', timeout: 30000,
+            env: { ...process.env, VANT_GATE_QUIET: '1', VANT_REPO_ROOT: root, VANT_BRAIN: 'libnet-gates' }
+        });
+        const m = /RESULT (\{.*\})/.exec(String(r.stdout || ''));
+        if (!m) return { error: 'child: ' + String(r.stdout || '').slice(-200) + String(r.stderr || '').slice(0, 300) };
+        const out = JSON.parse(m[1]);
+        return { success: out.allowed > out.before && out.blocked < out.before, error: JSON.stringify(out) };
+    } finally {
+        fs.rmSync(root, { recursive: true, force: true });
+    }
+});
+
 // ==== main ==============================================================
 
 (async () => {
