@@ -335,6 +335,13 @@ if (cmd) {
     }
 }
 
+// Every child route inherits the invocation's ONE advisory (issue #230):
+// lib/gate.js _warn latches per process, so without this the parent's
+// dispatch read and the child's own read each printed it. The main route
+// below carried this; the early delegations (help/api/mcp) did not, so
+// `vant help <cmd>` opened with the same sentence twice.
+const CHILD_ENV = { ...process.env, VANT_GATE_QUIET: '1' };
+
 // Handle: vant help <cmd>
 if (cmd === 'help' && args[1]) {
     // Validate command name to prevent injection
@@ -344,7 +351,7 @@ if (cmd === 'help' && args[1]) {
     // (MODULE_NOT_FOUND). And without the return below, the parent fell
     // through to its own banner + process.exit(0), racing/losing the child's
     // specific help output.
-    const child = spawn('node', [path.join(BIN_DIR, 'help.js'), helpCmd], { stdio: 'inherit' });
+    const child = spawn('node', [path.join(BIN_DIR, 'help.js'), helpCmd], { stdio: 'inherit', env: CHILD_ENV });
     child.on('exit', (code) => process.exit(code || 0));
     return;
 }
@@ -464,6 +471,12 @@ if (!cmd || cmd === 'help' || cmd === 'vant') {
 ╚═══════════════════════════════════════╝
 
 Usage: vant <command> [options]
+
+Start here:
+  vant init         First five minutes — config.ini, .env, operator grant, cheatsheet
+                    (--yes for agents; a piped stdin runs those defaults too)
+  vant qc           First-user battery — 9 end-to-end round-trips, all green = ready
+  vant start        Wake — load the brain + health check
 
 Core:
   vant start        Full startup (health → sync → load → run)
@@ -709,7 +722,7 @@ if (!script) {
         // handler swallowed its subcommands too.
         if (cmd === 'api' && args[1]) {
             const sub = args[1].replace(/[^a-zA-Z0-9_-]/g, '');
-            const child = spawn('node', [path.join(BIN_DIR, 'api.js'), sub, ...args.slice(2)], { stdio: 'inherit' });
+            const child = spawn('node', [path.join(BIN_DIR, 'api.js'), sub, ...args.slice(2)], { stdio: 'inherit', env: CHILD_ENV });
             child.on('exit', (code) => process.exit(code || 0));
             return;
         }
@@ -718,7 +731,7 @@ if (!script) {
         // started the HTTP server. bin/mcp.js owns those paths (stdio mode,
         // -h/--help, -p/--port) — delegate to it instead.
         if (cmd === 'mcp' && args.length > 1) {
-            const mcpChild = spawn('node', [path.join(BIN_DIR, 'mcp.js'), ...args.slice(1)], { stdio: 'inherit' });
+            const mcpChild = spawn('node', [path.join(BIN_DIR, 'mcp.js'), ...args.slice(1)], { stdio: 'inherit', env: CHILD_ENV });
             mcpChild.on('exit', (code) => process.exit(code || 0));
             return;
         }
@@ -815,11 +828,7 @@ const scriptPath = path.join(BIN_DIR, script);
 const child = spawn('node', [scriptPath, ...process.argv.slice(3)], {
     stdio: 'inherit',
     env: {
-        ...process.env,
-        // (issue #230) children inherit the invocation's ONE advisory —
-        // see lib/gate.js _warn: the per-process latch alone printed it
-        // twice per invocation (parent dispatch read + child route read).
-        VANT_GATE_QUIET: '1',
+        ...CHILD_ENV,
         // Spawned subcommand (start/health/sync/migrate...) read and wrote the
         // cwd stays the user's project (see below); libs that need the
         // install tree (horcrux targets, templates, boot dirs) resolve it
