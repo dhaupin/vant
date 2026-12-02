@@ -310,7 +310,7 @@ const fs = require('fs');
 const path = require('path');
 const ROOT = process.cwd();
 const STATE = path.join(ROOT, 'models', 'state.json');
-const orig = fs.readFileSync(STATE, 'utf8');
+const orig = fs.existsSync(STATE) ? fs.readFileSync(STATE, 'utf8') : null; // a fresh clone has no state.json
 fs.writeFileSync(STATE, JSON.stringify({ stack: ['qc224-stackhead', 'vant'], currentBrain: 'vant' }));
 try {
     const { spawnSync } = require('child_process');
@@ -323,7 +323,7 @@ try {
     });
     const cliCurrent = (cli.stdout.match(/Current:\\s*(\\S+)/) || [])[1];
     console.log(JSON.stringify({ libCurrent, cliCurrent }));
-} finally { fs.writeFileSync(STATE, orig); }
+} finally { if (orig === null) { try { fs.unlinkSync(STATE); } catch (e) { /* absent stays absent */ } } else { fs.writeFileSync(STATE, orig); } }
 `;
     await test('#224: state.json currentBrain field is the ONE truth (stack head demoted to fallback)', async () => {
         const r = await run(BRAIN_STATE_SWAP);
@@ -338,14 +338,14 @@ const fs = require('fs');
 const path = require('path');
 const ROOT = process.cwd();
 const STATE = path.join(ROOT, 'models', 'state.json');
-const orig = fs.readFileSync(STATE, 'utf8');
+const orig = fs.existsSync(STATE) ? fs.readFileSync(STATE, 'utf8') : null; // a fresh clone has no state.json
 fs.writeFileSync(STATE, JSON.stringify({ stack: ['qc224-stackhead', 'vant'] }));
 try {
     delete require.cache[require.resolve(path.join(ROOT, 'lib', 'brain.js'))];
     const brain = require(path.join(ROOT, 'lib', 'brain.js'));
     const libCurrent = brain.getCurrentBrain ? brain.getCurrentBrain() : brain.currentBrain();
     console.log(JSON.stringify({ libCurrent }));
-} finally { fs.writeFileSync(STATE, orig); }
+} finally { if (orig === null) { try { fs.unlinkSync(STATE); } catch (e) { /* absent stays absent */ } } else { fs.writeFileSync(STATE, orig); } }
 `;
     await test('#224: no currentBrain field -> the stack head keeps working as the fallback', async () => {
         const r = await run(BRAIN_STATE_FALLBACK);
