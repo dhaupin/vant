@@ -7,6 +7,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 
+## [Unreleased] - pass 397 (the first five minutes, walked as a stranger)
+
+A fresh clone, a fresh HOME and no TTY: the walk a new user actually makes. Five surfaces failed it, all of them in the direction of "the install looks broken when it is fine".
+
+### Fixed: `vant init` with no terminal exited 0 having written nothing
+
+A piped or redirected stdin has no TTY to answer on, so readline resolved every prompt as EOF: the wizard printed `GitHub repo (...):` and exited 0 without writing `config.ini`, `.env`, the operator grant, the summary or the cheatsheet. Agents are the majority first-runners and they never have a terminal, so the one command written for them was the one that silently did nothing. It now detects the missing TTY, runs the `--yes` defaults, and says which path ran (`No terminal detected (stdin is not a TTY) - running the --yes defaults`), with the interactive branch untouched for a real terminal.
+
+### Fixed: health called a brand-new install DIVERGED
+
+`vant health` anchors an integrity baseline on its first run, and the bootstrap commands write brain CONTENT afterwards: `vant init` writes `models/private/<brain>/config.json`, and `vant start` seeds `identity.md`, `goals.md`, `lessons.md` and `start.md` into an empty brain. Both are inside the verifier's content root, so the next `vant health` reported `DIVERGED from last anchor` in red with a `node -e ... anchorNow()` recipe, for files the install itself had just written. The command that writes now owns the baseline: `init` and the `start` seed leave a baseline behind (a new `anchorBootstrapBaseline` helper only fires while the install has none, and the seed path fires only when it actually seeded, so neither can bless a pre-existing change). Health itself is unchanged and stays strict - tampering right after the first anchor must still DIVERGE, which the `vant-state-wiring/brainverify-health-lifecycle` crashtest row pins from the outside.
+
+### Fixed: the untouched-sandbox advisory printed twice on every command
+
+`lib/gate.js` latched its advisory by scope, and `config` plus `storage` both consult the same untouched stub, so every fresh command opened with the identical sentence twice. The latch is keyed by message now: one message, one line, and a different message still warns. The same duplication had a second source: the dispatcher's early delegations (`help`, `api`, `mcp`) spawned without the `VANT_GATE_QUIET` marker the main route already set (issue #230 fixed only that route), so `vant help <cmd>` printed the parent's advisory and then the child's. All four spawns now share one child env.
+
+### Fixed: an unconfigured `vant sync` did not say what was missing
+
+`vant sync --push` (the SLEEP step the cheatsheet names) answered `Config not set. Run vant setup first.` - true, unhelpful, and pointed at the wrong wizard. `getRemoteUrl()` returns null for an absent `GITHUB_REPO` OR an absent `GITHUB_TOKEN`, and the message named neither. It now lists the missing half by name and points at `vant init` plus `.env`; the exit code stays 1.
+
+### Added: `Start here` in the banner, and init/qc in `vant help`
+
+`vant init` (the First Five Minutes wizard, #182) and `vant qc` (the first-user battery, #181 Part B) were routed and documented, but invisible in both help surfaces - a new user saw a hundred commands and no first move. The bare banner now opens with `Start here:` naming `vant init`, `vant qc` and `vant start`, and `vant help` lists both as commands.
+
+The docs follow the same three steps: `docs/getting-started/quick-start.md` runs init (interactive, or `--yes` / piped stdin when no terminal answers) then `vant qc` before `vant start`, and `docs/getting-started/agent-onboarding.md` gained a Step 0 for the fresh clone that has no config, no `.env` and no operator grant.
+
+Pins: `tests/onboard-first-run.test.js` (11; seven fail against the pre-fix tree, the four controls hold both ways).
 ## [Unreleased] - pass 396 (the artifact is the release: the second bin, the tarball, and the policy)
 
 ### Fixed: the `mcp` bin could not run as a command
