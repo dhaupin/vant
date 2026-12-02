@@ -72,6 +72,29 @@ backstop still recovers it; a nonexistent topic refuses with `Vote not found`
 and leaves no phantom ledger. The first two fail against the pre-fix
 `lib/agora-sync.js`.
 
+## [Unreleased] - the gates CI never ran
+
+The `ci` job ran fourteen gates and skipped seven that `check:battery` had been running by hand. A dead doc link, an undocumented MCP tool, a lock-path leak, a parse error or a drifted struct feed all merged green, and a maintainer found out only by remembering to run the battery. The two frontends that are not `web/home` were never installed, typechecked, tested or built at all, and `engines.node` promised every Node version above the floor while CI ran two of them.
+
+### Added: the lint, docs and census gates in CI
+
+Three steps in the `ci` job, placed with the other doc gates: eslint over `lib/` and `tests/` plus `lint:web`; the three halves of `lint:docs` that CI never ran (`check-docs-style.js`, `check-docs-links.js`, `check-docs-frontmatter.js`, since language and truthfulness already had their own steps); and the surface census (`lint:coverage`, `lint:helpers`, `lint:locks`, `struct:check`). Measured 8.4s combined against a 12-minute job timeout. The three doc halves are called directly rather than through `npm run lint:docs`, so the two that already run are not run twice.
+
+Verified discriminating on a80ff859: a redeclared const in `lib/` exits 1 from eslint, a dead relative link in `docs/operations/testing.md` exits 1 from `check-docs-links`; both restored, both green.
+
+### Added: `web-dashboard` and `web-relay` lanes
+
+Two parallel jobs, so the wall stays a MAX rather than a sum. `web/dashboard` (25 test files, 183 pins) runs typecheck, its vitest suite and the Pages build; `web/relay` runs typecheck and the build, with the pins step marked in place for the day it grows a test script. Each installs only its own app's dependencies, with `cache-dependency-path` scoped to its own lockfile; the pod's `package.json` stays untouched, per the one-way boundary.
+
+Verified discriminating: a type error in `web/dashboard/src` exits 1 from the typecheck step, and a type error in `web/relay/src/main.ts` exits 1 from the build step.
+
+No lint step lives in these jobs, and the first CI run is the receipt for why: neither app declares `eslint` (or an eslint config of its own), so `npm run lint` inside an app resolves the pod's binary and the pod's root config from the parent `node_modules`. In an isolated job that is `sh: 1: eslint: not found`, and in a full tree it lints exactly the file set `lint:web` already covers in the `ci` job. The app scripts are still not self-contained, which is worth fixing on its own terms.
+
+### Added: a `ceiling` lane on Node 24
+
+`engines.node` is `>=20.19.0`, an open upper bound, so every future major is inside the published promise and outside the test. It had already bitten once: on Node 24 / npm 12 `npm pack --json` answers an object keyed by package name where npm 10 answers an array, and `tests/release-verify.test.js` normalizes both, so the object branch had never run in CI. The new lane runs the smoke doors and `release-verify` on every push and PR (~45s measured), plus one wall shard on main and the weekly cron, mirroring `floor`'s cadence.
+
+Verified on node 24.22.2 / npm 12.2.2: `node tests/ci.js` 530 passed, `release-verify` 11/11. Verified discriminating by removing the object branch from the pack normalization, which fails the suite with "npm pack --json answered no pack row".
 ## [Unreleased] - the mesh names its principals
 
 ### Fixed: a host that reused genesis state could not cast its own ballot
