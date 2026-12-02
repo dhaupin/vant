@@ -416,6 +416,27 @@ test('config storage: dotted keys cannot reach Object.prototype', () => {
     }
 });
 
+// IslandStorage joined the island NAME into a file path unchecked, and
+// transform.restore replays a backup's islandState keys through set(): a
+// crafted '../../x' key wrote x.json OUTSIDE the store.
+test('island storage: names cannot escape the island store', () => {
+    const fs = require('fs');
+    const os = require('os');
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'vant-islandstore-'));
+    try {
+        const { IslandStorage } = require(path.join(ROOT, 'lib', 'storage'));
+        const isl = new IslandStorage({ basePath: path.join(tmp, 'models', 'private', 'vant') });
+        let refused = false;
+        try { isl.set('../../../escaped-island', { pwned: true }); } catch (e) { refused = true; }
+        const escaped = fs.existsSync(path.join(tmp, 'escaped-island.json'));
+        isl.set('github', { ok: 1 });
+        const roundTrip = isl.has('github') && isl.get('github').ok === 1 && isl.get('../../../escaped-island') === null;
+        return { success: refused && !escaped && roundTrip, error: JSON.stringify({ refused, escaped, roundTrip }) };
+    } finally {
+        fs.rmSync(tmp, { recursive: true, force: true });
+    }
+});
+
 // BrainStorage.write() mkdir'ed the RAW category before _getFilePath ran its
 // traversal check: a refused '../../..' category still created a directory
 // OUTSIDE the brain root.
