@@ -1011,3 +1011,59 @@ Issue #431. The bumps are mechanical; the value is in what the new audits catch 
   `node tests/ci.js` must run first (state-persistence #224 needs the seed). Both failures look
   like regressions and are not.
 - Wall this pass: **259 suites, 259 passed, 0 failed, 345s** (rebased onto axolotl 5d74004).
+
+## Discovery: 2026-12-01 - Mesh lab round 1 (the identity chain: admit principal + ack agentId)
+
+Walked the live four-node lab (`/workspace/mesh`, host `mesh-coord` + alpha/beta/gamma)
+on `a80ff859`. Consensus could not tally: host `E_NOT_REGISTRY`, members `Vote not found`
+or `timeout`. Two defects, one chain, both in `lib/genesis.js` (PR #471).
+
+### M1 (high): `admit()` wrote only the MEMBER principal
+`create()`/`join()` register BOTH principals; `admit()` registered only the member.
+A host that RESTARTS onto existing genesis state (`genesis_reused`, no `create()` this
+boot) therefore had no registry row for its own agent, and `consensus.localvote`
+refused its own ballot `E_NOT_REGISTRY`. Fixed: `admit()` registers the host's own
+principal (`selfName` + `agentId`) when absent.
+
+### M2 (high): the ring ack named the NODE, not the host agent
+`genesis.ack` carried `agentId: state.self` — and `state.self` is the host NODE name.
+`_waitForAck` also DROPPED the payload's agentId entirely, and `accept()` only bound a
+host principal if the caller passed `opts.hostAgent`. Net: the member resolved
+`hostNode -> hostNode`, `agora-sync`'s identity bind (`p.agentId !== _senderPrincipal(from)`)
+refused every host ballot, and the asker could only report `timeout`. Fixed at all
+three points: `_admitHelloState.selfAgent = agentId` (ack + `agentKeys.ensure` use it,
+matching the join path's `_selfAgent`), `_waitForAck` passes `agentId` through,
+`accept()` registers `opts.hostAgent || ack.agentId`.
+
+### The wire stays SILENT on a mismatch (deliberate)
+An identity mismatch is refused with NO ack — `agora-distributed` pins that
+("owner acked a mismatched-identity ballot" must never happen). Making it ack
+`E_IDENTITY` was tried and reverted: the owner must not be a vote oracle for a peer
+probing principal bindings. Diagnose a lab mismatch from the member's node log + the
+registry, not from the ack.
+
+### Verified flow (the one that actually works)
+`create` on the host -> host `localvote` -> `push` the topic to each member ->
+each member `localvote` (as ITSELF, on its own door) -> each member `push` back to
+the host -> host `tally`. Measured: `votes=4 weight=2 status=passed winner=yes`,
+reproducible across a restart. A `POST /consensus/vote {node}` from the host is NOT a
+member ballot: it casts the HOST's agent on the member's ledger, so it reports
+"Already voted" after the host's own ballot.
+
+### Findings NOT fixed (follow-ups)
+- `agent-keys.enroll()` is immutable once pinned (anti-substitution, deliberate) and
+  there is NO rotation path: a host whose principal key changes leaves every peer
+  unable to verify its ballots until their local state is cleared (alpha hit exactly
+  this; recovery was deleting the stale `enrolled` entry + re-admitting). A rotation
+  story (signed re-enroll, or a versioned key) is a real gap.
+- Topic replication is explicit (`consensus push`/`pull`): a member cannot vote on a
+  topic it never received (`Vote not found`), by design.
+
+### Lab laws
+- Member installs must run the SAME commit as the host for an identity test: sync the
+  branch into `/workspace/mesh/<m>/vant` (`git fetch origin <branch> && git reset --hard FETCH_HEAD`).
+- Child-process tests that `console.log` then `process.exit()` lose the tail on a
+  pipe: flush (`await new Promise(r=>setTimeout(r,150))`) before exiting.
+- A shared registry file makes a two-node identity test non-discriminating: give the
+  member child its OWN brain (`VANT_BRAIN=<scratch>`), else the host's rows mask the defect.
+- Full sweep after the fixes: 266 suites / 266 passed.
