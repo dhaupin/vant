@@ -177,6 +177,37 @@ jobs:
       - name: Docs truthfulness gate (doc promises resolve to real tree, R3-F9)
         run: node scripts/check-docs-truthfulness.js
 
+      - name: Lint (eslint over lib/ + tests/, and the web apps)
+        # `lint:web` resolves the ROOT eslint config + typescript-eslint, so it
+        # needs no per-app install (measured 2.2s here, with only web/home's
+        # node_modules present). If an app ever moves its lint config into its
+        # own package, the `npm ci --prefix` belongs in THIS step.
+        run: |
+          npm run lint
+          npm run lint:web
+
+      - name: Docs style, links and frontmatter (the three halves CI never ran)
+        # `lint:docs` is five scripts; check-language.js and
+        # check-docs-truthfulness.js already run above as their own steps, so
+        # running `npm run lint:docs` here would duplicate them. These three ran
+        # NOWHERE in CI before this step: a dead link, a broken table or a bad
+        # frontmatter block merged green.
+        run: |
+          node scripts/check-docs-style.js
+          node scripts/check-docs-links.js
+          node scripts/check-docs-frontmatter.js
+
+      - name: Surface census gates (doc coverage, stateful helpers, locks, struct feeds)
+        # The rest of `check:battery`'s local half: an MCP tool or bin with no
+        # docs, a throwaway helper on a stateful class, a lock path that bypasses
+        # lock.pathFor, or a struct feed whose stamp drifted. All offline, all
+        # sub-second (measured 0.9s combined).
+        run: |
+          npm run lint:coverage
+          npm run lint:helpers
+          npm run lint:locks
+          npm run struct:check
+
       - name: Pass-ledger open-items gate (drift is machine-visible, pass-354 arc)
         # The pass-ledger census reads the REAL ledger docs and pins them
         # to a committed snapshot: any open-item open/close/line-move must
