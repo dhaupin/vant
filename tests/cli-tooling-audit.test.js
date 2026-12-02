@@ -244,6 +244,34 @@ test('branch.autoBranch() on a clean tree answers null (no ReferenceError)', () 
     }
 });
 
+// ---- lib/schema.js -------------------------------------------------------
+test('schema.validateState: an unknown key is a warning, not a ReferenceError', () => {
+    const schema = require('../lib/schema');
+    const state = { version: '1', updated: 'x', core: {}, stats: {}, extraKey: 1 };
+    const r = schema.validateState(state, schema.LTC_SCHEMA, '_core.json');
+    assert(r && r.valid === true, 'extra key made the state invalid: ' + JSON.stringify(r));
+});
+
+test('schema read gate: a configured canRead:false refuses TYPED (not "errors is not defined")', () => {
+    const script = [
+        "const sb = require(" + JSON.stringify(path.join(ROOT, 'lib', 'sandbox.js')) + ");",
+        "sb.defaultSandbox.setCapabilities({ canRead: false });",
+        "const schema = require(" + JSON.stringify(path.join(ROOT, 'lib', 'schema.js')) + ");",
+        "let out;",
+        "try { schema.validateFile('brain.json'); out = { threw: false }; }",
+        "catch (e) { out = { threw: true, code: e.code || null, message: e.message }; }",
+        "console.log('RESULT ' + JSON.stringify(out));"
+    ].join('\n');
+    const r = spawnSync(process.execPath, ['-e', script], {
+        cwd: ROOT, encoding: 'utf8', timeout: 60000, env: { ...process.env, VANT_GATE_QUIET: '1' }
+    });
+    const line = String(r.stdout || '').split('\n').find((l) => l.startsWith('RESULT '));
+    assert(line, 'no result line: ' + String(r.stderr || '').slice(-300));
+    const out = JSON.parse(line.slice(7));
+    assert(out.threw, 'read gate did not refuse under canRead:false');
+    assert(out.code === 'CAPABILITY_NOT_ALLOWED', 'refusal not typed: ' + JSON.stringify(out));
+});
+
 // ---- lib/pipeline.js runtime operator ------------------------------------
 test('pipeline.initLayers() honors config gates when no config is passed in', () => {
     // Child process: the flags and any layer it starts stay out of this suite.
