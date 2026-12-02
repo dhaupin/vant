@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-const vaf = require("../lib/vaf");
+// lib/vaf is required at the cmd check below, not here: loading it hydrates
+// config/sandbox/brain/storage, which the in-process built-ins never use.
 const version = require('../lib/version');
 /**
  * vant CLI - Command aliases
@@ -316,9 +317,16 @@ let cmd = (!args[0] || args[0] === '-h' || args[0] === '--help') ? 'help' : args
 // ROUTED nouns, never an excuse to die unhandled. Route the refusal
 // honestly instead: same shape as the dispatcher's unknown-command block
 // (echo + edit-distance suggestions + help pointer), exit 1.
-if (cmd) {
+// (perf) The in-process built-ins (the help banner and --version) answer
+// from static text and are fixed literals that always pass this rail, so
+// they skip loading lib/vaf: its require hydrates config, sandbox, brain and
+// storage, ~40ms of a ~60ms `vant --version`. Every other verb (including
+// `help <cmd>` and every spawned subcommand) is checked exactly as before.
+const _inProcessBuiltin = cmd === 'version' || cmd === '--version' || cmd === '-v' ||
+    cmd === 'vant' || (cmd === 'help' && !args[1]);
+if (cmd && !_inProcessBuiltin) {
     try {
-        vaf.check(cmd, {type: "string", name: "cmd", maxLength: 20});
+        require('../lib/vaf').check(cmd, {type: "string", name: "cmd", maxLength: 20});
     } catch (e) {
         console.error('Unknown command:', cmd.length > 60 ? cmd.slice(0, 60) + '…' : cmd);
         const candidates = Object.keys(COMMANDS)
