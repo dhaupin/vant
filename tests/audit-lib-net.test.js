@@ -857,6 +857,17 @@ asyncTest('escrow: a context naming a service is gated by the circuit (CircuitBr
     return { success: o.allowed === true && o.open === false && o.isOpen === false && !o.err && !o.err2, error: JSON.stringify(o) };
 });
 
+// ==== lib/vaf.js (Sanitize) =============================================
+
+asyncTest('vaf: sanitizeString strips control characters (unbound `vaf` threw; the class held only range bounds)', async () => {
+    const vaf = require(path.join(ROOT, 'lib', 'vaf'));
+    let out;
+    try { out = vaf.sanitizeString(' a\u0007b\u0000c\u001bd\u0001e\tf\ng\u007f '); } catch (e) { return { error: e.message }; }
+    let pat;
+    try { pat = vaf.Sanitize.CONTROL_PATTERN; } catch (e) { return { error: 'CONTROL_PATTERN: ' + e.message }; }
+    return { success: out === 'abcde\tf\ng' && pat instanceof RegExp, error: JSON.stringify(out) };
+});
+
 // ==== main ==============================================================
 
 (async () => {
