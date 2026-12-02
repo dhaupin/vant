@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 
+## [Unreleased] - the traveler crosses the mesh
+
+### Added: a traveler can be handed to a peer over the crew bus
+
+The traveler names three carriers - stations, pods, and the mesh - but only two existed. Stations were local `hop`s, pods rode `relay.travel` into a door's append-only store, and a mesh peer had no way to receive a job envelope at all. `traveler.install(bus)` and `traveler.sendTraveler(bus, node, packet)` add the third leg with the door's own landing law: the receiver re-derives the content address BEFORE anything lands, only a registered peer may land one, and the store stays append-only.
+
+A re-landing of the same id answers `already: true` instead of refusing - a transport retries, and an idempotent landing is what makes a retry safe without weakening the append-only rule. `sendTraveler` refuses to ship a packet that fails its own address, so a bent envelope never reaches the wire; if a hostile sender bypasses the helper, the receiver refuses it anyway (`E_TRAVELER_ADDRESS`) and writes nothing.
+
+Pins: `tests/traveler-mesh.test.js` (3, real two-process crew bus) - a traveler crosses and lands in the peer's store with exactly one body; re-landing is idempotent and does not grow the store; a bent packet neither ships nor lands. All three fail against the pre-fix `lib/traveler.js`.
+
 ## [Unreleased] - the mesh keeps its keys and its ledgers
 
 ### Fixed: a re-keyed principal was bricked on every peer that had pinned it

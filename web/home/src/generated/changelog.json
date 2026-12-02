@@ -1,8 +1,20 @@
 {
   "_source": "CHANGELOG.md (root), parsed, never hand-copied; regenerate with npm run build:home",
   "_generatedBy": "web/home/scripts/parse-changelog.mjs",
-  "_headingCount": 130,
+  "_headingCount": 131,
   "entries": [
+    {
+      "kind": "unreleased",
+      "version": null,
+      "date": null,
+      "title": "the traveler crosses the mesh",
+      "sections": [
+        {
+          "name": "Added: a traveler can be handed to a peer over the crew bus",
+          "items": []
+        }
+      ]
+    },
     {
       "kind": "unreleased",
       "version": null,
