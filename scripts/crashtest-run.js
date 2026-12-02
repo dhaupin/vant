@@ -49,12 +49,11 @@ const KNOWN_FINDINGS = new Set([
     // and deleted together when its fix lands.
 ]);
 
-// --- locate crashtest. npm is the consumption path now (crashtest@1.1.0
-// --- is the devDependency - the v1.0.x→v1.1.0 adoption step of the
-// --- S0→S1 campaign, #249: the two-pod broker, expectation tables,
+// --- locate crashtest. npm is the consumption path now (crashtest ^1.4.0
+// --- is the devDependency; the v1.0.x→v1.1.0 adoption, the S0→S1 campaign
+// --- step of #249, brought the two-pod broker, expectation tables,
 // --- lint-determinism preflight, and the memory/governance module
-// --- families are all in this line); the clone stays the
-// --- HEAD-testing fallback.
+// --- families); the clone stays the HEAD-testing fallback.
 
 function findCrashtestDir() {
     if (process.env.CRASHTEST_DIR && fs.existsSync(path.join(process.env.CRASHTEST_DIR, 'src', 'packs', 'loader.js'))) {
