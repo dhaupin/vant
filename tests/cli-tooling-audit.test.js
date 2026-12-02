@@ -172,6 +172,22 @@ test('search: refused hybrid queries release the recursion guard (no permanent l
     assert(!err || !/recursion depth/i.test(err.message), 'a valid query is locked out: ' + (err && err.message));
 });
 
+test('embed: cosine similarity with a zero vector is 0, never NaN', async () => {
+    const embed = require('../lib/embed');
+    // The hash embedder maps text with no multi-char word to the zero vector.
+    const zero = await embed.generate('a');
+    const real = await embed.generate('brain memory search');
+    const s = embed.cosineSimilarity(real, zero);
+    assert(Number.isFinite(s) && s === 0, 'cosine(real, zero) = ' + s);
+    assert(embed.cosineSimilarity([0, 0, 0], [0, 0, 0]) === 0, 'cosine(zero, zero) is not 0');
+    // What a NaN does downstream: the semantic sort keeps 0.1 above 0.9.
+    const ranked = [{ id: 'low', score: embed.cosineSimilarity([1, 0], [1, 9]) },
+        { id: 'empty', score: embed.cosineSimilarity([1, 0], [0, 0]) },
+        { id: 'high', score: embed.cosineSimilarity([1, 0], [1, 0]) }]
+        .sort((x, y) => y.score - x.score);
+    assert(ranked[0].id === 'high', 'ranking scrambled: ' + ranked.map((r) => r.id + '=' + r.score).join(' '));
+});
+
 // ---- bin/search.js: flag values are not query words ----------------------
 test('vant search --hyde: a -t/--max-tokens value never joins the query', () => {
     const r = runBin('search.js', ['--hyde', 'brain', '-t', '500']);
