@@ -95,7 +95,7 @@
     "monoforge": "^1.2.0",
     "packstruct": "^1.1.3",
     "poststruct": "^1.2.0",
-    "typescript": "5.8.3",
+    "typescript": "7.0.2",
     "@eslint/js": "^10.0.1"
   },
   "main": "index.js",
