@@ -7,6 +7,142 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 
+## [Unreleased] - pass 398 (audit pass - 120 verified bug fixes across lib, bin, scripts and web)
+
+An audit pass over lib/, bin/, scripts/ and web/. Every fix was reproduced before it was made and carries a regression test that fails without it (four dashboard UI fixes were verified in headless Chrome, since the dashboard has no DOM test harness). Each change is limited to the defect its line names; commit bodies carry the repro.
+
+### Fixed: Network, request and security surface
+
+- `server`: Server.Static threw ReferenceError - path was never required
+- `server`: POST /call 500'd on any Server with routes (unbound `sandbox`)
+- `network`: fetch corrupted UTF-8 split across response chunks
+- `network`: follow relative redirects, drain 3xx bodies, bound the hops
+- `network`: don't forward credentials across a cross-origin redirect
+- `network`: measureLatency timed the response cache, not the network
+- `remote`: GitProvider._requestJson leaked its timeout timer
+- `network,qos`: withTimeout left its deadline timer armed
+- `webhooks,encrypt`: re-spelled signatures bypassed webhook replay dedupe
+- `webhooks`: routes named "info*" were swallowed by the info endpoint
+- `mcp`: the 33rd event tap crashed the door instead of answering 429
+- `mcp`: event taps that ended on their own leaked their slot and listener
+- `config`: VANT_MCP_REQUIRE_KEY=1 left the MCP door open
+- `habitat`: context() kept honoring a signed token after it expired
+- `habitat`: RLS policy lookup resolved inherited names to allow-all
+- `server`: the escrow budget gate on POST /call could never refuse
+- `sandbox`: read/write quotas were never enforced (unawaited limiter)
+- `sandbox`: maxConcurrent never bit - the slot was freed before the op ran
+- `s3`: list() requested object key "x" instead of the bucket root
+- `s3`: ListObjects parser dropped objects from real S3 responses
+- `connectors`: SSH-style origin remotes produced a bogus owner/repo
+- `security/gates`: allowed decisions lowered the agent's trust score
+- `connectors`: subprocess stdout/stderr corrupted multi-byte UTF-8
+- `server,mcp`: request bodies split mid-character reached tools as U+FFFD
+- `vaf`: checkRateLimit admitted limit + 1 requests per window
+- `server`: a bind failure crashed the process instead of rejecting listen()
+- `server`: an explicit port 0 bound the configured 3456 instead
+- `server`: routed handlers never received req.query
+- `network`: callers could preset the redirect-hop counter
+- `trust`: a trust requirement of 0 silently became the 0.3 default
+- `escrow`: denials threw ReferenceError - `errors` was never required
+- `escrow`: any context naming a service crashed - CircuitBreaker never imported
+- `vaf`: Sanitize.string threw ReferenceError and missed most control chars
+- `sandbox`: isolate() threw ReferenceError - unbound `sandbox`
+- `network`: SSRF wall checked DNS servers, the socket dialled getaddrinfo
+- `encrypt`: a non-numeric expiresIn minted a token that never expired
+- `secret`: the sandbox canRead gate never refused
+
+### Fixed: State, persistence and storage
+
+- `wal`: treat replay's resolved marker as handled
+- `state-store`: report unmarked state files as 'unmarked', not 'corrupt'
+- `tmp`: release the brain lease when put/delete validation fails
+- `cache`: return cached falsy values instead of reporting a miss
+- `backup`: incremental backup without outputPath no longer crashes
+- `horcrux-safe`: restore cwd when a new-target write fails
+- `memory`: load persisted semantic memory instead of overwriting it
+- `bus-durable`: detach() unbinds the wrapper attach() registered
+- `consensus`: checksum() hashes the ledger, not "{}"
+- `node-registry`: generated ids skip ids already in the peer table
+- `lineage`: trace() terminates on parent cycles
+- `succession`: log survives a corrupt or list-less .ledger.json
+- `registry`: remove() is not undone by the persist merge
+- `context`: build({ brain }) reads the requested brain's static files
+- `context`: buildBrain() no longer leaves the brain on the stack
+- `sync`: a corrupt .providers.json no longer fails a good pull
+- `state/checkpoint`: resume the append seq after recover()
+- `state/checkpoint`: close off a torn tail so later appends don't brick the log
+- `state/anchor`: an anchor appended after a torn line is not lost
+- `wal`: close off a torn journal tail before the first append
+- `storage/state`: object-form setCurrent/setStatic no longer throw
+- `forum`: the escrow gate actually emits forum:escrow:blocked
+- `storage/remote`: ReposStorage.pull() no longer throws ReferenceError
+- `storage/remote`: RemoteStorage loads the real S3 client again
+- `storage/vector`: local add()/search() resolve lib/hash again
+- `storage/brain`: validate the category before creating any directory
+- `storage/config`: ConfigStorage.set() cannot write to Object.prototype
+- `storage/island`: island names cannot escape the island store
+- `msg`: clear(channel) persists, so a restart cannot resurrect it
+- `storage/vector`: a zero vector scores 0, not NaN
+- `brain`: getBrainPath() traversal fallback no longer throws
+- `prune`: kernelWitnessRetire settles the async prune it gates
+- `state/mesh`: snapshots carry the LWW authority table
+- `backup`: scheduled _runBackup actually writes the horcrux
+- `storage/brain`: append() no longer replaces a write()-created entry
+- `storage/state`: set*() no longer writes back a stale snapshot
+- `registry`: a registration sharing a seed's name survives restart
+
+### Fixed: CLI, tooling and the rest of lib
+
+- `mcp-cli`: route --stdio dispatch through the validated executor
+- `mcp-cli`: echo the request id on --stdio error replies
+- `vant-cli`: propagate a signal-killed child as a failure exit
+- `vant-cli`: spawn routed children with process.execPath
+- `event`: once() and self-unsubscribe no longer skip the next handler
+- `event`: unique Job ids for jobs created in the same millisecond
+- `search`: release the hybrid recursion guard on every exit
+- `search-cli`: skip flag values when collecting --hybrid/--hyde query words
+- `embed`: cosineSimilarity answers 0 for a zero-magnitude vector
+- `tempo`: parse decimal durations instead of their fractional digits
+- `pipeline`: initLayers loads config instead of throwing on a const
+- `habitat-cli`: `token mint <agent> <ttlMs>` read an undefined variable
+- `branch`: autoBranch called undefined module-scope helpers
+- `schema`: require the audit logger and error module it references
+- `validate-cli`: report single-error schema results instead of crashing
+- `telegram`: startPolling logs through the required logger
+- `branch`: await currentBranch/listBranches in the checkout CLI path
+- `branch`: merge() awaits currentBranch before the on-main check
+- `node-cli`: validate --mcp-port / -i without vaf's missing number type
+- `resolution`: heading/bullet lookups use \\s, not a literal 's'
+- `resolution`: escapeRegex inserts one backslash, not two
+
+### Fixed: Web (dashboard, home, relay, kit)
+
+- `dashboard`: disabled-account refusal leaked the handler's source text
+- `dashboard`: multi-word property ids never resolved their pod origin
+- `kit`: isPrivateIp judged IPv4-mapped IPv6 hosts as public
+- `dashboard`: a "//host" hop path re-targeted the relay forward
+- `relay`: a "//host" hop/stream path re-targeted the solo relay
+- `dashboard`: lander markdown double-escaped link and image URLs
+- `home`: status board headline was "unknown" over live endpoint data
+- `home`: status admin endpoint.reset emptied the board instead of resetting it
+- `home`: /contact human check re-drew its question on every keystroke
+- `dashboard`: relay intake sent every door call to the "local" pod
+- `dashboard`: bridge calls ignored the active property (?p=)
+- `dashboard`: an unattached property was reported as an open breaker
+- `dashboard`: users roster never showed the admin gate's typed refusal
+- `dashboard`: the property switcher never switched, and nav dropped ?p=
+- `dashboard`: the Traveler module had no route (nav link answered 404)
+- `dashboard`: sign-in modal stole focus from the field being typed in
+- `dashboard`: the bridge forwarded its own ?h=/?p= to the pod, which 404s them
+- `dashboard`: a dead session cookie was treated as a disabled account
+- `dashboard`: relay intake masked a refused door call behind a later success
+- `relay`: the SSE stream-through was killed HOP_TIMEOUT_MS in
+- `dashboard`: lander html sanitizer kept on* handlers not preceded by a space
+- `dashboard`: sign-out left the board's SSE stream open
+- `dashboard`: a bound property read as unauthenticated after a switch
+- `dashboard`: a verified pod door endpoint never moved the board stream
+- `dashboard`: chat painted a previous channel's tail under the new name
+
 ## [Unreleased] - pass 396 (the artifact is the release: the second bin, the tarball, and the policy)
 
 ### Fixed: the `mcp` bin could not run as a command
