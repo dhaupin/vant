@@ -430,6 +430,14 @@ test('resolution: a "## heading" entry is found AT the heading, not an earlier m
         'heading lookup missed: ' + JSON.stringify(hit));
 });
 
+test('resolution: an entry with regex metacharacters is found in its file', () => {
+    const [hit] = resolveInScratch(
+        ['# Notes', '', '- Ship v0.8.6 (pass 1)', ''],
+        ['Ship v0.8.6 (pass 1)']);
+    assert(!hit.note && hit.foundAt === 2,
+        'metachar entry not found: ' + JSON.stringify(hit));
+});
+
 // ---- lib/pipeline.js runtime operator ------------------------------------
 test('pipeline.initLayers() honors config gates when no config is passed in', () => {
     // Child process: the flags and any layer it starts stay out of this suite.
