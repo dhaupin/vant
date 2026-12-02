@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 
+## [Unreleased] - pass 397 (struct engines advance: prestruct 1.6.0 + freestruct 1.5.0, vant#431)
+
+### Changed: web/home adopts prestruct `^1.6.0`
+
+`web/home` moves `prestruct 1.5.1 -> ^1.6.0` - a caret floor, the form `scripts/check-prestruct-pins.cjs` documents as intended (the lockfile still fixes the build at 1.6.0 under `npm ci`). The vendored `web/home/src/islands.js` header moves to `prestruct@1.6.0`; the 1.6.0 init template is byte-identical to 1.5.1's, so only the version line moved. The 1.6.0 correctness round's new refusals (colliding routes, a query-bearing `siteUrl`) and its retired config-level `faqs` key (now a warning) do not touch `web/home/ssr.config.js`: `npm run build:home` audits 0 failures. The one new audit warning (robots meta omits `max-image-preview:large`) is advisory.
+
+The baked output changes in three places. The auto BreadcrumbList leaf no longer uses `meta.title` (it carried the ` - Vant` wordmark); it reads `meta.crumbName`, else the humanized segment (prestruct#139). `/terms`, `/audit` and `/ailments` set `crumbName` (`Terms of Use`, `Struct audit`, `Ailment checker`) so the trail keeps the site's own names; the other routes' segments already are their names. `404.html` wraps its body in `<main>`, and `llms.txt` escapes `(` and `)`.
+
+### Changed: the docs lane runs freestruct 1.5.0
+
+`docs/package.json` moves `freestruct 1.4.1 -> ^1.5.0` with its lockfile re-resolved, and `.github/workflows/docs.yml` moves the caller SHA to freestruct v1.5.0 (`733c0fe`) with `freestruct-version 1.3.0 -> 1.5.0`; the lane's input names and types are unchanged between the two SHAs (only the `freestruct-version` default moved 1.4.1 -> 1.5.0, which docs.yml overrides). `DEPLOY.md`'s lane prose and hand-run recovery install name `freestruct@1.5.0`, and its local-dev line now names the `pagefind@^1.6.0` that `docs/package.json` already declared (the lane itself still installs pagefind 1.5.2). Local replay of the lane (Jekyll -> `freestruct --strict` -> pagefind) is green, all links OK.
+
+### Fixed: crashtest version drift in the ledgers
+
+`package.json` declares `crashtest ^1.4.0`, but `packs/README.md` (the toolchain table, the npm consumption line, the run-root resolution order), `govstruct/compliance/vant.json`, `scripts/audit-deps.js` `FAMILY_PINS` and a `test.yml` step comment still named 1.3.0, and `scripts/crashtest-run.js`'s resolver comment and the `web/home` showcase card still named 1.1.0. All now record 1.4.0; dated wave entries stay as written.
+
 ## [Unreleased] - pass 396 (the artifact is the release: the second bin, the tarball, and the policy)
 
 ### Fixed: the `mcp` bin could not run as a command

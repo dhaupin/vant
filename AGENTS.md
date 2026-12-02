@@ -686,7 +686,7 @@ Plugin 6 imports `vite/internal`; vite 6 does not export it (`ERR_PACKAGE_PATH_N
 eslint 10 removes `.eslintrc*`, `.eslintignore`, and `--ext`, and its recommended set adds `no-useless-assignment`, `preserve-caught-error`, and `no-constant-binary-expression` (93 hits in this tree). PR #423 mirrors the old rules exactly, turns those three off so the bump hides no cleanup, and adjusts `scripts/audit-deps.js` (config evidence now reads `eslint.config.mjs`; `@eslint/js` is ledgered). Two version traps: `@eslint/js` is NOT versioned with eslint (10.0.1 vs 10.16.0), and `no-unused-vars` changed its `caughtErrors` default in v9 — set `'none'` to keep parity. Bonus: flat config resolves a directory through its `files` patterns, so the `web/**/*.{ts,tsx}` block that was dead under eslint 8 now actually lints the TS files.
 
 ### prestruct pin gate — a bump must re-vendor the engine copy
-`scripts/check-prestruct-pins.cjs` requires the vendored `web/home/src/islands.js` header to name the pinned version. 1.3.0 -> 1.5.1 was a header-only re-vendor (engine body byte-identical); the gate still refuses a bump without it.
+`scripts/check-prestruct-pins.cjs` requires the vendored `web/home/src/islands.js` header to name the pinned version. 1.3.0 -> 1.5.1 and 1.5.1 -> 1.6.0 were header-only re-vendors (engine body byte-identical); the gate still refuses a bump without it.
 
 ### TypeScript 7 is blocked by the lint lane
 `@typescript-eslint/{parser,eslint-plugin}@8.74` peers `typescript >=4.8.4 <6.1.0`, so TS 7 breaks the root TS lint lane before any code runs (#399 also trips a `kit-plate-census` TypeError). Hold until typescript-eslint publishes a TS 7-compatible cut.
