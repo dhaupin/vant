@@ -113,6 +113,8 @@ async function main() {
         const r = await run(['bin/vant.js', 'brain', 'current'], { VANT_BRAIN: ghost, VANT_BRAIN_STRICT: '1' });
         assert(r.code !== 0, 'strict mode exited 0 for a missing brain');
         assert(/does not exist/.test(r.err), 'no honest refusal: ' + r.err.slice(0, 300));
+        assert(!/\n\s+at /.test(r.err), 'the refusal surfaced as a stack trace: ' + r.err.slice(0, 300));
+        assert(r.out.trim() === '', 'a refused command still wrote to stdout: ' + r.out.slice(0, 200));
     });
 
     await test('layer 2: without strict mode a pinned brain is reported MISSING, not invented', async () => {
