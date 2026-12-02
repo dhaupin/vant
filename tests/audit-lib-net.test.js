@@ -234,6 +234,22 @@ asyncTest('remote: GitProvider._requestJson clears its race timer (process linge
     return { success: r.ms < 6000, error: 'process exited only after ' + r.ms + 'ms (the 9000ms race timer held the loop)' };
 });
 
+asyncTest('network/qos: withTimeout clears its deadline timer once the race settles (process lingered the full ms)', async () => {
+    for (const mod of ['network', 'qos']) {
+        const body = `
+            const m = require(${JSON.stringify(path.join(ROOT, 'lib', mod))});
+            m.withTimeout(Promise.resolve('fast'), 9000).then((v) => console.log('RESULT ' + v));`;
+        const r = _timedChild(body);
+        if (!/RESULT fast/.test(r.stdout)) return { error: mod + ': ' + r.stdout.slice(-200) + r.stderr.slice(0, 200) };
+        if (r.ms >= 6000) return { error: mod + '.withTimeout: process exited only after ' + r.ms + 'ms' };
+    }
+    // the deadline still fires for a promise that never settles
+    const network = require(path.join(ROOT, 'lib', 'network'));
+    const qos = require(path.join(ROOT, 'lib', 'qos'));
+    const late = await Promise.all([network, qos].map((m) => m.withTimeout(new Promise(() => {}), 20).then(() => 'resolved', (e) => e.message)));
+    return { success: /Timeout/.test(late[0]) && /Timeout/.test(late[1]), error: JSON.stringify(late) };
+});
+
 // ==== main ==============================================================
 
 (async () => {
