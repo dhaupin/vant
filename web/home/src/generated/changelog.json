@@ -1,14 +1,126 @@
 {
   "_source": "CHANGELOG.md (root), parsed, never hand-copied; regenerate with npm run build:home",
   "_generatedBy": "web/home/scripts/parse-changelog.mjs",
-  "_headingCount": 122,
+  "_headingCount": 124,
   "entries": [
+    {
+      "kind": "unreleased",
+      "version": null,
+      "date": null,
+      "title": "pass 396 (the artifact is the release: the second bin, the tarball, and the policy)",
+      "sections": [
+        {
+          "name": "Fixed: the `mcp` bin could not run as a command",
+          "items": []
+        },
+        {
+          "name": "Fixed: the tarball shipped dev lockfiles and build caches",
+          "items": []
+        },
+        {
+          "name": "Added: package integrity pins and honest publish metadata",
+          "items": []
+        },
+        {
+          "name": "Fixed: `engines.node` promised 18; the code needs 20.19",
+          "items": []
+        },
+        {
+          "name": "Fixed: the image's version label and env were empty",
+          "items": []
+        },
+        {
+          "name": "Fixed: `vant brain pop` printed success but never persisted",
+          "items": []
+        },
+        {
+          "name": "Fixed: the image shipped `models/state.json` as a directory",
+          "items": []
+        },
+        {
+          "name": "Fixed: the wall was not honest on an empty install",
+          "items": [
+            "`lib/search.js`: the empty-corpus return is now key-honest (`results`, `memories`, `context`, `projection: null`), so \"no corpus\" is distinguishable from \"shape drift\" on any install.",
+            "`tests/embed-projection.test.js`: the suite now mints its own scratch brain and seeds one identity document before the search pins, so it answers the same on an empty install as on a full one (verified with a foreign `VANT_BRAIN` set).",
+            "`lib/brain.js` `getPublicPath()` gains an OPT-IN full pin: with `VANT_PUBLIC_PIN=1`, `VANT_BRAIN` pins the public half to the same brain. Before this a suite on its own scratch brain still read the OPERATOR's active public tree, so the answer depended on whose brain was active. Opt-in on purpose - install-level flows (migration, onboarding, succession) legitimately read the OS template while a private brain is pinned, so an implicit pin broke them (measured: two suites went red before the opt-in)."
+          ]
+        },
+        {
+          "name": "Added: the self-building frame, dogfooded",
+          "items": []
+        },
+        {
+          "name": "Fixed: the pilots left a public brain behind",
+          "items": []
+        },
+        {
+          "name": "Added: CI lanes for the claims this pass made",
+          "items": [
+            "**The engines floor gets a lane.** `test.yml` gains a `floor` job that runs the FULL wall on Node 20.19 (pushes to `main` and the weekly schedule; PRs stay on 22, one sweep each). The claim in `engines.node` is now enforced by the thing that would break it.",
+            "**The image gets a lane.** `docker.yml` gains a `verify` job that builds the image and smokes it (`VANT_VERSION`, `vant --version`, the OCI version label) on every PR and on pushes to `axolotl`/`staging`. Before this, the push job was gated to non-PR events and the dev branches were not in its trigger list, so a broken Dockerfile was discovered only after merge. Publishing stays gated to `main`, the `release/v*` lines and tags.",
+            "**The base image is digest-pinned** (`node:22-alpine@sha256:1314...`), and dependabot's docker ecosystem now bumps it weekly so the pin cannot rot."
+          ]
+        },
+        {
+          "name": "Fixed: the Pages walk caught an undocumented edge variable",
+          "items": []
+        },
+        {
+          "name": "Added: an enterprise security policy",
+          "items": []
+        }
+      ]
+    },
+    {
+      "kind": "unreleased",
+      "version": null,
+      "date": null,
+      "title": "pass 395 (the mesh gets a dogfood pilot, and one harness for every pilot)",
+      "sections": [
+        {
+          "name": "Added: `npm run pilot:mesh` - N real pods on one wire",
+          "items": []
+        },
+        {
+          "name": "Fixed: presence counted registry ROWS, so a 3-pod mesh reported 6 peers",
+          "items": []
+        },
+        {
+          "name": "Fixed: the tally hash covered node-local bookkeeping",
+          "items": []
+        },
+        {
+          "name": "Added: one pilot harness (`scripts/pilot/pods.js`)",
+          "items": []
+        }
+      ]
+    },
     {
       "kind": "unreleased",
       "version": null,
       "date": null,
       "title": "pass 394 (the battery's swallowed failures get a voice, vant#410)",
       "sections": [
+        {
+          "name": "Added: the nav hierarchy, UI-state memory, and the deploy-stamp breaker (the FRAME pass)",
+          "items": []
+        },
+        {
+          "name": "Fixed: a zero escrow budget was read as \"unset\", so a freeze granted 1000 units",
+          "items": []
+        },
+        {
+          "name": "Fixed: the operator's escrow freeze knob reached nothing",
+          "items": []
+        },
+        {
+          "name": "Added: a freshness header for webhook sources that never stamp their body",
+          "items": []
+        },
+        {
+          "name": "Changed: dependabot targets `axolotl`",
+          "items": []
+        },
         {
           "name": "Fixed: the escrow durability row minted into a brain the consumer never read (vant#410 finding 1)",
           "items": []

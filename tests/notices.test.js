@@ -21,6 +21,10 @@ const path = require('path');
 const fs = require('fs');
 
 const ROOT = path.resolve(__dirname, '..');
+const { brainPath } = require('./brain-path');
+// Hermetic: this suite owns its brain; it never reads or writes the operator's.
+require('./scratch-brain').scratchBrain('rb-notices');
+
 const results = { passed: 0, failed: 0 };
 
 function test(name, fn) {
@@ -43,8 +47,8 @@ require(path.join(ROOT, 'lib', 'sandbox')).defaultSandbox.setCapabilities({
 });
 
 // Wipe protocol state the modules under test touch (test convention).
-fs.rmSync(path.join(ROOT, 'models', 'private', 'vant', 'state'), { recursive: true, force: true });
-fs.rmSync(path.join(ROOT, 'models', 'private', 'vant', 'orgchart'), { recursive: true, force: true });
+fs.rmSync(brainPath('state'), { recursive: true, force: true });
+fs.rmSync(brainPath('orgchart'), { recursive: true, force: true });
 
 const notices = require(path.join(ROOT, 'lib', 'notices'));
 const crewBusMod = require(path.join(ROOT, 'lib', 'crew-bus'));
@@ -170,7 +174,7 @@ async function main() {
         // the last persist. Touch the board (post) to force a fresh write,
         // then load a SECOND instance and read the file back.
         notices.post({ title: 'durability marker', bus: busA, now: 7500 });
-        const statePath = path.join(ROOT, 'models', 'private', 'vant', notices.BOARD_STATE_FILE);
+        const statePath = brainPath(notices.BOARD_STATE_FILE);
         assert(fs.existsSync(statePath), 'state file not written');
         const raw = JSON.parse(fs.readFileSync(statePath, 'utf8'));
         assert(raw.kind === 'vant-protocol-state' && raw.module === 'notices', 'state not kind-marked: ' + JSON.stringify({ kind: raw.kind, module: raw.module }));

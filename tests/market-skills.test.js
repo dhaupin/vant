@@ -1,4 +1,7 @@
 'use strict';
+// Hermetic: this suite owns its brain; the operator's active brain is never touched.
+require('./scratch-brain').scratchBrain('rb-market-skills');
+
 /**
  * Wave U6 pin lite — Credentialed Marketplace prototype (prd-universe.md).
  *
