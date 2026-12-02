@@ -143,9 +143,9 @@ const LEDGER = {
 // resolved/declared line; caret ranges ride the minor).
 const FAMILY_PINS = {
     'crashtest': '1.4.0',
-    'eyestruct': '1.3.2',
+    'eyestruct': '1.4.0',
     'packstruct': '1.1.3',
-    'poststruct': '1.2.0',
+    'poststruct': '1.3.1',
     'govstruct': '1.1.1',
     'monoforge': '1.2.0',
 };
