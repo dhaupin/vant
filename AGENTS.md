@@ -964,3 +964,50 @@ A node carries TWO registry rows: the crew-bus transport self-registration (`cre
 - Crashtest gate GREEN (A contract table + B real harness + C warning census, 0 ERROR lines). Pilots: mesh 18/18 (`--nodes 5`: 20/20), pods 18/18, relay 17/17, keyless 7/7, mfg 19/19, pairing 9/9.
 - `npm audit --omit=dev`: 0 vulnerabilities. Lints: surface/docs/claims/helpers/deps/pins/changelog/home + struct:check green.
 - The container is BUILT and smoke-tested locally: `node:22-alpine`, `npm ci --omit=dev` inside the image, `VANT_VERSION=0.8.6`, `vant --version` = 0.8.6, label = 0.8.6. Building it caught the pre-FROM `ARG VERSION` scope bug (LABEL/ENV expanded to empty) - the image had shipped a blank version label. `pilot:pages` is GREEN 7/7 once bun was installed from the official release zip (the npm `bun` package's postinstall is skipped in this sandbox) and `VANT_BUILD_STAMP` was documented in `web/dashboard/functions/README.md` - the env-surface row accepts only DEPLOY.md or that README, not the dashboard's own README. CI now carries both claims: a `floor` job (Node 20.19, main pushes + weekly) and a `verify` job (docker build + smoke on PRs and axolotl/staging pushes); the base image is digest-pinned and dependabot's docker ecosystem keeps it fresh.
+- The container is BUILT and smoke-tested locally: `node:22-alpine`, `npm ci --omit=dev` inside the image, `VANT_VERSION=0.8.6`, `vant --version` = 0.8.6, label = 0.8.6. Building it caught the pre-FROM `ARG VERSION` scope bug (LABEL/ENV expanded to empty) - the image had shipped a blank version label. `pilot:pages` not run here (it npm-ci's the web apps; needs network installs).
+## Discovery: 2026-12-02 - The first five minutes, walked as a stranger (pass 397)
+
+Cloned the repo to /tmp/newuser/vant, fresh HOME, no TTY, and ran the commands in the order a new user meets them. Four surfaces lied, all in the direction of "the install looks broken when it is fine", plus one that lied by staying silent.
+
+### What a stranger saw, and what changed
+- **`vant init` with no terminal wrote nothing and exited 0.** readline resolves every prompt as EOF when stdin is a pipe, so the wizard printed one question, then fell off the end. Agents are the majority first-runners and they never have a TTY. `NO_TTY = !YES && !process.stdin.isTTY` now routes to the `--yes` defaults with a one-line notice naming the fallback, so `vant init < /dev/null` is never a silent no-op.
+- **The second command reported `DIVERGED from last anchor` on a virgin brain.** health anchors a baseline on its first run; `vant init` then writes `models/private/<brain>/config.json` and `vant start` seeds `identity.md`/`goals.md`/`lessons.md`/`start.md` into an empty brain, all inside the verifier's content root. The command that writes now owns the baseline (`anchorBootstrapBaseline` for init, an explicit anchor on the start seed path). The first attempt put the re-anchor in HEALTH and the crashtest row `vant-state-wiring/brainverify-health-lifecycle` caught it: tampering right after the first anchor stopped DIVERGING. A tripwire may not excuse itself - move the baseline to the writer, never soften the check.
+- **The untouched-sandbox advisory printed twice, from two sources.** `lib/gate.js` latched by scope while `config` and `storage` share one stub (fixed: latch by message), and the dispatcher's early `help`/`api`/`mcp` delegations spawned without the `VANT_GATE_QUIET` marker the main route sets (fixed: one `CHILD_ENV` for all four spawns). Issue #230 fixed only the main route, so `vant help <cmd>` printed the parent's advisory and then the child's.
+- **`vant init` and `vant qc` were invisible.** Both are routed, documented and the two best first moves, and neither appeared in the bare `vant` banner or in `vant help`. The banner now opens with `Start here:`, `vant help` lists both, and the docs' quick-start runs init, then `vant qc`, then `vant start`. `docs/getting-started/agent-onboarding.md` gained a Step 0 for the fresh clone (no config, no `.env`, no grant).
+- **`vant sync --push` said `Config not set. Run vant setup first.`** while `getRemoteUrl()` answers null for an absent repo OR an absent token. It now names the missing half and points at `vant init` plus `.env`; health's `config.ini`/`.env`/model remedies point at `init`/`start` instead of `setup`.
+
+### Testing laws learned this round
+- Walk the surfaces in the ORDER a stranger meets them (banner, then init, then start, then the cheatsheet's own commands). Every defect here lived in the seam between two commands, not inside one, which is why per-command suites never saw them.
+- The fix for a false alarm must be as narrow as the alarm: the bootstrap-anchor rule keys on "exactly one anchor whose cause IS the bootstrap marker", so the real divergence path keeps its recipe and its FAIL.
+- When one advisory has two emitters (gate scopes, parent/child processes), pin the COUNT of lines in one invocation, not the presence of a message. `tests/onboard-first-run.test.js` (11 pins; 7 fail against the pre-fix tree, 4 controls hold both ways).
+
+## Discovery: 2026-12-02 - Pass 395 (the engines ride the family's correctness round: prestruct 1.6.0 + freestruct 1.5.0)
+
+Issue #431. The bumps are mechanical; the value is in what the new audits catch on this tree.
+
+- **prestruct stays an EXACT pin** (`1.6.0`). `web/home/src/islands.js` is a vendored copy of the
+  engine's init template and its header must name the version it was copied from, so a caret pin
+  lets the installed engine drift past the vendored file - the exact drift the freshness gate
+  exists to catch. A re-vendor is header-only when the body is byte-identical (diff the tarball's
+  `init/src/islands.js`); 1.5.1 -> 1.6.0 was.
+- **freestruct 1.5.0's audit grades the SITE, not the page**: a duplicate `<title>` (or canonical)
+  across two pages is a FAIL, and every sitemap `<loc>` must resolve to a baked page. A title
+  collision exists only BETWEEN pages, so no per-page gate ever saw it: `docs/reference/storage.md`
+  and `docs/operations/storage.md` both baked `<title>Storage</title>`. The reference page is now
+  `Storage API` (h1 and nav row move with it; the reference section's convention is `<X> API`).
+  When bumping freestruct, grep the docs frontmatter for duplicate titles BEFORE trusting CI.
+- The docs caller names `pagefind-version` explicitly now. The lane default (1.5.2) had drifted
+  behind `docs/package.json` (`^1.6.0`), so CI and a local rebuild indexed with different binaries.
+- **The family pin records rot silently** because `scripts/audit-deps.js` compares MAJORS only:
+  `FAMILY_PINS` and `govstruct/compliance/vant.json` still named crashtest 1.3.0 / eyestruct 1.1.0 /
+  packstruct 1.1.0 / poststruct 1.1.0 / govstruct 1.1.0 while the lock resolved 1.4.0 / 1.3.2 /
+  1.1.3 / 1.2.0 / 1.1.1. Check both records against the LOCK, never against the manifest range.
+- **Lockfile law reconfirmed**: `npm install --package-lock-only` under npm 12 STRIPS the `libc`
+  field npm 11+ writes into optional platform packages (a real regression for musl/glibc
+  selection). Hand-edit the entry (version + resolved + integrity), keep the rest byte-identical,
+  then prove it with `npm ci` (exit 0 means the lock and manifest agree).
+- Environment preconditions for grading a wall: root `node_modules` must exist (5 suites fail on
+  missing deps: cli-smoke, mcp, packs-host-loader, synmergia-adapter, fresh-dir-routing) and
+  `node tests/ci.js` must run first (state-persistence #224 needs the seed). Both failures look
+  like regressions and are not.
+- Wall this pass: **259 suites, 259 passed, 0 failed, 345s** (rebased onto axolotl 5d74004).

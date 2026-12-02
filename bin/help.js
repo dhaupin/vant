@@ -10,6 +10,16 @@ const fs = require('fs');
 
 const COMMANDS = {
     // Core
+    init: {
+        desc: 'First five minutes - config.ini, .env, operator grant, cheatsheet',
+        usage: 'vant init [--yes]',
+        detail: 'Non-interactive by default when stdin is not a terminal (agents).\nSee: docs/getting-started/quick-start'
+    },
+    qc: {
+        desc: 'First-user battery - 9 end-to-end round-trips',
+        usage: 'vant qc',
+        detail: 'memory, sync --status, governance, forum, encrypt, horcrux, universe,\nescrow and config, each in a fresh process. All green = the install works.'
+    },
     start: {
         desc: 'Full startup - health → sync → load → run',
         usage: 'vant start'
@@ -772,7 +782,8 @@ function showHelp(command) {
     }
     
     console.log('\n' + theme.section('Examples:'));
-    console.log('   vant setup              # Interactive setup');
+    console.log('   vant init               # First five minutes (add --yes for agents)');
+    console.log('   vant qc                 # First-user battery: 9 round-trips');
     console.log('   vant start              # Full startup');
     console.log('   vant health             # Check system');
     console.log('   vant sync push          # Push brain to GitHub');
