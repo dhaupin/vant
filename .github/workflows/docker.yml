@@ -1,6 +1,12 @@
 name: Build and Push VANT
 
 on:
+  # workflow_dispatch so the VERIFY lane can be run by hand on any branch.
+  # Needed because a pull_request event does not always reach Actions (a
+  # dependabot PR opened 2026-12-02 produced zero runs while the same tree
+  # passed when dispatched), and a Dockerfile claim must be gateable on
+  # demand rather than only on the event that may not fire.
+  workflow_dispatch:
   push:
     # axolotl/staging ride the list so the VERIFY job (build-only) covers the
     # dev and integration lanes; the push-to-Hub job below is gated to
@@ -23,8 +29,12 @@ jobs:
   # non-PR events, so before this job existed a broken Dockerfile was only
   # discovered after merge. Build-only: no login, no push, no secrets.
   verify:
+    # workflow_dispatch is listed so a dispatched run actually BUILDS: without
+    # it the job skips and a "dispatched" image check proves nothing (measured
+    # 2026-12-02: run 46944109990 reported both jobs skipped).
     if: >-
       github.event_name == 'pull_request' ||
+      github.event_name == 'workflow_dispatch' ||
       (github.event_name == 'push' &&
        (github.ref == 'refs/heads/axolotl' || github.ref == 'refs/heads/staging'))
     runs-on: ubuntu-latest
