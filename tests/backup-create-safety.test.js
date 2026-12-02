@@ -147,6 +147,38 @@ test('create safety in isolated repo: new → replace → tmp cleanup → crash 
     }
 });
 
+// An incremental backup has no required outputPath; without one, the delta
+// path fell back to `this.config.backupPath` -- but `this` is the module
+// face, which has no config, so every such call died on a TypeError
+// before a byte landed.
+const INCREMENTAL_DEFAULT_PATH = `
+(async () => {
+    const backup = require('./lib/backup');
+    const fs = require('fs');
+    const r = await backup.create({ type: 'incremental', quiet: true });
+    if (!r || !r.path || !fs.existsSync(r.path)) throw new Error('no delta landed: ' + JSON.stringify(r));
+    if (!r.path.startsWith(backup.getInstance().config.backupPath)) throw new Error('delta outside backupPath: ' + r.path);
+    console.log('PASS incremental-default');
+})().catch(e => { console.error('FAIL:' + e.message); process.exit(1); });
+`;
+
+test('incremental backup without outputPath lands under the scheduler backupPath', () => {
+    const dir = makeIsolatedRepo();
+    try {
+        let out;
+        try {
+            out = runInRepo(dir, INCREMENTAL_DEFAULT_PATH);
+        } catch (e) {
+            const lines = String((e.stderr || '') + (e.stdout || '')).split('\n').filter(l => /FAIL/.test(l));
+            throw new Error(lines.join(' | ') || e.message.split('\n')[0]);
+        }
+        if (!/PASS incremental-default/.test(out)) throw new Error('scenario did not pass');
+        return { success: true };
+    } finally {
+        try { fs.rmSync(dir, { recursive: true, force: true }); } catch (e) { /* ignore */ }
+    }
+});
+
 // ============================================
 // RATE LIMITER ENFORCEMENT (the never-fired check)
 // ============================================
