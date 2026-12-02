@@ -1,7 +1,7 @@
 {
   "name": "vant-os",
   "version": "0.8.6",
-  "description": "vant CLI - Persistent AI agent with generational memory transfer",
+  "description": "The memory-first agent OS: persistent brain memory, fail-closed security chain, agent crews, and MCP/REST/web doors",
   "files": [
     "index.js",
     "bin/",
@@ -10,7 +10,10 @@
     "!web/*/node_modules",
     "!web/*/.*",
     "!web/home/.prestruct",
-    "!web/home/.eslintignore"
+    "!web/home/.eslintignore",
+    "!web/*/package-lock.json",
+    "!web/*/tsconfig.tsbuildinfo",
+    "!web/*/*.tsbuildinfo"
   ],
   "bin": {
     "vant": "bin/vant.js",
@@ -20,7 +23,10 @@
     "type": "git",
     "url": "git+https://github.com/dhaupin/vant.git"
   },
-  "homepage": "https://github.com/dhaupin/vant#readme",
+  "bugs": {
+    "url": "https://github.com/dhaupin/vant/issues"
+  },
+  "homepage": "https://vant.creadev.org",
   "preferGlobal": true,
   "keywords": [
     "ai",
@@ -32,7 +38,7 @@
     "multi-agent"
   ],
   "engines": {
-    "node": ">=18"
+    "node": ">=20.19.0"
   },
   "author": "vant Project <vant@example.com>",
   "license": "MIT",
@@ -103,8 +109,5 @@
   "directories": {
     "doc": "docs",
     "lib": "lib"
-  },
-  "bugs": {
-    "url": "https://github.com/dhaupin/vant/issues"
   }
 }
