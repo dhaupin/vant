@@ -4,6 +4,7 @@ import {
   actions as stateActions,
 } from "./state";
 import { sealEnvelope, openEnvelope, sealSignature } from "./lib/seal";
+import { withBuildStamp } from "./lib/build";
 import {
   TRAVEL_WIRE_EVENT,
   localShape,
@@ -160,7 +161,7 @@ async function execDoorDirect(tool: string, args: Record<string, unknown> = {}):
 async function execDirect(tool: string, args: Record<string, unknown> = {}): Promise<unknown> {
   let res: Response;
   try {
-    res = await fetch("/api/mcp/exec", {
+    res = await fetch(withBuildStamp("/api/mcp/exec"), {
       method: "POST",
       headers: headers(true),
       body: JSON.stringify(tool === undefined ? undefined : { tool, args }),
@@ -324,7 +325,7 @@ export async function users() {
 export async function setUserStatus(emailHash: string, status: "active" | "disabled") {
   let res: Response;
   try {
-    res = await fetch("/api/users/set-status", {
+    res = await fetch(withBuildStamp("/api/users/set-status"), {
       method: "POST",
       headers: headers(true),
       body: JSON.stringify({ emailHash, status }),
@@ -374,7 +375,7 @@ export const E2E_LAW = "envelope-required";
 export async function relayCaps(origin: string): Promise<RelayCaps> {
   let res: Response;
   try {
-    res = await fetch(origin.replace(/\/+$/, "") + "/api/r/capabilities");
+    res = await fetch(withBuildStamp(origin.replace(/\/+$/, "") + "/api/r/capabilities"));
   } catch {
     throw new ApiError("the origin answered nothing (down, or the URL is wrong)", "network");
   }
@@ -404,7 +405,7 @@ export async function relayCaps(origin: string): Promise<RelayCaps> {
 async function readJson<S extends z.ZodTypeAny>(path: string, schema: S): Promise<z.infer<S>> {
   let res: Response;
   try {
-    res = await fetch(path, { headers: headers(false) });
+    res = await fetch(withBuildStamp(path), { headers: headers(false) });
   } catch {
     throw new ApiError("unreachable", "network");
   }
@@ -460,7 +461,7 @@ export type BridgeReply = NonNullable<z.infer<typeof BridgeAck>["reply"]>;
 async function bridgeSend(event: string, payload: Record<string, unknown>): Promise<BridgeReply> {
   let res: Response;
   try {
-    res = await fetch("/api/r/relay", {
+    res = await fetch(withBuildStamp("/api/r/relay"), {
       method: "POST",
       headers: headers(true),
       body: JSON.stringify({
