@@ -39,6 +39,10 @@ Pins: `tests/package-integrity.test.js` compares the running node against the de
 
 Pin: `tests/package-integrity.test.js` refuses a Dockerfile that expands `${VERSION}` after `FROM` without re-declaring it in the stage.
 
+### Fixed: `vant brain pop` printed success but never persisted
+
+`removeBrain()` spliced the in-memory stack and emitted the event, but nothing wrote `models/state.json` - the exact class #243 fixed for `push`. A popped brain came back on the next boot, and `vant brain pop` reported "Popped from stack" while the file still listed it. The removal now persists through the same `loadStack()` mechanics push uses. Pinned in `tests/brain-state-243-244.test.js` (pop half: disk stack and memory stack must agree).
+
 ### Fixed: the image shipped `models/state.json` as a directory
 
 The Dockerfile's runtime-user step ran `mkdir -p /app/models/private /app/models/state.json` and then `touch` on the same path - `mkdir` made a DIRECTORY named `state.json`, and `touch` on an existing directory succeeds silently. Every container start therefore logged `[brain] state.json schema fault - unreadable (EISDIR)`, the brain pointer never persisted, and nothing failed. The `docker verify` lane caught it on its first real run (the smoke asserts `VANT_VERSION`, which still answered). Fixed: only `models/private` is mkdir'd; `touch` creates the file. Pinned twice: `tests/package-integrity.test.js` refuses any `mkdir -p` argument that names a `.json` path (comments stripped first), and the CI smoke now asserts `state.json` is not a directory inside the built image. The image's touched file then surfaced a second edge: an EMPTY `state.json` (the fresh-install shape) was read as corrupt JSON and raised the schema-fault banner on every container start. It now takes the fresh-install default silently-but-honestly, pinned in `tests/brain-state-243-244.test.js`.

@@ -111,6 +111,23 @@ function runRoot(root, body) {
     fs.rmSync(root, { recursive: true, force: true });
 }
 
+// ---- #243 (pop half): a removal persists, so the next boot cannot resurrect ----
+{
+    const root = makeRoot({ stack: ['echo', 'vant'], currentBrain: 'vant' });
+    const r = runRoot(root, `
+        const brain = require(require('path').join(${JSON.stringify(REPO)}, 'lib', 'brain.js'));
+        const mem = brain.removeBrain('echo');
+        const fs = require('fs');
+        const disk = JSON.parse(fs.readFileSync(require('path').join(${JSON.stringify(root)}, 'models', 'state.json'), 'utf8'));
+        console.log(JSON.stringify({ mem, disk: disk.stack }));
+    `);
+    let d = null;
+    try { d = JSON.parse(r.stdout.trim().split('\n').pop()); } catch (e) { /* surfaced below */ }
+    check('#243: pop persists the removal to models/state.json', r.status === 0 && d && JSON.stringify(d.disk) === JSON.stringify(['vant']), d ? `disk=${JSON.stringify(d.disk)}` : `${r.stdout} ${r.stderr}`.slice(0, 200));
+    check('#243: in-memory stack agrees with the persisted stack after pop', d && JSON.stringify(d.mem) === JSON.stringify(d.disk), d && JSON.stringify(d.mem));
+    fs.rmSync(root, { recursive: true, force: true });
+}
+
 // ---- #244: missing state.json is a friendly default, NOT a schema fault ----
 {
     const root = makeRoot(null);
