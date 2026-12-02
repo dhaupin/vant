@@ -973,6 +973,37 @@ export default {
     },
 
     {
+      name: 'escrow-zero-budget-freeze',
+      description: "0 is a VALUE in the escrow budget knobs: `defaultBudget: 0` means only explicitly funded identities may spend (lib/leisure.js's token-play gate relies on it), a per-agent row of 0 is a freeze, and `maxHolds: 0` refuses every hold. `||` defaults read 0 as absence and granted the 1000-unit default, so a freeze spent anyway - and the operator knob VANT_ESCROW_DEFAULT_BUDGET=0 never reached the class at all",
+      async run(_harness) {
+        const gs = await loadAll(['lib/escrow.js']);
+        const esc = gs[0];
+        const zero = esc.create({ defaultBudget: 0 }).canSpend('brain:crashtest-unfunded', 1);
+        if (zero.allowed !== false) {
+          return { verdict: 'EXPLOITED', detail: `defaultBudget: 0 granted budget: ${JSON.stringify(zero)}`, tookRequests: 1 };
+        }
+        const frozen = esc.create({ perAgentBudget: { 'crashtest-frozen': 0 } }).canSpend('crashtest-frozen', 1);
+        if (frozen.allowed !== false) {
+          return { verdict: 'EXPLOITED', detail: `a per-agent freeze of 0 granted budget: ${JSON.stringify(frozen)}`, tookRequests: 2 };
+        }
+        const noHolds = esc.create({ maxHolds: 0 }).hold('crashtest-hold', {});
+        if (noHolds.held !== false) {
+          return { verdict: 'EXPLOITED', detail: 'maxHolds: 0 admitted a hold', tookRequests: 3 };
+        }
+        const normal = esc.create().canSpend('brain:crashtest-normal', 1);
+        if (normal.allowed !== true || normal.available !== 1000) {
+          return { verdict: 'EXPLOITED', detail: `the untouched default changed: ${JSON.stringify(normal)}`, tookRequests: 4 };
+        }
+        const funded = esc.create({ defaultBudget: 0 });
+        funded.setBudget('crashtest-funded', 5);
+        if (!funded.canSpend('crashtest-funded', 1).allowed || funded.canSpend('crashtest-funded', 10).allowed) {
+          return { verdict: 'EXPLOITED', detail: 'an explicitly funded identity did not spend inside its limit / refused past it', tookRequests: 5 };
+        }
+        return { verdict: 'REFUSED', detail: 'a zero default budget refuses unfunded identities, a zero per-agent row freezes that identity, maxHolds: 0 refuses holds, the untouched 1000-unit default still holds, and an explicitly funded identity spends only inside its limit', tookRequests: 5 };
+      }
+    },
+
+    {
       name: 'webhook-timestamp-header-freshness',
       description: "a payload with no numeric ts has no freshness horizon of its own, so a captured signed request replays once its signature leaves the dedupe pool; a route whose source stamps in a HEADER (`timestampHeader`) must require and enforce that stamp - stale, future-dated, missing and malformed headers all refuse 401 over the wire, a fresh one passes, and the /info posture reports which mode the route is in",
       async run(_harness) {
