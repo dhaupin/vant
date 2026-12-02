@@ -357,7 +357,9 @@ async function getSummary(db) {
     const selfState = sweepAgeSec !== null && sweepAgeSec < MONITOR_SELF_STALE_SECONDS ? 'up' : 'degraded'
     return {
         generatedAt: new Date().toISOString(),
-        overall: overallStatus(rows.map((r) => r.state)),
+        // overallStatus reads `.state` off each row: hand it the rows, not
+        // bare strings (a string has no .state, so every row read 'unknown')
+        overall: overallStatus(rows),
         monitor: { name: 'Status monitor (self)', lastSweep, sweepAgeSec, state: sweepAgeSec === null ? 'unknown' : selfState },
         alert: await getActiveAlert(db),
         endpoints: rows,
