@@ -288,6 +288,29 @@ test('vant validate --check names a corrupt brain.json instead of crashing', () 
     }
 });
 
+// ---- lib/telegram.js polling ---------------------------------------------
+test('telegram.startPolling() actually starts polling (no "audit is not defined")', () => {
+    // Child process; the network is stubbed so nothing leaves the box.
+    const script = [
+        "process.env.TELEGRAM_BOT_TOKEN = 'cli-audit-fake-token';",
+        "const net = require(" + JSON.stringify(path.join(ROOT, 'lib', 'network.js')) + ");",
+        "let attempts = 0;",
+        "net.fetchJson = async () => { attempts++; throw new Error('offline (stubbed)'); };",
+        "const tg = require(" + JSON.stringify(path.join(ROOT, 'lib', 'telegram.js')) + ");",
+        "let outcome = 'pending';",
+        "tg.startPolling(1).then(() => { outcome = 'resolved'; }, (e) => { outcome = 'rejected: ' + e.message; });",
+        "setTimeout(() => { console.log('RESULT ' + JSON.stringify({ outcome, attempts })); process.exit(0); }, 800);"
+    ].join('\n');
+    const r = spawnSync(process.execPath, ['-e', script], {
+        cwd: ROOT, encoding: 'utf8', timeout: 60000, env: { ...process.env, VANT_GATE_QUIET: '1' }
+    });
+    const line = String(r.stdout || '').split('\n').find((l) => l.startsWith('RESULT '));
+    assert(line, 'no result line: ' + String(r.stderr || '').slice(-300));
+    const out = JSON.parse(line.slice(7));
+    assert(out.outcome === 'pending', 'polling loop died: ' + out.outcome);
+    assert(out.attempts >= 1, 'polling never asked the API for updates');
+});
+
 // ---- lib/pipeline.js runtime operator ------------------------------------
 test('pipeline.initLayers() honors config gates when no config is passed in', () => {
     // Child process: the flags and any layer it starts stay out of this suite.
