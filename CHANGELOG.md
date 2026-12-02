@@ -9,6 +9,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased] - pass 394 (the battery's swallowed failures get a voice, vant#410)
 
+### Added: the nav hierarchy, UI-state memory, and the deploy-stamp breaker (the FRAME pass)
+
+prd-web.md 3.3-5c and section 10, landed together because they are one idea: the frame should remember where you were and never serve you a half-old deploy.
+
+The sidebar is now the two-level category tree the PRD describes. The root lists categories (Observe, Work, Ops, Missions, Relay - computed from the registry, so there is no second nav list), each with its icon and item count; opening one swaps the sidebar to that category's modules, and the category header plus the brand mark are the way back. Depth stops at two by design; a category over eight rows gains a render-order subheader instead of a third level. The burger, the mobile drawer, the active-module highlight, and the one-nav-truth rule are untouched: the hierarchy swaps WHAT the sidebar shows, not HOW it opens.
+
+`src/frame/uistate.ts` is the UI-state memory: the last category, the last module route, and the last instance per module, in localStorage keyed per property. Positions, never payloads - every read is validated, so a corrupt or hostile value is dropped rather than rendered. A boot on `/` restores the remembered route; an explicit deep link (or 3.5's returnTo) always wins.
+
+The cache-busting breaker is three layers. Vite already content-hashes assets and the shell ships no-store. Every bridge `/api/*` call now carries the deploy stamp as `?h=` (a deploy identity - `CF_PAGES_COMMIT_SHA`, or `VANT_BUILD_STAMP` - never a per-request timestamp), and the new `GET /api/build` answers the bridge's own stamp with `no-store`. If the two disagree, the frame renders the honest stale-deploy state with a hard-refresh path instead of limping on mismatched graphs; an unversioned ("dev") build is treated as unverifiable and never raises a false alarm.
+
+Pins: `test/nav-hierarchy.test.ts` (9), `test/uistate.test.ts` (9), `test/build-stamp.test.ts` (6) - 24 new dashboard tests, and the whole dashboard suite stays green (183).
+
 ### Fixed: a zero escrow budget was read as "unset", so a freeze granted 1000 units
 
 `Escrow` resolved `defaultBudget: options.defaultBudget || 1000`, and `getBudget` resolved a per-agent row the same way. Zero is a VALUE in these knobs: `defaultBudget: 0` is the "only explicitly funded identities may spend" posture that `lib/leisure.js`'s token-play gate is built on, and a per-agent 0 is a freeze. Both silently became the 1000-unit default - probe-verified `create({ defaultBudget: 0 }).canSpend('brain:unfunded', 1)` answered `allowed: true, available: 1000`, so the gate that exists to stop an agent running up the operator's bill failed open. `maxHolds: 0` had the same shape (admitted 100). Knobs now resolve by presence then finite-ness; an explicitly funded identity still spends inside its limit.

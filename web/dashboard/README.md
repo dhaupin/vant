@@ -24,6 +24,9 @@ functions/   Cloudflare Pages Worker functions (/api/* proxy contract,
 - Login is the paste-token gate (memory only); email-OTP accounts land at P2 (prd-web.md 3.5).
 - Module routes render from `src/frame/registry.ts`; new module = new folder + one registry row. Nav/tier gating is PRESENTATION only - the door still gates the data.
 - SSE fanout, breaker, and the door-visible board render when the Worker functions (3.1) are deployed beside a reachable pod.
+- Nav is a two-level category tree (prd-web.md 3.3-5c): the root lists categories (`src/frame/nav.ts`, computed from the registry - never a second list), a category lists its modules, the brand mark and the category header are the way back. Depth stops at two; a category over eight rows gains a render-order subheader instead of a third level.
+- UI-state memory (prd-web.md 10): `src/frame/uistate.ts` keeps the last category, the last module route and the last instance per module in localStorage, keyed per property. Positions, never payloads - no token, no draft, nothing the door gated. A boot on `/` restores the remembered route; an explicit deep link (or returnTo) always wins.
+- Deploy stamp (prd-web.md 10, cache-busting framework): the shell bakes `__BUILD_STAMP__` at build time (Cloudflare Pages' `CF_PAGES_COMMIT_SHA`, or `VANT_BUILD_STAMP`), every bridge `/api/*` call carries it as `?h=`, and `GET /api/build` answers the bridge's own stamp. A mismatch renders the stale-deploy state ("hard refresh") instead of limping on a half-old deploy; an unversioned build ("dev") never raises a false alarm.
 
 ## Commands
 
