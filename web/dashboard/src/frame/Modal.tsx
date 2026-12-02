@@ -25,14 +25,21 @@ export function Modal({
       if (e.key === "Escape") onClose();
     };
     window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  // Open-time only: a parent re-render hands a NEW onClose (useModal's
+  // hide is minted per render), and re-running the focus here yanked focus
+  // out of the field being typed in - the lander's own content arriving
+  // while the sign-in modal was open swallowed the next keystrokes.
+  useEffect(() => {
     const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     cardRef.current?.focus();
     return () => {
-      window.removeEventListener("keydown", onKey);
       document.body.style.overflow = prev;
     };
-  }, [onClose]);
+  }, []);
 
   return (
     <div

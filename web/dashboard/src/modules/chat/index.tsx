@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { exec, ApiError } from "../../api";
 import { Refusal } from "../../frame/Refusal";
 import { NotConnected, useToolsQuery, toolsByPrefix } from "../../frame/conn";
@@ -169,15 +169,21 @@ function ChannelView({ channel }: { channel: string }) {
   const [refusal, setRefusal] = useState<string>("");
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
+  // the channel on screen NOW: a tail read that answers after the person
+  // opened another channel must not paint its messages under the new name
+  const shown = useRef(channel);
+  shown.current = channel;
 
   const load = async () => {
     setState("loading");
     try {
       const r = (await exec("msg_list", { channel, limit: 50 })) as unknown;
+      if (shown.current !== channel) return;
       const arr = Array.isArray(r) ? r as Msg[] : [];
       setMsgs(arr);
       setState(arr.length === 0 ? "empty" : "ok");
     } catch (err) {
+      if (shown.current !== channel) return;
       if (err instanceof ApiError) {
         setRefusal(err.message);
       } else {

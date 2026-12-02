@@ -174,6 +174,19 @@ asyncTest('a re-set key keeps its eviction slot and maxSize holds', async () => 
         error: 'afterD=' + afterD + ' size=' + c.size() + ' keys=' + [...c._cache.keys()].join('') };
 });
 
+// get() tested truthiness instead of presence: a cached 0 / false / ''
+// read back as a miss (undefined) while has() said the key was there.
+asyncTest('falsy cached values are hits, not misses', async () => {
+    const { Cache } = require(path.join(ROOT, 'lib', 'cache'));
+    const c = new Cache();
+    await c.set('zero', 0);
+    await c.set('no', false);
+    await c.set('empty', '');
+    const got = [c.get('zero'), c.get('no'), c.get('empty')];
+    const ok = got[0] === 0 && got[1] === false && got[2] === '' && c.get('absent') === undefined;
+    return { success: ok, error: 'got ' + JSON.stringify(got) };
+});
+
 // ============================================
 // SUMMARY (synchronous tests above; async tests below)
 // ============================================

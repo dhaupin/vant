@@ -171,14 +171,16 @@ async function ensureSchema(db) {
  *   surviving every cold GET afterwards. */
 const DEFAULTS_VERSION_KEY = 'defaults_version'
 
-async function seedDefaults(db) {
+async function seedDefaults(db, { force = false } = {}) {
     let done = null
     try {
         const row = await db.prepare(
             'SELECT value FROM status_meta WHERE key = ?').bind(DEFAULTS_VERSION_KEY).first()
         done = row ? Number(row.value) : null
     } catch (e) { done = null }
-    if (done !== null && done >= MONITOR_DEFAULTS_VERSION) return
+    // `force` is the admin endpoint.reset door: the operator asked for the
+    // defaults back, so the once-per-version gate does not apply
+    if (!force && done !== null && done >= MONITOR_DEFAULTS_VERSION) return
     const existing = await db.prepare('SELECT name FROM status_endpoints').all()
     const names = new Set((existing.results || []).map((r) => String(r.name)))
     const now = new Date().toISOString()
@@ -357,7 +359,9 @@ async function getSummary(db) {
     const selfState = sweepAgeSec !== null && sweepAgeSec < MONITOR_SELF_STALE_SECONDS ? 'up' : 'degraded'
     return {
         generatedAt: new Date().toISOString(),
-        overall: overallStatus(rows.map((r) => r.state)),
+        // overallStatus reads `.state` off each row: hand it the rows, not
+        // bare strings (a string has no .state, so every row read 'unknown')
+        overall: overallStatus(rows),
         monitor: { name: 'Status monitor (self)', lastSweep, sweepAgeSec, state: sweepAgeSec === null ? 'unknown' : selfState },
         alert: await getActiveAlert(db),
         endpoints: rows,

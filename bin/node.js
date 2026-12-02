@@ -92,14 +92,24 @@ try {
     throw e;
 }
 // Validate CLI args
+// Validate CLI args. vaf.check() has no 'number' type: the old calls threw
+// "VantError: Unknown type: number" for EVERY -p/--mcp-port/-i value, so the
+// documented port and poll-interval flags crashed the node at startup.
+// Range-check the parsed integers directly.
+function _checkIntArg(value, name, min, max) {
+    if (!Number.isInteger(value) || value < min || value > max) {
+        console.error(`Invalid ${name}: expected an integer ${min}-${max}`);
+        process.exit(1);
+    }
+}
 for (const arg of args) {
     if (arg.startsWith("--mcp-port=") || arg.startsWith("-p=") || arg.startsWith("-p")) {
         const port = parseInt(arg.split("=")[1] || arg.slice(2));
-        vaf.check(port, {type: "number", name: "mcpPort", min: 1, max: 65535});
+        _checkIntArg(port, "mcpPort", 1, 65535);
     }
     if (arg.startsWith("--poll-interval=") || arg.startsWith("-i=") || arg.startsWith("-i")) {
         const interval = parseInt(arg.split("=")[1] || arg.slice(2));
-        vaf.check(interval, {type: "number", name: "pollInterval", min: 5, max: 3600});
+        _checkIntArg(interval, "pollInterval", 5, 3600);
     }
 }
 

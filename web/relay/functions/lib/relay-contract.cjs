@@ -244,11 +244,48 @@ function capsShape(flavor, gateReady, opts) {
 }
 
 /**
+ * The IPv4 address an IPv6 literal embeds, dotted, or null. Covers the
+ * v4-mapped (::ffff:0:0/96), v4-compatible (::/96, minus :: and ::1) and
+ * NAT64 (64:ff9b::/96) prefixes, written compressed or in full, with a hex
+ * or dotted tail. Pure string work (no runtime APIs).
+ *
+ * @param {string} low  a lower-cased IPv6 literal (no brackets)
+ * @returns {string|null}
+ */
+function embeddedIpv4(low) {
+    if (typeof low !== 'string' || low.indexOf(':') === -1) return null;
+    let text = low;
+    const dotted = /^(.*:)(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(text);
+    if (dotted) {
+        const o = dotted.slice(2).map((x) => parseInt(x, 10));
+        if (o.some((x) => x > 255)) return null;
+        text = dotted[1] + ((o[0] << 8) | o[1]).toString(16) + ':' + ((o[2] << 8) | o[3]).toString(16);
+    }
+    const halves = text.split('::');
+    if (halves.length > 2) return null;
+    const head = halves[0] ? halves[0].split(':') : [];
+    const tail = halves.length === 2 && halves[1] ? halves[1].split(':') : [];
+    const fill = 8 - head.length - tail.length;
+    if (halves.length === 1 ? fill !== 0 : fill < 1) return null;
+    const groups = head.concat(new Array(halves.length === 2 ? fill : 0).fill('0'), tail);
+    if (groups.some((g) => !/^[0-9a-f]{1,4}$/.test(g))) return null;
+    const n = groups.map((g) => parseInt(g, 16));
+    const zeroHead = n[0] === 0 && n[1] === 0 && n[2] === 0 && n[3] === 0 && n[4] === 0;
+    const mapped = zeroHead && n[5] === 0xffff;
+    const compatible = zeroHead && n[5] === 0 && (n[6] !== 0 || n[7] > 1);
+    const nat64 = n[0] === 0x64 && n[1] === 0xff9b && n[2] === 0 && n[3] === 0 && n[4] === 0 && n[5] === 0;
+    if (!mapped && !compatible && !nat64) return null;
+    return [n[6] >> 8, n[6] & 255, n[7] >> 8, n[7] & 255].join('.');
+}
+
+/**
  * IP public-ness (pure, no runtime APIs) - unchanged from r/1: the
  * outbound SSRF wall when an EDGE renderer forwards. Refuses: loopback,
  * RFC1918, CGNAT 100.64/10, link-local 169.254/16 (cloud metadata),
  * 0.0.0.0/8, ULA fc00::/7, link-local fe80::/10, multicast/reserved.
- * Fail-closed on the unknown (not-IP = private).
+ * An IPv6 literal that EMBEDS an IPv4 address (v4-mapped ::ffff:0:0/96,
+ * v4-compatible ::/96, NAT64 64:ff9b::/96) is judged by the IPv4 it
+ * reaches. Fail-closed on the unknown (not-IP = private).
  *
  * @param {string} ip
  * @returns {boolean} true = private
@@ -274,6 +311,12 @@ function isPrivateIp(ip) {
         if (low === '::' || low === '::1') return true;
         const mapped = /^::ffff:(\d{1,3}(?:\.\d{1,3}){3})$/.exec(low);
         if (mapped) return isPrivateIp(mapped[1]);
+        // the WHATWG URL parser spells the embedded IPv4 as two hex groups
+        // (https://[::ffff:169.254.169.254]/ -> [::ffff:a9fe:a9fe]), so the
+        // dotted branch above never sees a URL-derived host: judge the
+        // embedded address itself
+        const embedded = embeddedIpv4(low);
+        if (embedded !== null) return isPrivateIp(embedded);
         const first = low.split(':')[0];
         if (/^fe[89ab]/.test(first)) return true;
         if (/^f[cd]/.test(first)) return true;
@@ -288,6 +331,8 @@ function isPrivateIp(ip) {
  * posture, including the pod's lab escape.
  */
 function isHardPrivateIp(ip) {
+    const embedded = embeddedIpv4(String(ip).toLowerCase());
+    if (embedded !== null) return isHardPrivateIp(embedded);
     const m4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(String(ip));
     if (!m4) return false;
     const a = parseInt(m4[1], 10), b = parseInt(m4[2], 10);

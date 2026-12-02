@@ -51,6 +51,23 @@ describe("lilmd: the lander renderer's laws", () => {
     expect(out).not.toContain("javascript:");
   });
 
+  it("escapes a link/image target exactly ONCE (an & in a query survives the round trip)", () => {
+    // the inline pass escapes the whole line first; the URL vet used to
+    // escape the already-escaped target again, so ?a=1&b=2 shipped as
+    // href="...?a=1&amp;amp;b=2" and the browser followed ?a=1&amp;b=2
+    const link = renderMarkdown("[q](https://vant.site/s?a=1&b=2)");
+    expect(link).toContain('<a href="https://vant.site/s?a=1&amp;b=2" rel="noopener">q</a>');
+    expect(link).not.toContain("&amp;amp;");
+    const img = renderMarkdown("![x](https://vant.site/i.png?w=1&h=2)");
+    expect(img).toContain('<img src="https://vant.site/i.png?w=1&amp;h=2"');
+    expect(img).not.toContain("&amp;amp;");
+    // a vetoed image keeps its alt text, escaped once
+    const vetoed = renderMarkdown("![fish & chips](javascript:alert(1))");
+    expect(vetoed).toContain("fish &amp; chips");
+    expect(vetoed).not.toContain("&amp;amp;");
+    expect(vetoed).not.toContain("<img");
+  });
+
   it("paragraphs split on blank lines; soft breaks ride <br />", () => {
     const out = renderMarkdown("line one\nline two\n\npara two");
     expect(out).toContain("line one<br />line two");

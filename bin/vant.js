@@ -382,8 +382,8 @@ if (cmd === 'help' && args[1]) {
     // The parent skips lib/vaf for `help` (startup win), so the child carries
     // the invocation's advisory: inherit the operator's posture rather than
     // forcing VANT_GATE_QUIET (which silenced it entirely - zero advisories).
-    const child = spawn('node', [path.join(BIN_DIR, 'help.js'), helpCmd], { stdio: 'inherit', env: { ...process.env } });
-    child.on('exit', (code) => process.exit(code || 0));
+    const child = spawn(process.execPath, [path.join(BIN_DIR, 'help.js'), helpCmd], { stdio: 'inherit', env: { ...process.env } });
+    child.on('exit', (code, signal) => process.exit(_childExitCode(code, signal)));
     return;
 }
 
@@ -724,6 +724,17 @@ function _editDistance(a, b) {
     return dp[m][n];
 }
 
+// The dispatcher's exit code for a finished child. A child killed by a
+// signal reports code === null; `code || 0` turned that crash (OOM-killer
+// SIGKILL, SIGSEGV, an external kill) into exit 0 = success for every
+// script and supervisor reading `vant <cmd>`'s status. Shell convention:
+// 128 + signal number.
+function _childExitCode(code, signal) {
+    if (typeof code === 'number') return code;
+    const signum = signal ? require('os').constants.signals[signal] : undefined;
+    return typeof signum === 'number' ? 128 + signum : 1;
+}
+
 const script = COMMANDS[cmd];
 if (!script) {
     // Built-in commands
@@ -767,8 +778,8 @@ if (!script) {
         // handler swallowed its subcommands too.
         if (cmd === 'api' && args[1]) {
             const sub = args[1].replace(/[^a-zA-Z0-9_-]/g, '');
-            const child = spawn('node', [path.join(BIN_DIR, 'api.js'), sub, ...args.slice(2)], { stdio: 'inherit', env: CHILD_ENV });
-            child.on('exit', (code) => process.exit(code || 0));
+            const child = spawn(process.execPath, [path.join(BIN_DIR, 'api.js'), sub, ...args.slice(2)], { stdio: 'inherit', env: CHILD_ENV });
+            child.on('exit', (code, signal) => process.exit(_childExitCode(code, signal)));
             return;
         }
         // (pass 128) `vant mcp --stdio` and `vant mcp --help` previously fell
@@ -776,8 +787,8 @@ if (!script) {
         // started the HTTP server. bin/mcp.js owns those paths (stdio mode,
         // -h/--help, -p/--port) — delegate to it instead.
         if (cmd === 'mcp' && args.length > 1) {
-            const mcpChild = spawn('node', [path.join(BIN_DIR, 'mcp.js'), ...args.slice(1)], { stdio: 'inherit', env: CHILD_ENV });
-            mcpChild.on('exit', (code) => process.exit(code || 0));
+            const mcpChild = spawn(process.execPath, [path.join(BIN_DIR, 'mcp.js'), ...args.slice(1)], { stdio: 'inherit', env: CHILD_ENV });
+            mcpChild.on('exit', (code, signal) => process.exit(_childExitCode(code, signal)));
             return;
         }
         // All-mode handler
@@ -870,7 +881,12 @@ if (!script) {
 }
 
 const scriptPath = path.join(BIN_DIR, script);
-const child = spawn('node', [scriptPath, ...process.argv.slice(3)], {
+// process.execPath, not a PATH lookup of 'node': `vant` started by an
+// absolute node binary under a minimal PATH (cron, systemd units, a
+// version manager shim) crashed on an unhandled spawn ENOENT, and a
+// different `node` earlier on PATH silently ran the child on another
+// runtime than the dispatcher's.
+const child = spawn(process.execPath, [scriptPath, ...process.argv.slice(3)], {
     stdio: 'inherit',
     env: {
         ...CHILD_ENV,
@@ -888,4 +904,4 @@ const child = spawn('node', [scriptPath, ...process.argv.slice(3)], {
     // install directory instead of the user's project.
 });
 
-child.on('exit', (code) => process.exit(code || 0));
+child.on('exit', (code, signal) => process.exit(_childExitCode(code, signal)));

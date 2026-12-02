@@ -258,6 +258,31 @@ asyncTest('api.memoryRecall works', async () => {
     return true;
 });
 
+// Semantic memory (remember/find) persists to memory/experiences.md, but
+// _load() read brain.load('memory') -- a path _save() never writes -- so a
+// fresh process (fresh Memory) always started empty and its first
+// remember() overwrote the whole persisted history with one row.
+asyncTest('remember: a fresh Memory loads the persisted history instead of overwriting it', async () => {
+    const fs = require('fs');
+    const { Memory } = require('../lib/memory');
+    const { brainPath } = require('./brain-path');
+    const s = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    const first = new Memory();
+    await first.remember('persist-a-' + s, { n: 1 });
+    const second = new Memory(); // cold instance = the next process
+    await second.remember('persist-b-' + s, { n: 2 });
+    const file = brainPath('memory', 'experiences.md');
+    const types = fs.existsSync(file)
+        ? JSON.parse(fs.readFileSync(file, 'utf8')).experiences.map((e) => e.type)
+        : [];
+    assert(types.includes('persist-a-' + s), 'first row lost from disk after a cold remember: ' + JSON.stringify(types.slice(-5)));
+    assert(types.includes('persist-b-' + s), 'second row missing on disk: ' + JSON.stringify(types.slice(-5)));
+    const third = new Memory();
+    const hits = await third.find('persist', { type: 'persist-a-' + s });
+    assert(hits.length === 1, 'cold find() did not see the persisted row (' + hits.length + ')');
+    return true;
+});
+
 // ============================================
 // MULTIBRAIN STACK TESTS
 // ============================================
