@@ -23,9 +23,13 @@
  */
 
 const path = require('path');
-const fs = require('fs');
 
 const ROOT = path.resolve(__dirname, '..');
+
+// A suite that writes protocol state must not write the operator's live
+// brain (teams/orgchart, genesis topology, node-registry). Pass 378's
+// scratch-brain mints a throwaway brain and reaps it on exit.
+require('./scratch-brain').scratchBrain('genesis-ring-' + Date.now().toString(36));
 const results = { passed: 0, failed: 0 };
 
 function test(name, fn) {
@@ -48,8 +52,9 @@ require(path.join(ROOT, 'lib', 'sandbox')).defaultSandbox.setCapabilities({
     canRead: true, canWrite: true, canNetwork: true, canTrade: true, canSpawn: true
 });
 
-fs.rmSync(path.join(ROOT, 'models', 'private', 'vant', 'state'), { recursive: true, force: true });
-fs.rmSync(path.join(ROOT, 'models', 'private', 'vant', 'orgchart'), { recursive: true, force: true });
+// The scratch brain above starts empty — never wipe a REAL brain here. The
+// pre-pass-378 shape deleted models/private/vant/{state,orgchart} on every
+// run, which destroyed the operator's own org chart and protocol state.
 
 const genesis = require(path.join(ROOT, 'lib', 'genesis'));
 const crewBusMod = require(path.join(ROOT, 'lib', 'crew-bus'));

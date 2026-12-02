@@ -9,6 +9,10 @@
 const path = require('path');
 const fs = require('fs');
 const ROOT = path.resolve(__dirname, '..');
+// A suite that writes protocol state must not write the operator's live
+// brain: mint a throwaway one and point every pinned path at it.
+require('./scratch-brain').scratchBrain('forum-' + Date.now().toString(36));
+
 
 const results = { passed: 0, failed: 0, skipped: 0, tests: [] };
 

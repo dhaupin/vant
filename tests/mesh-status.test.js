@@ -31,6 +31,11 @@ const path = require('path');
 const fs = require('fs');
 
 const ROOT = path.resolve(__dirname, '..');
+
+// A suite that writes protocol state must not write the operator's live
+// brain (teams/orgchart, genesis topology, node-registry). Pass 378's
+// scratch-brain mints a throwaway brain and reaps it on exit.
+const BRAIN = require('./scratch-brain').scratchBrain('mesh-status-' + Date.now().toString(36));
 process.chdir(ROOT);
 
 const results = { passed: 0, failed: 0 };
@@ -49,7 +54,7 @@ require(path.join(ROOT, 'lib', 'sandbox')).defaultSandbox.setCapabilities({
 // Clean local state so counts are deterministic (same-disk JV state from
 // earlier suites would blur the read-only assertions' baselines).
 for (const dir of ['state', 'orgchart']) {
-    fs.rmSync(path.join(ROOT, 'models', 'private', 'vant', dir), { recursive: true, force: true });
+    fs.rmSync(path.join(ROOT, 'models', 'private', BRAIN, dir), { recursive: true, force: true });
 }
 
 const meshStatus = require(path.join(ROOT, 'lib', 'mesh-status'));

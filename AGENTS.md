@@ -1126,3 +1126,68 @@ DISCRIMINATING by reverting each half in a temp copy (JV persistence fails the
 round-trip pin; `_resolveJv` fails the admit pin). Related suites green:
 genesis-ceremony 5, genesis-snapshot 11, crew-bus 20, mesh-status 7,
 agora-sync 8, agora-distributed 8, consensus-read-scope 9, scope 9.
+
+## Discovery: 2026-12-02 - Mesh dogfood round 2 (consensus, forum, cross-node chat; two test-hygiene defects)
+
+Ran the four-node mesh (`mesh-coord` host :4890 + alpha/beta/gamma :4891-4893, all ring-admitted)
+through the full governance loop and fixed what the loop exposed. Both fixes are pinned in
+`tests/forum-trail-consensus.test.js` (3 pins) and `tests/mesh-suite-isolation.test.js` (4 pins).
+
+### What the mesh actually did (verified live, not simulated)
+- **Consensus**: `consensus.create` on the host (ballot `ratify|reject`, `minQuorum:4`,
+  `threshold:0.51`, `useTrustWeight:false`), host votes locally, each member casts a REMOTE
+  ballot through its own control door (`POST /consensus/vote {node:'mesh-coord',topic,outcome}`).
+  Result: 4 ballots, 3 ratify / 1 reject, `status:"passed"`, `winner:"ratify"`,
+  `unverifiedBallots:0` (every ballot signature-verified against the per-agent key enrolled at
+  genesis), hash + checksum recorded.
+- **Forum**: thread published on the host, linked to the consensus topic
+  (`forum.linkThreadToVote`), `forum.exportTrail` returns the deliberation→decision trail
+  (topic, ledgerStatus, outcome, per-voter outcomes).
+- **Cross-node chat**: `msg.create` + `msg.post` on the host, `agoraSync.msgPush(bus, node, convId)`
+  to each member, member `msg.post` reply, `msgPush` back → merge-only `msg.mergeSnapshot`;
+  all four nodes read the same transcript.
+- Endpoints used live: `/consensus/{create,localvote,vote,tally,list}`,
+  `/forum/{enter,intersect,publish,message,link,trail}`, `/msg/{create,post,messages,push,pull}`,
+  `/admit`, `/status` (mesh-node script in `/workspace/mesh/shared/mesh-node.js`).
+
+### R11-1 (medium): a passed ledger's decision trail could not name the decision
+`forum.threadDecisionTrail` read the consensus ledger for votes + status but reported
+`outcome:null, decision:null` whenever the topic was decided outside the forum's own vote flow —
+a peer's remote ballot, a synced ledger, a CLI run, or simply a vote cast before `lib/forum`
+was loaded (no `vote:consensus` event reached the module). The trail said `ledgerStatus:"passed"`
+and then could not say WHAT passed. Fixed: when the ledger is `passed` and no formal
+`forum.decisions` record exists, derive the winner from `consensus.tally(topic)` (the same
+derivation the ledger itself uses) and expose it as `outcome` + `ledger.winner`.
+
+### R11-2 (HIGH, test hygiene): the mesh suites destroyed the operator's live brain
+`node tests/genesis-ring.test.js` (and seven sibling suites) wrote protocol state into whatever
+brain was ACTIVE, and genesis-ring additionally hardcoded
+`fs.rmSync(models/private/vant/{state,orgchart})` — so a plain test run deleted the operator's
+own `vant` brain state and replaced the active brain's org chart with a fixture's
+(`mesh-lab/research/crew` + four assignments became `g57-org/g57-dept/g57-team`). Observed
+live: the mesh's org chart vanished mid-session.
+Fix: every mesh suite now mints a throwaway brain via the existing pass-378 helper
+(`tests/scratch-brain.js`, `VANT_BRAIN` + exit reap) and every brain wipe targets that scratch
+name; the hardcoded `models/private/vant` wipes are gone. `tests/mesh-suite-isolation.test.js`
+pins the class structurally (20 suites: declares scratch-brain; never names
+`models/private/vant`; a `fs.rmSync(path.join(ROOT,'models','private',X))` must use
+`BRAIN`/`SCRATCH_BRAIN`/`ACTIVE_BRAIN`).
+Verified: the full 21-suite mesh batch runs green and the live brain's org chart is
+byte-identical afterwards (`md5sum -c` before/after).
+
+### Testing laws learned this round
+- `consensus.create` / `consensus.vote` are LOCK-WRAPPED and return PROMISES
+  (`_lockTopic` → `mutex.run`). A non-awaited call still mutates state — but on a later
+  microtask, so `tally()`/`get()` immediately after can report "not found". Always `await`.
+- A `consensus.vote` without a registry entry is refused (`E_NOT_REGISTRY`,
+  `requireRegistry` defaults true); tests that vote as a bare agent id need
+  `requireRegistry:false`.
+- `forum.message(agent, content)` requires `forum.enter()` then `forum.intersect(agent)`
+  first — otherwise `{error:'Not in space'}`.
+- `forum.publish` returns `{published, publication:{id:'PUB-…'}}`; the "barcode" the trail
+  functions want IS that id.
+- A passed ledger CLOSES: a later ballot is refused with `reason:"Vote closed"`. To let every
+  member vote, set `minQuorum` to the full headcount.
+- Test isolation is a product property, not a nicety: any suite that touches teams/genesis/
+  registry/consensus/forum state must declare a scratch brain, and structural pins are the
+  only thing that keeps the next suite from forgetting.
