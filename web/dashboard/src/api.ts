@@ -421,7 +421,8 @@ async function readJson<S extends z.ZodTypeAny>(path: string, schema: S): Promis
     throw new ApiError("unreachable", "network");
   }
   if (!res.ok) {
-    throw new ApiError(shortRefusal(res.status, ""), "refused", res.status);
+    const detail = await res.text().catch(() => "");
+    throw new ApiError(shortRefusal(res.status, detail), "refused", res.status);
   }
   const parsed = schema.safeParse(await res.json().catch(() => null));
   if (!parsed.success) throw new ApiError("unparseable response", "shape");
@@ -431,6 +432,11 @@ async function readJson<S extends z.ZodTypeAny>(path: string, schema: S): Promis
 function shortRefusal(status: number, detail: string): string {
   if (status === 401 || status === 403) return "refused: identity not valid for this surface";
   if (status === 429) return "refused: throttled (429)";
+  // the bridge's unattached-property 503 names its missing key; flattening
+  // it into "breaker open" sent first-run operators after a breaker that
+  // never tripped (Refusal.tsx keys its "not attached yet" mode on this)
+  const unattached = /\bVANT_PROPERTY_[A-Z0-9_-]+_ORIGIN is not configured\b/.exec(detail);
+  if (status === 503 && unattached) return `refused: ${unattached[0]}`;
   if (status === 503) return "breaker open: pod bridge cooling down";
   const e = /\b(E_[A-Z_]+)\b/.exec(detail);
   return e ? `refused: ${e[1]}` : `refused: HTTP ${status}`;
