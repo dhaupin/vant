@@ -1236,3 +1236,49 @@ consensus vote (`leak-triage-2026-12-02`: 4-0 `act`, trail linked).
 - History is a leak surface that HEAD-only checks cannot see: `git log --all --name-only` is the
   cheap detector, `filter-repo` is the only real fix, and it needs explicit operator consent.
 - A distributed scan across independent checkouts surfaces stale-copy drift for free.
+
+## Discovery: 2026-12-02 - Carriers against an ISO 9001 lens (and the gate that could not authorize)
+
+Asked to try the carrier system against a spec like ISO 9001, the honest question was not
+"does vant certify" (it does not; ISO 9001 certifies an organization) but "which clauses have a
+mechanical evidence path, and where does the mechanism break". `tests/iso9001-carriers.test.js`
+walks eight clauses and prints a matrix; it is a capability report, not a certificate.
+
+### The mapping (all EVIDENCED)
+| Clause | Mechanism |
+|---|---|
+| 4.4 / 8.5.1 defined process, ordered steps | template (bill of stations) enforced in order; a reordered stage refuses `E_CARRIER_TEMPLATE` |
+| 7.5.2 documented information identified | content-addressed traveler id survives `encode`/`decode`; a different document derives a different id |
+| 7.5.3 records retrievable, loss detectable | `replay([packet, ...rows])` walks clean; a dropped landing is reported as a named gap, never repaired |
+| 8.6 release needs sign-off | `record: 'required'` stations; an unsigned release is `built:false` with `unbuiltRecords` naming the stage |
+| 5.3 / 7.5.2 authorization of privileged activity | `privileged:true` refuses without an approval, lands with one, and the approval BURNS (single-use) |
+| 8.7 nonconformity contained + recorded | the refused stage carries a dated record row whose verdict IS the typed code |
+| 9.1 monitoring/measurement | one `receiptRef` (`rootId:seq`) per stage, unique and anchored; every stage timestamped |
+| 10.2 corrective-action evidence | the same deviation reproduces the same typed refusal at the same stage |
+
+### R12-1 (HIGH, fixed): the authorization gate could only ever REFUSE
+`lib/traveler.js approvalFor()` demands a consumed escrow approval for every `privileged` hop, and
+its op family is `traveler <op>` (e.g. `traveler carry`). But `lib/escrow.js` defaulted
+`approvalRequired` to `['delete','admin','write:critical']` and its matcher only understood `'*'`
+and `'family:*'` — so `traveler carry` never matched. `requestApproval` therefore returned
+`{approved:true, reason:'auto_approved'}` with NO `approvalId`, and `approvalFor` refused the hop
+for `reason:'missing'`. Net effect: a privileged carrier stage was UNREACHABLE in the default
+posture — an authorization gate that can only deny, with a mint path that produces nothing to
+present. (Same family as the round-4 `--persist` reader-with-no-writer.)
+Fix: the matcher understands a trailing glob (`'traveler *'` covers every `traveler <op>` family,
+never the bare word) and the default `approvalRequired` includes `'traveler *'`. The full path now
+works: mint (`approvalForRoute(null,'traveler carry',reason)`) → present `approvalId` → the hop
+lands → reuse is refused (the single-use burn). Pinned in the ISO suite (both halves).
+Blast radius checked: no test referenced `auto_approved` or minted a `traveler` approval, and
+carriers-pass / escrow / escrow-kernel / escrow-zero-budget / traveler / traveler-lib / scenario-crew
+/ audit-round6-7 / security-pipeline stay green.
+
+### Testing laws learned this round
+- The traveler id is a hash over content AND its ledger, and the ledger carries the birth
+  timestamp — so "same content ⇒ same id" is FALSE across two mints. Pin `encode/decode preserves
+  the id` and `a different document derives a different id` instead (the first version of the pin
+  passed alone and failed in a batch: a timing-dependent pin).
+- `replay()` needs the seed PACKET plus the landing rows (`replay([packet, ...rows])`). Handing it
+  only the route rows reports a phantom gap at seq 1 — a usage law, not a defect.
+- A spec exercise is worth more as a matrix of mechanisms than as a checklist: the ISO walk is what
+  surfaced R12-1, which no carrier test had noticed because every carrier test only tested refusal.
