@@ -93,6 +93,26 @@ test('getStackLineageStats returns object with source stack', () => {
     return { success: stats && stats.source === 'stack' };
 });
 
+// trace() walked caller-supplied parent links with no visited set: a
+// self-parent or an a<->b cycle looped until the heap blew. Run it in a
+// bounded child so a regression fails fast instead of hanging the suite.
+test('trace terminates on a parent cycle', () => {
+    const { spawnSync } = require('child_process');
+    const script = `
+        const lineage = require(${JSON.stringify(path.join(ROOT, 'lib', 'lineage'))});
+        lineage.record('cyc-a', { source: 's', type: 't', parent: 'cyc-b' });
+        lineage.record('cyc-b', { source: 's', type: 't', parent: 'cyc-a' });
+        lineage.record('cyc-self', { source: 's', type: 't', parent: 'cyc-self' });
+        const a = lineage.trace('cyc-a');
+        const s = lineage.trace('cyc-self');
+        console.log('TRACE_OK ' + a.ancestors.length + ' ' + s.ancestors.length);
+    `;
+    const r = spawnSync(process.execPath, ['--max-old-space-size=64', '-e', script], { encoding: 'utf8', timeout: 20000 });
+    const m = /TRACE_OK (\d+) (\d+)/.exec(r.stdout || '');
+    if (!m) return { error: 'trace did not terminate (status ' + r.status + ', signal ' + r.signal + ')' };
+    return { success: m[1] === '1' && m[2] === '0', error: 'ancestors ' + m[1] + '/' + m[2] };
+});
+
 console.log('\n--- RESULTS ---\n');
 console.log(`  Passed:  ${results.passed}`);
 console.log(`  Failed:  ${results.failed}`);
