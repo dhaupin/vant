@@ -272,6 +272,22 @@ test('schema read gate: a configured canRead:false refuses TYPED (not "errors is
     assert(out.code === 'CAPABILITY_NOT_ALLOWED', 'refusal not typed: ' + JSON.stringify(out));
 });
 
+test('vant validate --check names a corrupt brain.json instead of crashing', () => {
+    const fs = require('fs');
+    const brainJson = path.join(ROOT, 'models', 'private', process.env.VANT_BRAIN, 'brain.json');
+    fs.writeFileSync(brainJson, '{not json');
+    try {
+        const r = runBin('validate.js', ['--check']);
+        const out = String(r.stdout) + String(r.stderr);
+        assert(!/Cannot read properties of undefined/.test(out), 'validate crashed: ' + out.slice(-200));
+        assert(/Parse error/.test(out), 'the parse error was not reported: ' + out.slice(-300));
+        assert(/\[Audit\]/.test(out), 'validate stopped before the audit section');
+        assert(r.status === 1, 'an invalid schema must exit 1, got ' + r.status);
+    } finally {
+        fs.rmSync(brainJson, { force: true });
+    }
+});
+
 // ---- lib/pipeline.js runtime operator ------------------------------------
 test('pipeline.initLayers() honors config gates when no config is passed in', () => {
     // Child process: the flags and any layer it starts stay out of this suite.
