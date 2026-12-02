@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 
+## [Unreleased] - the image rides the LTS line
+
+### Changed: base image `node:22-alpine` to `node:24-alpine` (digest-pinned)
+
+Node 24 is the active LTS line and the one the runtime should ship on; 22 still receives backports but is on its way out. The base moves to `node:24-alpine@sha256:da569d43...` - still the multi-arch index, so amd64 and arm64 both resolve, and dependabot's docker ecosystem keeps the digest fresh. `engines.node` stays `>=20.19.0`: the floor is the oldest line the code runs on, not the line the image ships.
+
+Dependabot opened `node:25-alpine` on 2026-12-02. Odd-numbered Node majors are the short-lived Current line, never LTS, so that PR was declined; `tests/package-integrity.test.js` now pins the image to an even (LTS) major so the next one is refused by the gate rather than by memory.
+
+### Added: the image VERIFY lane can be run by hand
+
+`docker.yml` gains `workflow_dispatch`. The VERIFY lane is the only place a Dockerfile change is graded, and a `pull_request` event does not always reach Actions - three dependabot PRs opened on 2026-12-02 produced no runs at all, while the same trees passed the moment the wall was dispatched by hand. An image claim is now gateable on demand instead of only on an event that may not fire.
+
 ## [Unreleased] - pass 397 (the first five minutes, walked as a stranger)
 
 A fresh clone, a fresh HOME and no TTY: the walk a new user actually makes. Five surfaces failed it, all of them in the direction of "the install looks broken when it is fine".
