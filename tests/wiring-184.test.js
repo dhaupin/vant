@@ -92,6 +92,29 @@ async function main() {
         assert(r.state === 'ABSENT' && r.reason === 'missing', 'got ' + JSON.stringify(r));
     });
 
+    // The hot backing caches a null for BOTH corrupt and unmarked payloads;
+    // the reason re-derived on that path was inverted, so a parseable file
+    // without the protocol-state marker was always reported 'corrupt'.
+    await test('hot: unmarked vs corrupt reasons stay distinct (cold and warm)', async () => {
+        const UNMARKED = 'state/wiring184-unmarked.json';
+        const CORRUPT = 'state/wiring184-corrupt.json';
+        fs.mkdirSync(path.dirname(brainPath(UNMARKED)), { recursive: true });
+        fs.writeFileSync(brainPath(UNMARKED), JSON.stringify({ hello: 1 }));
+        fs.writeFileSync(brainPath(CORRUPT), '{not json');
+        try {
+            stateStore.treeHot.clear();
+            for (const pass of ['cold', 'warm']) {
+                const u = stateStore.treeFor(UNMARKED);
+                const c = stateStore.treeFor(CORRUPT);
+                assert(u.state === 'ABSENT' && u.reason === 'unmarked', pass + ' unmarked got ' + JSON.stringify(u));
+                assert(c.state === 'ABSENT' && c.reason === 'corrupt', pass + ' corrupt got ' + JSON.stringify(c));
+            }
+        } finally {
+            fs.rmSync(brainPath(UNMARKED), { force: true });
+            fs.rmSync(brainPath(CORRUPT), { force: true });
+        }
+    });
+
     // ==================== CANDIDATE 2: genesis universeSeed writer ====================
     console.log('\n▓ Candidate 2 — genesis writes the durable universeSeed (#158)\n');
 
