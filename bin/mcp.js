@@ -94,14 +94,17 @@ if (mode === 'stdio') {
             const tools = mcp.methods;
             // Method names in tools map have prefixes (brain_, context_, etc.)
             // Don't strip prefixes - use method name as-is
-            const handler = tools.get(method);
-            
-            if (!handler) {
+            if (!tools.has(method)) {
                 console.log(JSON.stringify({ jsonrpc: '2.0', error: { code: -32601, message: 'Method not found: ' + method }, id }));
                 return;
             }
-            
-            const result = await handler.handler(params);
+
+            // Dispatch through the ONE validated executor (rules gate ->
+            // declared inputSchema -> security chain -> handler), exactly
+            // like the HTTP door. Calling tool.handler(params) directly
+            // here skipped all three: a rules-denied tool (cron_run) ran,
+            // and a brain_read with no name reached the handler.
+            const result = await mcp.execute(method, params);
             console.log(JSON.stringify({ jsonrpc: '2.0', result, id }));
         } catch (e) {
             console.log(JSON.stringify({ jsonrpc: '2.0', error: { code: -32603, message: e.message }, id: null }));

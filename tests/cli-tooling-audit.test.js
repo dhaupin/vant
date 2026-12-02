@@ -1,0 +1,78 @@
+#!/usr/bin/env node
+// Hermetic: this suite owns its brain; the operator's active brain is never touched.
+require('./scratch-brain').scratchBrain('rb-cli-tooling-audit');
+
+/**
+ * CLI + tooling audit pins (bugs/cli-tooling).
+ *
+ * Each pin drives the real entry point (a fresh `node bin/...` process for
+ * CLI behavior, the lib export for library behavior) and asserts the exact
+ * defect the matching fix commit removed. Every pin fails on the pre-fix
+ * tree and passes after.
+ *
+ * Run: node tests/cli-tooling-audit.test.js
+ */
+
+const path = require('path');
+const { spawnSync } = require('child_process');
+
+const ROOT = path.resolve(__dirname, '..');
+const results = { passed: 0, failed: 0 };
+const pending = [];
+
+function test(name, fn) {
+    pending.push(async () => {
+        try {
+            await fn();
+            results.passed++;
+            console.log(`  ✓ ${name}`);
+        } catch (e) {
+            results.failed++;
+            console.log(`  ✗ ${name}: ${e.message}`);
+        }
+    });
+}
+
+function assert(cond, msg) {
+    if (!cond) throw new Error(msg);
+}
+
+/** Run `node bin/<bin> ...args` with `input` on stdin; never throws. */
+function runBin(bin, args, opts = {}) {
+    return spawnSync(process.execPath, [path.join(ROOT, 'bin', bin), ...args], {
+        cwd: ROOT,
+        encoding: 'utf8',
+        timeout: 60000,
+        ...opts,
+        env: { ...process.env, VANT_GATE_QUIET: '1', ...(opts.env || {}) }
+    });
+}
+
+/** The one JSON-RPC line bin/mcp.js --stdio prints (logs share stdout). */
+function stdioCall(request) {
+    const r = runBin('mcp.js', ['--stdio'], { input: JSON.stringify(request) });
+    const line = String(r.stdout || '').split('\n').find((l) => l.startsWith('{"jsonrpc"'));
+    assert(line, 'no JSON-RPC response line (exit ' + r.status + '): ' + String(r.stderr || '').slice(-300));
+    return JSON.parse(line);
+}
+
+console.log('\n🔧 CLI + TOOLING AUDIT PINS\n');
+
+// ---- bin/mcp.js --stdio: one executor for every door ----------------------
+test('mcp --stdio runs the rules gate (rules-denied cron_run is refused, not executed)', () => {
+    const res = stdioCall({ jsonrpc: '2.0', method: 'cron_run', params: { id: 'nope' }, id: 1 });
+    assert(res.result && res.result.error === 'rule blocked',
+        'stdio dispatch bypassed rules.check: ' + JSON.stringify(res));
+});
+
+test('mcp --stdio enforces the declared inputSchema (brain_read without name)', () => {
+    const res = stdioCall({ jsonrpc: '2.0', method: 'brain_read', params: {}, id: 2 });
+    assert(res.result && res.result.error === 'MCP_INPUT_INVALID',
+        'stdio dispatch skipped schema validation: ' + JSON.stringify(res));
+});
+
+(async () => {
+    for (const run of pending) await run();
+    console.log(`\n=== CLI + tooling audit pins: ${results.passed} passed, ${results.failed} failed ===\n`);
+    process.exit(results.failed > 0 ? 1 : 0);
+})();
