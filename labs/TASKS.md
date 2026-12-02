@@ -755,3 +755,8 @@ Closed from the issue queue (#190/#192/#193/#194) with live probes:
 **Next:** wire a real consumer onto the tree tier (trust or node-registry); mesh deltas → checkpoint/WAL; geometry → spine/cellstore; BrainVerifier onto `vant health` + horcrux CLI; #122–#144 husks. The #158 universe decision (fixed default vs per-install seed) is still the owner's call — recommendation in labs/WIRING.md §6.
 
 ---
+
+### 2026-12-02 - session: Agent time adopted
+
+- `AGENTS.md` carries the Agent time policy (railyard#125) near the top, before "Your Job". Prose policy, not a battery check.
+- Gates: `npm test`, `npm run check`, `lint:docs`, `lint:changelog` green.
