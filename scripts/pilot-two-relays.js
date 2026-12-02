@@ -37,16 +37,15 @@
 
 'use strict';
 
-process.env.VANT_BRAIN = 'pilot-relay-b';   // the harness's own brain; the pods scope themselves by env
-
 const { spawn } = require('child_process');
+const { reservePort, mintBrain } = require('./pilot/pods');
 const http = require('http');
-const net = require('net');
 const path = require('path');
 const crypto = require('crypto');
 
-const BRAIN_A = 'pilot-relay-a';
-const BRAIN_B = 'pilot-relay-b';
+const BRAIN_A = mintBrain('pilot-relay-a');
+const BRAIN_B = mintBrain('pilot-relay-b');
+process.env.VANT_BRAIN = BRAIN_B;   // the harness's own brain; the pods scope themselves by env
 
 const api = require('../lib/api');
 const relay = api.relay;
@@ -60,11 +59,6 @@ function ok(name, cond, info) {
 }
 function attempt(fn) { try { return { ran: true, out: fn() }; } catch (e) { return { ran: false, err: e }; } }
 void attempt;   // kept for parity with the other pilots; every pin here holds async
-
-const fsMod = require('fs');
-for (const b of [BRAIN_A, BRAIN_B]) {
-    fsMod.rmSync(path.join('models', 'private', b), { recursive: true, force: true });
-}
 
 console.log('\n📻 VANT P3 RELAY-LANE PILOT — real full pods, r/2 HMAC webhook corridor, e2e envelopes\n');
 
@@ -85,16 +79,6 @@ function getBody(port, route) {
 
 /** An ephemeral loopback port free RIGHT NOW (the bind race is caught by
  *  the readiness polls). */
-function reservePort() {
-    return new Promise((resolve, reject) => {
-        const srv = net.createServer();
-        srv.listen(0, '127.0.0.1', () => {
-            const p = srv.address().port;
-            srv.close(() => resolve(p));
-        });
-        srv.on('error', reject);
-    });
-}
 
 /** The r/2 sender side, composed exactly like the lib's own seam: outer
  *  envelope (event/from/ts/nonce/payload/v), raw bytes HMAC-signed with

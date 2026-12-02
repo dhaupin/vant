@@ -42,16 +42,16 @@
 
 'use strict';
 
-process.env.VANT_BRAIN = 'pilot-pods-b';   // the scan station's OWN store is pod B's brain; pod A's files are written by pod A's processes alone
 
 const { spawn } = require('child_process');
+const { reservePort, mintBrain } = require('./pilot/pods');
 const http = require('http');
-const net = require('net');
 const path = require('path');
 const crypto = require('crypto');
 
-const BRAIN_A = 'pilot-pods-a';
-const BRAIN_B = 'pilot-pods-b';
+const BRAIN_A = mintBrain('pilot-pods-a');
+const BRAIN_B = mintBrain('pilot-pods-b');
+process.env.VANT_BRAIN = BRAIN_B;   // the scan station's OWN store is pod B's brain; pod A's files are written by pod A's processes alone
 
 const carriers = require('../lib/carriers');
 const traveler = require('../lib/traveler');   // the RED TEAM mints its own decoy packets — the attacker owns tools too
@@ -63,12 +63,6 @@ function ok(name, cond, info) {
     console.log('  ' + (cond ? '✓' : '✗') + ' ' + name + (cond ? '' : '  ← ' + (info || '')));
 }
 function attempt(fn) { try { return { ran: true, out: fn() }; } catch (e) { return { ran: false, err: e }; } }
-
-// Reset ONLY the two pilot pod brains (never models/private/vant, nothing else).
-const fsMod = require('fs');
-for (const b of [BRAIN_A, BRAIN_B]) {
-    fsMod.rmSync(path.join('models', 'private', b), { recursive: true, force: true });
-}
 
 console.log('\n🛰  VANT P2 TWO-POD PILOT — real pod processes, requireKey doors, the raster alone crosses the boundary\n');
 
@@ -122,16 +116,6 @@ function getBody(port, route) {
 
 /** An ephemeral loopback port that answers free RIGHT NOW (reserved-then-
  *  released; the tiny bind race is checked by the readiness poll below). */
-function reservePort() {
-    return new Promise((resolve, reject) => {
-        const srv = net.createServer();
-        srv.listen(0, '127.0.0.1', () => {
-            const p = srv.address().port;
-            srv.close(() => resolve(p));
-        });
-        srv.on('error', reject);
-    });
-}
 
 /** Boot one real pod process: `node bin/mcp.js -S -p <port>` with the
  *  requireKey posture armed by env. Resolves only on /health 200 (a bind
