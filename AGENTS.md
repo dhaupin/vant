@@ -1020,3 +1020,20 @@ eslint 10 removes `.eslintrc*`, `.eslintignore`, and `--ext`, and its recommende
 
 ### TypeScript 7 is blocked by the lint lane
 `@typescript-eslint/{parser,eslint-plugin}@8.74` peers `typescript >=4.8.4 <6.1.0`, so TS 7 breaks the root TS lint lane before any code runs (#399 also trips a `kit-plate-census` TypeError). Hold until typescript-eslint publishes a TS 7-compatible cut.
+
+## Discovery: 2026-12-01 - Promotion round (axolotl -> staging -> main) + the dependabot base-branch tax
+
+### The promotion recipe that worked
+1. `git merge origin/staging` into a `promote/axolotl-to-staging` branch (never merge on `axolotl` itself until conflicts are resolved and verified), then `git merge origin/main` into it, then PR -> `staging`.
+2. Conflict law: resolve the MANIFESTS first (higher version wins; keep the integration branch's newer line where it carries a migration, e.g. eslint 10 flat config), then regenerate each lock with `npm install --package-lock-only` (npm 10) and `git add`. Never hand-merge a lock.
+3. After the `staging -> main` merge: `git push origin origin/main:staging` (the required sync), then the same fast-forward onto `axolotl` — a promotion leaves both branches one merge behind, and syncing all three keeps the next round conflict-free.
+4. Verify on the merged tree before promoting: `npm ci`, `lint`, `lint:web`, `lint:deps`, `lint:locks`, `lint:pins`, `lint:prestruct`, `struct:check`, `lint:claims`, `lint:docs`, plus each web app's own build/test (`web/home` test:run + `build:home`, `web/dashboard` build + vitest, `web/relay` build). CI does not build relay/dashboard — only `web/home` — so a local build is the only signal for those two.
+
+### The root cause of the whole PR backlog: dependabot targets `main`
+Every dependabot PR in this session was computed against `main`, which lags `axolotl` by dozens of commits, so most arrived stale (#413/#414/#415/#416 were already present; #419/#421 superseded; #417/#418/#420 needed a rebuild). The fix is one key: `target-branch: axolotl` (or `staging`) in `.github/dependabot.yml`. Until that lands, expect the same rebuild tax weekly.
+
+### Drift found: a direct-to-main merge bypassing `staging`
+`main` carried `8e6afb7a` (dependabot #394, `@vitejs/plugin-react` 4.7.0 -> 6.3.0) that `staging` never received, which surfaced as a `web/home` manifest conflict in the `staging -> main` promotion. Resolved to `^6.3.0` + eslint 10. Lesson: check `git log origin/staging..origin/main` BEFORE opening a promotion PR; main can move independently.
+
+### Workspace quirk: `git fetch origin` may not update remote-tracking refs here
+After a merge on GitHub, `origin/staging` stayed at its old SHA through a plain `git fetch origin --quiet` (no error). Use an explicit refspec (`git fetch origin refs/heads/staging:refs/remotes/origin/staging refs/heads/main:refs/remotes/origin/main`) or `git ls-remote origin` to confirm the real remote tip before trusting a comparison.
