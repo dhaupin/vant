@@ -36,7 +36,11 @@ concurrency:
 
 jobs:
   docs:
-    uses: dhaupin/freestruct/.github/workflows/docs-lane.yml@cd2536b45a88c7342c50147d2f4fcf02ae2467e2 # main
+    uses: dhaupin/freestruct/.github/workflows/docs-lane.yml@733c0fede5cf4aaf3ba7d75629ff3b1ee6ab82a9 # v1.5.0
     with:
       ruby-version: '3.4'
-      freestruct-version: '1.3.0'
+      freestruct-version: '1.5.0'
+      # Named, not inherited: the lane's own default (1.5.2) lagged
+      # docs/package.json (^1.6.0), so CI shipped a 1.5.2 index while a local
+      # rebuild produced 1.6.0. Both say 1.6.0 now.
+      pagefind-version: '1.6.0'

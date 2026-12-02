@@ -36,6 +36,22 @@ models/
 
 Mnemonic that saves a lost afternoon: **don't confuse the roster for the head.**
 
+## Step 0: Fresh install? Make the first five minutes work
+
+A clone that has never been booted has no `config.ini`, no `.env`, and no operator grant, so every write bounces. One command fixes all three, and it never waits on a prompt when there is no terminal to answer on:
+
+```bash
+vant init --yes      # or: vant init < /dev/null (a piped stdin runs the same defaults)
+```
+
+Then prove the install end to end before you trust it with a brain:
+
+```bash
+vant qc
+```
+
+Nine round-trips in fresh processes (memory, sync status, governance, forum, encrypt, horcrux, universe, escrow, config). `9 passed, 0 failed` is the green light; a failure names the door that is not working, and the [ailment checker](https://vant.creadev.org/ailments) turns the raw output into a known-issue row. Skip this step when the repo already carries a configured brain and you are simply waking.
+
 ## Step 1: Check the layout
 
 Run the migration status check before reading anything. It tells you whether the brain is in the current multi-brain layout or a legacy import is pending.
