@@ -217,6 +217,33 @@ test('vant habitat token mint <agent> <ttlMs> mints with that TTL (no ReferenceE
         'token does not carry the 60s TTL (expires ' + new Date(exp).toISOString() + ')');
 });
 
+// ---- lib/branch.js autoBranch --------------------------------------------
+test('branch.autoBranch() on a clean tree answers null (no ReferenceError)', () => {
+    const fs = require('fs');
+    const os = require('os');
+    // A throwaway CLEAN git repo as cwd: autoBranch must not touch this one.
+    const repo = fs.mkdtempSync(path.join(os.tmpdir(), 'vant-cli-branch-'));
+    try {
+        const g = (a) => spawnSync('git', a, { cwd: repo, encoding: 'utf8' });
+        g(['init', '-q']);
+        fs.writeFileSync(path.join(repo, 'README'), 'x\n');
+        g(['add', 'README']);
+        g(['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', 'commit', '-q', '-m', 'init']);
+        const script = "require(" + JSON.stringify(path.join(ROOT, 'lib', 'branch.js')) + ").autoBranch({ prefix: 'cli-audit' })" +
+            ".then((r) => console.log('RESULT ' + JSON.stringify({ r })), (e) => console.log('RESULT ' + JSON.stringify({ error: e.message })));";
+        const r = spawnSync(process.execPath, ['-e', script], {
+            cwd: repo, encoding: 'utf8', timeout: 60000, env: { ...process.env, VANT_GATE_QUIET: '1' }
+        });
+        const line = String(r.stdout || '').split('\n').find((l) => l.startsWith('RESULT '));
+        assert(line, 'no result line: ' + String(r.stderr || '').slice(-300));
+        const out = JSON.parse(line.slice(7));
+        assert(!out.error, 'autoBranch threw: ' + out.error);
+        assert(out.r === null, 'clean tree should answer null, got ' + JSON.stringify(out.r));
+    } finally {
+        fs.rmSync(repo, { recursive: true, force: true });
+    }
+});
+
 // ---- lib/pipeline.js runtime operator ------------------------------------
 test('pipeline.initLayers() honors config gates when no config is passed in', () => {
     // Child process: the flags and any layer it starts stay out of this suite.
