@@ -327,7 +327,7 @@ export async function forward(
   if (budget) return budget;
 
   try {
-    const upstream = await fetch(origin + path + new URL(request.url).search, init);
+    const upstream = await fetch(origin + path + upstreamSearch(request.url), init);
     breakerNote(property, upstream.ok || (upstream.status >= 400 && upstream.status < 500));
     if (path === "/mcp/events") return streamResponse(upstream);
     const headers = new Headers();
@@ -338,6 +338,19 @@ export async function forward(
     ledgerRecord(context, "bridge.unreachable", { property });
     return json({ error: "E_BRIDGE_UNREACHABLE", property }, 502);
   }
+}
+
+/** The query the POD sees. `p` (which property - the bridge's own routing)
+ *  and `h` (the deploy stamp, src/lib/build.ts) are edge-only: the pod door
+ *  matches its owned routes by exact request target (`/mcp/exec`), so a
+ *  forwarded `?h=`/`?p=` answered 404 there. Any other param (the event
+ *  tap's `beat`) rides through untouched. */
+function upstreamSearch(requestUrl: string): string {
+  const params = new URL(requestUrl).searchParams;
+  params.delete("p");
+  params.delete("h");
+  const rest = params.toString();
+  return rest ? "?" + rest : "";
 }
 
 /** Ledger writes NEVER break the forward (best-effort, PII-free). */
