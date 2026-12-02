@@ -11,8 +11,8 @@
  *   node bin/mcp.js -S|--server [-p|--port <port>]
  */
 
-const mcp = require('../lib/mcp');
-const format = require('../lib/format');
+// lib/mcp and lib/format are required after the --help exit below: loading
+// lib/mcp builds the whole tool registry (99 modules), which -h never uses.
 const { spawn } = require('child_process');
 const fs = require('fs');
 const path = require('path');
@@ -78,6 +78,9 @@ Headless Mode (issue #187 - the pod, not "REST without MCP"):
 `);
     process.exit(0);
 }
+
+const mcp = require('../lib/mcp');
+const format = require('../lib/format');
 
 if (mode === 'stdio') {
     // STDIO mode - read JSON/YAML from stdin, write to stdout
