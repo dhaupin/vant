@@ -174,6 +174,26 @@ test('R4-3: an exact-scope revoke leaves a sibling scope live', () => {
     return { success: g.allows('canExec').allowed === true };
 });
 
+// (perf) allows() runs inside every sandbox.can() that misses the static
+// caps; it used to read + parse the whole ledger twice per call.
+test('R4-3: allows() answers active / expired / none from ONE ledger read', () => {
+    const { PersistentGrants } = require(path.join(ROOT, 'lib', 'persistent-grants'));
+    const ledgerPath = path.join(tmpdir('one-read'), 'grants.jsonl');
+    let t = 1000;
+    const g = new PersistentGrants({ ledgerPath, now: () => t });
+    g.persist({ capability: 'canExec', grantor: 'admin', ttlMs: 10 });
+    let reads = 0;
+    const real = g._readAll.bind(g);
+    g._readAll = () => { reads++; return real(); };
+    const active = g.allows('canExec');
+    t = 5000;
+    const expired = g.allows('canExec');
+    const none = g.allows('canNetwork');
+    return { success: active.allowed === true && expired.allowed === false && expired.reason === 'expired'
+        && none.allowed === false && none.reason === 'none' && reads === 3,
+    error: JSON.stringify({ active, expired, none, reads }) };
+});
+
 // ==================== R4-4: org grant --persist durable tier ====================
 
 test('R4-4: `vant org grant --persist` writes the durable grants ledger', () => {

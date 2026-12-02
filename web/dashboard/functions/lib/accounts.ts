@@ -333,9 +333,11 @@ export function makeAccounts(
         .map((r) => r.name)
         .filter((n) => /^acct:[0-9a-f]{32}$/.test(n))
         .slice(0, 200);
+      // independent reads: issued together, folded in name order below
+      const accounts = await Promise.all(names.map((name) => readJson<AccountRecord>(name)));
       const rows: AccountsRow[] = [];
-      for (const name of names) {
-        const account = await readJson<AccountRecord>(name);
+      for (const [i, name] of names.entries()) {
+        const account = accounts[i];
         if (!account) continue; // honest gaps, never fabricated rows
         rows.push({ emailHash: name.slice("acct:".length), role: account.role, status: account.status, created: account.created });
       }
