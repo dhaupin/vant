@@ -246,7 +246,7 @@
     url: /vant/reference/compute
   - title: Stream API
     url: /vant/reference/stream
-  - title: Storage
+  - title: Storage API
     url: /vant/reference/storage
   - title: Locks API
     url: /vant/reference/locks

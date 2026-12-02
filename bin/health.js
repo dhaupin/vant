@@ -144,7 +144,7 @@ function checkModel() {
             }
         }
     } else {
-        console.log('  ' + theme.status.fail('Private model not initialized at ' + brainPath + ' (run vant setup)'));
+        console.log('  ' + theme.status.fail('Private model not initialized at ' + brainPath + ' (run `vant start` once to seed a brain)'));
         console.log('  Wanted marker files: ' + wantedMarkers);
         console.log('  Use models/public templates for fresh install');
     }
@@ -157,7 +157,7 @@ function checkConfig() {
     if (fs.existsSync('config.ini')) {
         console.log('  ' + theme.status.ok('config.ini exists'));
     } else {
-        console.log('  ' + theme.status.warn('config.ini not found (run vant setup)'));
+        console.log('  ' + theme.status.warn('config.ini not found (run `vant init` to write it)'));
     }
 }
 
@@ -166,7 +166,7 @@ function checkEnv() {
     if (fs.existsSync('.env')) {
         console.log('  ' + theme.status.ok('.env exists'));
     } else {
-        console.log('  ' + theme.status.warn('.env not found'));
+        console.log('  ' + theme.status.warn('.env not found (run `vant init` for the skeleton; secrets live there)'));
     }
 }
 
