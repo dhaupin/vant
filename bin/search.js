@@ -9,6 +9,21 @@ const DIR = path.join(__dirname, '..');
 const args = process.argv.slice(2);
 const action = args[0];
 
+// Flags that consume the NEXT argument as their value (see the parse loop
+// in run()). The --hybrid/--hyde forms collect "every non-flag word" as the
+// query; without skipping these values, `--hybrid brain -l 3` searched
+// for "brain 3" and `--hyde brain -t 500` for "brain 500".
+const VALUE_FLAGS = new Set(['--mode', '-l', '--limit', '-t', '--max-tokens']);
+function queryWords(list) {
+    const words = [];
+    for (let i = 0; i < list.length; i++) {
+        if (VALUE_FLAGS.has(list[i])) { i++; continue; }
+        if (list[i].startsWith('-')) continue;
+        words.push(list[i]);
+    }
+    return words;
+}
+
 async function run() {
     if (!action || action === '-h' || action === '--help') {
         console.log(`
@@ -186,7 +201,7 @@ Options:
     // Hybrid mode (default via --hybrid flag)
     if (action === '--hybrid' || action === '-H') {
         // Filter out flags from args, keep only the query words
-        const queryArgs = args.slice(1).filter(a => !a.startsWith('-'));
+        const queryArgs = queryWords(args.slice(1));
         query = queryArgs.join(' ') || query;
     }
 
@@ -201,7 +216,7 @@ Options:
     // HyDE
     if (action === '--hyde') {
         // Extract query from remaining args (filter out other flags)
-        const queryArgs = args.slice(1).filter(a => !a.startsWith('-'));
+        const queryArgs = queryWords(args.slice(1));
         query = queryArgs.join(' ') || query;
         const searchLib = require(path.join(DIR, 'lib', 'search'));
         const result = await searchLib.hyde(query);
