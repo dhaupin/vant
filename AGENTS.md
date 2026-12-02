@@ -925,3 +925,27 @@ A node carries TWO registry rows: the crew-bus transport self-registration (`cre
 ### Verification
 - `npm run pilot:mesh`: 18/18 green (was 3/15 before the fixes; the pilot's own act bugs were fixed as they surfaced).
 - Full sweep green; lint:surface/docs/claims/deps/pins/helpers green.
+
+## Discovery: 2026-12-01 - Release hardening (the artifact, the engines floor, the policy)
+
+### The artifact is the release; test the artifact, not the tree
+- **The `mcp` bin was broken as installed.** `package.json` declares `vant` + `mcp`; `bin/vant.js` had a shebang and mode 100755, `bin/mcp.js` had neither. A local `npm install` symlinks `node_modules/.bin/mcp` at the file, so executing it fed JS to the shell (`/acp-node: Permission denied`, `models: not found`, exit 0 — a broken command that looks fine). Fixed: shebang + exec bit. Law: `npm pack` -> install the tarball in an empty dir -> EXECUTE the installed shims (`vant --version`, `mcp --help`) and `require('vant-os')`. The tree working proves nothing about the artifact.
+- **Tarball junk**: `npm pack` shipped `web/*/package-lock.json` (3) and `web/*/tsconfig.tsbuildinfo` (2). Negated in `files` (660 -> 655 files, 9.6 -> 9.3 MB). `files` negations (`!pattern`) are honored by npm and are the right tool; `.npmignore` is not consulted when `files` exists.
+- **Pins**: `tests/package-integrity.test.js` (7) reads the REAL `npm pack --dry-run --json` file list: version single-sourced, bins shebang+exist, engines floor vs running node (major.MINOR, not just major), Dockerfile base >= floor, publish metadata https, tarball ships runtime, tarball carries no operator data/caches/lockfiles.
+
+### engines.node was a lie (>=18 while the code needs >=20.19)
+- Measured with real binaries: Node **18.20.8** full suite = **257/261**. `hash-canon` -> `zlib.crc32 is not a function` (core since **20.15**); `packs-host-loader` -> ESM pack refused because module-syntax detection is default only from **20.19**; `brain-lock`/`crew-bus` followed. Node **20.19.5** = all four green. Floor set to `>=20.19.0`.
+- **The Docker image carried the same lie**: `FROM node:20-alpine` floats a line whose early minors cannot run this code. Now `node:22-alpine`.
+- Law: engines is a published claim. Run the wall on the declared floor occasionally (download the official tarball to /tmp; `PATH=/tmp/node-vX/bin:$PATH node tests/run-all.js`), or the claim rots silently. CI tests one version; the floor is a second axis.
+
+### .dockerignore (the build context is data exfiltration surface)
+- There was none, so `docker build` handed the daemon `models/private` (the operator's MEMORY), `.git`, `.env*`, `node_modules` and the dev trees before any `COPY` ran. Added, scoped to what the Dockerfile actually COPYs (bin/lib/models/public/index.js/*.ini examples/.env.example/README/package*.json).
+
+### SECURITY.md is a contract, not a note
+- Upgraded `.github/SECURITY.md`: supported-versions table (0.8.x; Node >= 20.19; Linux tested), response targets by severity, in/out-of-scope, a trust-model table naming the enforcement point for every boundary (MCP chain, capabilities, VAF, storage, shell, SSRF, guests, webhooks, relay, crew bus, crypto), the known documented postures so they are not filed as findings, an operator hardening checklist, the security-testing lanes, and safe harbor. README links it.
+
+### Verification (this pass)
+- Sweep **261/261** on Node 24.22.2 (includes the new pins) and **261/261** on Node 20.19.5 (the declared floor).
+- Crashtest gate GREEN (A contract table + B real harness + C warning census, 0 ERROR lines). Pilots: mesh 18/18 (`--nodes 5`: 20/20), pods 18/18, relay 17/17, keyless 7/7, mfg 19/19, pairing 9/9.
+- `npm audit --omit=dev`: 0 vulnerabilities. Lints: surface/docs/claims/helpers/deps/pins/changelog/home + struct:check green.
+- `pilot:pages` not run here (it npm-ci's the web apps; needs network installs), and Docker daemon is absent in this sandbox, so the image change is pinned statically, not built.
