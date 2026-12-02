@@ -75,6 +75,15 @@ async function main() {
         assert(imageMajor >= floor, `image node:${imageMajor} is older than the engines floor ${PKG.engines.node}`);
     });
 
+    await test('every Dockerfile base image is digest-pinned', async () => {
+        const docker = fs.readFileSync(path.join(ROOT, 'Dockerfile'), 'utf8');
+        const froms = docker.split('\n').filter((l) => /^FROM\s/.test(l));
+        assert(froms.length > 0, 'Dockerfile has no FROM line');
+        for (const line of froms) {
+            assert(/@sha256:[0-9a-f]{64}\b/.test(line), `unpinned base image: ${line.trim()}`);
+        }
+    });
+
     await test('the Dockerfile brings its VERSION arg into the stage', async () => {
         const docker = fs.readFileSync(path.join(ROOT, 'Dockerfile'), 'utf8');
         if (!/\$\{VERSION\}/.test(docker)) return;
