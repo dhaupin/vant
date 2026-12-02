@@ -595,6 +595,56 @@ The **Freestruct docs site itself** (freestruct.creadev.org, crosslinked from th
 
 ---
 
+## 14. Cutting a Release (the frame)
+
+The frame is modeled on the family rig (`dhaupin/coreforge`: the landing/docs plumbing plus the CI/release ladder the struct family ships from). A vant cut is four gates in order; none of them is skippable, and each one has a machine receipt.
+
+### 14.1 The wall, in BOTH postures
+
+Environment determinism is a release gate, not a nicety. The wall must be green on a machine that has never booted vant AND on an install that has. Since pass 367 every suite owns its brain (`tests/scratch-brain.js`, and `tests/run-all.js` mints one per suite), so the operator's active brain cannot change the answer:
+
+```bash
+# posture A - an operator install (models/state.json exists, any active brain)
+node tests/run-all.js          # 257 suites, 0 failed
+
+# posture B - a fresh clone (no models/state.json at all)
+mv models/state.json /tmp/state.bak
+node tests/run-all.js          # 257 suites, 0 failed
+mv /tmp/state.bak models/state.json
+```
+
+Both numbers are the gate. One posture green and the other red means a suite is still reading the operator's brain.
+
+### 14.2 Version truth
+
+`package.json` is the version. The tag must equal it (`v0.8.6`), and `tests/version.test.js` holds the tree honest. The docs frontmatter is stamped from the same value (`vant docs-build`), so the site, the tarball, and the tag cannot disagree.
+
+### 14.3 Changelog stamp
+
+Every pass lands a `## [Unreleased]` section. The release notes are EXTRACTED from those sections by `scripts/release-notes.js` — an empty extraction refuses the cut, so a release body that disagrees with the changelog is impossible by construction. Stamp `[Unreleased]` to `[0.8.6] - <date>` in the same commit as the tag.
+
+### 14.4 The publish ladder (`.github/workflows/release.yml`)
+
+Three jobs, tag-driven:
+
+| job | what it proves |
+|-----|----------------|
+| `publish` | npm Trusted Publishing (OIDC, no token exists); `prepublishOnly` runs the battery, so a red tree cannot mint a tarball; tag == packaged version; already-served versions skip loudly instead of failing a re-run |
+| `release` | the GH release object is cut from the pushed tag with notes extracted from the changelog, and the EXACT served tarball attached |
+| `verify` | registry latest == this tree, served sha512 == registry integrity, provenance present, the full pack ladder on the served tarball, and the GH source tarball diffs byte-identical against `git archive` of the release commit |
+
+The maiden cut of the 0.8.6 line is MANUAL-FIRST by the owner's ruling (vant#275): publish from a machine, then push the tag, so `verify` judges what is already served. `workflow_dispatch` with `mode=verify-only` re-runs the trust ladder against what is published without minting anything.
+
+### 14.5 Promotion and the staging sync
+
+`axolotl` → PR → `staging` → promotion PR → `main`. Every deploy job gates itself to `main`. After a promotion, `.github/workflows/staging-ff-sync.yml` fast-forwards `staging` to `main` automatically (and restores it if a `--delete-branch` ever removes it). The manual command remains as the fallback:
+
+```bash
+git push origin origin/main:staging   # fast-forward, non-destructive
+```
+
+---
+
 ## Quick Reference Card
 
 ```bash
