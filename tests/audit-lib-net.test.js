@@ -907,6 +907,25 @@ asyncTest('sandbox: isolate() returns a locked-down child sandbox (unbound `sand
     };
 });
 
+// ==== lib/encrypt.js (signed tokens) ===================================
+
+asyncTest('encrypt: a non-numeric expiresIn still mints an expiring token (NaN clamp -> exp:null -> valid forever)', async () => {
+    const Encrypt = require(path.join(ROOT, 'lib', 'encrypt')).default;
+    const key = 'libnet-token-secret';
+    const out = {};
+    for (const spec of ['1h', null, 'soon']) {
+        const d = Encrypt.verifyToken(Encrypt.signToken({ userId: 'u' }, key, spec), key);
+        out[String(spec)] = d && d.exp;
+    }
+    const okExp = (v) => typeof v === 'number' && v > Date.now() && v <= Date.now() + 7 * 24 * 3600 * 1000;
+    // a token carrying no expiry at all (hand-built with the right HMAC) is refused
+    const crypto = require('crypto');
+    const enc = Buffer.from(JSON.stringify({ userId: 'u', iat: Date.now() })).toString('base64');
+    const forged = enc + '.' + crypto.createHmac('sha256', key).update(enc).digest('base64');
+    const noExp = Encrypt.verifyToken(forged, key);
+    return { success: Object.values(out).every(okExp) && noExp === null, error: JSON.stringify({ out, noExp }) };
+});
+
 // ==== main ==============================================================
 
 (async () => {
