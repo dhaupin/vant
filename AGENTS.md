@@ -1108,10 +1108,20 @@ member ballot: it casts the HOST's agent on the member's ledger, so it reports
   alpha/beta/gamma gives seq 1..4, a NEW content address per hop, and
   `status` prints the station/time trace from the pin ledger. Append-only: the
   same id re-persists as a refusal.
-- THE GAP: the CREW BUS (mesh) carries no traveler envelope. The design intent
-  ("across nodes/mesh/pods") is met for pods (relay) and for local stations,
-  but a mesh peer has no `traveler.land`. That is the next lane, not a defect
-  in the existing flow.
+- THE GAP (now closed): the CREW BUS carried no traveler envelope, so the
+  design intent ("across nodes/mesh/pods") was met for pods (relay) and local
+  stations only. `traveler.install(bus)` + `sendTraveler(bus, node, packet)`
+  add the mesh leg with the door's landing law: registered peers only, the
+  receiver re-derives the address BEFORE anything lands, append-only store.
+  A re-landing answers `already:true` (a transport retries; idempotent landing
+  is what makes the retry safe), a bent packet never ships and never lands.
+- Live proof of the mesh leg (2026-12-02, 4-node lab): the host minted seq 1,
+  hopped to seq 2, `sendTraveler` to alpha -> landed; alpha hopped it (seq 2,
+  NEW address) and sent it back -> the host landed it. Pins:
+  `tests/traveler-mesh.test.js` (3, two-process crew bus; all 3 fail pre-fix).
+- Lab harness note: the traveler control routes (`/traveler/mint|hop|send|list`)
+  live in `/workspace/mesh/shared/mesh-node.js`, NOT in the repo - the lab is
+  the harness, the transport is the product.
 
 ### Lab law added: `VANT_BRAIN` is radioactive across commands
 - A persistent shell keeps `VANT_BRAIN` set. This round it pointed the mesh HOST
