@@ -164,6 +164,11 @@ async function forwardDoorCalls(
             const doorUrl = new URL(context.request.url);
             doorUrl.pathname = "/api/mcp/exec";
             doorUrl.search = "";
+            // the bridge resolves WHICH pod from ?p= (bridgeOptions; absent =
+            // "local"): keep the caller's property, or its Bearer lands on
+            // the local pod
+            const property = new URL(context.request.url).searchParams.get("p");
+            if (property) doorUrl.searchParams.set("p", property);
             lastUp = await podBridgeForward(context, new Request(doorUrl, {
                 method: "POST",
                 headers: carried,
