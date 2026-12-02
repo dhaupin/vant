@@ -1,8 +1,24 @@
 {
   "_source": "CHANGELOG.md (root), parsed, never hand-copied; regenerate with npm run build:home",
   "_generatedBy": "web/home/scripts/parse-changelog.mjs",
-  "_headingCount": 125,
+  "_headingCount": 126,
   "entries": [
+    {
+      "kind": "unreleased",
+      "version": null,
+      "date": null,
+      "title": "the image rides the LTS line",
+      "sections": [
+        {
+          "name": "Changed: base image `node:22-alpine` to `node:24-alpine` (digest-pinned)",
+          "items": []
+        },
+        {
+          "name": "Added: the image VERIFY lane can be run by hand",
+          "items": []
+        }
+      ]
+    },
     {
       "kind": "unreleased",
       "version": null,
