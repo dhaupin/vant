@@ -259,6 +259,24 @@ asyncTest('network: a redirect loop fails after a bounded number of hops (was un
     });
 });
 
+asyncTest('network: a caller-supplied options._redirects cannot lift the redirect bound (vant_network_fetch passes options through)', async () => {
+    let hops = 0;
+    return withLoopbackServer((req, res) => {
+        hops++;
+        res.writeHead(302, { Location: 'http://127.0.0.1:' + req.socket.localPort + req.url });
+        res.end();
+    }, async (base, network) => {
+        let timer;
+        const outcome = await Promise.race([
+            network.fetch(base + '/loop', { system: true, cache: false, circuit: false, _redirects: -100 })
+                .then(() => 'resolved', (e) => 'rejected: ' + e.message),
+            new Promise((r) => { timer = setTimeout(() => r('still following after 5s'), 5000); })
+        ]);
+        clearTimeout(timer);
+        return { success: /too many redirects/.test(outcome) && hops <= 11, error: outcome + ' (hops ' + hops + ')' };
+    });
+});
+
 asyncTest('network: a cross-origin redirect drops Authorization/Cookie (was forwarded to the redirect target)', async () => {
     const http = require('http');
     let seen = null;
