@@ -250,6 +250,35 @@ asyncTest('network/qos: withTimeout clears its deadline timer once the race sett
     return { success: /Timeout/.test(late[0]) && /Timeout/.test(late[1]), error: JSON.stringify(late) };
 });
 
+// ==== lib/webhooks.js + lib/encrypt.js ==================================
+
+asyncTest('webhooks/encrypt: a re-spelled signature cannot replay a captured envelope (case flip / trailing nibble)', async () => {
+    const crypto = require('crypto');
+    const Encrypt = require(path.join(ROOT, 'lib', 'encrypt'));
+    const secret = 'replay-secret-0123456789';
+    const body = JSON.stringify({ event: 'probe.ping', ts: Date.now() });
+    const sig = crypto.createHmac('sha256', secret).update(body).digest('hex');
+    // the verifier accepts exactly one spelling width: a trailing odd nibble
+    // decoded to the same bytes and verified
+    if (!Encrypt.hmacVerify(body, secret, sig)) return { error: 'valid signature refused' };
+    if (Encrypt.hmacVerify(body, secret, sig + '0')) return { error: 'sig + "0" verified (odd-nibble truncation)' };
+    // the dedupe key is the canonical signature, not the raw header spelling
+    const prevLedger = process.env.VANT_WEBHOOK_REPLAY_LEDGER;
+    process.env.VANT_WEBHOOK_REPLAY_LEDGER = path.join(require('os').tmpdir(), 'vant-libnet-replay-' + process.pid + '.json');
+    try {
+        const webhooks = require(path.join(ROOT, 'lib', 'webhooks'));
+        const route = 'libnet-replay-' + process.pid;
+        const parsed = JSON.parse(body);
+        const first = webhooks._replayCheck(route, parsed, sig);
+        const upper = webhooks._replayCheck(route, parsed, sig.toUpperCase());
+        if (!first.ok) return { error: 'first delivery refused: ' + JSON.stringify(first) };
+        return { success: upper.ok === false && upper.code === 409, error: 'upper-cased replay accepted: ' + JSON.stringify(upper) };
+    } finally {
+        if (prevLedger === undefined) delete process.env.VANT_WEBHOOK_REPLAY_LEDGER; else process.env.VANT_WEBHOOK_REPLAY_LEDGER = prevLedger;
+        try { require('fs').rmSync(path.join(require('os').tmpdir(), 'vant-libnet-replay-' + process.pid + '.json'), { force: true }); } catch (_e) { /* best effort */ }
+    }
+});
+
 // ==== main ==============================================================
 
 (async () => {
