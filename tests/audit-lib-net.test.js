@@ -279,6 +279,44 @@ asyncTest('webhooks/encrypt: a re-spelled signature cannot replay a captured env
     }
 });
 
+asyncTest('webhooks: a route whose name starts with "info" receives its signed POSTs (was swallowed by the info endpoint, 404)', async () => {
+    const fs = require('fs');
+    const os = require('os');
+    const brainName = 'libnet-wh-' + process.pid;
+    const ledger = path.join(os.tmpdir(), 'vant-libnet-whinfo-' + process.pid + '.json');
+    const body = `
+        const crypto = require('crypto');
+        const webhooks = require(${JSON.stringify(path.join(ROOT, 'lib', 'webhooks'))});
+        const secret = 'info-secret-0123456789';
+        webhooks.register({ name: 'informer', source: 'informer', eventKeyExpr: 'event', secret });
+        webhooks.register({ name: 'plain', source: 'plain', eventKeyExpr: 'event', secret });
+        const server = webhooks.startServer(0);
+        server.on('listening', async () => {
+            const port = server.address().port;
+            const out = {};
+            for (const route of ['informer', 'plain']) {
+                const b = JSON.stringify({ event: 'probe.ping', ts: Date.now(), route });
+                const sig = crypto.createHmac('sha256', secret).update(b).digest('hex');
+                const r = await fetch('http://127.0.0.1:' + port + '/' + route, { method: 'POST', headers: { 'X-Signature-256': sig }, body: b });
+                out[route] = r.status;
+            }
+            out.info = (await fetch('http://127.0.0.1:' + port + '/info/plain')).status;
+            console.log('RESULT ' + JSON.stringify(out));
+            server.close(); process.exit(0);
+        });`;
+    const cp = require('child_process');
+    const r = cp.spawnSync(process.execPath, ['-e', body], {
+        cwd: ROOT, encoding: 'utf8', timeout: 30000,
+        env: { ...process.env, VANT_GATE_QUIET: '1', VANT_BRAIN: brainName, VANT_WEBHOOK_REPLAY_LEDGER: ledger }
+    });
+    try { fs.rmSync(path.join(ROOT, 'models', 'private', brainName), { recursive: true, force: true }); } catch (_e) { /* best effort */ }
+    try { fs.rmSync(ledger, { force: true }); } catch (_e) { /* best effort */ }
+    const m = /RESULT (\{.*\})/.exec(String(r.stdout || ''));
+    if (!m) return { error: 'child: ' + String(r.stdout || '').slice(-200) + String(r.stderr || '').slice(0, 200) };
+    const out = JSON.parse(m[1]);
+    return { success: out.informer === 200 && out.plain === 200 && out.info === 200, error: JSON.stringify(out) };
+});
+
 // ==== main ==============================================================
 
 (async () => {
