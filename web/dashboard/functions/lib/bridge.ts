@@ -14,10 +14,19 @@ const ROUTE_RE = /^[a-z0-9-]{1,40}$/;
 
 // ---- property resolution (Pages settings env, never code strings) ----
 
+/** The env key a property id resolves through: the inverse of the id law in
+ *  api/properties.ts (VANT_PROPERTY_PROD_EU_ORIGIN lists as "prod-eu"), so
+ *  a `-` in the id maps back to `_` in the key. */
+export function originKeyFor(property: string): string {
+  return `VANT_PROPERTY_${property.toUpperCase().replace(/-/g, "_")}_ORIGIN`;
+}
+
 export function podOriginFor(context: PagesContext, property: string): string | null {
   if (!ROUTE_RE.test(property)) return null;
-  const key = `VANT_PROPERTY_${property.toUpperCase()}_ORIGIN`;
-  const origin = context.env[key];
+  // the registry's own key first; the literal hyphen spelling stays readable
+  // for a deploy that already named its var that way
+  const origin =
+    context.env[originKeyFor(property)] ?? context.env[`VANT_PROPERTY_${property.toUpperCase()}_ORIGIN`];
   if (typeof origin !== "string" || origin.length === 0) return null;
   return origin.replace(/\/+$/, "");
 }
@@ -303,7 +312,7 @@ export async function forward(
     ledgerRecord(context, "bridge.refused", { reason: "origin_missing", property });
     return json(
       {
-        error: `VANT_PROPERTY_${property.toUpperCase()}_ORIGIN` + " is not configured",
+        error: originKeyFor(property) + " is not configured",
         hint: "set it in this Pages project's settings (prd-web.md 3.7)",
       },
       503,
