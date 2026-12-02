@@ -21,6 +21,8 @@
  */
 
 const assert = require('assert');
+// Protocol state must land in a throwaway brain, never the operator's.
+require('./scratch-brain').scratchBrain('forum-escrow-' + Date.now().toString(36));
 require('path');
 
 let passed = 0, failed = 0;

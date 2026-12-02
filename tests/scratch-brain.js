@@ -77,6 +77,10 @@ const _armed = new Set();
 function scratchBrain(name) {
     _validate(name);
     process.env.VANT_BRAIN = name;
+    // The brain must EXIST: libs that write through a target path refuse a
+    // missing directory (writeTo round-trips would silently no-op), so mint
+    // the tree here instead of making every suite mkdir it.
+    try { fs.mkdirSync(path.join(ROOT, 'models', 'private', name), { recursive: true }); } catch (_e) { /* best effort */ }
     if (!_armed.has(name)) {
         _armed.add(name);
         process.once('exit', () => { reapScratchBrain(name); });

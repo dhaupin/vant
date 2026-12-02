@@ -29,6 +29,10 @@ const path = require('path');
 const fs = require('fs');
 
 const ROOT = process.cwd();
+const { brainPath } = require('./brain-path');
+// Hermetic: this suite owns its brain; it never reads or writes the operator's.
+require('./scratch-brain').scratchBrain('rb-ledger-persistence');
+
 const results = { passed: 0, failed: 0 };
 const failures = [];
 
@@ -78,8 +82,8 @@ function lastLine(out) {
     return lines[lines.length - 1] || '';
 }
 
-const consensusPath = path.join(ROOT, 'models/private/vant/state/consensus.json');
-const marketPath = path.join(ROOT, 'models/private/vant/state/market.json');
+const consensusPath = brainPath('state/consensus.json');
+const marketPath = brainPath('state/market.json');
 
 const LJ = JSON.stringify(path.join(ROOT, 'lib/consensus.js'));
 const MJ = JSON.stringify(path.join(ROOT, 'lib/market.js'));
@@ -176,7 +180,7 @@ async function main() {
     console.log('\n⚖️  LEDGER PERSISTENCE TESTS (Wave 3)\n');
 
     // Clean slate
-    fs.rmSync(path.join(ROOT, 'models/private/vant/state'), { recursive: true, force: true });
+    fs.rmSync(brainPath('state'), { recursive: true, force: true });
 
     // ---------- consensus ----------
     await test('consensus: create+vote survive a real process death (tally + hash verify)', async () => {
@@ -247,7 +251,7 @@ async function main() {
     });
 
     // Cleanup
-    fs.rmSync(path.join(ROOT, 'models/private/vant/state'), { recursive: true, force: true });
+    fs.rmSync(brainPath('state'), { recursive: true, force: true });
 
     console.log(`\n${'='.repeat(50)}`);
     console.log(`Ledger persistence: ${results.passed} passed, ${results.failed} failed`);

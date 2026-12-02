@@ -2,38 +2,127 @@
 
 Vant is security-first software: fail-closed gates, HMAC-signed wire traffic, capability sandboxes, and adversarial live-fire passes are part of how it is built — and logged in the public build record. When you find a hole, you've found something we genuinely want.
 
+This page states what is supported, how to report a problem, what the project commits to, and where each trust boundary is enforced. It is a working contract, not marketing.
+
 ## Supported versions
 
-Security fixes land on the active development branch and ship in the next release. Vant is a young, fast-moving project — the best mitigation is staying current.
+Security fixes land on the active development branch and ship in the next release. Vant moves fast; the best mitigation is staying current.
 
-| Version | Supported |
-|---------|-----------|
-| latest release | ✅ |
-| older releases | ❌ (upgrade) |
+| Version | Status | Notes |
+|---------|--------|-------|
+| `0.8.x` | **Supported** | Current line. Fixes ship in the next `0.8.x` release. |
+| `< 0.8` | Unsupported | Upgrade. Pre-0.8 trees predate the multi-brain layout and several security walls. |
+| Node.js `>= 20.19` | Supported | Declared in `engines.node`. The floor is real: `zlib.crc32` needs 20.15 and ESM pack detection needs 20.19. Verified by a full suite run on 20.19.5; CI runs Node 22. |
+| Linux | Tested platform | CI runs Linux. Other POSIX systems are expected to work but are not part of the tested matrix. |
 
 ## Reporting a vulnerability
 
 **Do not open a public issue for anything exploitable.**
 
-Use [GitHub's private vulnerability reporting](https://github.com/dhaupin/vant/security/advisories/new): it is private to maintainers, keeps a paper trail, and lets us credit you on the fix.
+Use [GitHub's private vulnerability reporting](https://github.com/dhaupin/vant/security/advisories/new). It is private to maintainers, keeps a paper trail, and lets us credit you on the fix.
 
 Please include:
 
-- What you found and the impact you assess (worst case, honestly stated)
-- A reproduction — a probe script, request sequence, or test that demonstrates it
-- Which surface: lib module, CLI, MCP tool, crew-bus transport, HTTP server, docs-claimed-but-wrong behavior (phantom endpoints count — we document what we defend)
+- **What you found** and the impact you assess — worst case, honestly stated.
+- **A reproduction** — a probe script, request sequence, or failing test. A reproduction that runs beats a paragraph.
+- **The surface** — lib module, CLI verb, MCP tool, crew-bus transport, HTTP door, or a docs claim that does not match behavior. A documented endpoint that behaves differently than documented is a security bug here, by policy.
+- **The posture you tested** — sandbox configured or not, guest or operator identity, loopback or network-exposed. Several defenses are deliberately conditional (see [Known, documented postures](#known-documented-postures)), so the posture decides whether a finding is a bypass or the documented default.
 
-If the finding involves the mesh protocol (crew-bus envelopes, genesis, sync legs), note whether it breaks scope isolation, wire authenticity, or the merge-only invariants — those are the trust boundaries that matter.
+For mesh findings (crew-bus envelopes, genesis, sync legs), say whether the break is in **scope isolation**, **wire authenticity**, or the **merge-only invariants** — those are the trust boundaries that matter there.
 
-## What to expect
+Do not paste live credentials, tokens, or personal data into a report. Redact; a maintainer will ask for the minimum needed to reproduce.
 
-1. **Acknowledgment** within a few days of the report.
-2. **Fix in a logged pass** — the project fixes live-fire style: a reproduction first, the fix second, a pinned test third (see the pass history; security fixes are always pinned).
-3. **Credit** in the fix commit and changelog, unless you prefer anonymity.
-4. **Coordination** on disclosure timing — we won't sit on a real hole, but we'll work with you on the landing order.
+## Response targets
 
-## Scope notes
+These are targets for a small maintainer team, not a commercial SLA:
 
-- In scope: everything in the repo — including the docs' claims (a documented endpoint that behaves differently than documented is a security bug here, by policy).
-- Out of scope: social engineering, volumetric DoS against self-hosted instances, and findings requiring physical access.
-- The transport binds to loopback by default (`VANT_WEBHOOK_BIND` and `VANT_MCP_BIND` are the explicit opt-outs); network-exposed deployments are the reporter's strongest ground — but local privilege/sandbox escapes are equally wanted.
+| Severity | Acknowledgement | Triage decision | Fix target |
+|----------|-----------------|-----------------|------------|
+| Critical (remote code execution, auth bypass, secret disclosure) | 3 business days | 7 days | 30 days |
+| High (privilege escalation, sandbox escape, SSRF to internal targets) | 3 business days | 10 days | 60 days |
+| Medium (low-cost denial of service, disclosure of non-secret state) | 5 business days | 15 days | 90 days |
+| Low (hardening, defense-in-depth, documentation mismatch) | 10 business days | Best effort | Next minor |
+
+Every fix follows the project's law: **a reproduction first, the fix second, a pinned test third.** The pin must fail without the fix; a security change that cannot demonstrate that is not finished.
+
+## Scope
+
+**In scope** — everything in this repository:
+
+- The security chain on every MCP door call (sandbox capabilities, input validation, rate limiting, escrow approval).
+- Filesystem and storage boundaries: path traversal, symlink escape, prototype pollution.
+- Shell execution, compute connectors, and any path that turns data into code.
+- Outbound network policy, including SSRF protections and cloud-metadata refusal.
+- Guest identities, token signing and verification, and every authority verb (`sudo_*`, `vant_habitat_*`, crew spawn).
+- Webhook and relay intake: HMAC verification, replay handling, secret exposure, CORS.
+- Mesh and federation: envelope authenticity, replay windows, cross-node scope isolation, merge invariants.
+- The documentation's claims, when behavior does not match them.
+
+**Out of scope** — by design or by definition:
+
+- Social engineering of maintainers or users.
+- Volumetric denial of service against self-hosted instances.
+- Findings that require physical access to the host.
+- Vulnerabilities in third-party dependencies with no Vant-specific exploitation path (report those upstream; tell us if Vant's usage makes them worse).
+- Misconfiguration that contradicts the hardening guidance, unless the guidance is wrong or the default is unsafe.
+
+## Trust model and enforcement points
+
+Vant treats the operator as the root of trust and everything below as constrained: agents, guests, peers, and inbound wire traffic. Each boundary has one enforcement point; a bypass is a bug in that module, not a policy debate.
+
+| Boundary | What is enforced | Where |
+|----------|------------------|-------|
+| Every MCP tool call | Sandbox capability → VAF validation → QoS rate limit → escrow approval, in that order, fail-closed | `lib/mcp.js` (`_executeTool`), `lib/pipeline.js` |
+| Capabilities | Read / write / network / exec grants, sudo task scopes, durable grants; unknown operations classify as **write** | `lib/sandbox.js`, `lib/sudo.js`, `lib/persistent-grants.js` |
+| Input | Types, lengths, path traversal, shell metacharacters, template injection | `lib/vaf.js` |
+| Filesystem and storage | Path confinement, symlink-escape refusal, `__proto__` write refusal, per-brain scoping | `lib/storage/`, `lib/brain.js` |
+| Shell | Command whitelist plus capability gate; the validated command is the one that runs | `lib/shell.js` |
+| Outbound network | SSRF wall: loopback, RFC1918, link-local, and cloud-metadata targets refused, with a DNS-rebinding re-check | `lib/network.js` |
+| Guest identities | Guest-issued reads and execs refused; authority verbs are admin-only and refused before the handler runs | `lib/guests.js`, `lib/mcp.js` |
+| Webhooks | HMAC verified **before** replay check; `/info` exposes non-secret metadata only; browser CORS is opt-in | `lib/webhooks.js` |
+| Relay | HTTPS-only by default; intranet origins are explicit opt-in; cloud metadata refused in every posture | `lib/api.js`, `lib/relay*.js` |
+| Crew bus and mesh | HMAC envelopes, bounded replay window, scoped visibility on cross-node merges | `lib/crew-bus.js`, `lib/consensus.js`, `lib/agora-sync.js` |
+| Crypto | AES-256-GCM, HMAC, token signing; a missing or empty key is a typed refusal, never a silent pass | `lib/encrypt.js` |
+
+## Known, documented postures
+
+These are deliberate, documented defaults. Reporting them as vulnerabilities is noise; reporting a **bypass of them** is exactly what we want.
+
+- **An unconfigured sandbox allows operations, with an advisory.** Standalone library use has no boot to configure capabilities, so `lib/gate.js` warns and proceeds. Boot configures the sandbox; a *configured* deny that can be bypassed is in scope.
+- **`lib/sync.js` network gating is fail-open by documentation.** There is no system-task grant path yet; wiring one and misusing this gate is in scope.
+- **Loopback binds are the default.** `VANT_WEBHOOK_BIND` and `VANT_MCP_BIND` widen deliberately; a network-exposed deployment without TLS and auth is a configuration error, and the docs say so.
+- **`/info` on a webhook route answers metadata, never the HMAC secret.** Reading a secret from any other route is in scope.
+- **Guest roles may write; they may not hold authority.** `human` guests can mutate ordinary state, but `sudo_*`, `vant_habitat_*`, and crew-spawn verbs are admin-only.
+
+## Operator hardening checklist
+
+For any deployment that is more than a laptop:
+
+1. Set `mcp.requireKey` (or `VANT_MCP_REQUIRE_KEY=true`) before exposing the MCP door.
+2. Keep listeners on loopback and front them with a TLS reverse proxy; never widen a bind without TLS and auth.
+3. Configure sandbox capabilities explicitly; do not rely on the standalone default.
+4. Set an escrow `defaultBudget` (and `maxHolds`) that matches the bill you are willing to accept. A zero budget is a freeze, not "unset".
+5. Arm the relay posture deliberately: `relay.enabled`, then `vant relay gate` and `vant relay channel`; leave `relay.allowPrivateOrigins` off outside labs.
+6. Treat `models/` as the crown jewels: it is plain markdown in your repository, so repository permissions are brain permissions.
+7. Keep Node on a supported major and upgrade Vant within the supported line.
+
+`DEPLOY.md` carries the full runbook; `docs/operations/` carries the per-lane playbooks.
+
+## Security testing
+
+The project proves security with tests, not adjectives:
+
+- `npm run test:crashtest` — the crashtest pack matrix: adversarial scenarios run against real modules, every row expected to REFUSE.
+- `npm run sweep` — the full suite, including the audit-round pins (`tests/audit-round*.test.js`).
+- `npm run pilot:mesh` — real pods on one wire: presence, cross-node consensus, settlement, resilience.
+- Every security fix ships with a discriminating pin: stash the fix, the pin must fail.
+
+Contributions of new crashtest rows are welcome: a row that demonstrates a refusal becomes a regression test forever.
+
+## Safe harbor
+
+We will not pursue legal action against researchers who act in good faith under this policy. In return: do not access, modify, or exfiltrate data you do not own; do not degrade service; do not run social engineering; and give us reasonable time to fix and coordinate disclosure. We will credit you unless you prefer anonymity.
+
+## No warranty
+
+Vant is MIT-licensed software provided without warranty. This policy describes the project's intentions and processes; it does not create a support obligation. See [LEGAL.md](../LEGAL.md) and [LICENSE](../LICENSE).

@@ -44,7 +44,7 @@ Account-store rules:
 
 - Bindings/settings only: the KV namespace binds as `BOLETE_KV`; the sender reads `RESEND_API_KEY` + `EMAIL_FROM` (first-party Resend, fetch-only, no SDK) or the generic `EMAIL_WEBHOOK_URL` [+ `EMAIL_WEBHOOK_TOKEN`]; `VANT_EMAIL_SALT` hashes the email. Missing pieces are TYPED states (503), never fake successes.
 - Tokens bound to a session live ONLY records-side; the browser holds the opaque session id in an HttpOnly cookie (prd-web.md 3.5 session binding). The bridge resolves Authorization upstream; tokens are still never logged.
-- Deployment override knobs: `VANT_EDGE_RATE_PER_MIN` (edge budget, applies to auth routes too). No atomic KV ops in the minimal shape: the bootstrap-admin race resolves last-writer-wins (single-operator boot pattern, stated in the PRD).
+- Deployment override knobs: `VANT_EDGE_RATE_PER_MIN` (edge budget, applies to auth routes too); `VANT_BUILD_STAMP` (optional deploy identity the shell and `GET /api/build` must agree on - it overrides `CF_PAGES_COMMIT_SHA`, and an unset/`dev` stamp is treated as unverifiable so a dev build never raises a false stale-deploy alarm). No atomic KV ops in the minimal shape: the bootstrap-admin race resolves last-writer-wins (single-operator boot pattern, stated in the PRD).
 
 Hard rules (prd-web.md 3.1, 3.6):
 

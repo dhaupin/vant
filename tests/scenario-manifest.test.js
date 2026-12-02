@@ -1,4 +1,7 @@
 'use strict';
+// Hermetic: this suite owns its brain; the operator's active brain is never touched.
+require('./scratch-brain').scratchBrain('rb-scenario-manifest');
+
 /**
  * Wave U2 pin suite — Stored Scenario Manifests (labs/prd-universe.md).
  *

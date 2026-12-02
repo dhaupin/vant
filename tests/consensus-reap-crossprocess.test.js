@@ -26,7 +26,7 @@ const fs = require('fs');
 const path = require('path');
 
 const ROOT = path.resolve(__dirname, '..');
-const BRAIN = 'qc-consensus-reap';
+const BRAIN = require('./scratch-brain').scratchBrain('qc-consensus-reap');
 const DIR = path.join(ROOT, 'models', 'private', BRAIN);
 const GATE = path.join(DIR, '.gate');
 const CONSENSUS_STATE = path.join(DIR, 'state', 'consensus.json');

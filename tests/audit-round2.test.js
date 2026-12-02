@@ -1,5 +1,8 @@
 #!/usr/bin/env node
 'use strict';
+// Hermetic: this suite owns its brain; the operator's active brain is never touched.
+require('./scratch-brain').scratchBrain('rb-audit-round2');
+
 
 /**
  * Round-2 audit pins (brain pipeline shadow + phantom error codes).
@@ -129,7 +132,7 @@ function check(name, ok, detail) {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'vant-r2-perm-'));
     fs.mkdirSync(path.join(root, 'models', 'private', 'vant'), { recursive: true });
     spawnSync(process.execPath, [path.join(ROOT, 'bin', 'config.js'), 'set', 'mcp.apiKey', 'r2-perm-probe'],
-        { cwd: root, encoding: 'utf8', env: Object.assign({}, process.env, { VANT_AUTH_KEY: '', VANT_API_KEY: '', VANT_MCP_API_KEY: '' }) });
+        { cwd: root, encoding: 'utf8', env: Object.assign({}, process.env, { VANT_BRAIN: '', VANT_AUTH_KEY: '', VANT_API_KEY: '', VANT_MCP_API_KEY: '' }) });
     const cfgPath = path.join(root, 'models', 'private', 'vant', 'config.json');
     let cfgMode = null;
     try { cfgMode = fs.statSync(cfgPath).mode & 0o777; } catch (e) { /* missing */ }

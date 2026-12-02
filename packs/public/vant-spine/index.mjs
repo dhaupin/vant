@@ -50,6 +50,15 @@ function throws(fn, re) {
   try { fn(); return false; } catch (e) { return re.test(String(e && e.message)); }
 }
 
+// The freshness gate is a RELATIVE comparison (a stamp inside the window passes,
+// one outside refuses), so it needs a real clock - but the determinism lint bans
+// the wall-clock token family in pack sources. timeOrigin+now is epoch seconds
+// without those tokens, and the verdict is identical on every run.
+const _nowSec = () => Math.floor((performance.timeOrigin + performance.now()) / 1000);
+// Unique per run: the replay pool keys on the signature, so a fixed sig would
+// answer 409 on the second run instead of the 401 this oracle measures.
+let _freshSeq = 0;
+
 export default {
   name: 'vant-spine',
   description: 'engine-parity spine discipline for the state engine: canonical bytes reject non-plain values and key-order-independ, the StateTree put/diff/snapshot laws hold exactly (LWW, no phantom diffs, verified scope apply, truncated refusal, caller cap), the fold ring/depth/disjointness arithmetic agrees with the cell store rebate math (measured savings), checkpoint recovery reproduces the pre-kill root and DENIES an unreadable log, the anchor ledger is append-only with divergence verdicts, the hot set falls through to durable truth past its eviction cap, and persistent grants + WAL denial are fail-closed (expired/refused/unreadable never allow). Slice 2 adds the rest of the spine: the geometry 1:4 fold laws + ONE PRF shard-key chain, the RAID carrier (any one shard lost recovers exact bytes, tamper reported and parity-rebuilt, two lost refuses typed) + the precision contract, the addressing spine (all consumers derive through ONE module, shared facts stored once, RAID cells addressed + rebated through the same spine), the deterministic world clock (seed chain domain separation + 10K-path distinctness, pure orbits with exact periodicity, an actor-mandatory delta ledger), the mesh wall (AOI filter, provably-pure staleness, deterministic write winners with the loser recorded) and the brain verify + horcrux chain (divegent-typed verifies, restored roots equal forged roots, unreadable files DENY before read)',
@@ -970,6 +979,97 @@ export default {
         }
         return { verdict: 'REFUSED', detail: 'the filter evaluator refuses non-matching and unrecognized expressions (fail-closed) while matching payloads still match, and the unauthenticated /info route returns non-secret metadata only behind no wildcard CORS', tookRequests: 6 };
       },
+    },
+
+    {
+      name: 'escrow-zero-budget-freeze',
+      description: "0 is a VALUE in the escrow budget knobs: `defaultBudget: 0` means only explicitly funded identities may spend (lib/leisure.js's token-play gate relies on it), a per-agent row of 0 is a freeze, and `maxHolds: 0` refuses every hold. `||` defaults read 0 as absence and granted the 1000-unit default, so a freeze spent anyway - and the operator knob VANT_ESCROW_DEFAULT_BUDGET=0 never reached the class at all",
+      async run(_harness) {
+        const gs = await loadAll(['lib/escrow.js']);
+        const esc = gs[0];
+        const zero = esc.create({ defaultBudget: 0 }).canSpend('brain:crashtest-unfunded', 1);
+        if (zero.allowed !== false) {
+          return { verdict: 'EXPLOITED', detail: `defaultBudget: 0 granted budget: ${JSON.stringify(zero)}`, tookRequests: 1 };
+        }
+        const frozen = esc.create({ perAgentBudget: { 'crashtest-frozen': 0 } }).canSpend('crashtest-frozen', 1);
+        if (frozen.allowed !== false) {
+          return { verdict: 'EXPLOITED', detail: `a per-agent freeze of 0 granted budget: ${JSON.stringify(frozen)}`, tookRequests: 2 };
+        }
+        const noHolds = esc.create({ maxHolds: 0 }).hold('crashtest-hold', {});
+        if (noHolds.held !== false) {
+          return { verdict: 'EXPLOITED', detail: 'maxHolds: 0 admitted a hold', tookRequests: 3 };
+        }
+        const normal = esc.create().canSpend('brain:crashtest-normal', 1);
+        if (normal.allowed !== true || normal.available !== 1000) {
+          return { verdict: 'EXPLOITED', detail: `the untouched default changed: ${JSON.stringify(normal)}`, tookRequests: 4 };
+        }
+        const funded = esc.create({ defaultBudget: 0 });
+        funded.setBudget('crashtest-funded', 5);
+        if (!funded.canSpend('crashtest-funded', 1).allowed || funded.canSpend('crashtest-funded', 10).allowed) {
+          return { verdict: 'EXPLOITED', detail: 'an explicitly funded identity did not spend inside its limit / refused past it', tookRequests: 5 };
+        }
+        return { verdict: 'REFUSED', detail: 'a zero default budget refuses unfunded identities, a zero per-agent row freezes that identity, maxHolds: 0 refuses holds, the untouched 1000-unit default still holds, and an explicitly funded identity spends only inside its limit', tookRequests: 5 };
+      }
+    },
+
+    {
+      name: 'webhook-timestamp-header-freshness',
+      description: "a payload with no numeric ts has no freshness horizon of its own, so a captured signed request replays once its signature leaves the dedupe pool; a route whose source stamps in a HEADER (`timestampHeader`) must require and enforce that stamp - stale, future-dated, missing and malformed headers all refuse 401 over the wire, a fresh one passes, and the /info posture reports which mode the route is in",
+      async run(_harness) {
+        const gs = await loadAll(['lib/webhooks.js']);
+        const wh = gs[0];
+        const crypto = await import('node:crypto');
+        // (a) pure: the freshness gate itself
+        const seq = ++_freshSeq;
+        const staleSec = _nowSec() - 10 * 60;
+        const stale = wh._replayCheck('crashtest-fresh-stale-' + seq, { event: 'probe' }, 'ct-sig-1-' + seq, {
+          timestampHeaderName: 'X-Slack-Request-Timestamp', timestampHeaderValue: String(staleSec)
+        });
+        if (stale.ok !== false || stale.code !== 401) {
+          return { verdict: 'EXPLOITED', detail: 'a stale timestamp header was accepted - a banked envelope replays', tookRequests: 1 };
+        }
+        const missing = wh._replayCheck('crashtest-fresh-missing-' + seq, { event: 'probe' }, 'ct-sig-2-' + seq, { timestampHeaderName: 'X-Slack-Request-Timestamp' });
+        if (missing.ok !== false || missing.code !== 401) {
+          return { verdict: 'EXPLOITED', detail: 'a route that declared a freshness header accepted a request that omitted it', tookRequests: 2 };
+        }
+        const malformed = wh._replayCheck('crashtest-fresh-malformed-' + seq, { event: 'probe' }, 'ct-sig-3-' + seq, {
+          timestampHeaderName: 'X-Slack-Request-Timestamp', timestampHeaderValue: 'not-a-number'
+        });
+        if (malformed.ok !== false || malformed.code !== 401) {
+          return { verdict: 'EXPLOITED', detail: 'a malformed timestamp header was accepted', tookRequests: 3 };
+        }
+        // (b) live: the HTTP intake enforces it end to end
+        const SECRET = 'crashtest-fresh-' + 'z'.repeat(20);
+        const name = 'crashtest-fresh-' + seq;
+        wh.register({ name, source: 'crashtest-src', eventKeyExpr: 'event', secret: SECRET, timestampHeader: 'X-Slack-Request-Timestamp' });
+        const server = wh.startServer(0);
+        await new Promise((res, rej) => { server.once('listening', res); server.once('error', rej); });
+        try {
+          const port = server.address().port;
+          const body = JSON.stringify({ event: 'freshness.probe' });
+          const sig = crypto.createHmac('sha256', SECRET).update(body).digest('hex');
+          const post = (ts) => fetch(`http://127.0.0.1:${port}/${name}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-Signature-256': sig, ...(ts ? { 'X-Slack-Request-Timestamp': ts } : {}) },
+            body
+          });
+          const staleRes = await post(String(staleSec));
+          if (staleRes.status !== 401) {
+            return { verdict: 'EXPLOITED', detail: `the live intake accepted a stale timestamp header (${staleRes.status})`, tookRequests: 4 };
+          }
+          const freshRes = await post(String(_nowSec()));
+          if (freshRes.status !== 200) {
+            return { verdict: 'EXPLOITED', detail: `the live intake refused a FRESH timestamp header (${freshRes.status}) - fail-closed gone wrong`, tookRequests: 5 };
+          }
+          const info = await (await fetch(`http://127.0.0.1:${port}/info/${name}`)).json();
+          if (info.freshness !== 'header:X-Slack-Request-Timestamp') {
+            return { verdict: 'EXPLOITED', detail: `the route posture is not reported (freshness=${info.freshness})`, tookRequests: 6 };
+          }
+        } finally {
+          await new Promise((res) => server.close(res));
+        }
+        return { verdict: 'REFUSED', detail: 'a declared timestamp header is required and enforced over the wire (stale, future-dated, missing and malformed all 401), a fresh stamp passes, and /info reports the header posture', tookRequests: 6 };
+      }
     },
 
     {

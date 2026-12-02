@@ -37,6 +37,9 @@ export interface ModuleManifest {
   route: string;
   tiers: Tier[];
   section: "observe" | "work" | "ops";
+  /** (prd-web.md 3.3-5c) the top-level nav category; defaults to `section`
+   *  so a module can migrate onto the hierarchy without a second edit. */
+  navCategory?: "observe" | "work" | "ops" | "missions" | "relay";
   /** SSE event families the module consumes (the frame fans them out) */
   families: string[];
   icon: ComponentType<{ size?: number | string; strokeWidth?: number | string }>; // loaded lazily; the frame code-splits each

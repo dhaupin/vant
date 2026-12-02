@@ -16,8 +16,15 @@
  *     -the-fix.
  */
 
+const fs = require('fs');
 const path = require('path');
 const ROOT = path.resolve(__dirname, '..');
+
+// The pins grade the SEARCH SHAPE, never the operator's brain: the suite owns
+// a scratch corpus so it answers the same on an empty install as on a full one.
+const SCRATCH = require('./scratch-brain').scratchBrain('embed-proj-' + Date.now().toString(36));
+fs.writeFileSync(path.join(ROOT, 'models', 'private', SCRATCH, 'identity.md'),
+    '# Identity\n\nvant is a memory-first agent OS: a brain, travelers, a mesh org, and a fail-closed security chain.\n');
 
 const results = { passed: 0, failed: 0 };
 
