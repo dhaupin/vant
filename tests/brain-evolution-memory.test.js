@@ -1,4 +1,7 @@
 #!/usr/bin/env node
+// Hermetic: this suite owns its brain; the operator's active brain is never touched.
+require('./scratch-brain').scratchBrain('rb-brain-evolution-memory');
+
 /**
  * BRAIN EVOLUTION → MEMORY SUITE (issue #410 finding 2).
  *

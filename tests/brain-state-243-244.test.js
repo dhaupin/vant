@@ -1,4 +1,7 @@
 'use strict';
+// Hermetic: this suite owns its brain; the operator's active brain is never touched.
+require('./scratch-brain').scratchBrain('rb-brain-state-243-244');
+
 
 /**
  * Regression pins for issues #243 + #244 (two sightings of the same

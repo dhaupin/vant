@@ -110,17 +110,30 @@ function _guardRestore(via) {
     }
 }
 
+// Runner-level brain isolation: every suite runs against its OWN scratch brain
+// unless it declares one (scratchBrain() overrides this) or is a suite that
+// grades the real models tree by design (REAL_TREE_SUITES). Without this, a new
+// suite that never pins writes into whatever brain the operator has active and
+// inherits state from previous runs.
+const REAL_TREE_SUITES = new Set(['slate.test.js']); // capture/restore grades the live tree
+
 for (const suite of suites) {
     const started = Date.now();
     let status = 'PASS';
     let detail = '';
+    const runBrain = REAL_TREE_SUITES.has(suite) ? null : ('sw' + process.pid + '-' + results.length);
+    if (runBrain) {
+        try { fs.mkdirSync(path.join(ROOT, 'models', 'private', runBrain), { recursive: true }); } catch (_e) { /* best effort */ }
+    }
     try {
         const out = execFileSync('node', [path.join(TEST_DIR, suite)], {
             cwd: ROOT,
             encoding: 'utf8',
             timeout: PER_SUITE_TIMEOUT_MS,
             stdio: ['ignore', 'pipe', 'pipe'],
-            env: { ...process.env, VANT_SWEEP: '1' }
+            env: runBrain
+                ? { ...process.env, VANT_SWEEP: '1', VANT_BRAIN: runBrain }
+                : { ...process.env, VANT_SWEEP: '1' }
         });
         // Suites self-report totals in their output; prefer the largest
         // "Failed: N" style line if present (some suites have internal
@@ -148,6 +161,11 @@ for (const suite of suites) {
     }
     const ms = Date.now() - started;
     results.push({ suite, status, ms, detail });
+    if (runBrain) {
+        for (const side of ['private', 'public']) {
+            try { fs.rmSync(path.join(ROOT, 'models', side, runBrain), { recursive: true, force: true }); } catch (_e) { /* census will name it */ }
+        }
+    }
     const icon = status === 'PASS' ? '✓' : status === 'TIMEOUT' ? '⏱' : '✗';
     console.log(`  ${icon} ${suite.padEnd(36)} ${(ms / 1000).toFixed(1)}s${detail ? '  ' + detail : ''}`);
     // NEXT SUITE STARTS FROM THE BASELINE — the suite's leak (especially a
