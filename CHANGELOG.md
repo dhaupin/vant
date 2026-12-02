@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 
+## [Unreleased] - the mesh names its principals
+
+### Fixed: a host that reused genesis state could not cast its own ballot
+
+`genesis.admit()` wrote only the MEMBER's row into the node registry. `create()` and `join()` write BOTH principals, so a host that booted normally was fine - but a host that RESTARTED onto existing genesis state (`genesis_reused`, no `create()` this boot) had no registry row for its own agent. `consensus.localvote` then refused the host's own ballot with `E_NOT_REGISTRY`, which is how the four-node lab found it. `admit()` now registers the host principal under the same "both principals" rule.
+
+### Fixed: the admit ack named the node, not the host's agent
+
+The ring ack carried `agentId: state.self`, where `state.self` is the host's NODE name. The member therefore bound the host node to a principal that is not the host agent, and `agora-sync`'s vote identity bind refused every host ballot (fail-closed, silently - the asker could only report `timeout`). The ack now carries the host's real agent principal (the same pair the join path acks), `_waitForAck` passes it through, and `genesis.accept()` registers it so `resolvePrincipal(hostNode)` answers the host agent. The host's vote-signing key is enrolled under that same principal.
+
+Pins: `tests/genesis-mesh-identity.test.js` (4) - a reused host registers its own principal and can vote; a member on its OWN brain learns the host principal from the ack and resolves the host node to it; a ballot claiming a principal the sender is not bound to is refused and never counted; a correctly bound ballot still votes. The first two fail against the pre-fix `lib/genesis.js`.
+
 ## [Unreleased] - the node gate reads the floor
 
 ### Fixed: the CI gate's supported-node list was a literal that rotted
