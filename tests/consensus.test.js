@@ -84,13 +84,44 @@ test('getStackConsensusConfigs returns object with source stack', () => {
     return { success: result && result.source === 'stack' };
 });
 
-// ============================================
-// SUMMARY
-// ============================================
+// checksum() passed the voter ids as a JSON.stringify REPLACER array, which
+// whitelists keys at every depth: topic/threshold/votes/deadline were all
+// dropped, so every ledger hashed "{}" -- one constant for every topic and
+// every vote count.
+async function checksumCoversLedger() {
+    const consensus = require(path.join(ROOT, 'lib', 'consensus'));
+    const s = Date.now().toString(36);
+    const opts = { ballot: ['yes', 'no'], minQuorum: 5, requireRegistry: false, useTrustWeight: false };
+    await consensus.create('ck-a-' + s, opts);
+    await consensus.create('ck-b-' + s, opts);
+    const empty = consensus.checksum('ck-a-' + s).checksum;
+    await consensus.vote('ck-a-' + s, 'yes', 'ck-agent-1', { requireRegistry: false });
+    const oneVote = consensus.checksum('ck-a-' + s).checksum;
+    const other = consensus.checksum('ck-b-' + s).checksum;
+    if (empty === oneVote) return { error: 'checksum did not change when a vote was cast' };
+    if (empty === other) return { error: 'two different topics share one checksum' };
+    if (consensus.checksum('ck-a-' + s).checksum !== oneVote) return { error: 'checksum not deterministic' };
+    return { success: true };
+}
 
-console.log('\n--- RESULTS ---\n');
-console.log(`  Passed:  ${results.passed}`);
-console.log(`  Failed:  ${results.failed}`);
-console.log(`  Total:   ${results.passed + results.failed}`);
+(async () => {
+    try {
+        const r = await checksumCoversLedger();
+        if (r.success) { results.passed++; console.log('  ✓ checksum() covers topic and votes'); }
+        else { results.failed++; console.log('  ✗ checksum() covers topic and votes: ' + r.error); }
+    } catch (e) {
+        results.failed++;
+        console.log('  ✗ checksum() covers topic and votes: ' + e.message);
+    }
 
-process.exit(results.failed > 0 ? 1 : 0);
+    // ============================================
+    // SUMMARY
+    // ============================================
+
+    console.log('\n--- RESULTS ---\n');
+    console.log(`  Passed:  ${results.passed}`);
+    console.log(`  Failed:  ${results.failed}`);
+    console.log(`  Total:   ${results.passed + results.failed}`);
+
+    process.exit(results.failed > 0 ? 1 : 0);
+})();
