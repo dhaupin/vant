@@ -47,7 +47,7 @@ describe("relay intake: the door call rides the caller's property", () => {
     });
     const res = await onRequestPost(ctx("https://dash.example/api/r/relay?p=work&h=abc", { ...call, ts: Date.now() }));
     expect(res.status).toBe(200);
-    expect(seen).toEqual(["https://work-pod.example.com/mcp/exec?p=work"]);
+    expect(seen).toEqual(["https://work-pod.example.com/mcp/exec"]);
   });
 
   it("no ?p= keeps the local default", async () => {
