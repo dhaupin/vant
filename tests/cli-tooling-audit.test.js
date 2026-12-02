@@ -383,6 +383,18 @@ test('branch.merge() run ON main merges without forcing a checkout + pull', () =
     }
 });
 
+// ---- bin/node.js flag validation -----------------------------------------
+test('vant node: --mcp-port/-i values are range-checked, not a crash', () => {
+    // No --mcp: nothing binds; the node reports and exits on its own.
+    const ok = runBin('node.js', ['--mcp-port=34583', '-i=30'], { timeout: 30000 });
+    const okOut = String(ok.stdout) + String(ok.stderr);
+    assert(!/Unknown type: number/.test(okOut), 'valid flags crashed the validator: ' + okOut.slice(-200));
+    assert(/Vant Node is running/.test(okOut), 'node did not start with valid flags: ' + okOut.slice(-300));
+    const bad = runBin('node.js', ['--mcp-port=abc']);
+    const badOut = String(bad.stdout) + String(bad.stderr);
+    assert(bad.status === 1 && /Invalid mcpPort/.test(badOut), 'bad port not refused cleanly: ' + badOut.slice(-200));
+});
+
 // ---- lib/pipeline.js runtime operator ------------------------------------
 test('pipeline.initLayers() honors config gates when no config is passed in', () => {
     // Child process: the flags and any layer it starts stay out of this suite.
