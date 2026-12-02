@@ -1,8 +1,24 @@
 {
   "_source": "CHANGELOG.md (root), parsed, never hand-copied; regenerate with npm run build:home",
   "_generatedBy": "web/home/scripts/parse-changelog.mjs",
-  "_headingCount": 126,
+  "_headingCount": 128,
   "entries": [
+    {
+      "kind": "unreleased",
+      "version": null,
+      "date": null,
+      "title": "the node gate reads the floor",
+      "sections": [
+        {
+          "name": "Fixed: the CI gate's supported-node list was a literal that rotted",
+          "items": []
+        },
+        {
+          "name": "Fixed: the home changelog json had drifted one heading behind",
+          "items": []
+        }
+      ]
+    },
     {
       "kind": "unreleased",
       "version": null,
