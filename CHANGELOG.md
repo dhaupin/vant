@@ -130,6 +130,35 @@ Pin: `tests/mesh-tally-portability.test.js` (3; 2 fail pre-fix, the third pins t
 
 Pin: `tests/mesh-pilot-harness.test.js` (3).
 
+## [Unreleased] - pass 395 (the engines ride the family's correctness round, and the docs audit learns to see a site)
+
+### Changed: prestruct 1.6.0 and freestruct 1.5.0 (vant#431)
+
+Vant was the last repo in the family still on the old engines. Both bumps are the same shape: a correctness round that turns a green build that shipped the wrong head into a refusal, so the interesting work is what the new audits catch on this tree (below).
+
+- `web/home/package.json` pins prestruct `1.6.0` EXACT, not a caret. The gate allows either; exact is the honest form here because `web/home/src/islands.js` is a vendored copy of the engine's init template and its header must name the version it was copied from. A caret pin lets the installed engine drift past the vendored file, which is precisely the drift the freshness check exists to catch.
+- The vendored `islands.js` header moves `prestruct@1.5.1` to `prestruct@1.6.0`. The engine body is byte-identical (diffed against the 1.6.0 tarball's `init/src/islands.js`), so this is a header-only re-vendor, the same shape as 1.3.0 to 1.5.1.
+- `docs/package.json` moves freestruct `1.4.1` to `^1.5.0` with the lock re-resolved, and `.github/workflows/docs.yml` moves its lane SHA to `733c0fe` (freestruct v1.5.0) with `freestruct-version: '1.5.0'`.
+- The docs caller now names `pagefind-version: '1.6.0'` instead of inheriting the lane's default. The lane defaulted to 1.5.2 while `docs/package.json` already declared `^1.6.0`, so CI indexed the shipped site with one binary and a local rebuild with another. Both say 1.6.0 now.
+- `DEPLOY.md`'s runbook follows: the prose pin and the hand-run recovery install both name `freestruct@1.5.0` + `pagefind@1.6.0`, so a reader who rebuilds by hand no longer reinstalls the old engine.
+- `web/home/ssr.config.js`'s `breadcrumb` comment told the truth of a pin two cuts back ("inert-but-safe on the current prestruct@1.3.0 pin"). The key is live, and 1.6.0 is the cut that fixed the trail's three defects (it keeps the served trailing slash, skips segments that are not routes, and labels the tail from `meta.crumbName` rather than `meta.title`).
+
+### Fixed: the docs baked one `<title>` twice, and freestruct 1.5.0 fails that now
+
+`docs/reference/storage.md` and `docs/operations/storage.md` both carried `title: Storage`, so both pages baked `<title>Storage</title>`. 1.5.0's audit grades a site instead of one page at a time, and a duplicate `<title>` is a FAIL there because Google shows one and suppresses the rest. Nothing caught it before because a duplicate only exists BETWEEN two pages. The reference page is now `Storage API` (its h1 and its nav row move with it, matching the `Locks API` / `Compute API` siblings); the operations page keeps `Storage`, and it is the only one.
+
+### Fixed: the family pin records had drifted from the tools that actually run
+
+`scripts/audit-deps.js` `FAMILY_PINS` and `govstruct/compliance/vant.json` still recorded crashtest 1.3.0, eyestruct 1.1.0, packstruct 1.1.0, poststruct 1.1.0 and govstruct 1.1.0 while the manifest and the lock resolve 1.4.0, 1.3.2, 1.1.3, 1.2.0 and 1.1.1. The ledger's pin law only compares majors, so nothing failed: a silent drift of exactly the class the ledger exists to catch. Both records now name the resolved line, and `packs/README.md` follows (its three crashtest references to 1.4.0, the STRUCT table to packstruct 1.1.3 / eyestruct 1.3.2 / poststruct 1.2.0 / govstruct 1.1.1 / monoforge 1.2.0, and the pack census to the 335 ids `npm run packs:lint` actually prints). The dated history further down that file keeps its era wording.
+
+The same drift reached the tool that stamps the audit board: `scripts/struct-feed-stamp.js` ran `npx -y packstruct@1.1.0` while the repo pins 1.1.3, so a restamp graded the packs with an engine one cut behind the ledger. It now runs the pinned line, and the restamped row is honest about what moved: 333 to 335 ids censused and 6/9 to 7/10 conformance honored (3 pinned known findings unchanged), both flavors plus their `.sha256` sidecars, `struct:check` green.
+
+### Also: the home stats strip refreshed
+
+`web/home/src/generated/stats.json` is a committed build artifact (the same posture as `changelog.json`). `build:home` refreshed it to the tree's real counts: lib modules 194 to 196, doc pages 127 to 128, test suites 245 to 259.
+
+Verified: `lint:prestruct` and its 8-case battery, `build:home` (12/12 pages, the 1.6.0 audit at 0 failures / 14 warnings), poststruct over the new dist (0 fail / 17 warn), `lint:docs`, `lint:surface`, `lint:claims`, `lint:pins`, `lint:changelog`, `lint:deps`, `lint:home`, `struct:check`, and govstruct `lint` / `check` / `surface --verify`. The docs lane itself builds in CI (no Ruby here); `freestruct validate` accepts `docs/freestruct.config.yml` on 1.5.0, and no config change was required (the `site.url` is well-formed, which is the one cherry-pick 1.5.0 names).
+
 ## [Unreleased] - pass 394 (the battery's swallowed failures get a voice, vant#410)
 
 ### Added: the nav hierarchy, UI-state memory, and the deploy-stamp breaker (the FRAME pass)

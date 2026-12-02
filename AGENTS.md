@@ -980,3 +980,34 @@ Cloned the repo to /tmp/newuser/vant, fresh HOME, no TTY, and ran the commands i
 - Walk the surfaces in the ORDER a stranger meets them (banner, then init, then start, then the cheatsheet's own commands). Every defect here lived in the seam between two commands, not inside one, which is why per-command suites never saw them.
 - The fix for a false alarm must be as narrow as the alarm: the bootstrap-anchor rule keys on "exactly one anchor whose cause IS the bootstrap marker", so the real divergence path keeps its recipe and its FAIL.
 - When one advisory has two emitters (gate scopes, parent/child processes), pin the COUNT of lines in one invocation, not the presence of a message. `tests/onboard-first-run.test.js` (11 pins; 7 fail against the pre-fix tree, 4 controls hold both ways).
+
+## Discovery: 2026-12-02 - Pass 395 (the engines ride the family's correctness round: prestruct 1.6.0 + freestruct 1.5.0)
+
+Issue #431. The bumps are mechanical; the value is in what the new audits catch on this tree.
+
+- **prestruct stays an EXACT pin** (`1.6.0`). `web/home/src/islands.js` is a vendored copy of the
+  engine's init template and its header must name the version it was copied from, so a caret pin
+  lets the installed engine drift past the vendored file - the exact drift the freshness gate
+  exists to catch. A re-vendor is header-only when the body is byte-identical (diff the tarball's
+  `init/src/islands.js`); 1.5.1 -> 1.6.0 was.
+- **freestruct 1.5.0's audit grades the SITE, not the page**: a duplicate `<title>` (or canonical)
+  across two pages is a FAIL, and every sitemap `<loc>` must resolve to a baked page. A title
+  collision exists only BETWEEN pages, so no per-page gate ever saw it: `docs/reference/storage.md`
+  and `docs/operations/storage.md` both baked `<title>Storage</title>`. The reference page is now
+  `Storage API` (h1 and nav row move with it; the reference section's convention is `<X> API`).
+  When bumping freestruct, grep the docs frontmatter for duplicate titles BEFORE trusting CI.
+- The docs caller names `pagefind-version` explicitly now. The lane default (1.5.2) had drifted
+  behind `docs/package.json` (`^1.6.0`), so CI and a local rebuild indexed with different binaries.
+- **The family pin records rot silently** because `scripts/audit-deps.js` compares MAJORS only:
+  `FAMILY_PINS` and `govstruct/compliance/vant.json` still named crashtest 1.3.0 / eyestruct 1.1.0 /
+  packstruct 1.1.0 / poststruct 1.1.0 / govstruct 1.1.0 while the lock resolved 1.4.0 / 1.3.2 /
+  1.1.3 / 1.2.0 / 1.1.1. Check both records against the LOCK, never against the manifest range.
+- **Lockfile law reconfirmed**: `npm install --package-lock-only` under npm 12 STRIPS the `libc`
+  field npm 11+ writes into optional platform packages (a real regression for musl/glibc
+  selection). Hand-edit the entry (version + resolved + integrity), keep the rest byte-identical,
+  then prove it with `npm ci` (exit 0 means the lock and manifest agree).
+- Environment preconditions for grading a wall: root `node_modules` must exist (5 suites fail on
+  missing deps: cli-smoke, mcp, packs-host-loader, synmergia-adapter, fresh-dir-routing) and
+  `node tests/ci.js` must run first (state-persistence #224 needs the seed). Both failures look
+  like regressions and are not.
+- Wall this pass: **259 suites, 259 passed, 0 failed, 345s** (rebased onto axolotl 5d74004).
