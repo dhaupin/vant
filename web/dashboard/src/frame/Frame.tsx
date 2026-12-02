@@ -187,6 +187,9 @@ function BoardConnection({ property }: { property: string }) {
   const account = useApp((s) => s.account);
   const bound = useApp((s) => s.boundFor.includes(s.property));
   const open = !!token || (!!account && bound);
+  // the stream lane follows the entered door origin (events.ts
+  // streamUrlFor): a newly verified or cleared endpoint must re-open it
+  const podEndpoint = useApp((s) => s.podEndpoint);
   useEffect(() => {
     if (!open) return;
     setDesiredProperty(property);
@@ -194,7 +197,7 @@ function BoardConnection({ property }: { property: string }) {
     // it, or the signed-out tab keeps the pod's SSE slot and the next
     // sign-in reuses the old identity's stream
     return () => closeBoard();
-  }, [property, open]);
+  }, [property, open, podEndpoint]);
   return null;
 }
 
