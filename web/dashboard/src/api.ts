@@ -430,7 +430,14 @@ async function readJson<S extends z.ZodTypeAny>(path: string, schema: S): Promis
 }
 
 function shortRefusal(status: number, detail: string): string {
-  if (status === 401 || status === 403) return "refused: identity not valid for this surface";
+  if (status === 401 || status === 403) {
+    // keep the gate's typed code: the users module words E_FORBIDDEN /
+    // E_NO_SESSION for the person by finding it in this message
+    const code = /\b(E_[A-Z_]+)\b/.exec(detail);
+    return code
+      ? `refused: ${code[1]} (identity not valid for this surface)`
+      : "refused: identity not valid for this surface";
+  }
   if (status === 429) return "refused: throttled (429)";
   // the bridge's unattached-property 503 names its missing key; flattening
   // it into "breaker open" sent first-run operators after a breaker that
