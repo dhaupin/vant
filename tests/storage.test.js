@@ -528,6 +528,25 @@ asyncTest('vector storage: a zero-vector doc cannot outrank an exact match', asy
     return { success: ok, error: JSON.stringify(hits.map(h => [h.id, h.score])) };
 });
 
+// BrainStorage.write() stores 'day' as day.md, but append() read the bare
+// key ('day' -> null) and wrote existing('') + content through write():
+// every append to a write()-created entry replaced the file's contents.
+test('brain storage: append() extends a write()-created entry instead of replacing it', () => {
+    const fs = require('fs');
+    const os = require('os');
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vant-brainappend-'));
+    try {
+        const { BrainStorage } = require(path.join(ROOT, 'lib', 'storage'));
+        const b = new BrainStorage({ basePath: dir });
+        b.write('notes', 'day', 'line1\n');
+        b.append('notes', 'day', 'line2\n');
+        const got = fs.readFileSync(path.join(dir, 'notes', 'day.md'), 'utf8');
+        return { success: got === 'line1\nline2\n', error: JSON.stringify(got) };
+    } finally {
+        fs.rmSync(dir, { recursive: true, force: true });
+    }
+});
+
 // ============================================
 // SUMMARY
 // ============================================
