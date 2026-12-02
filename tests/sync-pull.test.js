@@ -196,6 +196,26 @@ test('pullAny: real apply — result includes applied corpus diff', async () => 
     };
 });
 
+// .providers.json is per-provider bookkeeping; saveProviderState and
+// getProviderState JSON.parse'd it bare, so a corrupt copy turned a
+// SUCCESSFUL pull into a SyntaxError (the catch path re-threw it too).
+test('pullAny: a corrupt .providers.json does not fail a good pull', async () => {
+    const file = path.resolve(brain.getBrainPath(), '.providers.json');
+    const prev = _fs.existsSync(file) ? _fs.readFileSync(file, 'utf8') : null;
+    _fs.mkdirSync(path.dirname(file), { recursive: true });
+    _fs.writeFileSync(file, '{"fakegit": {"status": "heal');
+    let r = null, threw = null;
+    try { r = await sync.pullAny({ preference: 'fakegit' }); } catch (e) { threw = e; }
+    let state = null;
+    try { state = sync.getProviderState('fakegit', { userCtx: { userId: 'system', role: 'system' } }); } catch (e) { threw = threw || e; }
+    if (prev === null) _fs.rmSync(file, { force: true }); else _fs.writeFileSync(file, prev);
+    return {
+        success: !threw && r && r.success === true && r.results.fakegit.success === true &&
+                 state && state.status === 'healthy',
+        error: threw ? threw.constructor.name + ': ' + threw.message : JSON.stringify({ r, state }).slice(0, 160)
+    };
+});
+
 test('pullAny: dryRun pulls nothing', async () => {
     const before = pulls.length;
     const r = await sync.pullAny({ preference: 'fakegit', dryRun: true });
