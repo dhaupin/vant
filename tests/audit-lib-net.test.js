@@ -388,6 +388,31 @@ asyncTest('mcp: a tap that hits its cool-off is closed and releases its slot + b
     }
 });
 
+asyncTest('mcp: VANT_MCP_REQUIRE_KEY=1 (the documented spelling) arms the /mcp/exec key gate (was silently open)', async () => {
+    const prev = { req: process.env.VANT_MCP_REQUIRE_KEY, key: process.env.VANT_AUTH_KEY };
+    process.env.VANT_MCP_REQUIRE_KEY = '1';
+    process.env.VANT_AUTH_KEY = 'libnet-door-key-0123456789';
+    const mcp = require(path.join(ROOT, 'lib', 'mcp'));
+    const { port, server } = await mcp.start({ port: 0, bind: '127.0.0.1' });
+    const post = async (headers) => {
+        const r = await fetch('http://127.0.0.1:' + port + '/mcp/exec', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', ...headers },
+            body: JSON.stringify({ tool: '__libnet_no_such_tool__', args: {} }) // hermetic: the gate decides, nothing runs
+        });
+        return r.status;
+    };
+    try {
+        const anon = await post({});
+        const keyed = await post({ 'x-api-key': 'libnet-door-key-0123456789' });
+        return { success: anon === 401 && keyed === 200, error: 'anonymous ' + anon + ', keyed ' + keyed };
+    } finally {
+        if (prev.req === undefined) delete process.env.VANT_MCP_REQUIRE_KEY; else process.env.VANT_MCP_REQUIRE_KEY = prev.req;
+        if (prev.key === undefined) delete process.env.VANT_AUTH_KEY; else process.env.VANT_AUTH_KEY = prev.key;
+        await new Promise((r) => server.close(r));
+    }
+});
+
 // ==== main ==============================================================
 
 (async () => {
