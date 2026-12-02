@@ -802,6 +802,46 @@ asyncTest('trust: setRequired(action, 0) really opens the action (the falsy 0 fe
     }
 });
 
+// ==== lib/escrow.js =====================================================
+
+/** Run `body` in a child with an isolated repo root; it prints `RESULT {json}`. */
+function escrowChild(body) {
+    const fs = require('fs');
+    const os = require('os');
+    const cp = require('child_process');
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'vant-libnet-escrow-'));
+    try {
+        const r = cp.spawnSync(process.execPath, ['-e', body], {
+            cwd: root, encoding: 'utf8', timeout: 30000,
+            env: { ...process.env, VANT_GATE_QUIET: '1', VANT_REPO_ROOT: root, VANT_BRAIN: 'libnet-escrow' }
+        });
+        const m = /RESULT (\{.*\})/.exec(String(r.stdout || ''));
+        if (!m) return { error: 'child: ' + String(r.stdout || '').slice(-200) + String(r.stderr || '').slice(0, 300) };
+        return { out: JSON.parse(m[1]) };
+    } finally {
+        fs.rmSync(root, { recursive: true, force: true });
+    }
+}
+const ESCROW_LIB = JSON.stringify(path.join(ROOT, 'lib', 'escrow'));
+
+asyncTest('escrow: execute() refuses with a coded VantError (the unbound `errors` threw ReferenceError)', async () => {
+    const c = escrowChild(`
+        const escrow = require(${ESCROW_LIB});
+        (async () => {
+            new escrow.Escrow().setBudget('libnet-broke', 0);
+            let err = null;
+            try { await escrow.execute({ agentId: 'libnet-broke', cost: 5 }); } catch (e) { err = e; }
+            let err2 = null;
+            try { await new escrow.Escrow().execute({ agentId: 'libnet-broke', cost: 5 }); } catch (e) { err2 = e; }
+            console.log('RESULT ' + JSON.stringify({
+                a: err && err.constructor.name, ac: err && err.code,
+                b: err2 && err2.constructor.name, bc: err2 && err2.code }));
+        })();`);
+    if (c.error) return c;
+    const o = c.out;
+    return { success: o.a === 'VantError' && o.b === 'VantError' && !!o.ac && o.ac === o.bc, error: JSON.stringify(o) };
+});
+
 // ==== main ==============================================================
 
 (async () => {
