@@ -102,17 +102,55 @@ async function main() {
         if (process.env.CRASHTEST_SWEEP_DEFAULTS === '1') loadDirs.push(path.join(CT_DIR, 'packs'));
         const loaded = await packsMod.loadPacks(loadDirs, seen);
         const onlyPack = (process.argv.find((a) => a.startsWith('--pack=')) || '').replace('--pack=', '') || null;
-        const packs = onlyPack ? loaded.filter((p) => p.manifest.name === onlyPack) : loaded;
+        // --shard=N/M partitions the work so CI can fan the run root out across
+        // runners: the packs are independent (each speaks only to the harness,
+        // and the sandbox is per-process), and the library rows partition as
+        // described at their own phase below. Every pack and row still grades
+        // exactly once per CI run.
+        const shard = parseShard(process.argv);
+        let packs = onlyPack ? loaded.filter((p) => p.manifest.name === onlyPack) : loaded;
         if (!packs.length) {
             console.error(onlyPack ? `pack "${onlyPack}" not found in ${path.join(ROOT, 'packs')}` : 'no packs found');
             process.exit(1);
         }
+        const libDir = path.join(CT_DIR, 'src', 'scenarios', 'library');
+        const libPlan = fs.existsSync(libDir) ? await planLibraryRows(libDir, shard) : null;
+        if (shard) {
+            const mine = assignLpt(
+                packs.map((p) => ({ key: p.manifest.name, cost: PACK_COST_MS[p.manifest.name] || COST_DEFAULT_MS })),
+                shard.total,
+                libPlan ? libPlan.loads : [],
+            )[shard.index - 1].keys;
+            packs = packs.filter((p) => mine.has(p.manifest.name));
+        }
+        if (process.argv.includes('--plan')) {
+            const entries = libPlan ? libPlan.entries : [];
+            const load = (names, table) => names.reduce((sum, n) => sum + (table[n] || COST_DEFAULT_MS), 0);
+            const packNames = packs.map((p) => p.manifest.name);
+            const libNames = entries.map((e) => e.name);
+            // The sweep modules ride every shard, so their cost lands as a
+            // per-shard baseline of 1/N (that is what ctx.shard narrows).
+            const sweepTotal = libNames.filter((n) => SWEEP_MODULES.has(n))
+                .reduce((sum, n) => sum + (LIBRARY_COST_MS[n] || COST_DEFAULT_MS), 0);
+            console.log(JSON.stringify({
+                shard: shard ? { index: shard.index, total: shard.total } : null,
+                packs: packNames,
+                library: libNames,
+                loadMs: {
+                    packs: load(packNames, PACK_COST_MS),
+                    library: load(libNames.filter((n) => !SWEEP_MODULES.has(n)), LIBRARY_COST_MS),
+                    sweep: shard ? Math.round(sweepTotal / shard.total) : sweepTotal,
+                },
+            }));
+            return;
+        }
         const harness = buildRoutes(sb, harnessMod.Harness);
         const ctx = { config: {} };
 
-        console.log(`=== crashtest run-root: ${packs.length} pack(s) against vant (harness: ${CT_DIR}) ===`);            const summaries = [];
+        console.log(`=== crashtest run-root: ${packs.length} pack(s) against vant (harness: ${CT_DIR})${shard ? ` [shard ${shard.index}/${shard.total}]` : ''} ===`);            const summaries = [];
             const exploitedAttackIds = [];
         for (const p of packs) {
+            const packT0 = Date.now();
             contractMod.validateScenario(p.module, `${p.origin}/${p.manifest.entry}`);
             const planLabel = `pack:${p.origin}`;
             console.log(`\n--- ${planLabel} :: ${p.manifest.name} v${p.manifest.version} (${p.module.attacks.length} attacks)`);
@@ -137,6 +175,7 @@ async function main() {
                 }
             }
             summaries.push({ pack: p.manifest.name, verdicts, exploited: exploitedDetails });
+            if (process.env.CRASHTEST_TIMING === '1') process.stderr.write(`[timing] pack ${p.manifest.name} ${Date.now() - packT0}ms\n`);
         }
 
         console.log('\n=== ledger ===');
@@ -154,8 +193,7 @@ async function main() {
         // --- (input/guards/taxonomy/volume/...) against the row-agnostic
         // --- armed shim routes — "other examples/attacks from crashtest
         // --- against vant", riding the same harness and one law.
-        const libDir = path.join(CT_DIR, 'src', 'scenarios', 'library');
-        if (fs.existsSync(libDir)) {
+        if (libPlan) {
         const armedRoutes = ['brain-read', 'brain-state', 'brain-migrate', 'guest-cap', 'crew-run', 'mcp-exec',
         'vant-rest-open', 'vant-rest-priv', 'vant-rest-priv-alias', 'vant-login', 'vant-me', 'vant-logout',
         'stone-scope', 'stone-tamper', 'stone-restore-tamper', 'rest-request', 'trust-read', 'brain-graph-walk',
@@ -195,12 +233,17 @@ async function main() {
             // per-approval windows.
             governance: { grantsRoute: 'gov-grant', resolveRoute: 'gov-resolve', locksRoute: 'gov-locks', escrowRoute: 'gov-escrow', ttlMode: 'held' },
         };
-            const entries = fs.readdirSync(libDir).filter((f) => f.endsWith('.js')).sort();
-            console.log(`\n=== crashtest scenario library rows against the armed routes (${armedRoutes.length} routes; D1/KV bindings armed: ${harness.env && harness.env.DB && harness.env.UPLOADS ? 'DB+UPLOADS' : 'none'}) ===`);
+            // Library sharding keeps the module x route matrix covered exactly
+            // once: the SWEEP modules run in every shard against 1/N of the
+            // routes (ctx.shard), every other module runs whole in one shard
+            // (LPT by cost). `modIndex` is the FULL-list index, so an
+            // unsharded run and a sharded one rotate routes identically.
+            const { entries, allEntries } = libPlan;
+            console.log(`\n=== crashtest scenario library rows against the armed routes (${armedRoutes.length} routes; D1/KV bindings armed: ${harness.env && harness.env.DB && harness.env.UPLOADS ? 'DB+UPLOADS' : 'none'}${shard ? `; shard ${shard.index}/${shard.total}: ${entries.length}/${allEntries.length} modules` : ''}) ===`);
             let libRefused = 0, libExploited = 0, libSkipped = 0;
             const libFindings = [];
-            let modIndex = 0;
-            for (const file of entries) {
+            for (const { file, i: modIndex } of entries) {
+                const modT0 = Date.now();
                 let mod;
                 try { mod = (await import(pathToFileURL(path.join(libDir, file)).href)).default; }
                 catch (e) { console.log(`  · ${file}: library module failed to import (${e.name}) - skipped`); continue; }
@@ -217,7 +260,12 @@ async function main() {
                         // QoS/escrow counters rebuilt between rows, intact
                         // within one
                         resetEdgeChains(sb);
-                        rec = await a.run(harness, { config: {}, route, ...(LIBRARY_ROUTE_CTX[mod.name] || {}) });
+                        rec = await a.run(harness, {
+                            config: {},
+                            route,
+                            ...(shard ? { shard: { index: shard.index - 1, count: shard.total } } : {}),
+                            ...(LIBRARY_ROUTE_CTX[mod.name] || {}),
+                        });
                     } catch (e) { rec = { verdict: 'EXPLOITED', detail: `library attack threw: ${e.name}: ${e.message}` }; }
                     attackIdx++;
                     rec = rec || { verdict: 'EXPLOITED', detail: 'no record' };
@@ -228,7 +276,7 @@ async function main() {
                     else libRefused++;
                     console.log(`  ${isFinding ? '✗' : '✓'} ${mod.name}/${a.name}: ${String(rec.detail).slice(0, 120)}${isFinding ? '  <- FINDING' : ''}`);
                 }
-                modIndex++;
+                if (process.env.CRASHTEST_TIMING === '1') process.stderr.write(`[timing] library ${file} ${Date.now() - modT0}ms\n`);
             }
             console.log(`library rows: REFUSED ${libRefused}, EXPLOITED ${libExploited}, skipped ${libSkipped}`);
             for (const f of libFindings) console.log(`  finding: ${f}`);
@@ -251,6 +299,92 @@ async function main() {
         // no fixture residue
         try { fs.rmSync(sb, { recursive: true, force: true }); } catch { /* throwaway */ }
     }
+}
+
+// --shard=N/M (1-based). Absent or malformed => no sharding (one process runs
+// every pack), so an old invocation behaves byte-identically.
+function parseShard(argv) {
+    const hit = argv.find((a) => a.startsWith('--shard='));
+    if (!hit) return null;
+    const m = /^(\d+)\/(\d+)$/.exec(hit.slice('--shard='.length));
+    if (!m) return null;
+    const index = Number(m[1]);
+    const total = Number(m[2]);
+    if (!(index >= 1 && total >= 1 && index <= total)) return null;
+    return { index, total };
+}
+
+// Cost model for --shard. Measured with CRASHTEST_TIMING=1 on a 4-vCPU
+// runner (2026-12-03); a pack or module absent from the table gets the median,
+// so a NEW one still lands somewhere instead of being dropped. The lists are
+// LPT-balanced (longest first, always onto the least-loaded shard): the spread
+// is dominated by two outliers - proto-hygiene is a route sweep (129s alone)
+// and volume replays a route 40x (43s) - and round-robin put both on one shard.
+const PACK_COST_MS = {
+    'vant-migrations': 3838, 'vant-dashboard': 3814, 'vant-brain': 2967, 'vant-census': 1912,
+    'vant-carriers': 1906, 'vant-home': 1867, 'vant-relay': 1738, 'vant-state-wiring': 1654,
+    'vant-verdict-surfaces': 1112, 'vant-stones': 852, 'vant-rest': 634, 'vant-mcp': 524,
+    'vant-crew': 507, 'vant-kit': 360, 'vant-teams': 219, 'vant-spine': 207,
+    'vant-network-wall': 130, 'vant-leisure': 71, 'vant-authority': 54, 'vant-discipline': 28,
+    'vant-recursion-wall': 19, 'vant-server-wall': 13, 'vant-kernel': 9, 'vant-pass-ledger': 2,
+};
+const LIBRARY_COST_MS = {
+    // proto-hygiene is the route sweep: it is never an LPT item (every shard
+    // carries 1/N of its routes), but its cost is the per-shard baseline the
+    // --plan balance report needs.
+    'proto-hygiene': 128597,
+    volume: 42657, input: 8216, guards: 5496, taxonomy: 2150, memory: 52, auth: 36,
+    session: 23, authz: 11, upload: 10, governance: 8, recursion: 5, race: 4, state: 3,
+};
+const COST_DEFAULT_MS = 500;
+// Modules whose attacks are ROUTE SWEEPS that honour the crate's ctx.shard
+// contract (issue #99): they ride EVERY shard over 1/N of the declared routes,
+// so the module x route matrix stays fully covered. Everything else is a fixed
+// row set and is assigned whole to exactly one shard.
+const SWEEP_MODULES = new Set(['proto-hygiene', 'auth']);
+
+/**
+ * LPT partition: longest-processing-time first, each onto the least-loaded
+ * shard. `seedLoads` carries work already pinned to a shard (the library rows
+ * are placed before the packs) so the packs fill the gaps instead of doubling
+ * up on the shard that already owns the heaviest module.
+ */
+function assignLpt(items, total, seedLoads = []) {
+    const bins = Array.from({ length: total }, (_, i) => ({ load: seedLoads[i] || 0, keys: new Set() }));
+    for (const it of [...items].sort((a, b) => b.cost - a.cost)) {
+        const bin = bins.reduce((best, b) => (b.load < best.load ? b : best), bins[0]);
+        bin.load += it.cost;
+        bin.keys.add(it.key);
+    }
+    return bins;
+}
+/**
+ * The library-row plan for one shard: SWEEP modules ride every shard (their
+ * attacks narrow themselves to 1/N of the routes via ctx.shard), every other
+ * module is LPT-assigned whole. Returns entries in FULL-LIST order so the
+ * route rotation stays identical to an unsharded run.
+ */
+async function planLibraryRows(libDir, shard) {
+    const allEntries = fs.readdirSync(libDir).filter((f) => f.endsWith('.js')).sort();
+    const modNames = new Map();
+    for (const file of allEntries) {
+        try { modNames.set(file, (await import(pathToFileURL(path.join(libDir, file)).href)).default.name); }
+        catch { modNames.set(file, null); }
+    }
+    const libItems = allEntries
+        .filter((f) => modNames.get(f) && !SWEEP_MODULES.has(modNames.get(f)))
+        .map((f) => ({ key: f, cost: LIBRARY_COST_MS[modNames.get(f)] || COST_DEFAULT_MS }));
+    const bins = shard ? assignLpt(libItems, shard.total) : null;
+    const assigned = bins ? bins[shard.index - 1].keys : null;
+    const entries = allEntries
+        .map((file, i) => ({ file, i, name: modNames.get(file) }))
+        .filter(({ file, name }) => {
+            if (!shard) return true;
+            return name && SWEEP_MODULES.has(name) ? true : !!(assigned && assigned.has(file));
+        });
+    // Every shard also carries the SWEEP modules, each over 1/N of the routes;
+    // that share is equal across shards, so it is a constant, not a load term.
+    return { allEntries, modNames, entries, loads: bins ? bins.map((b) => b.load) : [] };
 }
 
 // --- the vant sandbox (throwaway; lib copy + fixture brain + package.json)
