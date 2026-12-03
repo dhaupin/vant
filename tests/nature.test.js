@@ -50,29 +50,19 @@ test('nature has Flywheel class', () => {
 });
 
 // ============================================
-// MULTIBRAIN TESTS
+// THE IN-MEMORY MULTIBRAIN CONFIG FAMILY IS RETIRED
+// (getBrainNatureConfig/setBrainNatureConfig/getStackNatureConfigs wrote a
+// Map that died with the process and had zero non-test callers; the engine's
+// knobs live in the config surface now - nature.threshold/decay/tickIntervalMs)
 // ============================================
 
-test('nature has getBrainNatureConfig function', () => {
+test('nature no longer exports the in-memory multibrain config family', () => {
     const nature = require(path.join(ROOT, 'lib', 'nature'));
-    return { success: typeof nature.getBrainNatureConfig === 'function' };
-});
-
-test('nature has setBrainNatureConfig function', () => {
-    const nature = require(path.join(ROOT, 'lib', 'nature'));
-    return { success: typeof nature.setBrainNatureConfig === 'function' };
-});
-
-// Stack tests
-test('nature has getStackNatureConfigs function', () => {
-    const nature = require(path.join(ROOT, 'lib', 'nature'));
-    return { success: typeof nature.getStackNatureConfigs === 'function' };
-});
-
-test('getStackNatureConfigs returns object with source stack', () => {
-    const nature = require(path.join(ROOT, 'lib', 'nature'));
-    const result = nature.getStackNatureConfigs();
-    return { success: result && result.source === 'stack' };
+    const leaked = ['getBrainNatureConfig', 'setBrainNatureConfig', 'getStackNatureConfigs']
+        .filter((k) => typeof nature[k] === 'function');
+    return leaked.length
+        ? { success: false, error: 'still exported: ' + leaked.join(', ') }
+        : { success: true };
 });
 
 // ============================================
@@ -83,27 +73,27 @@ test('getStackNatureConfigs returns object with source stack', () => {
 // ============================================
 
 test('Category H gate: accumulateCosmic() default OFF — fetcher never reached', () => {
-    const encryptMod = require(path.join(ROOT, 'lib', 'encrypt'));
-    const realFetch = encryptMod.default.getCosmicEntropy;
+    const connectorMod = require(path.join(ROOT, 'lib', 'connectors', 'entropy'));
+    const realFetch = connectorMod.entropy.fetch;
     let reachedFetch = false;
     try {
-        encryptMod.default.getCosmicEntropy = async () => { reachedFetch = true; return { data: {} }; };
+        connectorMod.entropy.fetch = async () => { reachedFetch = true; return { data: {} }; };
         const Nature = require(path.join(ROOT, 'lib', 'nature'));
         const n = new Nature();
         n.accumulateCosmic(); // async fn: gate runs in the synchronous prologue
         if (reachedFetch) return { success: false, error: 'cosmic fetcher reached with entropy.cosmic OFF' };
         return { success: true };
     } finally {
-        encryptMod.default.getCosmicEntropy = realFetch;
+        connectorMod.entropy.fetch = realFetch;
     }
 });
 
 test('Category H gate: habitat feedCosmicEntropy() default OFF — returns 0.5, fetcher never reached', () => {
-    const encryptMod = require(path.join(ROOT, 'lib', 'encrypt'));
-    const realFetch = encryptMod.default.getCosmicEntropy;
+    const connectorMod = require(path.join(ROOT, 'lib', 'connectors', 'entropy'));
+    const realFetch = connectorMod.entropy.fetch;
     let reachedFetch = false;
     try {
-        encryptMod.default.getCosmicEntropy = async () => { reachedFetch = true; return { data: {} }; };
+        connectorMod.entropy.fetch = async () => { reachedFetch = true; return { data: {} }; };
         const Habitat = require(path.join(ROOT, 'lib', 'habitat'));
         const feeds = [];
         const chaos = Habitat.prototype.feedCosmicEntropy.call({
@@ -115,7 +105,7 @@ test('Category H gate: habitat feedCosmicEntropy() default OFF — returns 0.5, 
         }
         return { success: true };
     } finally {
-        encryptMod.default.getCosmicEntropy = realFetch;
+        connectorMod.entropy.fetch = realFetch;
     }
 });
 
