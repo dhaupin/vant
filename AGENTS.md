@@ -2028,3 +2028,41 @@ A pending Promise is truthy, so any `if (result)` on an unawaited call reports s
 - `x ? 'ok' : 'fail'` on an unawaited call is always 'ok'. Any truthiness test on a call result must be on an awaited value.
 - A verdict label (`Created:`, `Enabled:`, `Deleted:`) followed by `result.name || result.error` is the tell: the label asserts the outcome and the payload is whatever happened. Check the error first.
 - The top-level `main().catch(e => console.error(...))` leaves exit 0 - always add `process.exitCode = 1`.
+
+## Discovery: 2026-12-02 - Round 15 (the async call nobody awaited, in lib/)
+
+Round 14 fixed `bin/islands-boot.js`; the same shape lived one layer down, in
+four lib modules. The detector was a probe that pairs each module's OWN
+`async function NAME` with call sites of that module's require-binding - a
+plain name scan is useless (`spawn`, `get`, `list`, `status` all collide).
+
+### The findings
+- `lib/boot.js boot()`/`main()`: `const toHydrate = islands.autoHydrate(...)` then
+  `for (const name of toHydrate)` -> **"toHydrate is not iterable" on every call**.
+  The documented runtime boot path was dead. `getManifest()` promised an Object
+  and returned a Promise.
+- `lib/branch.js push()`: the default is "current branch", but the old order
+  VAF-validated `branch || ''` first -> every `push()` refused with
+  "branch too short: min 1"; past that the fallback pushed the literal ref
+  `[object Promise]`. `commit()` logged `Committed on [object Promise]`.
+- `lib/update.js getStackUpdateStatus()` / `lib/skills.js getStackSkills()`:
+  sync aggregates calling async per-brain readers -> `byBrain[x]` was a Promise,
+  serializing to `{}`.
+- `lib/vant.js initAgent()`: fire-and-forget `autoHydrate` behind a log that
+  claimed the work was done.
+
+### Laws
+- **Validate the resolved value, not the placeholder.** `vaf.check(branch || '')`
+  turned the documented default into a permanent refusal. Resolve first, then
+  validate what you will actually use.
+- **A sync aggregate over an async reader is a Promise factory.** Any
+  `results[x] = reader()` inside a `for` loop is a bug when `reader` is async;
+  the tell is `JSON.stringify(result)` showing `{}`.
+- **A class scan needs the module-binding relation**, not a bare function name.
+  My first probe produced 104 candidates, 96 of them name collisions; keying on
+  `<binding>.<name>(` where binding is that module's require cut it to the real
+  four.
+- An existing pin can encode the bug: `tests/update.test.js` asserted
+  `getStackUpdateStatus().source === 'stack'` - true only because the function
+  was sync (and therefore broken). When the fix makes an API async, update the
+  pin and say so in the changelog.

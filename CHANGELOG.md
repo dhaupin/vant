@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 
+## [Unreleased] - the async call nobody awaited, in lib/
+
+- **Round 15 (the same shape as round 14, one layer down).** Round 14 fixed `bin/islands-boot.js`; the identical defect lived in the library, where a pending Promise is truthy and serializes to `{}`:
+  - `lib/boot.js boot()`/`main()` threw **`toHydrate is not iterable` on every call** (`islands.autoHydrate`/`hydrate` are async) - the documented runtime boot path was dead. `getManifest()` also promised an `Object` while returning a Promise.
+  - `lib/branch.js push()` refused its own documented default (`branch too short: min 1`, because it validated the empty placeholder) and, past that, pushed the literal ref **`[object Promise]`** (`currentBranch` is async). `commit()` logged `Committed on [object Promise]`.
+  - `lib/update.js getStackUpdateStatus()` and `lib/skills.js getStackSkills()` stored a Promise per brain, so every per-brain entry serialized to `{}`.
+  - `lib/vant.js initAgent()` fire-and-forget `autoHydrate` while the debug log claimed "Auto-hydrated".
+  Every call is awaited, `push()` resolves its target before validating it, and the two stack aggregates are async (their only in-tree consumer was the update suite, now awaited).
+- Pins: `tests/async-called-sync.test.js` (6 - 5 fail pre-fix, including a tree-wide class scan that flags any unawaited `islands.autoHydrate/hydrate/getManifest`, `currentBranch` or `checkForUpdate` call).
+
 ## [Unreleased] - the CLI where every verdict said success
 
 - **Round 14 (unawaited async + a success label on every refusal).** `bin/islands-boot.js` reported every outcome as a success:
