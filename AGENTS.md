@@ -1635,3 +1635,5 @@ Fix: the runtime emits the terminal event on both paths (failure rethrows, contr
 - A listener with no emitter and an emitter with no listener are different bugs: the first is a dead consumer, the second is a promise nobody keeps. Grade both.
 - A ledger keyed by id must **close the entry it opened** (spread it), not append a completion row - otherwise the active set never drains.
 - A guard pin ("stays gone") is cheap and is the only thing that keeps a retired family retired.
+- Wiring a tracker at load instead of lazily is only safe if the wiring is idempotent: `_ensureWired()` sets its flag BEFORE calling `_wireDelegationTracking()`, so a later gather is a no-op. Pin it (one emit -> one row), because a double-wired tracker double-counts silently.
+- **328 bus types are emitted with no in-tree listener and that is not a defect**: the event bus is a telemetry surface (watch, webhooks, external subscribers). Grade the OTHER direction - a listener with no emitter is a promise nobody keeps - and grep for wrapper helpers (`_emitEvent('x:y')`) before believing an emitter is missing.
