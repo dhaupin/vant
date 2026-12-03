@@ -61,10 +61,10 @@ function runChild(script) {
         r.stdout.on('data', (d) => { out += d; });
         r.stderr.on('data', (d) => { err += d; });
         const killer = setTimeout(() => { r.kill('SIGKILL'); }, 30000);
-        r.on('close', (code, signal) => {
+        r.on('close', (code) => {
             clearTimeout(killer);
             if (code === 0) resolve(out);
-            else reject(new Error('child exit ' + code + ' signal ' + signal + ': ' + (err || out || 'no output')));
+            else reject(new Error('child exit ' + code + ': ' + (err || out || 'no output')));
         });
     });
 }
