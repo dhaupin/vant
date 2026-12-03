@@ -10,16 +10,20 @@ name: VANT CI
 #                   coverage/helpers/locks/struct/ledger checks.
 #   web-dashboard — the dashboard app alone: typecheck, pins, lint, build.
 #   web-relay     — the relay app alone: typecheck, lint, build.
-#   sweep         — the suite wall as a 4-way round-robin shard matrix
-#                   (tests/run-all.js --shard=N/4). Each shard is its own runner
-#                   with its own checkout, so the order-independence seam
-#                   (tests/slate.js) never has two suites racing one workspace;
-#                   the per-suite count of each shard's own receipts proves the
-#                   split covers every suite.
-#   floor         — the FULL wall on the oldest supported node (main + weekly).
+#   sweep         — the suite wall as a 6-way shard matrix
+#                   (tests/run-all.js --shard=N/6), LPT-balanced over measured
+#                   suite times. Each shard is its own runner with its own
+#                   checkout, so the order-independence seam (tests/slate.js)
+#                   never has two suites racing one workspace; the per-suite
+#                   count of each shard's own receipts proves the split covers
+#                   every suite.
+#   floor         — the FULL wall on the oldest supported node (main + weekly),
+#                   the same 4-way shard matrix.
 #   ceiling       — the fast lane on the newest supported node (24), because
 #                   engines.node is an open upper bound.
-#   crashtest     — the attack packs under one known-findings whitelist.
+#   crashtest     — the attack packs under one known-findings whitelist: a
+#                   4-way matrix on the real harness (--phase=b) plus a
+#                   crashtest-contract job for the contract table.
 # Concurrency cancels in-flight runs when a newer push lands on the same
 # branch/PR so stale runs don't burn Actions minutes.
 on:
