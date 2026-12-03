@@ -5,8 +5,8 @@
  * lib/agents.js (1156 lines) was a four-module tangle: agent lifecycle
  * (spawn/terminate/prune...), work-item lifecycle (delegate/delegateAsync/
  * pollWork/deadlines...), agent protos (loadProto/listProtos/folder
- * formats), and multibrain config plumbing. This slice splits it into
- * lib/agents/{core,work,protos,multibrain}.js with lib/agents.js kept as a
+ * formats). This slice splits it into
+ * lib/agents/{core,work,protos}.js with lib/agents.js kept as a
  * thin facade so every existing require point keeps working UNCHANGED.
  *
  * Contract pinned here:
@@ -16,7 +16,7 @@
  *      owns the proto cache, core.js owns the agent registry Map.
  *   3. Behavior survives the move: spawn→delegate→complete roundtrip,
  *      pause/resume state machine, deadline/escalate/retry bookkeeping,
- *      proto loading from the real models tree, multibrain stack plumbing.
+ *      proto loading from the real models tree.
  *   4. Cross-module wiring goes through ONE shared internal module
  *      (lib/agents/internal.js) — no duplicated registry state.
  */
@@ -64,7 +64,7 @@ const readLib = p => fs.readFileSync(path.join(ROOT, p), 'utf8');
 // to the expected surface instead of reverting the feature.
 // (pass 88) `flush` is a DELIBERATE addition (prime #109): drains the
 // serialized agent-roster save chain so CLI flows can't race process exit.
-const PRE_SPLIT_EXPORTS = ["Agents","agentContext","approve","clearCache","completeWork","delegate","delegateAsync","emit","escalate","flush","fork","gatherState","get","getBrainAgentsConfig","getCurrentAgentId","getLayerStatus","getMaxAgents","getMetrics","getStackAgentsConfigs","getStatus","isOperationAllowed","join","kill","list","listFolders","listProtos","loadChain","loadFolder","loadProto","on","pause","pollWork","prune","reject","restoreState","resume","retry","setBrainAgentsConfig","setCurrentAgentId","setDeadline","setPriority","signOff","spawn","startMCP","terminate"];
+const PRE_SPLIT_EXPORTS = ["Agents","agentContext","approve","clearCache","completeWork","delegate","delegateAsync","emit","escalate","flush","fork","gatherState","get","getCurrentAgentId","getLayerStatus","getMaxAgents","getMetrics","getStatus","isOperationAllowed","join","kill","list","listFolders","listProtos","loadChain","loadFolder","loadProto","on","pause","pollWork","prune","reject","restoreState","resume","retry","setCurrentAgentId","setDeadline","setPriority","signOff","spawn","startMCP","terminate"];
 
 // ---------- 1. Facade contract ----------
 
@@ -93,8 +93,8 @@ test('facade: is a thin re-export (no agent logic left in lib/agents.js)', () =>
     return true;
 });
 
-test('sub-modules exist and are wired: core, work, protos, multibrain, internal', () => {
-    for (const f of ['lib/agents/core.js', 'lib/agents/work.js', 'lib/agents/protos.js', 'lib/agents/multibrain.js', 'lib/agents/internal.js']) {
+test('sub-modules exist and are wired: core, work, protos, internal', () => {
+    for (const f of ['lib/agents/core.js', 'lib/agents/work.js', 'lib/agents/protos.js', 'lib/agents/internal.js']) {
         if (!fs.existsSync(path.join(ROOT, f))) return { success: false, error: `${f} missing` };
     }
     return true;
@@ -316,18 +316,6 @@ test('protos: clearCache is callable and startMCP reports tool status', () => {
     });
 });
 
-// ---------- 5. Behavior: multibrain (multibrain.js through facade) ----------
-
-test('multibrain: config get/set + stack shape', () => {
-    const agents = require(path.join(ROOT, 'lib', 'agents.js'));
-    const cfg = { test: 'split-probe' };
-    agents.setBrainAgentsConfig(cfg);
-    if (agents.getBrainAgentsConfig() !== cfg) return { success: false, error: 'config roundtrip failed' };
-    const stack = agents.getStackAgentsConfigs();
-    if (stack.source !== 'stack' || !Array.isArray(stack.brains)) return { success: false, error: `stack shape: ${JSON.stringify(stack)}` };
-    return true;
-});
-
 // ---------- 6. Gather/restore (O-8 contract survives) ----------
 
 test('horcrux: gatherState carries full agent records; restoreState roundtrips', () => {
@@ -400,7 +388,7 @@ test('structural: work.js owns _messages; core.js owns _agents; protos.js owns _
 });
 
 test('structural: no bare-identifier audit/logger refs (the error.js bug class)', () => {
-    for (const f of ['lib/agents/core.js', 'lib/agents/work.js', 'lib/agents/protos.js', 'lib/agents/multibrain.js']) {
+    for (const f of ['lib/agents/core.js', 'lib/agents/work.js', 'lib/agents/protos.js']) {
         const src = readLib(f);
         // Strip block + line comments first — doc comments legitimately mention
         // the bug class by name (e.g. core.js's emit() provenance note).
