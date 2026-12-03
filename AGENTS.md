@@ -1866,3 +1866,226 @@ Direction 2 is the one that keeps an allowlist from becoming a graveyard: withou
 - **"Registered" and "read" are different claims.** A var the module reads directly must not be registered (that implies `config set` works); a var the registry advertises must have a reader (round 6's lesson). Both halves need a gate, or the two lists drift apart in opposite directions.
 - A typo detector is a promise that everything it flags IS a typo. Every false positive teaches the operator to ignore it - the same failure mode as a leak scanner that flags the repo's own PEM header.
 - The pre-existing "registry var must be documented in the ini" gate paid for itself here: adding the 22 rows failed immediately until the ini carried them, so the docs and the inventory moved together.
+
+## Discovery: 2026-12-02 - Round 11 (the gate that refused the first run)
+
+Twelve bin CLIs carried the inline probe `if (sandbox && !sandbox.canWrite()) throw new Error("Write required")`. `DEFAULT_CAPABILITIES.canWrite` is FALSE, so on a default install every one of them threw an UNCAUGHT error before doing anything - `vant audit --out report.md` printed a stack trace and exited 1. `bin/snapshot.js` and `bin/succession.js` had already special-cased exactly this (their comments say so: "literally never worked standalone", "made `vant succession log` unreachable on every default install"), which is the tell that the other twelve were never exercised on a fresh tree.
+
+- Fix: all twelve route through `gate.requireCapability('canWrite', {scope})` - the canonical policy (untouched stub = allow with one advisory; explicitly configured = enforce with typed `CAPABILITY_NOT_ALLOWED`). One policy, 12 call sites, no hand-rolled copies.
+- Pin: `tests/cli-first-run-gate.test.js` - fresh write succeeds; a `-r` preload that calls `setCapabilities({canWrite:false})` makes the same command refuse and write nothing; a structural scan fails if any bin file reintroduces `!sandbox.canWrite()` (succession/init are exempt: they carry the explicit `_explicitlyConfigured` guard).
+
+### Laws learned
+- A STATIC capability verdict (`sandbox.canWrite()`) is not the enforcement verdict. `canWrite` is false by default on purpose; enforcement is `sandbox.can()` + `_explicitlyConfigured`. Any CLI gate that reads the static value bricks the first run.
+- When two files in a tree special-case a bug with a paragraph of explanation, that paragraph is a bug report about every other file with the same shape. Grep the shape, not the fix.
+- To pin "a locked sandbox refuses" end-to-end without touching the operator's state: spawn the CLI with `node -r <preload>.cjs`, where the preload calls `require('lib/sandbox').defaultSandbox.setCapabilities({canWrite:false})`. Real child process, real exit code, zero residue.
+
+## Discovery: 2026-12-02 - Round 8 (zero is a value; the `||` default that loosens a cap)
+
+Rounds 5-7 walked what code *promises* (tool schemas, config tables, env inventory). Round 8 walked what code *resolves*: `options.cap || default`.
+
+### The class
+Every knob in this batch exists to TIGHTEN a posture, so `||` is exactly backwards: it restores the permissive default when the operator asks for the strictest value. Measured pre-fix:
+
+| Asked for | Got |
+|---|---|
+| `new Sandbox({ budget: 0 })` (freeze) | **10000** |
+| `readQuota: 0` / `writeQuota: 0` | 100 / 20 |
+| `failureThreshold: 0` | 5 |
+| `getIslandLimit()` with `caps.islands: 0` | 50 |
+| `new Throttler({ limit: 0 })` | admitted **10** calls |
+| `maxAuthFailures: 0` | locked nothing until the **5th** bad key |
+| `isolate({ budget: 0 })` | untrusted sub-sandbox got **100** |
+| `new ErrorHandler({ logErrors: false })` | always logged (`\|\| true`) |
+
+### The fix
+`lib/num.js numOr(value, dflt)`: default only for `undefined` / `null` / `''` / non-numeric. A declared `0` holds. Wired into sandbox (9 sites incl. `isolate()`), qos, escrow, auth, api, server. The boolean twin (`x || true` can never be false) fixed as `x !== false`.
+
+Note the bonus: `numOr` also stopped `budget: 'abc'` from passing a STRING through as the budget - `||` had left it untouched because a non-empty string is truthy.
+
+### Laws
+- `||` is a "falsy" default, not an "unset" default. On a cap, quota, budget, threshold, or limit, the two are different questions. Grep `|| \d` on knob-named identifiers; ask "is 0 meaningful here?" and if yes, use a presence check.
+- `x || true` is not a default, it is a constant. If you see it, the option is a lie.
+- The zero-is-a-value law already lived in AGENTS (round 394, escrow `defaultBudget`); the class was wider than the one site that got fixed. When a law lands, sweep the whole shape in the same pass or it comes back.
+
+## Discovery: 2026-12-02 - Rounds 9-10 (a prefix is not a boundary; an unknown verb is not a success)
+
+### Round 9 - the string compare that meant "inside"
+Two validators compared strings where they meant "is this path inside that directory". `startsWith(root)` answers true for a SIBLING (`root-evil`) and for a traversal that leaves through the root (`root/../../etc`).
+- `lib/geometry/index.js initStorage()` then handed the RAW string to the store: probe-verified `models/private/vant/../escape` created `models/private/escape`, and `models/private/vant-evil` was accepted. Fix: `path.resolve` + `=== root || startsWith(root + path.sep)`.
+- `lib/backup.js _validateWatchdogDestination` listed sensitive prefixes WITH the trailing slash, so the directory ITSELF passed: bare `/etc`, `/root`, `/usr`, `/var` all answered `{ok:true}` from a function documented as "failing closed". Fix: compare equality against the bare prefix and `startsWith(p + '/')`.
+
+Law: a path boundary is `resolved === root || resolved.startsWith(root + sep)`. A bare `startsWith(root)` is a substring test wearing a path's clothes - the same family as `url.includes('localhost')` (round 9+ hostname law). Grep `startsWith(` on anything root/dir/base named.
+
+### Round 10 - the CLI that exits 0 on a word it does not know
+Seven dispatchers (`config`, `islands`, `teams`, `stego`, `backup`, `prune`, `traveler`) printed help from a `default:` branch and fell out of the switch, so an unknown subcommand exited **0**. `bin/era.js` / `bin/export.js` already used `process.exit(2)` for usage; `brain` used 1. A scripted `vant config typo && deploy` therefore proceeded.
+- Fix: usage errors exit 2, EXCEPT when the argument is `-h`/`--help`/`help` (help is a successful request) and except a bare `<cmd>` (help with no verb). `cli-smoke` caught the first version of this patch - it pins `--help exits 0` for all 135 runnable CLIs - which is exactly the control a fail-closed change needs.
+- Law: an exit code is a verdict surface. `default: help()` is a silent success; a help print is not an acknowledgment that the verb exists.
+
+### Verification
+- `tests/prefix-boundary.test.js` 8 pins (4 discriminate), `tests/cli-unknown-subcommand.test.js` 10 pins (child-process exit codes, 3 controls).
+- Wall green after both rounds; `cli-smoke`, `cli-flag-truth`, `qc-cli-contracts`, `prune-cli`, `remote-cli`, `bin-truthfulness` all green.
+
+## Discovery: 2026-12-03 - The wave that shipped (two sessions, one queue, and the child with no deadline)
+
+### What shipped
+Six PRs onto `axolotl`, then the first full promotion this branch has carried: `axolotl` -> `staging` (#505, 40/40 green) -> `main` (#506, 42/42 green), then the required sync `git push origin origin/main:staging`. `main` deploys all went green: VANT CI, Deploy Docs, Build and Push VANT.
+
+The lanes: the SIGABRT class (#487 WAL constructor cycle, #496 the fix + a discriminating crashtest row, #498 the qc watchdog budget), knobs the tools advertised and never read (#493, #497, #502, #503), and test-infrastructure honesty (#500 node parity + `tests/_child.js`, #501 the queue, #504 the child-bounds census).
+
+The wave did not stop at the promotion: #509 wrote this record and bridged `ghEnv()`, #510 fixed the readiness race below, and the parallel session's giant walk (#507 rounds 8-10b, #508 round 11) landed after a rebase each. Merged state: **301 suites, 301 passed, 0 failed, 425.2s**.
+
+### The queue earned its keep three times in one sitting
+`npm run queue` exists because two sessions on one base turned each other's PRs dirty and one re-did merged work. This session it:
+1. flagged #503 the moment the other session opened it (overlap: `AGENTS.md`, `CHANGELOG.md`, both generated feeds),
+2. predicted the #504 <-> #503 rebase before it happened, and the rebase landed exactly on those four files,
+3. predicted #508 <-> #507 sharing `bin/setup.js` + `bin/stego.js`.
+
+A prediction that keeps coming true is a measurement, not a guess. Read the OVERLAP block before merging anything.
+
+### The promotion ritual, as executed
+1. Feature PRs target `axolotl`, squash-merged (`--squash --admin`).
+2. A promotion PR `axolotl` -> `staging` **merged with a merge commit** (`--merge --admin`) so the wave keeps its 22 commits.
+3. A promotion PR `staging` -> `main`, same shape.
+4. `git push origin origin/main:staging` after every promotion - the merge commit exists on `main` and not on `staging`, so the two drift by one on every promotion even when the flow is followed exactly.
+5. Verify the DEPLOY jobs, not just CI: `gh run list --branch main`. "Deploy Docs" and "Build and Push VANT" gate themselves to `main` with `if: github.ref == 'refs/heads/main'`.
+
+### `gh` reads GH_TOKEN, not GITHUB_TOKEN
+`npm run queue` in a shell carrying only `GITHUB_TOKEN` answered *"please run gh auth login"* and reported nothing - a silent empty queue, which reads exactly like a clean one. Fixed in `scripts/pr-queue.js` (`ghEnv()`: bridge `GITHUB_TOKEN` -> `GH_TOKEN` when the latter is absent, never override an explicit one, never mutate the caller env), pinned in `tests/pr-queue.test.js`. The same bridge is what CI needs; a tool that only works in a shell where a human already ran `gh auth login` is a tool that fails the first time an agent uses it.
+
+### Every child names its deadline (the census)
+115 suites import `child_process`; six used the bounded helper, the rest trusted themselves. `child exit null` cost hours twice - once as a SIGABRT, once as a `smoke:qc` watchdog kill with no name attached. `tests/child-bounds.test.js` now grades the tree: require `./_child`, pass a numeric `timeout`/`timeoutMs`, set a killer timer, or declare `child-bounds: long-lived by design` **with a reason** (exactly two children: the epipe child that IS its suite, and the MCP servers a live-fire suite SIGTERMs in its own cleanup). The scan pins itself against a fixture, so it cannot pass by reading the wrong tree.
+
+### A fixed delay is a guess about the machine (#510)
+`#508` went red on `sweep (5)` with `✗ webhook: signed POST emits webhook:<event>: fetch failed` while that exact head passed 50/50 locally. The defect was not #508's: two socket pins fired their POST after a fixed 150ms instead of waiting for the server to listen.
+
+```
+const server = webhooks.startServer(port);
+setTimeout(() => { ...fetch(...) }, 150);   // hope, not a fact
+```
+
+150ms is generous on an idle laptop and not always enough on a loaded runner, where it surfaces as the unhelpful `fetch failed` (really `ECONNREFUSED`). Proven deterministically rather than by rerolling the dice - a server whose `listen` completes after 300ms, a loaded runner compressed:
+
+```
+fixed 150ms delay: ECONNREFUSED
+listening event:   ok
+```
+
+`whenListening(server, fn)` gates the POST on the server's own `listening` event, and the magic number is deleted so nobody can tune it back in. The fix landed as its own PR, not inside #508: a PR should not carry a fix for a race it did not introduce, and the red check was the only evidence anyone had that the race existed.
+
+### The name, not the clock (the same test, one layer down)
+The readiness fix was real and it did not stop the failure: the promotion PR went red on `sweep (4)` with the identical `fetch failed` in 0.1s. A fast failure is not a slow runner - it is a refusal. The probe addresses `http://localhost:PORT` while `startServer` binds IPv4 loopback; a runner whose `localhost` resolves to `::1` first is refused instantly, and undici says only "fetch failed". Proven by stubbing the resolver, old code vs new:
+
+```
+::1-first, old code:  ✗ signed POST ... fetch failed
+                      ✗ invalid signature ... fetch failed   (9 passed, 2 failed)
+::1-first, new code:  12 passed, 0 failed
+```
+
+`tests/_http.js` builds the URL from `server.address()` (wildcard binds reach IPv4 loopback, an IPv6 literal keeps its brackets), and `webhooks`, `audit-round4`, `webhook-freshness-header` all use it. The lesson: a test must address the socket it opened, never a name that resolves to it.
+
+### A random tag can spell a danger word
+`governance.test.js` failed on `sweep (4)` with *"ledger presence changed the legacy allow fallthrough"*. Nothing about the ledger changed. The pins named their capabilities `'cap' + Math.random().toString(36).slice(2, 8)`, and `rules.check` default-denies any operation whose NAME contains `run`, `cmd`, `exec`, `shell`, `system` or `fork` - so roughly one run in ten thousand the random tag spelled `run` and a correct implementation looked broken.
+
+```
+tag=run70  capability=caprun70  allowed=false  reason=Default deny: dangerous operation
+pin would FAIL — "ledger presence changed the legacy allow fallthrough"
+```
+
+`safeTag()` is now digits only (`b0-<pid>-<seq>`), and a new pin asserts the danger filter still refuses `caprun<tag>` so the no-letters rule stays load-bearing. The general shape: when a policy inspects the NAME of test data, random test data can trip the policy, and the failure message blames the policy's owner.
+
+### Laws
+- **Wait on the event, not on the clock.** A `setTimeout` before a network call is a bet on the runner's load. Wait for `listening`, `ready`, the child's first byte - the fact the code actually emits. A rerolled green proves nothing; the 300ms probe proved it in one run.
+- **Test data that spells policy words is test data that tests the policy.** A random capability name can contain `run`; the gate then refuses it correctly and the pin reports a bug in the gate. Generate names that cannot look dangerous, and pin the filter so the constraint is visible.
+- **Address the socket you opened, not a name that resolves to it.** `localhost` is a promise the resolver keeps on its own terms; `server.address()` is the socket. A test that names its own server can fail on a machine that is working perfectly.
+- **A census is only a census if it can fail.** The child-bounds scan ships with an unbounded fixture that it must catch and a bounded one it must not. A tree-wide scan with no self-test is a scan that will one day read the wrong directory and report green.
+- **A hung child with no bound is a 120s harness kill with no name attached.** The harness timeout is not a deadline the suite owns; it is the morgue.
+- **"Already merged" is not "already synced."** #505 reported MERGED while `origin/staging` still showed the old tip in a stale fetch; the API was right and the local ref was stale. Read the branch tip from the API when a promotion's state looks impossible, then fetch with an explicit refspec.
+- **Merge order is not a preference.** #503 before #504, because the older PR owned the shared docs lines; #507 before #508, because #508 is red and rebasing it onto a moving base makes the failure harder to attribute.
+- **A formatter is a diff, so it gets its own PR.** `node scripts/unwrap-prose.cjs AGENTS.md` joins 356 lines of other agents' prose; run it beside a one-paragraph edit and the edit disappears into a 500-line diff. Write the new paragraph unwrapped (one line, no hard wraps) and leave the formatter run for a PR that is only the formatter.
+- **A tool that needs a human's shell is not a tool.** `ghEnv()` is two lines and it is the difference between "the queue is empty" and "the queue is unreadable".
+
+## Discovery: 2026-12-02 - Round 12 (the gate that was never called)
+
+Round 11 rewired 12 bin CLIs onto `gate.requireCapability`. That made the wiring LOOK canonical - which is exactly why the next question was "is it called?". Nine files had a gate that never ran: `build-test`, `health`, `load`, `node`, `setup`, `stego` called neither; `boot`, `watch` called the read gate but never the write one while still writing. `bin/succession.js` was the one file whose call was real (its `_checkWrite()` sits on its own line without a semicolon - a `grep '_checkWrite();'` misses it, so count definitions vs `(^|[^\\w.])_checkWrite\\s*\\(` matches, not literal strings).
+
+- Fix: call the gate where the work happens. `setup` gates BEFORE the interactive wizard (otherwise a locked host only refuses after the operator has typed a whole config - measured: the wizard hung for minutes under a lock).
+- `sync`'s local write gate was dead AND unnecessary (no direct write path; lib/sync gates internally) - removed rather than called.
+- Pin: `tests/cli-dead-gate.test.js` - a structural scan (defines a gate => must call it), eight behavioural lock refusals, and a fresh-sandbox control (the round-11 law: gating must not brick the first run).
+
+### Laws learned
+- "Defined but never called" is the most expensive kind of gate: it reads as enforcement, so nobody looks again. Pin the call, not the definition.
+- A behavioural pin built on a FULL lock can pass for the wrong reason: boot/watch refused pre-fix because their read gate ran first. When a pin must isolate the write gate, lock ONLY writes (`canRead:true, canWrite:false`).
+- `bin/succession.js` line 114 calls `_checkWrite()` without a semicolon; a grep for `_checkWrite();` reports it as dead. Always match with a boundary, never a literal.
+
+## Discovery: 2026-12-02 - Round 13 (the dropped argument + the refusal that exited 0)
+
+Two findings, both measured through real child processes.
+
+### R13-1 (medium): `bin/watch.js` parsed `argv.slice(3)` and dropped its own flags
+The dispatcher spawns `[scriptPath, ...process.argv.slice(3)]`, so a child's first USER argument is `argv[2]`. `watch` parsed from `argv[3]`: `vant watch --interval 999` printed "every 60 seconds" and `--daemon` never reached the parser (no pid file). `bin/summary.js` had already fixed this exact shape in pass 93 and documents it in its header - the tell again. Fix: `slice(2)` plus skip a leading `watch` token so the direct, `watch`-prefixed, and dispatcher shapes all work.
+
+### R13-2 (medium): an unhandled rejection exited 0
+`lib/vant.js`'s `unhandledRejection` handler logged `[WARN]` and never touched the status, so `vant boot` under a locked sandbox printed `ECAP: write not allowed` and exited 0. Now `process.exitCode = 1` for non-benign reasons; benign peer deaths (EPIPE/ECONNRESET/ECONNABORTED - the same classifier `uncaughtException` uses) keep their status. Deliberately NOT `process.exit(1)`: a server must keep serving.
+
+### Laws learned
+- When a CLI parses `process.argv.slice(N)`, check the dispatcher's spawn shape (`[script, ...slice(3)]`) before trusting N. A subcommand-style CLI needs slice(3); a flag-style CLI needs slice(2).
+- A handler that logs a failure and returns is a handler that reports success. Any global error hook must also set the exit status (and must exempt the benign classes it already classifies).
+- To measure a watcher/daemon's flags without letting it run: capture the banner in a file under a short `timeout`, then grep it. Exit 124 is expected and is not the signal.
+
+## Discovery: 2026-12-02 - Round 14 (the CLI where every verdict said success)
+
+`bin/islands-boot.js` was a museum of two shapes at once.
+
+### R14-1: async called sync (the Promise that is truthy)
+`islands.getManifest()`, `autoHydrate()` and `hydrate()` are ASYNC. The CLI called all three without `await`:
+- `--list` -> `Object.entries(manifest.islands)` on a Promise -> raw `Cannot convert undefined or null to object`;
+- `bootBoot` -> `toHydrate.join` on a Promise -> raw `toHydrate.join is not a function`;
+- the per-island loop -> `result ? 'hydrated' : 'failed'` where `result` is a pending Promise -> **every island logged "hydrated"**, including names that do not exist.
+A pending Promise is truthy, so any `if (result)` on an unawaited call reports success. This is the round-11 family (static verdict vs enforcement verdict) with a different disguise.
+
+### R14-2: the success label on a refusal
+`console.log('[Islands] Created:', result.name || result.error)` prints `Created: Island already exists: identity` and exits 0. Same for delete/enable/disable. The verdict word (`Created:`) contradicts the payload, and the exit status agrees with the word. Fix: check `result.error` first, name the refusal (`Not created:`), write it to stderr, set exit 1.
+
+### Laws learned
+- Grep for a lib function that is `async` before trusting a sync call site: `grep -n "async function X" lib/*.js`. `hydrate`/`getManifest`/`autoHydrate` were all async and all called sync in ONE file.
+- `x ? 'ok' : 'fail'` on an unawaited call is always 'ok'. Any truthiness test on a call result must be on an awaited value.
+- A verdict label (`Created:`, `Enabled:`, `Deleted:`) followed by `result.name || result.error` is the tell: the label asserts the outcome and the payload is whatever happened. Check the error first.
+- The top-level `main().catch(e => console.error(...))` leaves exit 0 - always add `process.exitCode = 1`.
+
+## Discovery: 2026-12-02 - Round 15 (the async call nobody awaited, in lib/)
+
+Round 14 fixed `bin/islands-boot.js`; the same shape lived one layer down, in
+four lib modules. The detector was a probe that pairs each module's OWN
+`async function NAME` with call sites of that module's require-binding - a
+plain name scan is useless (`spawn`, `get`, `list`, `status` all collide).
+
+### The findings
+- `lib/boot.js boot()`/`main()`: `const toHydrate = islands.autoHydrate(...)` then
+  `for (const name of toHydrate)` -> **"toHydrate is not iterable" on every call**.
+  The documented runtime boot path was dead. `getManifest()` promised an Object
+  and returned a Promise.
+- `lib/branch.js push()`: the default is "current branch", but the old order
+  VAF-validated `branch || ''` first -> every `push()` refused with
+  "branch too short: min 1"; past that the fallback pushed the literal ref
+  `[object Promise]`. `commit()` logged `Committed on [object Promise]`.
+- `lib/update.js getStackUpdateStatus()` / `lib/skills.js getStackSkills()`:
+  sync aggregates calling async per-brain readers -> `byBrain[x]` was a Promise,
+  serializing to `{}`.
+- `lib/vant.js initAgent()`: fire-and-forget `autoHydrate` behind a log that
+  claimed the work was done.
+
+### Laws
+- **Validate the resolved value, not the placeholder.** `vaf.check(branch || '')`
+  turned the documented default into a permanent refusal. Resolve first, then
+  validate what you will actually use.
+- **A sync aggregate over an async reader is a Promise factory.** Any
+  `results[x] = reader()` inside a `for` loop is a bug when `reader` is async;
+  the tell is `JSON.stringify(result)` showing `{}`.
+- **A class scan needs the module-binding relation**, not a bare function name.
+  My first probe produced 104 candidates, 96 of them name collisions; keying on
+  `<binding>.<name>(` where binding is that module's require cut it to the real
+  four.
+- An existing pin can encode the bug: `tests/update.test.js` asserted
+  `getStackUpdateStatus().source === 'stack'` - true only because the function
+  was sync (and therefore broken). When the fix makes an API async, update the
+  pin and say so in the changelog.
