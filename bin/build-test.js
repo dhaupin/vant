@@ -25,7 +25,6 @@ function _getSandbox() {
 // so every write CLI crashed with an uncaught "Write required" on a default
 // install (bin/succession.js and bin/snapshot.js already special-cased it).
 function _checkRead() { require('../lib/gate').requireCapability('canRead', { scope: 'build-test-cli' }); }
-function _checkWrite() { require('../lib/gate').requireCapability('canWrite', { scope: 'build-test-cli' }); }
 const path = require('path');
 
 // Repo root = parent of bin/ (all template file checks anchor here)
@@ -171,6 +170,7 @@ test('vaf.js works', () => {
 let passed = 0;
 let failed = 0;
 
+_checkRead();
 console.log('╔═══════════════════════════════════════╗');
 console.log('║       Vant Build Test v' + version + '         ║');
 console.log('╚═══════════════════════════════════════╝');

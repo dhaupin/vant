@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 
+## [Unreleased] - the gate that was never called
+
+- **Round 12 (dead enforcement).** Nine bin CLIs declared a capability gate and never invoked it: `build-test`, `health`, `load`, `node`, `setup`, `stego` called **neither** `_checkRead` nor `_checkWrite`, and `boot`/`watch` called only the read one while still writing. Round 11 made those gates look canonical, so the source read like enforcement while every path ran unguarded. Each now calls its gate where the work happens (`setup` gates before the interactive wizard rather than after it, so a locked host refuses at once instead of after the operator types a whole config); `sync`'s local write gate was removed because that file has no write path of its own (`lib/sync` gates internally). Pins: `tests/cli-dead-gate.test.js` (10 - 7 fail pre-fix: the structural scan names all 15 dead definitions, and each ungated CLI exits 0 under a fully locked sandbox).
+
 ## [Unreleased] - the gate that refused the first run
 
 - **Round 11 (first-run deadlock).** Twelve bin CLIs (`audit`, `boot`, `build-test`, `bump`, `health`, `load`, `lock`, `node`, `setup`, `stego`, `sync`, `watch`) each carried an inline copy of the capability probe `if (sandbox && !sandbox.canWrite()) throw new Error("Write required")`. `DEFAULT_CAPABILITIES.canWrite` is **false**, so on a default install every one of them threw an **uncaught** error before doing anything: `vant audit --out report.md` printed `Error: Write required` with a stack trace and exited 1. `lib/gate.js` already encodes the right policy (an untouched sandbox is allow-with-warning, an explicitly configured one is enforced) and `bin/succession.js` / `bin/snapshot.js` had already special-cased it - the other twelve now route through `gate.requireCapability`, so a fresh install works and a locked-down host still refuses with a typed `CAPABILITY_NOT_ALLOWED`. Pins: `tests/cli-first-run-gate.test.js` (3, all fail pre-fix - fresh write succeeds, a locked sandbox still refuses and writes nothing, and a structural scan finds no remaining static-verdict probe).
