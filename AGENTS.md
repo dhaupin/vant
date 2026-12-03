@@ -1867,6 +1867,34 @@ Direction 2 is the one that keeps an allowlist from becoming a graveyard: withou
 - A typo detector is a promise that everything it flags IS a typo. Every false positive teaches the operator to ignore it - the same failure mode as a leak scanner that flags the repo's own PEM header.
 - The pre-existing "registry var must be documented in the ini" gate paid for itself here: adding the 22 rows failed immediately until the ini carried them, so the docs and the inventory moved together.
 
+## Discovery: 2026-12-02 - Round 8 (zero is a value; the `||` default that loosens a cap)
+
+Rounds 5-7 walked what code *promises* (tool schemas, config tables, env inventory). Round 8 walked what code *resolves*: `options.cap || default`.
+
+### The class
+Every knob in this batch exists to TIGHTEN a posture, so `||` is exactly backwards: it restores the permissive default when the operator asks for the strictest value. Measured pre-fix:
+
+| Asked for | Got |
+|---|---|
+| `new Sandbox({ budget: 0 })` (freeze) | **10000** |
+| `readQuota: 0` / `writeQuota: 0` | 100 / 20 |
+| `failureThreshold: 0` | 5 |
+| `getIslandLimit()` with `caps.islands: 0` | 50 |
+| `new Throttler({ limit: 0 })` | admitted **10** calls |
+| `maxAuthFailures: 0` | locked nothing until the **5th** bad key |
+| `isolate({ budget: 0 })` | untrusted sub-sandbox got **100** |
+| `new ErrorHandler({ logErrors: false })` | always logged (`\|\| true`) |
+
+### The fix
+`lib/num.js numOr(value, dflt)`: default only for `undefined` / `null` / `''` / non-numeric. A declared `0` holds. Wired into sandbox (9 sites incl. `isolate()`), qos, escrow, auth, api, server. The boolean twin (`x || true` can never be false) fixed as `x !== false`.
+
+Note the bonus: `numOr` also stopped `budget: 'abc'` from passing a STRING through as the budget - `||` had left it untouched because a non-empty string is truthy.
+
+### Laws
+- `||` is a "falsy" default, not an "unset" default. On a cap, quota, budget, threshold, or limit, the two are different questions. Grep `|| \d` on knob-named identifiers; ask "is 0 meaningful here?" and if yes, use a presence check.
+- `x || true` is not a default, it is a constant. If you see it, the option is a lie.
+- The zero-is-a-value law already lived in AGENTS (round 394, escrow `defaultBudget`); the class was wider than the one site that got fixed. When a law lands, sweep the whole shape in the same pass or it comes back.
+
 ## Discovery: 2026-12-03 - The wave that shipped (two sessions, one queue, and the child with no deadline)
 
 ### What shipped

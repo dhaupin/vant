@@ -31,6 +31,15 @@ world, read "gone or disabled", and blame itself.
   cursor arrive, and a reply without a `frame` never rewinds the cursor (W10b).
 
 Pins: `tests/world-lane.test.js` W9 / W9b / W9c / W10 / W10b (14/14).
+## [Unreleased] - zero is a value (the caps a `||` default loosened)
+
+Every knob in this batch exists to TIGHTEN a posture, and `options.cap || default` answered the permissive default exactly when an operator asked for the strictest setting. Round 394 fixed this shape for `escrow.defaultBudget`; the rest of the family stayed.
+
+- `lib/num.js` `numOr(value, dflt)` - the default applies only to undefined / null / '' / non-numeric; a declared `0` holds. Wired into `lib/sandbox.js` (budget, readQuota, writeQuota, maxConcurrent, failureThreshold, successThreshold, the island cap, and `isolate()`'s four inherited caps), `lib/qos.js` (throttle limit/window), `lib/escrow.js` (defaultQuota, circuitThreshold), `lib/auth.js` (maxAttempts), `lib/api.js` (maxAuthFailures), `lib/server.js` (requestLimit, maxRequestCost).
+- Measured before the fix: `new Sandbox({ budget: 0 })` ran with **10000**, a zero read quota became **100**, `maxAuthFailures: 0` locked nothing until the **fifth** bad key, `new Throttler({ limit: 0 })` admitted **10** calls, and `isolate({ budget: 0 })` handed an untrusted sub-sandbox **100**.
+- The boolean twin: `lib/error.js` `logErrors: options.logErrors || true` is ALWAYS true, so `{ logErrors: false }` could never turn logging off. Now `!== false` (`showErrors` normalized to `=== true`).
+- Documentation truth: `lib/vaf.js` claimed its `MAX_*` keys are "overridden via config.ini or environment variables" - neither is true (`config.js` never parses config.ini, and the bare names are read through `config.get('<KEY>')`). `bin/init.js` / `bin/setup.js` now say in the generated config.ini that only `GITHUB_REPO` (bin/sync.js) and `VANT_VERSION`/`MODEL_PATH` (bin/load.sh) are read from that file, and the rest are `vant config set` keys.
+- Pins: `tests/zero-is-a-value.test.js` (12) - **10 fail against the pre-fix tree**; the two controls (unset keeps defaults, non-numeric falls back) hold both ways.
 
 ## [Unreleased] - the inventory that did not know its own module's knobs
 
