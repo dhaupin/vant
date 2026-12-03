@@ -14,6 +14,13 @@ Round 4 walked the CLI flag doors. This round walks the same shape one level in:
 - **`auth_require` ignored `permission`.** The handler destructured it as `_permission` and never read it, so any valid token answered `allowed:true` whatever permission was asked for - a tool named "require auth for operation" that checked the operation not at all. Worse in the other direction: a guest (`vguest_`) token, the one credential class this tree grades per permission, was refused as an invalid token. The handler now asks `auth.checkPermission`, which ENFORCES for guest keys and answers `permissionEnforced:false` with the documented note for the shared-key era instead of implying a check that did not happen.
 - **`cron_schedule` advertised `enabled` and dropped it**, and `lib/cron.js schedule()` hardcoded `enabled:true` - so `scheduleCompute`/`scheduleEmbed` (which both pass the flag through) and every MCP caller got a live task when they asked for a paused one. `enabled` is now honoured at schedule time, `enable(id, false)` stops the clock instead of only flipping a flag the timer never read, and `cancel()` shares the same timer-clear path.
 - Pins: `tests/advertised-option-truth.test.js` (8) - seven fail against the pre-fix tree; the eighth (an invalid token is still refused) is the control.
+## [Unreleased] - the smoke watchdog had no headroom
+
+`tests/ci.js` runs every `bin/` smoke test under a 5s watchdog: a binary still alive at the deadline passes only if it is a known server, otherwise the harness calls it hung. `bin/qc.js` is a nine-check battery, each check a **fresh process**, and it measured 4.3s on an idle machine - 87% of the budget before any CI load. So `smoke:qc` failed on a shard runner ("hung past 5000ms watchdog") while every other smoke binary finished under 500ms.
+
+- `BIN_BUDGETS` now carries `qc: 30000` (the budget `test-all` already had). A hang is infinite, so a generous budget still catches one; a 5s budget on a 4.3s battery catches only luck.
+- Pins: `tests/ci-bin-budget.test.js` (3) - the configured budget must be at least 3x the binary's measured wall time, a fast binary must still fit the default (no blanket inflation), and the budget map stays small and named.
+
 ## [Unreleased] - the shard lanes stop paying for a gate they do not run
 
 Every shard job seeded its tree with `node tests/ci.js` - the whole smoke batch - because the wall's fresh-install pins read on-disk state a booted tree has. The seed was a side effect of a gate; the gate was not why the step existed.

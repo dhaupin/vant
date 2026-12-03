@@ -216,7 +216,11 @@ const SEED_BINS = [
 // smoke budget.
 // qc's 2026-12-03 overruns were the wal.enabled constructor cycle (#487,
 // fixed in #496), not a slow bin: the smoke budget stays the house 5s.
-const BIN_BUDGETS = { 'test-all': 30000 };
+// A binary that runs its own battery (a fresh process per check) needs a real
+// budget. `qc` measured 4.3s idle on a 9-check battery - 87% of the 5s default
+// before any CI load - and `smoke:qc` duly hung past the watchdog on a shard
+// runner while every other smoke binary finished in under 500ms.
+const BIN_BUDGETS = { 'test-all': 30000, qc: 30000 };
 const binBudget = name => BIN_BUDGETS[name] || CONFIG.testTimeout;
 
 // Error signatures that mean "this environment refuses to run the binary",
