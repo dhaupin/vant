@@ -43,7 +43,7 @@
   "author": "vant Project <vant@example.com>",
   "license": "MIT",
   "dependencies": {
-    "gamestruct": "^1.5.1",
+    "gamestruct": "^1.6.0",
     "jsqr": "^1.4.0",
     "qrcode-generator": "^2.0.4",
     "yaml": "^2.9.1"
