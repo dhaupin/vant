@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 
+## [Unreleased] - the inventory that did not know its own module's knobs
+
+`ENV_REGISTRY` powers `vant config list env` and the typo detector (`unknownEnvVars`, surfaced by `vant health` and `vant config list`). It was a hand-maintained list that had drifted from what the code reads.
+
+- **22 vars `lib/config.js` itself declares and reads were unregistered** - the whole `recursion` family (round 6 made it live), the escrow runaway caps, `escrow.persistBudgets`, `webhook.corsOrigins` (round 4b's CORS allowlist), the webhook replay ledger and TTL, `VANT_CONFIG`, `VANT_TEST`. So `vant config list env` omitted knobs an operator can set, and setting one correctly answered **"unknown VANT_* var (typo)"**. Registered, with the type and fallback each reader uses.
+- **50 more are dialed directly by their owning domain module** (`lib/sudo.js`, `lib/storage/file.js`, `lib/secret.js`, ...). Registering those would promise a `config set` write path they do not read, so they are declared in `PER_DOMAIN_ENV` (env name -> owning module) instead: known, and still not settable. `unknownEnvVars` now consults it, so a correctly-spelled domain knob is no longer reported as a typo while a genuine typo (`VANT_SUDO_RATE_MAXX`) still is.
+- `config.example.ini` gained the depth-limit, escrow-runaway, webhook-intake and runtime blocks the registry now advertises (the existing "every non-secret registry var is documented" gate demanded it, which is the honesty loop working).
+- Pins: `tests/env-inventory-truth.test.js` (7) - six fail against the pre-fix tree; the seventh is the control (a genuine typo is still flagged). The gate is bidirectional: every direct read must be registered or declared, and every declared entry must still be read somewhere, so the list cannot rot in either direction.
+
 ## [Unreleased] - the merge queue an agent can actually read
 
 Two agent sessions worked `axolotl` on 2026-12-03. Each merge turned the other's PR `dirty`, and one PR re-did work that had already landed. GitHub shows a PR's own state; it does not show the order, and it does not show two PRs touching the same files.
