@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 
+## [Unreleased] - the store the operator writes is the one the runtime reads
+
+`vant config set` printed `✓ Set k v (persisted to <brain>)` and wrote the file. Nothing read it.
+
+- **`config set` was decorative.** `get()` consulted the persisted brain config only when the caller passed `{ brain }`, and no runtime reader passes it - so every `vant config set` was invisible to the code it was meant to configure (`get()` fell straight through to the env/literal defaults). `get()` now resolves flag -> exported env var -> persisted brain config -> defaults -> domain getter. An env var the operator actually exported still wins; an unset one gets no vote.
+- **The persisted value ignored the declared type.** `config set prune.staleDays 1` stored the STRING `"1"`. `setConfig` now coerces to the registry's declared type (`number`, `bool`) before writing, and `get()` coerces on the way out so values written by older builds read back typed.
+- **The prune safety flag was inverted.** `bin/prune.js` dispatched `runPrune(args.slice(1))` - dropping the very flag the handler then looked for - so the documented `vant prune --force` was a dry run, while `vant prune --dry-run --force` was a REAL prune. Handlers now receive the full argv, and `--dry-run` always wins.
+- **`--stale-days=` never parsed.** A fixed slice offset turned `--stale-days=30` into `'=30'` -> `NaN` -> silently the 90-day default; `-D=` (the daemon short flag) was read as a stale-days value. One `_numArg()` helper now parses `--name=value` everywhere, and the documented short flags (`-d`, `-f`, `-l`, `-s`, `-D`) dispatch instead of printing help.
+- **Zero is a value (again).** `staleDays || DEFAULT_STALE_DAYS` turned a zero threshold into 90 days in both `prune()` and `listPrunable()` - the pass-394 escrow class.
+- **`prune.autoClean` now reaches a branch.** It was declared in the registry and read by nothing; it is now the operator's "clean without asking" consent for a plain run (default off keeps today's preview).
+- **`prune:completed` reported keys that do not exist.** The event carried `removed`/`retained`, but the stats object has `staleRemoved`/`fluffRemoved`/`kept`, so every subscriber got `undefined`. It now reports the real numbers.
+
+Pins: `tests/config-set-read-path.test.js` (6; three fail against the pre-fix tree) and `tests/prune-cli.test.js` (8; seven fail against the pre-fix tree, the `--stale-days=3650` control holds both ways).
 ## [Unreleased] - the flywheel turns again
 
 The kernel PRD's aliveness frame (`labs/prd-kernel.md` section 5a) was declared, not wired. `Nature.tick()` had zero callers, so momentum only accumulated and no spark ever fired; `start()` emitted an event and started nothing; `save()`/`restore()` had no callers, so "persists momentum between sessions" was false; `backup` minted a SECOND Nature whose threshold and decay could never tick; and the multibrain config family wrote a Map that died with the process. Both spark consumers - boot's dream consolidation and the scheduler's entropy backup - were unreachable.
