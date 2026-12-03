@@ -179,6 +179,7 @@ async function boot(imageInput, decryptPassword) {
         // Save to temp file for transform.fromHorcrux
         const os = require('os');
         const tmpPath = path.join(os.tmpdir(), 'vant-horcrux-' + Date.now() + '.svg');
+        _checkWrite();
         fs.writeFileSync(tmpPath, imageBuffer);
         imagePath = tmpPath;
         console.log('[Boot] Saved to temp:', imagePath);
