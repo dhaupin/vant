@@ -50,6 +50,8 @@ world, read "gone or disabled", and blame itself.
 
 ### Changed
 
+- **The eyes are pinned.** W11 looks once through `world_see`: the descriptor comes back exactly as the door wrote it, `/see` is hit once, and a look spends no act and moves no cursor. W11b is a blind door's honest refusal with no invented pixels. Both fail against a handler that fabricates a frame (proven by mutation).
+
 - **A turn waits before it spends an act.** `observe()`'s `ready:false` now
   means `waitFor({ world_ready: true })` (budget `readyMs`, default 15 s)
   before the act path; a world that never dresses is an honest
