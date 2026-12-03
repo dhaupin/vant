@@ -1,0 +1,127 @@
+#!/usr/bin/env node
+// Hermetic: this suite only reads the pack manifests, the crashtest library
+// module names and the workflow file - it boots no sandbox and no brain.
+delete process.env.VANT_BRAIN;
+
+/**
+ * Crashtest shard-plan pins (CI speed pass, 2026-12-03)
+ *
+ * The crashtest gate used to be the PR wall's pole: one job ran the contract
+ * table plus the whole real-harness run root (224s measured on a 4-vCPU
+ * runner). The run root now shards (--shard=N/4), and the partition is the
+ * part that can silently rot - a pack dropped from every shard, or two shards
+ * handed the same one, would still print a green gate while grading less.
+ *
+ * These pins grade the PLAN (`--plan`, which prints the assignment and exits
+ * without running anything), so they are cheap and exact:
+ *
+ *   P1 unsharded      - every pack and every library module is planned
+ *   P2 packs          - 4 shards partition the pack list (union = all, disjoint)
+ *   P3 library        - non-sweep modules partition once; SWEEP modules ride
+ *                       every shard (they narrow themselves to 1/N routes)
+ *   P4 balance        - LPT keeps the heaviest shard near the mean (round-robin
+ *                       put the two outliers - proto-hygiene 129s and volume
+ *                       43s - on ONE shard, which is the shape this forbids)
+ *   P5 CI wiring      - the workflow actually passes --shard to both the
+ *                       crashtest gate and the floor wall
+ *
+ * Run: node tests/crashtest-shard-plan.test.js
+ */
+
+const path = require('path');
+const fs = require('fs');
+const { spawnSync } = require('child_process');
+
+const ROOT = path.resolve(__dirname, '..');
+const SWEEP_MODULES = new Set(['proto-hygiene', 'auth']);
+
+const results = { passed: 0, failed: 0 };
+
+async function test(name, fn) {
+    try {
+        const ok = await fn();
+        if (ok === false) throw new Error('assertion failed');
+        results.passed++;
+        console.log(`  \u2713 ${name}`);
+    } catch (e) {
+        results.failed++;
+        console.log(`  \u2717 ${name}: ${e.message}`);
+    }
+}
+
+function assert(cond, msg) {
+    if (!cond) throw new Error(msg || 'assertion failed');
+}
+
+function plan(shard) {
+    const args = ['scripts/crashtest-run.js', '--plan'];
+    if (shard) args.push(`--shard=${shard}`);
+    const r = spawnSync(process.execPath, args, { cwd: ROOT, encoding: 'utf8', timeout: 60000 });
+    assert(r.status === 0, `--plan ${shard || '(whole)'} exited ${r.status}: ${(r.stderr || '').slice(-300)}`);
+    const line = String(r.stdout).split('\n').reverse().find((l) => l.trim().startsWith('{'));
+    assert(line, '--plan printed no JSON plan');
+    return JSON.parse(line);
+}
+
+async function main() {
+    console.log('\n\ud83d\udee1\ufe0f  CRASHTEST SHARD-PLAN PINS\n');
+
+    const whole = plan(null);
+    const shards = [1, 2, 3, 4].map((i) => plan(`${i}/4`));
+
+    await test('P1 unsharded plan carries every pack and every library module', async () => {
+        const packDirs = fs.readdirSync(path.join(ROOT, 'packs', 'public'));
+        assert(whole.packs.length === packDirs.length,
+            `planned ${whole.packs.length} packs, tree has ${packDirs.length}`);
+        assert(whole.library.length >= 10, `planned only ${whole.library.length} library modules`);
+        assert(!whole.shard, 'an unsharded plan must not claim a shard');
+    });
+
+    await test('P2 four shards partition the pack list exactly once each', async () => {
+        const seen = new Map();
+        for (const s of shards) for (const p of s.packs) seen.set(p, (seen.get(p) || 0) + 1);
+        const dupes = [...seen].filter(([, n]) => n > 1).map(([p]) => p);
+        const missing = whole.packs.filter((p) => !seen.has(p));
+        assert(dupes.length === 0, `packs on more than one shard: ${dupes.join(', ')}`);
+        assert(missing.length === 0, `packs on no shard: ${missing.join(', ')}`);
+        assert(seen.size === whole.packs.length, `shards cover ${seen.size}/${whole.packs.length} packs`);
+    });
+
+    await test('P3 library modules partition once, sweep modules ride every shard', async () => {
+        const counts = new Map();
+        for (const s of shards) for (const m of s.library) counts.set(m, (counts.get(m) || 0) + 1);
+        const missing = whole.library.filter((m) => !counts.has(m));
+        assert(missing.length === 0, `library modules on no shard: ${missing.join(', ')}`);
+        for (const [m, n] of counts) {
+            if (SWEEP_MODULES.has(m)) {
+                assert(n === shards.length, `sweep module ${m} rides ${n}/${shards.length} shards`);
+            } else {
+                assert(n === 1, `fixed module ${m} planned on ${n} shards (must be exactly 1)`);
+            }
+        }
+    });
+
+    await test('P4 LPT keeps the heaviest shard within 1.6x the mean', async () => {
+        const loads = shards.map((s) => s.loadMs.packs + s.loadMs.library + s.loadMs.sweep);
+        const total = loads.reduce((a, b) => a + b, 0);
+        const mean = total / loads.length;
+        const max = Math.max(...loads);
+        assert(loads.every((l) => l > 0), `an empty shard: ${loads.join(', ')}`);
+        assert(max <= mean * 1.6,
+            `heaviest shard ${Math.round(max)}ms is ${(max / mean).toFixed(2)}x the mean ${Math.round(mean)}ms (loads: ${loads.join(', ')})`);
+    });
+
+    await test('P5 the workflow shards the crashtest gate and the floor wall', async () => {
+        const wf = fs.readFileSync(path.join(ROOT, '.github', 'workflows', 'test.yml'), 'utf8');
+        assert(/node tests\/ci-crashtest-gate\.js --phase=b --shard=\$\{\{ matrix\.shard \}\}\/4/.test(wf),
+            'crashtest job does not pass --shard to the gate');
+        assert(/node tests\/run-all\.js --shard=\$\{\{ matrix\.shard \}\}\/4/.test(wf),
+            'floor job does not pass --shard to the wall');
+        assert(/crashtest-contract:/.test(wf), 'the contract table has no job of its own');
+    });
+
+    console.log(`\n  ${results.passed} passed, ${results.failed} failed\n`);
+    process.exit(results.failed === 0 ? 0 : 1);
+}
+
+main().catch((e) => { console.error(e); process.exit(1); });
