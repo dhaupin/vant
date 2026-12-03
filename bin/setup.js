@@ -59,6 +59,10 @@ POLLING_INTERVAL=10000
 MAX_REQUESTS_PER_HOUR=360
 `;
 
+// Gate BEFORE the interactive wizard: a locked-down sandbox must refuse at
+// once, not after the operator has typed a whole config to be thrown away.
+_checkRead();
+
 const rl = readline.createInterface({
     input: process.stdin,
     output: process.stdout
@@ -121,6 +125,7 @@ async function setup() {
     }
 
     // Write config
+    _checkWrite();
     fs.writeFileSync(CONFIG_FILE, config);
     console.log(`\n✓ Written to ${CONFIG_FILE}`);
 
