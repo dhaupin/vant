@@ -1395,3 +1395,69 @@ worse than round-robin: 99s vs 86s) - use measured times.
 - **Watch the pin's own regexes**: `fetch\s*\(` matches the connector's own `async fetch(` method definition, and a comment mentioning `fetch(` matches too. Strip comment lines and the method definition before asserting.
 - **Stale generated stats**: `web/home/src/generated/stats.json` was 8 suites behind the tree (270 vs 278) because the Claude PRs added suites without a `build:home`. `gen-stats.mjs` walks `tests/` and `lib/`, so a `build:home` run is the only truth — check the committed number against `ls tests/*.test.js | wc -l` when a feed row moves.
 - **PR**: #486 (draft, `fix/cosmic-entropy-connector` → `axolotl`). Pins: `tests/entropy-connector.test.js` (12, four discriminating by stash), nature's two Category H gate pins retargeted. Gates green: lint, lint:deps, lint:docs, lint:surface, lint:claims, lint:changelog, struct:check, govstruct lint/check/surface, `npm run check`. Full wall not run (user request: CI is slow).
+
+## Discovery: 2026-12-03 - The declared-but-unwired organelle (the flywheel turns again)
+
+Asked to walk the cosmic/entropy/chaos/spark/flywheel frame end-to-end, the
+answer was that **the frame was declared, not wired**. Every organelle the
+kernel PRD (labs/prd-kernel.md 5a) describes existed as code and none of it
+ran:
+
+- `Nature.tick()` had **zero callers** — momentum only ever accumulated, so no
+  spark could fire. Both spark consumers (boot's dream consolidation, the
+  backup scheduler's entropy backup) were unreachable.
+- `start()` emitted `nature:start` and started **nothing** (no timer). A
+  "start" that only announces itself is the tell.
+- `save()`/`restore()` existed with **no callers**, so "persists momentum
+  between sessions" was false. Boot even passed the *habitat* where the
+  persistence object was expected (`new Nature(habitat)`), so a call would
+  have been a silent no-op.
+- `lib/backup.js` minted a **second** Nature whose threshold/decay could never
+  tick (nothing ticked anything), and carried `entropyThreshold`/`entropyDecay`
+  config knobs nothing read.
+- `getBrainNatureConfig`/`setBrainNatureConfig`/`getStackNatureConfigs` wrote
+  an in-memory Map that died with the process, with zero non-test callers (the
+  same family exists in `lib/{event,shell,recursion,connector,sudo}.js` —
+  follow-up sweep, not done here).
+- `vant nature status` printed **boot** status; `vant nature config` printed
+  `config.getAll()` — i.e. it dumped `github.token` and every API key.
+
+### The class: declared-but-unwired
+A method with zero callers, a `start()` that emits instead of scheduling, a
+`save()`/`restore()` pair nobody calls, or a consumer that constructs its own
+copy of a singleton. Detection is mechanical: `grep -n "<method>(" lib bin` for
+each lifecycle method of the class. A clock is the usual missing owner.
+
+### What landed
+- `tick()` fires ONCE per charge: `accumulate()` sets a `charged` latch at
+  `momentum >= threshold`; the tick that decays back through the threshold
+  sparks and resets. The old condition (`momentum <= threshold && !lastSpark`)
+  fired on an **uncharged** flywheel — an engine that sparks before it is
+  wound is not an engine.
+- `start()` runs an unref'd `setInterval`; `stop()` clears it; `_pulse()`
+  returns early when `!running` so a beat queued at stop time cannot decay.
+- Boot: `Nature.sharedBusWired({ persistence: memory })`, `await restore()`,
+  `start()`. A spark persists the new state. `_flywheel` is written with
+  `workspace: null` (process-global, like habitat `_habitat`).
+- Cosmic: with `entropy.cosmic` ON the clock samples the walled connector once
+  per connector ttl; the sample adds chaos AND scales the decay
+  (`0.5 + chaos/10`), so the spark moment is not predictable from the
+  threshold. OFF (default) does zero network I/O.
+- Knobs: `nature.threshold` / `nature.decay` / `nature.tickIntervalMs`
+  (`VANT_NATURE_*`) via `_numKnob` = flag -> env -> persisted -> default,
+  presence-checked so **0 is a value** (threshold 0 fires every tick, decay 0
+  freezes).
+- Backup listens on `nature:spark` only; `addChaos()` spins the shared
+  instance (`global.__vant_nature`).
+- `vant nature status|config|info` tell the truth (and `config` prints four
+  keys, not the whole config).
+
+### Testing laws
+- `tests/nature-engine.test.js` (16 pins): 15 fail against the pre-fix tree.
+  The one that passes pre-fix (`save`/`restore` round-trip) is the reason the
+  *wiring* pin exists — a method can be correct and still be dead.
+- A suite that writes flywheel state or a config flag must pin its own brain
+  (`require('./scratch-brain').scratchBrain(...)`), or a direct
+  `node tests/x.test.js` edits the operator's `models/private/vant`.
+- A `setInterval` clock makes timing pins possible but flaky: guard `_pulse`
+  on `running`, and assert "momentum decreased", never an exact tick count.
