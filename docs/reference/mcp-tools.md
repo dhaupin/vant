@@ -1898,6 +1898,12 @@ Returns the turn record `{ kind: "act", ok, handle, verb, reason?, detail? }`.
 
 One brain turn where gamestruct chooses the act for a want.
 
+A world that streams its content says so: `world_observe` reports `ready:false`
+while it dresses, and the turn waits on `{ "world_ready": true }` before it
+spends an act (15 s by default, `readyMs` to change it). A world that never
+dresses is an honest `{ kind: "observe", ok: false }` refusal, and a door that
+does not publish `ready` is taken at its word.
+
 **Params:**
 
 | Param | Type | What |
@@ -1905,6 +1911,7 @@ One brain turn where gamestruct chooses the act for a want.
 | want | string | Optional; what to pursue (absent = the want-list head) |
 | verb | string | Optional; restrict the choice to one verb |
 | role | string | Optional; restrict the choice to one role |
+| readyMs | number | Optional; how long to wait for `world_ready` (default 15000) |
 
 ### world_wait
 
