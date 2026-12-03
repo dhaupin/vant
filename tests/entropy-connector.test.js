@@ -211,6 +211,15 @@ test('callers: nature/habitat reach the connector, not encrypt', () => {
     return { success: true };
 });
 
+test('refusals are typed (no raw throw new Error in the connector)', () => {
+    // tests/backbone-wiring.test.js holds the repo-wide gate; this keeps the
+    // connector from regressing to a plain Error between sweeps.
+    const src = read('lib/connectors/entropy.js');
+    if (/throw new Error\(/.test(src)) return { success: false, error: 'raw throw in lib/connectors/entropy.js' };
+    if (!/errors\.VantError/.test(src)) return { success: false, error: 'no typed VantError in the connector' };
+    return { success: true };
+});
+
 // ============================================
 // RUN + SUMMARY
 // ============================================
