@@ -24,7 +24,7 @@ const { execFileSync } = require('child_process');
 
 let juliaBin = null;
 try {
-    juliaBin = execFileSync('which', ['julia'], { encoding: 'utf8' }).trim();
+    juliaBin = execFileSync('which', ['julia'], { encoding: 'utf8', timeout: 30000 }).trim();
 } catch (e) { /* not installed */ }
 
 if (!juliaBin) {

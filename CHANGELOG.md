@@ -15,6 +15,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **50 more are dialed directly by their owning domain module** (`lib/sudo.js`, `lib/storage/file.js`, `lib/secret.js`, ...). Registering those would promise a `config set` write path they do not read, so they are declared in `PER_DOMAIN_ENV` (env name -> owning module) instead: known, and still not settable. `unknownEnvVars` now consults it, so a correctly-spelled domain knob is no longer reported as a typo while a genuine typo (`VANT_SUDO_RATE_MAXX`) still is.
 - `config.example.ini` gained the depth-limit, escrow-runaway, webhook-intake and runtime blocks the registry now advertises (the existing "every non-secret registry var is documented" gate demanded it, which is the honesty loop working).
 - Pins: `tests/env-inventory-truth.test.js` (7) - six fail against the pre-fix tree; the seventh is the control (a genuine typo is still flagged). The gate is bidirectional: every direct read must be registered or declared, and every declared entry must still be read somewhere, so the list cannot rot in either direction.
+## [Unreleased] - every child names its deadline
+
+115 suites import `child_process`. Six shared the bounded helper; the rest trusted themselves. A suite that spawns without a bound can hang the wall until the harness kills it 120s later, with no name attached - the same shape that made `child exit null` cost hours twice.
+
+- **`tests/child-bounds.test.js`**: a census that reads the tree and fails when a suite grows an unbounded child. A file passes when it requires `./_child`, passes a numeric `timeout`/`timeoutMs`, sets a killer timer, or carries a documented `child-bounds: long-lived by design` marker (2 such children: the epipe child that *is* its suite, and the MCP servers a live-fire suite SIGTERMs itself).
+- **23 files bounded**: `timeout: 30000` on the sync calls, a `SIGKILL` killer plus `clearTimeout` on the async ones, and `clearTimeout` in every close handler.
+- The census pins itself against a fixture (an unbounded spawn must be caught, a bounded one must not), so it cannot pass by reading the wrong tree.
 
 ## [Unreleased] - the merge queue an agent can actually read
 

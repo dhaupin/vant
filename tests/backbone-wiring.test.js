@@ -129,7 +129,7 @@ async function main() {
         try {
             out = execFileSync('grep', [
                 '-rn', 'throw new Error(', 'lib/', '--include=*.js'
-            ], { encoding: 'utf8' });
+            ], { encoding: 'utf8', timeout: 30000 });
         } catch (e) { out = e.stdout || ''; } // grep exits 1 on no matches — that's the pass
         const offenders = out.split('\n').filter(Boolean)
             // (pass 169) Documented exception: lib/primitives.js is the

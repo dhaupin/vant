@@ -44,7 +44,7 @@ function ok(name, cond, extra) {
     console.log('\n\u2708 TRAVELER LIB SUITE (retired to packs; the real-process CLI family stays native)\n');
 
     // ---------- F. the CLI contract (real processes; the kept family) ----------
-    const cli = (sub, extra) => spawnSync(process.execPath, [path.join(ROOT, 'bin', 'traveler.js'), sub].concat(extra || []), { encoding: 'utf8' });
+    const cli = (sub, extra) => spawnSync(process.execPath, [path.join(ROOT, 'bin', 'traveler.js'), sub].concat(extra || []), { timeout: 30000, encoding: 'utf8' });
     const open = cli('open', ['--title', 'suite job', '--data', 'part=suite-NSC9']);
     const openId = /id: ([0-9a-f]{64})/.exec(open.stdout || '');
     ok('F1. open mints + persists (id printed)', open.status === 0 && openId !== null);

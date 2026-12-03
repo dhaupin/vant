@@ -49,7 +49,7 @@ function runChecker(fixtureRoot, envExtra = []) {
     const scriptsDir = path.join(fixtureRoot, 'scripts');
     fs.mkdirSync(scriptsDir, { recursive: true });
     fs.copyFileSync(CHECKER, path.join(scriptsDir, 'check-language.js'));
-    const cp = execFileSync('node', [path.join(scriptsDir, 'check-language.js')], {
+    const cp = execFileSync('node', [path.join(scriptsDir, 'check-language.js')], { timeout: 30000,
         cwd: fixtureRoot,
         encoding: 'utf8',
         env: { ...process.env, ...Object.fromEntries(envExtra) }
@@ -65,7 +65,7 @@ function runCheckerFail(fixtureRoot, envExtra = []) {
     try {
         let out;
         try {
-            out = execFileSync('node', [path.join(scriptsDir, 'check-language.js')], {
+            out = execFileSync('node', [path.join(scriptsDir, 'check-language.js')], { timeout: 30000,
                 cwd: fixtureRoot,
                 encoding: 'utf8',
                 env: { ...process.env, ...Object.fromEntries(envExtra) }
