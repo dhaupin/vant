@@ -36,16 +36,20 @@ vant prune --stats   # prune statistics
 
 Prune targets stale version folders, superseded files, and fluff content, with retention policies controlling how much history stays.
 
-## Daemon mode
+## Preview vs run
 
-Runs pruning in the background on an interval:
+A plain `vant prune` is a **preview**: it reports what it would remove and writes nothing. `--force` runs for real, and `--dry-run` always wins over it (a run that says preview never deletes). Set `prune.autoClean = true` to make a plain run clean without asking.
+
+## Loop mode
+
+Runs pruning on an interval in the foreground (use `nohup` or a systemd unit to detach):
 
 ```bash
 vant prune --daemon
 vant prune --daemon --interval=21600000   # interval in ms (default: 24h)
 ```
 
-Each daemon tick runs a real prune pass under an internal admin context (`prune-daemon`), so `--stale-days=<n>` can override the age threshold there too.
+Each loop tick runs a real prune pass under an internal admin context (`prune-daemon`), so `--stale-days=<n>` can override the age threshold there too.
 
 ## Tuning
 
@@ -54,7 +58,7 @@ vant prune --list --stale-days=30   # age threshold override (default: 90)
 vant prune --list --no-fluff        # stale files only, skip fluff detection
 ```
 
-(`--no-fluff` is honored on the `--list` pass; the main prune pass always runs with fluff detection on.) The stale-days default comes from the `prune.staleDays` config key (`lib/prune.js` exports it as `DEFAULT_STALE_DAYS`).
+(`--no-fluff` is honored on the `--list` pass; the main prune pass always runs with fluff detection on.) The stale-days default comes from the `prune.staleDays` config key (`lib/prune.js` exports it as `DEFAULT_STALE_DAYS`), and `vant config set prune.staleDays 30` reaches it. `--stale-days=0` is a real threshold (everything older than today), not a missing value.
 
 ## Programmatic
 
