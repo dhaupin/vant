@@ -54,7 +54,6 @@ function wipe() {
 // this process's env (so VANT_BRAIN travels without an explicit spread).
 function runChild(script) {
     return new Promise((resolve, reject) => {
-        const t0 = Date.now();
         const r = spawn(process.execPath, ['-e', script], {
             cwd: ROOT,
             env: { ...process.env, VANT_BRAIN: BRAIN },
@@ -64,10 +63,10 @@ function runChild(script) {
         r.stdout.on('data', d => { out += d; });
         r.stderr.on('data', d => { err += d; });
         const killer = setTimeout(() => { r.kill('SIGKILL'); }, 30000);
-        r.on('close', (code, signal) => {
+        r.on('close', code => {
             clearTimeout(killer);
             if (code === 0) resolve(out);
-            else reject(new Error('child exit ' + code + ' signal ' + signal + ' age ' + (Date.now() - t0) + 'ms: ' + (err || out || 'no output')));
+            else reject(new Error('child exit ' + code + ': ' + (err || out || 'no output')));
         });
     });
 }
