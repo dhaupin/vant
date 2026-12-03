@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 
+## [Unreleased] - the argument the CLI dropped, and the refusal that exited 0
+
+- **Round 13a (silently ignored flags).** `bin/watch.js` parsed `process.argv.slice(3)`. The dispatcher spawns `[script, ...argv.slice(3)]`, so a child's first *user* argument is `argv[2]` - parsing from `argv[3]` dropped it. Measured: `vant watch --interval 999` printed "Watching for changes every 60 seconds", and `vant watch --daemon` never wrote its pid file (the daemon flag never reached the parser). `bin/summary.js` fixed exactly this shape in pass 93; watch kept the bug. It now parses `slice(2)` and skips a leading `watch` token, so the direct, subcommand and dispatcher shapes all work.
+- **Round 13b (a refusal that exited 0).** The global `unhandledRejection` handler in `lib/vant.js` logged `[WARN] Unhandled Rejection` and left the exit status alone, so a process whose only work was a refused write reported success: `vant boot` under a locked sandbox printed `ECAP: write not allowed` and **exited 0**. A non-benign rejection now sets `process.exitCode = 1`; a benign peer death (EPIPE / ECONNRESET / ECONNABORTED, the same classifier `uncaughtException` already uses) keeps its status.
+- Pins: `tests/cli-arg-shapes.test.js` (5 - 3 fail pre-fix; the two controls hold both ways by design).
+
 ## [Unreleased] - the gate that was never called
 
 - **Round 12 (dead enforcement).** Nine bin CLIs declared a capability gate and never invoked it: `build-test`, `health`, `load`, `node`, `setup`, `stego` called **neither** `_checkRead` nor `_checkWrite`, and `boot`/`watch` called only the read one while still writing. Round 11 made those gates look canonical, so the source read like enforcement while every path ran unguarded. Each now calls its gate where the work happens (`setup` gates before the interactive wizard rather than after it, so a locked host refuses at once instead of after the operator types a whole config); `sync`'s local write gate was removed because that file has no write path of its own (`lib/sync` gates internally). Pins: `tests/cli-dead-gate.test.js` (10 - 7 fail pre-fix: the structural scan names all 15 dead definitions, and each ungated CLI exits 0 under a fully locked sandbox).

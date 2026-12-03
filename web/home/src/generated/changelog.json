@@ -1,8 +1,15 @@
 {
   "_source": "CHANGELOG.md (root), parsed, never hand-copied; regenerate with npm run build:home",
   "_generatedBy": "web/home/scripts/parse-changelog.mjs",
-  "_headingCount": 156,
+  "_headingCount": 157,
   "entries": [
+    {
+      "kind": "unreleased",
+      "version": null,
+      "date": null,
+      "title": "the argument the CLI dropped, and the refusal that exited 0",
+      "sections": []
+    },
     {
       "kind": "unreleased",
       "version": null,
