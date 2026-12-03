@@ -1800,3 +1800,34 @@ Fix: `BIN_BUDGETS = { 'test-all': 30000, qc: 30000 }`. Pins: `tests/ci-bin-budge
 - **A timeout is a claim about cost, and it must be measured.** Pin the *relationship* (budget >= 3x measured), not the constant, so a binary that doubles its cost fails a pin instead of a shard.
 - **Do not inflate the default to hide it.** The second pin asserts a fast binary still fits 5s, so the fix cannot be "raise everything".
 - **A red job may not be about the diff.** Three of my last four PRs were held up by a shard failing on something the branch never touched. Read the failing job's log before rebasing again - `smoke:qc` said exactly what was wrong.
+## Discovery: 2026-12-02 - Round 6 (the depth limits that never left the table)
+
+Round 5 walked the tool schemas. This round walked the **config table** - the `recursion` section (maxDepth + nine per-operation caps), `event.maxEmitDepth`, `agents.maxDelegateDepth`, `msg.maxPublishDepth` - and found the whole family dead.
+
+### The finding
+`lib/recursion.js getMaxDepth()` was:
+
+```js
+function getMaxDepth(operation, defaultDepth = 10) {
+    // Skip config loading to avoid circular dependency with event system
+    return defaultDepth;
+}
+```
+
+So every declared cap answered 10. `VANT_RECURSION_MAX_DEPTH=2`, `VANT_RECURSION_EMIT=1`, `VANT_EVENT_MAX_EMIT_DEPTH` - all no-ops. `msg.maxPublishDepth` was in `ENV_REGISTRY` *and* documented twice in `config.example.ini` and read by nothing.
+
+### The fix shape: inject across a documented cycle, never require across it
+The cycle is real (`audit -> event -> guard.check -> config.load -> _checkRead -> event`). The wrong fix is a lazy `require('./config')` inside the guard with a try/catch - it "works" until the load happens inside a check. The right fix is dependency inversion: `config.load()` **pushes** into the guard (`recursion.setLimits(...)`), and the guard keeps zero knowledge of config. Precedence: a per-operation row wins over `maxDepth` for its own family; a subsystem row (`event.maxEmitDepth`, `agents.maxDelegateDepth`) wins only when the operator SET it, or its default would silently shadow a `recursion.emit` the operator chose.
+
+### The trap I wrote and then had to pin
+`Number(null) === 0`. My first `getMaxDepth` computed `declared = _limits && (...)` → `null` when no limits were pushed → `Number(null)` → `0` → **every operation blocked at depth 0**, with `[Event] Recursion blocked: metric:inc at depth 0` on stderr as the only symptom. The rule: an unset row must be answered by an explicit `=== null || === undefined` check BEFORE any `Number()` coercion; a declared `0` stays a freeze (the escrow zero-budget law). Both directions are pinned.
+
+### How the hunt works (reusable)
+Three AST scans over `lib/` + `bin/`, each sharpened by its own false positives:
+1. **caller drops a key** - for each `fn(options)` definition, collect honored keys (destructuring, `options.x`, `const o = options || {}` **aliases**, whole-bag forwards) and compare with the object literals callers pass. Alias tracking is what turned 3 findings into 0: `carry(t, opts)` reads through `const o = opts || {}`.
+2. **doc claims a key** - JSDoc `@param {...} options.foo` vs honored keys, with the comment located by AST range (a regex "find the function body after the doc" hunt returned 28 candidates and 28 false positives). 28 functions documented option keys; all honored.
+3. **config table with no reader** - every `section.key` in the settings literal, checked for a reader in `lib/`+`bin/` (getter camelCase, dotted string, `get('section')` + key, env name). This is the one that bit: 29 of 59 rows looked unread, and after manual triage the real ones were the depth family plus `msg.maxPublishDepth`.
+
+### Laws
+- **A config table is a promise.** Grep the key for a reader; `grep -rn <key> lib bin | grep -v lib/config.js` returning empty is the tell (AGENTS already said this for env vars - it applies to the settings object too).
+- A doc-comment explaining why a function is a stub is not a fix; it is a receipt for a bug that was never filed.
