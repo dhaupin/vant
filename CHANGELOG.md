@@ -7,6 +7,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 
+## [Unreleased] - the world lane waits for the world
+
+`world.turn()` observed and then acted. A world that streams its content says so
+-- synmergia publishes `ready:false` while it dresses and offers `world_ready`
+as a predicate -- but vant never asked, so a brain could act into a half-built
+world, read "gone or disabled", and blame itself.
+
+### Changed
+
+- **A turn waits before it spends an act.** `observe()`'s `ready:false` now
+  means `waitFor({ world_ready: true })` (budget `readyMs`, default 15 s)
+  before the act path; a world that never dresses is an honest
+  `{ kind: 'observe', ok: false }` refusal naming the timeout, and no act is
+  spent. A door that does not publish `ready` is an older door and is taken at
+  its word -- no wait is invented for it.
+- **The verdict is visible.** `status()` carries `ready` (the last observe) and
+  `waited` (turns that waited for the world), so `world_status` tells a caller
+  what the brain actually saw.
+- **The ring resume is pinned.** W10 replays a ring carrying
+  `entity_entered_zone` / `entity_left_zone` from the cursor: delivered once, a
+  resume from the recorded cursor re-delivers nothing, only frames past the
+  cursor arrive, and a reply without a `frame` never rewinds the cursor (W10b).
+
+Pins: `tests/world-lane.test.js` W9 / W9b / W9c / W10 / W10b (14/14).
+
 ## [Unreleased] - the inventory that did not know its own module's knobs
 
 `ENV_REGISTRY` powers `vant config list env` and the typo detector (`unknownEnvVars`, surfaced by `vant health` and `vant config list`). It was a hand-maintained list that had drifted from what the code reads.
