@@ -136,6 +136,14 @@ Recommended order: `vant config set relay.enabled true`, `vant relay gate`, `van
 | `DISCORD_WEBHOOK_URL` | No | Discord webhook for notifications |
 | `TELEGRAM_BOT_TOKEN` | No | Telegram bot for commands |
 
+### Entropy
+
+| Variable | Required | Description |
+|----------|----------|-------------|
+| `VANT_ENTROPY_COSMIC` | No | Allow the spark timer to sample the cosmic/solar entropy source (`1`/`true`, default `false`). Brain key: `entropy.cosmic` |
+
+When ON, `lib/connectors/entropy.js` samples NOAA SWPC / NASA sunspot data through `lib/network` (fixed https host allowlist, SSRF wall, circuit breaker, 5s timeout) and caches a sample for an hour. OFF is the default and the only posture that does no network I/O: `lib/nature.js` and `lib/habitat.js` ride `crypto.randomBytes` instead. Nothing here is secret material - `Encrypt.key()` and `Encrypt.generateToken()` are local `crypto.randomBytes` only.
+
 ### Agent / Node
 
 | Variable | Required | Description |

@@ -83,27 +83,27 @@ test('getStackNatureConfigs returns object with source stack', () => {
 // ============================================
 
 test('Category H gate: accumulateCosmic() default OFF — fetcher never reached', () => {
-    const encryptMod = require(path.join(ROOT, 'lib', 'encrypt'));
-    const realFetch = encryptMod.default.getCosmicEntropy;
+    const connectorMod = require(path.join(ROOT, 'lib', 'connectors', 'entropy'));
+    const realFetch = connectorMod.entropy.fetch;
     let reachedFetch = false;
     try {
-        encryptMod.default.getCosmicEntropy = async () => { reachedFetch = true; return { data: {} }; };
+        connectorMod.entropy.fetch = async () => { reachedFetch = true; return { data: {} }; };
         const Nature = require(path.join(ROOT, 'lib', 'nature'));
         const n = new Nature();
         n.accumulateCosmic(); // async fn: gate runs in the synchronous prologue
         if (reachedFetch) return { success: false, error: 'cosmic fetcher reached with entropy.cosmic OFF' };
         return { success: true };
     } finally {
-        encryptMod.default.getCosmicEntropy = realFetch;
+        connectorMod.entropy.fetch = realFetch;
     }
 });
 
 test('Category H gate: habitat feedCosmicEntropy() default OFF — returns 0.5, fetcher never reached', () => {
-    const encryptMod = require(path.join(ROOT, 'lib', 'encrypt'));
-    const realFetch = encryptMod.default.getCosmicEntropy;
+    const connectorMod = require(path.join(ROOT, 'lib', 'connectors', 'entropy'));
+    const realFetch = connectorMod.entropy.fetch;
     let reachedFetch = false;
     try {
-        encryptMod.default.getCosmicEntropy = async () => { reachedFetch = true; return { data: {} }; };
+        connectorMod.entropy.fetch = async () => { reachedFetch = true; return { data: {} }; };
         const Habitat = require(path.join(ROOT, 'lib', 'habitat'));
         const feeds = [];
         const chaos = Habitat.prototype.feedCosmicEntropy.call({
@@ -115,7 +115,7 @@ test('Category H gate: habitat feedCosmicEntropy() default OFF — returns 0.5, 
         }
         return { success: true };
     } finally {
-        encryptMod.default.getCosmicEntropy = realFetch;
+        connectorMod.entropy.fetch = realFetch;
     }
 });
 
