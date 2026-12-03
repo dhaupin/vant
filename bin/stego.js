@@ -227,8 +227,11 @@ async function main() {
         case 'help':
         case '--help':
         case '-h':
+            help();
+            break;
         default:
             help();
+            if (args[0]) process.exit(2);
     }
 }
 
