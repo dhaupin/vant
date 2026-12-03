@@ -1983,8 +1983,19 @@ The readiness fix was real and it did not stop the failure: the promotion PR wen
 
 `tests/_http.js` builds the URL from `server.address()` (wildcard binds reach IPv4 loopback, an IPv6 literal keeps its brackets), and `webhooks`, `audit-round4`, `webhook-freshness-header` all use it. The lesson: a test must address the socket it opened, never a name that resolves to it.
 
+### A random tag can spell a danger word
+`governance.test.js` failed on `sweep (4)` with *"ledger presence changed the legacy allow fallthrough"*. Nothing about the ledger changed. The pins named their capabilities `'cap' + Math.random().toString(36).slice(2, 8)`, and `rules.check` default-denies any operation whose NAME contains `run`, `cmd`, `exec`, `shell`, `system` or `fork` - so roughly one run in ten thousand the random tag spelled `run` and a correct implementation looked broken.
+
+```
+tag=run70  capability=caprun70  allowed=false  reason=Default deny: dangerous operation
+pin would FAIL — "ledger presence changed the legacy allow fallthrough"
+```
+
+`safeTag()` is now digits only (`b0-<pid>-<seq>`), and a new pin asserts the danger filter still refuses `caprun<tag>` so the no-letters rule stays load-bearing. The general shape: when a policy inspects the NAME of test data, random test data can trip the policy, and the failure message blames the policy's owner.
+
 ### Laws
 - **Wait on the event, not on the clock.** A `setTimeout` before a network call is a bet on the runner's load. Wait for `listening`, `ready`, the child's first byte - the fact the code actually emits. A rerolled green proves nothing; the 300ms probe proved it in one run.
+- **Test data that spells policy words is test data that tests the policy.** A random capability name can contain `run`; the gate then refuses it correctly and the pin reports a bug in the gate. Generate names that cannot look dangerous, and pin the filter so the constraint is visible.
 - **Address the socket you opened, not a name that resolves to it.** `localhost` is a promise the resolver keeps on its own terms; `server.address()` is the socket. A test that names its own server can fail on a machine that is working perfectly.
 - **A census is only a census if it can fail.** The child-bounds scan ships with an unbounded fixture that it must catch and a bounded one it must not. A tree-wide scan with no self-test is a scan that will one day read the wrong directory and report green.
 - **A hung child with no bound is a 120s harness kill with no name attached.** The harness timeout is not a deadline the suite owns; it is the morgue.
