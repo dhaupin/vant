@@ -1842,6 +1842,121 @@ The auditor's copy: the verbatim ISO 9001 clause 8.5.2 traceability record for a
 
 ---
 
+## World Lane Tools (9)
+
+The world lane drives a live game world through a [gamestruct](https://github.com/dhaupin/gamestruct) door: observe, act, wait, events, and the eyes. One session per process - `world_connect` replaces it. The loop, the cursor and the sign-off guard live in `lib/world.js`; `vant play` is the same lane from the CLI. One turn is one act; the cursor is the door's frame, so a brain resumes rather than re-reads.
+
+**L1 guard:** `trade`, `drop`, `destroy`, `spend`, `purchase`, and `sell` are refused locally until the world's gate covers its act path - the refusal says so and the door never sees the act.
+
+### world_connect
+
+Open the session on a door.
+
+**Params:**
+
+| Param | Type | What |
+|-------|------|------|
+| door | string | Door URL (http/https) |
+| token | string | Optional bearer token (else `SYN_AGENT_TOKEN`) |
+| principal | string | Optional; which body the session drives (absent = the local seat) |
+| log | string | Optional JSONL session log path (default `.vant/world/<host>-<ts>.jsonl`) |
+
+Returns the session status (below).
+
+### world_status
+
+The session state, no params: `door`, `principal`, `log`, `cursor`, `turns`, `acts`, `refusals`, `gated`.
+
+### world_observe
+
+The door's snapshot for one seat.
+
+**Params:**
+
+| Param | Type | What |
+|-------|------|------|
+| principal | string | Optional; which body to observe (absent = the session principal) |
+
+Returns the door's own shape: `frame`, `scene`, `in_world`, `actions[]`.
+
+### world_act
+
+One act on a stable handle. This is a turn: observe, drain the ring, then act, so the record and the cursor stay consistent.
+
+**Params:**
+
+| Param | Type | What |
+|-------|------|------|
+| handle | string | Stable handle from `world_observe` |
+| verb | string | A verb the handle advertises |
+| value | any | Optional value the verb takes |
+
+Returns the turn record `{ kind: "act", ok, handle, verb, reason?, detail? }`.
+
+### world_turn
+
+One brain turn where gamestruct chooses the act for a want.
+
+**Params:**
+
+| Param | Type | What |
+|-------|------|------|
+| want | string | Optional; what to pursue (absent = the want-list head) |
+| verb | string | Optional; restrict the choice to one verb |
+| role | string | Optional; restrict the choice to one role |
+
+### world_wait
+
+Wait on a field-match predicate. A function cannot cross the wire - the door would read it as the empty predicate and satisfy it at once.
+
+**Params:**
+
+| Param | Type | What |
+|-------|------|------|
+| predicate | object | Field-match object, e.g. `{ "event": "approval" }` |
+| timeoutMs | number | Optional timeout |
+
+### world_events
+
+Drain the ring since the session cursor. The cursor is the resume token; reading advances it.
+
+**Params:**
+
+| Param | Type | What |
+|-------|------|------|
+| since | number | Optional frame to read from (absent = the session cursor) |
+
+### world_see
+
+Look at the world surface: a live capture, or the labeled perception tree when the door is headless.
+
+**Params:**
+
+| Param | Type | What |
+|-------|------|------|
+| mode | string | Optional; `live` or `headless` |
+
+### world_coord
+
+The door's own coordinator extension (register, delegate, step, approve, reject).
+
+**Params:**
+
+| Param | Type | What |
+|-------|------|------|
+| op | string | Coordinator op |
+| handle | string | Optional agent handle |
+| task | object | Optional work item |
+| work_id | string | Optional work item id (approve/reject) |
+| reason | string | Optional reason (reject) |
+
+**Example:**
+```bash
+world_connect(door="http://127.0.0.1:8080")
+world_turn(want="look around the zone")
+world_act(handle="world:wolf_7", verb="activate")
+```
+
 ## Related
 
 - [MCP Server](/vant/runtime/mcp) - running and securing the MCP door
