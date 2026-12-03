@@ -1366,3 +1366,11 @@ run root) + phase C (warning census, ~1s). Phase B was 224s, and `CRASHTEST_TIMI
   dropped, so a new pack can never fall out of every shard.
 - Re-measure with `CRASHTEST_TIMING=1 node scripts/crashtest-run.js` (stderr lines
   `[timing] pack <name> <ms>` / `[timing] library <file> <ms>`), then refresh the tables.
+
+### Follow-up in the same pass: sweep 4 -> 6 shards
+Once crashtest dropped to 57-89s, the sweep became the pole (111-150s on the PR run).
+The wall is ~395s of test time over ~31s of fixed cost per job (checkout + `npm ci` + the
+17s `node tests/ci.js` seed), so 6 shards answer in ~65-105s; 8 would buy ~17s for two more
+runners. `tests/crashtest-shard-plan.test.js` P6 now pins that every sharded job's
+`--shard=N/<d>` denominator equals its matrix length (a mismatch silently runs nothing on
+the extra shards).
