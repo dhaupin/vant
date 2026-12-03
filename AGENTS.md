@@ -337,6 +337,12 @@ agent-name: Did thing X
 
 ---
 
+## Test laws (learned the hard way)
+
+- **A child needs a deadline.** Every suite that imports `child_process` is graded by `tests/child-bounds.test.js`: require `./_child`, pass a `timeout`, set a killer, or declare `child-bounds: long-lived by design` with a reason. A hung child with no bound is a 120s harness kill with no name attached.
+- **Say which node you are on.** `tests/run-all.js` stamps the local major against `.nvmrc` (22). `VANT_NODE_PARITY=strict` refuses, `=off` silences; CI defaults to off because each job pins its own node.
+- **Read the queue before merging.** `npm run queue` prints open PRs, check rollups, the merge order, and the files two open PRs share - the rebase, seen before it happens.
+
 ## Gotchas
 
 | Problem | Fix |

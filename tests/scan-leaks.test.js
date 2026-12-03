@@ -24,16 +24,16 @@ function test(name, fn) {
 
 function sandbox() {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'scan-leaks-'));
-    execFileSync('git', ['init', '-q'], { cwd: dir });
+    execFileSync('git', ['init', '-q'], { timeout: 30000, cwd: dir });
     fs.mkdirSync(path.join(dir, 'models', 'private'), { recursive: true });
     fs.writeFileSync(path.join(dir, '.gitignore'), 'models/private/\n');
     fs.writeFileSync(path.join(dir, 'index.js'), 'module.exports = 1;\n');
     fs.writeFileSync(path.join(dir, 'models', 'private', 'identity.md'), '# private\n');
-    execFileSync('git', ['add', 'index.js', '.gitignore'], { cwd: dir });
+    execFileSync('git', ['add', 'index.js', '.gitignore'], { timeout: 30000, cwd: dir });
     return dir;
 }
 function scan(dir) {
-    const r = spawnSync(process.execPath, [SCANNER, '--json', '--target', dir], { encoding: 'utf8' });
+    const r = spawnSync(process.execPath, [SCANNER, '--json', '--target', dir], { timeout: 30000, encoding: 'utf8' });
     return { code: r.status, report: JSON.parse(r.stdout) };
 }
 const ids = (report) => report.findings.map((f) => f.id);
@@ -50,7 +50,7 @@ test('a clean tree with an ignored brain passes', () => {
 test('a tracked AWS key fails', () => {
     const dir = sandbox();
     fs.writeFileSync(path.join(dir, 'leak.js'), "const k = 'AKIA" + 'Q'.repeat(16) + "';\n");
-    execFileSync('git', ['add', 'leak.js'], { cwd: dir });
+    execFileSync('git', ['add', 'leak.js'], { timeout: 30000, cwd: dir });
     const { code, report } = scan(dir);
     assert.strictEqual(code, 1, 'a real key must fail the scan');
     assert.ok(ids(report).includes('aws-access-key'));
@@ -59,7 +59,7 @@ test('a tracked AWS key fails', () => {
 test('a PEM header CONSTANT alone is not a key (no false positive)', () => {
     const dir = sandbox();
     fs.writeFileSync(path.join(dir, 'keys.js'), "const H = '-----BEGIN PRIVATE KEY-----';\nmodule.exports = H;\n");
-    execFileSync('git', ['add', 'keys.js'], { cwd: dir });
+    execFileSync('git', ['add', 'keys.js'], { timeout: 30000, cwd: dir });
     const { code, report } = scan(dir);
     assert.strictEqual(code, 0, 'a header constant must not fail: ' + JSON.stringify(report.findings));
     assert.ok(!ids(report).includes('private-key-block'));
@@ -69,7 +69,7 @@ test('a real PEM key block fails', () => {
     const dir = sandbox();
     const body = 'MIIEowIBAAKCAQEA' + 'a'.repeat(64);
     fs.writeFileSync(path.join(dir, 'k.pem.txt'), '-----BEGIN RSA PRIVATE KEY-----\n' + body + '\n-----END RSA PRIVATE KEY-----\n');
-    execFileSync('git', ['add', 'k.pem.txt'], { cwd: dir });
+    execFileSync('git', ['add', 'k.pem.txt'], { timeout: 30000, cwd: dir });
     const { code, report } = scan(dir);
     assert.strictEqual(code, 1);
     assert.ok(ids(report).includes('private-key-block'));
@@ -77,7 +77,7 @@ test('a real PEM key block fails', () => {
 
 test('a tracked private path fails', () => {
     const dir = sandbox();
-    execFileSync('git', ['add', '-f', 'models/private/identity.md'], { cwd: dir });
+    execFileSync('git', ['add', '-f', 'models/private/identity.md'], { timeout: 30000, cwd: dir });
     const { code, report } = scan(dir);
     assert.strictEqual(code, 1);
     assert.ok(ids(report).includes('tracked-private'));
@@ -86,7 +86,7 @@ test('a tracked private path fails', () => {
 test('a tree whose brain is NOT gitignored fails ignore-coverage', () => {
     const dir = sandbox();
     fs.writeFileSync(path.join(dir, '.gitignore'), '# nothing\n');
-    execFileSync('git', ['add', '.gitignore'], { cwd: dir });
+    execFileSync('git', ['add', '.gitignore'], { timeout: 30000, cwd: dir });
     const { code, report } = scan(dir);
     assert.strictEqual(code, 1);
     assert.ok(ids(report).includes('ignore-coverage'));

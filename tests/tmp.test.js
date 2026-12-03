@@ -162,10 +162,10 @@ asyncTest('vant tmp create works with no global._lock set (F6)', async () => {
     // must still work without any global being set.
     delete global._lock;
     const spawnSync = require('child_process').spawnSync;
-    const r = spawnSync(process.execPath, [path.join(ROOT, 'bin', 'tmp.js'), 'create', 'f6-probe'], { cwd: ROOT, encoding: 'utf8' });
+    const r = spawnSync(process.execPath, [path.join(ROOT, 'bin', 'tmp.js'), 'create', 'f6-probe'], { timeout: 30000, cwd: ROOT, encoding: 'utf8' });
     const out = (r.stdout || '') + (r.stderr || '');
     // clean up whatever the CLI wrote (best-effort)
-    try { spawnSync(process.execPath, [path.join(ROOT, 'bin', 'tmp.js'), 'clean'], { cwd: ROOT, encoding: 'utf8' }); } catch (e) { /* ignore */ }
+    try { spawnSync(process.execPath, [path.join(ROOT, 'bin', 'tmp.js'), 'clean'], { timeout: 30000, cwd: ROOT, encoding: 'utf8' }); } catch (e) { /* ignore */ }
     return {
         success: r.status === 0 && /Created temp file/.test(out) && typeof global._lock === 'undefined',
         error: out.slice(0, 300)
