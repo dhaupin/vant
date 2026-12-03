@@ -117,12 +117,11 @@ test('the persisted knob reaches the store', () => {
 });
 
 test('the getter is tri-state, not a boolean', () => {
+    const config = require(path.join(ROOT, 'lib', 'config'));
+    if (typeof config.walEnabled !== 'function') return { success: false, error: 'walEnabled is not exported' };
     const src = read('lib/config.js');
     const fn = src.slice(src.indexOf('function walEnabled'));
     if (!/return null;/.test(fn.slice(0, 900))) return { success: false, error: 'walEnabled cannot answer "unset"' };
-    if (!/walEnabled,/.test(src) && !/walEnabled\b/.test(src.split('module.exports')[1] || '')) {
-        return { success: false, error: 'walEnabled is not exported' };
-    }
     return { success: true };
 });
 
