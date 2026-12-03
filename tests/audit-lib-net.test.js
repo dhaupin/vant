@@ -320,7 +320,10 @@ asyncTest('network: the SSRF wall vets the address the socket dials (a name DNS-
     try {
         const outcome = await network.fetch('http://localhost:' + srv.address().port + '/', { system: true, cache: false, circuit: false })
             .then((b) => 'resolved: ' + b, (e) => 'rejected: ' + e.message);
-        return { success: !hit && /internal IP 127\.0\.0\.1/.test(outcome), error: outcome };
+        // 'localhost' resolves to 127.0.0.1 on some hosts and ::1 on others
+        // (GitHub runners pick ::1): the invariant is "refused as internal",
+        // not which loopback literal getaddrinfo answered with.
+        return { success: !hit && /internal IP \[?(?:127\.0\.0\.1|::1)\]?/.test(outcome), error: outcome };
     } finally {
         dns.resolve4 = r4; dns.resolve6 = r6;
         network.setAllowedDomains(prev);
