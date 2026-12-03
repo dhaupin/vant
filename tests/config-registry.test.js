@@ -42,7 +42,7 @@ const sp = listed.find(e => e.key === 'server.port');
 ok('server.port default 3456 typed number', sp && sp.value === 3456 && sp.source === 'fallback', JSON.stringify(sp));
 
 // ── 3. Secret masking (subprocess so env is truly set) ───────────────────
-const sub = (envs, code) => execFileSync('node', ['-e', code], { encoding: 'utf8', cwd: path.resolve(__dirname, '..'), env: { ...process.env, ...envs } });
+const sub = (envs, code) => execFileSync('node', ['-e', code], { timeout: 30000, encoding: 'utf8', cwd: path.resolve(__dirname, '..'), env: { ...process.env, ...envs } });
 let masked;
 try { masked = JSON.parse(sub({ VANT_MCP_API_KEY: 'abcdef0123456789' }, "console.log(JSON.stringify(require('./lib/config').listEnvConfig().find(e=>e.key==='mcp.apiKey')))")); } catch (e) { masked = null; }
 ok('secret-typed values masked in list output', masked && masked.value === 'abcd****', JSON.stringify(masked));

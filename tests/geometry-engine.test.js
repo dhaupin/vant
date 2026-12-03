@@ -22,7 +22,7 @@ const { execFileSync } = require('child_process');
 
 let juliaBin = null;
 try {
-    juliaBin = execFileSync('which', ['julia'], { encoding: 'utf8' }).trim();
+    juliaBin = execFileSync('which', ['julia'], { timeout: 30000, encoding: 'utf8' }).trim();
 } catch (e) { /* not installed */ }
 
 const _assert = require('assert');

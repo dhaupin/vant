@@ -222,7 +222,7 @@ async function main() {
             'require(' + BIN + ');' +
             'await sleep(500);' +
             '})().catch((e) => { console.error("CHILD ERROR:", e.message); process.exit(1); });';
-        const r = spawnSync('node', ['-e', script], { cwd: ROOT, encoding: 'utf8' });
+        const r = spawnSync('node', ['-e', script], { cwd: ROOT, encoding: 'utf8', timeout: 30000 });
         assert(r.status === 0, 'child exit ' + r.status + ': ' + (r.stderr || r.stdout));
         assert(/PUB-\d+/.test(r.stdout), 'real barcode in post output: ' + r.stdout.slice(0, 400));
         // Scope visibility checks to the LIST section — the publish step's
