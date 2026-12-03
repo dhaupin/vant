@@ -136,6 +136,23 @@ async function main() {
         assert(/crashtest-contract:/.test(wf), 'the contract table has no job of its own');
     });
 
+    await test('P7 the suite wall partitions every suite across its 6 shards', async () => {
+        const list = (shard) => {
+            const r = spawnSync(process.execPath, ['tests/run-all.js', '--list', `--shard=${shard}`],
+                { cwd: ROOT, encoding: 'utf8', timeout: 60000 });
+            assert(r.status === 0, `--list --shard=${shard} exited ${r.status}`);
+            return String(r.stdout).split('\n').filter(Boolean);
+        };
+        const all = spawnSync(process.execPath, ['tests/run-all.js', '--list'], { cwd: ROOT, encoding: 'utf8' })
+            .stdout.split('\n').filter(Boolean);
+        const seen = new Map();
+        for (let i = 1; i <= 6; i++) for (const s of list(`${i}/6`)) seen.set(s, (seen.get(s) || 0) + 1);
+        const dupes = [...seen].filter(([, n]) => n > 1).map(([s]) => s);
+        const missing = all.filter((s) => !seen.has(s));
+        assert(dupes.length === 0, `suites on more than one shard: ${dupes.slice(0, 5).join(', ')}`);
+        assert(missing.length === 0, `suites on no shard: ${missing.slice(0, 5).join(', ')}`);
+    });
+
     console.log(`\n  ${results.passed} passed, ${results.failed} failed\n`);
     process.exit(results.failed === 0 ? 0 : 1);
 }

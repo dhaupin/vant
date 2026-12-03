@@ -1374,3 +1374,11 @@ The wall is ~395s of test time over ~31s of fixed cost per job (checkout + `npm 
 runners. `tests/crashtest-shard-plan.test.js` P6 now pins that every sharded job's
 `--shard=N/<d>` denominator equals its matrix length (a mismatch silently runs nothing on
 the extra shards).
+
+### And the wall's own split: run-all --shard is cost-aware now
+Six round-robin shards still ran 30-150s (the CI run measured sweep (4) at 150s against a
+~66s ideal) because round-robin balances by COUNT. `tests/run-all.js --shard` is now LPT
+over a measured table (`SUITE_COST_MS`, only the suites >= 2s; everything else takes the
+2s default), which simulates to 66s max at N=6 vs 86s round-robin. P7 pins that the six
+shards partition every suite exactly once. File SIZE is a bad proxy (LPT-by-bytes simulates
+worse than round-robin: 99s vs 86s) - use measured times.
