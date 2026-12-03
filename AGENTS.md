@@ -1351,7 +1351,8 @@ run root) + phase C (warning census, ~1s). Phase B was 224s, and `CRASHTEST_TIMI
 - `.github/workflows/test.yml`: `crashtest` is now a 4-shard matrix on `--phase=b`, plus a
   `crashtest-contract` job for phase A. `floor` is now a 4-shard matrix too (same union of
   suites, 448s -> ~140s).
-- **Measured after**: 4 concurrent shards answer in **65-92s** (was 224s); pack ledgers sum
+- **Measured after**: 4 concurrent shards answer in **64-83s** on CI (was 227s in one job;
+  65-92s locally); pack ledgers sum
   to the unsharded totals exactly (304 REFUSED / 0 EXPLOITED / 7 skipped), library findings
   0 in both shapes.
 
@@ -1370,8 +1371,8 @@ run root) + phase C (warning census, ~1s). Phase B was 224s, and `CRASHTEST_TIMI
 ### Follow-up in the same pass: sweep 4 -> 6 shards
 Once crashtest dropped to 57-89s, the sweep became the pole (111-150s on the PR run).
 The wall is ~395s of test time over ~31s of fixed cost per job (checkout + `npm ci` + the
-17s `node tests/ci.js` seed), so 6 shards answer in ~65-105s; 8 would buy ~17s for two more
-runners. `tests/crashtest-shard-plan.test.js` P6 now pins that every sharded job's
+17s `node tests/ci.js` seed), so 6 shards answer in ~65-105s (CI measured 69-98s after the
+cost-aware split); 8 would buy ~17s for two more runners. `tests/crashtest-shard-plan.test.js` P6 now pins that every sharded job's
 `--shard=N/<d>` denominator equals its matrix length (a mismatch silently runs nothing on
 the extra shards).
 
