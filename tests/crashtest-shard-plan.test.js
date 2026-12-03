@@ -131,8 +131,32 @@ async function main() {
         const wf = fs.readFileSync(path.join(ROOT, '.github', 'workflows', 'test.yml'), 'utf8');
         assert(/node tests\/ci-crashtest-gate\.js --phase=b --shard=\$\{\{ matrix\.shard \}\}\/4/.test(wf),
             'crashtest job does not pass --shard to the gate');
-        assert(/node tests\/run-all\.js --shard=\$\{\{ matrix\.shard \}\}\/4/.test(wf),
-            'floor job does not pass --shard to the wall');
+        // The floor's shard count is a MEASUREMENT, not a constant: it was 4,
+        // it is 6 now that the sweep's six shards run 74-103s. What must hold
+        // is the wiring - the wall gets --shard with the SAME denominator as
+        // the job's own matrix - so the pin reads the matrix instead of
+        // freezing today's number.
+        const jobBlock = (name) => {
+            const at = wf.indexOf(`\n  ${name}:`);
+            assert(at >= 0, `no ${name} job in the workflow`);
+            const rest = wf.slice(at + 1);
+            const next = rest.search(/\n {2}[a-z][a-z0-9-]*:\s*\n/);
+            return next >= 0 ? rest.slice(0, next) : rest;
+        };
+        // The denominator is the WALL's shard count; the matrix is the set of
+        // shards this job takes (floor takes all six, ceiling-wall samples two).
+        const wallShardWired = (name) => {
+            const block = jobBlock(name);
+            const m = block.match(/shard:\s*\[([0-9,\s]+)\]/);
+            assert(m, `${name} has no shard matrix`);
+            const taken = m[1].split(',').map((x) => parseInt(x, 10)).filter((n) => !Number.isNaN(n));
+            const run = block.match(/node tests\/run-all\.js --shard=\$\{\{ matrix\.shard \}\}\/(\d+)\b/);
+            if (!run) return false;
+            const denominator = parseInt(run[1], 10);
+            return denominator >= taken.length && taken.every((n) => n >= 1 && n <= denominator);
+        };
+        assert(wallShardWired('floor'), 'floor job does not pass --shard to the wall');
+        assert(wallShardWired('ceiling-wall'), 'ceiling-wall job does not pass --shard to the wall');
         assert(/crashtest-contract:/.test(wf), 'the contract table has no job of its own');
     });
 

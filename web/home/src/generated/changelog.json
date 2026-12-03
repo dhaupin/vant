@@ -1,8 +1,71 @@
 {
   "_source": "CHANGELOG.md (root), parsed, never hand-copied; regenerate with npm run build:home",
   "_generatedBy": "web/home/scripts/parse-changelog.mjs",
-  "_headingCount": 139,
+  "_headingCount": 151,
   "entries": [
+    {
+      "kind": "unreleased",
+      "version": null,
+      "date": null,
+      "title": "the inventory that did not know its own module's knobs",
+      "sections": []
+    },
+    {
+      "kind": "unreleased",
+      "version": null,
+      "date": null,
+      "title": "every child names its deadline",
+      "sections": []
+    },
+    {
+      "kind": "unreleased",
+      "version": null,
+      "date": null,
+      "title": "the merge queue an agent can actually read",
+      "sections": []
+    },
+    {
+      "kind": "unreleased",
+      "version": null,
+      "date": null,
+      "title": "the options the tools advertised and never read",
+      "sections": []
+    },
+    {
+      "kind": "unreleased",
+      "version": null,
+      "date": null,
+      "title": "the smoke watchdog had no headroom",
+      "sections": []
+    },
+    {
+      "kind": "unreleased",
+      "version": null,
+      "date": null,
+      "title": "the depth limits that never left the config table",
+      "sections": []
+    },
+    {
+      "kind": "unreleased",
+      "version": null,
+      "date": null,
+      "title": "the shard lanes stop paying for a gate they do not run",
+      "sections": []
+    },
+    {
+      "kind": "unreleased",
+      "version": null,
+      "date": null,
+      "title": "the flags the help screens promised",
+      "sections": []
+    },
+    {
+      "kind": "unreleased",
+      "version": null,
+      "date": null,
+      "title": "the store the operator writes is the one the runtime reads",
+      "sections": []
+    },
     {
       "kind": "unreleased",
       "version": null,
@@ -15,6 +78,27 @@
       "version": null,
       "date": null,
       "title": "the cosmic fetch leaves the crypto module",
+      "sections": []
+    },
+    {
+      "kind": "unreleased",
+      "version": null,
+      "date": null,
+      "title": "say which node you are on, and give the abort class a home",
+      "sections": []
+    },
+    {
+      "kind": "unreleased",
+      "version": null,
+      "date": null,
+      "title": "the WAL knob stops calling itself",
+      "sections": []
+    },
+    {
+      "kind": "unreleased",
+      "version": null,
+      "date": null,
+      "title": "dead declarations, round 2",
       "sections": []
     },
     {

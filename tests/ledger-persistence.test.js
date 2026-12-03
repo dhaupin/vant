@@ -61,10 +61,11 @@ function run(cmd, env) {
             env: { ...process.env, ...(env || {}) },
             stdio: ['pipe', 'pipe', 'pipe']
         });
+        const killer = setTimeout(() => child.kill('SIGKILL'), 30000);
         let out = '', err = '';
         child.stdout.on('data', (d) => (out += d));
         child.stderr.on('data', (d) => (err += d));
-        child.on('close', (code) => resolve({ code, out: out.trim(), err: err.trim() }));
+        child.on('close', (code) => { clearTimeout(killer); resolve({ code, out: out.trim(), err: err.trim() }); });
         child.on('error', reject);
         child.stdin.end();
     });

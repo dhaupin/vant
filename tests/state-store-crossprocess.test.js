@@ -24,7 +24,7 @@ require('./scratch-brain').scratchBrain('rb-state-store-crossprocess');
  * (scratch brain qc-state-store-gate wiped before and after)
  */
 
-const { spawn } = require('child_process');
+const { runNode } = require('./_child');
 const fs = require('fs');
 const path = require('path');
 
@@ -44,22 +44,7 @@ function readJson(p) { try { return JSON.parse(fs.readFileSync(p, 'utf8')); } ca
 function wipe() { fs.rmSync(DIR, { recursive: true, force: true }); }
 
 function runChild(script) {
-    return new Promise((resolve, reject) => {
-        const r = spawn(process.execPath, ['-e', script], {
-            cwd: ROOT,
-            env: { ...process.env, VANT_BRAIN: BRAIN },
-            stdio: ['ignore', 'pipe', 'pipe']
-        });
-        let out = '', err = '';
-        r.stdout.on('data', d => { out += d; });
-        r.stderr.on('data', d => { err += d; });
-        const killer = setTimeout(() => { r.kill('SIGKILL'); }, 30000);
-        r.on('close', code => {
-            clearTimeout(killer);
-            if (code === 0) resolve(out);
-            else reject(new Error('child exit ' + code + ': ' + (err || out || 'no output')));
-        });
-    });
+    return runNode(script, { cwd: ROOT, env: { ...process.env, VANT_BRAIN: BRAIN } });
 }
 
 const PRELUDE = `
