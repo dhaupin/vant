@@ -77,6 +77,17 @@ function token(): string | undefined {
   return getState().tokens[getState().property];
 }
 
+/** The bridge picks the pod per request from ?p= (functions/lib/bridge.ts
+ *  bridgeOptions) and answers "local" without it, so every property-scoped
+ *  bridge call names the ACTIVE property - the same pod its token() is
+ *  for. The default property keeps the bare URL (the bridge's own
+ *  default). */
+function forProperty(path: string): string {
+  const property = getState().property;
+  if (!property || property === "local") return path;
+  return `${path}${path.includes("?") ? "&" : "?"}p=${encodeURIComponent(property)}`;
+}
+
 function headers(json: boolean): HeadersInit {
   const h: Record<string, string> = {};
   if (json) h["Content-Type"] = "application/json";
@@ -161,7 +172,7 @@ async function execDoorDirect(tool: string, args: Record<string, unknown> = {}):
 async function execDirect(tool: string, args: Record<string, unknown> = {}): Promise<unknown> {
   let res: Response;
   try {
-    res = await fetch(withBuildStamp("/api/mcp/exec"), {
+    res = await fetch(withBuildStamp(forProperty("/api/mcp/exec")), {
       method: "POST",
       headers: headers(true),
       body: JSON.stringify(tool === undefined ? undefined : { tool, args }),
@@ -183,7 +194,7 @@ async function execDirect(tool: string, args: Record<string, unknown> = {}): Pro
 
 /** GET /api/mcp/tools through the Worker proxy. */
 export async function tools() {
-  return readJson("/api/mcp/tools", ToolsOut);
+  return readJson(forProperty("/api/mcp/tools"), ToolsOut);
 }
 
 // (pass 261) THE TRAVELER door surface (typed): the dashboard talks to the
@@ -270,7 +281,7 @@ export async function travelerAuditOf(id: string): Promise<unknown> {
 
 /** GET /api/health through the Worker proxy. */
 export async function health() {
-  return readJson("/api/health", HealthOut);
+  return readJson(forProperty("/api/health"), HealthOut);
 }
 
 /** GET /api/breakers - the edge's per-property breaker view (3.6). */
@@ -410,7 +421,8 @@ async function readJson<S extends z.ZodTypeAny>(path: string, schema: S): Promis
     throw new ApiError("unreachable", "network");
   }
   if (!res.ok) {
-    throw new ApiError(shortRefusal(res.status, ""), "refused", res.status);
+    const detail = await res.text().catch(() => "");
+    throw new ApiError(shortRefusal(res.status, detail), "refused", res.status);
   }
   const parsed = schema.safeParse(await res.json().catch(() => null));
   if (!parsed.success) throw new ApiError("unparseable response", "shape");
@@ -418,8 +430,20 @@ async function readJson<S extends z.ZodTypeAny>(path: string, schema: S): Promis
 }
 
 function shortRefusal(status: number, detail: string): string {
-  if (status === 401 || status === 403) return "refused: identity not valid for this surface";
+  if (status === 401 || status === 403) {
+    // keep the gate's typed code: the users module words E_FORBIDDEN /
+    // E_NO_SESSION for the person by finding it in this message
+    const code = /\b(E_[A-Z_]+)\b/.exec(detail);
+    return code
+      ? `refused: ${code[1]} (identity not valid for this surface)`
+      : "refused: identity not valid for this surface";
+  }
   if (status === 429) return "refused: throttled (429)";
+  // the bridge's unattached-property 503 names its missing key; flattening
+  // it into "breaker open" sent first-run operators after a breaker that
+  // never tripped (Refusal.tsx keys its "not attached yet" mode on this)
+  const unattached = /\bVANT_PROPERTY_[A-Z0-9_-]+_ORIGIN is not configured\b/.exec(detail);
+  if (status === 503 && unattached) return `refused: ${unattached[0]}`;
   if (status === 503) return "breaker open: pod bridge cooling down";
   const e = /\b(E_[A-Z_]+)\b/.exec(detail);
   return e ? `refused: ${e[1]}` : `refused: HTTP ${status}`;
@@ -461,7 +485,7 @@ export type BridgeReply = NonNullable<z.infer<typeof BridgeAck>["reply"]>;
 async function bridgeSend(event: string, payload: Record<string, unknown>): Promise<BridgeReply> {
   let res: Response;
   try {
-    res = await fetch(withBuildStamp("/api/r/relay"), {
+    res = await fetch(withBuildStamp(forProperty("/api/r/relay")), {
       method: "POST",
       headers: headers(true),
       body: JSON.stringify({

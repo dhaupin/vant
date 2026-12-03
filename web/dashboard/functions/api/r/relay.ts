@@ -56,6 +56,18 @@ const _HAS_CONTROL_CHARS = new RegExp(
     'u',
 );
 
+/** A rooted path still resolves RELATIVE to the origin it is joined with:
+ *  "//host/x" (and "/\host/x", which the URL parser reads the same way)
+ *  is a scheme-relative reference that swaps the guarded host out. The
+ *  joined URL must keep the checked origin, or the path is refused. */
+function keepsOrigin(path: string, target: URL): boolean {
+    try {
+        return new URL(path, target).origin === target.origin;
+    } catch (_e) {
+        return false;
+    }
+}
+
 interface RelayAck {
     received: boolean;
     event: string;
@@ -128,7 +140,8 @@ interface CrewEnvelope {
  *  translated door call crosses to the pod's /api/mcp/exec with the
  *  SERVER-side delegated bearer — the browser never holds a credential
  *  (pass-237 doctrine). The LAST forward's body is the answer: ok rides
- *  2xx + no error object; anything else is typed UPST. */
+ *  2xx + no error object; anything else is typed UPST, and the FIRST
+ *  refused call stops the family there. */
 async function forwardDoorCalls(
     context: PagesContext,
     doorCalls: Array<{ tool: string; args: unknown }>,
@@ -136,6 +149,9 @@ async function forwardDoorCalls(
     const tBridge = Date.now();
     let lastUp: Response | null = null;
     let lastErr = "";
+    let text = "";
+    let parsed: unknown = null;
+    let doorOk = false;
     // The pod door is the authority: the bridge resolves the credential
     // from THIS request (podTokenFor reads Authorization, then the bound
     // session cookie). Rebuilding the request without them forwarded every
@@ -152,6 +168,11 @@ async function forwardDoorCalls(
             const doorUrl = new URL(context.request.url);
             doorUrl.pathname = "/api/mcp/exec";
             doorUrl.search = "";
+            // the bridge resolves WHICH pod from ?p= (bridgeOptions; absent =
+            // "local"): keep the caller's property, or its Bearer lands on
+            // the local pod
+            const property = new URL(context.request.url).searchParams.get("p");
+            if (property) doorUrl.searchParams.set("p", property);
             lastUp = await podBridgeForward(context, new Request(doorUrl, {
                 method: "POST",
                 headers: carried,
@@ -161,12 +182,15 @@ async function forwardDoorCalls(
             lastErr = e instanceof Error ? e.message : "bridge forward threw";
             lastUp = null;
         }
+        text = lastUp ? await lastUp.text() : "";
+        parsed = null;
+        try { parsed = text ? JSON.parse(text) : null; } catch (_e) { parsed = null; }
+        doorOk = !!lastUp && lastUp.status >= 200 && lastUp.status < 300
+            && !(parsed && typeof parsed === "object" && (parsed as { error?: unknown }).error);
+        // a refused call ends the family (the pod's _dispatchBridge law):
+        // a later success must never mask it behind a delivered ack
+        if (!doorOk) break;
     }
-    const text = lastUp ? await lastUp.text() : "";
-    let parsed: unknown = null;
-    try { parsed = text ? JSON.parse(text) : null; } catch (_e) { parsed = null; }
-    const doorOk = !!lastUp && lastUp.status >= 200 && lastUp.status < 300
-        && !(parsed && typeof parsed === "object" && (parsed as { error?: unknown }).error);
     return {
         ok: doorOk,
         parsed,
@@ -419,7 +443,8 @@ export const onRequestPost: Handler = async (context) => {
 
     // path guard: rooted, sane.
     const path = typeof frame.path === "string" ? frame.path : "";
-    if (!path.startsWith("/") || path.length > 512 || path.includes("..") || _HAS_CONTROL_CHARS.test(path)) {
+    if (!path.startsWith("/") || path.length > 512 || path.includes("..") || _HAS_CONTROL_CHARS.test(path)
+        || !keepsOrigin(path, target)) {
         return ack({ received: true, event: incomingEvent, handlers: 0, dispatched: 0,
             reply: { ok: false, code: CODES.BAD_PATH, error: "Hop path must be a rooted, sane URL path." } });
     }

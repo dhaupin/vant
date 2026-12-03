@@ -393,6 +393,231 @@ asyncTest('repos seat: mount flags the repo mounted and unmount clears it', asyn
     return { success: mountedOk && clearedOk };
 });
 
+// perf(storage): has()/read() answer existence from the containment lstat
+// instead of a second existsSync probe (and a miss no longer throws ENOENT).
+// The verdicts must be the old ones for present / absent / final symlink /
+// dangling symlink / symlinked dir / file-as-dir (ENOTDIR) paths.
+asyncTest('FileStorage has()/read() verdicts unchanged, one existence probe', async () => {
+    const fs = require('fs');
+    const os = require('os');
+    const { FileStorage } = require(path.join(ROOT, 'lib', 'storage'));
+    const base = fs.mkdtempSync(path.join(os.tmpdir(), 'vant-has-'));
+    const outside = fs.mkdtempSync(path.join(os.tmpdir(), 'vant-has-out-'));
+    try {
+        fs.mkdirSync(path.join(base, 'sub'));
+        fs.writeFileSync(path.join(base, 'sub', 'a.md'), 'A');
+        fs.writeFileSync(path.join(base, 'plain'), 'P');
+        fs.writeFileSync(path.join(outside, 'x.md'), 'X');
+        fs.symlinkSync(path.join(base, 'sub', 'a.md'), path.join(base, 'sub', 'link.md'));
+        fs.symlinkSync(path.join(base, 'sub', 'gone.md'), path.join(base, 'sub', 'dangling.md'));
+        fs.symlinkSync(outside, path.join(base, 'linkdir'));
+        const s = new FileStorage({ basePath: base });
+        const throws = (f) => { try { f(); return false; } catch (e) { return /Security/.test(e.message); } };
+        const origExists = fs.existsSync;
+        let probes = 0;
+        fs.existsSync = function () { probes++; return origExists.apply(this, arguments); };
+        let verdicts;
+        try {
+            verdicts = [
+                s.has('sub/a.md') === true,
+                s.has('sub/missing.md') === false,
+                s.has('missing-dir/x.md') === false,
+                s.has('sub/link.md') === false,
+                s.has('sub/dangling.md') === false,
+                s.has('linkdir/x.md') === false,
+                s.read('sub/a.md') === 'A',
+                s.read('sub/missing.md') === null,
+                throws(() => s.read('sub/link.md')),
+                throws(() => s.read('sub/dangling.md')),
+                throws(() => s.read('linkdir/x.md'))
+            ];
+        } finally { fs.existsSync = origExists; }
+        // ENOTDIR (a file used as a dir) is an ignored lstat error: still absent
+        const enotdir = s.has('plain/x.md') === false && s.read('plain/x.md') === null;
+        // base: one existsSync per has()/read() that passed the checks (5)
+        return { success: verdicts.every(Boolean) && enotdir && probes === 0,
+            error: `verdicts=${verdicts.map(Number).join('')} enotdir=${enotdir} existsSync probes=${probes}` };
+    } finally {
+        fs.rmSync(base, { recursive: true, force: true });
+        fs.rmSync(outside, { recursive: true, force: true });
+    }
+});
+
+// ConfigStorage.set() walked dotted keys with obj = obj[part]: '__proto__.x'
+// or 'constructor.prototype.x' landed on Object.prototype. transform.restore
+// replays every key of a backup's configStorage section through set(), so a
+// crafted backup polluted every object in the restoring process.
+test('config storage: dotted keys cannot reach Object.prototype', () => {
+    const fs = require('fs');
+    const os = require('os');
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vant-cfgstore-'));
+    try {
+        const { ConfigStorage } = require(path.join(ROOT, 'lib', 'storage'));
+        const c = new ConfigStorage({ filePath: path.join(dir, 'vant.config.js') });
+        for (const k of ['__proto__.vantPolluted', 'constructor.prototype.vantPolluted']) {
+            try { c.set(k, true); } catch (e) { /* refusal is the fix */ }
+        }
+        const polluted = ({}).vantPolluted !== undefined;
+        delete Object.prototype.vantPolluted; // never leak into later pins
+        c.set('storage.autoSync', true);
+        return { success: !polluted && c.get('storage.autoSync') === true, error: 'polluted=' + polluted };
+    } finally {
+        fs.rmSync(dir, { recursive: true, force: true });
+    }
+});
+
+// IslandStorage joined the island NAME into a file path unchecked, and
+// transform.restore replays a backup's islandState keys through set(): a
+// crafted '../../x' key wrote x.json OUTSIDE the store.
+test('island storage: names cannot escape the island store', () => {
+    const fs = require('fs');
+    const os = require('os');
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'vant-islandstore-'));
+    try {
+        const { IslandStorage } = require(path.join(ROOT, 'lib', 'storage'));
+        const isl = new IslandStorage({ basePath: path.join(tmp, 'models', 'private', 'vant') });
+        let refused = false;
+        try { isl.set('../../../escaped-island', { pwned: true }); } catch (e) { refused = true; }
+        const escaped = fs.existsSync(path.join(tmp, 'escaped-island.json'));
+        isl.set('github', { ok: 1 });
+        const roundTrip = isl.has('github') && isl.get('github').ok === 1 && isl.get('../../../escaped-island') === null;
+        return { success: refused && !escaped && roundTrip, error: JSON.stringify({ refused, escaped, roundTrip }) };
+    } finally {
+        fs.rmSync(tmp, { recursive: true, force: true });
+    }
+});
+
+// BrainStorage.write() mkdir'ed the RAW category before _getFilePath ran its
+// traversal check: a refused '../../..' category still created a directory
+// OUTSIDE the brain root.
+test('brain storage: a refused traversal category creates nothing outside the root', () => {
+    const fs = require('fs');
+    const os = require('os');
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'vant-brainstore-'));
+    try {
+        const { BrainStorage } = require(path.join(ROOT, 'lib', 'storage'));
+        const b = new BrainStorage({ basePath: path.join(tmp, 'models', 'private', 'vant') });
+        let refused = false;
+        try { b.write('../../../escaped-dir', 'k', 'x'); } catch (e) { refused = /traversal/i.test(e.message); }
+        const escaped = fs.existsSync(path.join(tmp, 'escaped-dir'));
+        return { success: refused && !escaped, error: 'refused=' + refused + ' escapedDirCreated=' + escaped };
+    } finally {
+        fs.rmSync(tmp, { recursive: true, force: true });
+    }
+});
+
+// VectorStorage's local fallback hashes text through lib/hash; the Wave D
+// split left require('./hash') relative to lib/storage/ (no such file), so
+// every sync add()/search() threw "Cannot find module './hash'".
+test('vector storage: local add() + search() work without a connector', () => {
+    const { VectorStorage } = require(path.join(ROOT, 'lib', 'storage'));
+    const v = new VectorStorage();
+    v.add('doc-a', 'the quick brown fox');
+    v.add('doc-b', 'an unrelated sentence');
+    const hits = v.search('the quick brown fox', { topK: 1 });
+    return { success: hits.length === 1 && hits[0].id === 'doc-a', error: JSON.stringify(hits) };
+});
+
+// ReposStorage.pull() referenced getStorage/audit, which the Wave D split
+// never bound in lib/storage/remote.js: `vant repos --pull` threw a
+// ReferenceError instead of honoring the storage.autoSync opt-in gate.
+asyncTest('repos seat: pull answers the autoSync gate (no ReferenceError)', async () => {
+    const fs = require('fs');
+    const os = require('os');
+    const tmpRepos = fs.mkdtempSync(path.join(os.tmpdir(), 'vant-repos-'));
+    try {
+        const { ReposStorage } = require(path.join(ROOT, 'lib', 'storage'));
+        const repos = new ReposStorage({ reposDir: tmpRepos });
+        repos.register('vant', 'https://github.com/dhaupin/vant');
+        await repos.mount('vant');
+        let err = null;
+        let out = null;
+        try { out = await repos.pull(); } catch (e) { err = e; }
+        // autoSync defaults to false: the documented refusal, never a crash.
+        const gated = err && !(err instanceof ReferenceError) && /Auto-sync disabled/.test(err.message);
+        const pulled = !err && Array.isArray(out);
+        return { success: gated || pulled, error: err ? err.constructor.name + ': ' + err.message : JSON.stringify(out) };
+    } finally {
+        fs.rmSync(tmpRepos, { recursive: true, force: true });
+    }
+});
+
+// StateStorage's object-form setCurrent()/setStatic() sanitize through
+// _sanitizeObject(), which called a bare `_vaf` the Wave D split never
+// carried into lib/storage/state.js -- every object-form call threw
+// ReferenceError. The sanitizer must also still strip __proto__.
+test('state storage: object-form setCurrent/setStatic persist (and stay sanitized)', () => {
+    const fs = require('fs');
+    const os = require('os');
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vant-statestore-'));
+    try {
+        const { StateStorage } = require(path.join(ROOT, 'lib', 'storage'));
+        const s = new StateStorage({ privatePath: path.join(dir, 'p', '.state.json'), publicPath: path.join(dir, 'q', '.state.json') });
+        s.setCurrent(JSON.parse('{"task":"probe","__proto__":{"polluted":true}}'));
+        s.setStatic({ tier: 'v1' });
+        const onDisk = JSON.parse(fs.readFileSync(path.join(dir, 'p', '.state.json'), 'utf8'));
+        const ok = s.getCurrent('task') === 'probe' && s.getStatic('tier') === 'v1' &&
+            onDisk.current.task === 'probe' && ({}).polluted === undefined &&
+            !Object.prototype.hasOwnProperty.call(onDisk.current, '__proto__');
+        return { success: ok, error: JSON.stringify(onDisk) };
+    } finally {
+        fs.rmSync(dir, { recursive: true, force: true });
+    }
+});
+
+// _cosineSimilarity divided 0/0 for a zero vector (embed returns all-zero
+// vectors for stopword-only text like "a b"), scoring the doc NaN; NaN
+// poisons the sort comparator, so a zero-vector doc outranked an exact match.
+asyncTest('vector storage: a zero-vector doc cannot outrank an exact match', async () => {
+    const { VectorStorage } = require(path.join(ROOT, 'lib', 'storage'));
+    const v = new VectorStorage();
+    await v.addAsync('zero', 'a b');
+    await v.addAsync('good', 'hello world vant memory');
+    const hits = await v.searchAsync('hello world vant memory', { topK: 2 });
+    const ok = hits[0].id === 'good' && hits.every(h => Number.isFinite(h.score));
+    return { success: ok, error: JSON.stringify(hits.map(h => [h.id, h.score])) };
+});
+
+// BrainStorage.write() stores 'day' as day.md, but append() read the bare
+// key ('day' -> null) and wrote existing('') + content through write():
+// every append to a write()-created entry replaced the file's contents.
+test('brain storage: append() extends a write()-created entry instead of replacing it', () => {
+    const fs = require('fs');
+    const os = require('os');
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vant-brainappend-'));
+    try {
+        const { BrainStorage } = require(path.join(ROOT, 'lib', 'storage'));
+        const b = new BrainStorage({ basePath: dir });
+        b.write('notes', 'day', 'line1\n');
+        b.append('notes', 'day', 'line2\n');
+        const got = fs.readFileSync(path.join(dir, 'notes', 'day.md'), 'utf8');
+        return { success: got === 'line1\nline2\n', error: JSON.stringify(got) };
+    } finally {
+        fs.rmSync(dir, { recursive: true, force: true });
+    }
+});
+
+// StateStorage.get*() read from disk, but set*() wrote back the snapshot
+// taken at construction: a second instance's set() erased every key the
+// first had saved since (lost update across instances / processes).
+test('state storage: set() on one instance keeps keys another instance saved', () => {
+    const fs = require('fs');
+    const os = require('os');
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vant-statelost-'));
+    try {
+        const { StateStorage } = require(path.join(ROOT, 'lib', 'storage'));
+        const opts = { privatePath: path.join(dir, 'p.json'), publicPath: path.join(dir, 'q.json') };
+        const a = new StateStorage(opts);
+        const b = new StateStorage(opts);
+        a.set('task', 'A');
+        b.setStatic('tier', 'v1');
+        const ok = a.get('task') === 'A' && a.getStatic('tier') === 'v1';
+        return { success: ok, error: fs.readFileSync(opts.privatePath, 'utf8') };
+    } finally {
+        fs.rmSync(dir, { recursive: true, force: true });
+    }
+});
+
 // ============================================
 // SUMMARY
 // ============================================

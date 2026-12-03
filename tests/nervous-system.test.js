@@ -146,6 +146,22 @@ ok('durable watermark + log persist across a REAL child process',
     child.status === 0 && mp[1] !== undefined && Number(mp[1]) > 0 && Number(mp[2]) > 0,
     (child.stdout || child.stderr).slice(0, 160));
 
+// detach() must unbind what attach() bound: the bus holds attach's live
+// WRAPPER, and the old detach called bus.off(channel, handler) -- a no-op,
+// so a detached handler kept receiving every live event.
+{
+    const sub3 = durable(ev, { subscriber: 'nervous-c', stateFile: SCRATCH_STATE('c') });
+    const gotC = [];
+    const undo = sub3.attach('era:closed', (d) => gotC.push(d.sentinel));
+    ev.emit('era:closed', { id: 'c1', sentinel: 'c_1' });
+    undo();
+    ev.emit('era:closed', { id: 'c2', sentinel: 'c_2' });
+    ok('detach() stops live delivery (the bus-bound wrapper is removed)',
+        gotC.length === 1 && gotC[0] === 'c_1',
+        'gotC=' + gotC.join(','));
+    sub3.detach('era:closed', () => {}); // unknown handler: harmless no-op
+}
+
 // ---- Part B: trace -----------------------------------------------------
 
 trace.clear();

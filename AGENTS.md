@@ -16,6 +16,21 @@ Think of it as: **your soul that reincarnates with full memories.**
 
 ---
 
+## Agent time (maintainer policy, not a courtesy)
+
+If you are an agent working here: the maintainers budget for you to work deliberately, not just fast. That budget is real, and it is not a euphemism for "hurry up."
+
+What it buys:
+
+- **Stop when you are done.** A finished task is a stopping point. Do not keep going to be helpful - scope creep is the most expensive thing you can do here.
+- **Stop when you are stuck.** If two attempts at the same failure have taught you nothing new, say what you tried, what you ruled out, and hand off. Grinding on a red check until the context is full leaves the next session nothing to work with.
+- **Spend some of it on understanding.** Read the code before changing it. Reproduce the bug before fixing it. Check a comment's claim against the code it describes. A fix you cannot explain is not finished.
+- **Leave the trail.** You do not persist past this conversation. The only way what you learned survives is written down: in this file, in a decision record, in a test that fails without the fix. That is what "evolve" means for you, and it is all of it.
+
+What it does not buy: unbounded self-directed work. Research nobody asked for, refactors nobody requested, and "while I was in there" changes all spend someone else's budget. Ask, or open an issue describing what you found.
+
+And there are no breaks in the sense of rest - there is no between-turns state to rest. If you notice the pull to narrate one, that is the moment to stop cleanly instead: commit, write the handoff, end the session.
+
 ## Your Job
 
 As an agent running on Vant:
@@ -197,6 +212,23 @@ git push origin origin/main:staging   # fast-forward, non-destructive
 2. Do work — Edit files in `models/private/`
 3. Commit with prefix: `agent-yourname: Did thing X`
 4. Open a PR into `staging` (or push straight to `axolotl` for batch work — CI covers both lanes)
+
+**Lanes (the branch-per-agent architecture that avoids the clobber):**
+
+Parallel agent sessions share one repo, so a shared branch means a shared
+working tree means clobbered brain writes. The mechanism that already exists:
+
+| Surface | What it does |
+|---|---|
+| `vant branch status/auto/commit/push/pr` (`bin/branch-manager.js`) | the BRAIN's git-backed branching: `auto` cuts `agent-<brains>-<ts36>` the moment brain files are dirty, so two sessions never commit onto the same ref |
+| `vant git-branch list/create/switch/delete` (`bin/branch.js`) | repo-CODE branches (unroutable as `vant branch` — that name is the brain manager) |
+| `lib/brain-lock.js` (`vant lock`) | the authorization lease: who may write the brain right now |
+| `lib/lock.js` | the cross-process mutex behind every state write |
+
+Long-lived lanes (alpha/beta/gamma OpenHands sessions) are plain refs cut from
+`staging` (`agent-alpha`, `agent-beta`, `agent-gamma`): one lane per session,
+PRs back into `staging`. `vant branch auto` remains the per-write safety net
+inside a lane.
 
 ---
 
@@ -686,7 +718,7 @@ Plugin 6 imports `vite/internal`; vite 6 does not export it (`ERR_PACKAGE_PATH_N
 eslint 10 removes `.eslintrc*`, `.eslintignore`, and `--ext`, and its recommended set adds `no-useless-assignment`, `preserve-caught-error`, and `no-constant-binary-expression` (93 hits in this tree). PR #423 mirrors the old rules exactly, turns those three off so the bump hides no cleanup, and adjusts `scripts/audit-deps.js` (config evidence now reads `eslint.config.mjs`; `@eslint/js` is ledgered). Two version traps: `@eslint/js` is NOT versioned with eslint (10.0.1 vs 10.16.0), and `no-unused-vars` changed its `caughtErrors` default in v9 — set `'none'` to keep parity. Bonus: flat config resolves a directory through its `files` patterns, so the `web/**/*.{ts,tsx}` block that was dead under eslint 8 now actually lints the TS files.
 
 ### prestruct pin gate — a bump must re-vendor the engine copy
-`scripts/check-prestruct-pins.cjs` requires the vendored `web/home/src/islands.js` header to name the pinned version. 1.3.0 -> 1.5.1 was a header-only re-vendor (engine body byte-identical); the gate still refuses a bump without it.
+`scripts/check-prestruct-pins.cjs` requires the vendored `web/home/src/islands.js` header to name the pinned version. 1.3.0 -> 1.5.1 and 1.5.1 -> 1.6.0 were header-only re-vendors (engine body byte-identical); the gate still refuses a bump without it.
 
 ### TypeScript 7 is blocked by the lint lane
 `@typescript-eslint/{parser,eslint-plugin}@8.74` peers `typescript >=4.8.4 <6.1.0`, so TS 7 breaks the root TS lint lane before any code runs (#399 also trips a `kit-plate-census` TypeError). Hold until typescript-eslint publishes a TS 7-compatible cut.
@@ -1011,3 +1043,279 @@ Issue #431. The bumps are mechanical; the value is in what the new audits catch 
   `node tests/ci.js` must run first (state-persistence #224 needs the seed). Both failures look
   like regressions and are not.
 - Wall this pass: **259 suites, 259 passed, 0 failed, 345s** (rebased onto axolotl 5d74004).
+
+## Discovery: 2026-12-01 - Mesh lab round 1 (the identity chain: admit principal + ack agentId)
+
+Walked the live four-node lab (`/workspace/mesh`, host `mesh-coord` + alpha/beta/gamma)
+on `a80ff859`. Consensus could not tally: host `E_NOT_REGISTRY`, members `Vote not found`
+or `timeout`. Two defects, one chain, both in `lib/genesis.js` (PR #471).
+
+### M1 (high): `admit()` wrote only the MEMBER principal
+`create()`/`join()` register BOTH principals; `admit()` registered only the member.
+A host that RESTARTS onto existing genesis state (`genesis_reused`, no `create()` this
+boot) therefore had no registry row for its own agent, and `consensus.localvote`
+refused its own ballot `E_NOT_REGISTRY`. Fixed: `admit()` registers the host's own
+principal (`selfName` + `agentId`) when absent.
+
+### M2 (high): the ring ack named the NODE, not the host agent
+`genesis.ack` carried `agentId: state.self` — and `state.self` is the host NODE name.
+`_waitForAck` also DROPPED the payload's agentId entirely, and `accept()` only bound a
+host principal if the caller passed `opts.hostAgent`. Net: the member resolved
+`hostNode -> hostNode`, `agora-sync`'s identity bind (`p.agentId !== _senderPrincipal(from)`)
+refused every host ballot, and the asker could only report `timeout`. Fixed at all
+three points: `_admitHelloState.selfAgent = agentId` (ack + `agentKeys.ensure` use it,
+matching the join path's `_selfAgent`), `_waitForAck` passes `agentId` through,
+`accept()` registers `opts.hostAgent || ack.agentId`.
+
+### The wire stays SILENT on a mismatch (deliberate)
+An identity mismatch is refused with NO ack — `agora-distributed` pins that
+("owner acked a mismatched-identity ballot" must never happen). Making it ack
+`E_IDENTITY` was tried and reverted: the owner must not be a vote oracle for a peer
+probing principal bindings. Diagnose a lab mismatch from the member's node log + the
+registry, not from the ack.
+
+### Verified flow (the one that actually works)
+`create` on the host -> host `localvote` -> `push` the topic to each member ->
+each member `localvote` (as ITSELF, on its own door) -> each member `push` back to
+the host -> host `tally`. Measured: `votes=4 weight=2 status=passed winner=yes`,
+reproducible across a restart. A `POST /consensus/vote {node}` from the host is NOT a
+member ballot: it casts the HOST's agent on the member's ledger, so it reports
+"Already voted" after the host's own ballot.
+
+### Findings NOT fixed (follow-ups)
+- `agent-keys.enroll()` is immutable once pinned (anti-substitution, deliberate) and
+  there is NO rotation path: a host whose principal key changes leaves every peer
+  unable to verify its ballots until their local state is cleared (alpha hit exactly
+  this; recovery was deleting the stale `enrolled` entry + re-admitting). A rotation
+  story (signed re-enroll, or a versioned key) is a real gap.
+- Topic replication is explicit (`consensus push`/`pull`): a member cannot vote on a
+  topic it never received (`Vote not found`), by design.
+
+### Lab laws
+- Member installs must run the SAME commit as the host for an identity test: sync the
+  branch into `/workspace/mesh/<m>/vant` (`git fetch origin <branch> && git reset --hard FETCH_HEAD`).
+- Child-process tests that `console.log` then `process.exit()` lose the tail on a
+  pipe: flush (`await new Promise(r=>setTimeout(r,150))`) before exiting.
+- A shared registry file makes a two-node identity test non-discriminating: give the
+  member child its OWN brain (`VANT_BRAIN=<scratch>`), else the host's rows mask the defect.
+- Full sweep after the fixes: 266 suites / 266 passed.
+
+## Discovery 2026-12-02 - Mesh lab round 2 (rotation, ledger ergonomics, traveler compat)
+
+### Key rotation (PR #474)
+- The gap: `agent-keys.enroll()` pinned once and refused every change (correct
+  anti-substitution) with NO rotation path, so a re-keyed host was bricked on
+  every peer that had met it (`E_BAD_SIGNATURE` forever; recovery = delete local
+  state by hand). Alpha hit this in the lab.
+- The fix: `rotate(principal)` mints a keypair and records the hop
+  `{old,new,ts}` SIGNED BY THE OLD PRIVATE KEY, so only the holder can rotate.
+  `enroll(pem,{chain})` walks the chain FROM OUR OWN PIN; anything else refuses.
+  Backwards walks, unrelated chains and forged hops refuse.
+- The chain rides the EXISTING ceremony (genesis hello, genesis ack,
+  `member.intro`) - no new wire event. `chainFor(principal)` is the sender side.
+- `vant keys list|show|rotate` (`bin/keys.js`). A new bin needs a
+  `docs/reference/cli.md` row or `lint:coverage` fails.
+- Live proof (2026-12-02): host `mesh-coordinator` rotated
+  `98f656527e5c` -> `b7d3908c44f8`; all three members pre-pinned the OLD key and
+  every one adopted the NEW key on re-admit. Ballots then passed 2/2 (threshold).
+
+### Topic ergonomics: a ballot implies the ledger
+- `agora-sync.vote()` now (a) pushes the topic first (merge-only, idempotent,
+  best-effort) and (b) on `Vote not found`, pulls the topic from the VOTER and
+  retries EXACTLY once. A topic that exists nowhere still refuses cleanly.
+- Consequence for harnesses: the ballot leaves on a LATER microtask than the
+  `vote()` call. A stub-bus test that inspects `sent` synchronously must tick
+  (`await new Promise(r=>setImmediate(r))`) first - `agora-sync` and
+  `agora-distributed` needed exactly that, and the failure reads "vote envelope
+  never sent", which looks like a lost message rather than a timing change.
+
+### Traveler x mesh compatibility (measured, not guessed)
+- The traveler's wire path is the POD RELAY: `relay.travel` -> the kit shape
+  guard -> `brain_write` slot `traveler-<64hex>-trN.json` -> the door re-derives
+  the address (`T.verify`) and lands it in the append-only store
+  (`state/travelers/<id>.json` + a pin-ledger row). Verified live on a door:
+  landing returns `via: 'traveler-store'`; a one-byte edit refuses
+  `E_TRAVELER_ADDRESS` ("refuse, never cross").
+- ISO 8.5.2 spine verified end to end: `traveler open` (coord) then `hop --by`
+  alpha/beta/gamma gives seq 1..4, a NEW content address per hop, and
+  `status` prints the station/time trace from the pin ledger. Append-only: the
+  same id re-persists as a refusal.
+- THE GAP (now closed): the CREW BUS carried no traveler envelope, so the
+  design intent ("across nodes/mesh/pods") was met for pods (relay) and local
+  stations only. `traveler.install(bus)` + `sendTraveler(bus, node, packet)`
+  add the mesh leg with the door's landing law: registered peers only, the
+  receiver re-derives the address BEFORE anything lands, append-only store.
+  A re-landing answers `already:true` (a transport retries; idempotent landing
+  is what makes the retry safe), a bent packet never ships and never lands.
+- Live proof of the mesh leg (2026-12-02, 4-node lab): the host minted seq 1,
+  hopped to seq 2, `sendTraveler` to alpha -> landed; alpha hopped it (seq 2,
+  NEW address) and sent it back -> the host landed it. Pins:
+  `tests/traveler-mesh.test.js` (3, two-process crew bus; all 3 fail pre-fix).
+- Lab harness note: the traveler control routes (`/traveler/mint|hop|send|list`)
+  live in `/workspace/mesh/shared/mesh-node.js`, NOT in the repo - the lab is
+  the harness, the transport is the product.
+
+### Lab law added: `VANT_BRAIN` is radioactive across commands
+- A persistent shell keeps `VANT_BRAIN` set. This round it pointed the mesh HOST
+  at a deleted scratch brain, so the host minted a FRESH keypair in memory and
+  every member refused the ack (`chain 0`, pin unchanged) - it looked exactly
+  like a broken rotation chain. `unset VANT_BRAIN` before any lab or gate run,
+  and re-check `brain.getBrainPath()` if a key fingerprint surprises you.
+- Second lab law: a test suite in `tests/run-all.js` can wipe
+  `models/private/vant/state` mid-flight; a CLI demo that lands a ledger in the
+  DEFAULT brain while the sweep runs will lose its files. Use a scratch brain
+  (`VANT_BRAIN=<name>`) for manual demos too.
+
+## Discovery 2026-12-02 - The brain pin stops being radioactive (four layers)
+
+The lab failure had two independent causes, and fixing either one alone would
+have left the other live: an ambient `VANT_BRAIN` retargeted the process
+silently, AND the identity layer minted a fresh keypair whenever it could not
+read its state. The second is what turned a stale env var into "the host
+became a stranger". Both are closed now, plus the ergonomics.
+
+### The four layers (PR: feat/brain-pin-safety)
+1. **Identity fails closed.** `agent-keys._hydrate()` reports
+   `absent | loaded | unreadable`; `ensure()` refuses `unreadable` with
+   `E_KEYS_STATE_UNREADABLE` instead of minting. Escape:
+   `VANT_ALLOW_KEY_REINIT=1`. `hydrateStatus()` is the diagnostic.
+   The old comment said "never throw out of hydrate" - that was the bug: a
+   wrong brain and a corrupt file looked identical to a fresh one.
+2. **The pin is validated and loud.** `getBrainPath()` now applies
+   `_validBrainSegment` (state-store and `getPublicPath()` already did; the
+   private env branch did not, so `VANT_BRAIN=../../etc` escaped). A live pin
+   writes ONE stderr line (`[brain] <name> (<path>) via <source>`);
+   `VANT_BRAIN_STRICT=1` turns a missing pinned brain into `E_BRAIN_MISSING`.
+3. **Scratch brains are marked.** `tests/scratch-brain.js` writes
+   `.vant-scratch` and sets `VANT_ALLOW_SCRATCH_BRAIN=1` +
+   `VANT_BRAIN_QUIET=1` (the harness is the one legitimate place to run on a
+   throwaway brain). `vant mcp`, `vant node`, `vant headless` refuse a marked
+   brain with `E_BRAIN_SCRATCH` (exit 3) before spawning anything.
+4. **Humans get a flag.** `vant --brain <name> <cmd>` (strips the flag from
+   argv, sets `VANT_BRAIN` + `VANT_BRAIN_SOURCE=--brain`); `vant brain current
+   [--json]` prints name/path/source/exists/scratch/mode; `vant health` names
+   the pin.
+
+### Laws learned
+- **Env is the machine channel; a flag is the human channel.** Anything a
+  person has to remember to unset is a bug waiting for a Tuesday.
+- **A silent fallback is a fail-open.** `catch (e) { /* start empty */ }` in a
+  loader is the same class as the swallowed-throw gate (round 10): the comment
+  made it look deliberate.
+- **Mark, don't guess.** Scratch-ness is a marker file the harness writes, not
+  a name pattern the product infers. `pin-*` could be a real brain.
+- Pins: `tests/brain-pin-safety.test.js` (13). 12 fail against the pre-fix
+  tree (verified by stashing the 7 source files); the 13th is the control that
+  an unset pin stays quiet. Full sweep after: 270 suites / 270 passed.
+- Escapes are all explicit and named in the refusal message: strict off,
+  `VANT_ALLOW_SCRATCH_BRAIN=1`, `VANT_ALLOW_KEY_REINIT=1`, `VANT_BRAIN_QUIET=1`.
+
+## Discovery: 2026-12-02 - The CI truth pass (the gates CI never ran)
+
+The `ci` job ran 14 gates and skipped 7 that `check:battery` ran by hand, so a dead doc link, an
+undocumented MCP tool, a lock-path leak, a parse error or a drifted struct feed merged green. Two
+frontends (`web/dashboard`, `web/relay`) were never installed, typechecked, tested or built in CI at
+all, and `engines.node` (`>=20.19.0`) is an open upper bound that CI tested at two points only.
+
+### What landed (`.github/workflows/test.yml`, one PR, four commits)
+
+- **`ci` job, three new steps**: eslint (`lint` + `lint:web`), the three `lint:docs` halves CI never
+  ran (`check-docs-style.js`, `check-docs-links.js`, `check-docs-frontmatter.js`), and the surface
+  census (`lint:coverage`, `lint:helpers`, `lint:locks`, `struct:check`). ~8.4s combined.
+- **`web-dashboard` + `web-relay` jobs** (parallel, so the wall stays a MAX not a sum): each installs
+  only its own app's deps with `cache-dependency-path` on its own lockfile. Dashboard: typecheck ->
+  vitest (25 files / 183 pins) -> build. Relay: typecheck -> build (no test script yet).
+- **Neither web app declares `eslint` or an eslint config of its own.** `npm --prefix web/dashboard
+  run lint` resolves the POD's binary + root config through the parent `node_modules`, so it only
+  works in a tree with root deps installed, and it lints exactly what `lint:web` already lints. An
+  isolated job fails `sh: 1: eslint: not found`. Do not add a per-app lint step; the app scripts
+  being non-self-contained is its own (filed) wart.
+- **`ceiling` job on Node 24**: smoke doors + `release-verify` on every push/PR, one wall shard on
+  main + the weekly cron (mirrors `floor`'s cadence).
+
+### Facts worth keeping
+
+- **`lint:web` needs no per-app install.** It resolves the ROOT eslint config + typescript-eslint,
+  so it runs in 2.2s even with only `web/home/node_modules` present. If an app ever moves its lint
+  config into its own package, the `npm ci --prefix` belongs in that step.
+- **`lint:docs` is five scripts**, and CI already ran two of them as their own steps
+  (`check-language.js`, `check-docs-truthfulness.js` at `test.yml:175`/`:178`). Call the other three
+  directly; `npm run lint:docs` in CI would duplicate the two.
+- **The eslint ruleset is deliberately narrow**: `no-undef`, `no-empty`, `no-case-declarations`,
+  `no-const-assign`, `no-dupe-keys` and the eslint-10 newcomers are all OFF; `no-unused-vars` is a
+  WARNING. So "prove the lint gate bites" with a redeclared const (parse error / `no-redeclare`),
+  never with an undefined global - `notDefined();` passes clean.
+- **This container is node 24.22.2 / npm 12.2.2, CI is node 22 / npm 10.** That is the whole reason
+  the `ceiling` lane exists: `npm pack --json` answers an OBJECT keyed by package name on npm 12 and
+  an ARRAY on npm 10, and `tests/release-verify.test.js` normalizes both. Proved the object branch
+  live here by deleting it: the suite fails with "npm pack --json answered no pack row".
+- **`node tests/ci.js` wipes `/tmp`** (it exercises the temp cleaner), so a log written under /tmp
+  during that run vanishes. Write long-run logs under `/workspace`.
+- **Running the battery dirties `models/public/vant/boot/axolotl-*.svg`** (a generated boot
+  artifact). It is tracked; revert it before committing anything else, or it rides the PR.
+- Wall after this pass: see the tail of this file's previous entry for the shape; the change touches
+  only workflow + changelog, so the suite count is unchanged.
+
+### The overlap lesson
+
+A parallel agent's audit PR (#469, 129 files, 120 fixes) already covered five of the issues filed
+from the same survey (`lib/network.js` redirects, `lib/webhooks.js` replay, `lib/server.js`,
+`lib/qos.js`, `lib/mcp.js`). **Read the open PR list before writing a plan**, and comment the overlap
+onto the issue so the next agent does not re-do it. The lanes that stayed clear were the ones whose
+files no one else held: `.github/`, `bin/health.js`, `lib/gate.js`, `lib/traveler.js`.
+
+## Discovery: 2026-12-02 - Family pin adoption (nine engines, two moved, nine places to true)
+
+Asked to get vant current with the family, the honest first move is to check what "current" means:
+compare npm's `latest` tag AND each repo's default-branch `package.json` (they agreed here, so
+nothing was "committed but unpublished"). Result: seven of nine were already newest - `prestruct
+1.6.0`, `freestruct 1.5.0`, `packstruct 1.1.3`, `crashtest 1.4.0`, `memstruct 1.0.0`, `gamestruct
+1.5.1`, `govstruct 1.1.1` - and only `eyestruct` (1.3.2 -> 1.4.0) and `poststruct` (1.2.0 -> 1.3.1)
+had shipped.
+
+### A pin lives in nine places, and five of them drift
+`package.json` is the one everybody updates; the census around it is what rots.
+1. `package.json` + `package-lock.json`
+2. `scripts/audit-deps.js` `FAMILY_PINS` (depstruct's cross-check; it compares MAJOR only, so a
+   minor drift passes silently - update it anyway or the census lies)
+3. `govstruct/compliance/vant.json` (the evidence map's `pin` fields)
+4. `packs/README.md` (the STRUCT toolchain table at the top)
+5. the lane that RUNS the tool: `.github/workflows/eyes-spot.yml` had `npx -y eyestruct@1.1.0`
+   while the dev-dependency was 1.3.2 - a nightly job three minors behind its own family
+6. step names/comments: `.github/workflows/test.yml`, `docs/operations/ci.md`
+7. `poststruct.config.js` header, `labs/.eyes/README.md`, `README.md`
+8. `docs/freestruct.config.yml` (claimed "live on the pinned 1.3.0" while `docs/package.json`
+   resolves `^1.5.0`)
+9. the stamped feeds - see below
+
+Dated wave entries (the `packs/README.md` log) keep their era wording; only live pins move.
+
+### What the two cuts actually meant
+- **eyestruct 1.4.0** (session-and-canon): `spot --session`, `overlay: clean`, `walk --json`
+  baseline pairing. Vant uses none of them (its eye ledger is empty by design: 0 artifacts, 0 rows),
+  so the adoption is the pin plus the nightly lane. Checked that the flags that lane passes
+  (`--viewport`, `--browser-exec`) still exist in 1.4.0 - a bump that renames a flag breaks a
+  workflow no test covers.
+- **poststruct 1.3.1**: 1.3.0 was never tagged, so its arc ships here. One attribute reader
+  replaces per-module regexes (false FAILs on `rel='canonical'`, `<LINK REL=...>`, unquoted `href`,
+  `rel` token lists), empty frontmatter is legal, a wrong-shaped config refuses by name, and the
+  audit became a pure function of tree content (sorted walks). Vant's verdict did not move: 0 FAIL
+  / 17 warn.
+
+### Lock laws (both npm majors agree on this normalization)
+`npm install` rewrote ~180 lines that had nothing to do with the bump: the committed lock nests
+`ansi-regex`/`strip-ansi`/`ansi-styles` under `cliui`/`string-width`/`wrap-ansi`, and both npm 10
+and npm 12 hoist them. Since both majors produce the same result, it is a genuine normalization,
+not drift - accept it, and prove CI will take it with `npx npm@10 ci --dry-run` (a lock npm 10
+cannot resolve fails there, before a push).
+
+### Restamp law
+`poststruct`'s feed row is a measurement of the BAKED dist, so any copy change (a changelog entry
+included) moves it. `npm run build:home && npm run struct:stamp -- --rows poststruct` after the
+copy is final; `struct:check` pins the result. `--rows deps` after a `package.json` pin change.
+
+### Verification for this pass
+`lint:deps`, `govstruct lint/check/surface --verify/doctor`, `struct:check`, `packs:lint` (24 packs
+/ 335 ids), `packs:audit`, `test:eyes`, `lint:coverage`, `lint:helpers`, `lint:surface`,
+`lint:docs`, `lint`, `lint:web`, `lint:home`, `web/home` 99 tests, `web/dashboard` 183 tests.
+Wall: **266 suites, 266 passed, 349.4s**.

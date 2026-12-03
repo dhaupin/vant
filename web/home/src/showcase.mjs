@@ -36,7 +36,7 @@ export const SHOWCASE = [
         blurb:
             'Adversarial QA for agent-built software: seeded in-process attacks on ' +
             'your real handlers, a hardening ledger, and CI that fails on regressions ' +
-            '- no sockets, no bans, no invoice. Live on npm as crashtest@1.1.0: ' +
+            '- no sockets, no bans, no invoice. Live on npm as crashtest@1.4.0: ' +
             'install it, arm it, let the gate keep the line.',
         desc:
             'Crashtest wasn\'t built in one session, it was built by a continuity. ' +

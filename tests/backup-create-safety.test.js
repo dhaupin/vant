@@ -85,6 +85,48 @@ test('safeWriteHorcrux accepts anchorRoot override (user-tree artifacts)', () =>
     return { success: typeof safeWriteHorcrux === 'function' };
 });
 
+// safeWriteHorcrux chdirs into its anchor so transform's cwd-relative paths
+// agree with it. The new-target branch only restored the caller's cwd on
+// SUCCESS: a failed encode or round-trip left the process stranded in the
+// anchor dir. (Async, so it runs in a child like the probes below.)
+const CWD_RESTORE_PROBE = `
+(async () => {
+    const fs = require('fs'), os = require('os'), path = require('path');
+    const { safeWriteHorcrux } = require('./lib/horcrux-safe');
+    const anchorDir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'vant-hs-anchor-')));
+    const before = process.cwd();
+    try {
+        const cases = [
+            ['encode', { encode: async () => { throw new Error('encode boom'); }, decode: async () => ({}) }],
+            ['decode', { encode: async (rel) => { fs.writeFileSync(rel, 'x'); return { size: 1 }; },
+                         decode: async () => { throw new Error('decode boom'); } }],
+        ];
+        for (const [which, cbs] of cases) {
+            let threw = false;
+            try { await safeWriteHorcrux(which + '.svg', { anchorRoot: anchorDir, ...cbs }); } catch (e) { threw = true; }
+            if (!threw) throw new Error(which + ' failure did not throw');
+            if (process.cwd() !== before) throw new Error('cwd left in anchor after ' + which + ' failure: ' + process.cwd());
+        }
+    } finally {
+        process.chdir(before);
+        fs.rmSync(anchorDir, { recursive: true, force: true });
+    }
+    console.log('PASS cwd-restore');
+})().catch(e => { console.error('FAIL:' + e.message); process.exit(1); });
+`;
+
+test('safeWriteHorcrux restores cwd when a new-target write fails', () => {
+    let out;
+    try {
+        out = runInRepo(ROOT, CWD_RESTORE_PROBE);
+    } catch (e) {
+        const lines = String((e.stderr || '') + (e.stdout || '')).split('\n').filter(l => /FAIL/.test(l));
+        throw new Error(lines.join(' | ') || e.message.split('\n')[0]);
+    }
+    if (!/PASS cwd-restore/.test(out)) throw new Error('probe did not pass');
+    return { success: true };
+});
+
 // ============================================
 // FULL CREATE SAFETY SCENARIO (isolated repo copy)
 // ============================================
@@ -141,6 +183,74 @@ test('create safety in isolated repo: new → replace → tmp cleanup → crash 
         if (!/PASS create-safety/.test(out)) {
             throw new Error('scenario did not pass:\n' + out.split('\n').filter(l => /FAIL|Error/.test(l)).join('\n'));
         }
+        return { success: true };
+    } finally {
+        try { fs.rmSync(dir, { recursive: true, force: true }); } catch (e) { /* ignore */ }
+    }
+});
+
+// An incremental backup has no required outputPath; without one, the delta
+// path fell back to `this.config.backupPath` -- but `this` is the module
+// face, which has no config, so every such call died on a TypeError
+// before a byte landed.
+const INCREMENTAL_DEFAULT_PATH = `
+(async () => {
+    const backup = require('./lib/backup');
+    const fs = require('fs');
+    const r = await backup.create({ type: 'incremental', quiet: true });
+    if (!r || !r.path || !fs.existsSync(r.path)) throw new Error('no delta landed: ' + JSON.stringify(r));
+    if (!r.path.startsWith(backup.getInstance().config.backupPath)) throw new Error('delta outside backupPath: ' + r.path);
+    console.log('PASS incremental-default');
+})().catch(e => { console.error('FAIL:' + e.message); process.exit(1); });
+`;
+
+test('incremental backup without outputPath lands under the scheduler backupPath', () => {
+    const dir = makeIsolatedRepo();
+    try {
+        let out;
+        try {
+            out = runInRepo(dir, INCREMENTAL_DEFAULT_PATH);
+        } catch (e) {
+            const lines = String((e.stderr || '') + (e.stdout || '')).split('\n').filter(l => /FAIL/.test(l));
+            throw new Error(lines.join(' | ') || e.message.split('\n')[0]);
+        }
+        if (!/PASS incremental-default/.test(out)) throw new Error('scenario did not pass');
+        return { success: true };
+    } finally {
+        try { fs.rmSync(dir, { recursive: true, force: true }); } catch (e) { /* ignore */ }
+    }
+});
+
+// The scheduler's _runBackup called toHorcrux({ password, outputPath }):
+// an options-only call takes toHorcrux's no-path branch, which writes
+// NOTHING and returns JSON -- the statSync that follows threw ENOENT, so
+// every scheduled (cron / entropy) backup failed without a byte landing.
+const SCHEDULED_RUN = `
+(async () => {
+    process.env.VANT_BRAIN_PASSWORD = 'rb-scheduled-backup-pw';
+    const backup = require('./lib/backup');
+    const fs = require('fs');
+    const s = backup.getInstance({ schedules: [], activeBrainWatchdog: false, entropyThreshold: 1e9 });
+    s.start();
+    try {
+        const b = await s._runBackup('manual');
+        if (!b || !fs.existsSync(b.filepath) || !(b.size > 0)) throw new Error('no backup landed: ' + JSON.stringify(b));
+        console.log('PASS scheduled-run');
+    } finally { s.stop(); }
+})().catch(e => { console.error('FAIL:' + e.message); process.exit(1); });
+`;
+
+test('scheduled _runBackup writes (and validates) the horcrux file', () => {
+    const dir = makeIsolatedRepo();
+    try {
+        let out;
+        try {
+            out = runInRepo(dir, SCHEDULED_RUN);
+        } catch (e) {
+            const lines = String((e.stderr || '') + (e.stdout || '')).split('\n').filter(l => /FAIL/.test(l));
+            throw new Error(lines.join(' | ') || e.message.split('\n')[0]);
+        }
+        if (!/PASS scheduled-run/.test(out)) throw new Error('scenario did not pass');
         return { success: true };
     } finally {
         try { fs.rmSync(dir, { recursive: true, force: true }); } catch (e) { /* ignore */ }

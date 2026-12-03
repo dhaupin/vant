@@ -121,6 +121,9 @@ function deliver(ownerStub, peerStub) {
 // Drive one remote vote end-to-end over the stubs and wait for the ack.
 async function voteRoundTrip(peer, topic, outcome, opts) {
     const p = sync.vote(peer, 'owner-a', topic, outcome, opts);
+    // vote() pushes the topic first (auto-push), so the ballot leaves on a
+    // later microtask than the call. Let it reach the wire before inspecting.
+    await new Promise((r) => setImmediate(r));
     const req = peer.sent.find((s) => s.type === 'vote' && s.payload.topic === topic && (!opts || !opts.agentId || s.payload.agentId === opts.agentId));
     assert(req, 'vote envelope never sent');
     bus.handlers.get('vote')({ from: nodeForAgent(req.payload.agentId), payload: req.payload });

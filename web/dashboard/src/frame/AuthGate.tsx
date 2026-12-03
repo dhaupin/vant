@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { actions, useApp, type DashRole } from "../state";
+import { actions, getState, useApp, type DashRole } from "../state";
 import { Help } from "./Tooltip";
 import { Lander } from "./Lander";
 
@@ -67,6 +67,26 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
       alive = false;
     };
   }, [token, account]);
+
+  // `bound` is per property and the probe above only asked for the
+  // property the tab LOADED on: after a switch, ask the server whether a
+  // token is bound for the new one too, or a bound property reads as
+  // unauthenticated (no stream, no tools) until a reload at its ?p=.
+  const property = useApp((s) => s.property);
+  useEffect(() => {
+    if (!account || getState().boundFor.includes(property)) return;
+    let alive = true;
+    fetch(`/api/auth/session?p=${encodeURIComponent(property)}`)
+      .then(async (res) => {
+        if (!alive || !res.ok) return;
+        const data = (await res.json()) as { bound?: boolean };
+        if (alive && data.bound) actions.markBound(property);
+      })
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [account, property]);
 
   if (token === null && account === null) {
     if (probeState === "probing") {

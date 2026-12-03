@@ -44,6 +44,18 @@ import {
 const BODY_LIMIT = 1024 * 1024;     // the doors' shared 1 MiB cap
 const FRESHNESS_WINDOW_MS = 10 * 60 * 1000;
 
+/** A rooted path still resolves RELATIVE to the origin it is joined with:
+ *  "//host/x" (and "/\host/x", which the URL parser reads the same way)
+ *  is a scheme-relative reference that swaps the guarded host out. The
+ *  joined URL must keep the checked origin, or the path is refused. */
+function keepsOrigin(path: string, target: URL): boolean {
+    try {
+        return new URL(path, target).origin === target.origin;
+    } catch (_e) {
+        return false;
+    }
+}
+
 interface RelayAck {
     received: boolean;
     event: string;
@@ -248,7 +260,8 @@ export const onRequestPost: Handler = async (context) => {
 
     // path guard: rooted, sane.
     const path = typeof frame.path === "string" ? frame.path : "";
-    if (!path.startsWith("/") || path.length > 512 || path.includes("..") || _HAS_CONTROL_CHARS.test(path)) {
+    if (!path.startsWith("/") || path.length > 512 || path.includes("..") || _HAS_CONTROL_CHARS.test(path)
+        || !keepsOrigin(path, target)) {
         return ack({ received: true, event: incomingEvent, handlers: 0, dispatched: 0,
             reply: { ok: false, code: CODES.BAD_PATH, error: "Hop path must be a rooted, sane URL path." } });
     }

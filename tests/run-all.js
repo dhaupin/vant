@@ -154,9 +154,20 @@ for (const suite of suites) {
             const failLine = [...out.matchAll(/Failed:?\s+(\d+)/gi)].map((m) => parseInt(m[1], 10));
             const failed = failLine.length ? Math.max(...failLine) : '?';
             detail = `exit ${e.status} (${failed} failed)`;
-            // Keep the first failure line for the summary
-            const firstBad = out.split('\n').find((l) => /✗|FAIL|Error:/i.test(l));
-            if (firstBad) detail += ' — ' + firstBad.trim().slice(0, 100);
+            // Keep the first REAL failure line for the summary. A pin NAME can
+            // contain 'Error:' (e.g. "... (was ReferenceError: x)"), so match
+            // the ✗ marker first - the old /✗|FAIL|Error:/i find() reported a
+            // passing pin as the failure and hid the actual one.
+            const lines = out.split('\n');
+            const badIdx = lines.findIndex((l) => /^\s*✗/.test(l));
+            if (badIdx >= 0) {
+                // The suite may put the error on the same line; take the whole
+                // line (a pin name is often longer than 100 chars on its own).
+                detail += ' — ' + lines[badIdx].trim().slice(0, 300);
+            } else {
+                const firstBad = lines.find((l) => /FAIL/.test(l));
+                if (firstBad) detail += ' — ' + firstBad.trim().slice(0, 100);
+            }
         }
     }
     const ms = Date.now() - started;

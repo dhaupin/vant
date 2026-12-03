@@ -150,6 +150,43 @@ asyncTest('two Cache instances are fully isolated (no module singleton)', async 
     };
 });
 
+// (perf/leak) _set() pushed the key onto _accessOrder on EVERY write, so a
+// re-set key left a duplicate behind: the brain cache (re-set on every
+// fresh load) grew without bound and remove()/expiry indexOf scans became
+// O(write history).
+asyncTest('re-setting an existing key does not grow the eviction order', async () => {
+    const { Cache } = require(path.join(ROOT, 'lib', 'cache'));
+    const c = new Cache({ maxSize: 100 });
+    for (let i = 0; i < 500; i++) await c.set('k' + (i % 5), 'v' + i);
+    return { success: c.size() === 5 && c._accessOrder.length === 5 && c.get('k4') === 'v499',
+        error: 'size=' + c.size() + ' order=' + c._accessOrder.length };
+});
+
+asyncTest('a re-set key keeps its eviction slot and maxSize holds', async () => {
+    const { Cache } = require(path.join(ROOT, 'lib', 'cache'));
+    const c = new Cache({ maxSize: 3 });
+    for (const k of ['a', 'b', 'c']) await c.set(k, k);
+    await c.set('a', 'a2');                       // re-set: same slot as before
+    await c.set('d', 'd');                        // evicts the oldest slot: a
+    const afterD = ['a', 'b', 'c', 'd'].filter((k) => c.has(k)).join('');
+    for (const k of ['e', 'f', 'g', 'h']) await c.set(k, k);
+    return { success: afterD === 'bcd' && c.size() === 3 && ['f', 'g', 'h'].every((k) => c.has(k)),
+        error: 'afterD=' + afterD + ' size=' + c.size() + ' keys=' + [...c._cache.keys()].join('') };
+});
+
+// get() tested truthiness instead of presence: a cached 0 / false / ''
+// read back as a miss (undefined) while has() said the key was there.
+asyncTest('falsy cached values are hits, not misses', async () => {
+    const { Cache } = require(path.join(ROOT, 'lib', 'cache'));
+    const c = new Cache();
+    await c.set('zero', 0);
+    await c.set('no', false);
+    await c.set('empty', '');
+    const got = [c.get('zero'), c.get('no'), c.get('empty')];
+    const ok = got[0] === 0 && got[1] === false && got[2] === '' && c.get('absent') === undefined;
+    return { success: ok, error: 'got ' + JSON.stringify(got) };
+});
+
 // ============================================
 // SUMMARY (synchronous tests above; async tests below)
 // ============================================

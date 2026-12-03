@@ -14,10 +14,19 @@ const ROUTE_RE = /^[a-z0-9-]{1,40}$/;
 
 // ---- property resolution (Pages settings env, never code strings) ----
 
+/** The env key a property id resolves through: the inverse of the id law in
+ *  api/properties.ts (VANT_PROPERTY_PROD_EU_ORIGIN lists as "prod-eu"), so
+ *  a `-` in the id maps back to `_` in the key. */
+export function originKeyFor(property: string): string {
+  return `VANT_PROPERTY_${property.toUpperCase().replace(/-/g, "_")}_ORIGIN`;
+}
+
 export function podOriginFor(context: PagesContext, property: string): string | null {
   if (!ROUTE_RE.test(property)) return null;
-  const key = `VANT_PROPERTY_${property.toUpperCase()}_ORIGIN`;
-  const origin = context.env[key];
+  // the registry's own key first; the literal hyphen spelling stays readable
+  // for a deploy that already named its var that way
+  const origin =
+    context.env[originKeyFor(property)] ?? context.env[`VANT_PROPERTY_${property.toUpperCase()}_ORIGIN`];
   if (typeof origin !== "string" || origin.length === 0) return null;
   return origin.replace(/\/+$/, "");
 }
@@ -83,8 +92,11 @@ export async function podTokenFor(
   if (sessionId && sessionId.startsWith("bsess_")) {
     try {
       const accounts = makeAccounts(storeFor(context), emailSalt(context));
-      if (!(await accounts.accountActive(sessionId))) return null;
+      // accountActive() is false for a session that is GONE as well as for
+      // a disabled account; only the live-session case refuses here - a
+      // dead cookie falls through to the raw-token step like no cookie
       const session = await accounts.sessionFor(sessionId);
+      if (session && !(await accounts.accountActive(sessionId))) return null;
       const bound = session ? session.tokens[property] : undefined;
       if (typeof bound === "string" && bound.length > 0) return bound;
     } catch {
@@ -130,10 +142,12 @@ export async function establishSession(
     try {
       const ctx = { request, env, params: {} } as unknown as PagesContext;
       const accounts = makeAccounts(storeFor(ctx), emailSalt(ctx));
-      if (!(await accounts.accountActive(sessionId))) {
+      // a dead session (expired, store re-bound) is no account session:
+      // the legacy path below, never "this account is disabled"
+      const session = await accounts.sessionFor(sessionId);
+      if (session && !(await accounts.accountActive(sessionId))) {
         return json({ error: "E_ACCOUNT_DISABLED", detail: "this account is disabled" }, 403);
       }
-      const session = await accounts.sessionFor(sessionId);
       if (session) {
         await accounts.bindToken(sessionId, property, token);
         return json({ ok: true, bound: true });
@@ -303,7 +317,7 @@ export async function forward(
     ledgerRecord(context, "bridge.refused", { reason: "origin_missing", property });
     return json(
       {
-        error: `VANT_PROPERTY_${property.toUpperCase()}_ORIGIN` + " is not configured",
+        error: originKeyFor(property) + " is not configured",
         hint: "set it in this Pages project's settings (prd-web.md 3.7)",
       },
       503,
@@ -318,7 +332,7 @@ export async function forward(
   if (budget) return budget;
 
   try {
-    const upstream = await fetch(origin + path + new URL(request.url).search, init);
+    const upstream = await fetch(origin + path + upstreamSearch(request.url), init);
     breakerNote(property, upstream.ok || (upstream.status >= 400 && upstream.status < 500));
     if (path === "/mcp/events") return streamResponse(upstream);
     const headers = new Headers();
@@ -329,6 +343,19 @@ export async function forward(
     ledgerRecord(context, "bridge.unreachable", { property });
     return json({ error: "E_BRIDGE_UNREACHABLE", property }, 502);
   }
+}
+
+/** The query the POD sees. `p` (which property - the bridge's own routing)
+ *  and `h` (the deploy stamp, src/lib/build.ts) are edge-only: the pod door
+ *  matches its owned routes by exact request target (`/mcp/exec`), so a
+ *  forwarded `?h=`/`?p=` answered 404 there. Any other param (the event
+ *  tap's `beat`) rides through untouched. */
+function upstreamSearch(requestUrl: string): string {
+  const params = new URL(requestUrl).searchParams;
+  params.delete("p");
+  params.delete("h");
+  const rest = params.toString();
+  return rest ? "?" + rest : "";
 }
 
 /** Ledger writes NEVER break the forward (best-effort, PII-free). */

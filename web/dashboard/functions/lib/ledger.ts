@@ -66,9 +66,12 @@ export function makeLedger(store: KVStore): LedgerApi {
       .filter((n) => new RegExp(`^${LEDGER_PREFIX}\\d{16}:`).test(n));
     // newest-first: names are lex-ordered ascending by padded ts
     const picked = names.slice(-limit).reverse();
+    // the row reads are independent: issue them together (the runtime caps
+    // concurrent KV calls itself) instead of one round trip per row, then
+    // fold them in the same newest-first order
+    const raws = await Promise.all(picked.map((name) => store.get(name)));
     const out: LedgerEvent[] = [];
-    for (const name of picked) {
-      const raw = await store.get(name);
+    for (const raw of raws) {
       if (raw === null) continue;
       try {
         out.push(JSON.parse(raw) as LedgerEvent);
