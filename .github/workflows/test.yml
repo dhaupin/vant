@@ -347,7 +347,11 @@ jobs:
         # artifacts (measured on the 5b88257c run: init-wizard rerun-grant
         # and state-persistence #224 in shard 1, kernel-wiring census
         # ENOENT in shard 2, all green once seeded).
-        run: node tests/ci.js
+        # `--seed` runs only the bins that CREATE that state (measured: 11 of
+        # them, 3.9s against the batch's 19.5s). The full batch still runs on
+        # every push in `ci` and `ceiling`, and in `floor` on the oldest node,
+        # so the shard lanes are not the only place a bin is smoke-tested.
+        run: node tests/ci.js --seed
 
       - name: Suite wall shard ${{ matrix.shard }}/6
         run: node tests/run-all.js --shard=${{ matrix.shard }}/6
@@ -453,7 +457,7 @@ jobs:
         run: npm ci
 
       - name: Baseline seed (the wall's precondition)
-        run: node tests/ci.js
+        run: node tests/ci.js --seed
 
       - name: Suite wall on the ceiling (shard ${{ matrix.shard }}/6)
         run: node tests/run-all.js --shard=${{ matrix.shard }}/6
