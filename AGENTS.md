@@ -639,6 +639,36 @@ The strengthened R10-7 scan now strips comments and flags any `try { …capabili
 - When a fix routes N call sites through a helper, the class scan must assert *the shape*, not the count — the class reopened in files round 10 skipped.
 - "Already shadowed by a correct outer gate" is a reason to downgrade severity, never a reason to leave the inner gate broken: the outer layer is one refactor away from gone.
 
+## Discovery: 2026-12-03 - the WAL knob called itself (a constructor must never recurse)
+
+### What happened
+Round 2 made `wal.enabled` real: `FileStorage`'s constructor resolves the knob,
+the knob reads the brain config, and the brain-config reader
+(`lib/config.js loadBrainConfig`) builds a `FileStorage` - which resolves the
+knob again. One `boot.init` re-entered `lib/storage/file.js`'s
+`require('../config')` **968 times**. Node 24 survived the unwind; **node 22
+aborted** inside V8's regexp compiler (`FATAL ERROR: RegExpCompiler Allocation
+failed`), so every CI shard that spawns a child (`*-crossprocess`) went red
+intermittently - and a `smoke:qc` child hung. The symptom (`child exit null`)
+said nothing; `signal SIGABRT` in the child's error message is what named it.
+
+### Laws learned this round
+- **A constructor must never consult a service that constructs it.** The knob
+  belongs in the constructor's caller, or behind a re-entry guard plus an
+  explicit opt-out at the cycle's root (`wal: false` in `loadBrainConfig`).
+- **"Intermittent on CI, green locally" is a version difference until proven
+  otherwise.** Downloading the CI's node (`https://nodejs.org/dist/v22.20.0/`)
+  turned a 2-of-3 flake into a deterministic 3-of-3 failure in one minute. Do
+  that FIRST; every run-based bisect is minutes of latency per data point.
+- **Name the signal in a child-failure message.** `code === null` with no
+  stderr is an abort, not an exit; the signal turns an unactionable flake into
+  a one-line root cause. (Kept permanently in the `*-crossprocess` helpers.)
+- **Measure recursion with a `Module.prototype.require` hook** in a child: count
+  re-entries of the cycle's edge (968 -> 6 here). It needs no production surface
+  and discriminates cleanly (the pin fails at 957 pre-fix).
+- RegExpCompiler OOM at an 11 MB heap is not memory pressure; it is a stack
+  unwind crashing inside a lazily compiled regex. The heap number is the tell.
+
 ## Discovery: 2026-11-02 - Round 9+ (family-lane adoption: memstruct + gamestruct; residue removal)
 
 ### The family lanes (read this before touching `lib/adapters/`)
