@@ -16,6 +16,7 @@
 
 const args = process.argv.slice(2);
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 
 const config = require('../lib/config');
@@ -189,12 +190,10 @@ async function cleanLogs() {
     // the repo root — process logs, not models-data. Stay-on-fs by design
     // (prd-storage.md): no security chain applies to the app's own logs.
     // 
-    // NOTE: cleanTmp targets OS-level dirs (.agent_tmp, tmp, /tmp) — outside
-    // the storage tree, so stay-on-fs per prd-storage.md. lib/tmp.js's
-    // store-backed spaces (models/tmp-space/*) are the storage-managed tmp:
-    // use `vant clean` + lib/tmp clear() for those. The bare '/tmp' sweep is
-    // aggressive (shared OS dir) and is a candidate for removal — flagged,
-    // not changed, to keep this commit migration-only.
+    // NOTE: cleanTmp targets OS-level dirs (.agent_tmp, tmp, and the OS temp
+    // dir) — outside the storage tree, so stay-on-fs per prd-storage.md.
+    // lib/tmp.js's store-backed spaces (models/tmp-space/*) are the
+    // storage-managed tmp: use `vant clean` + lib/tmp clear() for those.
     // (R4-F2, #194) `logFile` was a refactor orphan — never declared since
     // the migration-era rewrite, so EVERY clean run that reached this loop
     // crashed with plain `logFile is not defined`. The census note above is
@@ -247,15 +246,16 @@ async function cleanTmp() {
         log('Tmp cleaning disabled in config');
         return { cleaned: 0, skipped: 0 };
     }
-    
+
     let cleaned = 0;
     let skipped = 0;
-    
-    const tmpDirs = ['.agent_tmp', 'tmp', '/tmp'];
-    
-    for (const dir of tmpDirs) {
+    const now = Date.now();
+    const ageMs = config.get('clean.tmpAgeHours', 24) * 60 * 60 * 1000;
+
+    // Project-local scratch dirs belong to this tree: sweep them whole.
+    for (const dir of ['.agent_tmp', 'tmp']) {
         if (!fs.existsSync(dir)) continue;
-        
+
         try {
             const files = fs.readdirSync(dir);
             for (const file of files) {
@@ -282,7 +282,38 @@ async function cleanTmp() {
             skipped++;
         }
     }
-    
+
+    // The OS temp dir is SHARED with every other process on the host, so only
+    // entries this project owns are candidates, and only once they are older
+    // than the retention window: a fresh vant- file may belong to a live vant
+    // process, and a file without the prefix was never ours to delete.
+    const osTmp = os.tmpdir();
+    try {
+        for (const file of fs.readdirSync(osTmp)) {
+            if (!file.startsWith('vant-')) {
+                skipped++;
+                continue;
+            }
+            const filePath = path.join(osTmp, file);
+            try {
+                const stats = fs.statSync(filePath);
+                if (!stats.isFile() || now - stats.mtimeMs < ageMs) {
+                    skipped++;
+                    continue;
+                }
+                dry(`Would remove tmp: ${filePath}`);
+                if (!flags.dryRun) {
+                    fs.unlinkSync(filePath);
+                    cleaned++;
+                }
+            } catch (e) {
+                skipped++;
+            }
+        }
+    } catch (e) {
+        skipped++;
+    }
+
     return { cleaned, skipped };
 }
 

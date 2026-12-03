@@ -175,7 +175,7 @@ test('M6 the exported store passes the real memstruct CLI (lint parity)', () => 
         // installed (it is a dev dependency, not a runtime one).
         let cliOk = null;
         try {
-            execFileSync('npx', ['memstruct', 'lint', storePath], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+            execFileSync('npx', ['memstruct', 'lint', storePath], { timeout: 30000, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
             cliOk = true;
         } catch (e) {
             if (e && (e.status === undefined || /not found|ENOENT/.test(e.message))) cliOk = null; // CLI unavailable

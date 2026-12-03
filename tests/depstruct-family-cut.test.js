@@ -53,7 +53,7 @@ function tree({ declared = '^1.4.0', cut = '1.4.0', locked = '1.4.0', mapPin = '
 }
 
 function census(dir) {
-    const out = spawnSync(process.execPath, [path.join(dir, 'scripts', 'audit-deps.js'), '--json'], { cwd: dir, encoding: 'utf8' });
+    const out = spawnSync(process.execPath, [path.join(dir, 'scripts', 'audit-deps.js'), '--json'], { timeout: 30000, cwd: dir, encoding: 'utf8' });
     const text = String(out.stdout || '');
     const start = text.indexOf('{');
     if (start === -1) throw new Error(`no json emit (stderr: ${String(out.stderr || '').slice(0, 200)})`);
