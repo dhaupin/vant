@@ -16,7 +16,7 @@ if (args[0] === '-h' || args[0] === '--help') {
 
 const qos = new QoS();
 
-const cmd = args[0] || 'status';
+const cmd = (args[0] === '-s' || args[0] === '--status') ? 'status' : (args[0] || 'status');
 vaf.check(cmd, {type: "string", name: "cmd", maxLength: 20});
 
 switch (cmd) {
