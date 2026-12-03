@@ -23,7 +23,7 @@
  * (scratch brain qc-roster-gate is wiped before and after)
  */
 
-const { spawn } = require('child_process');
+const { runNode } = require('./_child');
 const fs = require('fs');
 const path = require('path');
 
@@ -48,22 +48,7 @@ function readRoster() {
 // several children can genuinely overlap — spawnSync would serialize them
 // and make gate A pass vacuously). The script mirrors bin/agents.js's flow.
 function runChild(script) {
-    return new Promise((resolve, reject) => {
-        const r = spawn(process.execPath, ['-e', script], {
-            cwd: ROOT,
-            env: { ...process.env, VANT_BRAIN: BRAIN },
-            stdio: ['ignore', 'pipe', 'pipe']
-        });
-        let out = '', err = '';
-        r.stdout.on('data', d => { out += d; });
-        r.stderr.on('data', d => { err += d; });
-        const killer = setTimeout(() => { r.kill('SIGKILL'); }, 30000);
-        r.on('close', (code, signal) => {
-            clearTimeout(killer);
-            if (code === 0) resolve(out);
-            else reject(new Error('child exit ' + code + ' (signal ' + signal + '): ' + (err || out || 'no output')));
-        });
-    });
+    return runNode(script, { cwd: ROOT, env: { ...process.env, VANT_BRAIN: BRAIN } });
 }
 
 const CHILD_PRELUDE = `

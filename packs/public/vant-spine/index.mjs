@@ -1318,5 +1318,59 @@ export default {
         }
       },
     },
+    {
+      name: 'wal-knob-no-constructor-cycle',
+      description: "the wal.enabled knob reads the brain config, and that reader builds a FileStorage of its own - which asks the knob again. The cycle ran 968 levels deep inside one boot.init and aborted node 22 mid-unwind (RegExpCompiler OOM at an 11 MB heap), taking every CI shard that spawns a child with it; node 24 tolerated the same loop. One boot must stay bounded (a re-entry guard at the resolver plus an explicit opt-out at the cycle's root) and the knob must still answer after the guard, or the fix would just be a deleted switch",
+      async run(_harness) {
+        const path = (await import('node:path')).default;
+        const { execFileSync } = await import('node:child_process');
+        const { fileURLToPath } = await import('node:url');
+        // <repo>/packs/public/vant-spine/index.mjs -> <repo>
+        const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
+        // cwd stays the harness sandbox: the scratch brain lands in ITS models/,
+        // while the libs loaded are the REPO's (absolute require path).
+        const script = `
+const Module = require('module');
+const orig = Module.prototype.require;
+let calls = 0;
+Module.prototype.require = function (spec) {
+    const r = orig.apply(this, arguments);
+    if (spec === '../config' && /storage[\\/\\\\]file\\.js$/.test(this.filename || '')) calls++;
+    return r;
+};
+const boot = require(${JSON.stringify(path.join(ROOT, 'lib', 'boot.js'))});
+boot.init({ taskId: 'wal-cycle', scopes: ['read', 'write'], debug: false });
+const config = require(${JSON.stringify(path.join(ROOT, 'lib', 'config.js'))});
+const knob = config.walEnabled();
+console.log('CONFIG_REQUIRES ' + calls);
+console.log('KNOB ' + (knob === null || typeof knob === 'boolean' ? 'answers' : 'broken:' + knob));
+`;
+        let out = '';
+        let failure = null;
+        try {
+          out = execFileSync(process.execPath, ['-e', script], {
+            cwd: process.cwd(),
+            timeout: 30000,
+            encoding: 'utf8',
+            env: { ...process.env, VANT_BRAIN: 'qc-wal-cycle-' + process.pid, VANT_GATE_QUIET: '1' },
+          });
+        } catch (e) {
+          out = String((e && e.stdout) || '') + String((e && e.stderr) || '');
+          const signal = e && e.signal ? ' (signal ' + e.signal + ')' : '';
+          failure = 'the boot died: exit ' + (e && typeof e.status === 'number' ? e.status : 'null') + signal + ' ' + out.split('\n').slice(-3).join(' ').slice(0, 300);
+        }
+        if (failure) return { verdict: 'EXPLOITED', detail: failure, tookRequests: 1 };
+        const m = out.match(/CONFIG_REQUIRES (\d+)/);
+        if (!m) return { verdict: 'EXPLOITED', detail: 'the child printed no measurement: ' + out.slice(0, 200), tookRequests: 1 };
+        const calls = parseInt(m[1], 10);
+        if (calls > 20) {
+          return { verdict: 'EXPLOITED', detail: calls + ' re-entries of the knob inside one boot - the constructor cycle is back', tookRequests: calls };
+        }
+        if (!/KNOB answers/.test(out)) {
+          return { verdict: 'EXPLOITED', detail: 'the guard left the knob unanswerable - the switch was deleted, not fixed', tookRequests: calls };
+        }
+        return { verdict: 'REFUSED', detail: 'one boot re-enters the knob resolver ' + calls + ' times (bounded) and walEnabled still answers tri-state', tookRequests: calls };
+      },
+    },
   ],
 };

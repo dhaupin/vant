@@ -1,7 +1,7 @@
 {
   "_source": "CHANGELOG.md (root), parsed, never hand-copied; regenerate with npm run build:home",
   "_generatedBy": "web/home/scripts/parse-changelog.mjs",
-  "_headingCount": 146,
+  "_headingCount": 147,
   "entries": [
     {
       "kind": "unreleased",
@@ -50,6 +50,13 @@
       "version": null,
       "date": null,
       "title": "the cosmic fetch leaves the crypto module",
+      "sections": []
+    },
+    {
+      "kind": "unreleased",
+      "version": null,
+      "date": null,
+      "title": "say which node you are on, and give the abort class a home",
       "sections": []
     },
     {

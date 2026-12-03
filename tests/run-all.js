@@ -30,8 +30,14 @@ const { execFileSync } = require('child_process');
 // same baseline whatever the order; the final restore leaves the workspace
 // exactly as the sweep found it.
 const slate = require('./slate');
+const nodeParity = require('./node-parity');
 
 const ROOT = path.resolve(__dirname, '..');
+
+// Say out loud when this node is not the one CI runs (see tests/node-parity.js).
+const parity = nodeParity.preflight({ root: ROOT });
+if (parity.message) console.error(parity.message);
+if (parity.fatal) process.exit(2);
 const TEST_DIR = path.join(__dirname);
 const PER_SUITE_TIMEOUT_MS = 120000;
 
@@ -136,7 +142,7 @@ if (listOnly) {
 }
 
 const results = [];
-console.log(`\n🧪 VANT FULL-SUITE SWEEP — ${sharded.length} suites${shardCount ? ` (shard ${shardNo}/${shardCount})` : ''}\n`);
+console.log(`\n🧪 VANT FULL-SUITE SWEEP — ${sharded.length} suites${shardCount ? ` (shard ${shardNo}/${shardCount})` : ''} · node ${parity.got}${parity.ok ? '' : ` (pinned ${parity.want})`}\n`);
 
 // Pristine baseline BEFORE the first suite runs — never inside the loop, so
 // a suite's own pre-loop mutations are captured, not discarded.

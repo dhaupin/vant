@@ -78,6 +78,14 @@ Pins: `tests/nature-engine.test.js` (16) - 15 fail against the pre-fix tree. `te
 
 Pins: `tests/entropy-connector.test.js` (12) - four fail against the pre-fix tree (the crypto module's network surface, the missing getter, the undeclared knob, the old callers); the connector pins cover the allowlist, the https rule, the fallback and the ttl cache. `tests/nature.test.js`'s two Category H gate pins now stub the connector instead of `encrypt.getCosmicEntropy`.
 
+## [Unreleased] - say which node you are on, and give the abort class a home
+
+Three follow-ups from the 2026-12-03 red shards, all of them about the *shape* of the failure rather than the bug.
+
+- **Node parity preflight** (`tests/node-parity.js`, wired into `tests/run-all.js`). `.nvmrc` pins the version CI's `ci`/`sweep` lanes run; the runner now says out loud when the local major differs, and stamps the node into the sweep banner. `VANT_NODE_PARITY=strict` refuses the run (use it when chasing a version-sensitive bug); `=off` silences it. CI defaults to `off` because each job pins its own node on purpose (20.19 floor / 22 / 24). A green wall on node 24 no longer implies a green CI on node 22 without a word of warning.
+- **`tests/_child.js`** — one child-spawn helper (bound, exit code **and signal** in the message, stderr echoed, env passthrough) replaces six hand-rolled copies in the `*-crossprocess` family. `child exit null` becomes `child exit null (signal SIGABRT)`.
+- **Crashtest home for the class**: `packs/public/vant-spine` gains `wal-knob-no-constructor-cycle` — a row that boots a child and grades bounded re-entry of the knob resolver (pre-fix: EXPLOITED, the abort itself; post-fix: REFUSED at 6 re-entries) plus a control that the switch still answers, so a "fix" that deletes the knob fails too.
+
 ## [Unreleased] - the WAL knob stops calling itself
 
 `wal.enabled` became a real switch in the round-2 pass, and the switch had a loop: the knob reads the current brain's config, and that reader (`loadBrainConfig`) builds a `FileStorage` of its own - which asks the knob again. One `boot.init` re-entered the storage module's `require('../config')` **968 times** before the stack broke, and the unwind landed inside V8's regexp compiler, which aborts (`RegExpCompiler Allocation failed`) on node 22: every CI shard that spawns a child process went red intermittently, while node 24 tolerated the same loop.
