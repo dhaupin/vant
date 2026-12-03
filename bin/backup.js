@@ -140,8 +140,9 @@ async function main() {
         break;
 
         default:
-            console.log('Unknown action:', action);
-            console.log('Run: vant backup --help');
+            console.error('Unknown action:', action);
+            console.error('Run: vant backup --help');
+            process.exit(2);
     }
 }
 

@@ -227,6 +227,7 @@ async function main() {
             console.log('  vant teams role create <team-id> <name> [--perms <perms>]');
             console.log('  vant teams assign <agent-id> <org-id> [--dept <id>] [--team <id>] [--role <id>]');
             console.log('  vant teams perms <agent-id> <permission>');
+            if (args[0] && !/^(-h|--help|help)$/.test(args[0])) process.exit(2);
     }
 }
 
