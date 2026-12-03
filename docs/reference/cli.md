@@ -532,8 +532,10 @@ vant auth logout
 vant bump patch --yes           # Explicit type plus --yes is required
 vant bump minor --yes
 vant bump major --yes
+vant bump --major               # The documented flags are aliases: -p/--patch, -m/--minor, -M/--major
 
 vant rate                       # Rate limiter status
+vant rate -s                    # Same read via the documented flag (-s/--status)
 vant rate reset <clientId>
 
 vant docs build                 # Build docs for release
