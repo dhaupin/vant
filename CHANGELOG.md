@@ -7,6 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 
+## [Unreleased] - the CLI where every verdict said success
+
+- **Round 14 (unawaited async + a success label on every refusal).** `bin/islands-boot.js` reported every outcome as a success:
+  - `--list` died on `Object.entries(manifest.islands)` because `islands.getManifest()` is **async** and was called synchronously (raw `Cannot convert undefined or null to object`, exit 0);
+  - `--island <name>` died on `toHydrate.join` for the same reason (`autoHydrate` is async), and the per-island loop logged `hydrated` for every name because a pending Promise is truthy;
+  - `--create`/`--delete`/`--enable`/`--disable` printed the refusal text *behind a success label* (`Created: Island already exists: identity`) and exited 0;
+  - the top-level `.catch` logged and left exit 0.
+  Every async call is now awaited, every refusal names itself on stderr with exit 1, and `--island` reports hydrate success instead of a file list `hydrate()` never returned.
+- Pins: `tests/islands-boot-verdicts.test.js` (8 - all 8 fail pre-fix).
+
+## [Unreleased] - the argument the CLI dropped, and the refusal that exited 0
+
+- **Round 13a (silently ignored flags).** `bin/watch.js` parsed `process.argv.slice(3)`. The dispatcher spawns `[script, ...argv.slice(3)]`, so a child's first *user* argument is `argv[2]` - parsing from `argv[3]` dropped it. Measured: `vant watch --interval 999` printed "Watching for changes every 60 seconds", and `vant watch --daemon` never wrote its pid file (the daemon flag never reached the parser). `bin/summary.js` fixed exactly this shape in pass 93; watch kept the bug. It now parses `slice(2)` and skips a leading `watch` token, so the direct, subcommand and dispatcher shapes all work.
+- **Round 13b (a refusal that exited 0).** The global `unhandledRejection` handler in `lib/vant.js` logged `[WARN] Unhandled Rejection` and left the exit status alone, so a process whose only work was a refused write reported success: `vant boot` under a locked sandbox printed `ECAP: write not allowed` and **exited 0**. A non-benign rejection now sets `process.exitCode = 1`; a benign peer death (EPIPE / ECONNRESET / ECONNABORTED, the same classifier `uncaughtException` already uses) keeps its status.
+- Pins: `tests/cli-arg-shapes.test.js` (5 - 3 fail pre-fix; the two controls hold both ways by design).
+
+## [Unreleased] - the gate that was never called
+
+- **Round 12 (dead enforcement).** Nine bin CLIs declared a capability gate and never invoked it: `build-test`, `health`, `load`, `node`, `setup`, `stego` called **neither** `_checkRead` nor `_checkWrite`, and `boot`/`watch` called only the read one while still writing. Round 11 made those gates look canonical, so the source read like enforcement while every path ran unguarded. Each now calls its gate where the work happens (`setup` gates before the interactive wizard rather than after it, so a locked host refuses at once instead of after the operator types a whole config); `sync`'s local write gate was removed because that file has no write path of its own (`lib/sync` gates internally). Pins: `tests/cli-dead-gate.test.js` (10 - 7 fail pre-fix: the structural scan names all 15 dead definitions, and each ungated CLI exits 0 under a fully locked sandbox).
+
 ## [Unreleased] - the gate that refused the first run
 
 - **Round 11 (first-run deadlock).** Twelve bin CLIs (`audit`, `boot`, `build-test`, `bump`, `health`, `load`, `lock`, `node`, `setup`, `stego`, `sync`, `watch`) each carried an inline copy of the capability probe `if (sandbox && !sandbox.canWrite()) throw new Error("Write required")`. `DEFAULT_CAPABILITIES.canWrite` is **false**, so on a default install every one of them threw an **uncaught** error before doing anything: `vant audit --out report.md` printed `Error: Write required` with a stack trace and exited 1. `lib/gate.js` already encodes the right policy (an untouched sandbox is allow-with-warning, an explicitly configured one is enforced) and `bin/succession.js` / `bin/snapshot.js` had already special-cased it - the other twelve now route through `gate.requireCapability`, so a fresh install works and a locked-down host still refuses with a typed `CAPABILITY_NOT_ALLOWED`. Pins: `tests/cli-first-run-gate.test.js` (3, all fail pre-fix - fresh write succeeds, a locked sandbox still refuses and writes nothing, and a structural scan finds no remaining static-verdict probe).

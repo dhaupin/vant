@@ -113,6 +113,7 @@ async function recover(args) {
         const brainData = stego.decodeBrain(input, { decrypt: decrypt || null });
         
         if (output) {
+            _checkWrite();
             fs.writeFileSync(output, JSON.stringify(brainData, null, 2));
             console.log(`[Stego] Recovered brain to: ${output}`);
         } else {
@@ -216,6 +217,7 @@ Examples:
 
 // Main
 async function main() {
+    _checkRead();
     switch (command) {
         case 'snapshot':
             await snapshot(args.slice(1));

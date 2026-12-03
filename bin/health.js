@@ -40,7 +40,6 @@ function _getSandbox() {
 // so every write CLI crashed with an uncaught "Write required" on a default
 // install (bin/succession.js and bin/snapshot.js already special-cased it).
 function _checkRead() { require('../lib/gate').requireCapability('canRead', { scope: 'health-cli' }); }
-function _checkWrite() { require('../lib/gate').requireCapability('canWrite', { scope: 'health-cli' }); }
 const path = require('path');
 
 // (fs→storage migration) brain-file existence/reads go through FileStorage so
@@ -390,6 +389,7 @@ function checkBrainIntegrity() {
 }
 
 function run() {
+    _checkRead();
     console.log('\n' + theme.vantHeader + ' Health Check\n');
     
     checkModel();

@@ -1980,3 +1980,51 @@ listening event:   ok
 - **Merge order is not a preference.** #503 before #504, because the older PR owned the shared docs lines; #507 before #508, because #508 is red and rebasing it onto a moving base makes the failure harder to attribute.
 - **A formatter is a diff, so it gets its own PR.** `node scripts/unwrap-prose.cjs AGENTS.md` joins 356 lines of other agents' prose; run it beside a one-paragraph edit and the edit disappears into a 500-line diff. Write the new paragraph unwrapped (one line, no hard wraps) and leave the formatter run for a PR that is only the formatter.
 - **A tool that needs a human's shell is not a tool.** `ghEnv()` is two lines and it is the difference between "the queue is empty" and "the queue is unreadable".
+
+## Discovery: 2026-12-02 - Round 12 (the gate that was never called)
+
+Round 11 rewired 12 bin CLIs onto `gate.requireCapability`. That made the wiring LOOK canonical - which is exactly why the next question was "is it called?". Nine files had a gate that never ran: `build-test`, `health`, `load`, `node`, `setup`, `stego` called neither; `boot`, `watch` called the read gate but never the write one while still writing. `bin/succession.js` was the one file whose call was real (its `_checkWrite()` sits on its own line without a semicolon - a `grep '_checkWrite();'` misses it, so count definitions vs `(^|[^\\w.])_checkWrite\\s*\\(` matches, not literal strings).
+
+- Fix: call the gate where the work happens. `setup` gates BEFORE the interactive wizard (otherwise a locked host only refuses after the operator has typed a whole config - measured: the wizard hung for minutes under a lock).
+- `sync`'s local write gate was dead AND unnecessary (no direct write path; lib/sync gates internally) - removed rather than called.
+- Pin: `tests/cli-dead-gate.test.js` - a structural scan (defines a gate => must call it), eight behavioural lock refusals, and a fresh-sandbox control (the round-11 law: gating must not brick the first run).
+
+### Laws learned
+- "Defined but never called" is the most expensive kind of gate: it reads as enforcement, so nobody looks again. Pin the call, not the definition.
+- A behavioural pin built on a FULL lock can pass for the wrong reason: boot/watch refused pre-fix because their read gate ran first. When a pin must isolate the write gate, lock ONLY writes (`canRead:true, canWrite:false`).
+- `bin/succession.js` line 114 calls `_checkWrite()` without a semicolon; a grep for `_checkWrite();` reports it as dead. Always match with a boundary, never a literal.
+
+## Discovery: 2026-12-02 - Round 13 (the dropped argument + the refusal that exited 0)
+
+Two findings, both measured through real child processes.
+
+### R13-1 (medium): `bin/watch.js` parsed `argv.slice(3)` and dropped its own flags
+The dispatcher spawns `[scriptPath, ...process.argv.slice(3)]`, so a child's first USER argument is `argv[2]`. `watch` parsed from `argv[3]`: `vant watch --interval 999` printed "every 60 seconds" and `--daemon` never reached the parser (no pid file). `bin/summary.js` had already fixed this exact shape in pass 93 and documents it in its header - the tell again. Fix: `slice(2)` plus skip a leading `watch` token so the direct, `watch`-prefixed, and dispatcher shapes all work.
+
+### R13-2 (medium): an unhandled rejection exited 0
+`lib/vant.js`'s `unhandledRejection` handler logged `[WARN]` and never touched the status, so `vant boot` under a locked sandbox printed `ECAP: write not allowed` and exited 0. Now `process.exitCode = 1` for non-benign reasons; benign peer deaths (EPIPE/ECONNRESET/ECONNABORTED - the same classifier `uncaughtException` uses) keep their status. Deliberately NOT `process.exit(1)`: a server must keep serving.
+
+### Laws learned
+- When a CLI parses `process.argv.slice(N)`, check the dispatcher's spawn shape (`[script, ...slice(3)]`) before trusting N. A subcommand-style CLI needs slice(3); a flag-style CLI needs slice(2).
+- A handler that logs a failure and returns is a handler that reports success. Any global error hook must also set the exit status (and must exempt the benign classes it already classifies).
+- To measure a watcher/daemon's flags without letting it run: capture the banner in a file under a short `timeout`, then grep it. Exit 124 is expected and is not the signal.
+
+## Discovery: 2026-12-02 - Round 14 (the CLI where every verdict said success)
+
+`bin/islands-boot.js` was a museum of two shapes at once.
+
+### R14-1: async called sync (the Promise that is truthy)
+`islands.getManifest()`, `autoHydrate()` and `hydrate()` are ASYNC. The CLI called all three without `await`:
+- `--list` -> `Object.entries(manifest.islands)` on a Promise -> raw `Cannot convert undefined or null to object`;
+- `bootBoot` -> `toHydrate.join` on a Promise -> raw `toHydrate.join is not a function`;
+- the per-island loop -> `result ? 'hydrated' : 'failed'` where `result` is a pending Promise -> **every island logged "hydrated"**, including names that do not exist.
+A pending Promise is truthy, so any `if (result)` on an unawaited call reports success. This is the round-11 family (static verdict vs enforcement verdict) with a different disguise.
+
+### R14-2: the success label on a refusal
+`console.log('[Islands] Created:', result.name || result.error)` prints `Created: Island already exists: identity` and exits 0. Same for delete/enable/disable. The verdict word (`Created:`) contradicts the payload, and the exit status agrees with the word. Fix: check `result.error` first, name the refusal (`Not created:`), write it to stderr, set exit 1.
+
+### Laws learned
+- Grep for a lib function that is `async` before trusting a sync call site: `grep -n "async function X" lib/*.js`. `hydrate`/`getManifest`/`autoHydrate` were all async and all called sync in ONE file.
+- `x ? 'ok' : 'fail'` on an unawaited call is always 'ok'. Any truthiness test on a call result must be on an awaited value.
+- A verdict label (`Created:`, `Enabled:`, `Deleted:`) followed by `result.name || result.error` is the tell: the label asserts the outcome and the payload is whatever happened. Check the error first.
+- The top-level `main().catch(e => console.error(...))` leaves exit 0 - always add `process.exitCode = 1`.
