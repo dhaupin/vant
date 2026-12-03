@@ -155,6 +155,9 @@ const phaseOpt = (() => {
     return next && !next.startsWith('--') ? next : hit.replace('--phase', '');
 })();
 const asJson = args.includes('--json');
+// --shard=N/M fans phase B out across CI runners; phase A (the contract
+// table) is cheap and always whole, and the warning census is global.
+const shardOpt = args.find((a) => a.startsWith('--shard=')) || null;
 const phase = ['a', 'b'].includes(phaseOpt) ? phaseOpt : null;
 
 const SUITE_TIMEOUT_MS = 8 * 60 * 1000;
@@ -233,7 +236,9 @@ function runPhaseA() {
 }
 
 function runPhaseB() {
-    const r = spawnSync(process.execPath, ['scripts/crashtest-run.js'], {
+    const argv = ['scripts/crashtest-run.js'];
+    if (shardOpt) argv.push(shardOpt);
+    const r = spawnSync(process.execPath, argv, {
         cwd: ROOT,
         encoding: 'utf8',
         timeout: RUNROOT_TIMEOUT_MS,
@@ -243,7 +248,13 @@ function runPhaseB() {
     PHASE_OUTPUT.push(String(r.stdout || '') + '\n' + String(r.stderr || ''));
     if (r.error) { return { ok: false, name: 'B: real harness', reason: `gate could not run the run root: ${r.error}` }; }
     const status = r.status === null ? -1 : r.status;
-    if (status === 0) { return { ok: true, name: 'B: real harness', note: 'clean (only whitelisted findings if any)' }; }
+    if (status === 0) {
+        return {
+            ok: true,
+            name: 'B: real harness',
+            note: `clean (only whitelisted findings if any)${shardOpt ? ` [${shardOpt.replace('--shard=', '')}]` : ''}`,
+        };
+    }
     const EXIT = { 1: 'run fault', 3: 'library finding', 4: 'finding outside the whitelist' };
     // (detail-through 2026-10-28) the run root already prints each finding
     // row with its full detail; surfacing THE FINDING LINES verbatim next
