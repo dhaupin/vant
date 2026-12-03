@@ -339,6 +339,7 @@ class VantNode {
                 continue;
             }
             const filePath = path.join(modelPath, `${name}.md`);
+            _checkWrite();
             fs.writeFileSync(filePath, content, 'utf8');
         }
         
@@ -475,6 +476,7 @@ class VantNode {
 
 // CLI entry point
 if (require.main === module) {
+    _checkRead();
     const node = new VantNode(config);
     
     node.init().then(() => {

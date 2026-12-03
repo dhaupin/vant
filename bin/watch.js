@@ -89,6 +89,7 @@ function checkForChanges() {
  * Save PID for daemon mode
  */
 function savePid() {
+    _checkWrite();
     fs.writeFileSync(PID_FILE, process.pid.toString());
 }
 

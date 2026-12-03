@@ -36,7 +36,6 @@ function _getSandbox() {
 // so every write CLI crashed with an uncaught "Write required" on a default
 // install (bin/succession.js and bin/snapshot.js already special-cased it).
 function _checkRead() { require('../lib/gate').requireCapability('canRead', { scope: 'load-cli' }); }
-function _checkWrite() { require('../lib/gate').requireCapability('canWrite', { scope: 'load-cli' }); }
 const path = require('path');
 
 const MODELS_DIR = 'models';
@@ -159,6 +158,7 @@ function loadModel(modelPath) {
 
 // Main execution (async)
 (async () => {
+    _checkRead();
     const modelPath = await getModelPath(process.argv);
     const model = loadModel(modelPath);
 
