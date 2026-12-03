@@ -9,7 +9,8 @@
  *   vant carrier plates                      # the persisted plates (this brain)
  *   vant carrier gate <id> <carries> [--prefix S] [--suffix S] [--note N]
  *                                            # define a plate lane (frame data only — the walls are the lib's)
- *   echo '<packet json>' | vant carrier encode <lane> [--out frame]
+ *   echo '<packet json>' | vant carrier encode <lane> [--out <path>]
+ *                                            # write the lane's artifact to <path> (stdout stays the JSON envelope)
  *   echo '<frame>' | vant carrier decode <lane> [--pass P]   # svg lanes take --pass
  *
  * The define verb's law (owner rulings, passes 262-265): a plate is PURE
@@ -119,6 +120,24 @@ if (sub === 'encode' || sub === 'decode') {
         const out = (sub === 'encode')
             ? carriers.encode(input, lane)
             : carriers.decode(lane, input, ...extra);
+        const outIdx = args.indexOf('--out');
+        if (outIdx !== -1) {
+            const dest = args[outIdx + 1];
+            if (sub !== 'encode') { console.error('vant carrier decode: --out writes an ENCODE artifact (there is no frame to save on decode).'); process.exit(1); }
+            if (!dest) { console.error('usage: vant carrier encode <lane> --out <path>'); process.exit(1); }
+            // (house law) a CLI write routes the same capability check as `plate`.
+            const gate = require('../lib/gate');
+            const sandbox = require('../lib/sandbox');
+            const verdict = gate.checkCapability('canWrite', { scope: 'carrier-cli', sandbox: sandbox.defaultSandbox || sandbox });
+            if (verdict.allowed === false) { console.error('❌ write capability denied (canWrite): ' + (verdict.reason || 'sandbox says no')); process.exit(1); }
+            // The artifact key follows the lane (stone/svg/nsc9/text are the
+            // rendered forms; json carries the packet object; frame is the
+            // generic name a plate lane may use).
+            const payload = ['frame', 'stone', 'svg', 'nsc9', 'text'].map(k => out[k]).find(v => typeof v === 'string')
+                ?? (out.json !== undefined ? JSON.stringify(out.json, null, 2) : JSON.stringify(out, null, 2));
+            require('fs').writeFileSync(dest, payload);
+            console.error(`✅ artifact written: ${dest} (${Buffer.byteLength(payload)} B)`);
+        }
         console.log(JSON.stringify(out, null, 2));
     } catch (e) {
         console.error('❌ refused: ' + e.message + ' (' + (e.code || 'E_CARRIER') + ')');

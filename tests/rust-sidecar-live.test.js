@@ -23,7 +23,7 @@ const { execFileSync } = require('child_process');
 
 let rustcBin = null;
 try {
-    rustcBin = execFileSync('which', ['rustc'], { encoding: 'utf8' }).trim();
+    rustcBin = execFileSync('which', ['rustc'], { encoding: 'utf8', timeout: 30000 }).trim();
 } catch (e) { /* not installed */ }
 
 if (!rustcBin) {

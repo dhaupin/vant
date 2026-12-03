@@ -82,7 +82,7 @@ function fixture({ pin, islands = FRESH_ISLANDS }) {
 
 function runGuard(root) {
     try {
-        const out = execFileSync('node', [GUARD, root], { encoding: 'utf8' });
+        const out = execFileSync('node', [GUARD, root], { timeout: 30000, encoding: 'utf8' });
         return { exit: 0, out };
     } catch (e) {
         return { exit: e.status || 1, out: (e.stdout || '') + (e.stderr || '') };

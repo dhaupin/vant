@@ -117,6 +117,7 @@ if (process.argv.includes('--child')) {
 
 // ---------- parent / suite ----------
 fs.mkdirSync(SCRATCH_DIR, { recursive: true });
+// child-bounds: long-lived by design — the child IS the suite; the harness timeout is the deadline
 const child = fork(__filename, ['--child'], { stdio: ['ignore', 'pipe', 'pipe', 'ipc'], cwd: ROOT });
 child.stdout.on('data', () => {});
 child.stderr.on('data', () => {});

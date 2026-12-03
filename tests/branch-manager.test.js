@@ -57,7 +57,7 @@ test('getBranch returns current branch (real git, read-only)', () => {
     assert(typeof branch === 'string' && branch.length > 0, 'empty branch: ' + JSON.stringify(branch));
     assert(!branch.includes('\n'), 'branch contains newline');
     // Must match what git itself says
-    const real = spawnSync('git', ['rev-parse', '--abbrev-ref', 'HEAD'], { cwd: ROOT, encoding: 'utf8' });
+    const real = spawnSync('git', ['rev-parse', '--abbrev-ref', 'HEAD'], { timeout: 30000, cwd: ROOT, encoding: 'utf8' });
     assert(branch === real.stdout.trim(), `mismatch: ${branch} vs ${real.stdout.trim()}`);
 });
 
@@ -105,13 +105,13 @@ test('INJECTION: backtick command substitution is NOT shell-interpreted', () => 
 });
 
 test('CLI: usage output unchanged (no args)', () => {
-    const r = spawnSync(process.execPath, [CLI], { cwd: ROOT, encoding: 'utf8' });
+    const r = spawnSync(process.execPath, [CLI], { timeout: 30000, cwd: ROOT, encoding: 'utf8' });
     assert(r.status === 0, 'exit ' + r.status + ': ' + (r.stderr || '').slice(0, 200));
     assert(r.stdout.includes('Brain Branch Manager'), 'usage banner missing');
 });
 
 test('CLI: status command works (read-only)', () => {
-    const r = spawnSync(process.execPath, [CLI, 'status'], { cwd: ROOT, encoding: 'utf8' });
+    const r = spawnSync(process.execPath, [CLI, 'status'], { timeout: 30000, cwd: ROOT, encoding: 'utf8' });
     assert(r.status === 0, 'exit ' + r.status + ': ' + (r.stderr || '').slice(0, 200));
     assert(r.stdout.includes('Branch:'), 'status output missing');
 });

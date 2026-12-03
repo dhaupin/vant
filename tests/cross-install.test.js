@@ -46,10 +46,11 @@ function runHarness(peerRoot) {
     return new Promise((resolve, reject) => {
         const child = spawn(process.execPath, [path.join(ROOT, 'labs', 'mesh', 'cross-install-real-run.js')],
             { cwd: ROOT, env: { ...process.env, VANT_PEER_ROOT: peerRoot }, stdio: ['pipe', 'pipe', 'pipe'] });
+        const killer = setTimeout(() => child.kill('SIGKILL'), 60000);
         let out = '', errout = '';
         child.stdout.on('data', (d) => { out += d.toString(); });
         child.stderr.on('data', (d) => { errout += d.toString(); });
-        child.on('close', (code) => resolve({ code, out, errout }));
+        child.on('close', (code) => { clearTimeout(killer); resolve({ code, out, errout }); });
         child.on('error', reject);
         child.stdin.end();
     });

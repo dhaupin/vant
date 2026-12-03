@@ -209,11 +209,13 @@ test('exit hook leaves a successor lock alone (pass 108)', async () => {
             setTimeout(() => process.exit(0), 2500); // hold, then exit (hook runs)
         } else process.exit(1);
     `, f, flag], { cwd: ROOT });
+    const killer = setTimeout(() => child.kill('SIGKILL'), 15000);
     const t0 = Date.now();
     while (!fs.existsSync(flag) && Date.now() - t0 < 3000) { /* wait for child hold */ }
     // Successor takeover while the child holds: file replaced with a foreign pid.
     fs.writeFileSync(f, JSON.stringify({ pid: process.pid + 999999, at: Date.now() }));
     await new Promise((resolve) => child.on('exit', resolve));
+    clearTimeout(killer);
     const survived = fs.existsSync(f); // child's exit hook must NOT delete it
     fs.writeFileSync(f, JSON.stringify({ pid: process.pid, at: Date.now() }));
     lock.release(f);

@@ -190,13 +190,13 @@ asyncTest('VANT_BRAIN env brain: cross-process learn then query symmetry', async
     const env = Object.assign({}, process.env, { VANT_BRAIN: brainName });
 
     const w = spawnSync(process.execPath, ['-e', script],
-        { cwd: ROOT, env: Object.assign({}, env, { VANT_PIN_MODE: 'write', VANT_PIN_MARKER: marker }), encoding: 'utf8' });
+        { cwd: ROOT, timeout: 30000, env: Object.assign({}, env, { VANT_PIN_MODE: 'write', VANT_PIN_MARKER: marker }), encoding: 'utf8' });
     assert(w.status === 0 && /WROTE:true/.test(w.stdout),
         'env-brain write child failed: ' + (w.stderr || w.stdout || w.status));
 
     // Fresh process, same env: must read ITS OWN brain's data (the fix).
     const r = spawnSync(process.execPath, ['-e', script],
-        { cwd: ROOT, env: Object.assign({}, env, { VANT_PIN_MODE: 'read' }), encoding: 'utf8' });
+        { cwd: ROOT, timeout: 30000, env: Object.assign({}, env, { VANT_PIN_MODE: 'read' }), encoding: 'utf8' });
     assert(w.status === 0 && r.stdout.includes('READ:' + JSON.stringify(marker)),
         'env-brain cross-process query missed: got ' + JSON.stringify((r.stdout || '').trim()));
 

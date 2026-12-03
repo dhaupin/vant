@@ -21,7 +21,7 @@ if (args.includes('-h') || args.includes('--help')) {
     console.log('  -h, --help     Show this help');
     console.log('  -d, --dry-run  Preview without changes');
     console.log('  -f, --force   Force prune without confirmation');
-    console.log('  -D, --daemon  Run as background daemon');
+    console.log('  -D, --daemon  Run the cleanup loop (foreground)');
     console.log('  -s, --stats   Show prune statistics');
     console.log('  -l, --list    List prunable files');
     process.exit(0);
@@ -30,30 +30,45 @@ if (args.includes('-h') || args.includes('--help')) {
 const fs = require('fs');
 const path = require('path');
 const prune = require('../lib/prune');
+const config = require('../lib/config');
 
 const command = args[0];
+
+function _has(argv, ...names) { return names.some((n) => argv.includes(n)); }
+
+// '--stale-days=30' -> 30; a bare '--stale-days' -> true; absent -> null.
+// The old parser sliced a fixed offset off the raw token, so the documented
+// '--stale-days=30' became '=30' -> NaN -> silently the 90-day default, and
+// the daemon's '-D=' alias was read as a stale-days value.
+function _numArg(argv, name) {
+    const hit = argv.find((a) => a === name || a.startsWith(name + '='));
+    if (!hit) return null;
+    if (hit === name) return true;
+    const n = Number(String(hit.slice(name.length + 1)).trim());
+    return Number.isFinite(n) ? n : null;
+}
 
 /**
  * Run prune operation
  */
-async function runPrune(args) {
-    const dryRun = args.includes('--dry-run') || args.includes('-d');
-    const force = args.includes('--force') || args.includes('-f');
-    const verbose = args.includes('--verbose') || args.includes('-v');
-    
-    // Get options
-    const staleDaysOption = args.find(a => a.startsWith('--stale-days=') || a.startsWith('-D='));
-    const staleDays = staleDaysOption ? parseInt(staleDaysOption.slice(12)) : null;
-    
+async function runPrune(argv) {
+    const dryRunFlag = _has(argv, '--dry-run', '-d');
+    const force = _has(argv, '--force', '-f');
+    // `prune.autoClean` is the operator's "clean without asking" switch;
+    // without it a plain run stays a preview, exactly as before.
+    const autoClean = config.get('prune.autoClean', false) === true;
+    const staleDays = _numArg(argv, '--stale-days');
+
     const options = {
-        dryRun: dryRun || !force,
+        // The safety flag always wins: a run that says --dry-run never writes.
+        dryRun: dryRunFlag ? true : !(force || autoClean),
         staleDays,
         removeFluff: true,
         // CLI user - in production this would come from auth
         userCtx: { role: 'admin', id: 'cli-user' }
     };
-    
-    if (dryRun) {
+
+    if (options.dryRun) {
         console.log('[Prune] DRY RUN - No changes will be made');
     }
     
@@ -103,10 +118,9 @@ function showStats() {
 /**
  * List prunable files
  */
-function listPrunable(args) {
-    const staleDaysOption = args.find(a => a.startsWith('--stale-days='));
-    const staleDays = staleDaysOption ? parseInt(staleDaysOption.slice(12)) : null;
-    const noFluff = args.includes('--no-fluff');
+function listPrunable(argv) {
+    const staleDays = _numArg(argv, '--stale-days');
+    const noFluff = _has(argv, '--no-fluff');
     
     const options = { staleDays, removeFluff: !noFluff };
     const files = prune.listPrunable(options);
@@ -123,13 +137,11 @@ function listPrunable(args) {
 /**
  * Run daemon mode
  */
-async function runDaemon(args) {
-    const intervalOption = args.find(a => a.startsWith('--interval='));
-    const interval = intervalOption ? parseInt(intervalOption.slice(11)) : 24 * 60 * 60 * 1000; // 24h default
-    const staleDaysOption = args.find(a => a.startsWith('--stale-days='));
-    const staleDays = staleDaysOption ? parseInt(staleDaysOption.slice(13)) : 90;
-    
-    const verbose = args.includes('--verbose');
+async function runDaemon(argv) {
+    const iv = _numArg(argv, '--interval');
+    const interval = typeof iv === 'number' ? iv : 24 * 60 * 60 * 1000; // 24h default
+    const staleDays = _numArg(argv, '--stale-days'); // null -> lib/config default
+    const verbose = _has(argv, '--verbose');
     
     console.log(`[Prune] Daemon started, interval: ${interval / (1000 * 60 * 60)} hours`);
     
@@ -169,16 +181,17 @@ Usage: node bin/prune.js <command> [options]
 
 Commands:
   (none)          Run prune once
-  --dry-run      Preview without making changes
-  --daemon       Run as background daemon
-  --stats        Show prune statistics
-  --list         List prunable files
+  -d, --dry-run   Preview without making changes (always wins)
+  -f, --force     Run for real (a plain run is a preview)
+  -D, --daemon    Run the cleanup loop in the foreground
+  -s, --stats     Show prune statistics
+  -l, --list      List prunable files
 
 Options:
-  --stale-days=<n>   Age threshold (default: 90)
-  --interval=<ms>     Daemon interval in ms (default: 24h)
-  --verbose          Verbose output
-  --force           Force non-dry-run (a plain run is a dry run without it)
+  --stale-days=<n>   Age threshold in days (default: prune.staleDays, 90)
+  --interval=<ms>    Loop interval in ms (default: 86400000)
+  --no-fluff         --list only: skip the fluff check
+  --verbose          Loop: log every tick
 
 Examples:
   # Preview what would be pruned
@@ -193,34 +206,38 @@ Examples:
   # Check stats
   node bin/prune.js --stats
 
-  # Run daemon (every 6 hours)
+  # Run the loop (every 6 hours)
   node bin/prune.js --daemon --interval=21600000
 `);
 }
 
 // Main
+// The dispatcher used to hand each handler `args.slice(1)` - dropping the
+// very flag the handler then looked for. So `--force` was a dry run and
+// `--dry-run --force` was a REAL prune: the safety flag was inverted by
+// argument order. Handlers now receive the full argv.
 async function main() {
     switch (command) {
-        case '--dry-run':
-            await runPrune(args.slice(1));
+        case '--dry-run': case '-d':
+        case '--force': case '-f':
+            await runPrune(args);
             break;
-        case '--force':
-            await runPrune(args.slice(1));
-            break;
-        case '--stats':
+        case '--stats': case '-s':
             showStats();
             break;
-        case '--list':
-            listPrunable(args.slice(1));
+        case '--list': case '-l':
+            listPrunable(args);
             break;
-        case '--daemon':
-            await runDaemon(args.slice(1));
+        case '--daemon': case '-D':
+            await runDaemon(args);
             break;
         case 'help':
         case '--help':
         case '-h':
+            help();
+            break;
         default:
-            if (!command || command.startsWith('--')) {
+            if (!command || command.startsWith('-')) {
                 await runPrune(args);
             } else {
                 help();

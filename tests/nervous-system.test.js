@@ -140,7 +140,7 @@ const child = spawnSync('node', ['-e', `
     const sub = durable(ev, { subscriber: 'nervous-a', stateFile: ${JSON.stringify(SCRATCH_STATE('a'))} });
     const st = sub.status();
     console.log('WM=' + st.watermark + ' LOGGED=' + st.logged);
-`], { cwd: ROOT, encoding: 'utf8' });
+`], { timeout: 30000, cwd: ROOT, encoding: 'utf8' });
 const mp = (child.stdout || '').match(/WM=(\d+) LOGGED=(\d+)/) || [];
 ok('durable watermark + log persist across a REAL child process',
     child.status === 0 && mp[1] !== undefined && Number(mp[1]) > 0 && Number(mp[2]) > 0,
@@ -214,12 +214,12 @@ ok('SPAN cap 500 honored (oldest dropped)', trace.spans().length === 500,
 // OK spans; plant a failure AFTER the cap, then run the CLI on it.
 const failSpan = trace.begin('cli-probe', 'should-fail');
 trace.endSpan(failSpan, { ok: false, errorCode: 'E_LAYOUT' });
-const c1 = spawnSync('node', [path.join(ROOT, 'bin', 'trace.js')], { cwd: ROOT, encoding: 'utf8' });
+const c1 = spawnSync('node', [path.join(ROOT, 'bin', 'trace.js')], { timeout: 30000, cwd: ROOT, encoding: 'utf8' });
 ok('vant trace exits 1 when a recorded span failed',
     c1.status === 1, 'exit=' + c1.status + ' out=' + (c1.stdout || '').slice(0, 120));
-const c2 = spawnSync('node', [path.join(ROOT, 'bin', 'trace.js'), 'clear'], { cwd: ROOT, encoding: 'utf8' });
+const c2 = spawnSync('node', [path.join(ROOT, 'bin', 'trace.js'), 'clear'], { timeout: 30000, cwd: ROOT, encoding: 'utf8' });
 ok('vant trace clear drops the ledger', c2.status === 0, (c2.stdout || '').slice(0, 100));
-const c3 = spawnSync('node', [path.join(ROOT, 'bin', 'trace.js')], { cwd: ROOT, encoding: 'utf8' });
+const c3 = spawnSync('node', [path.join(ROOT, 'bin', 'trace.js')], { timeout: 30000, cwd: ROOT, encoding: 'utf8' });
 ok('after clear, vant trace exits 0 healthy (no spans)',
     c3.status === 0, 'exit=' + c3.status);
 

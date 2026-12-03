@@ -1,0 +1,116 @@
+#!/usr/bin/env node
+'use strict';
+
+/**
+ * `vant play` — drive one world through the gamestruct lane (L1).
+ *
+ * One turn is one act: observe -> decide -> act -> drain the ring. The choice
+ * of act is gamestruct's (its `pursueOne`); the loop, the cursor and the
+ * sign-off guard are vant's. A gated verb (trade/drop/destroy/spend/purchase/
+ * sell) is refused locally until the world's gate moves onto its act path (L2)
+ * — the brain never spends blind.
+ *
+ * Usage:
+ *   vant play --door http://127.0.0.1:8080 [--token T] [--steps 5]
+ *             [--want "look around"] [--verb Attack] [--role button]
+ *             [--principal agent-1] [--log path.jsonl] [--json]
+ */
+
+const world = require('../lib/world');
+
+function parseArgs(argv) {
+    const out = { steps: 5 };
+    for (let i = 0; i < argv.length; i += 1) {
+        const a = argv[i];
+        if (a === '--json') { out.json = true; continue; }
+        if (a === '--door') { out.door = argv[++i]; continue; }
+        if (a === '--token') { out.token = argv[++i]; continue; }
+        if (a === '--steps') { out.steps = Number(argv[++i]); continue; }
+        if (a === '--want') { out.want = argv[++i]; continue; }
+        if (a === '--verb') { out.verb = argv[++i]; continue; }
+        if (a === '--role') { out.role = argv[++i]; continue; }
+        if (a === '--principal') { out.principal = argv[++i]; continue; }
+        if (a === '--log') { out.log = argv[++i]; continue; }
+        if (a === '--help' || a === '-h') { out.help = true; continue; }
+        out.unknown = (out.unknown || []).concat(a);
+    }
+    return out;
+}
+
+function usage() {
+    console.log('usage: vant play --door <url> [--token T] [--steps N] [--want "..." | --verb V]');
+    console.log('                 [--role R] [--principal P] [--log path.jsonl] [--json]');
+    console.log('');
+    console.log('  --door       the world door URL (http/https)');
+    console.log('  --token      bearer token (else SYN_AGENT_TOKEN)');
+    console.log('  --steps      turns to run (default 5)');
+    console.log('  --want       what to pursue (default: the want-list head)');
+    console.log('  --verb       restrict the act to one verb');
+    console.log('  --principal  which body this session drives (default: the local seat)');
+    console.log('  --log        session log path (default: .vant/world/<host>-<ts>.jsonl)');
+    console.log('  --json       print the whole result as JSON');
+}
+
+async function main() {
+    const args = parseArgs(process.argv.slice(2));
+    if (args.help || !args.door) {
+        usage();
+        process.exit(args.help ? 0 : 2);
+    }
+    if (args.unknown && args.unknown.length) {
+        console.error('play: unknown option(s): ' + args.unknown.join(', '));
+        process.exit(2);
+    }
+
+    const opened = world.open({
+        door: args.door,
+        token: args.token,
+        principal: args.principal,
+        log: args.log,
+    });
+    if (!opened.ok) {
+        console.error('play: ' + opened.reason);
+        process.exit(1);
+    }
+
+    const sess = opened.session;
+    if (!args.json) {
+        console.log('→ door: ' + sess.door + (sess.principal ? ' (as ' + sess.principal + ')' : ''));
+        console.log('→ log:  ' + (sess.log || '(none)'));
+    }
+
+    const res = await world.run(sess, {
+        steps: args.steps,
+        want: args.want,
+        verb: args.verb,
+        role: args.role,
+    });
+
+    if (args.json) {
+        console.log(JSON.stringify(res, null, 2));
+    } else {
+        for (const t of res.turns) {
+            if (t.kind === 'act' && t.ok) {
+                console.log('  ✓ turn ' + t.turn + ': ' + t.verb + ' ' + t.handle + (t.detail ? ' — ' + t.detail : ''));
+            } else if (t.gated) {
+                console.log('  ⏸ turn ' + t.turn + ': refused ' + t.verb + ' — ' + t.reason);
+            } else {
+                console.log('  · turn ' + t.turn + ': ' + (t.kind || 'turn') + ' refused — ' + (t.reason || '?'));
+            }
+        }
+        console.log('');
+        console.log('acts ' + res.status.acts + ', refusals ' + res.status.refusals +
+            ', cursor ' + (res.status.cursor === null ? '-' : res.status.cursor));
+    }
+
+    // A dead door is a failed session (exit 1); a world with nothing to offer
+    // is an honest, completed session (exit 0).
+    const first = res.turns[0];
+    const observed = !first || first.kind !== 'observe' || first.ok;
+    process.exit(observed ? 0 : 1);
+}
+
+main().catch((e) => {
+    console.error('play: ' + ((e && e.message) || String(e)));
+    process.exit(1);
+});

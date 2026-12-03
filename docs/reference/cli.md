@@ -159,6 +159,7 @@ State entries are TTL-cached; set `ttl`/`expiresAt` through the memory lib API (
 | `vant keys` | Vote-signing identity (list, show, rotate - rotation is signed by the key it replaces, so peers follow the chain) |
 | `vant islands` | Island component boot |
 | `vant mcp` | MCP server for AI tools |
+| `vant play` | Drive a world through the gamestruct lane (`--door`, `--steps`, `--want`): observe -> act -> wait -> events, one act per turn, a JSONL session log; a gated verb (trade/drop/destroy/spend/purchase/sell) is refused locally until the world's gate covers its act path |
 | `vant headless` | Serving pod front door (#187): MCP door as THE API, REST health-only, node registration, pairing code, one honest auth posture |
 | `vant api` | API utilities (status, routes, call) |
 | `vant org` | Operator grant utility (default `status`; `grant` persists unless `--session-only`; boot widens fresh processes) |
@@ -176,6 +177,9 @@ vant run                    # Stub: prints quickstart guidance and exits
 
 vant node --mcp             # Node plus MCP server
 vant node --mcp-port 4000   # Custom MCP port
+
+vant play --door http://127.0.0.1:8080 --steps 5
+vant play --door https://world.example --token "$SYN_AGENT_TOKEN" --want "look around"
 
 vant agents list
 vant agents spawn <name> [--role r] [--brain b]   # Real spawn; self-grants caps; persists
@@ -528,8 +532,10 @@ vant auth logout
 vant bump patch --yes           # Explicit type plus --yes is required
 vant bump minor --yes
 vant bump major --yes
+vant bump --major               # The documented flags are aliases: -p/--patch, -m/--minor, -M/--major
 
 vant rate                       # Rate limiter status
+vant rate -s                    # Same read via the documented flag (-s/--status)
 vant rate reset <clientId>
 
 vant docs build                 # Build docs for release
