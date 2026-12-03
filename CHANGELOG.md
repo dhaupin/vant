@@ -31,6 +31,11 @@ world, read "gone or disabled", and blame itself.
   cursor arrive, and a reply without a `frame` never rewinds the cursor (W10b).
 
 Pins: `tests/world-lane.test.js` W9 / W9b / W9c / W10 / W10b (14/14).
+## [Unreleased] - a prefix is not a boundary, and an unknown verb is not a success
+
+- **Round 9 (write escape + fail-open validator).** `lib/geometry/index.js initStorage(basePath)` gated on `basePath.startsWith(brainPath)` and handed the raw string to the store. A `startsWith` is not a boundary: `models/private/vant/../escape` created `models/private/escape`, and the sibling `models/private/vant-evil` was accepted as "under the brain". It now resolves the path and requires equality or a separator-terminated child. `lib/backup.js _validateWatchdogDestination` listed sensitive prefixes WITH a trailing slash, so the directory itself passed - a watchdog destination of bare `/etc` (or `/root`, `/usr`, `/var`) answered `{ ok: true }` from the function whose header says "failing closed". Boundary-aware now. Pins: `tests/prefix-boundary.test.js` (8; 4 fail pre-fix, 4 are controls).
+- **Round 10 (exit codes).** `vant islands --status` turned out to be unimplemented - `bin/test-all.js` graded it as passing because the usage text contains the word "Islands" and the old default branch exited 0 (a smoke test that grades help output). It now reports `Islands: N available, M hydrated`; the wrong-exit-code fix below is what exposed it. Seven dispatchers printed their help and fell out of the switch, so `vant <cmd> typo` exited **0** - `vant config typo && deploy` proceeded on a command that never ran. `bin/era.js` and `bin/export.js` already answered `process.exit(2)` (the documented convention: 0 ok, 1 typed lib error, 2 usage); `config`, `islands`, `teams`, `stego`, `backup`, `prune` and `traveler` now match, while bare `<cmd>` and `--help` still exit 0. Pins: `tests/cli-unknown-subcommand.test.js` (10, driving the real CLI as a child so the exit code is the subject).
+
 ## [Unreleased] - zero is a value (the caps a `||` default loosened)
 
 Every knob in this batch exists to TIGHTEN a posture, and `options.cap || default` answered the permissive default exactly when an operator asked for the strictest setting. Round 394 fixed this shape for `escrow.defaultBudget`; the rest of the family stayed.

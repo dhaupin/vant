@@ -1,7 +1,7 @@
 {
   "_source": "CHANGELOG.md (root), parsed, never hand-copied; regenerate with npm run build:home",
   "_generatedBy": "web/home/scripts/parse-changelog.mjs",
-  "_headingCount": 153,
+  "_headingCount": 154,
   "entries": [
     {
       "kind": "unreleased",
@@ -18,6 +18,13 @@
           ]
         }
       ]
+    },
+    {
+      "kind": "unreleased",
+      "version": null,
+      "date": null,
+      "title": "a prefix is not a boundary, and an unknown verb is not a success",
+      "sections": []
     },
     {
       "kind": "unreleased",
