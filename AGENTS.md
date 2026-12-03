@@ -206,6 +206,8 @@ The main <> staging flow (the staging rule — poststruct#32's canon, adopted fl
 git push origin origin/main:staging   # fast-forward, non-destructive
 ```
 
+**Before merging anything, read the queue.** `npm run queue` (or `node scripts/pr-queue.js --base=axolotl`) prints the open PRs, their check rollup, the order to merge in, and the files two open PRs share. On 2026-12-03 two sessions merged blind into each other and one PR re-did merged work; the overlap matrix is what makes that visible before it costs a rebase.
+
 **Step-by-step (memory work):**
 
 1. Create your branch: `git checkout -b agent-yourname`
