@@ -7,7 +7,130 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 
+## [Unreleased] - the brain pin stops being radioactive
+
+`VANT_BRAIN` is an ambient pin: it retargets every brain path in the process, and it was silent. In the four-node lab it pointed a host at a deleted scratch brain, the identity layer found no state file, minted a fresh keypair, and every peer refused the stranger - which looked exactly like a broken rotation chain. Four layers of defence, each with its own pins:
+
+1. **The identity layer fails closed.** `agent-keys` now tells three states apart: `absent` (a fresh brain - minting is legitimate), `loaded`, and `unreadable` (a file exists but cannot be trusted). `ensure()` refuses an unreadable state with `E_KEYS_STATE_UNREADABLE` instead of silently replacing a real identity; `VANT_ALLOW_KEY_REINIT=1` is the deliberate escape. `hydrateStatus()` exposes the verdict.
+2. **The pin is validated and loud.** `getBrainPath()` applies the same segment rule the public resolver and `state-store` already used, so `VANT_BRAIN=../../etc` can no longer escape the brain root (it is ignored with a warning). A live pin announces itself once on stderr - `[brain] <name> (<path>) via VANT_BRAIN` - and `VANT_BRAIN_STRICT=1` turns a missing pinned brain into `E_BRAIN_MISSING` instead of creating an empty one (one line on stderr, exit 1 - the boot-time corpus warm-up used to throw it synchronously and print a stack).
+3. **Scratch brains are marked, and services refuse them.** The test harness writes `.vant-scratch` into every brain it mints. `vant mcp`, `vant node` and `vant headless` refuse such a brain (`E_BRAIN_SCRATCH`, exit 3) unless the caller is a harness or sets `VANT_ALLOW_SCRATCH_BRAIN=1` - a service on a throwaway brain has a throwaway identity.
+4. **Humans get an explicit channel.** `vant --brain <name> <cmd>` pins one command without exporting anything, and `vant brain current [--json]` prints the active brain, its path, its source (`--brain`, `VANT_BRAIN`, or the `state.json` stack), whether the directory exists, and whether it is scratch. `vant health` names the pin too.
+
+Pins: `tests/brain-pin-safety.test.js` (13) - 12 fail against the pre-fix tree; the thirteenth is the control that an unset pin stays quiet.
+
+## [Unreleased] - the family pins ride the newest cuts
+
+Seven of the nine family engines were already at their newest published cut; two were not. `eyestruct` sat on `1.3.2` while `1.4.0` shipped, and `poststruct` sat on `1.2.0` while `1.3.1` shipped. The rest - `prestruct 1.6.0`, `freestruct 1.5.0`, `packstruct 1.1.3`, `crashtest 1.4.0`, `memstruct 1.0.0`, `gamestruct 1.5.1`, `govstruct 1.1.1` - are the newest tarball on npm and the newest version on each repo's default branch, so this pass pins them where they stand and moves only the two that moved.
+
+### Changed: eyestruct 1.3.2 -> 1.4.0 (the session-and-canon cut)
+
+The new cut adds `spot --session` (capture a page a browser is already showing), an `overlay: clean` route key (cut a route's canon without the element-id annotation), and a `walk --json` baseline pairing. Vant takes none of the three as a feature - its eye ledger is empty by design (0 artifacts, 0 rows) and its capture verbs are LAN-local - but it takes the pin, and the CI lane that rides it: `.github/workflows/eyes-spot.yml` was still running `npx -y eyestruct@1.1.0`, three minors behind the dev-dependency in the same family. Both spots now name `1.4.0`. The gate verdict is unchanged: `gate: 0 visual artifact(s) all explained by 0 ledger row(s); pin ghcr.io/fleet/pinned-chromium:2026-10`.
+
+### Changed: poststruct 1.2.0 -> 1.3.1 (valid markup stops failing)
+
+`1.3.0` was never tagged, so its arc ships inside `1.3.1`: one attribute reader replaces the per-module regexes that each assumed double quotes, lowercase names and `rel` before `href` - so `rel='canonical'`, `<LINK REL=...>`, an unquoted `href` and a `rel` token list are read instead of reported missing. Empty frontmatter blocks are legal, a wrong-shaped config refuses by name instead of throwing a raw `TypeError` with a temp path in it, and the audit became a pure function of tree content (sorted walks, so finding order no longer depends on the filesystem the dist landed on). Vant's baked home dist re-measures at the same verdict: **0 fail / 17 warn**, the warns being the demoted `language/dash-class` rows plus the `head/h1-absent` and description-length rows the house copy already carried. The stamped feed row moves with it, as the CI comment demands.
+
+### Changed: the census that names the pins
+
+A pin lives in more than one place, and five of them had drifted: `scripts/audit-deps.js`'s `FAMILY_PINS` (the depstruct cross-check), `govstruct/compliance/vant.json` (the evidence map), `packs/README.md`'s STRUCT toolchain table, `.github/workflows/eyes-spot.yml`, and the step names and comments in `.github/workflows/test.yml`, `docs/operations/ci.md`, `poststruct.config.js`, `labs/.eyes/README.md` and `README.md` (which still said `eyestruct@0.9`). All now name `eyestruct@1.4.0` and `poststruct@1.3.1`. The dated wave entries in `packs/README.md` keep their era wording, per the house rule.
+
+### Verified
+
+`npm ci` clean on the regenerated lock. `lint:deps` (17 declared deps, all ledgered, family pins matching), `govstruct lint && check && surface --verify && doctor`, `struct:check`, `packs:lint` (24 packs, 335 ids), `packs:audit`, `test:eyes`, `lint:coverage`, `lint:helpers`, `lint:surface`, `lint:docs` - all green. Full wall: 269 suites, 269 passed, 386.8s (measured on the rebased tree).
+## [Unreleased] - the traveler crosses the mesh
+
+### Added: a traveler can be handed to a peer over the crew bus
+
+The traveler names three carriers - stations, pods, and the mesh - but only two existed. Stations were local `hop`s, pods rode `relay.travel` into a door's append-only store, and a mesh peer had no way to receive a job envelope at all. `traveler.install(bus)` and `traveler.sendTraveler(bus, node, packet)` add the third leg with the door's own landing law: the receiver re-derives the content address BEFORE anything lands, only a registered peer may land one, and the store stays append-only.
+
+A re-landing of the same id answers `already: true` instead of refusing - a transport retries, and an idempotent landing is what makes a retry safe without weakening the append-only rule. `sendTraveler` refuses to ship a packet that fails its own address, so a bent envelope never reaches the wire; if a hostile sender bypasses the helper, the receiver refuses it anyway (`E_TRAVELER_ADDRESS`) and writes nothing.
+
+Pins: `tests/traveler-mesh.test.js` (3, real two-process crew bus) - a traveler crosses and lands in the peer's store with exactly one body; re-landing is idempotent and does not grow the store; a bent packet neither ships nor lands. All three fail against the pre-fix `lib/traveler.js`.
+
+## [Unreleased] - the mesh keeps its keys and its ledgers
+
+### Fixed: a re-keyed principal was bricked on every peer that had pinned it
+
+`agent-keys.enroll()` pinned a peer's public key once and refused every later
+change - deliberate anti-substitution, but it left no way to rotate. A host
+that re-keyed (or re-installed) could not be verified by any peer that had
+met it before: every ballot failed `E_BAD_SIGNATURE` forever, and the only
+recovery was deleting the peer's local state by hand. The four-node lab hit
+exactly this.
+
+A pinned key now changes along a **rotation chain**: `agent-keys.rotate()`
+mints a new keypair and records the hop `{old, new, ts}` signed by the OLD
+private key, so only the holder can rotate and a peer that pinned the old key
+can follow the chain forward. `enroll(principal, pem, {chain})` walks it from
+its own pin; every other change is still refused. The chain rides the existing
+ceremony - the genesis hello and ack and the ring `member.intro` - so a member
+that meets a re-keyed host simply adopts the new key on the next handshake.
+`vant keys list|show|rotate` exposes it, and the chain persists with the pins.
+
+Pins: `tests/agent-keys-rotation.test.js` (9) - a valid chain moves the pin; no
+chain does not (immutability preserved); a forged chain, an unrelated chain and
+a backwards walk are refused; a two-hop chain lands on the latest key; the
+chain persists; and a member that pre-pinned the OLD host key adopts the NEW
+one from the ack over a real two-process wire. Seven fail against the pre-fix
+`lib/agent-keys.js`/`lib/genesis.js`.
+
+### Fixed: a remote ballot needed a manual topic push first
+
+A peer could only record a ballot for a topic it already held: `agora-sync.vote`
+sent the ballot alone, so the owner answered `Vote not found` until an operator
+pushed the topic by hand (one extra call per topic, and the live lab's host
+ballot timed out for want of it). A ballot now implies the ledger, in both
+directions: the asker pushes the topic before the ballot (merge-only,
+idempotent, best-effort), and an owner that still does not hold the topic pulls
+it from the voter and retries the ballot exactly once. A topic that exists
+nowhere still refuses cleanly - the pull is not a retry loop.
+
+Pins: `tests/agora-topic-auto.test.js` (3, real two-process wire) - a ballot
+lands on a peer that never received the topic; with the push disabled the pull
+backstop still recovers it; a nonexistent topic refuses with `Vote not found`
+and leaves no phantom ledger. The first two fail against the pre-fix
+`lib/agora-sync.js`.
+
+## [Unreleased] - the gates CI never ran
+
+The `ci` job ran fourteen gates and skipped seven that `check:battery` had been running by hand. A dead doc link, an undocumented MCP tool, a lock-path leak, a parse error or a drifted struct feed all merged green, and a maintainer found out only by remembering to run the battery. The two frontends that are not `web/home` were never installed, typechecked, tested or built at all, and `engines.node` promised every Node version above the floor while CI ran two of them.
+
+### Added: the lint, docs and census gates in CI
+
+Three steps in the `ci` job, placed with the other doc gates: eslint over `lib/` and `tests/` plus `lint:web`; the three halves of `lint:docs` that CI never ran (`check-docs-style.js`, `check-docs-links.js`, `check-docs-frontmatter.js`, since language and truthfulness already had their own steps); and the surface census (`lint:coverage`, `lint:helpers`, `lint:locks`, `struct:check`). Measured 8.4s combined against a 12-minute job timeout. The three doc halves are called directly rather than through `npm run lint:docs`, so the two that already run are not run twice.
+
+Verified discriminating on a80ff859: a redeclared const in `lib/` exits 1 from eslint, a dead relative link in `docs/operations/testing.md` exits 1 from `check-docs-links`; both restored, both green.
+
+### Added: `web-dashboard` and `web-relay` lanes
+
+Two parallel jobs, so the wall stays a MAX rather than a sum. `web/dashboard` (25 test files, 183 pins) runs typecheck, its vitest suite and the Pages build; `web/relay` runs typecheck and the build, with the pins step marked in place for the day it grows a test script. Each installs only its own app's dependencies, with `cache-dependency-path` scoped to its own lockfile; the pod's `package.json` stays untouched, per the one-way boundary.
+
+Verified discriminating: a type error in `web/dashboard/src` exits 1 from the typecheck step, and a type error in `web/relay/src/main.ts` exits 1 from the build step.
+
+No lint step lives in these jobs, and the first CI run is the receipt for why: neither app declares `eslint` (or an eslint config of its own), so `npm run lint` inside an app resolves the pod's binary and the pod's root config from the parent `node_modules`. In an isolated job that is `sh: 1: eslint: not found`, and in a full tree it lints exactly the file set `lint:web` already covers in the `ci` job. The app scripts are still not self-contained, which is worth fixing on its own terms.
+
+### Added: a `ceiling` lane on Node 24
+
+`engines.node` is `>=20.19.0`, an open upper bound, so every future major is inside the published promise and outside the test. It had already bitten once: on Node 24 / npm 12 `npm pack --json` answers an object keyed by package name where npm 10 answers an array, and `tests/release-verify.test.js` normalizes both, so the object branch had never run in CI. The new lane runs the smoke doors and `release-verify` on every push and PR (~45s measured), plus one wall shard on main and the weekly cron, mirroring `floor`'s cadence.
+
+Verified on node 24.22.2 / npm 12.2.2: `node tests/ci.js` 530 passed, `release-verify` 11/11. Verified discriminating by removing the object branch from the pack normalization, which fails the suite with "npm pack --json answered no pack row".
+## [Unreleased] - the mesh names its principals
+
+### Fixed: a host that reused genesis state could not cast its own ballot
+
+`genesis.admit()` wrote only the MEMBER's row into the node registry. `create()` and `join()` write BOTH principals, so a host that booted normally was fine - but a host that RESTARTED onto existing genesis state (`genesis_reused`, no `create()` this boot) had no registry row for its own agent. `consensus.localvote` then refused the host's own ballot with `E_NOT_REGISTRY`, which is how the four-node lab found it. `admit()` now registers the host principal under the same "both principals" rule.
+
+### Fixed: the admit ack named the node, not the host's agent
+
+The ring ack carried `agentId: state.self`, where `state.self` is the host's NODE name. The member therefore bound the host node to a principal that is not the host agent, and `agora-sync`'s vote identity bind refused every host ballot (fail-closed, silently - the asker could only report `timeout`). The ack now carries the host's real agent principal (the same pair the join path acks), `_waitForAck` passes it through, and `genesis.accept()` registers it so `resolvePrincipal(hostNode)` answers the host agent. The host's vote-signing key is enrolled under that same principal.
+
+Pins: `tests/genesis-mesh-identity.test.js` (4) - a reused host registers its own principal and can vote; a member on its OWN brain learns the host principal from the ack and resolves the host node to it; a ballot claiming a principal the sender is not bound to is refused and never counted; a correctly bound ballot still votes. The first two fail against the pre-fix `lib/genesis.js`.
+
 ## [Unreleased] - the node gate reads the floor
+
+### Changed: Agent time is a house rule
+
+`AGENTS.md` carries the maintainer policy near the top, before "Your Job": stop when done, stop when stuck, spend budget on understanding, leave the trail. It is prose policy from the maintainers, not a battery check (railyard#125).
 
 ### Fixed: the CI gate's supported-node list was a literal that rotted
 
@@ -58,6 +181,174 @@ A piped or redirected stdin has no TTY to answer on, so readline resolved every 
 The docs follow the same three steps: `docs/getting-started/quick-start.md` runs init (interactive, or `--yes` / piped stdin when no terminal answers) then `vant qc` before `vant start`, and `docs/getting-started/agent-onboarding.md` gained a Step 0 for the fresh clone that has no config, no `.env` and no operator grant.
 
 Pins: `tests/onboard-first-run.test.js` (11; seven fail against the pre-fix tree, the four controls hold both ways).
+
+## [Unreleased] - pass 399 (measured performance pass - leaks, hot paths, CLI startup and the home bundle)
+
+Each change was measured before it landed; commit bodies carry the before/after numbers and the method. Output, durability and locking behaviour are unchanged, with two noted exceptions: `vant --help`/`--version` no longer print the sandbox advisories (they were a side effect of loading the runtime), and `mcp --help` no longer prints connector-load lines ahead of its banner.
+
+### Changed: Network, request and security surface
+
+- `vaf`: stop re-scanning input that decoding left unchanged
+- `server`: shield each keep-alive socket once, not once per request
+
+### Changed: State, persistence and storage
+
+- `state`: index the anchor ledger instead of re-reading it per persist
+- `cache`: stop appending a duplicate eviction slot on every re-set
+- `memory`: drop capped experiences from the per-type index too
+- `grants`: answer allows() from one ledger read instead of two
+- `storage`: answer has()/read() existence from the containment lstat
+
+### Changed: CLI, tooling and the rest of lib
+
+- `search`: lowercase each corpus doc once, not once per query
+- `cli`: skip lib/vaf hydration for the in-process vant built-ins
+- `cli`: load lib/mcp after the mcp --help exit, not before
+- `scripts`: run the `npm run check` syntax gate 4-wide
+- `cli`: vant help <cmd> skips the dispatcher's vaf load too
+- `tests`: start the ci.js server-bin smokes together, not back to back
+
+### Changed: Web (dashboard, home, relay, kit)
+
+- `web/home`: load the three.js hero scene lazily, off the main chunk
+- `dashboard`: read audit-ledger and account rows concurrently
+
+## [Unreleased] - pass 398 (audit pass - 120 verified bug fixes across lib, bin, scripts and web)
+
+An audit pass over lib/, bin/, scripts/ and web/. Every fix was reproduced before it was made and carries a regression test that fails without it (four dashboard UI fixes were verified in headless Chrome, since the dashboard has no DOM test harness). Each change is limited to the defect its line names; commit bodies carry the repro.
+
+### Fixed: Network, request and security surface
+
+- `server`: Server.Static threw ReferenceError - path was never required
+- `server`: POST /call 500'd on any Server with routes (unbound `sandbox`)
+- `network`: fetch corrupted UTF-8 split across response chunks
+- `network`: follow relative redirects, drain 3xx bodies, bound the hops
+- `network`: don't forward credentials across a cross-origin redirect
+- `network`: measureLatency timed the response cache, not the network
+- `remote`: GitProvider._requestJson leaked its timeout timer
+- `network,qos`: withTimeout left its deadline timer armed
+- `webhooks,encrypt`: re-spelled signatures bypassed webhook replay dedupe
+- `webhooks`: routes named "info*" were swallowed by the info endpoint
+- `mcp`: the 33rd event tap crashed the door instead of answering 429
+- `mcp`: event taps that ended on their own leaked their slot and listener
+- `config`: VANT_MCP_REQUIRE_KEY=1 left the MCP door open
+- `habitat`: context() kept honoring a signed token after it expired
+- `habitat`: RLS policy lookup resolved inherited names to allow-all
+- `server`: the escrow budget gate on POST /call could never refuse
+- `sandbox`: read/write quotas were never enforced (unawaited limiter)
+- `sandbox`: maxConcurrent never bit - the slot was freed before the op ran
+- `s3`: list() requested object key "x" instead of the bucket root
+- `s3`: ListObjects parser dropped objects from real S3 responses
+- `connectors`: SSH-style origin remotes produced a bogus owner/repo
+- `security/gates`: allowed decisions lowered the agent's trust score
+- `connectors`: subprocess stdout/stderr corrupted multi-byte UTF-8
+- `server,mcp`: request bodies split mid-character reached tools as U+FFFD
+- `vaf`: checkRateLimit admitted limit + 1 requests per window
+- `server`: a bind failure crashed the process instead of rejecting listen()
+- `server`: an explicit port 0 bound the configured 3456 instead
+- `server`: routed handlers never received req.query
+- `network`: callers could preset the redirect-hop counter
+- `trust`: a trust requirement of 0 silently became the 0.3 default
+- `escrow`: denials threw ReferenceError - `errors` was never required
+- `escrow`: any context naming a service crashed - CircuitBreaker never imported
+- `vaf`: Sanitize.string threw ReferenceError and missed most control chars
+- `sandbox`: isolate() threw ReferenceError - unbound `sandbox`
+- `network`: SSRF wall checked DNS servers, the socket dialled getaddrinfo
+- `encrypt`: a non-numeric expiresIn minted a token that never expired
+- `secret`: the sandbox canRead gate never refused
+
+### Fixed: State, persistence and storage
+
+- `wal`: treat replay's resolved marker as handled
+- `state-store`: report unmarked state files as 'unmarked', not 'corrupt'
+- `tmp`: release the brain lease when put/delete validation fails
+- `cache`: return cached falsy values instead of reporting a miss
+- `backup`: incremental backup without outputPath no longer crashes
+- `horcrux-safe`: restore cwd when a new-target write fails
+- `memory`: load persisted semantic memory instead of overwriting it
+- `bus-durable`: detach() unbinds the wrapper attach() registered
+- `consensus`: checksum() hashes the ledger, not "{}"
+- `node-registry`: generated ids skip ids already in the peer table
+- `lineage`: trace() terminates on parent cycles
+- `succession`: log survives a corrupt or list-less .ledger.json
+- `registry`: remove() is not undone by the persist merge
+- `context`: build({ brain }) reads the requested brain's static files
+- `context`: buildBrain() no longer leaves the brain on the stack
+- `sync`: a corrupt .providers.json no longer fails a good pull
+- `state/checkpoint`: resume the append seq after recover()
+- `state/checkpoint`: close off a torn tail so later appends don't brick the log
+- `state/anchor`: an anchor appended after a torn line is not lost
+- `wal`: close off a torn journal tail before the first append
+- `storage/state`: object-form setCurrent/setStatic no longer throw
+- `forum`: the escrow gate actually emits forum:escrow:blocked
+- `storage/remote`: ReposStorage.pull() no longer throws ReferenceError
+- `storage/remote`: RemoteStorage loads the real S3 client again
+- `storage/vector`: local add()/search() resolve lib/hash again
+- `storage/brain`: validate the category before creating any directory
+- `storage/config`: ConfigStorage.set() cannot write to Object.prototype
+- `storage/island`: island names cannot escape the island store
+- `msg`: clear(channel) persists, so a restart cannot resurrect it
+- `storage/vector`: a zero vector scores 0, not NaN
+- `brain`: getBrainPath() traversal fallback no longer throws
+- `prune`: kernelWitnessRetire settles the async prune it gates
+- `state/mesh`: snapshots carry the LWW authority table
+- `backup`: scheduled _runBackup actually writes the horcrux
+- `storage/brain`: append() no longer replaces a write()-created entry
+- `storage/state`: set*() no longer writes back a stale snapshot
+- `registry`: a registration sharing a seed's name survives restart
+
+### Fixed: CLI, tooling and the rest of lib
+
+- `mcp-cli`: route --stdio dispatch through the validated executor
+- `mcp-cli`: echo the request id on --stdio error replies
+- `vant-cli`: propagate a signal-killed child as a failure exit
+- `vant-cli`: spawn routed children with process.execPath
+- `event`: once() and self-unsubscribe no longer skip the next handler
+- `event`: unique Job ids for jobs created in the same millisecond
+- `search`: release the hybrid recursion guard on every exit
+- `search-cli`: skip flag values when collecting --hybrid/--hyde query words
+- `embed`: cosineSimilarity answers 0 for a zero-magnitude vector
+- `tempo`: parse decimal durations instead of their fractional digits
+- `pipeline`: initLayers loads config instead of throwing on a const
+- `habitat-cli`: `token mint <agent> <ttlMs>` read an undefined variable
+- `branch`: autoBranch called undefined module-scope helpers
+- `schema`: require the audit logger and error module it references
+- `validate-cli`: report single-error schema results instead of crashing
+- `telegram`: startPolling logs through the required logger
+- `branch`: await currentBranch/listBranches in the checkout CLI path
+- `branch`: merge() awaits currentBranch before the on-main check
+- `node-cli`: validate --mcp-port / -i without vaf's missing number type
+- `resolution`: heading/bullet lookups use \\s, not a literal 's'
+- `resolution`: escapeRegex inserts one backslash, not two
+
+### Fixed: Web (dashboard, home, relay, kit)
+
+- `dashboard`: disabled-account refusal leaked the handler's source text
+- `dashboard`: multi-word property ids never resolved their pod origin
+- `kit`: isPrivateIp judged IPv4-mapped IPv6 hosts as public
+- `dashboard`: a "//host" hop path re-targeted the relay forward
+- `relay`: a "//host" hop/stream path re-targeted the solo relay
+- `dashboard`: lander markdown double-escaped link and image URLs
+- `home`: status board headline was "unknown" over live endpoint data
+- `home`: status admin endpoint.reset emptied the board instead of resetting it
+- `home`: /contact human check re-drew its question on every keystroke
+- `dashboard`: relay intake sent every door call to the "local" pod
+- `dashboard`: bridge calls ignored the active property (?p=)
+- `dashboard`: an unattached property was reported as an open breaker
+- `dashboard`: users roster never showed the admin gate's typed refusal
+- `dashboard`: the property switcher never switched, and nav dropped ?p=
+- `dashboard`: the Traveler module had no route (nav link answered 404)
+- `dashboard`: sign-in modal stole focus from the field being typed in
+- `dashboard`: the bridge forwarded its own ?h=/?p= to the pod, which 404s them
+- `dashboard`: a dead session cookie was treated as a disabled account
+- `dashboard`: relay intake masked a refused door call behind a later success
+- `relay`: the SSE stream-through was killed HOP_TIMEOUT_MS in
+- `dashboard`: lander html sanitizer kept on* handlers not preceded by a space
+- `dashboard`: sign-out left the board's SSE stream open
+- `dashboard`: a bound property read as unauthenticated after a switch
+- `dashboard`: a verified pod door endpoint never moved the board stream
+- `dashboard`: chat painted a previous channel's tail under the new name
+
 ## [Unreleased] - pass 396 (the artifact is the release: the second bin, the tarball, and the policy)
 
 ### Fixed: the `mcp` bin could not run as a command

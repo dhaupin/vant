@@ -2,12 +2,12 @@
   "source": "depstruct",
   "ok": true,
   "version": "depstruct-census/1",
-  "generatedAt": "2026-11-06",
+  "generatedAt": "2026-12-02",
   "counts": {
     "fail": 0,
     "warn": 0,
-    "deps": 14,
-    "ledger": 14
+    "deps": 17,
+    "ledger": 17
   },
   "findings": [],
   "_stamp": {

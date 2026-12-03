@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-const vaf = require("../lib/vaf");
+// lib/vaf is required at the cmd check below, not here: loading it hydrates
+// config/sandbox/brain/storage, which the in-process built-ins never use.
 const version = require('../lib/version');
 /**
  * vant CLI - Command aliases
@@ -241,6 +242,7 @@ const COMMANDS = {
     // (duplicate-key footgun). bin/api.js remains reachable for utilities
     // (status/routes/call/docs) via its documented direct invocation.
     agents: 'agents.js',
+    keys: 'keys.js',          // vote-signing identity: list/show/rotate (lib/agent-keys)
     error: 'error.js',
     escrow: 'escrow.js',
     nature: 'nature.js',
@@ -307,6 +309,24 @@ const COMMANDS = {
 };
 
 const args = process.argv.slice(2);
+// --brain <name>: the explicit human channel. VANT_BRAIN stays the machine
+// channel (tests and child processes); a person should type a flag, never
+// export an ambient pin they forget about.
+(function _extractBrainFlag() {
+    const i = args.findIndex((a) => a === '--brain' || a.startsWith('--brain='));
+    if (i === -1) return;
+    const raw = args[i].includes('=') ? args[i].slice('--brain='.length) : args[i + 1];
+    let brain;
+    try { brain = require('../lib/brain'); } catch (e) { brain = null; }
+    if (!raw || !brain || !brain.isValidBrainName(raw)) {
+        console.error('vant: --brain needs a plain brain name (letters, digits, . _ -; no slashes or ..)');
+        process.exit(2);
+    }
+    process.env.VANT_BRAIN = raw;
+    process.env.VANT_BRAIN_SOURCE = '--brain';
+    args.splice(i, args[i].includes('=') ? 1 : 2);
+    process.argv = [process.argv[0], process.argv[1], ...args];
+})();
 // (pass 92) -h/--help (or bare invocation) routes to the help command
 // instead of 'Unknown command' + exit 1 — every other vant CLI treats
 // -h as first-class, the dispatcher was the odd one out.
@@ -316,9 +336,17 @@ let cmd = (!args[0] || args[0] === '-h' || args[0] === '--help') ? 'help' : args
 // ROUTED nouns, never an excuse to die unhandled. Route the refusal
 // honestly instead: same shape as the dispatcher's unknown-command block
 // (echo + edit-distance suggestions + help pointer), exit 1.
-if (cmd) {
+// (perf) The help and version built-ins are fixed literals that always pass
+// this rail and never touch the runtime, so they skip loading lib/vaf: its
+// require hydrates config, sandbox, brain and storage, ~40ms of a ~60ms
+// `vant --version`. `help <cmd>` hands off to bin/help.js, which runs its
+// own vaf check (and prints the one sandbox advisory) itself. Every other
+// verb is checked exactly as before.
+const _staticBuiltin = cmd === 'help' || cmd === 'version' || cmd === '--version' ||
+    cmd === '-v' || cmd === 'vant';
+if (cmd && !_staticBuiltin) {
     try {
-        vaf.check(cmd, {type: "string", name: "cmd", maxLength: 20});
+        require('../lib/vaf').check(cmd, {type: "string", name: "cmd", maxLength: 20});
     } catch (e) {
         console.error('Unknown command:', cmd.length > 60 ? cmd.slice(0, 60) + '…' : cmd);
         const candidates = Object.keys(COMMANDS)
@@ -351,8 +379,11 @@ if (cmd === 'help' && args[1]) {
     // (MODULE_NOT_FOUND). And without the return below, the parent fell
     // through to its own banner + process.exit(0), racing/losing the child's
     // specific help output.
-    const child = spawn('node', [path.join(BIN_DIR, 'help.js'), helpCmd], { stdio: 'inherit', env: CHILD_ENV });
-    child.on('exit', (code) => process.exit(code || 0));
+    // The parent skips lib/vaf for `help` (startup win), so the child carries
+    // the invocation's advisory: inherit the operator's posture rather than
+    // forcing VANT_GATE_QUIET (which silenced it entirely - zero advisories).
+    const child = spawn(process.execPath, [path.join(BIN_DIR, 'help.js'), helpCmd], { stdio: 'inherit', env: { ...process.env } });
+    child.on('exit', (code, signal) => process.exit(_childExitCode(code, signal)));
     return;
 }
 
@@ -693,6 +724,17 @@ function _editDistance(a, b) {
     return dp[m][n];
 }
 
+// The dispatcher's exit code for a finished child. A child killed by a
+// signal reports code === null; `code || 0` turned that crash (OOM-killer
+// SIGKILL, SIGSEGV, an external kill) into exit 0 = success for every
+// script and supervisor reading `vant <cmd>`'s status. Shell convention:
+// 128 + signal number.
+function _childExitCode(code, signal) {
+    if (typeof code === 'number') return code;
+    const signum = signal ? require('os').constants.signals[signal] : undefined;
+    return typeof signum === 'number' ? 128 + signum : 1;
+}
+
 const script = COMMANDS[cmd];
 if (!script) {
     // Built-in commands
@@ -716,14 +758,28 @@ if (!script) {
             process.exit(1);
         });
     } else if (cmd === 'mcp' || cmd === 'api' || cmd === 'all' || cmd === 'headless') {
+        // A service on a throwaway brain has a throwaway identity. Guarded
+        // BEFORE any child spawn; bin/mcp.js and bin/node.js guard themselves
+        // for direct invocations.
+        if (cmd !== 'api' || !args[1]) {
+            try {
+                require('../lib/brain').assertServiceBrain('vant ' + cmd);
+            } catch (e) {
+                if (e && e.code === 'E_BRAIN_SCRATCH') {
+                    console.error(e.message);
+                    process.exit(3);
+                }
+                throw e;
+            }
+        }
         // (pass 20) `vant api <subcmd>` = the utility CLI (bin/api.js:
         // status/routes/call/docs); bare `vant api` = all-mode API-server
         // mode. Previously the utility CLI was unreachable — the inline
         // handler swallowed its subcommands too.
         if (cmd === 'api' && args[1]) {
             const sub = args[1].replace(/[^a-zA-Z0-9_-]/g, '');
-            const child = spawn('node', [path.join(BIN_DIR, 'api.js'), sub, ...args.slice(2)], { stdio: 'inherit', env: CHILD_ENV });
-            child.on('exit', (code) => process.exit(code || 0));
+            const child = spawn(process.execPath, [path.join(BIN_DIR, 'api.js'), sub, ...args.slice(2)], { stdio: 'inherit', env: CHILD_ENV });
+            child.on('exit', (code, signal) => process.exit(_childExitCode(code, signal)));
             return;
         }
         // (pass 128) `vant mcp --stdio` and `vant mcp --help` previously fell
@@ -731,8 +787,8 @@ if (!script) {
         // started the HTTP server. bin/mcp.js owns those paths (stdio mode,
         // -h/--help, -p/--port) — delegate to it instead.
         if (cmd === 'mcp' && args.length > 1) {
-            const mcpChild = spawn('node', [path.join(BIN_DIR, 'mcp.js'), ...args.slice(1)], { stdio: 'inherit', env: CHILD_ENV });
-            mcpChild.on('exit', (code) => process.exit(code || 0));
+            const mcpChild = spawn(process.execPath, [path.join(BIN_DIR, 'mcp.js'), ...args.slice(1)], { stdio: 'inherit', env: CHILD_ENV });
+            mcpChild.on('exit', (code, signal) => process.exit(_childExitCode(code, signal)));
             return;
         }
         // All-mode handler
@@ -825,7 +881,12 @@ if (!script) {
 }
 
 const scriptPath = path.join(BIN_DIR, script);
-const child = spawn('node', [scriptPath, ...process.argv.slice(3)], {
+// process.execPath, not a PATH lookup of 'node': `vant` started by an
+// absolute node binary under a minimal PATH (cron, systemd units, a
+// version manager shim) crashed on an unhandled spawn ENOENT, and a
+// different `node` earlier on PATH silently ran the child on another
+// runtime than the dispatcher's.
+const child = spawn(process.execPath, [scriptPath, ...process.argv.slice(3)], {
     stdio: 'inherit',
     env: {
         ...CHILD_ENV,
@@ -843,4 +904,4 @@ const child = spawn('node', [scriptPath, ...process.argv.slice(3)], {
     // install directory instead of the user's project.
 });
 
-child.on('exit', (code) => process.exit(code || 0));
+child.on('exit', (code, signal) => process.exit(_childExitCode(code, signal)));

@@ -11,8 +11,8 @@
  *   node bin/mcp.js -S|--server [-p|--port <port>]
  */
 
-const mcp = require('../lib/mcp');
-const format = require('../lib/format');
+// lib/mcp and lib/format are required after the --help exit below: loading
+// lib/mcp builds the whole tool registry (99 modules), which -h never uses.
 const { spawn } = require('child_process');
 const fs = require('fs');
 const path = require('path');
@@ -79,32 +79,55 @@ Headless Mode (issue #187 - the pod, not "REST without MCP"):
     process.exit(0);
 }
 
+// A door on a throwaway brain has a throwaway identity: refuse unless the
+// caller is a test harness (VANT_ALLOW_SCRATCH_BRAIN) or opts out explicitly.
+try {
+    require('../lib/brain').assertServiceBrain('the MCP door');
+} catch (e) {
+    if (e && e.code === 'E_BRAIN_SCRATCH') {
+        console.error(e.message);
+        process.exit(3);
+    }
+    throw e;
+}
+
+const mcp = require('../lib/mcp');
+const format = require('../lib/format');
+
 if (mode === 'stdio') {
     // STDIO mode - read JSON/YAML from stdin, write to stdout
     let buffer = '';
     process.stdin.setEncoding('utf8');
     process.stdin.on('data', chunk => buffer += chunk);
     process.stdin.on('end', async () => {
+        // Hoisted so the error reply below can echo it: JSON-RPC 2.0 says
+        // the error response carries the request's id whenever it could be
+        // read (null only for parse errors / invalid requests).
+        let id;
         try {
             // Use format.js for flexible parsing (yaml/json)
             const parsed = format.parse(buffer, { validate: false });
             const request = parsed.data || JSON.parse(buffer);  // Fallback
-            const { method, params = {}, id } = request;
-            
+            const { method, params = {} } = request;
+            id = request.id;
+
             const tools = mcp.methods;
             // Method names in tools map have prefixes (brain_, context_, etc.)
             // Don't strip prefixes - use method name as-is
-            const handler = tools.get(method);
-            
-            if (!handler) {
+            if (!tools.has(method)) {
                 console.log(JSON.stringify({ jsonrpc: '2.0', error: { code: -32601, message: 'Method not found: ' + method }, id }));
                 return;
             }
-            
-            const result = await handler.handler(params);
+
+            // Dispatch through the ONE validated executor (rules gate ->
+            // declared inputSchema -> security chain -> handler), exactly
+            // like the HTTP door. Calling tool.handler(params) directly
+            // here skipped all three: a rules-denied tool (cron_run) ran,
+            // and a brain_read with no name reached the handler.
+            const result = await mcp.execute(method, params);
             console.log(JSON.stringify({ jsonrpc: '2.0', result, id }));
         } catch (e) {
-            console.log(JSON.stringify({ jsonrpc: '2.0', error: { code: -32603, message: e.message }, id: null }));
+            console.log(JSON.stringify({ jsonrpc: '2.0', error: { code: -32603, message: e.message }, id: id === undefined ? null : id }));
         }
     });
 } else {

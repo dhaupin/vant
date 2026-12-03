@@ -121,6 +121,7 @@ export default {
             changefreq: 'yearly',
             meta: {
                 title: 'Terms of Use - Vant',
+                crumbName: 'Terms of Use',
                 description:
                     'Terms of use for the Vant project and this site: open source software provided without warranty; you are responsible for everything your AI does.',
             },
@@ -151,6 +152,7 @@ export default {
             changefreq: 'daily',
             meta: {
                 title: 'Struct audit - Vant',
+                crumbName: 'Struct audit',
                 description:
                     'The four STRUCT families combined on one page: packstruct conformance, the crashtest packs floor, the eyestruct vision battery, and the poststruct shipped audit. All four cards ride live stamped emits.',
             },
@@ -170,6 +172,7 @@ priority: '0.6',
 changefreq: 'monthly',
 meta: {
 title: 'Ailment checker - Vant',
+                crumbName: 'Ailment checker',
 description:
 'Paste vant CLI output, get the known-issue rows back: what it means, how bad it is, where it is tracked. Client-side matcher, nothing leaves the paste box.',
 },

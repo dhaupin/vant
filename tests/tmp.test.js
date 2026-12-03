@@ -172,6 +172,33 @@ asyncTest('vant tmp create works with no global._lock set (F6)', async () => {
     };
 });
 
+asyncTest('put/delete validation failures release the brain lease', async () => {
+    // _sanitize() / _checkLimits() used to run AFTER acquireBrainLock() but
+    // OUTSIDE the try that releases it: a refused name or a full space left
+    // the per-brain lease held by `tmp:<space>:<op>` for its whole 1h TTL,
+    // so every other lease taker (sandbox writes, shell, `vant lock`) was
+    // denied until it expired.
+    const { TmpSpace } = require(path.join(ROOT, 'lib', 'tmp'));
+    const brainLock = require(path.join(ROOT, 'lib', 'brain-lock'));
+    const space = new TmpSpace({ name: 'lease-leak-probe', secured: false });
+    const heldByProbe = () => {
+        const s = brainLock.brainLockStatus();
+        return !!(s && s.valid && /^tmp:lease-leak-probe:/.test(s.agentId));
+    };
+    const errs = [];
+    try {
+        for (const [op, run] of [['put', () => space.put('', 'x')], ['delete', () => space.delete('')]]) {
+            let threw = false;
+            try { await run(); } catch (e) { threw = true; }
+            if (!threw) errs.push(op + ' with an invalid name did not throw');
+            if (heldByProbe()) errs.push(op + ' leaked the lease (' + brainLock.brainLockStatus().agentId + ')');
+        }
+    } finally {
+        if (heldByProbe()) brainLock.forceReleaseBrainLock();
+    }
+    return { success: errs.length === 0, error: errs.join('; ') };
+});
+
 // ============================================
 // MULTIBRAIN TESTS
 // ============================================
