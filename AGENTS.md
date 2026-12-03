@@ -639,6 +639,33 @@ The strengthened R10-7 scan now strips comments and flags any `try { …capabili
 - When a fix routes N call sites through a helper, the class scan must assert *the shape*, not the count — the class reopened in files round 10 skipped.
 - "Already shadowed by a correct outer gate" is a reason to downgrade severity, never a reason to leave the inner gate broken: the outer layer is one refactor away from gone.
 
+## Discovery: 2026-12-03 - the follow-ups: parity, one child helper, a crashtest home
+
+### What landed (feat/ci-hardening)
+- **`tests/node-parity.js`** + a preflight in `tests/run-all.js`: the sweep
+  banner stamps the node and warns when it differs from `.nvmrc`.
+  `VANT_NODE_PARITY=strict` refuses, `=off` silences; CI defaults to off
+  (each job pins its own node deliberately). The pin: `tests/node-parity.test.js`.
+- **`tests/_child.js`**: `runNode(script, {env, timeoutMs})` / `runBin(path,
+  argv, …)` / `spawnCollect` / `describeFailure`. The six `*-crossprocess`
+  suites now share it (a census pin fails if one drifts back to a hand-rolled
+  `new Promise` + `spawn`).
+- **`packs/public/vant-spine`** row `wal-knob-no-constructor-cycle`: spawns a
+  child, counts re-entries of `require('../config')` from `lib/storage/file.js`,
+  and grades REFUSED only when bounded AND the knob still answers. Verified
+  EXPLOITED against the pre-fix lib (`git checkout e89268fb -- lib/…`).
+
+### Laws learned
+- **A census pin for a family that shares a helper must grade the SHAPE, not
+  the count**: "does this file require ./_child" plus "does it still contain
+  the hand-rolled `new Promise(...) => spawn(` body". Counting files rots.
+- **A crashtest row for a boot-time bug needs `cwd` = the sandbox and absolute
+  requires** for the repo libs (the verdict-surfaces precedent): the scratch
+  brain lands in the throwaway `models/`, the code under test is the repo's.
+- **When you cannot reproduce a version-specific abort locally, put the
+  version in the output**. The parity preflight is cheap; the hours lost to
+  "green here, red there" were not.
+
 ## Discovery: 2026-12-03 - the WAL knob called itself (a constructor must never recurse)
 
 ### What happened
