@@ -139,7 +139,49 @@ test('CORS #203: credentials must be explicit AND never ride the * wildcard', ()
     return { success: !b.some(s => s.startsWith('Access-Control-Allow-Origin=')), got: b.join(',') };
 });
 
-console.log('\n--- RESULTS ---\n');
-console.log(`  Passed:  ${results.passed}`);
-console.log(`  Failed:  ${results.failed}`);
-process.exit(results.failed > 0 ? 1 : 0);
+// (perf/leak) The dead-peer 'error' shield was attached to req.socket on
+// EVERY request. A keep-alive socket serves many requests, so its listener
+// list grew without bound — and each listener closed over that request's
+// req/res/body, pinning them for the socket's lifetime.
+async function keepAliveShieldIsPerSocket() {
+    const http = require('http');
+    const { Server } = require(path.join(ROOT, 'lib', 'server'));
+    const s = new Server({ port: 0, host: '127.0.0.1' });
+    await s.listen(0, '127.0.0.1');
+    const sockets = [];
+    s._server.on('connection', (sock) => sockets.push(sock));
+    const agent = new http.Agent({ keepAlive: true, maxSockets: 1 });
+    const get = () => new Promise((resolve, reject) => {
+        http.get({ host: '127.0.0.1', port: s._server.address().port, path: '/health', agent }, (res) => {
+            res.resume();
+            res.on('end', () => resolve(res.statusCode));
+        }).on('error', reject);
+    });
+    try {
+        const first = await get();
+        const after1 = sockets[0].listenerCount('error');
+        let ok = first === 200;
+        for (let i = 0; i < 29; i++) ok = (await get()) === 200 && ok;
+        const after30 = sockets[0].listenerCount('error');
+        return { success: ok && sockets.length === 1 && after30 === after1,
+            error: `sockets=${sockets.length} listeners after 1 req=${after1}, after 30=${after30}, all 200=${ok}` };
+    } finally {
+        agent.destroy();
+        await s.stop();
+    }
+}
+
+(async () => {
+    try {
+        const r = await keepAliveShieldIsPerSocket();
+        if (r.success) { results.passed++; console.log('  ✓ keep-alive socket carries ONE dead-peer shield, not one per request'); }
+        else { results.failed++; console.log('  ✗ keep-alive socket carries ONE dead-peer shield, not one per request: ' + r.error); }
+    } catch (e) {
+        results.failed++;
+        console.log('  ✗ keep-alive socket carries ONE dead-peer shield, not one per request: ' + e.message);
+    }
+    console.log('\n--- RESULTS ---\n');
+    console.log(`  Passed:  ${results.passed}`);
+    console.log(`  Failed:  ${results.failed}`);
+    process.exit(results.failed > 0 ? 1 : 0);
+})();

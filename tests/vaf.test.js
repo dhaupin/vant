@@ -119,6 +119,48 @@ test('getStackVafConfigs returns object with source stack', () => {
 });
 
 // ============================================
+// SCAN COST (perf): a clean input is scanned ONCE per pattern
+// ============================================
+
+test('checkContent scans clean (non-encoded) input once per pattern', () => {
+    const vaf = require(path.join(ROOT, 'lib', 'vaf'));
+    const patterns = new Set(vaf.getConfig('DANGEROUS_PATTERNS'));
+    const realTest = RegExp.prototype.test;
+    let calls = 0;
+    RegExp.prototype.test = function (s) { if (patterns.has(this)) calls++; return realTest.call(this, s); };
+    let out;
+    try { out = vaf.checkContent('an ordinary sentence about agents and memory'); }
+    finally { RegExp.prototype.test = realTest; }
+    return { success: out.blocked === false && calls === patterns.size, error: 'pattern tests: ' + calls + ' (want ' + patterns.size + ')' };
+});
+
+test('checkContent still scans the ORIGINAL when decoding changed it', () => {
+    const vaf = require(path.join(ROOT, 'lib', 'vaf'));
+    // decoded '{{\n}}' slips past /\{\{.*\}\}/ ('.' stops at \n); the raw form does not
+    const out = vaf.checkContent('{{%0A}}');
+    return { success: out.blocked === true && out.decoded === undefined, error: JSON.stringify(out) };
+});
+
+test('checkContent re-scans with a stateful (g) pattern even when nothing decoded', () => {
+    const vaf = require(path.join(ROOT, 'lib', 'vaf'));
+    const saved = vaf.getConfig('DANGEROUS_PATTERNS');
+    const sticky = /zz/g;
+    sticky.lastIndex = 5; // first test starts past the match and fails (resetting lastIndex)
+    vaf.setConfig('DANGEROUS_PATTERNS', [sticky]);
+    let out;
+    try { out = vaf.checkContent('zz--------'); }
+    finally { vaf.setConfig('DANGEROUS_PATTERNS', saved); }
+    return { success: out.blocked === true, error: JSON.stringify(out) };
+});
+
+test('checkPathTraversal answers the same for clean and encoded traversal', () => {
+    const vaf = require(path.join(ROOT, 'lib', 'vaf'));
+    const clean = vaf.checkPathTraversal('models/public/vant/identity.md');
+    const enc = vaf.checkPathTraversal('models%2f..%2fsecret');
+    return { success: clean.blocked === false && enc.blocked === true, error: JSON.stringify({ clean, enc }) };
+});
+
+// ============================================
 
 console.log('\n--- RESULTS ---\n');
 console.log(`  Passed:  ${results.passed}`);

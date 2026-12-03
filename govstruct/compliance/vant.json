@@ -18,19 +18,19 @@
             "banner": "packstruct author-time pack lint + the §7 conformance audit",
             "runs": ["npm run packs:lint", "npm run packs:audit"],
             "where": "test.yml ci job",
-            "pin": "packstruct@1.1.3"
+            "pin": "packstruct@1.1.4"
         },
         {
             "banner": "eyestruct visual ledger gate (browserless, the meanings not the pixels)",
             "runs": ["npx eyestruct gate"],
             "where": "test.yml ci job",
-            "pin": "eyestruct@1.3.2"
+            "pin": "eyestruct@1.4.0"
         },
         {
             "banner": "poststruct shipped audit over the baked home dist",
             "runs": ["npm run build:home", "npx poststruct audit web/home/dist --json"],
             "where": "test.yml ci job - Poststruct audit",
-            "pin": "poststruct@1.2.0"
+            "pin": "poststruct@1.3.1"
         },
         {
             "banner": "docs + home + claims truth gates",
