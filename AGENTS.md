@@ -1494,3 +1494,45 @@ cut of `1.4.0`, the nightly lane on `1.1.0`, and a doc claiming `1.3.0` for an e
   the counter agree at **278** now.
 - The wall's own suite count equals that number because `run-all.js` runs every `*.test.js` in
   `tests/` - so a new pin file moves both.
+
+## Discovery: 2026-12-03 - The promotion pass (three lanes merged, axolotl -> staging -> main)
+
+The CI speed pass (#485) plus the three lanes that were open behind it (#484 adapters, #486 entropy,
+#483 depstruct) were merged, promoted, and shipped to main on `0d2d605c`. What that pass taught:
+
+### Merging lanes that both append to AGENTS.md
+Every lane PR appends a Discovery section at the END of this file and regenerates the derived feeds
+(`web/*/src/generated/*`). So the second one to merge is ALWAYS `dirty` against the first, even when
+the code is disjoint. The recipe that worked, twice:
+
+1. `git checkout -B <branch> origin/<branch> && git rebase origin/axolotl`
+2. AGENTS.md: keep BOTH sides (the CI section, then the lane's section); never drop a lane's history.
+3. Generated files: do NOT hand-resolve. `git checkout --ours web/.../generated/*` then
+   `npm run build:home` + `npm run struct:stamp`, which recompute from the merged tree.
+4. Re-run the lane's own pins + `lint`, `lint:deps`, `lint:docs`, `lint:surface`, `lint:claims`,
+   `struct:check`, `lint:changelog`, then `git push --force-with-lease=<branch>:<old-sha>`.
+5. Merge, then rebase the NEXT lane onto the new axolotl (it will conflict the same way).
+
+A rebase also drops a prior "regenerate the feeds" commit cleanly (`git rebase --skip` it); the
+regeneration is redone from the new base anyway.
+
+### The repo already syncs staging to main
+`.github/workflows/` carries a **Sync staging to main** workflow that ran on the main push and
+fast-forwarded `staging` to `main` by itself. The documented manual step
+(`git push origin origin/main:staging`) is still correct, but expect it to be a no-op (or to be
+rejected as "already at <main sha>") because the automation won the race. `axolotl` was then
+fast-forwarded to main by hand so all three refs sit on one commit.
+
+### This workspace's clone tracks only axolotl
+`git config remote.origin.fetch` is `+refs/heads/axolotl:...` (shallow, single-branch). `origin/main`
+and `origin/staging` go stale silently. Fetch them explicitly before comparing refs:
+
+```bash
+git fetch origin '+refs/heads/main:refs/remotes/origin/main' '+refs/heads/staging:refs/remotes/origin/staging'
+```
+
+### The measured CI shape on main, first run (0d2d605c)
+- `floor` (full wall on the oldest Node) as a 4-way matrix: **121-139s** (was 448s in one job).
+- `sweep`: 74-103s across 6 shards; `crashtest`: 60-85s across 4 + 27s contract; `ci` 56s.
+- **`ceiling` (149s) is now the pole**, not the tests: the fast lane on Node 24 is the longest
+  single job on a main push. Next speed pass should look there, not at the suite wall.
