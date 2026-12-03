@@ -54,7 +54,7 @@ function makeBundle(manifest, entryBody) {
 }
 
 function runLoader(bundleDir) {
-    return spawnSync(process.execPath, [LOADER, bundleDir], { encoding: 'utf8' });
+    return spawnSync(process.execPath, [LOADER, bundleDir], { timeout: 30000, encoding: 'utf8' });
 }
 
 console.log('\n🔌 PACKS HOST-LOADER TESTS (crashtest #33)\n');

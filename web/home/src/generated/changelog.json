@@ -1,13 +1,20 @@
 {
   "_source": "CHANGELOG.md (root), parsed, never hand-copied; regenerate with npm run build:home",
   "_generatedBy": "web/home/scripts/parse-changelog.mjs",
-  "_headingCount": 150,
+  "_headingCount": 151,
   "entries": [
     {
       "kind": "unreleased",
       "version": null,
       "date": null,
       "title": "the inventory that did not know its own module's knobs",
+      "sections": []
+    },
+    {
+      "kind": "unreleased",
+      "version": null,
+      "date": null,
+      "title": "every child names its deadline",
       "sections": []
     },
     {

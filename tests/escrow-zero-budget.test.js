@@ -65,7 +65,7 @@ test('the operator freeze knob VANT_ESCROW_DEFAULT_BUDGET=0 reaches the class', 
         const e = require(${JSON.stringify(path.join(ROOT, 'lib', 'escrow'))});
         const v = e.create().canSpend('brain:env-freeze', 1);
         process.stdout.write(JSON.stringify({ allowed: v.allowed, available: v.available }));
-    `], { env: { ...process.env, VANT_ESCROW_DEFAULT_BUDGET: '0' }, encoding: 'utf8' });
+    `], { timeout: 30000, env: { ...process.env, VANT_ESCROW_DEFAULT_BUDGET: '0' }, encoding: 'utf8' });
     const last = out.trim().split('\n').pop();
     const v = JSON.parse(last);
     return ok(v.allowed === false && v.available === 0, `env freeze ignored: ${last}`);
