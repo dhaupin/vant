@@ -1,8 +1,15 @@
 {
   "_source": "CHANGELOG.md (root), parsed, never hand-copied; regenerate with npm run build:home",
   "_generatedBy": "web/home/scripts/parse-changelog.mjs",
-  "_headingCount": 147,
+  "_headingCount": 148,
   "entries": [
+    {
+      "kind": "unreleased",
+      "version": null,
+      "date": null,
+      "title": "the merge queue an agent can actually read",
+      "sections": []
+    },
     {
       "kind": "unreleased",
       "version": null,
