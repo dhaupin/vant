@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 
+## [Unreleased] - the options the tools advertised and never read
+
+Round 4 walked the CLI flag doors. This round walks the same shape one level in: an MCP tool schema (or a lib option object) names a parameter that no line of code reads, so the caller's request is accepted and silently dropped.
+
+- **`auth_require` ignored `permission`.** The handler destructured it as `_permission` and never read it, so any valid token answered `allowed:true` whatever permission was asked for - a tool named "require auth for operation" that checked the operation not at all. Worse in the other direction: a guest (`vguest_`) token, the one credential class this tree grades per permission, was refused as an invalid token. The handler now asks `auth.checkPermission`, which ENFORCES for guest keys and answers `permissionEnforced:false` with the documented note for the shared-key era instead of implying a check that did not happen.
+- **`cron_schedule` advertised `enabled` and dropped it**, and `lib/cron.js schedule()` hardcoded `enabled:true` - so `scheduleCompute`/`scheduleEmbed` (which both pass the flag through) and every MCP caller got a live task when they asked for a paused one. `enabled` is now honoured at schedule time, `enable(id, false)` stops the clock instead of only flipping a flag the timer never read, and `cancel()` shares the same timer-clear path.
+- Pins: `tests/advertised-option-truth.test.js` (8) - seven fail against the pre-fix tree; the eighth (an invalid token is still refused) is the control.
 ## [Unreleased] - the shard lanes stop paying for a gate they do not run
 
 Every shard job seeded its tree with `node tests/ci.js` - the whole smoke batch - because the wall's fresh-install pins read on-disk state a booted tree has. The seed was a side effect of a gate; the gate was not why the step existed.

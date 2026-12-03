@@ -1706,3 +1706,27 @@ Fix: the runtime emits the terminal event on both paths (failure rethrows, contr
 - A guard pin ("stays gone") is cheap and is the only thing that keeps a retired family retired.
 - Wiring a tracker at load instead of lazily is only safe if the wiring is idempotent: `_ensureWired()` sets its flag BEFORE calling `_wireDelegationTracking()`, so a later gather is a no-op. Pin it (one emit -> one row), because a double-wired tracker double-counts silently.
 - **328 bus types are emitted with no in-tree listener and that is not a defect**: the event bus is a telemetry surface (watch, webhooks, external subscribers). Grade the OTHER direction - a listener with no emitter is a promise nobody keeps - and grep for wrapper helpers (`_emitEvent('x:y')`) before believing an emitter is missing.
+
+## Discovery: 2026-12-02 - Round 5 (the options the tools advertised and never read)
+
+Round 4 walked the CLI *flag* doors. This round walked the same shape one level in - the **tool schema** - and found it twice more.
+
+### The reusable scanner (this is the durable artifact)
+The class is mechanical, so hunt it with an AST, not with grep: a handler that **destructures** its params can be compared against the `inputSchema.properties` its tool advertises. `tests/advertised-option-truth.test.js` is the pins; the scan that found them is ~40 lines of `espree`:
+1. find `_methods.set('<name>', { inputSchema, handler })` call expressions;
+2. take the schema's `properties` keys;
+3. take the handler's first param **only when it is an ObjectPattern** (a handler taking `(params)` forwards the whole object and reads whatever it likes - that is not a defect, and flagging it produced 6 false positives out of 9 on the first pass);
+4. report the advertised keys the pattern never binds.
+
+Regex-based versions of this hunt produced **28 false positives in 28 candidates** because a JSDoc block's "function body" is not findable by brace counting from the doc. Use a parser.
+
+### Findings
+- **A1 (medium): `auth_require` ignored the `permission` it advertised.** `handler: async ({ token, _permission })` - the underscore said "unused" and nothing noticed. Any valid token → `allowed:true` for ANY permission, and a `vguest_` token (the one class `lib/auth.js checkPermission` really grades) was refused as `invalid_or_expired` because `verifyToken` only knows HMAC tokens. Fixed: ask `checkPermission` first (it ENFORCES for guests) and fall back to `verifyToken` for the shared-key era, returning `permissionEnforced:false` + the honest note. **The lesson: "is this credential valid?" and "may it do this?" are two questions**; a tool that answers only the first while advertising the second is a lie in the safe direction (it under-reports, never over-grants) - but it is still a lie, and the guest path it silently disabled was the ONLY real per-permission grading in the tree.
+- **A2 (medium): `enabled` never reached the clock.** `cron_schedule` advertised it, the handler dropped it, and `lib/cron.js schedule()` destructured only `{id, interval, handler}` - so `scheduleCompute`/`scheduleEmbed`, which both pass `enabled` through, created live tasks. Two layers of drop on one flag. Fixed at both: `schedule()` honours it, `enable()` starts/stops the timer (`boot.unregisterTimer`), `cancel()` reuses the same clear path. Note the old `enable()` only flipped `task.enabled` while the timer kept firing - a pause that paused nothing.
+
+### Non-finding (documented)
+`recursion_register` advertises `name`/`type` and refuses unconditionally ("use agent context"). A tool that always refuses cannot lie about a param, so it stays.
+
+### Testing laws
+- A pin must discriminate: stash the fix, the pin fails. Here 7 of 8 failed pre-fix; the 8th is the control (an invalid token is still refused), which is what proves the fix did not widen the door.
+- `guests.issue({ brain: 'x' })` writes to THAT brain's ledger while `guests.verify` reads the ACTIVE brain - a pin that issues into a named brain and verifies through the door always sees `invalid_or_expired`. Issue into the active brain (the runner's scratch brain) in a test.
