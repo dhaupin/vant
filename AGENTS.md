@@ -1972,8 +1972,31 @@ listening event:   ok
 
 `whenListening(server, fn)` gates the POST on the server's own `listening` event, and the magic number is deleted so nobody can tune it back in. The fix landed as its own PR, not inside #508: a PR should not carry a fix for a race it did not introduce, and the red check was the only evidence anyone had that the race existed.
 
+### The name, not the clock (the same test, one layer down)
+The readiness fix was real and it did not stop the failure: the promotion PR went red on `sweep (4)` with the identical `fetch failed` in 0.1s. A fast failure is not a slow runner - it is a refusal. The probe addresses `http://localhost:PORT` while `startServer` binds IPv4 loopback; a runner whose `localhost` resolves to `::1` first is refused instantly, and undici says only "fetch failed". Proven by stubbing the resolver, old code vs new:
+
+```
+::1-first, old code:  ✗ signed POST ... fetch failed
+                      ✗ invalid signature ... fetch failed   (9 passed, 2 failed)
+::1-first, new code:  12 passed, 0 failed
+```
+
+`tests/_http.js` builds the URL from `server.address()` (wildcard binds reach IPv4 loopback, an IPv6 literal keeps its brackets), and `webhooks`, `audit-round4`, `webhook-freshness-header` all use it. The lesson: a test must address the socket it opened, never a name that resolves to it.
+
+### A random tag can spell a danger word
+`governance.test.js` failed on `sweep (4)` with *"ledger presence changed the legacy allow fallthrough"*. Nothing about the ledger changed. The pins named their capabilities `'cap' + Math.random().toString(36).slice(2, 8)`, and `rules.check` default-denies any operation whose NAME contains `run`, `cmd`, `exec`, `shell`, `system` or `fork` - so roughly one run in ten thousand the random tag spelled `run` and a correct implementation looked broken.
+
+```
+tag=run70  capability=caprun70  allowed=false  reason=Default deny: dangerous operation
+pin would FAIL — "ledger presence changed the legacy allow fallthrough"
+```
+
+`safeTag()` is now digits only (`b0-<pid>-<seq>`), and a new pin asserts the danger filter still refuses `caprun<tag>` so the no-letters rule stays load-bearing. The general shape: when a policy inspects the NAME of test data, random test data can trip the policy, and the failure message blames the policy's owner.
+
 ### Laws
 - **Wait on the event, not on the clock.** A `setTimeout` before a network call is a bet on the runner's load. Wait for `listening`, `ready`, the child's first byte - the fact the code actually emits. A rerolled green proves nothing; the 300ms probe proved it in one run.
+- **Test data that spells policy words is test data that tests the policy.** A random capability name can contain `run`; the gate then refuses it correctly and the pin reports a bug in the gate. Generate names that cannot look dangerous, and pin the filter so the constraint is visible.
+- **Address the socket you opened, not a name that resolves to it.** `localhost` is a promise the resolver keeps on its own terms; `server.address()` is the socket. A test that names its own server can fail on a machine that is working perfectly.
 - **A census is only a census if it can fail.** The child-bounds scan ships with an unbounded fixture that it must catch and a bounded one it must not. A tree-wide scan with no self-test is a scan that will one day read the wrong directory and report green.
 - **A hung child with no bound is a 120s harness kill with no name attached.** The harness timeout is not a deadline the suite owns; it is the morgue.
 - **"Already merged" is not "already synced."** #505 reported MERGED while `origin/staging` still showed the old tip in a stale fetch; the API was right and the local ref was stale. Read the branch tip from the API when a promotion's state looks impossible, then fetch with an explicit refspec.
@@ -2028,3 +2051,41 @@ A pending Promise is truthy, so any `if (result)` on an unawaited call reports s
 - `x ? 'ok' : 'fail'` on an unawaited call is always 'ok'. Any truthiness test on a call result must be on an awaited value.
 - A verdict label (`Created:`, `Enabled:`, `Deleted:`) followed by `result.name || result.error` is the tell: the label asserts the outcome and the payload is whatever happened. Check the error first.
 - The top-level `main().catch(e => console.error(...))` leaves exit 0 - always add `process.exitCode = 1`.
+
+## Discovery: 2026-12-02 - Round 15 (the async call nobody awaited, in lib/)
+
+Round 14 fixed `bin/islands-boot.js`; the same shape lived one layer down, in
+four lib modules. The detector was a probe that pairs each module's OWN
+`async function NAME` with call sites of that module's require-binding - a
+plain name scan is useless (`spawn`, `get`, `list`, `status` all collide).
+
+### The findings
+- `lib/boot.js boot()`/`main()`: `const toHydrate = islands.autoHydrate(...)` then
+  `for (const name of toHydrate)` -> **"toHydrate is not iterable" on every call**.
+  The documented runtime boot path was dead. `getManifest()` promised an Object
+  and returned a Promise.
+- `lib/branch.js push()`: the default is "current branch", but the old order
+  VAF-validated `branch || ''` first -> every `push()` refused with
+  "branch too short: min 1"; past that the fallback pushed the literal ref
+  `[object Promise]`. `commit()` logged `Committed on [object Promise]`.
+- `lib/update.js getStackUpdateStatus()` / `lib/skills.js getStackSkills()`:
+  sync aggregates calling async per-brain readers -> `byBrain[x]` was a Promise,
+  serializing to `{}`.
+- `lib/vant.js initAgent()`: fire-and-forget `autoHydrate` behind a log that
+  claimed the work was done.
+
+### Laws
+- **Validate the resolved value, not the placeholder.** `vaf.check(branch || '')`
+  turned the documented default into a permanent refusal. Resolve first, then
+  validate what you will actually use.
+- **A sync aggregate over an async reader is a Promise factory.** Any
+  `results[x] = reader()` inside a `for` loop is a bug when `reader` is async;
+  the tell is `JSON.stringify(result)` showing `{}`.
+- **A class scan needs the module-binding relation**, not a bare function name.
+  My first probe produced 104 candidates, 96 of them name collisions; keying on
+  `<binding>.<name>(` where binding is that module's require cut it to the real
+  four.
+- An existing pin can encode the bug: `tests/update.test.js` asserted
+  `getStackUpdateStatus().source === 'stack'` - true only because the function
+  was sync (and therefore broken). When the fix makes an API async, update the
+  pin and say so in the changelog.
