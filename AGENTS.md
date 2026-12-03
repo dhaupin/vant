@@ -1980,3 +1980,16 @@ listening event:   ok
 - **Merge order is not a preference.** #503 before #504, because the older PR owned the shared docs lines; #507 before #508, because #508 is red and rebasing it onto a moving base makes the failure harder to attribute.
 - **A formatter is a diff, so it gets its own PR.** `node scripts/unwrap-prose.cjs AGENTS.md` joins 356 lines of other agents' prose; run it beside a one-paragraph edit and the edit disappears into a 500-line diff. Write the new paragraph unwrapped (one line, no hard wraps) and leave the formatter run for a PR that is only the formatter.
 - **A tool that needs a human's shell is not a tool.** `ghEnv()` is two lines and it is the difference between "the queue is empty" and "the queue is unreadable".
+
+## Discovery: 2026-12-02 - Round 12 (the gate that was never called)
+
+Round 11 rewired 12 bin CLIs onto `gate.requireCapability`. That made the wiring LOOK canonical - which is exactly why the next question was "is it called?". Nine files had a gate that never ran: `build-test`, `health`, `load`, `node`, `setup`, `stego` called neither; `boot`, `watch` called the read gate but never the write one while still writing. `bin/succession.js` was the one file whose call was real (its `_checkWrite()` sits on its own line without a semicolon - a `grep '_checkWrite();'` misses it, so count definitions vs `(^|[^\\w.])_checkWrite\\s*\\(` matches, not literal strings).
+
+- Fix: call the gate where the work happens. `setup` gates BEFORE the interactive wizard (otherwise a locked host only refuses after the operator has typed a whole config - measured: the wizard hung for minutes under a lock).
+- `sync`'s local write gate was dead AND unnecessary (no direct write path; lib/sync gates internally) - removed rather than called.
+- Pin: `tests/cli-dead-gate.test.js` - a structural scan (defines a gate => must call it), eight behavioural lock refusals, and a fresh-sandbox control (the round-11 law: gating must not brick the first run).
+
+### Laws learned
+- "Defined but never called" is the most expensive kind of gate: it reads as enforcement, so nobody looks again. Pin the call, not the definition.
+- A behavioural pin built on a FULL lock can pass for the wrong reason: boot/watch refused pre-fix because their read gate ran first. When a pin must isolate the write gate, lock ONLY writes (`canRead:true, canWrite:false`).
+- `bin/succession.js` line 114 calls `_checkWrite()` without a semicolon; a grep for `_checkWrite();` reports it as dead. Always match with a boundary, never a literal.

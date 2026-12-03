@@ -54,7 +54,6 @@ function _getSandbox() {
 // so every write CLI crashed with an uncaught "Write required" on a default
 // install (bin/succession.js and bin/snapshot.js already special-cased it).
 function _checkRead() { require('../lib/gate').requireCapability('canRead', { scope: 'sync-cli' }); }
-function _checkWrite() { require('../lib/gate').requireCapability('canWrite', { scope: 'sync-cli' }); }
 const path = require('path');
 
 const CONFIG_PATH = process.env.CONFIG_PATH || 'config.ini';
