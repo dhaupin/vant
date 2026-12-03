@@ -13,6 +13,7 @@
  *   node tests/ci.js --lib=vaf          # Test specific library
  *   node tests/ci.js --lib=vaf --lib=config  # Multiple libs
  *   node tests/ci.js --bin=vant         # Test specific binary
+ *   node tests/ci.js --seed            # Only the bins the wall needs (no gate)
  *   node tests/ci.js --json            # JSON output
  *   node tests/ci.js --category=security  # Security tests only
  * 
@@ -96,7 +97,8 @@ const options = {
   json: args.includes('--json'),
   libs: args.filter(a => a.startsWith('--lib=')).map(a => a.split('=')[1]),
   bins: args.filter(a => a.startsWith('--bin=')).map(a => a.split('=')[1]),
-  category: args.find(a => a.startsWith('--category='))?.split('=')[1]
+  category: args.find(a => a.startsWith('--category='))?.split('=')[1],
+  seed: args.includes('--seed')
 };
 
 // ============================================
@@ -193,11 +195,27 @@ async function testLib(name, options = {}) {
 // "hung" and fails.
 const SERVER_BINS = new Set(['mcp', 'watch', 'server']);
 
+// --seed: the wall's PRECONDITION, not a gate. The sweep's fresh-install pins
+// read on-disk state a booted tree has (models/state.json, the brain state
+// dir, the layout marker), and every shard job used to pay the whole smoke
+// batch (~19s) for that side effect alone. These are the bins that CREATE
+// that state, measured 2026-12-03 by running each bin in a clean tree and
+// recording the files it wrote. Coverage is not lost: `ci` (node 22) and
+// `ceiling` (node 24) run the full batch on every push, and `floor` keeps it
+// on the oldest node. A name that no longer exists is a hard failure, so the
+// list cannot rot silently.
+const SEED_BINS = [
+  'boot', 'build-test', 'clean', 'docs', 'docs-build', 'init',
+  'islands-boot', 'migrate', 'prune', 'qc', 'snapshot'
+];
+
 // (pass 21) Per-binary budgets. Bins that legitimately need longer than the
 // smoke timeout get their own allowance so the watchdog doesn't kill a
 // healthy-but-slow check. test-all runs 17 sub-checks (10s timeout each via
 // execSync) and needs ~25s on slow machines; everything else keeps the 5s
 // smoke budget.
+// qc's 2026-12-03 overruns were the wal.enabled constructor cycle (#487,
+// fixed in #496), not a slow bin: the smoke budget stays the house 5s.
 const BIN_BUDGETS = { 'test-all': 30000 };
 const binBudget = name => BIN_BUDGETS[name] || CONFIG.testTimeout;
 
@@ -497,8 +515,8 @@ async function main() {
   
   log('--- Libraries ---');
   
-  // Library tests
-  if (options.libs.length === 0 || options.libs.length > 0) {
+  // Library tests (a --seed run wants the bins' side effects, not the gate)
+  if (!options.seed) {
     
     const libs = fs.readdirSync(path.join(ROOT, 'lib'))
       .filter(f => f.endsWith('.js'))
@@ -524,7 +542,12 @@ async function main() {
     // ~27s run. When the first one comes up, all of them start together and
     // are awaited before the loop moves on (they never overlap a non-server
     // binary); each result is still judged and printed in its own place.
-    const selected = bins.filter(bin => options.bins.length === 0 || options.bins.includes(bin));
+    if (options.seed) {
+      const missing = SEED_BINS.filter(b => !bins.includes(b));
+      if (missing.length) fail(`seed bin missing from bin/: ${missing.join(', ')}`);
+    }
+    const pool = options.seed ? SEED_BINS : bins;
+    const selected = pool.filter(bin => options.bins.length === 0 || options.bins.includes(bin));
     let serverRuns = null;
     for (const bin of selected) {
       if (SERVER_BINS.has(bin)) {

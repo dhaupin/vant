@@ -668,6 +668,45 @@ said nothing; `signal SIGABRT` in the child's error message is what named it.
   and discriminates cleanly (the pin fails at 957 pre-fix).
 - RegExpCompiler OOM at an 11 MB heap is not memory pressure; it is a stack
   unwind crashing inside a lazily compiled regex. The heap number is the tell.
+## Discovery: 2026-12-03 - CI wall pass (the seed is not the gate)
+
+### The red shards were NOT the seed
+The `sweep` shards kept failing on this branch with `child exit null (signal
+SIGABRT)`. The seed was innocent: it was the `wal.enabled` constructor cycle
+(#487), which aborts node 22 mid-unwind - fixed in #496 (`fix/wal-resolve-reentry`).
+Read that entry first; the seed only changed WHICH lane paid the cost.
+
+### What landed
+- **`tests/ci.js --seed`**: the shard lanes seeded with the FULL smoke batch
+  (`node tests/ci.js`, 19.5s) only because the wall's fresh-install pins read
+  on-disk state (`models/state.json`, `models/private/vant/.state.json`,
+  `models/private/.layout-version.json`). `--seed` runs the 11 bins that CREATE
+  that state (3.9s). Measured by running each bin in a clean tree and recording
+  the files it wrote - not guessed from the bin names.
+- `sweep` and `ceiling-wall` seed with `--seed`; `ci` (node 22), `ceiling`
+  (node 24) and `floor` (oldest node) keep the full batch, so no bin loses its
+  smoke coverage on a push.
+- Pins: `tests/ci-seed.test.js` (4). S1 is the discriminating one: a full-batch
+  run records `<category>:<lib>` rows (`unit:vaf`), so a seed that silently
+  stopped filtering fails on stray names, and the smoke set must equal
+  `SEED_BINS` exactly.
+
+### Laws learned this round
+- **A seed step is a precondition, not a gate.** If a CI step exists only for a
+  side effect, run the side effect, not the gate. Say in the workflow comment
+  which lane still runs the gate, or the next reader cannot tell coverage from
+  ritual.
+- **Validate a seed by running the wall on a seed-only tree.** Reason about it
+  and you will miss the state you forgot; run it and the missing file names
+  itself. Two copy experiments were needed because the first copy (no `.git`)
+  failed 5 suites for reasons that had nothing to do with the seed - `storage`
+  reads `models/public/vant/identity.md`, and my tar had excluded `models/`.
+  A copy artifact must be distinguished from a seed gap by re-running the same
+  suite under the FULL seed in the same copy.
+- **`git checkout --` after a bad bulk edit.** `node scripts/unwrap-prose.cjs`
+  rewrote the whole CHANGELOG (3545 deletions) when given the file directly;
+  revert and re-apply the intended edit rather than unwrapping a file that is
+  already in house shape.
 
 ## Discovery: 2026-11-02 - Round 9+ (family-lane adoption: memstruct + gamestruct; residue removal)
 
