@@ -1,8 +1,22 @@
 {
   "_source": "CHANGELOG.md (root), parsed, never hand-copied; regenerate with npm run build:home",
   "_generatedBy": "web/home/scripts/parse-changelog.mjs",
-  "_headingCount": 136,
+  "_headingCount": 138,
   "entries": [
+    {
+      "kind": "unreleased",
+      "version": null,
+      "date": null,
+      "title": "the flywheel turns again",
+      "sections": []
+    },
+    {
+      "kind": "unreleased",
+      "version": null,
+      "date": null,
+      "title": "the cosmic fetch leaves the crypto module",
+      "sections": []
+    },
     {
       "kind": "unreleased",
       "version": null,
