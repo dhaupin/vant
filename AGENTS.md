@@ -1758,3 +1758,16 @@ Verify each candidate by hand before calling it a finding.
 - A documented flag can be dead and still exit 0 (bump) or exit 1 with a *usage* screen (rate) - both look like "working CLI" to a smoke test. Grade the OUTPUT, not the exit code.
 - The destructive half needs its own pin: `--out` must write, and a *pathless* `--out` must refuse; a plain encode must still write nothing.
 - Structural pins generalize: "no `bin/` file declares a `process.argv.slice(...)` it never references" catches this whole class in one test, and it is what caught F4 (which no output pin could see).
+## Discovery: 2026-12-02 - The CI blocker behind round 2: a watchdog with no headroom
+
+Round 2's PR (#487) never went green, and the reason was not its own content: **five of six sweep shards failed on `smoke:qc`**.
+
+### A 5s watchdog on a 4.3s battery
+`tests/ci.js` gives every `bin/` smoke test a 5s budget (`CONFIG.testTimeout`) unless the binary is named in `BIN_BUDGETS` (which held only `test-all: 30000`). A binary alive at the deadline passes only when it is a KNOWN SERVER, so `qc` was graded as hung. But `bin/qc.js` is a nine-check battery, each check a fresh child process: measured **4.3s idle** - 87% of the budget before any CI load, on a runner where six shards share a machine. Every other smoke binary measured under 500ms.
+
+Fix: `BIN_BUDGETS = { 'test-all': 30000, qc: 30000 }`. Pins: `tests/ci-bin-budget.test.js` (3).
+
+### The laws
+- **A timeout is a claim about cost, and it must be measured.** Pin the *relationship* (budget >= 3x measured), not the constant, so a binary that doubles its cost fails a pin instead of a shard.
+- **Do not inflate the default to hide it.** The second pin asserts a fast binary still fits 5s, so the fix cannot be "raise everything".
+- **A red job may not be about the diff.** Three of my last four PRs were held up by a shard failing on something the branch never touched. Read the failing job's log before rebasing again - `smoke:qc` said exactly what was wrong.
