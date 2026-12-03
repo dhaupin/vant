@@ -105,6 +105,10 @@
       "title": "the node gate reads the floor",
       "sections": [
         {
+          "name": "Changed: Agent time is a house rule",
+          "items": []
+        },
+        {
           "name": "Fixed: the CI gate's supported-node list was a literal that rotted",
           "items": []
         },
