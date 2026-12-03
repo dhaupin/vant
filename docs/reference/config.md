@@ -136,6 +136,24 @@ Recommended order: `vant config set relay.enabled true`, `vant relay gate`, `van
 | `DISCORD_WEBHOOK_URL` | No | Discord webhook for notifications |
 | `TELEGRAM_BOT_TOKEN` | No | Telegram bot for commands |
 
+### Entropy
+
+| Variable | Required | Description |
+|----------|----------|-------------|
+| `VANT_ENTROPY_COSMIC` | No | Allow the spark timer to sample the cosmic/solar entropy source (`1`/`true`, default `false`). Brain key: `entropy.cosmic` |
+
+When ON, `lib/connectors/entropy.js` samples NOAA SWPC / NASA sunspot data through `lib/network` (fixed https host allowlist, SSRF wall, circuit breaker, 5s timeout) and caches a sample for an hour. OFF is the default and the only posture that does no network I/O: `lib/nature.js` and `lib/habitat.js` ride `crypto.randomBytes` instead. Nothing here is secret material - `Encrypt.key()` and `Encrypt.generateToken()` are local `crypto.randomBytes` only.
+
+### Nature (the flywheel)
+
+| Variable | Required | Description |
+|----------|----------|-------------|
+| `VANT_NATURE_THRESHOLD` | No | Flywheel charge that arms a spark (`nature.threshold`, default `100`). `0` fires on every tick |
+| `VANT_NATURE_DECAY` | No | Momentum lost per tick (`nature.decay`, default `0.5`). `0` freezes the flywheel |
+| `VANT_NATURE_TICK_MS` | No | The clock's beat in ms (`nature.tickIntervalMs`, default `60000`). The timer is unref'd |
+
+Chaos arrives through `habitat.feed()` (`habitat:chaos` on the shared bus) and, when `entropy.cosmic` is ON, from an hourly cosmic sample that also scales the decay - so the spark moment is not predictable from the threshold alone. A spark rides the shared bus as `nature:spark`: boot enables dream consolidation, the backup scheduler runs an entropy backup. Momentum persists between sessions in the brain memory row `_flywheel` (`workspace: null`). `vant nature status` shows it.
+
 ### Agent / Node
 
 | Variable | Required | Description |

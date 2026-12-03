@@ -10,16 +10,20 @@ name: VANT CI
 #                   coverage/helpers/locks/struct/ledger checks.
 #   web-dashboard — the dashboard app alone: typecheck, pins, lint, build.
 #   web-relay     — the relay app alone: typecheck, lint, build.
-#   sweep         — the suite wall as a 4-way round-robin shard matrix
-#                   (tests/run-all.js --shard=N/4). Each shard is its own runner
-#                   with its own checkout, so the order-independence seam
-#                   (tests/slate.js) never has two suites racing one workspace;
-#                   the per-suite count of each shard's own receipts proves the
-#                   split covers every suite.
-#   floor         — the FULL wall on the oldest supported node (main + weekly).
+#   sweep         — the suite wall as a 6-way shard matrix
+#                   (tests/run-all.js --shard=N/6), LPT-balanced over measured
+#                   suite times. Each shard is its own runner with its own
+#                   checkout, so the order-independence seam (tests/slate.js)
+#                   never has two suites racing one workspace; the per-suite
+#                   count of each shard's own receipts proves the split covers
+#                   every suite.
+#   floor         — the FULL wall on the oldest supported node (main + weekly),
+#                   the same 4-way shard matrix.
 #   ceiling       — the fast lane on the newest supported node (24), because
 #                   engines.node is an open upper bound.
-#   crashtest     — the attack packs under one known-findings whitelist.
+#   crashtest     — the attack packs under one known-findings whitelist: a
+#                   4-way matrix on the real harness (--phase=b) plus a
+#                   crashtest-contract job for the contract table.
 # Concurrency cancels in-flight runs when a newer push lands on the same
 # branch/PR so stale runs don't burn Actions minutes.
 on:
@@ -313,10 +317,14 @@ jobs:
   sweep:
     runs-on: ubuntu-latest
     timeout-minutes: 12
+    # Six shards: the suite wall is ~395s of test time over ~31s of fixed cost
+    # per job (checkout + npm ci + the 17s baseline seed), so 4 shards answer in
+    # 111-150s and 6 in ~65-105s. Past 6 the fixed cost dominates (8 shards buys
+    # ~17s for two more runners), so 6 is where this stops.
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5, 6]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -341,8 +349,8 @@ jobs:
         # ENOENT in shard 2, all green once seeded).
         run: node tests/ci.js
 
-      - name: Suite wall shard ${{ matrix.shard }}/4
-        run: node tests/run-all.js --shard=${{ matrix.shard }}/4
+      - name: Suite wall shard ${{ matrix.shard }}/6
+        run: node tests/run-all.js --shard=${{ matrix.shard }}/6
 
   # The engines floor is a published claim (package.json engines.node), so it
   # gets its own lane: the FULL wall on the OLDEST supported node. PRs stay on
@@ -353,6 +361,13 @@ jobs:
   # why the floor moved to 20.19 in the first place.
   floor:
     if: github.event_name == 'schedule' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+    # Sharded like the sweep: the union of the four shards is every suite on
+    # the floor node, so the claim is unchanged - only the wall is (448s ->
+    # ~140s, measured on main).
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -370,8 +385,8 @@ jobs:
       - name: Baseline seed (the wall's precondition)
         run: node tests/ci.js
 
-      - name: Suite wall on the floor (single job, every suite)
-        run: node tests/run-all.js
+      - name: Suite wall on the floor (shard ${{ matrix.shard }}/4, every suite across the shards)
+        run: node tests/run-all.js --shard=${{ matrix.shard }}/4
 
   # The OTHER end of the same claim. `engines.node` is an OPEN upper bound
   # (`>=20.19.0`), so every future major is inside the published promise and
@@ -417,6 +432,17 @@ jobs:
   # never mask a new raise; a fix that flips a row REFUSED succeeds and the
   # gate asks loudly for the whitelist line to be deleted.
   crashtest:
+    # The gate is two halves with very different shapes: the CONTRACT table is
+    # cheap and whole (13s, its own job below), while the real-harness run root
+    # is a pack + route/module sweep (224s in one job - the PR wall's pole).
+    # The run root shards (--shard=N/4): packs LPT-balance by measured cost and
+    # the route-sweep library modules ride every shard over 1/N of the routes,
+    # so the module x route matrix still grades exactly once. Measured: 4
+    # shards answer in 62-98s instead of 224s.
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -441,5 +467,28 @@ jobs:
         # naming file:line. Wire-once, every pack's determinism law holds.
         run: npx crashtest lint-determinism
 
-      - name: Crashtest gate (contract table + real-harness run root)
-        run: node tests/ci-crashtest-gate.js
+      - name: Crashtest gate (real-harness run root, shard ${{ matrix.shard }}/4)
+        run: node tests/ci-crashtest-gate.js --phase=b --shard=${{ matrix.shard }}/4
+
+  crashtest-contract:
+    # Phase A: the expected-table contract across every pack, whole (no shard -
+    # it is 13s and a partial table would grade nothing).
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Determinism preflight (crashtest #13 blocker 3)
+        run: npx crashtest lint-determinism
+
+      - name: Crashtest contract table (phase A)
+        run: node tests/ci-crashtest-gate.js --phase=a

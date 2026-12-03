@@ -203,6 +203,17 @@ test('S6 find locates a handle from the door\'s actions[] without hardcoding ids
         assert.strictEqual(node.role, 'listitem', 'an entity kind maps to the listitem role');
         const nodes = await w.nodes();
         assert.strictEqual(nodes.length, 2, 'nodes() folds every actionable');
+        assert.ok(nodes.every((n) => n.actions.length > 0), 'nodes() hands a brain only drivable rows');
+
+        // gamestruct 1.6 folds the WHOLE snapshot (the root region, the action
+        // group, the log). A container is not something a brain can act on, so
+        // it is opt-in - and `find` never returns one by accident.
+        const tree = await w.nodes({ actionable: false });
+        assert.ok(tree.length > nodes.length, 'the whole tree is available on request');
+        assert.ok(tree.some((n) => n.role === 'log' && n.actions.length === 0), 'the log row rides the fold');
+        assert.strictEqual(await w.find({ name: 'Events' }), null, 'find skips a container by default');
+        const log = await w.find({ name: 'Events', actionable: false });
+        assert.ok(log && log.role === 'log', 'find reaches a container when asked for the whole tree');
     } finally { await d.close(); }
 });
 
