@@ -42,8 +42,13 @@ function _getSandbox() {
     if (!_sandbox) { try { _sandbox = require("../lib/sandbox"); } catch (e) {} }
     return _sandbox;
 }
-function _checkRead() { const sandbox = _getSandbox(); if (sandbox && !sandbox.canRead()) throw new Error("Read required"); }
-function _checkWrite() { const sandbox = _getSandbox(); if (sandbox && !sandbox.canWrite()) throw new Error("Write required"); }
+// A fresh sandbox is allow-with-warning and an explicitly locked-down one
+// is enforced - the same policy lib/gate.js applies to every lib write. The
+// old inline probe read the STATIC verdict (canWrite is false by default),
+// so every write CLI crashed with an uncaught "Write required" on a default
+// install (bin/succession.js and bin/snapshot.js already special-cased it).
+function _checkRead() { require('../lib/gate').requireCapability('canRead', { scope: 'stego-cli' }); }
+function _checkWrite() { require('../lib/gate').requireCapability('canWrite', { scope: 'stego-cli' }); }
 const path = require('path');
 const stego = require('../lib/stego');
 const brain = require('../lib/storage').get('brain');

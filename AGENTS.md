@@ -1867,6 +1867,18 @@ Direction 2 is the one that keeps an allowlist from becoming a graveyard: withou
 - A typo detector is a promise that everything it flags IS a typo. Every false positive teaches the operator to ignore it - the same failure mode as a leak scanner that flags the repo's own PEM header.
 - The pre-existing "registry var must be documented in the ini" gate paid for itself here: adding the 22 rows failed immediately until the ini carried them, so the docs and the inventory moved together.
 
+## Discovery: 2026-12-02 - Round 11 (the gate that refused the first run)
+
+Twelve bin CLIs carried the inline probe `if (sandbox && !sandbox.canWrite()) throw new Error("Write required")`. `DEFAULT_CAPABILITIES.canWrite` is FALSE, so on a default install every one of them threw an UNCAUGHT error before doing anything - `vant audit --out report.md` printed a stack trace and exited 1. `bin/snapshot.js` and `bin/succession.js` had already special-cased exactly this (their comments say so: "literally never worked standalone", "made `vant succession log` unreachable on every default install"), which is the tell that the other twelve were never exercised on a fresh tree.
+
+- Fix: all twelve route through `gate.requireCapability('canWrite', {scope})` - the canonical policy (untouched stub = allow with one advisory; explicitly configured = enforce with typed `CAPABILITY_NOT_ALLOWED`). One policy, 12 call sites, no hand-rolled copies.
+- Pin: `tests/cli-first-run-gate.test.js` - fresh write succeeds; a `-r` preload that calls `setCapabilities({canWrite:false})` makes the same command refuse and write nothing; a structural scan fails if any bin file reintroduces `!sandbox.canWrite()` (succession/init are exempt: they carry the explicit `_explicitlyConfigured` guard).
+
+### Laws learned
+- A STATIC capability verdict (`sandbox.canWrite()`) is not the enforcement verdict. `canWrite` is false by default on purpose; enforcement is `sandbox.can()` + `_explicitlyConfigured`. Any CLI gate that reads the static value bricks the first run.
+- When two files in a tree special-case a bug with a paragraph of explanation, that paragraph is a bug report about every other file with the same shape. Grep the shape, not the fix.
+- To pin "a locked sandbox refuses" end-to-end without touching the operator's state: spawn the CLI with `node -r <preload>.cjs`, where the preload calls `require('lib/sandbox').defaultSandbox.setCapabilities({canWrite:false})`. Real child process, real exit code, zero residue.
+
 ## Discovery: 2026-12-02 - Round 8 (zero is a value; the `||` default that loosens a cap)
 
 Rounds 5-7 walked what code *promises* (tool schemas, config tables, env inventory). Round 8 walked what code *resolves*: `options.cap || default`.
