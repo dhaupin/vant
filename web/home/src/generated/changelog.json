@@ -1,7 +1,7 @@
 {
   "_source": "CHANGELOG.md (root), parsed, never hand-copied; regenerate with npm run build:home",
   "_generatedBy": "web/home/scripts/parse-changelog.mjs",
-  "_headingCount": 138,
+  "_headingCount": 139,
   "entries": [
     {
       "kind": "unreleased",
@@ -23,6 +23,26 @@
       "date": null,
       "title": "the brain pin stops being radioactive",
       "sections": []
+    },
+    {
+      "kind": "unreleased",
+      "version": null,
+      "date": null,
+      "title": "the census reads the minor",
+      "sections": [
+        {
+          "name": "Changed: the family cut is major AND minor (a patch rides)",
+          "items": []
+        },
+        {
+          "name": "Added: a hold is declared, dated and explained",
+          "items": []
+        },
+        {
+          "name": "Verified",
+          "items": []
+        }
+      ]
     },
     {
       "kind": "unreleased",

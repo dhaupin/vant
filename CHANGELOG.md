@@ -42,6 +42,22 @@ Pins: `tests/entropy-connector.test.js` (12) - four fail against the pre-fix tre
 
 Pins: `tests/brain-pin-safety.test.js` (13) - 12 fail against the pre-fix tree; the thirteenth is the control that an unset pin stays quiet.
 
+## [Unreleased] - the census reads the minor
+
+`scripts/audit-deps.js` is the family census: `FAMILY_PINS` records the family's current cut per engine, and three checks compare the manifest, the lock and the govstruct compliance map against it. All three compared the **major only** (`got[0] !== want[0]`), so an engine could sit a whole minor behind its cut and `lint:deps` stayed green. That is how the drift #476 had to fix by hand accumulated: `eyestruct` was declared `^1.3.2` while the cut was `1.4.0`, the nightly lane ran `1.1.0`, and `docs/freestruct.config.yml` claimed `1.3.0` for an engine the tree resolved at `1.5.0`. None of it was invisible to a reader; all of it was invisible to the gate.
+
+### Changed: the family cut is major AND minor (a patch rides)
+
+`pin:family-minor`, `lock:family-minor` and `pin:map-minor` now name the refusal, and the message carries both cuts plus the remedy ("a patch may differ; bump the pin, or declare a FAMILY_HOLDS row"). A patch difference stays legal in both directions: the manifest rides `^` carets, so the lock legitimately resolves newer patches.
+
+### Added: a hold is declared, dated and explained
+
+The census now has a place for the case the old check was silently tolerating. `FAMILY_HOLDS` records an engine that must stay behind (`at`, `why`, `until`), and the pin law reports it as an `info` row instead of a pass. Two properties are pinned: a hold that covers the drift reports itself with its reason and its expiry, and a hold for a *different* cut does not cover a new drift, so a stale hold cannot mask anything.
+
+### Verified
+
+`tests/depstruct-family-cut.test.js`: 7 pins, 5 of them fail against the pre-fix script (the patch-rides control and the real-tree control hold both ways, by design). Every case runs the REAL script in a throwaway tree, so the logic under test is the shipped logic, and a hold is injected as data, never as edited code. `lint:deps` stays green on this tree (every engine sits at its recorded cut), and the pass also trued `FAMILY_PINS.packstruct` to `1.1.4`, the cut #481 landed. Full wall: 278 suites, 278 passed, 399.1s.
+
 ## [Unreleased] - the family pins ride the newest cuts
 
 Seven of the nine family engines were already at their newest published cut; two were not. `eyestruct` sat on `1.3.2` while `1.4.0` shipped, and `poststruct` sat on `1.2.0` while `1.3.1` shipped. The rest - `prestruct 1.6.0`, `freestruct 1.5.0`, `packstruct 1.1.3`, `crashtest 1.4.0`, `memstruct 1.0.0`, `gamestruct 1.5.1`, `govstruct 1.1.1` - are the newest tarball on npm and the newest version on each repo's default branch, so this pass pins them where they stand and moves only the two that moved.
