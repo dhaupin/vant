@@ -50,16 +50,19 @@ const skip = getOpt('skip') ? getOpt('skip').split(',') : [];
 // running through the SAME harness (baseline restore before and after).
 const fromOpt = getOpt('from');
 const toOpt = getOpt('to');
-// (pass 363) --shard=N/T: round-robin split of the SORTED suite list across
-// T workers. Exists for CI fan-out (test.yml runs the wall as parallel sweep
+// (pass 363, rebalanced pass 366) --shard=N/T: split the SORTED suite list
+// across T workers for CI fan-out (test.yml runs the wall as parallel sweep
 // matrix jobs); each shard runs on its own runner with its own checkout, so
-// the order-independence seam (tests/slate.js) never has two suites racing
-// one workspace. ROUND-ROBIN, not contiguous alphabet chunks, because suite
-// cost is not uniform along the alphabet (measured 2026-11-04: the 20
-// slowest suites = 73% of the 450s wall, clustered by family name — livefire
-// *, forum-*, nervous-*; interleaving spreads the clusters evenly). It
-// composes with --only/--skip/--from/--to: those filter first, the shard
-// then round-robins whatever is left of the sorted remainder.
+// the order-independence seam (tests/slate.js) never has two suites racing one
+// workspace. Round-robin was the pass-363 answer to cost clustering along the
+// alphabet (the 20 slowest suites = 73% of the wall, clustered by family name),
+// but it still balances by COUNT: measured 2026-12-03, 6 round-robin shards
+// ran 30-86s against a 66s ideal. The split is now LPT over a measured cost
+// table (longest first, onto the least-loaded shard): the heavy suites are
+// listed, everything else takes the default, so a new suite still lands
+// somewhere and a growing one is re-listed after a sweep. It composes with
+// --only/--skip/--from/--to: those filter first, the shard then balances what
+// is left of the sorted remainder.
 const shardOpt = getOpt('shard');
 let shardNo = 0;
 let shardCount = 0;
@@ -76,6 +79,44 @@ if (shardOpt) {
         process.exit(2);
     }
 }
+// Measured suite costs (2026-12-03, 4-vCPU, the full 396s wall). Only the
+// suites at or above the default are listed - a short table that stays honest:
+// refresh it when a sweep shows a suite has grown (the LPT balance below is
+// what the CI shards ride).
+const SUITE_COST_DEFAULT_MS = 2000;
+const SUITE_COST_MS = {
+    'livefire-stress.test.js': 35200, 'forum-decisions-persistence.test.js': 28000,
+    'livefire-lease.test.js': 20600, 'livefire-kill9.test.js': 17600,
+    'traveler-mesh.test.js': 14900, 'agora-topic-auto.test.js': 13900,
+    'livefire-lease2.test.js': 13100, 'crashtest-packs.test.js': 12600,
+    'agora-tenancy.test.js': 10800, 'habitat-token.test.js': 10800,
+    'release-verify.test.js': 10600, 'teams-crossprocess.test.js': 9700,
+    'cli-smoke.test.js': 9500, 'agora-distributed.test.js': 8400,
+    'scenario-manifest.test.js': 8400, 'genesis-ceremony.test.js': 8300, 'tempo.test.js': 8100,
+    'agent-keys-rotation.test.js': 7500, 'genesis-mesh-identity.test.js': 7400,
+    'brain-lock.test.js': 7000, 'genesis-ring.test.js': 6700, 'concurrent-agents.test.js': 6600,
+    'live-fire-regressions.test.js': 5100, 'audit-lib-net.test.js': 4200, 'tap.test.js': 4000,
+    'msg-sync.test.js': 3900, 'market-crossprocess.test.js': 3700,
+    'fresh-dir-routing.test.js': 3300, 'epipe-guard.test.js': 3100,
+    'nervous-system.test.js': 3100, 'state-store-crossprocess.test.js': 3100,
+    'cli-tooling-audit.test.js': 2800, 'lock.test.js': 2600, 'sudo-health.test.js': 2600,
+    'audit-round4.test.js': 2500, 'migrate-onboard-journey.test.js': 2100,
+};
+function suiteCost(file) {
+    return SUITE_COST_MS[file] || SUITE_COST_DEFAULT_MS;
+}
+/** LPT: longest first, each onto the least-loaded shard. Deterministic. */
+function shardOf(list, count, index) {
+    const bins = Array.from({ length: count }, () => ({ load: 0, items: [] }));
+    const ordered = [...list].sort((a, b) => suiteCost(b) - suiteCost(a) || a.localeCompare(b));
+    for (const file of ordered) {
+        const bin = bins.reduce((best, b) => (b.load < best.load ? b : best), bins[0]);
+        bin.load += suiteCost(file);
+        bin.items.push(file);
+    }
+    return bins[index - 1].items.sort();
+}
+
 const asJson = args.includes('--json');
 const listOnly = args.includes('--list');
 
@@ -84,18 +125,18 @@ const suites = fs.readdirSync(TEST_DIR)
     .filter((f) => !only || only.some((s) => f.includes(s)))
     .filter((f) => !skip.some((s) => f.includes(s)))
     .filter((f) => (!fromOpt || f >= fromOpt) && (!toOpt || f <= toOpt))
-    .sort()
-    .filter((f, i) => !shardCount || i % shardCount === shardNo - 1);
+    .sort();
+const sharded = shardCount ? shardOf(suites, shardCount, shardNo) : suites;
 
 if (listOnly) {
-    console.log(suites.join('\n'));
-    console.error(`\n${suites.length} suites`);
+    console.log(sharded.join('\n'));
+    console.error(`\n${sharded.length} suites`);
     if (shardCount) console.error(`shard ${shardNo}/${shardCount}`);
     process.exit(0);
 }
 
 const results = [];
-console.log(`\n🧪 VANT FULL-SUITE SWEEP — ${suites.length} suites${shardCount ? ` (shard ${shardNo}/${shardCount})` : ''}\n`);
+console.log(`\n🧪 VANT FULL-SUITE SWEEP — ${sharded.length} suites${shardCount ? ` (shard ${shardNo}/${shardCount})` : ''}\n`);
 
 // Pristine baseline BEFORE the first suite runs — never inside the loop, so
 // a suite's own pre-loop mutations are captured, not discarded.
@@ -117,7 +158,7 @@ function _guardRestore(via) {
 // inherits state from previous runs.
 const REAL_TREE_SUITES = new Set(['slate.test.js']); // capture/restore grades the live tree
 
-for (const suite of suites) {
+for (const suite of sharded) {
     const started = Date.now();
     let status = 'PASS';
     let detail = '';
