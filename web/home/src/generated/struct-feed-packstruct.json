@@ -2,7 +2,7 @@
   "source": "packstruct",
   "ok": true,
   "version": "packstruct-lint/1",
-  "generatedAt": "2026-12-02",
+  "generatedAt": "2026-12-03",
   "counts": {
     "packs": 24,
     "ids": 335,
@@ -21,7 +21,7 @@
   "sourceHref": "https://www.npmjs.com/package/packstruct",
   "_stamp": {
     "by": "scripts/struct-feed-stamp.js",
-    "from": "npx packstruct@1.1.3 lint packs/ --deep --json + scripts/audit-packs-gate.js",
+    "from": "npx packstruct@1.1.4 lint packs/ --deep --json + scripts/audit-packs-gate.js",
     "legend": "values derive from the two measured emits (lint machine truth + the gate's own verdict line); restamp with npm run struct:stamp -- --rows packstruct after a packs/ or loader wave"
   }
 }
