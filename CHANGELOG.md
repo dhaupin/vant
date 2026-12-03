@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 
+## [Unreleased] - the shard lanes stop paying for a gate they do not run
+
+Every shard job seeded its tree with `node tests/ci.js` - the whole smoke batch - because the wall's fresh-install pins read on-disk state a booted tree has. The seed was a side effect of a gate; the gate was not why the step existed.
+
+- **`ci.js --seed`** runs only the bins that CREATE that state, measured 2026-12-03 by running each bin in a clean tree and recording what it wrote: `boot`, `build-test`, `clean`, `docs`, `docs-build`, `init`, `islands-boot`, `migrate`, `prune`, `qc`, `snapshot`. 3.9s against the batch's 19.5s. A name that no longer exists in `bin/` is a hard failure, so the list cannot rot silently.
+- **The lanes that gate keep the full batch.** `ci` (node 22), `ceiling` (node 24) and `floor` (the oldest node) still smoke every bin on every push; only `sweep` and `ceiling-wall` - lanes whose job is the suite wall - seed with `--seed`.
+- **Validated by a seed-only wall, not by reasoning.** A clean copy with a real `.git` and nothing else, seeded with `--seed`, runs the wall 285/286; the one failure reads `models/public/vant/identity.md`, which the copy's tar excluded, and it fails identically under the full batch.
+
+Pins: `tests/ci-seed.test.js` (4) - the seed runs the listed bins and nothing else, leaves the state the wall reads, every listed name exists, and the workflow keeps `--seed` in the shard lanes while `ci`/`ceiling`/`floor` keep the full batch.
+
 ## [Unreleased] - the store the operator writes is the one the runtime reads
 
 `vant config set` printed `✓ Set k v (persisted to <brain>)` and wrote the file. Nothing read it.
