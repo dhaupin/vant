@@ -1831,3 +1831,32 @@ Three AST scans over `lib/` + `bin/`, each sharpened by its own false positives:
 ### Laws
 - **A config table is a promise.** Grep the key for a reader; `grep -rn <key> lib bin | grep -v lib/config.js` returning empty is the tell (AGENTS already said this for env vars - it applies to the settings object too).
 - A doc-comment explaining why a function is a stub is not a fix; it is a receipt for a bug that was never filed.
+
+## Discovery: 2026-12-02 - Round 7 (the env inventory vs. what the code actually reads)
+
+Round 6 wired the depth knobs. Round 7 asked the obvious follow-up: **does the inventory that advertises them know they exist?** It did not.
+
+### The finding
+`ENV_REGISTRY` is a hand-maintained list that powers two things: `vant config list env` (the "truthful inventory") and `unknownEnvVars()` - the typo detector surfaced by `vant health` and `vant config list`. Measured against `process.env.VANT_*` reads in `lib/` + `bin/`:
+
+- **22 vars `lib/config.js` itself declares and reads** were unregistered, including the whole `recursion` family round 6 had just made live, `escrow.persistBudgets`, `webhook.corsOrigins` (round 4b), `webhook.replayTtlMs`, `VANT_CONFIG`, `VANT_TEST`.
+- **50 more** are read directly by their domain module (`lib/sudo.js`, `lib/storage/file.js`, `lib/secret.js`, `lib/traveler.js`, ...).
+
+The user-visible defect: setting a *correctly spelled, documented* var answered **"unknown VANT_* var (typo)"**. Verified live with `VANT_WEBHOOK_CORS_ORIGINS` - a knob `lib/config.js` had itself added in round 4b.
+
+### The fix, and the distinction that makes it honest
+- The 22 config-owned vars are **registered** (type + fallback matching each reader) - they belong in the inventory proper, and the existing "every non-secret registry var is documented in config.example.ini" gate then forced the ini blocks to exist, which is the loop working.
+- The 50 domain vars are **declared, not registered**: `PER_DOMAIN_ENV` maps env name -> owning module. Registering them would promise a `config set` write path their module never reads (it reads `process.env` directly), which is the same lie in a new costume. Declared means "known, not settable".
+- `unknownEnvVars()` now consults registry ∪ `PER_DOMAIN_ENV`, so documented knobs stop being called typos while a real typo (`VANT_SUDO_RATE_MAXX`) is still flagged.
+
+### The gate is bidirectional on purpose
+`tests/env-inventory-truth.test.js` scans `lib/` + `bin/` for `process.env.VANT_*` and asserts:
+1. every direct read is registered **or** declared (a new direct read cannot hide), and
+2. every declared entry is **still read somewhere** (a stale allowlist entry cannot linger).
+
+Direction 2 is the one that keeps an allowlist from becoming a graveyard: without it, `PER_DOMAIN_ENV` would slowly fill with names nobody reads and the typo detector would go quiet about vars that genuinely do not exist.
+
+### Laws
+- **"Registered" and "read" are different claims.** A var the module reads directly must not be registered (that implies `config set` works); a var the registry advertises must have a reader (round 6's lesson). Both halves need a gate, or the two lists drift apart in opposite directions.
+- A typo detector is a promise that everything it flags IS a typo. Every false positive teaches the operator to ignore it - the same failure mode as a leak scanner that flags the repo's own PEM header.
+- The pre-existing "registry var must be documented in the ini" gate paid for itself here: adding the 22 rows failed immediately until the ini carried them, so the docs and the inventory moved together.
