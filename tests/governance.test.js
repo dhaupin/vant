@@ -6,6 +6,13 @@
 const path = require('path');
 const ROOT = path.resolve(__dirname, '..');
 
+// `rules.check` default-denies any operation whose NAME contains run/cmd/exec/
+// shell/system/fork. A base36 random tag can spell one of those by accident, so
+// these pins name capabilities with digits only - the tag must never be able to
+// look dangerous.
+let _tagSeq = 0;
+const safeTag = () => `b0-${process.pid}-${++_tagSeq}`;
+
 const results = { passed: 0, failed: 0 };
 
 function test(name, fn) {
@@ -115,7 +122,7 @@ test('#173 stats reads real getStats() keys (Allowed was always 0)', () => {
 // untouched by the ledger's presence.
 test('rules grant ledger: precedence is declared, deny-wins, order-independent (B0 #253)', () => {
     const rules = require(path.join(ROOT, 'lib', 'rules'));
-    const tag = 'b0-pin-' + Math.random().toString(36).slice(2, 8);
+    const tag = safeTag();
     rules.grantLedger({ principal: 'p' + tag, capability: 'cap' + tag, permit: 'allow', precedence: 1 });
     const denyFirst = rules.grantLedger({ principal: 'p' + tag, capability: 'cap' + tag, permit: 'deny', precedence: 2 });
     let v = rules.evaluate('cap' + tag, { principal: 'p' + tag });
@@ -126,7 +133,7 @@ test('rules grant ledger: precedence is declared, deny-wins, order-independent (
 
 test('rules grant ledger: revocation tombstone carries, never resumes default-allow (B0 #253)', () => {
     const rules = require(path.join(ROOT, 'lib', 'rules'));
-    const tag = 'b0-pin-' + Math.random().toString(36).slice(2, 8);
+    const tag = safeTag();
     rules.grantLedger({ principal: 'p' + tag, capability: 'cap' + tag, permit: 'allow', precedence: 1 });
     if (rules.evaluate('cap' + tag, { principal: 'p' + tag }).allowed !== true) throw new Error('baseline allow missing');
     rules.revokeGrants({ principal: 'p' + tag, capability: 'cap' + tag });
@@ -141,7 +148,7 @@ test('rules grant ledger: revocation tombstone carries, never resumes default-al
 
 test('rules grant ledger: scope isolation - shared parents confer nothing (B0 #253)', () => {
     const rules = require(path.join(ROOT, 'lib', 'rules'));
-    const tag = 'b0-pin-' + Math.random().toString(36).slice(2, 8);
+    const tag = safeTag();
     rules.grantLedger({ principal: 'p' + tag, capability: 'notes:write' + tag, scope: 'brain/ledger-alpha', permit: 'allow' });
     if (rules.evaluate('notes:write' + tag, { principal: 'p' + tag, scope: 'brain/ledger-beta' }).allowed !== false) {
         throw new Error('sideways capability leak: alpha grant resolved a beta ask');
@@ -154,7 +161,7 @@ test('rules grant ledger: scope isolation - shared parents confer nothing (B0 #2
 
 test('rules grant ledger: trust floor enforced in the engine (B0 #253)', () => {
     const rules = require(path.join(ROOT, 'lib', 'rules'));
-    const tag = 'b0-pin-' + Math.random().toString(36).slice(2, 8);
+    const tag = safeTag();
     rules.grantLedger({ principal: 'p' + tag, capability: 'estate:rewrite-roots' + tag, permit: 'allow', trust: 2, role: 'successor' });
     const v = rules.evaluate('estate:rewrite-roots' + tag, { principal: 'p' + tag, scope: 'deep-private', trustFloor: 3 });
     if (v.allowed !== false) throw new Error('trust floor breached: ' + JSON.stringify(v));
@@ -164,7 +171,7 @@ test('rules grant ledger: trust floor enforced in the engine (B0 #253)', () => {
 
 test('rules grant ledger: successor resolution is a deterministic function of declared precedence', () => {
     const rules = require(path.join(ROOT, 'lib', 'rules'));
-    const tag = 'b0-pin-' + Math.random().toString(36).slice(2, 8);
+    const tag = safeTag();
     rules.grantLedger({ principal: 'heir-alpha' + tag, capability: 'cap' + tag, permit: 'allow', precedence: 2, role: 'successor' });
     rules.grantLedger({ principal: 'heir-beta' + tag, capability: 'cap' + tag, permit: 'allow', precedence: 1, role: 'successor' });
     const w1 = rules.evaluate('cap' + tag, {});
@@ -175,9 +182,20 @@ test('rules grant ledger: successor resolution is a deterministic function of de
     return true;
 });
 
+test('the danger filter is why capability tags carry no letters', () => {
+    const rules = require(path.join(ROOT, 'lib', 'rules'));
+    // If this ever allows, the substring filter changed and safeTag()'s
+    // no-letters rule is no longer load-bearing.
+    rules.grantLedger({ principal: 'p-danger-probe', capability: 'caprun' + safeTag(), permit: 'allow', precedence: 5 });
+    if (rules.check('caprun' + safeTag(), {}).allowed !== false) {
+        throw new Error('the danger substring filter is gone; revisit safeTag()');
+    }
+    return true;
+});
+
 test('rules legacy check() gate untouched by the ledger (B0 #253)', () => {
     const rules = require(path.join(ROOT, 'lib', 'rules'));
-    const tag = Math.random().toString(36).slice(2, 8);
+    const tag = safeTag();
     rules.grantLedger({ principal: 'p' + tag, capability: 'cap' + tag, permit: 'allow', precedence: 5 });
     if (rules.check('cap' + tag, {}).allowed !== true) throw new Error('ledger presence changed the legacy allow fallthrough');
     if (rules.check('vant_shell_exec' + tag, {}).allowed !== false) throw new Error('ledger presence changed the default-deny floor');
