@@ -2688,6 +2688,14 @@ function buildRoutes(sb, Harness) {
     const out = { family: 'circuit-full-mode', ok: true, bail: null };
     try {
         const fs = require('fs');
+        // VIRTUAL CLOCK: the breaker's open window after the trip is
+        // backoff 20 * 2^(failures-threshold) = 20ms, and every assertion
+        // below used to race it on the wall clock. A loaded runner crossed
+        // 20ms between recordFailure and isClosed, the breaker answered
+        // "recovered", and this row flipped to a FINDING on a healthy tree
+        // (seen on the promotion PR). Time is a value here, not a wait.
+        let NOW = 1700000000000;
+        Date.now = () => NOW;
         const { CircuitBreaker } = require('./lib/qos.js');
         const breakerFile = 'census-breaker.json';
         try { fs.unlinkSync(breakerFile); } catch (e2) { }
@@ -2711,7 +2719,8 @@ function buildRoutes(sb, Harness) {
         out.reconstructedInheritsTrip = cb2.isClosed('census-a') === false;
         out.reconstructedKeepsOthers = cb2.isClosed('census-b') === true;
         // ---- the backoff window passes -> auto-retry half-open recovery
-        await new Promise((res) => setTimeout(res, 35));
+        // (advance the virtual clock past the 20ms open window; no sleep)
+        NOW += 25;
         out.halfOpenRecovers = cb2.isClosed('census-a') === true;
         const healed = JSON.parse(fs.readFileSync(breakerFile, 'utf8')).providers['census-a'];
         out.healZeroesProvider = !!(healed.failures === 0 && healed.open === false);
