@@ -1972,3 +1972,18 @@ Round 11 rewired 12 bin CLIs onto `gate.requireCapability`. That made the wiring
 - "Defined but never called" is the most expensive kind of gate: it reads as enforcement, so nobody looks again. Pin the call, not the definition.
 - A behavioural pin built on a FULL lock can pass for the wrong reason: boot/watch refused pre-fix because their read gate ran first. When a pin must isolate the write gate, lock ONLY writes (`canRead:true, canWrite:false`).
 - `bin/succession.js` line 114 calls `_checkWrite()` without a semicolon; a grep for `_checkWrite();` reports it as dead. Always match with a boundary, never a literal.
+
+## Discovery: 2026-12-02 - Round 13 (the dropped argument + the refusal that exited 0)
+
+Two findings, both measured through real child processes.
+
+### R13-1 (medium): `bin/watch.js` parsed `argv.slice(3)` and dropped its own flags
+The dispatcher spawns `[scriptPath, ...process.argv.slice(3)]`, so a child's first USER argument is `argv[2]`. `watch` parsed from `argv[3]`: `vant watch --interval 999` printed "every 60 seconds" and `--daemon` never reached the parser (no pid file). `bin/summary.js` had already fixed this exact shape in pass 93 and documents it in its header - the tell again. Fix: `slice(2)` plus skip a leading `watch` token so the direct, `watch`-prefixed, and dispatcher shapes all work.
+
+### R13-2 (medium): an unhandled rejection exited 0
+`lib/vant.js`'s `unhandledRejection` handler logged `[WARN]` and never touched the status, so `vant boot` under a locked sandbox printed `ECAP: write not allowed` and exited 0. Now `process.exitCode = 1` for non-benign reasons; benign peer deaths (EPIPE/ECONNRESET/ECONNABORTED - the same classifier `uncaughtException` uses) keep their status. Deliberately NOT `process.exit(1)`: a server must keep serving.
+
+### Laws learned
+- When a CLI parses `process.argv.slice(N)`, check the dispatcher's spawn shape (`[script, ...slice(3)]`) before trusting N. A subcommand-style CLI needs slice(3); a flag-style CLI needs slice(2).
+- A handler that logs a failure and returns is a handler that reports success. Any global error hook must also set the exit status (and must exempt the benign classes it already classifies).
+- To measure a watcher/daemon's flags without letting it run: capture the banner in a file under a short `timeout`, then grep it. Exit 124 is expected and is not the signal.
