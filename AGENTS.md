@@ -1536,3 +1536,42 @@ git fetch origin '+refs/heads/main:refs/remotes/origin/main' '+refs/heads/stagin
 - `sweep`: 74-103s across 6 shards; `crashtest`: 60-85s across 4 + 27s contract; `ci` 56s.
 - **`ceiling` (149s) is now the pole**, not the tests: the fast lane on Node 24 is the longest
   single job on a main push. Next speed pass should look there, not at the suite wall.
+
+## Discovery: 2026-12-03 - `vant clean` swept the whole OS temp dir
+
+`bin/clean.js` `cleanTmp()` unlinked EVERY regular file in a hardcoded `/tmp` — not even
+`os.tmpdir()`, so TMPDIR was ignored and the path was a no-op on Windows. A cleanup meant for
+vant's own scratch files therefore deleted another application's lock file, an editor's swap file,
+or a neighbouring job's log. It bit this workspace twice before anyone looked: `node tests/ci.js`
+runs `vant clean` inside its smoke batch, and the run silently ate a marker file and a redirect log
+in /tmp (which is why a log written to /tmp during a smoke run "disappears").
+
+The sweep is now scoped. Project-local `.agent_tmp/` and `tmp/` keep the full sweep (those
+directories belong to the tree); the OS temp dir only loses `vant-*` regular files older than
+`clean.tmpAgeHours` (default 24h, `VANT_CLEAN_TMP_AGE_HOURS`) — a fresh vant- file may belong to a
+live vant process, and anything without the prefix was never ours to delete.
+
+Pins: `tests/clean-tmp-scope.test.js` (7) drive the REAL bin as a child with TMPDIR and cwd pointed
+at a throwaway tree, so the host's own /tmp is never in reach. One pin is a shape check
+(`os.tmpdir()` + the `vant-` prefix + an mtime window, no literal '/tmp') because the pre-fix code
+ignored TMPDIR entirely: a sandboxed behavioral pin could never have caught it, and pointing a test
+at the real /tmp to prove the hazard would be the hazard.
+
+### CI wall, second pass (measured on main `0d2d605c`)
+- `floor`: 4 -> 6 shards (448s in one job -> 121-139s at four -> ~71s per shard at six).
+- `ceiling` split: the fast half (`ci.js` + `release-verify`) stays on every push/PR; the wall
+  sample moved to `ceiling-wall`, TWO of six shards in parallel. The old single 4-way shard cost
+  111s (149s with the fast half) and sampled a QUARTER of the wall; two of six is a third, at ~74s
+  each — more coverage, shorter lane.
+- The 16-19s `node tests/ci.js` seed still runs in every shard job. Measured: the state the wall
+  needs is produced by ~10 bins (`qc`, `boot`, `init`, `migrate`, `prune`, `snapshot`,
+  `islands-boot`, `clean`, `docs`, `docs-build`, `build-test`), so a `--seed` mode on `ci.js` is
+  the next lever (~12s x 8 jobs) — measured, not built.
+- The shard-plan pin (P5) had frozen the floor denominator at `/4`. It now reads the job's matrix
+  and the run line's denominator (a job may take a SUBSET of the wall's shards, as `ceiling-wall`
+  does) and covers `ceiling-wall` too.
+
+### Local environment gotcha
+`node_modules` here was stale (`gamestruct` 1.5.1 against a lock of 1.6.0), so
+`tests/synmergia-adapter.test.js` S6 failed locally while CI was green on the same commit. Run
+`npm ci` before treating a wall failure as real.
