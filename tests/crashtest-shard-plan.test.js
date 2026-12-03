@@ -111,6 +111,22 @@ async function main() {
             `heaviest shard ${Math.round(max)}ms is ${(max / mean).toFixed(2)}x the mean ${Math.round(mean)}ms (loads: ${loads.join(', ')})`);
     });
 
+    await test('P6 every sharded CI job runs --shard with the matrix denominator', async () => {
+        const YAML = require('yaml');
+        const wf = YAML.parse(fs.readFileSync(path.join(ROOT, '.github', 'workflows', 'test.yml'), 'utf8'));
+        const sharded = ['sweep', 'floor', 'crashtest'];
+        for (const job of sharded) {
+            const j = wf.jobs[job];
+            const shards = j && j.strategy && j.strategy.matrix && j.strategy.matrix.shard;
+            assert(Array.isArray(shards) && shards.length > 1, `${job} is not a shard matrix`);
+            const run = j.steps.map((s) => s.run || '').join('\n');
+            const m = /--shard=\$\{\{ matrix\.shard \}\}\/(\d+)/.exec(run);
+            assert(m, `${job} does not pass --shard=\${{ matrix.shard }}/N`);
+            assert(Number(m[1]) === shards.length,
+                `${job} runs --shard=N/${m[1]} but the matrix has ${shards.length} shards`);
+        }
+    });
+
     await test('P5 the workflow shards the crashtest gate and the floor wall', async () => {
         const wf = fs.readFileSync(path.join(ROOT, '.github', 'workflows', 'test.yml'), 'utf8');
         assert(/node tests\/ci-crashtest-gate\.js --phase=b --shard=\$\{\{ matrix\.shard \}\}\/4/.test(wf),
