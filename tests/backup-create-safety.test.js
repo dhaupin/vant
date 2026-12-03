@@ -230,7 +230,7 @@ const SCHEDULED_RUN = `
     process.env.VANT_BRAIN_PASSWORD = 'rb-scheduled-backup-pw';
     const backup = require('./lib/backup');
     const fs = require('fs');
-    const s = backup.getInstance({ schedules: [], activeBrainWatchdog: false, entropyThreshold: 1e9 });
+    const s = backup.getInstance({ schedules: [], activeBrainWatchdog: false });
     s.start();
     try {
         const b = await s._runBackup('manual');
