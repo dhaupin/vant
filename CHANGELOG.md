@@ -7,6 +7,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 
+## [Unreleased] - the flywheel turns again
+
+The kernel PRD's aliveness frame (`labs/prd-kernel.md` section 5a) was declared, not wired. `Nature.tick()` had zero callers, so momentum only accumulated and no spark ever fired; `start()` emitted an event and started nothing; `save()`/`restore()` had no callers, so "persists momentum between sessions" was false; `backup` minted a SECOND Nature whose threshold and decay could never tick; and the multibrain config family wrote a Map that died with the process. Both spark consumers - boot's dream consolidation and the scheduler's entropy backup - were unreachable.
+
+- **A real clock.** `start()` runs an unref'd tick loop (`nature.tickIntervalMs`, default 60s); `stop()` ends it, and a beat already queued at stop no longer decays anything.
+- **A correct spark.** The old condition fired on any decayed value under the threshold, so an uncharged flywheel sparked. The engine now arms on charge (`momentum >= threshold`), fires exactly once on the tick that decays back through it, then resets. `threshold: 0` is a value, not a missing option.
+- **Momentum outlives the session.** Boot restores the `_flywheel` row from brain memory and starts the clock; a spark persists the new state.
+- **One flywheel per process.** The backup scheduler only listens on the shared bus (`nature:spark` -> entropy backup); its phantom `entropyThreshold`/`entropyDecay` knobs are gone, and `addChaos()` spins the shared instance.
+- **Cosmic timing is honest.** With `entropy.cosmic` ON, the clock samples the walled connector once per connector ttl; the sample adds chaos AND scales the decay, so the spark moment cannot be predicted from the threshold. OFF (the default) does no network I/O.
+- **Knobs are real.** `nature.threshold` / `nature.decay` / `nature.tickIntervalMs` are declared (`VANT_NATURE_*`) and resolve flag -> env -> persisted brain config -> default, so `vant config set` actually moves the engine.
+- **The surface tells the truth.** `vant nature status` reports momentum, threshold, charge, last spark, chaos and the cosmic posture (it used to print boot status); `vant nature config` prints the four frame keys instead of `config.getAll()`, which was dumping tokens.
+
+Pins: `tests/nature-engine.test.js` (16) - 15 fail against the pre-fix tree. `tests/nature.test.js` retires the phantom multibrain API pins and asserts the family stays gone.
+
+## [Unreleased] - the cosmic fetch leaves the crypto module
+
+`lib/encrypt.js` carried a solar-weather fetcher. `fetchCosmicEntropy()` called the global `fetch` - no SSRF wall, no allowlist, no circuit breaker - from inside the module that mints keys and tokens, and it sat behind a knob that was never declared: `entropy.cosmic` had no config-registry entry, so `config.get('entropy.cosmic')` answered `null` even with `VANT_ENTROPY_COSMIC=1` set. Three call sites (`lib/nature.js`, `lib/habitat.js` twice) gated on that phantom key.
+
+- **The fetch is a connector now.** `lib/connectors/entropy.js` samples NOAA SWPC / NASA sunspot data through `lib/network.fetchJson` - domain check, DNS-rebinding guard, external circuit breaker, 5s timeout - with a fixed https host allowlist (`services.swpc.noaa.gov`, `api.nasa.gov`), an hourly cache, and a local-bytes fallback that never throws. Registered lazily in `lib/connectors/index.js`.
+- **`lib/encrypt.js` is pure crypto again.** `key()` and `generateToken()` are `crypto.randomBytes` only; the cosmic branch and the whole Category H block are gone. The hex-width contracts are unchanged (`key(8)` = 16 chars, `key()` = 64).
+- **The knob is real.** `entropy.cosmic` is declared in the config registry (`VANT_ENTROPY_COSMIC`, default `false`) and resolves through `config.cosmicEntropy()` (flag -> env -> persisted brain config), so `vant config get entropy.cosmic` reports what the runtime enforces.
+
+Pins: `tests/entropy-connector.test.js` (12) - four fail against the pre-fix tree (the crypto module's network surface, the missing getter, the undeclared knob, the old callers); the connector pins cover the allowlist, the https rule, the fallback and the ttl cache. `tests/nature.test.js`'s two Category H gate pins now stub the connector instead of `encrypt.getCosmicEntropy`.
+
 ## [Unreleased] - the brain pin stops being radioactive
 
 `VANT_BRAIN` is an ambient pin: it retargets every brain path in the process, and it was silent. In the four-node lab it pointed a host at a deleted scratch brain, the identity layer found no state file, minted a fresh keypair, and every peer refused the stranger - which looked exactly like a broken rotation chain. Four layers of defence, each with its own pins:
