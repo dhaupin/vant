@@ -1,7 +1,7 @@
 {
   "_source": "CHANGELOG.md (root), parsed, never hand-copied; regenerate with npm run build:home",
   "_generatedBy": "web/home/scripts/parse-changelog.mjs",
-  "_headingCount": 152,
+  "_headingCount": 153,
   "entries": [
     {
       "kind": "unreleased",
@@ -18,6 +18,13 @@
           ]
         }
       ]
+    },
+    {
+      "kind": "unreleased",
+      "version": null,
+      "date": null,
+      "title": "zero is a value (the caps a `||` default loosened)",
+      "sections": []
     },
     {
       "kind": "unreleased",
