@@ -247,6 +247,7 @@ function main() {
         return;
     }
     console.log('usage: node bin/traveler.js open|hop|attach|carry|replay|status|audit|verify|finger  (the auditable pin + certified letter, ISO 8.5.2)');
+    if (args[0] && !/^(-h|--help|help)$/.test(args[0])) process.exitCode = 2;
 }
 
 function this_station() {
