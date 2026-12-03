@@ -1575,3 +1575,36 @@ at the real /tmp to prove the hazard would be the hazard.
 `node_modules` here was stale (`gamestruct` 1.5.1 against a lock of 1.6.0), so
 `tests/synmergia-adapter.test.js` S6 failed locally while CI was green on the same commit. Run
 `npm ci` before treating a wall failure as real.
+
+## Discovery: 2026-12-02 - Round 3 (the config store nobody read, and a safety flag that inverted)
+
+Round 2 hunted dead declarations inside modules. This round walked the operator's own door - `vant config set` and `vant prune` - and found the same shape twice: a surface that reports success while the capability behind it is absent.
+
+### C1 (HIGH): `vant config set` was decorative
+`setConfig` persisted into `models/private/<brain>/config.json` and `bin/config.js` printed `✓ Set prune.staleDays 1 (persisted to p-g)`. The file really did contain `{"prune":{"staleDays":"1"}}`. Then a fresh process called `config.get('prune.staleDays')` and got **90** - because `get()` consulted the persisted brain config only when the caller passed `{ brain }`, and no runtime reader passes it. Every `vant config set` in the product's history was invisible to the code it configured.
+
+Fix: `get()` now resolves **flag -> exported env var -> persisted brain config -> env/literal defaults -> domain getter**. `_envSetForKey()` keeps the house convention (env beats persisted) while making an *unset* env var abstain, so a persisted value is not silently outvoted by a default that only *looks* like env. `loadBrainConfig` is cached per brain and does not call `get()`, so the added hop is neither recursive nor hot.
+
+### C2 (HIGH): the prune safety flag was inverted
+`bin/prune.js` `main()` handed each handler `runPrune(args.slice(1))` - dropping the very flag the handler then looked for. Receipts (5-day-old fixture, `VANT_PRUNE_STALE_DAYS=1`):
+- `vant prune --force` -> dry run (the documented "run actual prune" does nothing)
+- `vant prune --dry-run --force` -> **deletes** (a preview destroys data)
+- `vant prune --verbose --force` -> deletes (the only honest path, undocumented)
+
+Fix: handlers receive the full argv, the mode is computed once (`dryRun: dryRunFlag ? true : !(force || autoClean)`), and `--dry-run` wins unconditionally.
+
+### C3: `--stale-days=` never parsed
+`staleDaysOption.slice(12)` on `'--stale-days=30'` yields `'=30'` -> `NaN` -> silently the 90-day default; `-D=` (the daemon short flag) was read as a stale-days value; `listPrunable` and `runDaemon` used two different offsets for the same prefix. One `_numArg(argv, '--name')` helper now parses by prefix length everywhere, and the documented short flags (`-d -f -l -s -D`) dispatch instead of printing help.
+
+### C4: zero is a value, again
+`const staleDays = options.staleDays || DEFAULT_STALE_DAYS` in `prune()` and `listPrunable()` turned a zero threshold ("everything older than today") into 90 days - the pass-394 escrow class, still live in a second module.
+
+### C5/C6: a knob reaches a branch, and an event stops lying
+`prune.autoClean` was declared in the registry and read by nothing; it is now the operator's "clean without asking" consent for a plain run (default off keeps the preview). `prune:completed` carried `removed`/`retained`, keys the stats object does not have, so subscribers got `undefined`; it now reports `staleRemoved + fluffRemoved` and `kept`.
+
+### Testing laws learned this round
+- **A writer without a reader is the same defect as a reader without a writer.** `setConfig` wrote correctly and the CLI reported honestly; `get()` simply never looked. When auditing a knob, walk the whole path: write -> persist -> resolve -> branch.
+- **A pin that exercises `get(k, {brain})` is not a pin on the door.** Production readers call `get(k)`. Grade the signature the runtime actually uses.
+- **A dispatcher that slices its own argv is a flag-eating machine.** Grade flags at the handler boundary *and* through the CLI, and give the destructive direction its own pin (a stale fixture + `--dry-run --force` must keep the file).
+- **Fixed-offset slicing of `--name=value` is a latent NaN.** Parse by `name.length + 1`, and never let a bare flag share a prefix with a valued one.
+- **The config registry's `type` is the write contract.** A persisted `"1"` that readers compare as a number is a type bug waiting for the first `===`.
