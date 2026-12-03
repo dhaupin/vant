@@ -12,6 +12,7 @@
 
 'use strict';
 
+const assert = require('assert');
 const path = require('path');
 const queue = require('../scripts/pr-queue');
 
@@ -100,6 +101,19 @@ test('the plan says what to DO, not just what state a PR is in', () => {
     const steps = queue.plan([pr(1, 'clean', [ok]), pr(2, 'dirty', [ok])]);
     if (steps[0].action !== 'merge now') return { success: false, error: 'ready action: ' + steps[0].action };
     if (!/rebase/.test(steps[1].action)) return { success: false, error: 'dirty action: ' + steps[1].action };
+    return true;
+});
+
+test('gh gets a GH_TOKEN when the shell only carries GITHUB_TOKEN', () => {
+    const bridged = queue.ghEnv({ GITHUB_TOKEN: 'ghs_from_the_shell' });
+    assert.strictEqual(bridged.GH_TOKEN, 'ghs_from_the_shell', 'a GITHUB_TOKEN-only shell left gh unauthenticated');
+    const explicit = queue.ghEnv({ GH_TOKEN: 'ghp_explicit', GITHUB_TOKEN: 'ghs_other' });
+    assert.strictEqual(explicit.GH_TOKEN, 'ghp_explicit', 'an explicit GH_TOKEN must win');
+    const bare = queue.ghEnv({ PATH: '/usr/bin' });
+    assert.ok(!('GH_TOKEN' in bare) && !('GITHUB_TOKEN' in bare), 'ghEnv must not invent a token');
+    const source = { GITHUB_TOKEN: 'ghs_x' };
+    queue.ghEnv(source);
+    assert.strictEqual(source.GH_TOKEN, undefined, 'ghEnv must not mutate the caller env');
     return true;
 });
 

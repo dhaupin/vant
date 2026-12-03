@@ -1866,3 +1866,38 @@ Direction 2 is the one that keeps an allowlist from becoming a graveyard: withou
 - **"Registered" and "read" are different claims.** A var the module reads directly must not be registered (that implies `config set` works); a var the registry advertises must have a reader (round 6's lesson). Both halves need a gate, or the two lists drift apart in opposite directions.
 - A typo detector is a promise that everything it flags IS a typo. Every false positive teaches the operator to ignore it - the same failure mode as a leak scanner that flags the repo's own PEM header.
 - The pre-existing "registry var must be documented in the ini" gate paid for itself here: adding the 22 rows failed immediately until the ini carried them, so the docs and the inventory moved together.
+
+## Discovery: 2026-12-03 - The wave that shipped (two sessions, one queue, and the child with no deadline)
+
+### What shipped
+Six PRs onto `axolotl`, then the first full promotion this branch has carried: `axolotl` -> `staging` (#505, 40/40 green) -> `main` (#506, 42/42 green), then the required sync `git push origin origin/main:staging`. `main` deploys all went green: VANT CI, Deploy Docs, Build and Push VANT.
+
+The lanes: the SIGABRT class (#487 WAL constructor cycle, #496 the fix + a discriminating crashtest row, #498 the qc watchdog budget), knobs the tools advertised and never read (#493, #497, #502, #503), and test-infrastructure honesty (#500 node parity + `tests/_child.js`, #501 the queue, #504 the child-bounds census).
+
+### The queue earned its keep three times in one sitting
+`npm run queue` exists because two sessions on one base turned each other's PRs dirty and one re-did merged work. This session it:
+1. flagged #503 the moment the other session opened it (overlap: `AGENTS.md`, `CHANGELOG.md`, both generated feeds),
+2. predicted the #504 <-> #503 rebase before it happened, and the rebase landed exactly on those four files,
+3. predicted #508 <-> #507 sharing `bin/setup.js` + `bin/stego.js`.
+
+A prediction that keeps coming true is a measurement, not a guess. Read the OVERLAP block before merging anything.
+
+### The promotion ritual, as executed
+1. Feature PRs target `axolotl`, squash-merged (`--squash --admin`).
+2. A promotion PR `axolotl` -> `staging` **merged with a merge commit** (`--merge --admin`) so the wave keeps its 22 commits.
+3. A promotion PR `staging` -> `main`, same shape.
+4. `git push origin origin/main:staging` after every promotion - the merge commit exists on `main` and not on `staging`, so the two drift by one on every promotion even when the flow is followed exactly.
+5. Verify the DEPLOY jobs, not just CI: `gh run list --branch main`. "Deploy Docs" and "Build and Push VANT" gate themselves to `main` with `if: github.ref == 'refs/heads/main'`.
+
+### `gh` reads GH_TOKEN, not GITHUB_TOKEN
+`npm run queue` in a shell carrying only `GITHUB_TOKEN` answered *"please run gh auth login"* and reported nothing - a silent empty queue, which reads exactly like a clean one. Fixed in `scripts/pr-queue.js` (`ghEnv()`: bridge `GITHUB_TOKEN` -> `GH_TOKEN` when the latter is absent, never override an explicit one, never mutate the caller env), pinned in `tests/pr-queue.test.js`. The same bridge is what CI needs; a tool that only works in a shell where a human already ran `gh auth login` is a tool that fails the first time an agent uses it.
+
+### Every child names its deadline (the census)
+115 suites import `child_process`; six used the bounded helper, the rest trusted themselves. `child exit null` cost hours twice - once as a SIGABRT, once as a `smoke:qc` watchdog kill with no name attached. `tests/child-bounds.test.js` now grades the tree: require `./_child`, pass a numeric `timeout`/`timeoutMs`, set a killer timer, or declare `child-bounds: long-lived by design` **with a reason** (exactly two children: the epipe child that IS its suite, and the MCP servers a live-fire suite SIGTERMs in its own cleanup). The scan pins itself against a fixture, so it cannot pass by reading the wrong tree.
+
+### Laws
+- **A census is only a census if it can fail.** The child-bounds scan ships with an unbounded fixture that it must catch and a bounded one it must not. A tree-wide scan with no self-test is a scan that will one day read the wrong directory and report green.
+- **A hung child with no bound is a 120s harness kill with no name attached.** The harness timeout is not a deadline the suite owns; it is the morgue.
+- **"Already merged" is not "already synced."** #505 reported MERGED while `origin/staging` still showed the old tip in a stale fetch; the API was right and the local ref was stale. Read the branch tip from the API when a promotion's state looks impossible, then fetch with an explicit refspec.
+- **Merge order is not a preference.** #503 before #504, because the older PR owned the shared docs lines; #507 before #508, because #508 is red and rebasing it onto a moving base makes the failure harder to attribute.
+- **A tool that needs a human's shell is not a tool.** `ghEnv()` is two lines and it is the difference between "the queue is empty" and "the queue is unreadable".
