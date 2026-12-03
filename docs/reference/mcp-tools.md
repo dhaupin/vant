@@ -320,7 +320,8 @@ context_inspect(); context_cache(model="claude-3"); context_heartbeat(action="st
 ### Cron
 
 ```bash
-cron_schedule(id="nightly", interval=3600000)   # ms interval: 1s..1d
+cron_schedule(id="nightly", interval=3600000)              # ms interval: 1s..1d
+cron_schedule(id="nightly", interval=3600000, enabled=false)  # created paused; no timer until cron enable
 cron_list(); cron_run(id="nightly"); cron_cancel(id="nightly")
 ```
 
@@ -1019,7 +1020,7 @@ Every published tool (except those documented fully in the sections above) as a 
 | Tool | Params (required first) |
 |------|-------------------------|
 | auth_create | userId, roles - required: userId |
-| auth_require | token, permission - required: token |
+| auth_require | token, permission - required: token (permission is enforced for `vguest_` tokens; a shared key answers `permissionEnforced:false`) |
 | auth_verify | token - required: token |
 
 **bulk**:
