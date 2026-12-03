@@ -1319,3 +1319,50 @@ copy is final; `struct:check` pins the result. `--rows deps` after a `package.js
 / 335 ids), `packs:audit`, `test:eyes`, `lint:coverage`, `lint:helpers`, `lint:surface`,
 `lint:docs`, `lint`, `lint:web`, `lint:home`, `web/home` 99 tests, `web/dashboard` 183 tests.
 Wall: **266 suites, 266 passed, 349.4s**.
+
+## Discovery: 2026-12-03 - CI speed pass (crashtest sharding, floor sharding)
+
+Measured first (the house law): a green PR run on main cost **~4 min wall**, and the
+crashtest job was the pole at **227s** while the four sweep shards ran 109-140s in
+parallel. `docker build` 21s, `ci` 57s, web jobs 13-16s. Main-only `floor` (full wall on
+Node 20.19) was 448s.
+
+### Where the crashtest time actually went
+`node tests/ci-crashtest-gate.js` is phase A (contract table, 13s) + phase B (real-harness
+run root) + phase C (warning census, ~1s). Phase B was 224s, and `CRASHTEST_TIMING=1`
+(the env-gated per-pack/per-module stderr timings added in this pass) split it:
+
+- **24 packs = 24.4s total** (heaviest vant-migrations 3.8s) - the packs were never the cost.
+- **14 library modules = 187s**, dominated by `proto-hygiene` **128.6s** (a ROUTE SWEEP:
+  two attacks walking all 29 armed routes) and `volume` **42.7s** (40 replays of one route).
+
+### The fix: `--shard=N/M` on the run root, LPT-balanced
+- `scripts/crashtest-run.js` gained `--shard=N/M`, `--plan` (prints the assignment as JSON
+  and exits - cheap enough to pin) and `assignLpt()` (longest-first onto the least-loaded
+  shard, seeded with the library loads so packs fill gaps).
+- **Sweep modules ride every shard** (`SWEEP_MODULES = proto-hygiene, auth`) because the
+  crate already honours `ctx.shard = {index, count}` (its issue #99 contract): each shard
+  narrows the sweep to `i % count === index` of the routes, so the module x route matrix
+  still grades **exactly once** across the fan-out. Every other module is assigned whole
+  to one shard. `modIndex` stays the FULL-list index, so route rotation is identical to an
+  unsharded run.
+- `tests/ci-crashtest-gate.js` passes `--shard` through to phase B; phase A stays whole
+  (13s, and a partial table grades nothing).
+- `.github/workflows/test.yml`: `crashtest` is now a 4-shard matrix on `--phase=b`, plus a
+  `crashtest-contract` job for phase A. `floor` is now a 4-shard matrix too (same union of
+  suites, 448s -> ~140s).
+- **Measured after**: 4 concurrent shards answer in **65-92s** (was 224s); pack ledgers sum
+  to the unsharded totals exactly (304 REFUSED / 0 EXPLOITED / 7 skipped), library findings
+  0 in both shapes.
+
+### Laws learned
+- A gate whose cost is one sweep is a sharding problem, not a "make the runner faster"
+  problem. Look for the crate's own shard contract (`ctx.shard`) before inventing one.
+- Round-robin sharding is the trap: the two outliers (129s + 43s) landed on ONE shard
+  (224s wall). LPT + a measured cost table got the heaviest shard to 1.4x the mean.
+- Pin the PLAN, not the run: `--plan` + `tests/crashtest-shard-plan.test.js` (P1-P5) grades
+  the partition in <1s and discriminates (round-robin fails P4 at 1.68x the mean).
+- Cost tables rot: unknown packs/modules take `COST_DEFAULT_MS` (500ms) rather than being
+  dropped, so a new pack can never fall out of every shard.
+- Re-measure with `CRASHTEST_TIMING=1 node scripts/crashtest-run.js` (stderr lines
+  `[timing] pack <name> <ms>` / `[timing] library <file> <ms>`), then refresh the tables.
