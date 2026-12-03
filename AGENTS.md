@@ -1730,3 +1730,31 @@ Regex-based versions of this hunt produced **28 false positives in 28 candidates
 ### Testing laws
 - A pin must discriminate: stash the fix, the pin fails. Here 7 of 8 failed pre-fix; the 8th is the control (an invalid token is still refused), which is what proves the fix did not widen the door.
 - `guests.issue({ brain: 'x' })` writes to THAT brain's ledger while `guests.verify` reads the ACTIVE brain - a pin that issues into a named brain and verifies through the door always sees `invalid_or_expired`. Issue into the active brain (the runner's scratch brain) in a test.
+## Discovery: 2026-12-02 - Round 4 (the flags the help screens promised)
+
+Round 3 walked the operator's *state* doors (`config set`, `prune`). This round walked the operator's *flag* doors and found the same shape a third time: a documented surface with nothing behind it. All four failed safe, so nothing was corrupted - but the doc is the contract, and the contract was false.
+
+### F1: `vant bump` ignored its own type flags
+`bin/bump.js`'s module header documents `[-p|--patch|-m|--minor|-M|--major]`; the parser only accepted a POSITIONAL type. Receipt: `vant bump --major` -> `(no changes made - an explicit bump type is required)`. Fixed with a `TYPE_FLAGS` alias map consulted before the positional scan, so both documented forms work and `--yes` still gates the write.
+
+### F2: `vant rate -s` printed the usage screen
+`cmd = args[0]` sent the documented `-s/--status` into the `default` branch. Receipt: `vant rate -s` -> `Usage: vant rate [status|reset <clientId>]`. Fixed by normalizing the flag to the `status` verb.
+
+### F3: `vant carrier encode --out` wrote nothing
+The header documents `encode <lane> [--out frame]`; `--out` was read nowhere. Receipt: `echo '<packet>' | vant carrier encode lane --out /tmp/x` created no file. Fixed: `--out <path>` writes the lane's artifact, routing the same `canWrite` gate `plate` uses, reporting the path on stderr so stdout stays the JSON envelope; a pathless `--out` and `--out` on `decode` refuse typed.
+- The artifact key is lane-shaped: `frame|stone|svg|nsc9|text` (the rendered forms), else the `json` packet, else the whole envelope. Do not assume a `frame` key - no built-in lane emits one.
+
+### F4: a dead argv slice in `bin/branch-manager.js`
+`const opts = process.argv.slice(3)` was assigned and never read. Removed.
+
+### The sweep that found them (reusable)
+For each `bin/*.js`, classify every `--flag` occurrence as DOC (a line that is `console.log`/usage/comment) or CODE, then report flags with doc hits and zero code hits. 22 candidates, 18 false positives - the false-positive shapes to expect:
+- a **helper indirection** (`flag('from')`, `opt('title')`, `keyvals('data')`) reads `'--' + name`, so the literal `--from` never appears in code;
+- a **message about another command** (`vant migrate --brain-name` printed by `bin/health.js`);
+- a **subcommand dispatcher's** help (`bin/help.js`) listing other bins' flags.
+Verify each candidate by hand before calling it a finding.
+
+### Testing laws learned this round
+- A documented flag can be dead and still exit 0 (bump) or exit 1 with a *usage* screen (rate) - both look like "working CLI" to a smoke test. Grade the OUTPUT, not the exit code.
+- The destructive half needs its own pin: `--out` must write, and a *pathless* `--out` must refuse; a plain encode must still write nothing.
+- Structural pins generalize: "no `bin/` file declares a `process.argv.slice(...)` it never references" catches this whole class in one test, and it is what caught F4 (which no output pin could see).
