@@ -132,7 +132,7 @@ function check(name, ok, detail) {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'vant-r2-perm-'));
     fs.mkdirSync(path.join(root, 'models', 'private', 'vant'), { recursive: true });
     spawnSync(process.execPath, [path.join(ROOT, 'bin', 'config.js'), 'set', 'mcp.apiKey', 'r2-perm-probe'],
-        { cwd: root, encoding: 'utf8', env: Object.assign({}, process.env, { VANT_BRAIN: '', VANT_AUTH_KEY: '', VANT_API_KEY: '', VANT_MCP_API_KEY: '' }) });
+        { timeout: 30000, cwd: root, encoding: 'utf8', env: Object.assign({}, process.env, { VANT_BRAIN: '', VANT_AUTH_KEY: '', VANT_API_KEY: '', VANT_MCP_API_KEY: '' }) });
     const cfgPath = path.join(root, 'models', 'private', 'vant', 'config.json');
     let cfgMode = null;
     try { cfgMode = fs.statSync(cfgPath).mode & 0o777; } catch (e) { /* missing */ }
@@ -257,7 +257,7 @@ function check(name, ok, detail) {
                 fs.writeFileSync(${JSON.stringify(outFile)}, JSON.stringify({ cfg: cfgRes, plain: plainRes }));
             })().catch((e) => { fs.writeFileSync(${JSON.stringify(outFile)}, JSON.stringify({ error: e.code || e.message })); });
         `;
-        spawnSync(process.execPath, ['-e', probe], { cwd: HROOT, encoding: 'utf8' });
+        spawnSync(process.execPath, ['-e', probe], { timeout: 30000, cwd: HROOT, encoding: 'utf8' });
         // The child emits module logs on stdout, so read the result from a file
         // rather than parsing the stream.
         let out = {};
@@ -307,7 +307,7 @@ function check(name, ok, detail) {
                 fs.writeFileSync(${JSON.stringify(outFile)}, JSON.stringify(res));
             })().catch((e) => fs.writeFileSync(${JSON.stringify(outFile)}, JSON.stringify({ error: e.message })));
         `;
-        spawnSync(process.execPath, ['-e', probe], { cwd: IROOT, encoding: 'utf8' });
+        spawnSync(process.execPath, ['-e', probe], { timeout: 30000, cwd: IROOT, encoding: 'utf8' });
         let out = {};
         try { out = JSON.parse(fs.readFileSync(outFile, 'utf8')); } catch (e) { out = { error: 'no-child-output' }; }
         const refused = (r) => r && r.ok === false && r.reason === 'CONFIG_INVALID';
@@ -352,7 +352,7 @@ function check(name, ok, detail) {
     //         same unreadable shape #169 fixed for `list`) AND skipped the
     //         secret mask entirely. It now deep-redacts and prints JSON.
     const kEnv = Object.assign({}, process.env, { GITHUB_TOKEN: 'ghp_CLI_SECTION_LEAK' });
-    const kSection = spawnSync(process.execPath, [path.join(ROOT, 'bin', 'config.js'), 'get', 'github'], { encoding: 'utf8', env: kEnv, cwd: ROOT });
+    const kSection = spawnSync(process.execPath, [path.join(ROOT, 'bin', 'config.js'), 'get', 'github'], { timeout: 30000, encoding: 'utf8', env: kEnv, cwd: ROOT });
     const kOut = (kSection.stdout || '') + (kSection.stderr || '');
     check('K1: CLI `config get <section>` does not print [object Object]',
         !kOut.includes('[object Object]'), `-> ${kOut.split('\n').find(l => l.startsWith('github='))}`);

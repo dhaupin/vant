@@ -245,8 +245,8 @@ ok('U2.4: two fresh processes record the same manifest → byte-identical manife
         process.exit(r.ok ? 0 : 1);
     `);
     try {
-        const a = spawnSync('node', [probe], { encoding: 'utf8' });
-        const b = spawnSync('node', [probe], { encoding: 'utf8' });
+        const a = spawnSync('node', [probe], { timeout: 30000, encoding: 'utf8' });
+        const b = spawnSync('node', [probe], { timeout: 30000, encoding: 'utf8' });
         const A = JSON.parse((a.stdout || '').trim().split('\n').filter(Boolean).pop());
         const B = JSON.parse((b.stdout || '').trim().split('\n').filter(Boolean).pop());
         assert.strictEqual(A.ok, true, 'child A record ok' + (a.stderr ? ' — ' + a.stderr.slice(0, 80) : ''));

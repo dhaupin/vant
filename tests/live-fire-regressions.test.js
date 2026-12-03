@@ -234,6 +234,7 @@ async function main() {
 
     // ---------- 6: MCP server posture (bind + gates), real child process ----------
     const MCP_PORT = 48000 + (process.pid % 4000);
+    // child-bounds: long-lived by design — an MCP server, SIGTERM'd in this suite's cleanup
     const child = spawn(process.execPath, [path.join(ROOT, 'bin', 'mcp.js'), '-S', '-p', String(MCP_PORT)], {
         cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe']
     });
