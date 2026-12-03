@@ -1932,6 +1932,8 @@ Six PRs onto `axolotl`, then the first full promotion this branch has carried: `
 
 The lanes: the SIGABRT class (#487 WAL constructor cycle, #496 the fix + a discriminating crashtest row, #498 the qc watchdog budget), knobs the tools advertised and never read (#493, #497, #502, #503), and test-infrastructure honesty (#500 node parity + `tests/_child.js`, #501 the queue, #504 the child-bounds census).
 
+The wave did not stop at the promotion: #509 wrote this record and bridged `ghEnv()`, #510 fixed the readiness race below, and the parallel session's giant walk (#507 rounds 8-10b, #508 round 11) landed after a rebase each. Merged state: **301 suites, 301 passed, 0 failed, 425.2s**.
+
 ### The queue earned its keep three times in one sitting
 `npm run queue` exists because two sessions on one base turned each other's PRs dirty and one re-did merged work. This session it:
 1. flagged #503 the moment the other session opened it (overlap: `AGENTS.md`, `CHANGELOG.md`, both generated feeds),
@@ -1953,9 +1955,28 @@ A prediction that keeps coming true is a measurement, not a guess. Read the OVER
 ### Every child names its deadline (the census)
 115 suites import `child_process`; six used the bounded helper, the rest trusted themselves. `child exit null` cost hours twice - once as a SIGABRT, once as a `smoke:qc` watchdog kill with no name attached. `tests/child-bounds.test.js` now grades the tree: require `./_child`, pass a numeric `timeout`/`timeoutMs`, set a killer timer, or declare `child-bounds: long-lived by design` **with a reason** (exactly two children: the epipe child that IS its suite, and the MCP servers a live-fire suite SIGTERMs in its own cleanup). The scan pins itself against a fixture, so it cannot pass by reading the wrong tree.
 
+### A fixed delay is a guess about the machine (#510)
+`#508` went red on `sweep (5)` with `✗ webhook: signed POST emits webhook:<event>: fetch failed` while that exact head passed 50/50 locally. The defect was not #508's: two socket pins fired their POST after a fixed 150ms instead of waiting for the server to listen.
+
+```
+const server = webhooks.startServer(port);
+setTimeout(() => { ...fetch(...) }, 150);   // hope, not a fact
+```
+
+150ms is generous on an idle laptop and not always enough on a loaded runner, where it surfaces as the unhelpful `fetch failed` (really `ECONNREFUSED`). Proven deterministically rather than by rerolling the dice - a server whose `listen` completes after 300ms, a loaded runner compressed:
+
+```
+fixed 150ms delay: ECONNREFUSED
+listening event:   ok
+```
+
+`whenListening(server, fn)` gates the POST on the server's own `listening` event, and the magic number is deleted so nobody can tune it back in. The fix landed as its own PR, not inside #508: a PR should not carry a fix for a race it did not introduce, and the red check was the only evidence anyone had that the race existed.
+
 ### Laws
+- **Wait on the event, not on the clock.** A `setTimeout` before a network call is a bet on the runner's load. Wait for `listening`, `ready`, the child's first byte - the fact the code actually emits. A rerolled green proves nothing; the 300ms probe proved it in one run.
 - **A census is only a census if it can fail.** The child-bounds scan ships with an unbounded fixture that it must catch and a bounded one it must not. A tree-wide scan with no self-test is a scan that will one day read the wrong directory and report green.
 - **A hung child with no bound is a 120s harness kill with no name attached.** The harness timeout is not a deadline the suite owns; it is the morgue.
 - **"Already merged" is not "already synced."** #505 reported MERGED while `origin/staging` still showed the old tip in a stale fetch; the API was right and the local ref was stale. Read the branch tip from the API when a promotion's state looks impossible, then fetch with an explicit refspec.
 - **Merge order is not a preference.** #503 before #504, because the older PR owned the shared docs lines; #507 before #508, because #508 is red and rebasing it onto a moving base makes the failure harder to attribute.
+- **A formatter is a diff, so it gets its own PR.** `node scripts/unwrap-prose.cjs AGENTS.md` joins 356 lines of other agents' prose; run it beside a one-paragraph edit and the edit disappears into a 500-line diff. Write the new paragraph unwrapped (one line, no hard wraps) and leave the formatter run for a PR that is only the formatter.
 - **A tool that needs a human's shell is not a tool.** `ghEnv()` is two lines and it is the difference between "the queue is empty" and "the queue is unreadable".
