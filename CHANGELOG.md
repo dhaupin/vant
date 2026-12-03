@@ -44,6 +44,18 @@ Pins: `tests/nature-engine.test.js` (16) - 15 fail against the pre-fix tree. `te
 
 Pins: `tests/entropy-connector.test.js` (12) - four fail against the pre-fix tree (the crypto module's network surface, the missing getter, the undeclared knob, the old callers); the connector pins cover the allowlist, the https rule, the fallback and the ttl cache. `tests/nature.test.js`'s two Category H gate pins now stub the connector instead of `encrypt.getCosmicEntropy`.
 
+## [Unreleased] - dead declarations, round 2
+
+Four more things were designed to be wired and were not. Same class as the flywheel: a surface that promises a capability, with nothing behind it.
+
+- **The delegation ledger could not end a delegation.** `lib/transform.js` listens for `agent:completed` / `agent:failed`; `lib/agents/work.js` emitted neither - only `agent:delegating` -> `agent:delegated`. So every delegation stayed `active` forever and the active map only grew. The runtime now emits the terminal event on both paths, and the tracker closes the entry it opened (same id) instead of appending an orphan row. The tracker also wires at module load: it used to wire on the first `gather`, so every delegation that happened before anyone gathered was invisible.
+- **A refused task stranded the agent.** `agent.state = 'idle'` sat after the pipeline call, so a throwing delegation left the agent in `working` for the rest of the process. The assignment is now on both paths, and the failure still reaches the caller.
+- **The WAL switch switched nothing.** `wal.enabled` / `VANT_WAL_ENABLED` was declared in the config registry with a `true` fallback and documented as "crash-safe writes", and no code read it: the real switch was an undocumented `VANT_WAL=1`. `vant config get wal.enabled` answered `true` while every store ran without a journal. `lib/storage/file.js` now resolves the declared knob (flag -> env -> persisted, tri-state so "unset" means the store default) with `VANT_WAL=1` kept as the legacy alias and a per-store option still winning. The registry row's fallback is `null` - it no longer claims a default it does not apply.
+- **Two knobs had no capability behind them.** `sync.interval` ("fallback ms between sync polls") and `prune.maxSize` (there is no size-based prune) were stored and never consulted, by anything. Removed from the registry, the defaults object and `config.example.ini`.
+- **The phantom multibrain config family is gone.** `getBrain*Config` / `setBrain*Config` / `getStack*Configs` in `lib/event.js`, `lib/shell.js`, `lib/recursion.js`, `lib/sudo.js` and `lib/agents/multibrain.js` wrote an in-memory map that nothing read (`set*` had no caller, so `get*` always answered a hardcoded default). `lib/connector.js`'s copy stays: `vant connector configs` reads it.
+
+Pins: `tests/delegation-ledger.test.js` (6) - all six fail against the pre-fix tree. `tests/wal-knob.test.js` (8) - five fail against the pre-fix tree. The retired families carry "stays gone" pins in `tests/{event,shell,recursion,sudo,agents}.test.js`.
+
 ## [Unreleased] - the brain pin stops being radioactive
 
 `VANT_BRAIN` is an ambient pin: it retargets every brain path in the process, and it was silent. In the four-node lab it pointed a host at a deleted scratch brain, the identity layer found no state file, minted a fresh keypair, and every peer refused the stranger - which looked exactly like a broken rotation chain. Four layers of defence, each with its own pins:
