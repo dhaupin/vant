@@ -116,6 +116,41 @@ test('the persisted knob reaches the store', () => {
     }
 });
 
+test('the knob is not re-entered while the config loads (the cycle that aborted node 22)', () => {
+    // The knob reads the brain config; that reader builds a FileStorage of its
+    // own, which asks the knob again. Pre-fix one boot re-entered the storage
+    // module's `require('../config')` 968 times before the stack broke - and on
+    // node 22 V8 died mid-unwind with "RegExpCompiler Allocation failed", which
+    // is what made the CI shards red intermittently. One boot must stay
+    // bounded, and the child must exit 0 (the abort is the CI symptom).
+    const script = `
+const Module = require('module');
+const orig = Module.prototype.require;
+let calls = 0;
+Module.prototype.require = function (spec) {
+    const r = orig.apply(this, arguments);
+    if (spec === '../config' && /storage[\\/\\\\]file\\.js$/.test(this.filename || '')) calls++;
+    return r;
+};
+const boot = require('./lib/boot');
+boot.init({ taskId: 'wal-cycle-pin', scopes: ['read', 'write'], debug: false });
+console.log('CONFIG_REQUIRES ' + calls);
+`;
+    let out = '';
+    try {
+        out = execFileSync(process.execPath, ['-e', script], {
+            cwd: ROOT, encoding: 'utf8', timeout: 120000,
+            env: { ...process.env, VANT_BRAIN: _SCRATCH_BRAIN, VANT_GATE_QUIET: '1' }
+        });
+    } catch (e) {
+        return { success: false, error: 'boot failed (the abort): ' + String(e.message || '').split('\n')[0] };
+    }
+    const m = out.match(/CONFIG_REQUIRES (\d+)/);
+    if (!m) return { success: false, error: 'no measurement: ' + out.slice(0, 120) };
+    const calls = parseInt(m[1], 10);
+    return calls <= 20 ? { success: true } : { success: false, error: calls + ' config requires in one boot (the cycle is back)' };
+});
+
 test('the getter is tri-state, not a boolean', () => {
     const config = require(path.join(ROOT, 'lib', 'config'));
     if (typeof config.walEnabled !== 'function') return { success: false, error: 'walEnabled is not exported' };
