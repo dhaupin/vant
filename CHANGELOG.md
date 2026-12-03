@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 
+## [Unreleased] - the CLI where every verdict said success
+
+- **Round 14 (unawaited async + a success label on every refusal).** `bin/islands-boot.js` reported every outcome as a success:
+  - `--list` died on `Object.entries(manifest.islands)` because `islands.getManifest()` is **async** and was called synchronously (raw `Cannot convert undefined or null to object`, exit 0);
+  - `--island <name>` died on `toHydrate.join` for the same reason (`autoHydrate` is async), and the per-island loop logged `hydrated` for every name because a pending Promise is truthy;
+  - `--create`/`--delete`/`--enable`/`--disable` printed the refusal text *behind a success label* (`Created: Island already exists: identity`) and exited 0;
+  - the top-level `.catch` logged and left exit 0.
+  Every async call is now awaited, every refusal names itself on stderr with exit 1, and `--island` reports hydrate success instead of a file list `hydrate()` never returned.
+- Pins: `tests/islands-boot-verdicts.test.js` (8 - all 8 fail pre-fix).
+
 ## [Unreleased] - the argument the CLI dropped, and the refusal that exited 0
 
 - **Round 13a (silently ignored flags).** `bin/watch.js` parsed `process.argv.slice(3)`. The dispatcher spawns `[script, ...argv.slice(3)]`, so a child's first *user* argument is `argv[2]` - parsing from `argv[3]` dropped it. Measured: `vant watch --interval 999` printed "Watching for changes every 60 seconds", and `vant watch --daemon` never wrote its pid file (the daemon flag never reached the parser). `bin/summary.js` fixed exactly this shape in pass 93; watch kept the bug. It now parses `slice(2)` and skips a leading `watch` token, so the direct, subcommand and dispatcher shapes all work.

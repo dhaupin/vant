@@ -2008,3 +2008,23 @@ The dispatcher spawns `[scriptPath, ...process.argv.slice(3)]`, so a child's fir
 - When a CLI parses `process.argv.slice(N)`, check the dispatcher's spawn shape (`[script, ...slice(3)]`) before trusting N. A subcommand-style CLI needs slice(3); a flag-style CLI needs slice(2).
 - A handler that logs a failure and returns is a handler that reports success. Any global error hook must also set the exit status (and must exempt the benign classes it already classifies).
 - To measure a watcher/daemon's flags without letting it run: capture the banner in a file under a short `timeout`, then grep it. Exit 124 is expected and is not the signal.
+
+## Discovery: 2026-12-02 - Round 14 (the CLI where every verdict said success)
+
+`bin/islands-boot.js` was a museum of two shapes at once.
+
+### R14-1: async called sync (the Promise that is truthy)
+`islands.getManifest()`, `autoHydrate()` and `hydrate()` are ASYNC. The CLI called all three without `await`:
+- `--list` -> `Object.entries(manifest.islands)` on a Promise -> raw `Cannot convert undefined or null to object`;
+- `bootBoot` -> `toHydrate.join` on a Promise -> raw `toHydrate.join is not a function`;
+- the per-island loop -> `result ? 'hydrated' : 'failed'` where `result` is a pending Promise -> **every island logged "hydrated"**, including names that do not exist.
+A pending Promise is truthy, so any `if (result)` on an unawaited call reports success. This is the round-11 family (static verdict vs enforcement verdict) with a different disguise.
+
+### R14-2: the success label on a refusal
+`console.log('[Islands] Created:', result.name || result.error)` prints `Created: Island already exists: identity` and exits 0. Same for delete/enable/disable. The verdict word (`Created:`) contradicts the payload, and the exit status agrees with the word. Fix: check `result.error` first, name the refusal (`Not created:`), write it to stderr, set exit 1.
+
+### Laws learned
+- Grep for a lib function that is `async` before trusting a sync call site: `grep -n "async function X" lib/*.js`. `hydrate`/`getManifest`/`autoHydrate` were all async and all called sync in ONE file.
+- `x ? 'ok' : 'fail'` on an unawaited call is always 'ok'. Any truthiness test on a call result must be on an awaited value.
+- A verdict label (`Created:`, `Enabled:`, `Deleted:`) followed by `result.name || result.error` is the tell: the label asserts the outcome and the payload is whatever happened. Check the error first.
+- The top-level `main().catch(e => console.error(...))` leaves exit 0 - always add `process.exitCode = 1`.
