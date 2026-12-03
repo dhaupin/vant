@@ -89,6 +89,7 @@ function checkForChanges() {
  * Save PID for daemon mode
  */
 function savePid() {
+    _checkWrite();
     fs.writeFileSync(PID_FILE, process.pid.toString());
 }
 
@@ -113,7 +114,14 @@ function notify(message) {
  * Main
  */
 function main() { _checkRead(); 
-    const args = process.argv.slice(3);
+    // slice(2), not slice(3): the dispatcher spawns [script, ...argv.slice(3)],
+    // so the child's first USER argument is argv[2]. Parsing from argv[3]
+    // dropped it, which made `vant watch --interval 30` run at the default
+    // interval and `vant watch --daemon` never write a pid file (the same
+    // bug pass 93 fixed in bin/summary.js). A leading `watch` token - the
+    // subcommand shape - is skipped.
+    const raw = process.argv.slice(2);
+    const args = raw[0] === 'watch' ? raw.slice(1) : raw;
     let interval = DEFAULT_INTERVAL;
     let daemon = false;
     
