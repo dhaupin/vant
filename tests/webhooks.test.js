@@ -79,6 +79,13 @@ test('webhook: brain import wired (audit write no longer references undefined br
 
 // Live-server wire probe: register → startServer → signed POST →
 // event handler fires with source/event/body; response reports handlers.
+// A server that is not yet listening answers nothing: the POST must wait for the
+// `listening` event, not for a fixed delay that a loaded runner can outrun.
+function whenListening(server, fn) {
+    if (server.listening) return fn();
+    server.once('listening', fn);
+}
+
 testAsync('webhook: signed POST emits webhook:<event> into the event system', () => {
     return new Promise((resolve) => {
         const event = require(path.join(ROOT, 'lib', 'event'));
@@ -93,7 +100,7 @@ testAsync('webhook: signed POST emits webhook:<event> into the event system', ()
         const finish = (r) => { if (!settled) { settled = true; server.close(); event.off('webhook:probe.ping', handler); resolve(r); } };
         server.on('error', () => finish('server port busy — environmental skip'));
 
-        setTimeout(() => {
+        whenListening(server, () => {
             const body = JSON.stringify({ event: 'probe.ping', hello: 'world' });
             const sig = crypto.createHmac('sha256', 'pw-test').update(body).digest('hex');
             fetch(`http://localhost:${port}/probe-${process.pid}`, {
@@ -112,7 +119,7 @@ testAsync('webhook: signed POST emits webhook:<event> into the event system', ()
                     });
                 }, 120);
             }).catch((e) => finish({ success: false, error: e.message }));
-        }, 150);
+        });
     });
 });
 
@@ -125,7 +132,7 @@ testAsync('webhook: invalid signature is rejected (401 path)', () => {
         const finish = (r) => { if (!settled) { settled = true; server.close(); resolve(r); } };
         server.on('error', () => finish('server port busy — environmental skip'));
 
-        setTimeout(() => {
+        whenListening(server, () => {
             const body = JSON.stringify({ event: 'probe.ping' });
             const badSig = crypto.createHmac('sha256', 'WRONG').update(body).digest('hex');
             fetch(`http://localhost:${port}/probe-bad-${process.pid}`, {
@@ -134,7 +141,7 @@ testAsync('webhook: invalid signature is rejected (401 path)', () => {
                 body
             }).then((r) => { finish({ success: r.status === 401, error: 'expected 401, got ' + r.status }); })
               .catch((e) => finish({ success: false, error: e.message }));
-        }, 150);
+        });
     });
 });
 

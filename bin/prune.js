@@ -241,6 +241,7 @@ async function main() {
                 await runPrune(args);
             } else {
                 help();
+                process.exit(2);
             }
     }
 }
