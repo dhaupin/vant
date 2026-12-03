@@ -86,8 +86,11 @@ ok('registry grew past 40 entries (Wave-B stragglers registered)', config.envReg
 // that drift CI-detectable instead of a manual audit.
 const EXAMPLE_INI = fs.readFileSync(path.resolve(__dirname, '..', 'config.example.ini'), 'utf8');
 const registryNames = new Set(reg.map(e => e.env));
-// The ini dialect (MODEL_PATH/STEGOFRAME_*/GITHUB_* etc.) is READ by the
-// config.ini loader, not the env registry — legacy names stay allowed.
+// The ini dialect (MODEL_PATH/STEGOFRAME_*/GITHUB_* etc.) is NOT read by an
+// env loader: only bin/sync.js (GITHUB_REPO) and bin/load.sh (VANT_VERSION,
+// MODEL_PATH) consume that file, and the MAX_*/AUDIT_* keys are read through
+// config.get('<KEY>') (the ini says so at its SECURITY section). The allowlist
+// keeps the reference card's names from being called fabricated.
 const INI_DIALECT_ALLOWLIST = new Set([
     'VANT_VERSION', 'MODEL_PATH', 'STEGOFRAME_URL', 'STEGOFRAME_ROOM',
     'STEGOFRAME_PASSPHRASE', 'STEGOFRAME_MODE', 'GITHUB_REPO', 'GITHUB_BRANCH',

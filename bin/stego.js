@@ -42,8 +42,13 @@ function _getSandbox() {
     if (!_sandbox) { try { _sandbox = require("../lib/sandbox"); } catch (e) {} }
     return _sandbox;
 }
-function _checkRead() { const sandbox = _getSandbox(); if (sandbox && !sandbox.canRead()) throw new Error("Read required"); }
-function _checkWrite() { const sandbox = _getSandbox(); if (sandbox && !sandbox.canWrite()) throw new Error("Write required"); }
+// A fresh sandbox is allow-with-warning and an explicitly locked-down one
+// is enforced - the same policy lib/gate.js applies to every lib write. The
+// old inline probe read the STATIC verdict (canWrite is false by default),
+// so every write CLI crashed with an uncaught "Write required" on a default
+// install (bin/succession.js and bin/snapshot.js already special-cased it).
+function _checkRead() { require('../lib/gate').requireCapability('canRead', { scope: 'stego-cli' }); }
+function _checkWrite() { require('../lib/gate').requireCapability('canWrite', { scope: 'stego-cli' }); }
 const path = require('path');
 const stego = require('../lib/stego');
 const brain = require('../lib/storage').get('brain');
@@ -108,6 +113,7 @@ async function recover(args) {
         const brainData = stego.decodeBrain(input, { decrypt: decrypt || null });
         
         if (output) {
+            _checkWrite();
             fs.writeFileSync(output, JSON.stringify(brainData, null, 2));
             console.log(`[Stego] Recovered brain to: ${output}`);
         } else {
@@ -211,6 +217,7 @@ Examples:
 
 // Main
 async function main() {
+    _checkRead();
     switch (command) {
         case 'snapshot':
             await snapshot(args.slice(1));
@@ -227,8 +234,11 @@ async function main() {
         case 'help':
         case '--help':
         case '-h':
+            help();
+            break;
         default:
             help();
+            if (args[0]) process.exit(2);
     }
 }
 

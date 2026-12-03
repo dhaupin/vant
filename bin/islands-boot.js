@@ -47,12 +47,17 @@ async function bootBoot(prompt) {
     });
     
     // 2. Auto-hydrate based on prompt
-    const toHydrate = islands.autoHydrate(prompt || promptArg || 'identity');
-    console.log('[Islands] Islands to hydrate:', toHydrate.join(', '));
+    // autoHydrate/hydrate are ASYNC: unawaited they return a Promise, so
+    // `.join` threw a raw TypeError (swallowed below) and every island
+    // logged "hydrated" because a pending Promise is truthy.
+    const toHydrate = await islands.autoHydrate(prompt || promptArg || 'identity');
+    console.log('[Islands] Islands to hydrate:', toHydrate.join(', ') || 'none');
     
     // 3. Hydrate each island
+    let failed = 0;
     for (const name of toHydrate) {
-        const result = islands.hydrate(name);
+        const result = await islands.hydrate(name);
+        if (!result) failed++;
         console.log('[Islands] ' + name + ':', result ? 'hydrated' : 'failed');
     }
     
@@ -66,14 +71,17 @@ async function bootBoot(prompt) {
     console.log('\n[Islands] === Componentized Brain Ready ===');
     console.log('[Islands] Mode: Islands (lazy load)');
     
-    return { success: true, hydrated: toHydrate };
+    return { success: failed === 0, hydrated: toHydrate, failed };
 }
 
 /**
  * List islands
  */
-function listIslands() {
-    const manifest = islands.getManifest();
+async function listIslands() {
+    // getManifest() is ASYNC (file-backed). Called sync it handed back a
+    // Promise, so `Object.entries(manifest.islands)` threw a raw TypeError and
+    // `vant islands-boot --list` never printed a registry.
+    const manifest = await islands.getManifest();
     console.log('\n[Islands] Registry:');
     console.log('===============');
     
@@ -130,14 +138,16 @@ Architecture:
  */
 async function main() {
     if (helpArg) { help(); return; }
-    if (listArg) { listIslands(); return; }
+    if (listArg) { await listIslands(); return; }
     
     // New: create island
     if (process.argv.includes('--create')) {
         const idx = process.argv.indexOf('--create') + 1;
         const name = process.argv[idx];
+        if (!name) { console.error('[Islands] --create needs an island name'); process.exitCode = 1; return; }
         const result = islands.createIsland(name, { type: 'static', triggers: [] });
-        console.log('[Islands] Created:', result.name || result.error);
+        if (result.error) { console.error('[Islands] Not created:', result.error); process.exitCode = 1; return; }
+        console.log('[Islands] Created:', result.name || name);
         return;
     }
     
@@ -145,8 +155,10 @@ async function main() {
     if (process.argv.includes('--delete')) {
         const idx = process.argv.indexOf('--delete') + 1;
         const name = process.argv[idx];
+        if (!name) { console.error('[Islands] --delete needs an island name'); process.exitCode = 1; return; }
         const result = islands.deleteIsland(name);
-        console.log('[Islands] Deleted:', result.deleted || result.error);
+        if (result.error) { console.error('[Islands] Not deleted:', result.error); process.exitCode = 1; return; }
+        console.log('[Islands] Deleted:', result.name || name);
         return;
     }
     
@@ -154,8 +166,10 @@ async function main() {
     if (process.argv.includes('--enable')) {
         const idx = process.argv.indexOf('--enable') + 1;
         const name = process.argv[idx];
+        if (!name) { console.error('[Islands] --enable needs an island name'); process.exitCode = 1; return; }
         const result = islands.enableIsland(name);
-        console.log('[Islands] Enabled:', result.enabled || result.error);
+        if (result.error) { console.error('[Islands] Not enabled:', result.error); process.exitCode = 1; return; }
+        console.log('[Islands] Enabled:', result.name || name);
         return;
     }
     
@@ -163,19 +177,25 @@ async function main() {
     if (process.argv.includes('--disable')) {
         const idx = process.argv.indexOf('--disable') + 1;
         const name = process.argv[idx];
+        if (!name) { console.error('[Islands] --disable needs an island name'); process.exitCode = 1; return; }
         const result = islands.disableIsland(name);
-        console.log('[Islands] Disabled:', result.enabled === false || result.error);
+        if (result.error) { console.error('[Islands] Not disabled:', result.error); process.exitCode = 1; return; }
+        console.log('[Islands] Disabled:', result.name || name);
         return;
     }
     
     if (islandArg) {
         console.log('[Islands] Hydrating:', islandArg);
         const result = await islands.hydrate(islandArg);
-        console.log('[Islands] Files:', result?.join(', ') || 'none');
+        if (!result) { console.error('[Islands] Hydrate failed:', islandArg); process.exitCode = 1; return; }
+        console.log('[Islands] Hydrated:', islandArg);
         return;
     }
     
     await bootBoot(promptArg);
 }
 
-main().catch(e => console.error('[Islands] Error:', e.message));
+main().catch(e => {
+    console.error('[Islands] Error:', e.message);
+    process.exitCode = 1;
+});

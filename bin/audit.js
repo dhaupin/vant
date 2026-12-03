@@ -27,8 +27,13 @@ function _getSandbox() {
     if (!_sandbox) { try { _sandbox = require("../lib/sandbox"); } catch (e) {} }
     return _sandbox;
 }
-function _checkRead() { const sandbox = _getSandbox(); if (sandbox && !sandbox.canRead()) throw new Error("Read required"); }
-function _checkWrite() { const sandbox = _getSandbox(); if (sandbox && !sandbox.canWrite()) throw new Error("Write required"); }
+// A fresh sandbox is allow-with-warning and an explicitly locked-down one
+// is enforced - the same policy lib/gate.js applies to every lib write. The
+// old inline probe read the STATIC verdict (canWrite is false by default),
+// so every write CLI crashed with an uncaught "Write required" on a default
+// install (bin/succession.js and bin/snapshot.js already special-cased it).
+function _checkRead() { require('../lib/gate').requireCapability('canRead', { scope: 'audit-cli' }); }
+function _checkWrite() { require('../lib/gate').requireCapability('canWrite', { scope: 'audit-cli' }); }
 
 // (pass 24) Install root via VANT_REPO_ROOT anchor (dispatcher sets it for
 // routed commands; direct invocation falls back to this install tree).

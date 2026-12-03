@@ -30,8 +30,13 @@ function _getSandbox() {
     if (!_sandbox) { try { _sandbox = require("../lib/sandbox"); } catch (e) {} }
     return _sandbox;
 }
-function _checkRead() { const sandbox = _getSandbox(); if (sandbox && !sandbox.canRead()) throw new Error("Read required"); }
-function _checkWrite() { const sandbox = _getSandbox(); if (sandbox && !sandbox.canWrite()) throw new Error("Write required"); }
+// A fresh sandbox is allow-with-warning and an explicitly locked-down one
+// is enforced - the same policy lib/gate.js applies to every lib write. The
+// old inline probe read the STATIC verdict (canWrite is false by default),
+// so every write CLI crashed with an uncaught "Write required" on a default
+// install (bin/succession.js and bin/snapshot.js already special-cased it).
+function _checkRead() { require('../lib/gate').requireCapability('canRead', { scope: 'watch-cli' }); }
+function _checkWrite() { require('../lib/gate').requireCapability('canWrite', { scope: 'watch-cli' }); }
 const path = require('path');
 
 // (pass 165) lib/logger.js does not exist and never has — the console
@@ -84,6 +89,7 @@ function checkForChanges() {
  * Save PID for daemon mode
  */
 function savePid() {
+    _checkWrite();
     fs.writeFileSync(PID_FILE, process.pid.toString());
 }
 
@@ -108,7 +114,14 @@ function notify(message) {
  * Main
  */
 function main() { _checkRead(); 
-    const args = process.argv.slice(3);
+    // slice(2), not slice(3): the dispatcher spawns [script, ...argv.slice(3)],
+    // so the child's first USER argument is argv[2]. Parsing from argv[3]
+    // dropped it, which made `vant watch --interval 30` run at the default
+    // interval and `vant watch --daemon` never write a pid file (the same
+    // bug pass 93 fixed in bin/summary.js). A leading `watch` token - the
+    // subcommand shape - is skipped.
+    const raw = process.argv.slice(2);
+    const args = raw[0] === 'watch' ? raw.slice(1) : raw;
     let interval = DEFAULT_INTERVAL;
     let daemon = false;
     
