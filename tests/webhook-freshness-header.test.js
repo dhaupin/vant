@@ -11,6 +11,7 @@
  */
 
 const path = require('path');
+const httpAddr = require('./_http');
 const os = require('os');
 const crypto = require('crypto');
 
@@ -148,7 +149,9 @@ function withServer(name, route, run) {
         let settled = false;
         const finish = (r) => { if (!settled) { settled = true; try { server.close(); } catch (e) { /* closed */ } resolve(r); } };
         server.on('error', () => finish('server port busy — environmental skip'));
-        setTimeout(() => run(`http://localhost:${port}/${encodeURIComponent(route.name)}`, finish), 150);
+        httpAddr.listening(server)
+            .then((addr) => run(httpAddr.url(addr, `/${encodeURIComponent(route.name)}`), finish))
+            .catch((e) => finish('server unavailable — environmental skip: ' + e.message));
     });
 }
 

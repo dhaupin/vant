@@ -1972,8 +1972,20 @@ listening event:   ok
 
 `whenListening(server, fn)` gates the POST on the server's own `listening` event, and the magic number is deleted so nobody can tune it back in. The fix landed as its own PR, not inside #508: a PR should not carry a fix for a race it did not introduce, and the red check was the only evidence anyone had that the race existed.
 
+### The name, not the clock (the same test, one layer down)
+The readiness fix was real and it did not stop the failure: the promotion PR went red on `sweep (4)` with the identical `fetch failed` in 0.1s. A fast failure is not a slow runner - it is a refusal. The probe addresses `http://localhost:PORT` while `startServer` binds IPv4 loopback; a runner whose `localhost` resolves to `::1` first is refused instantly, and undici says only "fetch failed". Proven by stubbing the resolver, old code vs new:
+
+```
+::1-first, old code:  ✗ signed POST ... fetch failed
+                      ✗ invalid signature ... fetch failed   (9 passed, 2 failed)
+::1-first, new code:  12 passed, 0 failed
+```
+
+`tests/_http.js` builds the URL from `server.address()` (wildcard binds reach IPv4 loopback, an IPv6 literal keeps its brackets), and `webhooks`, `audit-round4`, `webhook-freshness-header` all use it. The lesson: a test must address the socket it opened, never a name that resolves to it.
+
 ### Laws
 - **Wait on the event, not on the clock.** A `setTimeout` before a network call is a bet on the runner's load. Wait for `listening`, `ready`, the child's first byte - the fact the code actually emits. A rerolled green proves nothing; the 300ms probe proved it in one run.
+- **Address the socket you opened, not a name that resolves to it.** `localhost` is a promise the resolver keeps on its own terms; `server.address()` is the socket. A test that names its own server can fail on a machine that is working perfectly.
 - **A census is only a census if it can fail.** The child-bounds scan ships with an unbounded fixture that it must catch and a bounded one it must not. A tree-wide scan with no self-test is a scan that will one day read the wrong directory and report green.
 - **A hung child with no bound is a 120s harness kill with no name attached.** The harness timeout is not a deadline the suite owns; it is the morgue.
 - **"Already merged" is not "already synced."** #505 reported MERGED while `origin/staging` still showed the old tip in a stale fetch; the API was right and the local ref was stale. Read the branch tip from the API when a promotion's state looks impossible, then fetch with an explicit refspec.
