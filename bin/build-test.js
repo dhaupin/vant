@@ -19,8 +19,12 @@ function _getSandbox() {
     if (!_sandbox) { try { _sandbox = require("../lib/sandbox"); } catch (e) {} }
     return _sandbox;
 }
-function _checkRead() { const sandbox = _getSandbox(); if (sandbox && !sandbox.canRead()) throw new Error("Read required"); }
-function _checkWrite() { const sandbox = _getSandbox(); if (sandbox && !sandbox.canWrite()) throw new Error("Write required"); }
+// A fresh sandbox is allow-with-warning and an explicitly locked-down one
+// is enforced - the same policy lib/gate.js applies to every lib write. The
+// old inline probe read the STATIC verdict (canWrite is false by default),
+// so every write CLI crashed with an uncaught "Write required" on a default
+// install (bin/succession.js and bin/snapshot.js already special-cased it).
+function _checkRead() { require('../lib/gate').requireCapability('canRead', { scope: 'build-test-cli' }); }
 const path = require('path');
 
 // Repo root = parent of bin/ (all template file checks anchor here)
@@ -166,6 +170,7 @@ test('vaf.js works', () => {
 let passed = 0;
 let failed = 0;
 
+_checkRead();
 console.log('╔═══════════════════════════════════════╗');
 console.log('║       Vant Build Test v' + version + '         ║');
 console.log('╚═══════════════════════════════════════╝');

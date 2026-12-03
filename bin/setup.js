@@ -19,13 +19,23 @@ function _getSandbox() {
     if (!_sandbox) { try { _sandbox = require("../lib/sandbox"); } catch (e) {} }
     return _sandbox;
 }
-function _checkRead() { const sandbox = _getSandbox(); if (sandbox && !sandbox.canRead()) throw new Error("Read required"); }
-function _checkWrite() { const sandbox = _getSandbox(); if (sandbox && !sandbox.canWrite()) throw new Error("Write required"); }
+// A fresh sandbox is allow-with-warning and an explicitly locked-down one
+// is enforced - the same policy lib/gate.js applies to every lib write. The
+// old inline probe read the STATIC verdict (canWrite is false by default),
+// so every write CLI crashed with an uncaught "Write required" on a default
+// install (bin/succession.js and bin/snapshot.js already special-cased it).
+function _checkRead() { require('../lib/gate').requireCapability('canRead', { scope: 'setup-cli' }); }
+function _checkWrite() { require('../lib/gate').requireCapability('canWrite', { scope: 'setup-cli' }); }
 const path = require('path');
 const readline = require('readline');
 
 const CONFIG_FILE = 'config.ini';
 const CONFIG_TEMPLATE = `=== Vant CONFIG ===
+
+# NOTE: bin/sync.js reads GITHUB_REPO from this file; bin/load.sh reads
+# VANT_VERSION/MODEL_PATH. Every OTHER line is a reference default - the config
+# layer never parses config.ini (it loads vant.config.js + VANT_* env), so set
+# those with 'vant config set <KEY> <value>' instead of editing them here.
 
 # Core
 VANT_VERSION=v' + version + '
@@ -48,6 +58,10 @@ GITHUB_TOKEN=\${GITHUB_TOKEN}
 POLLING_INTERVAL=10000
 MAX_REQUESTS_PER_HOUR=360
 `;
+
+// Gate BEFORE the interactive wizard: a locked-down sandbox must refuse at
+// once, not after the operator has typed a whole config to be thrown away.
+_checkRead();
 
 const rl = readline.createInterface({
     input: process.stdin,
@@ -111,6 +125,7 @@ async function setup() {
     }
 
     // Write config
+    _checkWrite();
     fs.writeFileSync(CONFIG_FILE, config);
     console.log(`\n✓ Written to ${CONFIG_FILE}`);
 

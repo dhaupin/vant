@@ -113,6 +113,14 @@ function parseArgs(argv) {
             console.log(fs.readFileSync(__filename, 'utf8').split('\n').slice(0, 30).join('\n'));
             process.exit(0);
         }
+        else args.unknown = args.unknown || argv[i];
+    }
+    if (args.unknown) {
+        // A flag-only CLI that ignores a stray positional TAKES A SNAPSHOT for
+        // it: `vant snapshot zzz-bogus` wrote a stone and exited 0.
+        console.error(`Unknown argument: ${args.unknown}`);
+        console.error('Usage: vant snapshot [--output <file>] [--brain <name>] [--brains a,b] [--password <pw>] [--no-verify]');
+        process.exit(2);
     }
     return args;
 }

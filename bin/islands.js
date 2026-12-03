@@ -24,6 +24,21 @@ const opts = process.argv.slice(3);
 (async () => {
     try {
         switch (cmd) {
+            case 'status':
+            case '--status': {
+                // `vant islands --status` was never implemented: bin/test-all.js
+                // "passed" it because the usage text contains the word Islands
+                // and the old default branch exited 0. A smoke test that grades
+                // help output is not a smoke test.
+                const list = islands.getAvailable();
+                const hydrated = islands.getHydrated ? islands.getHydrated() : [];
+                console.log(`Islands: ${list.length} available, ${hydrated.length} hydrated`);
+                for (const island of list) {
+                    const hot = hydrated.includes(island.key) ? ' [hydrated]' : '';
+                    console.log(`  - ${island.key} (${island.type})${hot}`);
+                }
+                break;
+            }
             case 'list': {
                 const list = islands.getAvailable();
                 const m = await islands.getManifest();
@@ -124,6 +139,7 @@ Usage:
 
 Runtime: lib/islands.js + lib/mcp.js
                 `);
+                if (cmd && !/^(-h|--help|help)$/.test(cmd)) process.exit(2);
         }
     } catch (e) {
         console.error('[islands] Error:', e.message);

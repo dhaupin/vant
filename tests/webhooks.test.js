@@ -11,6 +11,7 @@
  */
 
 const path = require('path');
+const httpAddr = require('./_http');
 const crypto = require('crypto');
 const ROOT = path.resolve(__dirname, '..');
 
@@ -77,6 +78,19 @@ test('webhook: brain import wired (audit write no longer references undefined br
     return true;
 });
 
+// The probe addresses the socket it opened. A name would reintroduce the
+// ::1-first resolver failure that made this suite look flaky for two runs.
+test('the probe URL is built from server.address(), never from a name', () => {
+    const v4 = httpAddr.url({ address: '127.0.0.1', family: 4, port: 5000 }, '/p');
+    if (v4 !== 'http://127.0.0.1:5000/p') return { success: false, error: 'ipv4: ' + v4 };
+    const wild = httpAddr.url({ address: '0.0.0.0', family: 4, port: 5001 }, '/p');
+    if (wild !== 'http://127.0.0.1:5001/p') return { success: false, error: 'wildcard: ' + wild };
+    const v6 = httpAddr.url({ address: '::1', family: 6, port: 5002 }, '/p');
+    if (v6 !== 'http://[::1]:5002/p') return { success: false, error: 'ipv6 literal: ' + v6 };
+    if (/localhost/.test(v4 + wild + v6)) return { success: false, error: 'a name crept back in' };
+    return true;
+});
+
 // Live-server wire probe: register → startServer → signed POST →
 // event handler fires with source/event/body; response reports handlers.
 testAsync('webhook: signed POST emits webhook:<event> into the event system', () => {
@@ -93,10 +107,10 @@ testAsync('webhook: signed POST emits webhook:<event> into the event system', ()
         const finish = (r) => { if (!settled) { settled = true; server.close(); event.off('webhook:probe.ping', handler); resolve(r); } };
         server.on('error', () => finish('server port busy — environmental skip'));
 
-        setTimeout(() => {
+        httpAddr.listening(server).then((addr) => {
             const body = JSON.stringify({ event: 'probe.ping', hello: 'world' });
             const sig = crypto.createHmac('sha256', 'pw-test').update(body).digest('hex');
-            fetch(`http://localhost:${port}/probe-${process.pid}`, {
+            fetch(httpAddr.url(addr, `/probe-${process.pid}`), {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', 'X-Signature-256': sig },
                 body
@@ -112,7 +126,7 @@ testAsync('webhook: signed POST emits webhook:<event> into the event system', ()
                     });
                 }, 120);
             }).catch((e) => finish({ success: false, error: e.message }));
-        }, 150);
+        }, (e) => finish('server unavailable — environmental skip: ' + e.message));
     });
 });
 
@@ -125,16 +139,16 @@ testAsync('webhook: invalid signature is rejected (401 path)', () => {
         const finish = (r) => { if (!settled) { settled = true; server.close(); resolve(r); } };
         server.on('error', () => finish('server port busy — environmental skip'));
 
-        setTimeout(() => {
+        httpAddr.listening(server).then((addr) => {
             const body = JSON.stringify({ event: 'probe.ping' });
             const badSig = crypto.createHmac('sha256', 'WRONG').update(body).digest('hex');
-            fetch(`http://localhost:${port}/probe-bad-${process.pid}`, {
+            fetch(httpAddr.url(addr, `/probe-bad-${process.pid}`), {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', 'X-Signature-256': badSig },
                 body
             }).then((r) => { finish({ success: r.status === 401, error: 'expected 401, got ' + r.status }); })
               .catch((e) => finish({ success: false, error: e.message }));
-        }, 150);
+        }, (e) => finish('server unavailable — environmental skip: ' + e.message));
     });
 });
 

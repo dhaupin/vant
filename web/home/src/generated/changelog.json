@@ -1,8 +1,73 @@
 {
   "_source": "CHANGELOG.md (root), parsed, never hand-copied; regenerate with npm run build:home",
   "_generatedBy": "web/home/scripts/parse-changelog.mjs",
-  "_headingCount": 151,
+  "_headingCount": 159,
   "entries": [
+    {
+      "kind": "unreleased",
+      "version": null,
+      "date": null,
+      "title": "the async call nobody awaited, in lib/",
+      "sections": []
+    },
+    {
+      "kind": "unreleased",
+      "version": null,
+      "date": null,
+      "title": "the CLI where every verdict said success",
+      "sections": []
+    },
+    {
+      "kind": "unreleased",
+      "version": null,
+      "date": null,
+      "title": "the argument the CLI dropped, and the refusal that exited 0",
+      "sections": []
+    },
+    {
+      "kind": "unreleased",
+      "version": null,
+      "date": null,
+      "title": "the gate that was never called",
+      "sections": []
+    },
+    {
+      "kind": "unreleased",
+      "version": null,
+      "date": null,
+      "title": "the gate that refused the first run",
+      "sections": []
+    },
+    {
+      "kind": "unreleased",
+      "version": null,
+      "date": null,
+      "title": "the world lane waits for the world",
+      "sections": [
+        {
+          "name": "Changed",
+          "items": [
+            "**A turn waits before it spends an act.** `observe()`'s `ready:false` now",
+            "**The verdict is visible.** `status()` carries `ready` (the last observe) and",
+            "**The ring resume is pinned.** W10 replays a ring carrying"
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "unreleased",
+      "version": null,
+      "date": null,
+      "title": "a prefix is not a boundary, and an unknown verb is not a success",
+      "sections": []
+    },
+    {
+      "kind": "unreleased",
+      "version": null,
+      "date": null,
+      "title": "zero is a value (the caps a `||` default loosened)",
+      "sections": []
+    },
     {
       "kind": "unreleased",
       "version": null,

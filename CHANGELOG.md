@@ -7,6 +7,79 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 
+## [Unreleased] - the async call nobody awaited, in lib/
+
+- **Round 15 (the same shape as round 14, one layer down).** Round 14 fixed `bin/islands-boot.js`; the identical defect lived in the library, where a pending Promise is truthy and serializes to `{}`:
+  - `lib/boot.js boot()`/`main()` threw **`toHydrate is not iterable` on every call** (`islands.autoHydrate`/`hydrate` are async) - the documented runtime boot path was dead. `getManifest()` also promised an `Object` while returning a Promise.
+  - `lib/branch.js push()` refused its own documented default (`branch too short: min 1`, because it validated the empty placeholder) and, past that, pushed the literal ref **`[object Promise]`** (`currentBranch` is async). `commit()` logged `Committed on [object Promise]`.
+  - `lib/update.js getStackUpdateStatus()` and `lib/skills.js getStackSkills()` stored a Promise per brain, so every per-brain entry serialized to `{}`.
+  - `lib/vant.js initAgent()` fire-and-forget `autoHydrate` while the debug log claimed "Auto-hydrated".
+  Every call is awaited, `push()` resolves its target before validating it, and the two stack aggregates are async (their only in-tree consumer was the update suite, now awaited).
+- Pins: `tests/async-called-sync.test.js` (6 - 5 fail pre-fix, including a tree-wide class scan that flags any unawaited `islands.autoHydrate/hydrate/getManifest`, `currentBranch` or `checkForUpdate` call).
+
+## [Unreleased] - the CLI where every verdict said success
+
+- **Round 14 (unawaited async + a success label on every refusal).** `bin/islands-boot.js` reported every outcome as a success:
+  - `--list` died on `Object.entries(manifest.islands)` because `islands.getManifest()` is **async** and was called synchronously (raw `Cannot convert undefined or null to object`, exit 0);
+  - `--island <name>` died on `toHydrate.join` for the same reason (`autoHydrate` is async), and the per-island loop logged `hydrated` for every name because a pending Promise is truthy;
+  - `--create`/`--delete`/`--enable`/`--disable` printed the refusal text *behind a success label* (`Created: Island already exists: identity`) and exited 0;
+  - the top-level `.catch` logged and left exit 0.
+  Every async call is now awaited, every refusal names itself on stderr with exit 1, and `--island` reports hydrate success instead of a file list `hydrate()` never returned.
+- Pins: `tests/islands-boot-verdicts.test.js` (8 - all 8 fail pre-fix).
+
+## [Unreleased] - the argument the CLI dropped, and the refusal that exited 0
+
+- **Round 13a (silently ignored flags).** `bin/watch.js` parsed `process.argv.slice(3)`. The dispatcher spawns `[script, ...argv.slice(3)]`, so a child's first *user* argument is `argv[2]` - parsing from `argv[3]` dropped it. Measured: `vant watch --interval 999` printed "Watching for changes every 60 seconds", and `vant watch --daemon` never wrote its pid file (the daemon flag never reached the parser). `bin/summary.js` fixed exactly this shape in pass 93; watch kept the bug. It now parses `slice(2)` and skips a leading `watch` token, so the direct, subcommand and dispatcher shapes all work.
+- **Round 13b (a refusal that exited 0).** The global `unhandledRejection` handler in `lib/vant.js` logged `[WARN] Unhandled Rejection` and left the exit status alone, so a process whose only work was a refused write reported success: `vant boot` under a locked sandbox printed `ECAP: write not allowed` and **exited 0**. A non-benign rejection now sets `process.exitCode = 1`; a benign peer death (EPIPE / ECONNRESET / ECONNABORTED, the same classifier `uncaughtException` already uses) keeps its status.
+- Pins: `tests/cli-arg-shapes.test.js` (5 - 3 fail pre-fix; the two controls hold both ways by design).
+
+## [Unreleased] - the gate that was never called
+
+- **Round 12 (dead enforcement).** Nine bin CLIs declared a capability gate and never invoked it: `build-test`, `health`, `load`, `node`, `setup`, `stego` called **neither** `_checkRead` nor `_checkWrite`, and `boot`/`watch` called only the read one while still writing. Round 11 made those gates look canonical, so the source read like enforcement while every path ran unguarded. Each now calls its gate where the work happens (`setup` gates before the interactive wizard rather than after it, so a locked host refuses at once instead of after the operator types a whole config); `sync`'s local write gate was removed because that file has no write path of its own (`lib/sync` gates internally). Pins: `tests/cli-dead-gate.test.js` (10 - 7 fail pre-fix: the structural scan names all 15 dead definitions, and each ungated CLI exits 0 under a fully locked sandbox).
+
+## [Unreleased] - the gate that refused the first run
+
+- **Round 11 (first-run deadlock).** Twelve bin CLIs (`audit`, `boot`, `build-test`, `bump`, `health`, `load`, `lock`, `node`, `setup`, `stego`, `sync`, `watch`) each carried an inline copy of the capability probe `if (sandbox && !sandbox.canWrite()) throw new Error("Write required")`. `DEFAULT_CAPABILITIES.canWrite` is **false**, so on a default install every one of them threw an **uncaught** error before doing anything: `vant audit --out report.md` printed `Error: Write required` with a stack trace and exited 1. `lib/gate.js` already encodes the right policy (an untouched sandbox is allow-with-warning, an explicitly configured one is enforced) and `bin/succession.js` / `bin/snapshot.js` had already special-cased it - the other twelve now route through `gate.requireCapability`, so a fresh install works and a locked-down host still refuses with a typed `CAPABILITY_NOT_ALLOWED`. Pins: `tests/cli-first-run-gate.test.js` (3, all fail pre-fix - fresh write succeeds, a locked sandbox still refuses and writes nothing, and a structural scan finds no remaining static-verdict probe).
+
+## [Unreleased] - the world lane waits for the world
+
+`world.turn()` observed and then acted. A world that streams its content says so
+-- synmergia publishes `ready:false` while it dresses and offers `world_ready`
+as a predicate -- but vant never asked, so a brain could act into a half-built
+world, read "gone or disabled", and blame itself.
+
+### Changed
+
+- **A turn waits before it spends an act.** `observe()`'s `ready:false` now
+  means `waitFor({ world_ready: true })` (budget `readyMs`, default 15 s)
+  before the act path; a world that never dresses is an honest
+  `{ kind: 'observe', ok: false }` refusal naming the timeout, and no act is
+  spent. A door that does not publish `ready` is an older door and is taken at
+  its word -- no wait is invented for it.
+- **The verdict is visible.** `status()` carries `ready` (the last observe) and
+  `waited` (turns that waited for the world), so `world_status` tells a caller
+  what the brain actually saw.
+- **The ring resume is pinned.** W10 replays a ring carrying
+  `entity_entered_zone` / `entity_left_zone` from the cursor: delivered once, a
+  resume from the recorded cursor re-delivers nothing, only frames past the
+  cursor arrive, and a reply without a `frame` never rewinds the cursor (W10b).
+
+Pins: `tests/world-lane.test.js` W9 / W9b / W9c / W10 / W10b (14/14).
+## [Unreleased] - a prefix is not a boundary, and an unknown verb is not a success
+
+- **Round 9 (write escape + fail-open validator).** `lib/geometry/index.js initStorage(basePath)` gated on `basePath.startsWith(brainPath)` and handed the raw string to the store. A `startsWith` is not a boundary: `models/private/vant/../escape` created `models/private/escape`, and the sibling `models/private/vant-evil` was accepted as "under the brain". It now resolves the path and requires equality or a separator-terminated child. `lib/backup.js _validateWatchdogDestination` listed sensitive prefixes WITH a trailing slash, so the directory itself passed - a watchdog destination of bare `/etc` (or `/root`, `/usr`, `/var`) answered `{ ok: true }` from the function whose header says "failing closed". Boundary-aware now. Pins: `tests/prefix-boundary.test.js` (8; 4 fail pre-fix, 4 are controls).
+- **Round 10 (exit codes).** `vant snapshot <typo>` used to TAKE a snapshot for the stray positional (a flag-only CLI that ignores what it does not parse) - it now refuses with a usage error and exit 2. `vant islands --status` turned out to be unimplemented - `bin/test-all.js` graded it as passing because the usage text contains the word "Islands" and the old default branch exited 0 (a smoke test that grades help output). It now reports `Islands: N available, M hydrated`; the wrong-exit-code fix below is what exposed it. Seven dispatchers printed their help and fell out of the switch, so `vant <cmd> typo` exited **0** - `vant config typo && deploy` proceeded on a command that never ran. `bin/era.js` and `bin/export.js` already answered `process.exit(2)` (the documented convention: 0 ok, 1 typed lib error, 2 usage); `config`, `islands`, `teams`, `stego`, `backup`, `prune` and `traveler` now match, while bare `<cmd>` and `--help` still exit 0. Pins: `tests/cli-unknown-subcommand.test.js` (10, driving the real CLI as a child so the exit code is the subject).
+
+## [Unreleased] - zero is a value (the caps a `||` default loosened)
+
+Every knob in this batch exists to TIGHTEN a posture, and `options.cap || default` answered the permissive default exactly when an operator asked for the strictest setting. Round 394 fixed this shape for `escrow.defaultBudget`; the rest of the family stayed.
+
+- `lib/num.js` `numOr(value, dflt)` - the default applies only to undefined / null / '' / non-numeric; a declared `0` holds. Wired into `lib/sandbox.js` (budget, readQuota, writeQuota, maxConcurrent, failureThreshold, successThreshold, the island cap, and `isolate()`'s four inherited caps), `lib/qos.js` (throttle limit/window), `lib/escrow.js` (defaultQuota, circuitThreshold), `lib/auth.js` (maxAttempts), `lib/api.js` (maxAuthFailures), `lib/server.js` (requestLimit, maxRequestCost).
+- Measured before the fix: `new Sandbox({ budget: 0 })` ran with **10000**, a zero read quota became **100**, `maxAuthFailures: 0` locked nothing until the **fifth** bad key, `new Throttler({ limit: 0 })` admitted **10** calls, and `isolate({ budget: 0 })` handed an untrusted sub-sandbox **100**.
+- The boolean twin: `lib/error.js` `logErrors: options.logErrors || true` is ALWAYS true, so `{ logErrors: false }` could never turn logging off. Now `!== false` (`showErrors` normalized to `=== true`).
+- Documentation truth: `lib/vaf.js` claimed its `MAX_*` keys are "overridden via config.ini or environment variables" - neither is true (`config.js` never parses config.ini, and the bare names are read through `config.get('<KEY>')`). `bin/init.js` / `bin/setup.js` now say in the generated config.ini that only `GITHUB_REPO` (bin/sync.js) and `VANT_VERSION`/`MODEL_PATH` (bin/load.sh) are read from that file, and the rest are `vant config set` keys.
+- Pins: `tests/zero-is-a-value.test.js` (12) - **10 fail against the pre-fix tree**; the two controls (unset keeps defaults, non-numeric falls back) hold both ways.
+
 ## [Unreleased] - the inventory that did not know its own module's knobs
 
 `ENV_REGISTRY` powers `vant config list env` and the typo detector (`unknownEnvVars`, surfaced by `vant health` and `vant config list`). It was a hand-maintained list that had drifted from what the code reads.

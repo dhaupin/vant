@@ -109,11 +109,22 @@ function plan(prs) {
     });
 }
 
+/**
+ * `gh` reads GH_TOKEN, not GITHUB_TOKEN. A shell that carries only the latter
+ * (every CI runner, most agent sandboxes) makes `gh` answer "please run gh auth
+ * login" and the queue reports nothing rather than an empty queue.
+ */
+function ghEnv(env = process.env) {
+    const out = { ...env };
+    if (!out.GH_TOKEN && out.GITHUB_TOKEN) out.GH_TOKEN = out.GITHUB_TOKEN;
+    return out;
+}
+
 function fetchPrs({ base, repo }) {
     const out = execFileSync('gh', [
         'pr', 'list', '--state', 'open', '--base', base, '--repo', repo, '--limit', '50',
         '--json', 'number,title,headRefName,isDraft,mergeable,mergeStateStatus,updatedAt,files,statusCheckRollup',
-    ], { encoding: 'utf8', timeout: 120000 });
+    ], { encoding: 'utf8', timeout: 120000, env: ghEnv() });
     return JSON.parse(out).map((p) => ({
         number: p.number,
         title: p.title,
@@ -170,7 +181,7 @@ function main(argv) {
     return prs.some((pr) => classify(pr) === READY) ? 0 : 1;
 }
 
-module.exports = { classify, checkRollup, orderQueue, overlapMap, plan, render, READY, NEEDS_REBASE, RED, RUNNING, DRAFT };
+module.exports = { classify, checkRollup, orderQueue, overlapMap, plan, render, ghEnv, READY, NEEDS_REBASE, RED, RUNNING, DRAFT };
 
 if (require.main === module) {
     process.exit(main(process.argv.slice(2)));
