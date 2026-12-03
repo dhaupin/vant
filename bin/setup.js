@@ -27,6 +27,11 @@ const readline = require('readline');
 const CONFIG_FILE = 'config.ini';
 const CONFIG_TEMPLATE = `=== Vant CONFIG ===
 
+# NOTE: bin/sync.js reads GITHUB_REPO from this file; bin/load.sh reads
+# VANT_VERSION/MODEL_PATH. Every OTHER line is a reference default - the config
+# layer never parses config.ini (it loads vant.config.js + VANT_* env), so set
+# those with 'vant config set <KEY> <value>' instead of editing them here.
+
 # Core
 VANT_VERSION=v' + version + '
 MODEL_PATH=models/private
