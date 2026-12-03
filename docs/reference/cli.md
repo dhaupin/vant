@@ -615,7 +615,7 @@ Experimental social, governance, and meta surfaces. Each is a real module with i
 | `vant event` | Event bus (emit, listen, list, history, clear) |
 | `vant qos` | Quality of service (status, limits, stats, reset) |
 | `vant rate` | Rate limiter (status, reset clientId) |
-| `vant nature` | Nature module (status, config) |
+| `vant nature` | The flywheel: `status` (momentum, threshold, last spark, cosmic posture), `config` (nature.* + entropy.cosmic), `info` |
 | `vant rules` | Rule engine (list, add, check, validate, export) |
 | `vant mesh` | The coordinator's one-command mesh view (Wave F) |
 | `vant islands-boot` | Boot as a componentized brain with lazy-loading |
