@@ -20,6 +20,7 @@ if (args[0] === '-h' || args[0] === '--help') {
  * Bump version and tag
  * 
  * Usage: vant bump [-h|--help] [-p|--patch|-m|--minor|-M|--major]
+ *   (the flags are aliases for the positional type; --yes still gates the write)
  */
 
 const { execSync, execFileSync } = require('child_process');
@@ -115,14 +116,17 @@ function tag(version) {
  * silently bumped the version and created a git tag - this once fired from
  * CI's binary smoke test and bumped the repo to 0.8.12.)
  */
+const TYPE_FLAGS = { '-p': 'patch', '--patch': 'patch', '-m': 'minor', '--minor': 'minor', '-M': 'major', '--major': 'major' };
+
 function main() { _checkRead();
     const argv = process.argv.slice(2);
     const positional = argv.filter(a => !a.startsWith('-'));
-    const bumpType = positional.find(a => ['major', 'minor', 'patch'].includes(a));
+    const bumpType = argv.map(a => TYPE_FLAGS[a]).find(Boolean)
+        || positional.find(a => ['major', 'minor', 'patch'].includes(a));
     const confirmed = argv.includes('--yes');
 
     if (!bumpType) {
-        console.log('Usage: vant bump <major|minor|patch> [--yes]');
+        console.log('Usage: vant bump <major|minor|patch> [--yes]   (-M/--major, -m/--minor, -p/--patch)');
         console.log('  (no changes made - an explicit bump type is required)');
         return;
     }
