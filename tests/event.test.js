@@ -81,27 +81,16 @@ test('event has isOperationAllowed function', () => {
     return { success: typeof event.isOperationAllowed === 'function' };
 });
 
-// Multibrain tests
-test('event has getBrainEventConfig function', () => {
-    const event = require(path.join(ROOT, 'lib', 'event'));
-    return { success: typeof event.getBrainEventConfig === 'function' };
-});
-
-test('event has setBrainEventConfig function', () => {
-    const event = require(path.join(ROOT, 'lib', 'event'));
-    return { success: typeof event.setBrainEventConfig === 'function' };
-});
-
-// Stack tests
-test('event has getStackEventConfigs function', () => {
-    const event = require(path.join(ROOT, 'lib', 'event'));
-    return { success: typeof event.getStackEventConfigs === 'function' };
-});
-
-test('getStackEventConfigs returns object with source stack', () => {
-    const event = require(path.join(ROOT, 'lib', 'event'));
-    const result = event.getStackEventConfigs();
-    return { success: result && result.source === 'stack' };
+// The multibrain config family here wrote an in-memory map nothing read
+// (set* was never called, so get* always answered its hardcoded default).
+// Retired: the surface must stay gone.
+test('event: the phantom multibrain config family stays gone', () => {
+    const m = require(path.join(ROOT, 'lib', 'event'));
+    const leaked = ['getBrainEventConfig', 'setBrainEventConfig', 'getStackEventConfigs']
+        .filter((k) => typeof m[k] !== 'undefined');
+    return leaked.length
+        ? { success: false, error: 'still exported: ' + leaked.join(',') }
+        : { success: true };
 });
 
 console.log('\n--- RESULTS ---\n');

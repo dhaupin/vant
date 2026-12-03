@@ -41,25 +41,16 @@ test('sudo has lock function', () => {
     return { success: typeof s.lock === 'function' };
 });
 
-test('sudo has getBrainSudoConfig function', () => {
-    const s = require(path.join(ROOT, 'lib', 'sudo'));
-    return { success: typeof s.getBrainSudoConfig === 'function' };
-});
-
-test('sudo has setBrainSudoConfig function', () => {
-    const s = require(path.join(ROOT, 'lib', 'sudo'));
-    return { success: typeof s.setBrainSudoConfig === 'function' };
-});
-
-test('sudo has getStackSudoConfigs function', () => {
-    const s = require(path.join(ROOT, 'lib', 'sudo'));
-    return { success: typeof s.getStackSudoConfigs === 'function' };
-});
-
-test('getStackSudoConfigs returns object with source stack', () => {
-    const s = require(path.join(ROOT, 'lib', 'sudo'));
-    const result = s.getStackSudoConfigs();
-    return { success: result && result.source === 'stack' };
+// The multibrain config family here wrote an in-memory map nothing read
+// (set* was never called, so get* always answered its hardcoded default).
+// Retired: the surface must stay gone.
+test('sudo: the phantom multibrain config family stays gone', () => {
+    const m = require(path.join(ROOT, 'lib', 'sudo'));
+    const leaked = ['getBrainSudoConfig', 'setBrainSudoConfig', 'getStackSudoConfigs']
+        .filter((k) => typeof m[k] !== 'undefined');
+    return leaked.length
+        ? { success: false, error: 'still exported: ' + leaked.join(',') }
+        : { success: true };
 });
 
 console.log('\n--- RESULTS ---\n');

@@ -1608,3 +1608,32 @@ Fix: handlers receive the full argv, the mode is computed once (`dryRun: dryRunF
 - **A dispatcher that slices its own argv is a flag-eating machine.** Grade flags at the handler boundary *and* through the CLI, and give the destructive direction its own pin (a stale fixture + `--dry-run --force` must keep the file).
 - **Fixed-offset slicing of `--name=value` is a latent NaN.** Parse by `name.length + 1`, and never let a bare flag share a prefix with a valued one.
 - **The config registry's `type` is the write contract.** A persisted `"1"` that readers compare as a number is a type bug waiting for the first `===`.
+
+## Discovery: 2026-12-02 - Dead declarations, round 2 (a ledger that could not close, a switch that switched nothing)
+
+The flywheel lane taught the shape; this pass hunted it with a script instead of by eye. Four signatures are mechanically detectable: **uncalled exports**, **bus types emitted with no listener (and listened with no emitter)**, **declared knobs with no reader**, and **timers whose owner is never started**. `/workspace/audit/hunt*.js` (throwaway) produced the candidates; every hit still needs a human verdict, because the heuristic cannot tell a public API from a corpse.
+
+### D1 (HIGH): the delegation ledger could never end a delegation
+`lib/transform.js` listens for `agent:completed` / `agent:failed`. `lib/agents/work.js` emitted **neither** - only `agent:delegating` -> `agent:delegated`. So every delegation sat at `active` forever, `_activeDelegations` only grew, and the ledger feeds exports/backups. Two more faults in the same function:
+- `agent.state = 'idle'` sat **after** the pipeline call, so a throwing task stranded the agent in `working` for the life of the process.
+- The tracker wired lazily (`_ensureWired()` on the first `gather`), so every delegation before the first gather was invisible.
+
+Fix: the runtime emits the terminal event on both paths (failure rethrows, contract preserved), `_closeDelegation()` **spreads the open entry** so the id matches and the active set drains, and the tracker wires at module load. Pins: `tests/delegation-ledger.test.js` (6; all six fail pre-fix).
+
+### D2 (HIGH): the WAL knob was inert
+`wal.enabled` / `VANT_WAL_ENABLED` was declared with `fallback: true` and documented as "crash-safe writes"; **no code read it**. The real switch was an undocumented `VANT_WAL=1`. So `vant config get wal.enabled` answered `true` while every store ran without a journal - a durability knob lying in the safe-sounding direction. Fix: `lib/storage/file.js` resolves the declared knob **tri-state** (flag -> env -> persisted; `null` = unset means the store default), `VANT_WAL=1` stays as the alias, a per-store option still wins, and the registry fallback is `null`. Pins: `tests/wal-knob.test.js` (8; five fail pre-fix).
+
+### D3 (medium): two knobs with no capability behind them
+`sync.interval` ("fallback ms between sync polls") - no poll loop anywhere; `prune.maxSize` - `lib/prune.js` has no size-based mode. Both stored and never consulted. Removed from the registry, the defaults object and `config.example.ini` (the pass-394 `creditMode` precedent: retire rather than leave pretending).
+
+### D4 (medium): the phantom multibrain family
+`getBrain*Config` / `setBrain*Config` / `getStack*Configs` in `lib/{event,shell,recursion,sudo}.js` + `lib/agents/multibrain.js`: an in-memory map nothing read (`set*` had no caller, so `get*` always answered a hardcoded default, and `getStack*` walked the stack to collect those defaults). Retired from all five; `lib/connector.js`'s copy **stays** because `vant connector configs` reads it - the one member of the family with a real consumer.
+
+### Testing laws learned this round
+- A heuristic finds candidates, not verdicts. `webhook.url` looked dead to the scanner and is live (`lib/webhooks.js` builds `webhook_url` from it); `sync.interval` looked live to a naive grep (a defaults-object entry) and is dead. **Trace the getter to a call site** before deleting a knob.
+- "Read into a config object" is not "consulted". The question is whether the value reaches a branch.
+- A listener with no emitter and an emitter with no listener are different bugs: the first is a dead consumer, the second is a promise nobody keeps. Grade both.
+- A ledger keyed by id must **close the entry it opened** (spread it), not append a completion row - otherwise the active set never drains.
+- A guard pin ("stays gone") is cheap and is the only thing that keeps a retired family retired.
+- Wiring a tracker at load instead of lazily is only safe if the wiring is idempotent: `_ensureWired()` sets its flag BEFORE calling `_wireDelegationTracking()`, so a later gather is a no-op. Pin it (one emit -> one row), because a double-wired tracker double-counts silently.
+- **328 bus types are emitted with no in-tree listener and that is not a defect**: the event bus is a telemetry surface (watch, webhooks, external subscribers). Grade the OTHER direction - a listener with no emitter is a promise nobody keeps - and grep for wrapper helpers (`_emitEvent('x:y')`) before believing an emitter is missing.
