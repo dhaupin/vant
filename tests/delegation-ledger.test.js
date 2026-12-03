@@ -151,6 +151,17 @@ asyncTest('a refused delegation ends as failed, still throws, and frees the agen
     }
 });
 
+asyncTest('repeated gathers do not double-wire the tracker', async () => {
+    sandbox().defaultSandbox.setCapabilities(CAPS);
+    await transform().gatherAgents();
+    await transform().gatherAgents();
+    const before = (await ledger()).history.length;
+    bus().emit('agent:completed', { agentId: 'agent_dup', task: 'dup-task', result: 'ok', timestamp: Date.now() });
+    await sleep(20);
+    const added = (await ledger()).history.length - before;
+    return added === 1 ? { success: true } : { success: false, error: 'one emit added ' + added + ' rows' };
+});
+
 asyncTest('a terminal event with no open entry is still recorded', async () => {
     sandbox().defaultSandbox.setCapabilities(CAPS);
     const before = (await ledger()).history.length;
