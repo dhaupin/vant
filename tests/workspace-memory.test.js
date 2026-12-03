@@ -227,7 +227,7 @@ async function main() {
 
     await test('islands boundaries subcommand runs', () => {
         const { spawnSync } = require('child_process');
-        const r = spawnSync('node', [path.join(ROOT, 'bin', 'islands.js'), 'boundaries'], { cwd: ROOT, encoding: 'utf8' });
+        const r = spawnSync('node', [path.join(ROOT, 'bin', 'islands.js'), 'boundaries'], { timeout: 30000, cwd: ROOT, encoding: 'utf8' });
         assert(r.status === 0, 'exit ' + r.status + ': ' + (r.stderr || r.stdout));
         assert(/gated islands/.test(r.stdout), 'boundary output: ' + r.stdout.slice(0, 200));
         return true;
@@ -235,7 +235,7 @@ async function main() {
 
     await test('islands load --as <unknown> fails loudly', () => {
         const { spawnSync } = require('child_process');
-        const r = spawnSync('node', [path.join(ROOT, 'bin', 'islands.js'), 'load', 'identity', '--as', 'agent-nope-' + Date.now()], { cwd: ROOT, encoding: 'utf8' });
+        const r = spawnSync('node', [path.join(ROOT, 'bin', 'islands.js'), 'load', 'identity', '--as', 'agent-nope-' + Date.now()], { timeout: 30000, cwd: ROOT, encoding: 'utf8' });
         assert(r.status === 1, 'expected exit 1, got ' + r.status);
         assert(/No habitat identity/.test(r.stderr || ''), 'error text: ' + (r.stderr || '').slice(0, 200));
         return true;
@@ -254,7 +254,7 @@ async function main() {
             'if (s.error) { console.error("spawn failed: " + JSON.stringify(s.error)); process.exit(2); }' +
             'process.argv = [process.argv[0], "islands", "load", "identity", "--as", s.id];' +
             'require(' + JSON.stringify(path.join(ROOT, 'bin', 'islands.js')) + ');';
-        const r = spawnSync('node', ['-e', script], { cwd: ROOT, encoding: 'utf8' });
+        const r = spawnSync('node', ['-e', script], { timeout: 30000, cwd: ROOT, encoding: 'utf8' });
         assert(r.status === 0, 'exit ' + r.status + ': ' + (r.stderr || r.stdout));
         assert(/Acting as:/.test(r.stdout), 'identity banner missing: ' + r.stdout.slice(0, 300));
         assert(/Loaded identity/.test(r.stdout), 'load result missing: ' + r.stdout.slice(0, 300));

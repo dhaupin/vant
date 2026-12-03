@@ -37,7 +37,7 @@ function report(name, ok, err) {
 }
 function run(cmd, args) {
     return new Promise((resolve) => {
-        execFile(cmd, args, { cwd: ROOT, env: { ...process.env, VANT_BRAIN: 'qc-alcli' } }, (err, stdout, stderr) => {
+        execFile(cmd, args, { cwd: ROOT, timeout: 30000, env: { ...process.env, VANT_BRAIN: 'qc-alcli' } }, (err, stdout, stderr) => {
             resolve({ code: err ? (err.code || 1) : 0, out: String(stdout || ''), err: String(stderr || '') });
         });
     });
