@@ -214,6 +214,8 @@ const SEED_BINS = [
 // healthy-but-slow check. test-all runs 17 sub-checks (10s timeout each via
 // execSync) and needs ~25s on slow machines; everything else keeps the 5s
 // smoke budget.
+// qc's 2026-12-03 overruns were the wal.enabled constructor cycle (#487,
+// fixed in #496), not a slow bin: the smoke budget stays the house 5s.
 const BIN_BUDGETS = { 'test-all': 30000 };
 const binBudget = name => BIN_BUDGETS[name] || CONFIG.testTimeout;
 
