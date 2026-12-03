@@ -50,7 +50,7 @@ function main() {
     // The gate runs the repo's own pinned packstruct, not a floating npx
     // fetch: a gate that fetches its own engine can drift from the pin the
     // rest of the lanes lint against.
-    const res = spawnSync('npx', ['packstruct@1.1.3', 'audit-conformance', '.', '--loader', LOADER], {
+    const res = spawnSync('npx', ['packstruct@1.1.4', 'audit-conformance', '.', '--loader', LOADER], {
         cwd: ROOT,
         encoding: 'utf8',
         env: Object.assign({}, process.env, { NO_COLOR: '1' }),
