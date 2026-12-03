@@ -24,6 +24,13 @@
  *   W6  the budget  — `run({ steps })` performs at most N acts.
  *   W7  the log     — one JSONL line per turn, readable back.
  *   W8  MCP surface — the world_* tools are registered on the MCP door.
+ *   W9  readiness   — a world that says `ready:false` is waited for
+ *                     (`{world_ready:true}`) BEFORE any act is spent; a world
+ *                     that never dresses is an honest refusal, not a blind act.
+ *   W10 the resume  — the ring is replayed from the cursor: the events vant
+ *                     names (`entity_entered_zone`, ...) arrive once, a resume
+ *                     re-delivers nothing, and a reply without a frame never
+ *                     rewinds the cursor.
  *
  * Run: node tests/world-lane.test.js
  */
@@ -46,13 +53,21 @@ function test(name, fn) { _tests.push([name, fn]); }
  * /see. Returns { url, seen, close } where `seen` counts every route hit.
  */
 async function mintDoor(opts = {}) {
-    const seen = { acts: [], observes: 0, eventReads: 0, sees: 0, coords: [] };
+    const seen = {
+        acts: [], waits: [], observes: 0, eventReads: 0, sees: 0, coords: [], order: [],
+    };
     let frame = 10;
     const ring = [];
+    let ready = opts.ready; // undefined = an older door that never says
+    let waits = 0;
     const actions = opts.actions || [
         { id: 'world:wolf_7', kind: 'entity', action: 'Attack wolf', disabled: false },
         { id: 'ui:login:name', kind: 'lineedit', action: 'Name', disabled: false },
     ];
+    for (const e of opts.seedEvents || []) {
+        frame += 1;
+        ring.push(Object.assign({ frame }, e));
+    }
     const srv = http.createServer((req, res) => {
         let body = '';
         req.on('data', (c) => { body += c; });
@@ -63,12 +78,13 @@ async function mintDoor(opts = {}) {
             const send = (status, obj) => { res.statusCode = status; res.end(JSON.stringify(obj)); };
             if (pathname === '/observe' && req.method === 'GET') {
                 seen.observes += 1;
-                return send(200, {
-                    ok: true, frame, scene: 'globe_world', in_world: true, actions,
-                });
+                const snap = { ok: true, frame, scene: 'globe_world', in_world: true, actions };
+                if (ready !== undefined) snap.ready = ready;
+                return send(200, snap);
             }
             if (pathname === '/act' && req.method === 'POST') {
                 const act = JSON.parse(body || '{}');
+                seen.order.push('act');
                 seen.acts.push(act);
                 frame += 1;
                 ring.push({ frame, type: 'act', id: act.id, verb: act.verb });
@@ -76,9 +92,17 @@ async function mintDoor(opts = {}) {
             }
             if (pathname === '/events' && req.method === 'GET') {
                 seen.eventReads += 1;
-                return send(200, { ok: true, frame, events: ring.filter((e) => e.frame > since) });
+                const events = ring.filter((e) => e.frame > since);
+                if (opts.badEventsFrame) return send(200, { ok: true, events });
+                return send(200, { ok: true, frame, events });
             }
             if (pathname === '/wait_for' && req.method === 'POST') {
+                const asked = JSON.parse(body || '{}');
+                seen.order.push('wait');
+                seen.waits.push(asked);
+                waits += 1;
+                if (opts.neverReady) return send(408, { ok: false, reason: 'timeout' });
+                if (opts.readyAfterWaits && waits >= opts.readyAfterWaits) ready = true;
                 return send(200, { ok: true, matched: true });
             }
             if (pathname === '/see' && req.method === 'GET') {
@@ -98,6 +122,12 @@ async function mintDoor(opts = {}) {
     return {
         url,
         seen,
+        /** Push one event into the ring the way the world does (frame moves). */
+        emit: (type, extra = {}) => {
+            frame += 1;
+            ring.push(Object.assign({ frame, type }, extra));
+            return frame;
+        },
         close: () => new Promise((r) => srv.close(r)),
     };
 }
@@ -268,6 +298,113 @@ test('W7 log: one JSONL line per turn, readable back', async () => {
         assert.strictEqual(lines[1].gated, true);
         assert.ok(lines[0].ts && lines[0].turn === 1 && lines[1].turn === 2);
         fs.unlinkSync(log);
+    } finally {
+        await door.close();
+    }
+});
+
+// ---- W9: readiness -------------------------------------------------------
+test('W9 readiness: a half-built world is waited for before any act', async () => {
+    const door = await mintDoor({ ready: false, readyAfterWaits: 1 });
+    const log = tmpLog('w9');
+    try {
+        const { session } = world.open({ door: door.url, log });
+        const rec = await world.turn(session, { move: { handle: 'world:wolf_7', verb: 'Attack' } });
+        assert.strictEqual(rec.ok, true, 'the act lands once the world is dressed');
+        assert.deepStrictEqual(door.seen.order, ['wait', 'act'], 'the wait comes first');
+        assert.deepStrictEqual(door.seen.waits[0].predicate, { world_ready: true });
+        assert.strictEqual(door.seen.waits[0].timeoutMs, world.DEFAULT_READY_MS);
+        assert.strictEqual(door.seen.acts.length, 1);
+        const st = world.status(session);
+        assert.strictEqual(st.ready, false, 'the snapshot that made it wait is recorded');
+        assert.strictEqual(st.waited, 1);
+        fs.unlinkSync(log);
+    } finally {
+        await door.close();
+    }
+});
+
+test('W9b readiness: a world that never dresses is a refusal, not a blind act', async () => {
+    const door = await mintDoor({ ready: false, neverReady: true });
+    const log = tmpLog('w9b');
+    try {
+        const { session } = world.open({ door: door.url, log });
+        const rec = await world.turn(session, {
+            move: { handle: 'world:wolf_7', verb: 'Attack' }, readyMs: 250,
+        });
+        assert.strictEqual(rec.ok, false);
+        assert.strictEqual(rec.kind, 'observe');
+        assert.match(rec.reason, /still dressing/);
+        assert.match(rec.reason, /timeout/);
+        assert.match(rec.reason, /no act was spent/);
+        assert.strictEqual(door.seen.waits[0].timeoutMs, 250, 'the caller budget is passed through');
+        assert.strictEqual(door.seen.acts.length, 0, 'the door never saw an act');
+        fs.unlinkSync(log);
+    } finally {
+        await door.close();
+    }
+});
+
+test('W9c readiness: a door that does not publish ready is taken at its word', async () => {
+    const door = await mintDoor();
+    const log = tmpLog('w9c');
+    try {
+        const { session } = world.open({ door: door.url, log });
+        const rec = await world.turn(session, { move: { handle: 'world:wolf_7', verb: 'Attack' } });
+        assert.strictEqual(rec.ok, true);
+        assert.strictEqual(door.seen.waits.length, 0, 'no wait was invented for an older door');
+        assert.strictEqual(world.status(session).ready, false, 'an absent verdict is not a claim of readiness');
+        fs.unlinkSync(log);
+    } finally {
+        await door.close();
+    }
+});
+
+// ---- W10: the ring resume ------------------------------------------------
+test('W10 resume: the named ring replays from the cursor and never rewinds', async () => {
+    const door = await mintDoor({
+        seedEvents: [
+            { type: 'entity_entered_zone', id: 'world:entity_22', zone: 'village_center' },
+            { type: 'entity_left_zone', id: 'world:entity_25', zone: 'village_center' },
+        ],
+    });
+    const log = tmpLog('w10');
+    try {
+        const { session } = world.open({ door: door.url, log });
+        const first = await world.drain(session);
+        assert.strictEqual(first.events.length, 2);
+        assert.strictEqual(first.events[0].type, 'entity_entered_zone');
+        assert.strictEqual(first.events[1].type, 'entity_left_zone');
+        const cursor = session.cursor;
+        assert.strictEqual(cursor, 12, 'the cursor is the frame the ring was read at');
+
+        const again = await world.drain(session);
+        assert.strictEqual(again.events.length, 0, 'a drained ring re-delivers nothing');
+
+        const resumed = await session.world.events(cursor);
+        assert.strictEqual(resumed.events.length, 0, 'a resume from the recorded cursor re-delivers nothing');
+
+        door.emit('entity_entered_zone', { id: 'world:entity_23', zone: 'village_center' });
+        const next = await world.drain(session);
+        assert.strictEqual(next.events.length, 1, 'only what is past the cursor arrives');
+        assert.strictEqual(next.events[0].id, 'world:entity_23');
+        assert.strictEqual(session.cursor, 13, 'the cursor advanced with the ring');
+        fs.rmSync(log, { force: true }); // drain() records no turn, so the log may be absent
+    } finally {
+        await door.close();
+    }
+});
+
+test('W10b resume: a reply without a frame never rewinds the cursor', async () => {
+    const door = await mintDoor({ badEventsFrame: true });
+    const log = tmpLog('w10b');
+    try {
+        const { session } = world.open({ door: door.url, log });
+        session.cursor = 7;
+        const res = await world.drain(session);
+        assert.strictEqual(res.ok, true);
+        assert.strictEqual(session.cursor, 7, 'a cursorless reply leaves the cursor where it was');
+        fs.rmSync(log, { force: true });
     } finally {
         await door.close();
     }
