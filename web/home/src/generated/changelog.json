@@ -1,8 +1,15 @@
 {
   "_source": "CHANGELOG.md (root), parsed, never hand-copied; regenerate with npm run build:home",
   "_generatedBy": "web/home/scripts/parse-changelog.mjs",
-  "_headingCount": 158,
+  "_headingCount": 159,
   "entries": [
+    {
+      "kind": "unreleased",
+      "version": null,
+      "date": null,
+      "title": "the async call nobody awaited, in lib/",
+      "sections": []
+    },
     {
       "kind": "unreleased",
       "version": null,
