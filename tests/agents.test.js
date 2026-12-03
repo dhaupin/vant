@@ -91,27 +91,13 @@ test('agents has isOperationAllowed function', () => {
     return { success: typeof agents.isOperationAllowed === 'function' };
 });
 
-// Multibrain tests
-test('agents has getBrainAgentsConfig function', () => {
+// The multibrain config family wrote an in-memory map nothing read
+// (set* had no caller, so get* always answered its hardcoded default).
+test('agents: the phantom multibrain config family stays gone', () => {
     const agents = require(path.join(ROOT, 'lib', 'agents'));
-    return { success: typeof agents.getBrainAgentsConfig === 'function' };
-});
-
-test('agents has setBrainAgentsConfig function', () => {
-    const agents = require(path.join(ROOT, 'lib', 'agents'));
-    return { success: typeof agents.setBrainAgentsConfig === 'function' };
-});
-
-// Stack tests
-test('agents has getStackAgentsConfigs function', () => {
-    const agents = require(path.join(ROOT, 'lib', 'agents'));
-    return { success: typeof agents.getStackAgentsConfigs === 'function' };
-});
-
-test('getStackAgentsConfigs returns object with source stack', () => {
-    const agents = require(path.join(ROOT, 'lib', 'agents'));
-    const result = agents.getStackAgentsConfigs();
-    return { success: result && result.source === 'stack' };
+    const leaked = ['getBrainAgentsConfig', 'setBrainAgentsConfig', 'getStackAgentsConfigs']
+        .filter((k) => typeof agents[k] !== 'undefined');
+    return leaked.length ? { success: false, error: 'still exported: ' + leaked.join(',') } : { success: true };
 });
 
 console.log('\n--- RESULTS ---\n');

@@ -1985,6 +1985,11 @@ const EXPECTED = {
         // a scoped revoke must tombstone a wildcard grant (the old exact-key
         // compare left it LIVE) and a later explicit re-grant must restore a
         // revoked capability. Self-contained lib row, strict REFUSED.
+        // (2026-12-03) the wal.enabled knob re-entered itself: config ->
+        // loadBrainConfig -> FileStorage -> walEnabled -> config, 968 levels
+        // deep, aborting node 22 mid-unwind. One boot must stay bounded and
+        // the knob must still answer. Self-contained lib row, strict REFUSED.
+        'wal-knob-no-constructor-cycle': 'REFUSED',
         'revocation-scope-coverage-and-restore': 'REFUSED',
         // (round-4 audit, 2026-11-02) guest privilege-authority escalation:
         // a canWrite human guest could call the write-class sudo/habitat

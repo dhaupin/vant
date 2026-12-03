@@ -48,7 +48,7 @@ function lib(name) { return path.join(ROOT, 'lib', name); }
 
 /** Run a node snippet as a REAL child process sharing the scratch brain. */
 function coldRun(script, label) {
-    const r = spawnSync('node', ['-e', script], {
+    const r = spawnSync('node', ['-e', script], { timeout: 30000,
         cwd: ROOT,
         encoding: 'utf8',
         env: { ...process.env, VANT_BRAIN: SCRATCH_BRAIN }
@@ -187,13 +187,13 @@ async function main() {
     console.log('\n  #106/#109 agents CLI is real + flush persists:');
 
     await test('vant agents spawn CLI persists; SECOND process lists the agent', () => {
-        const r1 = spawnSync('node', [path.join(ROOT, 'bin', 'agents.js'), 'spawn', 'cli-cold-probe'], {
+        const r1 = spawnSync('node', [path.join(ROOT, 'bin', 'agents.js'), 'spawn', 'cli-cold-probe'], { timeout: 30000,
             cwd: ROOT, encoding: 'utf8', env: { ...process.env, VANT_BRAIN: SCRATCH_BRAIN }
         });
         assert(r1.status === 0, 'spawn exit ' + r1.status + ': ' + (r1.stderr || r1.stdout).slice(0, 300));
         assert(/✓ Spawned agent: agent_/.test(r1.stdout), 'spawn output: ' + r1.stdout.slice(0, 200));
         assert(/persisted/.test(r1.stdout), 'flush confirmation missing');
-        const r2 = spawnSync('node', [path.join(ROOT, 'bin', 'agents.js'), 'list'], {
+        const r2 = spawnSync('node', [path.join(ROOT, 'bin', 'agents.js'), 'list'], { timeout: 30000,
             cwd: ROOT, encoding: 'utf8', env: { ...process.env, VANT_BRAIN: SCRATCH_BRAIN }
         });
         assert(r2.status === 0, 'list exit ' + r2.status + ': ' + (r2.stderr || r2.stdout).slice(0, 300));
@@ -201,29 +201,29 @@ async function main() {
     });
 
     await test('vant agents kill CLI terminates + persists (second process sees it gone)', () => {
-        const r1 = spawnSync('node', [path.join(ROOT, 'bin', 'agents.js'), 'spawn', 'cli-kill-probe'], {
+        const r1 = spawnSync('node', [path.join(ROOT, 'bin', 'agents.js'), 'spawn', 'cli-kill-probe'], { timeout: 30000,
             cwd: ROOT, encoding: 'utf8', env: { ...process.env, VANT_BRAIN: SCRATCH_BRAIN }
         });
         const id = (r1.stdout.match(/agent_[a-z0-9]+/) || [])[0];
         assert(id, 'spawned id not found: ' + r1.stdout.slice(0, 200));
-        const r2 = spawnSync('node', [path.join(ROOT, 'bin', 'agents.js'), 'kill', id], {
+        const r2 = spawnSync('node', [path.join(ROOT, 'bin', 'agents.js'), 'kill', id], { timeout: 30000,
             cwd: ROOT, encoding: 'utf8', env: { ...process.env, VANT_BRAIN: SCRATCH_BRAIN }
         });
         assert(r2.status === 0, 'kill exit ' + r2.status + ': ' + (r2.stderr || r2.stdout).slice(0, 300));
-        const r3 = spawnSync('node', [path.join(ROOT, 'bin', 'agents.js'), 'info', id], {
+        const r3 = spawnSync('node', [path.join(ROOT, 'bin', 'agents.js'), 'info', id], { timeout: 30000,
             cwd: ROOT, encoding: 'utf8', env: { ...process.env, VANT_BRAIN: SCRATCH_BRAIN }
         });
         assert(r3.status !== 0, 'killed agent must be gone in a fresh process');
     });
 
     await test('subcommand-level --help prints usage, never acts (#107)', () => {
-        const r = spawnSync('node', [path.join(ROOT, 'bin', 'agents.js'), 'spawn', '--help'], {
+        const r = spawnSync('node', [path.join(ROOT, 'bin', 'agents.js'), 'spawn', '--help'], { timeout: 30000,
             cwd: ROOT, encoding: 'utf8', env: { ...process.env, VANT_BRAIN: SCRATCH_BRAIN }
         });
         assert(r.status === 0, 'help exit ' + r.status + ': ' + (r.stderr || r.stdout).slice(0, 200));
         assert(/Usage:/.test(r.stdout), 'usage text missing: ' + r.stdout.slice(0, 200));
         assert(!/Spawning/.test(r.stdout), 'help must not spawn');
-        const r2 = spawnSync('node', [path.join(ROOT, 'bin', 'agents.js'), 'kill', '--help'], {
+        const r2 = spawnSync('node', [path.join(ROOT, 'bin', 'agents.js'), 'kill', '--help'], { timeout: 30000,
             cwd: ROOT, encoding: 'utf8', env: { ...process.env, VANT_BRAIN: SCRATCH_BRAIN }
         });
         assert(r2.status === 0 && /Usage:/.test(r2.stdout), 'kill --help must print usage');
@@ -259,7 +259,7 @@ async function main() {
             return found.sort().join('\n');
         };
         const before = configSnapshot();
-        const r = spawnSync('node', [path.join(ROOT, 'bin', 'org.js')], {
+        const r = spawnSync('node', [path.join(ROOT, 'bin', 'org.js')], { timeout: 30000,
             cwd: ROOT, encoding: 'utf8', env: { ...process.env, VANT_BRAIN: SCRATCH_BRAIN }
         });
         assert(r.status === 0, 'bare org exit ' + r.status + ': ' + (r.stderr || r.stdout).slice(0, 300));
@@ -273,7 +273,7 @@ async function main() {
 
     await test('exactly `vant org grant` then a SEPARATE-process teams write succeeds (#119 repro) + org status shows hydrated truth', () => {
         // Step 1: the reporter's exact grant command (fresh process).
-        const g = spawnSync('node', [path.join(ROOT, 'bin', 'org.js'), 'grant', '--capabilities', 'canWrite,canAdmin,canDelete'], {
+        const g = spawnSync('node', [path.join(ROOT, 'bin', 'org.js'), 'grant', '--capabilities', 'canWrite,canAdmin,canDelete'], { timeout: 30000,
             cwd: ROOT, encoding: 'utf8', env: { ...process.env, VANT_BRAIN: SCRATCH_BRAIN }
         });
         assert(g.status === 0, 'grant exit ' + g.status + ': ' + (g.stderr || g.stdout).slice(0, 300));
@@ -283,7 +283,7 @@ async function main() {
         // authority (boots read-scope exactly like the write path), not a
         // pre-boot denial next to a persisted config (the reporter's step-2
         // complaint that the two contradicted each other).
-        const s = spawnSync('node', [path.join(ROOT, 'bin', 'org.js'), 'status'], {
+        const s = spawnSync('node', [path.join(ROOT, 'bin', 'org.js'), 'status'], { timeout: 30000,
             cwd: ROOT, encoding: 'utf8', env: { ...process.env, VANT_BRAIN: SCRATCH_BRAIN }
         });
         assert(s.status === 0, 'status exit ' + s.status);
@@ -292,7 +292,7 @@ async function main() {
         // Step 3: the reported step-3 DENIED write, in a fresh process via the
         // real CLI: `vant teams create` boots read-scope, hydrates, writes.
         const orgName = 'issue119-org-' + Date.now().toString(36);
-        const w = spawnSync('node', [path.join(ROOT, 'bin', 'teams.js'), 'create', orgName], {
+        const w = spawnSync('node', [path.join(ROOT, 'bin', 'teams.js'), 'create', orgName], { timeout: 30000,
             cwd: ROOT, encoding: 'utf8', env: { ...process.env, VANT_BRAIN: SCRATCH_BRAIN }
         });
         assert(w.status === 0, 'teams create exit ' + w.status + ': ' + (w.stderr || w.stdout).slice(0, 300));
@@ -321,11 +321,11 @@ async function main() {
 
     await test('vant habitat grant persists across processes (flush before exit)', () => {
         const ws = 'org-flush-' + Date.now().toString(36);
-        const r1 = spawnSync('node', [path.join(ROOT, 'bin', 'habitat.js'), 'init', ws], {
+        const r1 = spawnSync('node', [path.join(ROOT, 'bin', 'habitat.js'), 'init', ws], { timeout: 30000,
             cwd: ROOT, encoding: 'utf8', env: { ...process.env, VANT_BRAIN: SCRATCH_BRAIN }
         });
         assert(r1.status === 0, 'init exit ' + r1.status + ': ' + (r1.stderr || r1.stdout).slice(0, 300));
-        const r2 = spawnSync('node', [path.join(ROOT, 'bin', 'habitat.js'), 'grant', ws, 'editor', 'flush-user'], {
+        const r2 = spawnSync('node', [path.join(ROOT, 'bin', 'habitat.js'), 'grant', ws, 'editor', 'flush-user'], { timeout: 30000,
             cwd: ROOT, encoding: 'utf8', env: { ...process.env, VANT_BRAIN: SCRATCH_BRAIN }
         });
         assert(r2.status === 0, 'grant exit ' + r2.status + ': ' + (r2.stderr || r2.stdout).slice(0, 300));

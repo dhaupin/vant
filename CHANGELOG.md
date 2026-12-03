@@ -7,6 +7,85 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 
+## [Unreleased] - the inventory that did not know its own module's knobs
+
+`ENV_REGISTRY` powers `vant config list env` and the typo detector (`unknownEnvVars`, surfaced by `vant health` and `vant config list`). It was a hand-maintained list that had drifted from what the code reads.
+
+- **22 vars `lib/config.js` itself declares and reads were unregistered** - the whole `recursion` family (round 6 made it live), the escrow runaway caps, `escrow.persistBudgets`, `webhook.corsOrigins` (round 4b's CORS allowlist), the webhook replay ledger and TTL, `VANT_CONFIG`, `VANT_TEST`. So `vant config list env` omitted knobs an operator can set, and setting one correctly answered **"unknown VANT_* var (typo)"**. Registered, with the type and fallback each reader uses.
+- **50 more are dialed directly by their owning domain module** (`lib/sudo.js`, `lib/storage/file.js`, `lib/secret.js`, ...). Registering those would promise a `config set` write path they do not read, so they are declared in `PER_DOMAIN_ENV` (env name -> owning module) instead: known, and still not settable. `unknownEnvVars` now consults it, so a correctly-spelled domain knob is no longer reported as a typo while a genuine typo (`VANT_SUDO_RATE_MAXX`) still is.
+- `config.example.ini` gained the depth-limit, escrow-runaway, webhook-intake and runtime blocks the registry now advertises (the existing "every non-secret registry var is documented" gate demanded it, which is the honesty loop working).
+- Pins: `tests/env-inventory-truth.test.js` (7) - six fail against the pre-fix tree; the seventh is the control (a genuine typo is still flagged). The gate is bidirectional: every direct read must be registered or declared, and every declared entry must still be read somewhere, so the list cannot rot in either direction.
+## [Unreleased] - every child names its deadline
+
+115 suites import `child_process`. Six shared the bounded helper; the rest trusted themselves. A suite that spawns without a bound can hang the wall until the harness kills it 120s later, with no name attached - the same shape that made `child exit null` cost hours twice.
+
+- **`tests/child-bounds.test.js`**: a census that reads the tree and fails when a suite grows an unbounded child. A file passes when it requires `./_child`, passes a numeric `timeout`/`timeoutMs`, sets a killer timer, or carries a documented `child-bounds: long-lived by design` marker (2 such children: the epipe child that *is* its suite, and the MCP servers a live-fire suite SIGTERMs itself).
+- **23 files bounded**: `timeout: 30000` on the sync calls, a `SIGKILL` killer plus `clearTimeout` on the async ones, and `clearTimeout` in every close handler.
+- The census pins itself against a fixture (an unbounded spawn must be caught, a bounded one must not), so it cannot pass by reading the wrong tree.
+
+## [Unreleased] - the merge queue an agent can actually read
+
+Two agent sessions worked `axolotl` on 2026-12-03. Each merge turned the other's PR `dirty`, and one PR re-did work that had already landed. GitHub shows a PR's own state; it does not show the order, and it does not show two PRs touching the same files.
+
+- **`scripts/pr-queue.js`** (`npm run queue`): the open queue against a base with each PR's check rollup and state, the ORDER to merge (ready -> running -> needs-rebase -> red, drafts last, oldest first within a rank), and an overlap matrix naming the files two open PRs share - so a rebase is expected instead of discovered. `--base=`, `--json`.
+- Exit 0 when something is mergeable now, 1 when nothing is, 3 when the API is unreachable - so a session-start ritual can ask it a question and get a verdict.
+- Pins: `tests/pr-queue.test.js` (10) - the check rollup vetoes a clean tree, drafts sort last, overlap names the shared paths, and one read-only live read.
+
+## [Unreleased] - the options the tools advertised and never read
+
+Round 4 walked the CLI flag doors. This round walks the same shape one level in: an MCP tool schema (or a lib option object) names a parameter that no line of code reads, so the caller's request is accepted and silently dropped.
+
+- **`auth_require` ignored `permission`.** The handler destructured it as `_permission` and never read it, so any valid token answered `allowed:true` whatever permission was asked for - a tool named "require auth for operation" that checked the operation not at all. Worse in the other direction: a guest (`vguest_`) token, the one credential class this tree grades per permission, was refused as an invalid token. The handler now asks `auth.checkPermission`, which ENFORCES for guest keys and answers `permissionEnforced:false` with the documented note for the shared-key era instead of implying a check that did not happen.
+- **`cron_schedule` advertised `enabled` and dropped it**, and `lib/cron.js schedule()` hardcoded `enabled:true` - so `scheduleCompute`/`scheduleEmbed` (which both pass the flag through) and every MCP caller got a live task when they asked for a paused one. `enabled` is now honoured at schedule time, `enable(id, false)` stops the clock instead of only flipping a flag the timer never read, and `cancel()` shares the same timer-clear path.
+- Pins: `tests/advertised-option-truth.test.js` (8) - seven fail against the pre-fix tree; the eighth (an invalid token is still refused) is the control.
+## [Unreleased] - the smoke watchdog had no headroom
+
+`tests/ci.js` runs every `bin/` smoke test under a 5s watchdog: a binary still alive at the deadline passes only if it is a known server, otherwise the harness calls it hung. `bin/qc.js` is a nine-check battery, each check a **fresh process**, and it measured 4.3s on an idle machine - 87% of the budget before any CI load. So `smoke:qc` failed on a shard runner ("hung past 5000ms watchdog") while every other smoke binary finished under 500ms.
+
+- `BIN_BUDGETS` now carries `qc: 30000` (the budget `test-all` already had). A hang is infinite, so a generous budget still catches one; a 5s budget on a 4.3s battery catches only luck.
+- Pins: `tests/ci-bin-budget.test.js` (3) - the configured budget must be at least 3x the binary's measured wall time, a fast binary must still fit the default (no blanket inflation), and the budget map stays small and named.
+## [Unreleased] - the depth limits that never left the config table
+
+`lib/config.js` declares a `recursion` section (a `maxDepth` plus nine per-operation caps), plus `event.maxEmitDepth` and `agents.maxDelegateDepth`, and `config.example.ini` documents them. `lib/recursion.js getMaxDepth()` answered its hardcoded 10 whatever was declared - the body was `return defaultDepth;` behind a comment about the config-load cycle - so `VANT_RECURSION_MAX_DEPTH=2` changed nothing. `msg.maxPublishDepth` was worse: in the registry and in the ini, read by no code at all.
+
+- The cycle the old comment names is real (audit -> event -> guard.check -> config.load -> `_checkRead` -> event), so the fix is an **injection**, not a require: `config.load()` pushes the declared limits into the guard via `recursion.setLimits()`, and the guard still never loads config. Per-operation rows win over `maxDepth` for their own family; `event.maxEmitDepth` / `agents.maxDelegateDepth` win only when the operator actually set them, so their defaults cannot shadow a `recursion.emit` the operator chose.
+- `msg.publish()` passes `msg.maxPublishDepth` as the override the guard already accepted, so the more specific knob wins over the family default.
+- A declared `0` is a freeze (refuse the first call), consistent with the escrow budget rule. `null` is NOT zero: `Number(null) === 0`, and an unset row that coerced would block every operation at depth 0.
+- Pins: `tests/depth-limit-truth.test.js` (9) - eight fail against the pre-fix tree; the ninth is the control (a self-republishing handler still passes at the declared default).
+
+## [Unreleased] - the shard lanes stop paying for a gate they do not run
+
+Every shard job seeded its tree with `node tests/ci.js` - the whole smoke batch - because the wall's fresh-install pins read on-disk state a booted tree has. The seed was a side effect of a gate; the gate was not why the step existed.
+
+- **`ci.js --seed`** runs only the bins that CREATE that state, measured 2026-12-03 by running each bin in a clean tree and recording what it wrote: `boot`, `build-test`, `clean`, `docs`, `docs-build`, `init`, `islands-boot`, `migrate`, `prune`, `qc`, `snapshot`. 3.9s against the batch's 19.5s. A name that no longer exists in `bin/` is a hard failure, so the list cannot rot silently.
+- **The lanes that gate keep the full batch.** `ci` (node 22), `ceiling` (node 24) and `floor` (the oldest node) still smoke every bin on every push; only `sweep` and `ceiling-wall` - lanes whose job is the suite wall - seed with `--seed`.
+- **Validated by a seed-only wall, not by reasoning.** A clean copy with a real `.git` and nothing else, seeded with `--seed`, runs the wall 285/286; the one failure reads `models/public/vant/identity.md`, which the copy's tar excluded, and it fails identically under the full batch.
+
+Pins: `tests/ci-seed.test.js` (4) - the seed runs the listed bins and nothing else, leaves the state the wall reads, every listed name exists, and the workflow keeps `--seed` in the shard lanes while `ci`/`ceiling`/`floor` keep the full batch.
+## [Unreleased] - the flags the help screens promised
+
+Four operator doors documented a flag no line of code read. All four failed SAFE (they refused or printed usage), so nothing was corrupted - but a documented surface that does not work is the same class as a knob with no reader.
+
+- **`vant bump` ignored its own type flags.** The module header documents `[-p|--patch|-m|--minor|-M|--major]`, while the parser only accepted a POSITIONAL type: every documented flag form answered "an explicit bump type is required". The flags are now aliases for the positional form, `--yes` still gates the write, and the usage line names both.
+- **`vant rate -s` printed the usage screen.** `cmd = args[0]` sent the documented `-s/--status` to the `default` branch. The flag now reads the status.
+- **`vant carrier encode --out` wrote nothing.** The header documents `encode <lane> [--out frame]`; the flag was read nowhere. `--out <path>` now writes the lane's artifact (stone/svg/nsc9/text, or the json packet) under the same `canWrite` gate `plate` uses, reports the path on stderr, and leaves stdout as the JSON envelope. A pathless `--out` and `--out` on `decode` refuse.
+- **`bin/branch-manager.js` carried a dead declaration.** `const opts = process.argv.slice(3)` was assigned and never read; removed.
+
+Pins: `tests/cli-flag-truth.test.js` (11; eight fail against the pre-fix tree, including a structural scan that keeps any `bin/` file from declaring an argv slice it never reads).
+
+## [Unreleased] - the store the operator writes is the one the runtime reads
+
+`vant config set` printed `✓ Set k v (persisted to <brain>)` and wrote the file. Nothing read it.
+
+- **`config set` was decorative.** `get()` consulted the persisted brain config only when the caller passed `{ brain }`, and no runtime reader passes it - so every `vant config set` was invisible to the code it was meant to configure (`get()` fell straight through to the env/literal defaults). `get()` now resolves flag -> exported env var -> persisted brain config -> defaults -> domain getter. An env var the operator actually exported still wins; an unset one gets no vote.
+- **The persisted value ignored the declared type.** `config set prune.staleDays 1` stored the STRING `"1"`. `setConfig` now coerces to the registry's declared type (`number`, `bool`) before writing, and `get()` coerces on the way out so values written by older builds read back typed.
+- **The prune safety flag was inverted.** `bin/prune.js` dispatched `runPrune(args.slice(1))` - dropping the very flag the handler then looked for - so the documented `vant prune --force` was a dry run, while `vant prune --dry-run --force` was a REAL prune. Handlers now receive the full argv, and `--dry-run` always wins.
+- **`--stale-days=` never parsed.** A fixed slice offset turned `--stale-days=30` into `'=30'` -> `NaN` -> silently the 90-day default; `-D=` (the daemon short flag) was read as a stale-days value. One `_numArg()` helper now parses `--name=value` everywhere, and the documented short flags (`-d`, `-f`, `-l`, `-s`, `-D`) dispatch instead of printing help.
+- **Zero is a value (again).** `staleDays || DEFAULT_STALE_DAYS` turned a zero threshold into 90 days in both `prune()` and `listPrunable()` - the pass-394 escrow class.
+- **`prune.autoClean` now reaches a branch.** It was declared in the registry and read by nothing; it is now the operator's "clean without asking" consent for a plain run (default off keeps today's preview).
+- **`prune:completed` reported keys that do not exist.** The event carried `removed`/`retained`, but the stats object has `staleRemoved`/`fluffRemoved`/`kept`, so every subscriber got `undefined`. It now reports the real numbers.
+
+Pins: `tests/config-set-read-path.test.js` (6; three fail against the pre-fix tree) and `tests/prune-cli.test.js` (8; seven fail against the pre-fix tree, the `--stale-days=3650` control holds both ways).
 ## [Unreleased] - the flywheel turns again
 
 The kernel PRD's aliveness frame (`labs/prd-kernel.md` section 5a) was declared, not wired. `Nature.tick()` had zero callers, so momentum only accumulated and no spark ever fired; `start()` emitted an event and started nothing; `save()`/`restore()` had no callers, so "persists momentum between sessions" was false; `backup` minted a SECOND Nature whose threshold and decay could never tick; and the multibrain config family wrote a Map that died with the process. Both spark consumers - boot's dream consolidation and the scheduler's entropy backup - were unreachable.
@@ -30,6 +109,34 @@ Pins: `tests/nature-engine.test.js` (16) - 15 fail against the pre-fix tree. `te
 - **The knob is real.** `entropy.cosmic` is declared in the config registry (`VANT_ENTROPY_COSMIC`, default `false`) and resolves through `config.cosmicEntropy()` (flag -> env -> persisted brain config), so `vant config get entropy.cosmic` reports what the runtime enforces.
 
 Pins: `tests/entropy-connector.test.js` (12) - four fail against the pre-fix tree (the crypto module's network surface, the missing getter, the undeclared knob, the old callers); the connector pins cover the allowlist, the https rule, the fallback and the ttl cache. `tests/nature.test.js`'s two Category H gate pins now stub the connector instead of `encrypt.getCosmicEntropy`.
+
+## [Unreleased] - say which node you are on, and give the abort class a home
+
+Three follow-ups from the 2026-12-03 red shards, all of them about the *shape* of the failure rather than the bug.
+
+- **Node parity preflight** (`tests/node-parity.js`, wired into `tests/run-all.js`). `.nvmrc` pins the version CI's `ci`/`sweep` lanes run; the runner now says out loud when the local major differs, and stamps the node into the sweep banner. `VANT_NODE_PARITY=strict` refuses the run (use it when chasing a version-sensitive bug); `=off` silences it. CI defaults to `off` because each job pins its own node on purpose (20.19 floor / 22 / 24). A green wall on node 24 no longer implies a green CI on node 22 without a word of warning.
+- **`tests/_child.js`** — one child-spawn helper (bound, exit code **and signal** in the message, stderr echoed, env passthrough) replaces six hand-rolled copies in the `*-crossprocess` family. `child exit null` becomes `child exit null (signal SIGABRT)`.
+- **Crashtest home for the class**: `packs/public/vant-spine` gains `wal-knob-no-constructor-cycle` — a row that boots a child and grades bounded re-entry of the knob resolver (pre-fix: EXPLOITED, the abort itself; post-fix: REFUSED at 6 re-entries) plus a control that the switch still answers, so a "fix" that deletes the knob fails too.
+
+## [Unreleased] - the WAL knob stops calling itself
+
+`wal.enabled` became a real switch in the round-2 pass, and the switch had a loop: the knob reads the current brain's config, and that reader (`loadBrainConfig`) builds a `FileStorage` of its own - which asks the knob again. One `boot.init` re-entered the storage module's `require('../config')` **968 times** before the stack broke, and the unwind landed inside V8's regexp compiler, which aborts (`RegExpCompiler Allocation failed`) on node 22: every CI shard that spawns a child process went red intermittently, while node 24 tolerated the same loop.
+
+- **`lib/storage/file.js`**: a re-entry guard in the WAL resolver. The inner store falls back to the legacy `VANT_WAL=1` alias instead of recursing.
+- **`lib/config.js`**: the brain-config reader builds its store with `wal: false` - it is what the knob consults, so it must not ask the knob, and a read-only config probe has nothing to journal.
+- Pin: `tests/wal-knob.test.js` boots a child with a `require` hook and fails if one boot re-enters the resolver more than 20 times (pre-fix: 957; post-fix: 6), and fails if the boot itself dies.
+
+## [Unreleased] - dead declarations, round 2
+
+Four more things were designed to be wired and were not. Same class as the flywheel: a surface that promises a capability, with nothing behind it.
+
+- **The delegation ledger could not end a delegation.** `lib/transform.js` listens for `agent:completed` / `agent:failed`; `lib/agents/work.js` emitted neither - only `agent:delegating` -> `agent:delegated`. So every delegation stayed `active` forever and the active map only grew. The runtime now emits the terminal event on both paths, and the tracker closes the entry it opened (same id) instead of appending an orphan row. The tracker also wires at module load: it used to wire on the first `gather`, so every delegation that happened before anyone gathered was invisible.
+- **A refused task stranded the agent.** `agent.state = 'idle'` sat after the pipeline call, so a throwing delegation left the agent in `working` for the rest of the process. The assignment is now on both paths, and the failure still reaches the caller.
+- **The WAL switch switched nothing.** `wal.enabled` / `VANT_WAL_ENABLED` was declared in the config registry with a `true` fallback and documented as "crash-safe writes", and no code read it: the real switch was an undocumented `VANT_WAL=1`. `vant config get wal.enabled` answered `true` while every store ran without a journal. `lib/storage/file.js` now resolves the declared knob (flag -> env -> persisted, tri-state so "unset" means the store default) with `VANT_WAL=1` kept as the legacy alias and a per-store option still winning. The registry row's fallback is `null` - it no longer claims a default it does not apply.
+- **Two knobs had no capability behind them.** `sync.interval` ("fallback ms between sync polls") and `prune.maxSize` (there is no size-based prune) were stored and never consulted, by anything. Removed from the registry, the defaults object and `config.example.ini`.
+- **The phantom multibrain config family is gone.** `getBrain*Config` / `setBrain*Config` / `getStack*Configs` in `lib/event.js`, `lib/shell.js`, `lib/recursion.js`, `lib/sudo.js` and `lib/agents/multibrain.js` wrote an in-memory map that nothing read (`set*` had no caller, so `get*` always answered a hardcoded default). `lib/connector.js`'s copy stays: `vant connector configs` reads it.
+
+Pins: `tests/delegation-ledger.test.js` (6) - all six fail against the pre-fix tree. `tests/wal-knob.test.js` (8) - five fail against the pre-fix tree. The retired families carry "stays gone" pins in `tests/{event,shell,recursion,sudo,agents}.test.js`.
 
 ## [Unreleased] - the brain pin stops being radioactive
 

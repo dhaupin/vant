@@ -26,6 +26,7 @@ const version = require('../lib/version');
  *   vant docs       - Build docs for release
  *   vant node       - Run as persistent node
  *   vant mcp        - Run MCP server for AI tools
+ *   vant play       - Drive a world through the gamestruct lane (L1)
  */
 
 const { spawn } = require('child_process');
@@ -105,6 +106,9 @@ const COMMANDS = {
     api: null,  // handled inline
     all: null,  // handled inline
     
+    // The world lane (gamestruct: observe/act/wait_for/events/see)
+    play: 'play.js',
+
     // Onboarding
     onboard: 'onboard.js',
     
