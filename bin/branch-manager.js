@@ -246,7 +246,6 @@ module.exports = {
 
 // CLI
 const cmd = process.argv[2];
-const opts = process.argv.slice(3);
 
 (async () => {
     try {

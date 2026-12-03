@@ -23,6 +23,16 @@ Every shard job seeded its tree with `node tests/ci.js` - the whole smoke batch 
 - **Validated by a seed-only wall, not by reasoning.** A clean copy with a real `.git` and nothing else, seeded with `--seed`, runs the wall 285/286; the one failure reads `models/public/vant/identity.md`, which the copy's tar excluded, and it fails identically under the full batch.
 
 Pins: `tests/ci-seed.test.js` (4) - the seed runs the listed bins and nothing else, leaves the state the wall reads, every listed name exists, and the workflow keeps `--seed` in the shard lanes while `ci`/`ceiling`/`floor` keep the full batch.
+## [Unreleased] - the flags the help screens promised
+
+Four operator doors documented a flag no line of code read. All four failed SAFE (they refused or printed usage), so nothing was corrupted - but a documented surface that does not work is the same class as a knob with no reader.
+
+- **`vant bump` ignored its own type flags.** The module header documents `[-p|--patch|-m|--minor|-M|--major]`, while the parser only accepted a POSITIONAL type: every documented flag form answered "an explicit bump type is required". The flags are now aliases for the positional form, `--yes` still gates the write, and the usage line names both.
+- **`vant rate -s` printed the usage screen.** `cmd = args[0]` sent the documented `-s/--status` to the `default` branch. The flag now reads the status.
+- **`vant carrier encode --out` wrote nothing.** The header documents `encode <lane> [--out frame]`; the flag was read nowhere. `--out <path>` now writes the lane's artifact (stone/svg/nsc9/text, or the json packet) under the same `canWrite` gate `plate` uses, reports the path on stderr, and leaves stdout as the JSON envelope. A pathless `--out` and `--out` on `decode` refuse.
+- **`bin/branch-manager.js` carried a dead declaration.** `const opts = process.argv.slice(3)` was assigned and never read; removed.
+
+Pins: `tests/cli-flag-truth.test.js` (11; eight fail against the pre-fix tree, including a structural scan that keeps any `bin/` file from declaring an argv slice it never reads).
 
 ## [Unreleased] - the store the operator writes is the one the runtime reads
 
