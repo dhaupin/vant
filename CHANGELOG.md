@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 
+## [Unreleased] - the cosmic fetch leaves the crypto module
+
+`lib/encrypt.js` carried a solar-weather fetcher. `fetchCosmicEntropy()` called the global `fetch` - no SSRF wall, no allowlist, no circuit breaker - from inside the module that mints keys and tokens, and it sat behind a knob that was never declared: `entropy.cosmic` had no config-registry entry, so `config.get('entropy.cosmic')` answered `null` even with `VANT_ENTROPY_COSMIC=1` set. Three call sites (`lib/nature.js`, `lib/habitat.js` twice) gated on that phantom key.
+
+- **The fetch is a connector now.** `lib/connectors/entropy.js` samples NOAA SWPC / NASA sunspot data through `lib/network.fetchJson` - domain check, DNS-rebinding guard, external circuit breaker, 5s timeout - with a fixed https host allowlist (`services.swpc.noaa.gov`, `api.nasa.gov`), an hourly cache, and a local-bytes fallback that never throws. Registered lazily in `lib/connectors/index.js`.
+- **`lib/encrypt.js` is pure crypto again.** `key()` and `generateToken()` are `crypto.randomBytes` only; the cosmic branch and the whole Category H block are gone. The hex-width contracts are unchanged (`key(8)` = 16 chars, `key()` = 64).
+- **The knob is real.** `entropy.cosmic` is declared in the config registry (`VANT_ENTROPY_COSMIC`, default `false`) and resolves through `config.cosmicEntropy()` (flag -> env -> persisted brain config), so `vant config get entropy.cosmic` reports what the runtime enforces.
+
+Pins: `tests/entropy-connector.test.js` (12) - four fail against the pre-fix tree (the crypto module's network surface, the missing getter, the undeclared knob, the old callers); the connector pins cover the allowlist, the https rule, the fallback and the ttl cache. `tests/nature.test.js`'s two Category H gate pins now stub the connector instead of `encrypt.getCosmicEntropy`.
+
 ## [Unreleased] - the brain pin stops being radioactive
 
 `VANT_BRAIN` is an ambient pin: it retargets every brain path in the process, and it was silent. In the four-node lab it pointed a host at a deleted scratch brain, the identity layer found no state file, minted a fresh keypair, and every peer refused the stranger - which looked exactly like a broken rotation chain. Four layers of defence, each with its own pins:
