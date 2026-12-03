@@ -47,6 +47,17 @@ test('`vant islands --status` is REAL (it used to print help and exit 0)', () =>
     return /Islands: \d+ available/.test(r.stdout) ? { success: true } : { success: false, error: 'no status line: ' + r.stdout.slice(0, 80) };
 });
 
+test('`vant snapshot <positional>` refuses instead of taking a snapshot', () => {
+    const r = run('snapshot', 'zzz-not-an-option');
+    if (r.status !== 2) return { success: false, error: `exit ${r.status} (want 2)` };
+    return /Unknown argument/.test(r.stderr) ? { success: true } : { success: false, error: 'no refusal message' };
+});
+
+test('control: `vant snapshot --help` still exits 0', () => {
+    const r = run('snapshot', '--help');
+    return r.status === 0 ? { success: true } : { success: false, error: `exit ${r.status}` };
+});
+
 test('control: bare `vant config` (help) still exits 0', () => {
     const r = run('config');
     return r.status === 0 ? { success: true } : { success: false, error: `exit ${r.status}` };
