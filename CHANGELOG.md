@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 
+## [Unreleased] - the smoke watchdog had no headroom
+
+`tests/ci.js` runs every `bin/` smoke test under a 5s watchdog: a binary still alive at the deadline passes only if it is a known server, otherwise the harness calls it hung. `bin/qc.js` is a nine-check battery, each check a **fresh process**, and it measured 4.3s on an idle machine - 87% of the budget before any CI load. So `smoke:qc` failed on a shard runner ("hung past 5000ms watchdog") while every other smoke binary finished under 500ms, and the round-2 dead-declaration PR could not go green.
+
+- `BIN_BUDGETS` now carries `qc: 30000` (the same budget `test-all` already had). A hang is infinite, so a generous budget still catches one; a 5s budget on a 4.3s battery catches only luck.
+- Pins: `tests/ci-bin-budget.test.js` (3) - the configured budget must be at least 3x the binary's measured wall time, a fast binary must still fit the default (no blanket inflation), and the budget map must stay small and named.
+
 ## [Unreleased] - the store the operator writes is the one the runtime reads
 
 `vant config set` printed `✓ Set k v (persisted to <brain>)` and wrote the file. Nothing read it.

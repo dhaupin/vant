@@ -1,8 +1,15 @@
 {
   "_source": "CHANGELOG.md (root), parsed, never hand-copied; regenerate with npm run build:home",
   "_generatedBy": "web/home/scripts/parse-changelog.mjs",
-  "_headingCount": 141,
+  "_headingCount": 142,
   "entries": [
+    {
+      "kind": "unreleased",
+      "version": null,
+      "date": null,
+      "title": "the smoke watchdog had no headroom",
+      "sections": []
+    },
     {
       "kind": "unreleased",
       "version": null,

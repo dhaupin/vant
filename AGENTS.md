@@ -1637,3 +1637,18 @@ Fix: the runtime emits the terminal event on both paths (failure rethrows, contr
 - A guard pin ("stays gone") is cheap and is the only thing that keeps a retired family retired.
 - Wiring a tracker at load instead of lazily is only safe if the wiring is idempotent: `_ensureWired()` sets its flag BEFORE calling `_wireDelegationTracking()`, so a later gather is a no-op. Pin it (one emit -> one row), because a double-wired tracker double-counts silently.
 - **328 bus types are emitted with no in-tree listener and that is not a defect**: the event bus is a telemetry surface (watch, webhooks, external subscribers). Grade the OTHER direction - a listener with no emitter is a promise nobody keeps - and grep for wrapper helpers (`_emitEvent('x:y')`) before believing an emitter is missing.
+
+## Discovery: 2026-12-02 - Round 2b (the CI blocker: a watchdog with no headroom)
+
+Reviving the round-2 dead-declaration work exposed why its PR never went green: **five of six sweep shards failed on `smoke:qc`**, not on anything the branch changed.
+
+### F5: a 5s watchdog on a 4.3s battery
+`tests/ci.js` gives every `bin/` smoke test a 5s budget (`CONFIG.testTimeout`) unless it is named in `BIN_BUDGETS` (only `test-all: 30000` was). A binary alive at the deadline passes only when it is a KNOWN SERVER, so `qc` was graded as hung. But `bin/qc.js` is a nine-check battery, each check a fresh child process: measured **4.3s idle**, i.e. 87% of the budget before any CI load, on a runner where six shards share a machine. Every other smoke binary measured under 500ms.
+
+Fix: `BIN_BUDGETS = { 'test-all': 30000, qc: 30000 }`.
+
+### The law this round
+- **A timeout is a claim about cost, and it must be measured.** The default budget was never sized against `qc`; it was a number that happened to fit the fast binaries. Pin the *relationship* (budget >= 3x measured), not the constant - a future binary that doubles `qc`'s cost then fails a pin instead of a shard.
+- **Do not inflate the default to hide it.** The second pin asserts a fast binary still fits 5s, so the fix cannot be "raise everything to 30s".
+- **Grade a hang by the exit path, not by the clock alone.** The harness already does this correctly (known servers pass on the watchdog); the defect was purely the budget.
+- When reviving a closed PR: cherry-pick the substantive commits and drop the PROBE commits. The probe/revert pair (`bd8a3b27`..`99c802a8`) netted zero and only muddied the history.
