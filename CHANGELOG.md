@@ -28,6 +28,14 @@ Round 4 walked the CLI flag doors. This round walks the same shape one level in:
 
 - `BIN_BUDGETS` now carries `qc: 30000` (the budget `test-all` already had). A hang is infinite, so a generous budget still catches one; a 5s budget on a 4.3s battery catches only luck.
 - Pins: `tests/ci-bin-budget.test.js` (3) - the configured budget must be at least 3x the binary's measured wall time, a fast binary must still fit the default (no blanket inflation), and the budget map stays small and named.
+## [Unreleased] - the depth limits that never left the config table
+
+`lib/config.js` declares a `recursion` section (a `maxDepth` plus nine per-operation caps), plus `event.maxEmitDepth` and `agents.maxDelegateDepth`, and `config.example.ini` documents them. `lib/recursion.js getMaxDepth()` answered its hardcoded 10 whatever was declared - the body was `return defaultDepth;` behind a comment about the config-load cycle - so `VANT_RECURSION_MAX_DEPTH=2` changed nothing. `msg.maxPublishDepth` was worse: in the registry and in the ini, read by no code at all.
+
+- The cycle the old comment names is real (audit -> event -> guard.check -> config.load -> `_checkRead` -> event), so the fix is an **injection**, not a require: `config.load()` pushes the declared limits into the guard via `recursion.setLimits()`, and the guard still never loads config. Per-operation rows win over `maxDepth` for their own family; `event.maxEmitDepth` / `agents.maxDelegateDepth` win only when the operator actually set them, so their defaults cannot shadow a `recursion.emit` the operator chose.
+- `msg.publish()` passes `msg.maxPublishDepth` as the override the guard already accepted, so the more specific knob wins over the family default.
+- A declared `0` is a freeze (refuse the first call), consistent with the escrow budget rule. `null` is NOT zero: `Number(null) === 0`, and an unset row that coerced would block every operation at depth 0.
+- Pins: `tests/depth-limit-truth.test.js` (9) - eight fail against the pre-fix tree; the ninth is the control (a self-republishing handler still passes at the declared default).
 
 ## [Unreleased] - the shard lanes stop paying for a gate they do not run
 
