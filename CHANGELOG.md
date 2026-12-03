@@ -44,6 +44,14 @@ Pins: `tests/nature-engine.test.js` (16) - 15 fail against the pre-fix tree. `te
 
 Pins: `tests/entropy-connector.test.js` (12) - four fail against the pre-fix tree (the crypto module's network surface, the missing getter, the undeclared knob, the old callers); the connector pins cover the allowlist, the https rule, the fallback and the ttl cache. `tests/nature.test.js`'s two Category H gate pins now stub the connector instead of `encrypt.getCosmicEntropy`.
 
+## [Unreleased] - the WAL knob stops calling itself
+
+`wal.enabled` became a real switch in the round-2 pass, and the switch had a loop: the knob reads the current brain's config, and that reader (`loadBrainConfig`) builds a `FileStorage` of its own - which asks the knob again. One `boot.init` re-entered the storage module's `require('../config')` **968 times** before the stack broke, and the unwind landed inside V8's regexp compiler, which aborts (`RegExpCompiler Allocation failed`) on node 22: every CI shard that spawns a child process went red intermittently, while node 24 tolerated the same loop.
+
+- **`lib/storage/file.js`**: a re-entry guard in the WAL resolver. The inner store falls back to the legacy `VANT_WAL=1` alias instead of recursing.
+- **`lib/config.js`**: the brain-config reader builds its store with `wal: false` - it is what the knob consults, so it must not ask the knob, and a read-only config probe has nothing to journal.
+- Pin: `tests/wal-knob.test.js` boots a child with a `require` hook and fails if one boot re-enters the resolver more than 20 times (pre-fix: 957; post-fix: 6), and fails if the boot itself dies.
+
 ## [Unreleased] - dead declarations, round 2
 
 Four more things were designed to be wired and were not. Same class as the flywheel: a surface that promises a capability, with nothing behind it.
