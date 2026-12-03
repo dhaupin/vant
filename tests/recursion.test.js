@@ -60,21 +60,6 @@ test('recursion has guard function', () => {
     return { success: typeof r.guard === 'function' };
 });
 
-test('recursion has getBrainRecursionConfig function', () => {
-    const r = require(path.join(ROOT, 'lib', 'recursion'));
-    return { success: typeof r.getBrainRecursionConfig === 'function' };
-});
-
-test('recursion has setBrainRecursionConfig function', () => {
-    const r = require(path.join(ROOT, 'lib', 'recursion'));
-    return { success: typeof r.setBrainRecursionConfig === 'function' };
-});
-
-test('recursion has getStackRecursionConfigs function', () => {
-    const r = require(path.join(ROOT, 'lib', 'recursion'));
-    return { success: typeof r.getStackRecursionConfigs === 'function' };
-});
-
 // ============================================
 // BEHAVIOR - check() / release()
 // ============================================
@@ -158,14 +143,21 @@ test('guard wrapper executes function and releases', () => {
     return { success: executed === true && result === 'result' && depth === 0 };
 });
 
-test('getStackRecursionConfigs returns object with source stack', () => {
-    const result = recursion.getStackRecursionConfigs();
-    return { success: result && result.source === 'stack' };
-});
-
 // ============================================
 // RESULTS
 // ============================================
+
+// The multibrain config family here wrote an in-memory map nothing read
+// (set* was never called, so get* always answered its hardcoded default).
+// Retired: the surface must stay gone.
+test('recursion: the phantom multibrain config family stays gone', () => {
+    const m = require(path.join(ROOT, 'lib', 'recursion'));
+    const leaked = ['getBrainRecursionConfig', 'setBrainRecursionConfig', 'getStackRecursionConfigs']
+        .filter((k) => typeof m[k] !== 'undefined');
+    return leaked.length
+        ? { success: false, error: 'still exported: ' + leaked.join(',') }
+        : { success: true };
+});
 
 console.log('\n--- RESULTS ---\n');
 console.log(`  Passed:  ${results.passed}`);

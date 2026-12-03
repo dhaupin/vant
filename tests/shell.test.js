@@ -58,31 +58,21 @@ test('shell has isOperationAllowed function', () => {
 // MULTIBRAIN TESTS
 // ============================================
 
-test('shell has getBrainShellConfig function', () => {
-    const shell = require(path.join(ROOT, 'lib', 'shell'));
-    return { success: typeof shell.getBrainShellConfig === 'function' };
-});
-
-test('shell has setBrainShellConfig function', () => {
-    const shell = require(path.join(ROOT, 'lib', 'shell'));
-    return { success: typeof shell.setBrainShellConfig === 'function' };
-});
-
-// Stack tests
-test('shell has getStackShellConfigs function', () => {
-    const shell = require(path.join(ROOT, 'lib', 'shell'));
-    return { success: typeof shell.getStackShellConfigs === 'function' };
-});
-
-test('getStackShellConfigs returns object with source stack', () => {
-    const shell = require(path.join(ROOT, 'lib', 'shell'));
-    const result = shell.getStackShellConfigs();
-    return { success: result && result.source === 'stack' };
-});
-
 // ============================================
 // SUMMARY
 // ============================================
+
+// The multibrain config family here wrote an in-memory map nothing read
+// (set* was never called, so get* always answered its hardcoded default).
+// Retired: the surface must stay gone.
+test('shell: the phantom multibrain config family stays gone', () => {
+    const m = require(path.join(ROOT, 'lib', 'shell'));
+    const leaked = ['getBrainShellConfig', 'setBrainShellConfig', 'getStackShellConfigs']
+        .filter((k) => typeof m[k] !== 'undefined');
+    return leaked.length
+        ? { success: false, error: 'still exported: ' + leaked.join(',') }
+        : { success: true };
+});
 
 console.log('\n--- RESULTS ---\n');
 console.log(`  Passed:  ${results.passed}`);
