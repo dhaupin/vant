@@ -411,6 +411,44 @@ test('W10b resume: a reply without a frame never rewinds the cursor', async () =
 });
 
 // ---- W8: the MCP surface -------------------------------------------------
+// ---- W11: the eyes -------------------------------------------------------
+test('W11 see: the brain looks once, and looking spends no act', async () => {
+    const door = await mintDoor({});
+    const log = tmpLog('w11');
+    try {
+        const { session } = world.open({ door: door.url, log });
+        const shot = await require('../lib/mcp').call('world_see', {});
+        assert.strictEqual(shot.ok, true, 'a door with eyes answers');
+        assert.strictEqual(shot.mode, 'live', 'the descriptor comes back as the door wrote it');
+        assert.strictEqual(door.seen.sees, 1, '/see is hit once, not polled');
+        // The eyes are a read: no act is spent and the cursor does not move.
+        const st = world.status(session);
+        assert.strictEqual(st.acts, 0, 'looking is not acting');
+        assert.strictEqual(st.cursor, null, 'and it does not advance the resume token');
+        assert.strictEqual(st.turns, 0, 'no turn is recorded for a look');
+    } finally {
+        await door.close();
+        try { fs.unlinkSync(log); } catch (e) { /* the log is best-effort */ }
+    }
+});
+
+test('W11b see: a blind door is an honest refusal, never a fabricated frame', async () => {
+    const door = await mintDoor({ blind: true });
+    const log = tmpLog('w11b');
+    try {
+        world.open({ door: door.url, log });
+        const shot = await require('../lib/mcp').call('world_see', {});
+        assert.strictEqual(shot.ok, false, 'no eyes is a refusal, not a throw');
+        assert.ok(shot.reason, 'and the refusal says why');
+        assert.strictEqual(shot.mode, undefined, 'no mode is invented');
+        assert.ok(!shot.base64 && !shot.url && !shot.path, 'no pixels are invented');
+        assert.strictEqual(door.seen.sees, 0, 'the door counted nothing');
+    } finally {
+        await door.close();
+        try { fs.unlinkSync(log); } catch (e) { /* the log is best-effort */ }
+    }
+});
+
 test('W8 MCP: the world_* tools are registered', async () => {
     const mcp = require('../lib/mcp');
     const tools = mcp.listTools().map((t) => t.name);
