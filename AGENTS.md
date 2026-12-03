@@ -1319,3 +1319,178 @@ copy is final; `struct:check` pins the result. `--rows deps` after a `package.js
 / 335 ids), `packs:audit`, `test:eyes`, `lint:coverage`, `lint:helpers`, `lint:surface`,
 `lint:docs`, `lint`, `lint:web`, `lint:home`, `web/home` 99 tests, `web/dashboard` 183 tests.
 Wall: **266 suites, 266 passed, 349.4s**.
+
+## Discovery: 2026-12-03 - CI speed pass (crashtest sharding, floor sharding)
+
+Measured first (the house law): a green PR run on main cost **~4 min wall**, and the
+crashtest job was the pole at **227s** while the four sweep shards ran 109-140s in
+parallel. `docker build` 21s, `ci` 57s, web jobs 13-16s. Main-only `floor` (full wall on
+Node 20.19) was 448s.
+
+### Where the crashtest time actually went
+`node tests/ci-crashtest-gate.js` is phase A (contract table, 13s) + phase B (real-harness
+run root) + phase C (warning census, ~1s). Phase B was 224s, and `CRASHTEST_TIMING=1`
+(the env-gated per-pack/per-module stderr timings added in this pass) split it:
+
+- **24 packs = 24.4s total** (heaviest vant-migrations 3.8s) - the packs were never the cost.
+- **14 library modules = 187s**, dominated by `proto-hygiene` **128.6s** (a ROUTE SWEEP:
+  two attacks walking all 29 armed routes) and `volume` **42.7s** (40 replays of one route).
+
+### The fix: `--shard=N/M` on the run root, LPT-balanced
+- `scripts/crashtest-run.js` gained `--shard=N/M`, `--plan` (prints the assignment as JSON
+  and exits - cheap enough to pin) and `assignLpt()` (longest-first onto the least-loaded
+  shard, seeded with the library loads so packs fill gaps).
+- **Sweep modules ride every shard** (`SWEEP_MODULES = proto-hygiene, auth`) because the
+  crate already honours `ctx.shard = {index, count}` (its issue #99 contract): each shard
+  narrows the sweep to `i % count === index` of the routes, so the module x route matrix
+  still grades **exactly once** across the fan-out. Every other module is assigned whole
+  to one shard. `modIndex` stays the FULL-list index, so route rotation is identical to an
+  unsharded run.
+- `tests/ci-crashtest-gate.js` passes `--shard` through to phase B; phase A stays whole
+  (13s, and a partial table grades nothing).
+- `.github/workflows/test.yml`: `crashtest` is now a 4-shard matrix on `--phase=b`, plus a
+  `crashtest-contract` job for phase A. `floor` is now a 4-shard matrix too (same union of
+  suites, 448s -> ~140s).
+- **Measured after**: 4 concurrent shards answer in **64-83s** on CI (was 227s in one job;
+  65-92s locally); pack ledgers sum
+  to the unsharded totals exactly (304 REFUSED / 0 EXPLOITED / 7 skipped), library findings
+  0 in both shapes.
+
+### Laws learned
+- A gate whose cost is one sweep is a sharding problem, not a "make the runner faster"
+  problem. Look for the crate's own shard contract (`ctx.shard`) before inventing one.
+- Round-robin sharding is the trap: the two outliers (129s + 43s) landed on ONE shard
+  (224s wall). LPT + a measured cost table got the heaviest shard to 1.4x the mean.
+- Pin the PLAN, not the run: `--plan` + `tests/crashtest-shard-plan.test.js` (P1-P5) grades
+  the partition in <1s and discriminates (round-robin fails P4 at 1.68x the mean).
+- Cost tables rot: unknown packs/modules take `COST_DEFAULT_MS` (500ms) rather than being
+  dropped, so a new pack can never fall out of every shard.
+- Re-measure with `CRASHTEST_TIMING=1 node scripts/crashtest-run.js` (stderr lines
+  `[timing] pack <name> <ms>` / `[timing] library <file> <ms>`), then refresh the tables.
+
+### Follow-up in the same pass: sweep 4 -> 6 shards
+Once crashtest dropped to 57-89s, the sweep became the pole (111-150s on the PR run).
+The wall is ~395s of test time over ~31s of fixed cost per job (checkout + `npm ci` + the
+17s `node tests/ci.js` seed), so 6 shards answer in ~65-105s (CI measured 69-98s after the
+cost-aware split); 8 would buy ~17s for two more runners. `tests/crashtest-shard-plan.test.js` P6 now pins that every sharded job's
+`--shard=N/<d>` denominator equals its matrix length (a mismatch silently runs nothing on
+the extra shards).
+
+### And the wall's own split: run-all --shard is cost-aware now
+Six round-robin shards still ran 30-150s (the CI run measured sweep (4) at 150s against a
+~66s ideal) because round-robin balances by COUNT. `tests/run-all.js --shard` is now LPT
+over a measured table (`SUITE_COST_MS`, only the suites >= 2s; everything else takes the
+2s default), which simulates to 66s max at N=6 vs 86s round-robin. P7 pins that the six
+shards partition every suite exactly once. File SIZE is a bad proxy (LPT-by-bytes simulates
+worse than round-robin: 99s vs 86s) - use measured times.
+
+## Discovery: 2026-12-03 - The cosmic fetch leaves the crypto module (dead-knob class)
+
+`lib/encrypt.js` carried a solar-weather fetcher (`fetchCosmicEntropy`) that called the **global `fetch`** — no SSRF wall, no allowlist, no circuit breaker — from inside the module that mints keys and tokens. It sat behind `entropy.cosmic`, which was **never declared** in the config registry: `config.get('entropy.cosmic')` answered `null` even with `VANT_ENTROPY_COSMIC=1`, so all three call sites (`lib/nature.js`, `lib/habitat.js` twice) gated on a phantom key and the path was dead. That is the mirror of the pass-394 class ("a declared knob with no reader"): here, a **reader with no declaration**, which reads as a live feature in the code and as `null` at runtime.
+
+- **The fix is a lane move, not a deletion.** `lib/connectors/entropy.js` samples NOAA/NASA through `lib/network.fetchJson` (domain check + DNS-rebinding guard + circuit breaker + 5s timeout), with a fixed **https** host allowlist, an hourly cache, and a local-bytes fallback that never throws; registered lazily (`get entropy()`) so requiring the index does not pull `lib/network`. `lib/encrypt.js` is pure crypto again (`key()`/`generateToken()` = `crypto.randomBytes`); the hex-width contracts are unchanged so `teams`/`agents`/`qos` id callers never noticed.
+- **Lane law for an outbound source**: connector, not adapter (family interop) and not srv (`SRV-CONTRACT.md` is loopback language sidecars, token-checked). A connector is the only lane that already rides `lib/network` and has a registry row.
+- **The knob must be declared in three places or the pin refuses**: the `ENV_REGISTRY` row, a `_DOMAIN_GETTERS` entry (so `config.get()` answers what the getter enforces — the mcpRequireKey precedent, string `'true'`/`'false'`), and `config.example.ini` (`tests/config-registry.test.js` fails any non-secret registry var missing there).
+- **A structural pin is what keeps a crypto module honest**: assert `lib/encrypt.js` has no `require('./network')`, no `http(s).request`, no bare `fetch(`, no cosmic reference. Behavior pins do not catch it — `key()` never did I/O even before (the branch only fired if a caller primed the cache), so only the structural pin is discriminating on that half.
+- **Watch the pin's own regexes**: `fetch\s*\(` matches the connector's own `async fetch(` method definition, and a comment mentioning `fetch(` matches too. Strip comment lines and the method definition before asserting.
+- **Stale generated stats**: `web/home/src/generated/stats.json` was 8 suites behind the tree (270 vs 278) because the Claude PRs added suites without a `build:home`. `gen-stats.mjs` walks `tests/` and `lib/`, so a `build:home` run is the only truth — check the committed number against `ls tests/*.test.js | wc -l` when a feed row moves.
+- **PR**: #486 (draft, `fix/cosmic-entropy-connector` → `axolotl`). Pins: `tests/entropy-connector.test.js` (12, four discriminating by stash), nature's two Category H gate pins retargeted. Gates green: lint, lint:deps, lint:docs, lint:surface, lint:claims, lint:changelog, struct:check, govstruct lint/check/surface, `npm run check`. Full wall not run (user request: CI is slow).
+
+## Discovery: 2026-12-03 - The declared-but-unwired organelle (the flywheel turns again)
+
+Asked to walk the cosmic/entropy/chaos/spark/flywheel frame end-to-end, the
+answer was that **the frame was declared, not wired**. Every organelle the
+kernel PRD (labs/prd-kernel.md 5a) describes existed as code and none of it
+ran:
+
+- `Nature.tick()` had **zero callers** — momentum only ever accumulated, so no
+  spark could fire. Both spark consumers (boot's dream consolidation, the
+  backup scheduler's entropy backup) were unreachable.
+- `start()` emitted `nature:start` and started **nothing** (no timer). A
+  "start" that only announces itself is the tell.
+- `save()`/`restore()` existed with **no callers**, so "persists momentum
+  between sessions" was false. Boot even passed the *habitat* where the
+  persistence object was expected (`new Nature(habitat)`), so a call would
+  have been a silent no-op.
+- `lib/backup.js` minted a **second** Nature whose threshold/decay could never
+  tick (nothing ticked anything), and carried `entropyThreshold`/`entropyDecay`
+  config knobs nothing read.
+- `getBrainNatureConfig`/`setBrainNatureConfig`/`getStackNatureConfigs` wrote
+  an in-memory Map that died with the process, with zero non-test callers (the
+  same family exists in `lib/{event,shell,recursion,connector,sudo}.js` —
+  follow-up sweep, not done here).
+- `vant nature status` printed **boot** status; `vant nature config` printed
+  `config.getAll()` — i.e. it dumped `github.token` and every API key.
+
+### The class: declared-but-unwired
+A method with zero callers, a `start()` that emits instead of scheduling, a
+`save()`/`restore()` pair nobody calls, or a consumer that constructs its own
+copy of a singleton. Detection is mechanical: `grep -n "<method>(" lib bin` for
+each lifecycle method of the class. A clock is the usual missing owner.
+
+### What landed
+- `tick()` fires ONCE per charge: `accumulate()` sets a `charged` latch at
+  `momentum >= threshold`; the tick that decays back through the threshold
+  sparks and resets. The old condition (`momentum <= threshold && !lastSpark`)
+  fired on an **uncharged** flywheel — an engine that sparks before it is
+  wound is not an engine.
+- `start()` runs an unref'd `setInterval`; `stop()` clears it; `_pulse()`
+  returns early when `!running` so a beat queued at stop time cannot decay.
+- Boot: `Nature.sharedBusWired({ persistence: memory })`, `await restore()`,
+  `start()`. A spark persists the new state. `_flywheel` is written with
+  `workspace: null` (process-global, like habitat `_habitat`).
+- Cosmic: with `entropy.cosmic` ON the clock samples the walled connector once
+  per connector ttl; the sample adds chaos AND scales the decay
+  (`0.5 + chaos/10`), so the spark moment is not predictable from the
+  threshold. OFF (default) does zero network I/O.
+- Knobs: `nature.threshold` / `nature.decay` / `nature.tickIntervalMs`
+  (`VANT_NATURE_*`) via `_numKnob` = flag -> env -> persisted -> default,
+  presence-checked so **0 is a value** (threshold 0 fires every tick, decay 0
+  freezes).
+- Backup listens on `nature:spark` only; `addChaos()` spins the shared
+  instance (`global.__vant_nature`).
+- `vant nature status|config|info` tell the truth (and `config` prints four
+  keys, not the whole config).
+
+### Testing laws
+- `tests/nature-engine.test.js` (16 pins): 15 fail against the pre-fix tree.
+  The one that passes pre-fix (`save`/`restore` round-trip) is the reason the
+  *wiring* pin exists — a method can be correct and still be dead.
+- A suite that writes flywheel state or a config flag must pin its own brain
+  (`require('./scratch-brain').scratchBrain(...)`), or a direct
+  `node tests/x.test.js` edits the operator's `models/private/vant`.
+- A `setInterval` clock makes timing pins possible but flaky: guard `_pulse`
+  on `running`, and assert "momentum decreased", never an exact tick count.
+
+## Discovery: 2026-12-03 - The census reads the minor (issue #478, the gate that could only see a major)
+
+`scripts/audit-deps.js` cross-checks three surfaces against `FAMILY_PINS` - the manifest, the lock, and
+the govstruct compliance map - and all three compared `got[0] !== want[0]`, the MAJOR. So a family
+engine could sit a whole minor behind its recorded cut and `lint:deps` stayed green. That is exactly
+how the drift the previous pass fixed by hand had accumulated: `eyestruct` declared `^1.3.2` against a
+cut of `1.4.0`, the nightly lane on `1.1.0`, and a doc claiming `1.3.0` for an engine resolving `1.5.0`.
+
+### The fix, and why the hold matters more than the comparison
+- `sameCut(got, want)` = major AND minor; a patch difference stays legal (the caret legitimately
+  resolves newer patches). New ids: `pin:family-minor`, `lock:family-minor`, `pin:map-minor`.
+- `FAMILY_HOLDS` is the part that keeps a stricter check honest: an engine that must stay behind is
+  declared (`at`, `why`, `until`) and reported as an `info` row. Without it, the first legitimate hold
+  would be implemented by loosening the check again, which is how the census rotted the first time.
+- `holdFor` is fail-closed by construction: a hold names the cut it covers (`1.3`, `1.3.x`, `^1.3.0`),
+  so a STALE hold cannot mask a NEW drift. That is pinned.
+
+### Testing laws
+- `tests/depstruct-family-cut.test.js` copies the REAL script into a throwaway tree and drives it with
+  fixture `package.json`/`package-lock.json`/compliance files, so the shipped logic is what runs. A
+  hold is injected by replacing the `FAMILY_HOLDS` table (data), never by editing logic.
+- 7 pins, 5 fail pre-fix. The two that pass both ways are controls (patch-rides, and the real tree
+  agreeing with its own census) - a fix that over-tightened a real patch would fail the first.
+- A fixture tree needs `package.json` at minimum (`JSON.parse(read(...))` throws on null); `read` and
+  `collectFiles` are already missing-file safe.
+
+### Two census facts found in passing
+- `web/home/src/generated/stats.json` `testSuites` is regenerated by `npm run build:home` and counts
+  every `tests/**/*.test.js`; it had gone stale (270) after the audit pass added suites. The wall and
+  the counter agree at **278** now.
+- The wall's own suite count equals that number because `run-all.js` runs every `*.test.js` in
+  `tests/` - so a new pin file moves both.

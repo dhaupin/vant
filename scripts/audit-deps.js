@@ -139,15 +139,23 @@ const LEDGER = {
     },
 };
 
-// The family pins the compliance map records (major must match the
-// resolved/declared line; caret ranges ride the minor).
+// The family pins the compliance map records: the tree rides the CURRENT cut,
+// so the declared line and the pin must agree on major AND minor (a patch may
+// differ — the caret legitimately resolves newer patches).
 const FAMILY_PINS = {
     'crashtest': '1.4.0',
     'eyestruct': '1.4.0',
-    'packstruct': '1.1.3',
+    'packstruct': '1.1.4',
     'poststruct': '1.3.1',
     'govstruct': '1.1.1',
     'monoforge': '1.2.0',
+};
+
+// An intentional hold: an engine that must stay behind the current cut. A hold
+// is declared, dated and explained — it is not the silence of an unenforced
+// check. Read by the pin law and reported as an info row.
+const FAMILY_HOLDS = {
+    // 'eyestruct': { at: '1.3', why: 'the 1.4 cut renames a flag the nightly lane passes', until: '0.9.0' },
 };
 
 // The family-adjacent census (NOT declared deps — appended to the human
@@ -267,6 +275,34 @@ function resolvedComponents(version) {
     return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null;
 }
 
+// The family cut: major and minor must agree; a patch difference is fine.
+function sameCut(got, want) {
+    return got[0] === want[0] && got[1] === want[1];
+}
+
+// A declared hold covers the cut it names ('1.3', '1.3.x' or '^1.3.0').
+function holdFor(name, got) {
+    const hold = FAMILY_HOLDS[name];
+    if (!hold || !hold.at) return null;
+    const m = /^(\d+)(?:\.(\d+))?/.exec(String(hold.at).replace(/^[\^~=]+/, ''));
+    if (!m) return null;
+    if (Number(m[1]) !== got[0]) return null;
+    if (m[2] != null && Number(m[2]) !== got[1]) return null;
+    return hold;
+}
+
+// The one verdict shape the three pin checks share.
+function gradeCut(id, page, name, got, want, pin, label) {
+    if (sameCut(got, want)) return true;
+    const hold = holdFor(name, got);
+    if (hold) {
+        row('pin:family-hold', page, 'info', `"${name}" is held at ${got[0]}.${got[1]}.x (${label}) while the family cut is ${pin} — held until ${hold.until || 'further notice'}: ${hold.why || 'no reason recorded'}`);
+        return true;
+    }
+    fail(id, page, `"${name}" is pinned ${got[0]}.${got[1]}.x (${label}) but the family cut is ${pin} — the tree rides the current cut (a patch may differ; bump the pin, or declare a FAMILY_HOLDS row)`);
+    return false;
+}
+
 // ---- the census ----
 function census() {
     const pkg = JSON.parse(read('package.json'));
@@ -308,13 +344,10 @@ function census() {
             continue;
         }
         const want = resolvedComponents(pin);
-        if (got[0] !== want[0]) {
-            fail('pin:family', 'package.json', `"${name}" is pinned ${got[0]}.x (${declaredRange}) but the family pin is ${pin} (govstruct/compliance/vant.json records it) — majors must agree`);
-        } else {
-            const cGot = compliancePins[name];
-            if (cGot && cGot[0] !== got[0]) {
-                fail('pin:family', 'govstruct/compliance/vant.json', `the compliance map pins ${name}@${cGot.join('.')} but package.json declares ${declaredRange} — the map and the manifest must say the same pin`);
-            }
+        gradeCut('pin:family-minor', 'package.json', name, got, want, pin, declaredRange);
+        const cGot = compliancePins[name];
+        if (cGot && !sameCut(cGot, got)) {
+            gradeCut('pin:map-minor', 'govstruct/compliance/vant.json', name, cGot, got, `${got.join('.')} (package.json declares ${declaredRange})`, `${name}@${cGot.join('.')} in the compliance map`);
         }
     }
 
@@ -351,15 +384,13 @@ function census() {
             fail('lock:parity', 'package-lock.json', `"${name}" does not resolve in package-lock.json — npm ci reproducibility is broken for this manifest`);
         }
     }
-    // family resolved majors ride the recorded pins too ( installed != declared is fine; major drift is not)
+    // family resolved cuts ride the recorded pins too (installed != declared is fine; a cut drift is not)
     for (const [name, pin] of Object.entries(FAMILY_PINS)) {
         const resolved = ((lock.packages || {})[`node_modules/${name}`] || {}).version;
         const got = resolvedComponents(resolved || '');
         if (got) {
             const want = resolvedComponents(pin);
-            if (got[0] !== want[0]) {
-                fail('lock:family', 'package-lock.json', `the lock resolves ${name}@${resolved} but the family pin is ${pin} — the installed major drifted from the recorded pin`);
-            }
+            gradeCut('lock:family-minor', 'package-lock.json', name, got, want, pin, `the lock resolves ${resolved}`);
         }
     }
 
@@ -462,9 +493,7 @@ function probe(name) {
         const got = caretComponents(declaredRange);
         if (got) {
             const want = resolvedComponents(pin);
-            if (got[0] !== want[0]) {
-                fail('pin:family', 'package.json', `"${name}" is pinned ${got[0]}.x (${declaredRange}) but the family pin is ${pin} — majors must agree`);
-            }
+            gradeCut('pin:family-minor', 'package.json', name, got, want, pin, declaredRange);
         } else {
             warn('pin:caret', 'package.json', `"${name}" rides "${declaredRange}" — the family rides ^major.minor.patch carets`);
         }
