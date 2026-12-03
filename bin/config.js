@@ -122,6 +122,9 @@ async function main() {
             console.log('       vant config set <key> <value>');
             console.log('       vant config list');
             console.log('       vant config list env   # registry view of VANT_* env vars');
+            // An unknown subcommand is a USAGE error, not a successful help
+            // print: `vant config typo && next-step` must not proceed.
+            if (args[0] && !/^(-h|--help|help)$/.test(args[0])) process.exit(2);
     }
 }
 

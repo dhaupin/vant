@@ -1895,6 +1895,24 @@ Note the bonus: `numOr` also stopped `budget: 'abc'` from passing a STRING throu
 - `x || true` is not a default, it is a constant. If you see it, the option is a lie.
 - The zero-is-a-value law already lived in AGENTS (round 394, escrow `defaultBudget`); the class was wider than the one site that got fixed. When a law lands, sweep the whole shape in the same pass or it comes back.
 
+## Discovery: 2026-12-02 - Rounds 9-10 (a prefix is not a boundary; an unknown verb is not a success)
+
+### Round 9 - the string compare that meant "inside"
+Two validators compared strings where they meant "is this path inside that directory". `startsWith(root)` answers true for a SIBLING (`root-evil`) and for a traversal that leaves through the root (`root/../../etc`).
+- `lib/geometry/index.js initStorage()` then handed the RAW string to the store: probe-verified `models/private/vant/../escape` created `models/private/escape`, and `models/private/vant-evil` was accepted. Fix: `path.resolve` + `=== root || startsWith(root + path.sep)`.
+- `lib/backup.js _validateWatchdogDestination` listed sensitive prefixes WITH the trailing slash, so the directory ITSELF passed: bare `/etc`, `/root`, `/usr`, `/var` all answered `{ok:true}` from a function documented as "failing closed". Fix: compare equality against the bare prefix and `startsWith(p + '/')`.
+
+Law: a path boundary is `resolved === root || resolved.startsWith(root + sep)`. A bare `startsWith(root)` is a substring test wearing a path's clothes - the same family as `url.includes('localhost')` (round 9+ hostname law). Grep `startsWith(` on anything root/dir/base named.
+
+### Round 10 - the CLI that exits 0 on a word it does not know
+Seven dispatchers (`config`, `islands`, `teams`, `stego`, `backup`, `prune`, `traveler`) printed help from a `default:` branch and fell out of the switch, so an unknown subcommand exited **0**. `bin/era.js` / `bin/export.js` already used `process.exit(2)` for usage; `brain` used 1. A scripted `vant config typo && deploy` therefore proceeded.
+- Fix: usage errors exit 2, EXCEPT when the argument is `-h`/`--help`/`help` (help is a successful request) and except a bare `<cmd>` (help with no verb). `cli-smoke` caught the first version of this patch - it pins `--help exits 0` for all 135 runnable CLIs - which is exactly the control a fail-closed change needs.
+- Law: an exit code is a verdict surface. `default: help()` is a silent success; a help print is not an acknowledgment that the verb exists.
+
+### Verification
+- `tests/prefix-boundary.test.js` 8 pins (4 discriminate), `tests/cli-unknown-subcommand.test.js` 10 pins (child-process exit codes, 3 controls).
+- Wall green after both rounds; `cli-smoke`, `cli-flag-truth`, `qc-cli-contracts`, `prune-cli`, `remote-cli`, `bin-truthfulness` all green.
+
 ## Discovery: 2026-12-03 - The wave that shipped (two sessions, one queue, and the child with no deadline)
 
 ### What shipped
