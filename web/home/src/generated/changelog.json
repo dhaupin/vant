@@ -1,8 +1,15 @@
 {
   "_source": "CHANGELOG.md (root), parsed, never hand-copied; regenerate with npm run build:home",
   "_generatedBy": "web/home/scripts/parse-changelog.mjs",
-  "_headingCount": 143,
+  "_headingCount": 144,
   "entries": [
+    {
+      "kind": "unreleased",
+      "version": null,
+      "date": null,
+      "title": "the options the tools advertised and never read",
+      "sections": []
+    },
     {
       "kind": "unreleased",
       "version": null,
