@@ -25,6 +25,7 @@
  */
 
 const path = require('path');
+const httpAddr = require('./_http');
 const fs = require('fs');
 const os = require('os');
 const ROOT = path.resolve(__dirname, '..');
@@ -363,8 +364,7 @@ function _withWebhookServer(routeConfig, fn) {
         const finish = (r) => { if (!settled) { settled = true; try { server.close(); } catch (e) { /* */ } resolve(r); } };
         server.on('error', () => finish(true)); // cannot bind — nothing to assert
         server.once('listening', () => {
-            const port = server.address().port;
-            setTimeout(() => { fn(`http://localhost:${port}`).then(finish, (e) => finish({ success: false, error: e.message })); }, 60);
+            fn(httpAddr.url(server.address())).then(finish, (e) => finish({ success: false, error: e.message }));
         });
     });
 }
