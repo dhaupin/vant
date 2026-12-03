@@ -118,6 +118,21 @@ test('the explicit { brain } read path is unchanged', () => {
     return got === '9' ? { success: true } : { success: false, error: `{brain} read returned ${got}` };
 });
 
+test('a value resolved from the persisted store still passes the read gate', () => {
+    const b = freshBrain('cfg-read-g-' + process.pid);
+    child(readSet('prune.staleDays', 7), b);
+    const out = child(
+        "const sandbox=require('./lib/sandbox');" +
+        "sandbox.defaultSandbox.setCapabilities({canRead:false, canWrite:false});" +
+        "const c=require('./lib/config');" +
+        "try { console.log('VALUE:'+c.get('prune.staleDays')); } catch(e) { console.log('REFUSED:'+e.message); }",
+        b
+    );
+    return /^REFUSED/.test(out)
+        ? { success: true }
+        : { success: false, error: 'a read-denied sandbox still handed out the persisted value: ' + out };
+});
+
 console.log('\n--- RESULTS ---');
 console.log(`  Passed:  ${results.passed}`);
 console.log(`  Failed:  ${results.failed}`);
