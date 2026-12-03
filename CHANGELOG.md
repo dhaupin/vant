@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 
+## [Unreleased] - the merge queue an agent can actually read
+
+Two agent sessions worked `axolotl` on 2026-12-03. Each merge turned the other's PR `dirty`, and one PR re-did work that had already landed. GitHub shows a PR's own state; it does not show the order, and it does not show two PRs touching the same files.
+
+- **`scripts/pr-queue.js`** (`npm run queue`): the open queue against a base with each PR's check rollup and state, the ORDER to merge (ready -> running -> needs-rebase -> red, drafts last, oldest first within a rank), and an overlap matrix naming the files two open PRs share - so a rebase is expected instead of discovered. `--base=`, `--json`.
+- Exit 0 when something is mergeable now, 1 when nothing is, 3 when the API is unreachable - so a session-start ritual can ask it a question and get a verdict.
+- Pins: `tests/pr-queue.test.js` (10) - the check rollup vetoes a clean tree, drafts sort last, overlap names the shared paths, and one read-only live read.
+
 ## [Unreleased] - the options the tools advertised and never read
 
 Round 4 walked the CLI flag doors. This round walks the same shape one level in: an MCP tool schema (or a lib option object) names a parameter that no line of code reads, so the caller's request is accepted and silently dropped.
