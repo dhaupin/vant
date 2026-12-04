@@ -62,7 +62,11 @@ Runs from any directory; exits 1 on any failure.
     console.log('=== Vant Comprehensive Test ===\n');
     // (pass 131c) load now says "Brain loaded" (pass 131 wording fix) —
     // pin the success marker it actually prints.
-    test('health', 'health', o => o.includes('Model'));
+    // (health verdict lane) `vant health` now exits 1 on a FAIL — and this
+    // sandbox has no models/, so the honest answer IS a failure. The check
+    // grades that health RAN and reported a model section, not that an empty
+    // install is healthy (the pre-patch surface exited 0 for everything).
+    test('health', 'health', o => o.includes('Model'), true);
     test('load', 'load', o => o.includes('Brain loaded'));
     test('summary', 'summary', o => o.includes('Session'));
     test('search basic', 'search --mode basic github', o => o.includes('Results') || o.includes('Search'));
