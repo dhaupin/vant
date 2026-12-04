@@ -2091,6 +2091,30 @@ const EXPECTED = {
         'foreign-citations-store-cannot-crash-the-read': 'REFUSED',
         'signed-tempo-duration-refuses': 'REFUSED',
     },
+    // (round-12 audit, ARMED 2026-12-04) the OUTER boundary — who may drive
+    // the door, whose autonomy wins, who may be inside the mutex, and who may
+    // read a published entity. Round 11 was what the pod ingests; this is what
+    // can reach it and what it decides to trust. The REST door hardcoded
+    // ACAO:* on every answer including POST /call (which runs any of the 356
+    // tools, with authRequired defaulting false); lib/vant.executeTool
+    // dispatched every Object.prototype member and rewrote every refusal into
+    // "Unknown tool"; succession.trust was read from — and written to — the
+    // synced models/public template, so a pulled repo could raise its own
+    // autonomy past the operator's private `none`; the mutex took over a
+    // lockfile on AGE alone, entering a body a LIVE holder still occupied; and
+    // scope.canAccess had no 'public' branch, so a published entity was
+    // invisible to every non-member. Door rows bind an ephemeral port and stop
+    // it in a finally; every row was measured EXPLOITED against the pre-fix
+    // tree (the reverse-verification law), each for the reason it names.
+    'vant-boundary': {
+        'rest-door-grants-no-cross-origin-read': 'REFUSED',
+        'inherited-tool-names-are-not-dispatchable': 'REFUSED',
+        'tool-refusal-keeps-its-own-code': 'REFUSED',
+        'succession-private-level-beats-the-template': 'REFUSED',
+        'succession-log-never-rewrites-the-template': 'REFUSED',
+        'mutex-does-not-take-a-live-holder': 'REFUSED',
+        'public-visibility-tier-is-readable-by-an-outsider': 'REFUSED',
+    },
 };
 
 function checkVerdictRows(packName, verdicts) {

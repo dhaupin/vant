@@ -4,8 +4,8 @@
   "version": "packstruct-lint/1",
   "generatedAt": "2026-12-04",
   "counts": {
-    "packs": 26,
-    "ids": 349,
+    "packs": 27,
+    "ids": 357,
     "honored": 7,
     "pinned": 3,
     "violations": 0
