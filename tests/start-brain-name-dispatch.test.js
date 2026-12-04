@@ -58,6 +58,10 @@ function check(name, ok, detail) {
     else { results.failed++; console.log(`  ✗ ${name}: ${detail}`); }
 }
 
+// The name a seed falls back to when no --brain-name is given. This suite
+// asserts it is NOT seeded when a name IS given, so it is named once.
+const DEFAULT_BRAIN = 'vant';
+
 console.log('\n🧭 START DISPATCHER ARG-SLICE TEST\n');
 
 // The bug: the flag after `start` is eaten, so the seed ignores the name.
@@ -71,7 +75,7 @@ const deflt = fs.existsSync(path.join(dir, 'models', 'private', 'vant', 'identit
 
 check('exit code is 0', r.status === 0, `status=${r.status} out=${out.slice(0, 300)}`);
 check('seeds the NAMED brain (models/private/myagent/identity.md)', named, `missing; out=${out.slice(0, 300)}`);
-check('does NOT seed the default brain (models/private/vant/)', !deflt, 'a stray default brain was created');
+check('does NOT seed the default brain (models/private/' + DEFAULT_BRAIN + '/)', !deflt, 'a stray default brain was created');
 
 console.log('\n--- RESULTS ---\n');
 console.log(`  Passed:  ${results.passed}`);
