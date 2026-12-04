@@ -109,7 +109,7 @@ Gate: `release.yml` refuses a pushed tag that is not `v` plus the packaged versi
 
 ### 7. Watch the three jobs
 
-`publish` proves the tag and, for the manual-first version, loudly skips the npm push. `release` extracts the notes, creates the GitHub release from the tag, and attaches the exact served tarball (it polls `npm pack` for up to 300 seconds, because the registry read replica lags a publish). `verify` runs the post-publish ladder: registry latest equals the tree version, the served tarball's sha512 equals the registry integrity, provenance attestations exist, the served file set matches `npm pack` of this tree with `--allowed web/` and `--forbidden models/,tmp/,labs/,tests/,packs/`, and the GitHub source tarball is byte-identical to `git archive` of the release commit.
+`publish` proves the tag and, for the manual-first version, loudly skips the npm push. Before the push it also refuses a cut whose package name is still absent from the registry, with the two-step remedy in the message: npm's OIDC lane cannot create a brand-new name (`npm/cli#8544`) and a trusted publisher cannot be registered for one, so that failure is named here instead of surfacing as an opaque 404 from `npm publish`. All three jobs carry a `timeout-minutes` ceiling. `release` extracts the notes, creates the GitHub release from the tag, and attaches the exact served tarball (it polls `npm pack` for up to 300 seconds, because the registry read replica lags a publish). `verify` runs the post-publish ladder: registry latest equals the tree version, the served tarball's sha512 equals the registry integrity, provenance attestations exist, the served file set matches `npm pack` of this tree with `--allowed web/` and `--forbidden models/,tmp/,labs/,tests/,packs/`, and the GitHub source tarball is byte-identical to `git archive` of the release commit.
 
 Gate: all three green, with the release carrying the same bytes the registry serves.
 
@@ -132,7 +132,7 @@ Do not delete and re-push a tag to retry: the release object and the asset are k
 
 | blocker | what it looks like | status |
 |---------|--------------------|--------|
-| the registry has never served the package | `npm view vant-os version` answers `E404` | owner: first manual publish, then trusted publisher |
+| the registry has never served the package | `npm view vant-os version` answers `E404` | owner: first manual publish, then trusted publisher. A tag for any version past the manual-first one now refuses by name with that remedy |
 | the changelog has no version heading for this era | 154 `## [Unreleased]` sections accumulate into one extraction | editorial call: one section per release. The bounded extractor removes the size blocker; the unreadable history remains |
 | the previous tag is off the main line | `git merge-base --is-ancestor v0.8.4 axolotl` exits 1 | tag the promoted `main` commit |
 | first cut unverified end to end | the registry, the Docker build, and the publisher settings cannot be exercised from a dev lane | the first cut is the proof |
