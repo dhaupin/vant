@@ -165,7 +165,10 @@ function fixtures() {
         fs.writeFileSync(path.join(dir, 'models', 'a.txt'), 'one');
         const before = snapshotTree(dir);
 
-        fs.writeFileSync(path.join(dir, 'models', 'a.txt'), 'two');       // modified
+        // Different LENGTH, not just different bytes: snapshotTree keys on
+        // mtimeMs+size, so an equal-size rewrite inside one millisecond is
+        // invisible and this pin flaked.
+        fs.writeFileSync(path.join(dir, 'models', 'a.txt'), 'two-changed'); // modified
         fs.writeFileSync(path.join(dir, 'models', 'b.txt'), 'new');       // added
         const after = snapshotTree(dir);
         const changed = diffSnapshots(before, after);
