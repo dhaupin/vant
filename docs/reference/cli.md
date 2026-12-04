@@ -289,7 +289,7 @@ Clients authenticate with `X-API-Key: <key>` or `Authorization: Bearer <key>`.
 
 ```bash
 vant storage                # Show storage status
-vant cache --clear          # Clear cache
+vant cache clear            # Clear cache
 vant universe snapshot my-world   # Derive (seed, cells, fingerprint) from (universe, name)
 vant universe fork my-world child # Prefix-folded child world (fork = filename)
 vant universe status        # Universe constant source + default-world fingerprint
@@ -443,17 +443,21 @@ vant secret set <type> <val>
 vant secret clear <type>
 vant secret clear --all
 
-vant encrypt --encrypt file.txt
-vant encrypt --decrypt file.enc
-vant encrypt --keygen
+vant encrypt encrypt "secret text"   # data rides the argument; there is no file flag
+vant encrypt decrypt "$CIPHERTEXT"
+vant encrypt key                     # prints ENCRYPT_KEY=<32 bytes of material>
 
 vant rls init
 vant rls workspace <name>
 
-vant sudo --elevate
-vant sudo --status
-vant sudo --revoke
+vant sudo status
+vant sudo template def <name> <service> <scope> [ttlMs] [reason]
+vant sudo template apply <name> [taskId]   # the real escalation path
+vant sudo policies status
+vant sudo audit [n]
 vant sudo metrics
+# Escalation/revocation on the DOOR are the MCP tools sudo_escalate /
+# sudo_revoke; the shell has no --elevate or --revoke flag.
 
 vant audit --json
 vant audit --out AUDIT.md      # --out FILE or --out=FILE; inside the repo

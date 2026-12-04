@@ -744,6 +744,89 @@ See: vant memory --help`
         desc: 'Node registration',
         usage: 'vant node-registry list|register',
         detail: 'Node registry.\nSee: vant node-registry --help'
+    },
+
+    // The lanes that landed routed but unlisted (gap pass, 2026-12-04):
+    // every verb bin/vant.js routes must answer `vant help <verb>` with its
+    // OWN usage, never the full-list fallback. Usage lines are taken from
+    // each bin's header — nothing invented. scripts/check-surface-
+    // consistency.js section 10 fails if a new routed verb lands without a
+    // row here.
+    play: {
+        desc: 'Drive one world through the gamestruct lane',
+        usage: 'vant play --door <url> [--token T] [--steps N] [--want "<text>"]',
+        detail: 'Observe/act/wait_for/events/see against one door.\nSee: vant play --help'
+    },
+    relay: {
+        desc: 'Relay posture, liveness counters, and the gate/channel keys',
+        usage: 'vant relay status|gate|channel',
+        detail: 'status = posture truth + counters (this process).\ngate/channel mint and persist the HMAC / e2e keys.\nSee: vant relay --help'
+    },
+    traveler: {
+        desc: 'The auditable pin through a distributed workflow',
+        usage: 'vant traveler open|hop|status|ledger|audit|finger',
+        detail: `Immutable, append-only ledger; content-addressed (any edit = a new address).
+  open   [--from <station>] [--title <t>]     Start a traveler
+  hop    <id|latest> --op <op> --by <station> Append one step
+  status <id|latest>                          ISO 8.5.2 trace
+  ledger [<id|tr/x|latest>] [--json]          The lineage view, gaps named
+  audit  <id|latest>                          The auditor's copy
+See: vant traveler --help`
+    },
+    carrier: {
+        desc: 'Carrier roster and the plates this brain carries',
+        usage: 'vant carrier list|plates|gate <id> <carries>',
+        detail: 'list = built-ins + plates; plates = the persisted set.\nSee: vant carrier --help'
+    },
+    era: {
+        desc: 'Era rollups (one open era at a time, integrity-checked archive)',
+        usage: 'vant era [current]|start <intent>|close [--next "<sentence>"]|list [--json]',
+        detail: 'Bare `vant era` is the alias of `current`.\nSee: vant era --help'
+    },
+    keys: {
+        desc: 'Principal keys: local, enrolled peers, rotation chain',
+        usage: 'vant keys list|show <principal>|rotate <principal>',
+        detail: 'Public key, pinned key and the signed rotation chain.\nSee: vant keys --help'
+    },
+    notices: {
+        desc: 'The notices board (post, list, pull, broadcast, bridge)',
+        usage: 'vant notices post "<title>"|list [--json]|pull [--all|<peer>]|broadcast|bridge <topic>',
+        detail: 'Rides the node bus (VANT_NODE_NAME / VANT_NODE_PORT).\nSee: vant notices --help'
+    },
+    universe: {
+        desc: 'Genesis snapshots + content-addressed world manifests',
+        usage: 'vant universe snapshot|fork|status|record|diff|resume',
+        detail: 'derive/fork a world identity; record/diff/resume manifests.\nSee: vant universe --help'
+    },
+    scenario: {
+        desc: 'Governance playbook: a crew over one shared escrow pool',
+        usage: 'vant scenario crew|task|status',
+        detail: 'Gated delegation under quarantine + escrow + consensus.\nSee: vant scenario --help'
+    },
+    export: {
+        desc: 'Provenance/compliance bundle (verify fails closed on tamper)',
+        usage: 'vant export bundle --out <dir> | verify <dir>',
+        detail: 'Registry manifest, citations, audit excerpt, encrypted horcrux,\nL-hashed content manifest.\nSee: vant export --help'
+    },
+    trace: {
+        desc: 'Span waterfall for this wake (+ the previous tail)',
+        usage: 'vant trace [--json]|clear',
+        detail: 'Reads the persisted span ledger.\nSee: vant trace --help'
+    },
+    tempo: {
+        desc: 'Time budgets sliced into work windows',
+        usage: 'vant tempo begin <duration>|status|stop|end|receipts|pace',
+        detail: 'Budgets persist on disk and re-arm on load.\nSee: vant tempo --help'
+    },
+    leisure: {
+        desc: 'The want-list: record a want, pursue it, or ask what fits now',
+        usage: 'vant leisure want|list|pursued|forget|suggest|pursue',
+        detail: 'Spirit-first order; `suggest` answers a free moment.\nSee: vant leisure --help'
+    },
+    guest: {
+        desc: 'Guest tokens for a second dashboard or a working peer',
+        usage: 'vant guest issue|list|revoke|pair --code <code>',
+        detail: 'vguest_<id>_<secret> randoms, hashed at rest; roles ride the\nsandbox capability vocabulary.\nSee: vant guest --help'
     }
 };
 
@@ -800,7 +883,15 @@ const args = process.argv.slice(2);
 const cmd = args[0] || '';
 const target = ALIASES[cmd] || cmd;
 
-// Show specific help if command is provided, otherwise show all
-// Empty cmd or 'help' shows all commands
-showHelp(args[0] && args[0] !== 'help' && COMMANDS[target] ? target : null);
+// Show specific help if command is provided, otherwise show all.
+// (gap pass) An UNKNOWN name used to fall through to the whole list: asking
+// `vant help travler` printed 120+ lines and never said the name was wrong.
+// Say it, and point at the two doors that can answer.
+const asked = args[0] && args[0] !== 'help' ? target : null;
+if (asked && !COMMANDS[asked]) {
+    console.log('\n  No help entry for: vant ' + asked);
+    console.log('  Run `vant help` for every command, or `vant ' + asked + ' --help` for its own usage.\n');
+} else {
+    showHelp(asked);
+}
     if (cmd) vaf.check(cmd, {type: "string", name: "cmd", maxLength: 20});
