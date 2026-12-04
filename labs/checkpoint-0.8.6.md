@@ -1,0 +1,254 @@
+# 0.8.6 checkpoint — release readiness memo
+
+> Written 2026-12-04 by the release-checkpoint lane, at `axolotl` `7c1cc5e9`.
+> **Status: prepared, not cut.** Nothing in this memo was tagged, published,
+> promoted, or version-bumped. Every command below was run from a clean
+> worktree of `7c1cc5e9`; receipts are in §7.
+
+The short version: the *release* checkpoint (an `v0.8.6` tag) cannot succeed
+today from any commit, for two independent mechanical reasons — the registry
+has never served `vant-os`, and the release body the changelog produces is
+about three times the size GitHub accepts. Both are fixable by the owner in
+under an hour; neither is a code defect. The *docker* checkpoint tag
+(`checkpoint-*`) is accepted by `docker.yml`'s trigger list but builds nothing
+(§4, G5).
+
+---
+
+## 1. What "checkpoint" can mean here, and which one is real
+
+Two artefacts answer to the word. They have different triggers and different
+readiness states.
+
+| artefact | trigger | what actually happens today | verdict |
+|---|---|---|---|
+| npm + GitHub release `v0.8.6` | `release.yml` on `push: tags: ['v*']` | publish job passes its gate and **skips** the npm push (0.8.6 is the manual-first cut, `vant#275`); release job extracts 154 `[Unreleased]` changelog sections (372,219 bytes) and then polls `npm pack vant-os@0.8.6` for 300s against a registry that answers 404; verify job runs the `--npm` ladder against the same 404 | **RED** — blocked by G1 (registry bootstrap) and G2 (body size) |
+| docker checkpoint tag `checkpoint-<label>` | `docker.yml` on `push: tags: ['checkpoint-*']` | `release.yml` does not fire (its tag filter is `v*`), so no npm/GH work; `docker.yml`'s `build` job enters, its if/elif chain has **no `checkpoint-*` arm**, so it builds no image and pushes nothing — and exits 0 | **NO-OP** — green job, nothing shipped (G5) |
+
+So the checkpoint worth preparing is the release-grade one: **promote, then tag
+`v0.8.6` on `main`**. The docker tag is a second, cheaper artefact that would be
+useful for a mid-flight snapshot once G5 is closed.
+
+Why tag `main` and not `axolotl`: `v0.8.4` is **not an ancestor of `axolotl`**
+(`git merge-base --is-ancestor v0.8.4 HEAD` → 1; the tag sits on `5a19b2ad`,
+2026-05-06, on the `release/v0.8.4` line), so `git describe` already reports
+`v0.8.2-3299-g7c1cc5e9`. Tagging the dev line would put the new release on a
+history that does not contain the previous one (G3).
+
+---
+
+## 2. Ordered checklist (copy-pasteable)
+
+Each step names the gate that proves it. Steps 0–3 and 6–7 are the owner's
+hand (npm auth, promotion merges, the tag). Steps 1 and 2 are CI-gated and can
+be prepared by an agent.
+
+**0. Preconditions (owner, once).**
+   - An npm account with 2FA that may claim the `vant-os` name.
+   - `npm login` on a machine with the promoted tree checked out.
+   Gate: `npm whoami` prints the account.
+
+**1. Promote `axolotl` → `staging` → `main`, then sync.**
+   ```bash
+   git checkout -b promote/axolotl-to-staging origin/axolotl
+   git merge origin/staging        # resolve manifests first: higher version wins
+   git merge origin/main           # main can move independently — check first
+   git push -u origin promote/axolotl-to-staging
+   gh pr create --base staging --head promote/axolotl-to-staging   # merge commit
+   # then the same shape staging -> main, then:
+   git push origin origin/main:staging
+   ```
+   Note: `.github/workflows/staging-ff-sync.yml` performs that last sync
+   automatically on every push to `main`; the manual line is the fallback.
+   Gate: the `test` workflow (22 checks on `axolotl` `7c1cc5e9`: 18 success,
+   4 skipped, 0 failed) and both promotion PRs green. `main` is currently
+   **7 commits ahead of and 18 behind** `axolotl` (G7), so the merge is not a
+   fast-forward in either direction.
+
+**2. Verify the promoted tree locally (before any tag).**
+   ```bash
+   npm ci
+   npm run check                 # syntax across lib/bin/tests
+   npm test                      # build-test battery (15/15 today)
+   npm run lint && npm run lint:web
+   npm run lint:coverage && npm run lint:claims && npm run lint:docs
+   npm run lint:deps && npm run lint:pins && npm run lint:prestruct
+   npm run struct:check
+   npm run lint:home && npm run build:home
+   npm --prefix web/dashboard run build && npm --prefix web/dashboard run test:run
+   npm --prefix web/relay run build && npm --prefix web/relay run test:run
+   node tests/release-verify.test.js      # 11/11 today
+   ```
+   Gate: every line exits 0. CI does not build `web/dashboard` or `web/relay`
+   (only `web/home`), so those two builds are local-only signals.
+
+**3. First npm publish, by hand, from the promoted tree.**
+   ```bash
+   npm publish --access public       # runs prepublishOnly -> npm run check:battery
+   npm view vant-os@0.8.6 version    # must print 0.8.6
+   ```
+   Gate: `prepublishOnly` = `test` + `test:crashtest` + `lint:claims` +
+   `lint:docs` + `lint:pins` + `lint:prestruct`; a red battery cannot mint a
+   tarball. This step exists because OIDC cannot bootstrap a name npm has never
+   seen (G1).
+
+**4. Register the trusted publisher (owner, npmjs.com).**
+   `vant-os` → Settings → Trusted Publishing → GitHub Actions:
+   repository `dhaupin/vant`, workflow file `release.yml`, environment empty.
+   Gate: the setting is visible on the package page; nothing in the repo to run.
+
+**5. Fix the changelog shape before tagging (owner decision, G2/G4).**
+   The release body is extracted from every `## [Unreleased]` section down to
+   the first version-stamped heading. Today that is 154 sections / 372,219
+   bytes against GitHub's 125,000-character cap, so `gh release create
+   --notes-file` would refuse with HTTP 422 and no release object would exist.
+   Consolidate the era into one versioned section (or teach
+   `scripts/release-notes.js` a cap and a "full notes on the docs site"
+   pointer) **before** the tag. Nothing in the changelog was changed by this
+   lane.
+
+**6. Tag from the promoted `main` commit.**
+   ```bash
+   git tag -a v0.8.6 -m "vant-os 0.8.6" <promoted-main-sha>
+   git push origin v0.8.6
+   ```
+   Gate: `release.yml`'s gate refuses when the pushed tag is not
+   `v` + `package.json`'s version; then `release` cuts the GH object from the
+   tag and attaches the served tarball (polled 60 × 5s), and `verify` runs the
+   `--npm` and `--gh` ladders (`--allowed web/`, `--forbidden
+   models/,tmp/,labs/,tests/,packs/`).
+
+**7. Watch the three jobs.**
+   `publish` (skips the npm push for 0.8.6 by design), `release` (notes +
+   attach), `verify` (registry latest == tree version, tarball sha512 ==
+   registry integrity, provenance present, GH source tarball byte-identical to
+   `git archive` of the tag commit). Gate: all three green.
+
+**Dispatch warning.** Do not use `workflow_dispatch` with mode `publish` to cut
+this release. The tag==version gate only runs for `push` events, and the
+release job calls `gh release create "$TAG"` with no `--target`, so a dispatch
+from a branch can mint the `v0.8.6` tag at the **default branch's HEAD** —
+currently 18 commits behind `axolotl` (G6). `verify-only` dispatch is safe.
+
+---
+
+## 3. What is already correct (so the next checkpoint is cheaper)
+
+- `tests/release-verify.test.js` — **11/11**, including the honest-packument,
+  tampered-tarball, and propagation/target_commitish pins.
+- The pack set is clean: **610 entries**, 2,235,503 B packed / 6,755,042 B
+  unpacked, **0** forbidden hits (`models/private`, `.env`, `run-logs`, `.wt/`,
+  `node_modules/`), **0** suspicious (`node_modules`, `.next`, `dist/`,
+  `*.map`, `*.tsbuildinfo`, `.git`), and no missing required file (`index.js`,
+  `bin/vant.js`, `lib/brain.js` all present). `web/` rides by design
+  (`vant#275`).
+- The tarball ships **no `models/`** (0 entries) by the verify ladder's own
+  forbidden list, and that is safe: `bin/start.js _seedStarterBrain()` writes
+  `identity.md`/`goals.md`/`start.md` inline for a fresh brain, so a
+  registry install scaffolds itself with no template directory.
+- `scripts/release-notes.js` works and refuses an empty extraction; the
+  heading line's date never rides into the body.
+- `release.yml` carries the hard-won pieces: `tag == v$version` on push,
+  already-served idempotency, the 300s attach poll, `GH_TOKEN` on the attach
+  step, env-only interpolation of context values, `--allowed`/`--forbidden`
+  rider, and `--gh` source-tarball byte-drift.
+- `docker.yml`'s `verify` job builds (never pushes) on PRs plus pushes to
+  `axolotl`/`staging`, and its smoke asserts `VANT_VERSION`, the image label,
+  `vant --version`, and that `models/state.json` is a file (not a directory).
+- `.dockerignore` keeps `models/private`, `models/state.json`, backups,
+  `.env*`, `.git`, `.github`, `labs`, `tests` out of the build context.
+- `staging-ff-sync.yml` automates the post-promotion fast-forward and
+  self-heals a deleted `staging`.
+- `npm run check` (syntax) exits 0; `npm test` (build-test) is 15/15.
+
+---
+
+## 4. GAPS
+
+| # | gap | receipt | owner action |
+|---|---|---|---|
+| G1 | **The registry has never served `vant-os`.** Both `npm view vant-os version` and `npm view vant-os versions --json` answer `E404 … GET https://registry.npmjs.org/vant-os - Not found`. OIDC trusted publishing cannot bootstrap a name that does not exist — npm has no pending-publisher equivalent, so the first publish is manual by design. | the 404s above; npm docs on trusted publishers plus four independent write-ups of the same chicken-and-egg | `npm login` + `npm publish --access public` (§2 step 3), then register the trusted publisher (§2 step 4) |
+| G2 | **The release body exceeds GitHub's cap ~3×.** `node scripts/release-notes.js 0.8.6` exits 0 and prints **4,725 lines / 372,219 bytes**; GitHub refuses a release body over **125,000 characters** (`HTTP 422 … body is too long (maximum is 125000 characters)`). | measured here; the cap and the exact 422 are documented in the GitHub CLI issue tracker and several independent release runs | decide the shape before tagging (§2 step 5): consolidate the era, or add a truncation + docs-site pointer to `scripts/release-notes.js` |
+| G3 | **The previous tag is not in this line's history.** `git merge-base --is-ancestor v0.8.4 HEAD` → 1; `v0.8.4` = `5a19b2ad` (2026-05-06, `release/v0.8.4`); `git describe` → `v0.8.2-3299`. Tagging `axolotl` would ship a release whose history excludes the last one. | the ancestry probe and `git log -1 v0.8.4` | tag the promoted `main` commit, never `axolotl` (§2 step 6) |
+| G4 | **154 `## [Unreleased]` sections and no version heading for this era.** First at line 10; the newest version-stamped heading is `## [0.8.6] - 2026-08-29` at line 4727. The extraction law ("every current Unreleased section") therefore grows without bound, which is how G2 happened. | `grep -c '^## \[Unreleased\]' CHANGELOG.md` → 154; heading line numbers above | one editorial decision: one section per release, or a capped extractor. Nothing changed here, per the lane's brief. |
+| G5 | **The docker `checkpoint-*` tag is a documented no-op.** The trigger list and `docker/metadata-action` both name `checkpoint-*`, but the `build`/`Push to Hub` chains only handle `main`, `release/v0.8.2`, `release/v0.8.4`, and `refs/tags/v*`. A `checkpoint-*` push builds nothing and pushes nothing, and the job goes green. | read of `docker.yml` (build `if` chain, metadata `type=match,pattern=checkpoint-(.*)`), compared with the trigger list | add the missing arm (patch below) or drop `checkpoint-*` from the trigger list and the metadata pattern |
+| G6 | **A `workflow_dispatch` publish can tag the wrong commit.** The tag==version gate is inside `if [ "$EVENT" = "push" ]`, and `gh release create "$TAG"` passes no `--target`, so dispatch-publish from a branch cuts the tag at the default branch HEAD. | read of `release.yml` gate step and release job | use `verify-only` dispatch; treat tag pushes as the only cut path (consider asserting the event in the release job) |
+| G7 | **Axis drift.** `axolotl` is 18 commits ahead of `origin/main` and 7 behind it; `origin/staging` is level with `main` at this instant. | `git rev-list --left-right --count origin/main...HEAD` → `7 18` | promotion merges both directions (§2 step 1) |
+| G8 | **There is no release runbook in docs.** The brief expected `docs/operations/release.md`; it does not exist, and `DEPLOY.md` has no release/publish section. The cut lives only in `release.yml`'s comments and `AGENTS.md`'s promotion recipe. | `ls docs/operations/` (22 pages, none about releasing); `grep` for `npm publish` finds only `DEPLOY.md`'s install note, `labs/`, and two archives | after the checkpoint, promote §2 of this memo into `docs/operations/release.md` (a docs-count change, so it must regenerate the stats feed) |
+| G9 | **Not verified from here:** the live GitHub release API (no token in this lane), the Docker build itself (no daemon), and the trusted-publisher registration UI. The 125,000 cap is quoted from GitHub's own 422 wording, not exercised against this repo. | — | the first cut is the proof; nothing else can be |
+
+### G5 suggested patch (not applied — CI cannot be exercised here)
+
+```diff
+       - name: Build VANT
+         run: |
+           VERSION=$(node -p "require('./package.json').version")
+           if [[ "${{ github.ref }}" == "refs/heads/main" ]]; then
+             docker build --build-arg VERSION=$VERSION . -t dhaupin/vant:latest
++          elif [[ "${{ github.ref }}" =~ ^refs/tags/checkpoint- ]]; then
++            CHECKPOINT="${github.ref#refs/tags/checkpoint-}"
++            docker build --build-arg VERSION=$VERSION . -t "dhaupin/vant:checkpoint-$CHECKPOINT"
+           elif [[ "${{ github.ref }}" == "refs/heads/release/v0.8.4" ]]; then
+@@
+       - name: Push to Hub
+         if: github.event_name == 'push'
+         run: |
+           echo "Pushing to Docker Hub..."
+           if [[ "${{ github.ref }}" == "refs/heads/main" ]]; then
+             docker push dhaupin/vant:latest
++          elif [[ "${{ github.ref }}" =~ ^refs/tags/checkpoint- ]]; then
++            CHECKPOINT="${github.ref#refs/tags/checkpoint-}"
++            docker push "dhaupin/vant:checkpoint-$CHECKPOINT"
+           elif [[ "${{ github.ref }}" == "refs/heads/release/v0.8.4" ]]; then
+```
+
+---
+
+## 5. Needs owner approval (nothing here was done)
+
+1. `npm login` and the first `npm publish --access public` of `vant-os` (2FA).
+2. Trusted-publisher registration on npmjs.com for `dhaupin/vant` +
+   `release.yml`.
+3. The two promotion PRs and their merge commits, plus the `staging` sync.
+4. The changelog consolidation (or capped extractor) decision.
+5. Pushing `v0.8.6`.
+6. Either closing G5 (docker checkpoint arm) or removing the tag from the
+   trigger list.
+7. Promoting this memo into `docs/operations/release.md` after the cut.
+
+---
+
+## 6. What a checkpoint deliberately does NOT include
+
+- No version bump: `package.json` holds `0.8.6` by the owner's ruling, and the
+  release lane's `MANUAL_FIRST_VERSION` is the same string, so 0.8.6 is cut by
+  hand once and automated from the next version.
+- No `CHANGELOG.md` rewrite (see G4 — it is an editorial decision, and
+  `lint:changelog` byte-compares the generated site json).
+- No `release/*` branch: docker handles a tag directly; a branch would only
+  add a fourth hardcoded ref to the workflow.
+
+---
+
+## 7. Commands run (receipts)
+
+| command | result |
+|---|---|
+| `git worktree add .wt/checkpoint -b wt/checkpoint axolotl` | HEAD `7c1cc5e9` |
+| `node -p "require('./package.json').version"` | `0.8.6`; engines `node >=20.19.0` |
+| `git tag --sort=-creatordate` | only `v0.8.4`, `v0.8.2` |
+| `git merge-base --is-ancestor v0.8.4 HEAD` | exit 1 (not an ancestor) |
+| `git describe --tags` | `v0.8.2-3299-g7c1cc5e9` |
+| `git rev-list --left-right --count origin/main...HEAD` | `7 18` |
+| `npm view vant-os version` / `versions --json` | `E404` — package absent |
+| `npm pack --dry-run --json` | 610 entries, packed 2,235,503 B, unpacked 6,755,042 B, 0 forbidden, 0 suspicious, 0 missing |
+| `node scripts/release-notes.js 0.8.6` | exit 0, 4,725 lines, 372,219 bytes |
+| `grep -c '^## \[Unreleased\]' CHANGELOG.md` | 154 |
+| `node tests/release-verify.test.js` | **11 passed, 0 failed** |
+| `npm run check` | `syntax OK`, exit 0 |
+| `npm test` | 15 passed, 0 failed, exit 0 |
+| `sed`/`grep` reads of `release.yml`, `docker.yml`, `staging-ff-sync.yml`, `.dockerignore`, `bin/start.js`, `DEPLOY.md`, `AGENTS.md` | as quoted in §1–§4 |
+| `ls docs/operations/` | 22 pages; no release page (G8) |
+
+Not run in this lane: the crashtest gate (`npm run test:crashtest`, minutes of
+wall — CI owns it), the full serial sweep, and any Docker build (no daemon).
