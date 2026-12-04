@@ -57,11 +57,22 @@ console.log('\n📋 EPIPE FATAL-STORM GUARD\n');
 // row (the Oct 2-4 incident left one) failed it forever, with no way to
 // recover. The contract is a DELTA: this storm must add zero NEW rows. Any
 // pre-existing ledger state is simply the baseline.
+// (audit lane, 2026-12-04) The fatal handler used to file the payload AS the
+// action (`{ component: 'fatal', error: 'write EPIPE' }`), so these filters
+// looked at `e.action`. It now files a string action ('fatal:<op>') with the
+// payload in `e.data`, which is the ledger's contract. Accept BOTH shapes: a
+// historical row still counts as a leak, so the delta stays honest.
+const _isFatalEpipeRow = (e) => {
+    if (!e) return false;
+    const payload = (e.data && e.data.component === 'fatal') ? e.data
+        : (e.action && typeof e.action === 'object' && e.action.component === 'fatal') ? e.action
+            : null;
+    return !!payload && payload.error === 'write EPIPE';
+};
 const readRealEpipes = () => {
     try {
         const real = JSON.parse(fs.readFileSync(path.join(ROOT, 'models', 'private', 'vant', '.audit.json'), 'utf8'));
-        return (real.entries || []).filter(e => e.action && e.action.component === 'fatal'
-            && e.action.error === 'write EPIPE').length;
+        return (real.entries || []).filter(_isFatalEpipeRow).length;
     } catch (e) { return 0; } // no real ledger = clean baseline
 };
 const realBaseline = readRealEpipes();
