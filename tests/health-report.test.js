@@ -24,7 +24,9 @@
  *                                 VANT_BRAIN).
  *   H8  sandbox posture (#443)  — allow-by-default before configuration,
  *                                 ENFORCING after setCapabilities().
- *   H9  liveness is untouched   — GET /health is exactly {status, uptime}.
+ *   H9  liveness keeps its shape — GET /health is {face, version, status,
+ *                                 uptime}: still a cheap ping, now with the
+ *                                 identity fields #459 added.
  *   H10 the deep door (#452)    — GET /health?deep=1 carries the report.
  *   H11 deep is auth-gated      — authRequired + no key is 401, never 200.
  *   H12 deep has a budget       — a sleeping report answers 'timeout'.
@@ -252,14 +254,19 @@ async function drive(server, pair) {
 (async () => {
     const { Server } = require(path.join(ROOT, 'lib', 'server'));
 
-    await asyncTest('H9 GET /health stays exactly {status, uptime}', async () => {
+    await asyncTest('H9 GET /health stays the cheap liveness ping ({face, version, status, uptime})', async () => {
         const s = new Server({ port: 0, requestTimeout: 60000 });
         const r = await drive(s, fakePair({ url: '/health' }));
         assert.strictEqual(r.status, 200);
         const body = JSON.parse(r.body);
-        assert.deepStrictEqual(Object.keys(body).sort(), ['status', 'uptime']);
+        // (issue #459) identity joined the liveness shape: face + version say
+        // WHICH door answered. Nothing else may have crept in - this must stay
+        // a ping, not a report.
+        assert.deepStrictEqual(Object.keys(body).sort(), ['face', 'status', 'uptime', 'version']);
         assert.strictEqual(body.status, 'ok');
         assert.strictEqual(typeof body.uptime, 'number');
+        assert.strictEqual(body.face, 'server');
+        assert.strictEqual(body.version, require(path.join(ROOT, 'lib', 'version')));
     });
 
     await asyncTest('H10 GET /health?deep=1 carries the report', async () => {
