@@ -279,7 +279,7 @@ wall — CI owns it), the full serial sweep, and any Docker build (no daemon).
 
 ---
 
-## 8. The 2026-12-04 campaign (16 lanes, 31 commits)
+## 8. The 2026-12-04 campaign (16 lanes, 33 commits)
 
 Three waves of parallel lanes on `axolotl`, each in its own worktree with a diff the parent applied, verified and committed separately. Every security finding carries a discriminating pin (stash the fix, the pin fails) and, where an oracle can reach it from outside, a crashtest row.
 
@@ -338,6 +338,8 @@ CI went red on the campaign's own commits, and the fixes are their own commits: 
 ### The second round (the owner's 0.8.6 ruling, and three more lanes)
 
 Owner ruling, 2026-12-04: the version holds at 0.8.6 and everything we add goes there, so the `[Unreleased]` bucket was retired. That is `3a8cab69`: the 154 pass sections are labelled `## [0.8.6]`, and `scripts/release-notes.js` now selects the current package version's UNDATED run, ending at the first dated release heading so an already-shipped block (2026-08-29, 06-30, 05-30, 05-08) can never ride into a new body. `6c127138` gave version truth its own gate: `npm run version:check` grades the Dockerfile ARG, the compose env, release.yml's `MANUAL_FIRST_VERSION` (it decides whether the publish gate exempts a cut), the one hand-edited Terms line and the shipped `models/public/vant/meta.json` - and `lib/version.js`'s header now states the law instead of listing manual spots that had gone stale.
+
+CI then found two things the round itself had introduced, both fixed in `3b7e4b1b`: the prune lane named a lock root in a `Set` literal (`.locks`) to skip it, which `scripts/audit-locks.js` refuses outside `lib/lock.js` - the generic `startsWith('.')` rule beside it already did that job - and the release ladder's consumer-install probe treated a 404 on a DEPENDENCY tarball (`gamestruct@1.7.0`, served fine to the next job) as a verdict on our artifact. The probe now retries once in a fresh scratch tree when the failure is fetch-shaped, while a defect in our own tarball is never excused; `tests/release-verify.test.js` grades the classifier both ways. The lesson is the older one: a lane's own gate is not the gate - `lint:locks` runs in the `ci` job AND sweep shard 5, and neither is in `npm run check`.
 
 Three lanes ran in parallel worktrees and landed as their own commits: `2e66a8dc` (a denied trust ledger is a refusal - the process-lifetime poison is gone and the three call sites that caught a denial into an allow now refuse), `7e964b97` (prune sees the multi-brain layout, never `models/public`, and a zero-file scan mints no LTC and no ledger row) and `a058e0c1` (the connector bodies walked: pinecone's env-injected host sent the Api-Key past the SSRF wall, hermes threw from its parser before `connect()`, crewai's guards crashed on a string, three provider query params were raw).
 
