@@ -29,7 +29,7 @@ description: The Vant security chain - VAF input validation, sandbox capabilitie
 ```bash
 vant secret set github <value>   # secrets never print to stdout
 vant sandbox status              # check what this process may do
-vant sudo --status               # check elevation state
+vant sudo status                 # check elevation state
 ```
 
 Write paths validate input (VAF), check capabilities (sandbox), and honor budgets (escrow) before touching disk. The same chain guards the MCP surface and the headless server.
