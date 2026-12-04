@@ -174,7 +174,10 @@ function run() {
             const token = args[2];
             if (!token) { console.error('Usage: vant habitat token verify <token>'); process.exit(2); }
             const ctx = h.verifyToken(token);
-            if (!ctx) { console.error('✗ INVALID (unknown, expired, or agent deregistered)'); process.exit(2); }
+            // A verify VERDICT, not a usage refusal: the command was well-formed
+            // and answered "this token is not valid". Exit 1 keeps that distinct
+            // from exit 2 (usage), per the house law.
+            if (!ctx) { console.error('✗ INVALID (unknown, expired, or agent deregistered)'); process.exit(1); }
             console.log('✓ VALID — registry-verified subject:');
             console.log(JSON.stringify(ctx, null, 2));
         } else if (op === 'list') {
