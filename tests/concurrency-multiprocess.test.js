@@ -9,16 +9,25 @@
  * and both wrote — a silent lost update, the one thing the mutex exists to
  * prevent. A heartbeat timer cannot help, because the real bodies
  * (state-store persistMerged, teams, habitat, agents, config, auth) are
- * SYNCHRONOUS: no timer can run inside them. The fix checks the recorded pid's
- * liveness at takeover time instead, bounded by a hard stale ceiling.
+ * SYNCHRONOUS: no timer can run inside them.
  *
- *   M1 (LOSS)  a live holder that outlives staleMs is NOT entered alongside.
+ * THE ACCEPTED RISK (read this before "fixing" M1 again): a pid-liveness wait
+ * was built for exactly this and then REVERTED. `habitat` and `agents` save
+ * through withLock with {staleMs:10000, waitMs:8000} and fail closed when the
+ * lock reads as held, so a lockfile left by a still-running process made a
+ * legitimate second process refuse its own save — measured, not theorised:
+ * tests/habitat-token.test.js's Bearer pin went red ("org-http workspace from
+ * TOKEN subject, got: null") on every CI shard. A mutex whose liveness rule
+ * makes correct cross-process saves fail is worse than the window it closes,
+ * so the age rule stands until the mutex grows a real lease (heartbeat plus a
+ * takeover handshake). M1 asserts the CURRENT behaviour and is the alarm that
+ * fires when someone changes it.
+ *
+ *   M1 (ACCEPTED RISK) a live holder that outlives staleMs IS entered alongside.
  *   M2 (ctrl)  a SIGKILLed holder is still recovered by a contender.
  *   M3 (ctrl)  N writers x R rounds are serialized with no lost row.
  *   M4 (ctrl)  a reader never observes a partial/empty file during atomic
  *              writes (temp+rename holds cross-process).
- *   M5 (wedge) a lock past the hard ceiling is taken over even though its
- *              recorded pid is alive — a recycled pid cannot wedge the tree.
  *
  * Run: node tests/concurrency-multiprocess.test.js
  */
@@ -97,9 +106,13 @@ function writer({ who, lockPath, rows, events, staleMs, holdMs, waitMs }) {
 console.log('\n🧵 MULTI-PROCESS CONCURRENCY PINS\n');
 
 // ============================================
-// M1 — a live, slow holder is not entered alongside (the fix)
+// M1 — THE ACCEPTED RISK, pinned so it cannot change silently
 // ============================================
-test('M1 a body that outlives staleMs is not entered by a second writer', async () => {
+// A body that outlives staleMs IS entered by a second writer: the age rule
+// takes over and both write. That lost update is the price of not failing
+// correct cross-process saves (see the header). This pin exists to make the
+// price visible, not to bless it.
+test('M1 (accepted risk) a body that outlives staleMs is entered by a second writer', async () => {
     const lockPath = p('m1.lock');
     const rows = p('m1.rows');
     const events = p('m1.events');
@@ -116,10 +129,8 @@ test('M1 a body that outlives staleMs is not entered by a second writer', async 
     const bRefused = ev.find((l) => l.startsWith('B:refused:'));
     const rowList = fs.readFileSync(rows, 'utf8').split('\n').filter(Boolean);
     return {
-        success: !bInside && /:held$/.test(bRefused || '') && rowList.length === 1 && rowList[0] === 'A',
-        error: bInside
-            ? 'LOSS: the contender entered the mutex while the owner was still inside it (rows: ' + rowList.join(',') + ')'
-            : 'unexpected contender outcome (events: ' + ev.join(' | ') + ')'
+        success: bInside,
+        error: 'the takeover no longer happens (a liveness wait landed?) — if the mutex now has a real lease, rewrite this pin AND re-check that habitat/agents saves still succeed cross-process; otherwise the age rule regressed (events: ' + ev.join(' | ') + ')'
     };
 });
 
