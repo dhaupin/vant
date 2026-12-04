@@ -90,6 +90,11 @@ bus.onDispatch('message', (env) => {
 bus.onDispatch('broadcast_ping', (env) => {
     fs.appendFileSync(LOG, JSON.stringify(env) + '\\n');
 });
+// (2026-12-04) A subscriber that throws: the intake must not answer
+// delivered:true, and the sender must not tell the crew the push landed.
+bus.onDispatch('poison', () => {
+    throw new Error('handler exploded');
+});
 bus.listen();
 console.log('READY');
 `;
@@ -200,6 +205,15 @@ async function main() {
             const r = await busA.send('child', 'message', { n: 2 });
             assert(r.ok === true, 'delivery should succeed');
             assert(r.handlers >= 1, 'handlers should be >= 1, got ' + r.handlers);
+        });
+
+        // The intake used to ack `received:true, handlers:1` for this push, so
+        // the sender reported ok for a message nothing consumed.
+        await test('a dispatch that threw is not reported as a delivered push', async () => {
+            const r = await busA.send('child', 'poison', { n: 3 });
+            assert(r.ok === false, 'a throwing subscriber must not read as ok, got ' + JSON.stringify(r.ack));
+            assert(r.delivered === false, 'delivered should be false, got ' + r.delivered);
+            assert(r.handlersFailed >= 1, 'handlersFailed should be >= 1, got ' + r.handlersFailed);
         });
 
         await test('send to unknown node throws NOT_FOUND', async () => {
