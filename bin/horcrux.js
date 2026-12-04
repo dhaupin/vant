@@ -15,6 +15,21 @@ const subcmd = args[0] || 'help';
 
 const path = require('path');
 const fs = require('fs');
+// (resolver lane) The CLI's brain-path resolver: VANT_BRAIN > models/state.json
+// > default, with the legacy path escapes honoured only when they do not
+// contradict an ambient pin. The anchor/verify branches used a private
+// `MODEL_PATH || VANT_BRAIN_PATH || getBrainPath()` list, so under a
+// VANT_BRAIN pin they anchored a tree no read consults.
+const { resolveBrainPath, resolveBrainName } = require('../lib/brain-path-cli');
+
+// A legacy escape the libraries do NOT follow is a configuration conflict,
+// not a preference: name both values on stderr (the report is not JSON).
+function reportConflicts(resolved) {
+    for (const c of resolved.conflicts) {
+        console.error('\u26a0\ufe0f  CONFLICT: ' + c.key + '=' + c.value + ' disagrees with the resolved brain '
+            + resolved.path + ' \u2014 the libraries follow ' + resolved.source + ', not ' + c.key + '.');
+    }
+}
 
 // (vant#457 census finding) A bare invocation defaulted to the literal word
 // 'help', which no branch handled: it printed "Unknown command: help" while
@@ -68,18 +83,30 @@ Examples:
 function readBrainStack(repoRoot) {
     // (R-6/O-9) stack entries become path segments (models/public/<brain>/boot)
     const safe = (n) => typeof n === 'string' && /^[a-zA-Z0-9][a-zA-Z0-9._-]*$/.test(n) && !n.includes('..');
+    // The ACTIVE brain wins the scan order (the docstring's promise). The
+    // resolver is env-aware, so a VANT_BRAIN pin is discovered first even when
+    // models/state.json still names the operator's default — otherwise
+    // inspect/restore/refresh searched a stack the pinned process never reads.
+    let active = null;
+    try { active = require('../lib/state-store').currentBrain(); } catch (e) { /* no store */ }
     try {
         const statePath = path.join(repoRoot, 'models', 'state.json');
-        if (!fs.existsSync(statePath)) return ['vant'];
+        if (!fs.existsSync(statePath)) return safe(active) ? [active] : ['vant'];
         const state = JSON.parse(fs.readFileSync(statePath, 'utf8'));
-        if (Array.isArray(state.stack) && state.stack.length > 0) {
-            const valid = state.stack.filter(safe);
+        const ordered = (names) => {
+            const valid = names.filter(safe);
+            if (safe(active)) {
+                const i = valid.indexOf(active);
+                if (i > 0) { valid.splice(i, 1); valid.unshift(active); }
+                else if (i < 0) valid.unshift(active);
+            }
             return valid.length > 0 ? valid : ['vant'];
-        }
-        if (safe(state.currentBrain)) return [state.currentBrain];
-        return ['vant'];
+        };
+        if (Array.isArray(state.stack) && state.stack.length > 0) return ordered(state.stack);
+        if (safe(state.currentBrain)) return ordered([state.currentBrain]);
+        return safe(active) ? [active] : ['vant'];
     } catch (e) {
-        return ['vant'];
+        return safe(active) ? [active] : ['vant'];
     }
 }
 
@@ -217,10 +244,12 @@ async function run() {
         // p_<password> naming convention, so boot-time discovery can find it.
         // The old default (models/public/boot/brain-<ts>.svg) was outside
         // every brain's boot/ dir — undetectable by _discoverBootHorcruxes().
+        // Resolved through the resolver, not `brain.getCurrentBrain()`: that
+        // pointer is frozen at module load, so a VANT_BRAIN-pinned create
+        // minted the stone in the DEFAULT brain's boot dir.
         const currentBrain = (() => {
             try {
-                const brainMod = require('../lib/brain');
-                const name = brainMod.getCurrentBrain ? brainMod.getCurrentBrain() : null;
+                const name = resolveBrainName();
                 if (typeof name === 'string' && /^[a-zA-Z0-9][a-zA-Z0-9._-]*$/.test(name)) return name;
             } catch (e) { /* fall through */ }
             const stack = readBrainStack(REPO_ROOT);
@@ -459,10 +488,9 @@ async function run() {
         // anchor yet (fresh install — anchor it first with the printed
         // command; deliberately NOT an error exit so cron/CI can
         // distinguish "integrity failure" from "no baseline").
-        let brainPath = process.env.MODEL_PATH || process.env.VANT_BRAIN_PATH || null;
-        if (!brainPath) {
-            try { brainPath = require('../lib/brain').getBrainPath(); } catch (e) { brainPath = 'models/private'; }
-        }
+        const resolved = resolveBrainPath();
+        reportConflicts(resolved);
+        const brainPath = resolved.path;
         const { BrainVerifier } = require('../lib/state/brain-verify');
         const bv = new BrainVerifier(brainPath);
         const v = bv.verify();
@@ -489,10 +517,9 @@ async function run() {
         // (pass 176) re-anchor after an intentional change (the escape hatch
         // verify's divergence message points at). Not silent: prints what
         // got anchored so an accidental re-anchor is visible in logs.
-        let brainPath = process.env.MODEL_PATH || process.env.VANT_BRAIN_PATH || null;
-        if (!brainPath) {
-            try { brainPath = require('../lib/brain').getBrainPath(); } catch (e) { brainPath = 'models/private'; }
-        }
+        const resolved = resolveBrainPath();
+        reportConflicts(resolved);
+        const brainPath = resolved.path;
         const { BrainVerifier } = require('../lib/state/brain-verify');
         const bv = new BrainVerifier(brainPath);
         const cause = args[1] || 'manual re-anchor (vant horcrux anchor)';
