@@ -93,7 +93,10 @@ wipe();
                 cur.rows.push({ it: ${i}, by: ${JSON.stringify(tag)} });
                 fs.writeFileSync(${JSON.stringify(stateFile)}, JSON.stringify(cur));
                 return "wrote";
-            }, { staleMs: ${T(300)}, waitMs: ${T(2500)} }).then((out) => {
+            // (stale-grace lane) the planted age is T(4000); takeover needs
+            // staleMs + graceMs, so the grace goes through the same clock or the
+            // planted stale file reads as live under the fast wall.
+            }, { staleMs: ${T(300)}, waitMs: ${T(2500)}, graceMs: ${T(2000)} }).then((out) => {
                 console.log(${JSON.stringify(tag)} + ":" + JSON.stringify(out));
             });
         `)));
