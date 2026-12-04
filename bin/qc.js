@@ -210,6 +210,20 @@ Usage: vant qc [--json] [-h|--help]\n
 
     runCleanup();
 
+    // (first-run lane) The battery writes REAL round-trip records into the
+    // operator's brain (config, escrow, forum, universe, horcrux). Those are
+    // the intentional change its own integrity line reports as a divergence,
+    // so the documented init -> qc -> start -> health sequence used to finish
+    // with a red "DIVERGED" line `vant start` cannot heal (it anchors only
+    // when seeding). Re-anchor to the state the battery leaves behind,
+    // visibly in human mode, never silently. The resolver is the env-aware one
+    // (`VANT_BRAIN` > state.json > default) so the anchor lands on the brain
+    // the battery's children actually wrote to.
+    const reanchor = require('../lib/state/brain-verify').reanchorCurrent('vant qc complete');
+    if (reanchor.anchored && !asJson) {
+        console.log('\n  ✓ brain re-anchored after the battery (its round-trips are the intentional change)');
+    }
+
     const summary = { total: passed + failed, passed, failed, failures, ok: failed === 0 };
     if (asJson) {
         console.log(JSON.stringify(summary, null, 2));
