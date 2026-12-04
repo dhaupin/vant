@@ -79,7 +79,18 @@ const { verdict } = require('../lib/health-verdict');
  * @returns {string|null} the line to print in the integrity section
  */
 function anchorBaselineIfNeeded(report) {
-    const row = (report.checks || []).find((c) => c.id === 'brain-integrity');
+    const checks = report.checks || [];
+    // (health lane, 2026-12-04) THE ANCHOR IS A WRITE, AND IT USED TO REPAIR
+    // THE TREE IT HAD JUST CALLED FAILING. It fired for any unanchored tree,
+    // including one whose brain/dirs checks failed: `anchorNow()` created
+    // models/private/<brain>/, so the NEXT `vant health --json` (a container
+    // probe, a cron) answered ok/0 for the very tree the human run printed as
+    // FAIL - measured here in a temp cwd, human exit 1 then json exit 0. A
+    // check must never manufacture the state it then measures, so anchoring
+    // is now reserved for a tree with no failing row at all: a healthy,
+    // merely unanchored install.
+    if (checks.some((c) => c && c.status === 'fail')) return null;
+    const row = checks.find((c) => c.id === 'brain-integrity');
     if (!row || row.status !== 'warn' || !row.data || row.data.lastAnchored !== null) return null;
     try {
         const { BrainVerifier } = require('../lib/state/brain-verify');
