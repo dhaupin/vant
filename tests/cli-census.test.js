@@ -44,6 +44,8 @@ const {
     exitCodeFor,
 } = require('../scripts/cli-census');
 
+const { runBin } = require('./_child');
+
 const BIN_DIR = path.join(ROOT, 'bin');
 const results = { passed: 0, failed: 0 };
 
@@ -304,6 +306,26 @@ function fixtures() {
         assert(realBefore.size > 0, 'snapshotRealTree must see the real models/ tree');
         const drift = diffSnapshots(realBefore, snapshotRealTree(ROOT));
         assert(drift.length === 0, 'the census wrote into the real checkout: ' + drift.join(', '));
+    });
+
+    // (vant#457 finding, fixed) The census graded a bare `vant horcrux` as an
+    // honest refusal — but the refusal read "Unknown command: help": the bin
+    // defaulted to a literal subcommand no branch handled, while --help worked.
+    // A default action must describe the command, never name a phantom one.
+    await test('a bare invocation describes the command instead of naming a phantom subcommand', async () => {
+        const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'vant-horcrux-'));
+        let out = '';
+        try {
+            out = await runBin(path.join(ROOT, 'bin', 'horcrux.js'), [], {
+                cwd: scratch,
+                env: { ...process.env, VANT_BRAIN: 'census-horcrux' },
+                timeoutMs: 30000,
+            });
+        } finally {
+            fs.rmSync(scratch, { recursive: true, force: true });
+        }
+        assert(!/Unknown command/.test(out), 'bare `vant horcrux` names a phantom subcommand: ' + firstLine(out));
+        assert(/usage/i.test(out), 'a bare invocation must print usage');
     });
 
     console.log(`\n  ${results.passed} passed, ${results.failed} failed`);

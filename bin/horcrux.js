@@ -16,7 +16,10 @@ const subcmd = args[0] || 'help';
 const path = require('path');
 const fs = require('fs');
 
-if (subcmd === '-h' || subcmd === '--help') {
+// (vant#457 census finding) A bare invocation defaulted to the literal word
+// 'help', which no branch handled: it printed "Unknown command: help" while
+// --help worked. The default action names the command, never a phantom one.
+if (subcmd === '-h' || subcmd === '--help' || subcmd === 'help') {
     console.log(`
 Vant Horcrux CLI - Brain backup/restore
 
