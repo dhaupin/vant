@@ -28,6 +28,7 @@ const assert = require('assert');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const { spawnSync } = require('child_process');
 
 const ROOT = path.resolve(__dirname, '..');
 const { BrainVerifier, reanchorCurrent } = require(path.join(ROOT, 'lib', 'state', 'brain-verify'));
@@ -94,6 +95,48 @@ test('R2: bin/qc.js re-anchors after its round-trips', () => {
         'qc does not re-anchor the brain it just wrote to');
     assert(!/anchorBootstrapBaseline/.test(src),
         'qc used anchorBootstrapBaseline, which refuses once a baseline exists');
+});
+
+// (0.8.6 memo §7 residual) A battery writes real round-trips into the brain it
+// resolves — on a fresh clone that is the TRACKED public template, so `vant qc`
+// left an untracked `models/public/vant/config.json` behind every run. The
+// janitor (bin/qc.js configFileSnapshot) restores the exact bytes it found and
+// removes a file the run created. Graded in a CHILD process: the pre-fix bin
+// has no janitor and no require.main guard, so importing it here would run the
+// whole battery (and its process.exit) instead of failing this one pin.
+test('R3: the battery restores the brain config it wrote into (fresh-clone dirt)', () => {
+    const qcPath = path.join(ROOT, 'bin', 'qc.js');
+    const probe = [
+        "const fs=require('fs'),os=require('os'),path=require('path');",
+        'const qc=require(' + JSON.stringify(qcPath) + ');',
+        "const root=fs.mkdtempSync(path.join(os.tmpdir(),'vant-qc-clean-'));",
+        "const f=path.join(root,'config.json');",
+        "fs.writeFileSync(f,'{\"keep\":true}\\n');",
+        'qc.configFileSnapshot(f);',
+        "fs.writeFileSync(f,'{\"keep\":true,\"qc.battery.key\":1}\\n');",
+        'qc.runCleanup();',
+        "const restored=fs.readFileSync(f,'utf8');",
+        "const g=path.join(root,'created.json');",
+        'qc.configFileSnapshot(g);',
+        "fs.writeFileSync(g,'{\"qc.battery.key\":1}\\n');",
+        'qc.runCleanup();',
+        "process.stdout.write('JANITOR:'+JSON.stringify({restored,removed:!fs.existsSync(g)}));"
+    ].join('\n');
+    const r = spawnSync(process.execPath, ['-e', probe], { encoding: 'utf8', timeout: 120000 });
+    const stdout = r.stdout || '';
+    const at = stdout.lastIndexOf('JANITOR:');
+    assert(at !== -1, 'bin/qc.js exposes no config janitor (pre-fix bin runs its battery instead): ' +
+        String(r.stderr || stdout || '').split('\n')[0]);
+    const out = JSON.parse(stdout.slice(at + 'JANITOR:'.length));
+    assert.strictEqual(out.restored, '{"keep":true}\n', 'a modified brain config was not restored to its pre-run bytes');
+    assert.strictEqual(out.removed, true, 'a battery-created brain config was left behind (the dirty clone)');
+
+    // Wiring: the battery must snapshot the resolved brain config BEFORE its pins.
+    const src = fs.readFileSync(qcPath, 'utf8');
+    const snapshotAt = src.indexOf('configFileSnapshot(cfgFile)');
+    const firstPinAt = src.indexOf("pin('memory:");
+    assert(snapshotAt !== -1, 'qc never snapshots the brain config');
+    assert(firstPinAt === -1 || snapshotAt < firstPinAt, 'qc snapshots the config only after it already wrote into it');
 });
 
 console.log(`\n=== qc-reanchor: ${passed} passed, ${failed} failed ===`);
