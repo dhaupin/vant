@@ -172,7 +172,9 @@ const UNDOCUMENTED_MAX = 0;          // uncommented, non-probe, non-parse sites
     const origLog = auditMod.log;
     const origWrite = brainMod.write;
     const captured = [];
-    auditMod.log = (row) => { captured.push(row); };
+    // (audit lane) log() now refuses a non-string action, so the contract is
+    // log(name, data): the stub records the row shape the ledger really stores.
+    auditMod.log = (name, data) => { captured.push({ type: name, ...(data || {}) }); };
 
     try {
         brainMod.write = async () => { throw new Error('disk full (catch-census pin)'); };

@@ -203,13 +203,21 @@ test('provider: timeout race still fires over hung network.fetch', async () => {
     }
 });
 
-test('provider: non-JSON success body passes through as text', async () => {
+// (2026-12-04 transport truth) This pin used to assert the pass-through. It was
+// the bug: _requestJson promises an OBJECT, and handing back the raw string made
+// every caller read properties off 'plain text body' - so an HTML gateway page
+// became an "empty file" for github.getFile. A non-JSON 2xx is a named refusal
+// now; tests/remote-transport-truth.test.js T1 is the discriminating pin.
+test('provider: non-JSON success body is a named refusal, not a string handed to callers', async () => {
     const realFetch = network.fetch;
     network.fetch = async () => 'plain text body';
     try {
         const p = new GitProvider({});
-        const out = await p._requestJson('https://api.example.tests/text');
-        if (out !== 'plain text body') return { success: false, error: 'body mangled: ' + JSON.stringify(out) };
+        let err = null;
+        try { await p._requestJson('https://api.example.tests/text'); } catch (e) { err = e; }
+        if (!err) return { success: false, error: 'a text body was returned as a value' };
+        if (err.code !== 'NETWORK_BAD_JSON') return { success: false, error: 'wrong code: ' + err.code };
+        if (err.retryable !== false) return { success: false, error: 'a bad body marked retryable' };
         return true;
     } finally {
         network.fetch = realFetch;
