@@ -5,6 +5,7 @@
  *   node bin/traveler.js open   [--from <station>] [--title <t>] [--data <key=val>]...
  *   node bin/traveler.js hop    <id|latest> --op <op> --by <station> [--detail <k=v>]... [--file <path>]
  *   node bin/traveler.js status <id|latest>                      (ISO 8.5.2 trace)
+ *   node bin/traveler.js ledger [<id|tr/x|latest>] [--json]       (the lineage view, gaps named)
  *   node bin/traveler.js audit  <id|latest>                      (the auditor's copy)
  *   node bin/traveler.js finger                                  (one-line: current traveler)
  *
@@ -116,6 +117,37 @@ function main() {
         }
         return;
     }
+    if (sub === 'ledger') {
+        // THE LINEAGE VIEW: what THIS brain recorded for one job, in seq
+        // order, with gaps and unreadable rows reported, never smoothed over.
+        // `status` answers for one packet; this is the read a ledger frame
+        // needs (and the only surface a never-landed seq is visible on).
+        const ref = args[1] && !String(args[1]).startsWith('--') ? args[1] : loadCurrent();
+        if (!ref) { console.error('❌ no current traveler — pass a traveler id, or run `traveler open` first.'); process.exit(1); }
+        const L = T.lineage(ref);
+        if (args.includes('--json')) { console.log(JSON.stringify(L, null, 2)); return; }
+        if (L.targetUnverified) {
+            console.error('❌ the packet does not verify at its address — refusing to read its lineage from a body we cannot trust.');
+            process.exit(1);
+        }
+        if (L.bodyMissing) {
+            console.error('❌ no body for ' + String(ref) + " in this brain's pin ledger — nothing to walk.");
+            process.exit(1);
+        }
+        if (L.empty) {
+            console.log('no landings recorded for ' + String(ref) + " in this brain's pin ledger");
+            console.log('   ledger: ' + path.relative(process.cwd(), L.ledger));
+            return;
+        }
+        console.log('lineage of ' + L.id.slice(0, 16) + '…  (' + L.rows.length + ' landing(s) in ' + path.relative(process.cwd(), L.ledger) + ')');
+        for (const r of L.rows) {
+            console.log('  ' + String(r.seq).padStart(3) + '. [' + new Date(r.ts).toISOString() + '] '
+                + String(r.op || '?').padEnd(24) + ' by ' + (r.by || '?') + '  ' + r.id.slice(0, 12) + '…');
+        }
+        for (const s of L.gaps) console.log('  GAP: no landing recorded for seq ' + s + ' (reported, never repaired)');
+        if (L.unreadable > 0) console.log('  ' + L.unreadable + ' index row(s) unreadable (body absent or does not verify) — attributed to no lineage, not smoothed over');
+        return;
+    }
     if (sub === 'audit') {
         const t = loadCurrent();
         if (!t) { console.error('❌ no current traveler.'); process.exit(1); }
@@ -145,7 +177,7 @@ function main() {
         }
         if (!t) { console.error('❌ no current traveler (or pass --file).'); process.exit(1); }
         const name = flag('part', null);
-        if (!name) { console.error('usage: traveler attach --part <name> [--k=v ...] [--op <op>] [--by <station>] [--file <path>]'); process.exit(1); }
+        if (!name) { console.error('usage: traveler attach --part <name> [--k=v ...] [--op <op>] [--by <station>] [--file <path>]'); process.exit(2); }
         const body = keyvals('partdata');
         for (const [k, v] of Object.entries(keyvals('data'))) body[k] = v;   // --data doubles as part body (the operator's habit)
         if (!Object.keys(body).length) body.attachedBy = flag('by', process.env.VANT_STATION || this_station());
@@ -195,7 +227,7 @@ function main() {
                 stations.push(st);
             }
         }
-        if (!stations.length) { console.error('usage: traveler carry [--template <bill.json>] --stage by=<station>,op=<op>[,part=<name>][,privileged=true] ...  (or --stations <route.json>)'); process.exit(1); }
+        if (!stations.length) { console.error('usage: traveler carry [--template <bill.json>] --stage by=<station>,op=<op>[,part=<name>][,privileged=true] ...  (or --stations <route.json>)'); process.exit(2); }
         try {
             const rep = C.carry(t, { stations, template });
             if (rep.letter && rep.letter.id !== t.id) T.persist(rep.letter);
@@ -231,7 +263,7 @@ function main() {
         }
         if (!arrivals.length) {
             const t = loadCurrent();
-            if (!t) { console.error('usage: traveler replay [--file <packet.json>]... [--landing seq=N]...  (or walk the current letter alone)'); process.exit(1); }
+            if (!t) { console.error('usage: traveler replay [--file <packet.json>]... [--landing seq=N]...  (or walk the current letter alone)'); process.exit(2); }
             arrivals.push(t);
         }
         try {
@@ -246,7 +278,7 @@ function main() {
         }
         return;
     }
-    console.log('usage: node bin/traveler.js open|hop|attach|carry|replay|status|audit|verify|finger  (the auditable pin + certified letter, ISO 8.5.2)');
+    console.log('usage: node bin/traveler.js open|hop|attach|carry|replay|status|ledger|audit|verify|finger  (the auditable pin + certified letter, ISO 8.5.2)');
     if (args[0] && !/^(-h|--help|help)$/.test(args[0])) process.exitCode = 2;
 }
 
