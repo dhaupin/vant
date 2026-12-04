@@ -26,7 +26,7 @@ async function main() {
         case 'get':
             if (!key) {
                 console.log('Usage: vant config get <key>');
-                process.exit(1);
+                process.exit(2);
             }
             // (pass 95) Consult the current brain's persisted config too —
             // `vant config set` writes there (setConfig); a fresh CLI process
@@ -52,7 +52,7 @@ async function main() {
         case 'set':
             if (!key || !value) {
                 console.log('Usage: vant config set <key> <value>');
-                process.exit(1);
+                process.exit(2);
             }
             // (pass 95) config.set was setFlag — an in-process Map that died
             // with this very process while the CLI printed success. setConfig

@@ -87,7 +87,7 @@ function main() {
             const id = opt('--id') || args[1];
             if (!id) {
                 console.error('Usage: vant node-registry unregister --id <nodeId>');
-                process.exit(1);
+                process.exit(2);
             }
             const removed = registry.unregister(id);
             if (removed) {

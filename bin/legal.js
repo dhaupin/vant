@@ -32,14 +32,14 @@ function run() {
         const item = args[1];
         if (!item) {
             console.error('Usage: vant legal check <item>');
-            process.exit(1);
+            process.exit(2);
         }
         console.log('Checking:', item);
     } else if (subcmd === 'license' || subcmd === 'lic') {
         const name = args[1];
         if (!name) {
             console.error('Usage: vant legal license <name>');
-            process.exit(1);
+            process.exit(2);
         }
         console.log('Checking license:', name);
     } else if (subcmd === 'audit' || subcmd === 'compliance') {
@@ -48,7 +48,7 @@ function run() {
         console.log('Generating legal report...');
     } else {
         console.log('Usage: vant legal <command>');
-        process.exit(1);
+        process.exit(2);
     }
 }
 

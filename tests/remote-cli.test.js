@@ -76,7 +76,7 @@ test('CLI smoke: --help prints usage and exits 0', () => {
     return true;
 });
 
-test('CLI smoke: no args exits 0 with help; unknown option exits 1', () => {
+test('CLI smoke: no args exits 0 with help; unknown option exits 2', () => {
     const out = runCli([]);
     if (!out.includes('Usage')) return { success: false, error: 'bare invocation should print help' };
     let code = 0, err = '';
@@ -85,7 +85,7 @@ test('CLI smoke: no args exits 0 with help; unknown option exits 1', () => {
     } catch (e) {
         code = e.status; err = (e.stdout || '') + (e.stderr || '');
     }
-    if (code !== 1) return { success: false, error: 'unknown option must exit 1' };
+    if (code !== 2) return { success: false, error: 'unknown option must exit 2' };
     if (!err.includes('Unknown option')) return { success: false, error: 'unknown-option message wrong' };
     return true;
 });

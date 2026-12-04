@@ -36,7 +36,7 @@ function run() {
         const code = args[1];
         if (!code) {
             console.error('Usage: vant error code <code>');
-            process.exit(1);
+            process.exit(2);
         }
         console.log('Error info:', error.CODES[code] || 'Unknown code');
     } else if (subcmd === 'stats') {
@@ -49,13 +49,13 @@ function run() {
         const code = args[1];
         if (!code) {
             console.error('Usage: vant error explain <code>');
-            process.exit(1);
+            process.exit(2);
         }
         const codeVal = error.CODES[code];
         console.log(`Error ${code}: ${codeVal || 'Unknown'} - ${getErrorDescription(code)}`);
     } else {
         console.log('Usage: vant error <command>');
-        process.exit(1);
+        process.exit(2);
     }
 }
 

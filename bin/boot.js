@@ -61,7 +61,7 @@ function _flagValue(name) {
         if (next !== undefined && !next.startsWith('--')) return next;
         // Bare flag without a value: loud failure, not a silent auto-boot.
         console.error('[Boot] --' + name + ' requires a value: --' + name + '=<url|path>');
-        process.exit(1);
+        process.exit(2);
     }
     return undefined;
 }

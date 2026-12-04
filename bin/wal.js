@@ -105,7 +105,7 @@ function main() {
     }
 
     console.log('Usage: vant wal --status|--drill|--reset <basePath>');
-    process.exit(1);
+    process.exit(2);
 }
 
 main();

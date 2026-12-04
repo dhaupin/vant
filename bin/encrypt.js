@@ -68,7 +68,7 @@ function run() {
         const data = args.slice(1).join(' ');
         if (!data) {
             console.error('Usage: vant encrypt hash <data>');
-            process.exit(1);
+            process.exit(2);
         }
         const hash = Encrypt.hash(data);
         console.log(hash);
@@ -76,7 +76,7 @@ function run() {
         const data = args.slice(1).join(' ');
         if (!data) {
             console.error('Usage: vant encrypt encrypt <data>');
-            process.exit(1);
+            process.exit(2);
         }
         const encrypted = Encrypt.encrypt(data, _resolveKeyOrFail());
         console.log(encrypted);
@@ -84,7 +84,7 @@ function run() {
         const data = args[1];
         if (!data) {
             console.error('Usage: vant encrypt decrypt <data>');
-            process.exit(1);
+            process.exit(2);
         }
         try {
             const decrypted = Encrypt.decrypt(data, _resolveKeyOrFail());
@@ -107,7 +107,7 @@ function run() {
         const data = args.slice(2).join(' ');
         if (!hash || !data) {
             console.error('Usage: vant encrypt verify <hash> <data>');
-            process.exit(1);
+            process.exit(2);
         }
         // (Issue #171 QC) hash() is SALTED PBKDF2 — two calls NEVER produce
         // the same string (fresh random salt each time), so re-hash-compare
@@ -119,7 +119,7 @@ function run() {
         process.exit(valid ? 0 : 1);
     } else {
         console.log('Usage: vant encrypt <command>');
-        process.exit(1);
+        process.exit(2);
     }
 }
 

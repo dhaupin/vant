@@ -194,7 +194,7 @@ const opts = process.argv.slice(3);
                 const task = opts.slice(1).join(' ');
                 if (!agentId || !task) {
                     console.error('Usage: delegate <agentId> <task>');
-                    process.exit(1);
+                    process.exit(2);
                 }
                 await delegateTask(agentId, task);
                 break;
@@ -207,7 +207,7 @@ const opts = process.argv.slice(3);
                 const agentId = opts[0];
                 if (!agentId) {
                     console.error('Usage: kill <agentId>');
-                    process.exit(1);
+                    process.exit(2);
                 }
                 await killAgent(agentId);
                 break;
@@ -216,7 +216,7 @@ const opts = process.argv.slice(3);
                 const agentId = opts[0];
                 if (!agentId) {
                     console.error('Usage: get <agentId>');
-                    process.exit(1);
+                    process.exit(2);
                 }
                 await getAgent(agentId);
                 break;
@@ -235,7 +235,7 @@ const opts = process.argv.slice(3);
                 const data = opts.slice(1).join(' ');
                 if (!event) {
                     console.error('Usage: emit <event> [data]');
-                    process.exit(1);
+                    process.exit(2);
                 }
                 await emitEvent(event, { message: data });
                 break;

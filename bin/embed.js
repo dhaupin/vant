@@ -42,7 +42,7 @@ async function run() {
         const name = args[1];
         if (!name) {
             console.error('Usage: vant embed set <provider>');
-            process.exit(1);
+            process.exit(2);
         }
         embed.setProvider(name);
         console.log('Set provider:', name);
@@ -53,7 +53,7 @@ async function run() {
         const text = args.slice(1).join(' ');
         if (!text) {
             console.error('Usage: vant embed generate <text>');
-            process.exit(1);
+            process.exit(2);
         }
         const embedding = await embed.generate(text);
         console.log(JSON.stringify(embedding, null, 2));
@@ -61,7 +61,7 @@ async function run() {
         const texts = args.slice(1);
         if (texts.length === 0) {
             console.error('Usage: vant embed batch <text1> <text2> ...');
-            process.exit(1);
+            process.exit(2);
         }
         const embeddings = await embed.generateBatch(texts);
         console.log(JSON.stringify(embeddings, null, 2));

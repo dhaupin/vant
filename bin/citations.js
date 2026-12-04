@@ -44,7 +44,7 @@ async function run() {
             const ref = args[1];
             if (!ref) {
                 console.error('Usage: vant citations add <ref>');
-                process.exit(1);
+                process.exit(2);
             }
             const src = citations.addSource(ref, '');
             if (!src) {
@@ -56,7 +56,7 @@ async function run() {
             const ref = args[1];
             if (!ref) {
                 console.error('Usage: vant citations verify <ref>');
-                process.exit(1);
+                process.exit(2);
             }
             const cited = citations.verify(ref);
             if (cited) {
@@ -72,7 +72,7 @@ async function run() {
             const query = args.slice(1).join(' ');
             if (!query) {
                 console.error('Usage: vant citations search <query>');
-                process.exit(1);
+                process.exit(2);
             }
             const all = citations.getAll();
             const q = query.toLowerCase();
@@ -94,7 +94,7 @@ async function run() {
             console.log(JSON.stringify({ version: '1.0', exported: new Date().toISOString(), count: sources.length, sources }, null, 2));
         } else {
             console.log('Usage: vant citations <command>');
-            process.exit(1);
+            process.exit(2);
         }
     } catch (e) {
         console.error('Error:', e.message);

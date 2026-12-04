@@ -302,7 +302,7 @@ function main() { _checkRead();
         }
     } else {
         console.log('Usage: vant sync [-h|--help] [-p|-r|-s]');
-        process.exit(1);
+        process.exit(2);
     }
     // (pass 131) A sync that did not sync is a failure. push/pull return
     // {success:false} on missing config, protected-branch refusal, or git

@@ -101,7 +101,7 @@ async function recover(args) {
     
     if (!input) {
         console.error('Usage: node bin/stego.js recover --input=brain.png [--decrypt=password] [--output=brain.json]');
-        process.exit(1);
+        process.exit(2);
     }
     
     if (!fs.existsSync(input)) {
@@ -130,7 +130,7 @@ function capacity(args) {
     
     if (!input) {
         console.error('Usage: node bin/stego.js capacity --image=avatar.png');
-        process.exit(1);
+        process.exit(2);
     }
     
     if (!fs.existsSync(input)) {
@@ -149,7 +149,7 @@ async function upload(args) {
     
     if (!input) {
         console.error('Usage: node bin/stego.js upload --input=avatar.png [--provider=github]');
-        process.exit(1);
+        process.exit(2);
     }
     
     if (!fs.existsSync(input)) {

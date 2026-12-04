@@ -26,7 +26,7 @@ function budgetIdArg() {
     const id = args[1];
     if (!id || id.startsWith('--')) {
         console.error('Usage: vant tempo ' + subcmd + ' <budgetId> ...');
-        process.exit(1);
+        process.exit(2);
     }
     return id;
 }
@@ -55,7 +55,7 @@ if (subcmd === 'begin') {
     const duration = args[1];
     if (!duration || duration.startsWith('--')) {
         console.error('Usage: vant tempo begin <duration> [--slice <dur>] [--label <text>]');
-        process.exit(1);
+        process.exit(2);
     }
     const flag = (name) => {
         const i = args.indexOf(name);
@@ -160,7 +160,7 @@ if (subcmd === 'pace') {
         console.error('Usage: vant tempo pace "<what you wanted to do when free>"');
         console.error('  The step runs as the loop shapes it in-process: explore → learn → note.');
         console.error('  Example: vant tempo pace "re-read lib/geometry for the fold law"');
-        process.exit(1);
+        process.exit(2);
     }
     const out = tempo.pace(want, (w) => ({ learned: '(in-process one-shots learn here; agents use pace(fn) with real steps)' }));
     console.log(out.line);

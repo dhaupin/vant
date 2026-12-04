@@ -57,7 +57,7 @@ function run() {
         const key = args[1];
         if (!key) {
             console.error('Usage: vant theme set <key> <jsonValue>');
-            process.exit(1);
+            process.exit(2);
         }
         let value = args.slice(2).join(' ') || 'true';
         try { value = JSON.parse(value); } catch (e) { /* keep string */ }
@@ -67,7 +67,7 @@ function run() {
     } else {
         console.log('Usage: vant theme <command>');
         console.log('Commands: show | status | set');
-        process.exit(1);
+        process.exit(2);
     }
 }
 

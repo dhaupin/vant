@@ -58,7 +58,7 @@ async function run() {
             const key = args[1];
             if (!key) {
                 console.error('Usage: vant storage get <key>');
-                process.exit(1);
+                process.exit(2);
             }
             console.log('Getting:', key);
         } else if (subcmd === 'set' || subcmd === 'put') {
@@ -66,14 +66,14 @@ async function run() {
             const val = args.slice(2).join(' ');
             if (!key || val === undefined) {
                 console.error('Usage: vant storage set <key> <value>');
-                process.exit(1);
+                process.exit(2);
             }
             console.log('Setting:', key, '=', val);
         } else if (subcmd === 'delete' || subcmd === 'rm' || subcmd === 'remove') {
             const key = args[1];
             if (!key) {
                 console.error('Usage: vant storage delete <key>');
-                process.exit(1);
+                process.exit(2);
             }
             console.log('Deleting:', key);
         } else if (subcmd === 'keys' || subcmd === 'list') {
@@ -107,7 +107,7 @@ async function run() {
             const id = args[1];
             if (!id) {
                 console.log('Usage: vant storage restore <id>   (list ids: vant storage snapshots)');
-                process.exit(1);
+                process.exit(2);
             }
             const store = _snapStore();
             const r = store.restoreSnapshot(id);
@@ -116,7 +116,7 @@ async function run() {
             const id = args[1];
             if (!id) {
                 console.log('Usage: vant storage unsnapshot <id>');
-                process.exit(1);
+                process.exit(2);
             }
             const store = _snapStore();
             store.deleteSnapshot(id);
@@ -129,7 +129,7 @@ async function run() {
             console.log('Storage cleared');
         } else {
             console.log('Usage: vant storage <command>');
-            process.exit(1);
+            process.exit(2);
         }
     } catch (e) {
         console.error('Error:', e.message);

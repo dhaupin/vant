@@ -104,7 +104,7 @@ async function main() {
     }
 
     console.error('Unknown subcommand: ' + subcmd + ' (try: vant genesis help)');
-    process.exit(1);
+    process.exit(2);
 }
 
 main().catch((e) => {

@@ -39,7 +39,7 @@ function run() {
         const name = args[1];
         if (!name) {
             console.error('Usage: vant rls workspace <name>');
-            process.exit(1);
+            process.exit(2);
         }
         rls.setWorkspace(name);
         console.log('Workspace set:', name);
@@ -58,7 +58,7 @@ function run() {
         const resource = args[2];
         if (!op || !resource) {
             console.error('Usage: vant rls allow <op> <resource>');
-            process.exit(1);
+            process.exit(2);
         }
         // (pass 82) isOperationAllowed is async now (real habitat check) —
         // awaiting it instead of truthy-printing a Promise object.
