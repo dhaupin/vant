@@ -623,7 +623,7 @@ Both numbers are the gate. One posture green and the other red means a suite is 
 
 ### 14.3 Changelog stamp
 
-Every pass lands a `## [Unreleased]` section. The release notes are EXTRACTED from those sections by `scripts/release-notes.js` — an empty extraction refuses the cut, so a release body that disagrees with the changelog is impossible by construction. Stamp `[Unreleased]` to `[0.8.6] - <date>` in the same commit as the tag.
+Every pass lands a `## [0.8.6]` section — the version holds and everything we add goes there (owner ruling, 2026-12-04), so there is no `[Unreleased]` bucket to stamp at tag time. The release notes are EXTRACTED from the top-of-file run of undated `## [<package version>]` headings by `scripts/release-notes.js`; the first DATED release heading ends the cut, so an already-shipped block never rides into a new body, and an empty extraction refuses the cut. A release body that disagrees with the changelog is impossible by construction.
 
 ### 14.4 The publish ladder (`.github/workflows/release.yml`)
 

@@ -96,7 +96,7 @@ node scripts/release-notes.js 0.8.6             # the bounded body the workflow 
 node scripts/release-notes.js 0.8.6 --full      # the complete extraction
 ```
 
-The extractor collects every current `## [Unreleased]` section down to the last version-stamped heading. It is bounded now, so the body fits GitHub's 125,000-character cap while keeping every section heading; `--full` (or `--full-out=<file>`) preserves the whole thing. The workflow's unchanged `node scripts/release-notes.js "$VERSION" > notes.md` therefore yields a postable body.
+The extractor collects the top-of-file run of undated `## [<package version>]` headings - the pass sections for this era. A DATED heading is a shipped release and ends the cut (this file carries four older `0.8.6` blocks), so an old release can never ride into a new body. It is bounded, so the body fits GitHub's 125,000-character cap while keeping every section heading; `--full` (or `--full-out=<file>`) preserves the whole thing. The workflow's unchanged `node scripts/release-notes.js "$VERSION" > notes.md` therefore yields a postable body.
 
 ### 6. Tag the promoted `main` commit
 
@@ -133,10 +133,10 @@ Do not delete and re-push a tag to retry: the release object and the asset are k
 | blocker | what it looks like | status |
 |---------|--------------------|--------|
 | the registry has never served the package | `npm view vant-os version` answers `E404` | owner: first manual publish, then trusted publisher. A tag for any version past the manual-first one now refuses by name with that remedy |
-| the changelog has no version heading for this era | 154 `## [Unreleased]` sections accumulate into one extraction | editorial call: one section per release. The bounded extractor removes the size blocker; the unreadable history remains |
+| the changelog has no version heading for this era | every pass section is `## [0.8.6]`, and the four older `0.8.6` blocks are dated | **closed 2026-12-04**: the 154 `[Unreleased]` sections were re-labelled `## [0.8.6]` and the extractor selects the current version's undated run (a dated heading ends the cut) |
 | the previous tag is off the main line | `git merge-base --is-ancestor v0.8.4 axolotl` exits 1 | tag the promoted `main` commit |
 | first cut unverified end to end | the registry, the Docker build, and the publisher settings cannot be exercised from a dev lane | the first cut is the proof |
 
 ## What a checkpoint does not include
 
-No version bump: the version in `package.json` is the owner's ruling, and the manual-first constant matches it. No changelog rewrite: `lint:changelog` byte-compares the generated site data, so consolidating the `[Unreleased]` era is its own editorial pass. No `release/*` branch: docker handles a tag directly, and a branch would only add another hardcoded ref to the workflow.
+No version bump: the version in `package.json` is the owner's ruling, and the manual-first constant matches it. No changelog rewrite beyond the `[Unreleased]` to `[0.8.6]` re-label the owner ruled for on 2026-12-04: `lint:changelog` byte-compares the generated site data, so any further consolidation is its own editorial pass. No `release/*` branch: docker handles a tag directly, and a branch would only add another hardcoded ref to the workflow.

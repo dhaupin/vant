@@ -37,10 +37,11 @@ name: release
 #   2. release  - the GH release object is cut from the pushed tag. Notes
 #                 are EXTRACTED from the changelog's own text
 #                 (scripts/release-notes.js - the vant variant: CHANGELOG.md
-#                 accumulates per-pass "## [Unreleased]" sections while the
-#                 version holds, so the notes are every current
-#                 [Unreleased] pass section down to the last version-stamped
-#                 heading). An empty extraction refuses the cut. Idempotent:
+#                 accumulates per-pass "## [0.8.6]" sections while the
+#                 version holds, so the notes are the top-of-file run of
+#                 UNDATED headings for the current package version; the first
+#                 DATED release heading ends the cut). An empty extraction
+#                 refuses the cut. Idempotent:
 #                 an existing release object carries on to verify.
 #   3. verify   - the post-publish truth (scripts/verify-release.cjs, the
 #                 family ladder, local rider for --allowed per eyestruct#33):
