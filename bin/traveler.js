@@ -107,8 +107,9 @@ function main() {
         return;
     }
     if (sub === 'status') {
-        const t = loadCurrent();
-        if (!t) { console.error('❌ no current traveler.'); process.exit(1); }
+        const wanted = args[1] && args[1] !== 'latest' ? args[1] : null;
+        const t = wanted ? T.loadById(wanted) : loadCurrent();
+        if (!t) { console.error(wanted ? '❌ no retained traveler with that id.' : '❌ no current traveler.'); process.exit(1); }
         const st = T.status(t);
         console.log('id: ' + t.id);
         console.log('in pin-ledger: ' + (st.seen ? 'YES' : 'no (not yet persisted here)'));
@@ -149,8 +150,12 @@ function main() {
         return;
     }
     if (sub === 'audit') {
-        const t = loadCurrent();
-        if (!t) { console.error('❌ no current traveler.'); process.exit(1); }
+        // `audit <id|latest>`: the address is the handle a retained record is
+        // reachable by (the MCP door already resolves by id) - falling back to
+        // the session pointer made a retained traveler unauditable.
+        const wanted = args[1] && args[1] !== 'latest' ? args[1] : null;
+        const t = wanted ? T.loadById(wanted) : loadCurrent();
+        if (!t) { console.error(wanted ? '❌ no retained traveler with that id.' : '❌ no current traveler.'); process.exit(1); }
         console.log(T.auditReport(t));
         return;
     }
