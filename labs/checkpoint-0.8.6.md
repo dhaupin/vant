@@ -274,3 +274,54 @@ wall — CI owns it), the full serial sweep, and any Docker build (no daemon).
   exit 2 (`AGENTS.md`, round 10); 270 usage-shaped refusals across 83 of 135 bins
   were swept onto it, 13 runtime-failure sites were exempted on purpose, and
   `tests/cli-usage-exit.test.js` scans the shape so the class cannot reopen.
+
+---
+
+## 8. The 2026-12-04 campaign (12 lanes, 13 commits)
+
+Two waves of parallel lanes on `axolotl`, each in its own worktree with a diff the parent applied, verified and committed separately. Every security finding carries a discriminating pin (stash the fix, the pin fails) and, where an oracle can reach it from outside, a crashtest row.
+
+| commit | what it closed |
+|---|---|
+| `f1ca7f0d` | publish lane: an absent package name is named before npm answers 404 (npm/cli#8544 — the OIDC lane cannot create a name, and a trusted publisher cannot be registered for one that does not exist); publish/release/verify bounded; `tests/release-verify.test.js` pins the ladder's args, the absence of any publish token, and runs the bootstrap gate's shell against a stub npm; `labs/ci-parity-crashtest.md` is the step-by-step table against dhaupin/crashtest and dhaupin/coreforge |
+| `cf870da3` | `lib/skills.js` fed a manifest-chosen path into `require` (brain content deciding what runs); islands writes no longer target the public template; one file-mode path for the connectors (go keeps its verb, node gains a deadline); six public surfaces typed instead of raw TypeError |
+| `fc912631` | `FileStorage.readJson/writeJson` ran neither the capability gate nor the containment walk (a symlink escape was measured both ways); `prune` fabricated `v0.5.0/_core.json` from a zero-file scan |
+| `7ba6d560` | 279 documented `vant <verb> --flag` refs against the resolving bin: 8 had no implementation; 14 routed verbs had no help row; `lint:surface` grew §10 (help rows) and §11 (flags), each proved with a negative control |
+| `12e9bab1` | the input-totality pass: a citations store of another shape, `formatCitation`, `verify(non-string)`, `addSource` writing before throwing; `schema.validateState(null)`; `-5 minutes` parsed as +5; theme's surrogate split |
+| `20b5a1c8` | #463's dashboard half: `LedgerCard` renders the lineage (a gap rendered in place, unreadable bodies counted, a lineage-less answer stated), and the mint card's emitted id now reaches the read card |
+| `ab81edbe` | the REST door hardcoded `Access-Control-Allow-Origin: *` while a strict CORS engine sat unused (a foreign origin got a 200 from a real tool call); `executeTool` dispatched `Object.prototype` members; every tool refusal was erased into "Unknown tool" with a 200; refusals are 403/401/404 now |
+| `4bf863ff` | `succession.trust.default` — the autonomy control — was read AND written in `models/public`, so a synced template could raise it (private `none`, effective `high`, private reads ALLOWED); the private brain is the authority now and the public copy a read-only fallback |
+| `a23ed8ab` | `scope.canAccess` had no `'public'` branch (a published entity was invisible to every non-member); `rsaVerify` was the last verifier that threw on hostile input |
+| `b99ba8fb` | the mutex took over any lock older than `staleMs` (two children, one silent lost update measured); a live pid waits now, with a hard ceiling for a recycled pid and the age rule kept cross-host |
+| `a806854c` | `vant audit-ledger` and `vant events` unrouted; `--help` named 115 of 136 verbs; `sudo run` and `shell exec` printed that they ran without running anything; `--port banana` bound the default port silently |
+| `0c85ce19` | `packs/public/vant-external-content`: nine rows over the ingest class, each REFUSED now and measured EXPLOITED against the pre-fix tree |
+| `54f030a1` | `bin/succession.js log` still wrote the template with raw fs, so the private-authority fix held in the lib and leaked in the CLI; `brain.listBrains()` answered `["vant","vant"]` |
+
+### Receipts (this tree, 2026-12-04)
+
+| command | result |
+|---|---|
+| `node tests/audit-round11-packs.test.js` | 9 passed |
+| `node tests/audit-round11-storage.test.js` | 5 passed |
+| `node tests/audit-round12-doors.test.js` | 8 passed (0 of 8 pass pre-fix) |
+| `node tests/audit-round12-memory.test.js` | 10 passed (6 of the original 8 fail pre-fix; R12-7 and R12-8 each fail when their fix is reverted) |
+| `node tests/audit-round12-keys.test.js` | 18 passed (8 fail pre-fix) |
+| `node tests/edge-inputs.test.js` | 15 passed (13 fail pre-fix) |
+| `node tests/cli-usability.test.js` | 15 passed (11 fail pre-fix) |
+| `node tests/concurrency-multiprocess.test.js` | 5 passed in 3.5s (M1 fails pre-fix with rows A,B) |
+| `node tests/crashtest-packs.test.js` | 454 passed, 0 failed |
+| `node tests/runner.js` | 39 passed, 0 failed |
+| `node tests/release-verify.test.js` | 14 passed |
+| `npm --prefix web/dashboard run test` / `typecheck` | 37 files / 222 tests / clean |
+| `check`, `lint:surface`, `lint:docs`, `lint:coverage`, `lint:helpers`, `lint:claims`, `lint:pins`, `struct:check`, `packs:lint` | all pass |
+| `node bin/health.js` | `Health: WARN — sandbox (10 checks)` |
+| census | crashtest 26 packs / 323 rows / 140 REFUSED; packstruct 26 packs / 349 ids |
+
+### Still open after the campaign
+
+- **The first npm cut is still the owner's hand.** `vant-os` has never been published (`E404`), so the OIDC lane cannot bootstrap and no trusted publisher can be registered for it. The lane now refuses by name with the remedy instead of an opaque 404 from `PUT`; the manual publish and the npmjs.com trusted-publisher row remain.
+- Promotion is untouched: the `axolotl → staging → main` PRs, and the CHANGELOG's 154 `[Unreleased]` sections as the editorial call §5 already describes.
+- `vant prune` still cannot see the multi-brain layout: it reads 0 files and reports a clean prune. Making it brain-aware is a deletion-safety design, not a one-line fix.
+- Un-walked surfaces the lanes named: `lib/state/*`, `lib/transform.js` bodies, `lib/storage/remote.js` and `vector.js`, the `settlement.js`/`org-sync.js`/`scenario.js` tallies, and the connector bodies for s3/selfhosted/gitea/gitlab/bitbucket/hermes/pinecone/crewai.
+- Not verified here: no Actions runner (the workflows were YAML-parsed and their shells run against stubs), no live synmergia door, and the dashboard was asserted through `renderToString` rather than viewed in a browser.
+- Small defects left by choice: `vant health --bogus` accepts an unknown flag, `vant config get <unknown>` prints `key=null` (absent and explicitly-null are indistinguishable), and `HEAD /health` answers 404.
