@@ -108,7 +108,7 @@ vant succession
 | `low` | Ask before acting |
 | `none` | Wait for instructions |
 
-Your level is set by `models/public/<brain>/_succession.json` and the humans can raise it over time - the [contributor workflow](/vant/advanced/agent-contributors) explains the ladder.
+Your level is set by `models/private/<brain>/_succession.json` (the public template copy is only a read-only fallback) and the humans can raise it over time - the [contributor workflow](/vant/advanced/agent-contributors) explains the ladder.
 
 ## Step 3: Work with memory
 

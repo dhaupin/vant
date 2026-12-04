@@ -236,7 +236,7 @@ inside a lane.
 
 ## Trust Levels
 
-`models/public/<brain>/_succession.json` controls your autonomy (public scope, one per brain - `lib/succession.js` resolves it via the public brain path):
+`models/private/<brain>/_succession.json` controls your autonomy (one per brain; `lib/succession.js` reads the private copy first and keeps the shipped public template only as a read-only fallback - the private file wins, so the template is not where the grant lives):
 
 | Level | What It Means |
 |-------|--------------|

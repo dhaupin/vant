@@ -14,7 +14,7 @@ This controls how much freedom you have.
 
 ## Your Trust Level
 
-When you wake up, check `_succession.json`:
+When you wake up, check `models/private/<brain>/_succession.json` (the `vant` brain by default). The private copy is the authority; the copy shipped in `models/public/<brain>/` is a read-only template fallback, for an install that has never set a level.
 
 ```json
 {
@@ -72,8 +72,8 @@ Start fresh. Only identity matters.
 At session start:
 
 ```bash
-# Read trust level
-cat models/public/vant/_succession.json
+# Read trust level (private brain first; the public copy is only a fallback)
+cat models/private/vant/_succession.json
 ```
 
 Look for `succession.trust.default`.
@@ -96,9 +96,11 @@ Look for `succession.trust.default`.
 Humans set trust after successful runs:
 
 ```bash
-# Set trust level
+# Set trust level (writes models/private/<brain>/_succession.json)
 vant succession trust high
 ```
+
+Editing the public template by hand does not change an install that has a private config: the private file wins.
 
 ---
 
