@@ -46,8 +46,10 @@ cron.schedule({
 Prune is a CLI verb - put it in your system crontab:
 
 ```bash
-# Prune brain daily at 2am
-cd /path/to/vant && vant prune --stale-days 14 --no-fluff
+# Prune brain daily at 2am (a plain run is a preview; --force runs for real,
+# and the threshold takes the '=' form - a bare '--stale-days 14' reads as the
+# default, and --no-fluff only shapes a --list pass)
+cd /path/to/vant && vant prune --force --stale-days=14
 ```
 
 (If you must schedule it in-process, `cron.schedule` a handler that spawns `vant prune`.)

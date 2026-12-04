@@ -78,7 +78,7 @@ const res = await lock.withLock(p, () => {
 
 Key facts:
 
-- `acquire(path, opts)` returns `{ ok, reason }` with `reason` in `acquired | held | unavailable`: **held** means a live peer owns it (contention), **unavailable** means the filesystem is unusable. Callers can fail closed precisely.
+- `acquire(path, opts)` returns `{ ok, reason }` with `reason` in `acquired | held | unavailable`: **held** means a fresh lockfile is in the way (contention; the mutex cannot know whether that owner is still alive, which is why takeover is age-based), **unavailable** means the filesystem is unusable. Callers can fail closed precisely.
 - `withLock(path, fn, opts)` ALWAYS returns a Promise; the body runs synchronously when the lock is available. `failMode: 'closed'` (default) never runs `fn` without the lock and returns `{ ok: false, reason, aborted: true }`. `failMode: 'open'` runs `fn` anyway and passes its return through.
 - `withLockSync(path, fn, opts)` (pass 115) is the sync twin for callers that must stay synchronous (teams create*/restoreState): the outcome is a plain value, so a fail-closed refusal is read directly instead of being hidden behind a promise wrapper. Read the honest outcome and surface it: a refused save must roll back and return an error, never a success.
 - Observability (pass 117): `lock.stats()` and `brain-lock.leaseStats()` count acquires, contention (`held`), unusable filesystems (`unavailable`), stale takeovers, fail-closed refusals (`aborted`), body errors and hold times (in-process, delta-read), surfaced in `vant health` and MCP `vant_lock action="stats"`. If refusals climb, something is holding locks too long (check `holdMsMax`) or a lock root is broken.

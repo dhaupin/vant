@@ -89,7 +89,7 @@ Six inputs used to compete. Two of them matter now:
 
 `GET /health` on the REST sidecar is cheap liveness - `{face, version, status,
 uptime}` - and stays that way (a deep check on every probe is a load and DoS
-concern). The `face` names which door answered (`api` or `server`), because all
+concern). The `face` names which door answered (`api`, `mcp` or `server`), because all
 three HTTP faces serve `/health`.
 
 `GET /health?deep=1` returns the same verdicts as `vant health --json`, from

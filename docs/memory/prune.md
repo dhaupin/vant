@@ -4,7 +4,7 @@ permalink: /memory/prune
 layout: default
 title: Pruning
 nav_order: 29
-description: Keep the brain corpus lean - prune stale files, fluff, and superseded memory before sync.
+description: Keep the brain corpus lean - prune stale and fluff files from the brain's prune category dirs before sync.
 ---
 
 # Pruning
@@ -34,11 +34,11 @@ vant prune --list    # show prunable files
 vant prune --stats   # prune statistics
 ```
 
-Prune targets stale version folders, superseded files, and fluff content, with retention policies controlling how much history stays.
+Prune walks each brain's prune category directories (`learnings`, `memories`, `decisions`, `todos`) at the brain root, and the same directories under a legacy `v<version>/` subdirectory. A file there is a candidate when it is older than `prune.staleDays` or is fluff (too short or too thin to carry a fact). A brain's own markdown at its root is never a candidate, a brain directory is never deleted, and `models/public` is never in scope because it is the shipped OS template. Only the active brain is scanned by default; `--all-brains` adds every other private brain, and the CLI names the brains it skipped rather than leaving them out silently.
 
 ## Preview vs run
 
-A plain `vant prune` is a **preview**: it reports what it would remove and writes nothing. `--force` runs for real, and `--dry-run` always wins over it (a run that says preview never deletes). Set `prune.autoClean = true` to make a plain run clean without asking.
+A plain `vant prune` is a **preview**: it reports what it would remove and deletes nothing. It still records the pass - a scan that finds candidates appends a `dryRun: true` row to the brain's `.prune_ledger.json`, so the ledger shows what was previewed and when. A scan that finds no candidates writes nothing at all and prints what it walked (roots, category dirs, skipped brains) instead of claiming a clean prune. `--force` runs for real, and `--dry-run` always wins over it (a run that says preview never deletes). Set `prune.autoClean = true` to make a plain run clean without asking.
 
 ## Loop mode
 
@@ -56,6 +56,7 @@ Each loop tick runs a real prune pass under an internal admin context (`prune-da
 ```bash
 vant prune --list --stale-days=30   # age threshold override (default: 90)
 vant prune --list --no-fluff        # stale files only, skip fluff detection
+vant prune --list --all-brains      # every other private brain too (default: the active one)
 ```
 
 (`--no-fluff` is honored on the `--list` pass; the main prune pass always runs with fluff detection on.) The stale-days default comes from the `prune.staleDays` config key (`lib/prune.js` exports it as `DEFAULT_STALE_DAYS`), and `vant config set prune.staleDays 30` reaches it. `--stale-days=0` is a real threshold (everything older than today), not a missing value.
