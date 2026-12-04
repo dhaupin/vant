@@ -67,6 +67,7 @@ await server.listen();
 | `VANT_SERVER_INSECURE` | Set to `1` to allow plain HTTP | unset |
 | `VANT_SERVER_AUTH_REQUIRED` | Set to `1` to require auth | unset |
 | `VANT_AUTH_KEY` | The API key callers must present | unset |
+| `VANT_SERVER_CORS_ORIGINS` | Comma-separated origins allowed to call this door from a browser | unset (no origin) |
 
 TLS turns on automatically when `VANT_SERVER_CERT` and `VANT_SERVER_KEY` are both set; `VANT_SERVER_BIND` widens the bind off loopback deliberately.
 
@@ -81,6 +82,10 @@ Every request passes the server's security chain before a route runs:
 5. Every response carries an `X-Request-Id` header for tracing, plus the security headers
 
 Security headers on every response: `Content-Security-Policy: default-src 'self'`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `X-XSS-Protection: 1; mode=block`, `Strict-Transport-Security` (on TLS), `Referrer-Policy: strict-origin-when-cross-origin`.
+
+Cross-origin browser access is opt-in. The door sends no `Access-Control-Allow-Origin` at all unless the caller's `Origin` is listed in `VANT_SERVER_CORS_ORIGINS` (or `server.corsOrigins`), and it never sends a blanket `*`. A page the operator happens to visit therefore cannot read this door's answers or drive `POST /call`, which runs any registered tool. Scripts, curl and local processes are unaffected: CORS is a browser rule, not an authentication rule.
+
+A refusal keeps its class rather than collapsing into a 200: an unknown tool is `404` (`NOT_FOUND`), a missing or invalid API key is `401`, a capability or permission denial (a sandbox `canWrite` refusal, an RLS denial) is `403` with its own code, a malformed body or a JSON-RPC shape violation is `400`, and rate/escrow pressure is `429` with `Retry-After`. A tool that ANSWERS with an error object (many do) still returns `200`, because that is the tool's answer, not the door's verdict.
 
 The QoS knobs are administrable in-process:
 
