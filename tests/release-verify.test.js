@@ -356,6 +356,120 @@ const BOOTSTRAP = [
         else flunk('pure helpers: releaseTargetMatches + registryHasVersion', 'a helper answered a case it must not');
     }
 
+    // 6. the lane <-> battery binding. The pack ladder above rehearses
+    //    LADDER_ARGS; the LANE passes its own copy of those flags. Two copies
+    //    of one rule is how a green rehearsal certifies a lane that says
+    //    something else, so the workflow is read here and the two must agree
+    //    in BOTH directions (this is the family's "the battery is the receipt"
+    //    posture, made checkable). The bootstrap gate is not just grepped for -
+    //    its shell is EXTRACTED from the workflow and RUN against a stub npm,
+    //    so the branch that refuses a first-ever cut is graded, not assumed.
+    {
+        const name = 'workflow binding: release.yml verify args == this battery\'s LADDER_ARGS';
+        try {
+            const YAML = require('yaml');
+            const wfPath = path.join(ROOT, '.github', 'workflows', 'release.yml');
+            const wfSrc = fs.readFileSync(wfPath, 'utf8');
+            const wf = YAML.parse(wfSrc);
+            const verifyRun = (wf.jobs.verify.steps || []).map((s) => s.run || '').join('\n');
+            const allowed = /--allowed\s+'([^']*)'/.exec(verifyRun);
+            const forbidden = /--forbidden\s+'([^']*)'/.exec(verifyRun);
+            if (!allowed || !forbidden) {
+                throw new Error('the verify step no longer passes --allowed/--forbidden - the lane stopped stating vant\'s own tarball rules');
+            }
+            // LADDER_ARGS = ['--allowed', 'web/', '--forbidden', 'models/,tmp/,labs/,tests/,packs/']
+            if (allowed[1] !== LADDER_ARGS[1]) throw new Error(`--allowed drifted: lane '${allowed[1]}' != battery '${LADDER_ARGS[1]}'`);
+            if (forbidden[1] !== LADDER_ARGS[3]) throw new Error(`--forbidden drifted: lane '${forbidden[1]}' != battery '${LADDER_ARGS[3]}'`);
+            pass(name);
+        } catch (e) { flunk(name, e.message); }
+    }
+    {
+        const name = 'workflow binding: no publish token, gated publish step, bounded jobs, one asset name';
+        try {
+            const YAML = require('yaml');
+            const wf = YAML.parse(fs.readFileSync(path.join(ROOT, '.github', 'workflows', 'release.yml'), 'utf8'));
+            const problems = [];
+
+            // The family law: trusted publishing only. A token secret in ANY
+            // step's env/with is the regression (the header comment naming the
+            // law is not).
+            for (const [job, def] of Object.entries(wf.jobs)) {
+                for (const step of def.steps || []) {
+                    const surfaces = [step.run || '', JSON.stringify(step.env || {}), JSON.stringify(step.with || {})].join('\n');
+                    if (/NODE_AUTH_TOKEN|secrets\.NPM_TOKEN|secrets\.NODE_AUTH_TOKEN/.test(surfaces)) {
+                        problems.push(`${job}: a publish token secret reappeared (the OIDC lane has none)`);
+                    }
+                }
+                if (!def['timeout-minutes']) problems.push(`${job}: no timeout-minutes (a hung cut burns the runner default)`);
+            }
+
+            // The publish must stay behind both halves of the gate: a manual-first
+            // version never pushes, an already-served version never re-pushes.
+            const publishStep = (wf.jobs.publish.steps || []).find((s) => /npm publish --provenance/.test(s.run || ''));
+            if (!publishStep) problems.push('publish: the npm publish step is gone');
+            else {
+                const cond = publishStep.if || '';
+                if (!/steps\.gate\.outputs\.publishable/.test(cond)) problems.push('publish: the step is no longer gated on publishable (a manual-first version would push)');
+                if (!/steps\.served\.outputs\.served/.test(cond)) problems.push('publish: the step is no longer gated on served (a re-run would fight the claim)');
+            }
+
+            // The release attaches vant-os-<version>.tgz; verify judges --asset
+            // with the same name. A drift there only shows up on cut day.
+            const releaseRun = (wf.jobs.release.steps || []).map((s) => s.run || '').join('\n');
+            const verifyRun = (wf.jobs.verify.steps || []).map((s) => s.run || '').join('\n');
+            if (!/vant-os-\$BLOCK_VERSION\.tgz/.test(releaseRun)) problems.push('release: the attached asset is no longer vant-os-$BLOCK_VERSION.tgz');
+            if (!/--asset "vant-os-\$V\.tgz"/.test(verifyRun)) problems.push('verify: --asset no longer names vant-os-$V.tgz (the two would disagree)');
+
+            if (problems.length) throw new Error(problems.join('; '));
+            pass(name);
+        } catch (e) { flunk(name, e.message); }
+    }
+    {
+        const name = 'workflow binding: the bootstrap gate refuses a first-ever cut, exempts the manual-first one';
+        try {
+            const YAML = require('yaml');
+            const wf = YAML.parse(fs.readFileSync(path.join(ROOT, '.github', 'workflows', 'release.yml'), 'utf8'));
+            const served = (wf.jobs.publish.steps || []).find((s) => s.id === 'served');
+            if (!served || !served.run) throw new Error('the served step is gone');
+            const stub = fs.mkdtempSync(path.join(os.tmpdir(), 'release-verify-npmstub-'));
+            fs.mkdirSync(path.join(stub, 'bin'), { recursive: true });
+            // The stub answers the two shapes the gate discriminates between:
+            // E404 (the name has never been published) and a network failure
+            // (NOT the name's absence - the gate must not claim it is free).
+            fs.writeFileSync(path.join(stub, 'bin', 'npm'), [
+                '#!/bin/bash',
+                'case "$NPM_MODE" in',
+                '  absent) echo "npm error code E404" >&2; exit 1 ;;',
+                '  netfail) echo "npm error network request failed, reason: ETIMEDOUT" >&2; exit 1 ;;',
+                '  served) echo "0.0.0-stub"; exit 0 ;;',
+                'esac', 'exit 1', ''].join('\n'), { mode: 0o755 });
+            const stepPath = path.join(stub, 'served.sh');
+            fs.writeFileSync(stepPath, served.run);
+            const cases = [
+                { label: 'package absent + publishable -> named refusal, exit 1', mode: 'absent', publishable: 'true', wantStatus: 1, want: /npm\/cli#8544/ },
+                { label: 'package absent + manual-first -> note only, exit 0', mode: 'absent', publishable: 'false', wantStatus: 0, want: /manual-first cut/ },
+                { label: 'network failure -> no false refusal, exit 0', mode: 'netfail', publishable: 'true', wantStatus: 0, want: /not served/ },
+                { label: 'already served -> served=true, exit 0', mode: 'served', publishable: 'true', wantStatus: 0, want: /already-served/ },
+            ];
+            for (const c of cases) {
+                const outFile = path.join(stub, `out-${c.mode}-${c.publishable}.txt`);
+                fs.writeFileSync(outFile, '');
+                const r = spawnSync('bash', [stepPath], {
+                    cwd: ROOT, encoding: 'utf8', timeout: 30000,
+                    env: { ...process.env, PATH: path.join(stub, 'bin') + path.delimiter + process.env.PATH, NPM_MODE: c.mode, PUBLISHABLE: c.publishable, GITHUB_OUTPUT: outFile },
+                });
+                const told = `${r.stdout}\n${r.stderr}`;
+                if (r.status !== c.wantStatus) throw new Error(`${c.label}: exit ${r.status}, wanted ${c.wantStatus}: ${told.trim().slice(-200)}`);
+                if (!c.want.test(told)) throw new Error(`${c.label}: expected surface missing: ${told.trim().slice(-200)}`);
+                if (c.mode === 'served' && !/served=true/.test(fs.readFileSync(outFile, 'utf8'))) {
+                    throw new Error(`${c.label}: the served output was not written`);
+                }
+            }
+            fs.rmSync(stub, { recursive: true, force: true });
+            pass(name);
+        } catch (e) { flunk(name, e.message); }
+    }
+
     // --- summary -----------------------------------------------------------
 
     fs.rmSync(seeds, { recursive: true, force: true });
