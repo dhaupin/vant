@@ -76,7 +76,10 @@ function run(argv, cwd) {
     });
 }
 
-const strip = (s) => String(s || '').replace(/\x1b\[[0-9;]*m/g, '');
+// (lint) Built from a char code: an \x1b escape inside a regex LITERAL is a
+// `no-control-regex` error, and `npm run lint` over tests/ gates the ci job.
+const ANSI = new RegExp(String.fromCharCode(27) + '\\[[0-9;]*m', 'g');
+const strip = (s) => String(s || '').replace(ANSI, '');
 const both = (r) => strip(r.stdout) + strip(r.stderr);
 
 // The router table, read the way the surface gate reads it: top-level keys of
