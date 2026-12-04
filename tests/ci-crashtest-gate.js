@@ -65,8 +65,17 @@ const ALLOWED_FINDINGS = {
 // baseline from a clean axolotl run; bump a row only when the new volume is
 // explained by the commit that raises it.
 const WARNING_CENSUS_BASELINE = {
-    '[WARN] [RateLimiter] Global rate exceeded: <id>/<id>': 6611,
-    '[WARN] [RateLimiter] Global hourly rate exceeded: <id>/<id>': 4803,
+    // (#454) The limiter's warning is now a summary (at most one line per 10s
+    // window, module-level), not one line per refusal. The refusals are
+    // unchanged - this is a LOG volume drop of ~70x, which is the point: a
+    // NEW warning class no longer competes with 11.4k expected lines. The
+    // rows stay so the class is still tracked (and a regression storm that
+    // outscreams the throttle via a real change is still caught).
+    // A 10s window means at most ceil(runSeconds/10) lines per kind; 80
+    // covers a 13-minute run, so the bound is a DESIGN fact, not a tuned
+    // measurement that rots when the fleet's volume shifts.
+    '[WARN] [RateLimiter] Global rate exceeded: <id>/<id>': 80,
+    '[WARN] [RateLimiter] Global hourly rate exceeded: <id>/<id>': 80,
     '[config] Sandbox not configured; allowing by default. Configure sandbox capabilities to enforce.': 6,
     '[storage] Sandbox not configured; allowing by default. Configure sandbox capabilities to enforce.': 5,
     '[traveler] Sandbox not configured; allowing by default. Configure sandbox capabilities to enforce.': 3,
