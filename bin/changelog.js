@@ -90,7 +90,11 @@ function getTags() {
  * Main
  */
 function main() {
-    const args = process.argv.slice(3);
+    // slice(2), not slice(3): the dispatcher spawns [script, ...argv.slice(3)],
+    // so a child's FIRST user argument is argv[2]. slice(3) dropped it —
+    // `vant changelog --since X` silently rendered the unfiltered log (the
+    // same shape fixed in bin/watch.js and bin/summary.js, pass 93).
+    const args = process.argv.slice(2);
     let since = null;
     let format = 'markdown';
     let limit = DEFAULT_LIMIT;
