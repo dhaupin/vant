@@ -57,8 +57,9 @@ require(path.join(ROOT, 'lib', 'sandbox')).defaultSandbox.setCapabilities({
 });
 
 // The scratch brain above starts empty — never wipe a REAL brain here. The
-// pre-pass-378 shape deleted models/private/vant/{state,orgchart} on every
-// run, which destroyed the operator's own org chart and protocol state.
+// pre-pass-378 shape hardcoded the default brain name and deleted its
+// {state,orgchart} on every run, which destroyed the operator's own org
+// chart and protocol state.
 
 const genesis = require(path.join(ROOT, 'lib', 'genesis'));
 const crewBusMod = require(path.join(ROOT, 'lib', 'crew-bus'));
