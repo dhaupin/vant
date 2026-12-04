@@ -136,7 +136,7 @@ npm install
 
 ### Run Tests
 
-The runner surface is documented ONCE, on [Testing](/vant/operations/testing) - the smoke test, the full runner, the coverage summary, and running one suite. CI runs `node tests/ci.js` + `node tests/runner.js` plus every standalone suite via `node tests/run-all.js`; reproducing CI means running those three shapes locally.
+The runner surface is documented ONCE, on [Testing](/vant/operations/testing) - the smoke test, the component runner, the full suite wall, and running one suite. CI runs `node tests/ci.js` + `node tests/runner.js` plus every standalone suite via `node tests/run-all.js`; reproducing CI means running those three shapes locally.
 
 ### Lint
 
