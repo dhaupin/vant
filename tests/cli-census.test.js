@@ -178,6 +178,35 @@ function fixtures() {
         fs.rmSync(dir, { recursive: true, force: true });
     });
 
+    // ── round 21: the fingerprint is content, not stat ────────────────────
+    await test('snapshotTree: a same-length rewrite inside one tick is still a change', () => {
+        const dir = mkTemp('vant-census-same-');
+        fs.mkdirSync(path.join(dir, 'models'), { recursive: true });
+        const f = path.join(dir, 'models', 'a.txt');
+        fs.writeFileSync(f, 'one');
+        const before = snapshotTree(dir);
+        // Same byte count, same millisecond: mtime+size cannot tell these apart.
+        fs.writeFileSync(f, 'two');
+        const st = fs.statSync(f);
+        assert(st.size === 3, 'the fixture must keep the same length');
+        const changed = diffSnapshots(before, snapshotTree(dir));
+        assert(changed.includes(path.join('models', 'a.txt')), 'a same-size rewrite must show up');
+        fs.rmSync(dir, { recursive: true, force: true });
+    });
+
+    await test('snapshotTree: a touch with identical content is not a change', () => {
+        const dir = mkTemp('vant-census-touch-');
+        fs.mkdirSync(path.join(dir, 'models'), { recursive: true });
+        const f = path.join(dir, 'models', 'a.txt');
+        fs.writeFileSync(f, 'same');
+        const before = snapshotTree(dir);
+        const future = new Date(Date.now() + 60000);
+        fs.utimesSync(f, future, future);                                  // mtime moves, bytes do not
+        const changed = diffSnapshots(before, snapshotTree(dir));
+        assert(!changed.includes(path.join('models', 'a.txt')), 'a bare touch must not report a change');
+        fs.rmSync(dir, { recursive: true, force: true });
+    });
+
     // ── the isolation contract, on fixtures ───────────────────────────────
     const fixtureBin = fixtures();
     const watchRoot = mkTemp('vant-census-real-');
