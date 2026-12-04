@@ -277,7 +277,7 @@ wall — CI owns it), the full serial sweep, and any Docker build (no daemon).
 
 ---
 
-## 8. The 2026-12-04 campaign (16 lanes, 17 commits)
+## 8. The 2026-12-04 campaign (16 lanes, 24 commits)
 
 Three waves of parallel lanes on `axolotl`, each in its own worktree with a diff the parent applied, verified and committed separately. Every security finding carries a discriminating pin (stash the fix, the pin fails) and, where an oracle can reach it from outside, a crashtest row.
 
@@ -311,17 +311,24 @@ Three waves of parallel lanes on `axolotl`, each in its own worktree with a diff
 | `node tests/audit-round12-memory.test.js` | 10 passed (6 of the original 8 fail pre-fix; R12-7 and R12-8 each fail when their fix is reverted) |
 | `node tests/audit-round12-keys.test.js` | 18 passed (8 fail pre-fix) |
 | `node tests/edge-inputs.test.js` | 15 passed (13 fail pre-fix) |
-| `node tests/cli-usability.test.js` | 15 passed (11 fail pre-fix) |
+| `node tests/cli-usability.test.js` | 16 passed (11 fail pre-fix; the 16th pins bare `vant shell` → help) |
 | `node tests/concurrency-multiprocess.test.js` | 5 passed in 3.5s (M1 fails pre-fix with rows A,B) |
 | `node tests/audit-round13-surface.test.js` | 9 passed (6 fail pre-fix) |
 | `node tests/leftover-surface.test.js` | 8 passed (5 fail pre-fix) |
-| `node tests/crashtest-packs.test.js` | 466 passed, 0 failed |
+| `node tests/crashtest-packs.test.js` | 465 passed, 0 failed |
 | `node tests/runner.js` | 39 passed, 0 failed |
 | `node tests/release-verify.test.js` | 14 passed |
 | `npm --prefix web/dashboard run test` / `typecheck` | 37 files / 222 tests / clean |
 | `check`, `lint:surface`, `lint:docs`, `lint:coverage`, `lint:helpers`, `lint:claims`, `lint:pins`, `struct:check`, `packs:lint` | all pass |
 | `node bin/health.js` | `Health: WARN — sandbox (10 checks)` |
-| census | crashtest 27 packs / 330 rows / 147 REFUSED; packstruct 27 packs / 357 ids |
+| census | crashtest 27 packs / 329 rows / 146 REFUSED; packstruct 27 packs / 356 ids |
+| `node tests/ci.js` | 546 passed, 0 failed |
+| `npm run lint` | 0 errors / 25 pre-existing warnings |
+| CI (the run over the repair wave) | every job that had failed went green once its own cause was fixed: sweep ×6, crashtest ×4, crashtest-contract, `ceiling`, web-dashboard, web-relay, release verify — with `ci` last, after the lint fix (floor / ceiling-wall / slow-timers skip by design on a push) |
+
+### The repair wave (what CI's verdict cost)
+
+CI went red on the campaign's own commits, and the fixes are their own commits: `c04bffab` (reverted the mutex liveness wait, re-cut the determinism pins, `mcp -p 0`, the unknown-tool `404` pins, the atomic-writes comment), `3d9e9542` (stats restamp), `1ca7187d` (this memo, truthed up), `f1b371e0` (bare `vant shell` → help on stdout, so `smoke:shell` passes) and `f1f11126` (the `no-control-regex` ANSI matcher in the new cli-usability suite). Three of the six were caught only because the previous red had been hiding them; the lesson is the one the house laws already say: run the gate you touched, and let CI run the rest.
 
 ### Still open after the campaign
 
