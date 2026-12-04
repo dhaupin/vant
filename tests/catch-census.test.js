@@ -5,9 +5,9 @@
  * The repo keeps finding bugs behind an empty `catch (e) {}`: a capability
  * refusal swallowed in `onboard`/`config`, a comment-only catch that hid the
  * same shape, a `ReferenceError` eaten by `brain.js` evolution. A census of
- * lib/ + bin/ on 2026-12-04 found 574 swallow-shaped catches — almost all
- * deliberate (documented best-effort, optional requires, untrusted-input
- * parses) — and 11 where the `try` body performs an AWAITED WRITE.
+ * lib/ + bin/ on 2026-12-04 found 576 swallow-shaped catches — every one now
+ * documented in place (a comment IN the catch body says why the swallow is
+ * safe) — and 9 where the `try` body performs an AWAITED WRITE.
  *
  * That last class is the one that hides bugs: the work is durable, the failure
  * is invisible, and the caller is told it succeeded. These pins hold it:
@@ -135,8 +135,11 @@ const ALLOW = [
     },
 ];
 
-const CENSUS_TOTAL = 574;          // swallow-shaped catches measured 2026-12-04
-const UNDOCUMENTED_MAX = 32;       // uncommented, non-probe, non-parse sites after this pass
+const CENSUS_TOTAL = 576;          // swallow-shaped catches measured 2026-12-04 (wave 3)
+// Wave 3 documented the last 32 in place (each catch body now says why the
+// swallow is safe), so the budget is ZERO: a new bare `catch {}` fails C2 and
+// has to either explain itself or be added here with a reason.
+const UNDOCUMENTED_MAX = 0;          // uncommented, non-probe, non-parse sites
 
 (async () => {
     console.log('catch census');
