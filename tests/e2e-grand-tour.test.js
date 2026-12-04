@@ -62,6 +62,10 @@ function req(port, method, p, body, extraHeaders) {
     });
 }
 
+// A fresh clone has no state.json and (below) no VANT_BRAIN: this is the name
+// a fresh install resolves to. The tour asserts it on purpose, in a clone.
+const FRESH_DEFAULT_BRAIN = 'vant';
+
 console.log('\n🚌 E2E GRAND TOUR (pass 119)\n');
 
 (async () => {
@@ -83,7 +87,7 @@ console.log('\n🚌 E2E GRAND TOUR (pass 119)\n');
             'clone state wrong');
 
         // TRUE fresh install: no VANT_BRAIN override — the default brain
-        // resolves to the PRIVATE runtime (models/private/vant), which the
+        // resolves to the PRIVATE runtime (models/private/<default>), which the
         // shipped public template layers underneath as starter content
         // (issue #297). Pre-#297 this resolved to models/public/vant, which
         // split the pointer: writes landed private while reads/ledgers looked
@@ -97,7 +101,7 @@ console.log('\n🚌 E2E GRAND TOUR (pass 119)\n');
         delete env.VANT_BRAIN; // the documented fresh-install intent, now enforced
         const health = execFileSync('node', ['bin/health.js'], { cwd: tmpClone, env, timeout: 60000 }).toString();
         report('gate A: fresh `vant health` passes (private runtime + public starter layer)',
-            health.includes('✓ Brain exists at models/private/vant') &&
+            health.includes('✓ Brain exists at models/private/' + FRESH_DEFAULT_BRAIN) &&
             health.includes('Starter content layered from public template models/public/vant'),
             health.slice(-160));
 

@@ -77,6 +77,10 @@ function runLog(seedConfig, args) {
     }
 }
 
+// (#445) The fixture brain this suite writes in its own temp dir. Declared
+// once: it is fixture data, never a path into the operator's brain.
+const FIXTURE_BRAIN = 'vant';
+
 const RICH_PREVIOUS = {
     version: '0.9.0',
     commit: 'abc1234',
@@ -89,7 +93,7 @@ function seed(previous) {
         version: '1.0.0',
         succession: {
             previous,
-            registry: { type: 'git-ref', path: 'refs/heads/main', ledger: 'models/private/vant/.ledger.json' },
+            registry: { type: 'git-ref', path: 'refs/heads/main', ledger: 'models/private/' + FIXTURE_BRAIN + '/.ledger.json' },
             trust: { default: 'high', levels: {} }
         }
     };
