@@ -189,6 +189,16 @@ jobs:
       - name: Docs truthfulness gate (doc promises resolve to real tree, R3-F9)
         run: node scripts/check-docs-truthfulness.js
 
+      - name: Version truth (package.json is the ONE version; every living claim derives)
+        # The sweep shards run tests/version.test.js too, but a version drift is
+        # the kind of claim that ships inside a tarball: the Dockerfile ARG, the
+        # compose env, the release workflow's MANUAL_FIRST_VERSION (it decides
+        # whether the publish gate exempts a cut), web/home's one hand-edited
+        # Terms line, and models/public/vant/meta.json all have to agree with
+        # package.json. 0.4s, and it fails by naming the drifted file and the
+        # number to change (owner ruling 2026-12-04: 0.8.6 everywhere).
+        run: npm run version:check
+
       - name: Lint (eslint over lib/ + tests/, and the web apps)
         # `lint:web` resolves the ROOT eslint config + typescript-eslint, so it
         # needs no per-app install (measured 2.2s here, with only web/home's
