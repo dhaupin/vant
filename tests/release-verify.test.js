@@ -470,6 +470,40 @@ const BOOTSTRAP = [
         } catch (e) { flunk(name, e.message); }
     }
 
+    // --- the dependency-fetch retry class (CI, 2026-12-04) -----------------
+
+    {
+        const name = 'consumer install: a dependency 404 is fetch-shaped, our own tarball is not';
+        try {
+            // The classifier lives in the ladder (exported for exactly this
+            // pin). It decides whether the consumer install gets its ONE
+            // retry: a registry/CDN condition for a DEPENDENCY is not the
+            // artifact's verdict, but our tarball's own defect never gets a
+            // second chance. The literal below is what CI answered while the
+            // same version's tarball URL was served to `npm view`.
+            const ladder = require(path.join(ROOT, 'scripts', 'verify-release.cjs'));
+            if (typeof ladder._isFetchFailure !== 'function') throw new Error('the fetch-failure classifier is not exported');
+            const fetchShaped = [
+                "npm ERR! 404 'gamestruct@1.7.0' is not in this registry.",
+                'npm ERR! code EINTEGRITY',
+                'npm ERR! 404 Not Found - GET https://registry.npmjs.org/gamestruct/-/gamestruct-1.7.0.tgz',
+                'npm ERR! code EAI_AGAIN',
+            ];
+            for (const line of fetchShaped) {
+                if (ladder._isFetchFailure(line) !== true) throw new Error('not classified as fetch-shaped: ' + line);
+            }
+            const ours = [
+                'npm ERR! code ENOENT unable to read package.json from the tarball',
+                'npm ERR! code ELIFECYCLE',
+                '',
+            ];
+            for (const line of ours) {
+                if (ladder._isFetchFailure(line) !== false) throw new Error('wrongly excused by the retry: ' + JSON.stringify(line));
+            }
+            pass(name);
+        } catch (e) { flunk(name, e.message); }
+    }
+
     // --- summary -----------------------------------------------------------
 
     fs.rmSync(seeds, { recursive: true, force: true });
