@@ -120,6 +120,7 @@ function main() {
             default:
                 console.log('Unknown action:', action);
                 console.log('Run: vant branch --help');
+                process.exit(2);
         }
     } catch(e) {
         console.error('Error:', e.message);

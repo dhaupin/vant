@@ -77,6 +77,7 @@ function main() {
         default:
             console.log('Unknown action:', action);
             console.log('Run: vant zen --help');
+            process.exit(2);
     }
 }
 
