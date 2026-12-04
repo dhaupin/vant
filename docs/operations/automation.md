@@ -95,6 +95,16 @@ console.log(queue.get(job.id).state);  // track completion
 
 ---
 
+## Industrial router object (defined, not built)
+
+The industrial lane (`labs/prd-automation.md`) defines three things that are **not in code and not scheduled**:
+
+- **Router object = horcrux**: one encrypted stone per part-step, content-addressed by sha256 over `{nsc9, seq, prev, step, payload}`, owned by the part, immutable and superseded rather than edited, with typed refusals (`E_ROUTER_ADDRESS` / `E_ROUTER_SHAPE` / `E_ROUTER_VERIFY`).
+- **Zero-resource ingest**: a node validates length and checksum only, persists the artifact plus an `ingest.jsonl` receipt, and forwards on its next pass. A refused forward is a visible gap, never a silent drop.
+- **Industrial carrier ladder**: GS1-128 and Code128 are DECLARED-ABSENT today; `qr`, `svg`/`stone`, `json` and `nsc9` are the real `lib/carriers.js` lanes the ladder rides.
+
+Gate: nothing in the tree consumes a router object yet, and the owner ruling puts this arc behind the security wave. Do not build on these rows. When it is picked up, the first slice is the PRD's P1 schema, pinned by `tests/router-schema.test.js`.
+
 ## Related
 
 See [Cron](/vant/operations/cron) and [Events](/vant/operations/events) for details.

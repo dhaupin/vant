@@ -463,6 +463,16 @@ The same application, different carriers - the carrier is a local interface of t
 | CLI face | **IN CODE** (vendor bin/traveler.js: open/hop/status/audit/finger; the VERIFIED-at-every-landing law rides the tool boundary — the tamper-landing pin F4 grounds it) |
 | MCP door verbs | **IN CODE** (traveler_open/hop/status/audit — verified end-to-end through mcp.execute) |
 | ISO 9001 (8.5.2) mapping | **IN CODE** (auditReport clause-named record; tamper-refuse-never-rewrite; retention via pin+body files) — frontlined in §11.5 |
-| frontends emitting travelers | DEFINED, next phase (dashboard api.ts helper + the relay solo renderer land with the next web pass) |
-| UI surface for travelers | DEFINED, later phase (a dashboard frame reading/pushing a traveler's ledger) |
+| frontends emitting travelers | **IN CODE** - the dashboard's traveler module mints client-side (`src/lib/travel.ts`, WebCrypto content address) and emits through the bridge lane (`api.ts` `travelerSend` -> `relay.travel`); the minted id is shown in the UI. Pin `web/dashboard/test/traveler.test.ts` (M1/M2/L1/W1/M3) |
+| UI surface for travelers | **PARTIAL** - the read tab calls the door's real verbs (`traveler_list` / `traveler_status` / `traveler_audit`) and renders them verbatim. **REMAINING: a typed ledger frame** - rows with timestamps and stage names, and a replay GAP rendered as a gap rather than inside a JSON blob. Pin `web/dashboard/test/traveler-ledger.test.tsx` (to write) |
 | future schema generations | the rizer contract accepts them by ADDING to TRAVEL_KNOWN truthfully, never by guessing |
+
+**The two DEFINED rows above, sliced (status checked against the tree 2026-12-04):**
+
+| Slice | Deliverable | Acceptance pin | State |
+|---|---|---|---|
+| T1 - emit | One real dashboard action mints a traveler client-side and emits it through the bridge, with the id visible | `web/dashboard/test/traveler.test.ts` (mint passes the kit's shape law; identity moves on edit; the send pre-flight refuses bent shapes before the wire; `relay.travel` envelope + typed refusals) | **BUILT** |
+| T2 - typed ledger frame | Rows with timestamps + stage names, a gap row naming the missing stage, and an empty ledger that says empty | `traveler-ledger.test.tsx` (to write): a traveler with a missing station renders a GAP row; a complete one renders each station; empty says empty, never blank | **NOT BUILT - the first remaining slice** |
+| T3 - push/advance from the UI | The write half (`traveler_hop` / `traveler_carry`) behind an explicit action | follow-up pin with T3 | **DEFINED, later** |
+
+Open question for the owner (do not invent it): T1 exists, so the issue's "start with one real action" now means naming the SECOND real action; T2 needs no such ruling and is the recommended next slice.

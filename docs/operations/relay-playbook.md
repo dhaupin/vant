@@ -97,9 +97,9 @@ Dashboard - Settings - **Use relays (your reach):**
 - **on** = reach this pod through relay hops when available (persisted to your profile, non-sensitive pref).
 - **off** = direct Mode A/B (the default, always first-class).
 
-Honest-by-construction: while the chain editor and the pairing-time e2e key binding are not yet wired to the exec path, ON is SAVED INTENT and the page says so in plain text - nothing fake-routes. What makes it live: the chain editor (next rung) + the e2e channel keys bound at pairing.
+Honest-by-construction, and live as of the P6b rung: with usage ON and a channel key bound at pairing, door calls seal to the pod's channel key and ride the edge's relay.ride family; any sealed-lane refusal fails over to the direct pod bridge, and `/chain` names the lane that actually answered. The one rung still missing is chain-ORDER routing: the exec path does not yet walk your verified hops in order, so `/chain` reports the hop record plus the route that answered, never a hop it did not use.
 
-**Run WITH a relay:** Settings - **Run with a relay (web/relay endpoint)** takes the relay's ORIGIN, and the card verifies it LIVE against that relay's public caps page (cross-origin readable by contract). The saved endpoint is a non-sensitive pref (`bolete-relay-endpoint`). The card states the today-truth: verified and remembered now; execution through it routes with the e2e rung - nothing fake-routes.
+**Run WITH a relay:** Settings - **Run with a relay (web/relay endpoint)** takes the relay's ORIGIN, and the card verifies it LIVE against that relay's public caps page (cross-origin readable by contract). The saved endpoint is a non-sensitive pref (`bolete-relay-endpoint`). The card states the today-truth: verified and remembered now; execution through it rides the e2e lane when a channel key is bound (P6b), with the answering lane named in `/chain`.
 
 ## Verify the whole pipe (the pins already prove it)
 
