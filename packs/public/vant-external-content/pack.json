@@ -1,0 +1,7 @@
+{
+  "schemaVersion": 1,
+  "name": "vant-external-content",
+  "description": "The INGEST boundary: content the pod takes in decides what it runs or where it writes. A skill manifest is brain content and brain content is synced, so a pulled repo once chose the module require() executed; an islands manifest write landed in the shipped models/public template instead of the private brain; FileStorage.readJson/writeJson skipped the capability gate and the symlink walk its siblings enforce; prune minted a v0.5.0/_core.json into the active brain from a scan that read zero files; a citations store of another shape crashed every read; a signed tempo duration parsed as its magnitude. Each row drives the REAL repo lib in its own throwaway fixture (a fresher home for the class than a route shim can be), and every finding-shaped row is EXPLOITED against the pre-fix tree.",
+  "version": "0.1.0",
+  "entry": "index.mjs"
+}
