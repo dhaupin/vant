@@ -98,6 +98,7 @@ const SUITE_COST_MS = {
     'agora-tenancy.test.js': 10800, 'habitat-token.test.js': 10800,
     'release-verify.test.js': 10600, 'teams-crossprocess.test.js': 9700,
     'cli-smoke.test.js': 9500, 'agora-distributed.test.js': 8400,
+    'cli-census.test.js': 4000,
     'scenario-manifest.test.js': 8400, 'genesis-ceremony.test.js': 8300, 'tempo.test.js': 8100,
     'agent-keys-rotation.test.js': 7500, 'genesis-mesh-identity.test.js': 7400,
     'brain-lock.test.js': 7000, 'genesis-ring.test.js': 6700, 'concurrent-agents.test.js': 6600,
