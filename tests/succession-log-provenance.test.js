@@ -60,18 +60,33 @@ function runLog(seedConfig, args) {
         const cfgPath = path.join(dir, 'models', 'public', 'vant', '_succession.json');
         fs.writeFileSync(cfgPath, JSON.stringify(seedConfig, null, 2));
 
+        // (round 12) This fixture owns its brain through models/state.json, so
+        // the suite's own scratch brain must not follow the child in: with
+        // VANT_BRAIN set the CLI writes the PRIVATE config into the scratch
+        // store and the template this helper reads back never moves.
+        const childEnv = { ...process.env, GIT_DIR: path.join(dir, 'no-such-git-dir') };
+        delete childEnv.VANT_BRAIN;
         const r = cp.spawnSync('node', ['bin/succession.js', 'log', ...args], {
             cwd: dir,
             encoding: 'utf8',
             timeout: 30000,
             // A bogus GIT_DIR forces `git rev-parse HEAD` to fail -> "unknown",
             // reproducing the restored-brain (non-git) condition deterministically.
-            env: { ...process.env, GIT_DIR: path.join(dir, 'no-such-git-dir') }
+            env: childEnv
         });
         if (r.status !== 0) {
             return { error: `cli exit ${r.status}: ${(r.stderr || '').slice(-200)}` };
         }
-        return { config: JSON.parse(fs.readFileSync(cfgPath, 'utf8')) };
+        // (round 12) `log` writes through succession.saveConfig(), which only
+        // ever writes the PRIVATE brain — the tracked public template is a
+        // read-only legacy fallback now. Read the private copy when it exists,
+        // and hand the template back too so a pin could prove it was untouched.
+        const privPath = path.join(dir, 'models', 'private', 'vant', '_succession.json');
+        const readPath = fs.existsSync(privPath) ? privPath : cfgPath;
+        return {
+            config: JSON.parse(fs.readFileSync(readPath, 'utf8')),
+            template: fs.readFileSync(cfgPath, 'utf8')
+        };
     } finally {
         fs.rmSync(dir, { recursive: true, force: true });
     }
