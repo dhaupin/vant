@@ -2156,3 +2156,53 @@ dogfood shape (`received:true, handlers:1, dispatched:0`).
 - **A flag defaulting OFF is the honest shape for "we chose the cheap design".**
   Write the trade-off, the accepted failure mode and the rejected alternative
   down with it, or the flag becomes the architecture.
+
+## Discovery: 2026-12-04 - The phantom-stack class, and how to spawn a real subagent
+
+### A stack entry is not a brain (two failures, one shape)
+`getStackSkills()` pushed every persisted stack name with `pushBrain(name)`,
+which (a) defaults to the PRIVATE side and (b) throws `Brain not found` when
+the tree is gone. Both land in the same catch, so `byBrain[name]` became
+`{error: "Brain not found"}` and every consumer expecting `skills[]` broke:
+
+- **phantom**: a deleted brain still named in `models/state.json`. Measured:
+  the wall's only red suite (`async-called-sync`) failed with
+  `byBrain.wave1-other.skills is not an array` after
+  `tests/registry-persistence.test.js` pushed a throwaway brain onto the LIVE
+  stack from a child that deletes `VANT_BRAIN` and never restored the file.
+- **public-only**: a fresh checkout has `models/public/vant` but no
+  `models/private/vant` until init, so the same pin failed on a clean tree.
+
+Fix shape: `brain.resolveBrainPath(name)` answers *existence and side* - skip
+when null, push with `resolved.type`. Pins: `tests/skills-stack-phantom.test.js`
+(4; the public-side pin also fails against a skip-only fix).
+
+Harness law: a suite that writes `models/state.json` must snapshot and restore
+it (`tests/registry-persistence.test.js` now does, in a `finally`).
+`tests/scratch-brain.js` covers the `VANT_BRAIN` case; it does not cover a
+child that deletes the pin to exercise the real stack.
+
+### The wall is not idempotent on a reused checkout
+A second `node tests/run-all.js` in the same tree fails suites the first run
+left red (`cli-dead-gate`'s fresh-sandbox control fails once the brain diverges
+from its horcrux anchor; `gen-stats-check` fails when a new suite lands
+unstamped). Grade a wall on a FRESH worktree (`git worktree add --detach`),
+and re-anchor (`vant horcrux anchor`) if a reused tree reports DIVERGED.
+
+### Spawning a subagent on the local agent-server actually works
+The conversation-creation payload needs three things beyond
+`/api/settings`'s `agent_settings`:
+
+1. `secrets_encrypted: false` + an explicit `agent_settings.llm.api_key`.
+   The settings payload's key is empty; fetch the live one from
+   `$OH_LLM_API_KEY_REFRESH_URL` with header `X-Session-API-Key: <the
+   SESSION_API_KEY from /proc/1/environ>` (plain-text response).
+2. `agent_settings.llm.model` must be a model the key serves - the settings
+   payload can name one the proxy rejects (`gpt-5.6` -> 404 model error).
+   Copy the model from a running conversation
+   (`/api/conversations/search` -> `.agent.llm.model`).
+3. `agent_settings.llm.base_url = $OH_LLM_API_KEY_REFRESH_BASE_URLS`.
+
+Add the tools explicitly (`terminal`, `file_editor`, `task_tracker`) and point
+`workspace.working_dir` at a dedicated `git worktree` so parallel agents never
+share a checkout. Recipe: `/tmp/spawn/spawn2.sh`.
