@@ -5957,7 +5957,18 @@ ${o.task === 'banner' ? '' : `    const out2 = await run();
                     const brainDir = fs.mkdtempSync(path.join(os.tmpdir(), 'vant-ct-bv-'));
                     try {
                         fs.writeFileSync(path.join(brainDir, 'identity.md'), '# Me\nMODEL: pin');
-                        const { checkBrainIntegrity } = require(path.join(ROOT, 'bin', 'health.js'));
+                        // (health verdict lane) The CLI no longer exports per-check
+                        // functions: `collect()` judges and the CLI anchors the first
+                        // baseline. Drive the REAL door so the row grades what an
+                        // operator runs, and keep pushing captured text into `logs`
+                        // so the oracle's baseline/verified/diverged assertions hold.
+                        const { spawnSync } = require('child_process');
+                        const checkBrainIntegrity = () => {
+                            const env = { ...process.env, MODEL_PATH: brainDir };
+                            delete env.VANT_BRAIN;
+                            const r = spawnSync(process.execPath, [path.join(ROOT, 'bin', 'health.js')], { env, encoding: 'utf8' });
+                            logs.push(((r.stdout || '') + (r.stderr || '')).slice(0, 4000));
+                        };
                         const prevEnv = process.env.MODEL_PATH;
                         const origLog = console.log;
                         const logs = [];
