@@ -2089,3 +2089,70 @@ plain name scan is useless (`spawn`, `get`, `list`, `status` all collide).
   `getStackUpdateStatus().source === 'stack'` - true only because the function
   was sync (and therefore broken). When the fix makes an API async, update the
   pin and say so in the changelog.
+
+## Discovery: 2026-12-04 - #447 (team-scoped mesh dispatch: a member could not see its own JV)
+
+### The gap, measured
+
+The four-install dogfood (host plus three ring members, one org/dept/team) had
+a team-scoped broadcast received by every member and dispatched by none:
+
+```
+host broadcast scope:{owner:'team:<id>', visibility:'scope'}
+  -> every member acked {received:true, handlers:1, dispatched:0}
+unscoped broadcast -> {dispatched:1} on every member
+```
+
+`lib/scope.canAccess` resolves a `team:` owner through the LOCAL `lib/teams`
+store. A member install holds neither the org record nor the assignment — the
+only proof of membership it has is the JV it was vetted into during genesis,
+persisted in its own topology (`state/genesis.json` → `jv.team` + `self`).
+So every scoped envelope died at the receiver's gate, and `dispatched:0` was
+the honest report of a real refusal.
+
+### The two designs (decision record)
+
+1. **Trust the locally-acked JV for self-membership** (chosen, behind a flag).
+   On a local resolve MISS, a `team:` owner matching the topology's
+   `jv.team` admits the node's OWN principal (`self.agentId`, or the node
+   name). Small, no new protocol, no cache, no invalidation story.
+2. **Federate membership** (rejected for now). Gossip team membership, or fetch
+   it from the host on demand, so the resolver has live data. Correct, but it
+   needs a cache, an invalidation trigger, and an availability story for a host
+   that is down — a protocol, not a fix.
+
+The flag is `VANT_SCOPE_LOCAL_JV=1` (`lib/scope.js` `LOCAL_JV_ENV`), **default
+OFF**, so an install that does not opt in keeps today's behaviour byte for
+byte. Design 2 is the follow-up; this is not silently "design 1 forever".
+
+### Failure modes (accepted, stated)
+
+- A member trusts its own genesis record, not LIVE membership: if the host
+  removes the member from the team without re-keying the mesh, the member keeps
+  seeing team-scoped payloads until its topology is re-minted.
+- A rotated topology (re-genesis) is the invalidation — there is no other one.
+- The widening is **self-only**: it never admits another agent, so it cannot be
+  used to enumerate a team. An owner the local model DOES resolve is
+  authoritative, so a real local denial is never overridden.
+
+### The pin
+
+`tests/mesh-team-scope.test.js` drives the real wire — two processes, real
+genesis ceremony, real HMAC-signed crew-bus envelopes — against two SEPARATE
+brains (the member must not share the host's org model, or the test answers its
+own question). It pins: scoped drops with the flag off; unscoped still
+dispatches; the same scoped payload dispatches with the flag on; another agent
+in the same install still refuses. Pre-fix the suite fails with exactly the
+dogfood shape (`received:true, handlers:1, dispatched:0`).
+
+### Laws
+
+- **A resolve MISS and a resolve DENIAL are different answers.** Widening on a
+  miss is a membership gap; widening on a denial is a bypass. `canAccess` keeps
+  the distinction explicit.
+- **Two installs may share a checkout and still not share a brain.** A mesh
+  membership test must give each side its own `VANT_BRAIN`, otherwise the
+  host's teams store resolves the very ref under test.
+- **A flag defaulting OFF is the honest shape for "we chose the cheap design".**
+  Write the trade-off, the accepted failure mode and the rejected alternative
+  down with it, or the flag becomes the architecture.
