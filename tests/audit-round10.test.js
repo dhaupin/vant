@@ -212,9 +212,8 @@ asyncTest('R10-7: no lib module swallows a capability refusal in a non-rethrowin
             if (!ent.name.endsWith('.js')) continue;
             const rel = path.relative(ROOT, p);
             for (const h of _swallowedGates(fs.readFileSync(p, 'utf8'))) {
-                // The documented deliberate fail-open in sync.js _checkNetwork is
-                // the ONE allowed survivor; anything else is the r10 bug.
-                if (rel === path.join('lib', 'sync.js') && /canNetwork/.test(h.body)) continue;
+                // (vant#448) No survivors, no exemption list: sync.js
+                // _checkNetwork was the last one, and it now enforces.
                 offenders.push(rel + ':' + h.line);
             }
         }

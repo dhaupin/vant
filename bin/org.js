@@ -154,7 +154,15 @@ async function main() {
         const persist = args.includes('--persist');
         const scopes = si !== -1 ? parseList(args[si + 1])
             : (getOperatorScopes() || OPERATOR_DEFAULT);
-        const caps = ci !== -1 ? parseList(args[ci + 1]) : CAP_DEFAULT;
+        // (vant#448) Copy the default: the scope->capability widening below
+        // must never mutate the module-level CAP_DEFAULT array.
+        const caps = ci !== -1 ? parseList(args[ci + 1]) : [...CAP_DEFAULT];
+        // (vant#448) A granted scope must also grant the CAPABILITY every gate
+        // reads: `--scopes read,write,network` used to record a scope no
+        // verdict consults, so the network half of sync stayed ungrantable.
+        for (const [cap, scopeName] of Object.entries(sandbox.CAP_TO_SCOPE)) {
+            if (scopes.includes(scopeName) && !caps.includes(cap)) caps.push(cap);
+        }
 
         // Create a sudo task so scope-level verdicts apply (mirrors boot())
         sudo.createTask('org-operator', scopes);
