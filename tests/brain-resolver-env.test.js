@@ -26,13 +26,21 @@
  */
 
 const assert = require('assert');
+const fs = require('fs');
 const path = require('path');
 
 const { scratchBrain, reapScratchBrain } = require('./scratch-brain');
+const { spawnCollect } = require('./_child');
 
 // Points VANT_BRAIN at a throwaway brain (created, not just named) and arms the
 // exit reap. Nothing here may ever write the operator's brain.
 const SCRATCH = scratchBrain('br-resolver-' + Date.now().toString(36));
+// A second throwaway: the tree a legacy MODEL_PATH escape points at. Never a
+// real brain — the horcrux pins below make a child WRITE an anchor ledger.
+const OTHER = scratchBrain('br-resolver-alt-' + Date.now().toString(36));
+// scratchBrain() points VANT_BRAIN at the brain it just minted; the second
+// mint would otherwise leave the suite pinned to OTHER. SCRATCH is the pin.
+process.env.VANT_BRAIN = SCRATCH;
 
 let passed = 0;
 let failed = 0;
@@ -133,14 +141,71 @@ function defaultBrainName() {
             'the backup scheduler named ' + JSON.stringify(name) + ' while VANT_BRAIN=' + SCRATCH);
     }, );
 
+    // -------------------------------------------------------- horcrux surface
+    // `vant horcrux anchor`/`verify` used a private
+    // `MODEL_PATH || VANT_BRAIN_PATH || getBrainPath()` list, so under an
+    // ambient VANT_BRAIN pin a legacy escape won and the anchor landed in a
+    // tree no read ever consults. The pins below drive the REAL bin as a child
+    // (cwd = repo root) and grade where the ledger landed, not its stdout.
+    const REPO_ROOT = path.resolve(__dirname, '..');
+    const HORCRUX_BIN = path.join(REPO_ROOT, 'bin', 'horcrux.js');
+    const ledger = (name) => path.join(REPO_ROOT, 'models', 'private', name, '.brain-anchor.jsonl');
+    const childEnv = (extra) => {
+        const env = Object.assign({}, process.env, extra);
+        // Determinism: the escape under test is MODEL_PATH, never a leftover.
+        delete env.VANT_BRAIN_PATH;
+        delete env.VANT_STORAGE_PATH;
+        return env;
+    };
+
+    await test('horcrux anchor lands in the PINNED brain when MODEL_PATH disagrees', async () => {
+        const out = await spawnCollect(process.execPath, [HORCRUX_BIN, 'anchor', 'resolver pin'], {
+            cwd: REPO_ROOT,
+            env: childEnv({ VANT_BRAIN: SCRATCH, MODEL_PATH: path.join('models', 'private', OTHER) }),
+            timeoutMs: 30000,
+            label: 'horcrux anchor'
+        });
+        assert.ok(fs.existsSync(ledger(SCRATCH)),
+            'no anchor ledger in the pinned brain (' + ledger(SCRATCH) + ') — the anchor went elsewhere');
+        assert.strictEqual(fs.existsSync(ledger(OTHER)), false,
+            'the anchor landed in MODEL_PATH\'s tree (' + ledger(OTHER) + ') while VANT_BRAIN=' + SCRATCH);
+        assert.ok(/CONFLICT: MODEL_PATH/.test(out.stderr || ''),
+            'the disagreement was not reported on stderr: ' + JSON.stringify((out.stderr || '').slice(0, 300)));
+    });
+
+    await test('CONTROL horcrux anchor still honours an UNPINNED legacy escape', async () => {
+        const env = childEnv({ MODEL_PATH: path.join('models', 'private', OTHER) });
+        delete env.VANT_BRAIN;
+        await spawnCollect(process.execPath, [HORCRUX_BIN, 'anchor', 'legacy escape'], {
+            cwd: REPO_ROOT,
+            env,
+            timeoutMs: 30000,
+            label: 'horcrux anchor (unpinned)'
+        });
+        assert.ok(fs.existsSync(ledger(OTHER)),
+            'an unpinned MODEL_PATH escape stopped working — old scripts would anchor the pinned brain instead');
+    });
+
+    await test('horcrux create resolves its default brain from the pin, not the frozen pointer', () => {
+        // bin/horcrux.js create() derives models/public/<brain>/boot/ from this.
+        const { resolveBrainName } = require('../lib/brain-path-cli');
+        const pointer = require('../lib/brain').getCurrentBrain ? require('../lib/brain').getCurrentBrain() : null;
+        assert.notStrictEqual(pointer, SCRATCH,
+            'the module-load pointer followed the pin — re-check why bin/horcrux.js create still needs the resolver');
+        assert.strictEqual(resolveBrainName(), SCRATCH,
+            'create would mint its stone under ' + JSON.stringify(resolveBrainName()) + ' while VANT_BRAIN=' + SCRATCH);
+    });
+
     // ------------------------------------------------------------------ report
     console.log('\n' + passed + ' passed, ' + failed + ' failed');
     console.log('   scratch brain ' + SCRATCH + ' reaped on exit\n');
 
     reapScratchBrain(SCRATCH);
+    reapScratchBrain(OTHER);
     process.exit(failed === 0 ? 0 : 1);
 })().catch((e) => {
     console.error('fatal: ' + ((e && e.stack) || e));
     reapScratchBrain(SCRATCH);
+    reapScratchBrain(OTHER);
     process.exit(1);
 });
