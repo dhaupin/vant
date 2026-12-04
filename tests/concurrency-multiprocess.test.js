@@ -11,23 +11,35 @@
  * (state-store persistMerged, teams, habitat, agents, config, auth) are
  * SYNCHRONOUS: no timer can run inside them.
  *
- * THE ACCEPTED RISK (read this before "fixing" M1 again): a pid-liveness wait
- * was built for exactly this and then REVERTED. `habitat` and `agents` save
- * through withLock with {staleMs:10000, waitMs:8000} and fail closed when the
- * lock reads as held, so a lockfile left by a still-running process made a
- * legitimate second process refuse its own save — measured, not theorised:
- * tests/habitat-token.test.js's Bearer pin went red ("org-http workspace from
- * TOKEN subject, got: null") on every CI shard. A mutex whose liveness rule
- * makes correct cross-process saves fail is worse than the window it closes,
- * so the age rule stands until the mutex grows a real lease (heartbeat plus a
- * takeover handshake). M1 asserts the CURRENT behaviour and is the alarm that
- * fires when someone changes it.
+ * STALE IS NOT DEAD (2026-12-04): the window is narrowed by a bounded grace.
+ * Takeover now needs mtime older than staleMs + graceMs (default 2000ms)
+ * instead of staleMs, so a body that outlives the stale window keeps its lock
+ * through the period a snapshot write can plausibly need, and a crashed holder
+ * is still reclaimed ~2s later — bounded and predictable.
  *
- *   M1 (ACCEPTED RISK) a live holder that outlives staleMs IS entered alongside.
+ * HOW THE WINDOW USED TO BE "FIXED" (both built, both measured, neither ships):
+ *   - A pid-liveness wait (`b99ba8fb` -> REVERTED in `c04bffab`): `habitat` and
+ *     `agents` save with {staleMs:10000, waitMs:8000} and fail CLOSED when the
+ *     lock reads as held, so a lockfile left by a running process made a
+ *     legitimate peer REFUSE its own save (habitat-token's Bearer pin, every
+ *     shard). Rule: no liveness fact may turn a correct save into a refusal.
+ *   - A heartbeat worker thread (mtime refreshed while the holder lives): it
+ *     passed this module's pins and failed the same habitat-token e2e by
+ *     perturbing a live child's async save past the peer's 8s window. Reverted
+ *     for the same rule — a mutex whose failure mode is a refused save is
+ *     worse than the window it closes.
+ *
+ *   M1 (discriminating) a live holder that outlives staleMs is NOT entered; the
+ *              contender waits its window and refuses (it WAS entered before;
+ *              that is what this pin catches).
  *   M2 (ctrl)  a SIGKILLed holder is still recovered by a contender.
  *   M3 (ctrl)  N writers x R rounds are serialized with no lost row.
  *   M4 (ctrl)  a reader never observes a partial/empty file during atomic
  *              writes (temp+rename holds cross-process).
+ *   M5a (discriminating) mtime past staleMs but INSIDE the grace is not taken
+ *              over (age alone is no longer death).
+ *   M5b (ctrl)  past staleMs + grace it IS taken over, so a crash still frees.
+ *   M6 (ctrl)   the mutex consults no process liveness at all.
  *
  * Run: node tests/concurrency-multiprocess.test.js
  */
@@ -106,13 +118,14 @@ function writer({ who, lockPath, rows, events, staleMs, holdMs, waitMs }) {
 console.log('\n🧵 MULTI-PROCESS CONCURRENCY PINS\n');
 
 // ============================================
-// M1 — THE ACCEPTED RISK, pinned so it cannot change silently
+// M1 — the grace, pinned so it cannot silently revert to age-is-death
 // ============================================
-// A body that outlives staleMs IS entered by a second writer: the age rule
-// takes over and both write. That lost update is the price of not failing
-// correct cross-process saves (see the header). This pin exists to make the
-// price visible, not to bless it.
-test('M1 (accepted risk) a body that outlives staleMs is entered by a second writer', async () => {
+// A body that outlives staleMs keeps its lock through the grace window, so the
+// contender (waitMs 800 < hold 1200 < staleMs+grace 2300) waits its window and
+// refuses. Before the grace the contender entered at ~614ms and both wrote
+// (rows A,B) — that is what this pin catches: revert lib/lock.js and B lands
+// inside A's body again.
+test('M1 (grace) a live holder that outlives staleMs is not entered by a contender', async () => {
     const lockPath = p('m1.lock');
     const rows = p('m1.rows');
     const events = p('m1.events');
@@ -129,8 +142,12 @@ test('M1 (accepted risk) a body that outlives staleMs is entered by a second wri
     const bRefused = ev.find((l) => l.startsWith('B:refused:'));
     const rowList = fs.readFileSync(rows, 'utf8').split('\n').filter(Boolean);
     return {
-        success: bInside,
-        error: 'the takeover no longer happens (a liveness wait landed?) — if the mutex now has a real lease, rewrite this pin AND re-check that habitat/agents saves still succeed cross-process; otherwise the age rule regressed (events: ' + ev.join(' | ') + ')'
+        success: !bInside && !!bRefused && rowList.join(',') === 'A',
+        error: 'the grace did not hold: contender inside=' + bInside
+            + ' refused=' + (bRefused || 'none')
+            + ' rows=' + JSON.stringify(rowList)
+            + ' events=' + ev.join(' | ')
+            + ' — a body outliving staleMs must keep its lock through the grace (no pid probe: that made correct saves refuse, see the header)'
     };
 });
 
@@ -231,19 +248,59 @@ test('M4 a reader never observes a partial or empty file during atomic writes', 
 });
 
 // ============================================
-// M5 — the hard ceiling: liveness must not become a permanent wedge
+// M5 — the window is bounded in both directions
 // ============================================
-test('M5 a lock past the hard stale ceiling is taken over despite a live pid', () => {
-    const lockPath = p('m5.lock');
-    // A live pid (ours) that is NOT holding this file, at a backdated mtime.
+// M5a: age alone is no longer death. A file past staleMs but inside the grace
+// must NOT be taken over; before the grace this acquire succeeded (which is
+// exactly how a slow body lost its lock).
+test('M5a a lockfile past staleMs but inside the grace is not taken over', () => {
+    const lockPath = p('m5a.lock');
     fs.writeFileSync(lockPath, JSON.stringify({ pid: process.pid, at: Date.now(), host: os.hostname() }));
-    const ancient = new Date(Date.now() - (300 * 12) - 2000); // beyond staleMs * HARD_STALE_FACTOR
+    const aged = new Date(Date.now() - (300 + 500)); // staleMs 300, inside the 2000ms grace
+    fs.utimesSync(lockPath, aged, aged);
+    const r = lock.acquire(lockPath, { staleMs: 300, waitMs: 0 });
+    if (r.ok) lock.release(lockPath);
+    return {
+        success: r.ok === false && r.reason === 'held',
+        error: 'age alone still takes over: ' + JSON.stringify(r) + ' (the grace window is not in effect)'
+    };
+});
+
+// M5b: past staleMs + grace a crash must still free the tree. The pid here is
+// OURS and alive on purpose — the mutex must not care about pids, or the
+// reverted liveness wait comes back and correct saves start refusing.
+test('M5b a lockfile past staleMs + grace is taken over even though its pid is alive', () => {
+    const lockPath = p('m5b.lock');
+    fs.writeFileSync(lockPath, JSON.stringify({ pid: process.pid, at: Date.now(), host: os.hostname() }));
+    const ancient = new Date(Date.now() - 5000);
     fs.utimesSync(lockPath, ancient, ancient);
     const r = lock.acquire(lockPath, { staleMs: 300, waitMs: 0 });
     if (r.ok) lock.release(lockPath);
     return {
         success: r.ok === true,
-        error: 'a lock past the ceiling was not taken over (reason: ' + r.reason + ') — a recycled pid would wedge the tree'
+        error: 'a lock past staleMs + grace was not taken over (reason: ' + r.reason + ')'
+    };
+});
+
+// ============================================
+// M6 — the reverted class cannot come back: no pid liveness in the module
+// ============================================
+// The pid probe is the one "fix" that was measured to break correct saves
+// (habitat/agents fail closed on a held lock). A structural pin is the right
+// shape for it: the class is "lib/lock.js consults process liveness", and the
+// grace needs none of it — mtime plus a bounded window is the signal.
+test('M6 the mutex consults no process liveness (the reverted pid class)', () => {
+    // The header EXPLAINS the reverted probe, so a raw scan would match its own
+    // documentation: strip comments first ("a comment is a swallow" applies to
+    // class scans too), then look at the code that runs.
+    const raw = fs.readFileSync(path.join(ROOT, 'lib', 'lock.js'), 'utf8');
+    const src = raw
+        .replace(/\/\*[\s\S]*?\*\//g, ' ')
+        .replace(/^\s*\/\/.*$/gm, ' ');
+    const live = /process\.kill\s*\(/.test(src) || /_hasLiveOwner/.test(src);
+    return {
+        success: !live,
+        error: 'lib/lock.js mentions process.kill/_hasLiveOwner again — that probe made habitat/agents fail-closed saves refuse; staleness must stay mtime + the bounded grace'
     };
 });
 
