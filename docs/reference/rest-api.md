@@ -174,7 +174,8 @@ With the JSON-RPC envelope the response wraps as `{ "jsonrpc": "2.0", "id": 1, "
 
 ## Endpoints
 
-Every section below is served by the **`api` face** (`vant api`, port 3456).
+Every section below is served by the **`api` face** (`api.startREST()`, port
+3456 - armed programmatically, not by a CLI).
 
 ### Brain
 

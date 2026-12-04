@@ -87,14 +87,16 @@ Six inputs used to compete. Two of them matter now:
 
 ## The REST deep door
 
-`GET /health` on the REST sidecar is cheap liveness - `{status, uptime}` - and
-stays that way (a deep check on every probe is a load and DoS concern).
+`GET /health` on the REST sidecar is cheap liveness - `{face, version, status,
+uptime}` - and stays that way (a deep check on every probe is a load and DoS
+concern). The `face` names which door answered (`api` or `server`), because all
+three HTTP faces serve `/health`.
 
 `GET /health?deep=1` returns the same verdicts as `vant health --json`, from
 the same library (`lib/health-report.js`). It is auth-gated by the server's
 existing chain: when `authRequired` is on and no valid key arrives, the door
 answers `401` instead of a report. The deep path races a short internal budget
-(3s) and answers `{ ok: false, error: "timeout" }` rather than hanging.
+(3s) and answers `{ ok: false, error: "timeout", budgetMs }` rather than hanging.
 
 ## Sweeping debris
 

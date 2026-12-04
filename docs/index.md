@@ -53,7 +53,7 @@ The server listens on `127.0.0.1:3457`. Full client setup lives in [MCP](/vant/r
 
 ## The map
 
-Nine sections, in the order most people need them:
+Ten sections, in the order most people need them:
 
 | Section | The one-line tour | The door |
 |---------|-------------------|----------|
