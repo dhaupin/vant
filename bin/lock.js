@@ -105,8 +105,16 @@ async function main() {
             const status = lock.brainLockStatus();
             if (status) {
                 console.log('Lock Status:');
-                console.log('  Agent:', status.agentId);
-                console.log('  Age:', status.age, 'ms');
+                // (lease states, 2026-12-04) Named states: an unreadable lease used
+                // to print "Agent: null / Valid: false", which reads as a broken
+                // lock rather than a lease we could not read.
+                if (status.state && status.state !== 'valid') {
+                    console.log('  State:', status.state + (status.reason ? ' (' + status.reason + ')' : ''));
+                }
+                if (status.agentId) {
+                    console.log('  Agent:', status.agentId);
+                    console.log('  Age:', status.age, 'ms');
+                }
                 console.log('  Valid:', status.valid);
                 console.log('  Stale:', status.stale || false);
             } else {
@@ -128,10 +136,20 @@ async function main() {
             }
             break;
             
-        case 'force':
-            lock.forceReleaseBrainLock();
-            console.log(theme.status.ok('Lock force released'));
+        case 'force': {
+            // (lease states, 2026-12-04) The door printed "Lock force released"
+            // whether or not anything was removed; the result now says.
+            const forced = typeof lock.forceReleaseBrainLockResult === 'function'
+                ? lock.forceReleaseBrainLockResult()
+                : { removed: !!lock.forceReleaseBrainLock(), state: 'legacy', reason: null };
+            if (forced.removed) {
+                console.log(theme.status.ok('Lock force released'));
+            } else {
+                console.log(theme.status.warn('No lock to force release' +
+                    (forced.reason ? ' (' + forced.reason + ')' : '')));
+            }
             break;
+        }
             
         default:
             console.log(`
