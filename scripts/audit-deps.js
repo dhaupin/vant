@@ -111,7 +111,7 @@ const LEDGER = {
     },
     'govstruct': {
         lane: 'ci',
-        note: 'the governance layer: the offline identity gate (lint && check && surface --verify && doctor) in test.yml + the compliance map this census cross-checks',
+        note: 'the governance layer: the offline identity gate (lint && check && surface --verify && doctor) in test.yml + the compliance map this census cross-checks. HOLD at 1.1.1 as of 2026-12-04: the 1.2.0 cut (published 2026-12-03) turns a zero-pack `check` from a pass into a refusal, so a bump lands with check-profile packs, not before. Receipt on this tree: 1.1.1 answers "0 pack(s) over <root>" exit 0, 1.2.0 answers "REFUSED [E_NO_PACKS]: no check-profile packs" exit 1; lint and surface --verify pass on both.',
     },
     'monoforge': {
         lane: 'record',
