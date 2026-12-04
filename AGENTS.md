@@ -2425,3 +2425,35 @@ the naive grep). The honest check is: find the accessor, then grep
   through config, so `vant config set qos.maxPerMinute` does nothing. Documented,
   not fixed (env-only by design there, and the hourly cap was already trued in
   an earlier pass).
+
+### R25-6 (HIGH): a stale read cache destroyed persisted memory rows
+`lib/brain.js` caches each successful load for 60s. Two faults:
+1. `brain.write()` never invalidated the entry it replaced → the next load in
+   the same process answered the PRE-write content.
+2. The entry was keyed by the file name alone (`memory/experiences`), so a
+   DUAL-MODE fallback hit (the stack brain or the public brain) was cached as
+   if it were the active brain's own content — brain A's rows served to brain B.
+
+Consequence: a cold `Memory` instance loaded the stale list, appended its row,
+and saved — **destroying the row the previous instance had just written**, while
+`remember()` answered `{remembered: true}`. Receipt: `memory.test.js` "a fresh
+Memory loads the persisted history instead of overwriting it" failed on a
+STARTED tree (a stack row seeded the stale entry) and passed on a pristine one.
+
+Fix: entries are keyed `<brain>/<name>`; `invalidateCache(name)` drops that name
+under every brain (bare-name callers keep working); a completed write drops its
+own key (bare and `.md`) plus the corpus cache.
+
+### Laws
+- **A cache must be invalidated by the writer, not only by the watcher.** The
+  only invalidator here was a filesystem watcher (usually off) — so the same
+  process read its own stale copy for up to 60s.
+- **A cache key that omits the tenancy is a cross-tenant read.** Any per-brain,
+  per-tenant, or per-scope cache key must carry the scope.
+- **A silently swallowed write (`catch (e) { /* fail silently */ }`) is the
+  other half of this family**: `_save()` still swallows, so a write that FAILS
+  reports `{remembered:true}`. Tracked as a follow-up (a durable-write verdict
+  belongs to its own pass, because `remember()` has many callers).
+- Structural pins can encode a SOURCE SHAPE (`backup-staleness` asserts
+  `brain.write` → `_piggybackAfterBrainWrite` within 400 chars). When editing
+  that seam, keep the shape or move your code AFTER the pinned call.
