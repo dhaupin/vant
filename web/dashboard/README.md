@@ -36,3 +36,16 @@ npm run dev        # vite dev server
 npm run build      # tsc --noEmit && vite build -> dist/
 npm run typecheck
 ```
+
+## Linting
+
+Linting is the POD's job. From the repo root:
+
+```bash
+npm run lint:web    # eslint web/dashboard/{src,test,functions} + web/relay/{src,functions}
+```
+
+`lint:web` resolves the root eslint config and typescript-eslint, covering
+exactly the file set this app used to alias. The app's own `lint` script was
+removed (issue #473): a fresh `npm ci --prefix web/dashboard` has no eslint
+binary, so that script only worked when the root install happened to exist.
