@@ -95,5 +95,10 @@ test('T7: the heaviest measured suite is above a quarter of the base guard', () 
         `${heaviest.name} at ${heaviest.ms}ms would still ride the base guard; a disk-bound suite must be named`);
 });
 
+test('T8: a fire names its suite as a check annotation, not only in the log', () => {
+    assert(/::error title=/.test(src), 'a red shard must annotate the failing suite (the log needs credentials)');
+    assert(/GITHUB_STEP_SUMMARY/.test(src), 'the job summary should carry the same fire table');
+});
+
 console.log(`\n  ${passed} passed, ${failed} failed\n`);
 process.exit(failed > 0 ? 1 : 0);
