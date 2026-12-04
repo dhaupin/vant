@@ -5,6 +5,55 @@ All notable changes to Vant will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.6] - the collector that decoded every pipe chunk on its own
+
+- **Round 24 (a multi-byte character split by the pipe).** `tests/_child.js spawnCollect` accumulated child output with `stdout += chunk`. Adding a Buffer to a string calls `toString()` on THAT chunk, and a pipe hands over 64KiB at a time - so any multi-byte character straddling a read is decoded twice, as two U+FFFD. The capture is then LONGER than the bytes the child wrote, which makes every byte-equality pin depend on where the output happens to end. Measured: `tests/release-notes-budget.test.js` B4 compares `--full`'s captured stdout with `--full-out`'s file; it passed on `axolotl` by alignment luck, and once `CHANGELOG.md` grew ~2k characters a `→` landed on the 64KiB boundary - `captured 378225 / file 378224`, exit 1. The collector now keeps the Buffers and decodes once. A 65538-byte single write (65535 `a` + one three-byte character) reproduces it deterministically, because the pipe cannot deliver it in one read.
+- The same `out += d` shape lives inline in ~40 older suites (grep `+= d.toString()`); those only grep lines rather than compare bytes, so they are left alone - the shared harness is the one a byte-equality pin runs through.
+- Pins: `tests/child-harness-decode.test.js` (4 - 3 fail pre-fix: a character split across three writes, one straddling the 64KiB read, and the stderr path; the ASCII control holds both ways).
+
+## [0.8.6] - the migration that reported its own success as a failure
+
+- **Round 23 (the verify read the wrong brain).** `vant migrate --brain-name <name>` imports into the named brain, then verifies the import through `lib/brain.js`. `brain.js` resolves an ambient `VANT_BRAIN` **ahead of** any `switchBrain`, so with `VANT_BRAIN` set the verify read the pinned brain instead: corpus empty, `verified:false`, and a migration that had moved all nine files correctly printed `❌ Migration ran but could not verify the imported brain`, exited 1, and **withheld the layout marker** - so `vant onboard status` still reported `LEGACY / pending migrations (2)` on a fully migrated install, and the operator is told their content may be lost. The verify now pins its read to the brain the step just imported into and restores the previous env afterwards. Measured on the fixture: `verified:false` + exit 1 + `LEGACY` before; `verified:true`, `marker.write wrote:true`, `Layout at v3`, `Install state: CURRENT` after.
+- Pins: the existing `tests/migrate-onboard-journey.test.js` "explicit --brain-name beats VANT_BRAIN (flag wins)" pin (14/14 now; it failed on a clean `axolotl`).
+
+## [0.8.6] - the suite that printed "0 failed" and exited 1
+
+- **Round 22 (two verdicts that disagreed).** `bin/build-test.js` runs `require('./health')` as one of its checks. That require executes the whole health CLI in-process: it prints a report and sets `process.exitCode` when a check fails. The test only caught a throw, so the run printed `Results: 15 passed, 0 failed` and **exited 1** - a caller (CI, the CLI census, a human) had no way to tell which check broke, and the census classified the run by its exit code alone. The health check now records the exit-code change as its own failure, so the summary and the exit code always agree (`14 passed, 1 failed`, `✗ health.js runs: health reported a failing check (exit 1)`).
+  - The companion defect was in the gate that watches it: `tests/cli-dead-gate.test.js`'s "a fresh sandbox still runs the read-only CLIs" control graded `build-test`/`health` by exit code against the operator's brain, so a diverged integrity anchor or a brain with no public half read as a capability-gate failure. The control now owns a seeded two-sided scratch brain, which makes exit 0 a property of the gate again.
+- Pins: `tests/build-test-verdict.test.js` (5 - 3 fail pre-fix: the counted failure, the named failure, and the exit-code/summary agreement; the two controls hold both ways).
+
+## [0.8.6] - the snapshot that could not see a same-size rewrite
+
+- **Round 21 (a fingerprint made of metadata).** `scripts/cli-census.js snapshotTree()` signed every file with `mtimeMs + ':' + size`. The census takes that picture before and after a run to prove a bin did not scribble on the checkout, and a stat-only signature is blind to exactly the write it is meant to catch: a same-length rewrite inside one clock tick. Measured: `snapshotTree` on a file holding `one` and then `two` reported no change at all, which is also why `tests/cli-census.test.js`'s own snapshot pin failed intermittently. The signature is now a content digest (`size:sha1[:16]`), which costs ~50ms for the whole 5.4MB `models/` tree and removes the mirror-image false positive too: a bare `touch` with identical bytes no longer reports a change.
+- Pins: two new pins in `tests/cli-census.test.js` (a same-size rewrite IS a change; a `touch` with identical content is NOT) - the first fails pre-fix, the second fails pre-fix in the other direction.
+
+## [0.8.6] - the secret the encoder wrote in plaintext
+
+- **Round 19 (the two halves of one policy).** `lib/stego.js decodeSvg()` refuses a plaintext payload outright ("encrypted data required"), but `encodeSvg()` and `encodeToBuffer()` still carried an `if (password) encrypt else plaintext` branch. With no password - exactly the shape `canvas.embed(name, secret)` reaches - the encoder wrote the secret as base64 into the carrier: readable by anyone who opens the file, and unreadable by this module's own decoder, so the caller lost the secret while getting a success verdict. Both encoders now require a non-empty string password and a string message/carrier (typed `VAF_REQUIRED_FIELD` / `VAF_INPUT_INVALID`), so no plaintext payload can be written.
+  - A carrier with no `</svg>` close tag (a self-closing `<svg/>`) took the embed `replace` on the chin: the call returned a document with no payload and no complaint. It now refuses, because a secret that is silently dropped is worse than a loud failure.
+  - `decodeSvg(12345)` / `decodeSvg(null)` threw a raw `TypeError` (`svgContent.match is not a function`) and `decodeFromBuffer(5)` threw out of `toString`; a decoder answers, it never throws. Both answer `null` for a hostile input.
+- Pins: `tests/stego-encoder-policy.test.js` (9 - 7 fail pre-fix, including a pin that names the plaintext secret in the pre-fix document).
+
+## [0.8.6] - the secret on the wrong side of the brain
+
+- **Round 18 (defaults that disagree).** `save()` / `load()` / `list()` all default to the brain's private tree, but `embed()` / `reveal()` / `unwrap()` defaulted to `public: true`. Two costs: the documented flow (`save` -> `embed` -> `reveal`) failed at step two with `STORAGE_NOT_FOUND` because `embed` looked for art on the public side; and a secret embedded with default options was written into the public half, the tree meant for demos and sharing. All three now default to the private side, matching the rest of the module.
+  - `unwrap()` returned `{ chain: [] }` for art it could not decode - the same shape as "this art carries no chain", so a caller could not tell a refusal from an empty result. It now names the stop: `reason: 'not_found' | 'undecodable' | 'no_bootstrap' | 'max_depth'` plus `stoppedAt`.
+- Pins: `tests/canvas-secret-sides.test.js` (6 - 4 fail pre-fix; the `p_`-convention and explicit-public controls hold both ways).
+
+## [0.8.6] - art in the stone directory
+
+- **Round 17 (the public canvas half was the horcrux directory).** `getCanvasPath(true)` resolved to `<public>/boot`: the directory that holds the encrypted brain stones (tracked in the repo, hidden from search by `.ignore`, and scanned by boot for `-p_<password>.svg`). So `canvas.share()` / `save({public:true})` / `embed()` wrote user art into the shipped template, `list({public:true})` reported the brain's own backups as artwork, and art named like a stone became a boot decrypt candidate. The public half now has its own `canvas/` directory; `boot/` stays read-only stones.
+- Pins: `tests/canvas-public-path.test.js` (4 - 3 fail pre-fix; the stone-discovery control holds both ways).
+
+## [0.8.6] - the share that never settled
+
+- **Round 16 (locked twice, and three verbs that printed a Promise).**
+  - `lib/canvas.js share()` called `save()` from INSIDE its own `_withLock` body. `save()` queues on the same in-process mutex behind the task that is waiting for it, so the returned promise **never settled**: a caller hung forever, the CLI exited 0 with no output, and the typed "Nothing painted" refusal was never delivered. `_share` now calls the unlocked `_save` body.
+  - `bin/canvas.js` called the async `paintSpiral`/`share` without awaiting (round 15's class, one door out): `vant canvas spiral` printed `Promise { <pending> }` and exited before the paint landed, `vant canvas share` printed nothing at all, and `vant canvas svg <name>` dropped its documented positional because `toSVG()` takes options. The CLI is async end to end: `spiral` paints, saves and prints its SVG, `svg <name>` reads the saved artifact back (and refuses a missing one), `share` reports its verdict and exits 1 on a typed refusal.
+  - `lib/canvas.js toMarkdown()` dereferenced the null canvas state and threw `TypeError: Cannot read properties of null (reading 'theme')`, while `toSVG()` answers an empty document for the same case. It now answers a document (`Themes: none`, `Tiles: 0`).
+- Pins: `tests/canvas-share-deadlock.test.js` (9 - 8 fail pre-fix; the empty-`<svg></svg>` control holds both ways).
+
+
 
 
 ## [0.8.6] - the async call nobody awaited, in lib/
