@@ -26,6 +26,13 @@ const { spawn } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 
+// (vant#453) The durations below are semantic, not magic: a stale window only
+// has to be shorter than the age we plant, a hold only has to overlap the
+// racer. T() scales them for the wall; SLOW=1 or VANT_TEST_CLOCK_SCALE=1 runs
+// the real ones (see tests/_clock.js). Assertions are untouched.
+const clock = require('./_clock');
+const T = clock.ms;
+
 const ROOT = path.resolve(__dirname, '..');
 const BRAIN = 'qc-stress';
 const DIR = path.join(ROOT, 'models', 'private', BRAIN);
@@ -79,14 +86,14 @@ wipe();
     const stateFile = path.join(DIR, 'stress-state.json');
     let aFails = 0;
     for (let i = 0; i < 12; i++) {
-        plantStale(path.join(DIR, '.locks', 'stress__it.lock'), 888888 + i, 4000);
+        plantStale(path.join(DIR, '.locks', 'stress__it.lock'), 888888 + i, T(4000));
         const racers = await Promise.all(['R1', 'R2'].map(tag => runChild(PRELUDE + `
             lock.withLock(lock.pathFor("stress", "it"), () => {
                 const cur = (() => { try { return JSON.parse(fs.readFileSync(${JSON.stringify(stateFile)}, "utf8")); } catch (e) { return { rows: [] }; } })();
                 cur.rows.push({ it: ${i}, by: ${JSON.stringify(tag)} });
                 fs.writeFileSync(${JSON.stringify(stateFile)}, JSON.stringify(cur));
                 return "wrote";
-            }, { staleMs: 300, waitMs: 2500 }).then((out) => {
+            }, { staleMs: ${T(300)}, waitMs: ${T(2500)} }).then((out) => {
                 console.log(${JSON.stringify(tag)} + ":" + JSON.stringify(out));
             });
         `)));
@@ -105,7 +112,7 @@ wipe();
     // ---------- Gate B: lease CAS at scale, 8 iterations x 3 racers ----------
     let bFails = 0;
     for (let i = 0; i < 8; i++) {
-        plantStale(LEASE_FILE, 777777 + i, 6000);
+        plantStale(LEASE_FILE, 777777 + i, T(6000));
         const ids = ['L1-' + i, 'L2-' + i, 'L3-' + i];
         const racers = await Promise.all(ids.map(id => runChild(PRELUDE + `
             (async () => {
@@ -113,7 +120,7 @@ wipe();
                 console.log(${JSON.stringify(id)} + ":" + (token ? "won" : "lost"));
                 // hold what we win for the whole iteration (no release):
                 // a second winner would prove the CAS broke.
-                await new Promise(res => setTimeout(res, 2500));
+                await new Promise(res => setTimeout(res, ${T(2500)}));
                 process.exit(token ? 0 : 1);
             })().catch(e => { console.error(e.message); process.exit(1); });
         `)));
@@ -147,8 +154,12 @@ wipe();
             for (let k = 0; k < 30; k++) {
                 await lock.withLock(${JSON.stringify(mutexPath)}, () => {
                     ops++;
+                // NOT scaled: the replant attacker re-creates the symlink every
+                // 5ms, so the writer needs its full wait budget to get a turn;
+                // shrinking it makes the gate fail on scheduling, not on the
+                // sweep. 30 ops at ~10ms is cheap either way.
                 }, { staleMs: 200, waitMs: 800 });
-                await new Promise(res => setTimeout(res, 10));
+                await new Promise(res => setTimeout(res, ${T(10)}));
             }
             clearInterval(iv);
             console.log("OPS:" + ops);
@@ -174,11 +185,11 @@ wipe();
         (async () => {
             let won = false, tries = 0;
             const start = Date.now();
-            while (Date.now() - start < 8000 && !won) {
+            while (Date.now() - start < ${T(8000)} && !won) {
                 const token = await brainLock.acquireBrainLock("replanter", 30000, { brain: BRAIN });
                 tries++;
                 if (token) won = true;
-                else await new Promise(res => setTimeout(res, 50));
+                else await new Promise(res => setTimeout(res, ${T(50)}));
             }
             clearInterval(iv);
             console.log("LEASE-WON:" + won + ":" + tries);
