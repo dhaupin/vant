@@ -34,7 +34,12 @@ const EXEC_DENIED = [
     '  something a flag manufactures.'
 ].join('\n');
 
-if (subcmd === '-h' || subcmd === '--help') {
+// (ci parity, 2026-12-04) No arguments is a help request, not a bad verb:
+// `node bin/shell.js` now prints this text and exits 0, the contract every
+// other bin in bin/ keeps and the one tests/ci.js smoke-tests them against
+// (smoke:shell went red at rc 2 on the one-line usage). An unknown VERB is
+// still an error below - that is a real misinvocation.
+if (subcmd === '-h' || subcmd === '--help' || subcmd === '') {
     console.log(`
 Vant Shell CLI - commands through the pod's own gate
 
