@@ -300,4 +300,26 @@ if (asJson) {
     }
 }
 
+// A red shard in CI must name the suite where a reviewer actually looks, not
+// only in a job log that needs credentials to read. Each fire becomes an
+// annotation on the run (readable from the checks API and the UI), and the job
+// summary gets the same table.
+const fires = failed.concat(timeouts);
+if (fires.length > 0) {
+    const esc = (s) => String(s == null ? '' : s)
+        .replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g, '%0A');
+    for (const f of fires) {
+        console.log(`::error title=${esc(`${f.suite} (${f.status})`)}::${esc(f.detail || f.status)}`);
+    }
+    if (process.env.GITHUB_STEP_SUMMARY) {
+        const lines = ['## Sweep fires', '', '| suite | status | detail |', '| --- | --- | --- |'];
+        for (const f of fires) {
+            lines.push(`| \`${f.suite}\` | ${f.status} | ${String(f.detail || '').replace(/\|/g, '\\|').slice(0, 300)} |`);
+        }
+        try {
+            require('fs').appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join('\n') + '\n');
+        } catch (e) { /* the summary is a courtesy, never a gate */ }
+    }
+}
+
 process.exit(timeouts.length > 0 ? 2 : failed.length > 0 ? 1 : 0);
