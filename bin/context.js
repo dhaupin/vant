@@ -117,6 +117,10 @@ async function main() {
             console.log('  layers             List context layers');
             console.log('  heartbeat [start|stop]  Manage heartbeat');
             console.log('  cache <model>      Get cache control for model');
+            // An UNKNOWN subcommand is a refusal, not a success: printing the
+            // usage text used to leave exit 0, so a typo looked like a pass.
+            // Help (`-h`/`--help`/`help`) still answers 0.
+            process.exit(/^(-h|--help|help)$/.test(cmd) ? 0 : 1);
     }
 }
 
