@@ -14,6 +14,8 @@ require('./scratch-brain').scratchBrain('rb-qc-cli-contracts');
  */
 
 const path = require('path');
+const fs = require('fs');
+const os = require('os');
 const { execFileSync } = require('child_process');
 
 const ROOT = path.resolve(__dirname, '..');
@@ -138,6 +140,28 @@ test('#168 sync --status prints real git status (was "status: not found")', () =
         && !out.includes('HEAD detached at') && !out.includes('Not currently on any branch')) {
         throw new Error('status did not print git output: ' + out.slice(0, 120));
     }
+});
+
+// (0.8.6 memo §7 residual) On a non-git tree the door reported
+// "git status failed: Command failed: git status" — the one condition that is
+// not a git failure named as one, and the real diagnosis (git's own `fatal:
+// not a git repository`) discarded with the first line. It must name the
+// condition, keep exit 1, and leave a genuine git error on the old shape.
+test('#168/§7 sync --status on a non-git tree names the condition (not "git status failed")', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vant-sync-nongit-'));
+    let res;
+    try {
+        res = execFileSync('node', [path.join(ROOT, 'bin', 'sync.js'), '--status'], {
+            cwd: dir, encoding: 'utf8', timeout: 60000
+        });
+    } catch (e) {
+        const out = String(e.stdout || '') + String(e.stderr || '');
+        if (e.status !== 1) throw new Error('expected exit 1, got ' + e.status + ': ' + out.slice(0, 200));
+        if (!/not a git repository/i.test(out)) throw new Error('did not name the condition: ' + out.slice(0, 200));
+        if (/git status failed/i.test(out)) throw new Error('still reports it as a generic git failure: ' + out.slice(0, 200));
+        return;
+    }
+    throw new Error('non-git tree exited 0 instead of refusing: ' + String(res).slice(0, 200));
 });
 
 // ---- #190 EW8: truth-in-help (auth posture named on every door) ----------
