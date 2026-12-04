@@ -30,6 +30,8 @@
  *   H10 the deep door (#452)    — GET /health?deep=1 carries the report.
  *   H11 deep is auth-gated      — authRequired + no key is 401, never 200.
  *   H12 deep has a budget       — a sleeping report answers 'timeout'.
+ *   H13 the backup row's `brains` keeps ONE shape (the array) in every
+ *                                 branch, so the human renderer can iterate it.
  *
  * Run: node tests/health-report.test.js
  */
@@ -117,6 +119,18 @@ test('H3 content that moved since the anchor is ok:false with id "brain-integrit
     const after = require(path.join(ROOT, 'lib', 'health-report')).collect({ brainPath: dir });
     assert.strictEqual(after.ok, false, 'divergence must fail the report');
     assert.strictEqual(checkOf(after, 'brain-integrity').status, 'fail', 'integrity check did not fail');
+});
+
+test('H13 the backup row keeps one `brains` shape, so the renderer can iterate it', () => {
+    const empty = tmp('h13');
+    fs.mkdirSync(empty, { recursive: true });
+    const report = require(path.join(ROOT, 'lib', 'health-report')).collect({ brainPath: empty });
+    const row = checkOf(report, 'backup');
+    assert.ok(row, 'no backup row in the report');
+    assert.ok(Array.isArray(row.data && row.data.brains),
+        'backup data.brains must be the array of rows, got ' + typeof (row.data && row.data.brains));
+    const { render } = require(path.join(ROOT, 'lib', 'health-human'));
+    assert.doesNotThrow(() => render(report), 'the human renderer must not throw on a report with no findings');
 });
 
 // ---- H4/H5/H6: the CLI contract -------------------------------------------
