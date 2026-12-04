@@ -65,7 +65,7 @@ The lease is **not** a write serializer. It says nothing about two processes rac
 
 ## The mutex: `lib/lock.js`
 
-A short-lived advisory lockfile that makes one whole-snapshot write atomic across processes. Atomic `wx` create (O_EXCL), stale takeover for crashed writers (default 5s), symlink guard, and release only by the owning pid (a stale takeover never clobbers the successor's fresh lock).
+A short-lived advisory lockfile that makes one whole-snapshot write atomic across processes. Atomic `wx` create (O_EXCL), stale takeover for crashed writers (default 5s stale window plus a 2s grace before takeover fires), symlink guard, and release only by the owning pid (a stale takeover never clobbers the successor's fresh lock).
 
 ```js
 const lock = require('./lib/lock');
