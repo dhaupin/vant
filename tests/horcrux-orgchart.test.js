@@ -506,7 +506,11 @@ test('#111 health: empty brain still reports not initialized + wanted markers', 
     // report "not initialized"), instead of measuring the run's scratch brain.
     const r = runNode(['bin/health.js'], { MODEL_PATH: 'models/private/p89-md', VANT_BRAIN: '' });
     const out = r.stdout || '';
-    if (r.status !== 0) return { error: `health exited ${r.status}: ${out.slice(-300)}` };
+    // (health-verdict) an empty brain is a FAIL, and the human surface now
+    // exits from that verdict like `--json` always did. It used to print the
+    // red line and exit 0, which is exactly how `vant start` stamped
+    // "Health: OK" over a failing tree.
+    if (r.status !== 1) return { error: `health exited ${r.status} (expected 1 for an empty brain): ${out.slice(-300)}` };
     if (!out.includes('not initialized')) return { error: 'empty brain should report not initialized: ' + out.slice(0, 400) };
     if (!out.includes('Wanted marker files: identity.md, meta.json, lessons.md')) {
         return { error: 'wanted-markers line missing: ' + out.slice(0, 400) };
