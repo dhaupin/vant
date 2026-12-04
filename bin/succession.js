@@ -113,18 +113,17 @@ if (cmd === 'status' || !cmd) {
   const label = args.slice(2).join(' ') || `Update to ${to}`
   _checkWrite()
   const commit = getGitCommit()
-  // (pass 74, multibrain census) The succession config lives in the ACTIVE
-  // brain's public tree — getPublicPath(), exactly where lib/succession
-  // reads it and where the file actually exists on every real install
-  // (models/public/vant/_succession.json). The old hardcoded
-  // models/public root path threw MODULE_NOT_FOUND on this repo: a root
-  // _succession.json was never deployed anywhere.
+  // (round 12) The config's AUTHORITY is the private brain, so this reads and
+  // writes through lib/succession's own seam. The old code read the ACTIVE
+  // brain's public tree and wrote it straight back with raw fs — the tracked
+  // OS template that sync pulls into (the class 19ead899 fixed for
+  // saveBrainConfig, one file over: one sync away from being overwritten or
+  // published). getConfig() prefers private and falls back to public for a
+  // legacy install; saveConfig() always writes private.
   const brain = require('../lib/brain')
-  const fsMod = require('fs')
-  const configPath = path.join(brain.getPublicPath(), '_succession.json')
   let config
   try {
-    config = JSON.parse(fsMod.readFileSync(configPath, 'utf8'))
+    config = succession.getConfig() || { version: brain.getVersion(), succession: {} }
   } catch (e) {
     // Fresh install with no succession config yet — seed one from the
     // running version instead of crashing.
@@ -151,7 +150,7 @@ if (cmd === 'status' || !cmd) {
   // advanced, so a second `log` reported the wrong `from`. logSuccession()
   // already advanced the ledger; mirror that here.
   config.version = to
-  fsMod.writeFileSync(configPath, JSON.stringify(config, null, 2))
+  succession.saveConfig(config)
   const ledger = succession.logSuccession(to, label)
   console.log(`Logged succession: ${label}`)
   console.log(`Active: ${ledger.active}`)

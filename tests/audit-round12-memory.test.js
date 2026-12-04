@@ -163,6 +163,36 @@ function main() {
             'the legacy public ledger stopped resolving');
     });
 
+    // R12-7/R12-8: the two leftovers this round found but could not own — both
+    // the same two classes again, one entry point over.
+    //   R12-7  bin/succession.js `log` still wrote the tracked template with raw
+    //          fs.writeFileSync, so the fix held in the lib and leaked in the CLI.
+    //   R12-8  brain.listBrains() answered ["vant","vant"] because the default
+    //          brain lives on both sides; brain_list rendered the roster twice.
+    //          (Found by the doors walk beside this round, pinned here because
+    //          it is the same roster the trust level is read from.)
+    pin('R12-7 `succession log` never rewrites the tracked template', () => {
+        writeBoth('medium', 'medium');
+        const before = fs.readFileSync(path.join(PUB, '_succession.json'), 'utf8');
+        const { execFileSync } = require('child_process');
+        const env = { ...process.env, VANT_GATE_QUIET: '1' };
+        delete env.VANT_BRAIN;
+        execFileSync(process.execPath, [path.join(ROOT, 'bin', 'vant.js'), 'succession', 'log', 'from-the-pin', 'r12 pin'], {
+            cwd: TMP, env, stdio: 'pipe', timeout: 30000,
+        });
+        assert.strictEqual(fs.readFileSync(path.join(PUB, '_succession.json'), 'utf8'), before,
+            'the CLI rewrote the tracked public template');
+        const priv = JSON.parse(fs.readFileSync(path.join(PRIV, '_succession.json'), 'utf8'));
+        assert.strictEqual(priv.version, 'from-the-pin', 'the private config did not record the succession');
+    });
+    pin('R12-8 the brain roster names each brain once', () => {
+        const brain = require(path.join(ROOT, 'lib', 'brain'));
+        const names = brain.listBrains();
+        assert.strictEqual(new Set(names).size, names.length,
+            'listBrains answered a brain twice: ' + JSON.stringify(names));
+        assert.ok(names.includes('vant'), 'the default brain vanished from the roster');
+    });
+
     console.log(`\n=== audit-round12-memory: ${passed} passed, ${failed} failed ===`);
     process.exit(failed === 0 ? 0 : 1);
 }
