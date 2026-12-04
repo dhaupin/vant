@@ -43,15 +43,16 @@ Short-lived advisory lockfile serializing one whole-snapshot write across proces
 
 | Export | Signature | Returns |
 |--------|-----------|---------|
-| `acquire` | `(lockPath, { staleMs?, waitMs? }?)` | `{ ok, reason }`, reason in `acquired \| held \| unavailable` |
+| `acquire` | `(lockPath, { staleMs?, waitMs?, graceMs? }?)` | `{ ok, reason }`, reason in `acquired \| held \| unavailable` |
 | `release` | `(lockPath)` | void; only unlinks when the file's pid is this process |
-| `withLock` | `(lockPath, fn, { failMode?, staleMs?, waitMs? }?)` | Promise; body result, or `{ ok: false, reason, aborted: true }` in fail-closed mode |
-| `withLockSync` | `(lockPath, fn, { failMode?, staleMs?, waitMs? }?)` | fn's return value, or `{ ok: false, reason, aborted: true }` in fail-closed mode; sync `fn` required (pass 115) |
+| `withLock` | `(lockPath, fn, { failMode?, staleMs?, waitMs?, graceMs? }?)` | Promise; body result, or `{ ok: false, reason, aborted: true }` in fail-closed mode |
+| `withLockSync` | `(lockPath, fn, { failMode?, staleMs?, waitMs?, graceMs? }?)` | fn's return value, or `{ ok: false, reason, aborted: true }` in fail-closed mode; sync `fn` required (pass 115) |
 | `mutex` | `()` | `{ run(fn): Promise, pending: number }` in-process chain |
 | `stats` | `()` | observability counters for THIS process (pass 117): `acquires, held, unavailable, takeovers, releases, bodiesRun, bodyErrors, aborted, holdMsTotal, holdMsMax, heldNow` |
 | `pathFor` | `(kind, id?, { brain }?)` | `models/private/<brain>/.locks/<kind>[__<id>].lock` |
 | `pathForGlobal` | `(kind, id?)` | `models/.locks-global/<kind>[__<id>].lock` |
-| `DEFAULT_STALE_MS` | `5000` | mtime age for stale takeover |
+| `DEFAULT_STALE_MS` | `5000` | the stale window; takeover needs an mtime older than `staleMs + graceMs` |
+| `DEFAULT_GRACE_MS` | `2000` | extra age a stale-looking lockfile must reach before takeover; `graceMs: 0` restores instant takeover |
 | `DEFAULT_WAIT_MS` | `500` | bounded wait before reporting `held` |
 
 Notes:
@@ -59,7 +60,7 @@ Notes:
 - `withLock` ALWAYS returns a Promise. A synchronous `fn` runs and is released synchronously; an async `fn` is released on settle (the exit hook also covers process death between them).
 - `withLockSync` (pass 115) is the sync twin: the outcome comes back as a plain value instead of a Promise, so callers that must stay synchronous read the fail-closed refusal directly instead of through a wrapper that can hide it. A thrown `fn` error is re-thrown after release; use `withLock` for async bodies.
 - `failMode: 'closed'` (default) never runs `fn` without the lock. `failMode: 'open'` runs `fn(result)` anyway and passes the return through.
-- `held` = a live peer owns the file; `unavailable` = the filesystem is unusable (for example a regular file sits at the lock root). Posture guidance: [Locks](/vant/operations/locks).
+- `held` = a fresh lockfile is in the way (its age is below `staleMs + graceMs`; the mutex cannot tell whether that owner is still alive, which is why takeover is age-based), `unavailable` = the filesystem is unusable (for example a regular file sits at the lock root). Posture guidance: [Locks](/vant/operations/locks).
 - Takeover retries are bounded (>100 attempts reports `held`) so a hostile symlink replant loop cannot spin forever.
 - `mutex()` serializes within one process only (cache, canvas, consensus use it) and never lets a rejection poison the chain.
 - `stats()` (pass 117) is process-local by design: cross-process aggregation would need a shared sink (the audit ledger is the durable trail). Read deltas between polls; there is no reset API. The lease side exposes the same idea via `brain-lock.leaseStats()` (granted, refreshed, denied, released, releaseDenied, forced). Both are surfaced in `vant health`, `health.getStackHealthStatus()`, and MCP `vant_lock action="stats"`.
@@ -81,7 +82,7 @@ Drives the **lease** (`lib/brain-lock.js`). The token from `acquire` is saved to
 
 | Param | Type | What |
 |-------|------|------|
-| action | string | `acquire`, `release`, `status`, `stack`, `force` (the whole-stack view `status` also prints via CLI) |
+| action | string | `acquire`, `release`, `status`, `stack`, `force`, `stats` (the whole-stack view `status` also prints via CLI) |
 | token | string | Release token from `acquire` |
 | agentId | string | Agent identifier |
 
