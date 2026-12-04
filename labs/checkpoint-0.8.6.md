@@ -23,7 +23,7 @@ readiness states.
 | artefact | trigger | what actually happens today | verdict |
 |---|---|---|---|
 | npm + GitHub release `v0.8.6` | `release.yml` on `push: tags: ['v*']` | publish job passes its gate and **skips** the npm push (0.8.6 is the manual-first cut, `vant#275`); release job extracts 154 `[Unreleased]` changelog sections (372,219 bytes) and then polls `npm pack vant-os@0.8.6` for 300s against a registry that answers 404; verify job runs the `--npm` ladder against the same 404 | **RED** — blocked by G1 (registry bootstrap). G2 is **fixed**: the generator now bounds the body (43,113 B) and `--full` keeps the whole extraction |
-| docker checkpoint tag `checkpoint-<label>` | `docker.yml` on `push: tags: ['checkpoint-*']` | `release.yml` does not fire (its tag filter is `v*`), so no npm/GH work; `docker.yml`'s `build` job enters, its if/elif chain has **no `checkpoint-*` arm**, so it builds no image and pushes nothing — and exits 0 | **NO-OP** — green job, nothing shipped (G5) |
+| docker checkpoint tag `checkpoint-<label>` | `docker.yml` on `push: tags: ['checkpoint-*']` | `release.yml` does not fire (its tag filter is `v*`), so no npm/GH work; `docker.yml`'s `build` job enters, its if/elif chain has **no `checkpoint-*` arm**, so it builds no image and pushes nothing — and exits 0 | **FIXED** (`377419e7`) — the chain carries the arm and an unmatched ref fails loudly |
 
 So the checkpoint worth preparing is the release-grade one: **promote, then tag
 `v0.8.6` on `main`**. The docker tag is a second, cheaper artefact that would be
@@ -172,10 +172,10 @@ currently 18 commits behind `axolotl` (G6). `verify-only` dispatch is safe.
 | G2 | **The release body exceeded GitHub's cap ~3×.** `node scripts/release-notes.js 0.8.6` printed **4,725 lines / 372,219 bytes** against a **125,000-character** cap (`HTTP 422 … body is too long`). | measured here; the cap and the exact 422 are documented in the GitHub CLI issue tracker and several independent release runs | **FIXED** (`7925f84f`): the generator emits **43,113 bytes / 42,740 chars** — bounded tiers, every section heading kept, omissions stated in place, `--full`/`--full-out` preserving all 372,219 bytes; `tests/release-notes-budget.test.js` (6 pins) fails against the old generator |
 | G3 | **The previous tag is not in this line's history.** `git merge-base --is-ancestor v0.8.4 HEAD` → 1; `v0.8.4` = `5a19b2ad` (2026-05-06, `release/v0.8.4`); `git describe` → `v0.8.2-3299`. Tagging `axolotl` would ship a release whose history excludes the last one. | the ancestry probe and `git log -1 v0.8.4` | tag the promoted `main` commit, never `axolotl` (§2 step 6) |
 | G4 | **154 `## [Unreleased]` sections and no version heading for this era.** First at line 10; the newest version-stamped heading is `## [0.8.6] - 2026-08-29` at line 4727. The extraction law ("every current Unreleased section") therefore grows without bound, which is how G2 happened. | `grep -c '^## \[Unreleased\]' CHANGELOG.md` → 154; heading line numbers above | one editorial decision remains: one section per release. The extractor is now capped (`7925f84f`), so the cap is no longer the blocker — the unreadable history is. |
-| G5 | **The docker `checkpoint-*` tag is a documented no-op.** The trigger list and `docker/metadata-action` both name `checkpoint-*`, but the `build`/`Push to Hub` chains only handle `main`, `release/v0.8.2`, `release/v0.8.4`, and `refs/tags/v*`. A `checkpoint-*` push builds nothing and pushes nothing, and the job goes green. | read of `docker.yml` (build `if` chain, metadata `type=match,pattern=checkpoint-(.*)`), compared with the trigger list | add the missing arm (patch below) or drop `checkpoint-*` from the trigger list and the metadata pattern |
-| G6 | **A `workflow_dispatch` publish can tag the wrong commit.** The tag==version gate is inside `if [ "$EVENT" = "push" ]`, and `gh release create "$TAG"` passes no `--target`, so dispatch-publish from a branch cuts the tag at the default branch HEAD. | read of `release.yml` gate step and release job | use `verify-only` dispatch; treat tag pushes as the only cut path (consider asserting the event in the release job) |
+| G5 | **The docker `checkpoint-*` tag is a documented no-op.** The trigger list and `docker/metadata-action` both name `checkpoint-*`, but the `build`/`Push to Hub` chains only handle `main`, `release/v0.8.2`, `release/v0.8.4`, and `refs/tags/v*`. A `checkpoint-*` push builds nothing and pushes nothing, and the job goes green. | **FIXED** (`377419e7`). Both chains carry the arm (`dhaupin/vant:checkpoint-<label>`) and an unmatched ref now fails with an `::error` instead of exiting 0 green (the fail-loud `else` is the one addition to the patch below). The same commit fixed `${github.ref#refs/tags/v}`, which is not a bash parameter expansion, so every `v*` build had been failing before docker ran. |
+| G6 | **A `workflow_dispatch` publish can tag the wrong commit.** The tag==version gate is inside `if [ "$EVENT" = "push" ]`, and `gh release create "$TAG"` passes no `--target`, so dispatch-publish from a branch cuts the tag at the default branch HEAD. | read of `release.yml` gate step and release job | **FIXED** (`377419e7`): a publish dispatch is refused unless the ref is exactly `refs/tags/v<version>`, `gh release create` passes `--target`, and verify-release grades that target. |
 | G7 | **Axis drift.** `axolotl` is 18 commits ahead of `origin/main` and 7 behind it; `origin/staging` is level with `main` at this instant. | `git rev-list --left-right --count origin/main...HEAD` → `7 18` | promotion merges both directions (§2 step 1) |
-| G8 | **There is no release runbook in docs.** The brief expected `docs/operations/release.md`; it does not exist, and `DEPLOY.md` has no release/publish section. The cut lives only in `release.yml`'s comments and `AGENTS.md`'s promotion recipe. | `ls docs/operations/` (22 pages, none about releasing); `grep` for `npm publish` finds only `DEPLOY.md`'s install note, `labs/`, and two archives | after the checkpoint, promote §2 of this memo into `docs/operations/release.md` (a docs-count change, so it must regenerate the stats feed) |
+| G8 | **There is no release runbook in docs.** The brief expected `docs/operations/release.md`; it does not exist, and `DEPLOY.md` has no release/publish section. The cut lives only in `release.yml`'s comments and `AGENTS.md`'s promotion recipe. | `ls docs/operations/` (22 pages, none about releasing); `grep` for `npm publish` finds only `DEPLOY.md`'s install note, `labs/`, and two archives | **FIXED** (`e8b23fbc`): `docs/operations/release.md` is the operator page (index row added, stats restamped 129 → 130). |
 | G9 | **Not verified from here:** the live GitHub release API (no token in this lane), the Docker build itself (no daemon), and the trusted-publisher registration UI. The 125,000 cap is quoted from GitHub's own 422 wording, not exercised against this repo. | — | the first cut is the proof; nothing else can be |
 
 ### G5 suggested patch (not applied — CI cannot be exercised here)
@@ -257,14 +257,20 @@ wall — CI owns it), the full serial sweep, and any Docker build (no daemon).
 
 ## 7. Residuals this sweep found (recorded, not release blockers)
 
-- **`vant health` and `health --json` can disagree.** A warning-only tree exits 1
-  under `--json` while the human surface prints findings and exit 0. The first-run
-  lane refused to bolt a process verdict on top once its pin showed this, which is
-  the right call — the two surfaces need one shared verdict, computed in one place.
-- **`vant qc` dirties a clone** (`models/public/vant/config.json` becomes untracked)
-  and its `sync --status` door fails on a non-git tree with `git status failed`
-  rather than naming "not a git repo". `qc` also assumes a checkout by design.
-- **`vant horcrux anchor` resolves through `getBrainPath()`**, so the divergence
-  advice still has to be a `node -e` incantation to be correct under `VANT_BRAIN`.
-- **Usage exit codes are split**: 17 bins exit 2 for a usage refusal, the rest exit
-  1 (40 sites). One house decision, then a sweep.
+- **FIXED (`bb20c627`, `4065692e`) — `vant health` and `health --json` disagreed.**
+  `lib/health-verdict.js` is now the one status→exit mapping: both CLI surfaces and
+  the MCP, REST-deep and express-readiness doors consume it (a warning-only tree is
+  0/WARN everywhere; a failing one is 1/FAIL everywhere).
+- **FIXED (`d63a2526`, `19ead899`) — `vant qc` dirtied a clone.** The root cause was
+  the writer, not the battery: `saveBrainConfig()` fell back to `models/public/<brain>`
+  when no private brain existed, so a config write mutated the tracked template. It
+  now bootstraps the private brain (or fails closed on a hostile name); qc also
+  restores the config bytes it measured, and `sync --status` names a non-git tree.
+- **FIXED (`b78f1ddd`) — `vant horcrux anchor` resolved through a private list.**
+  `lib/brain-path-cli.js` is the one CLI resolver (resolver first, a legacy escape
+  only when no `VANT_BRAIN` contradicts it, disagreements reported as CONFLICT), so
+  the divergence advice is plain `vant horcrux anchor`.
+- **FIXED (`64d606fc`) — usage exit codes were split.** The house law already said
+  exit 2 (`AGENTS.md`, round 10); 270 usage-shaped refusals across 83 of 135 bins
+  were swept onto it, 13 runtime-failure sites were exempted on purpose, and
+  `tests/cli-usage-exit.test.js` scans the shape so the class cannot reopen.
