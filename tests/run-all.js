@@ -39,7 +39,10 @@ const parity = nodeParity.preflight({ root: ROOT });
 if (parity.message) console.error(parity.message);
 if (parity.fatal) process.exit(2);
 const TEST_DIR = path.join(__dirname);
-const PER_SUITE_TIMEOUT_MS = 120000;
+// The per-suite guard is derived from the cost table below (tests/_suite-timeout.js):
+// a suite that takes GUARD_MULTIPLE x its measured cost is stuck, not slow. A flat
+// 120s reported a healthy, fsync-bound suite as TIMEOUT and turned `sweep (2)` red.
+const { timeoutFor } = require('./_suite-timeout');
 
 const args = process.argv.slice(2);
 const getOpt = (name) => {
@@ -91,7 +94,11 @@ if (shardOpt) {
 // what the CI shards ride).
 const SUITE_COST_DEFAULT_MS = 2000;
 const SUITE_COST_MS = {
-    'livefire-stress.test.js': 35200, 'forum-decisions-persistence.test.js': 28000,
+    'livefire-stress.test.js': 35200,
+    // Re-measured 2026-12-04: fsync-bound, 196s on a disk answering fsync in ~150ms
+    // (12/12 pins green) against 28s on the 2026-12-03 4-vCPU baseline. The guard
+    // derives from this row, so it must stay the measured cost, not a hopeful one.
+    'forum-decisions-persistence.test.js': 170000,
     'livefire-lease.test.js': 20600, 'livefire-kill9.test.js': 17600,
     'traveler-mesh.test.js': 14900, 'agora-topic-auto.test.js': 13900,
     'livefire-lease2.test.js': 13100, 'crashtest-packs.test.js': 12600,
@@ -177,7 +184,7 @@ for (const suite of sharded) {
         const out = execFileSync('node', [path.join(TEST_DIR, suite)], {
             cwd: ROOT,
             encoding: 'utf8',
-            timeout: PER_SUITE_TIMEOUT_MS,
+            timeout: timeoutFor(suiteCost(suite)),
             stdio: ['ignore', 'pipe', 'pipe'],
             env: runBrain
                 ? { ...process.env, VANT_SWEEP: '1', VANT_BRAIN: runBrain }
@@ -201,7 +208,7 @@ for (const suite of sharded) {
     } catch (e) {
         if (e.killed || e.signal === 'SIGTERM') {
             status = 'TIMEOUT';
-            detail = `${PER_SUITE_TIMEOUT_MS / 1000}s limit hit`;
+            detail = `${timeoutFor(suiteCost(suite)) / 1000}s limit hit`;
         } else {
             status = 'FAIL';
             const out = ((e.stdout || '') + '\n' + (e.stderr || ''));
