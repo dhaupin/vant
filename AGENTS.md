@@ -2401,3 +2401,27 @@ throws on a hostile document"), but `parseBootstrap('not-json')` threw a raw
 - **Sweep recipe:** `JSON.parse(` in `lib/` + "is this inside a try, and is the
   throw path a 5xx". Single-line `try { … } catch { }` sites are fine; a bare
   parse in a request handler is not.
+
+### R25-5 (medium): `VANT_LOG_LEVEL` / `log.level` was declared and never read
+`lib/config.js` declared it twice and exported `logLevel()`; NOTHING called it.
+`lib/audit.js` (the logger) kept `_logLevel = 'info'` forever, so
+`VANT_LOG_LEVEL=debug` produced no `[DEBUG]` line and `VANT_LOG_LEVEL=error`
+still printed `[INFO]`. Now the logger resolves its level from config on first
+use (lazy require + a `_resolving` guard, the storage WAL-probe pattern),
+`setLevel()` still wins, and a bogus value falls back to `info`.
+
+**Law (pass 394 again): a declared knob with no reader is a lie.** The check is
+not "does the env var string appear elsewhere" - most knobs are read through an
+ACCESSOR (`config.walEnabled()` in `lib/storage/file.js` was a false positive of
+the naive grep). The honest check is: find the accessor, then grep
+`\.<accessor>(` across `lib/ bin/ scripts/`.
+
+### Config-knob audit receipts (round 25)
+- 132 `VANT_*` names appear in `lib/config.js`; 46 have no literal reader outside
+  it, and nearly all of those are accessor-read (walEnabled, webhookPort,
+  ragLimitMax, ...). The accessor sweep found exactly ONE genuine orphan:
+  `logLevel()` (R25-5).
+- `lib/qos.js` reads `VANT_QOS_MAX_PER_MINUTE` straight from the env instead of
+  through config, so `vant config set qos.maxPerMinute` does nothing. Documented,
+  not fixed (env-only by design there, and the hourly cap was already trued in
+  an earlier pass).
