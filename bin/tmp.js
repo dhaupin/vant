@@ -64,7 +64,7 @@ async function run() {
         console.log('  Task:', tmp.getTaskId());
     } else {
         console.log('Usage: vant tmp <command>');
-        process.exit(1);
+        process.exit(2);
     }
 }
 

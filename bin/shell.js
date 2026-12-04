@@ -30,21 +30,21 @@ function run() {
         const cmd = args.slice(1).join(' ');
         if (!cmd) {
             console.error('Usage: vant shell exec <command>');
-            process.exit(1);
+            process.exit(2);
         }
         console.log('Executing:', cmd);
     } else if (subcmd === 'script' || subcmd === 'file') {
         const file = args[1];
         if (!file) {
             console.error('Usage: vant shell script <file>');
-            process.exit(1);
+            process.exit(2);
         }
         console.log('Running script:', file);
     } else if (subcmd === 'interactive' || subcmd === 'interactive' || subcmd === 'i') {
         console.log('Starting interactive shell...');
     } else {
         console.log('Usage: vant shell <command>');
-        process.exit(1);
+        process.exit(2);
     }
 }
 

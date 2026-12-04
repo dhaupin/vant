@@ -75,7 +75,7 @@ if (sub === 'plates') {
 if (sub === 'plate') {
     const id = args[1];
     const carries = args[2];
-    if (!id || !carries) { console.error('usage: vant carrier plate <id> <full-object|id-pointer> [--prefix P] [--suffix S] [--note N]'); process.exit(1); }
+    if (!id || !carries) { console.error('usage: vant carrier plate <id> <full-object|id-pointer> [--prefix P] [--suffix S] [--note N]'); process.exit(2); }
     const flag = (name) => { const i = args.indexOf(name); return i !== -1 ? args[i + 1] : undefined; };
     // (house law) a CLI write routes the same capability check as every lib
     // write: the untouched default sandbox stub allows (gate.js posture);
@@ -104,12 +104,12 @@ if (sub === 'plate') {
 
 if (sub === 'encode' || sub === 'decode') {
     const lane = args[1];
-    if (!lane) { console.error('usage: vant carrier ' + sub + ' <lane>   (packet/frame on STDIN as JSON)'); process.exit(1); }
+    if (!lane) { console.error('usage: vant carrier ' + sub + ' <lane>   (packet/frame on STDIN as JSON)'); process.exit(2); }
     const passIdx = args.indexOf('--pass');
     const extra = passIdx !== -1 ? [args[passIdx + 1]] : [];
     let stdin = '';
     try { stdin = require('fs').readFileSync(0, 'utf8'); } catch (e) { /* empty */ }
-    if (!stdin.trim()) { console.error('vant carrier ' + sub + ': nothing on STDIN (the packet/frame arrives as stdin JSON).'); process.exit(1); }
+    if (!stdin.trim()) { console.error('vant carrier ' + sub + ': nothing on STDIN (the packet/frame arrives as stdin JSON).'); process.exit(2); }
     let input = (() => { try { return JSON.parse(stdin); } catch (e) { return stdin.trim(); } })();
     // the encode output wraps { carrier, frame, ... }: unwrap the frame for
     // the decode lane (the lib gate wants the artifact TEXT — the frame law,
@@ -124,7 +124,7 @@ if (sub === 'encode' || sub === 'decode') {
         if (outIdx !== -1) {
             const dest = args[outIdx + 1];
             if (sub !== 'encode') { console.error('vant carrier decode: --out writes an ENCODE artifact (there is no frame to save on decode).'); process.exit(1); }
-            if (!dest) { console.error('usage: vant carrier encode <lane> --out <path>'); process.exit(1); }
+            if (!dest) { console.error('usage: vant carrier encode <lane> --out <path>'); process.exit(2); }
             // (house law) a CLI write routes the same capability check as `plate`.
             const gate = require('../lib/gate');
             const sandbox = require('../lib/sandbox');
@@ -147,4 +147,4 @@ if (sub === 'encode' || sub === 'decode') {
 }
 
 console.error('Usage: vant carrier list|plates|plate|encode|decode  (rose: every verb rides the lib; the CLI owns no laws)');
-process.exit(1);
+process.exit(2);
