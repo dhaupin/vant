@@ -1845,7 +1845,7 @@ The auditor's copy: the verbatim ISO 9001 clause 8.5.2 traceability record for a
 
 ## World Lane Tools (9)
 
-The world lane drives a live game world through a [gamestruct](https://github.com/dhaupin/gamestruct) door: observe, act, wait, events, and the eyes. One session per process - `world_connect` replaces it. The loop, the cursor and the sign-off guard live in `lib/world.js`; `vant play` is the same lane from the CLI. One turn is one act; the cursor is the door's frame, so a brain resumes rather than re-reads.
+The world lane drives a live game world through a [gamestruct](https://github.com/dhaupin/gamestruct) door: observe, act, wait, events, and the eyes. One session per process - `world_connect` replaces it. The loop, the cursor and the sign-off guard live in `lib/world.js`; `vant play` is the same lane from the CLI. One turn is one act; the cursor is the door's frame, so a brain resumes rather than re-reads. A dropped socket does not end the session: `observe` and `events` retry twice with a short backoff, `act`/`wait_for`/`see`/`coord` get exactly one attempt (a write that timed out may already have happened), and the run survives consecutive transport drops at the cursor, counting each recovered streak as a reconnect.
 
 **L1 guard:** `trade`, `drop`, `destroy`, `spend`, `purchase`, and `sell` are refused locally until the world's gate covers its act path - the refusal says so and the door never sees the act.
 
@@ -1866,7 +1866,7 @@ Returns the session status (below).
 
 ### world_status
 
-The session state, no params: `door`, `principal`, `log`, `cursor`, `turns`, `acts`, `refusals`, `gated`.
+The session state, no params: `door`, `principal`, `log`, `cursor`, `turns`, `acts`, `refusals`, `gated`, `connected`, `drops`, `reconnects`.
 
 ### world_observe
 
@@ -1898,11 +1898,7 @@ Returns the turn record `{ kind: "act", ok, handle, verb, reason?, detail? }`.
 
 One brain turn where gamestruct chooses the act for a want.
 
-A world that streams its content says so: `world_observe` reports `ready:false`
-while it dresses, and the turn waits on `{ "world_ready": true }` before it
-spends an act (15 s by default, `readyMs` to change it). A world that never
-dresses is an honest `{ kind: "observe", ok: false }` refusal, and a door that
-does not publish `ready` is taken at its word.
+A world that streams its content says so: `world_observe` reports `ready:false` while it dresses, and the turn waits on `{ "world_ready": true }` before it spends an act (15 s by default, `readyMs` to change it). A world that never dresses is an honest `{ kind: "observe", ok: false }` refusal, and a door that does not publish `ready` is taken at its word.
 
 **Params:**
 

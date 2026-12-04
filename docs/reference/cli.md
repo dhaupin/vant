@@ -21,7 +21,7 @@ Alias map (same handler, several spellings; kept truth-listed): `bot` is the Tel
 |---------|-------------|
 | `vant setup` | Interactive first-run wizard |
 | `vant start` | Startup: migrate + seed + health (pull with `--sync`) |
-| `vant health` | System diagnostics (`--json` = the structured report, exit 1 on a failed check; `--sweep` = clear write debris) |
+| `vant health` | System diagnostics (`--json` = the structured report; either surface exits 1 on a failed check and 0 when every check is ok or warn; `--sweep` = clear write debris) |
 | `vant help` | Show all commands and global flags |
 | `vant version` | Show version (`-v`, `--version`) |
 
@@ -159,7 +159,7 @@ State entries are TTL-cached; set `ttl`/`expiresAt` through the memory lib API (
 | `vant keys` | Vote-signing identity (list, show, rotate - rotation is signed by the key it replaces, so peers follow the chain) |
 | `vant islands` | Island component boot |
 | `vant mcp` | MCP server for AI tools |
-| `vant play` | Drive a world through the gamestruct lane (`--door`, `--steps`, `--want`): observe -> act -> wait -> events, one act per turn, a JSONL session log; a gated verb (trade/drop/destroy/spend/purchase/sell) is refused locally until the world's gate covers its act path |
+| `vant play` | Drive a world through the gamestruct lane (`--door`, `--steps`, `--want`): observe -> act -> wait -> events, one act per turn, a JSONL session log; a gated verb (trade/drop/destroy/spend/purchase/sell) is refused locally until the world's gate covers its act path; a recovered transport drop reconnects at the cursor and still exits 0, while a door never reached exits 1 |
 | `vant headless` | Serving pod front door (#187): MCP door as THE API, REST health-only, node registration, pairing code, one honest auth posture |
 | `vant api` | API utilities (status, routes, call) |
 | `vant org` | Operator grant utility (default `status`; `grant` persists unless `--session-only`; boot widens fresh processes) |
@@ -359,10 +359,7 @@ vant brain current              # name, path, source, mode (--json for scripts)
 
 ### Picking a brain (`--brain` vs `VANT_BRAIN`)
 
-`--brain <name>` is the channel for humans; `VANT_BRAIN` is the channel for
-tests and child processes. Both pin the same thing, and the pin is never
-silent: a pinned process writes one `[brain] <name> (<path>) via <source>`
-line to stderr, and `vant health` names the pin in its output.
+`--brain <name>` is the channel for humans; `VANT_BRAIN` is the channel for tests and child processes. Both pin the same thing, and the pin is never silent: a pinned process writes one `[brain] <name> (<path>) via <source>` line to stderr, and `vant health` names the pin in its output.
 
 ```bash
 vant --brain research health   # one command, no ambient state left behind
@@ -377,7 +374,6 @@ Guard rails, all fail-closed:
 | `VANT_ALLOW_SCRATCH_BRAIN=1` | Allow `vant mcp` / `vant node` / `vant headless` on a test brain (scratch brains carry a `.vant-scratch` marker and are refused otherwise) |
 | `VANT_ALLOW_KEY_REINIT=1` | Allow `agent-keys` to mint over an unreadable `state/agent-keys.json` (default: refuse, `E_KEYS_STATE_UNREADABLE`) |
 | `VANT_BRAIN_QUIET=1` | Suppress the one-line pin banner |
-
 
 ## Network and messaging
 

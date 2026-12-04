@@ -20,9 +20,9 @@ Two different things answer to the word "checkpoint". They have different trigge
 | artefact | trigger | what happens | verdict |
 |----------|---------|--------------|---------|
 | npm + GitHub release `vX.Y.Z` | `release.yml` on `push: tags: ['v*']` | `publish` proves the tag matches `package.json`, `release` cuts the GitHub object from the changelog notes and attaches the served tarball, `verify` runs the trust ladder against both the registry and the release | the real one |
-| docker image `checkpoint-<label>` | `docker.yml` on `push: tags: ['checkpoint-*']` | the `verify` job does not fire for a tag push, and `build`/`Push to Hub` decide their image from an if/elif chain that the tag has to match | a snapshot artefact, and only when the chain carries its arm |
+| docker image `checkpoint-<label>` | `docker.yml` on `push: tags: ['checkpoint-*']` | the `verify` job does not fire for a tag push; `build` and `Push to Hub` carry a `checkpoint-*` arm that tags and pushes `dhaupin/vant:checkpoint-<label>` | a mid-flight snapshot artefact |
 
-The release-grade checkpoint is: promote, then tag `vX.Y.Z` on `main`. The docker tag is a cheaper mid-flight snapshot. Before relying on it, confirm the chain still carries the arm - `grep -n 'checkpoint-' .github/workflows/docker.yml` should show a branch in both the `Build VANT` and `Push to Hub` steps. When it shows only the trigger list and the metadata pattern, a `checkpoint-*` push builds nothing, pushes nothing, and still reports a green job.
+The release-grade checkpoint is: promote, then tag `vX.Y.Z` on `main`. The docker tag is a cheaper mid-flight snapshot: it publishes `dhaupin/vant:checkpoint-<label>` and nothing else. Neither chain falls through silently - a ref that matches no arm fails the job with an `::error` annotation instead of exiting green.
 
 ## Preconditions (owner, once)
 
@@ -115,7 +115,7 @@ Gate: all three green, with the release carrying the same bytes the registry ser
 
 ## Do not dispatch a publish
 
-Use `verify-only` dispatch freely; it re-runs the trust ladder against what is already published and releases nothing. Never dispatch mode `publish` to cut a version. The tag equals version gate sits inside the push event check, and `gh release create` is called without `--target`, so a dispatch from a branch mints the tag at the default branch's HEAD - which is normally behind the branch you meant. Tag pushes are the only cut path.
+Use `verify-only` dispatch freely; it re-runs the trust ladder against what is already published and releases nothing. A `publish` dispatch is refused unless the ref is exactly `refs/tags/v<version>`, and the release object is created with `--target "$GITHUB_SHA"`, so a dispatch can no longer mint the tag at the default branch's HEAD. Tag pushes remain the only cut path.
 
 ## Recovery, without fighting a claim
 
@@ -134,7 +134,6 @@ Do not delete and re-push a tag to retry: the release object and the asset are k
 |---------|--------------------|--------|
 | the registry has never served the package | `npm view vant-os version` answers `E404` | owner: first manual publish, then trusted publisher |
 | the changelog has no version heading for this era | 154 `## [Unreleased]` sections accumulate into one extraction | editorial call: one section per release. The bounded extractor removes the size blocker; the unreadable history remains |
-| the docker checkpoint arm | a `checkpoint-*` push exits 0 having shipped nothing | verify the arm before using the tag, or drop `checkpoint-*` from the trigger list |
 | the previous tag is off the main line | `git merge-base --is-ancestor v0.8.4 axolotl` exits 1 | tag the promoted `main` commit |
 | first cut unverified end to end | the registry, the Docker build, and the publisher settings cannot be exercised from a dev lane | the first cut is the proof |
 
