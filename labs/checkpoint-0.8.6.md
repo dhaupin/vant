@@ -279,7 +279,7 @@ wall — CI owns it), the full serial sweep, and any Docker build (no daemon).
 
 ---
 
-## 8. The 2026-12-04 campaign (16 lanes, 24 commits)
+## 8. The 2026-12-04 campaign (16 lanes, 31 commits)
 
 Three waves of parallel lanes on `axolotl`, each in its own worktree with a diff the parent applied, verified and committed separately. Every security finding carries a discriminating pin (stash the fix, the pin fails) and, where an oracle can reach it from outside, a crashtest row.
 
@@ -326,11 +326,20 @@ Three waves of parallel lanes on `axolotl`, each in its own worktree with a diff
 | census | crashtest 27 packs / 329 rows / 146 REFUSED; packstruct 27 packs / 356 ids |
 | `node tests/ci.js` | 546 passed, 0 failed |
 | `npm run lint` | 0 errors / 25 pre-existing warnings |
+| `npm run version:check` | 7 passed (and names both drifted files when the release constant and the Terms line are made stale by hand) |
+| `node tests/crashtest-packs.test.js` | 465 passed, 0 failed (after the prune pack row was re-cut) |
+| `tests` feed | 346 suites |
 | CI (the run over the repair wave) | every job that had failed went green once its own cause was fixed: sweep ×6, crashtest ×4, crashtest-contract, `ceiling`, web-dashboard, web-relay, release verify — with `ci` last, after the lint fix (floor / ceiling-wall / slow-timers skip by design on a push) |
 
 ### The repair wave (what CI's verdict cost)
 
 CI went red on the campaign's own commits, and the fixes are their own commits: `c04bffab` (reverted the mutex liveness wait, re-cut the determinism pins, `mcp -p 0`, the unknown-tool `404` pins, the atomic-writes comment), `3d9e9542` (stats restamp), `1ca7187d` (this memo, truthed up), `f1b371e0` (bare `vant shell` → help on stdout, so `smoke:shell` passes) and `f1f11126` (the `no-control-regex` ANSI matcher in the new cli-usability suite). Three of the six were caught only because the previous red had been hiding them; the lesson is the one the house laws already say: run the gate you touched, and let CI run the rest.
+
+### The second round (the owner's 0.8.6 ruling, and three more lanes)
+
+Owner ruling, 2026-12-04: the version holds at 0.8.6 and everything we add goes there, so the `[Unreleased]` bucket was retired. That is `3a8cab69`: the 154 pass sections are labelled `## [0.8.6]`, and `scripts/release-notes.js` now selects the current package version's UNDATED run, ending at the first dated release heading so an already-shipped block (2026-08-29, 06-30, 05-30, 05-08) can never ride into a new body. `6c127138` gave version truth its own gate: `npm run version:check` grades the Dockerfile ARG, the compose env, release.yml's `MANUAL_FIRST_VERSION` (it decides whether the publish gate exempts a cut), the one hand-edited Terms line and the shipped `models/public/vant/meta.json` - and `lib/version.js`'s header now states the law instead of listing manual spots that had gone stale.
+
+Three lanes ran in parallel worktrees and landed as their own commits: `2e66a8dc` (a denied trust ledger is a refusal - the process-lifetime poison is gone and the three call sites that caught a denial into an allow now refuse), `7e964b97` (prune sees the multi-brain layout, never `models/public`, and a zero-file scan mints no LTC and no ledger row) and `a058e0c1` (the connector bodies walked: pinecone's env-injected host sent the Api-Key past the SSRF wall, hermes threw from its parser before `connect()`, crewai's guards crashed on a string, three provider query params were raw).
 
 ### Still open after the campaign
 
@@ -338,7 +347,8 @@ CI went red on the campaign's own commits, and the fixes are their own commits: 
 - Promotion is untouched: the `axolotl → staging → main` PRs. The CHANGELOG's `[Unreleased]` era is no longer one of them - the owner ruled on 2026-12-04 that everything goes into `0.8.6`, so the 154 sections were re-labelled and the extractor selects the current version's undated run (G4).
 - ~~`vant prune` cannot see the multi-brain layout~~ - **closed**: one `_scan()` feeds the engine and the CLI, `models/public` is never in scope, a zero-file scan mints no LTC and no ledger row, and the list count is the engine's count (`tests/prune-multibrain.test.js`, 5 of 7 pins fail on the reverted lib).
 - **The mutex has no lease.** The pid-liveness attempt is reverted (see `b99ba8fb` in the table), so a body that outlives `staleMs` can still be entered by a second writer. The honest fix is a heartbeat plus a takeover handshake — the timer has to live in `withLock`, not in the (synchronous) bodies — and it has to keep `habitat`/`agents` saves succeeding cross-process, which the reverted attempt did not.
-- **`lib/trust.js` still remembers a denied hydration as a success.** `_hydrate()` sets `_trustHydrated = true` *before* `stateStore.hydrate()` runs, and that call throws `E_STATE_READ` under a read-denying sandbox. The first read surfaces the denial; every read after it answers from empty maps for the process lifetime, so a governance gate reads a denied ledger as "nobody is quarantined". The fix is a contract decision (should `isQuarantined`/`getScore` throw, or answer a tri-state?) with nine call sites across `registry`, `teams`, `market`, `consensus`, `security/gates`, `node-registry` and `mcp` — it wants its own round, not a tail-end edit.
+- ~~**`lib/trust.js` remembers a denied hydration as a success.**~~ - **closed**: a denial is never an absence now. `loaded`/`absent` are terminal and `denied` retries, `_persist()` refuses while the ledger was never read, and the three call sites that caught the denial into an allow (node-registry, consensus, security/gates) refuse instead; `market` releases its escrow hold first. Pins in `tests/trust-hydrate-poison.test.js` (P1/P2 on the reverted lib, P5/P6/P7 per call site, P3/P4 as controls).
+- **The old text of that bullet, kept for the record:** `_hydrate()` sets `_trustHydrated = true` *before* `stateStore.hydrate()` runs, and that call throws `E_STATE_READ` under a read-denying sandbox. The first read surfaces the denial; every read after it answers from empty maps for the process lifetime, so a governance gate reads a denied ledger as "nobody is quarantined". The fix is a contract decision (should `isQuarantined`/`getScore` throw, or answer a tri-state?) with nine call sites across `registry`, `teams`, `market`, `consensus`, `security/gates`, `node-registry` and `mcp` — it wants its own round, not a tail-end edit.
 - Un-walked surfaces the wave-3 lanes still named: `lib/consensus.js` settlement tally internals beyond merge/tally, `org-sync.js`, `storage/vector`'s connector-passthrough mode, multi-host lock contention (one box only), and the connector bodies for s3/selfhosted/gitea/gitlab/bitbucket/hermes/pinecone/crewai beyond an eval/spawn grep.
 - Not verified here: no Actions runner (the workflows were YAML-parsed and their shells run against stubs), no live synmergia door, and the dashboard was asserted through `renderToString` rather than viewed in a browser.
 - The four small defects this section first listed as left by choice — `health --bogus`, `config get <absent>`, `HEAD /health`, `server -h` — closed in `5e429e1f` with pins on both halves.
