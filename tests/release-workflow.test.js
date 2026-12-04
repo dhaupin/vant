@@ -20,6 +20,13 @@
  *   - the attach poll budget is the family's 60 x 5s = 300s;
  *   - verify-release.cjs's registry poll default is the family's 60 x 6s = 360s.
  *
+ * The same file now carries the checkpoint-memo receipts (labs/checkpoint-0.8.6.md
+ * G5/G6) - the two workflow defects that produced a GREEN job with no artefact:
+ *   - docker.yml named `checkpoint-*` in its trigger list and metadata pattern
+ *     but had no build/push arm, so a checkpoint tag built and pushed nothing;
+ *   - release.yml's tag==version gate only ran for push events, so a publish
+ *     dispatch minted the version tag at the default branch's head.
+ *
  * Run: node tests/release-workflow.test.js
  */
 
@@ -28,6 +35,7 @@ const path = require('path');
 
 const ROOT = path.resolve(__dirname, '..');
 const WF = path.join(ROOT, '.github', 'workflows', 'release.yml');
+const DOCKER_WF = path.join(ROOT, '.github', 'workflows', 'docker.yml');
 const VERIFY = path.join(ROOT, 'scripts', 'verify-release.cjs');
 
 const results = { passed: 0, failed: 0 };
@@ -46,6 +54,15 @@ function assert(cond, msg) {
 }
 
 const wf = fs.readFileSync(WF, 'utf8');
+const dockerWf = fs.readFileSync(DOCKER_WF, 'utf8');
+
+// One named step of a workflow, bounded by the next `- name:` at step indent.
+function workflowStep(src, name) {
+    const start = src.indexOf(`- name: ${name}`);
+    assert(start > -1, `no "${name}" step`);
+    const next = src.indexOf('\n      - name:', start + 10);
+    return src.slice(start, next > -1 ? next : undefined);
+}
 
 test('verify waits for release (the ladder dependency that closes the cut race)', () => {
     const verifyJob = wf.slice(wf.indexOf('\n  verify:'));
@@ -103,6 +120,51 @@ test('the registry poll default is the family 60 x 6s = 360s', () => {
         /VERIFY_RELEASE_ATTEMPTS/.test(src) && /VERIFY_RELEASE_DELAY_MS/.test(src),
         'the env knobs VERIFY_RELEASE_ATTEMPTS / VERIFY_RELEASE_DELAY_MS must stay overridable'
     );
+});
+
+test('a checkpoint-* tag builds AND pushes its own image (memo G5)', () => {
+    // The defect was a GREEN job: the trigger list and the metadata pattern
+    // both named the tag, the if/elif chain had no arm, so the step ran to
+    // `fi` and exited 0 having built nothing.
+    for (const step of [workflowStep(dockerWf, 'Build VANT'), workflowStep(dockerWf, 'Push to Hub')]) {
+        const verb = step.includes('docker push') ? 'push' : 'tag';
+        assert(/refs\/tags\/checkpoint-\*/.test(step), `${verb} chain must handle a refs/tags/checkpoint-* ref`);
+        assert(/CHECKPOINT="\$\{REF#refs\/tags\/checkpoint-\}"/.test(step), `${verb} chain must derive the label from the ref (not a literal)`);
+        assert(/dhaupin\/vant:checkpoint-\$CHECKPOINT/.test(step), `${verb} chain must name dhaupin/vant:checkpoint-<label>`);
+        assert(/::error title=No docker/.test(step) && /exit 1/.test(step), `${verb} chain needs a fail-loud else: a chain with no arm is how this shipped a green no-op`);
+    }
+    assert(
+        /type=match,pattern=\(checkpoint-\.\*\),group=1/.test(dockerWf),
+        'the metadata pattern must keep the checkpoint-<label> name the chains publish (a bare group=1 named a tag nothing shipped)'
+    );
+});
+
+test('the docker chains never use a bash-parameter lookalike on the github context', () => {
+    // `${github.ref#refs/tags/v}` is NOT a bash parameter expansion (bash has
+    // no dotted names) - it died as "bad substitution", so every v* tag build
+    // failed before docker ran. The ref must arrive through env.
+    const bad = dockerWf.match(/\$\{github\.[^}]*\}/g) || [];
+    assert(bad.length === 0, 'the github ref must arrive through env, never a bash-parameter lookalike: ' + bad.join(', '));
+    assert(/REF: \$\{\{ github\.ref \}\}/.test(workflowStep(dockerWf, 'Build VANT')), 'Build VANT must take REF from env');
+    assert(/REF: \$\{\{ github\.ref \}\}/.test(workflowStep(dockerWf, 'Push to Hub')), 'Push to Hub must take REF from env');
+});
+
+test('a publish dispatch cannot mint the tag at the default-branch head (memo G6)', () => {
+    const gate = wf.slice(wf.indexOf('the gate - tag == packaged version'), wf.indexOf('\n  release:'));
+    assert(gate.length > 0, 'release.yml has no publish gate step');
+    assert(/refs\/tags\/v\$V/.test(gate), 'the gate must pin a dispatch to refs/tags/v$V');
+    assert(/publish dispatch must run from/.test(gate), 'a branch dispatch in publish mode must refuse with an explicit message');
+    assert(/verify-only/.test(gate), 'the refusal must name verify-only as the safe re-run mode');
+
+    const cut = wf.slice(wf.indexOf('gh release create'));
+    assert(/--target "\$BLOCK_TARGET"/.test(cut), 'gh release create must pass --target rather than guessing the default branch');
+    assert(/BLOCK_TARGET: \$\{\{ github\.sha \}\}/.test(wf), 'BLOCK_TARGET must be github.sha, through env');
+});
+
+test('verify-only dispatch keeps its path (the G6 guard must not close it)', () => {
+    const publishJob = wf.slice(wf.indexOf('\n  publish:'), wf.indexOf('\n  release:'));
+    assert(/if: github\.event_name == 'push' \|\| inputs\.mode != 'verify-only'/.test(publishJob),
+        'publish must still skip in verify-only mode - the guard lives inside the publish job, not in its if:');
 });
 
 console.log(`\nPassed: ${results.passed}\nFailed: ${results.failed}`);

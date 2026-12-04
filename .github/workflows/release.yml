@@ -116,6 +116,18 @@ jobs:
             if [ "$REF" != "v$V" ]; then
               echo "publish gate: refusing - tag $REF does not equal the packaged version v$V (a tag that lies about its version never cuts)"; exit 1
             fi
+          else
+            # (labs/checkpoint-0.8.6.md G6) A workflow_dispatch in publish mode
+            # used to skip this gate entirely, and `gh release create` carried
+            # no --target - so a branch dispatch minted the version tag at the
+            # DEFAULT BRANCH's head, a commit this lane never built or judged.
+            # A publish dispatch must START FROM the version tag; verify-only
+            # remains the safe re-run mode.
+            if [ "${GITHUB_REF:-}" != "refs/tags/v$V" ]; then
+              echo "publish gate: refusing - a publish dispatch must run from refs/tags/v$V (this run is ${GITHUB_REF:-<unknown>}). Push the tag (the only cut path), dispatch ON the tag, or use mode=verify-only."
+              exit 1
+            fi
+            echo "publish gate: dispatch is pinned to refs/tags/v$V - the release object targets this commit"
           fi
           TAG="v$V"
           echo "publish gate: $TAG passes the tag==version gate"
@@ -159,12 +171,18 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           BLOCK_VERSION: ${{ needs.publish.outputs.version }}
           BLOCK_TAG: ${{ needs.publish.outputs.tag }}
+          # (memo G6) github.sha is the tag's commit on a tag push and the
+          # tagged commit on a dispatch from the tag. Passing it as --target
+          # stops gh from silently guessing the default branch when the tag
+          # does not exist yet. verify-release.cjs accepts a 40-hex target
+          # only when it equals the tag commit, so this is also checked.
+          BLOCK_TARGET: ${{ github.sha }}
         run: |
           TAG="$BLOCK_TAG"
           if gh release view "$TAG" > /dev/null 2>&1; then
             echo "release $TAG already exists - not re-minting; the verify job judges its truth"
           else
-            gh release create "$TAG" --title "vant-os $BLOCK_VERSION" --notes-file "$RUNNER_TEMP/notes.md"
+            gh release create "$TAG" --target "$BLOCK_TARGET" --title "vant-os $BLOCK_VERSION" --notes-file "$RUNNER_TEMP/notes.md"
           fi
 
       # The GH release gets the EXACT tarball the registry serves (family
