@@ -277,9 +277,9 @@ wall — CI owns it), the full serial sweep, and any Docker build (no daemon).
 
 ---
 
-## 8. The 2026-12-04 campaign (12 lanes, 13 commits)
+## 8. The 2026-12-04 campaign (16 lanes, 17 commits)
 
-Two waves of parallel lanes on `axolotl`, each in its own worktree with a diff the parent applied, verified and committed separately. Every security finding carries a discriminating pin (stash the fix, the pin fails) and, where an oracle can reach it from outside, a crashtest row.
+Three waves of parallel lanes on `axolotl`, each in its own worktree with a diff the parent applied, verified and committed separately. Every security finding carries a discriminating pin (stash the fix, the pin fails) and, where an oracle can reach it from outside, a crashtest row.
 
 | commit | what it closed |
 |---|---|
@@ -296,6 +296,10 @@ Two waves of parallel lanes on `axolotl`, each in its own worktree with a diff t
 | `a806854c` | `vant audit-ledger` and `vant events` unrouted; `--help` named 115 of 136 verbs; `sudo run` and `shell exec` printed that they ran without running anything; `--port banana` bound the default port silently |
 | `0c85ce19` | `packs/public/vant-external-content`: nine rows over the ingest class, each REFUSED now and measured EXPLOITED against the pre-fix tree |
 | `54f030a1` | `bin/succession.js log` still wrote the template with raw fs, so the private-authority fix held in the lib and leaked in the CLI; `brain.listBrains()` answered `["vant","vant"]` |
+| `8f5f2b06` | `runScenarioTask` read `trust.isQuarantined()` inside a catch that answered `false`, so a denied ledger waved every member through the governance gate and the escrow draw ran; `_explicitInt`'s `parseInt` read `'1e3'` as 1; `VectorStorage` scored a dimension mismatch `NaN` |
+| `f5353bf6` | `packs/public/vant-boundary`: seven rows over the door/authority/mutex/scope class, each REFUSED now and measured EXPLOITED against the pre-fix tree |
+| `5e429e1f` | `vant health --bogus` ran the full check; `vant config get <typo>` printed `key=null`; `HEAD /health` answered 404; `vant server -h` meant `--host`; `config.example.ini` documented the REST CORS origin key the same commit added |
+| `b1c42263` | seven pages sent the reader to the public `_succession.json` after `4bf863ff` moved it private (two stated the opposite of the code); the islands write target got the same treatment |
 
 ### Receipts (this tree, 2026-12-04)
 
@@ -309,19 +313,22 @@ Two waves of parallel lanes on `axolotl`, each in its own worktree with a diff t
 | `node tests/edge-inputs.test.js` | 15 passed (13 fail pre-fix) |
 | `node tests/cli-usability.test.js` | 15 passed (11 fail pre-fix) |
 | `node tests/concurrency-multiprocess.test.js` | 5 passed in 3.5s (M1 fails pre-fix with rows A,B) |
-| `node tests/crashtest-packs.test.js` | 454 passed, 0 failed |
+| `node tests/audit-round13-surface.test.js` | 9 passed (6 fail pre-fix) |
+| `node tests/leftover-surface.test.js` | 8 passed (5 fail pre-fix) |
+| `node tests/crashtest-packs.test.js` | 466 passed, 0 failed |
 | `node tests/runner.js` | 39 passed, 0 failed |
 | `node tests/release-verify.test.js` | 14 passed |
 | `npm --prefix web/dashboard run test` / `typecheck` | 37 files / 222 tests / clean |
 | `check`, `lint:surface`, `lint:docs`, `lint:coverage`, `lint:helpers`, `lint:claims`, `lint:pins`, `struct:check`, `packs:lint` | all pass |
 | `node bin/health.js` | `Health: WARN — sandbox (10 checks)` |
-| census | crashtest 26 packs / 323 rows / 140 REFUSED; packstruct 26 packs / 349 ids |
+| census | crashtest 27 packs / 330 rows / 147 REFUSED; packstruct 27 packs / 357 ids |
 
 ### Still open after the campaign
 
 - **The first npm cut is still the owner's hand.** `vant-os` has never been published (`E404`), so the OIDC lane cannot bootstrap and no trusted publisher can be registered for it. The lane now refuses by name with the remedy instead of an opaque 404 from `PUT`; the manual publish and the npmjs.com trusted-publisher row remain.
 - Promotion is untouched: the `axolotl → staging → main` PRs, and the CHANGELOG's 154 `[Unreleased]` sections as the editorial call §5 already describes.
 - `vant prune` still cannot see the multi-brain layout: it reads 0 files and reports a clean prune. Making it brain-aware is a deletion-safety design, not a one-line fix.
-- Un-walked surfaces the lanes named: `lib/state/*`, `lib/transform.js` bodies, `lib/storage/remote.js` and `vector.js`, the `settlement.js`/`org-sync.js`/`scenario.js` tallies, and the connector bodies for s3/selfhosted/gitea/gitlab/bitbucket/hermes/pinecone/crewai.
+- **`lib/trust.js` still remembers a denied hydration as a success.** `_hydrate()` sets `_trustHydrated = true` *before* `stateStore.hydrate()` runs, and that call throws `E_STATE_READ` under a read-denying sandbox. The first read surfaces the denial; every read after it answers from empty maps for the process lifetime, so a governance gate reads a denied ledger as "nobody is quarantined". The fix is a contract decision (should `isQuarantined`/`getScore` throw, or answer a tri-state?) with nine call sites across `registry`, `teams`, `market`, `consensus`, `security/gates`, `node-registry` and `mcp` — it wants its own round, not a tail-end edit.
+- Un-walked surfaces the wave-3 lanes still named: `lib/consensus.js` settlement tally internals beyond merge/tally, `org-sync.js`, `storage/vector`'s connector-passthrough mode, multi-host lock contention (one box only), and the connector bodies for s3/selfhosted/gitea/gitlab/bitbucket/hermes/pinecone/crewai beyond an eval/spawn grep.
 - Not verified here: no Actions runner (the workflows were YAML-parsed and their shells run against stubs), no live synmergia door, and the dashboard was asserted through `renderToString` rather than viewed in a browser.
-- Small defects left by choice: `vant health --bogus` accepts an unknown flag, `vant config get <unknown>` prints `key=null` (absent and explicitly-null are indistinguishable), and `HEAD /health` answers 404.
+- The four small defects this section first listed as left by choice — `health --bogus`, `config get <absent>`, `HEAD /health`, `server -h` — closed in `5e429e1f` with pins on both halves.
