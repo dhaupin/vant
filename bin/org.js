@@ -230,6 +230,10 @@ Usage:
   vant org config --set-operator-caps canRead,canWrite   Persist default grant capabilities
   vant org demo                                          Run a full org→dept→team→role→spawn→assign flow
 `);
+    // The trailing usage is the UNKNOWN-subcommand path (bare `org` defaults to
+    // status and returns above). It used to exit 0, so a typo reported success;
+    // help answers 0, anything else is a refusal.
+    process.exit(/^(-h|--help|help)$/.test(cmd) ? 0 : 1);
 }
 
 main().catch(e => { console.error('org:', e.message); process.exit(1); });
