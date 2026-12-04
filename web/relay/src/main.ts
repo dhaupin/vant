@@ -9,20 +9,22 @@
  *      surfaces of any kind, no instance profile, no channel keys)
  * ZERO default-profile pin: a solo relay brings no instance config and
  * refuses to inherit one (the admission contract, prd-relay.md 4.0).
+ *
+ * The model those two halves are built from lives in ./posture.ts so it
+ * can be pinned without a DOM (web/relay/test/posture.test.js); this file
+ * is the DOM shell around it.
  */
 
 import "./styles.css";
-
-interface Caps {
-    relay: string;
-    flavor: string;
-    gated: boolean;
-    gateReady: boolean;
-    e2e: string;
-    events: string;
-    surface: string[];
-    posture: string;
-}
+import {
+    COPY,
+    postureLine,
+    readPosture,
+    whatItIs,
+    whatItIsNot,
+    type Caps,
+    type State,
+} from "./posture";
 
 const root = document.getElementById("root")!;
 
@@ -42,36 +44,28 @@ function li(label: string, value: string, mono = true): HTMLElement {
     return li;
 }
 
-type State = { kind: "loading" } | { kind: "on"; caps: Caps } | { kind: "off" } | { kind: "down" };
-
 function render(state: State, recheck: () => void): void {
     root.textContent = "";
     root.appendChild(el("h1", null, "Vant Relay"));
     root.appendChild(el("p", "soft", "the solo flavor - chain hops only, nothing else by construction"));
 
     if (state.kind === "loading") {
-        root.appendChild(el("p", null, "Reading this relay's public capabilities..."));
+        root.appendChild(el("p", null, COPY.loading));
         return;
     }
     if (state.kind === "down") {
-        root.appendChild(el("p", null, "The edge is unreachable - the relay posture cannot be read right now."));
+        root.appendChild(el("p", null, COPY.down));
     } else if (state.kind === "off") {
-        root.appendChild(el("p", null, "No /api/r surface is mounted here: this deploy is NOT a relay. Software sets it with two Pages-settings env vars:"));
-        root.appendChild(el("pre", "mono", "VANT_RELAY_ENABLED=1\nVANT_RELAY_GATE_KEY=<256-bit hex>\n(the vant relay gate family: mint yours with `vant relay gate`)"));
-        root.appendChild(el("p", "soft", "Without the key the surface serves NOTHING (fail-closed)."));
+        root.appendChild(el("p", null, COPY.off));
+        root.appendChild(el("pre", "mono", COPY.offConfig));
+        root.appendChild(el("p", "soft", COPY.offNote));
     } else {
-        const c = state.caps;
-        root.appendChild(el("p", null, "This deploy IS a relay, verified live from its own capabilities page:"));
+        const c: Caps = state.caps;
+        root.appendChild(el("p", null, "This deploy IS a relay, verified live from its capabilities page:"));
         const what = document.createElement("ul");
-        what.appendChild(li("relay", c.relay));
-        what.appendChild(li("flavor", c.flavor));
-        what.appendChild(li("gated", String(c.gated) + " (the gate IS the route HMAC secret: X-Signature-256)"));
-        what.appendChild(li("gate ready", String(c.gateReady) + (c.gateReady ? "" : " - no secret set: envelopes refuse until one lands in Pages settings")));
-        what.appendChild(li("e2e law", c.e2e + " - encrypted pipes only, no plaintext hops"));
-        what.appendChild(li("stream", c.events));
-        what.appendChild(li("surface", c.surface.join(", ")));
+        for (const row of whatItIs(c)) what.appendChild(li(row.label, row.value, row.mono !== false));
         root.appendChild(what);
-        root.appendChild(el("p", "soft", c.posture));
+        root.appendChild(el("p", "soft", postureLine(c)));
 
         // (the traveler carrier, tr/1) the honest ride CARAVE law, stated
         // from the plain posture: every pod-bound family (ride, sync, lost,
@@ -97,11 +91,7 @@ function render(state: State, recheck: () => void): void {
 
         const notTitle = el("h2", null, "What this relay does NOT have");
         const not = document.createElement("ul");
-        not.appendChild(li("default profile pin", "NONE - a solo relay brings no instance config and refuses to inherit one", false));
-        not.appendChild(li("instance profile", "none by construction - the relay holds no origins, no chains, no keys"));
-        not.appendChild(li("channel keys", "none by construction - the relay verifies envelope SHAPE, never content"));
-        not.appendChild(li("admin / accounts / guest / budget surfaces", "none by construction - chain hops only", false));
-        not.appendChild(li("logins / users / sessions", "none - nothing to know, nothing to steal from this host", false));
+        for (const row of whatItIsNot(c)) not.appendChild(li(row.label, row.value, row.mono !== false));
         root.appendChild(notTitle);
         root.appendChild(not);
 
@@ -129,15 +119,9 @@ function render(state: State, recheck: () => void): void {
 
 function check(): void {
     render({ kind: "loading" }, check);
-    type Probe = { state: "off" | "down" } | { state: "on"; caps: Caps };
-    fetch("/api/r/capabilities")
-        .then(async (r): Promise<Probe> => {
-            if (r.status === 404) return { state: "off" };
-            if (r.ok) return { state: "on", caps: (await r.json()) as Caps };
-            return { state: "down" };
-        })
-        .then((s) => render(s.state === "on" ? { kind: "on", caps: s.caps } : { kind: s.state }, check))
-        .catch(() => render({ kind: "down" }, check));
+    void readPosture(fetch).then((probe) => {
+        render(probe.state === "on" ? { kind: "on", caps: probe.caps } : { kind: probe.state }, check);
+    });
 }
 
 check();
