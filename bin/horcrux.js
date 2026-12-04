@@ -284,7 +284,7 @@ async function run() {
             console.log('❌ Password required');
             console.log('Usage: vant horcrux create <path> <password>');
             console.log('   Or set VANT_BRAIN_PASSWORD env var');
-            process.exit(1);
+            process.exit(2);
         }
         
         console.log('Creating horcrux:', outputPath);

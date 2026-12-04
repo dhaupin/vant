@@ -98,7 +98,7 @@ if (cmd === 'status' || !cmd) {
   if (!level) {
     console.log('Usage: vant succession trust <level>')
     console.log('Levels: high, medium, low, none')
-    process.exit(1)
+    process.exit(2)
   }
   try {
     const result = succession.setTrustLevel(level)

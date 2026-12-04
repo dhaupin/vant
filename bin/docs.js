@@ -38,5 +38,5 @@ switch (command) {
     
   default:
     console.log('Usage: vant docs [build|serve]');
-    process.exit(1);
+    process.exit(2);
 }

@@ -46,7 +46,7 @@ async function run() {
             const message = args.slice(2).join(' ');
             if (!to || !message) {
                 console.error('Usage: vant msg send <to> <message>');
-                process.exit(1);
+                process.exit(2);
             }
             // (Issue #170 QC) The old verb was a print-and-exit no-op — the
             // message never landed anywhere (msg list stayed empty). Wire it
@@ -77,7 +77,7 @@ async function run() {
             const id = args[1];
             if (!id) {
                 console.error('Usage: vant msg read <id>');
-                process.exit(1);
+                process.exit(2);
             }
             // (Issue #170 QC) No msg.get exists — search every conversation's
             // messages() for the id (also covers the reply tree).
@@ -103,7 +103,7 @@ async function run() {
             const channel = args[1];
             if (!channel) {
                 console.error('Usage: vant msg join <channel>');
-                process.exit(1);
+                process.exit(2);
             }
             const result = await msg.join(channel);
             console.log('Joined channel:', channel);
@@ -111,7 +111,7 @@ async function run() {
             const channel = args[1];
             if (!channel) {
                 console.error('Usage: vant msg leave <channel>');
-                process.exit(1);
+                process.exit(2);
             }
             console.log('Leaving channel:', channel);
         } else if (subcmd === 'unread' || subcmd === 'count') {
@@ -122,7 +122,7 @@ async function run() {
             console.log('Unread:', st.unread || 0);
         } else {
             console.log('Usage: vant msg <command>');
-            process.exit(1);
+            process.exit(2);
         }
     } catch (e) {
         console.error('Error:', e.message);

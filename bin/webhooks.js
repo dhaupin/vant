@@ -47,7 +47,7 @@ async function main() {
             const event = args[2];
             if (!url || !event) {
                 console.error('Usage: vant webhooks add <url> <event>');
-                process.exit(1);
+                process.exit(2);
             }
             console.log('Adding webhook:');
             console.log('  URL:', url);
@@ -59,7 +59,7 @@ async function main() {
             const id = args[1];
             if (!id) {
                 console.error('Usage: vant webhooks remove <id>');
-                process.exit(1);
+                process.exit(2);
             }
             console.log('Removing webhook:', id);
             break;
@@ -68,7 +68,7 @@ async function main() {
             const testId = args[1];
             if (!testId) {
                 console.error('Usage: vant webhooks test <id>');
-                process.exit(1);
+                process.exit(2);
             }
             console.log('Testing webhook:', testId);
             console.log('(No webhooks configured)');

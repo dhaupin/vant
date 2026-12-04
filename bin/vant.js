@@ -418,7 +418,7 @@ if (cmd === 'learn' || cmd === 'remember') {
     if (!key) {
         console.error(`Usage: vant ${cmd} <key> [content] [--ttl milliseconds]`);
         console.error(`Example: vant learn mykey "some content" --ttl 3600000`);
-        process.exit(1);
+        process.exit(2);
     }
     
     (async () => {
@@ -473,7 +473,7 @@ if (cmd === 'address' || cmd === 'locate') {
         console.error(`Usage: vant ${cmd} <data|barcode>`);
         console.error(`Example: vant address '{"note": "test"}'`);
         console.error(`       vant locate 1-12345-67890-5`);
-        process.exit(1);
+        process.exit(2);
     }
     
     (async () => {

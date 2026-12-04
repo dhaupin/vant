@@ -82,7 +82,7 @@ async function run() {
         console.log('  memory row `_flywheel`        momentum persisted between sessions');
     } else {
         console.log('Usage: vant nature <status|config|info>');
-        process.exit(1);
+        process.exit(2);
     }
 }
 

@@ -64,7 +64,7 @@ Lineage tracks:
             const id = args[1];
             if (!id) {
                 console.error('Usage: vant lineage trace <id>');
-                process.exit(1);
+                process.exit(2);
             }
             const trace = await lineage.trace(id);
             console.log(trace);
@@ -72,21 +72,21 @@ Lineage tracks:
             const id = args[1];
             if (!id) {
                 console.error('Usage: vant lineage history <id>');
-                process.exit(1);
+                process.exit(2);
             }
             console.log('History for:', id);
         } else if (subcmd === 'graph' || subcmd === 'deps') {
             const id = args[1];
             if (!id) {
                 console.error('Usage: vant lineage graph <id>');
-                process.exit(1);
+                process.exit(2);
             }
             console.log('Graph for:', id);
         } else if (subcmd === 'verify' || subcmd === 'check') {
             const id = args[1];
             if (!id) {
                 console.error('Usage: vant lineage verify <id>');
-                process.exit(1);
+                process.exit(2);
             }
             const valid = await lineage.verify(id);
             console.log('Valid:', valid);
@@ -94,19 +94,19 @@ Lineage tracks:
             const id = args[1];
             if (!id) {
                 console.error('Usage: vant lineage parents <id>');
-                process.exit(1);
+                process.exit(2);
             }
             console.log('Parents of:', id);
         } else if (subcmd === 'children' || subcmd === 'child') {
             const id = args[1];
             if (!id) {
                 console.error('Usage: vant lineage children <id>');
-                process.exit(1);
+                process.exit(2);
             }
             console.log('Children of:', id);
         } else {
             console.log('Usage: vant lineage <command>');
-            process.exit(1);
+            process.exit(2);
         }
     } catch (e) {
         console.error('Error:', e.message);

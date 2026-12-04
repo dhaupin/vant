@@ -62,7 +62,7 @@ Private Repos: ${summary.privateRepos.join(', ') || 'none'}
         const privacy = args[2];
         if (!repo || !privacy) {
             console.error('Usage: vant hybrid --set <repo> <public|private>');
-            process.exit(1);
+            process.exit(2);
         }
         hybrid.setPrivacy(repo, privacy);
         console.log('✓ Set ' + repo + ' to ' + privacy);
@@ -70,7 +70,7 @@ Private Repos: ${summary.privateRepos.join(', ') || 'none'}
     }
     
     console.log('Usage: vant hybrid [--public|--private|--set <repo> <public|private>]');
-    process.exit(1);
+    process.exit(2);
 }
 
 run().catch(e => {

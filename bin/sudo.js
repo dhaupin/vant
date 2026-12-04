@@ -107,7 +107,7 @@ if (subcmd === 'status' || subcmd === 'stat' || subcmd === 'info') {
         const cmd = args.slice(1).join(' ');
         if (!cmd) {
             console.error('Usage: vant sudo run <command>');
-            process.exit(1);
+            process.exit(2);
         }
         console.log('Running with sudo:', cmd);
     } else if (subcmd === 'template') {
@@ -127,7 +127,7 @@ if (subcmd === 'status' || subcmd === 'stat' || subcmd === 'info') {
         }
     } else {
         console.log('Usage: vant sudo <command>');
-        process.exit(1);
+        process.exit(2);
     }
 }
 
@@ -147,7 +147,7 @@ function runTemplate(args) {
         const [name, service, scope, ttlArg, ...reasonRest] = args.slice(1);
         if (!name || !service || !scope) {
             console.error('Usage: vant sudo template def <name> <service> <scope> [ttlMs] [reason]');
-            process.exit(1);
+            process.exit(2);
         }
         const ttl = ttlArg ? parseInt(ttlArg, 10) : undefined;
         if (ttlArg && !Number.isFinite(ttl)) {
@@ -174,7 +174,7 @@ function runTemplate(args) {
         const [name, taskId] = args.slice(1);
         if (!name) {
             console.error('Usage: vant sudo template apply <name> [taskId]');
-            process.exit(1);
+            process.exit(2);
         }
         sudo.applyTemplate(name, taskId || 'cli').then(out => {
             console.log(JSON.stringify(out, null, 2));
@@ -184,7 +184,7 @@ function runTemplate(args) {
         });
     } else {
         console.log('Usage: vant sudo template <def|list|show|rm|apply>');
-        process.exit(1);
+        process.exit(2);
     }
 }
 
@@ -216,7 +216,7 @@ function runPolicies(args) {
         }
     } else {
         console.log('Usage: vant sudo policies <load|status|reset>');
-        process.exit(1);
+        process.exit(2);
     }
 }
 
