@@ -8,8 +8,7 @@
         "dev": "vite",
         "build": "tsc -b --noEmit && vite build",
         "typecheck": "tsc -b --noEmit",
-        "test": "vitest run",
-        "lint": "eslint src test functions"
+        "test": "vitest run"
     },
     "dependencies": {
         "@base-ui/react": "1.9.0",
