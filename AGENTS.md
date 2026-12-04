@@ -2371,3 +2371,33 @@ These broad sweeps are cheap (a spawn per bin, a grep per class) and find the
 verdict-shaped defects the narrow passes miss. Grade the EXIT CODE and the
 MESSAGE together: a refusal whose code is 0, or a success line after a failure
 line, is the signature.
+
+### R25-3 (medium): the webhook door answered a client's bad bytes as a server fault
+`lib/webhooks.js` parsed the body with a bare `JSON.parse(payload)` inside the
+handler's generic try/catch, so `POST {not json` answered **500** with the
+parser's text. The same catch echoed `e.message` - an unauthenticated surface
+handing a stranger the internals of a failed request. Now: 400 +
+`Malformed JSON body` for a client error, 500 + a fixed message (log keeps the
+detail). The URL base was ALSO derived from the `port` argument
+(`new URL(req.url, 'http://localhost:' + port)`), so `startServer({ port: 0 })`
+- the natural object call - made the base invalid and the throw landed BEFORE
+the try block: every request became an uncaught exception. The base is a
+constant; only the pathname is read.
+
+### R25-4 (low): `stego.parseBootstrap` threw on a hostile document
+`decodeSvg` in the same file states the law ("a decoder answers; it never
+throws on a hostile document"), but `parseBootstrap('not-json')` threw a raw
+`SyntaxError`. It answers `null` now. A wrong PASSWORD still throws from
+`decrypt` - a caller error, not a bad document, and an existing pin owns it.
+
+### Laws
+- **Route a client's bad input to 4xx, never 5xx.** A 5xx tells monitoring the
+  server broke and tells the client to retry.
+- **Never echo `e.message` on an unauthenticated surface.** Log it, answer a
+  fixed string.
+- **A handler's prologue runs OUTSIDE its try.** Anything before `try {` (a URL
+  parse, a header read) turns one bad request into an uncaught exception. Keep
+  the prologue total, or move it inside.
+- **Sweep recipe:** `JSON.parse(` in `lib/` + "is this inside a try, and is the
+  throw path a 5xx". Single-line `try { … } catch { }` sites are fine; a bare
+  parse in a request handler is not.
