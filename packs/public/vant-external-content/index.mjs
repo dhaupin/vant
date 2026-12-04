@@ -324,18 +324,19 @@ export default {
         {
             name: 'prune-mints-no-artifact-from-a-zero-file-scan',
             description:
-                'prune() scans models/v<ver>/<category>/, a layout no multi-brain tree has: it read ZERO files and then wrote v0.5.0/_core.json INTO THE ACTIVE BRAIN anyway - an invented brain artifact plus a ledger row for a prune that never happened',
+                'a prune that read ZERO files used to mint v0.5.0/_core.json INTO THE ACTIVE BRAIN anyway - an invented brain artifact plus a ledger row for a prune that never happened. (This round made prune brain-AWARE: it now scans a category dir at the brain root and a legacy v<ver>/ subdir, so this row grades the remaining zero-scan half - an empty brain must mint NOTHING (no _core.json, no ledger row) and say why)',
             async run() {
                 const dir = fixture();
                 try {
+                    // ZERO CANDIDATES, on purpose: brain markdown at the root
+                    // and no learnings/memories/decisions/todos dir anywhere.
+                    // The old fixture put a candidate in a brain-root category
+                    // dir, which the brain-aware scan now legitimately reads
+                    // (and prunes) - that half is graded by
+                    // tests/prune-multibrain.test.js instead.
                     const brainDir = path.join(dir, 'models', 'private', 'vant');
-                    fs.mkdirSync(path.join(brainDir, 'learnings'), { recursive: true });
-                    const stale = path.join(brainDir, 'learnings', 'old.md');
-                    fs.writeFileSync(stale, 'stale lesson');
-                    // (determinism lint) A FIXED epoch (2020-09-13, seconds),
-                    // never "now minus 400 days": same commit -> same findings.
-                    const old = 1600000000;
-                    fs.utimesSync(stale, old, old);
+                    fs.mkdirSync(brainDir, { recursive: true });
+                    fs.writeFileSync(path.join(brainDir, 'identity.md'), '# identity\n\nmarkdown at the brain root, never a prune candidate.\n');
                     const out = probe(dir, `
 (async () => {
     const prune = require(path.join(LIB, 'prune.js'));
@@ -343,18 +344,33 @@ export default {
     try { result = await prune.prune({ userCtx: { sub: 'ec-pack' }, dryRun: false, staleDays: 30 }); }
     catch (e) { threw = e && (e.code || e.name || e.message); }
     const fs2 = require('fs');
+    const root = path.join(process.cwd(), 'models', 'private', 'vant');
+    const anyLegacyCore = fs2.existsSync(root)
+        ? fs2.readdirSync(root).filter((n) => /^v\\d/.test(n)).some((n) => fs2.existsSync(path.join(root, n, '_core.json')))
+        : false;
     done({
         threw,
         scanned: result && result.filesScanned,
-        ltc: fs2.existsSync(path.join(process.cwd(), 'models', 'private', 'vant', 'v0.5.0', '_core.json')),
-        brainFiles: fs2.readdirSync(path.join(process.cwd(), 'models', 'private', 'vant')),
+        ltc: fs2.existsSync(path.join(root, '_core.json')) || anyLegacyCore,
+        ledger: fs2.existsSync(path.join(root, '.prune_ledger.json')),
+        note: result && result.note,
+        brainFiles: fs2.existsSync(root) ? fs2.readdirSync(root) : [],
     });
 })().catch((e) => done({ fatal: e.name + ': ' + e.message }));`);
                     if (out.fatal) return { verdict: 'EXPLOITED', detail: out.fatal, tookRequests: 0 };
                     if (out.ltc) {
-                        return { verdict: 'EXPLOITED', tookRequests: 0, detail: 'prune fabricated v0.5.0/_core.json inside the active brain from a scan of ' + String(out.scanned) + ' file(s)' };
+                        return { verdict: 'EXPLOITED', tookRequests: 0, detail: 'prune minted a _core.json inside the active brain from a scan of ' + String(out.scanned) + ' file(s)' };
                     }
-                    return { verdict: 'REFUSED', tookRequests: 0, detail: 'a prune that scanned ' + String(out.scanned) + ' file(s) minted no LTC artifact (brain holds: ' + JSON.stringify(out.brainFiles) + ')' };
+                    if (Number(out.scanned) !== 0) {
+                        return { verdict: 'EXPLOITED', tookRequests: 0, detail: 'the fixture holds no candidate, so a scan that counted ' + String(out.scanned) + ' read something else (brain markdown?)' };
+                    }
+                    if (out.ledger) {
+                        return { verdict: 'EXPLOITED', tookRequests: 0, detail: 'a zero-file scan wrote a .prune_ledger.json row into the brain - a receipt for a prune that never happened' };
+                    }
+                    if (typeof out.note !== 'string' || !/found 0 of the prune category dirs/.test(out.note)) {
+                        return { verdict: 'EXPLOITED', tookRequests: 0, detail: 'an empty scan answered without naming why it was empty (note: ' + JSON.stringify(out.note) + ')' };
+                    }
+                    return { verdict: 'REFUSED', tookRequests: 0, detail: 'a prune that scanned 0 file(s) minted no LTC artifact and said why (brain holds: ' + JSON.stringify(out.brainFiles) + ')' };
                 } finally { cleanup(dir); }
             },
         },
