@@ -136,7 +136,7 @@ function runChildKilledAfterMarker(script, markerPath, staggerMs) {
                 const end = Date.now() + 5000;
                 while (Date.now() < end) {}
                 return "held";
-            }, { staleMs: ${T(1200)}, waitMs: ${T(500)} });
+            }, { staleMs: ${T(1200)}, waitMs: ${T(500)}, graceMs: ${T(2000)} });
             console.log("A:" + JSON.stringify(out));
         `, { killAfterMs: 250 });
         await aProc.waitFor(/A:held/, 20000); // A holds the lock (its own marker)
@@ -148,7 +148,9 @@ function runChildKilledAfterMarker(script, markerPath, staggerMs) {
                 fs.mkdirSync(require("path").dirname(${JSON.stringify(path.join(DIR, 'kill9-state.json'))}), { recursive: true });
                 fs.writeFileSync(${JSON.stringify(path.join(DIR, 'kill9-state.json'))}, JSON.stringify({ it: ${i}, by: "B", at: Date.now() }));
                 return "B-wrote";
-            }, { staleMs: ${T(1200)}, waitMs: ${T(3000)} }).then((out) => {
+            // (stale-grace lane) takeover waits staleMs + graceMs, so the
+            // contender's wait must exceed BOTH, scaled by the same clock.
+            }, { staleMs: ${T(1200)}, waitMs: ${T(6000)}, graceMs: ${T(2000)} }).then((out) => {
                 console.log("B:" + JSON.stringify(out));
                 process.exit(0);
             });

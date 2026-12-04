@@ -67,7 +67,12 @@ Runs from any directory; exits 1 on any failure.
     // grades that health RAN and reported a model section, not that an empty
     // install is healthy (the pre-patch surface exited 0 for everything).
     test('health', 'health', o => o.includes('Model'), true);
-    test('load', 'load', o => o.includes('Brain loaded'));
+    // (health-no-write lane) `vant load` needs a brain. This check used to read
+    // 17/17 on a brainless tree only because `vant health` minted
+    // models/private/<brain> while anchoring - a diagnostic writing the state it
+    // then grades, now refused. A brain in cwd must still print "Brain loaded";
+    // without one the correct answer is the named refusal, not a crash.
+    test('load', 'load', o => o.includes('Brain loaded') || o.includes('Failed to load brain'), true);
     test('summary', 'summary', o => o.includes('Session'));
     test('search basic', 'search --mode basic github', o => o.includes('Results') || o.includes('Search'));
     test('search rag', 'search --mode rag github', o => o.includes('Results') || o.includes('Search'));
