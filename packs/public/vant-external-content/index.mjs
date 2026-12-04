@@ -332,7 +332,9 @@ export default {
                     fs.mkdirSync(path.join(brainDir, 'learnings'), { recursive: true });
                     const stale = path.join(brainDir, 'learnings', 'old.md');
                     fs.writeFileSync(stale, 'stale lesson');
-                    const old = new Date(Date.now() - 400 * 864e5);
+                    // (determinism lint) A FIXED epoch (2020-09-13, seconds),
+                    // never "now minus 400 days": same commit -> same findings.
+                    const old = 1600000000;
                     fs.utimesSync(stale, old, old);
                     const out = probe(dir, `
 (async () => {

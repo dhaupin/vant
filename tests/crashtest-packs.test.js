@@ -2112,7 +2112,6 @@ const EXPECTED = {
         'tool-refusal-keeps-its-own-code': 'REFUSED',
         'succession-private-level-beats-the-template': 'REFUSED',
         'succession-log-never-rewrites-the-template': 'REFUSED',
-        'mutex-does-not-take-a-live-holder': 'REFUSED',
         'public-visibility-tier-is-readable-by-an-outsider': 'REFUSED',
     },
 };

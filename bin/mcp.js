@@ -29,10 +29,13 @@ let help = false;
 // value is a usage error (exit 2) that names the flag and the value.
 function _parsePort(flag, raw, envName) {
     const n = Number(raw);
-    if (!Number.isInteger(n) || n < 1 || n > 65535) {
+    // (leftovers) 0 is legal: it means "bind an ephemeral port", which the smoke
+    // batch and the habitat-token e2e both use. Rejecting it was a usage error
+    // where the caller asked for the standard test idiom.
+    if (!Number.isInteger(n) || n < 0 || n > 65535) {
         const how = envName
-            ? `vant mcp: ${envName}=${JSON.stringify(raw)} is not a port (1-65535)`
-            : `vant mcp: ${flag} needs a port number 1-65535 (got ${raw === undefined ? 'no value' : JSON.stringify(raw)})`;
+            ? `vant mcp: ${envName}=${JSON.stringify(raw)} is not a port (0-65535)`
+            : `vant mcp: ${flag} needs a port number 0-65535 (got ${raw === undefined ? 'no value' : JSON.stringify(raw)})`;
         console.error(how);
         process.exit(2);
     }
@@ -151,7 +154,10 @@ if (mode === 'stdio') {
     });
 } else {
     // Server mode - pass port to mcp.start()
-    const options = port ? { port } : {};
+    // (leftovers) `-p 0` is the ephemeral-port idiom (the smoke batch and the
+    // habitat-token e2e both bind one), so 0 must reach mcp.start() rather
+    // than being read as "no port".
+    const options = port !== undefined ? { port } : {};
     mcp.start(options).then(({ port }) => {
         console.log(`[MCP] Server running on port ${port}`);
         console.log(`[MCP] Tools: ${mcp.listTools().length} available`);
