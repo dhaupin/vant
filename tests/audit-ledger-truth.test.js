@@ -134,7 +134,11 @@ async function main() {
         'for (let i = 0; i < 40; i++) { try { audit.log("probe.child." + process.pid, { i }); } catch (e) { console.error("ERR " + e.message); } }'
     ].join('\n'));
     const runChild = () => new Promise((resolve) => {
-        const p = spawn(process.execPath, [childFile], { stdio: ['ignore', 'pipe', 'pipe'] });
+        const p = spawn(process.execPath, [childFile], {
+            stdio: ['ignore', 'pipe', 'pipe'],
+            // (child-bounds) a hung child must die with its name attached.
+            timeout: 60000, killSignal: 'SIGKILL'
+        });
         let err = '';
         p.stderr.on('data', (d) => { err += d; });
         p.on('close', (code) => resolve({ code, err }));

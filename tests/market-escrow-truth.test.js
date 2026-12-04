@@ -296,7 +296,11 @@ async function main() {
         const runs = ['A', 'B'].map((tag) => {
             const file = path.join(dir, 'child-' + tag + '.js');
             fs.writeFileSync(file, childSrc(tag));
-            const p = spawn(process.execPath, [file], { env: { ...process.env }, stdio: ['ignore', 'pipe', 'pipe'] });
+            const p = spawn(process.execPath, [file], {
+                env: { ...process.env }, stdio: ['ignore', 'pipe', 'pipe'],
+                // (child-bounds) a hung child must die with its name attached.
+                timeout: 60000, killSignal: 'SIGKILL'
+            });
             p.stdout.on('data', (d) => outs.push(d.toString().trim()));
             p.stderr.on('data', () => { /* a child's stderr is its own verdict */ });
             return new Promise((res) => p.on('close', res));
