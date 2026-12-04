@@ -73,7 +73,9 @@ function holdLockInChild(holdMs) {
     const child = spawn(process.execPath, ['-e', script], {
         cwd: ROOT,
         env: { ...process.env, VANT_BRAIN: BRAIN },
-        stdio: ['ignore', 'pipe', 'pipe']
+        stdio: ['ignore', 'pipe', 'pipe'],
+        // (child-bounds) a hung child must die with its name attached.
+        timeout: 60000, killSignal: 'SIGKILL'
     });
     let out = '', err = '';
     child.stdout.on('data', (d) => { out += d; });
@@ -177,7 +179,9 @@ async function main() {
             const child = spawn(process.execPath, ['-e', script], {
                 cwd: ROOT,
                 env: { ...process.env, VANT_BRAIN: BRAIN },
-                stdio: ['ignore', 'pipe', 'pipe']
+                stdio: ['ignore', 'pipe', 'pipe'],
+                // (child-bounds) same deadline as the single-child helper.
+                timeout: 60000, killSignal: 'SIGKILL'
             });
             let out = '', err = '';
             child.stdout.on('data', (d) => { out += d; });

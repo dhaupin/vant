@@ -109,7 +109,9 @@ function childRead(T) {
     `;
     const out = execFileSync(process.execPath, ['-e', script], {
         encoding: 'utf8',
-        env: { ...process.env, VANT_BRAIN: BRAIN }
+        env: { ...process.env, VANT_BRAIN: BRAIN },
+        // (child-bounds) a hung child must die with its name attached.
+        timeout: 60000, killSignal: 'SIGKILL'
     });
     const line = out.split('\n').filter((l) => l.startsWith('@@')).pop();
     assert(line, 'child printed no reading: ' + out.slice(-200));
