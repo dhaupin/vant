@@ -606,7 +606,7 @@ Experimental social, governance, and meta surfaces. Each is a real module with i
 | `vant recursion` | Recursion engine (run, unwind) |
 | `vant registry` | Agent registry (trust-gated: list, get, register, remove, count, summary) |
 | `vant connector` | Vector-DB connectors (list, status, connect, disconnect - the real getConnector factory) |
-| `vant webhooks` | Webhook management |
+| `vant webhooks` | Webhook verbs (placeholders: they print their intent and store nothing; register routes with `lib/webhooks.register`) |
 | `vant webhook` | Alias of `vant webhooks` |
 | `vant zen` | Zen utilities |
 | `vant brain-registry` | Brain registration |

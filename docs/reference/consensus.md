@@ -24,7 +24,7 @@ Topics are identified by a topic name (e.g. `forum-q3-call-abc123`):
 | `tally(topic)` | sync | Re-derive status + counts |
 | `get(topic, viewerId?)` | sync | Read the ledger - scoped topics admit members only (pass null for non-members, same as not-found) |
 | `list()` | sync | All ledgers |
-| `resolve(topic)` | sync | Mark resolved |
+| `resolve(topic, outcome)` | sync | Force-resolve: marks the topic `passed` with `outcome`, without a ballot or quorum check |
 | `getStats()` | sync | Voting stats |
 | `hasVoted(topic, agentId)` / `verify(...)` / `checksum(topic)` | integrity |
 | `peerVerify(...)` | cross-node vote verification |
@@ -36,8 +36,8 @@ Topics are identified by a topic name (e.g. `forum-q3-call-abc123`):
 | State | Meaning |
 |-------|---------|
 | `open` | Accepting votes (deadline-gated) |
-| `passed` / `failed` | Re-derived locally by tally - never trusted from the wire |
-| `resolved` | Decision recorded |
+| `passed` / `rejected` | Re-derived locally by tally - never trusted from the wire |
+| `expired` | A vote arrived after the deadline, so the ledger closed and refused it |
 
 ## Usage
 
@@ -61,9 +61,10 @@ const result = consensus.tally('q3-call');
 
 | Event | When |
 |-------|------|
-| `vote:cast` | New vote |
-| `proposal:created` | Proposal created |
-| `proposal:resolved` | Resolved |
+| `vote:cast` | A vote was recorded (process-wide bus) |
+| `vote:quorum` | A vote brought the topic to `minQuorum` (process-wide bus) |
+| `vote:consensus` | A tally passed the threshold (process-wide bus) |
+| `passed` | The same pass, delivered to `consensus.on('passed')` listeners |
 
 ---
 
