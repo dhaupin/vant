@@ -21,15 +21,26 @@ for (let i = 0; i < args.length; i++) {
     const next = args[i + 1];
     
     if (arg === '--port' || arg === '-p') {
-        options.port = parseInt(next, 10);
+        // (usability pass) parseInt swallowed `--port banana` into NaN and the
+        // listener fell back to the default port with no error. A value that
+        // is not a port is a usage error, named with its flag.
+        const n = Number(next);
+        if (!Number.isInteger(n) || n < 1 || n > 65535) {
+            console.error(`vant server: --port needs a port number 1-65535 (got ${next === undefined ? 'no value' : JSON.stringify(next)})`);
+            process.exit(2);
+        }
+        options.port = n;
         i++;
     } else if (arg === '--host' || arg === '-h') {
+        if (!next) { console.error('vant server: --host needs an address (e.g. --host 0.0.0.0)'); process.exit(2); }
         options.host = next;
         i++;
     } else if (arg === '--cert' || arg === '-c') {
+        if (!next) { console.error('vant server: --cert needs a certificate path'); process.exit(2); }
         options.cert = next;
         i++;
     } else if (arg === '--key' || arg === '-k') {
+        if (!next) { console.error('vant server: --key needs a key path'); process.exit(2); }
         options.key = next;
         i++;
     } else if (arg === '--insecure' || arg === '-i') {
