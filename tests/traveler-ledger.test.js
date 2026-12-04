@@ -107,6 +107,34 @@ async function pin(name, fn) {
         assert.deepStrictEqual(L.gaps, [1, 2]);
     });
 
+    // ---- the DOOR (issue #463's read half) -------------------------------
+    // The frame reaches the pod through exec(tool, args) only, so the lineage
+    // must cross the MCP door. `traveler_status` is the existing surface; a
+    // NEW tool would cost a census row and a second place to keep honest.
+    const mcp = require(path.join(ROOT, 'lib', 'mcp'));
+
+    await pin('D1: `traveler_status` given an id serves the job lineage, not just a row count', async () => {
+        const r = await mcp.execute('traveler_status', { id: b3.id });
+        assert.ok(r.lineage, 'no lineage field on an id-named status');
+        assert.deepStrictEqual(r.lineage.rows.map((row) => row.seq), [3]);
+        assert.deepStrictEqual(r.lineage.gaps, [1, 2]);
+        assert.ok(r.lineage.unreadable >= 1, 'the tampered body stays counted, as in L5');
+        assert.strictEqual(typeof r.ledgerRows, 'number', 'the pre-existing summary fields stay intact');
+        assert.strictEqual(r.id, b3.id);
+    });
+
+    await pin('D2: a status that names no job is byte-compatible — no lineage key, no body reads', async () => {
+        const r = await mcp.execute('traveler_status', {});
+        assert.deepStrictEqual(Object.keys(r).sort(), ['id', 'ledgerRows', 'seen', 'seq', 'stations']);
+    });
+
+    await pin('D3: `lineage:true` with no id reads the latest job, and the ledger path never crosses the wire', async () => {
+        const r = await mcp.execute('traveler_status', { lineage: true });
+        assert.ok(r.lineage, 'no lineage field on an explicit request');
+        assert.deepStrictEqual(r.lineage.gaps, [1, 2]);
+        assert.ok(!('ledger' in r.lineage), 'the filesystem ledger path must not be exposed');
+    });
+
     console.log('\n=== traveler-ledger: ' + passed + ' passed, ' + failed + ' failed ===');
     process.exit(failed ? 1 : 0);
 })();

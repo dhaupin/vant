@@ -1810,18 +1810,22 @@ carrier_plate_define({ id: "mfg-tag", carries: "full-object",
 
 ### traveler_status
 
-Where has this job been? The pin-through stations of a traveler, newest last. Resolves by id or the latest packet. Read-class (the `status` tail).
+Where has this job been? The pin-through stations of a traveler, newest last. Resolves by id or the latest packet. Naming the traveler (`id`) - or passing `lineage: true` - also returns the job's **ledger lineage**: every landing this brain recorded for it, in seq order, each stage read from its own re-verified body. The proof is the append-only law (an earlier packet is a byte-identical prefix of a later one), so a seq that never landed is named in `gaps` and an unreadable body is counted, never smoothed over. Without `id` or `lineage` the result is the summary shape only - the door does not read every body for a caller who only asked where the latest job is. Read-class (the `status` tail).
 
 **Params:**
 
 | Param | Type | What |
 |-------|------|------|
-| id | string | Optional traveler id (default: the working/latest traveler) |
+| id | string | Optional traveler id (default: the working/latest traveler). Naming one also returns its lineage |
 | last | number | Optional; return only the final N stations |
+| lineage | boolean | Optional; return the ledger lineage even when no `id` is given (the latest job) |
 
 **Returns:**
 ```json
-{ "id": "<hex address>", "seen": true, "seq": 2, "stations": ["..."], "ledgerRows": 3 }
+{ "id": "<hex address>", "seen": true, "seq": 2, "stations": ["..."], "ledgerRows": 3,
+  "lineage": { "rows": [{ "id": "<hex address>", "seq": 1, "ts": 1764800000000, "op": "open", "by": "press-1" }],
+               "gaps": [], "unreadable": 0, "maxSeq": 2, "empty": false,
+               "bodyMissing": false, "targetUnverified": false } }
 ```
 
 ---
