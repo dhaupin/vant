@@ -167,7 +167,9 @@ Usage: vant qc [--json] [-h|--help]\n
     // registry count grow (U1/U2; `status` is the constant report, the
     // RECORD output carries the brain-scoped registry count).
     const WORLD = 'qc-battery-world-' + Date.now();
-    cleanup(() => { try { require('./lib/state-store').clear('universe-manifests'); } catch (e) {} });
+    // (install-graph) was './lib/state-store' — that resolves to bin/lib/...,
+    // which has never existed, so the cleanup silently did nothing.
+    cleanup(() => { try { require('../lib/state-store').clear('universe-manifests'); } catch (e) {} });
     pin('universe: snapshot → record → fresh-process manifest registry sees it', () => {
         const r1 = cli('universe.js', ['snapshot', WORLD]);
         assert(r1.code === 0, 'snapshot exit ' + r1.code);
