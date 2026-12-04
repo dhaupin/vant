@@ -122,7 +122,15 @@ console.log(JSON.stringify({
 
 const CHILD_CONSENSUS_RESOLVE = `
 const consensus = require(${LJ});
-const r = consensus.resolve('wave3-topic', 'beta');
+// (resolve lane) a forced verdict is attributable now, and replacing a decided
+// verdict is an override with a reason, so the probe says whose call it is and
+// why. The persistence property under test (a resolve lands on disk) is
+// untouched.
+const r = consensus.resolve('wave3-topic', 'beta', {
+    agentId: 'persistence-probe',
+    override: true,
+    reason: 'persistence probe: force a non-winning verdict'
+});
 console.log(r.resolved ? 'RESOLVED' : 'RESOLVE_FAIL:' + JSON.stringify(r));
 `;
 
