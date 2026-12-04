@@ -183,6 +183,18 @@ test('V5 `vant shell script|interactive` refuse (nothing backs them)', () => {
     assert.ok(!/Starting interactive shell/.test(both(i)), 'no false confirmation');
 });
 
+test('V5 bare `vant shell` is a help request, an unknown verb is not', () => {
+    // (ci parity, 2026-12-04) The smoke pass calls every bin with NO ARGS and
+    // judges exit semantics: a usage screen on STDOUT passes, a one-line
+    // complaint on STDERR is a failure. `vant shell` with no args exited 2 with
+    // empty stdout, so smoke:shell went red and took `ci` and `ceiling` with
+    // it. The help text is the usage screen; an unknown verb still refuses.
+    const bare = run(['shell']);
+    assert.strictEqual(bare.status, 0, 'no args prints help and exits 0, got ' + bare.status);
+    assert.ok(/Vant Shell CLI/.test(bare.stdout), 'the help goes to stdout, got: ' + both(bare).slice(0, 120));
+    assert.strictEqual(run(['shell', 'nonsense']).status, 2, 'an unknown verb is still a usage error');
+});
+
 test('V5 `vant shell exec <cmd>` reports the gate, never a fake run', () => {
     const r = run(['shell', 'exec', 'echo', 'hi']);
     const out = both(r);
