@@ -14,6 +14,10 @@
  *   G5  a healthy summary is not empty and not failed
  *   G6  the wiring: run-all requires this helper and asks it both questions
  *       (a shape pin, so the extraction cannot silently orphan)
+ *   G7  a ONE-LINE labelled summary (`Passed: 20  Failed: 0`) is clean — the
+ *       loose "N failed" form must never read the PASSED count (this exact
+ *       false positive turned four green suites into shard failures)
+ *   G8  a labelled line with a real failure is still caught
  *
  * Run: node tests/suite-grade.test.js
  */
@@ -54,6 +58,19 @@ test('G2: still reads `Passed: N` / `Failed: N`', () => {
     const bad = parseSelfReport('  Passed: 0\n  Failed: 1');
     assert.strictEqual(bad.failed, 1);
     assert.strictEqual(bad.empty, false, 'a failed run is never "empty"');
+});
+
+test('G7: a one-line labelled summary reads its labels, not the passed count', () => {
+    const r = parseSelfReport('==================================================\nPassed: 20  Failed: 0  Skipped: 0\n==================================================');
+    assert.strictEqual(r.failed, 0, 'a clean one-line summary reported ' + r.failed + ' failures');
+    assert.strictEqual(r.passed, 20);
+    assert.strictEqual(r.empty, false);
+});
+
+test('G8: a labelled line with a real failure is still caught', () => {
+    const r = parseSelfReport('Passed: 2  Failed: 3  Skipped: 0');
+    assert.strictEqual(r.failed, 3);
+    assert.strictEqual(r.passed, 2);
 });
 
 test('G3: max-over-lines — a nested zero group cannot hide the real total', () => {
