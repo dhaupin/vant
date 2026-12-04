@@ -41,10 +41,20 @@ function parseSelfReport(out) {
             const m = line.match(re);
             return m ? parseInt(m[1], 10) : null;
         };
-        for (const n of [cap(/\bFailed:?[ \t]+(\d+)/i), cap(/(?:^|[ \t,;(])(\d+)[ \t]+failed\b/i)]) {
+        // A LABELLED line ("Passed: 20  Failed: 0") is parsed only through its
+        // labels: the loose "N failed" form would read the number before the
+        // word — 20 — and report twenty failures for a clean one-line summary.
+        const labelled = /\b(?:Failed|Passed):/i.test(line);
+        const failRes = labelled
+            ? [/\bFailed:?[ \t]+(\d+)/i]
+            : [/\bFailed:?[ \t]+(\d+)/i, /(?:^|[ \t,;(])(\d+)[ \t]+failed\b/i];
+        const passRes = labelled
+            ? [/\bPassed:?[ \t]+(\d+)/i]
+            : [/\bPassed:?[ \t]+(\d+)/i, /(?:^|[ \t,;(])(\d+)[ \t]+passed\b/i];
+        for (const n of failRes.map(cap)) {
             if (n !== null) failed.push(n);
         }
-        for (const n of [cap(/\bPassed:?[ \t]+(\d+)/i), cap(/(?:^|[ \t,;(])(\d+)[ \t]+passed\b/i)]) {
+        for (const n of passRes.map(cap)) {
             if (n !== null) passed.push(n);
         }
         const t = cap(/\bTotal:?[ \t]+(\d+)/i);
