@@ -22,7 +22,7 @@ readiness states.
 
 | artefact | trigger | what actually happens today | verdict |
 |---|---|---|---|
-| npm + GitHub release `v0.8.6` | `release.yml` on `push: tags: ['v*']` | publish job passes its gate and **skips** the npm push (0.8.6 is the manual-first cut, `vant#275`); release job extracts 154 `[Unreleased]` changelog sections (372,219 bytes) and then polls `npm pack vant-os@0.8.6` for 300s against a registry that answers 404; verify job runs the `--npm` ladder against the same 404 | **RED** — blocked by G1 (registry bootstrap). G2 is **fixed**: the generator now bounds the body (43,113 B) and `--full` keeps the whole extraction |
+| npm + GitHub release `v0.8.6` | `release.yml` on `push: tags: ['v*']` | publish job passes its gate and **skips** the npm push (0.8.6 is the manual-first cut, `vant#275`); release job extracts the era's 154 undated `## [0.8.6]` sections (372,219 bytes; they were `[Unreleased]` until the owner's 2026-12-04 ruling) and then polls `npm pack vant-os@0.8.6` for 300s against a registry that answers 404; verify job runs the `--npm` ladder against the same 404 | **RED** — blocked by G1 (registry bootstrap). G2 is **fixed**: the generator now bounds the body (43,113 B) and `--full` keeps the whole extraction |
 | docker checkpoint tag `checkpoint-<label>` | `docker.yml` on `push: tags: ['checkpoint-*']` | `release.yml` does not fire (its tag filter is `v*`), so no npm/GH work; `docker.yml`'s `build` job enters, its if/elif chain has **no `checkpoint-*` arm**, so it builds no image and pushes nothing — and exits 0 | **FIXED** (`377419e7`) — the chain carries the arm and an unmatched ref fails loudly |
 
 So the checkpoint worth preparing is the release-grade one: **promote, then tag
@@ -97,16 +97,18 @@ be prepared by an agent.
    repository `dhaupin/vant`, workflow file `release.yml`, environment empty.
    Gate: the setting is visible on the package page; nothing in the repo to run.
 
-**5. Use the bounded release body (G2 fixed; G4 still an editorial call).**
-   The release body is extracted from every `## [Unreleased]` section down to
-   the first version-stamped heading: 154 sections / 372,219 bytes, over
-   GitHub's 125,000-character cap. `scripts/release-notes.js` now bounds what it
-   prints (43,113 bytes / 42,740 chars for 0.8.6) and keeps the complete
+**5. Use the bounded release body (G2 and G4 both closed).**
+   The release body is extracted from the top-of-file run of UNDATED `## [0.8.6]`
+   headings: 154 sections / 372,219 bytes, over GitHub's 125,000-character cap.
+   A dated heading is a shipped release and ends the cut, so the four older
+   `0.8.6` blocks never ride into the new body. `scripts/release-notes.js` bounds
+   what it prints (43,113 bytes / 42,740 chars for 0.8.6) and keeps the complete
    extraction available behind `--full` / `--full-out=<file>`. The workflow's
    unchanged `node scripts/release-notes.js "$VERSION" > notes.md` therefore
-   yields a postable body; nothing about the changelog needed to change. The
-   remaining decision is editorial (G4): 154 `[Unreleased]` sections is a
-   changelog shape nobody can read, and the cap is a workaround for it.
+   yields a postable body. G4's editorial call is answered (owner ruling,
+   2026-12-04): the 154 pass sections carry `## [0.8.6]` - the version holds and
+   everything we add goes there - and the extractor selects the current
+   version's undated run instead of a literal `[Unreleased]`.
 
 **6. Tag from the promoted `main` commit.**
    ```bash
@@ -171,7 +173,7 @@ currently 18 commits behind `axolotl` (G6). `verify-only` dispatch is safe.
 | G1 | **The registry has never served `vant-os`.** Both `npm view vant-os version` and `npm view vant-os versions --json` answer `E404 … GET https://registry.npmjs.org/vant-os - Not found`. OIDC trusted publishing cannot bootstrap a name that does not exist — npm has no pending-publisher equivalent, so the first publish is manual by design. | the 404s above; npm docs on trusted publishers plus four independent write-ups of the same chicken-and-egg | `npm login` + `npm publish --access public` (§2 step 3), then register the trusted publisher (§2 step 4) |
 | G2 | **The release body exceeded GitHub's cap ~3×.** `node scripts/release-notes.js 0.8.6` printed **4,725 lines / 372,219 bytes** against a **125,000-character** cap (`HTTP 422 … body is too long`). | measured here; the cap and the exact 422 are documented in the GitHub CLI issue tracker and several independent release runs | **FIXED** (`7925f84f`): the generator emits **43,113 bytes / 42,740 chars** — bounded tiers, every section heading kept, omissions stated in place, `--full`/`--full-out` preserving all 372,219 bytes; `tests/release-notes-budget.test.js` (6 pins) fails against the old generator |
 | G3 | **The previous tag is not in this line's history.** `git merge-base --is-ancestor v0.8.4 HEAD` → 1; `v0.8.4` = `5a19b2ad` (2026-05-06, `release/v0.8.4`); `git describe` → `v0.8.2-3299`. Tagging `axolotl` would ship a release whose history excludes the last one. | the ancestry probe and `git log -1 v0.8.4` | tag the promoted `main` commit, never `axolotl` (§2 step 6) |
-| G4 | **154 `## [Unreleased]` sections and no version heading for this era.** First at line 10; the newest version-stamped heading is `## [0.8.6] - 2026-08-29` at line 4727. The extraction law ("every current Unreleased section") therefore grows without bound, which is how G2 happened. | `grep -c '^## \[Unreleased\]' CHANGELOG.md` → 154; heading line numbers above | one editorial decision remains: one section per release. The extractor is now capped (`7925f84f`), so the cap is no longer the blocker — the unreadable history is. |
+| G4 | **154 `## [Unreleased]` sections and no version heading for this era.** First at line 10; the newest version-stamped heading is `## [0.8.6] - 2026-08-29` at line 4727. The extraction law ("every current Unreleased section") therefore grows without bound, which is how G2 happened. | `grep -c '^## \[Unreleased\]' CHANGELOG.md` → 154 at the time (0 after the restamp); `grep -c '^## \[0.8.6\]'` → 158 | **CLOSED 2026-12-04** (owner ruling): the 154 pass sections are labelled `## [0.8.6]`, and `scripts/release-notes.js` now extracts the current version's UNDATED run, ending at the first dated release heading - so an already-shipped block cannot leak in. `tests/release-notes-budget.test.js` pins both halves (B2 the version label, B7 the dated cutoff). |
 | G5 | **The docker `checkpoint-*` tag is a documented no-op.** The trigger list and `docker/metadata-action` both name `checkpoint-*`, but the `build`/`Push to Hub` chains only handle `main`, `release/v0.8.2`, `release/v0.8.4`, and `refs/tags/v*`. A `checkpoint-*` push builds nothing and pushes nothing, and the job goes green. | **FIXED** (`377419e7`). Both chains carry the arm (`dhaupin/vant:checkpoint-<label>`) and an unmatched ref now fails with an `::error` instead of exiting 0 green (the fail-loud `else` is the one addition to the patch below). The same commit fixed `${github.ref#refs/tags/v}`, which is not a bash parameter expansion, so every `v*` build had been failing before docker ran. |
 | G6 | **A `workflow_dispatch` publish can tag the wrong commit.** The tag==version gate is inside `if [ "$EVENT" = "push" ]`, and `gh release create "$TAG"` passes no `--target`, so dispatch-publish from a branch cuts the tag at the default branch HEAD. | read of `release.yml` gate step and release job | **FIXED** (`377419e7`): a publish dispatch is refused unless the ref is exactly `refs/tags/v<version>`, `gh release create` passes `--target`, and verify-release grades that target. |
 | G7 | **Axis drift.** `axolotl` is 18 commits ahead of `origin/main` and 7 behind it; `origin/staging` is level with `main` at this instant. | `git rev-list --left-right --count origin/main...HEAD` → `7 18` | promotion merges both directions (§2 step 1) |
@@ -245,7 +247,7 @@ currently 18 commits behind `axolotl` (G6). `verify-only` dispatch is safe.
 | `npm pack --dry-run --json` | 610 entries, packed 2,235,503 B, unpacked 6,755,042 B, 0 forbidden, 0 suspicious, 0 missing |
 | `node scripts/release-notes.js 0.8.6` (as measured by this lane, before the fix) | exit 0, 4,725 lines, 372,219 bytes |
 | `node scripts/release-notes.js 0.8.6` (after `7925f84f`) | exit 0, 43,113 bytes; `--full` still 372,219 |
-| `grep -c '^## \[Unreleased\]' CHANGELOG.md` | 154 |
+| `grep -c '^## \[Unreleased\]' CHANGELOG.md` | 154 at the time; **0** after the 2026-12-04 restamp (158 headings carry `[0.8.6]`) |
 | `node tests/release-verify.test.js` | **11 passed, 0 failed** |
 | `npm run check` | `syntax OK`, exit 0 |
 | `npm test` | 15 passed, 0 failed, exit 0 |
@@ -333,8 +335,8 @@ CI went red on the campaign's own commits, and the fixes are their own commits: 
 ### Still open after the campaign
 
 - **The first npm cut is still the owner's hand.** `vant-os` has never been published (`E404`), so the OIDC lane cannot bootstrap and no trusted publisher can be registered for it. The lane now refuses by name with the remedy instead of an opaque 404 from `PUT`; the manual publish and the npmjs.com trusted-publisher row remain.
-- Promotion is untouched: the `axolotl → staging → main` PRs, and the CHANGELOG's 154 `[Unreleased]` sections as the editorial call §5 already describes.
-- `vant prune` still cannot see the multi-brain layout: it reads 0 files and reports a clean prune. Making it brain-aware is a deletion-safety design, not a one-line fix.
+- Promotion is untouched: the `axolotl → staging → main` PRs. The CHANGELOG's `[Unreleased]` era is no longer one of them - the owner ruled on 2026-12-04 that everything goes into `0.8.6`, so the 154 sections were re-labelled and the extractor selects the current version's undated run (G4).
+- ~~`vant prune` cannot see the multi-brain layout~~ - **closed**: one `_scan()` feeds the engine and the CLI, `models/public` is never in scope, a zero-file scan mints no LTC and no ledger row, and the list count is the engine's count (`tests/prune-multibrain.test.js`, 5 of 7 pins fail on the reverted lib).
 - **The mutex has no lease.** The pid-liveness attempt is reverted (see `b99ba8fb` in the table), so a body that outlives `staleMs` can still be entered by a second writer. The honest fix is a heartbeat plus a takeover handshake — the timer has to live in `withLock`, not in the (synchronous) bodies — and it has to keep `habitat`/`agents` saves succeeding cross-process, which the reverted attempt did not.
 - **`lib/trust.js` still remembers a denied hydration as a success.** `_hydrate()` sets `_trustHydrated = true` *before* `stateStore.hydrate()` runs, and that call throws `E_STATE_READ` under a read-denying sandbox. The first read surfaces the denial; every read after it answers from empty maps for the process lifetime, so a governance gate reads a denied ledger as "nobody is quarantined". The fix is a contract decision (should `isQuarantined`/`getScore` throw, or answer a tri-state?) with nine call sites across `registry`, `teams`, `market`, `consensus`, `security/gates`, `node-registry` and `mcp` — it wants its own round, not a tail-end edit.
 - Un-walked surfaces the wave-3 lanes still named: `lib/consensus.js` settlement tally internals beyond merge/tally, `org-sync.js`, `storage/vector`'s connector-passthrough mode, multi-host lock contention (one box only), and the connector bodies for s3/selfhosted/gitea/gitlab/bitbucket/hermes/pinecone/crewai beyond an eval/spawn grep.

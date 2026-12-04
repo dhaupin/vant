@@ -45,8 +45,11 @@ async function test(name, fn) {
     }
 }
 
-/** The section headings the generator extracts: every "## [Unreleased]" from
- *  the top of the changelog down to the first other "## " heading. */
+const PKG_VERSION = require(path.join(ROOT, 'package.json')).version;
+
+/** The section headings the generator extracts: the top-of-file run of
+ *  "## [<package version>]" headings that carry no date, down to the first
+ *  dated release heading (or a heading for another version). */
 function sourceHeadings() {
     const lines = fs.readFileSync(CHANGELOG, 'utf8').split('\n');
     let i = 0;
@@ -54,7 +57,9 @@ function sourceHeadings() {
     const headings = [];
     for (; i < lines.length; i++) {
         if (!/^## /.test(lines[i])) continue;
-        if (!/^## \[Unreleased\]/.test(lines[i])) break;
+        const m = lines[i].match(/^## \[([^\]]+)\]\s*(.*)$/);
+        if (!m) break;
+        if (m[1] !== PKG_VERSION || /-\s*\d{4}-\d{2}-\d{2}\b/.test(m[2] || '')) break;
         headings.push(lines[i].trim());
     }
     return headings;
@@ -63,7 +68,16 @@ function sourceHeadings() {
 (async () => {
     console.log('release-notes-budget');
 
-    const body = await runBin(SCRIPT, ['0.8.6'], { timeoutMs: 60000 });
+    // A generator that cannot produce a body is a named failure, not a crashed
+    // harness: the pre-fix reader (which looked for [Unreleased]) rejected out
+    // of here, and an unhandled rejection says less than B0 does.
+    let body;
+    try {
+        body = await runBin(SCRIPT, ['0.8.6'], { timeoutMs: 60000 });
+    } catch (e) {
+        console.log('  ✗ B0: the generator produced no body: ' + String(e.stderr || e.message).trim().slice(0, 200));
+        process.exit(1);
+    }
     const bodyChars = [...body].length;
     const headings = sourceHeadings();
 
@@ -74,11 +88,16 @@ function sourceHeadings() {
     });
 
     await test('B2: every pass-section heading survives into the body', async () => {
-        assert.strictEqual((body.match(/^## \[Unreleased\]/gm) || []).length, headings.length,
-            'heading count changed: ' + headings.length + ' in CHANGELOG, ' +
-            (body.match(/^## \[Unreleased\]/gm) || []).length + ' in the body');
+        const inBody = (body.match(/^## \[/gm) || []).length;
+        assert.strictEqual(inBody, headings.length,
+            'heading count changed: ' + headings.length + ' in CHANGELOG, ' + inBody + ' in the body');
         const missing = headings.filter((h) => !body.includes(h));
         assert.strictEqual(missing.length, 0, 'headings dropped: ' + missing.slice(0, 3).join(' | '));
+        // (2026-12-04) The sections are labelled with the version they ship in:
+        // no [Unreleased] bucket exists any more, so the body cannot carry one.
+        assert(!/\[Unreleased\]/.test(body), 'the body still names an [Unreleased] section');
+        assert(new RegExp('^## \\[' + PKG_VERSION.replace(/\./g, '\\.') + '\\]', 'm').test(body),
+            'the body must label each section with the package version');
     });
 
     await test('B3: what was left out is stated in place, and the totals are named', async () => {
@@ -100,6 +119,42 @@ function sourceHeadings() {
         assert(fs.statSync(tmp).size > Buffer.byteLength(body, 'utf8'),
             'the full notes must carry more than the bounded body');
         fs.rmSync(path.dirname(tmp), { recursive: true, force: true });
+    });
+
+    await test('B7: the cut stops at the first DATED release heading (old 0.8.6 blocks never ride in)', async () => {
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vant-relnotes-dated-'));
+        const file = path.join(dir, 'CHANGELOG.md');
+        // The real shape: pass sections first, then an OLD 0.8.6 release that
+        // already shipped, then another version. Only the first block is news.
+        fs.writeFileSync(file, [
+            '# Changelog',
+            '',
+            '## [' + PKG_VERSION + '] - the fresh pass',
+            '',
+            '### Fixed',
+            '',
+            '- fresh bullet',
+            '',
+            '## [' + PKG_VERSION + '] - 2026-08-29 - an old release',
+            '',
+            '### Added',
+            '',
+            '- shipped bullet',
+            '',
+            '## [0.1.0] - 2026-01-01',
+            '',
+            '- ancient bullet',
+            '',
+        ].join('\n'));
+        let out = null;
+        try {
+            out = await runBin(SCRIPT, [PKG_VERSION, '--full', '--changelog=' + file], { timeoutMs: 30000 });
+        } finally {
+            fs.rmSync(dir, { recursive: true, force: true });
+        }
+        assert(/fresh bullet/.test(out), 'the current cut must be extracted');
+        assert(!/shipped bullet/.test(out), 'a dated release heading must END the cut, not ride into it');
+        assert(!/ancient bullet/.test(out), 'older versions must never ride into the cut');
     });
 
     await test('B5: an empty extraction still refuses (exit 1, named reason, no body)', async () => {
