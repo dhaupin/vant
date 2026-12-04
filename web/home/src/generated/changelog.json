@@ -1,13 +1,20 @@
 {
   "_source": "CHANGELOG.md (root), parsed, never hand-copied; regenerate with npm run build:home",
   "_generatedBy": "web/home/scripts/parse-changelog.mjs",
-  "_headingCount": 170,
+  "_headingCount": 171,
   "entries": [
     {
       "kind": "release",
       "version": "0.8.6",
       "date": null,
       "title": "the collector that decoded every pipe chunk on its own",
+      "sections": []
+    },
+    {
+      "kind": "release",
+      "version": "0.8.6",
+      "date": null,
+      "title": "the write nobody could see (a stale read cache destroyed memory rows)",
       "sections": []
     },
     {
