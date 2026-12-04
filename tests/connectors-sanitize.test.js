@@ -25,7 +25,8 @@
  *   H5 getSkills/sync refuse while disconnected (REMOTE_DISCONNECTED)
  *
  * HERMETIC: no network. The only gate is the in-process sandbox module, which
- * this tree answers `false` for `hermes:connect` (see the note on H2).
+ * H2 explicitly configures to DENY canNetwork (the gate allows an untouched
+ * sandbox by contract, so the pin states the deny it means to test).
  *
  * Run: node tests/connectors-sanitize.test.js
  */
@@ -125,16 +126,26 @@ console.log('\n🔌 CONNECTORS SANITIZE (#444)\n');
     });
 
     await test('H2 connect refuses typed when the sandbox gate refuses', async () => {
-        // NOTE (#444 finding): lib/sandbox's gate answers a BOOLEAN, while this
-        // connector reads `caps.allowed` - so the refusal branch always fires.
-        // The pin is the invariant (typed refusal, nothing marked connected),
-        // not the accidental reason string, so a fix keeps it green.
-        await assert.rejects(() => hermes.connect(), (e) => {
-            assert.strictEqual(e.code, 'SANDBOX_EXEC_DENIED', 'the refusal is not the typed sandbox code');
-            return true;
-        });
-        assert.strictEqual(hermes.connected, false, 'a refused connect left the connector marked connected');
-        assert.strictEqual((await hermes.ping()).connected, false);
+        // (#444 finding, FIXED in the secopps pass) The connector consults a
+        // CAPABILITY through the gate now, and the gate decides ENFORCEMENT:
+        // an untouched sandbox allows with one advisory, an explicitly
+        // configured one enforces. The old pin leaned on the accidental
+        // boolean-undefined refusal, which a fix removes by design - so the
+        // pin now states the deny it is testing. Invariants unchanged: typed
+        // code, the capability named, nothing marked connected.
+        const sb = require('../lib/sandbox');
+        sb.defaultSandbox.setCapabilities({ canNetwork: false, canWrite: true });
+        try {
+            await assert.rejects(() => hermes.connect(), (e) => {
+                assert.strictEqual(e.code, 'SANDBOX_EXEC_DENIED', 'the refusal is not the typed sandbox code');
+                assert.match(e.message, /canNetwork/, 'the refusal must name the capability');
+                return true;
+            });
+            assert.strictEqual(hermes.connected, false, 'a refused connect left the connector marked connected');
+            assert.strictEqual((await hermes.ping()).connected, false);
+        } finally {
+            sb.defaultSandbox.setCapabilities({ canNetwork: true, canWrite: true });
+        }
     });
 
     await test('H3 importSkills refuses non-arrays and >100, skipping junk rows', async () => {
