@@ -39,6 +39,30 @@ Properties the definition REQUIRES:
 4. **Resource-bounded.** The ingest path is ONE scan cycle + ONE file write (and ONE forward). The honest-refusal law applies: a malformed router object is a typed error on the edge, never a silent rehash, and never an incentive for the node to "helpfully" interpret bytes.
 5. **Verifier at boot.** The same `sha256sum -c` / inspect discipline the boot stone flow already runs IS the industrial verification flow. The router object reuses the existing tooling: `inspect` shows the roster (parts), `restore` is the ERP-side ingestion.
 
+### 2.1 Buildable definition (data shape, owner, lifetime, refusal modes)
+
+The ruling above is the concept; this is the shape a build wave would code. It is DEFINED here and NOT BUILT.
+
+**Router object v1** (the horcrux envelope's plaintext, before the stone wraps it):
+
+```json
+{
+  "schema": "router/1",
+  "nsc9": "800412345678",
+  "seq": 7,
+  "prev": "<64-hex content hash of seq-1; zeros for the first step>",
+  "step": { "name": "gather", "at": "<ISO-8601>", "by": "<node or actor label>" },
+  "payload": "<the encrypted brain-shaped state, i.e. the stone body>"
+}
+```
+
+- **Identity** is the sha256 over those canonical slots (content-addressed, the same law the Traveler uses, prd-web.md §11). An edit changes the address; the previous artifact stays as that step's ledger entry and is never rewritten.
+- **Owner** is the part (the NSC-9 address). The key holder is the vant instance / ERP integration point; a floor node never holds a key.
+- **Lifetime** is one artifact per step: immutable once written, retired only by supersession (a new address), quarantined offline on a failed verify, never repaired in place.
+- **Refusal modes** are typed at every boundary: `E_ROUTER_ADDRESS` (malformed NSC-9), `E_ROUTER_SHAPE` (schema/checksum/length), `E_ROUTER_VERIFY` (hash mismatch - quarantine, never rehash).
+
+**Zero-resource ingest** (the node half, §3): the node stores the artifact plus one append-only line per receipt, `{ hash, bytes, receivedAt, forwardedAt? }`, in `ingest.jsonl`. It validates LENGTH and CHECKSUM only, persists, and forwards on its next pass. `E_ROUTER_SHAPE` quarantines; a refused forward leaves `forwardedAt` null, which is a GAP row - visible, never silently dropped. Footprint target (single-digit KB RAM steady state, K-slot form) is measured at pilot, never claimed.
+
 ## 3. Zero-resource ingest contract (the PLC/edge lane)
 
 The point of the shape: **Tiny PLCs and edge nodes can ingest, without using any resources, and pass it on.**
@@ -62,6 +86,21 @@ prd-web.md §4.2's carrier ladder pointed at browsers and pods; this arc points 
 
 The router object's identity and payload are INVARIANT across carriers; the carrier is a local interface of the hop. A part might enter as Lane A barcode, ride the line as stones taped to pallets across an air gap, and land as an EPCIS event — the same object.
 
+### 4.1 The ladder against the REAL carrier lanes
+
+`lib/carriers.js` already ships lanes, and the industrial ladder must speak their names rather than inventing a parallel vocabulary (the issue's own law). Mapping, with today's truth-state:
+
+| Ladder rung | Real lane today | Truth |
+|---|---|---|
+| GS1-128 barcode carrying the NSC-9 value as GIAI (AI `8004`) | none | **DECLARED-ABSENT** (no barcode/Code128 renderer exists) |
+| Raw Code128 12-digit NSC-9 | none | **DECLARED-ABSENT** |
+| QR / NSC9-key frame | `qr` | **BUILT** (real symbology; carries the stone envelope or the `VANT:1:<64-hex>` pointer) |
+| Stego SVG stone | `svg` + `stone` | **BUILT** (encrypted stone packet, password explicit or minted) |
+| JSON (horcrux unwrap) | `json` | **BUILT** |
+| (addressing) | `nsc9` | **BUILT** as an address artefact lane |
+
+Rule: a rung with no lane is named absent by the existing `DECLARED-ABSENT` convention - never faked, never given a second vocabulary. The router object's identity and payload stay invariant across carriers; the carrier is a local interface of the hop.
+
 ## 5. Airgap discipline (why the stone form matters)
 
 The project already ships an airgap story (docs/security/ airgap-propagation.md): state propagates through offline channels with verification at every hop. The industrial router object inherits it whole:
@@ -78,15 +117,17 @@ The project already ships an airgap story (docs/security/ airgap-propagation.md)
 - **P3 — pilot line.** Real scanner fleet + one PLC + one airgap hop. Resource-boundary measurements (RAM/flash/scan-cycle time) are the gate, self-reported honestly.
 - **P4 — ERP/EPCIS.** EPCIS event-stream ingestion contract; Lane A GIAI coexistence validated at a live backend; GS1 registration remains optional (Future Considerations #1).
 
+**Not scheduled (2026-12-04).** P1 is the smallest buildable slice - the `router/1` format (above), the `E_ROUTER_*` family, and the carrier-mapping table - because it needs no hardware, no keys and no pilot line. It is NOT scheduled: the owner ruling gates this arc behind the security wave, and nothing in the tree consumes a router object yet. When it is picked up, P1 is the first slice and its pin is `tests/router-schema.test.js` (canonical slots hash to a stable address, a malformed NSC-9 refuses `E_ROUTER_ADDRESS`, a bit-flipped artifact refuses `E_ROUTER_VERIFY`).
+
 ## 7. Truth-state table (defined, never fuzzy)
 
 | Row | Truth |
 |---|---|
 | NSC-9 addressing | SPEC'd in nsc9-spec (draft v0.1), not built |
 | Two-lane integration decision | SPEC'd, not built |
-| Router object = horcrux | DEFINED here (owner ruling, recorded) — not built |
-| Zero-resource ingest contract | DEFINED here — not built |
-| Carrier ladder (industrial) | DEFINED here — not built |
+| Router object = horcrux | DEFINED (§2.1: shape, owner, lifetime, refusals) — not built, **NOT SCHEDULED** (marked in docs/operations/automation.md) |
+| Zero-resource ingest contract | DEFINED (§2.1) — not built, **NOT SCHEDULED** |
+| Carrier ladder (industrial) | DEFINED (§4.1, mapped to the real `nsc9`/`stone`/`svg`/`json`/`qr` lanes; barcode rungs DECLARED-ABSENT) — not built, **NOT SCHEDULED** |
 | Airgap discipline inheritance | DESIGN here; the security-side story exists in docs |
 | Phase gates P1–P4 | NAMED here — none started |
 | Prerequisite | Security wave closes first (owner ruling #2) |

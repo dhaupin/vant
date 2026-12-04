@@ -516,6 +516,8 @@ Fail-closed in every posture: enabled without a gate key serves NOTHING (hops an
 
 **What it is:** the dashboard-relay flavor gains a registration face — members sign in with an email one-time code (NO passwords exist), mint a single-use pairing voucher, and redeem it on THEIR OWN pod (`vant guest pair --code vhpair-...`). The pod dials OUT (Mode A, prd-relay.md) and a provider property slot mints itself as `g<guest id hex>` (kebab-safe; minted, never typed). The member then reaches their own pod through the sealed-ride lane — exactly the ride face prd-relay.md already built. Spec: [labs/prd-provider-mode.md](labs/prd-provider-mode.md). Nothing in provider mode opens edge-forwarding to user-named origins — the bridge stays env-origin-only.
 
+**Status (2026-12-04):** the gate, the `provider: "offering"` caps line, the email-code account lane (Resend connector) and the sovereign profile transport are live and pinned. The voucher -> slot flow, the slot caps + reap rails, the registration panel and the Purelymail SMTP connector are DEFINED and **not built**: with `VANT_RELAY_PROVIDER_MODE=1` today the caps line is advertised and there is no registration surface behind it yet. Ordered plan and pins: `labs/prd-provider-mode.md` §10 (first remaining slice = PM2, voucher -> slot).
+
 **The envelope (all in PAGES SETTINGS, Production AND Preview; Text unless marked **Secret**):**
 
 | Variable | Value | Notes |
