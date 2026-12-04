@@ -114,6 +114,13 @@ function die(code, line) {
 function fail(line) { die(1, line) }
 function cap(line) { die(2, line) }
 
+/** Is this install failure a DEPENDENCY fetch condition (registry/CDN), the
+ *  class worth one retry, rather than a verdict on our own tarball? Pure, so
+ *  the pins in tests/release-verify.test.js can grade it directly. */
+function _isFetchFailure(text) {
+  return /is not in this registry|E404|404 Not Found|EINTEGRITY|EKETCH|ENOTFOUND|ECONNREFUSED|EAI_AGAIN|ETIMEDOUT/i.test(String(text || ''))
+}
+
 function sleep(ms) { return new Promise((r) => setTimeout(r, ms)) }
 
 // A version is "visible" when dist-tags.latest names it AND the version entry
@@ -244,10 +251,26 @@ function packLadder(tgz, expectedVersion, cfg) {
   say(`[verify-release] PASS identity: ${pkg.name}@${pkg.version}`)
 
   // 5. consumer install. Network-honest: a named SKIP beats a silent one.
-  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'verify-release-consumer-'))
-  fs.writeFileSync(path.join(home, 'package.json'), JSON.stringify({ name: 'verify-release', version: '0.0.0', private: true }, null, 2))
-  const inst = sh('npm', ['install', '--no-fund', '--no-audit', '--ignore-scripts', tgz], { cwd: home, timeout: 180000 })
-  const stderr = `${inst.stderr || ''}`
+  let home = fs.mkdtempSync(path.join(os.tmpdir(), 'verify-release-consumer-'))
+  const installInto = (dir) => {
+    fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ name: 'verify-release', version: '0.0.0', private: true }, null, 2))
+    return sh('npm', ['install', '--no-fund', '--no-audit', '--ignore-scripts', tgz], { cwd: dir, timeout: 180000 })
+  }
+  let inst = installInto(home)
+  let stderr = `${inst.stderr || ''}`
+  // A DEPENDENCY tarball that 404s is the registry's condition, not our
+  // artifact's verdict: measured in CI (2026-12-04) where gamestruct-1.7.0.tgz
+  // answered "is not in this registry" for one job while `npm view` served the
+  // same version's tarball URL to the next. So retry ONCE in a fresh scratch
+  // tree. A retry that fails the same way is still a FAIL, because then a
+  // consumer genuinely cannot install the pack and that is a release blocker.
+  if (inst.status !== 0 && _isFetchFailure(stderr)) {
+    fs.rmSync(home, { recursive: true, force: true })
+    home = fs.mkdtempSync(path.join(os.tmpdir(), 'verify-release-consumer-'))
+    inst = installInto(home)
+    stderr = `${inst.stderr || ''}`
+    if (inst.status === 0) say('[verify-release] NOTE consumer install succeeded on the retry (a dependency fetch failure, not the artifact)')
+  }
   if (inst.status !== 0) {
     if (/ENOTFOUND|ECONNREFUSED|EAI_AGAIN|ETIMEDOUT|network/i.test(stderr)) {
       say('[verify-release] SKIP consumer install (registry unreachable - named, not swallowed; the verify job always has network)')
@@ -545,6 +568,6 @@ function main() {
 // The pure helpers are exported for the battery (the family release-verify
 // test pins releaseTargetMatches + registryHasVersion). main() runs only when
 // the file is executed as the CLI, never on a require() from a test.
-module.exports = { releaseTargetMatches, registryHasVersion }
+module.exports = { releaseTargetMatches, registryHasVersion, _isFetchFailure }
 
 if (require.main === module) main()
