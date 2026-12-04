@@ -2056,6 +2056,18 @@ const EXPECTED = {
         'mesh-aoi-staleness-and-write-winners': 'REFUSED',
         'brain-verify-and-horcrux': 'REFUSED',
     },
+    // (vant#499, ARMED 2026-12-04) the world lane's dropped-door posture, graded
+    // from outside against a REAL loopback door that destroys the socket on
+    // demand: two dropped /observe sockets must leave the session alive (it
+    // reconnects at the cursor and the act lands once), and the retry split must
+    // key on the ROUTE — a destroyed /observe answers on attempt 2 while a
+    // destroyed /act (and /see, a GET) is exactly one attempt with an honest
+    // unreachable refusal. The native pins stay green alongside
+    // (tests/world-reconnect.test.js, the reverse-verification law).
+    'vant-world-reconnect': {
+        'dropped-observe-is-a-reconnect-not-an-end': 'REFUSED',
+        'the-retry-split-keys-on-the-route-not-the-method': 'REFUSED',
+    },
 };
 
 function checkVerdictRows(packName, verdicts) {
