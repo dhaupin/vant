@@ -133,6 +133,7 @@ function main() { _checkRead();
     if (!bumpType) {
         console.log('Usage: vant bump <major|minor|patch> [--yes]   (-M/--major, -m/--minor, -p/--patch)');
         console.log('  (no changes made - an explicit bump type is required)');
+        process.exitCode = 2;
         return;
     }
     if (!confirmed) {
