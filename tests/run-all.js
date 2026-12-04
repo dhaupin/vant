@@ -183,14 +183,20 @@ for (const suite of sharded) {
                 ? { ...process.env, VANT_SWEEP: '1', VANT_BRAIN: runBrain }
                 : { ...process.env, VANT_SWEEP: '1' }
         });
-        // Suites self-report totals in their output; prefer the largest
-        // "Failed: N" style line if present (some suites have internal
-        // skip counts that don't affect exit code).
-        const failLine = [...out.matchAll(/Failed:?\s+(\d+)/gi)].map((m) => parseInt(m[1], 10));
-        const failed = failLine.length ? Math.max(...failLine) : 0;
-        if (failed > 0) {
+        // Suites self-report totals in their output. The backstop exists for a
+        // suite that FAILS A PIN AND STILL EXITS 0, so it has to read the
+        // summary shape the repo actually writes: `N passed, N failed` is the
+        // dominant form (300 of 316 suites), and the old parser only knew
+        // `Failed: N` (1 suite) - it was blind to almost every suite it was
+        // built to guard. An empty suite (a run that reports zero tests and
+        // exits 0) is now a FAIL too: zero pins is not a pass.
+        const grade = require('./_suite-grade').parseSelfReport(out);
+        if (grade.failed > 0) {
             status = 'FAIL';
-            detail = `self-reported ${failed} failed (exit 0)`;
+            detail = `self-reported ${grade.failed} failed (exit 0)`;
+        } else if (grade.empty) {
+            status = 'FAIL';
+            detail = 'self-reported zero tests (exit 0) - an empty pin is not a pass';
         }
     } catch (e) {
         if (e.killed || e.signal === 'SIGTERM') {
@@ -199,8 +205,8 @@ for (const suite of sharded) {
         } else {
             status = 'FAIL';
             const out = ((e.stdout || '') + '\n' + (e.stderr || ''));
-            const failLine = [...out.matchAll(/Failed:?\s+(\d+)/gi)].map((m) => parseInt(m[1], 10));
-            const failed = failLine.length ? Math.max(...failLine) : '?';
+            const graded = require('./_suite-grade').parseSelfReport(out);
+            const failed = graded.failed > 0 ? graded.failed : '?';
             detail = `exit ${e.status} (${failed} failed)`;
             // Keep the first REAL failure line for the summary. A pin NAME can
             // contain 'Error:' (e.g. "... (was ReferenceError: x)"), so match
