@@ -37,6 +37,21 @@ if (args[0] === '-h' || args[0] === '--help') {
     process.exit(0);
 }
 
+// (leftovers) THE FLAG SET IS CLOSED. An unknown flag used to be ignored
+// entirely, so `vant health --jsonn` (or any typo) ran the human surface and
+// exited on the tree's verdict — a mistyped flag read as accepted, and a
+// container healthcheck that meant the machine contract silently got prose.
+// The doors do not come through here (REST /health?deep=1 and the MCP tool
+// call lib/health-report.collect() directly), so refusing an unknown flag
+// cannot break them.
+const KNOWN_FLAGS = new Set(['-h', '--help', '-q', '--quiet', '--sweep', '--json']);
+const unknownFlags = args.filter((a) => !KNOWN_FLAGS.has(a));
+if (unknownFlags.length > 0) {
+    console.error('vant health: unknown flag ' + unknownFlags.map((f) => JSON.stringify(f)).join(', ') +
+        ' (known: -h/--help, -q/--quiet, --sweep, --json)');
+    process.exit(2);
+}
+
 // Parse: support both -q/--quiet, and --sweep (pass 117 debris janitor:
 // operator intent to actually REMOVE stranded write temps, not just report).
 // -q/--quiet is accepted and documented; the report is already terse.

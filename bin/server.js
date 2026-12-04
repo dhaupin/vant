@@ -31,7 +31,11 @@ for (let i = 0; i < args.length; i++) {
         }
         options.port = n;
         i++;
-    } else if (arg === '--host' || arg === '-h') {
+    } else if (arg === '--host' || arg === '-H') {
+        // (leftovers) `-h` meant --host here and HELP in every sibling bin
+        // (bin/mcp.js, bin/health.js, bin/vant.js), so `vant server -h` read
+        // like help and silently swallowed the next argument as an address.
+        // The house pattern wins: -h is help, host takes --host or -H.
         if (!next) { console.error('vant server: --host needs an address (e.g. --host 0.0.0.0)'); process.exit(2); }
         options.host = next;
         i++;
@@ -47,7 +51,7 @@ for (let i = 0; i < args.length; i++) {
         options.allowInsecure = true;
     } else if (arg === '--auth' || arg === '-a') {
         options.authRequired = true;
-    } else if (arg === '--help') {
+    } else if (arg === '-h' || arg === '--help') {
         showHelp();
         process.exit(0);
     }
@@ -62,7 +66,8 @@ Usage:
 
 Options:
   -p, --port <port>    Server port (default: 3456)
-  -h, --host <host>    Bind address (default: 127.0.0.1)
+  -H, --host <host>    Bind address (default: 127.0.0.1)
+  -h, --help           Show this help
   -c, --cert <path>    TLS certificate path
   -k, --key <path>    TLS key path
   -i, --insecure      Allow plaintext HTTP off loopback (explicit opt-in;
