@@ -47,6 +47,7 @@
         {
           "name": "Changed",
           "items": [
+            "**The eyes are pinned.** W11 looks once through `world_see`: the descriptor comes back exactly as the door wrote it, `/see` is hit once, and a look spends no act and moves no cursor. W11b is a blind door's honest refusal with no invented pixels. Both fail against a handler that fabricates a frame (proven by mutation).",
             "**A turn waits before it spends an act.** `observe()`'s `ready:false` now",
             "**The verdict is visible.** `status()` carries `ready` (the last observe) and",
             "**The ring resume is pinned.** W10 replays a ring carrying"
