@@ -28,6 +28,7 @@ description: Running Vant day to day - storage, sync, cron, CI, events, networki
 | [Relay Playbook](/vant/operations/relay-playbook) | Serve / piggyback / use / verify: step-by-step relay recipes |
 | [CI](/vant/operations/ci) | The GitHub Actions pipeline and local equivalents |
 | [Testing](/vant/operations/testing) | Test suites and how to run them |
+| [Release](/vant/operations/release) | Cutting a version: the two checkpoint artefacts, the ordered cut, the gates, the blockers |
 | [Steward Runbook](/vant/operations/steward-runbook) | Running a group's router install: orgs sharing one decision chain |
 | [Federation Playbooks](/vant/operations/federation-playbooks) | Join, vote, sync, settle, catch up: mesh participant recipes |
 | [Agora](/vant/operations/agora) | Cross-node votes and ledger sync: the `vant agora` verbs |
