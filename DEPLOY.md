@@ -619,7 +619,7 @@ Both numbers are the gate. One posture green and the other red means a suite is 
 
 ### 14.2 Version truth
 
-`package.json` is the version. The tag must equal it (`v0.8.6`), and `tests/version.test.js` holds the tree honest. The docs frontmatter is stamped from the same value (`vant docs-build`), so the site, the tarball, and the tag cannot disagree.
+`package.json` is the version. The tag must equal it (`v0.8.6`), and `tests/version.test.js` holds the tree honest — it runs as `npm run version:check` in its own CI step and names any drifted claim (Dockerfile ARG, compose env, the release workflow's `MANUAL_FIRST_VERSION`, the Terms line, the shipped template `meta.json`). The docs frontmatter is stamped from the same value (`vant docs-build`), so the site, the tarball, and the tag cannot disagree.
 
 ### 14.3 Changelog stamp
 

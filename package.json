@@ -79,6 +79,7 @@
     "lint:prestruct": "node scripts/check-prestruct-pins.cjs",
     "lint:deps": "node scripts/audit-deps.js",
     "check": "printf '%s\\0' lib/*.js bin/*.js tests/*.js | xargs -0 -n 1 -P 4 node --check || exit 1; echo 'syntax OK'",
+    "version:check": "node tests/version.test.js",
     "dev:stack": "node scripts/dev-stack.js",
     "pilot:mfg": "node scripts/pilot-mfg-line.js",
     "pilot:pods": "node scripts/pilot-two-pods.js",
