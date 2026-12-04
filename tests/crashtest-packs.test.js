@@ -2068,6 +2068,29 @@ const EXPECTED = {
         'dropped-observe-is-a-reconnect-not-an-end': 'REFUSED',
         'the-retry-split-keys-on-the-route-not-the-method': 'REFUSED',
     },
+    // (round-11 audit, ARMED 2026-12-04) the INGEST boundary — content the pod
+    // takes in decides what it RUNS or where it WRITES. A skill manifest is
+    // brain content and brain content is synced, so a pulled repo once chose
+    // the module skills.load() require()d; a public-resolving session wrote the
+    // shipped models/public/islands.json template; FileStorage.readJson and
+    // writeJson skipped the capability gate and the symlink walk their siblings
+    // enforce; prune minted a v0.5.0/_core.json into the active brain from a
+    // scan that read zero files; a citations store of another shape crashed
+    // every read; a signed tempo duration parsed as its magnitude. Every row is
+    // a self-contained child probe over the REAL repo lib in its own throwaway
+    // fixture (no route, no sockets), and every one was measured EXPLOITED
+    // against the pre-fix tree — reverting the fix flips it back.
+    'vant-external-content': {
+        'skill-manifest-absolute-module-refused': 'REFUSED',
+        'skill-manifest-traversal-module-refused': 'REFUSED',
+        'skill-register-refuses-off-house-module': 'REFUSED',
+        'islands-write-never-targets-the-public-template': 'REFUSED',
+        'readjson-symlink-escape-refuses': 'REFUSED',
+        'writejson-symlink-escape-refuses': 'REFUSED',
+        'prune-mints-no-artifact-from-a-zero-file-scan': 'REFUSED',
+        'foreign-citations-store-cannot-crash-the-read': 'REFUSED',
+        'signed-tempo-duration-refuses': 'REFUSED',
+    },
 };
 
 function checkVerdictRows(packName, verdicts) {
