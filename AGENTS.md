@@ -2323,3 +2323,51 @@ lock stale-grace). Only `release-notes-budget` was mine - and it was R24, a
 harness defect my CHANGELOG length merely exposed.
 **Law: attribute a red with a base worktree before touching it**
 (`git worktree add /tmp/base origin/axolotl` + symlinked `node_modules`).
+
+## Discovery: 2026-12-02 - Round 25 (the refusal that exited 0, and a cron door with two lists)
+
+### R25-1 (medium): eight of ten "Unknown action" doors exited 0
+`bin/{brain-registry,branch,consciousness,memory,recursion,webhooks,zen,node-registry}.js`
+printed `Unknown action: <x>` and fell off the end: exit **0**, so a script that
+typed the verb wrong read success. `bin/registry.js` and `bin/backup.js` already
+exited 2 - the convention existed in 2 of 10 doors. `vant bump` had the same
+shape with no verb at all. All nine now exit 2.
+
+**Law: a CLI that REFUSES must not answer 0.** Sweep the whole surface, not the
+door you were looking at: 137 bins with a bogus verb found exactly 8.
+
+**Sweep recipe** (cheap, no CI): for every `bin/*.js`, spawn with
+`--definitely-not-a-flag-xyz` and with `frobnicate`; flag any run where
+`status === 0` and the output matches
+`/unknown (action|command|option)|is required/`. `node-registry` treats a leading
+dash as its documented help door, so it is exempt for flags and asserted for
+words.
+
+### R25-2 (medium): `vant clean --remove-cron` removed a job that never existed
+Setup and removal each carried their OWN literal list; setup minted
+`daily-tmp-clean`, removal cancelled `weekly-tmp-clean`. Removal therefore
+reported a clean sweep while leaving the tmp job scheduled. Two more lies in the
+same blocks: `cron.cancel(id)` returns a BOOLEAN (false = not scheduled) and does
+NOT throw for an absent id, so the `try/catch` watched the wrong signal (error ->
+`[SKIP]`, no-op -> `[REMOVE]`); and a failed schedule printed `[ERROR]` then
+`✓ Done`, exit 0. One `CLEAN_CRON_JOBS` list now feeds both, the verdict is the
+boolean, and a failed setup exits 1 with a count.
+
+**Law: two literal lists that must agree WILL drift.** Derive one from the other.
+**Law: read the callee's contract before wrapping it in try/catch** - a function
+that answers a boolean is not a function that throws, and catching nothing is a
+silent fail-open.
+
+### Sweeps that came back CLEAN (record them, they are receipts)
+- Documented-but-unread flags across all 137 bins: 0 real hits (the 4 the scan
+  flagged are flags of OTHER commands quoted inside an example line).
+- Async functions in `lib/*.js` called without `await`: 0 (earlier rounds fixed
+  this class).
+- Catch blocks in `bin/*.js` that report but never set a failure code: 3, all in
+  per-job loops where the aggregate verdict is now explicit (R25-2).
+
+### Method note
+These broad sweeps are cheap (a spawn per bin, a grep per class) and find the
+verdict-shaped defects the narrow passes miss. Grade the EXIT CODE and the
+MESSAGE together: a refusal whose code is 0, or a success line after a failure
+line, is the signature.

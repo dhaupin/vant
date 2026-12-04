@@ -155,6 +155,7 @@ async function main() {
         default:
             console.log('Unknown action:', action);
             console.log('Run: vant memory --help');
+            process.exit(2);
     }
 }
 
