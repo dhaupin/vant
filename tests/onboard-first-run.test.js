@@ -165,7 +165,11 @@ function brainFixture() {
 function healthOut(brainDir) {
     const r = spawnSync(process.execPath, [path.join(ROOT, 'bin', 'health.js')], {
         cwd: ROOT, encoding: 'utf8', timeout: 120000, stdio: ['ignore', 'pipe', 'pipe'],
-        env: { ...process.env, MODEL_PATH: brainDir, VANT_GATE_QUIET: '1' }
+        // (issue #451) health resolves through the libraries' order, so an
+        // ambient VANT_BRAIN (the sweep harness injects one into every suite)
+        // outranks this legacy path escape. Clear it: the pin is about
+        // measuring the SEEDED fixture tree, not the run's scratch brain.
+        env: { ...process.env, MODEL_PATH: brainDir, VANT_BRAIN: '', VANT_GATE_QUIET: '1' }
     });
     return `${r.stdout || ''}${r.stderr || ''}`;
 }

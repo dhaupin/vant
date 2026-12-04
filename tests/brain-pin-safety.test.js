@@ -168,7 +168,9 @@ async function main() {
 
     await test('layer 4: health names the ambient pin and flags a scratch brain', async () => {
         const r = await run(['bin/health.js'], { VANT_BRAIN: SCRATCH, VANT_BRAIN_QUIET: '1' });
-        assert(/Pinned by VANT_BRAIN/.test(r.out), 'health did not disclose the pin: ' + r.out.slice(0, 400));
+        // (issue #451) the same disclosure, now reported as the resolver's
+        // own source line instead of a bespoke "Pinned by" sentence.
+        assert(/Source: VANT_BRAIN/.test(r.out), 'health did not disclose the pin: ' + r.out.slice(0, 400));
         assert(/SCRATCH/.test(r.out), 'health did not flag the scratch brain: ' + r.out.slice(0, 400));
     });
 

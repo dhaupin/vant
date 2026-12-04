@@ -21,7 +21,7 @@ Alias map (same handler, several spellings; kept truth-listed): `bot` is the Tel
 |---------|-------------|
 | `vant setup` | Interactive first-run wizard |
 | `vant start` | Startup: migrate + seed + health (pull with `--sync`) |
-| `vant health` | System diagnostics |
+| `vant health` | System diagnostics (`--json` = the structured report, exit 1 on a failed check; `--sweep` = clear write debris) |
 | `vant help` | Show all commands and global flags |
 | `vant version` | Show version (`-v`, `--version`) |
 

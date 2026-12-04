@@ -499,7 +499,12 @@ test('#111 health: empty brain still reports not initialized + wanted markers', 
     // not MODEL_PATH), so its dir stays empty.
     const md = path.join(PRIV, 'p89-md');
     fs.mkdirSync(md, { recursive: true });
-    const r = runNode(['bin/health.js'], { MODEL_PATH: 'models/private/p89-md' });
+    // (issue #451) health now resolves through the libraries' order, where an
+    // ambient VANT_BRAIN outranks the legacy MODEL_PATH escape - and the
+    // sweep harness injects VANT_BRAIN into every suite. Clear it here so
+    // this pin still exercises the escape it is about (an empty tree must
+    // report "not initialized"), instead of measuring the run's scratch brain.
+    const r = runNode(['bin/health.js'], { MODEL_PATH: 'models/private/p89-md', VANT_BRAIN: '' });
     const out = r.stdout || '';
     if (r.status !== 0) return { error: `health exited ${r.status}: ${out.slice(-300)}` };
     if (!out.includes('not initialized')) return { error: 'empty brain should report not initialized: ' + out.slice(0, 400) };
