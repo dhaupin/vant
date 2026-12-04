@@ -164,8 +164,14 @@ console.log('\n🚌 E2E GRAND TOUR (pass 119)\n');
             Array.isArray(tools) && tools.length >= 328, 'len=' + tools.length);
 
         const health = JSON.parse((await req(PORT, 'POST', '/mcp/exec', { tool: 'vant_health', args: {} })).body);
-        report('gate B: /mcp/exec vant_health → ok',
-            !!(health.result && health.result.status === 'ok'), JSON.stringify(health).slice(0, 100));
+        // (wave-2 health doors) `status` is the SHARED verdict now, not the
+        // literal 'ok': a fresh checkout legitimately answers `warn` for a
+        // brain that has never been anchored or backed up, and that must not
+        // read as a broken door. `ok` is the exit-code verdict (warn -> true),
+        // so a genuinely failing install still reds this gate.
+        report('gate B: /mcp/exec vant_health → not failing (ok|warn)',
+            !!(health.result && health.result.ok === true && health.result.status !== 'fail'),
+            JSON.stringify(health).slice(0, 100));
 
         // Deny-by-default: an ungranted door refuses to spawn processes,
         // and the refusal is SURFACED (not a lying success).
