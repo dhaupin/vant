@@ -349,11 +349,6 @@ See: vant node --help`
         usage: 'vant qos status|limits',
         detail: 'Rate limiting & QoS.\nSee: vant qos --help'
     },
-    lineage: {
-        desc: 'Data lineage tracking',
-        usage: 'vant lineage track',
-        detail: 'Track data origins.\nSee: vant lineage --help'
-    },
     stream: {
         desc: 'Stream processing',
         usage: 'vant stream process',
@@ -378,12 +373,6 @@ See: vant node --help`
         usage: 'vant embed encode|decode',
         detail: 'Steganography embed.\nSee: vant embed --help'
     },
-    rerank: {
-        desc: 'Rerank search results',
-        usage: 'vant rerank query',
-        detail: 'Rerank with models.\nSee: vant rerank --help'
-    },
-    
     // Brain / Memory
     brain: {
         desc: 'Brain source mode switching',
@@ -511,18 +500,11 @@ See: vant geometry --help`,
         usage: 'vant cron list|add',
         detail: 'Schedule tasks.\nSee: vant cron --help'
     },
-    spawn: {
-        desc: 'Spawn agents (agent spawner)',
-        usage: 'vant spawn spawn|list|delegate|kill|mcp',
-        detail: `Multi-agent management via MCP or direct library.
-  spawn --name <n> --role <r>   Spawn an agent (quota: agents.maxAgents)
-  list                          List all agents
-  delegate <id> <task>          Delegate a task
-  kill <id>                     Kill an agent
-  mcp                           Start MCP server
-See: vant spawn --help`
-    },
-
+    // (usability pass 2026-12-04) `spawn`, `lineage` and `rerank` were each
+    // defined TWICE in this table - the later row silently won, so the richer
+    // earlier text (this block) was dead weight nobody could see was dead.
+    // The duplicates are gone; V8 in tests/cli-usability.test.js keeps them
+    // gone. The surviving rows are the ones that answered before.
     "brain-unlock": {
         desc: 'Unlock a stego-locked brain',
         usage: 'vant brain-unlock [--status|--clear|--info]',
@@ -827,7 +809,21 @@ See: vant traveler --help`
         desc: 'Guest tokens for a second dashboard or a working peer',
         usage: 'vant guest issue|list|revoke|pair --code <code>',
         detail: 'vguest_<id>_<secret> randoms, hashed at rest; roles ride the\nsandbox capability vocabulary.\nSee: vant guest --help'
-    }
+    },
+    // The routed verbs that had NO row anywhere (usability pass, 2026-12-04):
+    // both are documented in cli.md with examples, both are real bins, and
+    // both were missing from the dispatcher's COMMANDS table - so the one
+    // page meant to list every command never named them.
+    'audit-ledger': {
+        desc: 'Rotated audit-ledger archives (models/audit-rotate/)',
+        usage: 'vant audit-ledger [--all|<audit-N.json>] [--action <substr>] [--limit N] [--json]',
+        detail: 'Read-only; every field comes from lib/audit.js listArchives()/\nreadArchive(). `vant audit` reads the LIVE ledger.\nSee: vant audit-ledger --help'
+    },
+    events: {
+        desc: 'Observe the shared event bus (session sink)',
+        usage: 'vant events tail|enable|disable|stats [--name <type>] [--module <prefix>] [--max N] [--json] [--follow]',
+        detail: 'Recording is OFF by default and per-process; `enable` starts it for\nTHAT process, `tail` reads the sink back.\nSee: vant events --help'
+    },
 };
 
 const ALIASES = {

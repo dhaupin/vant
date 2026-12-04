@@ -50,7 +50,12 @@ Examples:
   vant carrier plate plc-press full-object --prefix "+PRESS " --suffix " END"
   echo '{"id":"abc","tr":"tr/1",...}' | node bin/vant.js carrier encode json
 `);
-    process.exit(sub ? 0 : 1);
+    // (usability pass) A bare `vant carrier` printed usage and exited 1 -
+    // a runtime-failure code for what is a missing required verb, so
+    // `vant carrier && next` never ran and a script could not tell the two
+    // apart. `-h/--help` is a request (0); no verb at all is a usage error
+    // (2), the same code every other bin's missing-argument refusal uses.
+    process.exit(sub ? 0 : 2);
 }
 
 if (sub === 'list') {

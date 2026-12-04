@@ -14,6 +14,9 @@
  *   vant sudo health              # Registered service health checks + live run
  */
 
+const { spawn } = require('child_process');
+const path = require('path');
+
 const args = process.argv.slice(2);
 const subcmd = args[0] || 'status';
 const sudo = require('../lib/sudo');
@@ -25,10 +28,14 @@ Vant Sudo CLI - Privilege management
   vant sudo metrics               Grants active, escalation counters, latency
 
 Usage:
-  vant sudo status                 Show sudo status
-  vant sudo enable                Enable sudo
-  vant sudo disable               Disable sudo
-  vant sudo run <cmd>             Run command with sudo
+  vant sudo status                 Show sudo status (scopes, can(exec))
+  vant sudo run <cmd>              Run ONE command through the shell gate
+                                   (same path as vant shell exec; needs the
+                                   exec scope, which a one-shot CLI lacks)
+
+There is no global sudo switch. Privilege in vant is a PER-TASK scope from
+an escalation whitelist, so enable/disable refuse and point at templates
+rather than printing a confirmation for a change nothing made.
 
 Escalation templates (prd-sudo.md):
   vant sudo template def <name> <service> <scope> [ttlMs] [reason]
@@ -99,17 +106,55 @@ if (subcmd === 'status' || subcmd === 'stat' || subcmd === 'info') {
         console.log('Sudo status:');
         console.log('  Scopes:', scopes.length);
         console.log('  can(>):', sudo.can('test') ? 'allowed' : 'denied');
-    } else if (subcmd === 'enable' || subcmd === 'on' || subcmd === 'activate') {
-        console.log('Enabling sudo...');
-    } else if (subcmd === 'disable' || subcmd === 'off' || subcmd === 'deactivate') {
-        console.log('Disabling sudo...');
+    } else if (subcmd === 'enable' || subcmd === 'on' || subcmd === 'activate'
+        || subcmd === 'disable' || subcmd === 'off' || subcmd === 'deactivate') {
+        // (usability pass) These two printed "Enabling sudo..." / "Disabling
+        // sudo..." and changed NOTHING: there is no global switch to flip.
+        // A verb that reports a state change it never made is worse than a
+        // refusal, because the operator plans around it.
+        const want = subcmd.startsWith('en') || subcmd === 'on' || subcmd === 'activate';
+        console.error(`vant sudo ${subcmd}: there is no global sudo switch to ${want ? 'enable' : 'disable'} - privilege is a per-task scope.`);
+        console.error('  Grant a scope:  vant sudo template def <name> <service> <scope>');
+        console.error('                  vant sudo template apply <name> [taskId]');
+        console.error('  Inspect:        vant sudo status | vant sudo policies status');
+        process.exit(2);
     } else if (subcmd === 'run' || subcmd === 'exec') {
-        const cmd = args.slice(1).join(' ');
+        const rest = args.slice(1);
+        if (rest.includes('-h') || rest.includes('--help')) {
+            console.log(`
+vant sudo run <command>
+
+Runs ONE command through lib/shell.js - the same gate every other exec in
+the pod goes through: the sudo \`exec\` scope, the sandbox canExec
+capability, the QoS rate limit, the escrow budget, the brain lock, the
+command whitelist, and the audit log. There is no OS-level sudo here:
+privilege in vant is a per-task scope.
+
+The exec scope is DENIED by default, and a one-shot CLI holds no sudo task,
+so this refuses unless the process was booted with the scope. The doors that
+do run commands are a booted pod (vant start / vant headless) with the MCP
+tool vant_shell_exec, or lib/shell.exec in-process. An escalation template
+grants a scope to a task the caller then uses - it does not outweigh the
+scope floor for a fresh CLI process.
+
+The whitelist is config key \`shell.allowed\`; the built-in default covers
+git, node, npm, python, ls/cat/grep/find, curl/wget, docker/kubectl and
+friends. A command outside it is refused before any spawn.
+`);
+            process.exit(0);
+        }
+        const cmd = rest.join(' ');
         if (!cmd) {
             console.error('Usage: vant sudo run <command>');
             process.exit(2);
         }
-        console.log('Running with sudo:', cmd);
+        // (usability pass) This used to print "Running with sudo: <cmd>" and
+        // run nothing at all. It delegates to bin/shell.js exec, so the gate
+        // and its refusal message have ONE implementation (the same
+        // lib/shell.js chain every other exec in the pod uses), and the verb
+        // does what it says or refuses with the reason.
+        const child = spawn(process.execPath, [path.join(__dirname, 'shell.js'), 'exec', cmd], { stdio: 'inherit', env: process.env });
+        child.on('exit', (code, signal) => process.exit(signal ? 1 : (code === null ? 1 : code)));
     } else if (subcmd === 'template') {
         runTemplate(args.slice(1));
     } else if (subcmd === 'policies') {
@@ -151,8 +196,11 @@ function runTemplate(args) {
         }
         const ttl = ttlArg ? parseInt(ttlArg, 10) : undefined;
         if (ttlArg && !Number.isFinite(ttl)) {
-            console.error('ttl must be a number (ms)');
-            process.exit(1);
+            // (house law) an invalid VALUE is a usage error (exit 2), not a
+            // runtime failure - `vant sudo template def a b c soon && next`
+            // must not run on a typo.
+            console.error('vant sudo template def: ttl must be a number of milliseconds (got ' + JSON.stringify(ttlArg) + ')');
+            process.exit(2);
         }
         const t = sudo.defineTemplate(name, { service, scope, ttl, reason: reasonRest.join(' ') });
         console.log(`✓ Template '${t.name}': ${t.service}/${t.scope} ttl=${t.ttl}`);
