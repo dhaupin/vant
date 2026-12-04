@@ -15,6 +15,22 @@
  *   T6  run-all wires it: the child's timeout comes from timeoutFor(suiteCost())
  *   T7  the cost table's heaviest row is above the base guard's quarter (so a
  *       suite that needs the derivation cannot hide behind a 2s default)
+ *   T9  every cost row names a file that exists, with a positive integer, and
+ *       no row is duplicated (an object literal keeps the last silently)
+ *
+ * The table is a MEASUREMENT, so T9 deliberately grades only its plumbing.
+ * An "every suite has a row" pin would have to invent a number for each of the
+ * ~300 unlisted suites; a suite's own runtime cannot be asserted from source.
+ * What can be asserted is that a row still describes the repo (a rename must
+ * not leave a dead load) and that its number is one suiteCost() will use —
+ * `0` falls through `||` to the 2s default, so a zero row means nothing.
+ *
+ * Measured 2026-12-04 (3 runs, max, this sandbox) for the suites this lane
+ * touched: health-verdict 2027ms, world-reconnect 2960ms, qc-reanchor 119ms,
+ * brain-resolver-env 417ms, release-workflow 33ms. None reaches the 30000ms
+ * point where 4x would pass the 120s base guard, so none takes a row: the base
+ * guard is already ~40x their cost, and the 2s default is accurate enough for
+ * shard load (LPT assigns within a second of their real weight).
  *
  * Run: node tests/suite-timeout.test.js
  */
@@ -98,6 +114,19 @@ test('T7: the heaviest measured suite is above a quarter of the base guard', () 
 test('T8: a fire names its suite as a check annotation, not only in the log', () => {
     assert(/::error title=/.test(src), 'a red shard must annotate the failing suite (the log needs credentials)');
     assert(/GITHUB_STEP_SUMMARY/.test(src), 'the job summary should carry the same fire table');
+});
+
+test('T9: every cost row names a real suite, a positive number, and only once', () => {
+    assert.ok(entries.length > 0, 'the cost table moved or changed shape - this pin reads it, not the source of truth');
+    for (const { name, ms } of entries) {
+        assert.ok(fs.existsSync(path.join(ROOT, 'tests', name)),
+            `${name} has a cost row but is not on disk - a rename left a dead load in the table`);
+        assert.ok(Number.isInteger(ms) && ms > 0,
+            `${name} costs ${ms}ms - suiteCost() falls through \`||\` on 0/false, so that row silently means the 2s default`);
+    }
+    const names = entries.map((e) => e.name);
+    assert.strictEqual(new Set(names).size, names.length,
+        'duplicate cost rows: an object literal keeps only the last, so the table that runs is not the table you read');
 });
 
 console.log(`\n  ${passed} passed, ${failed} failed\n`);
