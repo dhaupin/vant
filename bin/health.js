@@ -17,6 +17,7 @@ if (args[0] === '-h' || args[0] === '--help') {
     console.log('  -h, --help   Show this help');
     console.log('  -q, --quiet  Minimal output');
     console.log('  --sweep      Remove stranded write temps (debris janitor, pass 117)');
+    console.log('  --json       Machine-readable report on stdout (exit 1 when a check fails, issue #450)');
     process.exit(0);
 }
 
@@ -25,6 +26,7 @@ if (args[0] === '-h' || args[0] === '--help') {
 const argsSet = new Set(args);
 const quiet = argsSet.has('-q') || argsSet.has('--quiet');
 const sweep = argsSet.has('--sweep');
+const jsonMode = argsSet.has('--json');
 
 const fs = require('fs');
 
@@ -41,6 +43,51 @@ function _getSandbox() {
 // install (bin/succession.js and bin/snapshot.js already special-cased it).
 function _checkRead() { require('../lib/gate').requireCapability('canRead', { scope: 'health-cli' }); }
 const path = require('path');
+
+// (issue #451) ONE RESOLVER, in the libraries' order. health kept a private
+// precedence list (MODEL_PATH > VANT_BRAIN_PATH > VANT_STORAGE_PATH >
+// getBrainPath()) while every library consults VANT_BRAIN first: with both set,
+// the CLI measured one brain and the libs wrote to another. The lib resolver
+// decides now. A legacy path escape is honored only when it does not contradict
+// an ambient VANT_BRAIN (some bins still read it), and a set-and-different
+// value is reported as a CONFLICT rather than obeyed silently.
+const LEGACY_PATH_ENVS = ['MODEL_PATH', 'VANT_BRAIN_PATH', 'VANT_STORAGE_PATH'];
+function resolveBrainPath() {
+    let resolvedPath = null;
+    let source = 'default';
+    let detail = null;
+    try {
+        const b = require('../lib/brain');
+        const resolved = typeof b.getBrainPathSource === 'function'
+            ? b.getBrainPathSource()
+            : { path: b.getBrainPath(), source: 'default', detail: null };
+        resolvedPath = resolved.path;
+        source = resolved.source;
+        detail = resolved.detail || null;
+    } catch (e) {
+        resolvedPath = 'models/private';
+        source = 'fallback';
+        detail = e.message;
+    }
+    let pinned = false;
+    if (!process.env.VANT_BRAIN) {
+        for (const key of LEGACY_PATH_ENVS) {
+            if (process.env[key]) {
+                resolvedPath = process.env[key];
+                source = key;
+                detail = key + '=' + process.env[key];
+                pinned = true;
+                break;
+            }
+        }
+    }
+    const conflicts = [];
+    for (const key of LEGACY_PATH_ENVS) {
+        const v = process.env[key];
+        if (v && path.resolve(v) !== path.resolve(resolvedPath)) conflicts.push({ key, value: v });
+    }
+    return { path: resolvedPath, source, detail, conflicts, pinned };
+}
 
 // (fs→storage migration) brain-file existence/reads go through FileStorage so
 // the sandbox + vaf security chain gates every access. config.ini/.env checks
@@ -69,18 +116,14 @@ function checkModel() {
     ];
     
     const required = ['identity.md', 'identity.txt'];
-    // Check the ACTIVE brain (pass 74, multibrain census): getBrainPath()
-    // honors VANT_BRAIN env > currentBrain; MODEL_PATH / VANT_BRAIN_PATH /
-    // VANT_STORAGE_PATH remain explicit escapes.
-    let brainPath = process.env.MODEL_PATH || process.env.VANT_BRAIN_PATH || process.env.VANT_STORAGE_PATH || null;
-    // An explicit MODEL_PATH/VANT_BRAIN_PATH escape pins the path AND opts out
-    // of the #297 public starter-layer overlay: the caller named this exact
-    // tree and wants it measured as-is (a genuinely empty dir stays "not
-    // initialized" — the prime #111 pin).
-    const pinnedPath = brainPath != null;
-    if (!brainPath) {
-        try { brainPath = require('../lib/brain').getBrainPath(); } catch (e) { brainPath = 'models/private'; }
-    }
+    // Check the ACTIVE brain through the lib resolver (issue #451).
+    const resolvedBrain = resolveBrainPath();
+    const brainPath = resolvedBrain.path;
+    // An explicit path escape pins the path AND opts out of the #297 public
+    // starter-layer overlay: the caller named this exact tree and wants it
+    // measured as-is (a genuinely empty dir stays "not initialized" — the
+    // prime #111 pin).
+    const pinnedPath = resolvedBrain.pinned;
     const brainFs = _brainStore(brainPath);
     let markerFound = checks.some(pair => pair.some(f => brainFs.has(f)));
     // (pass 89 — prime #111) Template markers are NOT the definition of
@@ -125,16 +168,25 @@ function checkModel() {
 
     if (found) {
         console.log('  ' + theme.status.ok('Brain exists at ' + brainPath));
-        // Provenance: an ambient VANT_BRAIN is invisible otherwise, and the
-        // wrong one is how an identity gets silently re-minted.
+        // Provenance (issue #451): WHY this brain. An ambient VANT_BRAIN is
+        // invisible otherwise, and the wrong one is how an identity gets
+        // silently re-minted. The source comes from the resolver, never a
+        // second precedence list in this CLI.
         try {
             const b = require('../lib/brain');
+            const ambient = resolvedBrain.source === 'VANT_BRAIN' || resolvedBrain.source === '--brain';
+            const line = 'Source: ' + resolvedBrain.source + (resolvedBrain.detail ? ' (' + resolvedBrain.detail + ')' : '');
+            console.log('  ' + ((ambient || resolvedBrain.pinned) ? theme.status.warn(line) : theme.status.ok(line)));
             const envBrain = process.env.VANT_BRAIN;
-            if (envBrain) {
-                const src = process.env.VANT_BRAIN_SOURCE === '--brain' ? '--brain' : 'VANT_BRAIN';
-                console.log('  ' + theme.status.warn('Pinned by ' + src + ': ' + envBrain + (b.isScratchBrain(envBrain) ? ' (SCRATCH — throwaway brain)' : '')));
+            if (envBrain && typeof b.isScratchBrain === 'function' && b.isScratchBrain(envBrain)) {
+                console.log('  ' + theme.status.warn(envBrain + ' is a SCRATCH — throwaway brain'));
             }
         } catch (e) { /* provenance is a courtesy, never a failure */ }
+        // A path escape the libraries do NOT follow is a configuration
+        // conflict, not a preference: name both values.
+        for (const c of resolvedBrain.conflicts) {
+            console.log('  ' + theme.status.warn('CONFLICT: ' + c.key + '=' + c.value + ' disagrees with the resolved brain ' + brainPath + ' — the libraries follow ' + resolvedBrain.source + ', not ' + c.key));
+        }
         if (layeredPublicPath) {
             console.log('  ' + theme.status.ok('Starter content layered from public template ' + layeredPublicPath));
         } else if (!markerFound) {
@@ -187,11 +239,8 @@ function checkEnv() {
 function checkDirs() {
     console.log('\n' + theme.label('📁 Directories:'));
     // Check base dirs + the ACTIVE brain (pass 74: VANT_BRAIN-aware
-    // resolution; explicit env escapes win)
-    let brainPath = process.env.MODEL_PATH || process.env.VANT_BRAIN_PATH || null;
-    if (!brainPath) {
-        try { brainPath = require('../lib/brain').getBrainPath(); } catch (e) { brainPath = 'models/private'; }
-    }
+    // resolution; issue #451: the lib resolver is the only list)
+    const brainPath = resolveBrainPath().path;
     // (pass 167) lib/ and bin/ live at the INSTALL root, not the user's
     // project — when vant runs from outside its own repo (the design:
     // dispatcher spawns in the caller's cwd), cwd-relative existsSync
@@ -350,10 +399,7 @@ function checkBackupStaleness() {
 function checkBrainIntegrity() {
     console.log('\n' + theme.label('🧬 Brain integrity:'));
     try {
-        let brainPath = process.env.MODEL_PATH || process.env.VANT_BRAIN_PATH || process.env.VANT_STORAGE_PATH || null;
-        if (!brainPath) {
-            try { brainPath = require('../lib/brain').getBrainPath(); } catch (e) { brainPath = 'models/private'; }
-        }
+        const brainPath = resolveBrainPath().path;
         const { BrainVerifier } = require('../lib/state/brain-verify');
         const bv = new BrainVerifier(brainPath);
         const root = bv.currentRoot();
@@ -388,6 +434,35 @@ function checkBrainIntegrity() {
     }
 }
 
+// (issue #443) WHICH POSTURE IS THIS INSTALL IN? The capability chain is
+// safe-by-default (an untouched sandbox allows everything with a one-time
+// advisory), which is deliberate - but an install that is silently
+// allow-by-default looked exactly like one that is enforcing. This line is a
+// report, never a policy change: it reads the sandbox's own posture.
+function checkSandbox() {
+    console.log('\n' + theme.label('🛡️  Capabilities:'));
+    try {
+        const posture = require('../lib/sandbox').capabilityPosture();
+        if (posture.source === 'unknown') {
+            console.log('  ' + theme.status.warn('Sandbox posture unavailable: ' + (posture.error || 'unknown error')));
+            return;
+        }
+        const on = Object.entries(posture.capabilities).filter(([, allowed]) => allowed).map(([name]) => name);
+        if (posture.enforcing) {
+            console.log('  ' + theme.status.ok('ENFORCING (configured) — allowed: ' + (on.length ? on.join(', ') : 'nothing')));
+            console.log('  Source: config (sandbox capabilities/scopes)');
+        } else if (posture.source === 'durable-grants') {
+            console.log('  ' + theme.status.warn('ALLOW-BY-DEFAULT, widened by ' + posture.grants + ' durable grant(s) — allowed: ' + (on.length ? on.join(', ') : 'nothing')));
+            console.log('  Configure sandbox capabilities to enforce.');
+        } else {
+            console.log('  ' + theme.status.warn('ALLOW-BY-DEFAULT — capabilities are NOT enforcing (nothing configured, no durable grants)'));
+            console.log('  Configure it: ' + theme.value('vant org grant --capabilities canWrite') + '   (durable: add --persist)');
+        }
+    } catch (e) {
+        console.log('  ' + theme.status.warn('Sandbox posture unavailable: ' + e.message));
+    }
+}
+
 function run() {
     _checkRead();
     console.log('\n' + theme.vantHeader + ' Health Check\n');
@@ -396,6 +471,7 @@ function run() {
     checkConfig();
     checkEnv();
     checkDirs();
+    checkSandbox();
     checkMigration();
     checkLock();
     checkBrainIntegrity();
@@ -405,5 +481,27 @@ function run() {
     console.log('\n');
 }
 
+// (issues #450, #452) THE MACHINE CONTRACT. `--json` emits the structured
+// deep report and nothing else on stdout, so a container healthcheck or a
+// dashboard can name the failing check. Exit 1 when a check FAILS (a 'warn'
+// is a finding, not a break: a fresh tree has no .env and has never been
+// backed up, which must not read as "this install is broken").
+if (jsonMode) {
+    _checkRead();
+    let report;
+    try {
+        report = require('../lib/health-report').collect();
+    } catch (e) {
+        report = {
+            ok: false,
+            version: require('../package.json').version,
+            generatedAt: new Date().toISOString(),
+            checks: [{ id: 'report', status: 'fail', detail: e.message }]
+        };
+    }
+    process.stdout.write(JSON.stringify(report, null, 2) + '\n');
+    process.exit(report.ok ? 0 : 1);
+}
+
 run();
-module.exports = { checkModel, checkConfig, checkEnv, checkDirs, checkBrainIntegrity, checkBackupStaleness, run };
+module.exports = { checkModel, checkConfig, checkEnv, checkDirs, checkSandbox, checkBrainIntegrity, checkBackupStaleness, resolveBrainPath, run };
