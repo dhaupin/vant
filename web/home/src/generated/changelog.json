@@ -4,43 +4,43 @@
   "_headingCount": 159,
   "entries": [
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "the async call nobody awaited, in lib/",
       "sections": []
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "the CLI where every verdict said success",
       "sections": []
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "the argument the CLI dropped, and the refusal that exited 0",
       "sections": []
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "the gate that was never called",
       "sections": []
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "the gate that refused the first run",
       "sections": []
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "the world lane waits for the world",
       "sections": [
@@ -56,127 +56,127 @@
       ]
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "a prefix is not a boundary, and an unknown verb is not a success",
       "sections": []
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "zero is a value (the caps a `||` default loosened)",
       "sections": []
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "the inventory that did not know its own module's knobs",
       "sections": []
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "every child names its deadline",
       "sections": []
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "the merge queue an agent can actually read",
       "sections": []
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "the options the tools advertised and never read",
       "sections": []
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "the smoke watchdog had no headroom",
       "sections": []
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "the depth limits that never left the config table",
       "sections": []
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "the shard lanes stop paying for a gate they do not run",
       "sections": []
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "the flags the help screens promised",
       "sections": []
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "the store the operator writes is the one the runtime reads",
       "sections": []
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "the flywheel turns again",
       "sections": []
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "the cosmic fetch leaves the crypto module",
       "sections": []
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "say which node you are on, and give the abort class a home",
       "sections": []
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "the WAL knob stops calling itself",
       "sections": []
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "dead declarations, round 2",
       "sections": []
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "the brain pin stops being radioactive",
       "sections": []
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "the census reads the minor",
       "sections": [
@@ -195,8 +195,8 @@
       ]
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "the family pins ride the newest cuts",
       "sections": [
@@ -219,8 +219,8 @@
       ]
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "the traveler crosses the mesh",
       "sections": [
@@ -231,8 +231,8 @@
       ]
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "the mesh keeps its keys and its ledgers",
       "sections": [
@@ -247,8 +247,8 @@
       ]
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "the gates CI never ran",
       "sections": [
@@ -267,8 +267,8 @@
       ]
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "the mesh names its principals",
       "sections": [
@@ -283,8 +283,8 @@
       ]
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "the node gate reads the floor",
       "sections": [
@@ -303,8 +303,8 @@
       ]
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "the image rides the LTS line",
       "sections": [
@@ -319,8 +319,8 @@
       ]
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "pass 397 (the first five minutes, walked as a stranger)",
       "sections": [
@@ -347,8 +347,8 @@
       ]
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "pass 399 (measured performance pass - leaks, hot paths, CLI startup and the home bundle)",
       "sections": [
@@ -390,8 +390,8 @@
       ]
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "pass 398 (audit pass - 120 verified bug fixes across lib, bin, scripts and web)",
       "sections": [
@@ -538,8 +538,8 @@
       ]
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "pass 396 (the artifact is the release: the second bin, the tarball, and the policy)",
       "sections": [
@@ -606,8 +606,8 @@
       ]
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "pass 395 (the mesh gets a dogfood pilot, and one harness for every pilot)",
       "sections": [
@@ -630,8 +630,8 @@
       ]
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "pass 395 (the engines ride the family's correctness round, and the docs audit learns to see a site)",
       "sections": [
@@ -661,8 +661,8 @@
       ]
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "pass 394 (the battery's swallowed failures get a voice, vant#410)",
       "sections": [
@@ -705,8 +705,8 @@
       ]
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "pass 393 (the family seam grows a principal, and the brain's store merges)",
       "sections": [
@@ -721,8 +721,8 @@
       ]
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "pass 392 (memstruct interchange - the brain speaks the family record grammar, vant#354)",
       "sections": [
@@ -733,8 +733,8 @@
       ]
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "pass 391 (the gamestruct bridge - vant drives the world through the family's own DoorClient, vant#360/#361/#364)",
       "sections": [
@@ -761,8 +761,8 @@
       ]
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "pass 390 (auditing pass - the boot URL guard no longer trusts a substring, and no longer misses cloud metadata)",
       "sections": [
@@ -773,8 +773,8 @@
       ]
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "pass 389 (auditing pass 388 - the owner can no longer vouch for a remote ballot, and an intro can no longer re-key a principal)",
       "sections": [
@@ -801,8 +801,8 @@
       ]
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "pass 388 (votes are signed with real per-agent keys - the ledger proves WHO cast each ballot)",
       "sections": [
@@ -825,8 +825,8 @@
       ]
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "pass 387 (a signed envelope proves the NODE, not the agent it names - the agora binds remote ballots to the sender's vetted principal)",
       "sections": [
@@ -849,8 +849,8 @@
       ]
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "pass 386 (the first real cross-install run - two installs federate, and the carrier stops refusing its own artifact)",
       "sections": [
@@ -869,8 +869,8 @@
       ]
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "pass 383 (the release lane waits for the release it verifies, vant#343)",
       "sections": [
@@ -881,8 +881,8 @@
       ]
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "pass 382 (start arg-slice - `--brain-name` reaches the seed again, vant#353)",
       "sections": [
@@ -893,8 +893,8 @@
       ]
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "pass 381 (CI trigger - every PR into axolotl gates again, vant#349)",
       "sections": [
@@ -905,8 +905,8 @@
       ]
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "pass 380 (pack-lane residue + the audit host profile, vant#328)",
       "sections": [
@@ -929,8 +929,8 @@
       ]
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "pass 379 (family pins - the devDependency cuts advance to the family floor)",
       "sections": [
@@ -953,8 +953,8 @@
       ]
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "pass 378 (test-harness hygiene - the suite that mints a scratch brain reaps it, vant#328)",
       "sections": [
@@ -965,8 +965,8 @@
       ]
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "pass 377 (home identity - the brand graph states the affiliation too, vant#261)",
       "sections": [
@@ -977,8 +977,8 @@
       ]
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "pass 376 (docs identity - founder + maintainer JSON-LD into the freestruct config, vant#261)",
       "sections": [
@@ -989,8 +989,8 @@
       ]
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "pass 375 (pin discipline - the plate determinism comparison strips the per-call stamp, vant#260)",
       "sections": [
@@ -1001,8 +1001,8 @@
       ]
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "pass 374 (the carriers pass - countersigned station records, declared-absent payload lanes, party pod holds, vant#341)",
       "sections": [
@@ -1025,8 +1025,8 @@
       ]
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "pass 373 (the boost lane - feature-duration windows buy display time, never rank, vant#340)",
       "sections": [
@@ -1041,8 +1041,8 @@
       ]
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "pass 372 (the publication primitive - channels carry typed engine rows, plates render them read-only, vant#339)",
       "sections": [
@@ -1057,8 +1057,8 @@
       ]
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "pass 371 (the economy seam - the credit-side ledger, the market tape, typed economy events, and the world-base connector contract land, vant#337)",
       "sections": [
@@ -1081,8 +1081,8 @@
       ]
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "pass 370 (the publish-only exports - the forum decision trail becomes a read-only artifact and consensus learns the reconcile report, vant#335)",
       "sections": [
@@ -1101,8 +1101,8 @@
       ]
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "pass 369 (the market settles by the record - vend-able settle contracts, the settle-verifier seam, and the trust layer as a per-tenant opt-out, vant#333/#334)",
       "sections": [
@@ -1125,8 +1125,8 @@
       ]
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "pass 368 (the srv wire contract becomes a supported interface — contract:1 negotiation marker on /health plus the contract doc, vant#338)",
       "sections": [
@@ -1141,8 +1141,8 @@
       ]
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "pass 367 (memory standing, wave A of the Synmergia port-review series: the durable state class, tombstone receipts, and the multi-writer declaration land, vant#336)",
       "sections": [
@@ -1165,8 +1165,8 @@
       ]
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "pass 366 (audit round 9 follow-up: the verdict surfaces get",
       "sections": [
@@ -1182,8 +1182,8 @@
       ]
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "pass 365 (audit round 9: the verdict surfaces stop failing open — an",
       "sections": [
@@ -1204,8 +1204,8 @@
       ]
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "pass 364 (round-8 ledger entry: the dedicated vant-authority crashtest pack)",
       "sections": [
@@ -1222,8 +1222,8 @@
       ]
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "pass 363 (CI speed lane: the suite wall fans out, gates stop queueing behind it)",
       "sections": [
@@ -1245,8 +1245,8 @@
       ]
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "pass 362 (round-7 ledger entry + the STRUCT toolchain on latest)",
       "sections": [
@@ -1268,8 +1268,8 @@
       ]
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "pass 361 (docs nitpick round: the checkout-docs fiction",
       "sections": [
@@ -1288,8 +1288,8 @@
       ]
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "pass 360 (audit round 6: the QoS/escrow money-and-rate canon",
       "sections": [
@@ -1307,8 +1307,8 @@
       ]
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "pass 359 (the crashtest 1.2.0 sign-off: the census campaign",
       "sections": [
@@ -1324,8 +1324,8 @@
       ]
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "pass 358 (the cron truth: Pages has no cron triggers, and the docs stop pretending it does)",
       "sections": [
@@ -1339,8 +1339,8 @@
       ]
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "pass 357 (the /showcase page: the fleet's portfolio, the self entry, and the submit door)",
       "sections": [
@@ -1358,8 +1358,8 @@
       ]
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "pass 356 (docs quality sweep: SEO descriptions everywhere, bottom crosslinks everywhere, and issue #239's HTML residue out)",
       "sections": [
@@ -1383,8 +1383,8 @@
       ]
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "pass 355 (the /status monitor goes server-side: D1 history, edge sweeps, and the deploy half fully documented)",
       "sections": [
@@ -1402,8 +1402,8 @@
       ]
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "pass 354 (the whole-page read: every surface read end to end, four drifts caught)",
       "sections": [
@@ -1421,8 +1421,8 @@
       ]
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "pass 353 (one green for the whole brand; the docs palette rides web/home)",
       "sections": [
@@ -1439,8 +1439,8 @@
       ]
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "pass 352 (the fiction sweep, round two: the pages that shipped dead APIs)",
       "sections": [
@@ -1458,8 +1458,8 @@
       ]
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "pass 351 (the fiction sweep: every live-page error found, fixed)",
       "sections": [
@@ -1476,8 +1476,8 @@
       ]
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "pass 350 (docs credit, generated stats, walk pins, and the small sweep)",
       "sections": [
@@ -1494,8 +1494,8 @@
       ]
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "pass 349 (the footer says © 2026)",
       "sections": [
@@ -1509,8 +1509,8 @@
       ]
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "pass 348 (the walk finds /brain/, and the white pages get their observers)",
       "sections": [
@@ -1525,8 +1525,8 @@
       ]
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "pass 347 (the external-link affordance: one rule, every door marked)",
       "sections": [
@@ -1541,8 +1541,8 @@
       ]
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "pass 346 (the final footer sentence: one credit line, dofollow door)",
       "sections": [
@@ -1557,8 +1557,8 @@
       ]
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "pass 345 (the footer is two columns: Vant and Learn; the engine mentions leave)",
       "sections": [
@@ -1573,8 +1573,8 @@
       ]
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "pass 344 (quick start folded into /install, and the site went hyphen-voiced)",
       "sections": [
@@ -1590,8 +1590,8 @@
       ]
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "pass 343 (the Brain stop gets a page, the menu gets a bolete sidebar)",
       "sections": [
@@ -1607,8 +1607,8 @@
       ]
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "pass 342 (the site tour: the menu order IS the walk, prev/next on every stop)",
       "sections": [
@@ -1625,8 +1625,8 @@
       ]
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "pass 341 (the footer closer: an every-page statement, no site tourism)",
       "sections": [
@@ -1641,8 +1641,8 @@
       ]
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "pass 340 (the counters round: numbers that count, an MCP neighbor, a shorter door)",
       "sections": [
@@ -1658,8 +1658,8 @@
       ]
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "pass 339 (the live-site round: footer in three columns, the route set in the main menu)",
       "sections": [
@@ -1674,8 +1674,8 @@
       ]
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "pass 338 (the dependency sweep: everything in range moves up)",
       "sections": [
@@ -1717,8 +1717,8 @@
       ]
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "pass 337 (/changelog with a hard parity law + npm-compat pins - and the hidden client-bundle fix)",
       "sections": [
@@ -1734,8 +1734,8 @@
       ]
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "pass 336 (the site gains /install and /security)",
       "sections": [
@@ -1751,8 +1751,8 @@
       ]
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "pass 335 (the home site becomes a real React/prestruct multi-route site)",
       "sections": [
@@ -1770,8 +1770,8 @@
       ]
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "pass 334 (the docs post-render layer converts to npm freestruct)",
       "sections": [
@@ -1786,8 +1786,8 @@
       ]
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "pass 286 (② CLOSED on main: the live corridor over brain.creadev.org + the Pages deploy-log warns swept)",
       "sections": [
@@ -1803,8 +1803,8 @@
       ]
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "pass 284 (the Cairn pitstop: issue #219's `--brains` filter finally reaches the `vant transform` face)",
       "sections": [
@@ -1821,8 +1821,8 @@
       ]
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "pass 273 (§2.2: the sovereign-profile transport — one sealed file, the pairing loop closes)",
       "sections": [
@@ -1838,8 +1838,8 @@
       ]
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "pass 272 (§5 rung 2: the context-nonce binding — the key card, and the ride rides LIVE)",
       "sections": [
@@ -1856,8 +1856,8 @@
       ]
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "pass 271 (P6b: the pairing-time e2e channel rides — key binding + the live chain)",
       "sections": [
@@ -1876,8 +1876,8 @@
       ]
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "lint gate for the web trees (the TS/TSX parse gap is closed)",
       "sections": [
@@ -1893,8 +1893,8 @@
       ]
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "P5b chain (the relay chain READ over the real caps routes)",
       "sections": [
@@ -1911,8 +1911,8 @@
       ]
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "issues #212/#213 (the memory-learn prose lane: agent voice is writeable again)",
       "sections": [
@@ -1929,8 +1929,8 @@
       ]
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "pass 270 (the origins posture is law - intranet LAN-scope relay + the ops CLI faces)",
       "sections": [
@@ -1950,8 +1950,8 @@
       ]
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "pass 269 (P3: the r/2 webhook relay lane rides REAL pods — pilot:relay, the sealed corridor)",
       "sections": [
@@ -1968,8 +1968,8 @@
       ]
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "pass 268 (P2.5: the artifact rides the wire too — traveler_stamp, both qr halves cross real HTTP)",
       "sections": [
@@ -1986,8 +1986,8 @@
       ]
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "pass 267 (P2 two-pod: the raster alone crosses the boundary — traveler_fetch + the wire hook)",
       "sections": [
@@ -2007,8 +2007,8 @@
       ]
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "pass 266 (the pilot rides BOTH halves of the qr lane: pointer bridge leg added to P1)",
       "sections": [
@@ -2023,8 +2023,8 @@
       ]
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "pass 265 (pointer-QR: the extended vant frame — lattice-scale identity rides the mark)",
       "sections": [
@@ -2047,8 +2047,8 @@
       ]
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "pass 264 (the QR lane is real; the blank becomes the plate)",
       "sections": [
@@ -2069,8 +2069,8 @@
       ]
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "pass 263 (P1 fleet pilot: the line runs, the record refuses — std passive MIS)",
       "sections": [
@@ -2086,15 +2086,15 @@
       ]
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "passes 257-262 (entries reconstituted from code after an in-workspace file loss)",
       "sections": []
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "pass 256 (the Traveler joins the OS: pipeline-wired, evented, audited, crew-attributed)",
       "sections": [
@@ -2110,8 +2110,8 @@
       ]
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "pass 255 (the Traveler works: backend lib + CLI + MCP door — the auditable pin rides live, ISO 9001 8.5.2 adopted)",
       "sections": [
@@ -2128,8 +2128,8 @@
       ]
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "pass 254 (the Traveler: the enterprise router object — the schema-rizer is real, kit + pod face in code)",
       "sections": [
@@ -2146,8 +2146,8 @@
       ]
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "pass 253 (the config-door fix: #205 closed — masked gets, immutable secret sets)",
       "sections": [
@@ -2163,8 +2163,8 @@
       ]
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "pass 252 (red team round 5: the config lane — raw-secret read by read-only guests, #205 filed)",
       "sections": [
@@ -2179,8 +2179,8 @@
       ]
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "pass 251 (the door fix batch: #203 + #204 fixed at cause, closed on the security PR)",
       "sections": [
@@ -2195,8 +2195,8 @@
       ]
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "pass 250 (red team round 4: storage/escrow lanes — approval gate unwired, #204 filed)",
       "sections": [
@@ -2211,8 +2211,8 @@
       ]
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "pass 249 (red team round 3: the door lanes — #203 filed, QoS holds)",
       "sections": [
@@ -2227,8 +2227,8 @@
       ]
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "pass 248 (docs: the industrial router object — the horcrux is the router; prd-automation seeded)",
       "sections": [
@@ -2242,15 +2242,15 @@
       ]
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "pass 247 (red team round 2: nation-state-lane re-attack — defenses held)",
       "sections": []
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "pass 246 (security fix batch: #199 #200 #201 fixed at cause and closed with evidence)",
       "sections": [
@@ -2266,8 +2266,8 @@
       ]
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "pass 245 (red team: nuclear-scale self-adversarial security sweep)",
       "sections": [
@@ -2283,8 +2283,8 @@
       ]
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "pass 244 (the OSS face: post-merge brain refresh, the stone re-carved, the NSC-9 industrial playbook seed)",
       "sections": [
@@ -2304,8 +2304,8 @@
       ]
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "pass 243d (the CI stabilization trail: green on Actions, four latent classes fixed at cause)",
       "sections": [
@@ -2334,8 +2334,8 @@
       ]
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "pass 243 (the security-pipeline scan: the pod verb, the scanner, the status card, and the objects container spec'd)",
       "sections": [
@@ -2359,8 +2359,8 @@
       ]
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "pass 239 (the canonical stone: boot-folder cleanup, the carrier abstraction recorded, horcrux refreshed)",
       "sections": [
@@ -2388,8 +2388,8 @@
       ]
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "pass 238 (the P2 spawn leg closed: the canSpawn pod-side decision, documented)",
       "sections": [
@@ -2411,8 +2411,8 @@
       ]
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "pass 215 (#185 closed: per-guest read-verb enumeration throttle + the docs freshness sweep)",
       "sections": [
@@ -2442,8 +2442,8 @@
       ]
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "pass 214 (#185 channel scope: the owner concept for msg channels + two live bugs found by its own survey)",
       "sections": [
@@ -2473,8 +2473,8 @@
       ]
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "pass 213 (#185 H5: per-tenant list filtering — the pass-211 boundary closed)",
       "sections": [
@@ -2501,8 +2501,8 @@
       ]
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "pass 212 (#185 H2/H3/H4: the event tap, era-context chat, and the composed work order)",
       "sections": [
@@ -2538,8 +2538,8 @@
       ]
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "pass 211 (#185 H1: per-identity multi-guest auth)",
       "sections": [
@@ -2558,8 +2558,8 @@
       ]
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "pass 210 (#187 headless: the serving pod + the honest REST retire)",
       "sections": [
@@ -2588,8 +2588,8 @@
       ]
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "pass 209 (#196 ruling: contained ledgers + kernel-driven leisure.autoPursue, ONE pass)",
       "sections": [
@@ -2623,8 +2623,8 @@
       ]
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "pass 208 (#196 leisure: the free-time keeper + the zen/dream/tempo loop)",
       "sections": [
@@ -2644,8 +2644,8 @@
       ]
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "pass 207c (pass-190/206 close-out + #195 art packs + #197 tempo)",
       "sections": [
@@ -2691,8 +2691,8 @@
       ]
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "pass 206 (Language gate - contributor prose is English-only, #184)",
       "sections": [
@@ -2730,8 +2730,8 @@
       ]
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "pass 204 (QC live-fire — five adversarial holes closed)",
       "sections": [
@@ -2751,8 +2751,8 @@
       ]
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "pass 203 (U6.6 — the last three follow-ups resolved)",
       "sections": [
@@ -2769,8 +2769,8 @@
       ]
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "pass 202 (U6.5 PRODUCTIZED — the skills marketplace is a product)",
       "sections": [
@@ -2790,8 +2790,8 @@
       ]
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "pass 201 (Wave U6 prototype — credentialed marketplace)",
       "sections": [
@@ -2808,8 +2808,8 @@
       ]
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "pass 200 (Wave U5 — provenance/compliance bundle)",
       "sections": [
@@ -2826,8 +2826,8 @@
       ]
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "pass 199 (Wave U4 — deliberation→decision records)",
       "sections": [
@@ -2842,8 +2842,8 @@
       ]
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "pass 198 (post-merge audit — the pool now REALLY debits)",
       "sections": [
@@ -2854,8 +2854,8 @@
       ]
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "pass 197 (Wave U3 — governance scenario playbook + resume materialization)",
       "sections": [
@@ -2872,8 +2872,8 @@
       ]
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "pass 197 (Wave U2 — prd-universe.md)",
       "sections": [
@@ -2890,8 +2890,8 @@
       ]
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "pass 196",
       "sections": [
@@ -2902,8 +2902,8 @@
       ]
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "pass 195",
       "sections": [
@@ -2920,8 +2920,8 @@
       ]
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "pass 194",
       "sections": [
@@ -2940,8 +2940,8 @@
       ]
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "pass 193",
       "sections": [
@@ -3004,8 +3004,8 @@
       ]
     },
     {
-      "kind": "unreleased",
-      "version": null,
+      "kind": "release",
+      "version": "0.8.6",
       "date": null,
       "title": "Future",
       "sections": [

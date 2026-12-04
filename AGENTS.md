@@ -978,7 +978,7 @@ Asked "can 0.8.6 ship without being a bugfest", the wall was measured instead of
 - The ISO 7.5.2 pin now mints with explicit `slots` + `now`, so identity is a law: same content + same ts = same address; different document = different address.
 
 ### The release question, answered
-Green on 239/257 with three named causes and zero of them structural in `lib/`; the library itself shows no TODO/FIXME and the crashtest fleet stands at 0 EXPLOITED. What stands between axolotl and a 0.8.6 cut is not code quality but **environment determinism** (active-brain assumptions, port arbitration, timing pins) and **release mechanics** (version 0.8.6 with an Unreleased changelog since pass 394, and no tag since v0.8.2). Fix the 16 suites to pin their own brain (the `tests/scratch-brain.js` lane), make the wall a required gate run in BOTH postures (fresh clone AND `vant start`ed install), and the cut is a checklist rather than a gamble.
+Green on 239/257 with three named causes and zero of them structural in `lib/`; the library itself shows no TODO/FIXME and the crashtest fleet stands at 0 EXPLOITED. What stands between axolotl and a 0.8.6 cut is not code quality but **environment determinism** (active-brain assumptions, port arbitration, timing pins) and **release mechanics** (version 0.8.6 everywhere, the changelog carrying `## [0.8.6]` pass sections since the 2026-12-04 re-label, and no tag since v0.8.2). Fix the 16 suites to pin their own brain (the `tests/scratch-brain.js` lane), make the wall a required gate run in BOTH postures (fresh clone AND `vant start`ed install), and the cut is a checklist rather than a gamble.
 
 ## Discovery: 2026-12-02 - Environment determinism pass (the wall now belongs to the suite, not the operator)
 

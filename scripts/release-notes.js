@@ -7,11 +7,17 @@
 //
 // The vant delta is the changelog shape, not the law: eyestruct stamps one
 // "## [version] - date" section per release; vant's CHANGELOG.md accumulates
-// per-pass sections - "## [Unreleased] - pass NNN (title)" - above the last
-// version-stamped heading, because the npm version holds at 0.8.6 while the
-// passes land (the 0.8.6 decision, vant#275). The notes for a tag therefore
-// are every current [Unreleased] pass section from the top of the file down
-// to the first heading that is NOT "## [Unreleased]".
+// per-pass sections above the last DATED version heading, because the npm
+// version holds at 0.8.6 while the passes land (the 0.8.6 decision, vant#275).
+//
+// THE SELECTION RULE (owner ruling, 2026-12-04): those pass sections belong to
+// the 0.8.6 era, so they are labelled "## [0.8.6] - <title>" - no separate
+// [Unreleased] bucket, the version holds and everything we add goes there. The
+// notes for a tag are therefore the top-of-file run of headings that match the
+// CURRENT package version AND carry NO date. A dated heading is a shipped
+// release (this file has four older 0.8.6 blocks: 2026-08-29, 06-30, 05-30,
+// 05-08), and it ends the cut - otherwise an old release would ride into the
+// new body. Version truth comes from package.json, never a literal.
 //
 // BODY BUDGET (the checkpoint blocker): GitHub refuses a release body over
 // 125,000 characters - `gh release create --notes-file` answers 422 "body is
@@ -58,6 +64,7 @@ function parseArgs(argv) {
   const opts = {
     full: false,
     fullOut: null,
+    version: null,
     changelog: path.join(repoRoot, 'CHANGELOG.md'),
   }
   for (let i = 0; i < argv.length; i++) {
@@ -67,29 +74,38 @@ function parseArgs(argv) {
     else if (a.startsWith('--full-out=')) opts.fullOut = a.slice('--full-out='.length)
     else if (a === '--changelog') opts.changelog = argv[++i] || opts.changelog
     else if (a.startsWith('--changelog=')) opts.changelog = a.slice('--changelog='.length)
-    // A bare version argument is accepted and ignored: the notes ARE the
-    // current cut (the changelog holds the version already).
+    else if (/^v?\d+\.\d+\.\d+$/.test(a)) opts.version = a.replace(/^v/, '')
   }
+  // The cut is selected BY VERSION: the version the workflow passes, or the
+  // package truth when the caller names none. One truth, two readers.
+  if (!opts.version) opts.version = require(path.join(repoRoot, 'package.json')).version
+  return opts
   return opts
 }
 
-/** Every current "## [Unreleased]" section, top of file down to the first
- *  heading that is not one. Returns the raw section texts, in file order. */
-function extractSections(changelogText) {
+/** Every accumulated section for THIS cut: the top-of-file run of
+ *  "## [<version>]" headings that carry no date, down to the first heading that
+ *  is dated (a shipped release) or names another version. Returns the raw
+ *  section texts, in file order. */
+function extractSections(changelogText, version) {
   const sections = []
   const lines = changelogText.split('\n')
+  const HEADING = /^## \[([^\]]+)\]\s*(.*)$/
   let i = 0
   while (i < lines.length && !/^#{1,2} /.test(lines[i])) i++ // skip the masthead
   for (; i < lines.length; i++) {
     const line = lines[i]
     if (!/^## /.test(line)) continue
-    if (!/^## \[Unreleased\]/.test(line)) break // first non-Unreleased heading ends the cut
+    const m = line.match(HEADING)
+    if (!m) break
+    const dated = /-\s*\d{4}-\d{2}-\d{2}\b/.test(m[2] || '')
+    if (m[1] !== version || dated) break // a shipped release ends the cut
     let end = lines.length
     for (let j = i + 1; j < lines.length; j++) {
-      if (/^## /.test(lines[j]) && !/^## ###/.test(lines[j]) && /^#{2} /.test(lines[j])) { end = j; break }
+      if (/^## /.test(lines[j])) { end = j; break }
     }
     const section = lines.slice(i, end).join('\n').trim()
-    if (section.length > '## [Unreleased] - pass. '.length) sections.push(section)
+    if (section.length > ('## [' + version + '] - pass. ').length) sections.push(section)
     i = end - 1
   }
   return sections
@@ -202,9 +218,9 @@ function main() {
     process.exit(1)
   }
 
-  const sections = extractSections(text)
+  const sections = extractSections(text, opts.version)
   if (!sections.length) {
-    process.stderr.write('release-notes: no "## [Unreleased] - pass NNN" section sits above the current version heading - nothing to extract, refusing\n')
+    process.stderr.write('release-notes: no undated "## [' + opts.version + ']" section sits above the first dated release heading - nothing to extract, refusing\n')
     process.exit(1)
   }
 
