@@ -398,7 +398,14 @@ async function runPrune() {
             userCtx: { userId: 'cli-clean', permissions: ['write'] }
         });
         
-        return { cleaned: result.stats?.pruned || 0, skipped: result.stats?.kept || 0 };
+        // (round-13) prune() answers a FLAT stats object (staleRemoved /
+        // fluffRemoved / kept); `stats.pruned` never existed, so the summary
+        // said "Pruned: 0" while files were deleted.
+        const st = result.stats || {};
+        return {
+            cleaned: (Number(st.staleRemoved) || 0) + (Number(st.fluffRemoved) || 0),
+            skipped: Number(st.kept) || 0
+        };
     } catch (e) {
         log('Prune error: ' + e.message);
         return { cleaned: 0, skipped: 0 };
