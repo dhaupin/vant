@@ -120,6 +120,44 @@ function writeConfig(repo, room, passphrase) {
     return CONFIG_FILE;
 }
 
+/**
+ * (#442) MINT THE SIGNING KEY EVERY INSTALL NEEDS ANYWAY.
+ *
+ * Without VANT_TOKEN_SECRET, lib/auth.js falls back to an EPHEMERAL in-memory
+ * key: every token dies on restart (MCP HTTP door, guest access, habitat
+ * tokens), and the operator only learns it from a warning at first use. init
+ * already owns the file secrets live in, so it mints one here.
+ *
+ * IDEMPOTENT BY CONSTRUCTION: an existing value is never read past, rewritten
+ * or rotated - a rerun must not invalidate live tokens. The file is 0600
+ * because it now holds a key (writeFileSync's mode only applies on CREATE, so
+ * an existing 0644 .env is chmod'd too).
+ */
+function mintTokenSecret() {
+    try {
+        let env = '';
+        try { env = fs.readFileSync(ENV_FILE, 'utf8'); } catch (e) { env = ''; }
+        if (/^\s*VANT_TOKEN_SECRET\s*=\s*\S+/m.test(env)) {
+            ok('VANT_TOKEN_SECRET already in .env — kept (not rotated; live tokens stay valid)');
+            try { fs.chmodSync(ENV_FILE, 0o600); } catch (e) { /* best effort */ }
+            return;
+        }
+        const Encrypt = require('../lib/encrypt');
+        const secret = typeof Encrypt.generateToken === 'function'
+            ? Encrypt.generateToken()
+            : require('crypto').randomBytes(32).toString('hex');
+        const lead = env && !env.endsWith('\n') ? env + '\n' : env;
+        fs.writeFileSync(ENV_FILE,
+            lead + '\n# (#442) 32-byte token signing key minted by `vant init` - export it, and back it up.\n' +
+            'VANT_TOKEN_SECRET=' + secret + '\n',
+            { mode: 0o600 });
+        try { fs.chmodSync(ENV_FILE, 0o600); } catch (e) { /* best effort */ }
+        ok('VANT_TOKEN_SECRET minted into .env (32-byte signing key — tokens now survive a restart); export it from .env, and back it up');
+    } catch (e) {
+        warn('token signing key NOT minted (' + e.message.split('\n')[0] + ') — tokens stay ephemeral until you set VANT_TOKEN_SECRET');
+    }
+}
+
 async function interactiveSteps(rl) {
     console.log('\n1. GitHub (optional now, required for brain sync)');
     const repo = (await question(rl, 'GitHub repo (username/repo, Enter to skip): ')).trim();
@@ -156,9 +194,12 @@ async function main() {
     if (fs.existsSync(ENV_FILE)) {
         ok(ENV_FILE + ' exists — kept');
     } else {
-        fs.writeFileSync(ENV_FILE, ENV_TEMPLATE);
+        // 0600 from the first write: this file is about to hold a signing key.
+        fs.writeFileSync(ENV_FILE, ENV_TEMPLATE, { mode: 0o600 });
         ok(ENV_FILE + ' skeleton written (commented placeholders only — add keys via ' + (NON_INTERACTIVE ? 'VANT_* env or the config' : 'the config, never in config.ini') + ')');
     }
+    // (#442) One key, minted once, never rotated by a rerun.
+    mintTokenSecret();
 
     // c. persisted operator grant (the #119-cousin bounce killer) -----------
     try {

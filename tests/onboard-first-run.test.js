@@ -165,7 +165,11 @@ function brainFixture() {
 function healthOut(brainDir) {
     const r = spawnSync(process.execPath, [path.join(ROOT, 'bin', 'health.js')], {
         cwd: ROOT, encoding: 'utf8', timeout: 120000, stdio: ['ignore', 'pipe', 'pipe'],
-        env: { ...process.env, MODEL_PATH: brainDir, VANT_GATE_QUIET: '1' }
+        // (issue #451) health resolves through the libraries' order, so an
+        // ambient VANT_BRAIN (the sweep harness injects one into every suite)
+        // outranks this legacy path escape. Clear it: the pin is about
+        // measuring the SEEDED fixture tree, not the run's scratch brain.
+        env: { ...process.env, MODEL_PATH: brainDir, VANT_BRAIN: '', VANT_GATE_QUIET: '1' }
     });
     return `${r.stdout || ''}${r.stderr || ''}`;
 }
@@ -187,9 +191,12 @@ test('health anchors a baseline on the first run instead of failing', () => {
 
 test('init leaves a baseline, so the next health run is not DIVERGED', () => {
     // `vant init` writes brain content (models/private/<brain>/config.json).
-    // Health's first-run anchor predates it, so a brand-new install that ran
-    // health before init opened the NEXT health with DIVERGED for the
-    // install's own bootstrap.
+    // (health-no-write lane) The FIRST run used to anchor on a bare dir and mint
+    // models/private/<brain> while anchoring, so health wrote the very brain it
+    // then graded. Anchoring now needs a report with no failing row: a bare dir
+    // gets the named FAIL, writes nothing and leaves no anchor, and `vant init`
+    // is what leaves the baseline. The invariant is unchanged - the install's
+    // own bootstrap must not open the next run as DIVERGED.
     const home = tmpdir('vant-init-home-');
     const dir = tmpdir('vant-init-run-');
     const brainName = 'init-baseline-' + process.pid;
@@ -197,7 +204,9 @@ test('init leaves a baseline, so the next health run is not DIVERGED', () => {
     delete env.MODEL_PATH;
 
     const first = run('health.js', [], { cwd: dir, env, timeout: 120000 });
-    assert(/baseline anchored/.test(first.out), `first health did not anchor:\n${first.out.slice(-400)}`);
+    assert(/Health: FAIL/.test(first.out), `a bare dir should FAIL health:\n${first.out.slice(-400)}`);
+    assert(!/baseline anchored/.test(first.out), `a failing tree anchored a baseline:\n${first.out.slice(-400)}`);
+    assert(!fs.existsSync(path.join(dir, 'models')), 'health minted the brain it then graded');
 
     const init = run('init.js', ['--yes'], { cwd: dir, env, timeout: 180000 });
     assert(init.code === 0, `init exited ${init.code}:\n${init.out.slice(-600)}`);
@@ -205,7 +214,8 @@ test('init leaves a baseline, so the next health run is not DIVERGED', () => {
     const after = run('health.js', [], { cwd: dir, env, timeout: 120000 });
     const block = integrityBlock(after.out);
     assert(!/DIVERGED/.test(block), `init left the brain diverged from its baseline:\n${block}`);
-    assert(/verified against last anchor/.test(block), `expected a clean verify after init:\n${block}`);
+    assert(/verified against last anchor|baseline anchored/.test(block),
+        `expected a verified (or freshly anchored) baseline after init:\n${block}`);
     fs.rmSync(path.join(dir, 'models'), { recursive: true, force: true });
 });
 

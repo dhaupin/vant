@@ -119,7 +119,7 @@ const all = vant.islands.getAvailable();
 
 ## Island Manifest
 
-Islands live in a manifest (`islands.json` under the brain root) merged over `DEFAULT_ISLANDS` at load time. The public way to add one is `createIsland` - it validates, registers the definition, and stamps a brain file for static islands:
+Islands live in a manifest (`models/private/islands.json`) merged over `DEFAULT_ISLANDS` at load time. Reads keep a legacy fallback to a manifest sitting beside the brain (`models/public/<brain>/islands.json`); writes always land in `models/private/islands.json`, so a runtime write cannot dirty the shipped template. The public way to add one is `createIsland` - it validates, registers the definition, and stamps a brain file for static islands:
 
 ```javascript
 const vant = require('vant-os');

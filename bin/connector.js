@@ -60,7 +60,7 @@ async function run() {
         TYPES.forEach(c => console.log('  -', c));
     } else if (subcmd === 'status' || subcmd === 'info') {
         const name = args[1];
-        if (!name) { console.error('Usage: vant connector status <name>'); process.exit(1); }
+        if (!name) { console.error('Usage: vant connector status <name>'); process.exit(2); }
         try {
             const c = lib.getConnector(name, { apiKey: process.env[('PINECONE_API_KEY').toUpperCase()] });
             console.log('Connector (not connected):');
@@ -71,7 +71,7 @@ async function run() {
         }
     } else if (subcmd === 'connect') {
         const name = args[1];
-        if (!name) { console.error('Usage: vant connector connect <name>'); process.exit(1); }
+        if (!name) { console.error('Usage: vant connector connect <name>'); process.exit(2); }
         try {
             const c = lib.getConnector(name, {});
             await c.connect();
@@ -83,7 +83,7 @@ async function run() {
         }
     } else if (subcmd === 'disconnect') {
         const name = args[1];
-        if (!name) { console.error('Usage: vant connector disconnect <name>'); process.exit(1); }
+        if (!name) { console.error('Usage: vant connector disconnect <name>'); process.exit(2); }
         try {
             const c = lib.getConnector(name, {});
             if (typeof c.close !== 'function') {
@@ -105,7 +105,7 @@ async function run() {
     } else {
         console.log('Usage: vant connector <command>');
         console.log('Commands: list | status <name> | connect <name> | disconnect <name> | configs');
-        process.exit(1);
+        process.exit(2);
     }
 }
 

@@ -21,22 +21,37 @@ for (let i = 0; i < args.length; i++) {
     const next = args[i + 1];
     
     if (arg === '--port' || arg === '-p') {
-        options.port = parseInt(next, 10);
+        // (usability pass) parseInt swallowed `--port banana` into NaN and the
+        // listener fell back to the default port with no error. A value that
+        // is not a port is a usage error, named with its flag.
+        const n = Number(next);
+        if (!Number.isInteger(n) || n < 1 || n > 65535) {
+            console.error(`vant server: --port needs a port number 1-65535 (got ${next === undefined ? 'no value' : JSON.stringify(next)})`);
+            process.exit(2);
+        }
+        options.port = n;
         i++;
-    } else if (arg === '--host' || arg === '-h') {
+    } else if (arg === '--host' || arg === '-H') {
+        // (leftovers) `-h` meant --host here and HELP in every sibling bin
+        // (bin/mcp.js, bin/health.js, bin/vant.js), so `vant server -h` read
+        // like help and silently swallowed the next argument as an address.
+        // The house pattern wins: -h is help, host takes --host or -H.
+        if (!next) { console.error('vant server: --host needs an address (e.g. --host 0.0.0.0)'); process.exit(2); }
         options.host = next;
         i++;
     } else if (arg === '--cert' || arg === '-c') {
+        if (!next) { console.error('vant server: --cert needs a certificate path'); process.exit(2); }
         options.cert = next;
         i++;
     } else if (arg === '--key' || arg === '-k') {
+        if (!next) { console.error('vant server: --key needs a key path'); process.exit(2); }
         options.key = next;
         i++;
     } else if (arg === '--insecure' || arg === '-i') {
         options.allowInsecure = true;
     } else if (arg === '--auth' || arg === '-a') {
         options.authRequired = true;
-    } else if (arg === '--help') {
+    } else if (arg === '-h' || arg === '--help') {
         showHelp();
         process.exit(0);
     }
@@ -51,7 +66,8 @@ Usage:
 
 Options:
   -p, --port <port>    Server port (default: 3456)
-  -h, --host <host>    Bind address (default: 127.0.0.1)
+  -H, --host <host>    Bind address (default: 127.0.0.1)
+  -h, --help           Show this help
   -c, --cert <path>    TLS certificate path
   -k, --key <path>    TLS key path
   -i, --insecure      Allow plaintext HTTP off loopback (explicit opt-in;

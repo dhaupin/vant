@@ -92,36 +92,64 @@ jobs:
             type=ref,event=branch
             type=raw,value=latest,enable={{is_default_branch}}
             type=semver,pattern={{version}}
-            type=match,pattern=checkpoint-(.*),group=1
+            # The checkpoint label is kept WHOLE (checkpoint-<label>) because
+            # that is the name the build/push chains below actually publish;
+            # a group=1 bare label named a tag nothing shipped (memo G5).
+            type=match,pattern=(checkpoint-.*),group=1
 
       - name: Build VANT
+        # The ref reaches bash through env, never inline interpolation: a tag
+        # name is attacker-adjacent input. The old chain also spelled a dotted
+        # shell expansion of the github context, which bash cannot parse (it
+        # has no dotted parameter names), so every v* tag build died on "bad
+        # substitution" before docker was reached.
+        env:
+          REF: ${{ github.ref }}
         run: |
           echo "Building VANT..."
           VERSION=$(node -p "require('./package.json').version")
           # Tag with correct version based on branch
-          if [[ "${{ github.ref }}" == "refs/heads/main" ]]; then
+          if [[ "$REF" == "refs/heads/main" ]]; then
             docker build --build-arg VERSION=$VERSION . -t dhaupin/vant:latest
-          elif [[ "${{ github.ref }}" == "refs/heads/release/v0.8.4" ]]; then
+          elif [[ "$REF" == "refs/heads/release/v0.8.4" ]]; then
             docker build --build-arg VERSION=$VERSION . -t dhaupin/vant:v0.8.4
-          elif [[ "${{ github.ref }}" == "refs/heads/release/v0.8.2" ]]; then
+          elif [[ "$REF" == "refs/heads/release/v0.8.2" ]]; then
             docker build --build-arg VERSION=$VERSION . -t dhaupin/vant:v0.8.2 -t dhaupin/vant:latest
-          elif [[ "${{ github.ref }}" =~ ^refs/tags/v ]]; then
-            TAG_VERSION="${github.ref#refs/tags/v}"
+          elif [[ "$REF" == refs/tags/checkpoint-* ]]; then
+            # memo G5: the trigger list and the metadata pattern both named
+            # checkpoint-*, but this chain had no arm - the job went green and
+            # built nothing. A checkpoint tag is a mid-flight snapshot of the
+            # packaged version, so VERSION stays package.json's.
+            CHECKPOINT="${REF#refs/tags/checkpoint-}"
+            docker build --build-arg VERSION=$VERSION . -t "dhaupin/vant:checkpoint-$CHECKPOINT"
+          elif [[ "$REF" == refs/tags/v* ]]; then
+            TAG_VERSION="${REF#refs/tags/v}"
             docker build --build-arg VERSION=$TAG_VERSION . -t "dhaupin/vant:$TAG_VERSION"
+          else
+            echo "::error title=No docker tag arm for $REF::this job entered for a ref its if/elif chain does not handle - a chain with no matching arm exits 0 and ships nothing (the checkpoint-* no-op). Add the arm or narrow the trigger."
+            exit 1
           fi
 
       - name: Push to Hub
         if: github.event_name == 'push'
+        env:
+          REF: ${{ github.ref }}
         run: |
           echo "Pushing to Docker Hub..."
-          if [[ "${{ github.ref }}" == "refs/heads/main" ]]; then
+          if [[ "$REF" == "refs/heads/main" ]]; then
             docker push dhaupin/vant:latest
-          elif [[ "${{ github.ref }}" == "refs/heads/release/v0.8.4" ]]; then
+          elif [[ "$REF" == "refs/heads/release/v0.8.4" ]]; then
             docker push dhaupin/vant:v0.8.4
-          elif [[ "${{ github.ref }}" == "refs/heads/release/v0.8.2" ]]; then
+          elif [[ "$REF" == "refs/heads/release/v0.8.2" ]]; then
             docker push dhaupin/vant:v0.8.2
             docker push dhaupin/vant:latest
-          elif [[ "${{ github.ref }}" =~ ^refs/tags/v ]]; then
-            VERSION="${github.ref#refs/tags/v}"
+          elif [[ "$REF" == refs/tags/checkpoint-* ]]; then
+            CHECKPOINT="${REF#refs/tags/checkpoint-}"
+            docker push "dhaupin/vant:checkpoint-$CHECKPOINT"
+          elif [[ "$REF" == refs/tags/v* ]]; then
+            VERSION="${REF#refs/tags/v}"
             docker push "dhaupin/vant:$VERSION"
+          else
+            echo "::error title=No docker push arm for $REF::the build ran for a ref this chain does not push - a green job that ships nothing is the checkpoint-* no-op again."
+            exit 1
           fi

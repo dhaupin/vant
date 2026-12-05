@@ -52,7 +52,7 @@ async function main() {
             
             if (!name) {
                 console.log('Usage: vant teams create <name> [--plan <plan>]');
-                process.exit(1);
+                process.exit(2);
             }
             
             const org = teams.createOrg(name, { plan });
@@ -75,7 +75,7 @@ async function main() {
             const orgId = args[1];
             if (!orgId) {
                 console.log('Usage: vant teams get <id>');
-                process.exit(1);
+                process.exit(2);
             }
             const orgData = teams.getOrg(orgId);
             console.log(JSON.stringify(orgData, null, 2));
@@ -92,7 +92,7 @@ async function main() {
                 
                 if (!deptOrgId || !deptName) {
                     console.log('Usage: vant teams dept create <org-id> <name>');
-                    process.exit(1);
+                    process.exit(2);
                 }
                 
                 const dept = teams.createDept(deptName, { org: deptOrgId });
@@ -102,7 +102,7 @@ async function main() {
                 const listOrgId = args[2];
                 if (!listOrgId) {
                     console.log('Usage: vant teams dept list <org-id>');
-                    process.exit(1);
+                    process.exit(2);
                 }
                 const depts = teams.listDepts(listOrgId);
                 console.log('Departments:', depts.length);
@@ -123,7 +123,7 @@ async function main() {
                 
                 if (!teamDeptId || !teamName) {
                     console.log('Usage: vant teams team create <dept-id> <name>');
-                    process.exit(1);
+                    process.exit(2);
                 }
                 
                 const team = teams.createTeam(teamName, { dept: teamDeptId });
@@ -133,7 +133,7 @@ async function main() {
                 const listDeptId = args[2];
                 if (!listDeptId) {
                     console.log('Usage: vant teams team list <dept-id>');
-                    process.exit(1);
+                    process.exit(2);
                 }
                 const teamsList = teams.listTeams(listDeptId);
                 console.log('Teams:', teamsList.length);
@@ -155,7 +155,7 @@ async function main() {
                 
                 if (!roleTeamId || !roleName) {
                     console.log('Usage: vant teams role create <team-id> <name> [--perms <perms>]');
-                    process.exit(1);
+                    process.exit(2);
                 }
                 
                 const role = await teams.createRole(roleName, { team: roleTeamId, permissions: perms });
@@ -174,7 +174,7 @@ async function main() {
             
             if (!assignAgentId || !assignOrgId) {
                 console.log('Usage: vant teams assign <agent-id> <org-id> [--dept <id>] [--team <id>] [--role <id>]');
-                process.exit(1);
+                process.exit(2);
             }
             
             const deptIdx = args.indexOf('--dept');
@@ -206,7 +206,7 @@ async function main() {
             
             if (!permAgentId || !permission) {
                 console.log('Usage: vant teams perms <agent-id> <permission>');
-                process.exit(1);
+                process.exit(2);
             }
             
             const hasPerm = teams.hasPermission(permAgentId, permission);

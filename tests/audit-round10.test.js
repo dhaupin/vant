@@ -199,6 +199,14 @@ asyncTest('R10-7: no lib module swallows a capability refusal in a non-rethrowin
             if (!/\bthrow\b/.test(body)) continue;       // try must throw
             if (!PERM.test(body)) continue;              // only capability refusals
             if (/\bthrow\b/.test(cbody)) continue;       // catch rethrows -> fine
+            // (2026-12-05) A catch that NAMES the capability vocabulary and
+            // answers a refusal is handling the denial, not swallowing it: the
+            // dead shape this sweep hunts is the silent continue (a comment-only
+            // body, a bare return, a success). `persistMerged` maps a write
+            // denial to the named `capability-denied` reason, and the reason is
+            // the whole point of that path. A catch that mentions no capability
+            // fact still fails here even if it returns a refusal.
+            if (PERM.test(cbody) && /\breturn\b/.test(cbody)) continue;
             hits.push({ line: src.slice(0, m.index).split('\n').length, body });
         }
         return hits;
@@ -212,9 +220,8 @@ asyncTest('R10-7: no lib module swallows a capability refusal in a non-rethrowin
             if (!ent.name.endsWith('.js')) continue;
             const rel = path.relative(ROOT, p);
             for (const h of _swallowedGates(fs.readFileSync(p, 'utf8'))) {
-                // The documented deliberate fail-open in sync.js _checkNetwork is
-                // the ONE allowed survivor; anything else is the r10 bug.
-                if (rel === path.join('lib', 'sync.js') && /canNetwork/.test(h.body)) continue;
+                // (vant#448) No survivors, no exemption list: sync.js
+                // _checkNetwork was the last one, and it now enforces.
                 offenders.push(rel + ':' + h.line);
             }
         }

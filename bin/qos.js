@@ -56,7 +56,7 @@ async function run() {
         console.log('QoS counters reset');
     } else {
         console.log('Usage: vant qos <command>');
-        process.exit(1);
+        process.exit(2);
     }
 }
 

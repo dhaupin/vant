@@ -59,11 +59,11 @@ function main() {
                 const createName = args[1];
                 if (!createName) {
                     console.error('Usage: vant branch create <name>');
-                    process.exit(1);
+                    process.exit(2);
                 }
                 if (!isValidRefName(createName)) {
                     console.error('Invalid branch name: ' + createName);
-                    process.exit(1);
+                    process.exit(2);
                 }
                 console.log('Creating branch:', createName);
                 try {
@@ -82,11 +82,11 @@ function main() {
                 const switchName = args[1];
                 if (!switchName) {
                     console.error('Usage: vant branch switch <name>');
-                    process.exit(1);
+                    process.exit(2);
                 }
                 if (!isValidRefName(switchName)) {
                     console.error('Invalid branch name: ' + switchName);
-                    process.exit(1);
+                    process.exit(2);
                 }
                 console.log('Switching to branch:', switchName);
                 try {
@@ -102,11 +102,11 @@ function main() {
                 const deleteName = args[1];
                 if (!deleteName) {
                     console.error('Usage: vant branch delete <name>');
-                    process.exit(1);
+                    process.exit(2);
                 }
                 if (!isValidRefName(deleteName)) {
                     console.error('Invalid branch name: ' + deleteName);
-                    process.exit(1);
+                    process.exit(2);
                 }
                 console.log('Deleting branch:', deleteName);
                 try {
@@ -120,6 +120,7 @@ function main() {
             default:
                 console.log('Unknown action:', action);
                 console.log('Run: vant branch --help');
+                process.exit(2);
         }
     } catch(e) {
         console.error('Error:', e.message);

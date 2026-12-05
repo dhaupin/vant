@@ -1,0 +1,142 @@
+---
+version: 0.8.6
+permalink: /operations/release
+layout: default
+title: Release
+nav_order: 64
+description: Cutting a release - the two checkpoint artefacts, the ordered cut with its gates, and the blockers that still need the owner.
+---
+
+# Release
+
+> The operational page for cutting a version. The readiness analysis behind it
+> (measured sizes, the exact registry 404s, the ancestry probe) lives in
+> `labs/checkpoint-0.8.6.md`; this page is what an operator follows.
+
+## The two artefacts
+
+Two different things answer to the word "checkpoint". They have different triggers, and only one of them is release-grade.
+
+| artefact | trigger | what happens | verdict |
+|----------|---------|--------------|---------|
+| npm + GitHub release `vX.Y.Z` | `release.yml` on `push: tags: ['v*']` | `publish` proves the tag matches `package.json`, `release` cuts the GitHub object from the changelog notes and attaches the served tarball, `verify` runs the trust ladder against both the registry and the release | the real one |
+| docker image `checkpoint-<label>` | `docker.yml` on `push: tags: ['checkpoint-*']` | the `verify` job does not fire for a tag push; `build` and `Push to Hub` carry a `checkpoint-*` arm that tags and pushes `dhaupin/vant:checkpoint-<label>` | a mid-flight snapshot artefact |
+
+The release-grade checkpoint is: promote, then tag `vX.Y.Z` on `main`. The docker tag is a cheaper mid-flight snapshot: it publishes `dhaupin/vant:checkpoint-<label>` and nothing else. Neither chain falls through silently - a ref that matches no arm fails the job with an `::error` annotation instead of exiting green.
+
+## Preconditions (owner, once)
+
+A release runs under the owner's credentials at three points, and no agent can substitute for them:
+
+- An npm account with 2FA that may claim the `vant-os` name. Gate: `npm whoami` prints the account.
+- The first publish of a brand-new package name, done by hand from the promoted tree. npm's OIDC trusted publishing cannot bootstrap a name the registry has never seen, so there is no automated first cut.
+- The two promotion PRs and the tag push.
+
+`package.json` holds the version the owner rules on, and `release.yml`'s `MANUAL_FIRST_VERSION` names the same string. While they match, the lane deliberately never pushes to npm: the maiden cut is a hand publish, and the tag goes up afterwards so `already-served` carries the lane straight into `verify`.
+
+## The ordered cut
+
+### 1. Promote `axolotl` into `staging`, then `main`
+
+`axolotl` is where batch passes land. Nothing ships from it. Read the queue before merging anything (`npm run queue`), because two open PRs can touch the same files.
+
+```bash
+git checkout -b promote/axolotl-to-staging origin/axolotl
+git merge origin/staging        # resolve manifests first: higher version wins
+git merge origin/main           # main moves independently - check it first
+git push -u origin promote/axolotl-to-staging
+gh pr create --base staging --head promote/axolotl-to-staging   # merge commit
+```
+
+Repeat the same shape from `staging` into `main`. After a merge-commit promotion the two branches drift by one, so the fast-forward back is a required step, not a repair: `.github/workflows/staging-ff-sync.yml` performs it on every push to `main`, and `git push origin origin/main:staging` is the manual fallback.
+
+Gate: the `test` workflow is green on `axolotl` and on both promotion PRs. Promotion is never a fast-forward in both directions at once, so a clean merge is the proof, not a clean push.
+
+### 2. Verify the promoted tree locally
+
+CI does not build every frontend, so a handful of signals are local-only:
+
+```bash
+npm ci
+npm run check                 # syntax across lib/bin/tests
+npm test                      # build-test battery
+npm run lint && npm run lint:web
+npm run lint:coverage && npm run lint:claims && npm run lint:docs
+npm run lint:deps && npm run lint:pins && npm run lint:prestruct
+npm run struct:check
+npm run lint:home && npm run build:home
+npm --prefix web/dashboard run build && npm --prefix web/dashboard run test:run
+npm --prefix web/relay run build && npm --prefix web/relay run test:run
+node tests/release-verify.test.js
+```
+
+Gate: every line exits 0. `web/dashboard` and `web/relay` are built here only; CI builds `web/home` alone.
+
+### 3. The first npm publish, by hand
+
+From the promoted tree, with `npm login` done on that machine:
+
+```bash
+npm publish --access public
+npm view vant-os@0.8.6 version    # must print the version
+```
+
+Gate: `prepublishOnly` runs the battery (`test`, `test:crashtest`, `lint:claims`, `lint:docs`, `lint:pins`, `lint:prestruct`). A red battery cannot mint a tarball, so a successful publish is also a battery receipt.
+
+### 4. Register the trusted publisher
+
+On npmjs.com, in the package's Settings under Trusted Publishing, add a GitHub Actions publisher: repository `dhaupin/vant`, workflow file `release.yml`, environment empty. There is nothing in the repo to run; the setting is the gate, and it is what lets later cuts mint through OIDC with no `NPM_TOKEN` secret.
+
+### 5. The release notes
+
+Notes are extracted from the changelog, not written for the occasion:
+
+```bash
+node scripts/release-notes.js 0.8.6             # the bounded body the workflow posts
+node scripts/release-notes.js 0.8.6 --full      # the complete extraction
+```
+
+The extractor collects the top-of-file run of undated `## [<package version>]` headings - the pass sections for this era. A DATED heading is a shipped release and ends the cut (this file carries four older `0.8.6` blocks), so an old release can never ride into a new body. It is bounded, so the body fits GitHub's 125,000-character cap while keeping every section heading; `--full` (or `--full-out=<file>`) preserves the whole thing. The workflow's unchanged `node scripts/release-notes.js "$VERSION" > notes.md` therefore yields a postable body.
+
+### 6. Tag the promoted `main` commit
+
+```bash
+git tag -a v0.8.6 -m "vant-os 0.8.6" <promoted-main-sha>
+git push origin v0.8.6
+```
+
+Gate: `release.yml` refuses a pushed tag that is not `v` plus the packaged version. Tag the promoted commit, never `axolotl`: the previous release tag sits on a separate `release/*` line, so it is not an ancestor of the dev branch, and tagging the dev line would ship a release whose history excludes the last one. Check with `git merge-base --is-ancestor v0.8.4 <sha>` before choosing the target.
+
+### 7. Watch the three jobs
+
+`publish` proves the tag and, for the manual-first version, loudly skips the npm push. Before the push it also refuses a cut whose package name is still absent from the registry, with the two-step remedy in the message: npm's OIDC lane cannot create a brand-new name (`npm/cli#8544`) and a trusted publisher cannot be registered for one, so that failure is named here instead of surfacing as an opaque 404 from `npm publish`. All three jobs carry a `timeout-minutes` ceiling. `release` extracts the notes, creates the GitHub release from the tag, and attaches the exact served tarball (it polls `npm pack` for up to 300 seconds, because the registry read replica lags a publish). `verify` runs the post-publish ladder: registry latest equals the tree version, the served tarball's sha512 equals the registry integrity, provenance attestations exist, the served file set matches `npm pack` of this tree with `--allowed web/` and `--forbidden models/,tmp/,labs/,tests/,packs/`, and the GitHub source tarball is byte-identical to `git archive` of the release commit.
+
+Gate: all three green, with the release carrying the same bytes the registry serves.
+
+## Do not dispatch a publish
+
+Use `verify-only` dispatch freely; it re-runs the trust ladder against what is already published and releases nothing. A `publish` dispatch is refused unless the ref is exactly `refs/tags/v<version>`, and the release object is created with `--target "$GITHUB_SHA"`, so a dispatch can no longer mint the tag at the default branch's HEAD. Tag pushes remain the only cut path.
+
+## Recovery, without fighting a claim
+
+Every step is idempotent by design, so a re-run is the normal recovery and never a reason to move a tag:
+
+- `already-served` short-circuits the npm push when the registry already serves the version.
+- An existing GitHub release is carried forward instead of re-minted.
+- The tarball attachment re-uploads with `--clobber`, so a partial release repairs itself.
+- `verify-only` re-judges a cut that already landed.
+
+Do not delete and re-push a tag to retry: the release object and the asset are keyed to it, and the ladder judges the tag's commit.
+
+## Known blockers
+
+| blocker | what it looks like | status |
+|---------|--------------------|--------|
+| the registry has never served the package | `npm view vant-os version` answers `E404` | owner: first manual publish, then trusted publisher. A tag for any version past the manual-first one now refuses by name with that remedy |
+| the changelog has no version heading for this era | every pass section is `## [0.8.6]`, and the four older `0.8.6` blocks are dated | **closed 2026-12-04**: the 154 `[Unreleased]` sections were re-labelled `## [0.8.6]` and the extractor selects the current version's undated run (a dated heading ends the cut) |
+| the previous tag is off the main line | `git merge-base --is-ancestor v0.8.4 axolotl` exits 1 | tag the promoted `main` commit |
+| first cut unverified end to end | the registry, the Docker build, and the publisher settings cannot be exercised from a dev lane | the first cut is the proof |
+
+## What a checkpoint does not include
+
+No version bump: the version in `package.json` is the owner's ruling, and the manual-first constant matches it. No changelog rewrite beyond the `[Unreleased]` to `[0.8.6]` re-label the owner ruled for on 2026-12-04: `lint:changelog` byte-compares the generated site data, so any further consolidation is its own editorial pass. No `release/*` branch: docker handles a tag directly, and a branch would only add another hardcoded ref to the workflow.

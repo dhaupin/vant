@@ -21,13 +21,27 @@ name: release
 #                     a re-cut or a re-run judgment never fights the claim.
 #                   - tag == packaged version gate (a tag that lies about its
 #                     version never cuts), push events only.
+#                   - BOOTSTRAP gate: the family lane assumes the package name
+#                     already exists (crashtest's header says so in prose).
+#                     npm/cli#8544 means OIDC cannot create a brand-new name,
+#                     and a trusted publisher cannot be registered for a name
+#                     the registry has never served - so on any version past
+#                     the manual-first cut, an E404 for the PACKAGE refuses
+#                     the job by name instead of failing inside `npm publish`
+#                     with an opaque 404. The manual-first version is exempt:
+#                     it skips the push by design.
+#                   - bounded jobs: publish/release/verify each declare a
+#                     timeout-minutes ceiling (the family's crashtest bounds
+#                     publish; the others inherit nothing and a hung cut used
+#                     to have six hours of runner to burn).
 #   2. release  - the GH release object is cut from the pushed tag. Notes
 #                 are EXTRACTED from the changelog's own text
 #                 (scripts/release-notes.js - the vant variant: CHANGELOG.md
-#                 accumulates per-pass "## [Unreleased]" sections while the
-#                 version holds, so the notes are every current
-#                 [Unreleased] pass section down to the last version-stamped
-#                 heading). An empty extraction refuses the cut. Idempotent:
+#                 accumulates per-pass "## [0.8.6]" sections while the
+#                 version holds, so the notes are the top-of-file run of
+#                 UNDATED headings for the current package version; the first
+#                 DATED release heading ends the cut). An empty extraction
+#                 refuses the cut. Idempotent:
 #                 an existing release object carries on to verify.
 #   3. verify   - the post-publish truth (scripts/verify-release.cjs, the
 #                 family ladder, local rider for --allowed per eyestruct#33):
@@ -77,6 +91,11 @@ jobs:
   publish:
     if: github.event_name == 'push' || inputs.mode != 'verify-only'
     runs-on: ubuntu-latest
+    # prepublishOnly rides the whole battery (test + crashtest gate + the lint
+    # set), which is the slow half of this job: the ceiling is generous on
+    # purpose, but it is a ceiling - an unbounded publish job can only be
+    # discovered six hours later.
+    timeout-minutes: 40
     outputs:
       version: ${{ steps.gate.outputs.version }}
       tag: ${{ steps.gate.outputs.tag }}
@@ -116,13 +135,32 @@ jobs:
             if [ "$REF" != "v$V" ]; then
               echo "publish gate: refusing - tag $REF does not equal the packaged version v$V (a tag that lies about its version never cuts)"; exit 1
             fi
+          else
+            # (labs/checkpoint-0.8.6.md G6) A workflow_dispatch in publish mode
+            # used to skip this gate entirely, and `gh release create` carried
+            # no --target - so a branch dispatch minted the version tag at the
+            # DEFAULT BRANCH's head, a commit this lane never built or judged.
+            # A publish dispatch must START FROM the version tag; verify-only
+            # remains the safe re-run mode.
+            if [ "${GITHUB_REF:-}" != "refs/tags/v$V" ]; then
+              echo "publish gate: refusing - a publish dispatch must run from refs/tags/v$V (this run is ${GITHUB_REF:-<unknown>}). Push the tag (the only cut path), dispatch ON the tag, or use mode=verify-only."
+              exit 1
+            fi
+            echo "publish gate: dispatch is pinned to refs/tags/v$V - the release object targets this commit"
           fi
           TAG="v$V"
           echo "publish gate: $TAG passes the tag==version gate"
           echo "version=$V" >> "$GITHUB_OUTPUT"
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
       - id: served
-        name: already-served check
+        name: already-served check (+ the bootstrap gate OIDC cannot pass)
+        # Two different absences look identical to `npm publish` and only one
+        # of them is fixable by re-running: this version missing (publish owns
+        # the mint) vs the PACKAGE missing (nothing in this lane can create
+        # it - npm/cli#8544). The second one refuses here, by name, with the
+        # owner's two-step remedy, instead of surfacing as a 404 from PUT.
+        env:
+          PUBLISHABLE: ${{ steps.gate.outputs.publishable }}
         run: |
           set -e
           V="$(node -p "require('./package.json').version")"
@@ -132,6 +170,19 @@ jobs:
           else
             echo "not served: vant-os@$V is absent - the publish step owns the mint"
             echo "served=false" >> "$GITHUB_OUTPUT"
+            # Discriminate on the registry's own error: only a real E404 for
+            # the package name refuses. A network hiccup answers something
+            # else, and then the publish step fails with its own message
+            # rather than this one claiming the name is free.
+            if ! PKG_ERR="$(npm view vant-os version 2>&1 >/dev/null)"; then
+              if printf '%s' "$PKG_ERR" | grep -q 'E404'; then
+                if [ "$PUBLISHABLE" = "true" ]; then
+                  echo "::error::refusing the cut - the npm package vant-os has never been published, so there is no trusted publisher to approve this OIDC mint (npm/cli#8544: OIDC cannot create a brand-new package name). Remedy, owner-side and once: (1) from the promoted tree, npm publish --access public by hand; (2) npmjs.com -> vant-os -> Settings -> Trusted Publishing -> repository dhaupin/vant, workflow file release.yml. Then re-run this cut. The manual-first version (MANUAL_FIRST_VERSION) is exempt because it skips the npm push entirely."
+                  exit 1
+                fi
+                echo "note: the npm package vant-os does not exist yet - $V is the manual-first cut, so the lane skips the push as designed; the owner's hand publish creates the name"
+              fi
+            fi
           fi
       - run: npm ci --no-fund --no-audit
       - name: npm publish --provenance (OIDC trusted publishing)
@@ -141,6 +192,9 @@ jobs:
   release:
     needs: publish
     runs-on: ubuntu-latest
+    # The bounded poll is 300s by design (60 x 5s); everything else here is a
+    # handful of gh calls.
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { fetch-depth: 0 }
@@ -159,12 +213,18 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           BLOCK_VERSION: ${{ needs.publish.outputs.version }}
           BLOCK_TAG: ${{ needs.publish.outputs.tag }}
+          # (memo G6) github.sha is the tag's commit on a tag push and the
+          # tagged commit on a dispatch from the tag. Passing it as --target
+          # stops gh from silently guessing the default branch when the tag
+          # does not exist yet. verify-release.cjs accepts a 40-hex target
+          # only when it equals the tag commit, so this is also checked.
+          BLOCK_TARGET: ${{ github.sha }}
         run: |
           TAG="$BLOCK_TAG"
           if gh release view "$TAG" > /dev/null 2>&1; then
             echo "release $TAG already exists - not re-minting; the verify job judges its truth"
           else
-            gh release create "$TAG" --title "vant-os $BLOCK_VERSION" --notes-file "$RUNNER_TEMP/notes.md"
+            gh release create "$TAG" --target "$BLOCK_TARGET" --title "vant-os $BLOCK_VERSION" --notes-file "$RUNNER_TEMP/notes.md"
           fi
 
       # The GH release gets the EXACT tarball the registry serves (family
@@ -202,6 +262,9 @@ jobs:
       (needs.publish.result == 'success' ||
        (needs.publish.result == 'skipped' && inputs.mode == 'verify-only'))
     runs-on: ubuntu-latest
+    # The ladder installs the served tarball into a throwaway consumer and
+    # probes it; keep that bounded too.
+    timeout-minutes: 20
     permissions:
       contents: read
     steps:
