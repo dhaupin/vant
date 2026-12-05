@@ -85,13 +85,24 @@ Mounted: ${repos.getMounted().join(', ') || 'none'}
     }
 
     if (action === 'pull') {
-        const pulled = await repos.pull();
-        if (!pulled || pulled.length === 0) {
+        // (round 19) pull() answers a typed verdict now: a repo without a
+        // local checkout is SKIPPED, never "pulled". Exit mapping: 1 when
+        // nothing mounted (nothing to do), 1 when nothing was pulled and
+        // something FAILED, 0 when at least one pull succeeded, and 0 for a
+        // skipped-only run (a completed no-op: the reasons are printed).
+        const res = await repos.pull();
+        const pulled = (res && Array.isArray(res.pulled)) ? res.pulled : [];
+        const skipped = (res && Array.isArray(res.skipped)) ? res.skipped : [];
+        const failed = (res && Array.isArray(res.failed)) ? res.failed : [];
+        if (pulled.length + skipped.length + failed.length === 0) {
             console.error('✗ Nothing mounted to pull (vant repos --mount <name>)');
             process.exit(1);
         }
-        console.log('✓ Pulled ' + pulled.length + ' mounted repo(s): ' + pulled.join(', '));
-        process.exit(0);
+        for (const s of skipped) console.log('  - skipped ' + s.repo + ': ' + s.reason);
+        for (const f of failed) console.error('  ✗ failed ' + f.repo + ': ' + f.error);
+        if (pulled.length) console.log('✓ Pulled ' + pulled.length + ' mounted repo(s): ' + pulled.join(', '));
+        else console.log('0 repos pulled (' + skipped.length + ' skipped, ' + failed.length + ' failed)');
+        process.exit(pulled.length === 0 && failed.length > 0 ? 1 : 0);
     }
 
     if (action === 'register') {
