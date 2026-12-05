@@ -76,7 +76,7 @@ jobs:
           node -e "console.log('vant', require('./package.json').version)"
           node tests/ci.js
           node tests/runner.js
-      - name: Eyes gate (eyestruct@1.4 visual ledger, browserless)
+      - name: Eyes gate (eyestruct@1.5 visual ledger, browserless)
         run: npx eyestruct gate
       - name: Packs deep lint (packstruct@1)
         run: npm run packs:lint

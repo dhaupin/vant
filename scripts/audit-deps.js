@@ -144,7 +144,7 @@ const LEDGER = {
 // differ — the caret legitimately resolves newer patches).
 const FAMILY_PINS = {
     'crashtest': '1.4.0',
-    'eyestruct': '1.4.0',
+    'eyestruct': '1.5.0',
     'packstruct': '1.1.4',
     'poststruct': '1.3.1',
     'govstruct': '1.1.1',
