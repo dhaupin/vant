@@ -73,7 +73,17 @@ test('run.js starts without error', () => {
 
 // Test: health.js runs
 test('health.js runs', () => {
+    // require('./health') runs the whole health CLI in THIS process: it prints
+    // its report and sets process.exitCode on a failing check. The test only
+    // caught a throw, so the summary below still read "0 failed" while the
+    // process exited 1 - two verdicts that disagreed, with nothing naming the
+    // failing check. The exit-code change is the failure.
+    const before = process.exitCode || 0;
     require('./health');
+    const after = process.exitCode || 0;
+    if (after !== before && after !== 0) {
+        throw new Error('health reported a failing check (exit ' + after + ') - see the report above');
+    }
 });
 
 // Test: load.js runs

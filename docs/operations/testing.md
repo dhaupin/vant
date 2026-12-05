@@ -113,17 +113,17 @@ There are no test:watch/test:coverage npm scripts. The real surface:
 # Smoke (build-test)
 npm test
 
-# Full runner (all suites)
+# Component/door runner - 14 checks (door pins, lib/bin surfaces); CI runs it
 node tests/runner.js
 
-# Coverage summary
-node tests/coverage.js
+# The full suite wall: every tests/*.test.js (CI shards it six ways)
+node tests/run-all.js
 
 # The CI battery end to end
 node tests/ci.js
 
 # One suite
-node tests/brain.test.js
+node tests/cache.test.js
 ```
 
 ---

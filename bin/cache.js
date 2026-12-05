@@ -55,7 +55,7 @@ function run() {
         const key = args[1];
         if (!key) {
             console.error('Usage: vant cache get <key>');
-            process.exit(1);
+            process.exit(2);
         }
         const val = cache.get(key);
         console.log(val === undefined || val === null ? '(not found)' : JSON.stringify(val));
@@ -64,7 +64,7 @@ function run() {
         const val = args[2];
         if (!key || val === undefined) {
             console.error('Usage: vant cache set <key> <value>');
-            process.exit(1);
+            process.exit(2);
         }
         cache.set(key, val);
         console.log('Set:', key);
@@ -79,7 +79,7 @@ function run() {
         const str = args.slice(1).join(' ');
         if (!str) {
             console.error('Usage: vant cache compress <string>');
-            process.exit(1);
+            process.exit(2);
         }
         // compress() returns a gzip Buffer — base64 it so the CLI round-trips
         // through a printable wire (and so decompress can consume the print).
@@ -88,7 +88,7 @@ function run() {
         const b64 = args[1];
         if (!b64) {
             console.error('Usage: vant cache decompress <base64>');
-            process.exit(1);
+            process.exit(2);
         }
         // Decompress() expects the raw gzip Buffer — decode the base64 back.
         const decompressed = cache.decompress(Buffer.from(b64, 'base64'));
@@ -96,7 +96,7 @@ function run() {
     } else {
         console.log('Usage: vant cache <command>');
         console.log('Commands: get | set | clear | stats | compress | decompress');
-        process.exit(1);
+        process.exit(2);
     }
 }
 

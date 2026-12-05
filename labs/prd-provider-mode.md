@@ -179,15 +179,15 @@ Closed by rulings 11–14 this pass: transport sequencing = purelymail FIRST (so
 
 | Element | Truth-state |
 |---------|-------------|
-| Provider gate (env fact, capabilities line `provider: offering \| absent`) | RULED (ruling 5) + DEFINED (§3.1) |
+| Provider gate (env fact, capabilities line `provider: offering \| absent`) | **BUILT + PINNED (PM1 — waves 19.14/19.16; corrected here 2026-12-04, the ledger read DEFINED while the code shipped)** — `web/dashboard/functions/lib/provider.ts` + the additive caps line in `functions/api/r/capabilities.ts`; pins `web/dashboard/test/provider-gate.test.ts` (OFF is byte-identical, ON is additive, gate-ON/KV-absent reads `offering` + `storeReady:false`, malformed numerals fall back) |
 | Install-wide slots = 100 on the community face (32 default) | RULED (ruling 13; owner set it in the Pages panel) |
 | Per-account slots default 1 | RULED (ruling 12; owner set it in the Pages panel) |
 | Purelymail connector FIRST via `cloudflare:sockets` (port 465, implicit TLS) | RULED (ruling 11; receipts verified this session — SCTP docs page + workerd 587 flakiness noted) |
 | Sender `hello@creadev.org` From + admin alerts; P2 env names REUSED (`EMAIL_FROM`, `RESEND_API_KEY`) | RULED (ruling 14; DEPLOY.md §12.5 documents the surface) |
 | Voucher-issued provider property slots (`p = g<guest id hex>`) | DEFINED (§3.2) |
 | Account-locked slot acquisition (BOLETE_KV co-requisite) | RULED (ruling 8) + DEFINED (§3.1/§3.5) |
-| Email-code account lane (no passwords anywhere) | RULED (ruling 9) + DEFINED (§3.8) |
-| Mail-handler connector interface; Purelymail #1, Resend #2 | RULED (rulings 10 + 11); receipts verified live (§3.9); transport impl = build-day receipt kept (465 not 587) |
+| Email-code account lane (no passwords anywhere) | **BUILT + PINNED (edge half)** — 6-digit code, TTL 600s, single-use, hash-only rows, attempts + cooldown: `functions/lib/accounts.ts`; pins `accounts.test.ts`, `verify-otp-disabled.test.ts`, `kv-binding.test.ts` |
+| Mail-handler connector interface; Purelymail #1, Resend #2 | **PARTIAL** — the interface + Resend + generic webhook are live (`functions/lib/email.ts`); **Purelymail (SMTP over `cloudflare:sockets`, port 465) is NOT built**; rulings 10-11 stand unchanged |
 | Slot caps, both levels + squatter rails + lease-shaped reap | RULED (ruling 6) + DEFINED (§3.6); grace = 48h LAW (ruling 15; `VANT_RELAY_PROVIDER_GRACE_HOURS` owner-set) |
 | Slots ride sovereign-profile import | RULED (ruling 7); dedup law PENDING PIN (import wave; PM4 tests it) |
 | URL-in-token edge lane (user-named origins) | REFUSED (this spec §2, recorded with receipts) |
@@ -197,6 +197,19 @@ Closed by rulings 11–14 this pass: transport sequencing = purelymail FIRST (so
 | Tier-2 risk rails (slot caps env, breaker span, revocation UX, reap) | DEFINED (§4/§8) |
 
 ## 10. Acceptance criteria per rung
+
+**Status against the tree (2026-12-04).** Three waves built PM1 and the account half of PM-A; the ledger above still read DEFINED. The ordered build plan, with the pin that proves each rung and the co-requisite it waits on:
+
+| Rung | Needs | Pin | State |
+|---|---|---|---|
+| PM1 gate + caps | nothing (env only) | `web/dashboard/test/provider-gate.test.ts` | **DONE** |
+| PM-A account lane + mail | `BOLETE_KV`, the mail secrets | `accounts.test.ts`, `verify-otp-disabled.test.ts`, `kv-binding.test.ts` (Resend lane); Purelymail connector still needs `PURELYMAIL_SMTP_*` + one live send | **DONE except the Purelymail connector** |
+| PM2 voucher -> slot | PM1 + PM-A + the pod's shipped `vant guest pair` verb | `web/dashboard/test/provider-voucher.test.ts` (to write): voucher mint is single-use + hash-persisted; redeem mints `g<hex>`; a replay refuses typed | **NOT STARTED — the first remaining slice** |
+| PM-B slot caps + reap | PM2 (slots must exist before caps can count them) | `provider-slots.test.ts` (to write): both ceilings refuse typed, a keepalive past grace frees BOTH counters, detach returns the property to unreachable | **NOT STARTED** |
+| PM3 refusal honesty | PM2 | `provider-refusals.test.ts` (to write): expired/misused voucher typed, revoked guest 401, gated-off 404, `/chain` badge names the lane that answered | **NOT STARTED** |
+| PM4 two devices | PM2 + the sovereign profile transport (BUILT, prd-relay.md PST.1/PST.2) | `provider-profile.test.ts` (to write): a carried slot reaches the pod from a second device, no re-pairing, no duplicate row | **NOT STARTED** |
+
+**First remaining slice: PM2 (voucher -> slot).** Context to be honest about: the UI rung (§5) is not started either, so a gated deployment today advertises `provider: offering` with no registration surface behind it. PM2 is the rung that makes the advertised line true; PM-B, PM3 and PM4 follow it in that order.
 
 - **PM1 — gate + caps.** With `VANT_RELAY_PROVIDER_MODE` absent, the dashboard is byte-identical to today (snapshots prove it); caps omit the provider key. With the gate set, caps answer `provider: offering` and the panel exists. With the gate set but `BOLETE_KV` absent, caps read `offering` while registration answers the TYPED E-store refusal. Nothing else changes on any posture.
 - **PM-A — account lane + mail handlers.** An email receives a 6-digit code via the connector chain; a wrong/expired/reused code refuses TYPED and throttled; a successful verify opens the session under the §3.5 binding; run the family under connector #1 (purelymail) and re-roll the receipt with connector #1 failover → #2 (resend) by fault injection; brute-force math refused (rate budget); no password-shaped value appears in any KV row anywhere (grep/print pins); the KV namespace check: the code rows carry only `{ codeHash, acctId, expiresAt }`.
@@ -210,7 +223,8 @@ Closed by rulings 11–14 this pass: transport sequencing = purelymail FIRST (so
 ```bash
 node tests/relay.test.js                # the ride face this mode rides (38 pins, untouched)
 node tests/relay-parity.test.js         # r/2 contract + pins (40); provider adds NOTHING to the wire
-(web/dashboard) node_modules/.bin/vitest run test/provider-gate.test.ts   # PM1 pins: OFF omits the key entirely (no null-server lie), ON adds the provider line additive-only, the gate-ON/KV-absent middle reads offering + storeReady:false, malformed numerals fall back to defaults
+npm --prefix web/dashboard run test -- test/provider-gate.test.ts   # PM1 pins: OFF omits the key entirely (no null-server lie), ON adds the provider line additive-only, the gate-ON/KV-absent middle reads offering + storeReady:false, malformed numerals fall back to defaults
+npm --prefix web/dashboard run test                                  # the whole dashboard lane (36 files, 215 pins today)
 ```
 
 Operational face: docs/operations/relay-playbook.md and this spec; config face: §8's env keys (the gate, the caps, the connectors, the FROM).

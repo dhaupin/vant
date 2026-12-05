@@ -17,6 +17,7 @@ Vant now supports multiple git providers through a universal abstraction layer. 
 |----------|--------------|---------|
 | GitHub | `GITHUB_TOKEN` | Pull Request |
 | GitLab | `GITLAB_TOKEN` | Merge Request |
+| Gitea | `GITEA_TOKEN` | Pull Request |
 | Bitbucket | `BITBUCKET_TOKEN` | Pull Request |
 | Self-Hosted | Generic git CLI | N/A |
 

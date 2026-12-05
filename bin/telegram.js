@@ -37,7 +37,7 @@ function run() {
         const msg = args.slice(2).join(' ');
         if (!chat || !msg) {
             console.error('Usage: vant telegram send <chat> <message>');
-            process.exit(1);
+            process.exit(2);
         }
         console.log('Sending to', chat + ':', msg);
     } else if (subcmd === 'list' || subcmd === 'ls' || subcmd === 'chats') {
@@ -46,12 +46,12 @@ function run() {
         const url = args[1];
         if (!url) {
             console.error('Usage: vant telegram hook <url>');
-            process.exit(1);
+            process.exit(2);
         }
         console.log('Setting webhook:', url);
     } else {
         console.log('Usage: vant telegram <command>');
-        process.exit(1);
+        process.exit(2);
     }
 }
 

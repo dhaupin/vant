@@ -54,7 +54,7 @@ if (subcmd === 'want') {
     const what = args.slice(1).join(' ').trim();
     if (!what) {
         console.error('Usage: vant leisure want "<what you would do when free>" [--note <why>]');
-        process.exit(1);
+        process.exit(2);
     }
     try {
         const entry = leisure.want(what, { note: flag('--note') });
@@ -84,7 +84,7 @@ if (subcmd === 'pursued') {
     const key = args[1];
     if (!key) {
         console.error('Usage: vant leisure pursued <id|want-text> [--note "<what you actually did>"]');
-        process.exit(1);
+        process.exit(2);
     }
     const out = leisure.markPursued(key, { note: flag('--note') });
     if (!out.ok) {
@@ -100,7 +100,7 @@ if (subcmd === 'forget') {
     const key = args[1];
     if (!key) {
         console.error('Usage: vant leisure forget <id|want-text>');
-        process.exit(1);
+        process.exit(2);
     }
     const out = leisure.forget(key);
     if (!out.ok) {
@@ -135,7 +135,7 @@ if (subcmd === 'pursue') {
         console.error('Usage: vant leisure pursue "<want text>" [--duration "30 minutes"] [--slice <dur>]');
         console.error('  Without --duration: one-shot (tempo.pace). With it: the play is STRETCHED');
         console.error('  across the wall-clock window, one tempo slice at a time.');
-        process.exit(1);
+        process.exit(2);
     }
     try {
         const opts = { want };

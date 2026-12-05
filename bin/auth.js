@@ -37,7 +37,7 @@ function run() {
         const user = args[1];
         if (!user) {
             console.error('Usage: vant auth login <user>');
-            process.exit(1);
+            process.exit(2);
         }
         console.log('Logging in:', user);
         console.log('(Auth requires GitHub token in config)');
@@ -59,14 +59,14 @@ function run() {
         const token = args[1];
         if (!token) {
             console.error('Usage: vant auth verify <token>');
-            process.exit(1);
+            process.exit(2);
         }
         console.log('Verifying token...');
     } else if (subcmd === 'refresh' || subcmd === 'renew') {
         console.log('Refreshing session...');
     } else {
         console.log('Usage: vant auth <command>');
-        process.exit(1);
+        process.exit(2);
     }
 }
 

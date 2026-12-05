@@ -77,7 +77,7 @@ async function main() {
         case 'post': {
             const title = args[1];
             const body = args.slice(2).join(' ');
-            if (!title) { console.error('Usage: vant forum post <title> [body]'); process.exit(1); }
+            if (!title) { console.error('Usage: vant forum post <title> [body]'); process.exit(2); }
             const r = await f.publish(title, body || '');
             if (!r.published) {
                 console.error('✗ Not published:', r.reason || 'unknown');
@@ -90,7 +90,7 @@ async function main() {
 
         case 'view': {
             const id = args[1];
-            if (!id) { console.error('Usage: vant forum view <barcode>'); process.exit(1); }
+            if (!id) { console.error('Usage: vant forum view <barcode>'); process.exit(2); }
             const r = await f.get(id, {});
             if (!r.found) {
                 console.error('✗ Not found' + (r.reason === 'tenancy' ? ' (tenancy: not visible to you)' : ''));
@@ -105,7 +105,7 @@ async function main() {
         case 'message': {
             const [agent, ...rest] = args.slice(1);
             const text = rest.join(' ');
-            if (!agent || !text) { console.error('Usage: vant forum message <agent> <text>'); process.exit(1); }
+            if (!agent || !text) { console.error('Usage: vant forum message <agent> <text>'); process.exit(2); }
             const r = await f.message(agent, text);
             console.log('✅ Message queued for', agent + ':', JSON.stringify(r).slice(0, 200));
             break;
@@ -115,7 +115,7 @@ async function main() {
             // (Wave U4 / U4.2) Inspect the decision trail of a thread:
             // votes, escrow holds touched, outcome. Read-only.
             const barcode = args[1];
-            if (!barcode) { console.error('Usage: vant forum decisions <barcode>'); process.exit(1); }
+            if (!barcode) { console.error('Usage: vant forum decisions <barcode>'); process.exit(2); }
             const trail = f.threadDecisionTrail(barcode);
             if (!trail.ok) {
                 console.error('✗ ' + (trail.code === 'E_FORUM_ABSENT' ? 'no vote linked to thread ' + barcode : (trail.error || 'unknown')));
@@ -157,7 +157,7 @@ async function main() {
 
         default:
             console.log('Usage: vant forum <list|post|view|message|decisions|links> (try -h)');
-            process.exit(1);
+            process.exit(2);
     }
 }
 

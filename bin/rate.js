@@ -41,7 +41,7 @@ switch (cmd) {
             console.log('Rate limit reset for: ' + args[1]);
         } else {
             console.log('Usage: vant rate reset <clientId>');
-            process.exit(1);
+            process.exit(2);
         }
         break;
         

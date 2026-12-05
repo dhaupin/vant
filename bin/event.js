@@ -36,7 +36,7 @@ async function run() {
             const data = args.slice(2).join(' ');
             if (!eventName) {
                 console.error('Usage: vant event emit <event> [data]');
-                process.exit(1);
+                process.exit(2);
             }
             console.log('Emitting:', eventName);
             if (data) console.log('Data:', data);
@@ -44,7 +44,7 @@ async function run() {
             const eventName = args[1];
             if (!eventName) {
                 console.error('Usage: vant event listen <event>');
-                process.exit(1);
+                process.exit(2);
             }
             console.log('Listening for:', eventName);
         } else if (subcmd === 'list' || subcmd === 'ls' || subcmd === 'types') {
@@ -66,7 +66,7 @@ async function run() {
             console.log('Event history cleared');
         } else {
             console.log('Usage: vant event <command>');
-            process.exit(1);
+            process.exit(2);
         }
     } catch (e) {
         console.error('Error:', e.message);

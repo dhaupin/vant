@@ -23,11 +23,33 @@ let mode = 'server';
 let port = parseInt(process.env.VANT_MCP_PORT || '3457');
 let help = false;
 
+// (usability pass) parseInt swallows a typo: `--port banana` used to bind the
+// DEFAULT port with no error, so the operator thought the door had moved and
+// then debugged a client pointed at a port nothing was listening on. A bad
+// value is a usage error (exit 2) that names the flag and the value.
+function _parsePort(flag, raw, envName) {
+    const n = Number(raw);
+    // (leftovers) 0 is legal: it means "bind an ephemeral port", which the smoke
+    // batch and the habitat-token e2e both use. Rejecting it was a usage error
+    // where the caller asked for the standard test idiom.
+    if (!Number.isInteger(n) || n < 0 || n > 65535) {
+        const how = envName
+            ? `vant mcp: ${envName}=${JSON.stringify(raw)} is not a port (0-65535)`
+            : `vant mcp: ${flag} needs a port number 0-65535 (got ${raw === undefined ? 'no value' : JSON.stringify(raw)})`;
+        console.error(how);
+        process.exit(2);
+    }
+    return n;
+}
+if (process.env.VANT_MCP_PORT !== undefined && process.env.VANT_MCP_PORT !== '') {
+    port = _parsePort('-p/--port', process.env.VANT_MCP_PORT, 'VANT_MCP_PORT');
+}
+
 for (let i = 0; i < args.length; i++) {
     if (args[i] === '-h' || args[i] === '--help') help = true;
     else if (args[i] === '-s' || args[i] === '--stdio') mode = 'stdio';
     else if (args[i] === '-S' || args[i] === '--server') mode = 'server';
-    else if (args[i] === '-p' || args[i] === '--port') port = parseInt(args[++i]);
+    else if (args[i] === '-p' || args[i] === '--port') port = _parsePort('-p/--port', args[++i]);
 }
 
 if (help) {
@@ -132,7 +154,10 @@ if (mode === 'stdio') {
     });
 } else {
     // Server mode - pass port to mcp.start()
-    const options = port ? { port } : {};
+    // (leftovers) `-p 0` is the ephemeral-port idiom (the smoke batch and the
+    // habitat-token e2e both bind one), so 0 must reach mcp.start() rather
+    // than being read as "no port".
+    const options = port !== undefined ? { port } : {};
     mcp.start(options).then(({ port }) => {
         console.log(`[MCP] Server running on port ${port}`);
         console.log(`[MCP] Tools: ${mcp.listTools().length} available`);

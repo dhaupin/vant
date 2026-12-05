@@ -100,7 +100,7 @@ async function run() {
         case 'get':
         case 'show': {
             const id = args[1];
-            if (!id) { console.error('Usage: vant agents info <id>'); process.exit(1); }
+            if (!id) { console.error('Usage: vant agents info <id>'); process.exit(2); }
             const agent = agents.get(id);
             if (!agent) { console.error('Agent ' + id + ' not found'); process.exit(1); }
             console.log(JSON.stringify(agent, null, 2));
@@ -111,7 +111,7 @@ async function run() {
         case 'create':
         case 'new': {
             const name = args[1];
-            if (!name || name.startsWith('--')) { console.error('Usage: vant agents spawn <name> [--role r] [--brain b]'); process.exit(1); }
+            if (!name || name.startsWith('--')) { console.error('Usage: vant agents spawn <name> [--role r] [--brain b]'); process.exit(2); }
             const role = flagValue('--role');
             const brain = flagValue('--brain');
             const parent = flagValue('--parent');
@@ -134,7 +134,7 @@ async function run() {
         case 'stop':
         case 'terminate': {
             const id = args[1];
-            if (!id || id.startsWith('--')) { console.error('Usage: vant agents kill <id>'); process.exit(1); }
+            if (!id || id.startsWith('--')) { console.error('Usage: vant agents kill <id>'); process.exit(2); }
             grantOperator();
             const ok = await agents.kill(id);
             await agents.flush();
@@ -159,7 +159,7 @@ async function run() {
 
         default:
             usage();
-            process.exit(1);
+            process.exit(2);
     }
 }
 
