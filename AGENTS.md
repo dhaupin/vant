@@ -2457,3 +2457,26 @@ own key (bare and `.md`) plus the corpus cache.
 - Structural pins can encode a SOURCE SHAPE (`backup-staleness` asserts
   `brain.write` → `_piggybackAfterBrainWrite` within 400 chars). When editing
   that seam, keep the shape or move your code AFTER the pinned call.
+
+### R25-7 (MEDIUM): `Memory._save()` swallowed the save that did not land
+A bare empty catch ("fail silently") around `brain.write` meant a refused write
+(a locked brain, a read-only habitat, ENOTDIR/EROFS) answered
+`{remembered:true}` / `{cleared:true}` while the on-disk list was untouched —
+the row looked durable, the wipe looked done, and the next cold instance wrote
+the OLD list back over whatever the caller believed.
+
+Fix: `_save()` returns `{persisted, error?}`, emits `memory:persist:failed` and
+audits `memory_persist_failed`; `remember()` reports `persisted` (+`persistError`),
+`clear()`/`clearType()` report `persisted`. Nothing throws — a refused persist is
+a verdict.
+
+### Laws
+- **A `catch` that only comments is a lie about durability.** Telemetry may fail
+  silently; a WRITE may not. The verdict belongs in the return value.
+- **Test doubles must honour the contract they replace.** `memory.test.js`
+  stubbed `_save = async () => {}`; once `_save` returned a verdict the stub
+  crashed `remember()`. A stub returning `undefined` for a verdict-returning
+  seam is a latent crash, so the stub now returns `{persisted:true}`.
+- **Fail the real filesystem, not a mock.** To pin a persist refusal, create a
+  regular FILE where the target DIRECTORY must be — every write beneath it is a
+  genuine `ENOTDIR` with no stubbing.
