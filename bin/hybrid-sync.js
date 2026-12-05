@@ -25,6 +25,14 @@ if (args[0] === '-h' || args[0] === '--help') {
 // never in the parser, and the functions all three named had been dropped from
 // lib/sync.js's exports (a TypeError once reachable).
 const argsSet = new Set(args);
+// (round 18) A mistyped verb printed the summary banner and exited 0, which
+// reads as "sync is fine".
+const anyKnown = ['-p', '--public', '-r', '--private', '--set'].some(f => argsSet.has(f));
+if (!anyKnown && args.length > 0) {
+    console.error('Unknown argument(s): ' + args.join(' '));
+    console.error('Usage: vant hybrid-sync [--public|--private|--set <repo> <public|private>]');
+    process.exit(2);
+}
 const action = argsSet.has('-p') || argsSet.has('--public') ? 'public'
     : argsSet.has('-r') || argsSet.has('--private') ? 'private'
         : argsSet.has('--set') ? 'set'

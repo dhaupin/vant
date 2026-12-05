@@ -24,6 +24,16 @@ const { spawnSync } = require('child_process');
 
 const ROOT = path.resolve(__dirname, '..');
 const asJson = process.argv.includes('--json');
+// (round 18) A bare argument was ignored and the battery ran anyway (9 pins,
+// report, exit 0) — the same law audit-ledger was hardened for: a stray arg
+// must never be silently dropped.
+const _strayArgs = process.argv.slice(2).filter(a => a !== '--json');
+if (_strayArgs.length) {
+    console.error('Unknown argument(s): ' + _strayArgs.join(' '));
+    console.error('Usage: vant qc [--json]');
+    process.exit(2);
+}
+
 
 let passed = 0;
 let failed = 0;
