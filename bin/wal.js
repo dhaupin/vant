@@ -88,7 +88,10 @@ function main() {
         if (hadPending > 0 && applied === hadPending) console.log('  ✓ journal clean — recovery complete');
         else if (hadPending === 0) console.log('  ✓ nothing to recover — journal already clean');
         else console.log('  ⚠ some intents did not replay (missing blobs?) — inspect ' + path.join(base, '.wal'));
-        process.exit(0);
+        // (round 15) The drill warned on stderr and then exited 0 — a recovery
+        // drill that recovered nothing reported success to any script reading
+        // the exit code. A refusal must answer like one.
+        process.exit(hadPending > 0 && applied !== hadPending ? 1 : 0);
     }
 
     if (has('--reset')) {

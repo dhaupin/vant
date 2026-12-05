@@ -152,7 +152,15 @@ async function run() {
         case 'prune': {
             grantOperator();
             const r = await agents.prune();
-            await agents.flush();
+            const saved = await agents.flush();
+            // (round 15) `await agents.flush()` returns the save verdict
+            // ({persisted:false, code:'E_SAVE_REFUSED'} on a refused roster
+            // write) and it was discarded — the kill branch four lines up reads
+            // exactly this field. Prune claimed '(persisted)' regardless.
+            if (saved && typeof saved === 'object' && saved.persisted === false) {
+                console.error('⚠ Pruned', r.pruned, 'stale idle agents — save REFUSED (' + (saved.reason || saved.code || 'lock unavailable') + '); roster not persisted');
+                process.exit(1);
+            }
             console.log('✓ Pruned', r.pruned, 'stale idle agents (persisted)');
             break;
         }

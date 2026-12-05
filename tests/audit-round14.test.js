@@ -346,6 +346,31 @@ async function main() {
         }
     });
 
+    // --------------------------------------------------------------- R14-16
+    check('R14-16: a state seam answers FALSE when the clear is refused (and true when absent)', () => {
+        // The nine seams (registry/forum/msg/trust/market/ledger/settlement/
+        // node-registry/consensus) used to reset memory and return true even
+        // when clear() refused — a wipe the next hydrate resurrects. msg is the
+        // cheapest seam to drive; the class is pinned here once.
+        const msg = require('../lib/msg');
+        const lockPath = stateStore.lockPathFor(msg._stateFile);
+        const held = lock.acquire(lockPath, { waitMs: 0 });
+        assert(held.ok, 'could not plant the state lock');
+        let refused = null;
+        try {
+            refused = msg.clearState();
+        } finally {
+            lock.release(lockPath);
+        }
+        assert(refused === false, 'clearState() claimed a wipe while the lock was held by a peer');
+        // No file on disk → memory already agrees with disk → honest true.
+        const absent = msg.clearState();
+        assert(absent === true, 'clearState() must succeed when there is nothing to clear, got ' + absent);
+        // And the refusal is a real verdict, not a boolean the seam cannot read.
+        const v = stateStore.clearVerdict('r14-never-written.json');
+        assert(v && v.ok === true && v.reason === 'absent', 'clearVerdict absent shape: ' + JSON.stringify(v));
+    });
+
     // -------------------------------------------------------------- CONTROL
     await checkAsync('CONTROL: restore() on a non-horcrux file fails closed (was already true)', async () => {
         // Behaves identically before and after this round. Kept so the suite

@@ -21,16 +21,22 @@ Vant Brain Backup
 
 USAGE:
   vant backup create [type]            # Create backup (horcrux|json|incremental)
-  vant backup restore <file>           # Restore from backup
-  vant backup list                     # List backups
+  vant backup restore <file>           # Restore a full horcrux/json backup
+  vant backup validate <file>          # Decode + verify one artifact (exit 1 on failure)
+  vant backup info <file>              # Metadata + verdict for one artifact
+  vant backup list                     # List artifacts (deltas marked non-restorable)
   vant backup schedule [start|stop|status]  # Drive the backup scheduler
 
 EXAMPLES:
   vant backup create              # horcrux when VANT_BRAIN_PASSWORD is set, else json
   VANT_BRAIN_PASSWORD=… vant backup create horcrux
-  vant backup restore brain-backup-2024.tar.gz
+  vant backup validate models/backup/backup-json-1796495715681.json
+  vant backup restore models/backup/backup-horcrux-1796495715681.svg
   vant backup list
   vant backup schedule start
+
+NOTE: an incremental backup is a DELTA against the newest full backup (its
+"base"). It cannot be restored on its own — restore the full backup instead.
 `);
     process.exit(0);
 }
@@ -96,6 +102,39 @@ async function main() {
             console.log('Restored from:', backupFile);
             break;
             
+        case 'validate': {
+            // (round 14c) the module has had validate() all along and the CLI
+            // never exposed it — the one check an operator wants before a
+            // restore. The exit code carries the verdict (a script reads it);
+            // a delta answers a typed "not a backup" rather than a decode error.
+            const file = args[1];
+            if (!file) { console.error('Usage: vant backup validate <file>'); process.exit(2); }
+            const verdict = await mod.validate(file);
+            const ok = !!(verdict && verdict.valid !== false);
+            console.log('Validation: ' + (ok ? 'PASS' : 'FAIL'));
+            if (verdict) {
+                if (verdict.code) console.log('  code: ' + verdict.code);
+                if (verdict.error) console.log('  error: ' + verdict.error);
+                if (verdict.version) console.log('  version: ' + verdict.version);
+                if (verdict.timestamp) console.log('  timestamp: ' + new Date(Number(verdict.timestamp)).toISOString());
+                if (verdict.restorable === false) console.log('  restorable: no');
+            }
+            process.exit(ok ? 0 : 1);
+            break; // unreachable (process.exit), but no-fallthrough is a gate
+        }
+
+        case 'info': {
+            const file = args[1];
+            if (!file) { console.error('Usage: vant backup info <file>'); process.exit(2); }
+            const detail = await mod.info(file);
+            for (const [key, value] of Object.entries(detail || {})) {
+                if (value === undefined) continue;
+                console.log('  ' + key + ': ' + (value instanceof Date ? value.toISOString() : value));
+            }
+            process.exit(detail && detail.valid !== false && !detail.error ? 0 : 1);
+            break; // unreachable (process.exit), but no-fallthrough is a gate
+        }
+
         case 'list': {
             // (round 14) three answers to "where are the backups": this listed
             // <repo>/backups, the scheduler wrote models/models/backup, and
@@ -106,7 +145,8 @@ async function main() {
             console.log('Available backups:');
             for (const b of rows) {
                 const where = b.filepath || b.path;
-                console.log(` - ${path.basename(where)}  ${b.size} bytes  ${new Date(b.timestamp).toISOString()}  (${b.type})`);
+                const flag = b.restorable === false ? '  [delta — not restorable]' : '';
+                console.log(` - ${path.basename(where)}  ${b.size} bytes  ${new Date(b.timestamp).toISOString()}  (${b.type})${flag}`);
             }
             break;
         }
