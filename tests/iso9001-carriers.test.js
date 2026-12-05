@@ -15,9 +15,11 @@
  * Run: node tests/iso9001-carriers.test.js
  */
 const assert = require('assert');
+const fs = require('fs');
 const path = require('path');
 
 const ROOT = path.resolve(__dirname, '..');
+const { runBin } = require('./_child');
 require('./scratch-brain').scratchBrain('iso9001-' + Date.now().toString(36));
 require(path.join(ROOT, 'lib', 'sandbox')).defaultSandbox.setCapabilities({
     canRead: true, canWrite: true, canNetwork: true, canExec: true
@@ -160,6 +162,47 @@ const mint = (lot) => travel.mint({ from: 'origin_vant', slots: { lot }, now: 17
         assert.strictEqual(a.refused.code, b.refused.code, 'the same deviation refuses the same way');
         assert.strictEqual(a.refused.stage, b.refused.stage, 'at the same stage');
         return 'same deviation \u2192 same typed refusal (' + a.refused.code + ' @ stage ' + a.refused.stage + ')';
+    });
+
+    // 8.5.2 RETENTION — the prd table names "brain-scoped pin ledger +
+    // per-id body files"; the auditor's copy must NAME the retained artifact
+    // it is evidence OF, and a retention period. auditReport() today emits
+    // neither (it works from the in-memory packet, not the retained store),
+    // so this pin is RED by design until the copy carries the evidence.
+    await clause('8.5.2 retention', 'the auditor\'s copy names the retained artifacts and a retention period', () => {
+        const t = mint('R-1');
+        const saved = travel.persist(t);
+        assert.strictEqual(saved.ok, true, 'persist failed: ' + JSON.stringify(saved));
+        const report = travel.auditReport(t);
+        const missing = [];
+        if (!report.includes('traveler-ledger.json') && !report.includes('state/travelers/')) {
+            missing.push('retained artifact path (state/traveler-ledger.json / state/travelers/<id>.json / .sha256 pin)');
+        }
+        if (!/retention/i.test(report)) missing.push('retention period');
+        assert.deepStrictEqual(missing, [], 'the auditor\'s copy names no ' + missing.join(' and '));
+        return 'audit copy names the retained artifact path + retention period';
+    });
+
+    // 8.5.2 AUDITOR ACCESS — the CLI usage line promises `audit <id|latest>`,
+    // but `audit` loads the session pointer and IGNORES the id. Remove the
+    // pointer and a retained id cannot be audited at all (the MCP door
+    // resolves by id; the CLI does not). RED by design until the CLI resolves
+    // the id it is handed.
+    await clause('8.5.2 auditor access', 'bin/traveler.js audit <id> resolves a retained id, not just the session file', async () => {
+        const t = mint('A-1');
+        const saved = travel.persist(t);
+        assert.strictEqual(saved.ok, true, 'persist failed: ' + JSON.stringify(saved));
+        const cur = path.join(path.dirname(travel._ledgerPath()), 'traveler-current.json');
+        try { fs.rmSync(cur, { force: true }); } catch (e) { /* absent */ }
+        let out = '';
+        try {
+            out = await runBin(path.join(ROOT, 'bin', 'traveler.js'), ['audit', t.id], { timeoutMs: 30000 });
+        } catch (e) {
+            out = String(e.stdout || '') + String(e.stderr || '');
+        }
+        assert.ok(out.includes('TRAVELER TRACEABILITY RECORD') && out.includes(t.id),
+            'audit <id> did not resolve the retained address (it audits only traveler-current.json): ' + out.trim().slice(0, 200));
+        return 'audit <id> resolved the retained packet by its address';
     });
 
     console.log('\n  clause            verdict     evidence');
