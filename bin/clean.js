@@ -51,16 +51,21 @@ function _checkWrite() {
 // intervals in-process, real crontab entries for fixed system-time
 // schedules. These slots are in-process (not persisted), like every
 // scheduler the lib ships.
+// ONE list for setup AND removal: the two used to drift (setup minted
+// `daily-tmp-clean`, removal cancelled `weekly-tmp-clean`), so --remove-cron
+// left the tmp job scheduled while printing a clean removal.
+const CLEAN_CRON_JOBS = [
+    { spec: '24h', cmd: 'vant clean prune', name: 'daily-prune' },
+    { spec: '1h', cmd: 'vant clean cache', name: 'hourly-cache-clean' },
+    { spec: '24h', cmd: 'vant clean logs', name: 'daily-log-clean' },
+    { spec: '24h', cmd: 'vant clean tmp', name: 'daily-tmp-clean' }
+];
+
 if (args.includes('--setup-cron') || args.includes('--install')) {
     const cron = require('../lib/cron');
-    const jobs = [
-        { spec: '24h', cmd: 'vant clean prune', name: 'daily-prune' },
-        { spec: '1h', cmd: 'vant clean cache', name: 'hourly-cache-clean' },
-        { spec: '24h', cmd: 'vant clean logs', name: 'daily-log-clean' },
-        { spec: '24h', cmd: 'vant clean tmp', name: 'daily-tmp-clean' }
-    ];
     console.log('Setting up auto-clean jobs (this process, interval schedulers)...\n');
-    for (const job of jobs) {
+    let failed = 0;
+    for (const job of CLEAN_CRON_JOBS) {
         try {
             const existing = cron.list().find(j => j.id === job.name);
             if (existing) console.log(`  [SKIP] ${job.name} (exists)`);
@@ -73,7 +78,14 @@ if (args.includes('--setup-cron') || args.includes('--install')) {
                 });
                 console.log(`  [ADD] ${job.name}: every ${job.spec}`);
             }
-        } catch (e) { console.log(`  [ERROR] ${job.name}: ${e.message}`); }
+        } catch (e) {
+            failed++;
+            console.log(`  [ERROR] ${job.name}: ${e.message}`);
+        }
+    }
+    if (failed) {
+        console.log(`\n✗ ${failed} job(s) failed to schedule. Note: these are in-process scheduler slots (not persisted across restarts).`);
+        process.exit(1);
     }
     console.log('\n✓ Done. Note: these are in-process scheduler slots (not persisted across restarts). For durable schedules, put the clean command in a real crontab entry.');
     process.exit(0);
@@ -93,9 +105,22 @@ function _intervalSpecToMs(spec) {
 
 if (args.includes('--remove-cron') || args.includes('--uninstall')) {
     const cron = require('../lib/cron');
-    const names = ['daily-prune', 'hourly-cache-clean', 'daily-log-clean', 'weekly-tmp-clean'];
     console.log('Removing auto-clean cron jobs...\n');
-    for (const name of names) { try { cron.cancel(name); console.log(`  [REMOVE] ${name}`); } catch (e) { console.log(`  [SKIP] ${name}`); } }
+    let failed = 0;
+    for (const job of CLEAN_CRON_JOBS) {
+        // cron.cancel answers a BOOLEAN (false = nothing was scheduled) and does
+        // not throw for an absent id, so the verdict is the return value, not a catch.
+        try {
+            console.log(cron.cancel(job.name) ? `  [REMOVE] ${job.name}` : `  [SKIP] ${job.name} (not scheduled)`);
+        } catch (e) {
+            failed++;
+            console.log(`  [ERROR] ${job.name}: ${e.message}`);
+        }
+    }
+    if (failed) {
+        console.log(`\n✗ ${failed} job(s) could not be removed.`);
+        process.exit(1);
+    }
     console.log('\n✓ Done.');
     process.exit(0);
 }
