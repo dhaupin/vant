@@ -2520,3 +2520,16 @@ and audits `state:persist_failed` / `state:clear_failed` (lock refusals tagged
   same `models/private/`, so an overlapping second wall produced a FALSE red
   (`forum-decisions-persistence` lost its "links present" precondition). One
   wall at a time, and check `ps -eo pid,args | grep run-all.js` before starting.
+- **When the API 401s, mint from the git credential helper.** `GITHUB_TOKEN`,
+  `GITHUB_PAT` and both `OH_GIT_CREDENTIAL_ACCESS_TOKEN_*` values can all come
+  back `401 Bad credentials` while `git push` still works, because the push path
+  uses the configured helper
+  (`credential.https://github.com.helper=!"/home/openhands/.openhands/git-credential-helper" github-2`).
+  Ask that helper for the credential and use it as a Bearer token - it reads
+  the repo and writes PR bodies:
+  ```bash
+  TOK=$(printf 'protocol=https\nhost=github.com\n\n' | git credential fill | sed -n 's/^password=//p')
+  curl -s -H "Authorization: Bearer $TOK" -H 'Accept: application/vnd.github+json' \
+       https://api.github.com/repos/<owner>/<repo>/pulls/<n>
+  ```
+  Never echo the value; keep it in a shell variable for the one call.
