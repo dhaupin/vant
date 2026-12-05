@@ -170,7 +170,11 @@ const shardOpt = args.find((a) => a.startsWith('--shard=')) || null;
 const phase = ['a', 'b'].includes(phaseOpt) ? phaseOpt : null;
 
 const SUITE_TIMEOUT_MS = 8 * 60 * 1000;
-const RUNROOT_TIMEOUT_MS = 15 * 60 * 1000;
+// The run-root bound MUST sit strictly inside the workflow's job budget
+// (crashtest: timeout-minutes 15). At 15m the job died first, so a stuck run
+// root produced a 15-minute red with no verdict and no row list — the gate
+// could never say which row it stopped on. 12m leaves the gate room to report.
+const RUNROOT_TIMEOUT_MS = 12 * 60 * 1000;
 
 const GATE_SENTINEL = /CRASHTEST_PACKS_GATE<<([\s\S]*?)>>END/;
 
@@ -255,7 +259,20 @@ function runPhaseB() {
         maxBuffer: 64 * 1024 * 1024,
     });
     PHASE_OUTPUT.push(String(r.stdout || '') + '\n' + String(r.stderr || ''));
-    if (r.error) { return { ok: false, name: 'B: real harness', reason: `gate could not run the run root: ${r.error}` }; }
+    if (r.error) {
+        // A hang is the one failure the run root cannot describe itself: it
+        // printed no finding and exited nothing. Report the bound AND the tail
+        // of what it did print, so the log names the row it stopped on.
+        const timedOut = r.error.code === 'ETIMEDOUT' || r.signal === 'SIGTERM';
+        return {
+            ok: false,
+            name: 'B: real harness',
+            reason: timedOut
+                ? `run root timed out after ${Math.round(RUNROOT_TIMEOUT_MS / 60000)}m — the last rows it reached are below`
+                : `gate could not run the run root: ${r.error}`,
+            output: tail((r.stdout || '') + '\n' + (r.stderr || ''), 25),
+        };
+    }
     const status = r.status === null ? -1 : r.status;
     if (status === 0) {
         return {

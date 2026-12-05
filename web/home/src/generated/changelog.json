@@ -1,8 +1,15 @@
 {
   "_source": "CHANGELOG.md (root), parsed, never hand-copied; regenerate with npm run build:home",
   "_generatedBy": "web/home/scripts/parse-changelog.mjs",
-  "_headingCount": 173,
+  "_headingCount": 174,
   "entries": [
+    {
+      "kind": "release",
+      "version": "0.8.6",
+      "date": null,
+      "title": "the gate that could not report a hang",
+      "sections": []
+    },
     {
       "kind": "release",
       "version": "0.8.6",
