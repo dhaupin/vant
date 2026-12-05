@@ -67,7 +67,7 @@ async function run() {
         const url = args[1];
         if (!url) {
             console.error('Usage: vant network ping <url>');
-            process.exit(1);
+            process.exit(2);
         }
         const target = /^https?:\/\//.test(url) ? url : 'https://' + url;
         try {
@@ -87,7 +87,7 @@ async function run() {
     } else {
         console.log('Usage: vant network <command>');
         console.log('Commands: status | probe | latency | ping <url> | domains');
-        process.exit(1);
+        process.exit(2);
     }
 }
 

@@ -41,14 +41,14 @@ function run() {
         const host = args[2];
         if (!name || !host) {
             console.error('Usage: vant remote add <name> <host>');
-            process.exit(1);
+            process.exit(2);
         }
         console.log('Adding remote:', name, '->', host);
     } else if (subcmd === 'remove' || subcmd === 'rm') {
         const name = args[1];
         if (!name) {
             console.error('Usage: vant remote remove <name>');
-            process.exit(1);
+            process.exit(2);
         }
         console.log('Removing remote:', name);
     } else if (subcmd === 'exec' || subcmd === 'run') {
@@ -56,14 +56,14 @@ function run() {
         const cmd = args.slice(2).join(' ');
         if (!host || !cmd) {
             console.error('Usage: vant remote exec <host> <command>');
-            process.exit(1);
+            process.exit(2);
         }
         console.log('Executing on', host + ':', cmd);
     } else if (subcmd === 'ssh') {
         const host = args[1];
         if (!host) {
             console.error('Usage: vant remote ssh <host>');
-            process.exit(1);
+            process.exit(2);
         }
         console.log('SSH to:', host);
     } else if (subcmd === 'copy' || subcmd === 'scp') {
@@ -71,7 +71,7 @@ function run() {
         const dst = args[2];
         if (!src || !dst) {
             console.error('Usage: vant remote copy <source> <dest>');
-            process.exit(1);
+            process.exit(2);
         }
         console.log('Copying:', src, '->', dst);
     } else if (subcmd === 'status') {
@@ -79,7 +79,7 @@ function run() {
         console.log('  (configure in .vant/remotes.json)');
     } else {
         console.log('Usage: vant remote <command>');
-        process.exit(1);
+        process.exit(2);
     }
 }
 

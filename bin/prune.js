@@ -64,6 +64,9 @@ async function runPrune(argv) {
         dryRun: dryRunFlag ? true : !(force || autoClean),
         staleDays,
         removeFluff: true,
+        // Other private brains are OPT-IN: the default scope is the active
+        // brain, the one the caller named. models/public is never in scope.
+        allBrains: _has(argv, '--all-brains'),
         // CLI user - in production this would come from auth
         userCtx: { role: 'admin', id: 'cli-user' }
     };
@@ -76,11 +79,22 @@ async function runPrune(argv) {
         const stats = await prune.prune(options);
         
         console.log('\n[Prune] Results:');
+        // (this round) the brain-aware scan reports WHICH brains it walked, and
+        // an empty scan names its reason instead of a bare clean bill.
+        console.log(`  Brain: ${stats.brain}`);
+        console.log(`  Brains scanned: ${(stats.brainsScanned || []).join(', ') || '(none)'}`);
+        if (stats.brainsSkipped && stats.brainsSkipped.length) {
+            console.log(`  Brains out of scope: ${stats.brainsSkipped.join(', ')} (--all-brains)`);
+        }
+        if (stats.note) console.log(`  Nothing to scan: ${stats.note}`);
         console.log(`  Files scanned: ${stats.filesScanned}`);
         console.log(`  Stale removed: ${stats.staleRemoved}`);
         console.log(`  Fluff removed: ${stats.fluffRemoved}`);
         console.log(`  Kept: ${stats.kept}`);
         console.log(`  LTC entries: ${stats.ltcEntries}`);
+        if (Array.isArray(stats.removed) && stats.removed.length) {
+            console.log(`  Removed: ${stats.removed.join(', ')}`);
+        }
         
         if (stats.errors.length > 0) {
             console.log('\n[Prune] Errors:');
@@ -121,15 +135,29 @@ function showStats() {
 function listPrunable(argv) {
     const staleDays = _numArg(argv, '--stale-days');
     const noFluff = _has(argv, '--no-fluff');
-    
-    const options = { staleDays, removeFluff: !noFluff };
-    const files = prune.listPrunable(options);
-    
+
+    // scanPrunable is the SAME walk prune() runs, plus the evidence the old
+    // list could not give: which brains were walked, how many category dirs
+    // were found, and why an empty answer is empty. The count it prints is the
+    // engine's count, by construction - there is one scan.
+    const detail = prune.scanPrunable({
+        staleDays,
+        removeFluff: !noFluff,
+        allBrains: _has(argv, '--all-brains')
+    });
+    const files = detail.files;
+
+    console.log(`[Prune] Brains scanned: ${detail.brains.join(', ') || '(none)'}`);
+    if (detail.brainsSkipped.length) {
+        console.log(`[Prune] Brains out of scope: ${detail.brainsSkipped.join(', ')} (--all-brains)`);
+    }
+
     if (files.length === 0) {
         console.log('[Prune] No prunable files found');
+        if (detail.note) console.log(`  why: ${detail.note}`);
         return;
     }
-    
+
     console.log(`[Prune] Prunable files (${files.length}):`);
     files.forEach(f => console.log(`  - ${f}`));
 }
@@ -191,6 +219,8 @@ Options:
   --stale-days=<n>   Age threshold in days (default: prune.staleDays, 90)
   --interval=<ms>    Loop interval in ms (default: 86400000)
   --no-fluff         --list only: skip the fluff check
+  --all-brains       Also scan every other private brain (default: the active
+                     brain only; models/public is never in scope)
   --verbose          Loop: log every tick
 
 Examples:

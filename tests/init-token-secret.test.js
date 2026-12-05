@@ -1,0 +1,122 @@
+#!/usr/bin/env node
+/**
+ * (#442) `vant init` mints the token signing key, once.
+ *
+ * Without VANT_TOKEN_SECRET every install runs on an EPHEMERAL in-memory
+ * signing key: tokens die on restart (MCP HTTP door, guests, habitat tokens)
+ * and the only notice is a warning at first use. init already owns the file
+ * secrets live in, so it mints one - idempotently, 0600, and without touching
+ * an existing value.
+ *
+ *   S1  a fresh init leaves a 32-byte VANT_TOKEN_SECRET in .env, mode 0600
+ *   S2  a rerun does NOT rotate it (live tokens stay valid)
+ *   S3  a token minted before a restart still verifies after one
+ *   S4  a different key does NOT verify it (the positive is not a tautology)
+ *
+ * Run: node tests/init-token-secret.test.js
+ */
+
+'use strict';
+
+const assert = require('assert');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { spawnSync } = require('child_process');
+
+const ROOT = path.resolve(__dirname, '..');
+const INIT = path.join(ROOT, 'bin', 'init.js');
+const Encrypt = require(path.join(ROOT, 'lib', 'encrypt'));
+
+let passed = 0;
+let failed = 0;
+function test(name, fn) {
+    try {
+        fn();
+        passed++;
+        console.log('  ✓ ' + name);
+    } catch (e) {
+        failed++;
+        console.log('  ✗ ' + name + ': ' + e.message);
+    }
+}
+
+console.log('\n🔑 INIT TOKEN SECRET (#442)\n');
+
+const RUN = fs.mkdtempSync(path.join(os.tmpdir(), 'vant-init-secret-'));
+const HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'vant-init-home-'));
+
+function runInit() {
+    const env = { ...process.env, HOME, VANT_GATE_QUIET: '1' };
+    // The suite is about a FRESH install in this directory: no ambient pin,
+    // no inherited secret.
+    delete env.VANT_BRAIN;
+    delete env.VANT_BRAIN_SOURCE;
+    delete env.VANT_TOKEN_SECRET;
+    return spawnSync(process.execPath, [INIT, '--yes'], {
+        cwd: RUN,
+        env,
+        encoding: 'utf8',
+        timeout: 120000
+    });
+}
+
+function secretFromEnvFile() {
+    const env = fs.readFileSync(path.join(RUN, '.env'), 'utf8');
+    const m = env.match(/^VANT_TOKEN_SECRET=([^\s#]+)$/m);
+    return m ? m[1] : null;
+}
+
+const first = runInit();
+
+test('S1 a fresh init writes a 32-byte VANT_TOKEN_SECRET into .env, mode 0600', () => {
+    assert.strictEqual(first.status, 0, 'init exited ' + first.status + ': ' + (first.stdout || '').slice(-400) + (first.stderr || '').slice(-300));
+    const envPath = path.join(RUN, '.env');
+    assert.ok(fs.existsSync(envPath), '.env was not written');
+    const secret = secretFromEnvFile();
+    assert.ok(secret, 'no VANT_TOKEN_SECRET line in .env');
+    assert.strictEqual(secret.length, 64, 'expected 32 bytes hex (64 chars), got ' + secret.length);
+    assert.ok(/^[0-9a-f]{64}$/.test(secret), 'secret is not hex: ' + secret.slice(0, 8) + '…');
+    const mode = fs.statSync(envPath).mode & 0o777;
+    assert.strictEqual(mode, 0o600, '.env mode is ' + mode.toString(8) + ', expected 600');
+    assert.ok(/VANT_TOKEN_SECRET minted/.test(first.stdout), 'the summary did not say the key was minted');
+});
+
+const secret = secretFromEnvFile();
+
+test('S2 a rerun keeps the existing value (tokens stay valid)', () => {
+    const again = runInit();
+    assert.strictEqual(again.status, 0, 'rerun exited ' + again.status + ': ' + (again.stdout || '').slice(-400));
+    assert.strictEqual(secretFromEnvFile(), secret, 'init rotated the signing key on a rerun');
+    assert.ok(/already in \.env/.test(again.stdout), 'the rerun did not say the key was kept');
+});
+
+test('S3 a token minted before a restart verifies in a child with the same key', () => {
+    const token = Encrypt.signToken({ sub: 'agent-pin', role: 'tester' }, secret, 60000);
+    const r = spawnSync(process.execPath, ['-e',
+        "const E=require(process.argv[1]);const p=E.verifyToken(process.argv[2], process.env.VANT_TOKEN_SECRET);" +
+        "process.stdout.write(JSON.stringify(p))",
+        path.join(ROOT, 'lib', 'encrypt'), token
+    ], { cwd: RUN, env: { ...process.env, VANT_TOKEN_SECRET: secret }, encoding: 'utf8', timeout: 30000 });
+    assert.strictEqual(r.status, 0, 'child failed: ' + (r.stderr || '').slice(0, 300));
+    const claims = JSON.parse(r.stdout || 'null');
+    assert.ok(claims && claims.sub === 'agent-pin', 'the token did not verify across processes: ' + r.stdout);
+});
+
+test('S4 a different key does NOT verify it (the positive is not a tautology)', () => {
+    const token = Encrypt.signToken({ sub: 'agent-pin' }, secret, 60000);
+    const other = require('crypto').randomBytes(32).toString('hex');
+    const r = spawnSync(process.execPath, ['-e',
+        "const E=require(process.argv[1]);const p=E.verifyToken(process.argv[2], process.env.VANT_TOKEN_SECRET);" +
+        "process.stdout.write(JSON.stringify(p))",
+        path.join(ROOT, 'lib', 'encrypt'), token
+    ], { cwd: RUN, env: { ...process.env, VANT_TOKEN_SECRET: other }, encoding: 'utf8', timeout: 30000 });
+    assert.strictEqual(r.status, 0, 'child failed: ' + (r.stderr || '').slice(0, 300));
+    assert.strictEqual(r.stdout, 'null', 'a token verified under the WRONG key: ' + r.stdout);
+});
+
+try { fs.rmSync(RUN, { recursive: true, force: true }); } catch (e) { /* best effort */ }
+try { fs.rmSync(HOME, { recursive: true, force: true }); } catch (e) { /* best effort */ }
+
+console.log(`\n=== init-token-secret: ${passed} passed, ${failed} failed ===\n`);
+process.exit(failed > 0 ? 1 : 0);

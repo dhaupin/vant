@@ -59,9 +59,9 @@ async function main() {
         // note's `from` is prettier with the node name).
         if (sub === 'post') {
             const title = args[1];
-            if (!title) { console.error('Usage: vant notices post "<title>" [--body "..."] [--ttl-ms N]'); process.exit(1); }
+            if (!title) { console.error('Usage: vant notices post "<title>" [--body "..."] [--ttl-ms N]'); process.exit(2); }
             const r = notices.post({ title, body: flag('--body', ''), ttlMs: parseInt(flag('--ttl-ms', '0'), 10) || 0 });
-            if (!r.ok) { console.error('post failed: ' + r.reason); process.exit(1); }
+            if (!r.ok) { console.error('post failed: ' + r.reason); process.exit(2); }
             console.log('✓ posted ' + r.note.id + (r.note.ttlMs ? ' (ttl ' + r.note.ttlMs + 'ms)' : ' (sticky)'));
             process.exit(0);
         }
@@ -78,9 +78,9 @@ async function main() {
         }
         if (sub === 'bridge') {
             const topic = args[1];
-            if (!topic) { console.error('Usage: vant notices bridge <topic>'); process.exit(1); }
+            if (!topic) { console.error('Usage: vant notices bridge <topic>'); process.exit(2); }
             const r = notices.bridgeDecision(topic);
-            if (!r.bridged) { console.error('bridge refused (' + r.reason + ')' + (r.reason === 'scoped_topic' ? ' — scoped topics are not nameable on the commons board' : '')); process.exit(1); }
+            if (!r.bridged) { console.error('bridge refused (' + r.reason + ')' + (r.reason === 'scoped_topic' ? ' — scoped topics are not nameable on the commons board' : '')); process.exit(2); }
             console.log('✓ bridged: ' + r.note.title);
             process.exit(0);
         }
@@ -140,7 +140,7 @@ async function main() {
     }
 
     console.log('Unknown subcommand: ' + sub + ' — try: post | list | pull | broadcast | bridge');
-    process.exit(1);
+    process.exit(2);
 }
 
 main().catch((e) => {

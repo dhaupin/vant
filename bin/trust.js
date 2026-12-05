@@ -23,7 +23,7 @@ async function main() {
         case 'score':
             if (!entity) {
                 console.log('Usage: vant trust score <entity>');
-                process.exit(1);
+                process.exit(2);
             }
             const score = await mcp.execute('trust_getScore', { entity });
             console.log(JSON.stringify(score, null, 2));
@@ -33,7 +33,7 @@ async function main() {
             if (!entity || !param1 || !param2) {
                 console.log('Usage: vant trust record <entity> <type> <delta>');
                 console.log('Example: vant trust record agent-1 delegation 0.1');
-                process.exit(1);
+                process.exit(2);
             }
             const delta = parseFloat(param2);
             const result = await mcp.execute('trust_record', { 
@@ -54,7 +54,7 @@ async function main() {
             if (!entity || !param1) {
                 console.log('Usage: vant trust can <entity> <permission>');
                 console.log('Example: vant trust can agent-1 canWrite');
-                process.exit(1);
+                process.exit(2);
             }
             const can = await mcp.execute('trust_can', { entity, permission: param1 });
             console.log(can.allowed ? '✓ Allowed' : '✗ Denied');

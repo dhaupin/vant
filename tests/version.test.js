@@ -79,7 +79,37 @@ function checkVersionTruth(base) {
         const m = openapi.match(/^\s*version:\s*['"]?([\w.\-]+)/m);
         if (m && m[1] !== current) drifts.push(`openapi.yaml info.version=${m[1]} - set it to ${current}`);
     }
-    // 4) root living surfaces: a hard "Status:" claim or a shield badge pin
+    // 4) the release workflow's manual-first constant. It is not decoration:
+    //    the publish gate compares the tag against it to decide whether to
+    //    skip the npm push, so a stale copy silently exempts the wrong cut.
+    const release = claimFile(path.join('.github', 'workflows', 'release.yml'));
+    if (release) {
+        const m = release.match(/MANUAL_FIRST_VERSION:\s*['"]([^'"]+)['"]/);
+        if (m && m[1] !== current) drifts.push(`.github/workflows/release.yml MANUAL_FIRST_VERSION=${m[1]} (package.json says ${current}) - the publish gate would exempt the wrong cut`);
+    }
+    // 5) the one hand-edited version string in web/home (everything else there
+    //    is generated from package.json by gen-stats.mjs).
+    const terms = claimFile(path.join('web', 'home', 'src', 'pages', 'Terms.jsx'));
+    if (terms) {
+        const m = terms.match(/Last meaningful update:\s*v?(\d+\.\d+\.\d+)/);
+        if (m && m[1] !== current) drifts.push(`web/home/src/pages/Terms.jsx says v${m[1]} (package.json says ${current})`);
+    }
+    // 6) the shipped OS template metadata. models/public/vant/meta.json rides
+    //    in the tarball, so a stale copy tells every fresh install it is
+    //    running an older vant. (_succession.json is NOT gated: its version is
+    //    the succession-ledger FORMAT contract, not package truth.)
+    const meta = claimFile(path.join('models', 'public', 'vant', 'meta.json'));
+    if (meta) {
+        try {
+            const j = JSON.parse(meta);
+            if (j && typeof j.version === 'string' && j.version !== current) {
+                drifts.push(`models/public/vant/meta.json says ${j.version} (package.json says ${current})`);
+            }
+        } catch (e) {
+            drifts.push('models/public/vant/meta.json is not valid JSON - it ships in the tarball');
+        }
+    }
+    // 7) root living surfaces: a hard "Status:" claim or a shield badge pin
     for (const rel of ['README.md', 'AGENTS.md', 'CLAUDE.md']) {
         const txt = claimFile(rel);
         if (!txt) continue;
@@ -97,7 +127,7 @@ test('single truth: package.json and lib/version agree', () => {
     return { success: pkg === lib, pkg, lib };
 });
 
-test('living version claims derive from package.json (Dockerfile ARG, compose env, openapi, root status/badge pins)', () => {
+test('living version claims derive from package.json (Dockerfile ARG, compose env, release workflow constant, Terms line, shipped template meta, openapi, root status/badge pins)', () => {
     const r = checkVersionTruth(ROOT);
     if (r.ok) return { success: true, current: r.current };
     return { success: false, error: r.drifts.join('; ') };
@@ -110,8 +140,14 @@ test('negative control: a drifted claim FAILS the leg (throwaway tree)', () => {
     fs.writeFileSync(path.join(dir, 'Dockerfile'), 'ARG VERSION=9.9.8\n');
     fs.writeFileSync(path.join(dir, 'docker-compose.yml'), 'services:\n  vant:\n    environment:\n      - VANT_VERSION=9.9.7\n');
     fs.writeFileSync(path.join(dir, 'README.md'), '# x\n\nStatus: **9.9.6, locked**\n');
+    fs.mkdirSync(path.join(dir, '.github', 'workflows'), { recursive: true });
+    fs.writeFileSync(path.join(dir, '.github', 'workflows', 'release.yml'), "      MANUAL_FIRST_VERSION: '9.9.5'\n");
+    fs.mkdirSync(path.join(dir, 'web', 'home', 'src', 'pages'), { recursive: true });
+    fs.writeFileSync(path.join(dir, 'web', 'home', 'src', 'pages', 'Terms.jsx'), 'Last meaningful update: v9.9.4.\n');
+    fs.mkdirSync(path.join(dir, 'models', 'public', 'vant'), { recursive: true });
+    fs.writeFileSync(path.join(dir, 'models', 'public', 'vant', 'meta.json'), JSON.stringify({ version: '9.9.3' }));
     const r = checkVersionTruth(dir);
-    const caught = !r.ok && r.drifts.length === 3;
+    const caught = !r.ok && r.drifts.length === 6;
     fs.rmSync(dir, { recursive: true, force: true });
     return { success: caught, drifts: r.drifts };
 });

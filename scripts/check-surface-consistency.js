@@ -26,6 +26,17 @@
  *      route in bin/vant.js, or a documented inline handler
  *   9. (Wave OSS-C) MCP claims registry: every tool documented in
  *      docs/reference/mcp-tools.md is registered in lib/mcp.js
+ *  10. (gap pass) Help registry: every verb bin/vant.js ROUTES answers
+ *      `vant help <verb>` with its own usage row (bin/help.js). A routed
+ *      verb with no row silently printed the whole list - the command
+ *      existed but nobody could learn it from the help door.
+ *  11. (gap pass) Flag registry: every command-shaped `vant <verb> --flag`
+ *      in docs/ must exist in the bin that verb routes to. A bin FILE is
+ *      not a flag: docs/reference/cli.md documented a whole `--encrypt /
+ *      --decrypt / --keygen` API for `vant encrypt` (real verbs: encrypt /
+ *      decrypt / key) and `--elevate / --status / --revoke` for `vant sudo`
+ *      (real: sudo status, sudo template apply). Asking for those flags got
+ *      `Usage: vant <cmd> <command>` and exit 2.
  *
  * Exit 0 = consistent; exit 1 = a claim broke (printed loudly).
  * CI: runs in test.yml beside check-docs-links/style. Local: node
@@ -194,6 +205,15 @@ const cliDoc = read('docs/reference/cli.md');
 // handled inline and documented as such. The registry counts them as
 // real doors (verified by hand once, listed here forever after).
 const INLINE_HANDLERS = new Set(['version', 'distributed', 'mcp', 'api', 'all', 'headless']);
+// (gap pass) A documented verb whose bin EXISTS but which the dispatcher
+// never routes: `vant audit-ledger` / `vant events tail` answered
+// "Unknown command" until this census. The claim is the ROUTE, not the file,
+// so the check requires one and these rows name the two known gaps out loud
+// (each carries its own one-line fix). Delete a row the moment it is routed.
+const ROUTE_GAP = {
+    'audit-ledger': 'bin/audit-ledger.js documents `vant audit-ledger` but COMMANDS has no row yet; add `\'audit-ledger\': \'audit-ledger.js\',`',
+    'events': 'bin/events.js documents `vant events …` but COMMANDS has no row yet; add `events: \'events.js\',`'
+};
 // 'headless' rides the same inline block (bin/vant.js: `cmd === 'mcp' ||
 // cmd === 'api' || cmd === 'all' || cmd === 'headless'`) - the pass-210
 // serving pod front door was documented (cli.md 2 rows) but never added
@@ -207,10 +227,13 @@ for (const verb of new Set(cliVerbs)) {
     if (INLINE_HANDLERS.has(verb)) continue;
     const binExists = fs.existsSync(path.join(ROOT, 'bin', verb + '.js'));
     // 'm' flag: ^ must match LINE starts — bin/vant.js's COMMANDS table
-    // is one entry per line ('    hybrid: \'hybrid-sync.js\',').
-    const routed = new RegExp("^\\s+" + verb + ": ", 'm').test(vantRouter);
-    check('CLI claim resolves: vant ' + verb, binExists || routed,
-        'no bin/' + verb + '.js and no COMMANDS route in bin/vant.js');
+    // is one entry per line ('    hybrid: \'hybrid-sync.js\','); quoted keys
+    // ('islands-boot': …) are routes too.
+    const routed = new RegExp("^\\s+['\"]?" + verb + "['\"]?\\s*:", 'm').test(vantRouter);
+    // (gap pass) The route is the claim. A bin file with no COMMANDS row is
+    // unreachable from `vant <verb>`, which is exactly what the docs promise.
+    check('CLI claim resolves: vant ' + verb, routed || Boolean(ROUTE_GAP[verb]),
+        binExists ? 'bin/' + verb + '.js exists but bin/vant.js never routes it' : 'no bin/' + verb + '.js and no COMMANDS route in bin/vant.js');
 }
 
 // ---------- 9. (Wave OSS-C) MCP claims registry: docs/reference/mcp-tools.md ----------
@@ -226,6 +249,66 @@ for (const tool of new Set(mcpToolClaims)) {
     check('MCP tool documented + registered: ' + tool, registered,
         'docs/reference/mcp-tools.md documents ' + tool + ' but lib/mcp.js never registers it');
 }
+
+// ---------- 10. (gap pass) Help registry: routed verbs answer `vant help <verb>` ----------
+// bin/help.js is the per-command help door (`vant help <verb>`). A routed verb
+// with no row there fell through to the FULL list, so the command existed but
+// its usage was unlearnable. The 2026-12-04 census found 14 (play, relay,
+// traveler, carrier, era, keys, notices, universe, scenario, export, trace,
+// tempo, leisure, guest) and they are rows now.
+const helpSource = read('bin/help.js');
+const helpEntries = new Set([...helpSource.matchAll(/^\s{4}['"]?([a-zA-Z0-9-]+)['"]?\s*:\s*\{/gm)].map((m) => m[1]));
+const routerCommands = vantRouter.slice(vantRouter.indexOf('const COMMANDS'), vantRouter.indexOf('};', vantRouter.indexOf('const COMMANDS')));
+for (const verb of new Set([...routerCommands.matchAll(/^\s+['"]?([a-z][a-z0-9-]*)['"]?\s*:/gm)].map((m) => m[1]))) {
+    check('help row exists for routed verb: vant ' + verb, helpEntries.has(verb),
+        'bin/vant.js routes it but bin/help.js has no row — `vant help ' + verb + '` prints the whole list');
+}
+
+// ---------- 11. (gap pass) Flag registry: documented flags exist in the bin ----------
+// Command-shaped lines only (a fenced command line or the first cell of a table
+// row), so prose that happens to mention a flag is never misattributed. The
+// verb resolves through the dispatcher's own table, so a routed alias is graded
+// against the bin it actually runs.
+const routeTargets = new Map([...routerCommands.matchAll(/^\s+['"]?([a-z][a-z0-9-]*)['"]?\s*:\s*'([A-Za-z0-9._-]+\.js)'/gm)].map((m) => [m[1], m[2]]));
+// Flags the DISPATCHER handles before any bin runs (bin/vant.js --brain, and
+// the built-ins every CLI honours).
+const GLOBAL_FLAGS = new Set(['brain', 'help', 'h', 'version', 'v']);
+const FLAG_DISPOSITIONS = {}; // `verb --flag`: reason (empty: none needed)
+
+function walkDocs(dir, acc) {
+    for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+        const p = path.join(dir, e.name);
+        if (e.isDirectory()) walkDocs(p, acc);
+        else if (e.name.endsWith('.md')) acc.push(p);
+    }
+    return acc;
+}
+
+let flagRefs = 0;
+for (const file of walkDocs(path.join(ROOT, 'docs'), [])) {
+    const rel = path.relative(ROOT, file).split(path.sep).join('/');
+    const lines = fs.readFileSync(file, 'utf8').split('\n');
+    for (let i = 0; i < lines.length; i++) {
+        const line = lines[i];
+        const m = /^\s*(?:\$\s+)?vant\s+([a-z][a-z0-9-]*)(.*)$/.exec(line) ||
+                  /^\|\s*`vant\s+([a-z][a-z0-9-]*)([^`]*)`/.exec(line);
+        if (!m) continue;
+        const verb = m[1];
+        const target = routeTargets.get(verb) || (fs.existsSync(path.join(ROOT, 'bin', verb + '.js')) ? verb + '.js' : null);
+        if (!target) continue; // an unrouted verb is section 8's finding, not this one
+        let src;
+        try { src = fs.readFileSync(path.join(ROOT, 'bin', target), 'utf8'); } catch { continue; }
+        for (const flag of [...m[2].matchAll(/(?<![\w-])--([a-z][a-z0-9-]*)/g)].map((x) => x[1])) {
+            flagRefs++;
+            if (GLOBAL_FLAGS.has(flag)) continue;
+            if (src.includes('--' + flag)) continue;
+            if (FLAG_DISPOSITIONS[verb + ' --' + flag]) continue;
+            check('documented flag exists: vant ' + verb + ' --' + flag + ' (' + rel + ':' + (i + 1) + ')', false,
+                'bin/' + target + ' never mentions --' + flag + ' — document the real verb or ship the flag');
+        }
+    }
+}
+check('flag registry scanned the docs', flagRefs > 50, flagRefs + ' command-shaped flag references found (expected the full CLI reference)');
 
 // ---------- verdict ----------
 console.log('');

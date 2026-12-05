@@ -49,7 +49,7 @@ async function run() {
         const endpoint = args[1];
         if (!endpoint) {
             console.error('Usage: vant api call <endpoint>');
-            process.exit(1);
+            process.exit(2);
         }
         const mcp = require('../lib/mcp');
         const result = await mcp.call(endpoint, {});
@@ -61,7 +61,7 @@ async function run() {
         console.log('  Total MCP tools:', tools.length);
     } else {
         console.log('Usage: vant api <command>');
-        process.exit(1);
+        process.exit(2);
     }
 }
 

@@ -52,7 +52,7 @@ async function run() {
             const value = args.slice(2).join(' ');
             if (!key || !value) {
                 console.error('Usage: vant geometry store <key> <value>');
-                process.exit(1);
+                process.exit(2);
             }
             // (R2-F2, #192) Keys must round-trip through BOTH the learn-write
             // and the query-read path: a ':' in the key made write land in
@@ -66,7 +66,7 @@ async function run() {
             const key = args[1];
             if (!key) {
                 console.error('Usage: vant geometry retrieve <key>');
-                process.exit(1);
+                process.exit(2);
             }
             const safeKey = key.replace(/[^a-zA-Z0-9._/-]/g, '-');
             const result = await memory.query('geometry/' + safeKey);
@@ -75,7 +75,7 @@ async function run() {
             const content = args.slice(1).join(' ');
             if (!content) {
                 console.error('Usage: vant geometry barcode <content>');
-                process.exit(1);
+                process.exit(2);
             }
             const barcode = geo.generateBarcodeFromContent(content);
             console.log(barcode);
@@ -87,7 +87,7 @@ async function run() {
             const data = args.slice(1).join(' ');
             if (!data) {
                 console.error('Usage: vant geometry address <data>');
-                process.exit(1);
+                process.exit(2);
             }
             let parsed;
             try { parsed = JSON.parse(data); } catch(e) { parsed = data; }
@@ -97,7 +97,7 @@ async function run() {
             const barcode = args[1];
             if (!barcode) {
                 console.error('Usage: vant geometry locate <barcode>');
-                process.exit(1);
+                process.exit(2);
             }
             const result = await memory.locate(barcode);
             console.log(result || '(not found)');
@@ -112,7 +112,7 @@ async function run() {
         } else {
             console.log('Usage: vant geometry <command>');
             console.log('Run with --help for full help');
-            process.exit(1);
+            process.exit(2);
         }
     } catch (e) {
         console.error('Error:', e.message);

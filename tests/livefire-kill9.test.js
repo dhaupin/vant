@@ -25,6 +25,14 @@ const { spawn } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 
+// (vant#453) The stale windows and retry loops below are semantic: gate C
+// only has to outlive a stale threshold, not a 10s one. T() scales them for
+// the wall; SLOW=1 or VANT_TEST_CLOCK_SCALE=1 runs the real ones (see
+// tests/_clock.js). Killers stay real: their deadline is measured from
+// spawn, so it must cover a child's real startup.
+const clock = require('./_clock');
+const T = clock.ms;
+
 const ROOT = path.resolve(__dirname, '..');
 const BRAIN = 'qc-kill9';
 const DIR = path.join(ROOT, 'models', 'private', BRAIN);
@@ -39,24 +47,44 @@ function readJson(p) { try { return JSON.parse(fs.readFileSync(p, 'utf8')); } ca
 function wipe() { fs.rmSync(DIR, { recursive: true, force: true }); }
 
 function runChild(script, opts = {}) {
-    return new Promise((resolve) => {
+    let out = '', err = '';
+    let waiter = null;
+    const done = new Promise((resolve) => {
         const r = spawn(process.execPath, ['-e', script], {
             cwd: ROOT,
             env: { ...process.env, VANT_BRAIN: BRAIN },
             stdio: ['ignore', 'pipe', 'pipe']
         });
-        let out = '', err = '';
-        r.stdout.on('data', (d) => { out += d; });
-        r.stderr.on('data', (d) => { err += d; });
         const killer = setTimeout(() => { r.kill('SIGKILL'); }, opts.killAfterMs || 30000);
+        const settleWaiter = () => {
+            if (!waiter) return;
+            const w = waiter; waiter = null; clearTimeout(w.timer); w.resolve(out);
+        };
+        r.stdout.on('data', (d) => {
+            out += d;
+            if (waiter && waiter.re.test(out)) settleWaiter();
+        });
+        r.stderr.on('data', (d) => { err += d; });
         r.on('close', (code, signal) => {
             clearTimeout(killer);
+            settleWaiter();
             resolve({ code, signal, out, err, killedByTest: !!opts.killAfterMs });
         });
     });
+    // (vant#453) Wait for the child's OWN marker instead of a fixed guess
+    // ("A has acquired"). Resolves with whatever it printed, so a child that
+    // died early fails an assertion instead of hanging the suite.
+    done.waitFor = (re, timeoutMs = 20000) => new Promise((resolve, reject) => {
+        if (re.test(out)) { resolve(out); return; }
+        if (waiter) { reject(new Error('runChild.waitFor: one waiter at a time')); return; }
+        waiter = {
+            re,
+            resolve,
+            timer: setTimeout(() => { waiter = null; reject(new Error('runChild.waitFor: timed out waiting for ' + re)); }, Math.max(1, Math.round(timeoutMs)))
+        };
+    });
+    return done;
 }
-
-function sleep(ms) { return new Promise(res => setTimeout(res, ms)); }
 
 const PRELUDE = `
 const boot = require("./lib/boot");
@@ -100,17 +128,19 @@ function runChildKilledAfterMarker(script, markerPath, staggerMs) {
     for (let i = 0; i < 5; i++) {
         const p = path.join(DIR, '.locks', 'kill9-a__it' + i + '.lock');
         // Child A: hold the lock ~5000ms; killed by the test at ~250ms.
-        const a = await runChild(`
+        const aProc = runChild(`
             const lock = require("./lib/lock");
             const out = lock.withLock(${JSON.stringify(p)}, () => {
                 // hold the lock; SIGKILL lands mid-hold (no finally runs)
+                console.log("A:held"); // readiness marker (vant#453)
                 const end = Date.now() + 5000;
                 while (Date.now() < end) {}
                 return "held";
-            }, { staleMs: 1200, waitMs: 500 });
+            }, { staleMs: ${T(1200)}, waitMs: ${T(500)}, graceMs: ${T(2000)} });
             console.log("A:" + JSON.stringify(out));
         `, { killAfterMs: 250 });
-        await sleep(120); // let A acquire
+        await aProc.waitFor(/A:held/, 20000); // A holds the lock (its own marker)
+        const a = await aProc;
         const b = await runChild(`
             const lock = require("./lib/lock");
             const fs = require("fs");
@@ -118,7 +148,9 @@ function runChildKilledAfterMarker(script, markerPath, staggerMs) {
                 fs.mkdirSync(require("path").dirname(${JSON.stringify(path.join(DIR, 'kill9-state.json'))}), { recursive: true });
                 fs.writeFileSync(${JSON.stringify(path.join(DIR, 'kill9-state.json'))}, JSON.stringify({ it: ${i}, by: "B", at: Date.now() }));
                 return "B-wrote";
-            }, { staleMs: 1200, waitMs: 3000 }).then((out) => {
+            // (stale-grace lane) takeover waits staleMs + graceMs, so the
+            // contender's wait must exceed BOTH, scaled by the same clock.
+            }, { staleMs: ${T(1200)}, waitMs: ${T(6000)}, graceMs: ${T(2000)} }).then((out) => {
                 console.log("B:" + JSON.stringify(out));
                 process.exit(0);
             });
@@ -165,17 +197,23 @@ function runChildKilledAfterMarker(script, markerPath, staggerMs) {
 
     // ---------- Gate C: real guarded writer (teams) recovers after SIGKILL ----------
     // Child A takes the REAL teams lock and is killed holding it.
-    const a = await runChild(`
+    const aProc = runChild(`
         const lock = require("./lib/lock");
         const teamsPath = lock.pathFor("teams");
-        const res = lock.acquire(teamsPath, { staleMs: 10000, waitMs: 100 });
+        const res = lock.acquire(teamsPath, { staleMs: ${T(10000)}, waitMs: ${T(100)} });
         console.log("A-acquired:" + res.ok);
         const end = Date.now() + 20000;
         while (Date.now() < end) {} // hold until SIGKILL
     `, { killAfterMs: 400 });
-    await sleep(250);
+    await aProc.waitFor(/A-acquired:/, 20000);
+    const a = await aProc;
     const lockPath = path.join(DIR, '.locks', 'teams.lock');
     const staleLeft = fs.existsSync(lockPath);
+    // (vant#453) NOT scaled: the staleness threshold and the writer's bounded
+    // wait live INSIDE lib/teams (`_saveTeams` -> withLockSync staleMs 10000,
+    // waitMs 8000), so this suite cannot hand them a shorter clock. The refusal
+    // this gate pins IS that wait budget being exhausted (one 8s block) before
+    // the 10s age lands, so the wait is the property here, not a knob.
     // Child B: createOrg must refuse (fail-closed) until 10s staleness, then recover.
     // NOTE: success is judged by PERSISTENCE (teams.json on disk), not by
     // createOrg's return — known product gap (recorded in labs/TASKS.md):
@@ -193,7 +231,7 @@ function runChildKilledAfterMarker(script, markerPath, staggerMs) {
                     return Array.isArray(s.orgs) && s.orgs.some(o => String(o.name || "").startsWith("RecoveryOrg-"));
                 } catch (e) { return false; }
             };
-            while (Date.now() - start < 25000) {
+            while (Date.now() - start < 15000) { // must outlast the real 10s teams staleness
                 if (persisted()) { ok = true; break; }
                 try {
                     // (pass 115) The refusal must be SURFACED: a fail-closed
@@ -203,7 +241,7 @@ function runChildKilledAfterMarker(script, markerPath, staggerMs) {
                     if (r && r.code && !refusedCode) refusedCode = r.code;
                 } catch (e) { lastErr = e.message; }
                 refusals++;
-                await new Promise(res => setTimeout(res, 500));
+                await new Promise(res => setTimeout(res, ${T(500)}));
             }
             ok = ok || persisted();
             console.log("B:" + JSON.stringify({ ok, refusals, refusedCode, lastErr }));

@@ -247,8 +247,9 @@ define('start: legacy tree with flat private content migrates with banner and re
     });
     const out = r.stdout || '';
     const banner = /BRAIN MIGRATED to the multi-brain layout/.test(out);
-    // Real flat identity must OWN models/private/vant/identity.md — the
-    // seeded placeholder must never shadow it (seed runs after migration).
+    // Real flat identity must OWN the fixture's default-name private brain
+    // (models/private/<default>/identity.md) — the seeded placeholder must
+    // never shadow it (seed runs after migration).
     let realContentWon = false, flatDrained = false, noNest = true, current = false, noSeedLine = true;
     try {
         realContentWon = fs.readFileSync(path.join(dir, 'models', 'private', 'vant', 'identity.md'), 'utf8').includes(MARK);

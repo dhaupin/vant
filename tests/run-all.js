@@ -39,7 +39,10 @@ const parity = nodeParity.preflight({ root: ROOT });
 if (parity.message) console.error(parity.message);
 if (parity.fatal) process.exit(2);
 const TEST_DIR = path.join(__dirname);
-const PER_SUITE_TIMEOUT_MS = 120000;
+// The per-suite guard is derived from the cost table below (tests/_suite-timeout.js):
+// a suite that takes GUARD_MULTIPLE x its measured cost is stuck, not slow. A flat
+// 120s reported a healthy, fsync-bound suite as TIMEOUT and turned `sweep (2)` red.
+const { timeoutFor } = require('./_suite-timeout');
 
 const args = process.argv.slice(2);
 const getOpt = (name) => {
@@ -91,13 +94,18 @@ if (shardOpt) {
 // what the CI shards ride).
 const SUITE_COST_DEFAULT_MS = 2000;
 const SUITE_COST_MS = {
-    'livefire-stress.test.js': 35200, 'forum-decisions-persistence.test.js': 28000,
+    'livefire-stress.test.js': 35200,
+    // Re-measured 2026-12-04: fsync-bound, 196s on a disk answering fsync in ~150ms
+    // (12/12 pins green) against 28s on the 2026-12-03 4-vCPU baseline. The guard
+    // derives from this row, so it must stay the measured cost, not a hopeful one.
+    'forum-decisions-persistence.test.js': 170000,
     'livefire-lease.test.js': 20600, 'livefire-kill9.test.js': 17600,
     'traveler-mesh.test.js': 14900, 'agora-topic-auto.test.js': 13900,
     'livefire-lease2.test.js': 13100, 'crashtest-packs.test.js': 12600,
     'agora-tenancy.test.js': 10800, 'habitat-token.test.js': 10800,
     'release-verify.test.js': 10600, 'teams-crossprocess.test.js': 9700,
     'cli-smoke.test.js': 9500, 'agora-distributed.test.js': 8400,
+    'cli-census.test.js': 4000,
     'scenario-manifest.test.js': 8400, 'genesis-ceremony.test.js': 8300, 'tempo.test.js': 8100,
     'agent-keys-rotation.test.js': 7500, 'genesis-mesh-identity.test.js': 7400,
     'brain-lock.test.js': 7000, 'genesis-ring.test.js': 6700, 'concurrent-agents.test.js': 6600,
@@ -176,30 +184,36 @@ for (const suite of sharded) {
         const out = execFileSync('node', [path.join(TEST_DIR, suite)], {
             cwd: ROOT,
             encoding: 'utf8',
-            timeout: PER_SUITE_TIMEOUT_MS,
+            timeout: timeoutFor(suiteCost(suite)),
             stdio: ['ignore', 'pipe', 'pipe'],
             env: runBrain
                 ? { ...process.env, VANT_SWEEP: '1', VANT_BRAIN: runBrain }
                 : { ...process.env, VANT_SWEEP: '1' }
         });
-        // Suites self-report totals in their output; prefer the largest
-        // "Failed: N" style line if present (some suites have internal
-        // skip counts that don't affect exit code).
-        const failLine = [...out.matchAll(/Failed:?\s+(\d+)/gi)].map((m) => parseInt(m[1], 10));
-        const failed = failLine.length ? Math.max(...failLine) : 0;
-        if (failed > 0) {
+        // Suites self-report totals in their output. The backstop exists for a
+        // suite that FAILS A PIN AND STILL EXITS 0, so it has to read the
+        // summary shape the repo actually writes: `N passed, N failed` is the
+        // dominant form (300 of 316 suites), and the old parser only knew
+        // `Failed: N` (1 suite) - it was blind to almost every suite it was
+        // built to guard. An empty suite (a run that reports zero tests and
+        // exits 0) is now a FAIL too: zero pins is not a pass.
+        const grade = require('./_suite-grade').parseSelfReport(out);
+        if (grade.failed > 0) {
             status = 'FAIL';
-            detail = `self-reported ${failed} failed (exit 0)`;
+            detail = `self-reported ${grade.failed} failed (exit 0)`;
+        } else if (grade.empty) {
+            status = 'FAIL';
+            detail = 'self-reported zero tests (exit 0) - an empty pin is not a pass';
         }
     } catch (e) {
         if (e.killed || e.signal === 'SIGTERM') {
             status = 'TIMEOUT';
-            detail = `${PER_SUITE_TIMEOUT_MS / 1000}s limit hit`;
+            detail = `${timeoutFor(suiteCost(suite)) / 1000}s limit hit`;
         } else {
             status = 'FAIL';
             const out = ((e.stdout || '') + '\n' + (e.stderr || ''));
-            const failLine = [...out.matchAll(/Failed:?\s+(\d+)/gi)].map((m) => parseInt(m[1], 10));
-            const failed = failLine.length ? Math.max(...failLine) : '?';
+            const graded = require('./_suite-grade').parseSelfReport(out);
+            const failed = graded.failed > 0 ? graded.failed : '?';
             detail = `exit ${e.status} (${failed} failed)`;
             // Keep the first REAL failure line for the summary. A pin NAME can
             // contain 'Error:' (e.g. "... (was ReferenceError: x)"), so match
@@ -283,6 +297,28 @@ if (asJson) {
     console.log(`  Wall:    ${(totalMs / 1000).toFixed(1)}s`);
     if (failed.length + timeouts.length > 0) {
         console.log('\n  Triage: fires land in labs/archives/audits/STABILITY.md; fix cheap, track structural.');
+    }
+}
+
+// A red shard in CI must name the suite where a reviewer actually looks, not
+// only in a job log that needs credentials to read. Each fire becomes an
+// annotation on the run (readable from the checks API and the UI), and the job
+// summary gets the same table.
+const fires = failed.concat(timeouts);
+if (fires.length > 0) {
+    const esc = (s) => String(s == null ? '' : s)
+        .replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g, '%0A');
+    for (const f of fires) {
+        console.log(`::error title=${esc(`${f.suite} (${f.status})`)}::${esc(f.detail || f.status)}`);
+    }
+    if (process.env.GITHUB_STEP_SUMMARY) {
+        const lines = ['## Sweep fires', '', '| suite | status | detail |', '| --- | --- | --- |'];
+        for (const f of fires) {
+            lines.push(`| \`${f.suite}\` | ${f.status} | ${String(f.detail || '').replace(/\|/g, '\\|').slice(0, 300)} |`);
+        }
+        try {
+            require('fs').appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join('\n') + '\n');
+        } catch (e) { /* the summary is a courtesy, never a gate */ }
     }
 }
 

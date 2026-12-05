@@ -71,7 +71,7 @@ async function main() {
     if (cmd === 'vote') {
         if (!node || !topic || !outcome) {
             console.error('Usage: vant agora vote <node> <topic> <outcome> [--agent <id>] [--timeout <ms>]');
-            process.exit(1);
+            process.exit(2);
         }
         const opts = { timeoutMs: parseInt(argFlag('--timeout'), 10) || 8000 };
         const agent = argFlag('--agent');
@@ -84,7 +84,7 @@ async function main() {
     if (cmd === 'pull') {
         if (!node || !topic) {
             console.error('Usage: vant agora pull <node> <topic>');
-            process.exit(1);
+            process.exit(2);
         }
         const r = await agoraSync.pull(crewBus.default, node, topic, { timeoutMs: parseInt(argFlag('--timeout'), 10) || 8000 });
         console.log(JSON.stringify(r, null, 2));
@@ -94,7 +94,7 @@ async function main() {
     if (cmd === 'push') {
         if (!node || !topic) {
             console.error('Usage: vant agora push <node> <topic>');
-            process.exit(1);
+            process.exit(2);
         }
         const r = await agoraSync.push(crewBus.default, node, topic);
         console.log(JSON.stringify(r, null, 2));
@@ -102,7 +102,7 @@ async function main() {
     }
 
     console.error('Unknown subcommand: ' + subcmd + ' (try: vant agora help)');
-    process.exit(1);
+    process.exit(2);
 }
 
 main().catch((e) => {

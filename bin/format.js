@@ -34,7 +34,7 @@ function run() {
         const str = args.slice(1).join(' ');
         if (!str) {
             console.error('Usage: vant format detect <string>');
-            process.exit(1);
+            process.exit(2);
         }
         const detected = format.detect(str);
         console.log('Detected:', detected);
@@ -42,7 +42,7 @@ function run() {
         const str = args.slice(1).join(' ');
         if (!str) {
             console.error('Usage: vant format parse <string>');
-            process.exit(1);
+            process.exit(2);
         }
         const parsed = format.parse(str);
         console.log(JSON.stringify(parsed, null, 2));
@@ -61,7 +61,7 @@ function run() {
         const file = args[1];
         if (!file) {
             console.error('Usage: vant format detect-path <file>');
-            process.exit(1);
+            process.exit(2);
         }
         const detected = format.detectFromPath(file);
         console.log('Detected:', detected);
@@ -69,7 +69,7 @@ function run() {
         const file = args[1];
         if (!file) {
             console.error('Usage: vant format pipeline <file>');
-            process.exit(1);
+            process.exit(2);
         }
         const fs = require('fs');
         const content = fs.readFileSync(file, 'utf8');
