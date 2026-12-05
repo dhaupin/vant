@@ -92,9 +92,9 @@ jobs:
           node tests/ci.js
           node tests/runner.js
 
-      - name: Eyes gate (eyestruct@1.4 visual ledger, browserless)
+      - name: Eyes gate (eyestruct@1.5 visual ledger, browserless)
         # The crashtest lane aimed at appearance instead of attackability.
-        # eyestruct@1.4 (npm v1.4.0): `gate` is read-only over
+        # eyestruct@1.5 (npm v1.5.0): `gate` is read-only over
         # labs/.eyes/ - every committed visual artifact must be explained
         # by a ledger row and every row must reference a live artifact on
         # disk. Browserless by design: capture verbs (look/diff/walk) are
@@ -188,6 +188,16 @@ jobs:
 
       - name: Docs truthfulness gate (doc promises resolve to real tree, R3-F9)
         run: node scripts/check-docs-truthfulness.js
+
+      - name: Version truth (package.json is the ONE version; every living claim derives)
+        # The sweep shards run tests/version.test.js too, but a version drift is
+        # the kind of claim that ships inside a tarball: the Dockerfile ARG, the
+        # compose env, the release workflow's MANUAL_FIRST_VERSION (it decides
+        # whether the publish gate exempts a cut), web/home's one hand-edited
+        # Terms line, and models/public/vant/meta.json all have to agree with
+        # package.json. 0.4s, and it fails by naming the drifted file and the
+        # number to change (owner ruling 2026-12-04: 0.8.6 everywhere).
+        run: npm run version:check
 
       - name: Lint (eslint over lib/ + tests/, and the web apps)
         # `lint:web` resolves the ROOT eslint config + typescript-eslint, so it
@@ -461,6 +471,37 @@ jobs:
 
       - name: Suite wall on the ceiling (shard ${{ matrix.shard }}/6)
         run: node tests/run-all.js --shard=${{ matrix.shard }}/6
+
+  # (vant#453) The four live-fire suites hand the lease/mutex SEMANTIC
+  # durations (a TTL, a stale window, a contender loop) and shrink them for the
+  # wall through tests/_clock.js. The assertions are identical either way, but
+  # a fast path that silently stopped exercising the real timing would be a
+  # gate that proves nothing, so this lane pays the REAL durations weekly.
+  # SLOW=1 = scale 1; nothing in lib/ or bin/ reads it (the seam is test-only).
+  slow-timers:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Live-fire suites on REAL timers
+        env:
+          SLOW: '1'
+        run: |
+          node tests/livefire-stress.test.js
+          node tests/livefire-lease.test.js
+          node tests/livefire-kill9.test.js
+          node tests/livefire-lease2.test.js
 
   # The crashtest pack matrix as its OWN gate (separate runner budget from
   # the main suite wall): the strict contract table + the REAL harness run

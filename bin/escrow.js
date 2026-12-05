@@ -55,7 +55,7 @@ async function run() {
         const id = args[1];
         if (!id) {
             console.error('Usage: vant escrow hold <id>');
-            process.exit(1);
+            process.exit(2);
         }
         const e = escrow.create({});
         const result = await e.hold(id, { via: 'cli' });
@@ -67,7 +67,7 @@ async function run() {
         const id = args[1];
         if (!id) {
             console.error('Usage: vant escrow release <id>');
-            process.exit(1);
+            process.exit(2);
         }
         const e = escrow.create({});
         const result = await e.release(id);
@@ -90,7 +90,7 @@ async function run() {
         // to hold admin in that workspace (registry-verified, not
         // self-declared) - same gate as the MCP tool.
         const ws = args[1];
-        if (!ws) { console.error('Usage: vant escrow pool <ws> [amount]'); process.exit(1); }
+        if (!ws) { console.error('Usage: vant escrow pool <ws> [amount]'); process.exit(2); }
         const amount = args[2];
         if (amount === undefined) {
             const pool = escrow.getWorkspacePool(ws);
@@ -116,9 +116,9 @@ async function run() {
     } else if (subcmd === 'cap' || subcmd === 'member') {
         // (pass 83) Member cap on a workspace pool draw (admin-gated).
         const [ws, agentId, limitArg] = [args[1], args[2], args[3]];
-        if (!ws || !agentId || !limitArg) { console.error('Usage: vant escrow cap <ws> <agentId> <limit>'); process.exit(1); }
+        if (!ws || !agentId || !limitArg) { console.error('Usage: vant escrow cap <ws> <agentId> <limit>'); process.exit(2); }
         const limit = parseFloat(limitArg);
-        if (!Number.isFinite(limit)) { console.error('Limit must be a number'); process.exit(1); }
+        if (!Number.isFinite(limit)) { console.error('Limit must be a number'); process.exit(2); }
         const adminId = process.env.VANT_ADMIN_ID || 'cli-admin';
         const habitat = require('../lib/habitat');
         const h = await habitat.getSharedReady();
@@ -138,7 +138,7 @@ async function run() {
         }
     } else {
         console.log('Usage: vant escrow <command>');
-        process.exit(1);
+        process.exit(2);
     }
 }
 

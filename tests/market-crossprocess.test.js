@@ -206,7 +206,12 @@ const escrow = require("./lib/escrow");
 })().catch(e => { console.error(e.message); process.exit(1); });
 `);
         report('lock-unavailable scarce trade FAILS CLOSED (no unlocked double-sell)',
-            /CODE=E_TRADE_LOCK/.test(out), out.trim());
+            // (2026-12-05 escrow store lock) the escrow hold is committed BEFORE
+            // market takes its trade lock, so with the lock ROOT unusable the
+            // hold now refuses first and the trade never reaches E_TRADE_LOCK.
+            // Both are the same fail-closed outcome this pin grades: a NAMED
+            // refusal, no trade, and no hold left behind.
+            /CODE=E_TRADE_LOCK|Could not hold budget: escrow store/.test(out), out.trim());
         report('lock-unavailable refusal releases the buyer hold (no escrow leak)',
             /HOLD_LEFT=false/.test(out), out.trim());
     } catch (e) {

@@ -32,14 +32,14 @@ function run() {
         const data = args.slice(1).join(' ');
         if (!data) {
             console.error('Usage: vant vaf validate <data>');
-            process.exit(1);
+            process.exit(2);
         }
         console.log('Validating:', data);
     } else if (subcmd === 'check' || subcmd === 'verify') {
         const item = args[1];
         if (!item) {
             console.error('Usage: vant vaf check <item>');
-            process.exit(1);
+            process.exit(2);
         }
         console.log('Checking:', item);
     } else if (subcmd === 'audit' || subcmd === 'run') {
@@ -48,7 +48,7 @@ function run() {
         console.log('Validation rules: (use vaf.rules() to list)');
     } else {
         console.log('Usage: vant vaf <command>');
-        process.exit(1);
+        process.exit(2);
     }
 }
 

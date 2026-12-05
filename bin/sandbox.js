@@ -45,7 +45,7 @@ function run() {
         const id = args[1];
         if (!id) {
             console.error('Usage: vant sandbox destroy <id>');
-            process.exit(1);
+            process.exit(2);
         }
         console.log('Destroying sandbox:', id);
     } else if (subcmd === 'list' || subcmd === 'ls' || subcmd === 'all') {
@@ -67,12 +67,12 @@ function run() {
         const id = args[1];
         if (!id) {
             console.error('Usage: vant sandbox info <id>');
-            process.exit(1);
+            process.exit(2);
         }
         console.log('Sandbox info:', id);
     } else {
         console.log('Usage: vant sandbox <command>');
-        process.exit(1);
+        process.exit(2);
     }
 }
 

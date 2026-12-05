@@ -77,7 +77,7 @@ async function work() {
 }
 ```
 
-`lib/lock.js` is the lower-level path-lockfile primitive (`acquire(lockPath, {staleMs, waitMs})` returns `{ok, reason}`); `lib/brain-lock.js` wraps it with tokens, staleness sweeps, and the capability gates most brain writes require.
+`lib/lock.js` is the lower-level path-lockfile primitive (`acquire(lockPath, {staleMs, waitMs})` returns `{ok, reason}`); `lib/brain-lock.js` is a separate lease (its own create-or-fail CAS, plus tokens, staleness sweeps and the capability gates most brain writes require). The two modules never require each other, which `npm run lint:locks` enforces.
 
 ## Workflow
 Multi-agent workflow steps.

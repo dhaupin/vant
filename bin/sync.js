@@ -286,12 +286,23 @@ function main() { _checkRead();
         try {
             console.log(git(['status']));
         } catch (e) {
-            console.error('git status failed: ' + (e.message.split('\n')[0] || 'unknown'));
+            // (0.8.6 memo §7 residual) On a non-git tree git's own diagnosis is
+            // `fatal: not a git repository…`, but execFileSync's message keeps
+            // only `Command failed: git status` on its first line, so the door
+            // reported "git status failed" for the one condition that is not a
+            // git failure at all. Name it; a genuine git error keeps the old
+            // shape and the same exit.
+            const raw = String((e && e.stderr) || '') + ' ' + String((e && e.message) || '');
+            if (/not a git repository/i.test(raw)) {
+                console.error('[Sync] not a git repository — `vant sync --status` needs a checkout (no .git at ' + process.cwd() + ')');
+            } else {
+                console.error('git status failed: ' + (((e && e.message) || '').split('\n')[0] || 'unknown'));
+            }
             process.exit(1);
         }
     } else {
         console.log('Usage: vant sync [-h|--help] [-p|-r|-s]');
-        process.exit(1);
+        process.exit(2);
     }
     // (pass 131) A sync that did not sync is a failure. push/pull return
     // {success:false} on missing config, protected-branch refusal, or git

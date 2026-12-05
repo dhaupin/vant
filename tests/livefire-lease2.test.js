@@ -21,6 +21,12 @@ const { spawn } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 
+// (vant#453) The TTLs and retry loops below are semantic: the successor only
+// has to outlast a TTL, not a 2500ms one. T() scales them for the wall;
+// SLOW=1 or VANT_TEST_CLOCK_SCALE=1 runs the real ones (see tests/_clock.js).
+const clock = require('./_clock');
+const T = clock.ms;
+
 const ROOT = path.resolve(__dirname, '..');
 // The LEASE root is repo-level `models/private/.locks/` (brain-lock anchors
 // its store at models/private; per-brain dirs are the MUTEX root — the two
@@ -121,7 +127,7 @@ wipe();
     // Gate A — SIGKILL the live holder; TTL expiry; exactly ONE successor
     // ============================================
     try {
-        const TTL = 2500; // short: expiry is fast after the kill
+        const TTL = T(2500); // short: expiry is fast after the kill
         const holder = await runChildKilledAfterMarker(PRELUDE + `
             const brainLock = require("./lib/brain-lock");
             const fs = require("fs");
@@ -133,7 +139,7 @@ wipe();
                 const end = Date.now() + 60000;
                 while (Date.now() < end) {
                     await brainLock.acquireBrainLock('holder-A', ${TTL}, LB); // refresh in place
-                    await new Promise(r => setTimeout(r, 500));
+                    await new Promise(r => setTimeout(r, ${T(500)}));
                 }
             })().catch(e => { console.error(e.message); process.exit(1); });
         `, MARKER, 200);
@@ -164,11 +170,11 @@ wipe();
             (async () => {
                 const t0 = Date.now();
                 let token = null, tries = 0;
-                while (Date.now() - t0 < 15000) {
+                while (Date.now() - t0 < ${T(15000)}) {
                     tries++;
                     token = await brainLock.acquireBrainLock('successor-B', ${TTL}, LB);
                     if (token) break;
-                    await new Promise(r => setTimeout(r, 120));
+                    await new Promise(r => setTimeout(r, ${T(120)}));
                 }
                 const raw = encodeURIComponent(fs.readFileSync(LEASE_PATH, 'utf8'));
                 console.log('S:' + JSON.stringify({ got: !!token, ms: Date.now() - t0, tries, token: token, raw }));
@@ -195,7 +201,7 @@ wipe();
     // process can still take over (chain: A dies → B inherits → B dies → C).
     // ============================================
     try {
-        const TTL = 2500;
+        const TTL = T(2500);
         const b = await runChildKilledAfterMarker(PRELUDE + `
             const brainLock = require("./lib/brain-lock");
             const fs = require("fs");
@@ -207,7 +213,7 @@ wipe();
                 const end = Date.now() + 60000;
                 while (Date.now() < end) {
                     await brainLock.acquireBrainLock('successor-B', ${TTL}, LB);
-                    await new Promise(r => setTimeout(r, 500));
+                    await new Promise(r => setTimeout(r, ${T(500)}));
                 }
             })().catch(e => { console.error(e.message); process.exit(1); });
         `, MARKER, 200);
@@ -221,10 +227,10 @@ wipe();
             (async () => {
                 const t0 = Date.now();
                 let token = null;
-                while (Date.now() - t0 < 15000) {
+                while (Date.now() - t0 < ${T(15000)}) {
                     token = await brainLock.acquireBrainLock('successor-C', ${TTL}, LB);
                     if (token) break;
-                    await new Promise(r => setTimeout(r, 120));
+                    await new Promise(r => setTimeout(r, ${T(120)}));
                 }
                 const raw = encodeURIComponent(fs.readFileSync(LEASE_PATH, 'utf8'));
                 console.log('C:' + JSON.stringify({ got: !!token, ms: Date.now() - t0, raw }));
@@ -237,7 +243,7 @@ wipe();
         // the full retry budget).
         report('gate C: chain takeover C inherits after B dies (bounded wait, one winner)',
             c.code === 0 && cJson && cJson.got === true && cLease && cLease.data && cLease.data.agentId === 'successor-C'
-                && cJson.ms < 15000,
+                && cJson.ms < T(15000),
             `C=${JSON.stringify({ got: cJson && cJson.got, agent: cLease && cLease.data && cLease.data.agentId, ms: cJson && cJson.ms })}`);
 
         // Clean shutdown: C releases properly, lock dir has no lease file.
@@ -248,7 +254,7 @@ wipe();
                 let token = null;
                 for (let i = 0; i < 50 && !token; i++) {
                     token = await brainLock.acquireBrainLock('successor-D', ${TTL}, LB);
-                    if (!token) await new Promise(r => setTimeout(r, 120));
+                    if (!token) await new Promise(r => setTimeout(r, ${T(120)}));
                 }
                 const rel = await brainLock.releaseBrainLock('successor-D', token, LB);
                 const gone = !fs.existsSync(${JSON.stringify(LEASE)});
@@ -269,7 +275,7 @@ wipe();
     // ============================================
     try {
         wipe();
-        const TTL = 1200;
+        const TTL = T(1200);
         const storm = await runChild(PRELUDE + `
             const brainLock = require("./lib/brain-lock");
             const lock = require("./lib/lock");

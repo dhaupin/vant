@@ -296,6 +296,18 @@ async function main() {
             }
         }
     } finally {
+        // (deleted-cwd, 2026-12-05) chdir back to the repo FIRST. This function
+        // chdir'd into the sandbox, so once the sandbox is removed every RELATIVE
+        // path in this process resolves against a directory that no longer
+        // exists - and there fs.mkdirSync(..., {recursive: true}) spins forever
+        // instead of refusing. That is how the webhook replay ledger's exit hook
+        // (lib/webhooks.js) turned a finished run into a process that sat at 100%
+        // CPU until CI's 15-minute cap cancelled crashtest shards 2 and 4.
+        // (tmpdir, not ROOT) the cwd only has to be a directory that still
+        // exists: pointing it back at the repo would let a late relative write
+        // (the webhook replay ledger's exit flush) drop fixture files into the
+        // worktree after the run root is supposed to be residue-free.
+        try { process.chdir(os.tmpdir()); } catch { /* the old cwd is already gone */ }
         // no fixture residue
         try { fs.rmSync(sb, { recursive: true, force: true }); } catch { /* throwaway */ }
     }
@@ -5957,7 +5969,18 @@ ${o.task === 'banner' ? '' : `    const out2 = await run();
                     const brainDir = fs.mkdtempSync(path.join(os.tmpdir(), 'vant-ct-bv-'));
                     try {
                         fs.writeFileSync(path.join(brainDir, 'identity.md'), '# Me\nMODEL: pin');
-                        const { checkBrainIntegrity } = require(path.join(ROOT, 'bin', 'health.js'));
+                        // (health verdict lane) The CLI no longer exports per-check
+                        // functions: `collect()` judges and the CLI anchors the first
+                        // baseline. Drive the REAL door so the row grades what an
+                        // operator runs, and keep pushing captured text into `logs`
+                        // so the oracle's baseline/verified/diverged assertions hold.
+                        const { spawnSync } = require('child_process');
+                        const checkBrainIntegrity = () => {
+                            const env = { ...process.env, MODEL_PATH: brainDir };
+                            delete env.VANT_BRAIN;
+                            const r = spawnSync(process.execPath, [path.join(ROOT, 'bin', 'health.js')], { env, encoding: 'utf8' });
+                            logs.push(((r.stdout || '') + (r.stderr || '')).slice(0, 4000));
+                        };
                         const prevEnv = process.env.MODEL_PATH;
                         const origLog = console.log;
                         const logs = [];

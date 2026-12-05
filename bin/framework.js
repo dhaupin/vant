@@ -23,7 +23,10 @@ async function run() {
     } else if (subcmd === 'version' || subcmd === 'ver') {
         console.log('0.8.6');
     } else {
+        // Unknown subcommand = refusal. The usage text alone used to exit 0,
+        // so `vant framework zzz` looked like a successful run.
         console.log('Usage: vant framework <info|version>');
+        process.exit(/^(-h|--help|help)$/.test(subcmd) ? 0 : 1);
     }
 }
 

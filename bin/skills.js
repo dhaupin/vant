@@ -41,33 +41,33 @@ async function run() {
             const query = args[1];
             if (!query) {
                 console.error('Usage: vant skills search <query>');
-                process.exit(1);
+                process.exit(2);
             }
             console.log('Searching for:', query);
         } else if (subcmd === 'add' || subcmd === 'install') {
             const url = args[1];
             if (!url) {
                 console.error('Usage: vant skills add <url>');
-                process.exit(1);
+                process.exit(2);
             }
             console.log('Adding skill from:', url);
         } else if (subcmd === 'remove' || subcmd === 'rm' || subcmd === 'uninstall') {
             const name = args[1];
             if (!name) {
                 console.error('Usage: vant skills remove <name>');
-                process.exit(1);
+                process.exit(2);
             }
             console.log('Removing skill:', name);
         } else if (subcmd === 'info') {
             const name = args[1];
             if (!name) {
                 console.error('Usage: vant skills info <name>');
-                process.exit(1);
+                process.exit(2);
             }
             console.log('Skill info:', name);
         } else {
             console.log('Usage: vant skills <command>');
-            process.exit(1);
+            process.exit(2);
         }
     } catch (e) {
         console.error('Error:', e.message);

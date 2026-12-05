@@ -94,7 +94,7 @@ async function main() {
                 console.log('❌ Password required');
                 console.log('Usage: vant transform horcrux <path> <password>');
                 console.log('   Or set VANT_BRAIN_PASSWORD env var');
-                process.exit(1);
+                process.exit(2);
             }
             console.log('=== CREATING HORCRUX ===');
             console.log('SVG:', svgPath);
@@ -127,7 +127,7 @@ async function main() {
             if (!extractPath) {
                 console.log('❌ Path required');
                 console.log('Usage: vant transform extract <horcrux.svg|horcrux.json> [password]');
-                process.exit(1);
+                process.exit(2);
             }
             console.log('=== EXTRACT FROM HORCRUX ===');
             console.log('Path:', extractPath);
@@ -143,7 +143,7 @@ async function main() {
             if (!restorePath) {
                 console.log('❌ Path required');
                 console.log('Usage: vant transform restore <horcrux.svg|horcrux.json> [password]');
-                process.exit(1);
+                process.exit(2);
             }
             console.log('=== RESTORE FROM HORCRUX ===');
             console.log('Path:', restorePath);

@@ -64,7 +64,7 @@ function main() {
 
     if (has('--verify')) {
         const target = argAfter('--verify');
-        if (!target) { console.error('Usage: vant mirror --verify <mirrorPath> [--base <path>]'); process.exit(1); }
+        if (!target) { console.error('Usage: vant mirror --verify <mirrorPath> [--base <path>]'); process.exit(2); }
         const { base, store } = openPrimary();
         const v = store.verifyMirror(target);
         console.log('Drift report: ' + base + '  ⇄  ' + v.basePath);
@@ -89,7 +89,7 @@ function main() {
     }
 
     console.log('Usage: vant mirror --status | --verify <mirrorPath> | --resync');
-    process.exit(1);
+    process.exit(2);
 }
 
 main();

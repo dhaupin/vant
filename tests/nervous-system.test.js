@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Hermetic: this suite owns its brain; the operator's active brain is never touched.
-require('./scratch-brain').scratchBrain('rb-nervous-system');
+const SCRATCH_BRAIN = require('./scratch-brain').scratchBrain('rb-nervous-system');
 
 /**
  * Nervous System pins (pass 206, issue #183 - Parts A + B)
@@ -87,7 +87,11 @@ ok('familyFor honors the brain->life precedence fix', T.familyFor('brain:loaded'
 
 // Clean subscriber state + fresh sink.
 for (const n of ['a', 'b']) {
-    const f = 'models/private/vant/' + SCRATCH_STATE(n);
+    // (#445) This cleanup targets THIS suite's scratch brain. The pre-fix
+    // path was a cwd-relative literal naming the DEFAULT brain, so a direct
+    // run (cwd = repo root) deleted state files out of the OPERATOR's live
+    // vant brain while the pins themselves wrote to the scratch brain.
+    const f = path.join(ROOT, 'models', 'private', SCRATCH_BRAIN, SCRATCH_STATE(n));
     if (fs.existsSync(f)) fs.rmSync(f);
 }
 ev.sinkEnable();

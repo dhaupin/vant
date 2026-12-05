@@ -45,7 +45,7 @@ async function run() {
         console.log('Runtime stopped:', result);
     } else {
         console.log('Usage: vant runop <init|start|status|stop>');
-        process.exit(1);
+        process.exit(2);
     }
 }
 

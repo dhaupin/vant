@@ -162,18 +162,19 @@ async function main() {
     // pre-fix: `mode === 'write' ? 'write' : 'read'` coerced any non-'write'
     // word (a write verb like `delete`, or `garbage`) to the LOOSER read
     // policy, so the verdict printed ALLOWED. post-fix: mode must be
-    // read|write or it is a usage error (exit 1); the coercion is gone.
+    // read|write or it is a usage error (exit 2, the house CLI law); the
+    // coercion is gone.
     console.log('\n  R9-3 habitat CLI mode-word validation:');
 
     await test('R9-3 `vant habitat can delete <res> <user>` is a usage error, not ALLOWED', async () => {
         const r = cli(['habitat', 'can', 'delete', '_brain:identity', 'nobody']);
-        assert(r.code === 1, 'expected exit 1, got ' + r.code);
+        assert(r.code === 2, 'expected exit 2, got ' + r.code);
         assert(!/\bALLOWED\b/.test(r.out), 'must not print ALLOWED, got: ' + r.out.trim());
     });
 
     await test('R9-3 `vant habitat can garbage <res> <user>` is a usage error', async () => {
         const r = cli(['habitat', 'can', 'garbage', '_brain:identity', 'nobody']);
-        assert(r.code === 1, 'expected exit 1, got ' + r.code);
+        assert(r.code === 2, 'expected exit 2, got ' + r.code);
         assert(!/\bALLOWED\b/.test(r.out), 'must not print ALLOWED, got: ' + r.out.trim());
     });
 

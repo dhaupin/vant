@@ -54,14 +54,23 @@ async function run() {
             const cmd = args.slice(2).join(' ');
             if (!spec || !cmd) {
                 console.error('Usage: vant cron add <spec> <command>');
-                process.exit(1);
+                process.exit(2);
             }
             const result = await cron.add(spec, cmd);
             // add() returns the schedule() envelope ({ id, scheduled }) —
             // print the human copyable id, not the envelope, so the id the
             // user pastes into `cron remove` is the id remove accepts.
+            //
+            // (2026-12-04, door-truth round 2) The caveat used to be printed
+            // only when `result.scheduled` was falsy - which it never is, so
+            // the door answered a bare "Added job: id" for a slot that dies
+            // with this process (measured: `vant cron add 10m "echo hi"` ->
+            // rc 0, "Added job: cli.echo-hi.<id>", and a later `cron list`
+            // answered 0). The CLI is one-shot: say so every time, before the
+            // id, and keep the id last so `$(... | tail -1)` still works.
+            console.log('Scheduled in THIS process only - not persisted, so nothing runs after this command exits.');
+            console.log('  For a durable schedule use lib/cron.js schedule() in a long-lived process, or a real crontab entry.');
             if (result && typeof result === 'object' && result.id) {
-                if (!result.scheduled) console.log('  (scheduled in this process only — not persisted)');
                 console.log('Added job:', result.id);
             } else {
                 console.log('Added job:', result);
@@ -70,7 +79,7 @@ async function run() {
             const id = args[1];
             if (!id) {
                 console.error('Usage: vant cron remove <id>');
-                process.exit(1);
+                process.exit(2);
             }
             const existed = await cron.remove(id);
             if (existed) {
@@ -82,7 +91,7 @@ async function run() {
             const id = args[1];
             if (!id) {
                 console.error('Usage: vant cron run <id>');
-                process.exit(1);
+                process.exit(2);
             }
             const r = cron.run(id);
             if (r && r.error) {
@@ -100,7 +109,7 @@ async function run() {
             console.log('  Tasks:', st.tasks ? st.tasks : cron.list().length); // STATUS-FIELD-OK: lib/cron.js:384 returns {enabled, tasks: _tasks.size} — real field on the real shape
         } else {
             console.log('Usage: vant cron <command>');
-            process.exit(1);
+            process.exit(2);
         }
     } catch (e) {
         console.error('Error:', e.message);

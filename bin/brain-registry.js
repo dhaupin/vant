@@ -76,6 +76,7 @@ function main() {
 
     console.log('Unknown action:', action);
     console.log('Run: vant brain-registry --help');
+    process.exit(2);
 }
 
 main();

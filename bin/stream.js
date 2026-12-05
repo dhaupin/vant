@@ -38,7 +38,7 @@ function run() {
         const name = args[1];
         if (!name) {
             console.error('Usage: vant stream create <name>');
-            process.exit(1);
+            process.exit(2);
         }
         console.log('Creating stream:', name);
     } else if (subcmd === 'push' || subcmd === 'send' || subcmd === 'write') {
@@ -46,26 +46,26 @@ function run() {
         const data = args.slice(2).join(' ');
         if (!name || !data) {
             console.error('Usage: vant stream push <name> <data>');
-            process.exit(1);
+            process.exit(2);
         }
         console.log('Pushing to', name + ':', data);
     } else if (subcmd === 'pull' || subcmd === 'read' || subcmd === 'recv') {
         const name = args[1];
         if (!name) {
             console.error('Usage: vant stream pull <name>');
-            process.exit(1);
+            process.exit(2);
         }
         console.log('Pulling from:', name);
     } else if (subcmd === 'delete' || subcmd === 'remove' || subcmd === 'destroy') {
         const name = args[1];
         if (!name) {
             console.error('Usage: vant stream delete <name>');
-            process.exit(1);
+            process.exit(2);
         }
         console.log('Deleting stream:', name);
     } else {
         console.log('Usage: vant stream <command>');
-        process.exit(1);
+        process.exit(2);
     }
 }
 

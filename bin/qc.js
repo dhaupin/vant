@@ -19,6 +19,7 @@
 'use strict';
 
 const path = require('path');
+const fs = require('fs');
 const { spawnSync } = require('child_process');
 
 const ROOT = path.resolve(__dirname, '..');
@@ -35,6 +36,45 @@ function runCleanup() {
     for (let i = cleanupJobs.length - 1; i >= 0; i--) {
         try { cleanupJobs[i](); } catch (e) { /* janitor best-effort */ }
     }
+}
+
+// (0.8.6 memo §7 residual) `vant qc` writes REAL round-trips into the brain it
+// resolves — and on a fresh clone that brain is the TRACKED public template
+// (`resolveBrainPath` finds `models/public/vant` before a private brain
+// exists), so the config pin left an untracked
+// `models/public/vant/config.json` behind after every run. The battery's
+// scratch writes belong to the brain's own (gitignored) state, not to the
+// shipped template: the janitor now restores the brain config to the exact
+// bytes it found, and removes the file when it did not exist before the run.
+// The cleanup this replaces (`config set <key> ''`) never worked —
+// bin/config.js refuses an empty value — so the qc key stayed in the
+// operator's config forever.
+function configFileSnapshot(file) {
+    let existed = false;
+    let content = null;
+    try {
+        existed = fs.existsSync(file);
+        if (existed) content = fs.readFileSync(file, 'utf8');
+    } catch (e) {
+        return; // unreadable pre-state: restore nothing rather than guess
+    }
+    cleanup(() => {
+        try {
+            if (existed) fs.writeFileSync(file, content);
+            else if (fs.existsSync(file)) fs.unlinkSync(file);
+        } catch (e) { /* janitor best-effort */ }
+    });
+}
+
+/** The brain config file the battery's children will write (cwd + resolver). */
+function brainConfigPath() {
+    try {
+        const ss = require('../lib/state-store');
+        const name = (ss.currentBrain && ss.currentBrain()) || 'vant';
+        const info = require('../lib/brain').resolveBrainPath(name);
+        if (info && info.path) return path.join(info.path, 'config.json');
+    } catch (e) { /* no resolved brain — nothing to restore */ }
+    return null;
 }
 
 function pin(name, fn) {
@@ -90,6 +130,12 @@ Usage: vant qc [--json] [-h|--help]\n
 `);
         process.exit(0);
     }
+    // Janitor: capture the brain config BEFORE any pin writes into it, so a
+    // battery run leaves the tree as clean as it found it (see
+    // configFileSnapshot).
+    const cfgFile = brainConfigPath();
+    if (cfgFile) configFileSnapshot(cfgFile);
+
     if (!asJson) {
         console.log('\n\uD83E\uDDED VANt QC — first-user battery (issue #181)\n');
     }
@@ -167,7 +213,9 @@ Usage: vant qc [--json] [-h|--help]\n
     // registry count grow (U1/U2; `status` is the constant report, the
     // RECORD output carries the brain-scoped registry count).
     const WORLD = 'qc-battery-world-' + Date.now();
-    cleanup(() => { try { require('./lib/state-store').clear('universe-manifests'); } catch (e) {} });
+    // (install-graph) was './lib/state-store' — that resolves to bin/lib/...,
+    // which has never existed, so the cleanup silently did nothing.
+    cleanup(() => { try { require('../lib/state-store').clear('universe-manifests'); } catch (e) {} });
     pin('universe: snapshot → record → fresh-process manifest registry sees it', () => {
         const r1 = cli('universe.js', ['snapshot', WORLD]);
         assert(r1.code === 0, 'snapshot exit ' + r1.code);
@@ -197,7 +245,9 @@ Usage: vant qc [--json] [-h|--help]\n
 
     // 10. config set → fresh-process get (pins the persistence that works)
     const CK = 'qc.battery.key.' + Date.now();
-    cleanup(() => { try { cli('config.js', ['set', CK, '']); } catch (e) {} });
+    // The seed-time config snapshot (configFileSnapshot) is the cleanup: the
+    // old `config set <key> ''` was refused as a usage error and removed
+    // nothing.
     pin('config: set → fresh-process get round-trip', () => {
         const r1 = cli('config.js', ['set', CK, 'qc-battery-value']);
         assert(r1.code === 0, 'set exit ' + r1.code + ': ' + r1.out.slice(-120));
@@ -207,6 +257,20 @@ Usage: vant qc [--json] [-h|--help]\n
     });
 
     runCleanup();
+
+    // (first-run lane) The battery writes REAL round-trip records into the
+    // operator's brain (config, escrow, forum, universe, horcrux). Those are
+    // the intentional change its own integrity line reports as a divergence,
+    // so the documented init -> qc -> start -> health sequence used to finish
+    // with a red "DIVERGED" line `vant start` cannot heal (it anchors only
+    // when seeding). Re-anchor to the state the battery leaves behind,
+    // visibly in human mode, never silently. The resolver is the env-aware one
+    // (`VANT_BRAIN` > state.json > default) so the anchor lands on the brain
+    // the battery's children actually wrote to.
+    const reanchor = require('../lib/state/brain-verify').reanchorCurrent('vant qc complete');
+    if (reanchor.anchored && !asJson) {
+        console.log('\n  ✓ brain re-anchored after the battery (its round-trips are the intentional change)');
+    }
 
     const summary = { total: passed + failed, passed, failed, failures, ok: failed === 0 };
     if (asJson) {
@@ -222,10 +286,16 @@ Usage: vant qc [--json] [-h|--help]\n
     process.exit(failed > 0 ? 1 : 0);
 }
 
-try {
-    main();
-} catch (e) {
-    runCleanup();
-    console.error('qc battery harness error: ' + (e.stack || e.message));
-    process.exit(1);
+// `require.main` guard: the janitor is pinnable (tests/qc-reanchor.test.js)
+// without running the whole battery on import.
+if (require.main === module) {
+    try {
+        main();
+    } catch (e) {
+        runCleanup();
+        console.error('qc battery harness error: ' + (e.stack || e.message));
+        process.exit(1);
+    }
 }
+
+module.exports = { main, configFileSnapshot, brainConfigPath, runCleanup };

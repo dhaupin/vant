@@ -123,4 +123,4 @@ if (cmd === 'gate') {
 }
 
 console.log('Usage: vant relay [status|gate|channel]  (-h for the posture walkthrough)');
-process.exit(1);
+process.exit(2);

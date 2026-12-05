@@ -109,7 +109,7 @@ if (cmd === 'status' || !cmd) {
     if (!file || !entry) {
         console.log('Usage: vant resolution ' + cmd + ' <file> <entry> <reason> [--ttl ms]');
         console.log('Example: vant resolution resolve fears "fear of failure" --ttl 86400000');
-        process.exit(1);
+        process.exit(2);
     }
     
     const options = {
@@ -135,7 +135,7 @@ if (cmd === 'status' || !cmd) {
     const entry = args[2];
     if (!file || !entry) {
         console.log('Usage: vant resolution is-active <file> <entry>');
-        process.exit(1);
+        process.exit(2);
     }
     const active = resolution.isActive(file, entry);
     console.log(file + ':' + entry + ' is ' + (active ? 'ACTIVE' : 'RESOLVED/DEPRECATED/REJECTED'));

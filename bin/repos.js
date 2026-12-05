@@ -49,7 +49,7 @@ Mounted: ${repos.getMounted().join(', ') || 'none'}
         const name = args[1] || process.argv[3]; // arg or position 2
         if (!name) {
             console.error('Usage: vant repos --mount <name>');
-            process.exit(1);
+            process.exit(2);
         }
         await repos.mount(name);
         console.log('✓ Mounted: ' + name);
@@ -67,7 +67,7 @@ Mounted: ${repos.getMounted().join(', ') || 'none'}
         const url = args[2];
         if (!name || !url) {
             console.error('Usage: vant repos --register <name> <url>');
-            process.exit(1);
+            process.exit(2);
         }
         repos.register(name, url);
         console.log('✓ Registered: ' + name);
@@ -75,7 +75,7 @@ Mounted: ${repos.getMounted().join(', ') || 'none'}
     }
     
     console.log('Usage: vant repos [--list|--mount <name>|--pull|--register <name> <url>]');
-    process.exit(1);
+    process.exit(2);
 }
 
 run().catch(e => {

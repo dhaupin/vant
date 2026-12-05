@@ -2,13 +2,13 @@
 /**
  * Vant Canvas CLI
  * Visualization tools for brain data
- * 
+ *
  * Usage:
- *   vant canvas spiral [count]   # Generate spiral visualization
- *   vant canvas svg [name]       # Export as SVG
- *   vant canvas markdown [name]  # Export as markdown
+ *   vant canvas spiral [arms]     # Paint a spiral, save it, print its SVG
+ *   vant canvas svg [name]        # Print a saved canvas (or the painted one)
+ *   vant canvas markdown [title]  # Export the painted canvas as markdown
+ *   vant canvas share [name]      # Save + report the share verdict
  */
-
 const canvas = require('../lib/canvas');
 
 const args = process.argv.slice(2);
@@ -19,35 +19,54 @@ if (subcmd === '-h' || subcmd === '--help') {
 Vant Canvas CLI - Visualization tools
 
 Usage:
-  vant canvas spiral [count]    Generate spiral visualization (default: 100)
-  vant canvas svg [name]        Export as SVG
-  vant canvas markdown [name]   Export as markdown
-  vant canvas share [name]      Generate shareable output
+  vant canvas spiral [arms]     Paint a spiral (default 5 arms), save it, print its SVG
+  vant canvas svg [name]        Print a saved canvas by name (default: the painted one)
+  vant canvas markdown [title]  Export the painted canvas as markdown
+  vant canvas share [name]      Save the painted canvas and report the share verdict
 `);
     process.exit(0);
 }
 
-function run() {
-    if (subcmd === 'spiral' || subcmd === 'spiral') {
-        const count = parseInt(args[1]) || 100;
-        const spiral = canvas.paintSpiral(count);
-        console.log(spiral);
-    } else if (subcmd === 'svg') {
-        const name = args[1] || 'default';
-        const svg = canvas.toSVG(name);
+async function run() {
+    if (subcmd === 'spiral') {
+        // paintSpiral is ASYNC and takes an options object. The old call passed
+        // a bare count, printed the pending Promise, and let the process exit
+        // before the paint landed.
+        const arms = parseInt(args[1], 10) || 5;
+        await canvas.paintSpiral({ arms });
+        const svg = canvas.toSVG();
         console.log(svg);
+        const saved = await canvas.save('spiral');
+        if (saved && saved.filePath) console.error(`[canvas] saved ${saved.filePath}`);
+    } else if (subcmd === 'svg') {
+        const name = args[1];
+        if (name) {
+            // The documented positional used to be dropped: toSVG() takes
+            // options, so a name never reached anything. Read the artifact.
+            const art = await canvas.load(name);
+            if (!art) {
+                console.error(`[canvas] not found: ${name}`);
+                process.exitCode = 1;
+                return;
+            }
+            console.log(art.content);
+            return;
+        }
+        console.log(canvas.toSVG());
     } else if (subcmd === 'markdown' || subcmd === 'md') {
-        const name = args[1] || 'default';
-        const md = canvas.toMarkdown(name);
-        console.log(md);
+        console.log(canvas.toMarkdown(args[1] || 'Vant Canvas'));
     } else if (subcmd === 'share') {
         const name = args[1] || 'brain';
-        const share = canvas.share(name);
-        console.log(share);
+        const out = await canvas.share(name);
+        if (out.synced) console.log(`Shared and pushed: ${out.filePath || name}`);
+        else console.log(`Saved ${out.filePath || name} locally (${out.reason || 'not pushed'})`);
     } else {
         console.log('Available: spiral, svg, markdown, share');
-        process.exit(1);
+        process.exitCode = 1;
     }
 }
 
-run();
+run().catch(e => {
+    console.error('[canvas]', e.message);
+    process.exitCode = 1;
+});

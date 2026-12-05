@@ -26,13 +26,23 @@ async function main() {
         case 'get':
             if (!key) {
                 console.log('Usage: vant config get <key>');
-                process.exit(1);
+                process.exit(2);
             }
             // (pass 95) Consult the current brain's persisted config too —
             // `vant config set` writes there (setConfig); a fresh CLI process
             // has no runtime flags, so get() without the brain option always
             // returned null for anything the CLI itself had set.
-            const val = config.get(key, null, { brain: currentBrain() });
+            const opts = { brain: currentBrain() };
+            // (leftovers) An absent key and a null value used to print the
+            // same `key=null` with exit 0, so `vant config get githb.token`
+            // (a typo) looked like a configured null instead of a mistake.
+            // has() asks the same resolver with a sentinel, so the two are
+            // distinguishable without changing get()'s contract.
+            if (!config.has(key, opts)) {
+                console.error('vant config: no such key ' + key + ' (see `vant config list` for the configured keys)');
+                process.exit(2);
+            }
+            const val = config.get(key, null, opts);
             // (round-2 audit) Secret keys are masked in terminal output, the
             // same posture the MCP config door (vant_config_get) and
             // `config list env` already take. config.get() stays raw for
@@ -52,7 +62,7 @@ async function main() {
         case 'set':
             if (!key || !value) {
                 console.log('Usage: vant config set <key> <value>');
-                process.exit(1);
+                process.exit(2);
             }
             // (pass 95) config.set was setFlag — an in-process Map that died
             // with this very process while the CLI printed success. setConfig

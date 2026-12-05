@@ -120,8 +120,11 @@ const PINS = [
         match: [/create/, /inspect/, /restore/]
     },
     {   // create without a path/mate exits nonzero and tells you how
+        // (usage law) a missing required argument is a USAGE refusal, so the
+        // house code is 2 (AGENTS.md round 10); the pin only ever meant
+        // "nonzero with the usage text" — 1 was the pre-law accident.
         name: 'horcrux create missing args exits nonzero with usage',
-        bin: 'horcrux.js', args: ['create'], exit: 1,
+        bin: 'horcrux.js', args: ['create'], exit: 2,
         match: [/usage/i]
     },
 

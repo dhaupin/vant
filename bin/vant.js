@@ -178,6 +178,12 @@ const COMMANDS = {
     
     // Audit & Metrics
     audit: 'audit.js',
+    // The rotated-ledger archive inspector (bin/audit-ledger.js, pass 118).
+    // Documented in cli.md since it landed (a table row AND four examples),
+    // but never in this table, so `vant audit-ledger` answered "Unknown
+    // command" for months (usability pass, 2026-12-04). Distinct from
+    // `vant audit`, which reads the LIVE ledger.
+    'audit-ledger': 'audit-ledger.js',
     clean: 'clean.js',
     
     // Branch management
@@ -217,6 +223,11 @@ const COMMANDS = {
     // Additional system
     schema: 'schema.js',
     event: 'event.js',
+    // The event-BUS observability door (bin/events.js: tail/enable/disable/
+    // stats over the session sink). Distinct from `vant event`, which is the
+    // one named event contract's own CLI. Also documented-but-unrouted until
+    // the usability pass (2026-12-04).
+    events: 'events.js',
     network: 'network.js',
     theme: 'theme.js',
     
@@ -418,7 +429,7 @@ if (cmd === 'learn' || cmd === 'remember') {
     if (!key) {
         console.error(`Usage: vant ${cmd} <key> [content] [--ttl milliseconds]`);
         console.error(`Example: vant learn mykey "some content" --ttl 3600000`);
-        process.exit(1);
+        process.exit(2);
     }
     
     (async () => {
@@ -473,7 +484,7 @@ if (cmd === 'address' || cmd === 'locate') {
         console.error(`Usage: vant ${cmd} <data|barcode>`);
         console.error(`Example: vant address '{"note": "test"}'`);
         console.error(`       vant locate 1-12345-67890-5`);
-        process.exit(1);
+        process.exit(2);
     }
     
     (async () => {
@@ -500,7 +511,7 @@ if (cmd === 'address' || cmd === 'locate') {
 }
 
 if (!cmd || cmd === 'help' || cmd === 'vant') {
-    console.log(`
+    const _banner = `
 ╔═══════════════════════════════════════╗
 ║         vant CLI v${version}              ║
 ╚═══════════════════════════════════════╝
@@ -706,7 +717,31 @@ Security posture (EW8, #190):
              BEFORE exposing the MCP port beyond loopback.
     stdout   Loopback-bound plaintext by design; TLS + auth required before
              any non-loopback bind (--insecure is the explicit escape).
-`);
+`;
+    console.log(_banner);
+    // (usability pass, 2026-12-04) This banner is a CURATED summary - it named
+    // most routed verbs and nothing said the rest existed, so a verb someone
+    // had read about in the docs answered "Unknown command"-grade silence
+    // from the one page meant to list them (`vant help`). The complement is
+    // COMPUTED from the router, so a verb cannot fall out of both lists, and
+    // the two doors that always answer are named.
+    const _unlisted = Object.keys(COMMANDS).filter((k) => {
+        if (!COMMANDS[k]) return false;   // inline handlers are named in the prose above
+        const pat = new RegExp('(^|\\s)vant ' + k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?=\\s|$)', 'm');
+        return !pat.test(_banner);
+    });
+    if (_unlisted.length) {
+        console.log('Also routed (not in the summary above; each answers --help):');
+        let _line = ' ';
+        for (const k of _unlisted) {
+            if (_line.length + k.length + 1 > 78) { console.log(_line); _line = ' '; }
+            _line += ' ' + k;
+        }
+        if (_line.trim()) console.log(_line);
+        console.log('');
+    }
+    console.log('  Every command:  vant help <verb>   (e.g. vant help guest)');
+    console.log('  Full table:     docs/reference/cli.md');
     process.exit(0);
 }
 
@@ -837,11 +872,28 @@ if (!script) {
                 process.exit(0);
             }
             const opts = { debug: true };
+            // (usability pass) A typo in a port value used to be swallowed by
+            // parseInt and the pod bound the DEFAULT port - the operator
+            // believed they had moved it, and the two-port collision the flag
+            // exists to avoid came back with no error. A value that is not a
+            // real port is a usage error (exit 2), named with the flag.
+            const _port = (flag, raw) => {
+                const n = Number(raw);
+                if (!Number.isInteger(n) || n < 1 || n > 65535) {
+                    console.error(`vant headless: ${flag} needs a port number 1-65535 (got ${raw === undefined ? 'no value' : JSON.stringify(raw)})`);
+                    process.exit(2);
+                }
+                return n;
+            };
             for (let i = 1; i < args.length; i++) {
                 const a = args[i];
-                if (a === '--port') opts.mcpPort = parseInt(args[++i], 10);
-                else if (a === '--api-port') opts.apiPort = parseInt(args[++i], 10);
-                else if (a === '--bind') opts.bind = args[++i];
+                if (a === '--port') opts.mcpPort = _port('--port', args[++i]);
+                else if (a === '--api-port') opts.apiPort = _port('--api-port', args[++i]);
+                else if (a === '--bind') {
+                    const bind = args[++i];
+                    if (!bind) { console.error('vant headless: --bind needs an address (e.g. --bind 0.0.0.0)'); process.exit(2); }
+                    opts.bind = bind;
+                }
             }
             vant.startHeadless(opts).then(r => {
                 console.log('✓ Headless pod up (mode: headless)');
