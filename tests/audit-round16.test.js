@@ -46,9 +46,13 @@ function assert(cond, msg) { if (!cond) throw new Error(msg); }
 function rmrf(p) { try { fs.rmSync(p, { recursive: true, force: true }); } catch (e) { /* absent */ } }
 function fresh(name) { const d = path.join(SCRATCH, name); rmrf(d); fs.mkdirSync(d, { recursive: true }); return d; }
 function runBin(bin, args, cwd) {
+    // (round 20) every child needs a deadline (tests/child-bounds.test.js): a
+    // hung bin here used to be a 120s unnamed harness kill.
     return spawnSync(process.execPath, [path.join(ROOT, 'bin', bin), ...args], {
         cwd,
         encoding: 'utf8',
+        timeout: 60_000,
+        killSignal: 'SIGKILL',
         env: Object.assign({}, process.env, { VANT_BRAIN: '' })
     });
 }

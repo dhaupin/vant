@@ -263,7 +263,9 @@ Paid skills (delivery-confirmed; gated: market.skillsEnabled):
 
 Exit codes: 0 ok · 1 typed lib error · 2 usage · 3 skill gate off`);
             // (round 18) This block DOCUMENTS rc 2 for usage and returned 0.
-            process.exit(2);
+            // (round 20) A help request prints this same block and exits 0 -
+            // cli-smoke's standing contract; round 18's blanket rc 2 broke it.
+            process.exit(/^(-h|--help|help)$/.test(String(action || '')) ? 0 : 2);
         }
     }
 })().catch(e => {

@@ -161,7 +161,16 @@ test('P1 a brain-root category dir is scanned (dry run reports what it read)', (
     if (out.error) return { success: false, error: 'prune threw: ' + out.error };
     const s = out.stats;
     if (s.filesScanned !== 2) return { success: false, error: 'scanned ' + s.filesScanned + ', expected 2 (the layout the walk used to miss)' };
-    if (s.staleRemoved !== 1) return { success: false, error: 'staleRemoved ' + s.staleRemoved + ', expected 1' };
+    // (round 20) A preview reports the CANDIDATES, never a removal: round 13
+    // made `*Removed` mean "bytes actually gone" and moved the preview count
+    // to `wouldRemove` - but left this pin asserting the old `staleRemoved: 1`,
+    // so it was red for every later round. Grade the honest shape instead:
+    // one candidate NAMED, nothing deleted.
+    if (s.staleRemoved !== 0) return { success: false, error: 'a dry run reported staleRemoved ' + s.staleRemoved + ' (nothing was deleted)' };
+    if (s.wouldRemove !== 1) return { success: false, error: 'wouldRemove ' + s.wouldRemove + ', expected 1' };
+    if (!Array.isArray(s.wouldRemoveIds) || s.wouldRemoveIds[0] !== 'learnings/old.md') {
+        return { success: false, error: 'the preview did not name the candidate: ' + JSON.stringify(s.wouldRemoveIds) };
+    }
     if (s.kept !== 1) return { success: false, error: 'kept ' + s.kept + ', expected 1' };
     if (!Array.isArray(s.brainsScanned) || s.brainsScanned[0] !== 'vant') return { success: false, error: 'brainsScanned: ' + JSON.stringify(s.brainsScanned) };
     if (!Array.isArray(s.rootsWalked) || !s.rootsWalked.length) return { success: false, error: 'no rootsWalked evidence' };

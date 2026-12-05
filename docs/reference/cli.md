@@ -47,7 +47,7 @@ vant health
 | `vant onboard` | Browse brain files interactively |
 | `vant migrate` | Brain layout migration (multi-brain import) |
 | `vant lock` | Brain write lock for multi-agent safety |
-| `vant lineage` | Trace/audit trail for brain changes |
+| `vant lineage` | Trace/audit trail for brain changes (`trace`/`children` read a PER-PROCESS store, so a fresh CLI answers absent with rc 1; `history`/`graph`/`parents`/`verify` are refused - the lib exports neither) |
 | `vant prune` | Prune old or stale brain files |
 
 ```bash
@@ -163,7 +163,7 @@ State entries are TTL-cached; set `ttl`/`expiresAt` through the memory lib API (
 | `vant headless` | Serving pod front door (#187): MCP door as THE API, REST health-only, node registration, pairing code, one honest auth posture |
 | `vant api` | API utilities (status, routes, call) |
 | `vant org` | Operator grant utility (default `status`; `grant` persists unless `--session-only`; boot widens fresh processes) |
-| `vant trust` | Reputation and trust scores |
+| `vant trust` | Reputation and trust scores (`score`, `record`, `leaderboard`, `can` - which exits 1 on DENIED - and `required <permission> <minTrust>`) |
 | `vant resolution` | Thought resolution tracking |
 | `vant succession` | Trust level management |
 | `vant snapshot` | Verifiable stego-SVG brain snapshot |
@@ -210,8 +210,10 @@ vant org demo                                   # Run the demo org flow
 # fresh process - `vant org grant` once, then CLI spawn/kill just work.
 
 vant trust score <entity>
-vant trust record <entity> <type> <delta>
-vant trust leaderboard
+vant trust record <entity> <type> <delta>   # signed delta -> positive + |value|
+vant trust leaderboard [limit]
+vant trust can <entity> <permission>        # rc 1 when DENIED
+vant trust required <permission> <minTrust> # set a threshold (0..1)
 
 vant resolution status
 vant resolution resolve          # Mark resolved
@@ -271,7 +273,7 @@ Clients authenticate with `X-API-Key: <key>` or `Authorization: Bearer <key>`.
 | `vant storage` | Storage status and stats |
 | `vant cache` | Cache management |
 | `vant tmp` | Temp file management |
-| `vant stream` | Stream operations |
+| `vant stream` | Stream operations (`list`, `create`, `push`, `delete` call the lib; `pull` PEEKS - an empty stream is reported empty, never as a completed pull) |
 | `vant wal` | Write-ahead journal status and recovery |
 | `vant mirror` | Storage replication |
 | `vant s3` | S3-compatible remote storage (S3, R2, MinIO, B2) |
@@ -282,7 +284,7 @@ Clients authenticate with `X-API-Key: <key>` or `Authorization: Bearer <key>`.
 | `vant stego` | Steganography encode/decode for images |
 | `vant brain` | Brain mode control (dual/public/private/remote); `vant brain current` prints the active brain, its path, and WHY it is active (`--brain`, `VANT_BRAIN`, or the state.json stack) |
 | `vant format` | Format detection and conversion |
-| `vant schema` | JSON/YAML schema validation |
+| `vant schema` | Brain-storage schema validation (`validate`/`lint`, rc 1 when invalid); a schema-vs-data check and schema generation are refused - lib/schema.js has neither |
 | `vant universe` | Genesis snapshots + stored scenario manifests: derive/fork a world's deterministic identity; record/diff/resume content-addressed manifests; resume `--materialize` restores recorded cell values escrow-gated (Wave U3) (`bin/universe.js`) |
 | `vant scenario` | Governance playbook (Wave U3): scenario crew over one shared escrow pool, delegated task under quarantine+escrow+consensus gates, roster/pool status (`bin/scenario.js`) |
 | `vant export` | Provenance/compliance bundle (Wave U5): `bundle --out <dir>` assembles a self-verifying bundle (registry manifest, citations, audit excerpt, encrypted horcrux, L-hashed running content manifest); `verify <dir>` recomputes the chain and FAILS CLOSED on tamper (`E_BUNDLE_TAMPERED`) (`bin/export.js`) |
@@ -300,6 +302,7 @@ vant universe resume <id> --actor me  # Lock-gated, WAL-backed resume marker
 vant scenario crew audit-world --agents 3 --budget 500   # Crew over one shared escrow pool
 vant scenario task audit-world "Verify the pinned ledger" --cost 250  # Quarantine->escrow->consensus gates
 vant scenario status audit-world  # Roster + live pool headroom
+vant scenario task audit-world "Verify the pinned ledger" --json  # JSON body + the run's own exit code
 vant export bundle --out compliance-2026 --password <pw>  # Self-verifying bundle (Wave U5)
 vant export verify compliance-2026        # Recompute the hash chain (fail-closed on tamper)
 vant tmp list               # List temp files (workspace space)
@@ -384,7 +387,7 @@ Guard rails, all fail-closed:
 | `vant carrier` | The carrier lanes (roster/plates/encode/decode - the ops surface for the certified letter's transport lanes; passes 262-270) |
 | `vant network` | Peer network operations |
 | `vant nodes` | Peer discovery |
-| `vant remote` | Remote add/remove/list |
+| `vant remote` | Git provider posture (`list`/`status`). Host add/remove and remote exec/ssh/copy are REFUSED: lib/remote.js is the git-provider module (GitProvider/GitHub/GitLab/Bitbucket/Gitea/SelfHosted), with no host registry and no remote-exec transport |
 | `vant msg` | Messaging system |
 | `vant event` | Event handling |
 | `vant telegram` | Telegram bot (bin/bot.js) |
@@ -415,7 +418,7 @@ vant telegram
 | `vant secret` | Secret management |
 | `vant encrypt` | Encryption utilities |
 | `vant rls` | Row-level security context |
-| `vant security` | Security utilities |
+| `vant security` | Security utilities: `audit` runs the lib self-test suite (rc 1 if any test fails), `report` prints layer/capability status; `scan` is REFUSED - lib/security.js has no filesystem scanner |
 | `vant legal` | Compliance tools |
 | `vant escrow` | Escrow service for operations ([reference](/vant/reference/escrow)) |
 | `vant audit` | Generate an audit report |
@@ -622,7 +625,7 @@ Experimental social, governance, and meta surfaces. Each is a real module with i
 | `vant qos` | Quality of service (status, limits, stats, reset) |
 | `vant rate` | Rate limiter (status, reset clientId) |
 | `vant nature` | The flywheel: `status` (momentum, threshold, last spark, cosmic posture), `config` (nature.* + entropy.cosmic), `info` |
-| `vant rules` | Rule engine (list, add, check, validate, export) |
+| `vant rules` | Rule engine (`list`, `check <op>` - rc 1 when DENIED - and `export`); `add` and `validate` are REFUSED because the lib takes a rule OBJECT and has no shape validator |
 | `vant mesh` | The coordinator's one-command mesh view (Wave F) |
 | `vant islands-boot` | Boot as a componentized brain with lazy-loading |
 | `vant canvas` | Brain data visualization |
@@ -646,10 +649,11 @@ QC pass-204/205 CLI door live-fire (exit-code contract holds): usage=2, typed re
 ```bash
 vant teams                # Organization and team management
 vant governance           # Governance decisions
-vant skills list
-vant skills search <q>
-vant skills add <url>
-vant skills remove <name>
+vant skills list                 # one record per line
+vant skills info <name>          # rc 1 when not installed
+vant skills remove <name>        # real unregister
+# `skills search` and `skills add <url>` are REFUSED: the lib matches triggers
+# against a PROMPT and register() takes a definition object, not a URL
 
 vant theme show           # Render the live CLI/MCP surface (header + status icons)
 vant theme status         # Theme config per brain on the stack

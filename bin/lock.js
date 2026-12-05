@@ -170,7 +170,10 @@ Examples:
   vant lock force
 `);
             // (round 18) Unknown command: usage is rc 2, not a successful run.
-            process.exit(2);
+            // (round 20) ...but a HELP request is not an unknown command: it
+            // prints this same block and exits 0 (cli-smoke's standing
+            // contract). Round 18's blanket rc 2 broke that here.
+            process.exit(/^(-h|--help|help)$/.test(String(action || '')) ? 0 : 2);
     }
 }
 
