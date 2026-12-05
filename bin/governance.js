@@ -23,7 +23,7 @@ async function main() {
             
             if (!topic || !proposal) {
                 console.log('Usage: vant governance decide <topic> <proposal>');
-                process.exit(1);
+                process.exit(2);
             }
             
             const decision = await governance.decide(topic, { benefitScore: 10, consentGiven: true, proposal });
@@ -42,7 +42,7 @@ async function main() {
             
             if (!statusTopic) {
                 console.log('Usage: vant governance status <topic>');
-                process.exit(1);
+                process.exit(2);
             }
             
             const status = governance.getHistory().filter(d => d.action === statusTopic).slice(-1)[0];

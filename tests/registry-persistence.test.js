@@ -76,6 +76,26 @@ function run(cmd, input) {
 
 const statePath = (brain) => path.join(ROOT, 'models/private', brain, 'state/node-registry.json');
 
+// The brain-scoping pin below pushes `wave1-other` onto the LIVE stack from a
+// child that deletes VANT_BRAIN, so models/state.json is shared repo runtime
+// state, not this suite's scratch brain. Snapshot it verbatim (absence
+// included) and restore it in a finally: a failing assertion must not leave a
+// phantom brain that every later suite enumerates.
+const LIVE_STATE = path.join(ROOT, 'models', 'state.json');
+
+function snapshotLiveState() {
+    return fs.existsSync(LIVE_STATE) ? fs.readFileSync(LIVE_STATE, 'utf8') : null;
+}
+
+function restoreLiveState(snapshot) {
+    try {
+        if (snapshot === null) fs.rmSync(LIVE_STATE, { force: true });
+        else fs.writeFileSync(LIVE_STATE, snapshot);
+    } catch (_e) { /* best effort on the exit path */ }
+    fs.rmSync(path.join(ROOT, 'models/private/wave1-other'), { recursive: true, force: true });
+    fs.rmSync(brainPath('state'), { recursive: true, force: true });
+}
+
 const CHILD_READ = `
 const registry = require(${JSON.stringify(path.join(ROOT, 'lib/node-registry.js'))});
 const peers = registry.list();
@@ -111,11 +131,29 @@ try {
 async function main() {
     console.log('\n📡 REGISTRY PERSISTENCE TESTS (Wave 1)\n');
 
+    // Snapshot before this suite writes anything (see restoreLiveState).
+    const liveState = snapshotLiveState();
+
     // Clean slate for this suite's state (wave1-other is a throwaway brain
     // created below; vant's state subdir is shared repo runtime state)
     fs.rmSync(path.join(ROOT, 'models/private/wave1-other'), { recursive: true, force: true });
     fs.rmSync(brainPath('state'), { recursive: true, force: true });
 
+    try {
+        await runTests();
+    } finally {
+        restoreLiveState(liveState);
+    }
+
+    console.log(`\n${'='.repeat(50)}`);
+    console.log(`Registry persistence: ${results.passed} passed, ${results.failed} failed`);
+    if (results.failed > 0) console.log('Failures: ' + failures.join(', '));
+    console.log('='.repeat(50));
+
+    process.exit(results.failed > 0 ? 1 : 0);
+}
+
+async function runTests() {
     await test('round-trip: peer table survives a real process death', async () => {
         const w = await run(CHILD_ROUNDTRIP);
         assert(lastLine(w.out) === 'WROTE', 'writer failed: ' + w.out + w.err);
@@ -240,17 +278,6 @@ bus.stop().then(() => {
         assert(d.afterListen.kind === 'crew-node', 'metadata.kind should mark the crew node');
         assert(d.afterStop === null, 'peer should be gone after stop(), got ' + JSON.stringify(d.afterStop));
     });
-
-    // Cleanup: this suite's state files (other suites' models/ state untouched)
-    fs.rmSync(path.join(ROOT, 'models/private/wave1-other'), { recursive: true, force: true });
-    fs.rmSync(brainPath('state'), { recursive: true, force: true });
-
-    console.log(`\n${'='.repeat(50)}`);
-    console.log(`Registry persistence: ${results.passed} passed, ${results.failed} failed`);
-    if (results.failed > 0) console.log('Failures: ' + failures.join(', '));
-    console.log('='.repeat(50));
-
-    process.exit(results.failed > 0 ? 1 : 0);
 }
 
 main().catch((e) => {

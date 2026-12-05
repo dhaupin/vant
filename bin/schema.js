@@ -32,7 +32,7 @@ function run() {
         const file = args[1];
         if (!file) {
             console.error('Usage: vant schema validate <file>');
-            process.exit(1);
+            process.exit(2);
         }
         console.log('Validating:', file);
     } else if (subcmd === 'check' || subcmd === 'test') {
@@ -40,7 +40,7 @@ function run() {
         const data = args.slice(2).join(' ');
         if (!schemaData || !data) {
             console.error('Usage: vant schema check <schema> <data>');
-            process.exit(1);
+            process.exit(2);
         }
         console.log('Checking against schema:', schemaData);
     } else if (subcmd === 'generate' || subcmd === 'gen') {
@@ -50,12 +50,12 @@ function run() {
         const file = args[1];
         if (!file) {
             console.error('Usage: vant schema lint <file>');
-            process.exit(1);
+            process.exit(2);
         }
         console.log('Linting:', file);
     } else {
         console.log('Usage: vant schema <command>');
-        process.exit(1);
+        process.exit(2);
     }
 }
 

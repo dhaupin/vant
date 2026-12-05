@@ -51,7 +51,7 @@ async function main() {
         const val = args.slice(2).join(' ');
         if (!type || !val) {
             console.error('Usage: vant secret set <type> <value>');
-            process.exit(1);
+            process.exit(2);
         }
         await secret.set(type, val);
         console.log(`${type}: set`);

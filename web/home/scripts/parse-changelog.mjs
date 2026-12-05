@@ -12,9 +12,11 @@
  * prestruct build, so the artifact can never drift from the canon.
  *
  * Heading grammar the parser accepts (the house changelog style):
- *   ## [Unreleased] - pass N (title)          <- stacked unreleased blocks
- *   ## [0.8.6] - 2026-08-29 - Axolotl ..      <- version releases (multiple
- *                                                0.8.6 blocks ship by design)
+ *   ## [0.8.6] - pass-N title                 <- stacked pass blocks (no date:
+ *                                                the version holds, owner
+ *                                                ruling 2026-12-04)
+ *   ## [0.8.6] - 2026-08-29 - Axolotl ..      <- a SHIPPED release (dated), and
+ *                                                multiple 0.8.6 blocks ship by design
  * Under each heading, "### Section" names (Added / Changed / Fixed / Removed /
  * Security / ...) collect "- " bullets until the next heading boundary.
  */

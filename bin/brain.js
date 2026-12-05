@@ -174,7 +174,7 @@ if (multiBrainCmds.includes(subcmd)) {
         const valid = ['dual', 'public', 'private', 'remote'];
         if (!valid.includes(newMode)) {
             console.error('Invalid mode. Use:', valid.join(', '));
-            process.exit(1);
+            process.exit(2);
         }
         brain.setMode(newMode);
         console.log('Mode set to:', newMode);
@@ -191,7 +191,7 @@ if (multiBrainCmds.includes(subcmd)) {
         const val = args[2];
         if (!key || val === undefined) {
             console.error('Usage: vant brain set <key> <value>');
-            process.exit(1);
+            process.exit(2);
         }
         // (issues #227/#228) REAL setter — the old code stopped at
         // console.log and wrote nothing (a fabricated success). Only the
@@ -224,7 +224,7 @@ if (multiBrainCmds.includes(subcmd)) {
             const valid = ['dual', 'public', 'private', 'remote'];
             if (!valid.includes(val)) {
                 console.error('Invalid mode. Use:', valid.join(', '));
-                process.exit(1);
+                process.exit(2);
             }
             brain.setMode(val);
             console.log('Mode set to:', val);
@@ -237,7 +237,7 @@ if (multiBrainCmds.includes(subcmd)) {
         const key = args[1];
         if (!key) {
             console.error('Usage: vant brain get <key>');
-            process.exit(1);
+            process.exit(2);
         }
         // (issue #227) REAL getter — reads live state, never fabricates
         // success for arbitrary keys.
@@ -263,7 +263,7 @@ if (multiBrainCmds.includes(subcmd)) {
         }
     } else {
         console.log('Usage: vant brain mode [dual|public|private|remote]');
-        process.exit(1);
+        process.exit(2);
     }
 }
 

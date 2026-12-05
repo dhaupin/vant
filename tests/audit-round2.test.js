@@ -241,8 +241,11 @@ function check(name, ok, detail) {
     //         basePath to process.cwd() at first use.
     const HROOT = fs.mkdtempSync(path.join(ROOT, 'models', 'private', 'r2h-'));
     try {
-        fs.mkdirSync(path.join(HROOT, 'models', 'private', 'vant'), { recursive: true });
-        fs.writeFileSync(path.join(HROOT, 'models', 'private', 'vant', 'config.json'),
+        // (#445) A fixture brain inside HROOT, not the operator's brain: any
+        // name proves the door's redaction law, so this one cannot be
+        // mistaken for a real brain path.
+        fs.mkdirSync(path.join(HROOT, 'models', 'private', 'r2fx'), { recursive: true });
+        fs.writeFileSync(path.join(HROOT, 'models', 'private', 'r2fx', 'config.json'),
             JSON.stringify({ github: { token: 'ghp_SECRET_DO_NOT_LEAK_0001' }, mcp: { apiKey: 'vant_key_do_not_leak_0002' } }));
         fs.mkdirSync(path.join(HROOT, 'models', 'private', 'other'), { recursive: true });
         const plainBody = JSON.stringify({ hello: 'world', n: 1 });
@@ -252,7 +255,7 @@ function check(name, ok, detail) {
             const fs = require('fs');
             const mcp = require(${JSON.stringify(path.join(ROOT, 'lib', 'mcp'))});
             (async () => {
-                const cfgRes = await Promise.resolve(mcp.call('vant_storage_read', { path: 'models/private/vant/config.json' }));
+                const cfgRes = await Promise.resolve(mcp.call('vant_storage_read', { path: 'models/private/r2fx/config.json' }));
                 const plainRes = await Promise.resolve(mcp.call('vant_storage_read', { path: 'models/private/other/notes.json' }));
                 fs.writeFileSync(${JSON.stringify(outFile)}, JSON.stringify({ cfg: cfgRes, plain: plainRes }));
             })().catch((e) => { fs.writeFileSync(${JSON.stringify(outFile)}, JSON.stringify({ error: e.code || e.message })); });
@@ -286,8 +289,8 @@ function check(name, ok, detail) {
     //         the storage door must not be a side entrance.
     const IROOT = fs.mkdtempSync(path.join(ROOT, 'models', 'private', 'r2i-'));
     try {
-        const cfgRel = 'models/private/vant/config.json';
-        fs.mkdirSync(path.join(IROOT, 'models', 'private', 'vant'), { recursive: true });
+        const cfgRel = 'models/private/r2fx/config.json';
+        fs.mkdirSync(path.join(IROOT, 'models', 'private', 'r2fx'), { recursive: true });
         fs.writeFileSync(path.join(IROOT, cfgRel), JSON.stringify({ mcp: { apiKey: 'ORIGINAL', requireKey: true } }));
         const outFile = path.join(IROOT, 'r2i-out.json');
         const probe = `

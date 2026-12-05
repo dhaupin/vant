@@ -1,0 +1,7 @@
+{
+  "schemaVersion": 1,
+  "name": "vant-world-reconnect",
+  "description": "The world lane's dropped-door posture, attacked from outside: a real loopback door destroys the socket on demand and the row grades the retry split through lib/network.fetch. Reads (observe/events) are retried; writes (act/wait_for/see/coord) are attempted exactly once; a session survives consecutive transport drops, keeps its cursor and counts one reconnect per recovered streak. Native pins: tests/world-reconnect.test.js.",
+  "version": "0.1.0",
+  "entry": "index.mjs"
+}

@@ -120,8 +120,13 @@ async function main() {
         const v2 = await consensus.vote(T1, 'yes', 'qf-b');
         assert(v2.status === 'passed', 'unanimous 2-voter must PASS (was stuck quorum), got ' + v2.status + ' ' + JSON.stringify(v2).slice(0, 120));
         assert(v2.winner === 'yes', 'winner: ' + v2.winner);
-        // unweighted percentages stay a truthful headcount share
-        assert(Math.abs(v2.percentages.yes - 0.5) < 1e-9, 'percentages must be unweighted share, got ' + v2.percentages.yes);
+        // (finding, 2026-12-04) Unweighted percentages are a HEADCOUNT share:
+        // both ballots said yes, so the share is 1.0. This assertion used to
+        // pin 0.5, which was totalWeight/totalVotes (1.0/2) - neither a share of
+        // the ballots nor of the weight. It only looked right because a fresh
+        // agent's trust score happens to be 0.5.
+        assert(Math.abs(v2.percentages.yes - 1) < 1e-9, 'percentages must be the headcount share, got ' + v2.percentages.yes);
+        assert(Math.abs(v2.headCounts.yes - 2) < 1e-9, 'headCounts must count ballots, got ' + v2.headCounts.yes);
         assert(Math.abs(v2.weightedPercentages.yes - 1) < 1e-9, 'weighted must be 1.0 unanimous, got ' + v2.weightedPercentages.yes);
     });
 

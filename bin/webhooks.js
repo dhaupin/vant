@@ -1,82 +1,84 @@
 #!/usr/bin/env node
 /**
- * Vant Webhooks - Webhook management
- * 
+ * Vant Webhooks - webhook intake door
+ *
+ * (2026-12-04) This file used to print "Adding webhook: URL/Event", "Removing
+ * webhook: id" and "Testing webhook: id" while persisting NOTHING, and `list`
+ * always answered "(No webhooks configured)" - a door that claimed to manage a
+ * registry that does not exist. lib/webhooks.js keeps its registry in memory,
+ * per process: a hook exists because code called register() while the server
+ * was up. There is no on-disk store to list or edit, so the CLI says so and
+ * refuses the three verbs it cannot honour, instead of pretending.
+ *
  * Usage:
- *   vant webhooks list                # List webhooks
- *   vant webhooks add <url> <event>  # Add webhook
- *  vant webhooks remove <id>         # Remove webhook
- *   vant webhooks test <id>          # Test webhook
+ *   vant webhooks list                # explain where hooks live
+ *   vant webhooks add <url> <event>   # refused: no persistent registry
+ *   vant webhooks remove <id>         # refused: no persistent registry
+ *   vant webhooks test <id>           # refused: no persistent registry
  */
-
-const path = require('path');
 
 const args = process.argv.slice(2);
 const action = args[0];
 
-// Show help
-if (args.includes('--help') || args.includes('-h') || !action) {
-    console.log(`
-Vant Webhooks - Webhook management
+const USAGE = `
+Vant Webhooks - webhook intake door
 
 USAGE:
-  vant webhooks list                # List webhooks
-  vant webhooks add <url> <event>  # Add webhook
-  vant webhooks remove <id>        # Remove webhook
-  vant webhooks test <id>          # Test webhook
+  vant webhooks list                # where hooks live, and how to register one
+  vant webhooks add <url> <event>   # refused: there is no persistent registry
+  vant webhooks remove <id>         # refused: there is no persistent registry
+  vant webhooks test <id>           # refused: there is no persistent registry
 
-EXAMPLES:
-  vant webhooks list
-  vant webhooks add https://example.com/webhook brain.update
-  vant webhooks remove hook_123
-  vant webhooks test hook_123
-`);
+Hooks are registered IN PROCESS, in code, with lib/webhooks.js:
+
+  const webhooks = require('./lib/webhooks');
+  const hook = webhooks.register({ name: 'deploy', source: 'github',
+                                   eventKeyExpr: 'event', secret: process.env.HOOK_SECRET });
+  webhooks.startServer(port);       // POST <hook.webhook_url>
+
+Outbound sends use webhooks.send(url, payload) / webhooks.sendWebhook(...).
+`;
+
+if (args.includes('--help') || args.includes('-h') || !action) {
+    console.log(USAGE);
     process.exit(0);
 }
+
+const NOT_PERSISTED =
+    'webhooks are registered in process by lib/webhooks.js register(); there is no ' +
+    'on-disk registry for this CLI to change';
 
 async function main() {
     switch (action) {
         case 'list':
         case 'ls':
             console.log('Webhooks:');
-            console.log('(No webhooks configured)');
+            console.log('  none can be listed here - ' + NOT_PERSISTED + '.');
+            console.log('  A running intake server reports its own hooks (GET /info/<name>).');
             break;
-            
+
         case 'add':
-            const url = args[1];
-            const event = args[2];
-            if (!url || !event) {
-                console.error('Usage: vant webhooks add <url> <event>');
-                process.exit(1);
-            }
-            console.log('Adding webhook:');
-            console.log('  URL:', url);
-            console.log('  Event:', event);
+            console.error('vant webhooks add: ' + NOT_PERSISTED + '.');
+            console.error('Register the hook in code with lib/webhooks.js register({ name, source, eventKeyExpr, secret }).');
+            process.exit(2);
             break;
-            
+
         case 'remove':
         case 'delete':
-            const id = args[1];
-            if (!id) {
-                console.error('Usage: vant webhooks remove <id>');
-                process.exit(1);
-            }
-            console.log('Removing webhook:', id);
+            console.error('vant webhooks remove: ' + NOT_PERSISTED + '.');
+            process.exit(2);
             break;
-            
+
         case 'test':
-            const testId = args[1];
-            if (!testId) {
-                console.error('Usage: vant webhooks test <id>');
-                process.exit(1);
-            }
-            console.log('Testing webhook:', testId);
-            console.log('(No webhooks configured)');
+            console.error('vant webhooks test: ' + NOT_PERSISTED + '.');
+            console.error('Send a probe with lib/webhooks.js send(url, payload) instead.');
+            process.exit(2);
             break;
-            
+
         default:
             console.log('Unknown action:', action);
             console.log('Run: vant webhooks --help');
+            process.exit(2);
     }
 }
 

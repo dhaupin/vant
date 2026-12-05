@@ -1,0 +1,7 @@
+{
+  "schemaVersion": 1,
+  "name": "vant-boundary",
+  "description": "The OUTER boundary: who may drive the door, who inherits the previous agent's state, who may be inside the mutex, and who may read a published entity. The REST door hardcoded Access-Control-Allow-Origin: * on every answer including POST /call (which runs any of the tools), so any page the operator visited could drive the local pod; lib/vant.executeTool dispatched every Object.prototype member as a tool and erased every refusal into 'Unknown tool'; succession.trust lived in the synced models/public template, so a pulled repo could raise its own autonomy past the operator's private 'none'; the mutex took over any lockfile older than staleMs, entering a body a LIVE holder was still inside; and scope.canAccess had no 'public' branch, so a published entity was invisible to every non-member. Each row drives the REAL repo door or lib in its own throwaway fixture, and every row is EXPLOITED against the pre-fix tree.",
+  "version": "0.1.0",
+  "entry": "index.mjs"
+}

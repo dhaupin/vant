@@ -1,0 +1,91 @@
+#!/usr/bin/env node
+/**
+ * The crashtest warning census must key on the REVIEWED class, never on a
+ * run's random suffix.
+ *
+ * The run root names its outsider station `'outsider-' + fx.np`
+ * (scripts/crashtest-run.js), and `np` is
+ * `'rt' + Date.now().toString(36) + Math.floor(Math.random() * 1e9).toString(36)`.
+ * Base36 can come out ALL LETTERS, and the census only replaced id tokens
+ * that CONTAIN A DIGIT — so a letters-only suffix minted a brand-new class on
+ * that run and shard 4 went RED with "new warning class" for a warning the
+ * baseline already reviewed:
+ *
+ *   '[WARN] [Traveler] RLS refused: <id> outside <id>/scope': 1
+ *
+ * W1/W4 are discriminating: with the digit-only normalizer, two such runs are
+ * two different classes and the gate refuses both. W2/W3 keep the fix honest —
+ * prose stays literal, and digit-bearing ids still collapse.
+ *
+ * Run: node tests/crashtest-warning-census.test.js
+ */
+
+'use strict';
+
+const gate = require('./ci-crashtest-gate');
+
+const results = { passed: 0, failed: 0 };
+
+function test(name, fn) {
+    try {
+        const r = fn();
+        if (r === true || (r && r.success)) {
+            results.passed++;
+            console.log(`  ✓ ${name}`);
+        } else {
+            results.failed++;
+            console.log(`  ✗ ${name}: ${(r && r.error) || 'assertion failed'}`);
+        }
+    } catch (e) {
+        results.failed++;
+        console.log(`  ✗ ${name}: ${e.message}`);
+    }
+}
+
+const REVIEWED = '[WARN] [Traveler] RLS refused: <id> outside <id>/scope';
+
+console.log('\nThe warning census keys on the reviewed class (letters-only ids included)\n');
+
+test('W1 (discriminating): two letters-only outsider suffixes are the SAME class', () => {
+    // The two ids actually observed: CI on 3ec84f9a, then locally.
+    const a = gate.normalizeWarningClass(
+        '[WARN] [Traveler] RLS refused: outsider-rtmxalgncqbwocpc outside brain-7f3/scope'
+    );
+    const b = gate.normalizeWarningClass(
+        '[WARN] [Traveler] RLS refused: outsider-rtmxalmallnaqgjdb outside brain-9ab/scope'
+    );
+    if (a !== b) return { error: `two runs mint different classes: "${a}" vs "${b}"` };
+    if (a !== REVIEWED) return { error: `class does not match the reviewed row: "${a}"` };
+    return true;
+});
+
+test('W2 (control): prose tokens stay literal', () => {
+    const cls = gate.normalizeWarningClass('[WARN] [Traveler] RLS refused: bod outside agent:aria/private');
+    if (cls !== '[WARN] [Traveler] RLS refused: bod outside agent:aria/private') {
+        return { error: `an id-less scope was rewritten: "${cls}"` };
+    }
+    return true;
+});
+
+test('W3 (control): a digit-bearing id still collapses', () => {
+    const cls = gate.normalizeWarningClass('[WARN] [Traveler] RLS refused: outsider-rt4x9 outside brain-7f3/scope');
+    if (cls !== REVIEWED) return { error: `digit-bearing ids stopped normalizing: "${cls}"` };
+    return true;
+});
+
+test('W4 (discriminating): a synthetic shard log raises no unreviewed class', () => {
+    const log = [
+        '[WARN] [Traveler] RLS refused: outsider-rtmxalgncqbwocpc outside brain-7f3/scope',
+        '[WARN] [Traveler] RLS refused: outsider-rtmxalmallnaqgjdb outside brain-9ab/scope',
+        '[WARN] [RateLimiter] Global rate exceeded: brain-7f3/team-1f2',
+    ].join('\n');
+    const counts = gate.censusWarnings(log);
+    const unreviewed = [...counts.keys()].filter((cls) => !(cls in gate.WARNING_CENSUS_BASELINE));
+    if (unreviewed.length) return { error: `unreviewed class(es): ${JSON.stringify(unreviewed)}` };
+    const burst = counts.get(REVIEWED) || 0;
+    if (burst !== 2) return { error: `the two outsider variants did not fold into one class (got ${burst})` };
+    return true;
+});
+
+console.log(`\n${results.passed} passed, ${results.failed} failed\n`);
+process.exit(results.failed ? 1 : 0);

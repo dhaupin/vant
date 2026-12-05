@@ -38,14 +38,14 @@ function run() {
         const rule = args.slice(1).join(' ');
         if (!rule) {
             console.error('Usage: vant rules add <rule>');
-            process.exit(1);
+            process.exit(2);
         }
         console.log('Adding rule:', rule);
     } else if (subcmd === 'check' || subcmd === 'verify' || subcmd === 'test') {
         const item = args.slice(1).join(' ');
         if (!item) {
             console.error('Usage: vant rules check <item>');
-            process.exit(1);
+            process.exit(2);
         }
         console.log('Checking against rules:', item);
     } else if (subcmd === 'validate' || subcmd === 'valid') {
@@ -54,7 +54,7 @@ function run() {
         console.log('Exporting rules...');
     } else {
         console.log('Usage: vant rules <command>');
-        process.exit(1);
+        process.exit(2);
     }
 }
 

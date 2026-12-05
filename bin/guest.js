@@ -50,7 +50,7 @@ if (subcmd === 'issue' || subcmd === 'i') {
     const name = flag('--name');
     if (!name) {
         console.error('Usage: vant guest issue --name <name> [--role human|agent|observer] [--scope <ref>] [--trust <level>] [--expires <spec>]');
-        process.exit(1);
+        process.exit(2);
     }
     try {
         const issued = guests.issue(name, {
@@ -92,7 +92,7 @@ if (subcmd === 'revoke' || subcmd === 'rm') {
     const id = args[1];
     if (!id || id.startsWith('--')) {
         console.error('Usage: vant guest revoke <id|name>');
-        process.exit(1);
+        process.exit(2);
     }
     const ok = guests.revoke(id, { brain });
     if (ok) console.log('🔒 Revoked: ' + id + ' — any hold of that token is locked out at once (denylist-backed).');
@@ -104,7 +104,7 @@ if (subcmd === 'pair') {
     const code = flag('--code');
     if (!code) {
         console.error('Usage: vant guest pair --code <code from `vant headless` boot>');
-        process.exit(1);
+        process.exit(2);
     }
     const out = guests.pair(code, { brain });
     if (out.ok) {
@@ -118,4 +118,4 @@ if (subcmd === 'pair') {
 }
 
 console.error('Usage: vant guest <issue|list|revoke|pair> — run `vant guest --help` for the full surface.');
-process.exit(1);
+process.exit(2);

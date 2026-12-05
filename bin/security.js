@@ -37,7 +37,7 @@ function run() {
         console.log('Generating security report...');
     } else {
         console.log('Usage: vant security <command>');
-        process.exit(1);
+        process.exit(2);
     }
 }
 

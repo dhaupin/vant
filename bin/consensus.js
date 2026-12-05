@@ -40,7 +40,7 @@ async function run() {
         const data = args.slice(1).join(' ');
         if (!data) {
             console.error('Usage: vant consensus propose <data>');
-            process.exit(1);
+            process.exit(2);
         }
         const result = await consensus.create(data);
         console.log('Proposed:', data);
@@ -50,7 +50,7 @@ async function run() {
         const vote = args[2];
         if (!id || !vote) {
             console.error('Usage: vant consensus vote <id> <yay|nay>');
-            process.exit(1);
+            process.exit(2);
         }
         const result = await consensus.vote(id, vote);
         console.log('Voted', vote, 'on proposal:', id);
@@ -63,7 +63,7 @@ async function run() {
         console.log('Consensus history:', list.length, 'proposals');
     } else {
         console.log('Usage: vant consensus <command>');
-        process.exit(1);
+        process.exit(2);
     }
 }
 

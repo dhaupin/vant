@@ -65,7 +65,7 @@ async function run() {
         const node = args[1];
         if (!node) {
             console.error('Usage: vant nodes ping <node>');
-            process.exit(1);
+            process.exit(2);
         }
         registry.refresh();
         const entry = registry.get(node);
@@ -82,7 +82,7 @@ async function run() {
         const node = args[1];
         if (!node) {
             console.error('Usage: vant nodes info <node>');
-            process.exit(1);
+            process.exit(2);
         }
         registry.refresh();
         const entry = registry.get(node);
@@ -112,7 +112,7 @@ async function run() {
     } else {
         console.log('Usage: vant nodes <command>');
         console.log('Commands: list | discover | ping <id> | info <id> | register | status | metrics');
-        process.exit(1);
+        process.exit(2);
     }
 }
 
