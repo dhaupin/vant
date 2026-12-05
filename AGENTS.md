@@ -2480,3 +2480,33 @@ a verdict.
 - **Fail the real filesystem, not a mock.** To pin a persist refusal, create a
   regular FILE where the target DIRECTORY must be — every write beneath it is a
   genuine `ENOTDIR` with no stubbing.
+
+### R26 (MEDIUM x2): the refusal answered as a value
+**`brain.writeTo`** joined the brain NAME and the KEY into a path. The storage
+layer refused a traversal, but `format.saveFile` answers `{error}` (it is also a
+CLI/format helper) and writeTo returned that value, so `await writeTo(...)`
+RESOLVED on a refusal with the code flattened to a string. Now: name + every key
+segment validated (typed `VAF_PATH_BLOCKED`), and a saveFile error is re-raised
+typed (`saveFile` preserves `code`).
+
+**`stateStore.persist/persistMerged`** answer a boolean that ~10 of ~30 consumers
+ignore; a failure printed one console.error and `clear()`'s catch was a bare
+`return false`. Now a failure emits `state:persist:failed` / `state:clear:failed`
+and audits `state:persist_failed` / `state:clear_failed` (lock refusals tagged
+`STATE_LOCK_UNAVAILABLE`).
+
+### Laws
+- **A refusal must be a throw at an API boundary.** A helper may return
+  `{error}`; the API that wraps it must re-raise, or `await x()` resolves on
+  failure and the caller cannot tell. Same class as R25-7.
+- **A verdict nobody reads is not a verdict.** `persist()` returning `false` is
+  only honest if something hears it; when ten callers ignore the boolean, the
+  receipt belongs on the bus and in the audit ledger.
+- **`brain.currentBrain()` is the module-load pointer and IGNORES `VANT_BRAIN`.**
+  Never build a path from it (use `brain.getBrainPath()` or
+  `state-store.currentBrain()`); a process pinned with `VANT_BRAIN` writes into
+  the default brain otherwise. lib/mcp.js, lib/memory.js and lib/brain-lock.js
+  all carry the same warning; the resolver is too widely used to change safely,
+  so the rule is the fix.
+- **`lib/plates.js` is read-only by design** ("THE PLATE NEVER MUTATES"): the
+  swallowed-write class does not apply there.
