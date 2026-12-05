@@ -152,11 +152,29 @@ const SYSTEM = { system: true }; // system-initiated transport: the per-call san
         JSON.stringify({ code: e4.code, reason: e4.reason, msg: String(e4.message).slice(0, 80) }));
     network.setAllowedDomains(['127.0.0.1']);
 
+    // (round-21 pin truth) This pin asserted `message === 'Request timeout'`,
+    // the SOCKET-IDLE arm's wording. Round 13 deliberately stopped trusting
+    // that arm: `reqOpts.timeout` is an idle timer a peer resets by dripping
+    // one byte per interval (and `timeout: 0` disabled it outright), so it armed
+    // a real DEADLINE at the same value and destroys the request with a typed
+    // refusal. Against a server that never answers, the deadline is armed when
+    // the request is created while the socket timer only starts at connect, so
+    // the deadline always wins: for a caller-supplied `timeout` the socket
+    // arm's 'Request timeout' is unreachable, and 'Request deadline exceeded
+    // after 150ms' is the honest answer (it names the bound the caller set).
+    // Grade the typed facts - code, retryable, the caller's 150ms, the url -
+    // rather than one arm's prose, so a future rewording cannot hide a
+    // regression in what the caller can branch on.
     const n4b = await rejects(() => network.fetch(base + '/hang', { cache: false, circuit: false, timeout: 150, ...SYSTEM }));
     const e4b = n4b.error || {};
-    report('N4b a timeout is coded (NETWORK_TIMEOUT) and still rejects',
-        !n4b.resolved && e4b.code === 'NETWORK_TIMEOUT' && e4b.message === 'Request timeout',
-        JSON.stringify({ code: e4b.code, msg: e4b.message }));
+    report('N4b a request that never answers is refused as a coded deadline (NETWORK_TIMEOUT)',
+        !n4b.resolved
+            && e4b.code === 'NETWORK_TIMEOUT'
+            && /deadline exceeded/i.test(String(e4b.message))
+            && /150ms/.test(String(e4b.message))
+            && e4b.retryable === true
+            && e4b.details && e4b.details.timeout === 150 && e4b.details.url === base + '/hang',
+        JSON.stringify({ code: e4b.code, retryable: e4b.retryable, msg: String(e4b.message).slice(0, 90), details: e4b.details }));
 
     const n4c = await rejects(() => network.fetch(base + '/loop', { cache: false, circuit: false, ...SYSTEM }));
     const e4c = n4c.error || {};

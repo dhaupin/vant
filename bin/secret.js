@@ -53,19 +53,35 @@ async function main() {
             console.error('Usage: vant secret set <type> <value>');
             process.exit(2);
         }
-        await secret.set(type, val);
-        console.log(`${type}: set`);
-        return;
+        // (round-21 audit) This used to call secret.set() and print
+        // "<type>: set" rc 0. lib/secret.js set() writes the PROCESS-MEMORY
+        // cache only - there is no durable store behind it - and a CLI
+        // invocation is its own process, so the value was gone before the
+        // next command could read it (measured: `secret set github x` then
+        // `secret get github` answered "No secret available", rc 1). A
+        // success line for a credential nobody stored is the worst kind of
+        // lie: the operator believes the secret is in place. Refuse, and
+        // name the routes that DO persist.
+        const info = secret.info(type);
+        console.error(`vant secret set cannot persist '${type}': the secret store is per-process memory, so a value set here is gone when this command exits.`);
+        console.error('  durable routes:');
+        console.error(`    export ${info.envKey || '<ENV_KEY>'}=<value>    # shell / CI secret`);
+        console.error('    vant config set <key> <value>             # brain config (token-shaped keys)');
+        console.error('  run `vant secret list` for each type\'s env key.');
+        process.exit(1);
     }
     
     if (subcmd === 'clear') {
+        // (round-21 audit) clear() is cache-only too: say what was actually
+        // cleared instead of claiming a durable wipe ("<type>: cleared" read
+        // as "the stored secret is gone" when nothing was ever stored).
         if (args[1] === '--all') {
             await secret.clearAll();
-            console.log('All secrets cleared');
+            console.log("This process's secret cache cleared (nothing durable exists: env vars are managed outside vant).");
         } else {
             const type = args[1] || 'brain';
             await secret.clear(type);
-            console.log(`${type}: cleared`);
+            console.log(`${type}: cleared from this process's cache (nothing durable exists: env vars are managed outside vant).`);
         }
         return;
     }

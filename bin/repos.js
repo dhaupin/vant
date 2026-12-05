@@ -5,17 +5,19 @@
  *
  * All args should have both long (--arg) and short (-a) forms.
  *
- * Usage: vant repos [-h|--help] [-l|--list] [-m|--mount <name>] [-p|--pull] [-r|--register <name> <url>]
+ * Usage: vant repos [-h|--help] [-l|--list] [-m|--mount <name>] [-u|--unmount <name>]
+ *                    [-p|--pull] [-r|--register <name> <url>]
  */
 
 // -h/--help: show help and exit
 const args = process.argv.slice(2);
 if (args[0] === '-h' || args[0] === '--help') {
-    console.log('Usage: vant repos [-h|--help] [-l|--list] [-m|--mount <name>] [-p|--pull] [-r|--register <name> <url>]');
+    console.log('Usage: vant repos [-h|--help] [-l|--list] [-m|--mount <name>] [-u|--unmount <name>] [-p|--pull] [-r|--register <name> <url>]');
     console.log('');
     console.log('  -h, --help          Show this help');
     console.log('  -l, --list        List mounted repos');
     console.log('  -m, --mount <name> Mount a repo');
+    console.log('  -u, --unmount <name>  Unmount AND remove the registered repo');
     console.log('  -p, --pull       Pull mounted repos');
     console.log('  -r, --register   Register new repo <name> <url>');
     process.exit(0);
@@ -28,17 +30,18 @@ if (args[0] === '-h' || args[0] === '--help') {
 const argsSet = new Set(args);
 // (round 18) An unmatched positional used to fall through to `list`, so a
 // mistyped verb printed the registry and exited 0.
-const anyKnown = ['-l', '--list', '-m', '--mount', '-p', '--pull', '-r', '--register'].some(f => argsSet.has(f));
+const anyKnown = ['-l', '--list', '-m', '--mount', '-u', '--unmount', '-p', '--pull', '-r', '--register'].some(f => argsSet.has(f));
 if (!anyKnown && args.length > 0) {
     console.error('Unknown argument(s): ' + args.join(' '));
-    console.error('Usage: vant repos [--list|--mount <name>|--pull|--register <name> <url>]');
+    console.error('Usage: vant repos [--list|--mount <name>|--unmount <name>|--pull|--register <name> <url>]');
     process.exit(2);
 }
 const action = argsSet.has('-l') || argsSet.has('--list') ? 'list'
     : argsSet.has('-m') || argsSet.has('--mount') ? 'mount'
-        : argsSet.has('-p') || argsSet.has('--pull') ? 'pull'
-            : argsSet.has('-r') || argsSet.has('--register') ? 'register'
-                : 'list';
+        : argsSet.has('-u') || argsSet.has('--unmount') ? 'unmount'
+            : argsSet.has('-p') || argsSet.has('--pull') ? 'pull'
+                : argsSet.has('-r') || argsSet.has('--register') ? 'register'
+                    : 'list';
 
 /** First positional value following any of `flags` (null when absent). */
 function flagValue(flags) {
@@ -84,6 +87,27 @@ Mounted: ${repos.getMounted().join(', ') || 'none'}
         process.exit(0);
     }
 
+    if (action === 'unmount') {
+        // (round 21) There was no way to retract a registration: `unmount()`
+        // existed in the lib but nothing called it, so a registered URL lived
+        // in models/repos/config.json until someone hand-edited it. This verb
+        // unmounts AND forgets; verdicts are honest (removed / unknown / arg).
+        const name = flagValue(['-u', '--unmount']);
+        if (!name) {
+            console.error('Usage: vant repos --unmount <name>');
+            process.exit(2);
+        }
+        const res = typeof repos.forget === 'function'
+            ? repos.forget(name)
+            : (repos.unmount(name), { removed: true, name, wasMounted: true });
+        if (!res || !res.removed) {
+            console.error('✗ Not registered: ' + name + ' (nothing to unmount: ' + ((res && res.reason) || 'unknown') + ')');
+            process.exit(1);
+        }
+        console.log('✓ Unmounted and removed: ' + name + (res.wasMounted === false ? ' (it was not mounted)' : ''));
+        process.exit(0);
+    }
+
     if (action === 'pull') {
         // (round 19) pull() answers a typed verdict now: a repo without a
         // local checkout is SKIPPED, never "pulled". Exit mapping: 1 when
@@ -123,7 +147,7 @@ Mounted: ${repos.getMounted().join(', ') || 'none'}
         process.exit(0);
     }
 
-    console.log('Usage: vant repos [--list|--mount <name>|--pull|--register <name> <url>]');
+    console.log('Usage: vant repos [--list|--mount <name>|--unmount <name>|--pull|--register <name> <url>]');
     process.exit(2);
 }
 

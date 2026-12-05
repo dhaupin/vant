@@ -124,7 +124,7 @@ if (subcmd === 'end') {
     const id = budgetIdArg();
     const b = ledger.budgets[id];
     if (!b || b.state !== 'active') {
-        console.error((!b ? '❌ Unknown budget: ' + '❓' + id : 'Budget not active: ' + id + ' (state ' + b.state + ')'));
+        console.error((!b ? '❌ Unknown budget: ' + id : 'Budget not active: ' + id + ' (state ' + b.state + ')'));
         process.exit(1);
     }
     // Cross-process honest end: mark the ledger directly (scheduler in
@@ -167,5 +167,7 @@ if (subcmd === 'pace') {
     process.exit(out.ok ? 0 : 1);
 }
 
-console.log('Unknown tempo verb: ' + subcmd + ' — try: vant tempo --help');
-process.exit(1);
+// (round-21 audit) an unknown verb is a USAGE error (rc 2), not a failed
+// operation (rc 1) - the contract rounds 16-20 settled for every other bin.
+console.error('Unknown tempo verb: ' + subcmd + ' — try: vant tempo --help');
+process.exit(2);

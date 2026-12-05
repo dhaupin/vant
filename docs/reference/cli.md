@@ -442,7 +442,9 @@ vant sandbox deny <capability>
 
 vant secret list              # List secret types
 vant secret get <type>        # Get a secret (brain, github, ...)
-vant secret set <type> <val>
+vant secret set <type> <val>  # refuses (rc 1): the store is per-process, so a set here
+                              #   would be gone by the next command; use the type's
+                              #   env var (see `vant secret list`) or `vant config set`
 vant secret clear <type>
 vant secret clear --all
 

@@ -74,6 +74,12 @@ async function main() {
 
     const StorageRoot = require('../lib/storage');
     const { ReposStorage, RemoteStorage } = require('../lib/storage/remote');
+    // (round 21) pull() reads storage.autoSync through lib/config — the same
+    // resolver `vant config set` writes into. It used to read the
+    // ConfigStorage face (a cwd-relative vant.config.js), so the documented
+    // opt-in was unreachable and these pins stubbed a seam that no longer
+    // gates. The opt-in switch changes; every assertion below is unchanged.
+    const ConfigLib = require('../lib/config');
 
     // ---------------------------------------------------------------- P1/P2
 
@@ -119,8 +125,8 @@ async function main() {
     await check('P4: pull() answers a typed verdict and SKIPS a repo with no localPath', async () => {
         const dir = fresh('repos-skip');
         const repos = new ReposStorage({ reposDir: dir });
-        const origGet = StorageRoot.get;
-        StorageRoot.get = function (k) { return k === 'config' ? { get: () => true } : origGet.call(StorageRoot, k); };
+        const origGet = ConfigLib.get;
+        ConfigLib.get = function (k, d, o) { return k === 'storage.autoSync' ? true : origGet.call(ConfigLib, k, d, o); };
         try {
             repos.register('remote-only', 'https://example.invalid/r.git');
             await repos.mount('remote-only');
@@ -130,7 +136,7 @@ async function main() {
             assert(out.pulled.length === 0, 'a repo with no checkout was counted as pulled: ' + JSON.stringify(out.pulled));
             assert(out.skipped.length === 1 && out.skipped[0].repo === 'remote-only', 'the repo was not skipped: ' + JSON.stringify(out.skipped));
             assert(/no localPath/.test(out.skipped[0].reason), 'the skip reason does not say why: ' + out.skipped[0].reason);
-        } finally { StorageRoot.get = origGet; }
+        } finally { ConfigLib.get = origGet; }
     });
 
     // ---------------------------------------------------------------- P5
@@ -150,8 +156,8 @@ async function main() {
         git(['commit', '-q', '-am', 'v2'], origin);
 
         const repos = new ReposStorage({ reposDir: fresh('repos-pull-registry') });
-        const origGet = StorageRoot.get;
-        StorageRoot.get = function (k) { return k === 'config' ? { get: () => true } : origGet.call(StorageRoot, k); };
+        const origGet = ConfigLib.get;
+        ConfigLib.get = function (k, d, o) { return k === 'storage.autoSync' ? true : origGet.call(ConfigLib, k, d, o); };
         try {
             repos.register('consumer', origin, { localPath: consumer });
             await repos.mount('consumer');
@@ -159,7 +165,7 @@ async function main() {
             assert(out.failed.length === 0, 'the pull failed: ' + JSON.stringify(out.failed));
             assert(out.pulled.includes('consumer'), 'the repo was not counted as pulled: ' + JSON.stringify(out));
             assert(fs.readFileSync(path.join(consumer, 'file.txt'), 'utf8') === 'v2\n', 'the checkout was not actually updated');
-        } finally { StorageRoot.get = origGet; }
+        } finally { ConfigLib.get = origGet; }
     });
 
     // ---------------------------------------------------------------- P6
@@ -170,8 +176,8 @@ async function main() {
         // parent-discovery guard rather than a plain non-checkout.
         const notGit = fs.mkdtempSync(path.join(require('os').tmpdir(), 'vant-not-a-repo-'));
         const repos = new ReposStorage({ reposDir: fresh('repos-fail-registry') });
-        const origGet = StorageRoot.get;
-        StorageRoot.get = function (k) { return k === 'config' ? { get: () => true } : origGet.call(StorageRoot, k); };
+        const origGet = ConfigLib.get;
+        ConfigLib.get = function (k, d, o) { return k === 'storage.autoSync' ? true : origGet.call(ConfigLib, k, d, o); };
         try {
             repos.register('broken', 'x', { localPath: notGit });
             await repos.mount('broken');
@@ -181,7 +187,7 @@ async function main() {
             assert(typeof out.failed[0].error === 'string' && out.failed[0].error.length > 0, 'the failure carries no error text');
             assert(/not a git checkout/.test(out.failed[0].error), 'the refusal does not name the real problem: ' + out.failed[0].error);
         } finally {
-            StorageRoot.get = origGet;
+            ConfigLib.get = origGet;
             rmrf(notGit);
         }
     });

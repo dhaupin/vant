@@ -27,10 +27,12 @@ description: The Vant security chain - VAF input validation, sandbox capabilitie
 ## The chain in one example
 
 ```bash
-vant secret set github <value>   # secrets never print to stdout
+export GITHUB_TOKEN=<value>      # the durable route for a secret; the value never prints to stdout
 vant sandbox status              # check what this process may do
 vant sudo status                 # check elevation state
 ```
+
+(`vant secret set` cannot persist a value: the secret store is per-process memory, so it refuses with rc 1 and names the env key for the type. Durable routes are the environment and `vant config set` for token-shaped keys.)
 
 Write paths validate input (VAF), check capabilities (sandbox), and honor budgets (escrow) before touching disk. The same chain guards the MCP surface and the headless server.
 
