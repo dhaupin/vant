@@ -22,7 +22,7 @@ description: What `vant health` checks, the --json contract, the capability-post
 | Config / Environment | Is `config.ini` present? Is `.env` present (secrets live there)? |
 | Directories | Are `models/`, the active brain, and the install root (`lib/`, `bin/`) reachable? |
 | Capabilities | Is the sandbox **enforcing** or **allow-by-default**? Names the capabilities when configured. |
-| Lock | Which lease holds the brain, if any. |
+| Lock | Which lease holds the brain, if any; a lease that exists but could not be read is a WARN naming its `state`, never "the brain is free". |
 | Brain integrity | Does the brain content still match its last anchor (`.brain-anchor.jsonl`)? |
 | Backup staleness | When did each brain in the stack last get a backup receipt? |
 | Write debris | Any stranded `<file>.<uuid>` temps left by a crash? |
