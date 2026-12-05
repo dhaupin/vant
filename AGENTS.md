@@ -2515,3 +2515,8 @@ and audits `state:persist_failed` / `state:clear_failed` (lock refusals tagged
   runs, so a suite that registers an entry there must tolerate its own prior run
   (`island-boundaries.test.js` died on "Island already exists" on its second
   run). Prefer idempotent registration or an explicit delete at the end.
+- **Never run two walls at once in one tree.** The shard runner shares
+  `models/private/islands.json` and the per-suite scratch brains live under the
+  same `models/private/`, so an overlapping second wall produced a FALSE red
+  (`forum-decisions-persistence` lost its "links present" precondition). One
+  wall at a time, and check `ps -eo pid,args | grep run-all.js` before starting.
