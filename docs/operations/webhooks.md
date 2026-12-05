@@ -27,7 +27,7 @@ No prebuilt GitHub-push route ships - the server takes routes YOU register. To s
 
 ## Webhook Server (Vant's)
 
-Vant ships its own webhook system (`bin/webhooks.js` + `lib/webhooks.js`), serving on port 3467 by default. It is an INTAKE: custom routes register via the library (`register({ name, source, secret, dispatch, ... })`), requests POST to `<url>/<name>` (the route name you registered; `source` is the filter label carried into events) with an HMAC signature header, and the ack honestly reports `{ received, event, source, handlers, dispatched }`
+Vant ships its own webhook system (`bin/webhooks.js` + `lib/webhooks.js`), serving on port 3467 by default. It is an INTAKE: custom routes register via the library (`register({ name, source, secret, dispatch, ... })`), requests POST to `<url>/<name>` (the route name you registered; `source` is the filter label carried into events) with an HMAC signature header, and the ack honestly reports `{ received, event, source, handlers, handlersFailed, delivered, dispatched }` (`received` means the envelope verified and was dispatched; `delivered` is false when every subscriber threw, so a route handler that swallowed its own throw cannot make a failed delivery read as a clean one)
 - identical signed bytes replay as 409 (the dedupe is DURABLE: a fleet-grade JSON ledger per brain - `VANT_WEBHOOK_REPLAY_LEDGER` override; retention TTL default 24h via `webhookReplayTtlMs`, one-week ceiling), stale envelopes refuse 401 (5-minute ts window on timed sources).
 - `GET /info/<name>` returns NON-SECRET route metadata only, and CORS echoes an origin only from the explicit opt-in list (`VANT_WEBHOOK_CORS_ORIGINS`; default empty = no browser cross-origin access).
 

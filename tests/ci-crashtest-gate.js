@@ -170,11 +170,11 @@ const shardOpt = args.find((a) => a.startsWith('--shard=')) || null;
 const phase = ['a', 'b'].includes(phaseOpt) ? phaseOpt : null;
 
 const SUITE_TIMEOUT_MS = 8 * 60 * 1000;
-// The run-root bound MUST sit strictly inside the workflow's job budget
-// (crashtest: timeout-minutes 15). At 15m the job died first, so a stuck run
-// root produced a 15-minute red with no verdict and no row list — the gate
-// could never say which row it stopped on. 12m leaves the gate room to report.
-const RUNROOT_TIMEOUT_MS = 12 * 60 * 1000;
+// (deleted-cwd, 2026-12-05) 10 minutes, and SIGKILL below, because the CI job
+// cap is 15: a run root that stops answering must go RED here with its output
+// attached, not be CANCELLED by the job timeout with nothing to read. The
+// default SIGTERM also left a hung child unreaped (spawnSync never returns).
+const RUNROOT_TIMEOUT_MS = 10 * 60 * 1000;
 
 const GATE_SENTINEL = /CRASHTEST_PACKS_GATE<<([\s\S]*?)>>END/;
 
@@ -255,6 +255,7 @@ function runPhaseB() {
         cwd: ROOT,
         encoding: 'utf8',
         timeout: RUNROOT_TIMEOUT_MS,
+        killSignal: 'SIGKILL',
         env: { ...process.env, CRASHTEST_RUN_POLICY: 'strict' },
         maxBuffer: 64 * 1024 * 1024,
     });
@@ -263,7 +264,7 @@ function runPhaseB() {
         // A hang is the one failure the run root cannot describe itself: it
         // printed no finding and exited nothing. Report the bound AND the tail
         // of what it did print, so the log names the row it stopped on.
-        const timedOut = r.error.code === 'ETIMEDOUT' || r.signal === 'SIGTERM';
+        const timedOut = r.error.code === 'ETIMEDOUT' || r.signal === 'SIGKILL';
         return {
             ok: false,
             name: 'B: real harness',
