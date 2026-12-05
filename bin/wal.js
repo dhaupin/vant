@@ -78,9 +78,16 @@ function main() {
     if (has('--drill')) {
         const before = mod.getWalStatus(base);
         const hadPending = before.exists ? before.pendingIntents : 0;
-        openStore(base); // constructor replays pending intents
+        const store = openStore(base); // constructor replays pending intents
         const after = mod.getWalStatus(base);
-        const applied = Math.max(0, hadPending - (after.exists ? after.pendingIntents : 0));
+        // (round 17) Count what replay actually APPLIED. The old delta
+        // (pending-before − pending-after) read "recovery complete" after a
+        // permanently failing intent was tombstoned ABORTED: the journal was
+        // clean because the intent was given up on, not because it recovered.
+        const replay = store && typeof store.walReplay === 'function' ? store.walReplay() : null;
+        const applied = replay && Number.isFinite(replay.replayed)
+            ? replay.replayed
+            : Math.max(0, hadPending - (after.exists ? after.pendingIntents : 0));
         console.log('WAL replay drill: ' + base);
         console.log('  pending before: ' + hadPending);
         console.log('  pending after:  ' + (after.exists ? after.pendingIntents : 0));
