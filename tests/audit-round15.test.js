@@ -80,15 +80,22 @@ async function main() {
         const dir = fresh('cp-tie');
         const snapDir = path.join(dir, 'snapshots');
         fs.mkdirSync(snapDir, { recursive: true });
-        const newer = 'a'.repeat(64), older = 'b'.repeat(64);
+        // (round-24) ids must be the REAL content ids: recover() now verifies
+        // cp.id === checkpointId(cp.state), so a snapshot whose id is a
+        // placeholder is (correctly) refused as torn/tampered. This pin is
+        // about ts tie-breaking, so give the fixture honest ids; the
+        // assertion below is untouched.
+        const stateNewer = JSON.stringify({ v: 2 });
+        const stateOlder = JSON.stringify({ v: 1 });
+        const newer = cpMod.checkpointId(stateNewer), older = cpMod.checkpointId(stateOlder);
         // The NEWER snapshot is written FIRST, so a reader that trusts
         // directory order (or a stable sort on a tied seq) finds the older one
         // last and restores it.
         fs.writeFileSync(path.join(snapDir, '1-' + newer + '.snap'), JSON.stringify({
-            id: newer, seq: 1, cause: 'newer', ts: 2000, state: JSON.stringify({ v: 2 })
+            id: newer, seq: 1, cause: 'newer', ts: 2000, state: stateNewer
         }));
         fs.writeFileSync(path.join(snapDir, '1-' + older + '.snap'), JSON.stringify({
-            id: older, seq: 1, cause: 'older', ts: 1000, state: JSON.stringify({ v: 1 })
+            id: older, seq: 1, cause: 'older', ts: 1000, state: stateOlder
         }));
         fs.writeFileSync(path.join(dir, 'wal.log'), '');
         let state = null;
