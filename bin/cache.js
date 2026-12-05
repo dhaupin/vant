@@ -73,7 +73,9 @@ function run() {
         console.log('Cache cleared');
     } else if (subcmd === 'stats' || subcmd === 'status') {
         const s = cache.stats();
-        console.log('Cache stats (this process):');
+        // (round-25) hitRate is real now (it used to be hardcoded 0): say what
+        // the number measures so it is not read as a lifetime figure.
+        console.log('Cache stats (this process; hitRate = hits / (hits + misses) since boot):');
         console.log(JSON.stringify(s, null, 2));
     } else if (subcmd === 'compress') {
         const str = args.slice(1).join(' ');
