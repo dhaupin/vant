@@ -367,6 +367,24 @@ Two different things share the word "state":
 
 ---
 
+## list() contract
+
+`list()` answers the same *set* of files on both stores, but not the same *path shape*. Neither default is an accident, and neither changed in round 19:
+
+| store | default | shape |
+|---|---|---|
+| `FileStorage.list(pattern)` | absolute paths | `<basePath>/<rel>` |
+| `RemoteStorage.list(pattern)` | store-relative keys | `<rel>` (the remote prefix has no filesystem dirname) |
+
+Opt-in parity:
+
+- `RemoteStorage.list(pattern, {absolute: true})` answers `<basePath>/<key>`, where `basePath` is the notional `remote://<provider>/<bucket>[/<prefix>]`. Filtering (`base`/`recursive`) still runs on the relative keys; only the returned strings change.
+- `FileStorage.list(pattern, {absolute: false})` is **not** available yet: its implementation is a separate lane. Use `path.relative(basePath, p)` on the absolute result until it lands.
+
+Also note `RemoteStorage.list` defaults to `recursive: true` (the whole key tree under the pattern's directory) while `FileStorage.list` is shallow; pass `{recursive: false}` for one-level parity.
+
+---
+
 ## Version
 
 - v0.8.6
