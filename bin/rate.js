@@ -46,5 +46,8 @@ switch (cmd) {
         break;
         
     default:
-        console.log('Usage: vant rate [status|reset <clientId>]');
+        // (round 18) A usage line is a refusal, not a result: an unknown verb
+        // exited 0, so a typo read as success to any script.
+        console.error('Usage: vant rate [status|reset <clientId>]');
+        process.exit(2);
 }

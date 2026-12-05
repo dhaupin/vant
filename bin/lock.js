@@ -169,7 +169,8 @@ Examples:
   vant lock status
   vant lock force
 `);
-            break;
+            // (round 18) Unknown command: usage is rc 2, not a successful run.
+            process.exit(2);
     }
 }
 
