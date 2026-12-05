@@ -2533,3 +2533,40 @@ and audits `state:persist_failed` / `state:clear_failed` (lock refusals tagged
        https://api.github.com/repos/<owner>/<repo>/pulls/<n>
   ```
   Never echo the value; keep it in a shell variable for the one call.
+
+## Discovery: 2026-12-02 - Round 27 (the gate that could not report a hang)
+
+The `crashtest` CI job spent 15 minutes dying twice on shards 2 and 4 with **no
+output at all**, because `tests/ci-crashtest-gate.js` bounded the run root at
+`RUNROOT_TIMEOUT_MS = 15m` - the same number as the job's own
+`timeout-minutes: 15`. The job always died first, so the gate's verdict was
+unreachable: an unobservable bound is the same as no bound.
+
+### The law
+**An inner timeout must sit strictly inside the budget it runs in**, or it can
+never speak. The gate's bound is now 12m and a timeout is reported AS a timeout
+with the tail of what the run root printed, so the next hang names its own row.
+`tests/crashtest-shard-plan.test.js` P8 pins the RELATIONSHIP (gate bound < job
+budget, with a minute to spare), not two constants - verified discriminating by
+setting it back to 15m.
+
+### What the local reproduction taught (and why it does not settle the CI red)
+- Run the run root under **Node 22** to match CI (the crashtest job uses 22;
+  this sandbox defaults to 24). Under Node 22 a shard answers in 50-80s here,
+  under Node 24 the same shard takes 200-400s per pack - a 10-20x difference
+  that makes Node 24 timings useless for comparison.
+- Locally shards 2 and 4 hang on **both** trees (axolotl included): after the
+  rows print, the process spins synchronously (~80% CPU, **zero active
+  handles**). `kill -USR1 <pid>` does NOT open the inspector then, which is the
+  tell that the event loop is blocked in a sync loop - the watchdog pattern
+  (`process._getActiveHandles()` on an unref'd interval) is what distinguishes
+  "blocked in a sync loop" from "waiting on a socket".
+- So the CI hang could not be reproduced here; the gate receipt is the
+  instrument that will name it. Do not claim a local repro of a CI hang on this
+  sandbox without the axolotl control run - shards 1 and 3 exit cleanly, 2 and 4
+  do not, on an untouched tree.
+- `models/public/vant/boot/axolotl-p_axolotl-os-2026.svg` is a 3.5MB sealed
+  stone tracked in the brain; a test re-sealed it on this branch (payload
+  3,461,952 chars vs axolotl's 3,623,564). Not the hang (census timing is
+  identical on both trees), but worth a follow-up: a test writing a tracked
+  stone is the same residue class as a suite writing the operator's brain.
