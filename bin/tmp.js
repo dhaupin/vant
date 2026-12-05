@@ -51,8 +51,17 @@ async function run() {
             console.log('Temp files:', JSON.stringify(files));
         }
     } else if (subcmd === 'clean' || subcmd === 'clear' || subcmd === 'wipe') {
-        await tmp.clear('workspace');
-        console.log('Temp files cleaned');
+        // (round 15) TmpSpace.clear() discarded delete()'s verdict and this
+        // printed 'Temp files cleaned' unconditionally — even when the space
+        // did not exist or every delete was refused. It now reports counts.
+        const cleared = await tmp.clear('workspace');
+        const removed = cleared && Number.isFinite(cleared.removed) ? cleared.removed : 0;
+        const refused = cleared && Number.isFinite(cleared.refused) ? cleared.refused : 0;
+        if (refused > 0) {
+            console.error(`✗ ${refused} temp file(s) could NOT be removed (${removed} removed)`);
+            process.exit(1);
+        }
+        console.log(`Temp files cleaned (${removed} removed)`);
     } else if (subcmd === 'create' || subcmd === 'new' || subcmd === 'init') {
         const content = args.slice(1).join(' ') || 'temp';
         const key = await tmp.put('workspace', 'tmp-' + Date.now().toString(36), content);
@@ -68,4 +77,10 @@ async function run() {
     }
 }
 
-run().catch(console.error);
+// (round 15) `catch(console.error)` was the last line: EVERY failure in this
+// CLI logged a stack and exited 0, so a script or an agent tool loop read a
+// failed write as success (measured: ENOTDIR on the space dir, rc=0).
+run().catch((e) => {
+    console.error(e && e.message ? e.message : e);
+    process.exit(1);
+});

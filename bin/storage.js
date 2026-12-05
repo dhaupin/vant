@@ -171,7 +171,14 @@ async function run() {
                 process.exit(2);
             }
             const store = _snapshotStore();
-            store.deleteSnapshot(id);
+            // (round 15) deleteSnapshot() returned a tautology (`removed >= 0`),
+            // so a refused per-file delete still printed this ✓. It now answers
+            // {ok, removed, total} and the door reads it.
+            const v = store.deleteSnapshot(id);
+            if (!v || v.ok !== true) {
+                console.error(`✗ Snapshot ${id} NOT fully deleted (${v && v.removed}/${v && v.total} files removed)`);
+                process.exit(1);
+            }
             console.log(`✓ Snapshot deleted: ${id}`);
         } else if (subcmd === 'get' || subcmd === 'set' || subcmd === 'put'
             || subcmd === 'delete' || subcmd === 'rm' || subcmd === 'remove'

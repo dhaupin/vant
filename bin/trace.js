@@ -27,7 +27,13 @@ Usage:
 }
 
 if (args[0] === 'clear') {
-    trace.clear();
+    // (round 15) lib/trace.clear() swallowed the durable verdict, so a refused
+    // drop still printed past tense and exited 0.
+    const cleared = trace.clear();
+    if (cleared !== true) {
+        console.error('✗ Span ledger NOT cleared — the state store refused the drop (nothing was removed)');
+        process.exit(1);
+    }
     console.log('Span ledger cleared.');
     process.exit(0);
 }
