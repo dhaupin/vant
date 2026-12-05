@@ -379,7 +379,7 @@ Two different things share the word "state":
 Opt-in parity:
 
 - `RemoteStorage.list(pattern, {absolute: true})` answers `<basePath>/<key>`, where `basePath` is the notional `remote://<provider>/<bucket>[/<prefix>]`. Filtering (`base`/`recursive`) still runs on the relative keys; only the returned strings change.
-- `FileStorage.list(pattern, {absolute: false})` is **not** available yet: its implementation is a separate lane. Use `path.relative(basePath, p)` on the absolute result until it lands.
+- `FileStorage.list(pattern, {absolute: false})` answers store-relative keys (`rel`, POSIX separators), the same shape `RemoteStorage.list()` gives by default. Pass it when you want one shape from both stores instead of post-processing absolute paths with `path.relative`.
 
 Also note `RemoteStorage.list` defaults to `recursive: true` (the whole key tree under the pattern's directory) while `FileStorage.list` is shallow; pass `{recursive: false}` for one-level parity.
 

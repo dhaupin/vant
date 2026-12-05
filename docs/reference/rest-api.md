@@ -4,7 +4,7 @@ permalink: /reference/rest-api
 layout: default
 title: Headless Server & REST API
 nav_order: 115
-description: The headless server - booting, security chain, and every built-in plus registered route, all verified against lib/server.js.
+description: The headless server - booting, security chain, and every built-in plus registered route, verified against lib/server.js and the REST_ROUTES table in lib/api.js.
 ---
 
 # Headless Server & REST API
@@ -69,7 +69,7 @@ await server.listen();
 | `VANT_AUTH_KEY` | The API key callers must present | unset |
 | `VANT_SERVER_CORS_ORIGINS` | Comma-separated origins allowed to call this door from a browser | unset (no origin) |
 
-TLS turns on automatically when `VANT_SERVER_CERT` and `VANT_SERVER_KEY` are both set; `VANT_SERVER_BIND` widens the bind off loopback deliberately.
+TLS turns on automatically when `VANT_SERVER_CERT` and `VANT_SERVER_KEY` are both set. Plaintext HTTP is allowed on a loopback bind; `VANT_SERVER_BIND` widening that bind off loopback is refused at `listen()` unless TLS is configured or `VANT_SERVER_INSECURE=1` (or `--insecure`) accepts the risk explicitly, so a plaintext network bind is never silent.
 
 ## Request pipeline
 
@@ -77,11 +77,11 @@ Every request passes the server's security chain before a route runs:
 
 1. **VAF** - input validation on the URL and the body (path traversal, injection, size guards)
 2. **QoS** - rate limiting plus concurrency: per-client rate limit (60/min default), a circuit breaker that opens after 5 consecutive failures and retries after 60s, and a bulkhead capping concurrent requests at 10. Responses carry `X-RateLimit-Limit` and `X-RateLimit-Remaining` headers (remaining is a static placeholder today)
-3. **API key check** - when `VANT_SERVER_AUTH_REQUIRED=1` (or the `server.authRequired` config), the `x-api-key` header must carry a valid key. `VANT_AUTH_KEY` is the canonical source; `VANT_API_KEY` still works as a deprecated alias (warn-once)
-4. **Escrow** - per-request budget tracking; each request costs 10 and is blocked when the budget is exhausted
-5. Every response carries an `X-Request-Id` header for tracing, plus the security headers
+3. **API key check** - when `VANT_SERVER_AUTH_REQUIRED=1` (or the `server.authRequired` config), the `x-api-key` header must carry a valid key. `VANT_AUTH_KEY` is the canonical source; `VANT_API_KEY` and `VANT_MCP_API_KEY` still work as deprecated aliases (warn-once), and a persisted `mcp.apiKey` in the brain config is consulted last
+4. **Escrow** - budget tracking for the one charged route: each `POST /call` costs 10 and is refused (`429`, `ESCROW_DENIED`) when the budget is exhausted; no other route is charged
+5. Every response carries an `X-Request-Id` header for tracing and the rate-limit headers above; every POST answer (2xx or refusal) also carries `Cache-Control: no-store` and `Pragma: no-cache`, so a mutated write can never be replayed from a shared cache
 
-Security headers on every response: `Content-Security-Policy: default-src 'self'`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `X-XSS-Protection: 1; mode=block`, `Strict-Transport-Security` (on TLS), `Referrer-Policy: strict-origin-when-cross-origin`.
+The `Helmet` class in `lib/server.js` defines a security-header set (`Content-Security-Policy: default-src 'self'`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `X-XSS-Protection: 1; mode=block`, `Strict-Transport-Security`, `Referrer-Policy`), and `Server` builds the same map into `this._securityHeaders` - but neither is applied on the request path today. A live response carries `X-Request-Id`, the two rate-limit headers and `Content-Type`, and no CSP/nosniff/frame/referrer header (this page says that plainly rather than claiming headers the door does not send; wiring the map into `_handleRequest` is the fix).
 
 Cross-origin browser access is opt-in. The door sends no `Access-Control-Allow-Origin` at all unless the caller's `Origin` is listed in `VANT_SERVER_CORS_ORIGINS` (or `server.corsOrigins`), and it never sends a blanket `*`. A page the operator happens to visit therefore cannot read this door's answers or drive `POST /call`, which runs any registered tool. Scripts, curl and local processes are unaffected: CORS is a browser rule, not an authentication rule.
 
@@ -134,8 +134,8 @@ the wrong port can see it:
 
 `GET /health?deep=1` (api/server faces) is the **verdict**, not the ping: it
 runs the same health report as `vant health --json` and answers
-`{ face, version, ok, generatedAt, brainPath, checks: [...] }` within a 3s
-budget. Deep checks are opt-in on purpose - a probe every few seconds should
+`{ face, version, ok, generatedAt, brainPath, brainSource, checks: [...] }`
+within a 3s budget. Deep checks are opt-in on purpose - a probe every few seconds should
 not read the disk nine times.
 
 There are no other health endpoints. Before #459 the REST table carried a
@@ -155,6 +155,7 @@ before any registered route runs:
 | GET | `/health?deep=1` | The health report (`vant health --json` shape) plus `face`/`version`, 3s budget |
 | GET | `/mcp` | Status alias: `{ vant: "running", face, version }` - **not** the MCP tool surface |
 | GET | `/islands` | Status alias: `{ vant: "running", face, version }` - island verbs are MCP tools |
+| GET | `/brain` | RETIRED on a face with no router (`server`): `410 Gone` with a pointer to the MCP brain verbs; the `api` face's router serves the `/brain*` rows below instead |
 | POST | `/call` | Execute any tool; accepts the JSON-RPC 2.0 `tools/call` envelope or flat `{ "tool", "args" }` |
 
 ```bash
@@ -198,7 +199,7 @@ curl -X POST http://localhost:3456/brain/identity \
   -d '{"content": "# NAME: Nova"}'
 ```
 
-A brain load returns `{ id, name, content }` (content truncated at 500 characters); a save returns `{ saved: true, name: "..." }`.
+A load answers the file's read result - `{ name, content, format, source, ... }`, plus a parsed `data` object for a JSON/YAML file - and a save answers `{ saved: true, name, path }`. The path segment is the brain name, which `brain_load` takes as its required `brains` param (a single name or an array; `name` is not in its schema).
 
 ### Streams (work items)
 

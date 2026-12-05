@@ -95,43 +95,72 @@ const max = (() => { const n = parseInt(getArg('--max') || '', 10); return Numbe
 const asJson = has('--json');
 const follow = has('--follow');
 
-if (!events.sinkPath()) {
-    // Convenience: tail before enable — check whether a sink file from ANY
-    // earlier session in this tmp dir exists; if so, read it read-only.
-    const fs = require('fs');
-    const path = require('path');
-    const os = require('os');
-    const dir = path.join(os.tmpdir(), 'vant-events');
-    if (fs.existsSync(dir)) {
-        const candidates = fs.readdirSync(dir)
-            .filter(f => f.startsWith('session-') && f.endsWith('.jsonl'))
-            .map(f => path.join(dir, f))
-            .map(f => ({ f, m: fs.statSync(f).mtimeMs }))
-            .sort((a, b) => b.m - a.m);
-        if (candidates.length) {
-            console.error('[note] sink not enabled in this process; reading most recent session file');
-            console.error('       (' + candidates[0].f + ') — run `vant events enable` for live capture');
-            // Read-only tail against the found file via sinkTail-compatible API:
-            const raw = fs.readFileSync(candidates[0].f, 'utf8').split('\n').filter(Boolean);
-            const out = [];
-            for (let i = raw.length - 1; i >= 0 && out.length < max; i--) {
-                try {
-                    const rec = JSON.parse(raw[i]);
-                    if (nameFilter && !rec.type.startsWith(nameFilter) && rec.type !== nameFilter) continue;
-                    if (modFilter && rec.type.split(':')[0] !== modFilter) continue;
-                    out.push(rec);
-                } catch {}
-            }
-            if (asJson) console.log(JSON.stringify({ file: candidates[0].f, events: out }, null, 2));
-            else {
-                for (const e of out.reverse()) {
-                    console.log(new Date(e.t).toISOString().slice(11, 23), e.type.padEnd(28), JSON.stringify(e.data).slice(0, 120));
-                }
-                if (!out.length) console.log('(no matching events)');
-            }
-            process.exit(0);
-        }
+// ── resolve the file we read ─────────────────────────────────────────────
+// The live sink when THIS process enabled one; otherwise the newest session
+// file from an earlier session, read only (the convenience the QC pass-205
+// note below has always promised).
+const fs = require('fs');
+const path = require('path');
+const os = require('os');
+
+const matches = (rec) => {
+    if (!rec || typeof rec.type !== 'string') return false;
+    if (nameFilter && !rec.type.startsWith(nameFilter) && rec.type !== nameFilter) return false;
+    if (modFilter && rec.type.split(':')[0] !== modFilter) return false;
+    return true;
+};
+
+// One read, one byte count. A follow loop resumes at `bytes`, so a record
+// appended while the first screen renders is neither lost nor printed twice.
+function readWindow(file) {
+    let buf;
+    try { buf = fs.readFileSync(file); } catch { return null; }
+    const lines = buf.toString('utf8').split('\n').filter(Boolean);
+    const found = [];
+    for (let i = lines.length - 1; i >= 0 && found.length < max; i--) {
+        try { const rec = JSON.parse(lines[i]); if (matches(rec)) found.push(rec); } catch { /* a torn write is skipped, never fatal */ }
     }
+    return { bytes: buf.length, events: found };
+}
+
+const render = (res) => {
+    if (asJson) { console.log(JSON.stringify(res, null, 2)); return; }
+    if (!res.events.length) { console.log('(no matching events)'); return; }
+    for (const e of res.events.reverse()) {
+        console.log(new Date(e.t).toISOString().slice(11, 23), e.type.padEnd(28), JSON.stringify(e.data).slice(0, 120));
+    }
+};
+
+const renderOne = (rec) => {
+    // In follow mode --json is JSONL: one object per line, so a reader can
+    // consume the stream without re-parsing a growing document.
+    if (asJson) { console.log(JSON.stringify(rec)); return; }
+    console.log(new Date(rec.t).toISOString().slice(11, 23), String(rec.type).padEnd(28), JSON.stringify(rec.data).slice(0, 120));
+};
+
+let targetFile = events.sinkPath();
+if (!targetFile) {
+    const dir = path.join(os.tmpdir(), 'vant-events');
+    let candidates = [];
+    try {
+        candidates = fs.readdirSync(dir)
+            .filter(f => f.startsWith('session-') && f.endsWith('.jsonl'))
+            .map(f => {
+                const full = path.join(dir, f);
+                let m = 0;
+                try { m = fs.statSync(full).mtimeMs; } catch { /* vanished between readdir and stat */ }
+                return { f: full, m };
+            })
+            .sort((a, b) => b.m - a.m);
+    } catch { /* no session dir yet: normal on a fresh machine */ }
+    if (candidates.length) {
+        targetFile = candidates[0].f;
+        console.error('[note] sink not enabled in this process; reading most recent session file');
+        console.error('       (' + targetFile + ') — run `vant events enable` for live capture');
+    }
+}
+
+if (!targetFile) {
     // (QC pass-205) A tail with nothing to read is a CLEAN empty result,
     // not an error: the sink being OFF is normal operation (the docs tell
     // you how to enable it), and a fresh CI runner has no prior session
@@ -143,13 +172,47 @@ if (!events.sinkPath()) {
     process.exit(0);
 }
 
-const render = (res) => {
-    if (asJson) { console.log(JSON.stringify(res, null, 2)); return; }
-    if (!res.events.length) { console.log('(no matching events)'); return; }
-    for (const e of res.events.reverse()) {
-        console.log(new Date(e.t).toISOString().slice(11, 23), e.type.padEnd(28), JSON.stringify(e.data).slice(0, 120));
+const first = readWindow(targetFile);
+render({ file: targetFile, events: first ? first.events : [] });
+if (!follow) process.exit(0);
+
+// ── follow: poll the file from the byte we already read ──────────────────
+// (round-21 audit) `--follow` used to be read into a variable and never
+// used: the flag printed the same snapshot as a plain tail and exited 0,
+// while the header and docs promised "polls the sink file every 300ms
+// until Ctrl-C". The offset is the one we just rendered, so nothing is
+// lost and nothing is printed twice.
+let offset = first ? first.bytes : 0;
+const FOLLOW_MS = 300;
+
+const poll = () => {
+    let st;
+    try { st = fs.statSync(targetFile); } catch { return; }   // rotated away: keep waiting
+    if (st.size < offset) offset = 0;                         // the sink's ring bound front-truncated it
+    if (st.size === offset) return;
+    let chunk;
+    try {
+        const fd = fs.openSync(targetFile, 'r');
+        try {
+            const len = st.size - offset;
+            const buf = Buffer.allocUnsafe(len);
+            const read = fs.readSync(fd, buf, 0, len, offset);
+            chunk = buf.slice(0, read).toString('utf8');
+        } finally { fs.closeSync(fd); }
+    } catch { return; }
+    // Only consume COMPLETE lines: an emitter may be mid-append, and a
+    // half-line parsed eagerly would be dropped as torn and lost forever.
+    const lastNl = chunk.lastIndexOf('\n');
+    if (lastNl === -1) return;
+    const complete = chunk.slice(0, lastNl + 1);
+    offset += Buffer.byteLength(complete, 'utf8');
+    for (const line of complete.split('\n')) {
+        if (!line.trim()) continue;
+        let rec;
+        try { rec = JSON.parse(line); } catch { continue; }
+        if (matches(rec)) renderOne(rec);
     }
 };
 
-render(events.sinkTail({ max, nameFilter, module: modFilter }));
-process.exit(0);
+process.on('SIGINT', () => process.exit(0));   // Ctrl-C is the documented exit
+setInterval(poll, FOLLOW_MS);
