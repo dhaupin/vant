@@ -108,6 +108,13 @@ const stripAnsi = (s) => String(s).replace(ANSI_RE, '');
 function normalizeWarningClass(line) {
     let s = stripAnsi(line).trim();
     s = s.replace(/\/tmp\/[A-Za-z0-9._-]+/g, '<tmp>');
+    // The harness's synthetic stations are named `outsider-<base36 suffix>`
+    // (scripts/crashtest-run.js: `'outsider-' + fx.np`, and np is
+    // Date.now().toString(36) + random.toString(36)). Base36 can come out
+    // ALL LETTERS, which the digit rule below cannot see, so a letters-only
+    // run minted a class the baseline had already reviewed. Key on the
+    // PREFIX + token, never on a digit being present.
+    s = s.replace(/\b(?:outsider|insider)-[A-Za-z0-9]+/g, '<id>');
     // Generated ids (brain names, team ids, approval ids) carry a digit;
     // replacing only those tokens keeps prose like "agent:aria" stable.
     s = s.replace(/\b[A-Za-z0-9_:-]*\d[A-Za-z0-9_:-]*\b/g, '<id>');
@@ -298,29 +305,42 @@ function runPhaseB() {
     };
 }
 
-const phases = [];
-if (phase !== 'b') phases.push(runPhaseA);
-if (phase !== 'a') phases.push(runPhaseB);
+function main() {
+    const phases = [];
+    if (phase !== 'b') phases.push(runPhaseA);
+    if (phase !== 'a') phases.push(runPhaseB);
 
-const phaseResults = phases.map((fn) => fn());
-phaseResults.push(runWarningCensus());
+    const phaseResults = phases.map((fn) => fn());
+    phaseResults.push(runWarningCensus());
 
-const results = phaseResults.map((res) => {
-    if (asJson) return { name: res.name, ok: !!res.ok, reason: res.reason, violations: res.violations };
-    if (res.ok) {
-        console.log(`PASS ${res.name}${res.note ? ` — ${res.note}` : ''}`);
-        for (const n of res.flipNotes || []) console.log(`  note: ${n}`);
-    } else {
-        console.error(`FAIL ${res.name} — ${res.reason}`);
-        for (const v of res.violations || []) console.error(`  violation: ${v}`);
-        if (res.output) console.error(res.output);
-        for (const n of res.flipNotes || []) console.error(`  note: ${n}`);
-    }
-    return res;
-});
+    const results = phaseResults.map((res) => {
+        if (asJson) return { name: res.name, ok: !!res.ok, reason: res.reason, violations: res.violations };
+        if (res.ok) {
+            console.log(`PASS ${res.name}${res.note ? ` — ${res.note}` : ''}`);
+            for (const n of res.flipNotes || []) console.log(`  note: ${n}`);
+        } else {
+            console.error(`FAIL ${res.name} — ${res.reason}`);
+            for (const v of res.violations || []) console.error(`  violation: ${v}`);
+            if (res.output) console.error(res.output);
+            for (const n of res.flipNotes || []) console.error(`  note: ${n}`);
+        }
+        return res;
+    });
 
-const ok = results.every((r) => r.ok);
-console.log(ok
-    ? `crashtest gate: GREEN (${results.filter((r) => r.ok).map((r) => r.name).join(' + ')}) — no findings outside the known-finding whitelist, warning census clean`
-    : 'crashtest gate: RED — see the findings above; every raise is either the whitelist line to delete or a regression to fix');
-process.exit(ok ? 0 : 1);
+    const ok = results.every((r) => r.ok);
+    console.log(ok
+        ? `crashtest gate: GREEN (${results.filter((r) => r.ok).map((r) => r.name).join(' + ')}) — no findings outside the known-finding whitelist, warning census clean`
+        : 'crashtest gate: RED — see the findings above; every raise is either the whitelist line to delete or a regression to fix');
+    process.exit(ok ? 0 : 1);
+}
+
+// The census is graded from outside too (tests/crashtest-warning-census.test.js),
+// so requiring this file must not run the gate.
+if (require.main === module) main();
+
+module.exports = {
+    normalizeWarningClass,
+    censusWarnings,
+    WARNING_CENSUS_BASELINE,
+    WARNING_CENSUS,
+};
