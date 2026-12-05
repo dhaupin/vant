@@ -2,7 +2,7 @@
   "source": "poststruct",
   "ok": true,
   "version": "poststruct-audit/1",
-  "generatedAt": "2026-12-03",
+  "generatedAt": "2026-12-05",
   "counts": {
     "fail": 0,
     "warn": 17
