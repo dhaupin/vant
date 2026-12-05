@@ -41,15 +41,15 @@ The exec body accepts both the flat shape and a JSON-RPC-style shape:
 # Flat shape: { tool, args }
 curl -X POST http://localhost:3457/mcp/exec \
   -H "Content-Type: application/json" \
-  -d '{"tool": "brain_load", "args": {"name": "identity"}}'
+  -d '{"tool": "brain_load", "args": {"brains": "identity"}}'
 
 # Same call, JSON-RPC style: { method, params }
 curl -X POST http://localhost:3457/mcp/exec \
   -H "Content-Type: application/json" \
-  -d '{"method": "brain_load", "params": {"name": "identity"}}'
+  -d '{"method": "brain_load", "params": {"brains": "identity"}}'
 ```
 
-Responses are plain JSON: `{"result": ...}` on success, `{"error": "..."}` on failure. There is no JSON-RPC envelope and no `tools/call` method.
+Responses are plain JSON: `{"result": ...}` on success, `{"error": "..."}` on failure. There is no JSON-RPC envelope and no `tools/call` method. A body with no tool or method (`{}`, a batch array, a method-less envelope) is an invalid request, not a tool failure: it answers HTTP 400 with `{"jsonrpc":"2.0","error":{"code":-32600,…},"id":…}`, the same shape the stdio lane uses, so a client can tell the two apart.
 
 ### Authentication and guards
 

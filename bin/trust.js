@@ -2,100 +2,154 @@
 /**
  * Vant Trust CLI
  *
+ * (audit round 20) Every verb here sent parameters the MCP registry does not
+ * accept - `entity` where the schema says `entityId`, `permission` where it
+ * says `action`, and `type`/`delta` where trust_record says
+ * `type`/`positive`/`value`. `_executeTool` enforces the schema, so
+ * `vant trust score <id>` answered an MCP_INPUT_INVALID body and still exited
+ * 0: a failed call reported as a successful command. Worse, `can` rendered
+ * that error object as a confident denial (`allowed` was undefined) and a
+ * GENUINE denial also exited 0 - the R9-2 verdict-surface class. The names
+ * below are the registry's own (lib/mcp.js TRUST block); lib/api.js is the
+ * reference for the record vocabulary, where a signed delta maps onto
+ * `positive` + `|value|`.
+ *
  * Usage:
  *   vant trust score <entity>
  *   vant trust record <entity> <type> <delta>
- *   vant trust leaderboard
+ *   vant trust leaderboard [limit]
  *   vant trust can <entity> <permission>
- *   vant trust required [permission] [minTrust]
+ *   vant trust required <permission> <minTrust>
+ *
+ * Exit codes: 0 ok/allowed · 1 denial or tool error · 2 usage error.
  */
 
 const mcp = require('../lib/mcp');
 
 const args = process.argv.slice(2);
 const action = args[0];
-const entity = args[1];
-const param1 = args[2];
-const param2 = args[3];
 
-async function main() {
-    switch (action) {
-        case 'score':
-            if (!entity) {
-                console.log('Usage: vant trust score <entity>');
-                process.exit(2);
-            }
-            const score = await mcp.execute('trust_getScore', { entity });
-            console.log(JSON.stringify(score, null, 2));
-            break;
+const USAGE = `Vant Trust CLI
 
-        case 'record':
-            if (!entity || !param1 || !param2) {
-                console.log('Usage: vant trust record <entity> <type> <delta>');
-                console.log('Example: vant trust record agent-1 delegation 0.1');
-                process.exit(2);
-            }
-            const delta = parseFloat(param2);
-            const result = await mcp.execute('trust_record', { 
-                entity, 
-                type: param1, 
-                delta 
-            });
-            console.log(JSON.stringify(result, null, 2));
-            break;
+Usage:
+  vant trust score <entity>              Get trust score
+  vant trust record <entity> <type> <delta>
+                                         Record an interaction (delta is signed)
+  vant trust leaderboard [limit]         Show top entities
+  vant trust can <entity> <permission>   Check a permission (rc 1 when denied)
+  vant trust required <permission> <minTrust>
+                                         Set a threshold (0..1)
 
-        case 'leaderboard':
-        case 'lb':
-            const lb = await mcp.execute('trust_leaderboard', {});
-            console.log(JSON.stringify(lb, null, 2));
-            break;
+Exit codes: 0 ok/allowed · 1 denied or failed · 2 usage error`;
 
-        case 'can':
-            if (!entity || !param1) {
-                console.log('Usage: vant trust can <entity> <permission>');
-                console.log('Example: vant trust can agent-1 canWrite');
-                process.exit(2);
-            }
-            const can = await mcp.execute('trust_can', { entity, permission: param1 });
-            console.log(can.allowed ? '✓ Allowed' : '✗ Denied');
-            break;
-
-        case 'required':
-            if (!param1) {
-                // Show current requirements
-                const trust = require('../lib/trust');
-                if (trust && trust.getRequired) {
-                    const required = trust.getRequired();
-                    console.log(JSON.stringify(required, null, 2));
-                } else {
-                    console.log('No trust requirements set');
-                }
-            } else if (param2) {
-                // Set requirement
-                const setResult = await mcp.execute('trust_setRequired', {
-                    permission: param1,
-                    minTrust: parseFloat(param2)
-                });
-                console.log(JSON.stringify(setResult, null, 2));
-            } else {
-                console.log('Usage: vant trust required [permission] [minTrust]');
-                console.log('Example: vant trust required canDeploy 0.6');
-            }
-            break;
-
-        default:
-            console.log('Vant Trust CLI');
-            console.log('');
-            console.log('Usage:');
-            console.log('  vant trust score <entity>          Get trust score');
-            console.log('  vant trust record <e> <t> <d>       Record interaction');
-            console.log('  vant trust leaderboard             Show top agents');
-            console.log('  vant trust can <e> <p>            Check permission');
-            console.log('  vant trust required [p] [n]        Get/set thresholds');
-    }
+function usage(msg) {
+    if (msg) console.error(msg);
+    console.error(USAGE);
+    process.exit(2);
 }
 
-main().catch(err => {
-    console.error('Error:', err.message);
+function fail(msg) {
+    console.error('\u2717 ' + msg);
     process.exit(1);
-});
+}
+
+// mcp.execute answers a tool/schema failure AS A VALUE ({error, code,
+// problems}), it does not throw. Treating that value as a result is how this
+// CLI reported success for a call the registry refused.
+function toolFailure(r) {
+    return (r && typeof r === 'object' && typeof r.error === 'string' && r.error) ? r : null;
+}
+
+async function call(tool, params) {
+    const r = await mcp.execute(tool, params);
+    const bad = toolFailure(r);
+    if (bad) {
+        const problems = Array.isArray(bad.problems) && bad.problems.length
+            ? ' (' + bad.problems.join('; ') + ')'
+            : '';
+        fail(tool + ': ' + bad.error + problems);
+    }
+    return r;
+}
+
+(async () => {
+    if (!action || action === '-h' || action === '--help' || action === 'help') {
+        console.log(USAGE);
+        process.exit(action ? 0 : 2);
+    }
+
+    switch (action) {
+        case 'score': {
+            const entity = args[1];
+            if (!entity) usage('Usage: vant trust score <entity>');
+            const r = await call('trust_getScore', { entityId: entity });
+            console.log(JSON.stringify(r, null, 2));
+            process.exit(0);
+        }
+
+        case 'record': {
+            const entity = args[1];
+            const type = args[2];
+            const raw = args[3];
+            if (!entity || !type || raw === undefined) {
+                usage('Usage: vant trust record <entity> <type> <delta>');
+            }
+            const delta = Number(raw);
+            if (!Number.isFinite(delta)) usage('delta must be a number, got: ' + raw);
+            const r = await call('trust_record', {
+                entityId: entity,
+                type,
+                positive: delta >= 0,
+                value: Math.abs(delta)
+            });
+            console.log(JSON.stringify(r, null, 2));
+            process.exit(0);
+        }
+
+        case 'leaderboard':
+        case 'lb': {
+            const raw = args[1];
+            if (raw === undefined) {
+                const r = await call('trust_leaderboard', {});
+                console.log(JSON.stringify(r, null, 2));
+                process.exit(0);
+            }
+            const limit = Number(raw);
+            if (!Number.isFinite(limit)) usage('limit must be a number, got: ' + raw);
+            const r = await call('trust_leaderboard', { limit });
+            console.log(JSON.stringify(r, null, 2));
+            process.exit(0);
+        }
+
+        case 'can': {
+            const entity = args[1];
+            const permission = args[2];
+            if (!entity || !permission) usage('Usage: vant trust can <entity> <permission>');
+            const r = await call('trust_can', { entityId: entity, action: permission });
+            // A verdict, not a truthy object: read the field and set the code.
+            const allowed = !!(r && r.allowed === true);
+            console.log(allowed ? 'ALLOWED' : 'DENIED');
+            process.exit(allowed ? 0 : 1);
+        }
+
+        case 'required': {
+            const permission = args[1];
+            const raw = args[2];
+            if (!permission || raw === undefined) {
+                usage('Usage: vant trust required <permission> <minTrust>\n' +
+                      '  (lib/trust.js exposes setRequired only - there is no read-back accessor,\n' +
+                      '   so this verb writes a threshold; it cannot list current ones)');
+            }
+            const minTrust = Number(raw);
+            if (!Number.isFinite(minTrust) || minTrust < 0 || minTrust > 1) {
+                usage('minTrust must be a number in 0..1, got: ' + raw);
+            }
+            const r = await call('trust_setRequired', { permission, minTrust });
+            console.log(JSON.stringify(r, null, 2));
+            process.exit(0);
+        }
+
+        default:
+            usage('Unknown trust command: ' + action);
+    }
+})().catch(err => fail('trust: ' + (err && err.message ? err.message : String(err))));

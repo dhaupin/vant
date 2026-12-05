@@ -27,7 +27,11 @@ const asJson = process.argv.includes('--json');
 // (round 18) A bare argument was ignored and the battery ran anyway (9 pins,
 // report, exit 0) — the same law audit-ledger was hardened for: a stray arg
 // must never be silently dropped.
-const _strayArgs = process.argv.slice(2).filter(a => a !== '--json');
+// (round 20) A HELP request is not a stray argument: the help door below
+// must be reachable. Round 18's stray-arg guard counted `--help` itself and
+// exited 2, breaking cli-smoke's standing "--help exits 0 with usage"
+// contract for this bin.
+const _strayArgs = process.argv.slice(2).filter(a => a !== '--json' && a !== '-h' && a !== '--help');
 if (_strayArgs.length) {
     console.error('Unknown argument(s): ' + _strayArgs.join(' '));
     console.error('Usage: vant qc [--json]');

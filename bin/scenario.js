@@ -106,8 +106,14 @@ function _fail(r) {
             vaf.check(crew, { type: 'string', name: 'crew', maxLength: 64 });
             vaf.check(desc, { type: 'string', name: 'task', maxLength: 512 });
             const r = await scenario.runScenarioTask({ crew, task: desc, cost: flagValue('--cost') });
-            if (jsonOut) console.log(JSON.stringify(r, null, 2));
-            else if (!r.ok) {
+            // (audit round 20) The json branch had no exit, so it fell through
+            // to the unknown-subcommand refusal: a valid JSON run (refused OR
+            // complete) printed its body and then "Unknown subcommand: task"
+            // with rc 2. Exit here with the run's own verdict, like crew/status.
+            if (jsonOut) {
+                console.log(JSON.stringify(r, null, 2));
+                process.exit(r && r.ok ? 0 : 1);
+            } else if (!r.ok) {
                 console.log(`\n✗ ${crew}: task refused`);
                 if (r.quarantined && r.quarantined.length) {
                     console.log('  quarantine drill:');
