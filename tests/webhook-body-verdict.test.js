@@ -46,6 +46,7 @@ const brain = require(path.join(ROOT, 'lib/brain'));
 brain.setMode('private');
 const webhooks = require(path.join(ROOT, 'lib/webhooks'));
 const stego = require(path.join(ROOT, 'lib/stego'));
+const Encrypt = require(path.join(ROOT, 'lib/encrypt'));
 
 const results = { passed: 0, failed: 0 };
 
@@ -64,14 +65,18 @@ async function test(name, fn) {
 // route lives at /<name> (a /webhook/<name> path 404s).
 const PROBE_NAME = 'verdictprobe-' + process.pid;
 
-function post(port, body) {
+// (round-38) These probes now carry a SIGNATURE: the intake judges the raw-byte
+// credential before the body shape, so an UNSIGNED bad body is a 401 by design
+// (an unsigned caller must not learn whether the route exists). A credentialed
+// bad body is still the 400 this suite exists to pin — no 500, no parser text.
+function post(port, body, extraHeaders = {}) {
     return new Promise((resolve) => {
         const req = http.request({
             host: '127.0.0.1',
             port,
             path: '/' + PROBE_NAME,
             method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(body) },
+            headers: Object.assign({ 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(body) }, extraHeaders),
         }, (res) => {
             let out = '';
             res.on('data', (d) => { out += d; });
@@ -93,15 +98,17 @@ function post(port, body) {
     await new Promise((r) => server.on('listening', r));
     const port = server.address().port;
 
+    const SIGNED = (body) => ({ 'X-Signature-256': Encrypt.hmacSign(body, 'verdict-probe-secret') });
+
     await test('a malformed body is a 400 with a fixed message', async () => {
-        const r = await post(port, '{not json');
+        const r = await post(port, '{not json', SIGNED('{not json'));
         assert.strictEqual(r.status, 400, `status ${r.status}: ${r.body}`);
         assert.ok(/Malformed JSON body/.test(r.body), `message: ${r.body}`);
         assert.ok(!/position|Unexpected|Expected/.test(r.body), `the parser text leaked: ${r.body}`);
     });
 
     await test('an empty body is a 400, not a server fault', async () => {
-        const r = await post(port, '');
+        const r = await post(port, '', SIGNED(''));
         assert.strictEqual(r.status, 400, `status ${r.status}: ${r.body}`);
     });
 
