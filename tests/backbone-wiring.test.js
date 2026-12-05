@@ -139,7 +139,16 @@ async function main() {
             // the compat surface). Its one validation throw stays a plain
             // Error with the pinned message. Any OTHER raw throw is a
             // regression.
-            .filter(l => !(l.startsWith('lib/primitives.js') && l.includes("throw new Error('atomicWriteFile: filePath required')")));
+            //
+            // (deleted-cwd, 2026-12-05) The SAME window covers the second
+            // bootstrap refusal in that module: a relative write whose working
+            // directory has been removed cannot be resolved, and this has to
+            // answer at once (fs.mkdirSync would spin forever instead). Both
+            // entries are exact message matches, not a file-wide exemption.
+            .filter(l => !(l.startsWith('lib/primitives.js') && (
+                l.includes("throw new Error('atomicWriteFile: filePath required')")
+                || l.includes('throw new Error(`atomicWriteFile: cannot resolve ')
+            )));
         if (offenders.length === 0) {
             ok('gate: zero raw throw new Error( in lib/ (primitives bootstrap window documented)');
         } else {
