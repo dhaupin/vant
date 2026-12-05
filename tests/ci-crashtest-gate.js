@@ -65,8 +65,17 @@ const ALLOWED_FINDINGS = {
 // baseline from a clean axolotl run; bump a row only when the new volume is
 // explained by the commit that raises it.
 const WARNING_CENSUS_BASELINE = {
-    '[WARN] [RateLimiter] Global rate exceeded: <id>/<id>': 6611,
-    '[WARN] [RateLimiter] Global hourly rate exceeded: <id>/<id>': 4803,
+    // (#454) The limiter's warning is now a summary (at most one line per 10s
+    // window, module-level), not one line per refusal. The refusals are
+    // unchanged - this is a LOG volume drop of ~70x, which is the point: a
+    // NEW warning class no longer competes with 11.4k expected lines. The
+    // rows stay so the class is still tracked (and a regression storm that
+    // outscreams the throttle via a real change is still caught).
+    // A 10s window means at most ceil(runSeconds/10) lines per kind; 80
+    // covers a 13-minute run, so the bound is a DESIGN fact, not a tuned
+    // measurement that rots when the fleet's volume shifts.
+    '[WARN] [RateLimiter] Global rate exceeded: <id>/<id>': 80,
+    '[WARN] [RateLimiter] Global hourly rate exceeded: <id>/<id>': 80,
     '[config] Sandbox not configured; allowing by default. Configure sandbox capabilities to enforce.': 6,
     '[storage] Sandbox not configured; allowing by default. Configure sandbox capabilities to enforce.': 5,
     '[traveler] Sandbox not configured; allowing by default. Configure sandbox capabilities to enforce.': 3,
@@ -99,6 +108,13 @@ const stripAnsi = (s) => String(s).replace(ANSI_RE, '');
 function normalizeWarningClass(line) {
     let s = stripAnsi(line).trim();
     s = s.replace(/\/tmp\/[A-Za-z0-9._-]+/g, '<tmp>');
+    // The harness's synthetic stations are named `outsider-<base36 suffix>`
+    // (scripts/crashtest-run.js: `'outsider-' + fx.np`, and np is
+    // Date.now().toString(36) + random.toString(36)). Base36 can come out
+    // ALL LETTERS, which the digit rule below cannot see, so a letters-only
+    // run minted a class the baseline had already reviewed. Key on the
+    // PREFIX + token, never on a digit being present.
+    s = s.replace(/\b(?:outsider|insider)-[A-Za-z0-9]+/g, '<id>');
     // Generated ids (brain names, team ids, approval ids) carry a digit;
     // replacing only those tokens keeps prose like "agent:aria" stable.
     s = s.replace(/\b[A-Za-z0-9_:-]*\d[A-Za-z0-9_:-]*\b/g, '<id>');
@@ -161,7 +177,11 @@ const shardOpt = args.find((a) => a.startsWith('--shard=')) || null;
 const phase = ['a', 'b'].includes(phaseOpt) ? phaseOpt : null;
 
 const SUITE_TIMEOUT_MS = 8 * 60 * 1000;
-const RUNROOT_TIMEOUT_MS = 15 * 60 * 1000;
+// (deleted-cwd, 2026-12-05) 10 minutes, and SIGKILL below, because the CI job
+// cap is 15: a run root that stops answering must go RED here with its output
+// attached, not be CANCELLED by the job timeout with nothing to read. The
+// default SIGTERM also left a hung child unreaped (spawnSync never returns).
+const RUNROOT_TIMEOUT_MS = 10 * 60 * 1000;
 
 const GATE_SENTINEL = /CRASHTEST_PACKS_GATE<<([\s\S]*?)>>END/;
 
@@ -242,11 +262,25 @@ function runPhaseB() {
         cwd: ROOT,
         encoding: 'utf8',
         timeout: RUNROOT_TIMEOUT_MS,
+        killSignal: 'SIGKILL',
         env: { ...process.env, CRASHTEST_RUN_POLICY: 'strict' },
         maxBuffer: 64 * 1024 * 1024,
     });
     PHASE_OUTPUT.push(String(r.stdout || '') + '\n' + String(r.stderr || ''));
-    if (r.error) { return { ok: false, name: 'B: real harness', reason: `gate could not run the run root: ${r.error}` }; }
+    if (r.error) {
+        // A hang is the one failure the run root cannot describe itself: it
+        // printed no finding and exited nothing. Report the bound AND the tail
+        // of what it did print, so the log names the row it stopped on.
+        const timedOut = r.error.code === 'ETIMEDOUT' || r.signal === 'SIGKILL';
+        return {
+            ok: false,
+            name: 'B: real harness',
+            reason: timedOut
+                ? `run root timed out after ${Math.round(RUNROOT_TIMEOUT_MS / 60000)}m — the last rows it reached are below`
+                : `gate could not run the run root: ${r.error}`,
+            output: tail((r.stdout || '') + '\n' + (r.stderr || ''), 25),
+        };
+    }
     const status = r.status === null ? -1 : r.status;
     if (status === 0) {
         return {
@@ -271,29 +305,42 @@ function runPhaseB() {
     };
 }
 
-const phases = [];
-if (phase !== 'b') phases.push(runPhaseA);
-if (phase !== 'a') phases.push(runPhaseB);
+function main() {
+    const phases = [];
+    if (phase !== 'b') phases.push(runPhaseA);
+    if (phase !== 'a') phases.push(runPhaseB);
 
-const phaseResults = phases.map((fn) => fn());
-phaseResults.push(runWarningCensus());
+    const phaseResults = phases.map((fn) => fn());
+    phaseResults.push(runWarningCensus());
 
-const results = phaseResults.map((res) => {
-    if (asJson) return { name: res.name, ok: !!res.ok, reason: res.reason, violations: res.violations };
-    if (res.ok) {
-        console.log(`PASS ${res.name}${res.note ? ` — ${res.note}` : ''}`);
-        for (const n of res.flipNotes || []) console.log(`  note: ${n}`);
-    } else {
-        console.error(`FAIL ${res.name} — ${res.reason}`);
-        for (const v of res.violations || []) console.error(`  violation: ${v}`);
-        if (res.output) console.error(res.output);
-        for (const n of res.flipNotes || []) console.error(`  note: ${n}`);
-    }
-    return res;
-});
+    const results = phaseResults.map((res) => {
+        if (asJson) return { name: res.name, ok: !!res.ok, reason: res.reason, violations: res.violations };
+        if (res.ok) {
+            console.log(`PASS ${res.name}${res.note ? ` — ${res.note}` : ''}`);
+            for (const n of res.flipNotes || []) console.log(`  note: ${n}`);
+        } else {
+            console.error(`FAIL ${res.name} — ${res.reason}`);
+            for (const v of res.violations || []) console.error(`  violation: ${v}`);
+            if (res.output) console.error(res.output);
+            for (const n of res.flipNotes || []) console.error(`  note: ${n}`);
+        }
+        return res;
+    });
 
-const ok = results.every((r) => r.ok);
-console.log(ok
-    ? `crashtest gate: GREEN (${results.filter((r) => r.ok).map((r) => r.name).join(' + ')}) — no findings outside the known-finding whitelist, warning census clean`
-    : 'crashtest gate: RED — see the findings above; every raise is either the whitelist line to delete or a regression to fix');
-process.exit(ok ? 0 : 1);
+    const ok = results.every((r) => r.ok);
+    console.log(ok
+        ? `crashtest gate: GREEN (${results.filter((r) => r.ok).map((r) => r.name).join(' + ')}) — no findings outside the known-finding whitelist, warning census clean`
+        : 'crashtest gate: RED — see the findings above; every raise is either the whitelist line to delete or a regression to fix');
+    process.exit(ok ? 0 : 1);
+}
+
+// The census is graded from outside too (tests/crashtest-warning-census.test.js),
+// so requiring this file must not run the gate.
+if (require.main === module) main();
+
+module.exports = {
+    normalizeWarningClass,
+    censusWarnings,
+    WARNING_CENSUS_BASELINE,
+    WARNING_CENSUS,
+};

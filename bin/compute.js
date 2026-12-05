@@ -44,7 +44,7 @@ async function run() {
         const code = args.slice(2).join(' ');
         if (!lang || !code) {
             console.error('Usage: vant compute run <lang> <code>');
-            process.exit(1);
+            process.exit(2);
         }
         const result = await compute.run(lang, code);
         console.log(result);

@@ -46,7 +46,7 @@ Meet compliance requirements with audit logs.
 
 | Data | Retention | Location |
 |------|-----------|----------|
-| Audit ledger | 10,000 entries cap - newest kept, overflow archived | `.audit.json` under the models path |
+| Audit ledger | trimmed back to the newest 10,000 once it reaches 20,000 - the overflow is archived first, and if the archive cannot be written the rows stay and `audit:ledger-full` names why | `.audit.json` under the models path |
 | Brain history | Indefinite | GitHub |
 | Rate limits | Reset per window | In-memory counters |
 
@@ -151,12 +151,13 @@ audit.logHydrate('github');
 audit.logStego('manifest.png');
 audit.logSync('github');
 
-// Get ledger
+// Get ledger (throws E_AUDIT_LEDGER_CORRUPT on an unparseable ledger:
+// it is never answered as an empty one, and the bytes are left untouched)
 const entries = audit.getLedger();
 
 // Health check
 const health = audit.healthCheck();
-// { status: 'ok', entries: 50 }
+// { healthy: true, issues: [], status: 'ok', entries: 50, hashed: 50, unverified: 0 }
 ```
 
 ### CLI

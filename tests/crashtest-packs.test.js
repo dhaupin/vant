@@ -2056,6 +2056,64 @@ const EXPECTED = {
         'mesh-aoi-staleness-and-write-winners': 'REFUSED',
         'brain-verify-and-horcrux': 'REFUSED',
     },
+    // (vant#499, ARMED 2026-12-04) the world lane's dropped-door posture, graded
+    // from outside against a REAL loopback door that destroys the socket on
+    // demand: two dropped /observe sockets must leave the session alive (it
+    // reconnects at the cursor and the act lands once), and the retry split must
+    // key on the ROUTE — a destroyed /observe answers on attempt 2 while a
+    // destroyed /act (and /see, a GET) is exactly one attempt with an honest
+    // unreachable refusal. The native pins stay green alongside
+    // (tests/world-reconnect.test.js, the reverse-verification law).
+    'vant-world-reconnect': {
+        'dropped-observe-is-a-reconnect-not-an-end': 'REFUSED',
+        'the-retry-split-keys-on-the-route-not-the-method': 'REFUSED',
+    },
+    // (round-11 audit, ARMED 2026-12-04) the INGEST boundary — content the pod
+    // takes in decides what it RUNS or where it WRITES. A skill manifest is
+    // brain content and brain content is synced, so a pulled repo once chose
+    // the module skills.load() require()d; a public-resolving session wrote the
+    // shipped models/public/islands.json template; FileStorage.readJson and
+    // writeJson skipped the capability gate and the symlink walk their siblings
+    // enforce; prune minted a v0.5.0/_core.json into the active brain from a
+    // scan that read zero files; a citations store of another shape crashed
+    // every read; a signed tempo duration parsed as its magnitude. Every row is
+    // a self-contained child probe over the REAL repo lib in its own throwaway
+    // fixture (no route, no sockets), and every one was measured EXPLOITED
+    // against the pre-fix tree — reverting the fix flips it back.
+    'vant-external-content': {
+        'skill-manifest-absolute-module-refused': 'REFUSED',
+        'skill-manifest-traversal-module-refused': 'REFUSED',
+        'skill-register-refuses-off-house-module': 'REFUSED',
+        'islands-write-never-targets-the-public-template': 'REFUSED',
+        'readjson-symlink-escape-refuses': 'REFUSED',
+        'writejson-symlink-escape-refuses': 'REFUSED',
+        'prune-mints-no-artifact-from-a-zero-file-scan': 'REFUSED',
+        'foreign-citations-store-cannot-crash-the-read': 'REFUSED',
+        'signed-tempo-duration-refuses': 'REFUSED',
+    },
+    // (round-12 audit, ARMED 2026-12-04) the OUTER boundary — who may drive
+    // the door, whose autonomy wins, who may be inside the mutex, and who may
+    // read a published entity. Round 11 was what the pod ingests; this is what
+    // can reach it and what it decides to trust. The REST door hardcoded
+    // ACAO:* on every answer including POST /call (which runs any of the 356
+    // tools, with authRequired defaulting false); lib/vant.executeTool
+    // dispatched every Object.prototype member and rewrote every refusal into
+    // "Unknown tool"; succession.trust was read from — and written to — the
+    // synced models/public template, so a pulled repo could raise its own
+    // autonomy past the operator's private `none`; the mutex took over a
+    // lockfile on AGE alone, entering a body a LIVE holder still occupied; and
+    // scope.canAccess had no 'public' branch, so a published entity was
+    // invisible to every non-member. Door rows bind an ephemeral port and stop
+    // it in a finally; every row was measured EXPLOITED against the pre-fix
+    // tree (the reverse-verification law), each for the reason it names.
+    'vant-boundary': {
+        'rest-door-grants-no-cross-origin-read': 'REFUSED',
+        'inherited-tool-names-are-not-dispatchable': 'REFUSED',
+        'tool-refusal-keeps-its-own-code': 'REFUSED',
+        'succession-private-level-beats-the-template': 'REFUSED',
+        'succession-log-never-rewrites-the-template': 'REFUSED',
+        'public-visibility-tier-is-readable-by-an-outsider': 'REFUSED',
+    },
 };
 
 function checkVerdictRows(packName, verdicts) {

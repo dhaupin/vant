@@ -110,7 +110,7 @@ PURPOSE: [What you're here to do]
 | File | What |
 |------|------|
 | `meta.json` | Brain version |
-| `_succession.json` | Trust level |
+| `_succession.json` | Trust level (private brain; the public copy is a read-only fallback) |
 | `.ledger.json` | History |
 
 ---

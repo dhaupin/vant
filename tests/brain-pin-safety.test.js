@@ -105,7 +105,12 @@ async function main() {
 
     await test('layer 2: no pin, no noise', async () => {
         const r = await run(['-e', "require('./lib/brain').getBrainPath()"], { VANT_BRAIN: '' });
-        assert(!/\[brain\]/.test(r.err), 'an unset pin still announced: ' + r.err.slice(0, 200));
+        // The fresh-install line is about models/state.json, not the pin, and
+        // only a checkout that has never saved state prints it - excluding it
+        // keeps this pin from failing on a clean tree (measured on a fresh
+        // worktree) while any pin-resolution announcement still fails.
+        const noise = r.err.split('\n').filter((l) => !/state\.json missing \(fresh install\)/.test(l)).join('\n');
+        assert(!/\[brain\]/.test(noise), 'an unset pin still announced: ' + noise.slice(0, 200));
     });
 
     await test('layer 2: VANT_BRAIN_STRICT refuses a pinned brain that does not exist', async () => {
@@ -168,7 +173,9 @@ async function main() {
 
     await test('layer 4: health names the ambient pin and flags a scratch brain', async () => {
         const r = await run(['bin/health.js'], { VANT_BRAIN: SCRATCH, VANT_BRAIN_QUIET: '1' });
-        assert(/Pinned by VANT_BRAIN/.test(r.out), 'health did not disclose the pin: ' + r.out.slice(0, 400));
+        // (issue #451) the same disclosure, now reported as the resolver's
+        // own source line instead of a bespoke "Pinned by" sentence.
+        assert(/Source: VANT_BRAIN/.test(r.out), 'health did not disclose the pin: ' + r.out.slice(0, 400));
         assert(/SCRATCH/.test(r.out), 'health did not flag the scratch brain: ' + r.out.slice(0, 400));
     });
 

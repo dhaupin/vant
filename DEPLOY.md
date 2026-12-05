@@ -516,6 +516,8 @@ Fail-closed in every posture: enabled without a gate key serves NOTHING (hops an
 
 **What it is:** the dashboard-relay flavor gains a registration face — members sign in with an email one-time code (NO passwords exist), mint a single-use pairing voucher, and redeem it on THEIR OWN pod (`vant guest pair --code vhpair-...`). The pod dials OUT (Mode A, prd-relay.md) and a provider property slot mints itself as `g<guest id hex>` (kebab-safe; minted, never typed). The member then reaches their own pod through the sealed-ride lane — exactly the ride face prd-relay.md already built. Spec: [labs/prd-provider-mode.md](labs/prd-provider-mode.md). Nothing in provider mode opens edge-forwarding to user-named origins — the bridge stays env-origin-only.
 
+**Status (2026-12-04):** the gate, the `provider: "offering"` caps line, the email-code account lane (Resend connector) and the sovereign profile transport are live and pinned. The voucher -> slot flow, the slot caps + reap rails, the registration panel and the Purelymail SMTP connector are DEFINED and **not built**: with `VANT_RELAY_PROVIDER_MODE=1` today the caps line is advertised and there is no registration surface behind it yet. Ordered plan and pins: `labs/prd-provider-mode.md` §10 (first remaining slice = PM2, voucher -> slot).
+
 **The envelope (all in PAGES SETTINGS, Production AND Preview; Text unless marked **Secret**):**
 
 | Variable | Value | Notes |
@@ -617,11 +619,11 @@ Both numbers are the gate. One posture green and the other red means a suite is 
 
 ### 14.2 Version truth
 
-`package.json` is the version. The tag must equal it (`v0.8.6`), and `tests/version.test.js` holds the tree honest. The docs frontmatter is stamped from the same value (`vant docs-build`), so the site, the tarball, and the tag cannot disagree.
+`package.json` is the version. The tag must equal it (`v0.8.6`), and `tests/version.test.js` holds the tree honest — it runs as `npm run version:check` in its own CI step and names any drifted claim (Dockerfile ARG, compose env, the release workflow's `MANUAL_FIRST_VERSION`, the Terms line, the shipped template `meta.json`). The docs frontmatter is stamped from the same value (`vant docs-build`), so the site, the tarball, and the tag cannot disagree.
 
 ### 14.3 Changelog stamp
 
-Every pass lands a `## [Unreleased]` section. The release notes are EXTRACTED from those sections by `scripts/release-notes.js` — an empty extraction refuses the cut, so a release body that disagrees with the changelog is impossible by construction. Stamp `[Unreleased]` to `[0.8.6] - <date>` in the same commit as the tag.
+Every pass lands a `## [0.8.6]` section — the version holds and everything we add goes there (owner ruling, 2026-12-04), so there is no `[Unreleased]` bucket to stamp at tag time. The release notes are EXTRACTED from the top-of-file run of undated `## [<package version>]` headings by `scripts/release-notes.js`; the first DATED release heading ends the cut, so an already-shipped block never rides into a new body, and an empty extraction refuses the cut. A release body that disagrees with the changelog is impossible by construction.
 
 ### 14.4 The publish ladder (`.github/workflows/release.yml`)
 

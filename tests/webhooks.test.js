@@ -94,23 +94,39 @@ test('the probe URL is built from server.address(), never from a name', () => {
 // Live-server wire probe: register → startServer → signed POST →
 // event handler fires with source/event/body; response reports handlers.
 testAsync('webhook: signed POST emits webhook:<event> into the event system', () => {
-    return new Promise((resolve) => {
-        const event = require(path.join(ROOT, 'lib', 'event'));
-        const port = 3991 + (process.pid % 100); // avoid collisions in parallel runs
-        let received = null;
-        const handler = (data) => { received = data; };
-        event.on('webhook:probe.ping', handler);
+    // (wave-4 repair, CI) CI went red here once with a bare "fetch failed" on a
+    // docs-only commit. The port used to be derived from the pid (3991 + pid %
+    // 100 unlinked from any allocation), so a neighbour in the same container
+    // can answer instead of us, or hold the port between our listen and our
+    // request. The probe binds an EPHEMERAL port now (0, read back from the
+    // listening address) and retries ONCE on a wire-level failure: a real
+    // broken wire fails both attempts, a stolen port fails one.
+    const event = require(path.join(ROOT, 'lib', 'event'));
+    const handlerKey = 'webhook:probe.ping';
+    const name = 'probe-' + process.pid;
+    let received = null;
+    const handler = (data) => { received = data; };
 
-        webhooks.register({ name: 'probe-' + process.pid, source: 'probe-src', eventKeyExpr: 'event', secret: 'pw-test' });
-        const server = webhooks.startServer(port);
+    webhooks.register({ name, source: 'probe-src', eventKeyExpr: 'event', secret: 'pw-test' });
+
+    const attempt = () => new Promise((resolve) => {
+        received = null;
+        event.on(handlerKey, handler);
+        const server = webhooks.startServer(0);
         let settled = false;
-        const finish = (r) => { if (!settled) { settled = true; server.close(); event.off('webhook:probe.ping', handler); resolve(r); } };
+        const finish = (r) => {
+            if (settled) return;
+            settled = true;
+            event.off(handlerKey, handler);
+            try { server.close(); } catch (e) { /* already closed */ }
+            resolve(r);
+        };
         server.on('error', () => finish('server port busy — environmental skip'));
 
         httpAddr.listening(server).then((addr) => {
             const body = JSON.stringify({ event: 'probe.ping', hello: 'world' });
             const sig = crypto.createHmac('sha256', 'pw-test').update(body).digest('hex');
-            fetch(httpAddr.url(addr, `/probe-${process.pid}`), {
+            fetch(httpAddr.url(addr, '/' + name), {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', 'X-Signature-256': sig },
                 body
@@ -127,6 +143,11 @@ testAsync('webhook: signed POST emits webhook:<event> into the event system', ()
                 }, 120);
             }).catch((e) => finish({ success: false, error: e.message }));
         }, (e) => finish('server unavailable — environmental skip: ' + e.message));
+    });
+
+    return attempt().then((first) => {
+        const wireFailure = first && typeof first === 'object' && /fetch failed/i.test(String(first.error || ''));
+        return wireFailure ? attempt() : first;
     });
 });
 

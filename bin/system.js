@@ -42,7 +42,7 @@ function run() {
         const op = args[1];
         if (!op) {
             console.error('Usage: vant system allow <operation>');
-            process.exit(1);
+            process.exit(2);
         }
         // (round-9 audit, R9-2) isOperationAllowed returns a VERDICT OBJECT
         // ({ allowed, ... }), never a boolean. The old `allowed ? 'ALLOWED'`

@@ -21,7 +21,7 @@ Alias map (same handler, several spellings; kept truth-listed): `bot` is the Tel
 |---------|-------------|
 | `vant setup` | Interactive first-run wizard |
 | `vant start` | Startup: migrate + seed + health (pull with `--sync`) |
-| `vant health` | System diagnostics |
+| `vant health` | System diagnostics (`--json` = the structured report; either surface exits 1 on a failed check and 0 when every check is ok or warn; `--sweep` = clear write debris) |
 | `vant help` | Show all commands and global flags |
 | `vant version` | Show version (`-v`, `--version`) |
 
@@ -159,7 +159,7 @@ State entries are TTL-cached; set `ttl`/`expiresAt` through the memory lib API (
 | `vant keys` | Vote-signing identity (list, show, rotate - rotation is signed by the key it replaces, so peers follow the chain) |
 | `vant islands` | Island component boot |
 | `vant mcp` | MCP server for AI tools |
-| `vant play` | Drive a world through the gamestruct lane (`--door`, `--steps`, `--want`): observe -> act -> wait -> events, one act per turn, a JSONL session log; a gated verb (trade/drop/destroy/spend/purchase/sell) is refused locally until the world's gate covers its act path |
+| `vant play` | Drive a world through the gamestruct lane (`--door`, `--steps`, `--want`): observe -> act -> wait -> events, one act per turn, a JSONL session log; a gated verb (trade/drop/destroy/spend/purchase/sell) is refused locally until the world's gate covers its act path; a recovered transport drop reconnects at the cursor and still exits 0, while a door never reached exits 1 |
 | `vant headless` | Serving pod front door (#187): MCP door as THE API, REST health-only, node registration, pairing code, one honest auth posture |
 | `vant api` | API utilities (status, routes, call) |
 | `vant org` | Operator grant utility (default `status`; `grant` persists unless `--session-only`; boot widens fresh processes) |
@@ -289,7 +289,7 @@ Clients authenticate with `X-API-Key: <key>` or `Authorization: Bearer <key>`.
 
 ```bash
 vant storage                # Show storage status
-vant cache --clear          # Clear cache
+vant cache clear            # Clear cache
 vant universe snapshot my-world   # Derive (seed, cells, fingerprint) from (universe, name)
 vant universe fork my-world child # Prefix-folded child world (fork = filename)
 vant universe status        # Universe constant source + default-world fingerprint
@@ -359,10 +359,7 @@ vant brain current              # name, path, source, mode (--json for scripts)
 
 ### Picking a brain (`--brain` vs `VANT_BRAIN`)
 
-`--brain <name>` is the channel for humans; `VANT_BRAIN` is the channel for
-tests and child processes. Both pin the same thing, and the pin is never
-silent: a pinned process writes one `[brain] <name> (<path>) via <source>`
-line to stderr, and `vant health` names the pin in its output.
+`--brain <name>` is the channel for humans; `VANT_BRAIN` is the channel for tests and child processes. Both pin the same thing, and the pin is never silent: a pinned process writes one `[brain] <name> (<path>) via <source>` line to stderr, and `vant health` names the pin in its output.
 
 ```bash
 vant --brain research health   # one command, no ambient state left behind
@@ -377,7 +374,6 @@ Guard rails, all fail-closed:
 | `VANT_ALLOW_SCRATCH_BRAIN=1` | Allow `vant mcp` / `vant node` / `vant headless` on a test brain (scratch brains carry a `.vant-scratch` marker and are refused otherwise) |
 | `VANT_ALLOW_KEY_REINIT=1` | Allow `agent-keys` to mint over an unreadable `state/agent-keys.json` (default: refuse, `E_KEYS_STATE_UNREADABLE`) |
 | `VANT_BRAIN_QUIET=1` | Suppress the one-line pin banner |
-
 
 ## Network and messaging
 
@@ -447,17 +443,21 @@ vant secret set <type> <val>
 vant secret clear <type>
 vant secret clear --all
 
-vant encrypt --encrypt file.txt
-vant encrypt --decrypt file.enc
-vant encrypt --keygen
+vant encrypt encrypt "secret text"   # data rides the argument; there is no file flag
+vant encrypt decrypt "$CIPHERTEXT"
+vant encrypt key                     # prints ENCRYPT_KEY=<32 bytes of material>
 
 vant rls init
 vant rls workspace <name>
 
-vant sudo --elevate
-vant sudo --status
-vant sudo --revoke
+vant sudo status
+vant sudo template def <name> <service> <scope> [ttlMs] [reason]
+vant sudo template apply <name> [taskId]   # the real escalation path
+vant sudo policies status
+vant sudo audit [n]
 vant sudo metrics
+# Escalation/revocation on the DOOR are the MCP tools sudo_escalate /
+# sudo_revoke; the shell has no --elevate or --revoke flag.
 
 vant audit --json
 vant audit --out AUDIT.md      # --out FILE or --out=FILE; inside the repo
@@ -606,7 +606,7 @@ Experimental social, governance, and meta surfaces. Each is a real module with i
 | `vant recursion` | Recursion engine (run, unwind) |
 | `vant registry` | Agent registry (trust-gated: list, get, register, remove, count, summary) |
 | `vant connector` | Vector-DB connectors (list, status, connect, disconnect - the real getConnector factory) |
-| `vant webhooks` | Webhook management |
+| `vant webhooks` | Webhook verbs (placeholders: they print their intent and store nothing; register routes with `lib/webhooks.register`) |
 | `vant webhook` | Alias of `vant webhooks` |
 | `vant zen` | Zen utilities |
 | `vant brain-registry` | Brain registration |

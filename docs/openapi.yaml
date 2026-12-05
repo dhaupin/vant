@@ -4,6 +4,27 @@ info:
   description: |
     Vant is a persistent memory system for AI agents.
 
+    ## Three faces, one contract
+
+    Vant serves HTTP from three doors, and this spec is the union of them.
+    Every path below carries `x-face:` naming the door(s) that serve it:
+
+    | x-face   | started by     | module                        | default port |
+    |----------|----------------|-------------------------------|--------------|
+    | `api`    | `api.startREST()` / `api.startAll()` (programmatic — no bin starts it today; `vant api` is a utility CLI for status/routes/call, not a server) | `lib/api.js` onto `lib/server.js` | 3456 |
+    | `server` | `vant server`  | `lib/server.js` bare          | 3456         |
+    | `mcp`    | `vant mcp`; `api.startMCP()` | `lib/mcp.js` (its own http server); `lib/server.js` + the two MCP rows when started by `startMCP()` | 3457 |
+
+    The api face IS a `lib/server.js` instance with the REST table armed and
+    `face:'api'`; the server face is the same class with no REST rows. Both
+    answer `GET /health` — and both now say which one they are
+    (`{"face":"api"|"server", "version":"…"}`), because the same path on two
+    doors used to hide two different payloads behind one name.
+
+    `/health` is LIVENESS on every face. `/health?deep=1` is the VERDICT (the
+    `vant health --json` report) on the api/server faces; the mcp door's
+    `/health` is its own small shape. Nothing else is a health endpoint.
+
     ## Spec Alignment (verified against lib/server.js + lib/api.js)
     - Auth: OPTIONAL API key — active only when VANT_SERVER_AUTH_REQUIRED=1
       (or server.authRequired config); the credential is the x-api-key
@@ -16,6 +37,8 @@ info:
       the tool surface and keeps its own /tools alias at 200)
       NOT /v1/embeddings or /api/v1/* (those endpoints do not exist in
       this tree; this spec lists the real ones below).
+    - `tests/rest-faces.test.js` walks this file against the real route
+      tables, so a drift between them fails a suite instead of a reader.
 
     ## Authentication (when authRequired is on)
     ```
@@ -122,14 +145,61 @@ components:
         value:
           type: string
 
-    HealthStatus:
+    # /health on the api and server faces: liveness + identity.
+    LivenessStatus:
       type: object
       properties:
+        face:
+          type: string
+          enum: [api, server]
+        version:
+          type: string
+          description: The answering build (package.json version)
         status:
           type: string
-          enum: [healthy, degraded, unhealthy]
-        layers:
-          type: object
+          enum: [ok]
+        uptime:
+          type: integer
+          description: Milliseconds since the door started listening
+
+    # /health on the mcp door: the same path, its own face.
+    McpHealth:
+      type: object
+      properties:
+        face:
+          type: string
+          enum: [mcp]
+        version:
+          type: string
+        status:
+          type: string
+          enum: [ok]
+        timestamp:
+          type: integer
+
+    # /health?deep=1 on the api and server faces: the real verdict.
+    DeepHealth:
+      type: object
+      properties:
+        face:
+          type: string
+          enum: [api, server]
+        version:
+          type: string
+        ok:
+          type: boolean
+          description: False when any check fails
+        generatedAt:
+          type: string
+          format: date-time
+        brainPath:
+          type: string
+        brainSource:
+          type: string
+        checks:
+          type: array
+          items:
+            type: object
 
 tags:
   - name: Brain
@@ -150,30 +220,53 @@ paths:
   # SYSTEM (built-ins on every lib/server.js instance)
   # ============================================
   /health:
+    x-face: api, server, mcp
     get:
       tags:
         - System
-      summary: Health check
+      summary: Liveness (api + server faces); identity on all three
+      description: |
+        Always a cheap ping — a deep check on every probe is a load and DoS
+        concern. The body always names the answering face and version. Pass
+        `?deep=1` on the api/server faces for the verdict.
       operationId: healthCheck
+      parameters:
+        - name: deep
+          in: query
+          required: false
+          description: "`1` = run the health report (api/server faces only)"
+          schema:
+            type: string
+            enum: ['1']
       responses:
         '200':
-          description: Health status
+          description: Liveness (or, with deep=1, the DeepHealth report)
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/HealthStatus'
+                oneOf:
+                  - $ref: '#/components/schemas/LivenessStatus'
+                  - $ref: '#/components/schemas/McpHealth'
+                  - $ref: '#/components/schemas/DeepHealth'
 
   /tools:
+    x-face: api, server, mcp
     get:
       tags:
         - System
       summary: "Retired (issue #187): 410 Gone - the MCP door is the tool surface"
+      description: |
+        On the api and server faces this path is 410 Gone with a pointer. On
+        the mcp face it is a 200 tool list (the same payload as /mcp/tools) -
+        the one documented path whose ANSWER differs by face, and the reason
+        x-face exists.
       operationId: listTools
       responses:
         '410':
           description: Retired with a pointer to the MCP door (GET /tools there stays 200)
 
   /call:
+    x-face: api, server
     post:
       tags:
         - System
@@ -194,6 +287,7 @@ paths:
   # BRAIN (REST routes from lib/api.js startREST)
   # ============================================
   /brain:
+    x-face: api
     get:
       tags:
         - Brain
@@ -204,6 +298,7 @@ paths:
           description: Brain state
 
   /brain/ls:
+    x-face: api
     get:
       tags:
         - Brain
@@ -214,6 +309,7 @@ paths:
           description: File list
 
   /brain/{name}:
+    x-face: api
     get:
       tags:
         - Brain
@@ -254,6 +350,7 @@ paths:
   # STREAMS (work items)
   # ============================================
   /streams:
+    x-face: api
     get:
       tags:
         - Streams
@@ -279,6 +376,7 @@ paths:
           description: Created
 
   /streams/{id}:
+    x-face: api
     get:
       tags:
         - Streams
@@ -295,6 +393,7 @@ paths:
           description: Stream info
 
   /streams/{id}/enqueue:
+    x-face: api
     post:
       tags:
         - Streams
@@ -317,6 +416,7 @@ paths:
           description: Enqueued
 
   /streams/{id}/poll:
+    x-face: api
     post:
       tags:
         - Streams
@@ -336,6 +436,7 @@ paths:
   # TRUST
   # ============================================
   /trust/score/{entity}:
+    x-face: api
     get:
       tags:
         - Trust
@@ -352,6 +453,7 @@ paths:
           description: Score
 
   /trust/record:
+    x-face: api
     post:
       tags:
         - Trust
@@ -368,6 +470,7 @@ paths:
           description: Recorded
 
   /trust/leaderboard:
+    x-face: api
     get:
       tags:
         - Trust
@@ -381,6 +484,7 @@ paths:
   # MARKET
   # ============================================
   /market/listings:
+    x-face: api
     get:
       tags:
         - Market
@@ -396,6 +500,7 @@ paths:
           description: Listings
 
   /market/list:
+    x-face: api
     post:
       tags:
         - Market
@@ -412,6 +517,7 @@ paths:
           description: Created
 
   /market/bid:
+    x-face: api
     post:
       tags:
         - Market
@@ -428,6 +534,7 @@ paths:
           description: Bid placed
 
   /market/trade:
+    x-face: api
     post:
       tags:
         - Market
@@ -444,6 +551,7 @@ paths:
           description: Traded
 
   /market/stats:
+    x-face: api
     get:
       tags:
         - Market
@@ -454,6 +562,7 @@ paths:
           description: Stats
 
   /market/listing/{id}:
+    x-face: api
     get:
       tags:
         - Market
@@ -475,6 +584,7 @@ paths:
   # MCP door on the MCP server (startMCP, port 3457)
   # ============================================
   /mcp/tools:
+    x-face: mcp, api
     get:
       tags:
         - System
@@ -485,6 +595,7 @@ paths:
           description: Tools
 
   /mcp/exec:
+    x-face: mcp, api
     post:
       tags:
         - System
@@ -504,3 +615,57 @@ paths:
       responses:
         '200':
           description: Tool result
+
+  /mcp/events:
+    x-face: mcp
+    get:
+      tags:
+        - System
+      summary: Server-sent event tap (MCP door)
+      description: |
+        A sanitized, throttled SSE stream of pod events (15s beat, per-
+        connection caps, pod-wide tap cap). Credential-gated when
+        mcp.requireKey is on. `/events` is its alias on the same door.
+      operationId: mcpEvents
+      responses:
+        '200':
+          description: text/event-stream
+          content:
+            text/event-stream:
+              schema:
+                type: string
+        '401':
+          description: Unauthorized (mcp.requireKey on)
+        '429':
+          description: Too many event taps (pod cap)
+
+  # ============================================
+  # STATUS ALIASES (lib/server.js built-ins; NOT a tool surface)
+  # ============================================
+  /mcp:
+    x-face: api, server
+    get:
+      tags:
+        - System
+      summary: Rest-side status alias — {"vant":"running","face":…,"version":…}
+      description: |
+        A status alias on the REST sidecar, never the MCP surface. The MCP
+        door serves its real rows under /mcp/tools, /mcp/exec and /mcp/events.
+      operationId: restStatusAliasMcp
+      responses:
+        '200':
+          description: Status + answering face
+
+  /islands:
+    x-face: api, server
+    get:
+      tags:
+        - System
+      summary: Rest-side status alias — {"vant":"running","face":…,"version":…}
+      description: |
+        A status alias, not an islands CRUD surface: island verbs live on the
+        MCP tool surface.
+      operationId: restStatusAliasIslands
+      responses:
+        '200':
+          description: Status + answering face

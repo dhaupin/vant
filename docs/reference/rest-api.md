@@ -67,6 +67,7 @@ await server.listen();
 | `VANT_SERVER_INSECURE` | Set to `1` to allow plain HTTP | unset |
 | `VANT_SERVER_AUTH_REQUIRED` | Set to `1` to require auth | unset |
 | `VANT_AUTH_KEY` | The API key callers must present | unset |
+| `VANT_SERVER_CORS_ORIGINS` | Comma-separated origins allowed to call this door from a browser | unset (no origin) |
 
 TLS turns on automatically when `VANT_SERVER_CERT` and `VANT_SERVER_KEY` are both set; `VANT_SERVER_BIND` widens the bind off loopback deliberately.
 
@@ -81,6 +82,10 @@ Every request passes the server's security chain before a route runs:
 5. Every response carries an `X-Request-Id` header for tracing, plus the security headers
 
 Security headers on every response: `Content-Security-Policy: default-src 'self'`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `X-XSS-Protection: 1; mode=block`, `Strict-Transport-Security` (on TLS), `Referrer-Policy: strict-origin-when-cross-origin`.
+
+Cross-origin browser access is opt-in. The door sends no `Access-Control-Allow-Origin` at all unless the caller's `Origin` is listed in `VANT_SERVER_CORS_ORIGINS` (or `server.corsOrigins`), and it never sends a blanket `*`. A page the operator happens to visit therefore cannot read this door's answers or drive `POST /call`, which runs any registered tool. Scripts, curl and local processes are unaffected: CORS is a browser rule, not an authentication rule.
+
+A refusal keeps its class rather than collapsing into a 200: an unknown tool is `404` (`NOT_FOUND`), a missing or invalid API key is `401`, a capability or permission denial (a sandbox `canWrite` refusal, an RLS denial) is `403` with its own code, a malformed body or a JSON-RPC shape violation is `400`, and rate/escrow pressure is `429` with `Retry-After`. A tool that ANSWERS with an error object (many do) still returns `200`, because that is the tool's answer, not the door's verdict.
 
 The QoS knobs are administrable in-process:
 
@@ -101,14 +106,55 @@ qos.getLayerStatus();
 
 ---
 
+## Which face am I on?
+
+Vant serves HTTP from three doors. The paths are documented once, in
+`docs/openapi.yaml`, and each path carries an `x-face:` naming the door(s)
+that serve it (`tests/rest-faces.test.js` walks that file against the real
+route tables).
+
+| Face | Started by | Module | Default port | Serves |
+|------|-----------|--------|--------------|--------|
+| `api` | `api.startREST()` / `api.startAll()`, **programmatic only** | `lib/api.js` onto `lib/server.js` | 3456 | the built-ins below **plus** every REST row (brain, streams, trust, market) |
+| `server` | `vant server` | `lib/server.js` bare | 3456 | the built-ins below only |
+| `mcp` | `vant mcp`; `api.startMCP()` | `lib/mcp.js` (its own http server); `lib/server.js` + `/mcp/tools`,`/mcp/exec` when started by `startMCP()` | 3457 | `/tools`, `/mcp/tools`, `/mcp/exec`, `/mcp/events`, `/health` |
+
+`vant api` is **not** a server starter: it is a utility CLI (`status`, `routes`, `call`) over the MCP registry. The REST rows are armed programmatically (`api.startREST`, see [RPC](/vant/advanced/rpc)); `vant server` is the bare face.
+
+Every face's `/health` names the face it answered from, so a client that hit
+the wrong port can see it:
+
+```jsonc
+// api / server faces - liveness
+{ "face": "api", "version": "0.8.6", "status": "ok", "uptime": 1234 }
+
+// mcp door
+{ "face": "mcp", "version": "0.8.6", "status": "ok", "timestamp": 1700000000000 }
+```
+
+`GET /health?deep=1` (api/server faces) is the **verdict**, not the ping: it
+runs the same health report as `vant health --json` and answers
+`{ face, version, ok, generatedAt, brainPath, checks: [...] }` within a 3s
+budget. Deep checks are opt-in on purpose - a probe every few seconds should
+not read the disk nine times.
+
+There are no other health endpoints. Before #459 the REST table carried a
+second `/health` handler that was unreachable (the server's built-in branch
+answers the path before the router is consulted); it is gone, so the one
+name has one meaning per face.
+
 ## Built-in endpoints
 
-Every `lib/server.js` instance serves three built-ins before any registered route runs:
+Every `lib/server.js` instance (the `api` and `server` faces) serves these
+before any registered route runs:
 
 | Method | Path | What |
 |--------|------|------|
 | GET | `/tools` | RETIRED (issue #187): `410 Gone` with a pointer to the MCP door's `/tools` - no dashboard-owned parallel tool catalog survives (the MCP door is the API) |
-| GET | `/health` | Liveness ping: `{ "status": "ok", "uptime": ... }` |
+| GET | `/health` | Liveness ping with identity: `{ face, version, status: "ok", uptime }` |
+| GET | `/health?deep=1` | The health report (`vant health --json` shape) plus `face`/`version`, 3s budget |
+| GET | `/mcp` | Status alias: `{ vant: "running", face, version }` - **not** the MCP tool surface |
+| GET | `/islands` | Status alias: `{ vant: "running", face, version }` - island verbs are MCP tools |
 | POST | `/call` | Execute any tool; accepts the JSON-RPC 2.0 `tools/call` envelope or flat `{ "tool", "args" }` |
 
 ```bash
@@ -132,6 +178,9 @@ With the JSON-RPC envelope the response wraps as `{ "jsonrpc": "2.0", "id": 1, "
 ---
 
 ## Endpoints
+
+Every section below is served by the **`api` face** (`api.startREST()`, port
+3456 - armed programmatically, not by a CLI).
 
 ### Brain
 
@@ -179,6 +228,19 @@ A brain load returns `{ id, name, content }` (content truncated at 500 character
 | POST | `/market/trade` | `market_trade` | Execute a trade |
 | GET | `/market/stats` | `market_stats` | Market stats |
 | GET | `/market/listing/:id` | `market_get` | One listing by id |
+
+## The MCP door's own routes
+
+The `mcp` face (`vant mcp`, port 3457) is a different http server; it does not
+serve the REST rows. Its full surface:
+
+| Method | Path | What |
+|--------|------|------|
+| GET | `/tools` | Tool list alias (same payload as `/mcp/tools`) |
+| GET | `/mcp/tools` | `{ tools: [...] }` - the catalog |
+| POST | `/mcp/exec` | Execute a tool: `{ tool, args }`; credential-gated when `mcp.requireKey` is on |
+| GET | `/mcp/events` | Sanitized, throttled SSE event tap (`/events` alias); 15s beat, pod cap 32 |
+| GET | `/health` | `{ face: "mcp", version, status, timestamp }` |
 
 ---
 

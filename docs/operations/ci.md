@@ -76,7 +76,7 @@ jobs:
           node -e "console.log('vant', require('./package.json').version)"
           node tests/ci.js
           node tests/runner.js
-      - name: Eyes gate (eyestruct@1.4 visual ledger, browserless)
+      - name: Eyes gate (eyestruct@1.5 visual ledger, browserless)
         run: npx eyestruct gate
       - name: Packs deep lint (packstruct@1)
         run: npm run packs:lint
@@ -136,7 +136,7 @@ npm install
 
 ### Run Tests
 
-The runner surface is documented ONCE, on [Testing](/vant/operations/testing) - the smoke test, the full runner, the coverage summary, and running one suite. CI runs `node tests/ci.js` + `node tests/runner.js` plus every standalone suite via `node tests/run-all.js`; reproducing CI means running those three shapes locally.
+The runner surface is documented ONCE, on [Testing](/vant/operations/testing) - the smoke test, the component runner, the full suite wall, and running one suite. CI runs `node tests/ci.js` + `node tests/runner.js` plus every standalone suite via `node tests/run-all.js`; reproducing CI means running those three shapes locally.
 
 ### Lint
 

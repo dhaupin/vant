@@ -1,0 +1,216 @@
+#!/usr/bin/env node
+/**
+ * Empty-catch census (the swallow map, made checkable).
+ *
+ * The repo keeps finding bugs behind an empty `catch (e) {}`: a capability
+ * refusal swallowed in `onboard`/`config`, a comment-only catch that hid the
+ * same shape, a `ReferenceError` eaten by `brain.js` evolution. A census of
+ * lib/ + bin/ on 2026-12-04 found 576 swallow-shaped catches — every one now
+ * documented in place (a comment IN the catch body says why the swallow is
+ * safe) — and 9 where the `try` body performs an AWAITED WRITE.
+ *
+ * That last class is the one that hides bugs: the work is durable, the failure
+ * is invisible, and the caller is told it succeeded. These pins hold it:
+ *
+ *   C1  every high-risk swallow (awaited write, no probe/parse) explains
+ *       itself INSIDE the catch body or is on the allowlist WITH A REASON
+ *       (a comment above the try is not enough: the swallow is the catch)
+ *   C2  the total undocumented swallows do not grow past the recorded census
+ *   M1  memory.state() reports persisted:false and audits when the durable
+ *       write fails (it used to say success and drop the receipt)
+ *   M2  memory.forget() does the same — the tombstone IS the delete's receipt
+ *   M3  control: a successful write keeps the exact old shape (no `persisted`)
+ *
+ * Run: node tests/catch-census.test.js
+ */
+
+'use strict';
+
+const assert = require('assert');
+const fs = require('fs');
+const path = require('path');
+const ROOT = path.resolve(__dirname, '..');
+
+// Hermetic: the writes below land in this suite's own brain.
+require('./scratch-brain').scratchBrain('rb-catch-census');
+
+const results = { passed: 0, failed: 0 };
+async function test(name, fn) {
+    try {
+        await fn();
+        results.passed++;
+        console.log('  ✓ ' + name);
+    } catch (e) {
+        results.failed++;
+        console.log('  ✗ ' + name + ': ' + e.message);
+    }
+}
+
+// ==================== the scan ====================
+
+function walk(dir, out = []) {
+    for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
+        const p = path.join(dir, ent.name);
+        if (ent.isDirectory()) {
+            if (ent.name === 'node_modules' || ent.name.startsWith('.')) continue;
+            walk(p, out);
+        } else if (ent.name.endsWith('.js')) {
+            out.push(p);
+        }
+    }
+    return out;
+}
+
+const stripComments = (s) => s.replace(/\/\/[^\n]*/g, '').replace(/\/\*[\s\S]*?\*\//g, '');
+
+function closeBrace(s, open) {
+    let depth = 0;
+    for (let j = open; j < s.length; j++) {
+        if (s[j] === '{') depth++;
+        else if (s[j] === '}') { depth--; if (depth === 0) return j; }
+    }
+    return -1;
+}
+
+const WRITE = /\b(writeFile|appendFile|writeFileSync|save|persist|mkdir|unlink|rename|fsync|execFile|execSync|spawn|fetch|request|set\(|commit|anchor|emit\()|\bbrain\.write\(|\.writeSync\(/;
+
+function scan() {
+    const rows = [];
+    for (const f of ['lib', 'bin'].flatMap((d) => walk(path.join(ROOT, d)))) {
+        const src = fs.readFileSync(f, 'utf8');
+        const lines = src.split('\n');
+        const re = /\bcatch\s*(?:\([^)]*\))?\s*\{/g;
+        let m;
+        while ((m = re.exec(src))) {
+            const open = src.indexOf('{', m.index);
+            const close = closeBrace(src, open);
+            if (close < 0) continue;
+            const body = src.slice(open + 1, close);
+            if (stripComments(body).trim() !== '') continue; // not a swallow
+
+            const line = src.slice(0, m.index).split('\n').length;
+            const tryIdx = src.lastIndexOf('try', m.index);
+            let tryBody = '';
+            if (tryIdx >= 0) {
+                const tOpen = src.indexOf('{', tryIdx);
+                const tClose = closeBrace(src, tOpen);
+                if (tClose > 0) tryBody = src.slice(tOpen + 1, tClose);
+            }
+            const above = lines.slice(Math.max(0, line - 3), line - 1).map((s) => s.trim()).filter(Boolean);
+            const commented = /\/\/|\/\*/.test(body) || above.some((s) => s.startsWith('//') || s.startsWith('*') || s.startsWith('/*') || s.endsWith('*/'));
+            const commentedInPlace = /\/\/|\/\*/.test(body);
+            rows.push({
+                file: path.relative(ROOT, f).split(path.sep).join('/'),
+                line,
+                body,
+                tryBody,
+                commented,
+                commentedInPlace,
+                awaits: /\bawait\b/.test(tryBody),
+                writes: WRITE.test(tryBody),
+                probe: /require\s*\(|typeof\s+\w+/.test(tryBody) && stripComments(tryBody).trim().split('\n').length <= 3,
+                parse: /JSON\.parse|decodeURIComponent|Number\(|parseFloat|parseInt|new URL|Buffer\.from/.test(tryBody),
+            });
+        }
+    }
+    return rows;
+}
+
+// The one survivor of the high-risk class, with the reason it stays.
+const ALLOW = [
+    {
+        file: 'lib/forum.js',
+        marker: 'forum:invite:',
+        reason: 'the in-process invites map + event.emit are the live path; the brain row is a cross-process RECOVERY copy, so its loss is a restart-time miss rather than a wrong answer now — candidate for an audit line next pass',
+    },
+    {
+        file: 'lib/memory.js',
+        marker: 'brain.load(loadName',
+        reason: 'read path: a missing/corrupt row returns null by contract (the learn-layout fallback below it depends on that), and a read cannot leave a durable claim behind',
+    },
+    {
+        file: 'lib/pipeline.js',
+        marker: 'mcp.stop()',
+        reason: 'runtimeStop() must let shutdown proceed; the failing layer is discarded on the next line and there is no caller that could act on a refusal',
+    },
+];
+
+const CENSUS_TOTAL = 576;          // swallow-shaped catches measured 2026-12-04 (wave 3)
+// Wave 3 documented the last 32 in place (each catch body now says why the
+// swallow is safe), so the budget is ZERO: a new bare `catch {}` fails C2 and
+// has to either explain itself or be added here with a reason.
+const UNDOCUMENTED_MAX = 0;          // uncommented, non-probe, non-parse sites
+
+(async () => {
+    console.log('catch census');
+    const rows = scan();
+    const highRisk = rows.filter((r) => r.awaits && r.writes && !r.probe && !r.parse);
+
+    await test('C1: every awaited-write swallow is documented or allowlisted with a reason', () => {
+        const unexplained = highRisk.filter((r) => {
+            if (r.commentedInPlace) return false;
+            return !ALLOW.some((a) => a.file === r.file && r.tryBody.includes(a.marker) && a.reason);
+        });
+        assert.strictEqual(unexplained.length, 0,
+            'undocumented durable-work swallows: ' + unexplained.map((r) => r.file + ':' + r.line).join(', '));
+    });
+
+    await test('C2: undocumented swallows do not grow past the recorded census', () => {
+        const undocumented = rows.filter((r) => !r.commented && !r.probe && !r.parse);
+        assert.ok(rows.length <= CENSUS_TOTAL * 1.05,
+            `swallow count grew to ${rows.length} (census ${CENSUS_TOTAL}): inspect the new ones`);
+        assert.ok(undocumented.length <= UNDOCUMENTED_MAX,
+            `undocumented swallows: ${undocumented.length} > ${UNDOCUMENTED_MAX} — new: ` +
+            undocumented.slice(UNDOCUMENTED_MAX).map((r) => r.file + ':' + r.line).join(', '));
+    });
+
+    // ==================== behavioural pins ====================
+
+    const auditMod = require(path.join(ROOT, 'lib', 'audit'));
+    const brainMod = require(path.join(ROOT, 'lib', 'brain'));
+    const memory = require(path.join(ROOT, 'lib', 'memory'));
+    const origLog = auditMod.log;
+    const origWrite = brainMod.write;
+    const captured = [];
+    // (audit lane) log() now refuses a non-string action, so the contract is
+    // log(name, data): the stub records the row shape the ledger really stores.
+    auditMod.log = (name, data) => { captured.push({ type: name, ...(data || {}) }); };
+
+    try {
+        brainMod.write = async () => { throw new Error('disk full (catch-census pin)'); };
+        await test('M1: a failed state() write reports persisted:false and audits the receipt', async () => {
+            const out = await memory.state('catch-census-k', { x: 1 });
+            assert.strictEqual(out.success, true, 'the cache still answers');
+            assert.strictEqual(out.persisted, false, 'the caller must not see a clean success');
+            assert.ok(captured.some((r) => r && r.type === 'memory_state_persist_failed'),
+                'audit must carry memory_state_persist_failed; saw ' + JSON.stringify(captured.map((r) => r && r.type)));
+        });
+
+        await test('M2: a failed forget() write reports persisted:false (the tombstone is the receipt)', async () => {
+            captured.length = 0;
+            const out = await memory.forget('catch-census-k');
+            assert.strictEqual(out.success, true);
+            assert.strictEqual(out.deleted, true);
+            assert.strictEqual(out.persisted, false, 'a delete that did not land must not read as durable');
+            assert.ok(captured.some((r) => r && r.type === 'memory_forget_persist_failed'),
+                'audit must carry memory_forget_persist_failed; saw ' + JSON.stringify(captured.map((r) => r && r.type)));
+        });
+
+        await test('M3: control — a successful write keeps the exact old shape', async () => {
+            brainMod.write = origWrite;
+            const out = await memory.state('catch-census-ok', { x: 2 });
+            assert.strictEqual(out.success, true);
+            assert.strictEqual(Object.prototype.hasOwnProperty.call(out, 'persisted'), false,
+                'the happy path must not grow a persisted field');
+        });
+    } finally {
+        auditMod.log = origLog;
+        brainMod.write = origWrite;
+    }
+
+    console.log(`\n  high-risk: ${highRisk.map((r) => r.file + ':' + r.line).join(', ')}`);
+    console.log(`\n  census: ${rows.length} swallows, ${highRisk.length} high-risk (awaited write), ` +
+        `${rows.filter((r) => !r.commented && !r.probe && !r.parse).length} undocumented`);
+    console.log(`\n  ${results.passed} passed, ${results.failed} failed`);
+    process.exit(results.failed ? 1 : 0);
+})();

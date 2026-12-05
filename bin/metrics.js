@@ -86,7 +86,7 @@ function run() {
 
     if (subcmd === 'get') {
         const name = args[1];
-        if (!name) { console.error('Usage: vant metrics get <name> [labels]'); process.exit(1); }
+        if (!name) { console.error('Usage: vant metrics get <name> [labels]'); process.exit(2); }
         const v = metrics.counterValue(name, parseLabels(args[2]));
         console.log(String(v));
         return;
@@ -94,7 +94,7 @@ function run() {
 
     if (subcmd === 'inc' || subcmd === 'increment') {
         const name = args[1];
-        if (!name) { console.error('Usage: vant metrics inc <name> [by] [labels]'); process.exit(1); }
+        if (!name) { console.error('Usage: vant metrics inc <name> [by] [labels]'); process.exit(2); }
         const by = args[2] !== undefined && args[2] !== undefined && !/^[a-zA-Z]+=/.test(args[2]) ? Number(args[2]) : undefined;
         const labels = by !== undefined ? parseLabels(args[3]) : parseLabels(args[2]);
         metrics.inc(name, labels, by === undefined || isNaN(by) ? 1 : by);
@@ -105,7 +105,7 @@ function run() {
     if (subcmd === 'gauge') {
         const name = args[1];
         const val = parseFloat(args[2]);
-        if (!name || isNaN(val)) { console.error('Usage: vant metrics gauge <name> <value> [labels]'); process.exit(1); }
+        if (!name || isNaN(val)) { console.error('Usage: vant metrics gauge <name> <value> [labels]'); process.exit(2); }
         metrics.setGauge(name, val, parseLabels(args[3]));
         console.log('Set gauge:', name, '=', val);
         return;
@@ -114,7 +114,7 @@ function run() {
     if (subcmd === 'observe' || subcmd === 'timing') {
         const name = args[1];
         const val = parseFloat(args[2]);
-        if (!name || isNaN(val)) { console.error('Usage: vant metrics observe <name> <value> [labels]'); process.exit(1); }
+        if (!name || isNaN(val)) { console.error('Usage: vant metrics observe <name> <value> [labels]'); process.exit(2); }
         metrics.observe(name, val, parseLabels(args[3]));
         console.log('Observed:', name, '=', val);
         return;

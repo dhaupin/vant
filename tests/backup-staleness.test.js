@@ -119,6 +119,10 @@ function parseSentinel(r) {
 }
 
 // ---- restore round-trip (ask 4 measured): restore lands the brain kit ----
+// (#445) The fixture brain makeRoot() generates in this suite's OWN root
+// (named in that root's state.json). Declared once so the paths below cannot
+// read as the operator's live brain.
+const FIXTURE_BRAIN = 'vant';
 {
     const root = makeRoot({ stack: ['vant'], currentBrain: 'vant' });
     const r = runRoot(root, `
@@ -126,9 +130,9 @@ function parseSentinel(r) {
         const backup = require(${JSON.stringify(BACKUP)});
         (async () => {
             const created = await backup.create({ type: 'json', outputPath: 'models/backup/rt.json', quiet: true });
-            fs.unlinkSync('models/private/vant/identity.md'); // shrink the kit: only the backup has those bytes
+            fs.unlinkSync('models/private/${FIXTURE_BRAIN}/identity.md'); // shrink the kit: only the backup has those bytes
             await backup.restore(created.path); // single command: decode + validate + land
-            const restored = fs.readFileSync('models/private/vant/identity.md', 'utf8');
+            const restored = fs.readFileSync('models/private/${FIXTURE_BRAIN}/identity.md', 'utf8');
             console.log(JSON.stringify({ roundTrip: restored.indexOf('vant') !== -1 }));
         })().catch(e => { console.error('THREW: ' + String(e && e.message).slice(0, 200)); process.exit(3); });
     `);

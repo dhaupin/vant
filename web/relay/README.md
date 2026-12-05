@@ -54,3 +54,14 @@ node tests/relay-parity.test.js        # the R1 block + both vendored flavors
 node scripts/vendor-relay-kit.js --check
 cd web/relay && bun x tsc -b --noEmit # the app + functions typecheck
 ```
+
+## Linting
+
+Linting is the POD's job. From the repo root:
+
+```bash
+npm run lint:web    # eslint web/dashboard/{src,test,functions} + web/relay/{src,functions}
+```
+
+The app's own `lint` script was removed (issue #473): relay declares no eslint,
+so `npm run lint` here only worked when the root install happened to exist.

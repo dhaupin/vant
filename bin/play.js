@@ -99,15 +99,21 @@ async function main() {
             }
         }
         console.log('');
+        if (res.status.reconnects > 0) {
+            console.log('  \u21bb reconnected ' + res.status.reconnects +
+                '\u00d7 after a dropped door (cursor kept)');
+        }
         console.log('acts ' + res.status.acts + ', refusals ' + res.status.refusals +
             ', cursor ' + (res.status.cursor === null ? '-' : res.status.cursor));
     }
 
-    // A dead door is a failed session (exit 1); a world with nothing to offer
-    // is an honest, completed session (exit 0).
-    const first = res.turns[0];
-    const observed = !first || first.kind !== 'observe' || first.ok;
-    process.exit(observed ? 0 : 1);
+    // Exit-code honesty (#499): a door that dropped and came back is a
+    // RECONNECT, not a failed session - exit 0 once the world was reached and
+    // the run did not end on an unanswered observe. A session that never
+    // reached the door (or ended on a world that never answered) still exits 1.
+    const last = res.turns[res.turns.length - 1];
+    const endedOnObserveFailure = !!last && last.kind === 'observe' && last.ok === false;
+    process.exit((res.connected && !endedOnObserveFailure) ? 0 : 1);
 }
 
 main().catch((e) => {

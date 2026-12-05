@@ -64,7 +64,7 @@ async function main() {
 
         case 'get': {
             const name = args[1];
-            if (!name) { console.error('Usage: vant registry get <name>'); process.exit(1); }
+            if (!name) { console.error('Usage: vant registry get <name>'); process.exit(2); }
             const agent = mod.get(name);
             if (!agent) {
                 console.error('✗ Not registered: ' + name);
@@ -77,7 +77,7 @@ async function main() {
         case 'register':
         case 'add': {
             const name = args[1];
-            if (!name) { console.error('Usage: vant registry register <name> [type]'); process.exit(1); }
+            if (!name) { console.error('Usage: vant registry register <name> [type]'); process.exit(2); }
             const type = args[2] || 'Assistant';
             const result = await mod.register({ name, type });
             if (result && result.registered === false) {
@@ -92,7 +92,7 @@ async function main() {
         case 'delete':
         case 'del': {
             const name = args[1];
-            if (!name) { console.error('Usage: vant registry remove <name>'); process.exit(1); }
+            if (!name) { console.error('Usage: vant registry remove <name>'); process.exit(2); }
             const removed = mod.remove(name);
             if (!removed) {
                 console.error('✗ Not found: ' + name);
@@ -113,7 +113,7 @@ async function main() {
         default:
             console.log('Unknown action:', action);
             console.log('Run: vant registry --help');
-            process.exit(1);
+            process.exit(2);
     }
 }
 

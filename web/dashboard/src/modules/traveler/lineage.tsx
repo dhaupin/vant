@@ -1,0 +1,269 @@
+import type { ReactNode } from "react";
+import { exec } from "../../api";
+import { EmptyState } from "../../frame/ui";
+
+/**
+ * THE LEDGER VIEW (issue #463, the read half — prd-web.md's "UI surface for
+ * travelers" row).
+ *
+ * The pod already answers the question: `traveler_status` with
+ * `{ id, lineage: true }` returns `lib/traveler.lineage()` — the landings
+ * THIS brain recorded for one job, in seq order, with the gaps named
+ * (lib/mcp.js's handler drops only the filesystem path).
+ *
+ * What this file refuses to do:
+ *   - repair a gap. `gaps` is rendered as a gap row, in place, with the
+ *     missing seq visible. The ledger is append-only; a station that never
+ *     landed is evidence, not noise.
+ *   - hide `unreadable`. An index row whose body does not verify at its
+ *     address cannot be judged — it is reported as unreadable and never
+ *     promoted to a landing.
+ *   - guess when the door answered without a lineage block. An older pod (or
+ *     a caller that forgot `lineage:true`) gets an honest empty state that
+ *     names the reason, never a fabricated table.
+ *
+ * The view takes the door's answer as DATA (unknown shape at the transport
+ * edge), so every field is optional and read defensively: the pod owns the
+ * shapes, the frame only renders what arrived.
+ */
+
+export type LineageRow = {
+  id?: string;
+  seq?: number;
+  ts?: number;
+  op?: string | null;
+  by?: string | null;
+};
+
+export type LineageBlock = {
+  rows?: LineageRow[];
+  gaps?: number[];
+  unreadable?: number;
+  maxSeq?: number;
+  empty?: boolean;
+  bodyMissing?: boolean;
+  targetUnverified?: boolean;
+};
+
+export type TravelerStatusOut = {
+  id?: string | null;
+  seen?: boolean;
+  seq?: number;
+  stations?: Array<{ seq?: number; op?: string; by?: string; ts?: number }>;
+  ledgerRows?: number;
+  lineage?: LineageBlock;
+};
+
+/** The one id shape the door resolves (exact 64-hex address, never a prefix). */
+export const TRAVELER_ID_RE = /^[0-9a-f]{64}$/;
+
+/**
+ * A local pre-flight, so a blank or bent id is refused with the reason
+ * instead of costing a round trip that reads the WRONG job: `traveler_status`
+ * with no id answers for the latest packet in the pin ledger.
+ */
+export function idRefusal(id: string): string | null {
+  const t = (id || "").trim();
+  if (!t) {
+    return "Name the traveler first — a 64-hex content address. With no id the door answers for the LATEST packet, which is not the job you asked about.";
+  }
+  if (!TRAVELER_ID_RE.test(t)) {
+    return `"${t.slice(0, 24)}" is not a 64-hex content address. The door resolves an exact address, never a prefix or a name — copy one from the roster.`;
+  }
+  return null;
+}
+
+/** The read the card performs: the door's lineage, unsmoothed. */
+export async function readLineage(id: string): Promise<TravelerStatusOut> {
+  return (await exec("traveler_status", { id: id.trim(), lineage: true })) as TravelerStatusOut;
+}
+
+function when(ts: number | undefined): string {
+  const n = Number(ts);
+  if (!Number.isFinite(n) || n <= 0) return "—";
+  return new Date(n).toISOString().replace(/\.000Z$/, "Z");
+}
+
+export type LineageEntry = { seq: number; row?: LineageRow };
+
+/**
+ * Merge the recorded landings and the named gaps into ONE ordered walk over
+ * seq 1..maxSeq. A seq that is neither is not invented (the door only names
+ * gaps inside its own ceiling), so nothing appears that the pod did not say.
+ */
+export function lineageEntries(L: LineageBlock): LineageEntry[] {
+  const rows = Array.isArray(L.rows) ? L.rows : [];
+  const gaps = (Array.isArray(L.gaps) ? L.gaps : []).map(Number).filter((n) => n > 0);
+  const bySeq = new Map<number, LineageRow>();
+  for (const r of rows) {
+    const s = Number(r.seq);
+    if (s > 0) bySeq.set(s, r);
+  }
+  const gapSet = new Set(gaps);
+  const maxSeq = Math.max(
+    Number(L.maxSeq) || 0,
+    ...Array.from(bySeq.keys()),
+    ...gaps,
+    0,
+  );
+  const out: LineageEntry[] = [];
+  for (let s = 1; s <= maxSeq; s++) {
+    if (bySeq.has(s)) out.push({ seq: s, row: bySeq.get(s) });
+    else if (gapSet.has(s)) out.push({ seq: s });
+  }
+  return out;
+}
+
+function Stat({ k, v, title, tone }: { k: string; v: string; title?: string; tone?: "err" }) {
+  return (
+    <div>
+      <dt className="text-[10px] uppercase tracking-wide text-ink-soft">{k}</dt>
+      <dd className={`font-mono text-xs ${tone === "err" ? "text-err" : ""}`} title={title}>
+        {v}
+      </dd>
+    </div>
+  );
+}
+
+function Note({ children, tone }: { children: ReactNode; tone?: "err" }) {
+  return (
+    <p
+      className={`rounded border p-2 text-xs ${
+        tone === "err" ? "border-err/40 bg-err/5 text-err" : "border-line bg-surface text-ink-soft"
+      }`}
+    >
+      {children}
+    </p>
+  );
+}
+
+/**
+ * Render one `traveler_status` answer. `raw` is the verbatim door answer, so
+ * the operator can still read exactly what crossed the wire (the module's
+ * standing law: nothing shown the pod did not hand over).
+ */
+export function LineageView({ status, raw }: { status: TravelerStatusOut; raw?: string | null }) {
+  const L = status?.lineage;
+  if (!L || typeof L !== "object") {
+    return (
+      <div className="mt-3">
+        <EmptyState
+          title="The door answered without a lineage block"
+          detail={
+            <>
+              This verb returns a packet&apos;s stations only; the recorded landings ride{" "}
+              <span className="font-mono">lineage:true</span>. Reload — if it still arrives bare, the pod
+              predates the lineage read.
+            </>
+          }
+        />
+        {raw ? (
+          <details className="mt-2">
+            <summary className="cursor-pointer text-xs text-ink-soft">verbatim door answer</summary>
+            <pre className="mt-1 max-h-60 overflow-auto whitespace-pre-wrap rounded bg-surface p-2 font-mono text-[11px]">
+              {raw}
+            </pre>
+          </details>
+        ) : null}
+      </div>
+    );
+  }
+
+  const rows = Array.isArray(L.rows) ? L.rows : [];
+  const gaps = (Array.isArray(L.gaps) ? L.gaps : []).map(Number).filter((n) => n > 0);
+  const unreadable = Number(L.unreadable) || 0;
+  const entries = lineageEntries(L);
+  const stations = Array.isArray(status?.stations) ? status.stations : [];
+  const id = typeof status?.id === "string" && status.id ? status.id : null;
+  const maxSeq = Math.max(Number(L.maxSeq) || 0, ...entries.map((e) => e.seq), 0);
+  const empty = L.empty === true || rows.length === 0;
+
+  return (
+    <div className="mt-3 space-y-2 text-sm">
+      <dl className="grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-4">
+        <Stat k="job" v={id ? `${id.slice(0, 12)}…` : "—"} title={id ?? undefined} />
+        <Stat k="landings here" v={String(rows.length)} />
+        <Stat k="ledger ceiling (max seq)" v={String(maxSeq)} />
+        <Stat k="gaps" v={String(gaps.length)} tone={gaps.length ? "err" : undefined} />
+      </dl>
+
+      {L.bodyMissing === true && (
+        <Note tone="err">
+          No packet body at that address on this brain. The pin index may name it, but the body is absent —
+          nothing is inferred from the name, so there is no lineage to judge.
+        </Note>
+      )}
+      {L.targetUnverified === true && (
+        <Note tone="err">
+          This packet does not verify at its own address (its content does not derive its id). The lineage is
+          NOT judged — a bent body is evidence, not a record.
+        </Note>
+      )}
+      {gaps.length > 0 && (
+        <Note tone="err">
+          {gaps.length === 1 ? "One station" : `${gaps.length} stations`} of this job never landed on this
+          brain: seq {gaps.join(", ")}. Shown as {gaps.length === 1 ? "a gap" : "gaps"} — the ledger is
+          append-only, so a missing landing is never repaired or inferred.
+        </Note>
+      )}
+      {unreadable > 0 && (
+        <Note>
+          {unreadable} index {unreadable === 1 ? "row" : "rows"} could not be verified at their address —
+          counted as unreadable, never as a landing.
+        </Note>
+      )}
+
+      {empty && gaps.length === 0 ? (
+        <EmptyState
+          title="No landings recorded for this job on this brain"
+          detail={
+            <>
+              The door knows the packet ({stations.length} station
+              {stations.length === 1 ? "" : "s"} in the packet itself) but this brain holds no verified
+              landing for it. Send it through a station, then read again.
+            </>
+          }
+        />
+      ) : (
+        <div>
+          <p className="text-xs text-ink-soft">
+            oldest → newest · {entries.length} row{entries.length === 1 ? "" : "s"} · seq is the append-only
+            ordinal, read from each landing&apos;s own body
+            {stations.length > 0 ? ` · the packet itself carries ${stations.length} station${stations.length === 1 ? "" : "s"}` : ""}
+          </p>
+          <ol className="mt-1 divide-y divide-line rounded-lg border border-line">
+            {entries.map((e) =>
+              e.row ? (
+                <li key={e.seq} className="flex flex-wrap items-baseline gap-x-3 gap-y-1 px-3 py-2 text-xs">
+                  <span className="font-mono text-ink-soft">{`#${String(e.seq).padStart(2, "0")}`}</span>
+                  <span className="font-medium">{e.row.op ?? "—"}</span>
+                  <span className="text-ink-soft">{`by ${e.row.by ?? "—"}`}</span>
+                  <span className="ml-auto font-mono text-ink-soft">{when(e.row.ts)}</span>
+                  <span className="font-mono text-[10px] text-ink-soft" title={e.row.id ?? ""}>
+                    {(e.row.id ?? "").slice(0, 12)}…
+                  </span>
+                </li>
+              ) : (
+                <li key={e.seq} className="flex flex-wrap items-baseline gap-x-3 px-3 py-2 text-xs text-err">
+                  <span className="font-mono">{`#${String(e.seq).padStart(2, "0")}`}</span>
+                  <span>no landing recorded — a gap (no verified body at this station on this brain)</span>
+                </li>
+              ),
+            )}
+          </ol>
+        </div>
+      )}
+
+      {raw ? (
+        <details>
+          <summary className="cursor-pointer text-xs text-ink-soft">
+            verbatim door answer (traveler_status)
+          </summary>
+          <pre className="mt-1 max-h-60 overflow-auto whitespace-pre-wrap rounded bg-surface p-2 font-mono text-[11px]">
+            {raw}
+          </pre>
+        </details>
+      ) : null}
+    </div>
+  );
+}

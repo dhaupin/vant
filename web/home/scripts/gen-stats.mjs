@@ -33,6 +33,20 @@ const ROOT = path.resolve(HOME, '..', '..')          // the repo root
 const OUT = path.join(HOME, 'src', 'generated', 'stats.json')
 const pkg = JSON.parse(readFileSync(path.join(ROOT, 'package.json'), 'utf8'))
 
+// `--check [file]` VERIFIES the committed feed instead of writing it (the
+// write mode stays the default and byte-identical). Without --check the
+// committed numbers are only believed: they were generated once, and a bin,
+// tool, doc page or suite added since then leaves the home page claiming a
+// number the repo no longer has. Wired into `lint:home`, which CI runs, so a
+// stale number fails a gate instead of a reader. The optional path exists so
+// a test can check a perturbed copy without regenerating the real file.
+const ARGS = process.argv.slice(2)
+const CHECK_AT = ARGS.indexOf('--check')
+const CHECK = CHECK_AT !== -1
+const CHECK_TARGET = CHECK && ARGS[CHECK_AT + 1] && !ARGS[CHECK_AT + 1].startsWith('-')
+    ? path.resolve(ARGS[CHECK_AT + 1])
+    : OUT
+
 function walk(dir, banned, out = []) {
     for (const name of readdirSync(dir)) {
         const p = path.join(dir, name)
@@ -89,5 +103,34 @@ const stats = {
     version: pkg.version,
 }
 
-writeFileSync(OUT, JSON.stringify(stats, null, 2) + '\n')
-console.log(`STATS: generated (cli ${cli}, mcp ${mcp}, lib ${libModules}, docs ${docPages}, tests ${testSuites}, v${stats.version})`)
+const summary = `cli ${cli}, mcp ${mcp}, lib ${libModules}, docs ${docPages}, tests ${testSuites}, v${stats.version}`
+
+if (CHECK) {
+    let committed
+    try {
+        committed = JSON.parse(readFileSync(CHECK_TARGET, 'utf8'))
+    } catch (e) {
+        console.error(`STATS: cannot read ${CHECK_TARGET} (${e.message})`)
+        console.error('  generate it: node web/home/scripts/gen-stats.mjs')
+        process.exit(1)
+    }
+    const keys = [...new Set([...Object.keys(committed), ...Object.keys(stats)])].sort()
+    const drift = []
+    for (const k of keys) {
+        const a = committed[k]
+        const b = stats[k]
+        if (JSON.stringify(a) !== JSON.stringify(b)) {
+            drift.push(`${k}: committed=${JSON.stringify(a)} computed=${JSON.stringify(b)}`)
+        }
+    }
+    if (drift.length) {
+        console.error('STATS: DRIFT - the committed feed does not match the repo:')
+        for (const d of drift) console.error('  ' + d)
+        console.error('  regenerate: node web/home/scripts/gen-stats.mjs')
+        process.exit(1)
+    }
+    console.log(`STATS: up to date (${summary})`)
+} else {
+    writeFileSync(OUT, JSON.stringify(stats, null, 2) + '\n')
+    console.log(`STATS: generated (${summary})`)
+}

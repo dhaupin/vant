@@ -69,7 +69,12 @@ asyncTest('server: POST /call on a Server with registered routes never dies on a
     // answers a typed error instead of running anything
     const r = await drive(s, fakePair({ url: '/call', method: 'POST' }), '{"tool":"__no_such_tool__","args":{}}');
     if (/sandbox is not defined|is not a function/.test(r.body)) return { error: 'dispatcher crashed: ' + r.status + ' ' + r.body.slice(0, 160) };
-    if (r.status !== 200) return { error: 'expected the fallback dispatcher to answer, got ' + r.status + ' ' + r.body.slice(0, 160) };
+    // (round 12) An unknown tool is a typed 404 NOT_FOUND now; the fallback
+    // dispatcher used to answer it with a 200 `{error:'Unknown tool'}`. Either
+    // shape is an ANSWER — the defect this pins is a 500 (or no response at
+    // all) out of a reference error.
+    const answered = r.status === 200 || (r.status === 404 && /NOT_FOUND/.test(r.body));
+    if (!answered) return { error: 'expected an answer (200, or 404 NOT_FOUND), got ' + r.status + ' ' + r.body.slice(0, 160) };
     // and the registered route still answers
     const g = await drive(s, fakePair({ url: '/ping', method: 'GET' }));
     return { success: g.status === 200 && g.body === '{"pong":true}', error: 'route answer ' + g.status + ' ' + g.body };
@@ -85,8 +90,12 @@ asyncTest('server: POST /call honors an exhausted escrow budget (canSpend\'s {al
     // a funded budget still admits the write
     const ok = new Server({ port: 0, requestTimeout: 60000 });
     ok._escrow = new Escrow({ defaultBudget: 1000 });
+    // (round 12) "admitted" now means the request reached dispatch: an unknown
+    // tool is a 404 NOT_FOUND there, where it used to be a 200 from the
+    // fallback dispatcher. What this half grades is the budget, not the tool.
     const r2 = await drive(ok, fakePair({ url: '/call', method: 'POST' }), '{"tool":"__no_such_tool__","args":{}}');
-    return { success: r2.status === 200, error: 'funded budget answered ' + r2.status };
+    const admitted = r2.status === 200 || (r2.status === 404 && /NOT_FOUND/.test(r2.body));
+    return { success: admitted, error: 'funded budget answered ' + r2.status };
 });
 
 asyncTest('server: listen() on a busy port rejects and tells the Server\'s error subscribers (was an uncaught EADDRINUSE)', async () => {

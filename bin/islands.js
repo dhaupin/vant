@@ -52,7 +52,7 @@ const opts = process.argv.slice(3);
                 const name = opts[0];
                 if (!name) {
                     console.error('Usage: create <name> [--triggers x,y,z]');
-                    process.exit(1);
+                    process.exit(2);
                 }
                 const triggersIdx = opts.indexOf('--triggers');
                 const triggers = triggersIdx >= 0 
@@ -73,7 +73,7 @@ const opts = process.argv.slice(3);
                 const name = opts[0];
                 if (!name) {
                     console.error('Usage: load <name> [--as <agentId>]');
-                    process.exit(1);
+                    process.exit(2);
                 }
                 // (pass 85) --as <agentId>: load AS a specific agent - its
                 // habitat identity becomes the RLS subject, so gated islands

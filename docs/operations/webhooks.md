@@ -27,17 +27,17 @@ No prebuilt GitHub-push route ships - the server takes routes YOU register. To s
 
 ## Webhook Server (Vant's)
 
-Vant ships its own webhook system (`bin/webhooks.js` + `lib/webhooks.js`), serving on port 3467 by default. It is an INTAKE: custom routes register via the library (`register({ name, source, secret, dispatch, ... })`), requests POST to `<url>/<source>` with an HMAC signature header, and the ack honestly reports `{ received, event, source, handlers, dispatched }`
+Vant ships its own webhook system (`bin/webhooks.js` + `lib/webhooks.js`), serving on port 3467 by default. It is an INTAKE: custom routes register via the library (`register({ name, source, secret, dispatch, ... })`), requests POST to `<url>/<name>` (the route name you registered; `source` is the filter label carried into events) with an HMAC signature header, and the ack honestly reports `{ received, event, source, handlers, handlersFailed, delivered, dispatched }` (`received` means the envelope verified and was dispatched; `delivered` is false when every subscriber threw, so a route handler that swallowed its own throw cannot make a failed delivery read as a clean one)
 - identical signed bytes replay as 409 (the dedupe is DURABLE: a fleet-grade JSON ledger per brain - `VANT_WEBHOOK_REPLAY_LEDGER` override; retention TTL default 24h via `webhookReplayTtlMs`, one-week ceiling), stale envelopes refuse 401 (5-minute ts window on timed sources).
 - `GET /info/<name>` returns NON-SECRET route metadata only, and CORS echoes an origin only from the explicit opt-in list (`VANT_WEBHOOK_CORS_ORIGINS`; default empty = no browser cross-origin access).
 
-The CLI manages the outbound/side list:
+The `vant webhooks` verbs print what they would do but are not wired to a store yet: `list` always answers "(No webhooks configured)", and `add`, `remove` and `test` persist nothing. Registration and outbound sends are library calls today:
 
-```bash
-vant webhooks list                 # registered hooks
-vant webhooks add <url> <event>    # register a target URL + event
-vant webhooks remove <id>          # unregister by hook id
-vant webhooks test <id>            # fire a test payload
+```javascript
+const webhooks = require('./lib/webhooks');
+
+webhooks.register({ name: 'ci', source: 'github', secret: process.env.VANT_WEBHOOK_SECRET });
+await webhooks.send('https://example.com/hook', { event: 'brain.update' });
 ```
 
 Required env:
@@ -131,12 +131,15 @@ curl -X POST https://your-domain.com/webhook/trigger \
 const crypto = require('crypto');
 
 function verifyGitHubSignature(payload, signature) {
+    if (!signature) return false;
     const hmac = crypto.createHmac('sha256', WEBHOOK_SECRET);
     const digest = 'sha256=' + hmac.update(payload).digest('hex');
-    return crypto.timingSafeEqual(
-        Buffer.from(signature),
-        Buffer.from(digest)
-    );
+    const given = Buffer.from(signature);
+    const expected = Buffer.from(digest);
+    // timingSafeEqual throws on a length mismatch, and Buffer.from(undefined)
+    // throws too: check both first, or a malformed header becomes a 500
+    // instead of a 401.
+    return given.length === expected.length && crypto.timingSafeEqual(given, expected);
 }
 
 app.post('/webhook', (req, res) => {

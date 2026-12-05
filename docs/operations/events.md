@@ -267,13 +267,13 @@ ps.publish('alerts', { message: 'High CPU' });
 
 ## Integration
 
-Events integrate with sandbox:
+Sandbox capability checks land on the bus as `auth:check` (`{ capability, operation, allowed, timestamp }`). `lib/sandbox.js` exports the capability functions rather than an emitter, so subscribe on the bus:
 
 ```javascript
-const sandbox = require('./lib/sandbox');
+const event = require('./lib/event');
 
-sandbox.on('blocked', (info) => {
-    console.log('Blocked:', info.reason);
+event.on('auth:check', (info) => {
+    if (!info.allowed) console.log('Blocked:', info.operation, info.capability);
 });
 ```
 

@@ -77,7 +77,7 @@ async function main() {
             const value = args.slice(2).join(' ');
             if (!key) {
                 console.error('Usage: vant memory state <key> <value>');
-                process.exit(1);
+                process.exit(2);
             }
             await mem.state(key, value);
             console.log('Stored:', key);
@@ -89,7 +89,7 @@ async function main() {
             const recallKey = args[1];
             if (!recallKey) {
                 console.error('Usage: vant memory recall <key>');
-                process.exit(1);
+                process.exit(2);
             }
             const val = await mem.recall(recallKey);
             console.log(val || '(not found)');
@@ -101,7 +101,7 @@ async function main() {
             const content = args.slice(2).join(' ');
             if (!learnKey) {
                 console.error('Usage: vant memory learn <key> <content>');
-                process.exit(1);
+                process.exit(2);
             }
             await mem.learn(learnKey, content);
             console.log('Learned:', learnKey);
@@ -112,7 +112,7 @@ async function main() {
             const queryKey = args[1];
             if (!queryKey) {
                 console.error('Usage: vant memory query <key>');
-                process.exit(1);
+                process.exit(2);
             }
             const doc = await mem.query(queryKey);
             console.log(doc || '(not found)');
@@ -123,7 +123,7 @@ async function main() {
             const addrData = args.slice(1).join(' ');
             if (!addrData) {
                 console.error('Usage: vant memory address <data>');
-                process.exit(1);
+                process.exit(2);
             }
             let parsed;
             try { parsed = JSON.parse(addrData); } catch(e) { parsed = addrData; }
@@ -136,7 +136,7 @@ async function main() {
             const locBarcode = args[1];
             if (!locBarcode) {
                 console.error('Usage: vant memory locate <barcode>');
-                process.exit(1);
+                process.exit(2);
             }
             const result = await mem.locate(locBarcode);
             console.log(result || '(not found)');
@@ -155,6 +155,7 @@ async function main() {
         default:
             console.log('Unknown action:', action);
             console.log('Run: vant memory --help');
+            process.exit(2);
     }
 }
 

@@ -103,7 +103,7 @@ async function run() {
     }
     
     console.log('Usage: vant validate [--check|--schema|--ledger|--circuits]');
-    process.exit(1);
+    process.exit(2);
 }
 
 run().catch(e => {

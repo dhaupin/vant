@@ -76,7 +76,7 @@ async function main() {
             const backupFile = args[1];
             if (!backupFile) {
                 console.error('Usage: vant backup restore <file>');
-                process.exit(1);
+                process.exit(2);
             }
             // (pass 24) lib/backup.restore was never exported — this used to
             // print 'Restoring from: X' and exit 0 doing nothing. Fail loudly
@@ -134,7 +134,7 @@ async function main() {
                 console.log('  backups dir: ' + path.join(ROOT, 'backups'));
             } else {
                 console.error('Usage: vant backup schedule [start|stop|status]');
-                process.exit(1);
+                process.exit(2);
             }
         }
         break;

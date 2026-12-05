@@ -134,7 +134,7 @@ async function run() {
             const id = args.slice(1).filter(a => !a.startsWith('-')).join(' ').trim();
             if (!id) { console.error('Usage: vant era verify <id-prefix>'); process.exit(2); }
             const r = era.verify(id);
-            if (!r.ok) { console.error('era: ' + (r.error || 'failed')); process.exit(1); }
+            if (!r.ok) { console.error('era: ' + (r.error || 'failed')); process.exit(2); }
             if (wantJson) console.log(JSON.stringify(r, null, 2));
             else console.log((r.match ? '✓ checksum MATCHES: ' : '✗ checksum DRIFTED: ') + r.id);
             process.exit(r.match ? 0 : 1);

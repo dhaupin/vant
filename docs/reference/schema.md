@@ -62,16 +62,16 @@ Files in your brain folder (default: the `vant` brain):
 
 | File | Description |
 |------|-------------|
-| `_succession.json` | Serialized succession state (trust levels, registry) |
+| `_succession.json` | Serialized succession state (trust levels, registry); the private brain's copy is authoritative, the public one a read-only fallback |
 | `insights.json` | Generated insights |
-| `islands.json` | Island registry state |
+| `islands.json` | Island registry state (`models/private/islands.json`; a manifest beside a brain still loads as a legacy fallback) |
 
 ## Version & State
 
 | File | Description |
 |------|-------------|
 | `succession.md` | Version history, changelog |
-| `_succession.json` | Serialized state, timestamps |
+| `_succession.json` | Serialized state, timestamps (written to the private brain) |
 | `schedule.md` | Task schedule, reminders |
 
 ## Runtime State

@@ -258,6 +258,14 @@ sb.defaultSandbox.setCapabilities({ canRead: true, canWrite: true, canSpawn: tru
 
     await test('habitat token mint/verify/revoke exit codes', async () => {
         const { spawnSync } = require('child_process');
+        // (wave-5 habitat lane) `save()` holds habitat.lock across its awaits
+        // (the cross-process merge must read the row INSIDE the lock). A
+        // blocking spawnSync does not let this process turn, so a save still
+        // in flight here keeps the lockfile held for the child's whole 8s
+        // budget and the CLI's mint is refused. Draining the write chain
+        // first is what makes the child's turn deterministic; it was passing
+        // before on a one-microtask margin, not on a contract.
+        await h.flush();
         const mint = spawnSync('node', [path.join(ROOT, 'bin', 'habitat.js'), 'token', 'mint', spawned.id], { cwd: ROOT, encoding: 'utf8' });
         assert(mint.status === 0, 'mint exit ' + mint.status + ': ' + (mint.stderr || mint.stdout));
         const tok = (mint.stdout.match(/vant_[0-9a-f]+/) || [])[0];

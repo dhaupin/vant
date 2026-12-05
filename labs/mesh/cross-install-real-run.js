@@ -7,15 +7,21 @@
  * is a separate install with its own brain (its own private tree, its own
  * protocol state), spawned in its own cwd.
  *
- *   INSTALL A — vant (this repo), brain `vant`
+ *   INSTALL A — host (temp install root, brain `xrun-a-<pid>`)
  *     HOST: genesis.create -> pair secret (returned ONCE, handed
  *     out-of-band), JV org model, the work topic, its own ballot, and the
  *     traveler mint (the triage pin).
  *
- *   INSTALL B — cairn (VANT_PEER_ROOT), brain `cairn`
+ *   INSTALL B — cairn (temp install root, brain `xrun-b-<pid>`)
  *     JOINER: genesis.join with the out-of-band secret (the ack proves
  *     both sides booted the same key), a REMOTE agora ballot through the
  *     genesis-formed pair, and the traveler's gapped leg.
+ *
+ * ISOLATION (the property this harness measures): each side runs with its
+ * OWN cwd (its own `models/` root), its OWN `VANT_BRAIN`, and its OWN door
+ * port. Nothing is shared, so a pass cannot come from both sides reading the
+ * same state. Both roots live under os.tmpdir() and are removed in a finally;
+ * set VANT_PEER_ROOT to use a real second checkout instead of a temp one.
  *
  * The two transports a real (possibly airgapped) install pair rides:
  *   1. LIVE WIRE  — the HMAC-signed crew bus (genesis + agora-sync). Needs
@@ -36,9 +42,10 @@
 const { spawn } = require('child_process');
 const path = require('path');
 const fs = require('fs');
+const os = require('os');
 
-const ROOT = path.resolve(__dirname, '..', '..');          // install A (vant)
-const PEER_ROOT = process.env.VANT_PEER_ROOT || '/workspace/cairn-install'; // install B (cairn)
+const REPO_ROOT = path.resolve(__dirname, '..', '..');      // the CODE under test
+const EXPLICIT_PEER = process.env.VANT_PEER_ROOT || null;    // optional real 2nd checkout
 
 const results = { passed: 0, failed: 0, phases: [], gaps: [] };
 function phase(name, ok, detail) {
@@ -50,15 +57,43 @@ function phase(name, ok, detail) {
 function gap(text) { results.gaps.push(text); console.log(`  ⚠ GAP: ${text}`); }
 
 const pidSuffix = process.pid.toString(36);
-const PORT_H = 53000 + (parseInt(pidSuffix, 36) % 5000) * 2;   // vant host
-const PORT_J = PORT_H + 1;                                     // cairn joiner
+const BRAIN_H = 'xrun-a-' + pidSuffix;                          // host brain (temp root)
+const BRAIN_J = 'xrun-b-' + pidSuffix;                          // joiner brain (peer root)
+const PORT_H = 53000 + (parseInt(pidSuffix, 36) % 5000) * 2;   // host door
+const PORT_J = PORT_H + 1;                                     // joiner door
 const TOPIC = 'cross-install-triage-' + pidSuffix;
-const CARRIER_OUT = path.join('/tmp', 'vant-carrier-' + pidSuffix + '.json');   // A -> B
-const CARRIER_BACK = CARRIER_OUT + '.return';                                  // B -> A
+const CARRIER_OUT = path.join(os.tmpdir(), 'vant-carrier-' + pidSuffix + '.json');   // A -> B
+const CARRIER_BACK = CARRIER_OUT + '.return';                                        // B -> A
+
+const TEMP_ROOT = path.join(os.tmpdir(), 'vant-xrun-' + pidSuffix);
+const HOST_ROOT = path.join(TEMP_ROOT, 'host');
+const PEER_ROOT = EXPLICIT_PEER || path.join(TEMP_ROOT, 'cairn');
+
+/** Mint a minimal install root: the repo's CODE (a `lib` symlink) with its
+ *  OWN empty `models/` tree, so protocol state cannot be shared between the
+ *  two sides. A temp root also gets a state.json so it looks like a booted
+ *  install (and does not warn about a missing one). */
+function provisionInstall(root, brain, writeState) {
+    fs.mkdirSync(path.join(root, 'models', 'private', brain), { recursive: true });
+    fs.mkdirSync(path.join(root, 'models', 'public'), { recursive: true });
+    const lib = path.join(root, 'lib');
+    if (!fs.existsSync(lib)) fs.symlinkSync(path.join(REPO_ROOT, 'lib'), lib, 'dir');
+    if (writeState) {
+        fs.writeFileSync(path.join(root, 'models', 'state.json'),
+            JSON.stringify({ neurons: {}, stack: [brain], mode: 'dual', currentBrain: brain }, null, 2));
+    }
+}
+
+function cleanupInstall(root, brain, removeRoot) {
+    try {
+        if (removeRoot) fs.rmSync(root, { recursive: true, force: true });
+        else fs.rmSync(path.join(root, 'models', 'private', brain), { recursive: true, force: true });
+    } catch (_e) { /* best effort on the exit path */ }
+}
 
 console.log('\n🌐 CROSS-INSTALL REAL RUN — two installs federating\n');
-console.log('   install A: vant  ' + ROOT + '  (port ' + PORT_H + ')');
-console.log('   install B: cairn ' + PEER_ROOT + '  (port ' + PORT_J + ')\n');
+console.log('   install A: host  ' + HOST_ROOT + '  (port ' + PORT_H + ', brain ' + BRAIN_H + ')');
+console.log('   install B: cairn ' + PEER_ROOT + '  (port ' + PORT_J + ', brain ' + BRAIN_J + ')\n');
 
 // ---------------- INSTALL A: vant (host) ----------------
 const HOST_SCRIPT = `
@@ -71,9 +106,10 @@ const traveler = require('./lib/traveler');
 const carriers = require('./lib/carriers');
 const brain = require('./lib/brain');
 const fs = require('fs');
+const path = require('path');
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 (async () => {
-    console.log('HOST_BRAIN:' + brain.getCurrentBrain());
+    console.log('HOST_BRAIN:' + JSON.stringify({ name: brain.getCurrentBrain(), path: path.resolve(brain.getBrainPath()) }));
 
     const r = await genesis.create({
         name: 'vant', agentId: 'vant-lead', port: ${PORT_H},
@@ -147,8 +183,9 @@ const traveler = require('./lib/traveler');
 const carriers = require('./lib/carriers');
 const brain = require('./lib/brain');
 const fs = require('fs');
+const path = require('path');
 (async () => {
-    console.log('JOIN_BRAIN:' + brain.getCurrentBrain());
+    console.log('JOIN_BRAIN:' + JSON.stringify({ name: brain.getCurrentBrain(), path: path.resolve(brain.getBrainPath()) }));
 
     const r = await genesis.join({
         name: 'cairn', agentId: 'cairn-lead', port: ${PORT_J},
@@ -193,42 +230,63 @@ const fs = require('fs');
 `;
 }
 
-function run(cwd, script, onLine) {
+function run(cwd, script, brain, onLine) {
     return new Promise((resolve, reject) => {
-        const child = spawn(process.execPath, ['-e', script], { cwd, stdio: ['pipe', 'pipe', 'pipe'] });
+        const env = { ...process.env, VANT_BRAIN: brain, VANT_ALLOW_SCRATCH_BRAIN: '1', VANT_BRAIN_QUIET: '1' };
+        const child = spawn(process.execPath, ['-e', script], { cwd, env, stdio: ['pipe', 'pipe', 'pipe'] });
+        const killer = setTimeout(() => child.kill('SIGKILL'), 60000);
         let out = '', errout = '';
         child.stdout.on('data', (d) => {
             out += d.toString();
             if (onLine) for (const line of d.toString().split('\n')) if (line.trim()) onLine(line.trim());
         });
         child.stderr.on('data', (d) => { errout += d.toString(); });
-        child.on('close', (code) => resolve({ code, out, errout }));
-        child.on('error', reject);
+        child.on('close', (code) => { clearTimeout(killer); resolve({ code, out, errout }); });
+        child.on('error', (e) => { clearTimeout(killer); reject(e); });
         child.stdin.end();
     });
 }
 
 async function main() {
-    if (!fs.existsSync(path.join(PEER_ROOT, 'lib', 'genesis.js'))) {
-        console.log('   ✗ peer install not found at ' + PEER_ROOT + ' (set VANT_PEER_ROOT)');
-        process.exit(2);
+    if (EXPLICIT_PEER && !fs.existsSync(path.join(EXPLICIT_PEER, 'lib', 'genesis.js'))) {
+        console.log('   ✗ VANT_PEER_ROOT=' + EXPLICIT_PEER + ' is not a vant install');
+        process.exitCode = 2;
+        return;
     }
+
+    provisionInstall(HOST_ROOT, BRAIN_H, true);
+    // An explicit peer is a real checkout: pin its brain, never rewrite its state.json.
+    provisionInstall(PEER_ROOT, BRAIN_J, !EXPLICIT_PEER);
+
     try { fs.unlinkSync(CARRIER_OUT); } catch (e) {}
     try { fs.unlinkSync(CARRIER_BACK); } catch (e) {}
 
+    try {
+        await runFederation();
+    } finally {
+        try { fs.unlinkSync(CARRIER_OUT); } catch (e) {}
+        try { fs.unlinkSync(CARRIER_BACK); } catch (e) {}
+        cleanupInstall(HOST_ROOT, BRAIN_H, true);
+        cleanupInstall(PEER_ROOT, BRAIN_J, !EXPLICIT_PEER);
+        try { fs.rmdirSync(TEMP_ROOT); } catch (e) {}   // parent only; children already reaped
+    }
+    process.exitCode = results.failed > 0 ? 1 : 0;
+}
+
+async function runFederation() {
     const obs = { hostBrain: null, joinBrain: null, secret: null, jv: null, hostVoted: false,
         hostTally: null, joinResult: null, joinVote: null, hostTraveler: null, joinTravelerIn: null,
         joinTravelerOut: null, hostTravelerBack: null, hostFail: null, joinFail: null };
 
     let joinerPromise = null;
-    const hostPromise = run(ROOT, HOST_SCRIPT, (line) => {
-        if (line.startsWith('HOST_BRAIN:')) obs.hostBrain = line.slice(11);
+    const hostPromise = run(HOST_ROOT, HOST_SCRIPT, BRAIN_H, (line) => {
+        if (line.startsWith('HOST_BRAIN:')) { try { obs.hostBrain = JSON.parse(line.slice(11)); } catch (e) {} }
         if (line.startsWith('HOST_SECRET:') && !joinerPromise) {
             obs.secret = line.slice(12);
             // Out-of-band handoff: the pair secret goes to the peer install
             // via the HARNESS (the wire never carries the key that signs it).
-            joinerPromise = run(PEER_ROOT, joinerScript(obs.secret), (l) => {
-                if (l.startsWith('JOIN_BRAIN:')) obs.joinBrain = l.slice(11);
+            joinerPromise = run(PEER_ROOT, joinerScript(obs.secret), BRAIN_J, (l) => {
+                if (l.startsWith('JOIN_BRAIN:')) { try { obs.joinBrain = JSON.parse(l.slice(11)); } catch (e) {} }
                 if (l.startsWith('JOIN_RESULT:')) { try { obs.joinResult = JSON.parse(l.slice(12)); } catch (e) {} }
                 if (l.startsWith('JOIN_VOTE:')) { try { obs.joinVote = JSON.parse(l.slice(10)); } catch (e) {} }
                 if (l.startsWith('JOIN_TRAVELER_IN:')) { try { obs.joinTravelerIn = JSON.parse(l.slice(17)); } catch (e) {} }
@@ -248,11 +306,14 @@ async function main() {
 
     console.log('\n--- PHASES ---\n');
 
-    // Independence is the property under test, not a literal name: the host
-    // install's active brain is whatever the operator's stack says.
-    phase('0. two installs boot INDEPENDENTLY (two brains, two repos)',
-        Boolean(obs.hostBrain) && Boolean(obs.joinBrain) && obs.hostBrain !== obs.joinBrain,
-        'A=' + obs.hostBrain + ' B=' + obs.joinBrain);
+    // Independence is the property under test: each side must resolve a
+    // DIFFERENT brain name under a DIFFERENT root.
+    phase('0. two installs boot INDEPENDENTLY (separate brain roots, separate doors)',
+        Boolean(obs.hostBrain && obs.joinBrain)
+            && obs.hostBrain.name !== obs.joinBrain.name
+            && obs.hostBrain.path !== obs.joinBrain.path,
+        'A=' + (obs.hostBrain ? obs.hostBrain.name + ' @ ' + obs.hostBrain.path : 'n/a')
+            + ' B=' + (obs.joinBrain ? obs.joinBrain.name + ' @ ' + obs.joinBrain.path : 'n/a'));
 
     phase('1. genesis join ceremony ACROSS the install boundary (secret out-of-band)',
         obs.joinResult && obs.joinResult.ok && obs.joinResult.acked === true,
@@ -282,7 +343,6 @@ async function main() {
 
     console.log('\n=== CROSS-INSTALL REAL RUN: ' + results.passed + '/' + (results.passed + results.failed) +
         ' phases passed, ' + results.gaps.length + ' gap(s) recorded ===\n');
-    process.exit(results.failed > 0 ? 1 : 0);
 }
 
-main().catch((e) => { console.error('HARNESS_FAIL:' + e.message); process.exit(1); });
+main().catch((e) => { console.error('HARNESS_FAIL:' + e.message); process.exitCode = 1; });

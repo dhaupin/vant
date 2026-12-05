@@ -48,9 +48,9 @@ fs.writeFileSync(PRELOAD,
     "    sb.defaultSandbox.setCapabilities({ canRead: false, canWrite: false });\n" +
     "}\n");
 
-const runCli = (file, locked) => spawnSync(process.execPath, [...(locked ? ['-r', PRELOAD] : []), path.join(BIN, file)], {
+const runCli = (file, locked, brain = '') => spawnSync(process.execPath, [...(locked ? ['-r', PRELOAD] : []), path.join(BIN, file)], {
     cwd: ROOT, encoding: 'utf8', timeout: 20000, input: '',
-    env: { ...process.env, VANT_BRAIN: '', VANT_GATE_QUIET: '1' }
+    env: { ...process.env, VANT_BRAIN: brain, VANT_GATE_QUIET: '1' }
 });
 
 // Every CLI whose gate was dead before round 12. boot/watch already refused
@@ -85,9 +85,22 @@ for (const file of WIRED) {
     });
 }
 
+// The control owns its brain. `build-test` and `health` exit 1 for reasons
+// that have nothing to do with the capability gate (a diverged integrity
+// anchor, a brain with no public half), so grading them against the operator's
+// brain graded the operator's brain, not the gate. A seeded two-sided scratch
+// brain makes exit 0 a property of the gate.
+const SCRATCH = require('./scratch-brain').scratchBrain('cdg-' + process.pid.toString(36));
+const TEMPLATE_ID = path.join(ROOT, 'models', 'public', 'vant', 'identity.md');
+for (const side of ['private', 'public']) {
+    const dir = path.join(ROOT, 'models', side, SCRATCH);
+    fs.mkdirSync(dir, { recursive: true });
+    fs.copyFileSync(TEMPLATE_ID, path.join(dir, 'identity.md'));
+}
+
 test('control: a fresh sandbox still runs the read-only CLIs', () => {
     for (const file of ['build-test.js', 'health.js', 'load.js']) {
-        const r = runCli(file, false);
+        const r = runCli(file, false, SCRATCH);
         if (r.status !== 0) return bad(`${file} exited ${r.status} on a fresh sandbox: ${(r.stderr || '').split('\n')[0]}`);
     }
     return ok();

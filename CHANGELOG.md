@@ -5,9 +5,100 @@ All notable changes to Vant will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.6] - the gate that could not report a hang
+
+- **Round 27 (an unobservable bound).** `tests/ci-crashtest-gate.js` bounded the run root at `RUNROOT_TIMEOUT_MS = 15m` — the SAME number as the `crashtest` job's `timeout-minutes: 15` in the workflow. When the run root stopped answering, the job always died first, so the PR got a 15-minute red with **no verdict, no row list, and no evidence of where it stopped** (measured twice: shards 2 and 4, 2026-12-05). The bound is 10 minutes now (axolotl landed the same defect independently, with `killSignal: 'SIGKILL'` because a SIGTERM'd child that ignores the signal leaves `spawnSync` never returning — the merge keeps both halves), and a timeout is reported AS a timeout: `run root timed out after 10m — the last rows it reached are below`, carrying the tail of what the run root printed, so the next hang names its own row instead of costing an afternoon.
+- The bound and the budget are now pinned as a RELATIONSHIP, not two constants: P8 reads `RUNROOT_TIMEOUT_MS` out of the gate and `timeout-minutes` out of the `crashtest` job and fails unless the gate's bound sits at least a minute inside the job's. Verified discriminating: at 15m/15m it fails with "a hang would kill the job before the gate can report".
+- **Measured, not assumed.** Locally the run root can hang on shards 2 and 4 on BOTH trees (axolotl included) — a synchronous spin after the rows, ~80% CPU, zero active handles, which no `SIGUSR1` inspector can interrupt. That is an artifact of this sandbox (CI answers the same shards in 62-98s on `axolotl`), which is exactly why the receipt matters: the CI hang could not be reproduced here, so the gate has to be the instrument that names it.
+- **Round 26 fold.** The merge with axolotl's `state-store` verdict-object refactor (`_refused`/`stateRefusals()`) keeps this branch's receipts by moving them into `_refused` itself — one insertion point, so every refusal reason is emitted on the bus (`state:persist:failed`, carrying the reason AND a code) and written to the audit ledger, not just the per-process registry.
+
+## [0.8.6] - the collector that decoded every pipe chunk on its own
+
+- **Round 24 (a multi-byte character split by the pipe).** `tests/_child.js spawnCollect` accumulated child output with `stdout += chunk`. Adding a Buffer to a string calls `toString()` on THAT chunk, and a pipe hands over 64KiB at a time - so any multi-byte character straddling a read is decoded twice, as two U+FFFD. The capture is then LONGER than the bytes the child wrote, which makes every byte-equality pin depend on where the output happens to end. Measured: `tests/release-notes-budget.test.js` B4 compares `--full`'s captured stdout with `--full-out`'s file; it passed on `axolotl` by alignment luck, and once `CHANGELOG.md` grew ~2k characters a `→` landed on the 64KiB boundary - `captured 378225 / file 378224`, exit 1. The collector now keeps the Buffers and decodes once. A 65538-byte single write (65535 `a` + one three-byte character) reproduces it deterministically, because the pipe cannot deliver it in one read.
+- The same `out += d` shape lives inline in ~40 older suites (grep `+= d.toString()`); those only grep lines rather than compare bytes, so they are left alone - the shared harness is the one a byte-equality pin runs through.
+- Pins: `tests/child-harness-decode.test.js` (4 - 3 fail pre-fix: a character split across three writes, one straddling the 64KiB read, and the stderr path; the ASCII control holds both ways).
+
+## [0.8.6] - the refusal answered as a value (writeTo, and the state write with no receipt)
+
+- **Round 26 (writeTo).** `brain.writeTo({ name }, key, data)` joined the brain NAME and the KEY straight into a path under `models/`. The storage layer refused a traversal, but `format.saveFile` answers `{ error }` instead of throwing (it is also a CLI/format helper), and `writeTo` handed that value back unchanged - so `await brain.writeTo(...)` RESOLVED on a refused write and the code was flattened to a message string. Every sibling entry point (`brain.write`, `storage.write`) throws. Fixed: the name and every key segment are validated as brain path segments (typed `VAF_PATH_BLOCKED`), and a `saveFile` error is re-raised as a typed `VantError` carrying the original code (`format.saveFile` now preserves it).
+- **Round 26 (state-store).** `stateStore.persist()` / `persistMerged()` answered a boolean that ~10 of their ~30 consumers ignore (msg, forum, notices, trust, ledger, governance, era, genesis, bus-durable, trace), and a failure left only one `console.error` - invisible to any remote observer and absent from the audit ledger. `clear()` was worse: its catch body was `return false;` with no log at all. The verdicts stay (these functions never throw by contract), but a failure now leaves a receipt: `state:persist:failed` / `state:clear:failed` on the bus plus a `state:persist_failed` / `state:clear_failed` audit row, and a lock refusal is tagged `STATE_LOCK_UNAVAILABLE` with its reason.
+- Pins: `tests/writeto-refusal.test.js` (6 - the traversal pins resolved a value pre-fix) and `tests/state-persist-receipt.test.js` (4 - three fail pre-fix). Both fail the REAL filesystem, not a mock. `lib/plates.js` was checked for the same class and is clean: it exports no write verb by design.
+- **Test hygiene.** `tests/island-boundaries.test.js` registered its probe island unconditionally, and the island manifest lives at the BRAIN ROOT (`models/private/islands.json`), which the runner's per-suite scratch brain does not isolate - so the suite's second run met its own prior registration and died on `Island already exists`. Registration is now idempotent for the probe; the suite passes twice in a row.
+
+## [0.8.6] - the save that did not land (memory reported a durability it never had)
+
+- **Round 25 (the swallowed save).** `Memory._save()` ended in a bare `catch (e) { /* fail silently */ }`, so a write the brain refused (a locked brain, a read-only habitat, a filesystem refusal) vanished: `remember()` answered `{remembered: true}` and `clear()` answered `{cleared: true}` while the on-disk list was untouched. The row looked durable and the wipe looked done - and the next cold instance loaded the OLD list and wrote it back over whatever the caller believed. Fixed: `_save()` returns a verdict `{persisted, error?}` and emits `memory:persist:failed`; `remember()` reports `persisted` (plus `persistError` when it did not land), and `clear()`/`clearType()` report `persisted` too. Nothing throws - a refused persist is a verdict, not a crash.
+- Pin: `tests/memory-persist-verdict.test.js` (6 - the failure is REAL, not mocked: a plain file is created where the memory directory must be, so every write beneath it fails with `ENOTDIR`; the two refused-write pins and the event-bus pin fail pre-fix).
+
+## [0.8.6] - the write nobody could see (a stale read cache destroyed memory rows)
+
+- **Round 25 (the memory row that vanished).** `lib/brain.js` caches every successful load for 60s, and the cache was wrong in two ways: `brain.write()` never invalidated the entry it replaced (so the next load in the same process answered the PRE-write content), and the entry was keyed by the file name alone, so a dual-mode fallback hit (the stack or the public brain) was cached as if it were the active brain's own content. A cold reader then loaded the stale list, appended its own row, and saved - **destroying the row the previous writer had just persisted** while `remember()` answered `{remembered: true}`. Reproduced outside the suite: a fresh brain, two `Memory` instances, one row silently gone. Fixed: entries are keyed by `<brain>/<name>`, `invalidateCache()` drops the name under every brain (existing bare-name callers still work), and a completed write drops its own key (bare and `.md`) plus the corpus cache.
+- Receipt: `tests/memory.test.js` "a fresh Memory loads the persisted history instead of overwriting it" was failing on a started tree (a stack row seeded the stale entry) and green on a pristine one - the wall's verdict depended on the operator's brain. Both are green now.
+- Pin: `tests/brain-cache-write-invalidation.test.js` (6 - three fail pre-fix: the stale read after a write, the brain-less cache key, and the end-to-end cold-instance data loss; the cache-hit and cache-disabled controls hold both ways).
+
+## [0.8.6] - the log level nobody read
+
+- **Round 25 (a declared knob with no reader).** `lib/config.js` declares `VANT_LOG_LEVEL` in the env map AND `log.level` in the settings table, and exports `logLevel()` - and nothing ever called it. `lib/audit.js` (the logger) held `_logLevel = 'info'` and only `setLevel()` could move it, so an operator who set `VANT_LOG_LEVEL=debug` (or `vant config set log.level debug`) got exactly the same silence, and `VANT_LOG_LEVEL=error` still printed `[INFO]` lines. The logger now resolves its level from config on first use (config requires audit, so the require is lazy, with a recursion guard); `setLevel()` still wins, and an unrecognized value falls back to `info` instead of silencing the log. `logLevel()` also consults the persisted flag first and validates its answer, like every other knob.
+- Pin: `tests/config-log-level.test.js` (6 - three fail pre-fix: the debug pass-through, the error-level silence, and the bogus-value validation; the default, setLevel and bogus-fallback controls hold both ways).
+
+## [0.8.6] - a client's bad bytes answered as a server fault
+
+- **Round 25 (the webhook intake).** The door is UNAUTHENTICATED and read its body with a bare `JSON.parse` inside the handler's generic `try/catch`, so a POST that was not JSON answered **500** carrying the parser's own text (`Expected property name or '}' in JSON at position 1`): a client error reported as a server fault, and the same catch echoed `e.message` for every other failure - the internals of a failed request handed to a stranger. A malformed body is now a **400** with a fixed message, and the 500 path answers a fixed message while the log keeps the detail. The request base was also derived from the `port` ARGUMENT (`new URL(req.url, 'http://localhost:' + port)`), so the natural object call `startServer({ port: 0 })` produced an invalid base and the throw landed BEFORE the try block - every request became an uncaught exception instead of a served refusal. Only the pathname is read, so the base is a constant now.
+- **Round 25 (`stego.parseBootstrap`).** Same module, same law, different function: `decodeSvg` documents "a decoder answers; it never throws on a hostile document", but `parseBootstrap('not-json')` threw a raw `SyntaxError` out of the decoder. It answers `null` for a corrupt document now. A wrong PASSWORD still throws from `decrypt` - that is a caller error, not a bad document, and an existing pin owns it.
+- Pin: `tests/webhook-body-verdict.test.js` (6 - five fail pre-fix: the 400 verdicts, the echoed message, the port-derived base and the throwing parser; the real-bootstrap control holds both ways).
+
+## [0.8.6] - the refusal that exited 0
+
+- **Round 25 (a refusal the shell reads as success).** Ten operator doors answer an unknown verb with `Unknown action: <x>` and a pointer to `--help`. Two of them (`vant registry`, `vant backup`) exit 2; the other eight - `brain-registry`, `branch`, `consciousness`, `memory`, `recursion`, `webhooks`, `zen`, `node-registry` - printed the refusal and fell off the end of the file, so the process exited **0**. A script that typed the verb wrong read SUCCESS. The same shape sat in `vant bump`: a bare call printed `(no changes made - an explicit bump type is required)` and exited 0. All nine now exit 2, the convention the two correct doors already used. Measured across all 137 bins with a bogus verb: 8 answered 0 before, 0 after.
+- **Round 25 (the clean cron door answered a question nobody asked).** `vant clean --setup-cron` and `--remove-cron` each carried their own name list and the lists had drifted: setup scheduled `daily-tmp-clean`, removal cancelled `weekly-tmp-clean` - an id that never exists. So `--remove-cron` printed `[REMOVE] weekly-tmp-clean` and `✓ Done` while the tmp job it was asked to remove stayed scheduled. Two more verdict lies in the same blocks: `cron.cancel(id)` answers a BOOLEAN and does not throw for an absent id, so the `try/catch` was aimed at the wrong signal (a real error printed `[SKIP]`, a no-op printed `[REMOVE]`); and a job that failed to schedule printed `[ERROR]` followed by `✓ Done`, exit 0. One shared `CLEAN_CRON_JOBS` list now feeds both doors, removal's verdict is the boolean, and a failed setup exits 1 with a count.
+- Pins: `tests/cli-refusal-exit.test.js` (32 - 16 fail pre-fix across the eight doors, the flag path and the bare bump; the documented-verb controls hold both ways) and `tests/clean-cron-verdict.test.js` (5 - 4 fail pre-fix, including a forced `cron.schedule` throw that must exit 1).
+
+## [0.8.6] - the migration that reported its own success as a failure
+
+- **Round 23 (the verify read the wrong brain).** `vant migrate --brain-name <name>` imports into the named brain, then verifies the import through `lib/brain.js`. `brain.js` resolves an ambient `VANT_BRAIN` **ahead of** any `switchBrain`, so with `VANT_BRAIN` set the verify read the pinned brain instead: corpus empty, `verified:false`, and a migration that had moved all nine files correctly printed `❌ Migration ran but could not verify the imported brain`, exited 1, and **withheld the layout marker** - so `vant onboard status` still reported `LEGACY / pending migrations (2)` on a fully migrated install, and the operator is told their content may be lost. The verify now pins its read to the brain the step just imported into and restores the previous env afterwards. Measured on the fixture: `verified:false` + exit 1 + `LEGACY` before; `verified:true`, `marker.write wrote:true`, `Layout at v3`, `Install state: CURRENT` after.
+- Pins: the existing `tests/migrate-onboard-journey.test.js` "explicit --brain-name beats VANT_BRAIN (flag wins)" pin (14/14 now; it failed on a clean `axolotl`).
+
+## [0.8.6] - the suite that printed "0 failed" and exited 1
+
+- **Round 22 (two verdicts that disagreed).** `bin/build-test.js` runs `require('./health')` as one of its checks. That require executes the whole health CLI in-process: it prints a report and sets `process.exitCode` when a check fails. The test only caught a throw, so the run printed `Results: 15 passed, 0 failed` and **exited 1** - a caller (CI, the CLI census, a human) had no way to tell which check broke, and the census classified the run by its exit code alone. The health check now records the exit-code change as its own failure, so the summary and the exit code always agree (`14 passed, 1 failed`, `✗ health.js runs: health reported a failing check (exit 1)`).
+  - The companion defect was in the gate that watches it: `tests/cli-dead-gate.test.js`'s "a fresh sandbox still runs the read-only CLIs" control graded `build-test`/`health` by exit code against the operator's brain, so a diverged integrity anchor or a brain with no public half read as a capability-gate failure. The control now owns a seeded two-sided scratch brain, which makes exit 0 a property of the gate again.
+- Pins: `tests/build-test-verdict.test.js` (5 - 3 fail pre-fix: the counted failure, the named failure, and the exit-code/summary agreement; the two controls hold both ways).
+
+## [0.8.6] - the snapshot that could not see a same-size rewrite
+
+- **Round 21 (a fingerprint made of metadata).** `scripts/cli-census.js snapshotTree()` signed every file with `mtimeMs + ':' + size`. The census takes that picture before and after a run to prove a bin did not scribble on the checkout, and a stat-only signature is blind to exactly the write it is meant to catch: a same-length rewrite inside one clock tick. Measured: `snapshotTree` on a file holding `one` and then `two` reported no change at all, which is also why `tests/cli-census.test.js`'s own snapshot pin failed intermittently. The signature is now a content digest (`size:sha1[:16]`), which costs ~50ms for the whole 5.4MB `models/` tree and removes the mirror-image false positive too: a bare `touch` with identical bytes no longer reports a change.
+- Pins: two new pins in `tests/cli-census.test.js` (a same-size rewrite IS a change; a `touch` with identical content is NOT) - the first fails pre-fix, the second fails pre-fix in the other direction.
+
+## [0.8.6] - the secret the encoder wrote in plaintext
+
+- **Round 19 (the two halves of one policy).** `lib/stego.js decodeSvg()` refuses a plaintext payload outright ("encrypted data required"), but `encodeSvg()` and `encodeToBuffer()` still carried an `if (password) encrypt else plaintext` branch. With no password - exactly the shape `canvas.embed(name, secret)` reaches - the encoder wrote the secret as base64 into the carrier: readable by anyone who opens the file, and unreadable by this module's own decoder, so the caller lost the secret while getting a success verdict. Both encoders now require a non-empty string password and a string message/carrier (typed `VAF_REQUIRED_FIELD` / `VAF_INPUT_INVALID`), so no plaintext payload can be written.
+  - A carrier with no `</svg>` close tag (a self-closing `<svg/>`) took the embed `replace` on the chin: the call returned a document with no payload and no complaint. It now refuses, because a secret that is silently dropped is worse than a loud failure.
+  - `decodeSvg(12345)` / `decodeSvg(null)` threw a raw `TypeError` (`svgContent.match is not a function`) and `decodeFromBuffer(5)` threw out of `toString`; a decoder answers, it never throws. Both answer `null` for a hostile input.
+- Pins: `tests/stego-encoder-policy.test.js` (9 - 7 fail pre-fix, including a pin that names the plaintext secret in the pre-fix document).
+
+## [0.8.6] - the secret on the wrong side of the brain
+
+- **Round 18 (defaults that disagree).** `save()` / `load()` / `list()` all default to the brain's private tree, but `embed()` / `reveal()` / `unwrap()` defaulted to `public: true`. Two costs: the documented flow (`save` -> `embed` -> `reveal`) failed at step two with `STORAGE_NOT_FOUND` because `embed` looked for art on the public side; and a secret embedded with default options was written into the public half, the tree meant for demos and sharing. All three now default to the private side, matching the rest of the module.
+  - `unwrap()` returned `{ chain: [] }` for art it could not decode - the same shape as "this art carries no chain", so a caller could not tell a refusal from an empty result. It now names the stop: `reason: 'not_found' | 'undecodable' | 'no_bootstrap' | 'max_depth'` plus `stoppedAt`.
+- Pins: `tests/canvas-secret-sides.test.js` (6 - 4 fail pre-fix; the `p_`-convention and explicit-public controls hold both ways).
+
+## [0.8.6] - art in the stone directory
+
+- **Round 17 (the public canvas half was the horcrux directory).** `getCanvasPath(true)` resolved to `<public>/boot`: the directory that holds the encrypted brain stones (tracked in the repo, hidden from search by `.ignore`, and scanned by boot for `-p_<password>.svg`). So `canvas.share()` / `save({public:true})` / `embed()` wrote user art into the shipped template, `list({public:true})` reported the brain's own backups as artwork, and art named like a stone became a boot decrypt candidate. The public half now has its own `canvas/` directory; `boot/` stays read-only stones.
+- Pins: `tests/canvas-public-path.test.js` (4 - 3 fail pre-fix; the stone-discovery control holds both ways).
+
+## [0.8.6] - the share that never settled
+
+- **Round 16 (locked twice, and three verbs that printed a Promise).**
+  - `lib/canvas.js share()` called `save()` from INSIDE its own `_withLock` body. `save()` queues on the same in-process mutex behind the task that is waiting for it, so the returned promise **never settled**: a caller hung forever, the CLI exited 0 with no output, and the typed "Nothing painted" refusal was never delivered. `_share` now calls the unlocked `_save` body.
+  - `bin/canvas.js` called the async `paintSpiral`/`share` without awaiting (round 15's class, one door out): `vant canvas spiral` printed `Promise { <pending> }` and exited before the paint landed, `vant canvas share` printed nothing at all, and `vant canvas svg <name>` dropped its documented positional because `toSVG()` takes options. The CLI is async end to end: `spiral` paints, saves and prints its SVG, `svg <name>` reads the saved artifact back (and refuses a missing one), `share` reports its verdict and exits 1 on a typed refusal.
+  - `lib/canvas.js toMarkdown()` dereferenced the null canvas state and threw `TypeError: Cannot read properties of null (reading 'theme')`, while `toSVG()` answers an empty document for the same case. It now answers a document (`Themes: none`, `Tiles: 0`).
+- Pins: `tests/canvas-share-deadlock.test.js` (9 - 8 fail pre-fix; the empty-`<svg></svg>` control holds both ways).
 
 
-## [Unreleased] - the async call nobody awaited, in lib/
+
+
+## [0.8.6] - the async call nobody awaited, in lib/
 
 - **Round 15 (the same shape as round 14, one layer down).** Round 14 fixed `bin/islands-boot.js`; the identical defect lived in the library, where a pending Promise is truthy and serializes to `{}`:
   - `lib/boot.js boot()`/`main()` threw **`toHydrate is not iterable` on every call** (`islands.autoHydrate`/`hydrate` are async) - the documented runtime boot path was dead. `getManifest()` also promised an `Object` while returning a Promise.
@@ -17,7 +108,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Every call is awaited, `push()` resolves its target before validating it, and the two stack aggregates are async (their only in-tree consumer was the update suite, now awaited).
 - Pins: `tests/async-called-sync.test.js` (6 - 5 fail pre-fix, including a tree-wide class scan that flags any unawaited `islands.autoHydrate/hydrate/getManifest`, `currentBranch` or `checkForUpdate` call).
 
-## [Unreleased] - the CLI where every verdict said success
+## [0.8.6] - the CLI where every verdict said success
 
 - **Round 14 (unawaited async + a success label on every refusal).** `bin/islands-boot.js` reported every outcome as a success:
   - `--list` died on `Object.entries(manifest.islands)` because `islands.getManifest()` is **async** and was called synchronously (raw `Cannot convert undefined or null to object`, exit 0);
@@ -27,21 +118,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Every async call is now awaited, every refusal names itself on stderr with exit 1, and `--island` reports hydrate success instead of a file list `hydrate()` never returned.
 - Pins: `tests/islands-boot-verdicts.test.js` (8 - all 8 fail pre-fix).
 
-## [Unreleased] - the argument the CLI dropped, and the refusal that exited 0
+## [0.8.6] - the argument the CLI dropped, and the refusal that exited 0
 
 - **Round 13a (silently ignored flags).** `bin/watch.js` parsed `process.argv.slice(3)`. The dispatcher spawns `[script, ...argv.slice(3)]`, so a child's first *user* argument is `argv[2]` - parsing from `argv[3]` dropped it. Measured: `vant watch --interval 999` printed "Watching for changes every 60 seconds", and `vant watch --daemon` never wrote its pid file (the daemon flag never reached the parser). `bin/summary.js` fixed exactly this shape in pass 93; watch kept the bug. It now parses `slice(2)` and skips a leading `watch` token, so the direct, subcommand and dispatcher shapes all work.
 - **Round 13b (a refusal that exited 0).** The global `unhandledRejection` handler in `lib/vant.js` logged `[WARN] Unhandled Rejection` and left the exit status alone, so a process whose only work was a refused write reported success: `vant boot` under a locked sandbox printed `ECAP: write not allowed` and **exited 0**. A non-benign rejection now sets `process.exitCode = 1`; a benign peer death (EPIPE / ECONNRESET / ECONNABORTED, the same classifier `uncaughtException` already uses) keeps its status.
 - Pins: `tests/cli-arg-shapes.test.js` (5 - 3 fail pre-fix; the two controls hold both ways by design).
 
-## [Unreleased] - the gate that was never called
+## [0.8.6] - the gate that was never called
 
 - **Round 12 (dead enforcement).** Nine bin CLIs declared a capability gate and never invoked it: `build-test`, `health`, `load`, `node`, `setup`, `stego` called **neither** `_checkRead` nor `_checkWrite`, and `boot`/`watch` called only the read one while still writing. Round 11 made those gates look canonical, so the source read like enforcement while every path ran unguarded. Each now calls its gate where the work happens (`setup` gates before the interactive wizard rather than after it, so a locked host refuses at once instead of after the operator types a whole config); `sync`'s local write gate was removed because that file has no write path of its own (`lib/sync` gates internally). Pins: `tests/cli-dead-gate.test.js` (10 - 7 fail pre-fix: the structural scan names all 15 dead definitions, and each ungated CLI exits 0 under a fully locked sandbox).
 
-## [Unreleased] - the gate that refused the first run
+## [0.8.6] - the gate that refused the first run
 
 - **Round 11 (first-run deadlock).** Twelve bin CLIs (`audit`, `boot`, `build-test`, `bump`, `health`, `load`, `lock`, `node`, `setup`, `stego`, `sync`, `watch`) each carried an inline copy of the capability probe `if (sandbox && !sandbox.canWrite()) throw new Error("Write required")`. `DEFAULT_CAPABILITIES.canWrite` is **false**, so on a default install every one of them threw an **uncaught** error before doing anything: `vant audit --out report.md` printed `Error: Write required` with a stack trace and exited 1. `lib/gate.js` already encodes the right policy (an untouched sandbox is allow-with-warning, an explicitly configured one is enforced) and `bin/succession.js` / `bin/snapshot.js` had already special-cased it - the other twelve now route through `gate.requireCapability`, so a fresh install works and a locked-down host still refuses with a typed `CAPABILITY_NOT_ALLOWED`. Pins: `tests/cli-first-run-gate.test.js` (3, all fail pre-fix - fresh write succeeds, a locked sandbox still refuses and writes nothing, and a structural scan finds no remaining static-verdict probe).
 
-## [Unreleased] - the world lane waits for the world
+## [0.8.6] - the world lane waits for the world
 
 `world.turn()` observed and then acted. A world that streams its content says so
 -- synmergia publishes `ready:false` while it dresses and offers `world_ready`
@@ -67,12 +158,12 @@ world, read "gone or disabled", and blame itself.
   cursor arrive, and a reply without a `frame` never rewinds the cursor (W10b).
 
 Pins: `tests/world-lane.test.js` W9 / W9b / W9c / W10 / W10b (14/14).
-## [Unreleased] - a prefix is not a boundary, and an unknown verb is not a success
+## [0.8.6] - a prefix is not a boundary, and an unknown verb is not a success
 
 - **Round 9 (write escape + fail-open validator).** `lib/geometry/index.js initStorage(basePath)` gated on `basePath.startsWith(brainPath)` and handed the raw string to the store. A `startsWith` is not a boundary: `models/private/vant/../escape` created `models/private/escape`, and the sibling `models/private/vant-evil` was accepted as "under the brain". It now resolves the path and requires equality or a separator-terminated child. `lib/backup.js _validateWatchdogDestination` listed sensitive prefixes WITH a trailing slash, so the directory itself passed - a watchdog destination of bare `/etc` (or `/root`, `/usr`, `/var`) answered `{ ok: true }` from the function whose header says "failing closed". Boundary-aware now. Pins: `tests/prefix-boundary.test.js` (8; 4 fail pre-fix, 4 are controls).
 - **Round 10 (exit codes).** `vant snapshot <typo>` used to TAKE a snapshot for the stray positional (a flag-only CLI that ignores what it does not parse) - it now refuses with a usage error and exit 2. `vant islands --status` turned out to be unimplemented - `bin/test-all.js` graded it as passing because the usage text contains the word "Islands" and the old default branch exited 0 (a smoke test that grades help output). It now reports `Islands: N available, M hydrated`; the wrong-exit-code fix below is what exposed it. Seven dispatchers printed their help and fell out of the switch, so `vant <cmd> typo` exited **0** - `vant config typo && deploy` proceeded on a command that never ran. `bin/era.js` and `bin/export.js` already answered `process.exit(2)` (the documented convention: 0 ok, 1 typed lib error, 2 usage); `config`, `islands`, `teams`, `stego`, `backup`, `prune` and `traveler` now match, while bare `<cmd>` and `--help` still exit 0. Pins: `tests/cli-unknown-subcommand.test.js` (10, driving the real CLI as a child so the exit code is the subject).
 
-## [Unreleased] - zero is a value (the caps a `||` default loosened)
+## [0.8.6] - zero is a value (the caps a `||` default loosened)
 
 Every knob in this batch exists to TIGHTEN a posture, and `options.cap || default` answered the permissive default exactly when an operator asked for the strictest setting. Round 394 fixed this shape for `escrow.defaultBudget`; the rest of the family stayed.
 
@@ -82,7 +173,7 @@ Every knob in this batch exists to TIGHTEN a posture, and `options.cap || defaul
 - Documentation truth: `lib/vaf.js` claimed its `MAX_*` keys are "overridden via config.ini or environment variables" - neither is true (`config.js` never parses config.ini, and the bare names are read through `config.get('<KEY>')`). `bin/init.js` / `bin/setup.js` now say in the generated config.ini that only `GITHUB_REPO` (bin/sync.js) and `VANT_VERSION`/`MODEL_PATH` (bin/load.sh) are read from that file, and the rest are `vant config set` keys.
 - Pins: `tests/zero-is-a-value.test.js` (12) - **10 fail against the pre-fix tree**; the two controls (unset keeps defaults, non-numeric falls back) hold both ways.
 
-## [Unreleased] - the inventory that did not know its own module's knobs
+## [0.8.6] - the inventory that did not know its own module's knobs
 
 `ENV_REGISTRY` powers `vant config list env` and the typo detector (`unknownEnvVars`, surfaced by `vant health` and `vant config list`). It was a hand-maintained list that had drifted from what the code reads.
 
@@ -90,7 +181,7 @@ Every knob in this batch exists to TIGHTEN a posture, and `options.cap || defaul
 - **50 more are dialed directly by their owning domain module** (`lib/sudo.js`, `lib/storage/file.js`, `lib/secret.js`, ...). Registering those would promise a `config set` write path they do not read, so they are declared in `PER_DOMAIN_ENV` (env name -> owning module) instead: known, and still not settable. `unknownEnvVars` now consults it, so a correctly-spelled domain knob is no longer reported as a typo while a genuine typo (`VANT_SUDO_RATE_MAXX`) still is.
 - `config.example.ini` gained the depth-limit, escrow-runaway, webhook-intake and runtime blocks the registry now advertises (the existing "every non-secret registry var is documented" gate demanded it, which is the honesty loop working).
 - Pins: `tests/env-inventory-truth.test.js` (7) - six fail against the pre-fix tree; the seventh is the control (a genuine typo is still flagged). The gate is bidirectional: every direct read must be registered or declared, and every declared entry must still be read somewhere, so the list cannot rot in either direction.
-## [Unreleased] - every child names its deadline
+## [0.8.6] - every child names its deadline
 
 115 suites import `child_process`. Six shared the bounded helper; the rest trusted themselves. A suite that spawns without a bound can hang the wall until the harness kills it 120s later, with no name attached - the same shape that made `child exit null` cost hours twice.
 
@@ -98,7 +189,7 @@ Every knob in this batch exists to TIGHTEN a posture, and `options.cap || defaul
 - **23 files bounded**: `timeout: 30000` on the sync calls, a `SIGKILL` killer plus `clearTimeout` on the async ones, and `clearTimeout` in every close handler.
 - The census pins itself against a fixture (an unbounded spawn must be caught, a bounded one must not), so it cannot pass by reading the wrong tree.
 
-## [Unreleased] - the merge queue an agent can actually read
+## [0.8.6] - the merge queue an agent can actually read
 
 Two agent sessions worked `axolotl` on 2026-12-03. Each merge turned the other's PR `dirty`, and one PR re-did work that had already landed. GitHub shows a PR's own state; it does not show the order, and it does not show two PRs touching the same files.
 
@@ -106,20 +197,20 @@ Two agent sessions worked `axolotl` on 2026-12-03. Each merge turned the other's
 - Exit 0 when something is mergeable now, 1 when nothing is, 3 when the API is unreachable - so a session-start ritual can ask it a question and get a verdict.
 - Pins: `tests/pr-queue.test.js` (10) - the check rollup vetoes a clean tree, drafts sort last, overlap names the shared paths, and one read-only live read.
 
-## [Unreleased] - the options the tools advertised and never read
+## [0.8.6] - the options the tools advertised and never read
 
 Round 4 walked the CLI flag doors. This round walks the same shape one level in: an MCP tool schema (or a lib option object) names a parameter that no line of code reads, so the caller's request is accepted and silently dropped.
 
 - **`auth_require` ignored `permission`.** The handler destructured it as `_permission` and never read it, so any valid token answered `allowed:true` whatever permission was asked for - a tool named "require auth for operation" that checked the operation not at all. Worse in the other direction: a guest (`vguest_`) token, the one credential class this tree grades per permission, was refused as an invalid token. The handler now asks `auth.checkPermission`, which ENFORCES for guest keys and answers `permissionEnforced:false` with the documented note for the shared-key era instead of implying a check that did not happen.
 - **`cron_schedule` advertised `enabled` and dropped it**, and `lib/cron.js schedule()` hardcoded `enabled:true` - so `scheduleCompute`/`scheduleEmbed` (which both pass the flag through) and every MCP caller got a live task when they asked for a paused one. `enabled` is now honoured at schedule time, `enable(id, false)` stops the clock instead of only flipping a flag the timer never read, and `cancel()` shares the same timer-clear path.
 - Pins: `tests/advertised-option-truth.test.js` (8) - seven fail against the pre-fix tree; the eighth (an invalid token is still refused) is the control.
-## [Unreleased] - the smoke watchdog had no headroom
+## [0.8.6] - the smoke watchdog had no headroom
 
 `tests/ci.js` runs every `bin/` smoke test under a 5s watchdog: a binary still alive at the deadline passes only if it is a known server, otherwise the harness calls it hung. `bin/qc.js` is a nine-check battery, each check a **fresh process**, and it measured 4.3s on an idle machine - 87% of the budget before any CI load. So `smoke:qc` failed on a shard runner ("hung past 5000ms watchdog") while every other smoke binary finished under 500ms.
 
 - `BIN_BUDGETS` now carries `qc: 30000` (the budget `test-all` already had). A hang is infinite, so a generous budget still catches one; a 5s budget on a 4.3s battery catches only luck.
 - Pins: `tests/ci-bin-budget.test.js` (3) - the configured budget must be at least 3x the binary's measured wall time, a fast binary must still fit the default (no blanket inflation), and the budget map stays small and named.
-## [Unreleased] - the depth limits that never left the config table
+## [0.8.6] - the depth limits that never left the config table
 
 `lib/config.js` declares a `recursion` section (a `maxDepth` plus nine per-operation caps), plus `event.maxEmitDepth` and `agents.maxDelegateDepth`, and `config.example.ini` documents them. `lib/recursion.js getMaxDepth()` answered its hardcoded 10 whatever was declared - the body was `return defaultDepth;` behind a comment about the config-load cycle - so `VANT_RECURSION_MAX_DEPTH=2` changed nothing. `msg.maxPublishDepth` was worse: in the registry and in the ini, read by no code at all.
 
@@ -128,7 +219,7 @@ Round 4 walked the CLI flag doors. This round walks the same shape one level in:
 - A declared `0` is a freeze (refuse the first call), consistent with the escrow budget rule. `null` is NOT zero: `Number(null) === 0`, and an unset row that coerced would block every operation at depth 0.
 - Pins: `tests/depth-limit-truth.test.js` (9) - eight fail against the pre-fix tree; the ninth is the control (a self-republishing handler still passes at the declared default).
 
-## [Unreleased] - the shard lanes stop paying for a gate they do not run
+## [0.8.6] - the shard lanes stop paying for a gate they do not run
 
 Every shard job seeded its tree with `node tests/ci.js` - the whole smoke batch - because the wall's fresh-install pins read on-disk state a booted tree has. The seed was a side effect of a gate; the gate was not why the step existed.
 
@@ -137,7 +228,7 @@ Every shard job seeded its tree with `node tests/ci.js` - the whole smoke batch 
 - **Validated by a seed-only wall, not by reasoning.** A clean copy with a real `.git` and nothing else, seeded with `--seed`, runs the wall 285/286; the one failure reads `models/public/vant/identity.md`, which the copy's tar excluded, and it fails identically under the full batch.
 
 Pins: `tests/ci-seed.test.js` (4) - the seed runs the listed bins and nothing else, leaves the state the wall reads, every listed name exists, and the workflow keeps `--seed` in the shard lanes while `ci`/`ceiling`/`floor` keep the full batch.
-## [Unreleased] - the flags the help screens promised
+## [0.8.6] - the flags the help screens promised
 
 Four operator doors documented a flag no line of code read. All four failed SAFE (they refused or printed usage), so nothing was corrupted - but a documented surface that does not work is the same class as a knob with no reader.
 
@@ -148,7 +239,7 @@ Four operator doors documented a flag no line of code read. All four failed SAFE
 
 Pins: `tests/cli-flag-truth.test.js` (11; eight fail against the pre-fix tree, including a structural scan that keeps any `bin/` file from declaring an argv slice it never reads).
 
-## [Unreleased] - the store the operator writes is the one the runtime reads
+## [0.8.6] - the store the operator writes is the one the runtime reads
 
 `vant config set` printed `✓ Set k v (persisted to <brain>)` and wrote the file. Nothing read it.
 
@@ -161,7 +252,7 @@ Pins: `tests/cli-flag-truth.test.js` (11; eight fail against the pre-fix tree, i
 - **`prune:completed` reported keys that do not exist.** The event carried `removed`/`retained`, but the stats object has `staleRemoved`/`fluffRemoved`/`kept`, so every subscriber got `undefined`. It now reports the real numbers.
 
 Pins: `tests/config-set-read-path.test.js` (6; three fail against the pre-fix tree) and `tests/prune-cli.test.js` (8; seven fail against the pre-fix tree, the `--stale-days=3650` control holds both ways).
-## [Unreleased] - the flywheel turns again
+## [0.8.6] - the flywheel turns again
 
 The kernel PRD's aliveness frame (`labs/prd-kernel.md` section 5a) was declared, not wired. `Nature.tick()` had zero callers, so momentum only accumulated and no spark ever fired; `start()` emitted an event and started nothing; `save()`/`restore()` had no callers, so "persists momentum between sessions" was false; `backup` minted a SECOND Nature whose threshold and decay could never tick; and the multibrain config family wrote a Map that died with the process. Both spark consumers - boot's dream consolidation and the scheduler's entropy backup - were unreachable.
 
@@ -175,7 +266,7 @@ The kernel PRD's aliveness frame (`labs/prd-kernel.md` section 5a) was declared,
 
 Pins: `tests/nature-engine.test.js` (16) - 15 fail against the pre-fix tree. `tests/nature.test.js` retires the phantom multibrain API pins and asserts the family stays gone.
 
-## [Unreleased] - the cosmic fetch leaves the crypto module
+## [0.8.6] - the cosmic fetch leaves the crypto module
 
 `lib/encrypt.js` carried a solar-weather fetcher. `fetchCosmicEntropy()` called the global `fetch` - no SSRF wall, no allowlist, no circuit breaker - from inside the module that mints keys and tokens, and it sat behind a knob that was never declared: `entropy.cosmic` had no config-registry entry, so `config.get('entropy.cosmic')` answered `null` even with `VANT_ENTROPY_COSMIC=1` set. Three call sites (`lib/nature.js`, `lib/habitat.js` twice) gated on that phantom key.
 
@@ -185,7 +276,7 @@ Pins: `tests/nature-engine.test.js` (16) - 15 fail against the pre-fix tree. `te
 
 Pins: `tests/entropy-connector.test.js` (12) - four fail against the pre-fix tree (the crypto module's network surface, the missing getter, the undeclared knob, the old callers); the connector pins cover the allowlist, the https rule, the fallback and the ttl cache. `tests/nature.test.js`'s two Category H gate pins now stub the connector instead of `encrypt.getCosmicEntropy`.
 
-## [Unreleased] - say which node you are on, and give the abort class a home
+## [0.8.6] - say which node you are on, and give the abort class a home
 
 Three follow-ups from the 2026-12-03 red shards, all of them about the *shape* of the failure rather than the bug.
 
@@ -193,7 +284,7 @@ Three follow-ups from the 2026-12-03 red shards, all of them about the *shape* o
 - **`tests/_child.js`** — one child-spawn helper (bound, exit code **and signal** in the message, stderr echoed, env passthrough) replaces six hand-rolled copies in the `*-crossprocess` family. `child exit null` becomes `child exit null (signal SIGABRT)`.
 - **Crashtest home for the class**: `packs/public/vant-spine` gains `wal-knob-no-constructor-cycle` — a row that boots a child and grades bounded re-entry of the knob resolver (pre-fix: EXPLOITED, the abort itself; post-fix: REFUSED at 6 re-entries) plus a control that the switch still answers, so a "fix" that deletes the knob fails too.
 
-## [Unreleased] - the WAL knob stops calling itself
+## [0.8.6] - the WAL knob stops calling itself
 
 `wal.enabled` became a real switch in the round-2 pass, and the switch had a loop: the knob reads the current brain's config, and that reader (`loadBrainConfig`) builds a `FileStorage` of its own - which asks the knob again. One `boot.init` re-entered the storage module's `require('../config')` **968 times** before the stack broke, and the unwind landed inside V8's regexp compiler, which aborts (`RegExpCompiler Allocation failed`) on node 22: every CI shard that spawns a child process went red intermittently, while node 24 tolerated the same loop.
 
@@ -201,7 +292,7 @@ Three follow-ups from the 2026-12-03 red shards, all of them about the *shape* o
 - **`lib/config.js`**: the brain-config reader builds its store with `wal: false` - it is what the knob consults, so it must not ask the knob, and a read-only config probe has nothing to journal.
 - Pin: `tests/wal-knob.test.js` boots a child with a `require` hook and fails if one boot re-enters the resolver more than 20 times (pre-fix: 957; post-fix: 6), and fails if the boot itself dies.
 
-## [Unreleased] - dead declarations, round 2
+## [0.8.6] - dead declarations, round 2
 
 Four more things were designed to be wired and were not. Same class as the flywheel: a surface that promises a capability, with nothing behind it.
 
@@ -213,7 +304,7 @@ Four more things were designed to be wired and were not. Same class as the flywh
 
 Pins: `tests/delegation-ledger.test.js` (6) - all six fail against the pre-fix tree. `tests/wal-knob.test.js` (8) - five fail against the pre-fix tree. The retired families carry "stays gone" pins in `tests/{event,shell,recursion,sudo,agents}.test.js`.
 
-## [Unreleased] - the brain pin stops being radioactive
+## [0.8.6] - the brain pin stops being radioactive
 
 `VANT_BRAIN` is an ambient pin: it retargets every brain path in the process, and it was silent. In the four-node lab it pointed a host at a deleted scratch brain, the identity layer found no state file, minted a fresh keypair, and every peer refused the stranger - which looked exactly like a broken rotation chain. Four layers of defence, each with its own pins:
 
@@ -224,7 +315,7 @@ Pins: `tests/delegation-ledger.test.js` (6) - all six fail against the pre-fix t
 
 Pins: `tests/brain-pin-safety.test.js` (13) - 12 fail against the pre-fix tree; the thirteenth is the control that an unset pin stays quiet.
 
-## [Unreleased] - the census reads the minor
+## [0.8.6] - the census reads the minor
 
 `scripts/audit-deps.js` is the family census: `FAMILY_PINS` records the family's current cut per engine, and three checks compare the manifest, the lock and the govstruct compliance map against it. All three compared the **major only** (`got[0] !== want[0]`), so an engine could sit a whole minor behind its cut and `lint:deps` stayed green. That is how the drift #476 had to fix by hand accumulated: `eyestruct` was declared `^1.3.2` while the cut was `1.4.0`, the nightly lane ran `1.1.0`, and `docs/freestruct.config.yml` claimed `1.3.0` for an engine the tree resolved at `1.5.0`. None of it was invisible to a reader; all of it was invisible to the gate.
 
@@ -240,7 +331,7 @@ The census now has a place for the case the old check was silently tolerating. `
 
 `tests/depstruct-family-cut.test.js`: 7 pins, 5 of them fail against the pre-fix script (the patch-rides control and the real-tree control hold both ways, by design). Every case runs the REAL script in a throwaway tree, so the logic under test is the shipped logic, and a hold is injected as data, never as edited code. `lint:deps` stays green on this tree (every engine sits at its recorded cut), and the pass also trued `FAMILY_PINS.packstruct` to `1.1.4`, the cut #481 landed. Full wall: 278 suites, 278 passed, 399.1s.
 
-## [Unreleased] - the family pins ride the newest cuts
+## [0.8.6] - the family pins ride the newest cuts
 
 Seven of the nine family engines were already at their newest published cut; two were not. `eyestruct` sat on `1.3.2` while `1.4.0` shipped, and `poststruct` sat on `1.2.0` while `1.3.1` shipped. The rest - `prestruct 1.6.0`, `freestruct 1.5.0`, `packstruct 1.1.3`, `crashtest 1.4.0`, `memstruct 1.0.0`, `gamestruct 1.5.1`, `govstruct 1.1.1` - are the newest tarball on npm and the newest version on each repo's default branch, so this pass pins them where they stand and moves only the two that moved.
 
@@ -259,7 +350,7 @@ A pin lives in more than one place, and five of them had drifted: `scripts/audit
 ### Verified
 
 `npm ci` clean on the regenerated lock. `lint:deps` (17 declared deps, all ledgered, family pins matching), `govstruct lint && check && surface --verify && doctor`, `struct:check`, `packs:lint` (24 packs, 335 ids), `packs:audit`, `test:eyes`, `lint:coverage`, `lint:helpers`, `lint:surface`, `lint:docs` - all green. Full wall: 269 suites, 269 passed, 386.8s (measured on the rebased tree).
-## [Unreleased] - the traveler crosses the mesh
+## [0.8.6] - the traveler crosses the mesh
 
 ### Added: a traveler can be handed to a peer over the crew bus
 
@@ -269,7 +360,7 @@ A re-landing of the same id answers `already: true` instead of refusing - a tran
 
 Pins: `tests/traveler-mesh.test.js` (3, real two-process crew bus) - a traveler crosses and lands in the peer's store with exactly one body; re-landing is idempotent and does not grow the store; a bent packet neither ships nor lands. All three fail against the pre-fix `lib/traveler.js`.
 
-## [Unreleased] - the mesh keeps its keys and its ledgers
+## [0.8.6] - the mesh keeps its keys and its ledgers
 
 ### Fixed: a re-keyed principal was bricked on every peer that had pinned it
 
@@ -313,7 +404,7 @@ backstop still recovers it; a nonexistent topic refuses with `Vote not found`
 and leaves no phantom ledger. The first two fail against the pre-fix
 `lib/agora-sync.js`.
 
-## [Unreleased] - the gates CI never ran
+## [0.8.6] - the gates CI never ran
 
 The `ci` job ran fourteen gates and skipped seven that `check:battery` had been running by hand. A dead doc link, an undocumented MCP tool, a lock-path leak, a parse error or a drifted struct feed all merged green, and a maintainer found out only by remembering to run the battery. The two frontends that are not `web/home` were never installed, typechecked, tested or built at all, and `engines.node` promised every Node version above the floor while CI ran two of them.
 
@@ -336,7 +427,7 @@ No lint step lives in these jobs, and the first CI run is the receipt for why: n
 `engines.node` is `>=20.19.0`, an open upper bound, so every future major is inside the published promise and outside the test. It had already bitten once: on Node 24 / npm 12 `npm pack --json` answers an object keyed by package name where npm 10 answers an array, and `tests/release-verify.test.js` normalizes both, so the object branch had never run in CI. The new lane runs the smoke doors and `release-verify` on every push and PR (~45s measured), plus one wall shard on main and the weekly cron, mirroring `floor`'s cadence.
 
 Verified on node 24.22.2 / npm 12.2.2: `node tests/ci.js` 530 passed, `release-verify` 11/11. Verified discriminating by removing the object branch from the pack normalization, which fails the suite with "npm pack --json answered no pack row".
-## [Unreleased] - the mesh names its principals
+## [0.8.6] - the mesh names its principals
 
 ### Fixed: a host that reused genesis state could not cast its own ballot
 
@@ -348,7 +439,7 @@ The ring ack carried `agentId: state.self`, where `state.self` is the host's NOD
 
 Pins: `tests/genesis-mesh-identity.test.js` (4) - a reused host registers its own principal and can vote; a member on its OWN brain learns the host principal from the ack and resolves the host node to it; a ballot claiming a principal the sender is not bound to is refused and never counted; a correctly bound ballot still votes. The first two fail against the pre-fix `lib/genesis.js`.
 
-## [Unreleased] - the node gate reads the floor
+## [0.8.6] - the node gate reads the floor
 
 ### Changed: Agent time is a house rule
 
@@ -364,7 +455,7 @@ Pins: `tests/ci-node-floor.test.js` (6) - the gate floor equals the engines floo
 
 The merged tree carried `_headingCount: 126` while `CHANGELOG.md` had 127 headings, so `npm run lint:changelog` failed on `axolotl`. Regenerated with `npm run build:home`; the parity gate is green again.
 
-## [Unreleased] - the image rides the LTS line
+## [0.8.6] - the image rides the LTS line
 
 ### Changed: base image `node:22-alpine` to `node:24-alpine` (digest-pinned)
 
@@ -376,7 +467,7 @@ Dependabot opened `node:25-alpine` on 2026-12-02. Odd-numbered Node majors are t
 
 `docker.yml` gains `workflow_dispatch`. The VERIFY lane is the only place a Dockerfile change is graded, and a `pull_request` event does not always reach Actions - three dependabot PRs opened on 2026-12-02 produced no runs at all, while the same trees passed the moment the wall was dispatched by hand. An image claim is now gateable on demand instead of only on an event that may not fire.
 
-## [Unreleased] - pass 397 (the first five minutes, walked as a stranger)
+## [0.8.6] - pass 397 (the first five minutes, walked as a stranger)
 
 A fresh clone, a fresh HOME and no TTY: the walk a new user actually makes. Five surfaces failed it, all of them in the direction of "the install looks broken when it is fine".
 
@@ -404,7 +495,7 @@ The docs follow the same three steps: `docs/getting-started/quick-start.md` runs
 
 Pins: `tests/onboard-first-run.test.js` (11; seven fail against the pre-fix tree, the four controls hold both ways).
 
-## [Unreleased] - pass 399 (measured performance pass - leaks, hot paths, CLI startup and the home bundle)
+## [0.8.6] - pass 399 (measured performance pass - leaks, hot paths, CLI startup and the home bundle)
 
 Each change was measured before it landed; commit bodies carry the before/after numbers and the method. Output, durability and locking behaviour are unchanged, with two noted exceptions: `vant --help`/`--version` no longer print the sandbox advisories (they were a side effect of loading the runtime), and `mcp --help` no longer prints connector-load lines ahead of its banner.
 
@@ -435,7 +526,7 @@ Each change was measured before it landed; commit bodies carry the before/after 
 - `web/home`: load the three.js hero scene lazily, off the main chunk
 - `dashboard`: read audit-ledger and account rows concurrently
 
-## [Unreleased] - pass 398 (audit pass - 120 verified bug fixes across lib, bin, scripts and web)
+## [0.8.6] - pass 398 (audit pass - 120 verified bug fixes across lib, bin, scripts and web)
 
 An audit pass over lib/, bin/, scripts/ and web/. Every fix was reproduced before it was made and carries a regression test that fails without it (four dashboard UI fixes were verified in headless Chrome, since the dashboard has no DOM test harness). Each change is limited to the defect its line names; commit bodies carry the repro.
 
@@ -571,7 +662,7 @@ An audit pass over lib/, bin/, scripts/ and web/. Every fix was reproduced befor
 - `dashboard`: a verified pod door endpoint never moved the board stream
 - `dashboard`: chat painted a previous channel's tail under the new name
 
-## [Unreleased] - pass 396 (the artifact is the release: the second bin, the tarball, and the policy)
+## [0.8.6] - pass 396 (the artifact is the release: the second bin, the tarball, and the policy)
 
 ### Fixed: the `mcp` bin could not run as a command
 
@@ -643,7 +734,7 @@ The pilot harness reaped only `models/private/<minted>`, but a boot of a minted 
 
 `.github/SECURITY.md` grew from a disclosure note into a working contract: supported versions (0.8.x, Node >= 20.19, Linux as the tested platform), reporting through private advisories with the posture the reporter tested, response targets by severity, in/out-of-scope lists, and - the part that matters for review - a trust-model table naming the enforcement point for every boundary (MCP chain, capabilities, VAF, storage, shell, SSRF wall, guests, webhooks, relay, crew bus, crypto). It also lists the known documented postures (unconfigured sandbox advisory, `sync` network fail-open, loopback binds, non-secret `/info`, guest write-without-authority) so they are not filed as findings, plus an operator hardening checklist, the security-testing lanes, and a safe-harbor statement. README links it from the Links section.
 
-## [Unreleased] - pass 395 (the mesh gets a dogfood pilot, and one harness for every pilot)
+## [0.8.6] - pass 395 (the mesh gets a dogfood pilot, and one harness for every pilot)
 
 ### Added: `npm run pilot:mesh` - N real pods on one wire
 
@@ -667,7 +758,7 @@ Pin: `tests/mesh-tally-portability.test.js` (3; 2 fail pre-fix, the third pins t
 
 Pin: `tests/mesh-pilot-harness.test.js` (3).
 
-## [Unreleased] - pass 395 (the engines ride the family's correctness round, and the docs audit learns to see a site)
+## [0.8.6] - pass 395 (the engines ride the family's correctness round, and the docs audit learns to see a site)
 
 ### Changed: prestruct 1.6.0 and freestruct 1.5.0 (vant#431)
 
@@ -696,7 +787,7 @@ The same drift reached the tool that stamps the audit board: `scripts/struct-fee
 
 Verified: `lint:prestruct` and its 8-case battery, `build:home` (12/12 pages, the 1.6.0 audit at 0 failures / 14 warnings), poststruct over the new dist (0 fail / 17 warn), `lint:docs`, `lint:surface`, `lint:claims`, `lint:pins`, `lint:changelog`, `lint:deps`, `lint:home`, `struct:check`, and govstruct `lint` / `check` / `surface --verify`. The docs lane itself builds in CI (no Ruby here); `freestruct validate` accepts `docs/freestruct.config.yml` on 1.5.0, and no config change was required (the `site.url` is well-formed, which is the one cherry-pick 1.5.0 names).
 
-## [Unreleased] - pass 394 (the battery's swallowed failures get a voice, vant#410)
+## [0.8.6] - pass 394 (the battery's swallowed failures get a voice, vant#410)
 
 ### Added: the nav hierarchy, UI-state memory, and the deploy-stamp breaker (the FRAME pass)
 
@@ -750,7 +841,7 @@ Pin: `tests/brain-evolution-memory.test.js` - five assertions; four fail pre-fix
 
 Ported from `staging` 92a6db7e: the group carried `patterns: ["*"]` without `update-types`, contradicting the file's own header. It now filters to minor/patch like the npm groups above it.
 
-## [Unreleased] - pass 393 (the family seam grows a principal, and the brain's store merges)
+## [0.8.6] - pass 393 (the family seam grows a principal, and the brain's store merges)
 
 ### Added: `principal` on the world seam - vant can drive a named agent body (vant#363)
 
@@ -764,7 +855,7 @@ Pin: `tests/synmergia-adapter.test.js` S9 - a principal routes observe to the ag
 
 Pin: `tests/memstruct-adapter.test.js` M7/M7b - the union is id-sorted, the newer edit wins, a local-only and a remote-only id both survive, the merge is commutative, the mirror equals the reference `mergeStores`, a newer tombstone propagates, and a non-`memstruct@1` side refuses typed (fails pre-fix 8/2, passes post-fix 10/0).
 
-## [Unreleased] - pass 392 (memstruct interchange - the brain speaks the family record grammar, vant#354)
+## [0.8.6] - pass 392 (memstruct interchange - the brain speaks the family record grammar, vant#354)
 
 ### Added: `lib/adapters/memstruct.js` + `tests/memstruct-adapter.test.js` - the brain as a memstruct store
 
@@ -776,7 +867,7 @@ The brain is markdown in your repo, so git history is the memory lineage. That i
 
 `memstruct` joins the devDependencies with a conscious dep-ledger row (`lane: code`): `lint()` requires it opportunistically for lint parity and falls back to a dependency-free structural check, so the runtime never hard-depends on a dev package.
 
-## [Unreleased] - pass 391 (the gamestruct bridge - vant drives the world through the family's own DoorClient, vant#360/#361/#364)
+## [0.8.6] - pass 391 (the gamestruct bridge - vant drives the world through the family's own DoorClient, vant#360/#361/#364)
 
 ### Changed: `lib/adapters/synmergia.js` - the world client is now gamestruct's `DoorClient`, walled by vant
 
@@ -801,12 +892,12 @@ The leisure plug no longer re-implements the choose-one-affordance step; gamestr
 
 `tests/synmergia-adapter.test.js` pins all of the above against a REAL loopback door (nine assertions: registration + door hygiene, the four primitives, refusal-as-data, the network wall, `/coord`, `see`, `find`/`nodes`, the leisure seam, loopback detection). Stashing the adapter fails every pin.
 
-## [Unreleased] - pass 390 (auditing pass - the boot URL guard no longer trusts a substring, and no longer misses cloud metadata)
+## [0.8.6] - pass 390 (auditing pass - the boot URL guard no longer trusts a substring, and no longer misses cloud metadata)
 
 ### Fixed: `bin/boot.js` - the remote-horcrux URL guard was both bypassable and incomplete
 `boot()` fetched a remote stego image behind two checks, and both were wrong. The HTTPS gate allowed plaintext http when the WHOLE URL string contained `localhost` (`!validation.url.includes('localhost')`) - so `http://internal-svc:8080/localhost` and `http://evil.example.com/localhost` passed the gate and were fetched over plaintext from a REMOTE host while looking loopback. And `validateUrl` blocked internal hosts with a partial list: it missed cloud metadata (`169.254.169.254`), the bulk of `172.16/12` (only `172.16.` was caught, not `172.17.`-`172.31.`), IPv6 loopback/ULA/link-local (`[::1]`, `[fd00::]`, `[fe80::]`), `0.0.0.0`, and `.internal` names. The guard now reads the PARSED hostname (a new `isLoopbackUrl` helper, never a substring), refuses anything `network.isInternalIP` flags (the same internal set the SSRF wall uses), and fails CLOSED if `lib/network` is somehow unavailable. Pin: `tests/boot-url-guard.test.js` (5 pins - metadata / full RFC1918 / IPv6 hosts refused, a public host admitted, and the substring bypass closed; fails pre-fix, passes post-fix).
 
-## [Unreleased] - pass 389 (auditing pass 388 - the owner can no longer vouch for a remote ballot, and an intro can no longer re-key a principal)
+## [0.8.6] - pass 389 (auditing pass 388 - the owner can no longer vouch for a remote ballot, and an intro can no longer re-key a principal)
 
 ### Fixed: `lib/consensus.js` + `lib/agora-sync.js` - the owner no longer SIGNS a remote ballot it never saw a signature for
 The remote vote dispatcher forwarded `signature: undefined` when a peer sent none, and `vote()` then fell into its LOCAL branch: the owner minted a key for the peer's principal and signed the peer's ballot itself, recording `verified:true`. A peer could therefore get the owner to vouch for an unsigned ballot. `vote()` now takes `remote:true` from that leg and FAILS CLOSED: the sender must supply its own signature, verified against its enrolled key (an un-enrolled principal is adopted but flagged `verified:false`, never re-signed). Pin: the `k-nosig` leg + an unsigned wire ballot acked `E_BAD_SIGNATURE` (`tests/agent-keys.test.js`).
@@ -823,7 +914,7 @@ The remote vote dispatcher forwarded `signature: undefined` when a peer sent non
 ### Housekeeping
 The two probes this pass added (`labs/probe-vote-signature.js`, `labs/probe-intro-rekey.js`) mint a scratch brain and reap it on exit instead of wiping the shared `models/private/vant` state - a probe that wiped it raced the sweep's own suites (`ENOTEMPTY`). Five prose em/en dashes in `docs/essential/sudo.md`, `docs/operations/webhooks.md`, and `docs/security/encryption.md` were normalized to hyphens, so `lint:docs` is green again (it was red before this pass).
 
-## [Unreleased] - pass 388 (votes are signed with real per-agent keys - the ledger proves WHO cast each ballot)
+## [0.8.6] - pass 388 (votes are signed with real per-agent keys - the ledger proves WHO cast each ballot)
 
 ### Added: `lib/agent-keys.js` - per-agent Ed25519 vote-signing identity
 Each principal now has a real Ed25519 keypair. The PRIVATE key stays local, on disk at mode `0600` (the same pin `config.json` uses), and never leaves the node; the PUBLIC key is published during the genesis / ring ceremony so peers can verify that principal's ballots. A ballot is signed over the canonical encoding of `{kind:'vant-vote', topic, agentId, outcome, ts}` (the #146 deterministic encoder), so a signature is stable across processes and key order. Everything is synchronous - `consensus.vote()` is synchronous, so the async `lib/secret.js` store cannot sit in the signing path.
@@ -839,7 +930,7 @@ The remote `vote` dispatcher called `consensus.vote(topic, outcome, agentId)` wi
 
 Pins: `tests/agent-keys.test.js` (sign/verify round-trip, tamper + wrong-key refusal, 0600 mode, immutable enroll, the remote verify-not-resign leg, and the merge-drop; 4 of its 8 pins fail pre-fix); `tests/genesis-ceremony.test.js` (the two-process ceremony's joiner ballot is `verified` - `unverifiedBallots === 0`). Probe: `labs/probe-vote-signature.js`.
 
-## [Unreleased] - pass 387 (a signed envelope proves the NODE, not the agent it names - the agora binds remote ballots to the sender's vetted principal)
+## [0.8.6] - pass 387 (a signed envelope proves the NODE, not the agent it names - the agora binds remote ballots to the sender's vetted principal)
 
 ### Fixed: `lib/agora-sync.js` + `lib/consensus.js` - a registered peer can no longer cast a ballot AS another node's agent
 The crew bus signs ENVELOPE BYTES with the shared mesh secret, so a signature proves only that the sending NODE holds the pair key - not that the node owns the agent identity it names. The remote-vote dispatcher checked that `from` was *a* registered peer, then took `payload.agentId` verbatim and passed it straight to `consensus.vote`. On the shared-secret mesh genesis boots (and the tests use), any registered peer could therefore ballot as any registry-known agent: probe-verified `peer-c` voted as `victim-agent` and the owner counted + attributed the ballot (`labs/probe-ballot-identity.js`). The dispatcher now resolves the sender's VETTED principal through the same `node-registry` anchor genesis writes (`resolvePrincipal(from)`; node-name convention when no binding was vetted) and drops a ballot whose `agentId` is not that principal.
@@ -857,7 +948,7 @@ The same binding now guards the ledger-push leg: `state.push` called `mergeTopic
 
 Pins: `tests/agora-distributed.test.js` (two FLIP pins - the vote-leg spoof and the push-leg injection - each fail pre-fix, pass post-fix); `tests/genesis-ring.test.js` (the self-intro refusal, plus a legit intro of another node still adopting); `tests/agora-hygiene.test.js` (the gossip principal resolution, fails pre-fix); `tests/agora-sync.test.js` (the scoped-ledger withholding, fails pre-fix). Registry rows in `tests/agora-distributed.test.js` + `tests/mcp-agora-sync.test.js` now carry the vetted `name`->`id` binding genesis writes.
 
-## [Unreleased] - pass 386 (the first real cross-install run - two installs federate, and the carrier stops refusing its own artifact)
+## [0.8.6] - pass 386 (the first real cross-install run - two installs federate, and the carrier stops refusing its own artifact)
 
 ### Fixed: `lib/carriers.js` - a lane's own `encode()` output is now a legal artifact for that lane
 `decode(lane, encode(t, lane))` used to throw `E_CARRIER_SHAPE`: every carrier's `encode()` wraps its artifact in a `{ carrier, kind, <field> }` object, but `decode()` was handed that wrapper and expected the bare payload, so the artifact a lane had just emitted was refused by the same lane. Callers had to know each lane's private field name (`json.json`, `nsc9.frame`, `stone.envelope`, `svg.svg`, `qr.png`). The top-level `decode()` now unwraps a lane's own artifact back to its payload (and carries the svg `stonePassword` through), so `decode(lane, encode(t, lane))` round-trips on every lane. The unwrap is strictly additive: a raw payload still rides as before. Pin: `tests/carriers-pass.test.js` (FLIP, discriminating).
@@ -868,7 +959,7 @@ Pins: `tests/agora-distributed.test.js` (two FLIP pins - the vote-leg spoof and 
 ### Added: `labs/mesh/cross-install-real-run.js` + `tests/cross-install.test.js` - the first two-install federation
 Two INDEPENDENT vant installs, two brains, two repos, federating over the layer vant already ships (not the same-disk JV harness). Install A (`vant`) hosts: `genesis.create` mints the pair secret (handed to the peer out-of-band), forms the JV org model, opens the joint topic, casts its own ballot, and mints the triage pin (a `traveler`). Install B (`cairn`) joins: `genesis.join` with the out-of-band secret (the ack proves both sides booted the same key), casts a REMOTE agora ballot over the HMAC crew bus, then picks the traveler off a carrier, verifies it, advances its own station (the triage verdict), and carries it back; the host verifies continuity across both stations. The run exercises both transports a real install pair rides: the LIVE WIRE (crew bus) and the GAPPED LANE (the traveler over a carrier - no socket at all; here a file, in production a git commit, a stone, a scan frame). 6/6 phases. The suite test builds a HERMETIC peer install (its own `lib` + its own brain) and runs the harness against it, so the capability is pinned, not just demonstrated.
 
-## [Unreleased] - pass 383 (the release lane waits for the release it verifies, vant#343)
+## [0.8.6] - pass 383 (the release lane waits for the release it verifies, vant#343)
 
 ### Fixed: `.github/workflows/release.yml` + `scripts/verify-release.cjs` — verify stops racing release, and the attach step actually runs
 
@@ -878,7 +969,7 @@ The same pass fixed a second defect in the attach step: its env used single-brac
 
 Both poll budgets widen to the family values: the release-attach poll `24 x 5s = 120s` -> `60 x 5s = 300s`, and the registry poll default in `scripts/verify-release.cjs` `20 x 6s = 120s` -> `60 x 6s = 360s` (the `VERIFY_RELEASE_ATTEMPTS` / `VERIFY_RELEASE_DELAY_MS` knobs stay overridable). `tests/release-workflow.test.js` is the receipt: five assertions that each fail on the pre-fix shape (the race, the literal-expression typo, the missing `GH_TOKEN`, and both budgets).
 
-## [Unreleased] - pass 382 (start arg-slice - `--brain-name` reaches the seed again, vant#353)
+## [0.8.6] - pass 382 (start arg-slice - `--brain-name` reaches the seed again, vant#353)
 
 ### Fixed: `bin/start.js` — `vant start --brain-name <x>` seeded the DEFAULT brain
 
@@ -887,7 +978,7 @@ The dispatcher (`bin/vant.js`) spawns `start.js` with `process.argv.slice(3)` (d
 The migrate-onboard-journey suite invoked `bin/start.js` DIRECTLY, so it never exercised the dispatcher slice and missed this. `tests/start-brain-name-dispatch.test.js` drives the real `vant start` path through `bin/vant.js` and pins both halves: the NAMED brain is seeded, and no stray default brain appears.
 
 
-## [Unreleased] - pass 381 (CI trigger - every PR into axolotl gates again, vant#349)
+## [0.8.6] - pass 381 (CI trigger - every PR into axolotl gates again, vant#349)
 
 ### Changed: `.github/workflows/test.yml` — the PR trigger adds `axolotl`, so all axolotl PRs run CI
 
@@ -895,7 +986,7 @@ The `pull_request` trigger listed only `[main, staging]`, so a work PR into `axo
 
 PR CI keys on the PR's **base**, never its head, so listing `axolotl` covers *every* PR into it - `agent-*`, `fix/*`, or any other head name. The head branch never enters the filter, so no head-pattern list could have expressed this. Integration and promotion PRs (`staging`, `main`) are unchanged. `docs/operations/ci.md` (trigger table, embedded shape, prose) and `AGENTS.md` (the branch-slate note) move with it.
 
-## [Unreleased] - pass 380 (pack-lane residue + the audit host profile, vant#328)
+## [0.8.6] - pass 380 (pack-lane residue + the audit host profile, vant#328)
 
 ### Fixed: `packs/public/vant-leisure/index.mjs` — the pack reaps its own scratch brains
 
@@ -917,7 +1008,7 @@ The pass-380 restamp left two readers behind the new 9-case corpus. `web/home/te
 
 crashtest 1.3.0's `--concurrency` only races rows that declare `isolated: true`; `packs/` has no such row, and the CI gate's contract table / run root are custom serial drivers, so the new flag does not shorten either job. The library-heavy phase B remains the wall; opting rows in would be a separate isolation pass, not a flag flip.
 
-## [Unreleased] - pass 379 (family pins - the devDependency cuts advance to the family floor)
+## [0.8.6] - pass 379 (family pins - the devDependency cuts advance to the family floor)
 
 ### Changed: family devDependencies + CI pins advance to the current cuts
 
@@ -937,31 +1028,31 @@ CI moves off its floats: the `eyes-spot` lane's `npx -y eyestruct@1` becomes `ey
 
 `scripts/audit-packs-gate.js` pins `packstruct@1.0.0 -> 1.1.0` and its expected corpus size `8 -> 9`. The v1.1.0 corpus adds the SPEC-2 `env-claims` accept bundle, which crashtest's scenario-profile loader refuses for the same reason it refuses `clean` (a manifest-level accept case that fails the scenario contract at load), so the allowlist gains the `env-claims` row and the gate stays honest: 7/9 honored, both gaps pinned to the one upstream engine finding.
 
-## [Unreleased] - pass 378 (test-harness hygiene - the suite that mints a scratch brain reaps it, vant#328)
+## [0.8.6] - pass 378 (test-harness hygiene - the suite that mints a scratch brain reaps it, vant#328)
 
 ### Fixed: `tests/*` — scratch brains no longer outlive the suite that minted them
 
 The pass-328 heap sweep found ~110 timestamped scratch brains (`ag-test-*`, `ht-test-*`, `rls-test-*`, …) left by test runs. The sweep janitor only reaps mints made during one full sweep, so direct suite runs, fixed-name mints (`qc-*`, `p9x-*`, `gstest`) and killed shards leaked forever. `tests/scratch-brain.js` now owns the suite-local lifecycle: `scratchBrain(name)` validates the name, points `VANT_BRAIN` at it, and reaps exactly that dir from `models/private` + `models/public` on process exit — real brains and hostile names refused, silent and idempotent so cleanup never masks a suite result. Every scratch-minting suite uses it, and the audit suites reap their child-process brains in a `finally`; the sweep-level autoreap stays the net for SIGKILL/timeout residue. Pinned 5/5 in `tests/scratch-brain.test.js`.
 
-## [Unreleased] - pass 377 (home identity - the brand graph states the affiliation too, vant#261)
+## [0.8.6] - pass 377 (home identity - the brand graph states the affiliation too, vant#261)
 
 ### Changed: `web/home/ssr.config.js` — the maintainer Person carries `worksFor` Creadev.org
 
 The docs identity block (pass 376) states the affiliation in schema.org terms: founder `Creadev.org` on the Organization graph, and the maintainer's `Person` with `worksFor` pointing back. The home site's owner-face brand graph baked the maintainer `Person` without that relation, so two surfaces told slightly different stories about the same identity. The home graph's `Person` now carries the same `worksFor: { @type: Organization, name: Creadev.org, url }` — one affiliation, stated identically everywhere it is claimed, with the pin updated in `test/config.test.mjs` (the owner-face JSON-LD contract now asserts the relation as part of the Person shape, not as an incidental extra).
 
-## [Unreleased] - pass 376 (docs identity - founder + maintainer JSON-LD into the freestruct config, vant#261)
+## [0.8.6] - pass 376 (docs identity - founder + maintainer JSON-LD into the freestruct config, vant#261)
 
 ### Added: `docs/freestruct.config.yml` — the identity block the docs bake could not carry
 
 Vant's docs site carries no authorship: the Jekyll `_layouts` own titles and descriptions by design (the missing-only contract), and the freestruct post-render layer's identity keys were never configured. The engine's schema has the exact two seats for it: `author` (ships as the schema.org founder on the Organization JSON-LD the engine already injects) and `jsonLd` (custom structured-data blocks appended to the injected set, missing-only everywhere). The block now reads truth: `author: Creadev.org` as the founder, and a custom `Person` JSON-LD for the maintainer (`dhaupin`, resolved to the GitHub profile, `worksFor` Creadev.org) — one block, every baked page, machine-readable schema.org graph. Verified with the pinned engine itself: `npx freestruct validate` exits 0 with no config warnings (unknown/retired keys never die silently — the loud-diagnostic posture confirmed the exact-seat naming).
 
-## [Unreleased] - pass 375 (pin discipline - the plate determinism comparison strips the per-call stamp, vant#260)
+## [0.8.6] - pass 375 (pin discipline - the plate determinism comparison strips the per-call stamp, vant#260)
 
 ### Fixed: `tests/board-plates.test.js` — the never-mutates pin cannot flake on a clock boundary
 
 The pass-372 suite's never-mutates pin compared two `plates.renderPlate()` exports byte-for-byte to prove the export is immutable — but the export legitimately carries `renderedAt`, a per-call millisecond stamp, so two consecutive renders landing on either side of a clock boundary produced a 1ms-differing payload and the strictEqual flaked CI (run 42146929417, sweep shard 4 on the wave-21 promotion merge). The pin's intent is immutability of the ROW CONTENT, not of the stamp; the comparison now strips `renderedAt` from a local copy before the strict compare. Discrimination unchanged: the mutator-verb census, the viewer-independence, and the row-identity holds all stay; the pin still fails if an export ever carries row mutation or unselected fields — only the legitimate per-call stamp is exempted. Verified: 4/4 standalone greens, then the exact CI sequence (tests/ci.js seed + shard 4/4) run twice, both 59/59.
 
-## [Unreleased] - pass 374 (the carriers pass - countersigned station records, declared-absent payload lanes, party pod holds, vant#341)
+## [0.8.6] - pass 374 (the carriers pass - countersigned station records, declared-absent payload lanes, party pod holds, vant#341)
 
 ### Added: the countersigned station record — every stage datable (vant#341 §1)
 
@@ -979,7 +1070,7 @@ Multiple agents operating AS A PARTY, each stage possibly needing a DIFFERENT me
 
 Each ask pinned as FLIP against a record-less / solo-only / roster-without-lanes tree: the roster honestly names both payload holes (typed refusals on every verb, blockers naming the missing runner, built-ins untouched); landed stages are countersigned with the bill-row mirror, the rootId:seq receipt (unique per stage, anchored to the seed letter) and the honest wildcard mirror for template-less routes; a mid-route refusal (the RISK lane) is countersigned typed at its stage; `record: 'required'` builds when satisfied and names its unbuilt stages when missed; pod holds ride with `actingBy` + `heldBy` (identity individual on the packet ledger), refuse an unnamed/malformed/outside acting member, and the bill matches pod sets order-insensitively while pod↔solo deviations refuse typed before anything moves; a mixed pod+solo multi-stage letter builds with all records passing and the walk clean. Regression parity pinned against the pass-260 template law: deviations throw typed before routes move (they never return half-reports). audit-round6 (18/0), mcp (34/0), and the whole wave series green beside it; changelog pass-374 + docs funnel 6/0 + 4/0.
 
-## [Unreleased] - pass 373 (the boost lane - feature-duration windows buy display time, never rank, vant#340)
+## [0.8.6] - pass 373 (the boost lane - feature-duration windows buy display time, never rank, vant#340)
 
 ### Added: `lib/boost.js` — the rank-neutral monetization primitive for surfaces
 
@@ -989,7 +1080,7 @@ Wherever hosted communities run their own surfaces (the wave-F channel + plate w
 
 The four laws are each pinned as FLIP pins against a pre-fix tree (module absent, or a stack-anything / silent-double-record / tenancy-blind variant): the window purchase is a unit-shaped record with real span math; the replay returns the SAME window with exactly ONE recorded event; the same id with a different intent refuses; a second live window over a busy cell stacks NOTHING while another ROW is unaffected; expiry is real (a now past the span sees only fresh windows, a span-crossing candidate refuses); tenancy at the window is the owner's gate verbatim (unauthorized viewer: withheld + honest count; authorized: present); the plate marker + featureWindow ride together and obey the same gate the render ran (a boosted gated row leaks nothing, nothing reorders for it); and the journal never double-counts. Controls pin phantom-surface refusals, completeness/window-bounds typed edges, bare-render byte-determinism with an honestly empty featureWindow, and code-table membership (no phantom codes). Pre-fix: the suite refuses to load the primitive; post-fix 13/0.
 
-## [Unreleased] - pass 372 (the publication primitive - channels carry typed engine rows, plates render them read-only, vant#339)
+## [0.8.6] - pass 372 (the publication primitive - channels carry typed engine rows, plates render them read-only, vant#339)
 
 ### Added: `lib/plates.js` — one typed publication primitive for player-run surfaces
 
@@ -1000,7 +1091,7 @@ A store-front, a guild schedule, an auction board, an event calendar - downstrea
 The three plate laws are each pinned as FLIP pins against a pre-fix tree: undeclared visibility refuses (and a ghost half-registration is impossible), template-field-only render (unselected `owner`/`tier` fields never ride the output), authorial text (string or object literal) refuses typed, tenancy withheld-and-counted for an unauthorized viewer while the authorized viewer sees the row and an honest `0 withheld`, and the export carries no write verbs beside `clearState`. Controls pin the stable provenance derivation across renders, multi-channel plates (a `since` filter rides the rows' own `at`), typed code-table membership (no phantom codes), and deterministic reading order. Pre-fix (module absent + codes table prior state): the suite refuses to even load the primitive - 10 fails; post-fix 10/0, and the whole memory suite stays green beside it.
 
 
-## [Unreleased] - pass 371 (the economy seam - the credit-side ledger, the market tape, typed economy events, and the world-base connector contract land, vant#337)
+## [0.8.6] - pass 371 (the economy seam - the credit-side ledger, the market tape, typed economy events, and the world-base connector contract land, vant#337)
 
 ### Added: `lib/ledger.js` — the credit side of the economy's books
 
@@ -1018,7 +1109,7 @@ The connector base classes covered language compute and hosted services; a forei
 
 tests/economy-seam.test.js carries 7 pins (the ledger ref law, the persistence read-through, the bus event, the tape count/median/guardrail/tenancy, the connector contract's no-op refusal). Adjacent suites hold: settlement 10/0, mesh-status 7/0. Wave E of the Synmergia port-review adoption (#337); remaining series items are the channel/board primitive naming + primitive (#339/#341), the boost lane (#340), and the carriers pass (station records, payload lanes, party routes - #341).
 
-## [Unreleased] - pass 370 (the publish-only exports - the forum decision trail becomes a read-only artifact and consensus learns the reconcile report, vant#335)
+## [0.8.6] - pass 370 (the publish-only exports - the forum decision trail becomes a read-only artifact and consensus learns the reconcile report, vant#335)
 
 ### Added: `forum exportTrail(thread, opts)` — one derivation, many readers
 
@@ -1032,7 +1123,7 @@ The cross-process merge unions votes and carries reap tombstones, but the surfac
 
 tests/forum-consensus-exports.test.js carries 8 pins; ALL flip by stashing the lib/forum.js + lib/consensus.js fixes (verified pre-fix), and the adjacent suites hold green post-fix (forum-decisions-persistence 12/0, ledger-persistence 5/0). Wave D of the Synmergia port-review adoption (#335); the economy seam (#337: credit-side ledger, market tape, typed economy events, world-base connector) is the next pass.
 
-## [Unreleased] - pass 369 (the market settles by the record - vend-able settle contracts, the settle-verifier seam, and the trust layer as a per-tenant opt-out, vant#333/#334)
+## [0.8.6] - pass 369 (the market settles by the record - vend-able settle contracts, the settle-verifier seam, and the trust layer as a per-tenant opt-out, vant#333/#334)
 
 ### Added: vend-able settle contracts (deterministic settle without buyer discretion)
 
@@ -1050,7 +1141,7 @@ The market.trustMode config key (off | record (default) | full) is consulted at 
 
 tests/market-settle-contracts.test.js carries 9 pins on the skill surface; 8 are finding-shaped (flipped by stashing the lib/market.js wave-C fixes, verified by stash) and the refute-never-consults control holds both ways by design. The existing tests/market-skills.test.js suite holds 23/23 green. Wave C of the Synmergia port-review adoption (#333 + #334); #335's forum/consensus exports are the next pass.
 
-## [Unreleased] - pass 368 (the srv wire contract becomes a supported interface — contract:1 negotiation marker on /health plus the contract doc, vant#338)
+## [0.8.6] - pass 368 (the srv wire contract becomes a supported interface — contract:1 negotiation marker on /health plus the contract doc, vant#338)
 
 ### Added: `lib/connectors/SRV-CONTRACT.md` - the supported wire interface of the language sidecars
 
@@ -1060,7 +1151,7 @@ The smallest port-review asks (#338) was mostly a documentation ask, and it land
 
 Both sidecars now answer `{"ok":true,"lang":"<lang>","contract":1}` — integrators negotiate on the marker instead of guessing, additive fields stay inside the same version, and a breaking wire change is a bump. The shared runtime (`lib/sidecar.js` `healthy()`) still probes `ok === true && lang === spec.lang` and never the whole body, so the marker rides under it harmlessly; its header doc now names the contract. Headers of both sidecars declare the supported interface.
 
-## [Unreleased] - pass 367 (memory standing, wave A of the Synmergia port-review series: the durable state class, tombstone receipts, and the multi-writer declaration land, vant#336)
+## [0.8.6] - pass 367 (memory standing, wave A of the Synmergia port-review series: the durable state class, tombstone receipts, and the multi-writer declaration land, vant#336)
 
 ### Added: `memory.state(key, value, { durable: true })` - the standing class
 
@@ -1078,7 +1169,7 @@ A note namespace can now be declared multi-writer: the flag records on the row, 
 
 tests/memory-durable.test.js carries 7 pins, ALL discriminating - stashing the lib/memory.js + lib/error.js fixes flips every pin pre-fix (verified by stash), and the existing tests/memory.test.js suite holds green post-fix (29/29). Typed refusals ride two new canon codes (MEMORY_INPUT_INVALID, MEMORY_FORGET_RECEIPT_REQUIRED), values mirroring the names. Series context: this is wave A of the downstream design-note adoption (#333-#341); #338's srv-contract pin is the next pass.
 
-## [Unreleased] - pass 366 (audit round 9 follow-up: the verdict surfaces get
+## [0.8.6] - pass 366 (audit round 9 follow-up: the verdict surfaces get
 their own crashtest pack — the class is now attacked from the outside, in the
 engine's own verdict language)
 
@@ -1112,7 +1203,7 @@ the engine attacks it from the outside: the packstruct census moves 23 packs /
   new pack (0 violations); `npm run packs:audit` holds 7 honored / 1 pinned;
   `npm run struct:check` green.
 
-## [Unreleased] - pass 365 (audit round 9: the verdict surfaces stop failing open — an
+## [0.8.6] - pass 365 (audit round 9: the verdict surfaces stop failing open — an
 unclassified operation word is a refusal, not a pass)
 
 ### Changed: the pod `test/` directory is now `tests/` - the convention flips (vant#277)
@@ -1172,7 +1263,7 @@ unclassified word is now a refusal.
   classifyTool` is the law the above now match. A crashtest pack for this
   family is a follow-up pass (the round-8 `vant-authority` precedent).
 
-## [Unreleased] - pass 364 (round-8 ledger entry: the dedicated vant-authority crashtest pack)
+## [0.8.6] - pass 364 (round-8 ledger entry: the dedicated vant-authority crashtest pack)
 
 ### Round-8 audit landed: cherry-pick `506fa600` (PR #326, Openhands) — entry the round itself never wrote
 
@@ -1206,7 +1297,7 @@ unclassified word is now a refusal.
 - Round-8 also filed **#327** (docs onto the family docs-lane) — tracked
   there.
 
-## [Unreleased] - pass 363 (CI speed lane: the suite wall fans out, gates stop queueing behind it)
+## [0.8.6] - pass 363 (CI speed lane: the suite wall fans out, gates stop queueing behind it)
 
 ### Where the wall was measured (2026-11-04, this tree)
 
@@ -1238,7 +1329,7 @@ unclassified word is now a refusal.
   (the old wall was 450s); shard 2/4 re-ran end-to-end green at 213.7s
   with exit 0.
 
-## [Unreleased] - pass 362 (round-7 ledger entry + the STRUCT toolchain on latest)
+## [0.8.6] - pass 362 (round-7 ledger entry + the STRUCT toolchain on latest)
 
 ### Round-7 audit landed: merge `d141d739` (PR #325, Openhands) — entry the round itself never wrote
 
@@ -1274,7 +1365,7 @@ unclassified word is now a refusal.
   agree) and this pass corrects it; `npm run lint:deps` now reports
   14 declared deps all ledgered, evidenced, and lockfile-resolved.
 
-## [Unreleased] - pass 361 (docs nitpick round: the checkout-docs fiction
+## [0.8.6] - pass 361 (docs nitpick round: the checkout-docs fiction
 measured out, the reference lists verified clean, duplication absorbed)
 
 ### Fixed: docs/drift sweep - every change below measured against live truth (no claims restated from memory)
@@ -1323,7 +1414,7 @@ measured out, the reference lists verified clean, duplication absorbed)
   language, fiction signatures, docs-truthfulness, surface consistency
   all PASS.
 
-## [Unreleased] - pass 360 (audit round 6: the QoS/escrow money-and-rate canon
+## [0.8.6] - pass 360 (audit round 6: the QoS/escrow money-and-rate canon
 becomes covenantal - a throttle bypass, two dead caps, a bricked circuit,
 and free budget all close)
 
@@ -1365,7 +1456,7 @@ and free budget all close)
   qos-throttle-and-escrow-totality row (strict REFUSED); packs:lint 22
   packs / 314 ids; lint 0 errors; audit gate ALLOWED (0 EXPLOITED).
 
-## [Unreleased] - pass 359 (the crashtest 1.2.0 sign-off: the census campaign
+## [0.8.6] - pass 359 (the crashtest 1.2.0 sign-off: the census campaign
 closes against the released library)
 
 ### Changed: crashtest bumps to the released 1.2.0 and the vet gate pays out
@@ -1391,7 +1482,7 @@ closes against the released library)
   row recorded. The #273 sign-off is stamped in packs/README.md wave
   16: the census-family-closed status graduates to sign-off closed.
 
-## [Unreleased] - pass 358 (the cron truth: Pages has no cron triggers, and the docs stop pretending it does)
+## [0.8.6] - pass 358 (the cron truth: Pages has no cron triggers, and the docs stop pretending it does)
 
 ### Fixed: the setup docs taught a dashboard section that does not exist
 
@@ -1412,7 +1503,7 @@ closes against the released library)
   build is deployed; with the DB/admin key bindings applied the next
   deploy flips it to the full board.
 
-## [Unreleased] - pass 357 (the /showcase page: the fleet's portfolio, the self entry, and the submit door)
+## [0.8.6] - pass 357 (the /showcase page: the fleet's portfolio, the self entry, and the submit door)
 
 ### Added: route ten, the portfolio of real Vant installs
 
@@ -1451,7 +1542,7 @@ closes against the released library)
   (no em dashes in the new copy), lint:changelog parity, pilot:pages
   GREEN.
 
-## [Unreleased] - pass 356 (docs quality sweep: SEO descriptions everywhere, bottom crosslinks everywhere, and issue #239's HTML residue out)
+## [0.8.6] - pass 356 (docs quality sweep: SEO descriptions everywhere, bottom crosslinks everywhere, and issue #239's HTML residue out)
 
 ### Fixed: the docs layout's dead script tag and dead CSS (issue #239)
 
@@ -1488,7 +1579,7 @@ closes against the released library)
 - Verified: lint:docs five gates, check-language (`PASS, 209 prose
   files), check-home, build:home 9/9 with zero warnings.
 
-## [Unreleased] - pass 355 (the /status monitor goes server-side: D1 history, edge sweeps, and the deploy half fully documented)
+## [0.8.6] - pass 355 (the /status monitor goes server-side: D1 history, edge sweeps, and the deploy half fully documented)
 
 ### Added: the D1-backed status monitor (web/home Pages Functions + island)
 
@@ -1540,7 +1631,7 @@ closes against the released library)
   day buckets, uptime math, alert pick, admin-key compare),
   build:home 9/9.
 
-## [Unreleased] - pass 354 (the whole-page read: every surface read end to end, four drifts caught)
+## [0.8.6] - pass 354 (the whole-page read: every surface read end to end, four drifts caught)
 
 ### Fixed: what survived the gates was a raw DOM property, a wrong API-limits claim, a missing space, and a leaked lock
 
@@ -1577,7 +1668,7 @@ closes against the released library)
   lint:surface, lint:claims, lint:coverage (MCP 347/347, CLI 135 bins),
   lint:helpers, lint:locks, web/home suite 15/15, battery 15/0.
 
-## [Unreleased] - pass 353 (one green for the whole brand; the docs palette rides web/home)
+## [0.8.6] - pass 353 (one green for the whole brand; the docs palette rides web/home)
 
 ### Changed: owner picked web/home's green (#0b8a5c); docs now wear the home palette
 
@@ -1618,7 +1709,7 @@ closes against the released library)
   regenerated + parity PASS), lint:home PASS, lint:docs PASS, no stray
   brand hexes in the docs layout (grep clean).
 
-## [Unreleased] - pass 352 (the fiction sweep, round two: the pages that shipped dead APIs)
+## [0.8.6] - pass 352 (the fiction sweep, round two: the pages that shipped dead APIs)
 
 ### Fixed: copy pointing at code that does not exist, now pointing at code that does
 
@@ -1677,7 +1768,7 @@ closes against the released library)
   language/truthfulness), changelog parity PASS, lint:home PASS, build:home
   9/9 (json regenerated), battery green.
 
-## [Unreleased] - pass 351 (the fiction sweep: every live-page error found, fixed)
+## [0.8.6] - pass 351 (the fiction sweep: every live-page error found, fixed)
 
 ### Fixed: copy that lied about the install path, the clocks, and the page count
 
@@ -1711,7 +1802,7 @@ closes against the released library)
   `vant watch`/`vant learn`/`vant onboard wake` verbs all checked real
   against docs/reference/cli.md and the bin sources.
 
-## [Unreleased] - pass 350 (docs credit, generated stats, walk pins, and the small sweep)
+## [0.8.6] - pass 350 (docs credit, generated stats, walk pins, and the small sweep)
 
 ### Added + Changed: the /docs footer carries the credit; the stats strip is generated truth; the walk contracts get pins
 
@@ -1747,7 +1838,7 @@ closes against the released library)
   docs 126, tests 218, v0.8.6), lint:home PASS (truth + style),
   changelog parity PASS, home suite 11/11 (config 6 + walk 5).
 
-## [Unreleased] - pass 349 (the footer says © 2026)
+## [0.8.6] - pass 349 (the footer says © 2026)
 
 ### Added: the copyright year joins the meta row
 
@@ -1759,7 +1850,7 @@ closes against the released library)
   parity PASS, home suite 6/6 (the © line grep-confirmed baked into the
   dist meta row).
 
-## [Unreleased] - pass 348 (the walk finds /brain/, and the white pages get their observers)
+## [0.8.6] - pass 348 (the walk finds /brain/, and the white pages get their observers)
 
 ### Fixed: two navigation bugs in one shell file
 
@@ -1783,7 +1874,7 @@ closes against the released library)
 - Verified: build:home 9/9, lint:home PASS (truth + style), changelog
   parity PASS, home suite 6/6.
 
-## [Unreleased] - pass 347 (the external-link affordance: one rule, every door marked)
+## [0.8.6] - pass 347 (the external-link affordance: one rule, every door marked)
 
 ### Added: off-site links wear the arrow-up-right glyph
 
@@ -1804,7 +1895,7 @@ closes against the released library)
   changelog parity PASS, home suite 6/6 (the compiled stylesheet carries
   the rule on every route).
 
-## [Unreleased] - pass 346 (the final footer sentence: one credit line, dofollow door)
+## [0.8.6] - pass 346 (the final footer sentence: one credit line, dofollow door)
 
 ### Changed: the meta row speaks the closing credit
 
@@ -1821,7 +1912,7 @@ closes against the released library)
   changelog parity PASS, home suite 6/6 (the dist meta row carries the
   sentence + link on every route).
 
-## [Unreleased] - pass 345 (the footer is two columns: Vant and Learn; the engine mentions leave)
+## [0.8.6] - pass 345 (the footer is two columns: Vant and Learn; the engine mentions leave)
 
 ### Changed + Fixed: the footer reorganizes around the menu; /status stops listing sister engines
 
@@ -1853,7 +1944,7 @@ closes against the released library)
   columns on desktop AND phone widths), lint:home PASS (truth + style),
   changelog parity PASS, home suite 6/6.
 
-## [Unreleased] - pass 344 (quick start folded into /install, and the site went hyphen-voiced)
+## [0.8.6] - pass 344 (quick start folded into /install, and the site went hyphen-voiced)
 
 ### Changed + Added: the five-minute setup lives at /install; the voice rules ship as a gate
 
@@ -1889,7 +1980,7 @@ closes against the released library)
   changelog parity PASS (regenerated with the reworded _source line),
   home suite 6/6.
 
-## [Unreleased] - pass 343 (the Brain stop gets a page, the menu gets a bolete sidebar)
+## [0.8.6] - pass 343 (the Brain stop gets a page, the menu gets a bolete sidebar)
 
 ### Added — the /brain marketing page + the walk stop went internal; the drawer went structural
 
@@ -1922,7 +2013,7 @@ closes against the released library)
   widget at the right hops), lint:home PASS, changelog parity PASS,
   home suite 6/6.
 
-## [Unreleased] - pass 342 (the site tour: the menu order IS the walk, prev/next on every stop)
+## [0.8.6] - pass 342 (the site tour: the menu order IS the walk, prev/next on every stop)
 
 ### Added — the page-walk widget (owner direction: "users can walk through the site")
 
@@ -1957,7 +2048,7 @@ closes against the released library)
   dist route in the directed order), lint:home PASS, changelog parity
   PASS, home suite 6/6.
 
-## [Unreleased] - pass 341 (the footer closer: an every-page statement, no site tourism)
+## [0.8.6] - pass 341 (the footer closer: an every-page statement, no site tourism)
 
 ### Changed — the footer blurb is rewritten (owner direction via mobile SS)
 
@@ -1980,7 +2071,7 @@ closes against the released library)
 - Verified: build:home 8/8 (the new closer baked into every route),
   lint:home PASS, changelog parity PASS, home suite 6/6.
 
-## [Unreleased] - pass 340 (the counters round: numbers that count, an MCP neighbor, a shorter door)
+## [0.8.6] - pass 340 (the counters round: numbers that count, an MCP neighbor, a shorter door)
 
 ### Fixed — counters stuck at 0 + the CTA copy/wrap
 
@@ -2006,7 +2097,7 @@ closes against the released library)
 - Verified: build:home 8/8 (counters + 347 + copy baked into dist),
   lint:home PASS, changelog parity PASS.
 
-## [Unreleased] - pass 339 (the live-site round: footer in three columns, the route set in the main menu)
+## [0.8.6] - pass 339 (the live-site round: footer in three columns, the route set in the main menu)
 
 ### Changed — nav + footer after the Pages deploy went live
 
@@ -2028,7 +2119,7 @@ closes against the released library)
 - Verified: build:home 8/8, lint:home PASS (12 files), home suite 6/6
   (config pins untouched by the UI round).
 
-## [Unreleased] - pass 338 (the dependency sweep: everything in range moves up)
+## [0.8.6] - pass 338 (the dependency sweep: everything in range moves up)
 
 ### Changed — the schema/OG pimp (the owner face now reads like the software it is)
 
@@ -2203,7 +2294,7 @@ closes against the released library)
   §12.1's Node row now says 22 (EOL 20 + the buggy npm 10.9.2 are the
   same builder stack the home fix already addresses).
 
-## [Unreleased] - pass 337 (/changelog with a hard parity law + npm-compat pins - and the hidden client-bundle fix)
+## [0.8.6] - pass 337 (/changelog with a hard parity law + npm-compat pins - and the hidden client-bundle fix)
 
 ### Added - the changelog that cannot lie
 
@@ -2233,7 +2324,7 @@ closes against the released library)
 - Verified: 8/8 routes prerendered, `npm run lint:changelog` PASS, `npm run
   lint:home` PASS (12 files), sitemap gains /changelog.
 
-## [Unreleased] - pass 336 (the site gains /install and /security)
+## [0.8.6] - pass 336 (the site gains /install and /security)
 
 ### Added - the two OSS routes the project was missing
 
@@ -2254,7 +2345,7 @@ closes against the released library)
 - Verified: `prestruct build` renders 7/7 routes + artifacts; `npm run
   lint:home` passes all 11 built pages + the backup.
 
-## [Unreleased] - pass 335 (the home site becomes a real React/prestruct multi-route site)
+## [0.8.6] - pass 335 (the home site becomes a real React/prestruct multi-route site)
 
 ### Changed - web/home grows its Vite pipeline (the prd-web §2.5 predicted shape)
 
@@ -2290,7 +2381,7 @@ closes against the released library)
   `npm run lint:home` passes 9 pages. DEPLOY.md §12 posture updated from
   "checked in as-is" to the build-command truth.
 
-## [Unreleased] - pass 334 (the docs post-render layer converts to npm freestruct)
+## [0.8.6] - pass 334 (the docs post-render layer converts to npm freestruct)
 
 ### Changed - the prototype meets its child
 
@@ -2315,7 +2406,7 @@ closes against the released library)
   `freestruct@1.0.0` must exist on the registry before this reaches main,
   or the docs build install fails loudly by design.
 
-## [Unreleased] - pass 286 (② CLOSED on main: the live corridor over brain.creadev.org + the Pages deploy-log warns swept)
+## [0.8.6] - pass 286 (② CLOSED on main: the live corridor over brain.creadev.org + the Pages deploy-log warns swept)
 
 ### Added - the live solve + the build hygiene
 
@@ -2349,7 +2440,7 @@ closes against the released library)
 - **Suite**: dashboard build clean (tsc + vite, exit 0, no chunk warn);
   standing green unchanged elsewhere (no src touched by this pass).
 
-## [Unreleased] - pass 284 (the Cairn pitstop: issue #219's `--brains` filter finally reaches the `vant transform` face)
+## [0.8.6] - pass 284 (the Cairn pitstop: issue #219's `--brains` filter finally reaches the `vant transform` face)
 
 ### Fixed - the gather-all-brains gap (pin by Cairn on dhaupin/prestruct)
 
@@ -2391,7 +2482,7 @@ closes against the released library)
   (all 135 CLIs parse + --help), CLI coverage 130+5 PASS,
   bin-truthfulness PASS, eslint 0 on touched files.
 
-## [Unreleased] - pass 273 (§2.2: the sovereign-profile transport — one sealed file, the pairing loop closes)
+## [0.8.6] - pass 273 (§2.2: the sovereign-profile transport — one sealed file, the pairing loop closes)
 
 ### Added - the profile rides one encrypted file
 
@@ -2423,7 +2514,7 @@ closes against the released library)
   the v2/no-downgrade refusal, the caller-owns-the-merge fact, and no
   plaintext outside the seal), lint:web exit 0.
 
-## [Unreleased] - pass 272 (§5 rung 2: the context-nonce binding — the key card, and the ride rides LIVE)
+## [0.8.6] - pass 272 (§5 rung 2: the context-nonce binding — the key card, and the ride rides LIVE)
 
 ### Added - rung 2 + the honest key manager + the live corridor
 
@@ -2463,7 +2554,7 @@ closes against the released library)
   ride pins 5/5, lint:web exit 0, relay 44/44, guests 25/25, mcp 34/34,
   pilot:relay 17/17, pilot:pairing-ride 9/9.
 
-## [Unreleased] - pass 271 (P6b: the pairing-time e2e channel rides — key binding + the live chain)
+## [0.8.6] - pass 271 (P6b: the pairing-time e2e channel rides — key binding + the live chain)
 
 ### Added - the binding moment, the sealed ride, and the chain editor
 
@@ -2509,7 +2600,7 @@ closes against the released library)
   problems, vendor --check green, parity 19/19, relay 43/43, guests 25/25,
   mcp 34/34.
 
-## [Unreleased] - lint gate for the web trees (the TS/TSX parse gap is closed)
+## [0.8.6] - lint gate for the web trees (the TS/TSX parse gap is closed)
 
 ### Added - the web trees lint for real (`npm run lint:web`)
 
@@ -2546,7 +2637,7 @@ closes against the released library)
   `tsc -b --noEmit` clean, web/relay `tsc -b --noEmit` clean, vitest
   49/49, vendor --check 9/9, relay-parity 19/19.
 
-## [Unreleased] - P5b chain (the relay chain READ over the real caps routes)
+## [0.8.6] - P5b chain (the relay chain READ over the real caps routes)
 
 ### Added - `/chain` (module #20, prd-carrier-share.md 3.2 P5b, from prd-relay.md 3.3/6.1)
 
@@ -2580,7 +2671,7 @@ closes against the released library)
   never auto-fires); vendor --check 9/9 untouched (no kit change),
   relay-parity 19/19, mcp coverage 346/346.
 
-## [Unreleased] - issues #212/#213 (the memory-learn prose lane: agent voice is writeable again)
+## [0.8.6] - issues #212/#213 (the memory-learn prose lane: agent voice is writeable again)
 
 ### Fixed - the two false-positive walls on the learn lane (from rook on main)
 
@@ -2635,7 +2726,7 @@ closes against the released library)
   security-pipeline 8/8, brain-circuit 10/10, workspace-memory 21/21,
   guests 25/25, boot 17/17; eslint clean on touched files.
 
-## [Unreleased] - pass 270 (the origins posture is law - intranet LAN-scope relay + the ops CLI faces)
+## [0.8.6] - pass 270 (the origins posture is law - intranet LAN-scope relay + the ops CLI faces)
 
 ### Added - the posture (relay) and the faces (CLI)
 
@@ -2695,7 +2786,7 @@ closes against the released library)
   10/10 (the standing wall byte-identical), pilot:relay 17/17 (intranet
   posture), carriers 111/111, travelers 26+43 green, docs gates all PASS.
 
-## [Unreleased] - pass 269 (P3: the r/2 webhook relay lane rides REAL pods — pilot:relay, the sealed corridor)
+## [0.8.6] - pass 269 (P3: the r/2 webhook relay lane rides REAL pods — pilot:relay, the sealed corridor)
 
 ### Added - the lane the mesh speaks (relays on real pods, no new lib laws)
 
@@ -2732,7 +2823,7 @@ closes against the released library)
 - **Suite**: pilot:relay 16/16 (L/F/R/H blocks), relay suite untouched
   green 31/31, carriers/mcp untouched by this pass (pilot-only).
 
-## [Unreleased] - pass 268 (P2.5: the artifact rides the wire too — traveler_stamp, both qr halves cross real HTTP)
+## [0.8.6] - pass 268 (P2.5: the artifact rides the wire too — traveler_stamp, both qr halves cross real HTTP)
 
 ### Added - the raster crosses the wire (the in-memory dock is gone)
 
@@ -2771,7 +2862,7 @@ closes against the released library)
   28/28 (+4 traveler_stamp pins incl. a served-bytes wire round trip
   through the real jsqr), refactored fetch pins untouched green.
 
-## [Unreleased] - pass 267 (P2 two-pod: the raster alone crosses the boundary — traveler_fetch + the wire hook)
+## [0.8.6] - pass 267 (P2 two-pod: the raster alone crosses the boundary — traveler_fetch + the wire hook)
 
 ### Added - the cross-node packet leg (the door, the seam, the demo)
 
@@ -2833,7 +2924,7 @@ closes against the released library)
   111/111 (+8 wire-hook wall pins), mcp 24/24 (+4 traveler_fetch door
   pins), guests read-canon still green. traveler-lib untouched.
 
-## [Unreleased] - pass 266 (the pilot rides BOTH halves of the qr lane: pointer bridge leg added to P1)
+## [0.8.6] - pass 266 (the pilot rides BOTH halves of the qr lane: pointer bridge leg added to P1)
 
 ### Added - the second bridge leg (scan → resolve → walk certifies, one run)
 
@@ -2858,7 +2949,7 @@ closes against the released library)
 - **Suite**: pilot 19/19 (13 prior + 6 pointer-leg pins), carriers
   103/103, traveler-lib 43/43 untouched-green.
 
-## [Unreleased] - pass 265 (pointer-QR: the extended vant frame — lattice-scale identity rides the mark)
+## [0.8.6] - pass 265 (pointer-QR: the extended vant frame — lattice-scale identity rides the mark)
 
 ### Added - the pointer half of the qr lane (one lane, two grammars, auto-detect)
 
@@ -2899,7 +2990,7 @@ closes against the released library)
   is its doorway. The pointer QR is the first lane that carries
   lattice-scale identity directly.
 
-## [Unreleased] - pass 264 (the QR lane is real; the blank becomes the plate)
+## [0.8.6] - pass 264 (the QR lane is real; the blank becomes the plate)
 
 ### Added - the symbology lane (a real reader, not a self-confirmation loop)
 
@@ -2941,7 +3032,7 @@ closes against the released library)
   (write-class, same gates). Old `blank*` names are NOT kept as aliases
   — the rename is instant and the roster/docs/tests all moved with it.
 
-## [Unreleased] - pass 263 (P1 fleet pilot: the line runs, the record refuses — std passive MIS)
+## [0.8.6] - pass 263 (P1 fleet pilot: the line runs, the record refuses — std passive MIS)
 
 ### Added - the simulated manufacturing line pilot (no new lib laws; the OS held the whole red team)
 
@@ -2976,7 +3067,7 @@ closes against the released library)
 - **Suite**: the pilot is a script, not a unit test — exit 1 on any wall
   breach, declaration "a wall breach is a REAL bug, never a flake". No
   lib changes: everything rode the OS as-is (cr/1 socket, tr/1 packet).
-## [Unreleased] - passes 257-262 (entries reconstituted from code after an in-workspace file loss)
+## [0.8.6] - passes 257-262 (entries reconstituted from code after an in-workspace file loss)
 
 > The verbatim entries for these six passes were lost on 2026-10-18 when
 > the workspace CHANGELOG was truncated to its newest six entries during
@@ -3007,7 +3098,7 @@ closes against the released library)
 - pass 262: the object carrier rename to the PLATE era in-package
   (plateDefine/plateList, carrier_plate_define door verb,
   carrier-plates.json store) and the first pilot-discovered lane.
-## [Unreleased] - pass 256 (the Traveler joins the OS: pipeline-wired, evented, audited, crew-attributed)
+## [0.8.6] - pass 256 (the Traveler joins the OS: pipeline-wired, evented, audited, crew-attributed)
 
 ### Added - OS integration (the backend-lane completion, before any frontend)
 
@@ -3034,7 +3125,7 @@ closes against the released library)
   (typed `E_TRAVELER_RATE`), attribution lanes. Kit 26/26,
   relay-parity green, stateful-helpers + bin-truthfulness gates pass.
 
-## [Unreleased] - pass 255 (the Traveler works: backend lib + CLI + MCP door — the auditable pin rides live, ISO 9001 8.5.2 adopted)
+## [0.8.6] - pass 255 (the Traveler works: backend lib + CLI + MCP door — the auditable pin rides live, ISO 9001 8.5.2 adopted)
 
 ### Added
 
@@ -3066,7 +3157,7 @@ closes against the released library)
   tamper, rizer, persistence, CLI contract, door verbs); relay-parity,
   relay, docs gates untouched-green.
 
-## [Unreleased] - pass 254 (the Traveler: the enterprise router object — the schema-rizer is real, kit + pod face in code)
+## [0.8.6] - pass 254 (the Traveler: the enterprise router object — the schema-rizer is real, kit + pod face in code)
 
 ### Added
 
@@ -3090,7 +3181,7 @@ closes against the released library)
   enterprise wire, the industrial-mirror table (horcrux ↔ Traveler,
   same application, different carriers), truth-state table.
 
-## [Unreleased] - pass 253 (the config-door fix: #205 closed — masked gets, immutable secret sets)
+## [0.8.6] - pass 253 (the config-door fix: #205 closed — masked gets, immutable secret sets)
 
 ### Fixed - security (closes #205)
 
@@ -3110,7 +3201,7 @@ closes against the released library)
   nothing-persisted, non-secret lane + internal raw pinned); MCP suite
   20/20 green; sweep 8/8 (guests, mcp-schema, escrow, governance).
 
-## [Unreleased] - pass 252 (red team round 5: the config lane — raw-secret read by read-only guests, #205 filed)
+## [0.8.6] - pass 252 (red team round 5: the config lane — raw-secret read by read-only guests, #205 filed)
 
 ### Security
 
@@ -3128,7 +3219,7 @@ closes against the released library)
 - Carried to round 6: agent_spawn quota window, escrow concurrency,
   dashboard returnTo/postMessage, WAL deep timeline.
 
-## [Unreleased] - pass 251 (the door fix batch: #203 + #204 fixed at cause, closed on the security PR)
+## [0.8.6] - pass 251 (the door fix batch: #203 + #204 fixed at cause, closed on the security PR)
 
 ### Fixed - security (closes #203, #204)
 
@@ -3149,7 +3240,7 @@ closes against the released library)
 - Disclosure: docs/reference/escrow.md rewritten to the truthful
   semantics; sweep 12/12 green.
 
-## [Unreleased] - pass 250 (red team round 4: storage/escrow lanes — approval gate unwired, #204 filed)
+## [0.8.6] - pass 250 (red team round 4: storage/escrow lanes — approval gate unwired, #204 filed)
 
 ### Security
 
@@ -3166,7 +3257,7 @@ closes against the released library)
 - Carried to round 5: agent_spawn check-then-act window, escrow
   quota/hold concurrency, helper-model race deep sweep.
 
-## [Unreleased] - pass 249 (red team round 3: the door lanes — #203 filed, QoS holds)
+## [0.8.6] - pass 249 (red team round 3: the door lanes — #203 filed, QoS holds)
 
 ### Security
 
@@ -3181,7 +3272,7 @@ closes against the released library)
 - Lanes carried to round 4: WAL torn-write/replay, escrow race,
   agent_spawn quota.
 
-## [Unreleased] - pass 248 (docs: the industrial router object — the horcrux is the router; prd-automation seeded)
+## [0.8.6] - pass 248 (docs: the industrial router object — the horcrux is the router; prd-automation seeded)
 
 ### Added - automation arc (docs-only; nothing built per the owner's build order)
 
@@ -3196,7 +3287,7 @@ closes against the released library)
 - **docs/advanced/nsc9-spec.md**: router-object seed section added to
   the industrial playbook; Future Considerations #4 extended.
 
-## [Unreleased] - pass 247 (red team round 2: nation-state-lane re-attack — defenses held)
+## [0.8.6] - pass 247 (red team round 2: nation-state-lane re-attack — defenses held)
 
 - `npm audit --omit=dev`: 0 vulnerabilities.
 - Proto-pollution lane still closed (`__proto__`/`constructor`/
@@ -3209,7 +3300,7 @@ closes against the released library)
 - Result: no new findings cleared the P2 bar — the pass-246 fixes and
   prior hardening held against round 2.
 
-## [Unreleased] - pass 246 (security fix batch: #199 #200 #201 fixed at cause and closed with evidence)
+## [0.8.6] - pass 246 (security fix batch: #199 #200 #201 fixed at cause and closed with evidence)
 
 ### Fixed - security (closes #199, #200, #201)
 
@@ -3233,7 +3324,7 @@ closes against the released library)
 - Verification: 19-suite sweep green; each issue closed with an
   old-vs-new PoC re-run comment.
 
-## [Unreleased] - pass 245 (red team: nuclear-scale self-adversarial security sweep)
+## [0.8.6] - pass 245 (red team: nuclear-scale self-adversarial security sweep)
 
 ### Security - 3 live findings PoC'd on our own surfaces, filed upstream as #199/#200/#201
 
@@ -3256,7 +3347,7 @@ closes against the released library)
   (branch-name gate, backup traversal block, storage symlink blocks,
   vaf repeat gate).
 
-## [Unreleased] - pass 244 (the OSS face: post-merge brain refresh, the stone re-carved, the NSC-9 industrial playbook seed)
+## [0.8.6] - pass 244 (the OSS face: post-merge brain refresh, the stone re-carved, the NSC-9 industrial playbook seed)
 
 Workflow: pass 243d merged to main (PR #198); axolotl continues as the
 staging line.
@@ -3289,7 +3380,7 @@ staging line.
 
 Docs gates re-verified green for the touched pages.
 
-## [Unreleased] - pass 243d (the CI stabilization trail: green on Actions, four latent classes fixed at cause)
+## [0.8.6] - pass 243d (the CI stabilization trail: green on Actions, four latent classes fixed at cause)
 
 The PR ci job failed in Actions while everything was green locally — each
 real fix unmasked the next failure that prior breakage had masked. All
@@ -3341,7 +3432,7 @@ fixed at cause (no skips, no weakened checks); CI ends **pass (6m27s)**.
   18/0; guests 25/0 x3 + the crash slice clean under CI's alphabetical
   sequencing; init-wizard 11/0; backbone-wiring 11/0 (zero raw throws).
 
-## [Unreleased] - pass 243 (the security-pipeline scan: the pod verb, the scanner, the status card, and the objects container spec'd)
+## [0.8.6] - pass 243 (the security-pipeline scan: the pod verb, the scanner, the status card, and the objects container spec'd)
 
 Owner ask: "scan lib, confirm they're using the pipeline; display lib
 modules outside pipeline (unless whitelisted)" — plus the six new
@@ -3389,7 +3480,7 @@ LANDED pod-side; the six modules are spec'd in prd-web (build next).
 - MCP docs coverage 332 = 332 (the `security_pipeline_report` row +
   the previously-missed `pairing_voucher_*` rows landed).
 
-## [Unreleased] - pass 239 (the canonical stone: boot-folder cleanup, the carrier abstraction recorded, horcrux refreshed)
+## [0.8.6] - pass 239 (the canonical stone: boot-folder cleanup, the carrier abstraction recorded, horcrux refreshed)
 
 The axolotl stone is now THE engineering onboarding artifact - one
 canonical stone in the boot chain, everything else archived with
@@ -3442,7 +3533,7 @@ requirement + a stone refresh (same password).
   `p_` filename convention unchanged); `.sha256` sidecar re-pinned to
   the fresh bytes (sha256sum -c OK).
 
-## [Unreleased] - pass 238 (the P2 spawn leg closed: the canSpawn pod-side decision, documented)
+## [0.8.6] - pass 238 (the P2 spawn leg closed: the canSpawn pod-side decision, documented)
 
 No new mechanism - the spawn leg of `work_assign` was already resolving
 through the full sandbox chain end-to-end, and the honest gap was
@@ -3485,7 +3576,7 @@ the rung and upgraded the truth.
 No pod-core change (nothing was broken), no behavior change (denials
 unchanged, truth upgraded).
 
-## [Unreleased] - pass 215 (#185 closed: per-guest read-verb enumeration throttle + the docs freshness sweep)
+## [0.8.6] - pass 215 (#185 closed: per-guest read-verb enumeration throttle + the docs freshness sweep)
 
 The last #185 runway item. The guest-management verbs were already
 admin-blocked (a guest never manages guests); the remaining enumeration
@@ -3532,7 +3623,7 @@ lists and counters learns the SHAPE and SIZE of tenants it cannot see.
   second guest reads fine while the first is exhausted, and the first
   recharges after the window); `budget=0` disables cleanly.
 
-## [Unreleased] - pass 214 (#185 channel scope: the owner concept for msg channels + two live bugs found by its own survey)
+## [0.8.6] - pass 214 (#185 channel scope: the owner concept for msg channels + two live bugs found by its own survey)
 
 The pass-213 follow-through the boundary statement promised: msg channels
 gain a claim-once OWNER ref so `msg_list` filters per tenant the same way
@@ -3580,7 +3671,7 @@ fixed in the same pass.
   content untouched, host unaffected, bare guest claims nothing and reads
   nothing foreign.
 
-## [Unreleased] - pass 213 (#185 H5: per-tenant list filtering — the pass-211 boundary closed)
+## [0.8.6] - pass 213 (#185 H5: per-tenant list filtering — the pass-211 boundary closed)
 
 Pass 211 shipped the guest layer honestly and DECLARED its boundary: org-wide
 list surfaces answered a guest with the whole board. That blockade is now
@@ -3619,7 +3710,7 @@ lifted — the crew roster answers a guest with ITS tenant's rows only.
   fail-closed misses, and the DOOR truth: host sees all, a team-scoped
   guest sees exactly its member agent, an unscoped guest sees none.
 
-## [Unreleased] - pass 212 (#185 H2/H3/H4: the event tap, era-context chat, and the composed work order)
+## [0.8.6] - pass 212 (#185 H2/H3/H4: the event tap, era-context chat, and the composed work order)
 
 Three more #185 hits, each small in surface and heavy in composition.
 H2 was a live bug hunt: the tap's events never boarded because the bus
@@ -3673,7 +3764,7 @@ conversation but not its snapshot, so a restart dropped it.
 - `test/tap.test.js`: the fix to the emit→dispatch path plus honest
   beat timing.
 
-## [Unreleased] - pass 211 (#185 H1: per-identity multi-guest auth)
+## [0.8.6] - pass 211 (#185 H1: per-identity multi-guest auth)
 
 Issue #185's TOP item lands: one authenticated boot, many concurrent
 guests. A live bug fired during the pins and was fixed: the original
@@ -3734,7 +3825,7 @@ Envelope: guest pins 13/13 x5 consecutive; mcp/auth/habitat-token/
 security/server/docs/schema suites green; syntax sweep OK; all 5 doc
 gates PASS (125-126 files; 131 verbs).
 
-## [Unreleased] - pass 210 (#187 headless: the serving pod + the honest REST retire)
+## [0.8.6] - pass 210 (#187 headless: the serving pod + the honest REST retire)
 
 Issue closed this pass: **#187** — "the pod, not 'REST without MCP'". One
 combined serving command; the REST sidecar stops pretending to be an API.
@@ -3779,7 +3870,7 @@ combined serving command; the REST sidecar stops pretending to be an API.
 Envelope: chunked full sweep 217/217 suite results green (0 failed, 0
 timeouts); `npm test` build smoke green.
 
-## [Unreleased] - pass 209 (#196 ruling: contained ledgers + kernel-driven leisure.autoPursue, ONE pass)
+## [0.8.6] - pass 209 (#196 ruling: contained ledgers + kernel-driven leisure.autoPursue, ONE pass)
 
 Owner ruling this pass: leisure keeps live INSIDE the brain (not a parallel
 `models/leisure/` universe), tempo rides the same containment, and the
@@ -3860,7 +3951,7 @@ EVERY layer allows:
   updated; runtime ledgers' gitignore entries dropped (the dirs no longer
   exist; `models/private/` is ignored wholesale).
 
-## [Unreleased] - pass 208 (#196 leisure: the free-time keeper + the zen/dream/tempo loop)
+## [0.8.6] - pass 208 (#196 leisure: the free-time keeper + the zen/dream/tempo loop)
 
 Issues closed this pass: **#197** (tempo loop-first pass delivered in 207c;
 closed with receipts - the dilation constant D stays on duty from the
@@ -3918,7 +4009,7 @@ here.**
   cadence (only every 4th, never gate-crashing), dream review rollup,
   isolation re-require (side-effect-free load).
 
-## [Unreleased] - pass 207c (pass-190/206 close-out + #195 art packs + #197 tempo)
+## [0.8.6] - pass 207c (pass-190/206 close-out + #195 art packs + #197 tempo)
 
 ### Fixed - #189 close-out: the last two unexecuted battery items landed
 
@@ -4022,7 +4113,7 @@ here.**
   canon sources; KEYED names the canonical env; alias posture tells the
   operator to move the secret).
 
-## [Unreleased] - pass 206 (Language gate - contributor prose is English-only, #184)
+## [0.8.6] - pass 206 (Language gate - contributor prose is English-only, #184)
 
 ### Added - Language gate (issue #184)
 
@@ -4152,7 +4243,7 @@ era (zero behavioral change for installs that never run `era start`).
 
 ---
 
-## [Unreleased] - pass 204 (QC live-fire — five adversarial holes closed)
+## [0.8.6] - pass 204 (QC live-fire — five adversarial holes closed)
 
 ### Fixed - QC sweep of the U-wave surface (marketplace skills + escrow)
 
@@ -4204,7 +4295,7 @@ each found by probe and closed with a typed invariant + pin:
 - **Docs:** playbook §8 failure-mode rows + §10 supply semantics
   (TTL clamp note) + pin-map additions.
 
-## [Unreleased] - pass 203 (U6.6 — the last three follow-ups resolved)
+## [0.8.6] - pass 203 (U6.6 — the last three follow-ups resolved)
 
 ### Added - Wave U6.6: timeout evidence sweep + shill-resistant reputation + the launch decision
 
@@ -4247,7 +4338,7 @@ everything additive to the productized contract:
   (launch RESOLVED); cli.md market row; mcp-tools.md
   `market_skill_sweep` row; PRD U6.6 checkboxes closed.
 
-## [Unreleased] - pass 202 (U6.5 PRODUCTIZED — the skills marketplace is a product)
+## [0.8.6] - pass 202 (U6.5 PRODUCTIZED — the skills marketplace is a product)
 
 ### Added - Wave U6.5: credentialed marketplace gets its product surface (gate ON is an explicit act)
 
@@ -4304,7 +4395,7 @@ invalidated):
   evidence rules, shill-resistant reputation aggregation, the
   'launch'-payload decision. 'launch' remains a DOCUMENTED boundary,
   refused at listing time.
-## [Unreleased] - pass 201 (Wave U6 prototype — credentialed marketplace)
+## [0.8.6] - pass 201 (Wave U6 prototype — credentialed marketplace)
 
 ### Added - Wave U6 PROTOTYPE: skills as paid digital labor, gated OFF by default
 
@@ -4342,7 +4433,7 @@ contract):
 
 ---
 
-## [Unreleased] - pass 200 (Wave U5 — provenance/compliance bundle)
+## [0.8.6] - pass 200 (Wave U5 — provenance/compliance bundle)
 
 ### Added - Wave U5: a self-verifying export bundle (tamper-EVIDENCE, fail-closed)
 
@@ -4383,7 +4474,7 @@ recomputes every hash from the actual bytes:
 
 ---
 
-## [Unreleased] - pass 199 (Wave U4 — deliberation→decision records)
+## [0.8.6] - pass 199 (Wave U4 — deliberation→decision records)
 
 ### Added - Wave U4: a forum decision now knows its THREAD (and the trail survives restart)
 
@@ -4419,7 +4510,7 @@ trail died with the process that created the vote:
 
 ---
 
-## [Unreleased] - pass 198 (post-merge audit — the pool now REALLY debits)
+## [0.8.6] - pass 198 (post-merge audit — the pool now REALLY debits)
 
 ### Fixed - scenario escrow debit was bookkeeping-only: the shared pool never drained
 
@@ -4448,7 +4539,7 @@ gates do not pass `orgLimit`).
 
 ---
 
-## [Unreleased] - pass 197 (Wave U3 — governance scenario playbook + resume materialization)
+## [0.8.6] - pass 197 (Wave U3 — governance scenario playbook + resume materialization)
 
 ### Added - Wave U3: Governance Scenario Playbook
 
@@ -4497,7 +4588,7 @@ universe rows + usage block; `docs/reference/mcp-tools.md` full pages
 
 ---
 
-## [Unreleased] - pass 197 (Wave U2 — prd-universe.md)
+## [0.8.6] - pass 197 (Wave U2 — prd-universe.md)
 
 ### Added - Wave U2: Stored, Content-Addressed Scenario Manifests
 
@@ -4546,7 +4637,7 @@ encoder still holds — every hash in this wave rides
 
 ---
 
-## [Unreleased] - pass 196
+## [0.8.6] - pass 196
 
 ### Fixed - `vant config get` now reports LIVE values for the domain-tuning keys
 
@@ -4564,7 +4655,7 @@ config/config-persistence/config-registry suites stay green.
 
 ---
 
-## [Unreleased] - pass 195
+## [0.8.6] - pass 195
 
 ### Added - Wave G: GitProvider stack adopts RemoteTransport (prd-canonicalization §7 adoption wave 3)
 
@@ -4600,7 +4691,7 @@ Wave G adopts the biggest one:
 
 ---
 
-## [Unreleased] - pass 194
+## [0.8.6] - pass 194
 
 ### Fixed - trust.quarantine() async gap
 
@@ -4645,7 +4736,7 @@ these rows spec-only. Pinned by the trust and config-registry suites.
 
 ---
 
-## [Unreleased] - pass 193
+## [0.8.6] - pass 193
 
 ### Fixed - Wave A stage 2: the bus is the ONLY emitter (prd-canonicalization §2)
 
@@ -4794,7 +4885,7 @@ automatic on `vant start`).
 
 Both files are deferred — not in the b-T scope.
 
-## [Unreleased] - Future
+## [0.8.6] - Future
 
 ### Added - Durable Docs-Coverage Gates: MCP 300/300 + CLI 122 (pass 192)
 
