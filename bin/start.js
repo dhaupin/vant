@@ -30,7 +30,11 @@ const readline = require('readline');
 
 const BIN_DIR = __dirname;
 
-const BRAIN_NAME_RE = /^[A-Za-z0-9][A-Za-z0-9._ -]*$/;
+// (round 14) Canon: lib/brain.js isValidBrainName. This pattern accepted
+// SPACES while every backup/restore lane (transform._safeBrainName) refuses
+// them, so `vant start --brain-name "my brain"` seeded a brain that could
+// never be backed up — and its own rejection message promised otherwise.
+const BRAIN_NAME_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
 
 /**
  * First-run brain seed.

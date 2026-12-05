@@ -10,7 +10,6 @@
  */
 
 const path = require('path');
-const fs = require('fs');
 
 const args = process.argv.slice(2);
 const action = args[0];
@@ -21,23 +20,20 @@ if (args.includes('--help') || args.includes('-h') || !action) {
 Vant Brain Backup
 
 USAGE:
-  vant backup create                    # Create backup
+  vant backup create [type]            # Create backup (horcrux|json|incremental)
   vant backup restore <file>           # Restore from backup
   vant backup list                     # List backups
   vant backup schedule [start|stop|status]  # Drive the backup scheduler
 
 EXAMPLES:
-  vant backup create
+  vant backup create              # horcrux when VANT_BRAIN_PASSWORD is set, else json
+  VANT_BRAIN_PASSWORD=… vant backup create horcrux
   vant backup restore brain-backup-2024.tar.gz
   vant backup list
   vant backup schedule start
 `);
     process.exit(0);
 }
-
-// (pass 24) Install root via VANT_REPO_ROOT anchor (dispatcher sets it for
-// routed commands; direct invocation falls back to this install tree).
-const ROOT = require('../lib/anchor').getRepoRoot();
 
 // Lazy-load backup module
 let backup = null;
@@ -57,20 +53,30 @@ async function main() {
     }
     
     switch (action) {
-        case 'create':
-            if (mod.create) {
-                const result = await mod.create();
-                console.log('Backup created:', result);
-            } else {
-                console.log('Creating backup...');
-                // Basic backup functionality
-                const brainDir = path.join(ROOT, 'models');
-                if (fs.existsSync(brainDir)) {
-                    console.log('Brain directory:', brainDir);
-                    console.log('Files:', fs.readdirSync(brainDir).length);
-                }
+        case 'create': {
+            // (round 14) this called mod.create() with NO outputPath, which the
+            // module refuses ('outputPath is required for horcrux backups') —
+            // the one verb the help text documents had never produced a file.
+            // The module now defaults to a timestamped artifact under the
+            // scheduler's backup dir; an explicit type is honoured.
+            // (round 14, review) Defaulting to horcrux made the documented verb
+            // still fail on a fresh install: horcrux REQUIRES a password. The
+            // scheduler's own watchdog already carries the law — horcrux when
+            // VANT_BRAIN_PASSWORD is set, plain json otherwise ("an unencrypted
+            // json beats a loss"). Same rule at the door.
+            const wanted = String(args[1] || '').toLowerCase();
+            const type = ['horcrux', 'json', 'incremental'].includes(wanted)
+                ? wanted
+                : (process.env.VANT_BRAIN_PASSWORD ? 'horcrux' : 'json');
+            if (!mod.create) {
+                console.error('Error: backup module does not support create');
+                process.exit(1);
             }
+            const result = await mod.create({ type });
+            console.log('Backup created:', result.path);
+            console.log('  size:', result.size, 'bytes  format:', result.format || type);
             break;
+        }
             
         case 'restore':
             const backupFile = args[1];
@@ -90,16 +96,20 @@ async function main() {
             console.log('Restored from:', backupFile);
             break;
             
-        case 'list':
+        case 'list': {
+            // (round 14) three answers to "where are the backups": this listed
+            // <repo>/backups, the scheduler wrote models/models/backup, and
+            // `create` wrote nothing at all. One index now — the module's
+            // disk-backed list() over the resolved backup dir.
+            const rows = mod.list();
+            if (!rows.length) { console.log('No backups found'); break; }
             console.log('Available backups:');
-            const backupDir = path.join(ROOT, 'backups');
-            if (fs.existsSync(backupDir)) {
-                const files = fs.readdirSync(backupDir);
-                files.forEach(f => console.log(' -', f));
-            } else {
-                console.log('No backups found');
+            for (const b of rows) {
+                const where = b.filepath || b.path;
+                console.log(` - ${path.basename(where)}  ${b.size} bytes  ${new Date(b.timestamp).toISOString()}  (${b.type})`);
             }
             break;
+        }
             
         case 'schedule': {
             // (pass 23 census) this was a silent stub — printed 'Scheduling'
@@ -131,7 +141,7 @@ async function main() {
                 console.log('  type: in-process BackupScheduler (lib/backup.js)');
                 console.log('  jobs defined (daily/weekly): ' + (scheduler && scheduler.config ? scheduler.config.schedules.map(s => `${s.id} ${s.cron}`).join(', ') : 'n/a'));
                 console.log('  jobs registered in THIS process: ' + (jobs.length ? jobs.join(', ') : 'none (start first)'));
-                console.log('  backups dir: ' + path.join(ROOT, 'backups'));
+                console.log('  backups dir: ' + (scheduler && scheduler.backupDir ? scheduler.backupDir() : 'n/a'));
             } else {
                 console.error('Usage: vant backup schedule [start|stop|status]');
                 process.exit(2);
