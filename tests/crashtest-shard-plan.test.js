@@ -53,6 +53,15 @@ function assert(cond, msg) {
     if (!cond) throw new Error(msg || 'assertion failed');
 }
 
+// One job's YAML block: from its own `\n  <name>:` line to the next job.
+function jobBlock(wf, name) {
+    const at = wf.indexOf(`\n  ${name}:`);
+    assert(at >= 0, `no ${name} job in the workflow`);
+    const rest = wf.slice(at + 1);
+    const next = rest.search(/\n {2}[a-z][a-z0-9-]*:\s*\n/);
+    return next >= 0 ? rest.slice(0, next) : rest;
+}
+
 function plan(shard) {
     const args = ['scripts/crashtest-run.js', '--plan'];
     if (shard) args.push(`--shard=${shard}`);
@@ -136,17 +145,8 @@ async function main() {
         // is the wiring - the wall gets --shard with the SAME denominator as
         // the job's own matrix - so the pin reads the matrix instead of
         // freezing today's number.
-        const jobBlock = (name) => {
-            const at = wf.indexOf(`\n  ${name}:`);
-            assert(at >= 0, `no ${name} job in the workflow`);
-            const rest = wf.slice(at + 1);
-            const next = rest.search(/\n {2}[a-z][a-z0-9-]*:\s*\n/);
-            return next >= 0 ? rest.slice(0, next) : rest;
-        };
-        // The denominator is the WALL's shard count; the matrix is the set of
-        // shards this job takes (floor takes all six, ceiling-wall samples two).
         const wallShardWired = (name) => {
-            const block = jobBlock(name);
+            const block = jobBlock(wf, name);
             const m = block.match(/shard:\s*\[([0-9,\s]+)\]/);
             assert(m, `${name} has no shard matrix`);
             const taken = m[1].split(',').map((x) => parseInt(x, 10)).filter((n) => !Number.isNaN(n));
@@ -175,6 +175,30 @@ async function main() {
         const missing = all.filter((s) => !seen.has(s));
         assert(dupes.length === 0, `suites on more than one shard: ${dupes.slice(0, 5).join(', ')}`);
         assert(missing.length === 0, `suites on no shard: ${missing.slice(0, 5).join(', ')}`);
+    });
+
+    await test('P8 the gate can report a hung run root before the job budget ends', async () => {
+        // A run root that never exits is the one failure it cannot describe:
+        // it prints no finding and exits nothing. The gate's own bound is the
+        // only receipt, so it MUST sit strictly inside the job's budget - at
+        // 15m/15m the job died first and the PR got a 15-minute red with no
+        // verdict and no row list (measured: shards 2 and 4, 2026-12-05).
+        const gate = fs.readFileSync(path.join(ROOT, 'tests', 'ci-crashtest-gate.js'), 'utf8');
+        const m = gate.match(/const RUNROOT_TIMEOUT_MS = (\d+) \* 60 \* 1000;/);
+        assert(m, 'RUNROOT_TIMEOUT_MS is not a whole-minute constant the pin can read');
+        const gateMs = Number(m[1]) * 60 * 1000;
+        const wf = fs.readFileSync(path.join(ROOT, '.github', 'workflows', 'test.yml'), 'utf8');
+        const t = jobBlock(wf, 'crashtest').match(/timeout-minutes:\s*(\d+)/);
+        assert(t, 'the crashtest job has no timeout-minutes');
+        const jobMs = Number(t[1]) * 60 * 1000;
+        assert(gateMs < jobMs,
+            `the gate's run-root bound (${gateMs / 60000}m) is not inside the job budget (${jobMs / 60000}m) — a hang would kill the job before the gate can report`);
+        assert(jobMs - gateMs >= 60 * 1000,
+            `the gate's run-root bound leaves under a minute inside the job budget to print its verdict`);
+        // And the timeout must be REPORTED as one (with the tail of what ran),
+        // not swallowed into a bare spawn error.
+        assert(/timed out after/.test(gate), 'the gate does not name a run-root timeout');
+        assert(/output: tail\(/.test(gate), 'the gate does not surface the rows a timeout reached');
     });
 
     console.log(`\n  ${results.passed} passed, ${results.failed} failed\n`);

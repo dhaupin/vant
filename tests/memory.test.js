@@ -482,7 +482,7 @@ asyncTest('remember: the per-type index honours the maxExperiences cap', async (
     m.experiences = [];
     m.patterns = new Map();
     m.maxExperiences = 10;
-    m._save = async () => {}; // the cap is in-memory; keep this pin off the disk
+    m._save = async () => ({ persisted: true }); // the cap is in-memory; keep this pin off the disk
     for (let i = 0; i < 35; i++) await m.remember(i % 2 ? 'odd' : 'even', { n: i });
     const indexed = [...m.patterns.values()].reduce((a, arr) => a + arr.length, 0);
     const types = m.getStats().semantic.types;

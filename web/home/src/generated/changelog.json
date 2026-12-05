@@ -1,8 +1,113 @@
 {
   "_source": "CHANGELOG.md (root), parsed, never hand-copied; regenerate with npm run build:home",
   "_generatedBy": "web/home/scripts/parse-changelog.mjs",
-  "_headingCount": 159,
+  "_headingCount": 174,
   "entries": [
+    {
+      "kind": "release",
+      "version": "0.8.6",
+      "date": null,
+      "title": "the gate that could not report a hang",
+      "sections": []
+    },
+    {
+      "kind": "release",
+      "version": "0.8.6",
+      "date": null,
+      "title": "the collector that decoded every pipe chunk on its own",
+      "sections": []
+    },
+    {
+      "kind": "release",
+      "version": "0.8.6",
+      "date": null,
+      "title": "the refusal answered as a value (writeTo, and the state write with no receipt)",
+      "sections": []
+    },
+    {
+      "kind": "release",
+      "version": "0.8.6",
+      "date": null,
+      "title": "the save that did not land (memory reported a durability it never had)",
+      "sections": []
+    },
+    {
+      "kind": "release",
+      "version": "0.8.6",
+      "date": null,
+      "title": "the write nobody could see (a stale read cache destroyed memory rows)",
+      "sections": []
+    },
+    {
+      "kind": "release",
+      "version": "0.8.6",
+      "date": null,
+      "title": "the log level nobody read",
+      "sections": []
+    },
+    {
+      "kind": "release",
+      "version": "0.8.6",
+      "date": null,
+      "title": "a client's bad bytes answered as a server fault",
+      "sections": []
+    },
+    {
+      "kind": "release",
+      "version": "0.8.6",
+      "date": null,
+      "title": "the refusal that exited 0",
+      "sections": []
+    },
+    {
+      "kind": "release",
+      "version": "0.8.6",
+      "date": null,
+      "title": "the migration that reported its own success as a failure",
+      "sections": []
+    },
+    {
+      "kind": "release",
+      "version": "0.8.6",
+      "date": null,
+      "title": "the suite that printed \"0 failed\" and exited 1",
+      "sections": []
+    },
+    {
+      "kind": "release",
+      "version": "0.8.6",
+      "date": null,
+      "title": "the snapshot that could not see a same-size rewrite",
+      "sections": []
+    },
+    {
+      "kind": "release",
+      "version": "0.8.6",
+      "date": null,
+      "title": "the secret the encoder wrote in plaintext",
+      "sections": []
+    },
+    {
+      "kind": "release",
+      "version": "0.8.6",
+      "date": null,
+      "title": "the secret on the wrong side of the brain",
+      "sections": []
+    },
+    {
+      "kind": "release",
+      "version": "0.8.6",
+      "date": null,
+      "title": "art in the stone directory",
+      "sections": []
+    },
+    {
+      "kind": "release",
+      "version": "0.8.6",
+      "date": null,
+      "title": "the share that never settled",
+      "sections": []
+    },
     {
       "kind": "release",
       "version": "0.8.6",

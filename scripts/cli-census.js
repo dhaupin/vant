@@ -50,6 +50,7 @@
  *   node scripts/cli-census.js --only health.js,agents.js
  */
 
+const crypto = require('crypto');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -156,7 +157,22 @@ const CRASH_NAMES = /^(TypeError|ReferenceError|RangeError|SyntaxError|EvalError
 const STACK_FRAME = /^\s+at .+:\d+:\d+/m;
 
 /** A recursive picture of a directory: path -> "mtimeMs:size". */
-function snapshotTree(dir) {    const out = new Map();
+// Content, not `mtime:size`: a same-length rewrite inside one clock tick is
+// invisible to a stat-only signature, and catching a bin that scribbled on the
+// tree is the whole point of the before/after snapshot. Hashing the tree is
+// cheap (a few MB, ~50ms) and it also stops a bare `touch` from reporting a
+// change that never happened.
+function _fingerprint(full) {
+    try {
+        const buf = fs.readFileSync(full);
+        return buf.length + ':' + crypto.createHash('sha1').update(buf).digest('hex').slice(0, 16);
+    } catch (_e) {
+        return null;
+    }
+}
+
+function snapshotTree(dir) {
+    const out = new Map();
     if (!fs.existsSync(dir)) return out;
     const walk = (cur) => {
         let entries;
@@ -164,10 +180,9 @@ function snapshotTree(dir) {    const out = new Map();
         for (const ent of entries) {
             const full = path.join(cur, ent.name);
             const rel = path.relative(dir, full);
-            let st;
-            try { st = fs.lstatSync(full); } catch (_e) { continue; }
-            out.set(rel, st.mtimeMs + ':' + st.size);
-            if (ent.isDirectory()) walk(full);
+            if (ent.isDirectory()) { walk(full); continue; }
+            const sig = _fingerprint(full);
+            if (sig) out.set(rel, sig);
         }
     };
     walk(dir);
@@ -190,10 +205,8 @@ function snapshotRealTree(root = ROOT) {
     const out = new Map();
     for (const [rel, sig] of snapshotTree(path.join(root, 'models'))) out.set('models/' + rel, sig);
     for (const name of ROOT_FILES_TO_WATCH) {
-        try {
-            const st = fs.lstatSync(path.join(root, name));
-            out.set(name, st.mtimeMs + ':' + st.size);
-        } catch (_e) { /* absent: not part of the picture */ }
+        const sig = _fingerprint(path.join(root, name));
+        if (sig) out.set(name, sig);
     }
     return out;
 }
