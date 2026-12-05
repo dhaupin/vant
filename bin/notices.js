@@ -59,9 +59,24 @@ async function main() {
         // note's `from` is prettier with the node name).
         if (sub === 'post') {
             const title = args[1];
+            // (round 35) usage 2, refusal 1 (the bin/events + bin/embed
+            // contract). A malformed flag is USAGE, a lib refusal is a
+            // REFUSAL; the old code answered 2 for both and `&&` callers
+            // could not tell them from a successful run.
             if (!title) { console.error('Usage: vant notices post "<title>" [--body "..."] [--ttl-ms N]'); process.exit(2); }
-            const r = notices.post({ title, body: flag('--body', ''), ttlMs: parseInt(flag('--ttl-ms', '0'), 10) || 0 });
-            if (!r.ok) { console.error('post failed: ' + r.reason); process.exit(2); }
+            // (round 35) `parseInt(x) || 0` turned a TYPO into a sticky note.
+            // A ttl the caller wrote must be a number or it is usage.
+            const ttlRaw = args.includes('--ttl-ms') ? flag('--ttl-ms', null) : null;
+            let ttlMs = 0;
+            if (ttlRaw !== null) {
+                ttlMs = Number(ttlRaw);
+                if (!Number.isInteger(ttlMs) || ttlMs < 0) {
+                    console.error('Usage: --ttl-ms must be a non-negative integer of milliseconds');
+                    process.exit(2);
+                }
+            }
+            const r = notices.post({ title, body: flag('--body', ''), ttlMs });
+            if (!r.ok) { console.error('post failed: ' + r.reason); process.exit(1); }
             console.log('✓ posted ' + r.note.id + (r.note.ttlMs ? ' (ttl ' + r.note.ttlMs + 'ms)' : ' (sticky)'));
             process.exit(0);
         }
@@ -80,7 +95,7 @@ async function main() {
             const topic = args[1];
             if (!topic) { console.error('Usage: vant notices bridge <topic>'); process.exit(2); }
             const r = notices.bridgeDecision(topic);
-            if (!r.bridged) { console.error('bridge refused (' + r.reason + ')' + (r.reason === 'scoped_topic' ? ' — scoped topics are not nameable on the commons board' : '')); process.exit(2); }
+            if (!r.bridged) { console.error('bridge refused (' + r.reason + ')' + (r.reason === 'scoped_topic' ? ' — scoped topics are not nameable on the commons board' : '')); process.exit(1); }
             console.log('✓ bridged: ' + r.note.title);
             process.exit(0);
         }
@@ -111,11 +126,26 @@ async function main() {
             process.exit(0);
         }
         let any = false;
+        let failed = 0;
         for (const p of targets) {
             bus.registerNode({ name: p.name, url: 'http://' + p.host + ':' + p.port, secret });
             const r = await notices.pull(bus, p.name, { timeoutMs });
-            any = any || (r.ok && r.pulled > 0);
+            if (r.ok) any = any || r.pulled > 0;
+            else failed++;
             console.log((r.ok ? '✓ ' : '✗ ') + p.name + ': ' + (r.ok ? ('pulled ' + r.pulled + ' note(s)') : r.reason));
+        }
+        // (round 35) A TOTAL failure used to exit 0 after printing ✗ per peer,
+        // so `vant notices pull && sync-something` proceeded on a board that
+        // was never updated. Partial success is not total failure: it exits 0
+        // and says how many peers failed.
+        if (failed === targets.length) {
+            console.error('Board not updated: every peer failed (' + failed + ' of ' + targets.length + ')');
+            process.exit(1);
+        }
+        if (failed) {
+            console.log('Board updated from ' + (targets.length - failed) + ' of ' + targets.length +
+                ' peer(s); ' + failed + ' failed.');
+            process.exit(0);
         }
         console.log(any ? 'Board updated.' : 'Board unchanged.');
         process.exit(0);
@@ -135,7 +165,12 @@ async function main() {
         for (const r of results) {
             console.log((r.ok ? '✓ ' : '✗ ') + r.node + (r.ok ? '' : (': ' + (r.error || 'failed'))));
         }
-        if (!results.length) console.log('(no registered peers to broadcast to)');
+        if (!results.length) { console.log('(no registered peers to broadcast to)'); process.exit(0); }
+        // (round 35) same rule as pull: a push nobody accepted is not success.
+        if (results.every((r) => !r.ok)) {
+            console.error('Board not broadcast: every peer failed (' + results.length + ')');
+            process.exit(1);
+        }
         process.exit(0);
     }
 
