@@ -43,7 +43,10 @@ function _has(argv, ...names) { return names.some((n) => argv.includes(n)); }
 function _numArg(argv, name) {
     const hit = argv.find((a) => a === name || a.startsWith(name + '='));
     if (!hit) return null;
-    if (hit === name) return true;
+    // (round-13) A BARE flag used to answer `true`, and `Number(true) === 1`
+    // made `--stale-days` with no value mean "one day old" — a destructive
+    // default behind a typo. Absent value = the documented default (90).
+    if (hit === name) return null;
     const n = Number(String(hit.slice(name.length + 1)).trim());
     return Number.isFinite(n) ? n : null;
 }
@@ -88,6 +91,9 @@ async function runPrune(argv) {
         }
         if (stats.note) console.log(`  Nothing to scan: ${stats.note}`);
         console.log(`  Files scanned: ${stats.filesScanned}`);
+        // (round-13) A dry run used to print the same "Stale removed" /
+        // "Fluff removed" numbers as a real delete while removing nothing.
+        if (stats.wouldRemove) console.log(`  Would remove: ${stats.wouldRemove}`);
         console.log(`  Stale removed: ${stats.staleRemoved}`);
         console.log(`  Fluff removed: ${stats.fluffRemoved}`);
         console.log(`  Kept: ${stats.kept}`);
