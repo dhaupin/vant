@@ -262,6 +262,8 @@ Paid skills (delivery-confirmed; gated: market.skillsEnabled):
   vant market skill-gate [on|off]  Show/toggle the marketplace gate
 
 Exit codes: 0 ok · 1 typed lib error · 2 usage · 3 skill gate off`);
+            // (round 18) This block DOCUMENTS rc 2 for usage and returned 0.
+            process.exit(2);
         }
     }
 })().catch(e => {

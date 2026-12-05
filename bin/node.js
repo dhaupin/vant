@@ -480,6 +480,16 @@ if (require.main === module) {
     const node = new VantNode(config);
     
     node.init().then(() => {
+        // (round 18) init() only sets state='running' and prints. With no MCP
+        // server and no confirmed polling there is no socket or interval
+        // holding the event loop, so this printed "Vant Node is running."
+        // and exited 0 in ~70 ms: nothing was serving anything.
+        const opts = node.options || {};
+        const serving = opts.mcp === true || (opts.enablePolling === true && node.confirmedPolling === true);
+        if (!serving) {
+            console.error('\u2717 nothing to serve: start with --mcp (or the opt-in polling mode). No node stayed running.');
+            process.exit(1);
+        }
         console.log('');
         console.log('Vant Node is running. Press Ctrl+C to stop.');
         

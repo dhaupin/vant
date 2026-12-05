@@ -26,6 +26,14 @@ if (args[0] === '-h' || args[0] === '--help') {
 // of them were unreachable: `vant repos --mount x` printed usage and exited 2,
 // and the three ✓ lines below never ran at all.
 const argsSet = new Set(args);
+// (round 18) An unmatched positional used to fall through to `list`, so a
+// mistyped verb printed the registry and exited 0.
+const anyKnown = ['-l', '--list', '-m', '--mount', '-p', '--pull', '-r', '--register'].some(f => argsSet.has(f));
+if (!anyKnown && args.length > 0) {
+    console.error('Unknown argument(s): ' + args.join(' '));
+    console.error('Usage: vant repos [--list|--mount <name>|--pull|--register <name> <url>]');
+    process.exit(2);
+}
 const action = argsSet.has('-l') || argsSet.has('--list') ? 'list'
     : argsSet.has('-m') || argsSet.has('--mount') ? 'mount'
         : argsSet.has('-p') || argsSet.has('--pull') ? 'pull'

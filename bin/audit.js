@@ -40,6 +40,22 @@ function _checkWrite() { require('../lib/gate').requireCapability('canWrite', { 
 const ROOT = require('../lib/anchor').getRepoRoot();
 const args = process.argv.slice(2);
 
+// (round 18) A bare argument was ignored: `vant audit zzz` generated the full
+// report and exited 0, so a typo looked like a completed audit.
+const _stray = [];
+for (let i = 0; i < args.length; i++) {
+    const a = args[i];
+    if (a === '-h' || a === '--help' || a === '--json') continue;
+    if (a === '--out') { i++; continue; }
+    if (a.startsWith('--out=')) continue;
+    _stray.push(a);
+}
+if (_stray.length) {
+    console.error('Unknown argument(s): ' + _stray.join(' '));
+    console.error('Usage: vant audit [--out FILE|--out=FILE|--json]');
+    process.exit(2);
+}
+
 // Show help
 if (args.includes('--help') || args.includes('-h')) {
     console.log(`

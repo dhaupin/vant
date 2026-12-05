@@ -385,11 +385,17 @@ test('branch.merge() run ON main merges without forcing a checkout + pull', () =
 
 // ---- bin/node.js flag validation -----------------------------------------
 test('vant node: --mcp-port/-i values are range-checked, not a crash', () => {
-    // No --mcp: nothing binds; the node reports and exits on its own.
+    // No --mcp: nothing binds. (round 18) This pin used to assert the
+    // "Vant Node is running" banner, which encoded the lie: init() only sets
+    // state='running' and logs, so the process printed the banner and exited 0
+    // in ~70 ms with no socket and no interval. The validator contract is
+    // unchanged; the assertion is now that the node REFUSES instead of
+    // claiming to serve.
     const ok = runBin('node.js', ['--mcp-port=34583', '-i=30'], { timeout: 30000 });
     const okOut = String(ok.stdout) + String(ok.stderr);
     assert(!/Unknown type: number/.test(okOut), 'valid flags crashed the validator: ' + okOut.slice(-200));
-    assert(/Vant Node is running/.test(okOut), 'node did not start with valid flags: ' + okOut.slice(-300));
+    assert(!/Invalid mcpPort/.test(okOut), 'valid flags were refused as invalid: ' + okOut.slice(-300));
+    assert(ok.status === 1 && /nothing to serve/.test(okOut), 'node claimed to run with nothing to serve: rc=' + ok.status + ' ' + okOut.slice(-300));
     const bad = runBin('node.js', ['--mcp-port=abc']);
     const badOut = String(bad.stdout) + String(bad.stderr);
     assert(bad.status === 1 && /Invalid mcpPort/.test(badOut), 'bad port not refused cleanly: ' + badOut.slice(-200));
