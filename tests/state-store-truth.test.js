@@ -42,8 +42,11 @@
  *       file and a THROWING apply() alike, with no reason field: "your state
  *       could not be read" and "this is a fresh install" were the same answer.
  *
- * Pins S1, S2, S4..S8 each fail on the reverted lib/state-store.js; S3, S9 and
- * S10 are controls that must hold on BOTH trees (clear() under a denial keeps
+ *   S11  A WRITE capability denial was mapped to 'write-failed', the same reason
+ *       a broken disk gets, so "try again" and "you may not" were one answer.
+ *
+ * Pins S1, S2, S4..S8 and S11 each fail on the reverted lib/state-store.js;
+ * S3, S9 and S10 are controls that must hold on BOTH trees (clear() under a denial keeps
  * the file, a valid merge still merges and persists, a clean hydrate still
  * applies with no reason field).
  *
@@ -327,7 +330,44 @@ console.log('\n🧮 STATE-STORE TRUTH (lib/state-store.js)\n');
         return true;
     });
 
-    for (const f of ['s1', 's2', 's3', 's4', 's5', 's6', 's7', 's7b', 's8-corrupt', 's8-unmarked', 's8-apply', 's9', 's10']) rm('state/' + f + '.json');
+    // ------------------------------------------------------------------ S11 ---
+    // A WRITE capability denial is the sandbox saying no, not a broken disk: the
+    // catch mapped every throw to 'write-failed', so a caller could not tell
+    // "try again" from "you may not". (CI's round-10 census flagged the same
+    // catch as a swallowed gate; this pin is the behavioural half of that red.)
+    await test('S11 a write capability denial answers capability-denied, not write-failed', async () => {
+        const file = 'state/s11.json';
+        rm(file);
+        writeRaw(file, protocolFile('probe', { rows: ['peer-row'] }));
+        const script = `
+            const sandbox = require(${JSON.stringify(path.join(ROOT, 'lib', 'sandbox.js'))});
+            const store = require(${JSON.stringify(path.join(ROOT, 'lib', 'state-store.js'))});
+            sandbox.defaultSandbox.setCapabilities({ canRead: true, canWrite: false });
+            (async () => {
+                let out, threw = null;
+                try {
+                    out = await store.persistMergedResult({
+                        moduleName: 'probe',
+                        stateFile: '${file}',
+                        merge: () => { /* never reached under a denial */ },
+                        serialize: () => ({ rows: ['local-row'] })
+                    });
+                } catch (e) { threw = e.code || e.message; }
+                console.log('@@' + JSON.stringify({ out, threw }));
+            })();
+        `;
+        const line = await runNode(script, { label: 's11', timeoutMs: 30000, env: { ...process.env, VANT_BRAIN: SCRATCH } });
+        const reading = JSON.parse(String(line).split('\n').filter((l) => l.startsWith('@@')).pop().slice(2));
+        if (reading.threw) return 'it threw instead of answering a refusal: ' + reading.threw;
+        const out = reading.out || {};
+        if (out.ok !== false) return 'it did not refuse: ' + JSON.stringify(out);
+        if (out.reason !== 'capability-denied') return 'the refusal does not name the gate: ' + JSON.stringify(out);
+        const disk = readRaw(file);
+        if (!disk || !disk.includes('peer-row')) return 'it wrote over a file the denial should have protected (' + JSON.stringify(readJson(file)) + ')';
+        return true;
+    });
+
+    for (const f of ['s1', 's2', 's3', 's4', 's5', 's6', 's7', 's7b', 's8-corrupt', 's8-unmarked', 's8-apply', 's9', 's10', 's11']) rm('state/' + f + '.json');
 
     console.log(`\n=== state-store truth: ${results.passed} passed, ${results.failed} failed ===`);
     process.exit(results.failed ? 1 : 0);
