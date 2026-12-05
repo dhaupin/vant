@@ -42,13 +42,13 @@ Storage (abstract base)
 ├── ConfigStorage (configuration)
 ├── LockStorage   (file-based locks)
 ├── SchemaStorage (JSON schemas)
-├── IslandStorage (brain islands)
-│
-└── connectors/   (external vector DBs)
-    ├── pinecone.js
-    ├── qdrant.js
-    └── weaviate.js
+└── IslandStorage (brain islands)
 ```
+
+Connectors are a sibling of the storage tier, not a child of it: the shipped
+vector-DB connector is `lib/connectors/pinecone.js`. `qdrant.js` and
+`weaviate.js` do not exist; `lib/connectors/index.js` registers their factories,
+which require the missing files.
 
 ---
 
@@ -115,8 +115,11 @@ vector.add('doc_1', '_document text', { title: 'Doc 1', type: 'notes' });
 // Search
 const results = await vector.search('search query', { topK: 5 });
 
-// With connector
-const pgvector = Storage.get('vector', { connector: 'pinecone', apiKey: 'xxx' });
+// With a connector: the factory attaches an INSTANCE, not a connector name
+const { PineconeConnector } = require('./connectors/pinecone');
+const pgvector = Storage.get('vector', {
+    connector: new PineconeConnector({ apiKey: 'xxx', environment: 'us-east-1' })
+});
 ```
 
 ### State Storage
@@ -171,7 +174,8 @@ lock.release('resource_id', token);
 
 ### Location
 
-`lib/storage/connectors/` - Same pattern as `lib/remote.js` (the git-provider registry)
+`lib/connectors/` - the vector-DB connectors live here, and `lib/connector.js` is
+the registry that builds one (`getConnector('pinecone', config)`)
 
 ### Connector Interface
 
@@ -192,13 +196,19 @@ class VectorConnector {
 ### Using Connectors
 
 ```js
-// Direct connector
-const pinecone = new (require('./storage/connectors/pinecone'))({ apiKey: 'xxx' });
+// Direct connector (the module exports the classes, not a default export)
+const { PineconeConnector } = require('./connectors/pinecone');
+const pinecone = new PineconeConnector({ apiKey: 'xxx', environment: 'us-east-1' });
 await pinecone.add('id', 'text');
 await pinecone.search('query');
 
-// Via Storage factory
-const vector = Storage.get('vector', { connector: 'pinecone', apiKey: 'xxx' });
+// Via Storage factory: attach the INSTANCE. Pinecone's add/search are async, so
+// the sync surface refuses them. Reads forward through searchAsync (which accepts
+// the connector's own `search` and validates its { results } shape); writes go to
+// the connector directly, because the store's addAsync only forwards to a
+// connector that itself exposes addAsync.
+const vector = Storage.get('vector', { connector: pinecone });
+await vector.searchAsync('query');
 ```
 
 ### Built-in Connectors
