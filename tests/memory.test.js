@@ -305,9 +305,12 @@ test('getStackStats returns object with source stack', () => {
     return { success: stats && stats.source === 'stack' };
 });
 
-test('findStack returns array', () => {
+asyncTest('findStack returns array', async () => {
     const memory = require(path.join(ROOT, 'lib', 'memory'));
-    const results = memory.findStack('test');
+    // (round 33) findStack is async now: its per-brain search awaits, so a
+    // synchronous call could only ever hand back a Promise. The old pin
+    // asserted that impossible contract (Array.isArray(Promise) === false).
+    const results = await memory.findStack('test');
     return { success: Array.isArray(results) };
 });
 
