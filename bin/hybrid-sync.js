@@ -2,36 +2,39 @@
 /**
  * Vant Hybrid-Sync CLI
  * Public/Private brain sync
- * 
+ *
  * All args should have both long (--arg) and short (-a) forms.
- * 
- * Usage: vant hybrid-sync [-h|--help] [-p|--public] [-r|--private]
+ *
+ * Usage: vant hybrid-sync [-h|--help] [-p|--public] [-r|--private] [--set <repo> <public|private>]
  */
 
 // -h/--help: show help and exit
 const args = process.argv.slice(2);
 if (args[0] === '-h' || args[0] === '--help') {
-    console.log('Usage: vant hybrid-sync [-h|--help] [-p|--public] [-r|--private]');
+    console.log('Usage: vant hybrid-sync [-h|--help] [-p|--public] [-r|--private] [--set <repo> <public|private>]');
     console.log('');
     console.log('  -h, --help    Show this help');
-    console.log('  -p, --public  Push public only');
-    console.log('  -r, --private Push private only');
+    console.log('  -p, --public  Push public repos only');
+    console.log('  -r, --private Push private repos only');
+    console.log('  --set <repo> <public|private>  Classify a repo');
     process.exit(0);
 }
 
-// Parse: support both short and long
+// (round 16) The parser produced 'public'/'private' while the branches compared
+// '--public'/'--private', so both verbs printed usage and exited 2; --set was
+// never in the parser, and the functions all three named had been dropped from
+// lib/sync.js's exports (a TypeError once reachable).
 const argsSet = new Set(args);
-const action = (argsSet.has('-p') || argsSet.has('--public')) ? 'public' :
-              (argsSet.has('-r') || argsSet.has('--private')) ? 'private' :
-              args[0];
+const action = argsSet.has('-p') || argsSet.has('--public') ? 'public'
+    : argsSet.has('-r') || argsSet.has('--private') ? 'private'
+        : argsSet.has('--set') ? 'set'
+            : null;
 
-const path = require('path');
-const DIR = path.join(__dirname, '..');
 const hybrid = require('../lib/sync');
 
 async function run() {
     if (!action) {
-        // Show summary
+        // Show summary (defaults/lists come from the real privacy config now)
         const summary = hybrid.getSummary();
         console.log(`
 ╔═══════════════════════════════════════╗
@@ -44,32 +47,36 @@ Private Repos: ${summary.privateRepos.join(', ') || 'none'}
 `);
         process.exit(0);
     }
-    
-    if (action === '--public') {
-        await hybrid.pushPublic();
-        console.log('✓ Pushed to public repos');
+
+    if (action === 'public' || action === 'private') {
+        const res = action === 'public' ? await hybrid.pushPublic() : await hybrid.pushPrivate();
+        if (!res || res.success !== true) {
+            console.error('✗ ' + ((res && res.error) || ('could not push ' + action + ' repos')));
+            process.exit(1);
+        }
+        console.log('✓ Pushed to ' + action + ' repos: ' + ((res.repos || []).join(', ') || 'none'));
         process.exit(0);
     }
-    
-    if (action === '--private') {
-        await hybrid.pushPrivate();
-        console.log('✓ Pushed to private repos');
-        process.exit(0);
-    }
-    
-    if (action === '--set') {
-        const repo = args[1];
-        const privacy = args[2];
+
+    if (action === 'set') {
+        const idx = args.findIndex(a => a === '--set');
+        const repo = idx >= 0 ? args[idx + 1] : null;
+        const privacy = idx >= 0 ? args[idx + 2] : null;
         if (!repo || !privacy) {
-            console.error('Usage: vant hybrid --set <repo> <public|private>');
+            console.error('Usage: vant hybrid-sync --set <repo> <public|private>');
             process.exit(2);
         }
+        if (!['public', 'private'].includes(privacy)) {
+            console.error('✗ Privacy must be public or private (got: ' + privacy + ')');
+            process.exit(2);
+        }
+        // Throws on a refused classification; the catch below answers rc=1.
         hybrid.setPrivacy(repo, privacy);
         console.log('✓ Set ' + repo + ' to ' + privacy);
         process.exit(0);
     }
-    
-    console.log('Usage: vant hybrid [--public|--private|--set <repo> <public|private>]');
+
+    console.log('Usage: vant hybrid-sync [--public|--private|--set <repo> <public|private>]');
     process.exit(2);
 }
 
