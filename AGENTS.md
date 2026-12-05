@@ -2206,3 +2206,25 @@ The conversation-creation payload needs three things beyond
 Add the tools explicitly (`terminal`, `file_editor`, `task_tracker`) and point
 `workspace.working_dir` at a dedicated `git worktree` so parallel agents never
 share a checkout. Recipe: `/tmp/spawn/spawn2.sh`.
+
+## Discovery: 2026-12-04 - The three lanes (mesh, travelers, ISO 9001) + a green wall
+
+Wall: **353/353, 0 timeouts, 478.7s** (the first fully green wall; brain-pin-safety was the last red). Three lanes ran as resumed subagents in their own worktrees at the branch head.
+
+### The dead-subcommand class (travelers)
+`bin/traveler.js finger` was replaced by `verify` in pass 269 but left in the header, usage and docs - so the documented pod-boundary handoff `finger --file` exited 2 and landed nothing. A doc line that names a verb the parser does not implement is a lie the tests never read. Restored as the RECEIVE verb: verify at the landing (typed `E_TRAVELER_ADDRESS`, nothing persisted), persist into THIS brain's ledger, idempotent on a re-finger. Pin `tests/traveler-pod-boundary.test.js` (4/4; 0/4 pre-fix).
+
+### The "named but not proven" class (ISO 9001 8.5.2)
+A clause table can be green and still not be evidence. `iso9001-carriers.test.js` had 8 green clauses that never called `auditReport()` and never touched the pin ledger. Two 8.5.2 dimensions were NAMED-ONLY:
+- **retention** - `auditReport()` worked from the in-memory packet and named no retained artifact. It now names the brain-scoped index (+ `.sha256` pin) and the per-id body, says present/ABSENT for THIS id, and states the retention period truthfully (append-only, no prune verb; index keeps the last 1000 ids).
+- **auditor access** - `bin/traveler.js audit <id>` loaded the session pointer and ignored the id (the MCP door resolved by id all along). One loader now: `lib/traveler.js loadById(id)`, used by the CLI (`audit <id>`, `status <id>`) and the door.
+Rule: when a compliance row says "the auditor's copy", the pin must assert the copy NAMES the artifact and the artifact EXISTS. Otherwise the suite grades the prose.
+
+### The independence-by-pointer-name class (mesh)
+`labs/mesh/cross-install-real-run.js` could not run out of the box (hardcoded peer `/workspace/cairn-install`) and its phase-0 "two brains" check compared brain POINTER NAMES. Two fresh installs both say `vant`, so a genuinely separate pair failed; the suite's fixture passed for the wrong reason (both children inherited one pinned `VANT_BRAIN`; `getCurrentBrain()` ignores it, `getBrainPath()` honors it). Fixed: self-provision two roots under `os.tmpdir()` (repo `lib` symlinked, own `models/` + `state.json`), distinct `VANT_BRAIN` + door ports, compare RESOLVED PATHS, reap in `finally` (`process.exitCode`, never `process.exit`). Measured 6/6 phases, 0 gaps: genesis join across the boundary, a REMOTE ballot over the wire, and a gapped traveler leg vant -> cairn -> vant verifying continuity. Pin in `tests/cross-install.test.js` requires phase 0 to print two distinct roots.
+
+### PRD truth-state drift is a recurring failure mode
+`labs/prd-web.md` still said the traveler ledger frame was unwritten and named a test file that does not exist, because `20b5a1c8` (the lineage UI, `src/modules/traveler/lineage.tsx`, 12 pins green) landed AFTER the last ledger correction. When a slice lands, its row is part of the slice.
+
+### Credential fact
+`OH_GIT_CREDENTIAL_ACCESS_TOKEN_GITHUB` (339-char JWT) authenticates **read-only**: `git ls-remote` works, `git push` answers "Invalid username or token", and `GITHUB_TOKEN` is empty in this sandbox. A push needs a re-issued write-scoped token; do not spend a round trip on `api.github.com/user` 401 (that endpoint is not a proxy for git access).
