@@ -7,6 +7,7 @@ import {
   readLineage,
   type TravelerStatusOut,
 } from "../src/modules/traveler/lineage";
+import { ApiError } from "../src/api";
 
 /**
  * The #463 READ half, pinned (the UI surface for travelers row):
@@ -22,6 +23,13 @@ import {
  *        distinct states; neither fabricates rows.
  *   R5 — the id pre-flight refuses a blank/prefix id locally (the door would
  *        otherwise answer for the latest packet, i.e. the wrong job).
+ *   R6 — (control) on the REAL wire a missing/non-verifying ref is refused by
+ *        the door (`traveler_status` resolves through loadById first, so it
+ *        throws STORAGE_NOT_FOUND rather than answering a lineage with
+ *        bodyMissing/targetUnverified set). The client must surface that as a
+ *        typed refusal — never as an empty lineage that reads like "no
+ *        landings". The frame's own flag branches (R3) stay defensive: they
+ *        are what a pod that answers flags instead of refusing would hit.
  */
 
 const ID = "a".repeat(64);
@@ -154,6 +162,29 @@ describe("traveler lineage — the read half (#463)", () => {
     expect(idRefusal(ID.slice(0, 12))).toContain("not a 64-hex content address");
     expect(idRefusal(ID.toUpperCase())).toContain("not a 64-hex content address");
     expect(idRefusal(ID)).toBeNull();
+  });
+
+  it("R6 (control): a missing/non-verifying ref rejects as a typed door refusal, never an empty lineage", async () => {
+    // The exact envelope lib/mcp.js's traveler_status handler produces when
+    // loadById() finds no body that verifies at the named address.
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          error: { code: "STORAGE_NOT_FOUND", message: "traveler not found in the pin ledger" },
+        }),
+        { status: 200 },
+      ),
+    );
+    const err = await readLineage(ID).then(
+      () => null,
+      (e: unknown) => e,
+    );
+    expect(err).toBeInstanceOf(ApiError);
+    expect((err as ApiError).kind).toBe("refused");
+    // the door's own words survive the wire; a re-worded refusal would hide
+    // which half refused (index miss vs unverifiable body)
+    expect((err as ApiError).message).toContain("traveler not found in the pin ledger");
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
   });
 
   it("R2b: lineageEntries walks 1..maxSeq once — a landing and a gap never double-count", () => {
