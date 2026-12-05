@@ -1,78 +1,110 @@
 #!/usr/bin/env node
 /**
  * Vant Skills CLI
- * Skill management
- * 
- * Usage:
- *   vant skills list        # List installed skills
- *   vant skills search <q>  # Search skills
- *   vant skills add <url>   # Add skill from URL
- *   vant skills remove <name>  # Remove skill
+ *
+ * (audit round 20) `search`, `add`, `remove` and `info` printed intent and
+ * exited 0 while never calling lib/skills.js - "Removing skill: x" removed
+ * nothing. `list`/`info`/`remove` now call the lib (list also stops printing
+ * "[object Object]" now that the lib answers records, not names). `search`
+ * and `add` refuse by name: the lib has no skill registry search (findTriggers
+ * matches a PROMPT, not a query) and no URL installer (register() takes a
+ * definition object).
+ *
+ * Exit codes: 0 ok · 1 not found or refusal · 2 usage error.
  */
 
 const args = process.argv.slice(2);
 const subcmd = args[0] || 'list';
 
-if (subcmd === '-h' || subcmd === '--help') {
-    console.log(`
-Vant Skills CLI - Skill management
+const USAGE = `Vant Skills CLI - skill management
 
 Usage:
-  vant skills list              # List installed skills
-  vant skills search <query>    # Search skills
-  vant skills add <url>        # Add skill from URL
-  vant skills remove <name>    # Remove skill
-  vant skills info <name>      # Show skill info
+  vant skills list               List installed skills
+  vant skills info <name>        Show one skill record (rc 1 when absent)
+  vant skills remove <name>      Unregister a skill from the manifest
+  vant skills search <query>     Refused: no registry search exists
+  vant skills add <url>          Refused: no URL installer exists
 
 Skills are stored in .agents/skills/
-`);
+Exit codes: 0 ok · 1 not found or refusal · 2 usage error`;
+
+if (subcmd === '-h' || subcmd === '--help' || subcmd === 'help') {
+    console.log(USAGE);
     process.exit(0);
 }
 
-async function run() {
-    try {
-        const skills = require('../lib/skills');
-        
-        if (subcmd === 'list' || subcmd === 'ls') {
-            const list = await skills.list();
-            console.log('Installed skills:', list.length);
-            list.forEach(s => console.log(' -', s));
-        } else if (subcmd === 'search') {
-            const query = args[1];
-            if (!query) {
-                console.error('Usage: vant skills search <query>');
-                process.exit(2);
-            }
-            console.log('Searching for:', query);
-        } else if (subcmd === 'add' || subcmd === 'install') {
-            const url = args[1];
-            if (!url) {
-                console.error('Usage: vant skills add <url>');
-                process.exit(2);
-            }
-            console.log('Adding skill from:', url);
-        } else if (subcmd === 'remove' || subcmd === 'rm' || subcmd === 'uninstall') {
-            const name = args[1];
-            if (!name) {
-                console.error('Usage: vant skills remove <name>');
-                process.exit(2);
-            }
-            console.log('Removing skill:', name);
-        } else if (subcmd === 'info') {
-            const name = args[1];
-            if (!name) {
-                console.error('Usage: vant skills info <name>');
-                process.exit(2);
-            }
-            console.log('Skill info:', name);
-        } else {
-            console.log('Usage: vant skills <command>');
-            process.exit(2);
-        }
-    } catch (e) {
-        console.error('Error:', e.message);
-        process.exit(1);
-    }
+function refuse(verb, why) {
+    console.error('Refused: ' + verb + ' is not implemented. ' + why);
+    process.exit(1);
 }
 
-run();
+function fail(msg) {
+    console.error('\u2717 ' + msg);
+    process.exit(1);
+}
+
+(async () => {
+    const skills = require('../lib/skills');
+
+    if (subcmd === 'list' || subcmd === 'ls') {
+        const list = await skills.list();
+        const rows = Array.isArray(list) ? list : [];
+        console.log('Installed skills: ' + rows.length);
+        for (const s of rows) {
+            if (s && typeof s === 'object') console.log(' - ' + (s.name || '(unnamed)') + (s.version ? ' (' + s.version + ')' : ''));
+            else console.log(' - ' + s);
+        }
+        process.exit(0);
+    }
+
+    if (subcmd === 'info') {
+        const name = args[1];
+        if (!name) {
+            console.error('Usage: vant skills info <name>');
+            process.exit(2);
+        }
+        const record = await skills.get(name);
+        if (!record) fail('skill not installed: ' + name);
+        console.log(JSON.stringify(record, null, 2));
+        process.exit(0);
+    }
+
+    if (subcmd === 'remove' || subcmd === 'rm' || subcmd === 'uninstall') {
+        const name = args[1];
+        if (!name) {
+            console.error('Usage: vant skills remove <name>');
+            process.exit(2);
+        }
+        const r = await skills.unregister(name);
+        if (r && r.error) fail('remove: ' + r.error);
+        console.log(JSON.stringify(r, null, 2));
+        process.exit(0);
+    }
+
+    if (subcmd === 'search') {
+        if (!args[1]) {
+            console.error('Usage: vant skills search <query>');
+            process.exit(2);
+        }
+        return refuse('skills search',
+            'lib/skills.js findTriggers() matches a PROMPT against installed triggers; ' +
+            'there is no registry/query search.');
+    }
+
+    if (subcmd === 'add' || subcmd === 'install') {
+        if (!args[1]) {
+            console.error('Usage: vant skills add <url>');
+            process.exit(2);
+        }
+        return refuse('skills add',
+            'lib/skills.js register(def) takes a skill DEFINITION object; there is no ' +
+            'fetch-and-install path for a URL.');
+    }
+
+    console.error('Unknown skills command: ' + subcmd);
+    console.error(USAGE);
+    process.exit(2);
+})().catch(err => {
+    console.error('Skills error: ' + (err && err.message ? err.message : String(err)));
+    process.exit(1);
+});
