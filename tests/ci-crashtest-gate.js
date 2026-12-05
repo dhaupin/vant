@@ -170,7 +170,11 @@ const shardOpt = args.find((a) => a.startsWith('--shard=')) || null;
 const phase = ['a', 'b'].includes(phaseOpt) ? phaseOpt : null;
 
 const SUITE_TIMEOUT_MS = 8 * 60 * 1000;
-const RUNROOT_TIMEOUT_MS = 15 * 60 * 1000;
+// (deleted-cwd, 2026-12-05) 10 minutes, and SIGKILL below, because the CI job
+// cap is 15: a run root that stops answering must go RED here with its output
+// attached, not be CANCELLED by the job timeout with nothing to read. The
+// default SIGTERM also left a hung child unreaped (spawnSync never returns).
+const RUNROOT_TIMEOUT_MS = 10 * 60 * 1000;
 
 const GATE_SENTINEL = /CRASHTEST_PACKS_GATE<<([\s\S]*?)>>END/;
 
@@ -251,6 +255,7 @@ function runPhaseB() {
         cwd: ROOT,
         encoding: 'utf8',
         timeout: RUNROOT_TIMEOUT_MS,
+        killSignal: 'SIGKILL',
         env: { ...process.env, CRASHTEST_RUN_POLICY: 'strict' },
         maxBuffer: 64 * 1024 * 1024,
     });
