@@ -279,7 +279,7 @@ wall — CI owns it), the full serial sweep, and any Docker build (no daemon).
 
 ---
 
-## 8. The 2026-12-04 campaign (34 lanes, 59 commits)
+## 8. The 2026-12-04 campaign (40 lanes, 67 commits)
 
 Three waves of parallel lanes on `axolotl`, each in its own worktree with a diff the parent applied, verified and committed separately. Every security finding carries a discriminating pin (stash the fix, the pin fails) and, where an oracle can reach it from outside, a crashtest row.
 
@@ -391,6 +391,47 @@ Ten surfaces wave 4 named as un-walked, plus the two modules behind the residual
 
 Wave 5 added five suites and wave 6 six (stats 351 -> 362). CI over the wave-5 push found the two sweep reds above and nothing else; both were gate-correct, not product regressions.
 
+### Wave 7 (six lanes, 8 commits) and the two shards CI kept cancelling
+
+Six lanes walked surfaces nothing had walked: `lib/pipeline.js`, `lib/network.js`
+(the SSRF wall's own transport), `lib/state-store.js`, `lib/escrow.js`,
+`lib/storage/island.js`, and the docs for what waves 5 and 6 changed.
+
+| commit | the finding, measured before the fix |
+|---|---|
+| `724d96b4` pipeline | a refusal refunded a **peer's** concurrency slot (each denial took `1 -> 0`, widening the cap for the rest of the process); the `cleanup` was not the idempotent one its header promises (`2 -> 0` in two calls); a `stop()` with no deadline left `runtimeStop` unresolved with status `stopping` (301ms now); and a throw in `runStack`'s `finally` **replaced the return value**, discarding every collected result (`threw=persist refused out=null`) |
+| `97df3184` network | `fetch` READ a 401 body and threw it away (bare `HTTP 401`, no code/status/body); `fetchJson` resolved raw TEXT on an unparseable body; `maxBodyChars: 1000` was ignored and a 2 MiB body resolved whole; walls/timeouts/redirects threw untyped. A redirect hop WAS already re-checked against the allowlist (now a pinned control) |
+| `e5bc9e95` state-store | a payload's own `kind` overwrote the protocol marker, so the file went unmarked and `hydrate()` ignored it as "not ours"; `clear()` announced a delete that never happened; a merged write replaced a TORN state file and answered `true`; a throwing `merge()` dropped the disk rows; `store.has()` answered before the capability gate and wrote over a file it could not read; every refusal was the same `false` |
+| `11c722f8` escrow | `hold()` and `release()` never wrote: a release was not durable, so released market holds accumulated to `maxHolds` and refused every later trade; a release that could not be written still said `released:true`; no ownership (agent `b` took and released `a`'s hold); `-5`/`NaN`/`Infinity` were all reservations |
+| `55a312d0` island store | a symlinked island file was followed OUT of the brain; there was no `list()` at all, so **every backup captured zero storage islands** and reported nothing wrong; unreadable/corrupt read as absent; a corrupt `islands.json` was answered as defaults and then overwritten; `set(name, undefined)` threw a raw `ERR_INVALID_ARG_TYPE`; no read-capability gate |
+| `6aafc230` docs | six pages still described the pre-wave shapes (lease states, the 20,000-row trim and `E_AUDIT_LEDGER_CORRUPT`, the webhook ack's `handlersFailed`/`delivered`, `resolve`'s required resolver) |
+
+Pins: `pipeline-settle-truth` (1/9 on revert), `network-truth` (3/9),
+`state-store-truth` (3/7), `escrow-truth` (7 fail on revert), `island-storage-truth`
+(2/9). Stats feed 362 -> 368 suites.
+
+Then the CI question this turn actually started with. `a2697346` had been
+reported as 20 green checks with `crashtest (2)` and `crashtest (4)`
+**cancelled**; the selective rerun changed nothing, and attempt 2 cancelled the
+same two shards at the same point (15:00 into the job). It reproduced locally:
+`--shard=2/4` finished in 52s, printed its last line, and then span at 100% CPU
+until killed. Bisected over seven worktrees to `0392a2e7`: the run root chdirs
+into its sandbox and removes it in a `finally`, and the webhook replay ledger's
+new flush-on-exit then called
+
+    fs.mkdirSync('models/private/vant/orgchart', { recursive: true })
+
+with the cwd gone. Node retries that walk-up forever - no error, no return. The
+verdict was already decided by then; the process simply could not exit. `b4dedd06`
+resolves the path before making the directory in `primitives.atomicWriteFile` and
+`lock.acquire` (so the spin becomes a named refusal), chdirs the run root to the
+tmpdir before deleting its sandbox, and puts the gate's run root under a
+10-minute SIGKILL deadline so a future hang goes RED with its output rather than
+cancelled by the 15-minute job cap. `tests/deleted-cwd-truth.test.js` pins D1/D3
+(killed at 5s on the reverted libs) and D2/D4 as controls. Shard 2/4 and shard 4/4
+now exit 0 (154s, 146s), and the exact CI command `tests/ci-crashtest-gate.js
+--phase=b --shard=2/4` is GREEN in 133s.
+
 ### Still open after the campaign
 
 - **The first npm cut is still the owner's hand.** `vant-os` has never been published (`E404`), so the OIDC lane cannot bootstrap and no trusted publisher can be registered for it. The lane now refuses by name with the remedy instead of an opaque 404 from `PUT`; the manual publish and the npmjs.com trusted-publisher row remain.
@@ -402,10 +443,12 @@ Wave 5 added five suites and wave 6 six (stats 351 -> 362). CI over the wave-5 p
 - ~~Un-walked: consensus settlement tally internals, `org-sync.js`, `storage/vector`'s passthrough mode~~ - **closed in wave 4** (`7cc3783d`, `832633fa`, `85d91ade`). Still un-walked: multi-host lock contention (one box only) and the connector bodies for s3/selfhosted/gitea/gitlab/bitbucket beyond an eval/spawn grep.
 - ~~The wave-4 residuals (brainLockStatus null-null, pinecone's swallowed error, raw provider segments, unvalidated force-resolve)~~ - **closed in wave 5** (`7bfe33c6`, `d0fe96ed`, `3f807e53`).
 - Residuals waves 5 and 6 named and deliberately did not take:
-  - **`lib/pipeline.js` can double-settle a run** - `search.hybrid('')` resolved while the same run's refusal surfaced as an unhandled rejection that killed the host process (trace at `pipeline.js:270`). Measured twice; wants its own round.
-  - `lib/network.js` discards a non-2xx BODY, so a 401's `{message:'Bad credentials'}` never reaches the caller (needs an `allowStatus` that would also keep 5xx out of the circuit breaker: a design call, not a patch); `network.fetchJson()` has the same silent text fallback the provider transport just lost; `network.fetch` has no streaming body cap.
+  - ~~**`lib/pipeline.js` can double-settle a run**~~ - **closed in wave 7** (`724d96b4`); the reported reproduction was already gone after the search lane's seam fix, and what remained was six settlement findings, each pinned.
+  - ~~`lib/network.js` discards a non-2xx BODY~~ - **closed in wave 7** (`97df3184`), with `NETWORK_HTTP_ERROR` carrying status and a capped body, `NETWORK_BAD_JSON`, and a real `maxBodyChars`. Left alone there: a 4xx still counts against the circuit breaker (deliberate), and `skipDomainCheck` also skips the per-hop check (caller opt-out, documented).
   - `github.getFile`/`gitea.getFile` still branch on `e.message.includes('404')` rather than the new `e.status`.
-  - `lib/storage/island.js get()` swallows its own read error, so `status()` reports an unreadable storage island as `populated:false`.
+  - ~~`lib/storage/island.js get()` swallows its own read error~~ - **closed in wave 7** (`55a312d0`), with five more findings in the same module.
+  - ~~The wave-7 residuals (market printing "unknown", `_saveEscrow` unguarded, no surface for `persistMergedResult().reason`, the storage page's pinecone path, island-boundaries' shared-manifest isolation)~~ - **closed on 2026-12-05 in five lanes** (`70e05073`, `c2f85b66`, `8153f12b`, `430fa53c`, `eef27b9f`). Market now names whichever field a refusal filled; escrow's load-mutate-save runs under `lock.pathFor('escrow','store')` with a reload (200/200 spends persisted in the probe, 0 lost, where the unfixed pair lost 20 then 5); `stateRefusals()` + a `state` health row surface why a merged write refused; the storage page's diagram, path, export shape and `Storage.get` examples match the code; island-boundaries uses per-run island names and restores the shared manifest (byte-identical on a seeded tree, absent on a clean one).
+  - Named and NOT taken by that round: `lib/market.js` still treats `recordSpend().recorded === true` as a clean debit while escrow also answers `persisted:false` when the save did not land (a settle-behaviour change the wave-6 work owns); escrow approvals (`consumeApproval` + caller `save()`) keep the same tombstone-vs-union window because their save is outside the module; with `escrow.store` overridden the escrow lock follows the brain, not the file; `lib/storage/vector.js addAsync` only forwards to a connector that exposes `addAsync`, which pinecone does not; `models/private/islands.json` is still ONE shell-wide manifest shared by every private brain (a `lib/islands.js` design decision that needs a migration).
   - `queryBrain` returns matches in corpus order, not by relevance - left alone because ranking is an owner decision, not a bug fix.
   - `lib/search.js` still exports duplicate keys (`search`, `indexDocument`, `loadCorpus`) where the later definition wins silently.
   - `_checkCapability('resolve')` in consensus has no exported revoke seam, so the gate is currently unreachable - the same limitation `create`/`vote` already live with.

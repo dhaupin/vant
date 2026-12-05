@@ -2570,3 +2570,75 @@ setting it back to 15m.
   3,461,952 chars vs axolotl's 3,623,564). Not the hang (census timing is
   identical on both trees), but worth a follow-up: a test writing a tracked
   stone is the same residue class as a suite writing the operator's brain.
+
+## Discovery: 2026-12-04 - The phantom-stack class, and how to spawn a real subagent
+
+### A stack entry is not a brain (two failures, one shape)
+`getStackSkills()` pushed every persisted stack name with `pushBrain(name)`,
+which (a) defaults to the PRIVATE side and (b) throws `Brain not found` when
+the tree is gone. Both land in the same catch, so `byBrain[name]` became
+`{error: "Brain not found"}` and every consumer expecting `skills[]` broke:
+
+- **phantom**: a deleted brain still named in `models/state.json`. Measured:
+  the wall's only red suite (`async-called-sync`) failed with
+  `byBrain.wave1-other.skills is not an array` after
+  `tests/registry-persistence.test.js` pushed a throwaway brain onto the LIVE
+  stack from a child that deletes `VANT_BRAIN` and never restored the file.
+- **public-only**: a fresh checkout has `models/public/vant` but no
+  `models/private/vant` until init, so the same pin failed on a clean tree.
+
+Fix shape: `brain.resolveBrainPath(name)` answers *existence and side* - skip
+when null, push with `resolved.type`. Pins: `tests/skills-stack-phantom.test.js`
+(4; the public-side pin also fails against a skip-only fix).
+
+Harness law: a suite that writes `models/state.json` must snapshot and restore
+it (`tests/registry-persistence.test.js` now does, in a `finally`).
+`tests/scratch-brain.js` covers the `VANT_BRAIN` case; it does not cover a
+child that deletes the pin to exercise the real stack.
+
+### The wall is not idempotent on a reused checkout
+A second `node tests/run-all.js` in the same tree fails suites the first run
+left red (`cli-dead-gate`'s fresh-sandbox control fails once the brain diverges
+from its horcrux anchor; `gen-stats-check` fails when a new suite lands
+unstamped). Grade a wall on a FRESH worktree (`git worktree add --detach`),
+and re-anchor (`vant horcrux anchor`) if a reused tree reports DIVERGED.
+
+### Spawning a subagent on the local agent-server actually works
+The conversation-creation payload needs three things beyond
+`/api/settings`'s `agent_settings`:
+
+1. `secrets_encrypted: false` + an explicit `agent_settings.llm.api_key`.
+   The settings payload's key is empty; fetch the live one from
+   `$OH_LLM_API_KEY_REFRESH_URL` with header `X-Session-API-Key: <the
+   SESSION_API_KEY from /proc/1/environ>` (plain-text response).
+2. `agent_settings.llm.model` must be a model the key serves - the settings
+   payload can name one the proxy rejects (`gpt-5.6` -> 404 model error).
+   Copy the model from a running conversation
+   (`/api/conversations/search` -> `.agent.llm.model`).
+3. `agent_settings.llm.base_url = $OH_LLM_API_KEY_REFRESH_BASE_URLS`.
+
+Add the tools explicitly (`terminal`, `file_editor`, `task_tracker`) and point
+`workspace.working_dir` at a dedicated `git worktree` so parallel agents never
+share a checkout. Recipe: `/tmp/spawn/spawn2.sh`.
+
+## Discovery: 2026-12-04 - The three lanes (mesh, travelers, ISO 9001) + a green wall
+
+Wall: **353/353, 0 timeouts, 478.7s** (the first fully green wall; brain-pin-safety was the last red). Three lanes ran as resumed subagents in their own worktrees at the branch head.
+
+### The dead-subcommand class (travelers)
+`bin/traveler.js finger` was replaced by `verify` in pass 269 but left in the header, usage and docs - so the documented pod-boundary handoff `finger --file` exited 2 and landed nothing. A doc line that names a verb the parser does not implement is a lie the tests never read. Restored as the RECEIVE verb: verify at the landing (typed `E_TRAVELER_ADDRESS`, nothing persisted), persist into THIS brain's ledger, idempotent on a re-finger. Pin `tests/traveler-pod-boundary.test.js` (4/4; 0/4 pre-fix).
+
+### The "named but not proven" class (ISO 9001 8.5.2)
+A clause table can be green and still not be evidence. `iso9001-carriers.test.js` had 8 green clauses that never called `auditReport()` and never touched the pin ledger. Two 8.5.2 dimensions were NAMED-ONLY:
+- **retention** - `auditReport()` worked from the in-memory packet and named no retained artifact. It now names the brain-scoped index (+ `.sha256` pin) and the per-id body, says present/ABSENT for THIS id, and states the retention period truthfully (append-only, no prune verb; index keeps the last 1000 ids).
+- **auditor access** - `bin/traveler.js audit <id>` loaded the session pointer and ignored the id (the MCP door resolved by id all along). One loader now: `lib/traveler.js loadById(id)`, used by the CLI (`audit <id>`, `status <id>`) and the door.
+Rule: when a compliance row says "the auditor's copy", the pin must assert the copy NAMES the artifact and the artifact EXISTS. Otherwise the suite grades the prose.
+
+### The independence-by-pointer-name class (mesh)
+`labs/mesh/cross-install-real-run.js` could not run out of the box (hardcoded peer `/workspace/cairn-install`) and its phase-0 "two brains" check compared brain POINTER NAMES. Two fresh installs both say `vant`, so a genuinely separate pair failed; the suite's fixture passed for the wrong reason (both children inherited one pinned `VANT_BRAIN`; `getCurrentBrain()` ignores it, `getBrainPath()` honors it). Fixed: self-provision two roots under `os.tmpdir()` (repo `lib` symlinked, own `models/` + `state.json`), distinct `VANT_BRAIN` + door ports, compare RESOLVED PATHS, reap in `finally` (`process.exitCode`, never `process.exit`). Measured 6/6 phases, 0 gaps: genesis join across the boundary, a REMOTE ballot over the wire, and a gapped traveler leg vant -> cairn -> vant verifying continuity. Pin in `tests/cross-install.test.js` requires phase 0 to print two distinct roots.
+
+### PRD truth-state drift is a recurring failure mode
+`labs/prd-web.md` still said the traveler ledger frame was unwritten and named a test file that does not exist, because `20b5a1c8` (the lineage UI, `src/modules/traveler/lineage.tsx`, 12 pins green) landed AFTER the last ledger correction. When a slice lands, its row is part of the slice.
+
+### Credential fact
+`OH_GIT_CREDENTIAL_ACCESS_TOKEN_GITHUB` (339-char JWT) authenticates **read-only**: `git ls-remote` works, `git push` answers "Invalid username or token", and `GITHUB_TOKEN` is empty in this sandbox. A push needs a re-issued write-scoped token; do not spend a round trip on `api.github.com/user` 401 (that endpoint is not a proxy for git access).

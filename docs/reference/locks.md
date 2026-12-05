@@ -19,9 +19,11 @@ Token- and agent-scoped lease answering "who may write to this brain". TTL defau
 | Export | Signature | Returns |
 |--------|-----------|---------|
 | `acquireBrainLock` | `async (agentId?, timeout?, { brain }?)` | token string, or null if not acquired |
-| `releaseBrainLock` | `async (agentId?, token?, { brain }?)` | `{ success, message }` |
-| `brainLockStatus` | `({ brain }?)` | `{ agentId, token, age, valid, stale?, brain }` or null |
+| `releaseBrainLock` | `async (agentId?, token?, { brain }?)` | `{ success, state, message }` (`state` in `released \| vanished \| delete-failed \| token-mismatch \| wrong-agent \| absent \| unreadable` or `error`) |
+| `acquireBrainLockResult` | `async (agentId?, timeout?, { brain }?)` | `{ token, state, reason?, agentId?, brain? }` with `state` in `acquired \| refreshed \| held \| unreadable \| refused \| unavailable`; `acquireBrainLock` is the token-or-null wrapper over it |
+| `brainLockStatus` | `({ brain }?)` | named object `{ state, present, readable, valid, stale, reason, agentId, token, age, timeout, brain }` with `state` in `valid \| stale \| invalid \| corrupt \| unreadable \| refused`, or null ONLY when no lease file exists |
 | `forceReleaseBrainLock` | `({ brain }?)` | boolean (true = a lock file was deleted) |
+| `forceReleaseBrainLockResult` | `({ brain }?)` | `{ removed, state, reason }`; also removes a planted symlink (never its target) |
 | `getAgentId` | `()` | agent id (`VANT_AGENT_ID` or `agent-<pid>`) |
 | `getBrainLock` | `(brain?)` | brain-scoped internal state |
 | `getLayerStatus` | `()` | `{ name, type: 'authorization_lease', enabled, trackedBrains, defaultTtlMs }` |
@@ -33,7 +35,8 @@ Token- and agent-scoped lease answering "who may write to this brain". TTL defau
 Notes:
 
 - Same-agent re-acquire **refreshes** the lease (TTL extended, file token kept stable) and emits `brain-lock:refreshed` instead of failing.
-- Release verifies agent AND token; a wrong token returns `{ success: false, message: 'Invalid token - release denied' }` and keeps the lock file.
+- Release verifies agent AND token; a wrong token returns `{ success: false, state: 'token-mismatch', message: 'Invalid token - release denied' }` and keeps the lock file. A delete that removed nothing is `state: 'vanished'` or `'delete-failed'`, never a success.
+- `brainLockStatus()` answers WHICH fact it found, not a bare null: an unreadable, corrupt or symlink-refused lease is a named `state` with `readable: false` and a `reason`. Read `state` before treating the brain as free; `null` means absent only.
 - Acquire with exponential backoff (`BRAIN_LOCK_CONFIG`), stale takeover via create-or-fail CAS (O_EXCL), symlink sweep on takeover.
 - Stack helpers read per-brain status explicitly; they never mutate the process-active brain.
 

@@ -32,6 +32,12 @@ require('./scratch-brain').scratchBrain('qc-market-escrow');
  * never at the market's own logic, so a pin measures the failure the product
  * would see.
  *
+ * (2026-12-05, markethold) M9..M11 are the refusal-MESSAGE class: escrow answers
+ * a refused hold with `{held:false, reason, heldBy}` (wave 7), and market read
+ * only `.error` - so a hold owned by another agent printed "unknown", and an
+ * `unknown_workspace` budget refusal printed "Insufficient budget". M12 is the
+ * control that keeps the plain money answer byte-identical.
+ *
  * Run: node tests/market-escrow-truth.test.js
  */
 
@@ -332,6 +338,89 @@ async function main() {
         assert.strictEqual(overdraft.allowed, false, 'the price was not debited: ' + JSON.stringify(overdraft));
         const again = await marketMod.settleSkill(t.tradeId, 'confirm', { agentId: 'm8-buyer' });
         assert.strictEqual(again.code, 'E_SKILL_ALREADY_SETTLED', 'a replay was not refused: ' + JSON.stringify(again));
+    });
+
+    // ---------------------------------------------------------------- M9 ---
+    // (2026-12-05, markethold) A refused escrow hold printed "unknown".
+    // Pre-fix: {"error":"Could not hold budget: unknown"} for a hold owned by
+    // another agent - the reason (and the owner) never reached the caller.
+    await pin('M9 a refused trade hold names the reason and the owner', async () => {
+        marketMod.clearState();
+        budget('m9-buyer', 200);
+        const listed = await marketMod.list(
+            'service',
+            { title: 'm9-listing', price: 5, seller: 'm9-seller' },
+            { agentId: 'm9-seller', consentGiven: true }
+        );
+        const listingId = listed.id || listed.listingId || (listed.listing && listed.listing.id);
+        assert(listingId, 'listing refused: ' + JSON.stringify(listed));
+        const held = escrow.hold('trade:' + listingId + ':m9-buyer', { amount: 5, agent: 'm9-other-agent' });
+        assert(held && held.held === true, 'the colliding pre-hold was refused: ' + JSON.stringify(held));
+        const out = await marketMod.trade(listingId, 'm9-buyer', { agentId: 'm9-buyer', consentGiven: true });
+        assert(out && out.error, 'the trade was not refused: ' + JSON.stringify(out));
+        assert(!/unknown/.test(out.error), 'the refusal still prints "unknown": ' + out.error);
+        assert(/held_by_other_agent/.test(out.error), 'the refusal does not name the reason: ' + out.error);
+        assert(/m9-other-agent/.test(out.error), 'the refusal does not name the owner: ' + out.error);
+    });
+
+    // --------------------------------------------------------------- M10 ---
+    // Same class on the skills path (buySkill's own hold).
+    await pin('M10 a refused skill hold names the reason, not "unknown"', async () => {
+        marketMod.clearState();
+        budget('m10-buyer', 200);
+        const listed = await marketMod.listSkill(
+            { title: 'm10-skill', payloadKind: 'text', price: 5 },
+            { agentId: 'm10-seller', consentGiven: true }
+        );
+        assert(listed && listed.listingId, 'listing refused: ' + JSON.stringify(listed));
+        const held = escrow.hold('skill:' + listed.listingId + ':m10-buyer', { amount: 5, agent: 'm10-other-agent' });
+        assert(held && held.held === true, 'the colliding pre-hold was refused: ' + JSON.stringify(held));
+        const out = await marketMod.buySkill(listed.listingId, 'm10-buyer', { agentId: 'm10-buyer', consentGiven: true });
+        assert(out && out.error, 'the buy was not refused: ' + JSON.stringify(out));
+        assert(!/unknown/.test(out.error), 'the refusal still prints "unknown": ' + out.error);
+        assert(/held_by_other_agent/.test(out.error), 'the refusal does not name the reason: ' + out.error);
+        assert.strictEqual(out.code, 'E_SKILL_BUDGET', 'the refusal lost its typed code: ' + JSON.stringify(out));
+    });
+
+    // --------------------------------------------------------------- M11 ---
+    // A budget refusal that is NOT plain insufficiency was reported as one:
+    // escrow answered {allowed:false, reason:'unknown_workspace'} and the trade
+    // said "Insufficient budget", which sends an operator to top up a wallet
+    // that was never the problem.
+    await pin('M11 a budget refusal names a reason that is not plain insufficiency', async () => {
+        marketMod.clearState();
+        budget('m11-buyer', 200);
+        const listed = await marketMod.list(
+            'service',
+            { title: 'm11-listing', price: 5, seller: 'm11-seller' },
+            { agentId: 'm11-seller', consentGiven: true }
+        );
+        const listingId = listed.id || listed.listingId || (listed.listing && listed.listing.id);
+        assert(listingId, 'listing refused: ' + JSON.stringify(listed));
+        const out = await marketMod.trade(listingId, 'm11-buyer', {
+            agentId: 'm11-buyer', consentGiven: true, workspace: 'ghost-workspace'
+        });
+        assert(out && out.error, 'the trade was not refused: ' + JSON.stringify(out));
+        assert(/unknown_workspace/.test(out.error), 'the refusal does not name the workspace fact: ' + out.error);
+    });
+
+    // -------------------------------------------------------------- M12 ---
+    // Control: plain insufficiency keeps the exact message every existing pin
+    // and operator reads (tests/market-debit asserts it verbatim), so M11 did
+    // not turn a money answer into a diagnostic dump.
+    await pin('M12 control: an empty wallet still answers exactly "Insufficient budget"', async () => {
+        marketMod.clearState();
+        const esc = escrow.create ? escrow.create() : new escrow.Escrow();
+        if (esc.setBudget) esc.setBudget('m12-buyer', 0);
+        const listed = await marketMod.list(
+            'service',
+            { title: 'm12-listing', price: 5, seller: 'm12-seller' },
+            { agentId: 'm12-seller', consentGiven: true }
+        );
+        const listingId = listed.id || listed.listingId || (listed.listing && listed.listing.id);
+        assert(listingId, 'listing refused: ' + JSON.stringify(listed));
+        const out = await marketMod.trade(listingId, 'm12-buyer', { agentId: 'm12-buyer', consentGiven: true });
+        assert.strictEqual(out && out.error, 'Insufficient budget', 'the plain refusal changed: ' + JSON.stringify(out));
     });
 
     console.log(`\n=== market escrow truth: ${passed} passed, ${failed} failed ===`);
