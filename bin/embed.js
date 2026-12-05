@@ -66,9 +66,13 @@ async function run() {
         const embeddings = await embed.generateBatch(texts);
         console.log(JSON.stringify(embeddings, null, 2));
     } else {
-        console.log('Available: list, generate, set, info, batch');
-        console.log('Run with --help for usage');
-        process.exit(1);
+        // (round-21 audit) an unknown verb is a USAGE error (rc 2), not a
+        // failed operation (rc 1) - the contract rounds 16-20 settled for
+        // every other bin (bin/tempo.js is the shape).
+        console.error('Unknown embed verb: ' + subcmd);
+        console.error('Available: list, generate, set, info, batch');
+        console.error('Run with --help for usage');
+        process.exit(2);
     }
 }
 
