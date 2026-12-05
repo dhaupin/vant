@@ -2510,3 +2510,8 @@ and audits `state:persist_failed` / `state:clear_failed` (lock refusals tagged
   so the rule is the fix.
 - **`lib/plates.js` is read-only by design** ("THE PLATE NEVER MUTATES"): the
   swallowed-write class does not apply there.
+- **The runner's scratch brain does not cover BRAIN-ROOT manifests.**
+  `models/private/islands.json` (and any other brain-root index) is shared across
+  runs, so a suite that registers an entry there must tolerate its own prior run
+  (`island-boundaries.test.js` died on "Island already exists" on its second
+  run). Prefer idempotent registration or an explicit delete at the end.

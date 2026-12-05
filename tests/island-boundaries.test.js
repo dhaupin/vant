@@ -56,8 +56,13 @@ async function main() {
     await test('policy-less island loads and saves exactly as before', async () => {
         // 'github' ships in the DEFAULT_ISLANDS manifest (storage source).
         // Custom islands must be manifest-registered first (createIsland).
+        // The manifest lives at the BRAIN ROOT (models/private/islands.json), not
+        // in a per-brain dir, so the runner's scratch brain does not isolate it:
+        // the second run of this suite met its own prior registration and died on
+        // "Island already exists". Registration is idempotent for our purposes.
         const created = islands.createIsland('openprobe', { type: 'lazy', source: 'storage' });
-        assert(!created.error, 'createIsland failed: ' + JSON.stringify(created));
+        assert(!created.error || /already exists/i.test(String(created.error)),
+            'createIsland failed: ' + JSON.stringify(created));
         islands.save('openprobe', { ok: true, probe: SCRATCH_BRAIN });
         const data = await islands.load('openprobe');
         assert(data && data.ok === true, 'load round-trip: ' + JSON.stringify(data));
