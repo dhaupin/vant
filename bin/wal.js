@@ -102,7 +102,8 @@ function main() {
         }
         const { Wal } = require('../lib/wal');
         const w = new Wal(base, { enabled: true });
-        const ok = w.reset();
+        // --yes is the explicit abandon: drop even with intents pending.
+        const ok = w.reset({ force: true });
         console.log(ok ? '✓ journal dropped at ' + path.join(base, '.wal') : '❌ reset failed');
         process.exit(ok ? 0 : 1);
     }
