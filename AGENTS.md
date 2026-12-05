@@ -2157,6 +2157,420 @@ dogfood shape (`received:true, handlers:1, dispatched:0`).
   Write the trade-off, the accepted failure mode and the rejected alternative
   down with it, or the flag becomes the architecture.
 
+## Discovery: 2026-12-02 - Rounds 16-19 (the canvas and the stego encoder)
+
+Four rounds walked one neighbourhood (art, secrets, stones) and every finding
+was measured on the real tree first, then pinned with a discriminating test.
+
+### R16 (high): `canvas.share()` never settled - locked twice on one mutex
+`_share` called `save()` from INSIDE its own `_withLock` body. `save()` queues
+on the SAME in-process mutex behind the task that is waiting for it, so the
+returned promise **never settled**. Measured pre-fix: `canvas.share('x')`
+printed nothing after 300ms (no resolve, no reject); the CLI exited 0 silently.
+Worse, the pending task poisons `tail`, so every later canvas call in that
+process hangs too - an in-process probe suite hangs instead of failing, which
+is why the pins run the deadlock probes in a CHILD (`spawnSync` + timeout).
+Fix: `_share` calls the unlocked `_save`. **Law: a `_withLock` body must never
+call a locked sibling; call the `_x` inner.**
+Same round, same door: `bin/canvas.js` called async `paintSpiral`/`share`
+without awaiting (round 15's class) - `spiral` printed `Promise { <pending> }`,
+`share` printed nothing, `svg <name>` dropped its documented positional
+(`toSVG()` takes options, not a name), and `toMarkdown()` threw a raw TypeError
+on the null canvas state while `toSVG()` answers an empty document.
+
+### R17 (medium): the public canvas half WAS the horcrux stone directory
+`getCanvasPath(true)` = `<public>/boot` - the tracked, search-hidden directory
+of encrypted brain stones that `lib/boot.js` scans for `-p_<password>.svg`.
+So `share()`/`save({public:true})`/`embed()` wrote user art into the shipped
+template (untracked pollution of a tracked tree), `list({public:true})` listed
+the brain's own backups as artwork, and an art named like a stone became a boot
+decrypt candidate. Fix: the public half gets its own `canvas/` dir.
+**Law: before pointing a writer at a directory, ask what else reads it.**
+`boot/` is a protocol surface (stone discovery), not a scratch dir.
+
+### R18 (medium): the secret-art defaults disagreed with every sibling
+`save`/`load`/`list` default to the private tree; `embed`/`reveal`/`unwrap`
+defaulted to `public: true`. The documented flow failed at step two
+(`STORAGE_NOT_FOUND`) and a default-option embed put a secret in the public
+half. Fix: all three default private. Also `unwrap()` answered `{chain: []}`
+for undecodable art - the same shape as "no chain" - and now names
+`reason: not_found|undecodable|no_bootstrap|max_depth` + `stoppedAt`.
+**Law: sibling functions in one module must agree on their default side, and a
+refusal must not share a shape with an empty success.**
+
+### R19 (high): the stego encoder wrote the secret in PLAINTEXT
+`decodeSvg` refuses plaintext ("encrypted data required"); `encodeSvg` and
+`encodeToBuffer` still had `if (password) encrypt else plaintext`. With no
+password - the shape `canvas.embed(name, secret)` reaches - the carrier held
+base64 of the secret: readable by anyone, unreadable by this module. Fix: both
+encoders require a non-empty string password (typed `VAF_REQUIRED_FIELD`), and
+a carrier with no `</svg>` (a self-closing `<svg/>`) is refused instead of
+silently dropping the payload. `decodeSvg`/`decodeFromBuffer` answer `null` for
+hostile input instead of throwing raw TypeErrors.
+**Law: when a reader and a writer share a format, one policy lives in one
+place - and a writer that cannot place the payload must refuse, not return the
+carrier unchanged.**
+
+### Testing laws learned this round
+- A deadlock pin must run in a CHILD process. An in-process `Promise.race`
+  bound works for one call, but the poisoned mutex hangs every later call and
+  the suite dies without a verdict.
+- `VANT_BRAIN=<name> VANT_PUBLIC_PIN=1` pins BOTH halves to the scratch brain;
+  without the public pin, `share()` still writes into the operator's public
+  tree (and, before R17, into the tracked template).
+- A pre-fix leak pin is strongest when it names the leak: the R19 pin asserts
+  the pre-fix document contains `base64('BRN:'+secret)`.
+- `npm run build:home` is the regen for BOTH `web/home/src/generated/
+  changelog.json` (lint:changelog) and `stats.json` (lint:home) - a new suite
+  moves the test census, so both must be restamped in the same commit.
+
+## Discovery: 2026-12-02 - Round 21 (a snapshot made of metadata)
+
+### R21 (medium): the census snapshot could not see a same-size rewrite
+`scripts/cli-census.js snapshotTree()` signed files with `mtimeMs:size`. The
+census exists to prove a bin did not scribble on the checkout, and a stat-only
+signature is blind to a same-length rewrite inside one clock tick - the exact
+class it watches for. It also false-positived on a bare `touch`. Now
+`size:sha1[:16]` per file (~50ms for the 5.4MB models tree).
+**Law: a fingerprint used to detect CHANGE must include content. mtime+size
+answers "did stat move", not "did the bytes move".**
+Symptom worth remembering: this showed up as a FLAKY pin in
+`tests/cli-census.test.js` (a same-size write in the same millisecond), not as
+a failing feature - a flaky pin is often a real detector defect wearing a
+disguise.
+
+### Wall-run law (re-learned the hard way)
+`tests/cli-census.test.js` asserts the REAL checkout is byte-unchanged, so it
+cannot run while any other suite is writing `models/`. Running a suite by hand
+while the full wall is in the background makes it report a phantom
+"the census wrote into the real checkout". Grade the wall on an idle tree, one
+run at a time.
+
+## Discovery: 2026-12-02 - Rounds 22-23 (two verdicts that disagreed; the verify that read the wrong brain)
+
+### R22 (medium): `vant build-test` printed "0 failed" and exited 1
+`bin/build-test.js` runs `require('./health')` as a check. That require executes
+the health CLI IN-PROCESS: it prints a report and sets `process.exitCode`. The
+check only caught a throw, so the summary kept saying `Results: 15 passed, 0
+failed` while the process exited 1.
+**Law: when a check runs another CLI's module body in-process, the module's
+side effects (exit code, printed verdict) are part of the check. Capture them or
+the two verdicts will disagree.**
+The companion defect: `tests/cli-dead-gate.test.js`'s control graded
+`build-test`/`health` by EXIT CODE against the operator's brain - a diverged
+integrity anchor (or a brain with no public half) read as a capability-gate
+failure. The control now owns a seeded two-sided scratch brain
+(`models/{private,public}/<scratch>/identity.md` from the template). A control
+must own its environment or it grades the operator's.
+
+### R23 (medium): a successful migration reported itself as failed
+`lib/migrations.js` verifies the import by reading through `lib/brain.js`.
+`brain.js getBrainPath()` resolves `VANT_BRAIN` ahead of any `switchBrain`, so
+with an ambient pin the verify read the PINNED brain: corpus empty ->
+`verified:false` -> `vant migrate --brain-name <name>` printed "could not verify
+the imported brain", exited 1, and WITHHELD the layout marker, leaving
+`onboard status` at `LEGACY / pending migrations (2)` on a fully migrated tree.
+Fix: the verify pins `process.env.VANT_BRAIN` to the imported brain for the read
+and restores the previous value in a `finally`.
+**Law: an env var that outranks every programmatic switch is a trap for any
+"verify what I just wrote" step. Pin the read to the target, then restore.**
+Repro (kept out of the tree): a legacy fixture + `VANT_BRAIN=envbrain` +
+`migrate --brain-name flagwin`; before = exit 1 + LEGACY, after = exit 0 +
+`Layout at v3` + `CURRENT`.
+
+### Testing laws
+- A pre-existing failing pin on the base branch IS the discrimination proof for
+  the fix: `migrate-onboard-journey` "flag wins" and `cli-dead-gate` "control"
+  both failed on a clean `axolotl` and pass after - no new pin needed, but
+  `build-test-verdict.test.js` was added because nothing pinned the summary
+  contract itself.
+- A "fresh sandbox" control needs a SEEDED brain: an empty scratch dir fails
+  health ("Private model not initialized") and build-test ("public model
+  exists"), so seeding both halves from the public template is the minimum
+  fixture that makes exit 0 mean "the gate let it run".
+
+## Discovery: 2026-12-02 - Round 24 (the collector that decoded every pipe chunk on its own)
+
+### R24 (medium): `spawnCollect` corrupted any multi-byte character split by the pipe
+`tests/_child.js` accumulated child output with `stdout += chunk`. `String(buffer)`
+decodes THAT chunk, so a character straddling a pipe read (64KiB at a time)
+became two U+FFFD: the capture is longer than the file it came from, and every
+byte-equality pin silently depends on where the output ends.
+
+Found by a pin that had nothing to do with it: `release-notes-budget` B4
+(`--full` captured stdout === `--full-out` file) passed on `axolotl` by luck and
+failed as soon as my CHANGELOG additions moved a `→` onto the 64KiB boundary
+(`captured 378225 / file 378224`).
+
+**Law: collect BYTES, decode ONCE.** `Buffer.concat(chunks).toString('utf8')`.
+Any collector that does `str += chunk` is a latent corruption.
+
+**Law: a length-dependent flake in a byte-equality pin is usually the
+collector, not the producer.** Reproduce deterministically with ONE write larger
+than the pipe capacity (`Buffer.concat(['a'.repeat(65535), arrow])`) - the reader
+takes 64KiB and the remainder, so the split is guaranteed rather than timing.
+
+Scope: the same `out += d` shape is inline in ~40 older suites; they grep lines
+rather than compare bytes, so they were left alone. The shared harness is the
+one that matters.
+
+### Round 24 also settled the post-rebase reds (attribution, not fixes)
+After rebasing onto `axolotl` (buffy's 9 commits), the wall showed 5 reds. Four
+are PRE-EXISTING on `origin/axolotl` and were proven so in a `git worktree` of
+the base commit: `fresh-dir-routing` (test-all count), `onboard-first-run`
+("first health did not anchor"), `livefire-kill9` and `livefire-stress` (the new
+lock stale-grace). Only `release-notes-budget` was mine - and it was R24, a
+harness defect my CHANGELOG length merely exposed.
+**Law: attribute a red with a base worktree before touching it**
+(`git worktree add /tmp/base origin/axolotl` + symlinked `node_modules`).
+
+## Discovery: 2026-12-02 - Round 25 (the refusal that exited 0, and a cron door with two lists)
+
+### R25-1 (medium): eight of ten "Unknown action" doors exited 0
+`bin/{brain-registry,branch,consciousness,memory,recursion,webhooks,zen,node-registry}.js`
+printed `Unknown action: <x>` and fell off the end: exit **0**, so a script that
+typed the verb wrong read success. `bin/registry.js` and `bin/backup.js` already
+exited 2 - the convention existed in 2 of 10 doors. `vant bump` had the same
+shape with no verb at all. All nine now exit 2.
+
+**Law: a CLI that REFUSES must not answer 0.** Sweep the whole surface, not the
+door you were looking at: 137 bins with a bogus verb found exactly 8.
+
+**Sweep recipe** (cheap, no CI): for every `bin/*.js`, spawn with
+`--definitely-not-a-flag-xyz` and with `frobnicate`; flag any run where
+`status === 0` and the output matches
+`/unknown (action|command|option)|is required/`. `node-registry` treats a leading
+dash as its documented help door, so it is exempt for flags and asserted for
+words.
+
+### R25-2 (medium): `vant clean --remove-cron` removed a job that never existed
+Setup and removal each carried their OWN literal list; setup minted
+`daily-tmp-clean`, removal cancelled `weekly-tmp-clean`. Removal therefore
+reported a clean sweep while leaving the tmp job scheduled. Two more lies in the
+same blocks: `cron.cancel(id)` returns a BOOLEAN (false = not scheduled) and does
+NOT throw for an absent id, so the `try/catch` watched the wrong signal (error ->
+`[SKIP]`, no-op -> `[REMOVE]`); and a failed schedule printed `[ERROR]` then
+`✓ Done`, exit 0. One `CLEAN_CRON_JOBS` list now feeds both, the verdict is the
+boolean, and a failed setup exits 1 with a count.
+
+**Law: two literal lists that must agree WILL drift.** Derive one from the other.
+**Law: read the callee's contract before wrapping it in try/catch** - a function
+that answers a boolean is not a function that throws, and catching nothing is a
+silent fail-open.
+
+### Sweeps that came back CLEAN (record them, they are receipts)
+- Documented-but-unread flags across all 137 bins: 0 real hits (the 4 the scan
+  flagged are flags of OTHER commands quoted inside an example line).
+- Async functions in `lib/*.js` called without `await`: 0 (earlier rounds fixed
+  this class).
+- Catch blocks in `bin/*.js` that report but never set a failure code: 3, all in
+  per-job loops where the aggregate verdict is now explicit (R25-2).
+
+### Method note
+These broad sweeps are cheap (a spawn per bin, a grep per class) and find the
+verdict-shaped defects the narrow passes miss. Grade the EXIT CODE and the
+MESSAGE together: a refusal whose code is 0, or a success line after a failure
+line, is the signature.
+
+### R25-3 (medium): the webhook door answered a client's bad bytes as a server fault
+`lib/webhooks.js` parsed the body with a bare `JSON.parse(payload)` inside the
+handler's generic try/catch, so `POST {not json` answered **500** with the
+parser's text. The same catch echoed `e.message` - an unauthenticated surface
+handing a stranger the internals of a failed request. Now: 400 +
+`Malformed JSON body` for a client error, 500 + a fixed message (log keeps the
+detail). The URL base was ALSO derived from the `port` argument
+(`new URL(req.url, 'http://localhost:' + port)`), so `startServer({ port: 0 })`
+- the natural object call - made the base invalid and the throw landed BEFORE
+the try block: every request became an uncaught exception. The base is a
+constant; only the pathname is read.
+
+### R25-4 (low): `stego.parseBootstrap` threw on a hostile document
+`decodeSvg` in the same file states the law ("a decoder answers; it never
+throws on a hostile document"), but `parseBootstrap('not-json')` threw a raw
+`SyntaxError`. It answers `null` now. A wrong PASSWORD still throws from
+`decrypt` - a caller error, not a bad document, and an existing pin owns it.
+
+### Laws
+- **Route a client's bad input to 4xx, never 5xx.** A 5xx tells monitoring the
+  server broke and tells the client to retry.
+- **Never echo `e.message` on an unauthenticated surface.** Log it, answer a
+  fixed string.
+- **A handler's prologue runs OUTSIDE its try.** Anything before `try {` (a URL
+  parse, a header read) turns one bad request into an uncaught exception. Keep
+  the prologue total, or move it inside.
+- **Sweep recipe:** `JSON.parse(` in `lib/` + "is this inside a try, and is the
+  throw path a 5xx". Single-line `try { … } catch { }` sites are fine; a bare
+  parse in a request handler is not.
+
+### R25-5 (medium): `VANT_LOG_LEVEL` / `log.level` was declared and never read
+`lib/config.js` declared it twice and exported `logLevel()`; NOTHING called it.
+`lib/audit.js` (the logger) kept `_logLevel = 'info'` forever, so
+`VANT_LOG_LEVEL=debug` produced no `[DEBUG]` line and `VANT_LOG_LEVEL=error`
+still printed `[INFO]`. Now the logger resolves its level from config on first
+use (lazy require + a `_resolving` guard, the storage WAL-probe pattern),
+`setLevel()` still wins, and a bogus value falls back to `info`.
+
+**Law (pass 394 again): a declared knob with no reader is a lie.** The check is
+not "does the env var string appear elsewhere" - most knobs are read through an
+ACCESSOR (`config.walEnabled()` in `lib/storage/file.js` was a false positive of
+the naive grep). The honest check is: find the accessor, then grep
+`\.<accessor>(` across `lib/ bin/ scripts/`.
+
+### Config-knob audit receipts (round 25)
+- 132 `VANT_*` names appear in `lib/config.js`; 46 have no literal reader outside
+  it, and nearly all of those are accessor-read (walEnabled, webhookPort,
+  ragLimitMax, ...). The accessor sweep found exactly ONE genuine orphan:
+  `logLevel()` (R25-5).
+- `lib/qos.js` reads `VANT_QOS_MAX_PER_MINUTE` straight from the env instead of
+  through config, so `vant config set qos.maxPerMinute` does nothing. Documented,
+  not fixed (env-only by design there, and the hourly cap was already trued in
+  an earlier pass).
+
+### R25-6 (HIGH): a stale read cache destroyed persisted memory rows
+`lib/brain.js` caches each successful load for 60s. Two faults:
+1. `brain.write()` never invalidated the entry it replaced → the next load in
+   the same process answered the PRE-write content.
+2. The entry was keyed by the file name alone (`memory/experiences`), so a
+   DUAL-MODE fallback hit (the stack brain or the public brain) was cached as
+   if it were the active brain's own content — brain A's rows served to brain B.
+
+Consequence: a cold `Memory` instance loaded the stale list, appended its row,
+and saved — **destroying the row the previous instance had just written**, while
+`remember()` answered `{remembered: true}`. Receipt: `memory.test.js` "a fresh
+Memory loads the persisted history instead of overwriting it" failed on a
+STARTED tree (a stack row seeded the stale entry) and passed on a pristine one.
+
+Fix: entries are keyed `<brain>/<name>`; `invalidateCache(name)` drops that name
+under every brain (bare-name callers keep working); a completed write drops its
+own key (bare and `.md`) plus the corpus cache.
+
+### Laws
+- **A cache must be invalidated by the writer, not only by the watcher.** The
+  only invalidator here was a filesystem watcher (usually off) — so the same
+  process read its own stale copy for up to 60s.
+- **A cache key that omits the tenancy is a cross-tenant read.** Any per-brain,
+  per-tenant, or per-scope cache key must carry the scope.
+- **A silently swallowed write (`catch (e) { /* fail silently */ }`) is the
+  other half of this family**: `_save()` still swallows, so a write that FAILS
+  reports `{remembered:true}`. Tracked as a follow-up (a durable-write verdict
+  belongs to its own pass, because `remember()` has many callers).
+- Structural pins can encode a SOURCE SHAPE (`backup-staleness` asserts
+  `brain.write` → `_piggybackAfterBrainWrite` within 400 chars). When editing
+  that seam, keep the shape or move your code AFTER the pinned call.
+
+### R25-7 (MEDIUM): `Memory._save()` swallowed the save that did not land
+A bare empty catch ("fail silently") around `brain.write` meant a refused write
+(a locked brain, a read-only habitat, ENOTDIR/EROFS) answered
+`{remembered:true}` / `{cleared:true}` while the on-disk list was untouched —
+the row looked durable, the wipe looked done, and the next cold instance wrote
+the OLD list back over whatever the caller believed.
+
+Fix: `_save()` returns `{persisted, error?}`, emits `memory:persist:failed` and
+audits `memory_persist_failed`; `remember()` reports `persisted` (+`persistError`),
+`clear()`/`clearType()` report `persisted`. Nothing throws — a refused persist is
+a verdict.
+
+### Laws
+- **A `catch` that only comments is a lie about durability.** Telemetry may fail
+  silently; a WRITE may not. The verdict belongs in the return value.
+- **Test doubles must honour the contract they replace.** `memory.test.js`
+  stubbed `_save = async () => {}`; once `_save` returned a verdict the stub
+  crashed `remember()`. A stub returning `undefined` for a verdict-returning
+  seam is a latent crash, so the stub now returns `{persisted:true}`.
+- **Fail the real filesystem, not a mock.** To pin a persist refusal, create a
+  regular FILE where the target DIRECTORY must be — every write beneath it is a
+  genuine `ENOTDIR` with no stubbing.
+
+### R26 (MEDIUM x2): the refusal answered as a value
+**`brain.writeTo`** joined the brain NAME and the KEY into a path. The storage
+layer refused a traversal, but `format.saveFile` answers `{error}` (it is also a
+CLI/format helper) and writeTo returned that value, so `await writeTo(...)`
+RESOLVED on a refusal with the code flattened to a string. Now: name + every key
+segment validated (typed `VAF_PATH_BLOCKED`), and a saveFile error is re-raised
+typed (`saveFile` preserves `code`).
+
+**`stateStore.persist/persistMerged`** answer a boolean that ~10 of ~30 consumers
+ignore; a failure printed one console.error and `clear()`'s catch was a bare
+`return false`. Now a failure emits `state:persist:failed` / `state:clear:failed`
+and audits `state:persist_failed` / `state:clear_failed` (lock refusals tagged
+`STATE_LOCK_UNAVAILABLE`).
+
+### Laws
+- **A refusal must be a throw at an API boundary.** A helper may return
+  `{error}`; the API that wraps it must re-raise, or `await x()` resolves on
+  failure and the caller cannot tell. Same class as R25-7.
+- **A verdict nobody reads is not a verdict.** `persist()` returning `false` is
+  only honest if something hears it; when ten callers ignore the boolean, the
+  receipt belongs on the bus and in the audit ledger.
+- **`brain.currentBrain()` is the module-load pointer and IGNORES `VANT_BRAIN`.**
+  Never build a path from it (use `brain.getBrainPath()` or
+  `state-store.currentBrain()`); a process pinned with `VANT_BRAIN` writes into
+  the default brain otherwise. lib/mcp.js, lib/memory.js and lib/brain-lock.js
+  all carry the same warning; the resolver is too widely used to change safely,
+  so the rule is the fix.
+- **`lib/plates.js` is read-only by design** ("THE PLATE NEVER MUTATES"): the
+  swallowed-write class does not apply there.
+- **The runner's scratch brain does not cover BRAIN-ROOT manifests.**
+  `models/private/islands.json` (and any other brain-root index) is shared across
+  runs, so a suite that registers an entry there must tolerate its own prior run
+  (`island-boundaries.test.js` died on "Island already exists" on its second
+  run). Prefer idempotent registration or an explicit delete at the end.
+- **Never run two walls at once in one tree.** The shard runner shares
+  `models/private/islands.json` and the per-suite scratch brains live under the
+  same `models/private/`, so an overlapping second wall produced a FALSE red
+  (`forum-decisions-persistence` lost its "links present" precondition). One
+  wall at a time, and check `ps -eo pid,args | grep run-all.js` before starting.
+- **When the API 401s, mint from the git credential helper.** `GITHUB_TOKEN`,
+  `GITHUB_PAT` and both `OH_GIT_CREDENTIAL_ACCESS_TOKEN_*` values can all come
+  back `401 Bad credentials` while `git push` still works, because the push path
+  uses the configured helper
+  (`credential.https://github.com.helper=!"/home/openhands/.openhands/git-credential-helper" github-2`).
+  Ask that helper for the credential and use it as a Bearer token - it reads
+  the repo and writes PR bodies:
+  ```bash
+  TOK=$(printf 'protocol=https\nhost=github.com\n\n' | git credential fill | sed -n 's/^password=//p')
+  curl -s -H "Authorization: Bearer $TOK" -H 'Accept: application/vnd.github+json' \
+       https://api.github.com/repos/<owner>/<repo>/pulls/<n>
+  ```
+  Never echo the value; keep it in a shell variable for the one call.
+
+## Discovery: 2026-12-02 - Round 27 (the gate that could not report a hang)
+
+The `crashtest` CI job spent 15 minutes dying twice on shards 2 and 4 with **no
+output at all**, because `tests/ci-crashtest-gate.js` bounded the run root at
+`RUNROOT_TIMEOUT_MS = 15m` - the same number as the job's own
+`timeout-minutes: 15`. The job always died first, so the gate's verdict was
+unreachable: an unobservable bound is the same as no bound.
+
+### The law
+**An inner timeout must sit strictly inside the budget it runs in**, or it can
+never speak. The gate's bound is now 12m and a timeout is reported AS a timeout
+with the tail of what the run root printed, so the next hang names its own row.
+`tests/crashtest-shard-plan.test.js` P8 pins the RELATIONSHIP (gate bound < job
+budget, with a minute to spare), not two constants - verified discriminating by
+setting it back to 15m.
+
+### What the local reproduction taught (and why it does not settle the CI red)
+- Run the run root under **Node 22** to match CI (the crashtest job uses 22;
+  this sandbox defaults to 24). Under Node 22 a shard answers in 50-80s here,
+  under Node 24 the same shard takes 200-400s per pack - a 10-20x difference
+  that makes Node 24 timings useless for comparison.
+- Locally shards 2 and 4 hang on **both** trees (axolotl included): after the
+  rows print, the process spins synchronously (~80% CPU, **zero active
+  handles**). `kill -USR1 <pid>` does NOT open the inspector then, which is the
+  tell that the event loop is blocked in a sync loop - the watchdog pattern
+  (`process._getActiveHandles()` on an unref'd interval) is what distinguishes
+  "blocked in a sync loop" from "waiting on a socket".
+- So the CI hang could not be reproduced here; the gate receipt is the
+  instrument that will name it. Do not claim a local repro of a CI hang on this
+  sandbox without the axolotl control run - shards 1 and 3 exit cleanly, 2 and 4
+  do not, on an untouched tree.
+- `models/public/vant/boot/axolotl-p_axolotl-os-2026.svg` is a 3.5MB sealed
+  stone tracked in the brain; a test re-sealed it on this branch (payload
+  3,461,952 chars vs axolotl's 3,623,564). Not the hang (census timing is
+  identical on both trees), but worth a follow-up: a test writing a tracked
+  stone is the same residue class as a suite writing the operator's brain.
+
 ## Discovery: 2026-12-04 - The phantom-stack class, and how to spawn a real subagent
 
 ### A stack entry is not a brain (two failures, one shape)

@@ -260,7 +260,20 @@ function runPhaseB() {
         maxBuffer: 64 * 1024 * 1024,
     });
     PHASE_OUTPUT.push(String(r.stdout || '') + '\n' + String(r.stderr || ''));
-    if (r.error) { return { ok: false, name: 'B: real harness', reason: `gate could not run the run root: ${r.error}` }; }
+    if (r.error) {
+        // A hang is the one failure the run root cannot describe itself: it
+        // printed no finding and exited nothing. Report the bound AND the tail
+        // of what it did print, so the log names the row it stopped on.
+        const timedOut = r.error.code === 'ETIMEDOUT' || r.signal === 'SIGKILL';
+        return {
+            ok: false,
+            name: 'B: real harness',
+            reason: timedOut
+                ? `run root timed out after ${Math.round(RUNROOT_TIMEOUT_MS / 60000)}m — the last rows it reached are below`
+                : `gate could not run the run root: ${r.error}`,
+            output: tail((r.stdout || '') + '\n' + (r.stderr || ''), 25),
+        };
+    }
     const status = r.status === null ? -1 : r.status;
     if (status === 0) {
         return {

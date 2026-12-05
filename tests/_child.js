@@ -51,11 +51,16 @@ function spawnCollect(command, argv, options = {}) {
         } catch (e) {
             return reject(e);
         }
-        let stdout = '';
-        let stderr = '';
+        const outChunks = [];
+        const errChunks = [];
         let timedOut = false;
-        child.stdout.on('data', (d) => { stdout += d; });
-        child.stderr.on('data', (d) => { stderr += d; });
+        // Collect BYTES, decode ONCE. `out += chunk` decodes every pipe chunk on
+        // its own, so a multi-byte character straddling a chunk boundary (a pipe
+        // reads 64KiB at a time) turns into two U+FFFD: the capture is then
+        // longer than the file it came from, and any byte-equality pin silently
+        // depends on where the output happens to end.
+        child.stdout.on('data', (d) => { outChunks.push(d); });
+        child.stderr.on('data', (d) => { errChunks.push(d); });
         const killer = setTimeout(() => {
             timedOut = true;
             child.kill('SIGKILL');
@@ -66,6 +71,8 @@ function spawnCollect(command, argv, options = {}) {
         });
         child.on('close', (code, signal) => {
             clearTimeout(killer);
+            const stdout = Buffer.concat(outChunks).toString('utf8');
+            const stderr = Buffer.concat(errChunks).toString('utf8');
             if (code === 0) return resolve({ stdout, stderr, code, signal });
             const err = describeFailure(label, code, signal, timedOut, stdout, stderr);
             err.code = code;
