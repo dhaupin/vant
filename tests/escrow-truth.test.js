@@ -130,7 +130,15 @@ console.log('\n💰 ESCROW HOLD TRUTH (lib/escrow.js)\n');
     const stillHeld = e._holds.has('h3');
     fs.rmSync(storeFile(dir), { recursive: true, force: true });
     report('E3 a release that could not persist refuses and keeps the hold',
-        !!rel && rel.released === false && /state_write_failed|persist/i.test(String(rel.reason || rel.error || '')) && stillHeld === true,
+        // (2026-12-05 store lock) the refusal can now name the READ failure that
+        // comes first - `store-unreadable` when the store is not a file, or
+        // `store-corrupt` when its bytes do not parse - because the mutation
+        // reloads under the lock before writing. Both are the same refusal this
+        // pin grades (nothing was released, the hold stays held); the lock's own
+        // reasons are named too.
+        !!rel && rel.released === false
+            && /state_write_failed|persist|store-unreadable|store-corrupt|lock_held|unavailable/i.test(String(rel.reason || rel.error || ''))
+            && stillHeld === true,
         'rel=' + JSON.stringify(rel) + ' stillHeld=' + stillHeld);
 }
 
