@@ -1,16 +1,37 @@
 #!/usr/bin/env node
 /**
  * vant lock - Brain lock management CLI
- * 
+ *
  * Usage:
  *   vant lock acquire   - Acquire brain lock
  *   vant lock release   - Release brain lock
  *   vant lock status   - Show lock status
  *   vant lock force    - Force release lock (admin)
+ *
+ * (round 30) Three things this door got wrong, all measured:
+ *
+ *   1. IDENTITY. Every invocation claimed the constant agent 'brain', so
+ *      VANT_AGENT_ID was ignored and two shells were ONE principal: the second
+ *      acquire "refreshed" the first's lease and both believed they held the
+ *      exclusive write lock, so the door could never report contention. The
+ *      agent is now lock.getAgentId() (VANT_AGENT_ID, else agent-<pid>), or
+ *      `--agent <id>`.
+ *   2. EXIT CODES. A refused acquire and an absent release printed a ✗ and
+ *      exited 0, so `vant lock acquire && do-the-write` proceeded unlocked.
+ *      Refusals are rc 1, usage is rc 2, --help stays 0.
+ *   3. THE RELEASE TOKEN was one repo-root 0644 file for the WHOLE install, so
+ *      `VANT_BRAIN=nova vant lock acquire` clobbered vant's token and vant's
+ *      release then answered "token mismatch" while its lease stayed held. The
+ *      record now lives beside the lease, per brain, mode 0600, and holds the
+ *      identity that acquired it - the module authorises a release by agent id
+ *      PLUS token, so a sibling process can still release what its peer took
+ *      without every process pretending to be the same agent.
  */
 
 const fs = require('fs');
+const path = require('path');
 const theme = require('../lib/theme');
+const lock = require('../lib/brain-lock');
 
 // Lazy-load sandbox
 let _sandbox = null;
@@ -25,83 +46,204 @@ function _getSandbox() {
 // install (bin/succession.js and bin/snapshot.js already special-cased it).
 function _checkRead() { require('../lib/gate').requireCapability('canRead', { scope: 'lock-cli' }); }
 function _checkWrite() { require('../lib/gate').requireCapability('canWrite', { scope: 'lock-cli' }); }
-const path = require('path');
-const lock = require('../lib/brain-lock');
 
-const LOCK_TOKEN_FILE = path.join(__dirname, '..', '.lock-brain-token');
-
-const args = process.argv.slice(2);
-const action = args[0];
+// The token written by <= round 29. Read once and migrated (see
+// _readTokenRecord), never written again: one install-wide 0644 file cannot
+// prove which brain's lease it belongs to.
+const LEGACY_TOKEN_FILE = path.join(__dirname, '..', '.lock-brain-token');
 
 /**
- * Save token to file for cross-process persistence
+ * Where lib/brain-lock.js anchors its lease files. That module builds
+ * `basePath: path.join(brain.getBrainPath(), '..')` at load time; this mirrors
+ * the same expression so the token record lands beside the lease it describes.
+ * Computed once, like the module does.
  */
-function saveToken(token) {
-    _checkWrite();
-
-    if (token) {
-        fs.writeFileSync(LOCK_TOKEN_FILE, token);
+let _cachedBasePath = null;
+function _lockBasePath() {
+    if (_cachedBasePath) return _cachedBasePath;
+    try {
+        _cachedBasePath = path.join(require('../lib/brain').getBrainPath(), '..');
+    } catch (e) {
+        _cachedBasePath = path.join('models', 'private');
     }
+    return _cachedBasePath;
 }
 
 /**
- * Load token from file
+ * The ACTIVE brain's lease key (the module's own resolution: VANT_BRAIN >
+ * state.json > default), validated the way the module validates it - a brain
+ * name is interpolated into a filename.
  */
-function loadToken() {
+function _activeBrainKey() {
+    let name = null;
+    try { name = (lock.getBrainLock() || {}).brain; } catch (e) { name = null; }
+    const key = name || 'default';
+    if (!/^[a-zA-Z0-9_-]+$/.test(key)) {
+        throw new Error('Invalid brain name for lock token: ' + key);
+    }
+    return key;
+}
+
+function _tokenFile() {
+    return path.join(_lockBasePath(), '.locks', '.lock-token-' + _activeBrainKey());
+}
+
+/**
+ * Read this brain's token record: { agentId, token, file } or null.
+ *
+ * A legacy install-wide file is honoured READ-ONLY: it is the repo-root path
+ * the pre-round-30 CLI wrote, so an install that never re-runs `acquire` can
+ * still release. It is removed only once a write of ours supersedes it (a
+ * successful acquire) or a release succeeds - never on read, because a DENIED
+ * release must leave the caller's ownership proof exactly where it was.
+ */
+function _readTokenRecord() {
     _checkRead();
-
-    if (fs.existsSync(LOCK_TOKEN_FILE)) {
-        return fs.readFileSync(LOCK_TOKEN_FILE, 'utf8').trim();
+    const file = _tokenFile();
+    try {
+        if (fs.existsSync(file)) {
+            const raw = fs.readFileSync(file, 'utf8').trim();
+            if (!raw) return null;
+            try {
+                const rec = JSON.parse(raw);
+                if (rec && typeof rec.token === 'string' && rec.token) {
+                    return {
+                        agentId: typeof rec.agentId === 'string' && rec.agentId ? rec.agentId : null,
+                        token: rec.token,
+                        file
+                    };
+                }
+            } catch (e) { /* a bare token from an older writer */ }
+            return { agentId: null, token: raw, file };
+        }
+        if (fs.existsSync(LEGACY_TOKEN_FILE)) {
+            const raw = fs.readFileSync(LEGACY_TOKEN_FILE, 'utf8').trim();
+            if (!raw) return null;
+            // No write here: reading a token is not a state change, and a
+            // denied release must not move the caller's proof.
+            return { agentId: null, token: raw, file: LEGACY_TOKEN_FILE, legacy: true };
+        }
+        return null;
+    } catch (e) {
+        // Not fatal: release still works with an explicit token on the command
+        // line. Say why the record was skipped rather than pretending none
+        // existed.
+        try { console.error(theme.status.warn('Could not read lock token: ' + e.message)); } catch (e2) { /* no tty */ }
+        return null;
     }
-    return null;
 }
 
-/**
- * Clear token file
- */
-function clearToken() {
+/** Write {agentId, token} for THIS brain, 0600 (it is the ownership proof). */
+function _writeTokenRecord(agentId, token) {
     _checkWrite();
+    const file = _tokenFile();
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, JSON.stringify({ agentId: agentId || null, token }, null, 2) + '\n', { mode: 0o600 });
+    // mode only applies on create; an existing file keeps whatever it had.
+    try { fs.chmodSync(file, 0o600); } catch (e) { /* best effort */ }
+    // A new record supersedes the install-wide one: adopt the brain and stop
+    // leaving a 0644 ownership proof shared by every brain.
+    try { if (fs.existsSync(LEGACY_TOKEN_FILE)) fs.unlinkSync(LEGACY_TOKEN_FILE); } catch (e) { /* best effort */ }
+    return file;
+}
 
-    if (fs.existsSync(LOCK_TOKEN_FILE)) {
-        fs.unlinkSync(LOCK_TOKEN_FILE);
+function _clearTokenRecord() {
+    _checkWrite();
+    for (const f of [_tokenFile(), LEGACY_TOKEN_FILE]) {
+        try { if (fs.existsSync(f)) fs.unlinkSync(f); } catch (e) { /* best effort */ }
     }
+}
+
+// ==================== ARGS ====================
+// `--agent <id>` (or --agent=id) anywhere; the first positional is the verb and
+// the second is an explicit release token.
+const argv = process.argv.slice(2);
+let _agentFlag = null;
+const positional = [];
+for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    if (a === '--agent') { _agentFlag = argv[++i] || null; continue; }
+    if (a.startsWith('--agent=')) { _agentFlag = a.slice('--agent='.length) || null; continue; }
+    positional.push(a);
+}
+const action = positional[0];
+const tokenArg = positional[1];
+const agentId = _agentFlag || lock.getAgentId();
+
+function _usage() {
+    console.log(`
+Vant Brain Lock Management
+
+Usage: vant lock <command> [--agent <id>]
+
+Commands:
+  acquire (acq)   Acquire brain lock for writes
+  release (rel)    Release brain lock [token]
+  status (stat)    Show lock status (active brain + whole stack)
+  force           Force release (admin)
+
+Identity:
+  --agent <id>    Who is asking (default: $VANT_AGENT_ID, else agent-<pid>)
+
+Examples:
+  vant lock acquire
+  vant lock release abc123token
+  vant lock status
+  vant lock force
+`);
 }
 
 async function main() {
     switch (action) {
         case 'acquire':
-        case 'acq':
-            const token = await lock.acquireBrainLock('brain');
-            if (token) {
-                saveToken(token);
-                console.log(theme.status.ok('Lock acquired'));
-                console.log('Token:', token);
-            } else {
-                console.log(theme.status.fail('Could not acquire lock'));
-                const status = lock.brainLockStatus();
-                if (status) {
-                    console.log(`Held by: ${status.agentId} (${status.age}ms old)`);
-                }
+        case 'acq': {
+            const res = await lock.acquireBrainLockResult(agentId, undefined, {});
+            if (res && res.token) {
+                _writeTokenRecord(res.agentId || agentId, res.token);
+                console.log(theme.status.ok(res.state === 'refreshed' ? 'Lock refreshed' : 'Lock acquired'));
+                console.log('Agent:', res.agentId || agentId);
+                console.log('Token:', res.token);
+                return 0;
             }
-            break;
-            
+            const state = (res && res.state) || 'unavailable';
+            const reason = res && res.reason ? ' (' + res.reason + ')' : '';
+            console.log(theme.status.fail('Could not acquire lock: ' + state + reason));
+            let holder = res && res.holder;
+            if (!holder) {
+                try { holder = (lock.brainLockStatus() || {}).agentId; } catch (e) { holder = null; }
+            }
+            if (holder) console.log('Held by:', holder);
+            // (round 30) A refusal is rc 1. It used to be rc 0, so
+            // `vant lock acquire && write` wrote with no lease at all.
+            return 1;
+        }
+
         case 'release':
-        case 'rel':
-            const inputToken = args[1] || loadToken();
-            const result = await lock.releaseBrainLock('brain', inputToken);
+        case 'rel': {
+            const rec = _readTokenRecord();
+            // The record names the agent that ACQUIRED (a sibling process, or
+            // this one if VANT_AGENT_ID is unset). The module authorises a
+            // release by agent id + token, so using the recorded identity is
+            // what lets a second invocation release the lease - not a constant
+            // identity for the whole install.
+            const relAgent = (rec && rec.agentId) || agentId;
+            const relToken = tokenArg || (rec && rec.token) || null;
+            const result = await lock.releaseBrainLock(relAgent, relToken, {});
             // (pass 105) releaseBrainLock ALWAYS returns an object; test the
             // `.success` flag, not truthiness — otherwise a DENIED release
             // printed "Lock released" and deleted the token file.
             if (result && result.success) {
-                clearToken();
+                _clearTokenRecord();
                 console.log(theme.status.ok('Lock released'));
-            } else {
-                console.log(theme.status.fail((result && result.message) || 'Release failed'));
+                return 0;
             }
-            break;
-            
+            console.log(theme.status.fail((result && result.message) || 'Release failed'));
+            // (round 30) "No lock to release" / "owned by <peer>" are refusals.
+            return 1;
+        }
+
         case 'status':
-        case 'stat':
+        case 'stat': {
             const status = lock.brainLockStatus();
             if (status) {
                 console.log('Lock Status:');
@@ -134,8 +276,9 @@ async function main() {
             } catch (e) {
                 console.log('  ' + theme.status.warn('Stack lock status unavailable: ' + e.message));
             }
-            break;
-            
+            return 0;
+        }
+
         case 'force': {
             // (lease states, 2026-12-04) The door printed "Lock force released"
             // whether or not anything was removed; the result now says.
@@ -143,41 +286,30 @@ async function main() {
                 ? lock.forceReleaseBrainLockResult()
                 : { removed: !!lock.forceReleaseBrainLock(), state: 'legacy', reason: null };
             if (forced.removed) {
+                _clearTokenRecord();
                 console.log(theme.status.ok('Lock force released'));
             } else {
                 console.log(theme.status.warn('No lock to force release' +
                     (forced.reason ? ' (' + forced.reason + ')' : '')));
             }
-            break;
+            // Nothing to remove is a no-op, not a refusal: the state was read
+            // and reported truthfully.
+            return 0;
         }
-            
+
         default:
-            console.log(`
-Vant Brain Lock Management
-
-Usage: vant lock <command>
-
-Commands:
-  acquire (acq)   Acquire brain lock for writes
-  release (rel)    Release brain lock [token]
-  status (stat)    Show lock status (active brain + whole stack)
-  force           Force release (admin)
-
-Examples:
-  vant lock acquire
-  vant lock release abc123token
-  vant lock status
-  vant lock force
-`);
+            _usage();
             // (round 18) Unknown command: usage is rc 2, not a successful run.
             // (round 20) ...but a HELP request is not an unknown command: it
             // prints this same block and exits 0 (cli-smoke's standing
             // contract). Round 18's blanket rc 2 broke that here.
-            process.exit(/^(-h|--help|help)$/.test(String(action || '')) ? 0 : 2);
+            return /^(-h|--help|help)$/.test(String(action || '')) ? 0 : 2;
     }
 }
 
-main().catch(e => {
-    console.error('Error:', e.message);
-    process.exit(1);
-});
+main()
+    .then((code) => { process.exitCode = code; })
+    .catch(e => {
+        console.error('Error:', e.message);
+        process.exitCode = 1;
+    });
