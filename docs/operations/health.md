@@ -22,10 +22,25 @@ description: What `vant health` checks, the --json contract, the capability-post
 | Config / Environment | Is `config.ini` present? Is `.env` present (secrets live there)? |
 | Directories | Are `models/`, the active brain, and the install root (`lib/`, `bin/`) reachable? |
 | Capabilities | Is the sandbox **enforcing** or **allow-by-default**? Names the capabilities when configured. |
-| Lock | Which lease holds the brain, if any. |
+| Lock | Which lease holds the brain, if any; a lease that exists but could not be read is a WARN naming its `state`, never "the brain is free". |
 | Brain integrity | Does the brain content still match its last anchor (`.brain-anchor.jsonl`)? |
 | Backup staleness | When did each brain in the stack last get a backup receipt? |
 | Write debris | Any stranded `<file>.<uuid>` temps left by a crash? |
+| State writes | Has any module's state write been REFUSED in this process, and why (`locked`, `read-denied`, `disk-corrupt`, `merge-failed`, `write-failed`, `unavailable`, `capability-denied`, or a hydrate's `corrupt`/`unmarked`/`apply-failed`)? A refusal protects the file, so this is a WARN, not a break - but it means that module's state is not being saved. |
+
+## State write refusals
+
+A refused state write protects the file, so health reports it as a `warn` and
+names the reason: `2 state write(s) refused - last: state/market.json
+(disk-corrupt)`. The reasons come from `lib/state-store.js`, which refuses
+rather than overwrite a file it could not read or parse; `clear()` is the
+deliberate way out of a torn one.
+
+The list is **per process**: a refusal is an event, not a fact about the disk,
+and recording it on disk would mean writing on a path that just refused to
+write. A fresh `vant health` therefore starts with none, and the row becomes
+meaningful where the writes happen - a long-lived server, whose `GET
+/health?deep=1` carries the same rows.
 
 ## `--json`
 

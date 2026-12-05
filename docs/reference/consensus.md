@@ -24,7 +24,7 @@ Topics are identified by a topic name (e.g. `forum-q3-call-abc123`):
 | `tally(topic)` | sync | Re-derive status + counts |
 | `get(topic, viewerId?)` | sync | Read the ledger - scoped topics admit members only (pass null for non-members, same as not-found) |
 | `list()` | sync | All ledgers |
-| `resolve(topic, outcome)` | sync | Force-resolve: marks the topic `passed` with `outcome`, without a ballot or quorum check |
+| `resolve(topic, outcome, { resolver, reason, override })` | sync | Attributed force-resolve: marks the topic `passed` with `outcome`. Requires a named `resolver` (`E_RESOLVER_REQUIRED`), and refuses an outcome the ledger's ballot cannot produce (`E_INVALID_OUTCOME`), a zero-vote settlement (`E_NO_PARTICIPATION`), replacing a decided verdict (`E_ALREADY_RESOLVED`), or a scope the resolver cannot see (`E_NOT_FOUND_OR_SCOPE`) unless `override: true` with a `reason`. Records `ledger.resolution` (resolver, reason, votes at resolution, flags, prior hash) |
 | `getStats()` | sync | Voting stats |
 | `hasVoted(topic, agentId)` / `verify(...)` / `checksum(topic)` | integrity |
 | `peerVerify(...)` | cross-node vote verification |
