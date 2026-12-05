@@ -68,6 +68,14 @@ async function main() {
             for (const phase of ['boot INDEPENDENTLY', 'join ceremony ACROSS', 'joint ledger', 'GAPPED leg', 'advances a station', 'verifies continuity']) {
                 if (!r.out.includes(phase)) throw new Error('phase missing: ' + phase);
             }
+            // The property is two DISTINCT brain ROOTS, not two pointer names:
+            // a pinned VANT_BRAIN can make both sides resolve the same brain
+            // name under different installs, and comparing names alone passes.
+            const brainLine = r.out.split('\n').find((l) => l.includes('boot INDEPENDENTLY')) || '';
+            const roots = [...brainLine.matchAll(/@ (\S+)/g)].map((m) => m[1]);
+            if (roots.length !== 2 || roots[0] === roots[1]) {
+                throw new Error('phase 0 must prove two distinct brain roots, got: ' + brainLine.trim());
+            }
         });
     } finally {
         fs.rmSync(peer, { recursive: true, force: true });

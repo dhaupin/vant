@@ -7,7 +7,7 @@
  *   node bin/traveler.js status <id|latest>                      (ISO 8.5.2 trace)
  *   node bin/traveler.js ledger [<id|tr/x|latest>] [--json]       (the lineage view, gaps named)
  *   node bin/traveler.js audit  <id|latest>                      (the auditor's copy)
- *   node bin/traveler.js finger                                  (one-line: current traveler)
+ *   node bin/traveler.js finger [--file <path>]                      (one-line: current traveler; --file lands a handed-off packet here)
  *
  * The traveler is the job envelope that rides station-to-station:
  * immutable, append-only ledger, content-addressed (any edit = a new
@@ -107,8 +107,9 @@ function main() {
         return;
     }
     if (sub === 'status') {
-        const t = loadCurrent();
-        if (!t) { console.error('❌ no current traveler.'); process.exit(1); }
+        const wanted = args[1] && args[1] !== 'latest' ? args[1] : null;
+        const t = wanted ? T.loadById(wanted) : loadCurrent();
+        if (!t) { console.error(wanted ? '❌ no retained traveler with that id.' : '❌ no current traveler.'); process.exit(1); }
         const st = T.status(t);
         console.log('id: ' + t.id);
         console.log('in pin-ledger: ' + (st.seen ? 'YES' : 'no (not yet persisted here)'));
@@ -149,8 +150,12 @@ function main() {
         return;
     }
     if (sub === 'audit') {
-        const t = loadCurrent();
-        if (!t) { console.error('❌ no current traveler.'); process.exit(1); }
+        // `audit <id|latest>`: the address is the handle a retained record is
+        // reachable by (the MCP door already resolves by id) - falling back to
+        // the session pointer made a retained traveler unauditable.
+        const wanted = args[1] && args[1] !== 'latest' ? args[1] : null;
+        const t = wanted ? T.loadById(wanted) : loadCurrent();
+        if (!t) { console.error(wanted ? '❌ no retained traveler with that id.' : '❌ no current traveler.'); process.exit(1); }
         console.log(T.auditReport(t));
         return;
     }
@@ -162,6 +167,36 @@ function main() {
         const v = T.verify(t);
         if (v.ok) { console.log('✅ verified: the address derives from the payload (' + t.id.slice(0, 16) + '…, seq=' + t.seq + ')'); }
         else { console.error('❌ TAMPERED or corrupt: ' + v.error); process.exit(1); }
+        return;
+    }
+    if (sub === 'finger') {
+        // one-line fingerprint of the current traveler; with --file it is the
+        // pod-boundary RECEIVE verb: verify the handed-off packet at the
+        // landing, then record it in THIS brain's append-only ledger (a
+        // re-finger of an id already here is idempotent, never a rewrite).
+        const file = flag('file', null);
+        if (file) {
+            let raw;
+            try { raw = JSON.parse(fs.readFileSync(file, 'utf8')); }
+            catch (e) { console.error('❌ refused at landing: cannot read packet (' + e.message + ')'); process.exit(1); }
+            const lv = T.verify(raw);
+            if (!lv.ok) { console.error('❌ refused at landing: ' + lv.error + ' (' + lv.code + ')'); process.exit(1); }
+            try {
+                const seen = T.status(raw).seen;
+                if (!seen) T.persist(raw);
+                saveCurrent(raw);
+                console.log((seen ? '✅ already landed' : '✅ landed') + ': ' + raw.id.slice(0, 16) + '… seq=' + raw.seq
+                    + '  (ledger: ' + path.relative(process.cwd(), T._ledgerPath()) + ')');
+            } catch (e) {
+                console.error('❌ landing refused: ' + e.message + ' (' + (e.code || 'E_LOCAL') + ')');
+                process.exit(1);
+            }
+            return;
+        }
+        const t = loadCurrent();
+        if (!t) { console.log('no current traveler'); return; }
+        const v = T.verify(t);
+        console.log(t.id.slice(0, 16) + '… seq=' + t.seq + ' ' + (v.ok ? 'verified' : 'TAMPERED'));
         return;
     }
     if (sub === 'attach') {
