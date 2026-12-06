@@ -23,6 +23,20 @@ const args = process.argv.slice(2);
 
 const migrations = require('../lib/migrations');
 
+// (round 59) The flag surface is closed: anything dash-shaped that is not one
+// of these is a USAGE refusal (exit 2), never silently ignored. `--brain-name`
+// takes the next token as its value, so that token is exempt from the scan.
+const USAGE_RE = /^(--status|--dry-run|-d|--force|-h|--help|--brain-name)$/;
+const _valueIdx = args.indexOf('--brain-name') + 1;
+const unknownFlag = args.find((a, i) => i !== _valueIdx && /^-/.test(a) && !USAGE_RE.test(a));
+
+function usageRefusal(message) {
+    console.error('❌ ' + message);
+    console.error('Usage:\n  vant migrate [--status] [--dry-run] [--force] [--brain-name <name>]\n' +
+        '  Exit: 0 ok · 1 runtime failure (including a corrupt layout marker on --status) · 2 usage');
+    process.exit(2);
+}
+
 async function main() {
     // No args = RUN migrations (the common path — and what `vant start`
     // invokes). Help only on explicit -h/--help; a bare `vant migrate`
@@ -37,16 +51,34 @@ Usage:
   vant migrate --dry-run            Preview what would move (no changes)
   vant migrate                      Apply pending migrations in order
   vant migrate --brain-name <name>  Name the imported brain (legacy import; default: vant)
+  vant migrate --force              Keep a corrupt layout marker's bytes aside (.corrupt-<ts>) and migrate
+
+Exit: 0 ok · 1 runtime failure (a corrupt layout marker) · 2 usage
 
 Layout target: v${migrations.LAYOUT_VERSION}
 `);
         process.exit(0);
     }
 
+    if (unknownFlag) usageRefusal('Unknown migrate option: ' + unknownFlag);
+    if (args.includes('--brain-name') && (!args[_valueIdx] || /^-/.test(args[_valueIdx]))) {
+        usageRefusal('--brain-name needs a value');
+    }
+
     const status = migrations.status();
     if (args.includes('--status')) {
         console.log('Brain layout status:');
-        console.log('  marker version:', status.markerVersion === null ? '(none)' : 'v' + status.markerVersion);
+        // (round 59) A marker we cannot read is a FAILURE state, not a quiet
+        // 'no marker'. Say what is wrong, print the evidence, and exit 1 so a
+        // script or a start banner never reads a corrupt layout as current.
+        const markerBroken = status.markerState === 'corrupt' || status.markerState === 'unreadable';
+        if (markerBroken) {
+            console.log('  marker state:', status.markerState + ' (' + status.markerReason + ')' +
+                (status.markerCode ? ' [' + status.markerCode + ']' : ''));
+            console.log('  marker version: (unreadable — NOT treated as none)');
+        } else {
+            console.log('  marker version:', status.markerVersion === null ? '(none)' : 'v' + status.markerVersion);
+        }
         console.log('  target version: v' + status.targetVersion);
         if (status.upToDate) {
             console.log('  ✓ up to date');
@@ -67,10 +99,30 @@ Layout target: v${migrations.LAYOUT_VERSION}
                 console.log('     Name it: `vant migrate --brain-name <name>` (default: vant).');
             }
         }
+        if (markerBroken) {
+            console.log('');
+            console.log('  ❌ Layout marker is ' + status.markerState + ' — this tree is NOT verified current.');
+            console.log('     Evidence: ' + (status.evidence || []).join(', '));
+            console.log('     Fix it by moving the marker aside, or run `vant migrate --force`');
+            console.log('     to keep its bytes as .corrupt-<ts> evidence and migrate over it.');
+            process.exit(1);
+        }
         process.exit(0);
     }
 
     const dryRun = args.includes('--dry-run') || args.includes('-d');
+    const force = args.includes('--force');
+    // (round 59) --force writes: it renames the unusable marker to
+    // .corrupt-<ts> BEFORE the library's dry-run branch runs, so pairing it
+    // with --dry-run would mutate a tree the operator asked to leave alone.
+    if (dryRun && force) {
+        usageRefusal('--force cannot be combined with --dry-run (keeping the corrupt marker aside is a write)');
+    }
+
+    // --force (round 59): only meaningful over a corrupt layout marker, where
+    // it asks the library to keep the bytes as .corrupt-<ts> evidence and
+    // migrate as if absent. If the library does not honour it the run still
+    // refuses below — and the refusal says so instead of looping.
 
     // --brain-name <name>: names the brain for the legacy.multibrain-import
     // step (pre-multibrain single-public-brain layouts). Validated downstream
@@ -90,7 +142,7 @@ Layout target: v${migrations.LAYOUT_VERSION}
             }
         }
     }
-    const result = await migrations.migrate({ dryRun, brainName });
+    const result = await migrations.migrate({ dryRun, brainName, force });
 
     if (result.applied.length === 0) {
         console.log('✓ Nothing to migrate — layout is up to date.');
@@ -128,7 +180,16 @@ Layout target: v${migrations.LAYOUT_VERSION}
 }
 
 main().catch(e => {
+    // (round 59) A corrupt-marker refusal after --force means the library did
+    // not take the option: report the capability gap, don't imply the tree was
+    // forced. Everything else keeps the runtime-failure exit.
+    if (args.includes('--force') && e && e.code === 'E_LAYOUT_MARKER_CORRUPT') {
+        console.error('❌ Migrate refused: the layout library did not honour --force.');
+        console.error('   ' + e.message);
+        process.exit(1);
+    }
     console.error('❌ Migrate failed:', e.message);
+    if (e && e.code) console.error('   code: ' + e.code);
     if (process.env.DEBUG) console.error(e.stack);
     process.exit(1);
 });

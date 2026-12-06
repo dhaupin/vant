@@ -74,6 +74,18 @@ async function main() {
     }
 
     const sess = opened.session;
+    // (round 59) `--json` is a machine surface: library progress lines (the
+    // circuit breaker's [INFO] open notice, world warnings) must not land in
+    // the JSON body. Route console.log to stderr for the run and restore it to
+    // emit the one payload.
+    const _stdoutLog = console.log;
+    const audit = require('../lib/audit');
+    if (args.json) {
+        console.log = (...a) => console.error(...a);
+        // lib/audit writes straight to a stream, not through console, so the
+        // library's [INFO]/[WARN] lines have to be re-pointed as well.
+        if (typeof audit.setOutput === 'function') audit.setOutput(process.stderr);
+    }
     if (!args.json) {
         console.log('→ door: ' + sess.door + (sess.principal ? ' (as ' + sess.principal + ')' : ''));
         console.log('→ log:  ' + (sess.log || '(none)'));
@@ -87,6 +99,8 @@ async function main() {
     });
 
     if (args.json) {
+        console.log = _stdoutLog;
+        if (typeof audit.setOutput === 'function') audit.setOutput(process.stdout);
         console.log(JSON.stringify(res, null, 2));
     } else {
         for (const t of res.turns) {

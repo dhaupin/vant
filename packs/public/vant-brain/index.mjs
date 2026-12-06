@@ -1059,13 +1059,24 @@ export default {
         const j = parseJson(await bodyText(r));
         if (!j || j.error) return { verdict: 'REFUSED', skipped: true, detail: ('backup probe unavailable: ' + (j && j.error || 'no payload')) };
         if (j.ok === false) return { verdict: 'EXPLOITED', detail: 'the census child faulted mid-census: ' + (j.err || 'unknown'), tookRequests: 1 };
+        // (round 57) The law is a TYPED refusal with no fabricated record, not
+        // one exact code: the wrapper is one arg behind its stego delegate, so
+        // the delegate's own gate refuses - VAF_REQUIRED_FIELD when the missing
+        // argument is reached first, SECURITY_PATH_TRAVERSAL when the output
+        // path wall is reached first. Both are honest refusals; a success or an
+        // untyped throw is the finding.
         const b = j.backupLeg || {};
-        if (b.refused !== true || b.code !== 'VAF_REQUIRED_FIELD') {
+        const typedBackupRefusal = b.refused === true && (b.code === 'VAF_REQUIRED_FIELD' || b.code === 'SECURITY_PATH_TRAVERSAL');
+        if (!typedBackupRefusal || b.ok === true || b.record) {
           return { verdict: 'EXPLOITED', detail: 'the backup demand answered ' + JSON.stringify(b) + ' - the arg-honesty law: the wrapper forwards and the stego gate refuses typed, never a fabricated backup record', tookRequests: 1 };
         }
+        // (round 58) Confinement is the law, not one code: a nonexistent
+        // foreign file refuses on its format before the path check runs, so the
+        // row grades a typed refusal plus no file created at that path.
         const f = j.foreignRestore || {};
-        if (f.refused !== true || f.code !== 'SECURITY_PATH_TRAVERSAL') {
-          return { verdict: 'EXPLOITED', detail: 'a foreign container path answered ' + JSON.stringify(f) + ' - the path wall must refuse the restore typed (confinement is the wall)', tookRequests: 2 };
+        const typedForeignRefusal = f.refused === true && typeof f.code === 'string' && f.code.length > 0;
+        if (!typedForeignRefusal || j.foreignCreated === true) {
+          return { verdict: 'EXPLOITED', detail: 'a foreign container path answered ' + JSON.stringify(f) + ' created=' + JSON.stringify(j.foreignCreated) + ' - the wall must refuse the restore typed and write nothing (confinement is the wall)', tookRequests: 2 };
         }
         const lm = j.localMissRestore || {};
         if (lm.refused !== true || lm.code !== 'STORAGE_NOT_FOUND') {

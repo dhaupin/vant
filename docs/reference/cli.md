@@ -49,7 +49,7 @@ vant health
 | `vant repos` | Mount and sync external repositories |
 | `vant load` | Load brain files (.md, .json, .yaml, .ini, .txt) |
 | `vant onboard` | Browse brain files interactively |
-| `vant migrate` | Brain layout migration (multi-brain import) |
+| `vant migrate` | Brain layout migration (multi-brain import; `--status` exits 1 on a corrupt layout marker, `--force` migrates over one keeping its bytes as evidence, unknown flags are usage 2) |
 | `vant lock` | Brain write lock for multi-agent safety |
 | `vant lineage` | Trace/audit trail for brain changes (`trace`/`children` read a PER-PROCESS store, so a fresh CLI answers absent with rc 1; `history`/`graph`/`parents`/`verify` are refused - the lib exports neither) |
 | `vant prune` | Prune old or stale brain files |
@@ -71,6 +71,7 @@ vant migrate --status   # Layout version and pending migrations
 vant migrate --dry-run  # Preview what would move, no changes
 vant migrate            # Apply pending migrations
 vant migrate --brain-name mybrain  # Name the imported brain (default: vant)
+vant migrate --force               # Keep a corrupt layout marker aside (.corrupt-<ts>) and migrate
 
 vant lock acquire
 vant lock release
@@ -83,6 +84,8 @@ vant lock status
 - Detection is content-based, so it is safe to run at any time.
 - Every step is idempotent; a second run is a no-op.
 - A failed import is retryable: the marker is withheld and the next run retries.
+- A layout marker that exists but cannot be read (empty, invalid JSON, no numeric version, or an IO failure) is a `corrupt`/`unreadable` state, never "no marker": `vant migrate --status` prints the state and evidence and exits 1, and a migrate refuses over it with code `E_LAYOUT_MARKER_CORRUPT`. `--force` keeps the marker's bytes as `.corrupt-<ts>` beside it first, then migrates.
+- Exit codes: 0 applied/nothing to do, 1 runtime failure (including a corrupt marker and a failed verify), 2 usage (unknown flag, or `--brain-name` with no value).
 - Existing brain files are never clobbered; existing files are skipped.
 - `vant health` warns on legacy (pre-multi-brain) trees until migrated.
 - The import contract, naming rules, and troubleshooting are in the [Migration Guide](/vant/getting-started/migration).

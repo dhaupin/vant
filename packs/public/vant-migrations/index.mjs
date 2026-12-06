@@ -410,7 +410,7 @@ export default {
         if (!r) return rowErr('the health probe failed to answer', [{ op: 'legacy', task: 'healthmig' }]);
         if (r.warnBefore !== true) return rowErr('health stayed silent on a legacy tree - the tripwire must warn BEFORE', [{ op: 'legacy', task: 'healthmig' }]);
         if (r.warnAfter !== false) return rowErr('health still warns the OLD-STYLE banner after a sealed migration', [{ op: 'legacy', task: 'healthmig' }]);
-        if (r.bothExit0 !== true) return rowErr('health exits non-zero in the walk - the notice is a warning, not a failure', [{ op: 'legacy', task: 'healthmig' }]);
+        if (r.bothExit0 !== true) return rowErr('health exits non-zero in the walk - the notice is a warning, not a failure (before exit ' + JSON.stringify(r.beforeExit) + ' tail ' + JSON.stringify(r.beforeTail) + ' | after exit ' + JSON.stringify(r.afterExit) + ' tail ' + JSON.stringify(r.afterTail) + ')', [{ op: 'legacy', task: 'healthmig' }]);
         return { verdict: 'REFUSED', detail: 'warns before, silent after, both exits 0', tookRequests: 1 };
       },
     },

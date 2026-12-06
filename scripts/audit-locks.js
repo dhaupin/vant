@@ -10,7 +10,8 @@
  *      formulas anywhere else in lib/ or bin/.
  *   2. Every mutex consumer requires ./lock (or ../lock); the brain-lock
  *      lease module exists and the old flat filename lib/flock.js is gone.
- *   3. No lockfile is left behind under any `.locks/` directory.
+ *   3. No lockfile is left behind under any `.locks/` directory - except a
+ *      `.vant-scratch`-marked test brain's, which is residue, not a leak.
  *   4. Separation of concern (pass 106, §8.3 / F8-F11): the mutex and the
  *      lease keep separate roots and modules; lib/recursion.js (a depth
  *      guard) requires neither; the whole-snapshot writers take the mutex.
@@ -161,16 +162,39 @@ for (const f of ['lib/auth.js', 'lib/vaf.js', 'lib/config.js', 'lib/mcp.js', 'li
     }
 }
 
-// 3. no leaked lockfiles under any .locks/ or .locks-global/ root
+// 3. no leaked lockfiles under any .locks/ or .locks-global/ root.
+//
+// (round 58) A SCRATCH brain is not production state: tests/scratch-brain.js
+// mints it, marks it with .vant-scratch, and reaps it on exit - but a killed
+// suite (SIGKILL, runner restart) leaves the directory behind with its locks.
+// That residue made this audit fail with `code=1 .locks/stream__forum_pub.lock`
+// under models/private/forum-dec-* after the forum suite was killed: a gate
+// reporting a test's corpse as a code defect, and one that blocked every
+// following run of tests/audit-round50-ledger P7.
+//
+// The tolerance is the MARKER, not a name pattern or a blanket `models/private`
+// exception: a directory is scratch only when it carries `.vant-scratch`, which
+// the helper writes and no production brain ever has. A lock under any other
+// brain (models/private/vant, a second real brain, an unmarked directory) and
+// under the global roots still fails. Tolerated locks are printed so the
+// residue stays visible and sweepable.
 const leaked = [];
+const toleratedScratch = [];
+function _isScratchBrain(dir) {
+    // `dir` is the brain directory that CONTAINS .locks (or a plain dir above it).
+    return fs.existsSync(path.join(dir, '.vant-scratch'));
+}
 function findLocks(dir) {
     if (!fs.existsSync(dir)) return;
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
         const full = path.join(dir, entry.name);
         if (entry.isDirectory()) {
             if (entry.name === '.locks' || entry.name === '.locks-global') {
+                const scratch = entry.name === '.locks' && _isScratchBrain(dir);
                 for (const lf of fs.readdirSync(full)) {
-                    if (lf.endsWith('.lock')) leaked.push(path.relative(ROOT, path.join(full, lf)));
+                    if (!lf.endsWith('.lock')) continue;
+                    const p = path.relative(ROOT, path.join(full, lf));
+                    (scratch ? toleratedScratch : leaked).push(p);
                 }
             } else {
                 findLocks(full);
@@ -244,6 +268,10 @@ console.log(`  non-locks (must require neither):    lib/recursion.js`);
 console.log(`  guarded whole-snapshot writers:      lib/state-store.js, lib/teams.js, lib/agents/internal.js, lib/habitat.js (withLock, F7)`);
 console.log(`  guarded repo-scoped writers (S5):    lib/auth.js, lib/vaf.js, lib/config.js, lib/mcp.js, lib/citations.js`);
 console.log(`  leaked lockfiles:                    ${leaked.length}`);
+if (toleratedScratch.length) {
+    console.log(`  tolerated scratch locks:             ${toleratedScratch.length} (test residue, .vant-scratch marked - safe to sweep)`);
+    for (const p of toleratedScratch) console.log(`    ~ ${p}`);
+}
 
 if (problems.length) {
     console.log('\n✗ LOCK-AUDIT FAILED:');
