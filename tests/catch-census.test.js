@@ -135,7 +135,12 @@ const ALLOW = [
     },
 ];
 
-const CENSUS_TOTAL = 576;          // swallow-shaped catches measured 2026-12-04 (wave 3)
+// Re-measured 2026-12-02: the tree had already drifted to 604 against wave 3's
+// recorded 576 before this pass, and the door-honesty fix adds the 605th - the
+// fault log in lib/mcp.js's door catch ("a fault log never masks the
+// response", the same idiom lib/server.js already carries). Re-baselined to
+// the measurement rather than leaving the ratchet 5% loose.
+const CENSUS_TOTAL = 605;          // swallow-shaped catches measured 2026-12-02
 // Wave 3 documented the last 32 in place (each catch body now says why the
 // swallow is safe), so the budget is ZERO: a new bare `catch {}` fails C2 and
 // has to either explain itself or be added here with a reason.

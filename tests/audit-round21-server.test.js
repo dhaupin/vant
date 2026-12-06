@@ -67,13 +67,28 @@ function get(port, urlPath) {
         const { REST_ROUTES } = require('../lib/api');
         const route = REST_ROUTES.find((r) => r.method === 'get' && r.path === '/brain/:name');
         assert(route, 'REST_ROUTES no longer has GET /brain/:name');
-        // A sentinel, not null: the loader legitimately answers null for a
-        // brain it cannot resolve, and that is not "the route answered
-        // nothing".
+        // A sentinel, not null: the route answers SOMETHING, and "the route
+        // answered nothing" is the failure this pin grades. Since the
+        // door-honesty pass, a brain the loader cannot resolve is a typed
+        // NOT_FOUND refusal (thrown, so every HTTP door can answer 404)
+        // rather than a 200 `null` - this pin grades the ARG NAME, so a
+        // NOT_FOUND is a pass for its claim and anything else is not.
         const UNSET = 'r21-unset';
         let captured = UNSET;
+        let refusal = null;
         const res = { json: (v) => { captured = v; } };
-        await route.handler({ params: { name: SCRATCH_BRAIN } }, res);
+        try {
+            await route.handler({ params: { name: SCRATCH_BRAIN } }, res);
+        } catch (e) {
+            refusal = e;
+        }
+        if (refusal) {
+            assert(refusal.code === 'NOT_FOUND',
+                'the route refused for a reason other than a missing brain: ' + refusal.message);
+            assert(!String(refusal.message).includes('MCP_INPUT_INVALID'),
+                'the route still fails the tool\'s arg gate: ' + refusal.message);
+            return true;
+        }
         assert(captured !== UNSET, 'the route answered nothing (res.json was never called)');
         const body = JSON.stringify(captured);
         assert(!body.includes('MCP_INPUT_INVALID'),
@@ -83,9 +98,9 @@ function get(port, urlPath) {
         }
         // CONTROL: the gate itself still enforces, so "no refusal" above is
         // not the gate having been switched off.
-        const refusal = await require('../lib/mcp').execute('brain_load', {});
-        assert(refusal && refusal.error === 'MCP_INPUT_INVALID',
-            'CONTROL: brain_load accepted an empty call: ' + JSON.stringify(refusal).slice(0, 160));
+        const gateRefusal = await require('../lib/mcp').execute('brain_load', {});
+        assert(gateRefusal && gateRefusal.error === 'MCP_INPUT_INVALID',
+            'CONTROL: brain_load accepted an empty call: ' + JSON.stringify(gateRefusal).slice(0, 160));
     });
 
     await check('R21-S2 every answer carries the security headers (and x-request-id)', async () => {

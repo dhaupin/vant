@@ -6,6 +6,23 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [0.8.6] - the base tip's own gates were red
+### A door may not answer 200 for a refusal (`lib/error.js`, `lib/mcp.js`, `lib/server.js`)
+
+The MCP door's tool-execution catch was one line: `res.end(JSON.stringify({ error: e.message }))`. Every throw became **HTTP 200** carrying the raw internal message. Measured on the live door:
+
+| call | before | after |
+|---|---|---|
+| `compute_eval` without sudo | `200 {"error":"EPERM: compute_eval requires sudo escalation"}` | `403 {code:"SANDBOX_EXEC_DENIED", requestId}` |
+| `vant_storage_read "../../etc/passwd"` | `200 {"error":"Security: Path blocked"}` | `400 {code:"VAF_PATH_BLOCKED", requestId}` |
+| `brain_load` of a missing brain | `200 null` | `404 {code:"NOT_FOUND", requestId}` |
+| `vant_brain_restore` of a missing file | `200 {"error":"Brain image is not a valid horcrux: ..."}` | `500 {"error":"Internal error", requestId}` |
+
+A client that branches on status read a sudo refusal and a path-traversal block as **success**, and a genuine fault handed out an errno plus an absolute path. The REST door had already learned this (crashtest #215, round 38); the MCP door never did, and two hand-written mappings had no reason to stay equal. `errors.httpStatusFor(e)` is now the single table both doors ask, and a 5xx answers a generic body plus a correlation id while the detail stays in the log.
+
+`brain_load` with a single name is a request for one thing, so a miss is a typed `NOT_FOUND` rather than `null`; the ARRAY form still answers per-slot null on purpose, because a roster read's job is to say which names missed.
+
+Pins: `tests/door-error-honesty.test.js` H1–H4 fail against the old catch (H5/H6 are controls). `tests/audit-round21-server.test.js` R21-S1 widened from "null is acceptable" to "null-or-NOT_FOUND", keeping its arg-name claim and its gate control.
+
 ### The signing canon: crew-bus and messaging signed `JSON.stringify` (`lib/state/canonical.js`, `lib/crew-bus.js`, `lib/messaging.js`)
 
 `lib/crew-bus.js` built the signed body with `JSON.stringify(envelope)`, and `lib/messaging.js` did the same behind a helper named `_canonicalBytes`. JSON.stringify is not a signing canon: key order follows insertion order (the same envelope built two ways signs differently), `undefined` values vanish (so `{a: undefined}` and `{}` sign the SAME bytes), and `NaN`/`Infinity` become `null` (a third envelope colliding with both). A signature must cover an unambiguous, order-independent byte string.
