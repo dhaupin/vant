@@ -75,6 +75,10 @@ models/tmp-space/
 # crashtest.creadev.org to attack) - scratch, never tracked.
 tests/tmp/
 
+# tmp/: per-suite scratch a few suites write under ROOT (audit-round15 and
+# friends chdir into tmp/agent-*). Created by a sweep, never part of the tree.
+tmp/
+
 # Agent capability-probe scratch (sandbox gate tests, never tracked)
 /private/
 
