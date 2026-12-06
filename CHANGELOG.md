@@ -12,7 +12,9 @@ A message body, a brain note, a forum title, a canvas render and a reranked snip
 
 `lib/term.js` adds `sanitize()` (CSI, OSC with either terminator, DCS/PM/APC, 8-bit CSI, two-byte escapes, C0/C1 controls, bare CR) and `isUnsafe()`. It is applied to **data at the print site** in `vant msg read`, `vant forum list`, `vant search`, `vant onboard read`, `vant brain list`, `vant rerank --verbose` and `vant canvas` - never to the output stream, because the app's own colour comes from `lib/theme` and sanitising the pipe would strip that too. An unterminated OSC/DCS eats the rest of the string rather than being emitted: fail closed.
 
-Pins: `tests/terminal-hygiene.test.js` T1-T5. T2 spawns the real `vant msg read` over a seeded evil body and is measured red against the raw bin; T3 (the payload is defanged, not the line) and T5 (theme colour is untouched) are the controls.
+`--raw` is the explicit opt-out: it passes the bytes through and warns once on stderr (never stdout, where a `--json` payload must stay parseable). The terminal boundary is now in the threat model at `docs/security/index.md`, with the four sequence families that matter (line overwrite, OSC 52 clipboard, window title, OSC 8 hyperlink).
+
+Pins: `tests/terminal-hygiene.test.js` T1-T6. T2 spawns the real `vant msg read` over a seeded evil body and is measured red against the raw bin; T3 (the payload is defanged, not the line), T5 (theme colour is untouched) and T6 (the warned opt-out) are the controls.
 
 ### The GCM nonce budget: stated, counted, and enforced where it is real (`lib/encrypt.js`)
 
