@@ -2668,3 +2668,55 @@ CRASHTEST_RUN_POLICY=strict timeout 150 node scripts/crashtest-run.js --shard=2/
 
 A `cancelled` job is a timeout, not a verdict: it carries no failure output, so compare the base branch's run for the same shards before touching the PR.
 
+
+## Discovery: 2026-12-02 - Round 54 (the trail that healed and told nobody)
+
+First slice on the `security` branch (the permanent red-team/solve branch, rebased onto `axolotl`; promotion to `axolotl` is a separate, deliberate act).
+
+### R54-1 (HIGH): a torn audit trail healed itself and left no evidence
+
+`lib/audit.js` salvages a torn ledger from its intact prefix and heals the file
+(round 21, correct). But `audit:corrupt` and `audit:salvaged` were emitted to
+`lib/event` with **zero subscribers anywhere in the tree** (`grep -rn
+'audit:salvaged|audit:corrupt' lib bin tests` returns nothing outside the
+emitter). The healed chain then verified clean, so a truncated trail was
+indistinguishable from an intact one — the exact "signal nobody consumes"
+class, in the module that is the evidence substrate for every conformance
+claim.
+
+**Measured pre-fix:** truncate `.audit.json` mid-entry, call `getLedger()` →
+2 rows salvaged, `.corrupt-<ts>` written, and `verify()` answers
+`{ valid: true }`. Nothing anywhere names the tear.
+
+**Fix:** a tamper journal (`<brain>/.audit-tamper.json`), append-only and
+hash-chained (`prev`/`hash`), one record per tear; `security:tamper` at
+`critical`; `verify()` splits into `valid` (digests match) and `tampered`
+(was this trail ever torn); `healthCheck()` is `degraded` until
+`acknowledgeTamper()` writes an `ack` record (the acknowledgement is chained
+evidence); an unrecoverable tear records `recoverable:false` **before** the
+typed refusal, so the throw leaves evidence.
+
+### Testing laws learned this round
+- **A control can fail pre-fix for the wrong reason.** T6 (intact ledger
+  raises nothing) fails pre-fix only because `tamperStatus` does not exist. It
+  is still worth writing: its job is to catch over-reach AFTER the fix.
+- A pack row must be **total**: pre-fix, calling a missing API threw instead of
+  answering `EXPLOITED`, and a throwing row reads as a harness error, not a
+  finding. Guard every call the fix introduces (`typeof x === 'function'`).
+- The tamper record does NOT go into the ledger. Writing a row into a ledger
+  you just found corrupted would change the round-21 salvage contract (and its
+  pin's row count) in the same commit that adds the feature — the exact
+  "weakened test" shape #671 exists to stop. The journal is a separate chain.
+- `clear()` is already the destructive admin action that drops every row, so it
+  resets the journal too; anything less would leave health permanently degraded
+  after an intentional reset.
+
+### Verification
+- `tests/audit-tamper-alarm.test.js` — 6 pins, **all 6 fail pre-fix**, all pass
+  post-fix (verified by `git stash push lib/audit.js`).
+- `packs/public/vant-spine` `audit-tamper-alarm` row — REFUSED post-fix,
+  **EXPLOITED pre-fix** (verified the same way).
+- Related suites green: audit-round21-ledger (4), audit-ledger-truth (12),
+  audit-round49-ledgertruth (7), audit-round50-ledger (8), audit.test (24),
+  audit-ledger-cli (13), audit-round41-integrityverdict (5),
+  audit-round22-health (4), audit-round24-health (4).
