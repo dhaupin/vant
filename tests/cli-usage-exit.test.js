@@ -28,13 +28,13 @@
 'use strict';
 
 const assert = require('assert');
-const fs = require('fs');
 const path = require('path');
 const { spawnSync } = require('child_process');
 
 const ROOT = path.resolve(__dirname, '..');
 const BIN = path.join(ROOT, 'bin', 'vant.js');
 const BIN_DIR = path.join(ROOT, 'bin');
+const { scanBinDir } = require('./_cli-usage-scan');
 
 let passed = 0;
 let failed = 0;
@@ -64,29 +64,12 @@ function run(argv, opts = {}) {
 console.log('\n⚖️  CLI USAGE-EXIT LAW (usage=2, help=0, runtime=1)\n');
 
 // ---- U1: the class scan ----------------------------------------------------
-
-const USAGE_SHAPE = [
-    /console\.(?:error|log)\(\s*[`'"](?:Usage|usage):/,
-    /\busage\(\)\s*;/,
-    /Unknown (?:subcommand|action|verb|option)\b/i,
-];
-// A block that names a runtime condition is a runtime failure that happens to
-// print usage text (e.g. "Input image not found" + the command shape).
-const RUNTIME_TELL = /not found|Not found|Not registered|not registered|failed/i;
+// The scan itself lives in tests/_cli-usage-scan.js: round 52 pinned it against
+// fixtures (tests/audit-round52-cliusage.test.js) after a flat three-line
+// lookback attributed an unrelated usage branch to a refusal exit.
 
 test('U1 no usage refusal exits 1 (the split cannot reopen)', () => {
-    const offenders = [];
-    for (const f of fs.readdirSync(BIN_DIR).filter((n) => n.endsWith('.js')).sort()) {
-        const lines = fs.readFileSync(path.join(BIN_DIR, f), 'utf8').split('\n');
-        lines.forEach((ln, i) => {
-            if (!/process\.exit\(1\)/.test(ln)) return;
-            const window = lines.slice(Math.max(0, i - 3), i + 1).join(' ');
-            if (RUNTIME_TELL.test(window)) return;
-            if (USAGE_SHAPE.some((re) => re.test(window))) {
-                offenders.push(f + ':' + (i + 1));
-            }
-        });
-    }
+    const offenders = scanBinDir(BIN_DIR);
     assert.deepStrictEqual(offenders, [],
         'usage refusals still exiting 1: ' + offenders.join(', '));
 });

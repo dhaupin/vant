@@ -35,8 +35,11 @@ async function run() {
     // boot.init() creates the task with CLI scopes (same trust level as
     // `vant org grant`). (pass 107, F6) no global._lock wiring needed anymore —
     // lib/tmp.js requires brain-lock directly.
+    // (round 52) 'delete' was missing, so `vant tmp clean` was advertised but
+    // every delete refused EPERM - the count it printed was always 0 (or the
+    // command exited 1 on a refusal it could never satisfy).
     try {
-        await boot.init({ taskId: 'vant-cli', scopes: ['read', 'write', 'exec'] });
+        await boot.init({ taskId: 'vant-cli', scopes: ['read', 'write', 'delete', 'exec'] });
     } catch (e) {
         console.error('[tmp] boot failed:', e.message);
         process.exit(1);
