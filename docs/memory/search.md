@@ -4,14 +4,14 @@ permalink: /memory/search
 layout: default
 title: Brain Search
 nav_order: 23
-description: Semantic retrieval over the brain corpus - modes, hybrid search, rerank, citations, and MCP tools.
+description: Retrieval over the brain corpus - modes, keyword and semantic search, rerank, citations, and MCP tools.
 ---
 
 # Brain Search
 
 > Ask the corpus a question, get the brain files that answer it.
 
-Brain search is semantic retrieval over everything the brain holds. It is how an agent finds the lesson from three weeks ago without remembering which file it lives in. All modes - basic, hybrid, HyDE, and RAG - run through one module, `lib/search.js`.
+Brain search is retrieval over everything the brain holds. It is how an agent finds the lesson from three weeks ago without remembering which file it lives in. All modes - basic, hybrid, HyDE, and RAG - run through one module, `lib/search.js`.
 
 ## CLI
 
@@ -21,13 +21,13 @@ Search the corpus:
 vant search "why did the WAL replay fail"
 ```
 
-The default mode is hybrid (BM25 + vector, fused). All modes:
+The default mode is keyword BM25 search. Vector fusion is not wired: `hybrid()` (the default, and `--hybrid`) scores with BM25 only and reports `mode: 'bm25'`, `fusion: 'none'`. Embedding search is the explicit semantic path - the `vant_search_semantic` MCP tool, or `search.semantic()` in code. All modes:
 
 ```bash
-vant search "query"                # hybrid (default)
+vant search "query"                # keyword BM25 (default)
 vant search "query" --mode basic   # text search over current brain files
-vant search "query" --mode rag     # semantic search over the LTC index
-vant search --hybrid "query"       # explicit hybrid
+vant search "query" --mode rag     # LTC text match + rehydrate (no embeddings)
+vant search --hybrid "query"       # explicit hybrid (keyword BM25 today)
 vant search --hyde "query"         # HyDE query transform
 vant search --stats                # index stats
 ```
@@ -56,10 +56,12 @@ Or through the runtime object (`vant.search`):
 const vant = require('./lib/vant');
 const search = vant.search;
 
-// RAG: semantic search + rehydration from git history
+// RAG: LTC text match + rehydration from git history (queryBrain; embeddings
+// live in search.semantic, not in this path)
 const { results, context } = await search.query('authentication');
 
-// Hybrid: BM25 + vector fusion
+// Hybrid: keyword BM25 today - vector fusion is not wired, so `fused` is the
+// BM25 list (identical to `results`) and the answer carries mode/fusion labels
 const fused = await vant.search.hybrid('authentication');
 
 // HyDE: transform the query into a hypothetical answer, search with it
@@ -96,7 +98,7 @@ Search is exposed to agents as separate MCP tools - one per mode, no mode parame
 |------|------|--------------|
 | `vant_search` | `query`, `limit` | text search via `queryBrain` |
 | `vant_search_semantic` | `query`, `limit` | embedding search |
-| `vant_search_hybrid` | `query`, `topK` | BM25 + vector fusion |
+| `vant_search_hybrid` | `query`, `topK` | keyword BM25 (fusion not wired) |
 | `vant_search_hyde` | `query`, `topK` | HyDE transform |
 
 ```javascript
@@ -127,7 +129,7 @@ search.getSettings();
 
 | Feature | Search | Rerank |
 |---------|--------|--------|
-| Type | Semantic + keyword fusion | Keyword scoring |
+| Type | Keyword BM25 (embeddings via the semantic tool) | Keyword scoring |
 | Use case | Find relevant memories | Prepare results for an LLM |
 | Input | Query | Query + candidate memories |
 | Output | Ranked candidates | Ranked + compressed text |

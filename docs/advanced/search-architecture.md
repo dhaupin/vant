@@ -109,7 +109,7 @@ await search.freshLTC(); // rebuild it
 // Search modes
 search.query('python');                       // RAG: search + rehydrate
 search.query('python', { compact: true });    // Summaries only
-search.hybrid('python');                      // BM25 (+ RRF-fused results)
+search.hybrid('python');                      // keyword BM25 (fusion not wired)
 search.semantic('python', { limit: 10 });     // embedding-powered
 search.getSettings();  // { compressionThreshold: 2000, rehydrateMaxSize: 5000, ragLimitMax: 10, ragTokenLimit: 3000 }
 ```
@@ -134,7 +134,7 @@ Unchanged limits (lib/search.js getSettings + VAF check):
 
 ## Related
 
-- [Hybrid Search](/vant/integrations/hybrid) - BM25 + Vector + RRF
+- [Hybrid Sync](/vant/integrations/hybrid) - public/private brain split sync
 - [Brain](/vant/memory/brain) - Memory islands
 - [CLI](/vant/reference/cli) - Search command
 - [MCP](/vant/runtime/mcp) - Search tool

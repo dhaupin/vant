@@ -164,6 +164,6 @@ There is no `new Storage({ path, sync, atomic, sandbox })` constructor - `sandbo
 
 - [Brain](/vant/memory/brain) - Brain file structure
 - [Islands](/vant/essential/islands) - Lazy brain components
-- [Search](/vant/memory/search) - Hybrid search
+- [Search](/vant/memory/search) - keyword and semantic search
 - [Multi-Provider RAID Sync](/vant/operations/sync) - Provider connectors
 - [State Spine](/vant/memory/state-spine) - Protocol-state persistence, tree tier, anchors

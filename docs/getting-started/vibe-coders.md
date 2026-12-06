@@ -66,7 +66,7 @@ vant search "why did we choose postgres"
 vant search "rate limits" --compact
 ```
 
-Search is hybrid (text plus semantic), so paraphrases work - you do not need to remember the exact words you stored.
+Search runs keyword BM25 by default, so the words you stored match best; the `vant_search_semantic` tool adds embedding search when you only remember the meaning.
 
 ## When you want sync
 
