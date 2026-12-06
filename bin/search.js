@@ -170,7 +170,7 @@ Options:
             
             for (let i = 0; i < compressed.length; i++) {
                 const r = compressed[i];
-                console.log((i+1) + '.', term.sanitize(r.title, { maxLength: 20 }), '[' + (r.rerankScore || 0).toFixed(1) + ']');
+                console.log((i+1) + '.', term.output(r.title, { maxLength: 20 }), '[' + (r.rerankScore || 0).toFixed(1) + ']');
             }
         } else {
             console.log('\n=== Basic Search: ' + query + ' ===');
@@ -178,7 +178,7 @@ Options:
             for (const r of results) {
                 // corpus docs have content, not summary - print a content snippet
                 const snippet = (r.content || r.summary || '').replace(/\s+/g, ' ').trim().substring(0, 60);
-                console.log(' -', term.sanitize(r.title), term.sanitize(snippet));
+                console.log(' -', term.output(r.title), term.output(snippet));
             }
         }
         process.exit(0);

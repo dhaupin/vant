@@ -119,7 +119,7 @@ async function main() {
             return
         }
         console.log(`# ${file.title}\n`)
-        console.log(term.sanitize(file.content))
+        console.log(term.output(file.content))
     } else if (cmd === 'search') {
         const query = args.slice(1).join(' ')
         if (!query) {

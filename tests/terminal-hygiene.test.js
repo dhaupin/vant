@@ -18,6 +18,7 @@
  *       not the whole line (CONTROL: a sanitiser that ate everything would pass
  *       T2 and fail the operator)
  *   T4  newline and tab survive; a bare CR does not (the overwrite primitive)
+ *   T6  `--raw` is an explicit, warned opt-out (default still strips)
  *   T5  this app's own colour is NOT sanitised - theme output passes through
  *       (CONTROL: sanitising the stream instead of the data would break it)
  *
@@ -109,6 +110,22 @@ test('T5 the app\'s own colour passes through (sanitise the data, not the pipe)'
     if (!painted) return; // theme shape differs; the control is vacuous here
     assert.ok(/\u001b\[/.test(painted), 'theme output carried no colour to test');
     assert.ok(term.isUnsafe(painted), 'isUnsafe() should flag theme output - which is why the bins sanitise VALUES, never the stream');
+});
+
+test('T6 --raw is explicit and warns; the default still strips', () => {
+    const strip = term.output('a\u001b[2Kb', { argv: [] });
+    assert.strictEqual(strip, 'ab', 'the default path stopped sanitising');
+    const warnings = [];
+    const realWrite = process.stderr.write;
+    process.stderr.write = (chunk) => { warnings.push(String(chunk)); return true; };
+    try {
+        const raw = term.output('a\u001b[2Kb', { argv: ['--raw'] });
+        assert.strictEqual(raw, 'a\u001b[2Kb', '--raw did not pass the bytes through');
+    } finally {
+        process.stderr.write = realWrite;
+    }
+    assert.ok(warnings.some(w => /--raw/.test(w) && /NOT stripped/.test(w)),
+        '--raw passed untrusted text through without warning: ' + JSON.stringify(warnings));
 });
 
 console.log('\n' + passed + ' passed, ' + failed + ' failed');
