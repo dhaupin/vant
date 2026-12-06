@@ -217,8 +217,7 @@ git push origin origin/main:staging   # fast-forward, non-destructive
 
 **Lanes (the branch-per-agent architecture that avoids the clobber):**
 
-Parallel agent sessions share one repo, so a shared branch means a shared
-working tree means clobbered brain writes. The mechanism that already exists:
+Parallel agent sessions share one repo, so a shared branch means a shared working tree means clobbered brain writes. The mechanism that already exists:
 
 | Surface | What it does |
 |---|---|
@@ -227,10 +226,7 @@ working tree means clobbered brain writes. The mechanism that already exists:
 | `lib/brain-lock.js` (`vant lock`) | the authorization lease: who may write the brain right now |
 | `lib/lock.js` | the cross-process mutex behind every state write |
 
-Long-lived lanes (alpha/beta/gamma OpenHands sessions) are plain refs cut from
-`staging` (`agent-alpha`, `agent-beta`, `agent-gamma`): one lane per session,
-PRs back into `staging`. `vant branch auto` remains the per-write safety net
-inside a lane.
+Long-lived lanes (alpha/beta/gamma OpenHands sessions) are plain refs cut from `staging` (`agent-alpha`, `agent-beta`, `agent-gamma`): one lane per session, PRs back into `staging`. `vant branch auto` remains the per-write safety net inside a lane.
 
 ---
 
@@ -650,98 +646,40 @@ The strengthened R10-7 scan now strips comments and flags any `try { …capabili
 ## Discovery: 2026-12-03 - the follow-ups: parity, one child helper, a crashtest home
 
 ### What landed (feat/ci-hardening)
-- **`tests/node-parity.js`** + a preflight in `tests/run-all.js`: the sweep
-  banner stamps the node and warns when it differs from `.nvmrc`.
-  `VANT_NODE_PARITY=strict` refuses, `=off` silences; CI defaults to off
-  (each job pins its own node deliberately). The pin: `tests/node-parity.test.js`.
-- **`tests/_child.js`**: `runNode(script, {env, timeoutMs})` / `runBin(path,
-  argv, …)` / `spawnCollect` / `describeFailure`. The six `*-crossprocess`
-  suites now share it (a census pin fails if one drifts back to a hand-rolled
-  `new Promise` + `spawn`).
-- **`packs/public/vant-spine`** row `wal-knob-no-constructor-cycle`: spawns a
-  child, counts re-entries of `require('../config')` from `lib/storage/file.js`,
-  and grades REFUSED only when bounded AND the knob still answers. Verified
-  EXPLOITED against the pre-fix lib (`git checkout e89268fb -- lib/…`).
+- **`tests/node-parity.js`** + a preflight in `tests/run-all.js`: the sweep banner stamps the node and warns when it differs from `.nvmrc`. `VANT_NODE_PARITY=strict` refuses, `=off` silences; CI defaults to off (each job pins its own node deliberately). The pin: `tests/node-parity.test.js`.
+- **`tests/_child.js`**: `runNode(script, {env, timeoutMs})` / `runBin(path, argv, …)` / `spawnCollect` / `describeFailure`. The six `*-crossprocess` suites now share it (a census pin fails if one drifts back to a hand-rolled `new Promise` + `spawn`).
+- **`packs/public/vant-spine`** row `wal-knob-no-constructor-cycle`: spawns a child, counts re-entries of `require('../config')` from `lib/storage/file.js`, and grades REFUSED only when bounded AND the knob still answers. Verified EXPLOITED against the pre-fix lib (`git checkout e89268fb -- lib/…`).
 
 ### Laws learned
-- **A census pin for a family that shares a helper must grade the SHAPE, not
-  the count**: "does this file require ./_child" plus "does it still contain
-  the hand-rolled `new Promise(...) => spawn(` body". Counting files rots.
-- **A crashtest row for a boot-time bug needs `cwd` = the sandbox and absolute
-  requires** for the repo libs (the verdict-surfaces precedent): the scratch
-  brain lands in the throwaway `models/`, the code under test is the repo's.
-- **When you cannot reproduce a version-specific abort locally, put the
-  version in the output**. The parity preflight is cheap; the hours lost to
-  "green here, red there" were not.
+- **A census pin for a family that shares a helper must grade the SHAPE, not the count**: "does this file require ./_child" plus "does it still contain the hand-rolled `new Promise(...) => spawn(` body". Counting files rots.
+- **A crashtest row for a boot-time bug needs `cwd` = the sandbox and absolute requires** for the repo libs (the verdict-surfaces precedent): the scratch brain lands in the throwaway `models/`, the code under test is the repo's.
+- **When you cannot reproduce a version-specific abort locally, put the version in the output**. The parity preflight is cheap; the hours lost to "green here, red there" were not.
 
 ## Discovery: 2026-12-03 - the WAL knob called itself (a constructor must never recurse)
 
 ### What happened
-Round 2 made `wal.enabled` real: `FileStorage`'s constructor resolves the knob,
-the knob reads the brain config, and the brain-config reader
-(`lib/config.js loadBrainConfig`) builds a `FileStorage` - which resolves the
-knob again. One `boot.init` re-entered `lib/storage/file.js`'s
-`require('../config')` **968 times**. Node 24 survived the unwind; **node 22
-aborted** inside V8's regexp compiler (`FATAL ERROR: RegExpCompiler Allocation
-failed`), so every CI shard that spawns a child (`*-crossprocess`) went red
-intermittently - and a `smoke:qc` child hung. The symptom (`child exit null`)
-said nothing; `signal SIGABRT` in the child's error message is what named it.
+Round 2 made `wal.enabled` real: `FileStorage`'s constructor resolves the knob, the knob reads the brain config, and the brain-config reader (`lib/config.js loadBrainConfig`) builds a `FileStorage` - which resolves the knob again. One `boot.init` re-entered `lib/storage/file.js`'s `require('../config')` **968 times**. Node 24 survived the unwind; **node 22 aborted** inside V8's regexp compiler (`FATAL ERROR: RegExpCompiler Allocation failed`), so every CI shard that spawns a child (`*-crossprocess`) went red intermittently - and a `smoke:qc` child hung. The symptom (`child exit null`) said nothing; `signal SIGABRT` in the child's error message is what named it.
 
 ### Laws learned this round
-- **A constructor must never consult a service that constructs it.** The knob
-  belongs in the constructor's caller, or behind a re-entry guard plus an
-  explicit opt-out at the cycle's root (`wal: false` in `loadBrainConfig`).
-- **"Intermittent on CI, green locally" is a version difference until proven
-  otherwise.** Downloading the CI's node (`https://nodejs.org/dist/v22.20.0/`)
-  turned a 2-of-3 flake into a deterministic 3-of-3 failure in one minute. Do
-  that FIRST; every run-based bisect is minutes of latency per data point.
-- **Name the signal in a child-failure message.** `code === null` with no
-  stderr is an abort, not an exit; the signal turns an unactionable flake into
-  a one-line root cause. (Kept permanently in the `*-crossprocess` helpers.)
-- **Measure recursion with a `Module.prototype.require` hook** in a child: count
-  re-entries of the cycle's edge (968 -> 6 here). It needs no production surface
-  and discriminates cleanly (the pin fails at 957 pre-fix).
-- RegExpCompiler OOM at an 11 MB heap is not memory pressure; it is a stack
-  unwind crashing inside a lazily compiled regex. The heap number is the tell.
+- **A constructor must never consult a service that constructs it.** The knob belongs in the constructor's caller, or behind a re-entry guard plus an explicit opt-out at the cycle's root (`wal: false` in `loadBrainConfig`).
+- **"Intermittent on CI, green locally" is a version difference until proven otherwise.** Downloading the CI's node (`https://nodejs.org/dist/v22.20.0/`) turned a 2-of-3 flake into a deterministic 3-of-3 failure in one minute. Do that FIRST; every run-based bisect is minutes of latency per data point.
+- **Name the signal in a child-failure message.** `code === null` with no stderr is an abort, not an exit; the signal turns an unactionable flake into a one-line root cause. (Kept permanently in the `*-crossprocess` helpers.)
+- **Measure recursion with a `Module.prototype.require` hook** in a child: count re-entries of the cycle's edge (968 -> 6 here). It needs no production surface and discriminates cleanly (the pin fails at 957 pre-fix).
+- RegExpCompiler OOM at an 11 MB heap is not memory pressure; it is a stack unwind crashing inside a lazily compiled regex. The heap number is the tell.
 ## Discovery: 2026-12-03 - CI wall pass (the seed is not the gate)
 
 ### The red shards were NOT the seed
-The `sweep` shards kept failing on this branch with `child exit null (signal
-SIGABRT)`. The seed was innocent: it was the `wal.enabled` constructor cycle
-(#487), which aborts node 22 mid-unwind - fixed in #496 (`fix/wal-resolve-reentry`).
-Read that entry first; the seed only changed WHICH lane paid the cost.
+The `sweep` shards kept failing on this branch with `child exit null (signal SIGABRT)`. The seed was innocent: it was the `wal.enabled` constructor cycle (#487), which aborts node 22 mid-unwind - fixed in #496 (`fix/wal-resolve-reentry`). Read that entry first; the seed only changed WHICH lane paid the cost.
 
 ### What landed
-- **`tests/ci.js --seed`**: the shard lanes seeded with the FULL smoke batch
-  (`node tests/ci.js`, 19.5s) only because the wall's fresh-install pins read
-  on-disk state (`models/state.json`, `models/private/vant/.state.json`,
-  `models/private/.layout-version.json`). `--seed` runs the 11 bins that CREATE
-  that state (3.9s). Measured by running each bin in a clean tree and recording
-  the files it wrote - not guessed from the bin names.
-- `sweep` and `ceiling-wall` seed with `--seed`; `ci` (node 22), `ceiling`
-  (node 24) and `floor` (oldest node) keep the full batch, so no bin loses its
-  smoke coverage on a push.
-- Pins: `tests/ci-seed.test.js` (4). S1 is the discriminating one: a full-batch
-  run records `<category>:<lib>` rows (`unit:vaf`), so a seed that silently
-  stopped filtering fails on stray names, and the smoke set must equal
-  `SEED_BINS` exactly.
+- **`tests/ci.js --seed`**: the shard lanes seeded with the FULL smoke batch (`node tests/ci.js`, 19.5s) only because the wall's fresh-install pins read on-disk state (`models/state.json`, `models/private/vant/.state.json`, `models/private/.layout-version.json`). `--seed` runs the 11 bins that CREATE that state (3.9s). Measured by running each bin in a clean tree and recording the files it wrote - not guessed from the bin names.
+- `sweep` and `ceiling-wall` seed with `--seed`; `ci` (node 22), `ceiling` (node 24) and `floor` (oldest node) keep the full batch, so no bin loses its smoke coverage on a push.
+- Pins: `tests/ci-seed.test.js` (4). S1 is the discriminating one: a full-batch run records `<category>:<lib>` rows (`unit:vaf`), so a seed that silently stopped filtering fails on stray names, and the smoke set must equal `SEED_BINS` exactly.
 
 ### Laws learned this round
-- **A seed step is a precondition, not a gate.** If a CI step exists only for a
-  side effect, run the side effect, not the gate. Say in the workflow comment
-  which lane still runs the gate, or the next reader cannot tell coverage from
-  ritual.
-- **Validate a seed by running the wall on a seed-only tree.** Reason about it
-  and you will miss the state you forgot; run it and the missing file names
-  itself. Two copy experiments were needed because the first copy (no `.git`)
-  failed 5 suites for reasons that had nothing to do with the seed - `storage`
-  reads `models/public/vant/identity.md`, and my tar had excluded `models/`.
-  A copy artifact must be distinguished from a seed gap by re-running the same
-  suite under the FULL seed in the same copy.
-- **`git checkout --` after a bad bulk edit.** `node scripts/unwrap-prose.cjs`
-  rewrote the whole CHANGELOG (3545 deletions) when given the file directly;
-  revert and re-apply the intended edit rather than unwrapping a file that is
-  already in house shape.
+- **A seed step is a precondition, not a gate.** If a CI step exists only for a side effect, run the side effect, not the gate. Say in the workflow comment which lane still runs the gate, or the next reader cannot tell coverage from ritual.
+- **Validate a seed by running the wall on a seed-only tree.** Reason about it and you will miss the state you forgot; run it and the missing file names itself. Two copy experiments were needed because the first copy (no `.git`) failed 5 suites for reasons that had nothing to do with the seed - `storage` reads `models/public/vant/identity.md`, and my tar had excluded `models/`. A copy artifact must be distinguished from a seed gap by re-running the same suite under the FULL seed in the same copy.
+- **`git checkout --` after a bad bulk edit.** `node scripts/unwrap-prose.cjs` rewrote the whole CHANGELOG (3545 deletions) when given the file directly; revert and re-apply the intended edit rather than unwrapping a file that is already in house shape.
 
 ## Discovery: 2026-11-02 - Round 9+ (family-lane adoption: memstruct + gamestruct; residue removal)
 
@@ -1121,372 +1059,166 @@ Cloned the repo to /tmp/newuser/vant, fresh HOME, no TTY, and ran the commands i
 
 Issue #431. The bumps are mechanical; the value is in what the new audits catch on this tree.
 
-- **prestruct stays an EXACT pin** (`1.6.0`). `web/home/src/islands.js` is a vendored copy of the
-  engine's init template and its header must name the version it was copied from, so a caret pin
-  lets the installed engine drift past the vendored file - the exact drift the freshness gate
-  exists to catch. A re-vendor is header-only when the body is byte-identical (diff the tarball's
-  `init/src/islands.js`); 1.5.1 -> 1.6.0 was.
-- **freestruct 1.5.0's audit grades the SITE, not the page**: a duplicate `<title>` (or canonical)
-  across two pages is a FAIL, and every sitemap `<loc>` must resolve to a baked page. A title
-  collision exists only BETWEEN pages, so no per-page gate ever saw it: `docs/reference/storage.md`
-  and `docs/operations/storage.md` both baked `<title>Storage</title>`. The reference page is now
-  `Storage API` (h1 and nav row move with it; the reference section's convention is `<X> API`).
-  When bumping freestruct, grep the docs frontmatter for duplicate titles BEFORE trusting CI.
-- The docs caller names `pagefind-version` explicitly now. The lane default (1.5.2) had drifted
-  behind `docs/package.json` (`^1.6.0`), so CI and a local rebuild indexed with different binaries.
-- **The family pin records rot silently** because `scripts/audit-deps.js` compares MAJORS only:
-  `FAMILY_PINS` and `govstruct/compliance/vant.json` still named crashtest 1.3.0 / eyestruct 1.1.0 /
-  packstruct 1.1.0 / poststruct 1.1.0 / govstruct 1.1.0 while the lock resolved 1.4.0 / 1.3.2 /
-  1.1.3 / 1.2.0 / 1.1.1. Check both records against the LOCK, never against the manifest range.
-- **Lockfile law reconfirmed**: `npm install --package-lock-only` under npm 12 STRIPS the `libc`
-  field npm 11+ writes into optional platform packages (a real regression for musl/glibc
-  selection). Hand-edit the entry (version + resolved + integrity), keep the rest byte-identical,
-  then prove it with `npm ci` (exit 0 means the lock and manifest agree).
-- Environment preconditions for grading a wall: root `node_modules` must exist (5 suites fail on
-  missing deps: cli-smoke, mcp, packs-host-loader, synmergia-adapter, fresh-dir-routing) and
-  `node tests/ci.js` must run first (state-persistence #224 needs the seed). Both failures look
-  like regressions and are not.
+- **prestruct stays an EXACT pin** (`1.6.0`). `web/home/src/islands.js` is a vendored copy of the engine's init template and its header must name the version it was copied from, so a caret pin lets the installed engine drift past the vendored file - the exact drift the freshness gate exists to catch. A re-vendor is header-only when the body is byte-identical (diff the tarball's `init/src/islands.js`); 1.5.1 -> 1.6.0 was.
+- **freestruct 1.5.0's audit grades the SITE, not the page**: a duplicate `<title>` (or canonical) across two pages is a FAIL, and every sitemap `<loc>` must resolve to a baked page. A title collision exists only BETWEEN pages, so no per-page gate ever saw it: `docs/reference/storage.md` and `docs/operations/storage.md` both baked `<title>Storage</title>`. The reference page is now `Storage API` (h1 and nav row move with it; the reference section's convention is `<X> API`). When bumping freestruct, grep the docs frontmatter for duplicate titles BEFORE trusting CI.
+- The docs caller names `pagefind-version` explicitly now. The lane default (1.5.2) had drifted behind `docs/package.json` (`^1.6.0`), so CI and a local rebuild indexed with different binaries.
+- **The family pin records rot silently** because `scripts/audit-deps.js` compares MAJORS only: `FAMILY_PINS` and `govstruct/compliance/vant.json` still named crashtest 1.3.0 / eyestruct 1.1.0 / packstruct 1.1.0 / poststruct 1.1.0 / govstruct 1.1.0 while the lock resolved 1.4.0 / 1.3.2 / 1.1.3 / 1.2.0 / 1.1.1. Check both records against the LOCK, never against the manifest range.
+- **Lockfile law reconfirmed**: `npm install --package-lock-only` under npm 12 STRIPS the `libc` field npm 11+ writes into optional platform packages (a real regression for musl/glibc selection). Hand-edit the entry (version + resolved + integrity), keep the rest byte-identical, then prove it with `npm ci` (exit 0 means the lock and manifest agree).
+- Environment preconditions for grading a wall: root `node_modules` must exist (5 suites fail on missing deps: cli-smoke, mcp, packs-host-loader, synmergia-adapter, fresh-dir-routing) and `node tests/ci.js` must run first (state-persistence #224 needs the seed). Both failures look like regressions and are not.
 - Wall this pass: **259 suites, 259 passed, 0 failed, 345s** (rebased onto axolotl 5d74004).
 
 ## Discovery: 2026-12-01 - Mesh lab round 1 (the identity chain: admit principal + ack agentId)
 
-Walked the live four-node lab (`/workspace/mesh`, host `mesh-coord` + alpha/beta/gamma)
-on `a80ff859`. Consensus could not tally: host `E_NOT_REGISTRY`, members `Vote not found`
-or `timeout`. Two defects, one chain, both in `lib/genesis.js` (PR #471).
+Walked the live four-node lab (`/workspace/mesh`, host `mesh-coord` + alpha/beta/gamma) on `a80ff859`. Consensus could not tally: host `E_NOT_REGISTRY`, members `Vote not found` or `timeout`. Two defects, one chain, both in `lib/genesis.js` (PR #471).
 
 ### M1 (high): `admit()` wrote only the MEMBER principal
-`create()`/`join()` register BOTH principals; `admit()` registered only the member.
-A host that RESTARTS onto existing genesis state (`genesis_reused`, no `create()` this
-boot) therefore had no registry row for its own agent, and `consensus.localvote`
-refused its own ballot `E_NOT_REGISTRY`. Fixed: `admit()` registers the host's own
-principal (`selfName` + `agentId`) when absent.
+`create()`/`join()` register BOTH principals; `admit()` registered only the member. A host that RESTARTS onto existing genesis state (`genesis_reused`, no `create()` this boot) therefore had no registry row for its own agent, and `consensus.localvote` refused its own ballot `E_NOT_REGISTRY`. Fixed: `admit()` registers the host's own principal (`selfName` + `agentId`) when absent.
 
 ### M2 (high): the ring ack named the NODE, not the host agent
-`genesis.ack` carried `agentId: state.self` — and `state.self` is the host NODE name.
-`_waitForAck` also DROPPED the payload's agentId entirely, and `accept()` only bound a
-host principal if the caller passed `opts.hostAgent`. Net: the member resolved
-`hostNode -> hostNode`, `agora-sync`'s identity bind (`p.agentId !== _senderPrincipal(from)`)
-refused every host ballot, and the asker could only report `timeout`. Fixed at all
-three points: `_admitHelloState.selfAgent = agentId` (ack + `agentKeys.ensure` use it,
-matching the join path's `_selfAgent`), `_waitForAck` passes `agentId` through,
-`accept()` registers `opts.hostAgent || ack.agentId`.
+`genesis.ack` carried `agentId: state.self` — and `state.self` is the host NODE name. `_waitForAck` also DROPPED the payload's agentId entirely, and `accept()` only bound a host principal if the caller passed `opts.hostAgent`. Net: the member resolved `hostNode -> hostNode`, `agora-sync`'s identity bind (`p.agentId !== _senderPrincipal(from)`) refused every host ballot, and the asker could only report `timeout`. Fixed at all three points: `_admitHelloState.selfAgent = agentId` (ack + `agentKeys.ensure` use it, matching the join path's `_selfAgent`), `_waitForAck` passes `agentId` through, `accept()` registers `opts.hostAgent || ack.agentId`.
 
 ### The wire stays SILENT on a mismatch (deliberate)
-An identity mismatch is refused with NO ack — `agora-distributed` pins that
-("owner acked a mismatched-identity ballot" must never happen). Making it ack
-`E_IDENTITY` was tried and reverted: the owner must not be a vote oracle for a peer
-probing principal bindings. Diagnose a lab mismatch from the member's node log + the
-registry, not from the ack.
+An identity mismatch is refused with NO ack — `agora-distributed` pins that ("owner acked a mismatched-identity ballot" must never happen). Making it ack `E_IDENTITY` was tried and reverted: the owner must not be a vote oracle for a peer probing principal bindings. Diagnose a lab mismatch from the member's node log + the registry, not from the ack.
 
 ### Verified flow (the one that actually works)
-`create` on the host -> host `localvote` -> `push` the topic to each member ->
-each member `localvote` (as ITSELF, on its own door) -> each member `push` back to
-the host -> host `tally`. Measured: `votes=4 weight=2 status=passed winner=yes`,
-reproducible across a restart. A `POST /consensus/vote {node}` from the host is NOT a
-member ballot: it casts the HOST's agent on the member's ledger, so it reports
-"Already voted" after the host's own ballot.
+`create` on the host -> host `localvote` -> `push` the topic to each member -> each member `localvote` (as ITSELF, on its own door) -> each member `push` back to the host -> host `tally`. Measured: `votes=4 weight=2 status=passed winner=yes`, reproducible across a restart. A `POST /consensus/vote {node}` from the host is NOT a member ballot: it casts the HOST's agent on the member's ledger, so it reports "Already voted" after the host's own ballot.
 
 ### Findings NOT fixed (follow-ups)
-- `agent-keys.enroll()` is immutable once pinned (anti-substitution, deliberate) and
-  there is NO rotation path: a host whose principal key changes leaves every peer
-  unable to verify its ballots until their local state is cleared (alpha hit exactly
-  this; recovery was deleting the stale `enrolled` entry + re-admitting). A rotation
-  story (signed re-enroll, or a versioned key) is a real gap.
-- Topic replication is explicit (`consensus push`/`pull`): a member cannot vote on a
-  topic it never received (`Vote not found`), by design.
+- `agent-keys.enroll()` is immutable once pinned (anti-substitution, deliberate) and there is NO rotation path: a host whose principal key changes leaves every peer unable to verify its ballots until their local state is cleared (alpha hit exactly this; recovery was deleting the stale `enrolled` entry + re-admitting). A rotation story (signed re-enroll, or a versioned key) is a real gap.
+- Topic replication is explicit (`consensus push`/`pull`): a member cannot vote on a topic it never received (`Vote not found`), by design.
 
 ### Lab laws
-- Member installs must run the SAME commit as the host for an identity test: sync the
-  branch into `/workspace/mesh/<m>/vant` (`git fetch origin <branch> && git reset --hard FETCH_HEAD`).
-- Child-process tests that `console.log` then `process.exit()` lose the tail on a
-  pipe: flush (`await new Promise(r=>setTimeout(r,150))`) before exiting.
-- A shared registry file makes a two-node identity test non-discriminating: give the
-  member child its OWN brain (`VANT_BRAIN=<scratch>`), else the host's rows mask the defect.
+- Member installs must run the SAME commit as the host for an identity test: sync the branch into `/workspace/mesh/<m>/vant` (`git fetch origin <branch> && git reset --hard FETCH_HEAD`).
+- Child-process tests that `console.log` then `process.exit()` lose the tail on a pipe: flush (`await new Promise(r=>setTimeout(r,150))`) before exiting.
+- A shared registry file makes a two-node identity test non-discriminating: give the member child its OWN brain (`VANT_BRAIN=<scratch>`), else the host's rows mask the defect.
 - Full sweep after the fixes: 266 suites / 266 passed.
 
 ## Discovery 2026-12-02 - Mesh lab round 2 (rotation, ledger ergonomics, traveler compat)
 
 ### Key rotation (PR #474)
-- The gap: `agent-keys.enroll()` pinned once and refused every change (correct
-  anti-substitution) with NO rotation path, so a re-keyed host was bricked on
-  every peer that had met it (`E_BAD_SIGNATURE` forever; recovery = delete local
-  state by hand). Alpha hit this in the lab.
-- The fix: `rotate(principal)` mints a keypair and records the hop
-  `{old,new,ts}` SIGNED BY THE OLD PRIVATE KEY, so only the holder can rotate.
-  `enroll(pem,{chain})` walks the chain FROM OUR OWN PIN; anything else refuses.
-  Backwards walks, unrelated chains and forged hops refuse.
-- The chain rides the EXISTING ceremony (genesis hello, genesis ack,
-  `member.intro`) - no new wire event. `chainFor(principal)` is the sender side.
-- `vant keys list|show|rotate` (`bin/keys.js`). A new bin needs a
-  `docs/reference/cli.md` row or `lint:coverage` fails.
-- Live proof (2026-12-02): host `mesh-coordinator` rotated
-  `98f656527e5c` -> `b7d3908c44f8`; all three members pre-pinned the OLD key and
-  every one adopted the NEW key on re-admit. Ballots then passed 2/2 (threshold).
+- The gap: `agent-keys.enroll()` pinned once and refused every change (correct anti-substitution) with NO rotation path, so a re-keyed host was bricked on every peer that had met it (`E_BAD_SIGNATURE` forever; recovery = delete local state by hand). Alpha hit this in the lab.
+- The fix: `rotate(principal)` mints a keypair and records the hop `{old,new,ts}` SIGNED BY THE OLD PRIVATE KEY, so only the holder can rotate. `enroll(pem,{chain})` walks the chain FROM OUR OWN PIN; anything else refuses. Backwards walks, unrelated chains and forged hops refuse.
+- The chain rides the EXISTING ceremony (genesis hello, genesis ack, `member.intro`) - no new wire event. `chainFor(principal)` is the sender side.
+- `vant keys list|show|rotate` (`bin/keys.js`). A new bin needs a `docs/reference/cli.md` row or `lint:coverage` fails.
+- Live proof (2026-12-02): host `mesh-coordinator` rotated `98f656527e5c` -> `b7d3908c44f8`; all three members pre-pinned the OLD key and every one adopted the NEW key on re-admit. Ballots then passed 2/2 (threshold).
 
 ### Topic ergonomics: a ballot implies the ledger
-- `agora-sync.vote()` now (a) pushes the topic first (merge-only, idempotent,
-  best-effort) and (b) on `Vote not found`, pulls the topic from the VOTER and
-  retries EXACTLY once. A topic that exists nowhere still refuses cleanly.
-- Consequence for harnesses: the ballot leaves on a LATER microtask than the
-  `vote()` call. A stub-bus test that inspects `sent` synchronously must tick
-  (`await new Promise(r=>setImmediate(r))`) first - `agora-sync` and
-  `agora-distributed` needed exactly that, and the failure reads "vote envelope
-  never sent", which looks like a lost message rather than a timing change.
+- `agora-sync.vote()` now (a) pushes the topic first (merge-only, idempotent, best-effort) and (b) on `Vote not found`, pulls the topic from the VOTER and retries EXACTLY once. A topic that exists nowhere still refuses cleanly.
+- Consequence for harnesses: the ballot leaves on a LATER microtask than the `vote()` call. A stub-bus test that inspects `sent` synchronously must tick (`await new Promise(r=>setImmediate(r))`) first - `agora-sync` and `agora-distributed` needed exactly that, and the failure reads "vote envelope never sent", which looks like a lost message rather than a timing change.
 
 ### Traveler x mesh compatibility (measured, not guessed)
-- The traveler's wire path is the POD RELAY: `relay.travel` -> the kit shape
-  guard -> `brain_write` slot `traveler-<64hex>-trN.json` -> the door re-derives
-  the address (`T.verify`) and lands it in the append-only store
-  (`state/travelers/<id>.json` + a pin-ledger row). Verified live on a door:
-  landing returns `via: 'traveler-store'`; a one-byte edit refuses
-  `E_TRAVELER_ADDRESS` ("refuse, never cross").
-- ISO 8.5.2 spine verified end to end: `traveler open` (coord) then `hop --by`
-  alpha/beta/gamma gives seq 1..4, a NEW content address per hop, and
-  `status` prints the station/time trace from the pin ledger. Append-only: the
-  same id re-persists as a refusal.
-- THE GAP (now closed): the CREW BUS carried no traveler envelope, so the
-  design intent ("across nodes/mesh/pods") was met for pods (relay) and local
-  stations only. `traveler.install(bus)` + `sendTraveler(bus, node, packet)`
-  add the mesh leg with the door's landing law: registered peers only, the
-  receiver re-derives the address BEFORE anything lands, append-only store.
-  A re-landing answers `already:true` (a transport retries; idempotent landing
-  is what makes the retry safe), a bent packet never ships and never lands.
-- Live proof of the mesh leg (2026-12-02, 4-node lab): the host minted seq 1,
-  hopped to seq 2, `sendTraveler` to alpha -> landed; alpha hopped it (seq 2,
-  NEW address) and sent it back -> the host landed it. Pins:
-  `tests/traveler-mesh.test.js` (3, two-process crew bus; all 3 fail pre-fix).
-- Lab harness note: the traveler control routes (`/traveler/mint|hop|send|list`)
-  live in `/workspace/mesh/shared/mesh-node.js`, NOT in the repo - the lab is
-  the harness, the transport is the product.
+- The traveler's wire path is the POD RELAY: `relay.travel` -> the kit shape guard -> `brain_write` slot `traveler-<64hex>-trN.json` -> the door re-derives the address (`T.verify`) and lands it in the append-only store (`state/travelers/<id>.json` + a pin-ledger row). Verified live on a door: landing returns `via: 'traveler-store'`; a one-byte edit refuses `E_TRAVELER_ADDRESS` ("refuse, never cross").
+- ISO 8.5.2 spine verified end to end: `traveler open` (coord) then `hop --by` alpha/beta/gamma gives seq 1..4, a NEW content address per hop, and `status` prints the station/time trace from the pin ledger. Append-only: the same id re-persists as a refusal.
+- THE GAP (now closed): the CREW BUS carried no traveler envelope, so the design intent ("across nodes/mesh/pods") was met for pods (relay) and local stations only. `traveler.install(bus)` + `sendTraveler(bus, node, packet)` add the mesh leg with the door's landing law: registered peers only, the receiver re-derives the address BEFORE anything lands, append-only store. A re-landing answers `already:true` (a transport retries; idempotent landing is what makes the retry safe), a bent packet never ships and never lands.
+- Live proof of the mesh leg (2026-12-02, 4-node lab): the host minted seq 1, hopped to seq 2, `sendTraveler` to alpha -> landed; alpha hopped it (seq 2, NEW address) and sent it back -> the host landed it. Pins: `tests/traveler-mesh.test.js` (3, two-process crew bus; all 3 fail pre-fix).
+- Lab harness note: the traveler control routes (`/traveler/mint|hop|send|list`) live in `/workspace/mesh/shared/mesh-node.js`, NOT in the repo - the lab is the harness, the transport is the product.
 
 ### Lab law added: `VANT_BRAIN` is radioactive across commands
-- A persistent shell keeps `VANT_BRAIN` set. This round it pointed the mesh HOST
-  at a deleted scratch brain, so the host minted a FRESH keypair in memory and
-  every member refused the ack (`chain 0`, pin unchanged) - it looked exactly
-  like a broken rotation chain. `unset VANT_BRAIN` before any lab or gate run,
-  and re-check `brain.getBrainPath()` if a key fingerprint surprises you.
-- Second lab law: a test suite in `tests/run-all.js` can wipe
-  `models/private/vant/state` mid-flight; a CLI demo that lands a ledger in the
-  DEFAULT brain while the sweep runs will lose its files. Use a scratch brain
-  (`VANT_BRAIN=<name>`) for manual demos too.
+- A persistent shell keeps `VANT_BRAIN` set. This round it pointed the mesh HOST at a deleted scratch brain, so the host minted a FRESH keypair in memory and every member refused the ack (`chain 0`, pin unchanged) - it looked exactly like a broken rotation chain. `unset VANT_BRAIN` before any lab or gate run, and re-check `brain.getBrainPath()` if a key fingerprint surprises you.
+- Second lab law: a test suite in `tests/run-all.js` can wipe `models/private/vant/state` mid-flight; a CLI demo that lands a ledger in the DEFAULT brain while the sweep runs will lose its files. Use a scratch brain (`VANT_BRAIN=<name>`) for manual demos too.
 
 ## Discovery 2026-12-02 - The brain pin stops being radioactive (four layers)
 
-The lab failure had two independent causes, and fixing either one alone would
-have left the other live: an ambient `VANT_BRAIN` retargeted the process
-silently, AND the identity layer minted a fresh keypair whenever it could not
-read its state. The second is what turned a stale env var into "the host
-became a stranger". Both are closed now, plus the ergonomics.
+The lab failure had two independent causes, and fixing either one alone would have left the other live: an ambient `VANT_BRAIN` retargeted the process silently, AND the identity layer minted a fresh keypair whenever it could not read its state. The second is what turned a stale env var into "the host became a stranger". Both are closed now, plus the ergonomics.
 
 ### The four layers (PR: feat/brain-pin-safety)
-1. **Identity fails closed.** `agent-keys._hydrate()` reports
-   `absent | loaded | unreadable`; `ensure()` refuses `unreadable` with
-   `E_KEYS_STATE_UNREADABLE` instead of minting. Escape:
-   `VANT_ALLOW_KEY_REINIT=1`. `hydrateStatus()` is the diagnostic.
-   The old comment said "never throw out of hydrate" - that was the bug: a
-   wrong brain and a corrupt file looked identical to a fresh one.
-2. **The pin is validated and loud.** `getBrainPath()` now applies
-   `_validBrainSegment` (state-store and `getPublicPath()` already did; the
-   private env branch did not, so `VANT_BRAIN=../../etc` escaped). A live pin
-   writes ONE stderr line (`[brain] <name> (<path>) via <source>`);
-   `VANT_BRAIN_STRICT=1` turns a missing pinned brain into `E_BRAIN_MISSING`.
-3. **Scratch brains are marked.** `tests/scratch-brain.js` writes
-   `.vant-scratch` and sets `VANT_ALLOW_SCRATCH_BRAIN=1` +
-   `VANT_BRAIN_QUIET=1` (the harness is the one legitimate place to run on a
-   throwaway brain). `vant mcp`, `vant node`, `vant headless` refuse a marked
-   brain with `E_BRAIN_SCRATCH` (exit 3) before spawning anything.
-4. **Humans get a flag.** `vant --brain <name> <cmd>` (strips the flag from
-   argv, sets `VANT_BRAIN` + `VANT_BRAIN_SOURCE=--brain`); `vant brain current
-   [--json]` prints name/path/source/exists/scratch/mode; `vant health` names
-   the pin.
+1. **Identity fails closed.** `agent-keys._hydrate()` reports `absent | loaded | unreadable`; `ensure()` refuses `unreadable` with `E_KEYS_STATE_UNREADABLE` instead of minting. Escape: `VANT_ALLOW_KEY_REINIT=1`. `hydrateStatus()` is the diagnostic. The old comment said "never throw out of hydrate" - that was the bug: a wrong brain and a corrupt file looked identical to a fresh one.
+2. **The pin is validated and loud.** `getBrainPath()` now applies `_validBrainSegment` (state-store and `getPublicPath()` already did; the private env branch did not, so `VANT_BRAIN=../../etc` escaped). A live pin writes ONE stderr line (`[brain] <name> (<path>) via <source>`); `VANT_BRAIN_STRICT=1` turns a missing pinned brain into `E_BRAIN_MISSING`.
+3. **Scratch brains are marked.** `tests/scratch-brain.js` writes `.vant-scratch` and sets `VANT_ALLOW_SCRATCH_BRAIN=1` + `VANT_BRAIN_QUIET=1` (the harness is the one legitimate place to run on a throwaway brain). `vant mcp`, `vant node`, `vant headless` refuse a marked brain with `E_BRAIN_SCRATCH` (exit 3) before spawning anything.
+4. **Humans get a flag.** `vant --brain <name> <cmd>` (strips the flag from argv, sets `VANT_BRAIN` + `VANT_BRAIN_SOURCE=--brain`); `vant brain current [--json]` prints name/path/source/exists/scratch/mode; `vant health` names the pin.
 
 ### Laws learned
-- **Env is the machine channel; a flag is the human channel.** Anything a
-  person has to remember to unset is a bug waiting for a Tuesday.
-- **A silent fallback is a fail-open.** `catch (e) { /* start empty */ }` in a
-  loader is the same class as the swallowed-throw gate (round 10): the comment
-  made it look deliberate.
-- **Mark, don't guess.** Scratch-ness is a marker file the harness writes, not
-  a name pattern the product infers. `pin-*` could be a real brain.
-- Pins: `tests/brain-pin-safety.test.js` (13). 12 fail against the pre-fix
-  tree (verified by stashing the 7 source files); the 13th is the control that
-  an unset pin stays quiet. Full sweep after: 270 suites / 270 passed.
-- Escapes are all explicit and named in the refusal message: strict off,
-  `VANT_ALLOW_SCRATCH_BRAIN=1`, `VANT_ALLOW_KEY_REINIT=1`, `VANT_BRAIN_QUIET=1`.
+- **Env is the machine channel; a flag is the human channel.** Anything a person has to remember to unset is a bug waiting for a Tuesday.
+- **A silent fallback is a fail-open.** `catch (e) { /* start empty */ }` in a loader is the same class as the swallowed-throw gate (round 10): the comment made it look deliberate.
+- **Mark, don't guess.** Scratch-ness is a marker file the harness writes, not a name pattern the product infers. `pin-*` could be a real brain.
+- Pins: `tests/brain-pin-safety.test.js` (13). 12 fail against the pre-fix tree (verified by stashing the 7 source files); the 13th is the control that an unset pin stays quiet. Full sweep after: 270 suites / 270 passed.
+- Escapes are all explicit and named in the refusal message: strict off, `VANT_ALLOW_SCRATCH_BRAIN=1`, `VANT_ALLOW_KEY_REINIT=1`, `VANT_BRAIN_QUIET=1`.
 
 ## Discovery: 2026-12-02 - The CI truth pass (the gates CI never ran)
 
-The `ci` job ran 14 gates and skipped 7 that `check:battery` ran by hand, so a dead doc link, an
-undocumented MCP tool, a lock-path leak, a parse error or a drifted struct feed merged green. Two
-frontends (`web/dashboard`, `web/relay`) were never installed, typechecked, tested or built in CI at
-all, and `engines.node` (`>=20.19.0`) is an open upper bound that CI tested at two points only.
+The `ci` job ran 14 gates and skipped 7 that `check:battery` ran by hand, so a dead doc link, an undocumented MCP tool, a lock-path leak, a parse error or a drifted struct feed merged green. Two frontends (`web/dashboard`, `web/relay`) were never installed, typechecked, tested or built in CI at all, and `engines.node` (`>=20.19.0`) is an open upper bound that CI tested at two points only.
 
 ### What landed (`.github/workflows/test.yml`, one PR, four commits)
 
-- **`ci` job, three new steps**: eslint (`lint` + `lint:web`), the three `lint:docs` halves CI never
-  ran (`check-docs-style.js`, `check-docs-links.js`, `check-docs-frontmatter.js`), and the surface
-  census (`lint:coverage`, `lint:helpers`, `lint:locks`, `struct:check`). ~8.4s combined.
-- **`web-dashboard` + `web-relay` jobs** (parallel, so the wall stays a MAX not a sum): each installs
-  only its own app's deps with `cache-dependency-path` on its own lockfile. Dashboard: typecheck ->
-  vitest (25 files / 183 pins) -> build. Relay: typecheck -> build (no test script yet).
-- **Neither web app declares `eslint` or an eslint config of its own.** `npm --prefix web/dashboard
-  run lint` resolves the POD's binary + root config through the parent `node_modules`, so it only
-  works in a tree with root deps installed, and it lints exactly what `lint:web` already lints. An
-  isolated job fails `sh: 1: eslint: not found`. Do not add a per-app lint step; the app scripts
-  being non-self-contained is its own (filed) wart.
-- **`ceiling` job on Node 24**: smoke doors + `release-verify` on every push/PR, one wall shard on
-  main + the weekly cron (mirrors `floor`'s cadence).
+- **`ci` job, three new steps**: eslint (`lint` + `lint:web`), the three `lint:docs` halves CI never ran (`check-docs-style.js`, `check-docs-links.js`, `check-docs-frontmatter.js`), and the surface census (`lint:coverage`, `lint:helpers`, `lint:locks`, `struct:check`). ~8.4s combined.
+- **`web-dashboard` + `web-relay` jobs** (parallel, so the wall stays a MAX not a sum): each installs only its own app's deps with `cache-dependency-path` on its own lockfile. Dashboard: typecheck -> vitest (25 files / 183 pins) -> build. Relay: typecheck -> build (no test script yet).
+- **Neither web app declares `eslint` or an eslint config of its own.** `npm --prefix web/dashboard run lint` resolves the POD's binary + root config through the parent `node_modules`, so it only works in a tree with root deps installed, and it lints exactly what `lint:web` already lints. An isolated job fails `sh: 1: eslint: not found`. Do not add a per-app lint step; the app scripts being non-self-contained is its own (filed) wart.
+- **`ceiling` job on Node 24**: smoke doors + `release-verify` on every push/PR, one wall shard on main + the weekly cron (mirrors `floor`'s cadence).
 
 ### Facts worth keeping
 
-- **`lint:web` needs no per-app install.** It resolves the ROOT eslint config + typescript-eslint,
-  so it runs in 2.2s even with only `web/home/node_modules` present. If an app ever moves its lint
-  config into its own package, the `npm ci --prefix` belongs in that step.
-- **`lint:docs` is five scripts**, and CI already ran two of them as their own steps
-  (`check-language.js`, `check-docs-truthfulness.js` at `test.yml:175`/`:178`). Call the other three
-  directly; `npm run lint:docs` in CI would duplicate the two.
-- **The eslint ruleset is deliberately narrow**: `no-undef`, `no-empty`, `no-case-declarations`,
-  `no-const-assign`, `no-dupe-keys` and the eslint-10 newcomers are all OFF; `no-unused-vars` is a
-  WARNING. So "prove the lint gate bites" with a redeclared const (parse error / `no-redeclare`),
-  never with an undefined global - `notDefined();` passes clean.
-- **This container is node 24.22.2 / npm 12.2.2, CI is node 22 / npm 10.** That is the whole reason
-  the `ceiling` lane exists: `npm pack --json` answers an OBJECT keyed by package name on npm 12 and
-  an ARRAY on npm 10, and `tests/release-verify.test.js` normalizes both. Proved the object branch
-  live here by deleting it: the suite fails with "npm pack --json answered no pack row".
-- **`node tests/ci.js` wipes `/tmp`** (it exercises the temp cleaner), so a log written under /tmp
-  during that run vanishes. Write long-run logs under `/workspace`.
-- **Running the battery dirties `models/public/vant/boot/axolotl-*.svg`** (a generated boot
-  artifact). It is tracked; revert it before committing anything else, or it rides the PR.
-- Wall after this pass: see the tail of this file's previous entry for the shape; the change touches
-  only workflow + changelog, so the suite count is unchanged.
+- **`lint:web` needs no per-app install.** It resolves the ROOT eslint config + typescript-eslint, so it runs in 2.2s even with only `web/home/node_modules` present. If an app ever moves its lint config into its own package, the `npm ci --prefix` belongs in that step.
+- **`lint:docs` is five scripts**, and CI already ran two of them as their own steps (`check-language.js`, `check-docs-truthfulness.js` at `test.yml:175`/`:178`). Call the other three directly; `npm run lint:docs` in CI would duplicate the two.
+- **The eslint ruleset is deliberately narrow**: `no-undef`, `no-empty`, `no-case-declarations`, `no-const-assign`, `no-dupe-keys` and the eslint-10 newcomers are all OFF; `no-unused-vars` is a WARNING. So "prove the lint gate bites" with a redeclared const (parse error / `no-redeclare`), never with an undefined global - `notDefined();` passes clean.
+- **This container is node 24.22.2 / npm 12.2.2, CI is node 22 / npm 10.** That is the whole reason the `ceiling` lane exists: `npm pack --json` answers an OBJECT keyed by package name on npm 12 and an ARRAY on npm 10, and `tests/release-verify.test.js` normalizes both. Proved the object branch live here by deleting it: the suite fails with "npm pack --json answered no pack row".
+- **`node tests/ci.js` wipes `/tmp`** (it exercises the temp cleaner), so a log written under /tmp during that run vanishes. Write long-run logs under `/workspace`.
+- **Running the battery dirties `models/public/vant/boot/axolotl-*.svg`** (a generated boot artifact). It is tracked; revert it before committing anything else, or it rides the PR.
+- Wall after this pass: see the tail of this file's previous entry for the shape; the change touches only workflow + changelog, so the suite count is unchanged.
 
 ### The overlap lesson
 
-A parallel agent's audit PR (#469, 129 files, 120 fixes) already covered five of the issues filed
-from the same survey (`lib/network.js` redirects, `lib/webhooks.js` replay, `lib/server.js`,
-`lib/qos.js`, `lib/mcp.js`). **Read the open PR list before writing a plan**, and comment the overlap
-onto the issue so the next agent does not re-do it. The lanes that stayed clear were the ones whose
-files no one else held: `.github/`, `bin/health.js`, `lib/gate.js`, `lib/traveler.js`.
+A parallel agent's audit PR (#469, 129 files, 120 fixes) already covered five of the issues filed from the same survey (`lib/network.js` redirects, `lib/webhooks.js` replay, `lib/server.js`, `lib/qos.js`, `lib/mcp.js`). **Read the open PR list before writing a plan**, and comment the overlap onto the issue so the next agent does not re-do it. The lanes that stayed clear were the ones whose files no one else held: `.github/`, `bin/health.js`, `lib/gate.js`, `lib/traveler.js`.
 
 ## Discovery: 2026-12-02 - Family pin adoption (nine engines, two moved, nine places to true)
 
-Asked to get vant current with the family, the honest first move is to check what "current" means:
-compare npm's `latest` tag AND each repo's default-branch `package.json` (they agreed here, so
-nothing was "committed but unpublished"). Result: seven of nine were already newest - `prestruct
-1.6.0`, `freestruct 1.5.0`, `packstruct 1.1.3`, `crashtest 1.4.0`, `memstruct 1.0.0`, `gamestruct
-1.5.1`, `govstruct 1.1.1` - and only `eyestruct` (1.3.2 -> 1.4.0) and `poststruct` (1.2.0 -> 1.3.1)
-had shipped.
+Asked to get vant current with the family, the honest first move is to check what "current" means: compare npm's `latest` tag AND each repo's default-branch `package.json` (they agreed here, so nothing was "committed but unpublished"). Result: seven of nine were already newest - `prestruct 1.6.0`, `freestruct 1.5.0`, `packstruct 1.1.3`, `crashtest 1.4.0`, `memstruct 1.0.0`, `gamestruct 1.5.1`, `govstruct 1.1.1` - and only `eyestruct` (1.3.2 -> 1.4.0) and `poststruct` (1.2.0 -> 1.3.1) had shipped.
 
 ### A pin lives in nine places, and five of them drift
 `package.json` is the one everybody updates; the census around it is what rots.
 1. `package.json` + `package-lock.json`
-2. `scripts/audit-deps.js` `FAMILY_PINS` (depstruct's cross-check; it compares MAJOR only, so a
-   minor drift passes silently - update it anyway or the census lies)
+2. `scripts/audit-deps.js` `FAMILY_PINS` (depstruct's cross-check; it compares MAJOR only, so a minor drift passes silently - update it anyway or the census lies)
 3. `govstruct/compliance/vant.json` (the evidence map's `pin` fields)
 4. `packs/README.md` (the STRUCT toolchain table at the top)
-5. the lane that RUNS the tool: `.github/workflows/eyes-spot.yml` had `npx -y eyestruct@1.1.0`
-   while the dev-dependency was 1.3.2 - a nightly job three minors behind its own family
+5. the lane that RUNS the tool: `.github/workflows/eyes-spot.yml` had `npx -y eyestruct@1.1.0` while the dev-dependency was 1.3.2 - a nightly job three minors behind its own family
 6. step names/comments: `.github/workflows/test.yml`, `docs/operations/ci.md`
 7. `poststruct.config.js` header, `labs/.eyes/README.md`, `README.md`
-8. `docs/freestruct.config.yml` (claimed "live on the pinned 1.3.0" while `docs/package.json`
-   resolves `^1.5.0`)
+8. `docs/freestruct.config.yml` (claimed "live on the pinned 1.3.0" while `docs/package.json` resolves `^1.5.0`)
 9. the stamped feeds - see below
 
 Dated wave entries (the `packs/README.md` log) keep their era wording; only live pins move.
 
 ### What the two cuts actually meant
-- **eyestruct 1.4.0** (session-and-canon): `spot --session`, `overlay: clean`, `walk --json`
-  baseline pairing. Vant uses none of them (its eye ledger is empty by design: 0 artifacts, 0 rows),
-  so the adoption is the pin plus the nightly lane. Checked that the flags that lane passes
-  (`--viewport`, `--browser-exec`) still exist in 1.4.0 - a bump that renames a flag breaks a
-  workflow no test covers.
-- **poststruct 1.3.1**: 1.3.0 was never tagged, so its arc ships here. One attribute reader
-  replaces per-module regexes (false FAILs on `rel='canonical'`, `<LINK REL=...>`, unquoted `href`,
-  `rel` token lists), empty frontmatter is legal, a wrong-shaped config refuses by name, and the
-  audit became a pure function of tree content (sorted walks). Vant's verdict did not move: 0 FAIL
-  / 17 warn.
+- **eyestruct 1.4.0** (session-and-canon): `spot --session`, `overlay: clean`, `walk --json` baseline pairing. Vant uses none of them (its eye ledger is empty by design: 0 artifacts, 0 rows), so the adoption is the pin plus the nightly lane. Checked that the flags that lane passes (`--viewport`, `--browser-exec`) still exist in 1.4.0 - a bump that renames a flag breaks a workflow no test covers.
+- **poststruct 1.3.1**: 1.3.0 was never tagged, so its arc ships here. One attribute reader replaces per-module regexes (false FAILs on `rel='canonical'`, `<LINK REL=...>`, unquoted `href`, `rel` token lists), empty frontmatter is legal, a wrong-shaped config refuses by name, and the audit became a pure function of tree content (sorted walks). Vant's verdict did not move: 0 FAIL / 17 warn.
 
 ### Lock laws (both npm majors agree on this normalization)
-`npm install` rewrote ~180 lines that had nothing to do with the bump: the committed lock nests
-`ansi-regex`/`strip-ansi`/`ansi-styles` under `cliui`/`string-width`/`wrap-ansi`, and both npm 10
-and npm 12 hoist them. Since both majors produce the same result, it is a genuine normalization,
-not drift - accept it, and prove CI will take it with `npx npm@10 ci --dry-run` (a lock npm 10
-cannot resolve fails there, before a push).
+`npm install` rewrote ~180 lines that had nothing to do with the bump: the committed lock nests `ansi-regex`/`strip-ansi`/`ansi-styles` under `cliui`/`string-width`/`wrap-ansi`, and both npm 10 and npm 12 hoist them. Since both majors produce the same result, it is a genuine normalization, not drift - accept it, and prove CI will take it with `npx npm@10 ci --dry-run` (a lock npm 10 cannot resolve fails there, before a push).
 
 ### Restamp law
-`poststruct`'s feed row is a measurement of the BAKED dist, so any copy change (a changelog entry
-included) moves it. `npm run build:home && npm run struct:stamp -- --rows poststruct` after the
-copy is final; `struct:check` pins the result. `--rows deps` after a `package.json` pin change.
+`poststruct`'s feed row is a measurement of the BAKED dist, so any copy change (a changelog entry included) moves it. `npm run build:home && npm run struct:stamp -- --rows poststruct` after the copy is final; `struct:check` pins the result. `--rows deps` after a `package.json` pin change.
 
 ### Verification for this pass
-`lint:deps`, `govstruct lint/check/surface --verify/doctor`, `struct:check`, `packs:lint` (24 packs
-/ 335 ids), `packs:audit`, `test:eyes`, `lint:coverage`, `lint:helpers`, `lint:surface`,
-`lint:docs`, `lint`, `lint:web`, `lint:home`, `web/home` 99 tests, `web/dashboard` 183 tests.
-Wall: **266 suites, 266 passed, 349.4s**.
+`lint:deps`, `govstruct lint/check/surface --verify/doctor`, `struct:check`, `packs:lint` (24 packs / 335 ids), `packs:audit`, `test:eyes`, `lint:coverage`, `lint:helpers`, `lint:surface`, `lint:docs`, `lint`, `lint:web`, `lint:home`, `web/home` 99 tests, `web/dashboard` 183 tests. Wall: **266 suites, 266 passed, 349.4s**.
 
 ## Discovery: 2026-12-03 - CI speed pass (crashtest sharding, floor sharding)
 
-Measured first (the house law): a green PR run on main cost **~4 min wall**, and the
-crashtest job was the pole at **227s** while the four sweep shards ran 109-140s in
-parallel. `docker build` 21s, `ci` 57s, web jobs 13-16s. Main-only `floor` (full wall on
-Node 20.19) was 448s.
+Measured first (the house law): a green PR run on main cost **~4 min wall**, and the crashtest job was the pole at **227s** while the four sweep shards ran 109-140s in parallel. `docker build` 21s, `ci` 57s, web jobs 13-16s. Main-only `floor` (full wall on Node 20.19) was 448s.
 
 ### Where the crashtest time actually went
-`node tests/ci-crashtest-gate.js` is phase A (contract table, 13s) + phase B (real-harness
-run root) + phase C (warning census, ~1s). Phase B was 224s, and `CRASHTEST_TIMING=1`
-(the env-gated per-pack/per-module stderr timings added in this pass) split it:
+`node tests/ci-crashtest-gate.js` is phase A (contract table, 13s) + phase B (real-harness run root) + phase C (warning census, ~1s). Phase B was 224s, and `CRASHTEST_TIMING=1` (the env-gated per-pack/per-module stderr timings added in this pass) split it:
 
 - **24 packs = 24.4s total** (heaviest vant-migrations 3.8s) - the packs were never the cost.
-- **14 library modules = 187s**, dominated by `proto-hygiene` **128.6s** (a ROUTE SWEEP:
-  two attacks walking all 29 armed routes) and `volume` **42.7s** (40 replays of one route).
+- **14 library modules = 187s**, dominated by `proto-hygiene` **128.6s** (a ROUTE SWEEP: two attacks walking all 29 armed routes) and `volume` **42.7s** (40 replays of one route).
 
 ### The fix: `--shard=N/M` on the run root, LPT-balanced
-- `scripts/crashtest-run.js` gained `--shard=N/M`, `--plan` (prints the assignment as JSON
-  and exits - cheap enough to pin) and `assignLpt()` (longest-first onto the least-loaded
-  shard, seeded with the library loads so packs fill gaps).
-- **Sweep modules ride every shard** (`SWEEP_MODULES = proto-hygiene, auth`) because the
-  crate already honours `ctx.shard = {index, count}` (its issue #99 contract): each shard
-  narrows the sweep to `i % count === index` of the routes, so the module x route matrix
-  still grades **exactly once** across the fan-out. Every other module is assigned whole
-  to one shard. `modIndex` stays the FULL-list index, so route rotation is identical to an
-  unsharded run.
-- `tests/ci-crashtest-gate.js` passes `--shard` through to phase B; phase A stays whole
-  (13s, and a partial table grades nothing).
-- `.github/workflows/test.yml`: `crashtest` is now a 4-shard matrix on `--phase=b`, plus a
-  `crashtest-contract` job for phase A. `floor` is now a 4-shard matrix too (same union of
-  suites, 448s -> ~140s).
-- **Measured after**: 4 concurrent shards answer in **64-83s** on CI (was 227s in one job;
-  65-92s locally); pack ledgers sum
-  to the unsharded totals exactly (304 REFUSED / 0 EXPLOITED / 7 skipped), library findings
-  0 in both shapes.
+- `scripts/crashtest-run.js` gained `--shard=N/M`, `--plan` (prints the assignment as JSON and exits - cheap enough to pin) and `assignLpt()` (longest-first onto the least-loaded shard, seeded with the library loads so packs fill gaps).
+- **Sweep modules ride every shard** (`SWEEP_MODULES = proto-hygiene, auth`) because the crate already honours `ctx.shard = {index, count}` (its issue #99 contract): each shard narrows the sweep to `i % count === index` of the routes, so the module x route matrix still grades **exactly once** across the fan-out. Every other module is assigned whole to one shard. `modIndex` stays the FULL-list index, so route rotation is identical to an unsharded run.
+- `tests/ci-crashtest-gate.js` passes `--shard` through to phase B; phase A stays whole (13s, and a partial table grades nothing).
+- `.github/workflows/test.yml`: `crashtest` is now a 4-shard matrix on `--phase=b`, plus a `crashtest-contract` job for phase A. `floor` is now a 4-shard matrix too (same union of suites, 448s -> ~140s).
+- **Measured after**: 4 concurrent shards answer in **64-83s** on CI (was 227s in one job; 65-92s locally); pack ledgers sum to the unsharded totals exactly (304 REFUSED / 0 EXPLOITED / 7 skipped), library findings 0 in both shapes.
 
 ### Laws learned
-- A gate whose cost is one sweep is a sharding problem, not a "make the runner faster"
-  problem. Look for the crate's own shard contract (`ctx.shard`) before inventing one.
-- Round-robin sharding is the trap: the two outliers (129s + 43s) landed on ONE shard
-  (224s wall). LPT + a measured cost table got the heaviest shard to 1.4x the mean.
-- Pin the PLAN, not the run: `--plan` + `tests/crashtest-shard-plan.test.js` (P1-P5) grades
-  the partition in <1s and discriminates (round-robin fails P4 at 1.68x the mean).
-- Cost tables rot: unknown packs/modules take `COST_DEFAULT_MS` (500ms) rather than being
-  dropped, so a new pack can never fall out of every shard.
-- Re-measure with `CRASHTEST_TIMING=1 node scripts/crashtest-run.js` (stderr lines
-  `[timing] pack <name> <ms>` / `[timing] library <file> <ms>`), then refresh the tables.
+- A gate whose cost is one sweep is a sharding problem, not a "make the runner faster" problem. Look for the crate's own shard contract (`ctx.shard`) before inventing one.
+- Round-robin sharding is the trap: the two outliers (129s + 43s) landed on ONE shard (224s wall). LPT + a measured cost table got the heaviest shard to 1.4x the mean.
+- Pin the PLAN, not the run: `--plan` + `tests/crashtest-shard-plan.test.js` (P1-P5) grades the partition in <1s and discriminates (round-robin fails P4 at 1.68x the mean).
+- Cost tables rot: unknown packs/modules take `COST_DEFAULT_MS` (500ms) rather than being dropped, so a new pack can never fall out of every shard.
+- Re-measure with `CRASHTEST_TIMING=1 node scripts/crashtest-run.js` (stderr lines `[timing] pack <name> <ms>` / `[timing] library <file> <ms>`), then refresh the tables.
 
 ### Follow-up in the same pass: sweep 4 -> 6 shards
-Once crashtest dropped to 57-89s, the sweep became the pole (111-150s on the PR run).
-The wall is ~395s of test time over ~31s of fixed cost per job (checkout + `npm ci` + the
-17s `node tests/ci.js` seed), so 6 shards answer in ~65-105s (CI measured 69-98s after the
-cost-aware split); 8 would buy ~17s for two more runners. `tests/crashtest-shard-plan.test.js` P6 now pins that every sharded job's
-`--shard=N/<d>` denominator equals its matrix length (a mismatch silently runs nothing on
-the extra shards).
+Once crashtest dropped to 57-89s, the sweep became the pole (111-150s on the PR run). The wall is ~395s of test time over ~31s of fixed cost per job (checkout + `npm ci` + the 17s `node tests/ci.js` seed), so 6 shards answer in ~65-105s (CI measured 69-98s after the cost-aware split); 8 would buy ~17s for two more runners. `tests/crashtest-shard-plan.test.js` P6 now pins that every sharded job's `--shard=N/<d>` denominator equals its matrix length (a mismatch silently runs nothing on the extra shards).
 
 ### And the wall's own split: run-all --shard is cost-aware now
-Six round-robin shards still ran 30-150s (the CI run measured sweep (4) at 150s against a
-~66s ideal) because round-robin balances by COUNT. `tests/run-all.js --shard` is now LPT
-over a measured table (`SUITE_COST_MS`, only the suites >= 2s; everything else takes the
-2s default), which simulates to 66s max at N=6 vs 86s round-robin. P7 pins that the six
-shards partition every suite exactly once. File SIZE is a bad proxy (LPT-by-bytes simulates
-worse than round-robin: 99s vs 86s) - use measured times.
+Six round-robin shards still ran 30-150s (the CI run measured sweep (4) at 150s against a ~66s ideal) because round-robin balances by COUNT. `tests/run-all.js --shard` is now LPT over a measured table (`SUITE_COST_MS`, only the suites >= 2s; everything else takes the 2s default), which simulates to 66s max at N=6 vs 86s round-robin. P7 pins that the six shards partition every suite exactly once. File SIZE is a bad proxy (LPT-by-bytes simulates worse than round-robin: 99s vs 86s) - use measured times.
 
 ## Discovery: 2026-12-03 - The cosmic fetch leaves the crypto module (dead-knob class)
 
@@ -1502,134 +1234,70 @@ worse than round-robin: 99s vs 86s) - use measured times.
 
 ## Discovery: 2026-12-03 - The declared-but-unwired organelle (the flywheel turns again)
 
-Asked to walk the cosmic/entropy/chaos/spark/flywheel frame end-to-end, the
-answer was that **the frame was declared, not wired**. Every organelle the
-kernel PRD (labs/prd-kernel.md 5a) describes existed as code and none of it
-ran:
+Asked to walk the cosmic/entropy/chaos/spark/flywheel frame end-to-end, the answer was that **the frame was declared, not wired**. Every organelle the kernel PRD (labs/prd-kernel.md 5a) describes existed as code and none of it ran:
 
-- `Nature.tick()` had **zero callers** — momentum only ever accumulated, so no
-  spark could fire. Both spark consumers (boot's dream consolidation, the
-  backup scheduler's entropy backup) were unreachable.
-- `start()` emitted `nature:start` and started **nothing** (no timer). A
-  "start" that only announces itself is the tell.
-- `save()`/`restore()` existed with **no callers**, so "persists momentum
-  between sessions" was false. Boot even passed the *habitat* where the
-  persistence object was expected (`new Nature(habitat)`), so a call would
-  have been a silent no-op.
-- `lib/backup.js` minted a **second** Nature whose threshold/decay could never
-  tick (nothing ticked anything), and carried `entropyThreshold`/`entropyDecay`
-  config knobs nothing read.
-- `getBrainNatureConfig`/`setBrainNatureConfig`/`getStackNatureConfigs` wrote
-  an in-memory Map that died with the process, with zero non-test callers (the
-  same family exists in `lib/{event,shell,recursion,connector,sudo}.js` —
-  follow-up sweep, not done here).
-- `vant nature status` printed **boot** status; `vant nature config` printed
-  `config.getAll()` — i.e. it dumped `github.token` and every API key.
+- `Nature.tick()` had **zero callers** — momentum only ever accumulated, so no spark could fire. Both spark consumers (boot's dream consolidation, the backup scheduler's entropy backup) were unreachable.
+- `start()` emitted `nature:start` and started **nothing** (no timer). A "start" that only announces itself is the tell.
+- `save()`/`restore()` existed with **no callers**, so "persists momentum between sessions" was false. Boot even passed the *habitat* where the persistence object was expected (`new Nature(habitat)`), so a call would have been a silent no-op.
+- `lib/backup.js` minted a **second** Nature whose threshold/decay could never tick (nothing ticked anything), and carried `entropyThreshold`/`entropyDecay` config knobs nothing read.
+- `getBrainNatureConfig`/`setBrainNatureConfig`/`getStackNatureConfigs` wrote an in-memory Map that died with the process, with zero non-test callers (the same family exists in `lib/{event,shell,recursion,connector,sudo}.js` — follow-up sweep, not done here).
+- `vant nature status` printed **boot** status; `vant nature config` printed `config.getAll()` — i.e. it dumped `github.token` and every API key.
 
 ### The class: declared-but-unwired
-A method with zero callers, a `start()` that emits instead of scheduling, a
-`save()`/`restore()` pair nobody calls, or a consumer that constructs its own
-copy of a singleton. Detection is mechanical: `grep -n "<method>(" lib bin` for
-each lifecycle method of the class. A clock is the usual missing owner.
+A method with zero callers, a `start()` that emits instead of scheduling, a `save()`/`restore()` pair nobody calls, or a consumer that constructs its own copy of a singleton. Detection is mechanical: `grep -n "<method>(" lib bin` for each lifecycle method of the class. A clock is the usual missing owner.
 
 ### What landed
-- `tick()` fires ONCE per charge: `accumulate()` sets a `charged` latch at
-  `momentum >= threshold`; the tick that decays back through the threshold
-  sparks and resets. The old condition (`momentum <= threshold && !lastSpark`)
-  fired on an **uncharged** flywheel — an engine that sparks before it is
-  wound is not an engine.
-- `start()` runs an unref'd `setInterval`; `stop()` clears it; `_pulse()`
-  returns early when `!running` so a beat queued at stop time cannot decay.
-- Boot: `Nature.sharedBusWired({ persistence: memory })`, `await restore()`,
-  `start()`. A spark persists the new state. `_flywheel` is written with
-  `workspace: null` (process-global, like habitat `_habitat`).
-- Cosmic: with `entropy.cosmic` ON the clock samples the walled connector once
-  per connector ttl; the sample adds chaos AND scales the decay
-  (`0.5 + chaos/10`), so the spark moment is not predictable from the
-  threshold. OFF (default) does zero network I/O.
-- Knobs: `nature.threshold` / `nature.decay` / `nature.tickIntervalMs`
-  (`VANT_NATURE_*`) via `_numKnob` = flag -> env -> persisted -> default,
-  presence-checked so **0 is a value** (threshold 0 fires every tick, decay 0
-  freezes).
-- Backup listens on `nature:spark` only; `addChaos()` spins the shared
-  instance (`global.__vant_nature`).
-- `vant nature status|config|info` tell the truth (and `config` prints four
-  keys, not the whole config).
+- `tick()` fires ONCE per charge: `accumulate()` sets a `charged` latch at `momentum >= threshold`; the tick that decays back through the threshold sparks and resets. The old condition (`momentum <= threshold && !lastSpark`) fired on an **uncharged** flywheel — an engine that sparks before it is wound is not an engine.
+- `start()` runs an unref'd `setInterval`; `stop()` clears it; `_pulse()` returns early when `!running` so a beat queued at stop time cannot decay.
+- Boot: `Nature.sharedBusWired({ persistence: memory })`, `await restore()`, `start()`. A spark persists the new state. `_flywheel` is written with `workspace: null` (process-global, like habitat `_habitat`).
+- Cosmic: with `entropy.cosmic` ON the clock samples the walled connector once per connector ttl; the sample adds chaos AND scales the decay (`0.5 + chaos/10`), so the spark moment is not predictable from the threshold. OFF (default) does zero network I/O.
+- Knobs: `nature.threshold` / `nature.decay` / `nature.tickIntervalMs` (`VANT_NATURE_*`) via `_numKnob` = flag -> env -> persisted -> default, presence-checked so **0 is a value** (threshold 0 fires every tick, decay 0 freezes).
+- Backup listens on `nature:spark` only; `addChaos()` spins the shared instance (`global.__vant_nature`).
+- `vant nature status|config|info` tell the truth (and `config` prints four keys, not the whole config).
 
 ### Testing laws
-- `tests/nature-engine.test.js` (16 pins): 15 fail against the pre-fix tree.
-  The one that passes pre-fix (`save`/`restore` round-trip) is the reason the
-  *wiring* pin exists — a method can be correct and still be dead.
-- A suite that writes flywheel state or a config flag must pin its own brain
-  (`require('./scratch-brain').scratchBrain(...)`), or a direct
-  `node tests/x.test.js` edits the operator's `models/private/vant`.
-- A `setInterval` clock makes timing pins possible but flaky: guard `_pulse`
-  on `running`, and assert "momentum decreased", never an exact tick count.
+- `tests/nature-engine.test.js` (16 pins): 15 fail against the pre-fix tree. The one that passes pre-fix (`save`/`restore` round-trip) is the reason the *wiring* pin exists — a method can be correct and still be dead.
+- A suite that writes flywheel state or a config flag must pin its own brain (`require('./scratch-brain').scratchBrain(...)`), or a direct `node tests/x.test.js` edits the operator's `models/private/vant`.
+- A `setInterval` clock makes timing pins possible but flaky: guard `_pulse` on `running`, and assert "momentum decreased", never an exact tick count.
 
 ## Discovery: 2026-12-03 - The census reads the minor (issue #478, the gate that could only see a major)
 
-`scripts/audit-deps.js` cross-checks three surfaces against `FAMILY_PINS` - the manifest, the lock, and
-the govstruct compliance map - and all three compared `got[0] !== want[0]`, the MAJOR. So a family
-engine could sit a whole minor behind its recorded cut and `lint:deps` stayed green. That is exactly
-how the drift the previous pass fixed by hand had accumulated: `eyestruct` declared `^1.3.2` against a
-cut of `1.4.0`, the nightly lane on `1.1.0`, and a doc claiming `1.3.0` for an engine resolving `1.5.0`.
+`scripts/audit-deps.js` cross-checks three surfaces against `FAMILY_PINS` - the manifest, the lock, and the govstruct compliance map - and all three compared `got[0] !== want[0]`, the MAJOR. So a family engine could sit a whole minor behind its recorded cut and `lint:deps` stayed green. That is exactly how the drift the previous pass fixed by hand had accumulated: `eyestruct` declared `^1.3.2` against a cut of `1.4.0`, the nightly lane on `1.1.0`, and a doc claiming `1.3.0` for an engine resolving `1.5.0`.
 
 ### The fix, and why the hold matters more than the comparison
-- `sameCut(got, want)` = major AND minor; a patch difference stays legal (the caret legitimately
-  resolves newer patches). New ids: `pin:family-minor`, `lock:family-minor`, `pin:map-minor`.
-- `FAMILY_HOLDS` is the part that keeps a stricter check honest: an engine that must stay behind is
-  declared (`at`, `why`, `until`) and reported as an `info` row. Without it, the first legitimate hold
-  would be implemented by loosening the check again, which is how the census rotted the first time.
-- `holdFor` is fail-closed by construction: a hold names the cut it covers (`1.3`, `1.3.x`, `^1.3.0`),
-  so a STALE hold cannot mask a NEW drift. That is pinned.
+- `sameCut(got, want)` = major AND minor; a patch difference stays legal (the caret legitimately resolves newer patches). New ids: `pin:family-minor`, `lock:family-minor`, `pin:map-minor`.
+- `FAMILY_HOLDS` is the part that keeps a stricter check honest: an engine that must stay behind is declared (`at`, `why`, `until`) and reported as an `info` row. Without it, the first legitimate hold would be implemented by loosening the check again, which is how the census rotted the first time.
+- `holdFor` is fail-closed by construction: a hold names the cut it covers (`1.3`, `1.3.x`, `^1.3.0`), so a STALE hold cannot mask a NEW drift. That is pinned.
 
 ### Testing laws
-- `tests/depstruct-family-cut.test.js` copies the REAL script into a throwaway tree and drives it with
-  fixture `package.json`/`package-lock.json`/compliance files, so the shipped logic is what runs. A
-  hold is injected by replacing the `FAMILY_HOLDS` table (data), never by editing logic.
-- 7 pins, 5 fail pre-fix. The two that pass both ways are controls (patch-rides, and the real tree
-  agreeing with its own census) - a fix that over-tightened a real patch would fail the first.
-- A fixture tree needs `package.json` at minimum (`JSON.parse(read(...))` throws on null); `read` and
-  `collectFiles` are already missing-file safe.
+- `tests/depstruct-family-cut.test.js` copies the REAL script into a throwaway tree and drives it with fixture `package.json`/`package-lock.json`/compliance files, so the shipped logic is what runs. A hold is injected by replacing the `FAMILY_HOLDS` table (data), never by editing logic.
+- 7 pins, 5 fail pre-fix. The two that pass both ways are controls (patch-rides, and the real tree agreeing with its own census) - a fix that over-tightened a real patch would fail the first.
+- A fixture tree needs `package.json` at minimum (`JSON.parse(read(...))` throws on null); `read` and `collectFiles` are already missing-file safe.
 
 ### Two census facts found in passing
-- `web/home/src/generated/stats.json` `testSuites` is regenerated by `npm run build:home` and counts
-  every `tests/**/*.test.js`; it had gone stale (270) after the audit pass added suites. The wall and
-  the counter agree at **278** now.
-- The wall's own suite count equals that number because `run-all.js` runs every `*.test.js` in
-  `tests/` - so a new pin file moves both.
+- `web/home/src/generated/stats.json` `testSuites` is regenerated by `npm run build:home` and counts every `tests/**/*.test.js`; it had gone stale (270) after the audit pass added suites. The wall and the counter agree at **278** now.
+- The wall's own suite count equals that number because `run-all.js` runs every `*.test.js` in `tests/` - so a new pin file moves both.
 
 ## Discovery: 2026-12-03 - The promotion pass (three lanes merged, axolotl -> staging -> main)
 
-The CI speed pass (#485) plus the three lanes that were open behind it (#484 adapters, #486 entropy,
-#483 depstruct) were merged, promoted, and shipped to main on `0d2d605c`. What that pass taught:
+The CI speed pass (#485) plus the three lanes that were open behind it (#484 adapters, #486 entropy, #483 depstruct) were merged, promoted, and shipped to main on `0d2d605c`. What that pass taught:
 
 ### Merging lanes that both append to AGENTS.md
-Every lane PR appends a Discovery section at the END of this file and regenerates the derived feeds
-(`web/*/src/generated/*`). So the second one to merge is ALWAYS `dirty` against the first, even when
-the code is disjoint. The recipe that worked, twice:
+Every lane PR appends a Discovery section at the END of this file and regenerates the derived feeds (`web/*/src/generated/*`). So the second one to merge is ALWAYS `dirty` against the first, even when the code is disjoint. The recipe that worked, twice:
 
 1. `git checkout -B <branch> origin/<branch> && git rebase origin/axolotl`
 2. AGENTS.md: keep BOTH sides (the CI section, then the lane's section); never drop a lane's history.
-3. Generated files: do NOT hand-resolve. `git checkout --ours web/.../generated/*` then
-   `npm run build:home` + `npm run struct:stamp`, which recompute from the merged tree.
-4. Re-run the lane's own pins + `lint`, `lint:deps`, `lint:docs`, `lint:surface`, `lint:claims`,
-   `struct:check`, `lint:changelog`, then `git push --force-with-lease=<branch>:<old-sha>`.
+3. Generated files: do NOT hand-resolve. `git checkout --ours web/.../generated/*` then `npm run build:home` + `npm run struct:stamp`, which recompute from the merged tree.
+4. Re-run the lane's own pins + `lint`, `lint:deps`, `lint:docs`, `lint:surface`, `lint:claims`, `struct:check`, `lint:changelog`, then `git push --force-with-lease=<branch>:<old-sha>`.
 5. Merge, then rebase the NEXT lane onto the new axolotl (it will conflict the same way).
 
-A rebase also drops a prior "regenerate the feeds" commit cleanly (`git rebase --skip` it); the
-regeneration is redone from the new base anyway.
+A rebase also drops a prior "regenerate the feeds" commit cleanly (`git rebase --skip` it); the regeneration is redone from the new base anyway.
 
 ### The repo already syncs staging to main
-`.github/workflows/` carries a **Sync staging to main** workflow that ran on the main push and
-fast-forwarded `staging` to `main` by itself. The documented manual step
-(`git push origin origin/main:staging`) is still correct, but expect it to be a no-op (or to be
-rejected as "already at <main sha>") because the automation won the race. `axolotl` was then
-fast-forwarded to main by hand so all three refs sit on one commit.
+`.github/workflows/` carries a **Sync staging to main** workflow that ran on the main push and fast-forwarded `staging` to `main` by itself. The documented manual step (`git push origin origin/main:staging`) is still correct, but expect it to be a no-op (or to be rejected as "already at <main sha>") because the automation won the race. `axolotl` was then fast-forwarded to main by hand so all three refs sit on one commit.
 
 ### This workspace's clone tracks only axolotl
-`git config remote.origin.fetch` is `+refs/heads/axolotl:...` (shallow, single-branch). `origin/main`
-and `origin/staging` go stale silently. Fetch them explicitly before comparing refs:
+`git config remote.origin.fetch` is `+refs/heads/axolotl:...` (shallow, single-branch). `origin/main` and `origin/staging` go stale silently. Fetch them explicitly before comparing refs:
 
 ```bash
 git fetch origin '+refs/heads/main:refs/remotes/origin/main' '+refs/heads/staging:refs/remotes/origin/staging'
@@ -1638,47 +1306,24 @@ git fetch origin '+refs/heads/main:refs/remotes/origin/main' '+refs/heads/stagin
 ### The measured CI shape on main, first run (0d2d605c)
 - `floor` (full wall on the oldest Node) as a 4-way matrix: **121-139s** (was 448s in one job).
 - `sweep`: 74-103s across 6 shards; `crashtest`: 60-85s across 4 + 27s contract; `ci` 56s.
-- **`ceiling` (149s) is now the pole**, not the tests: the fast lane on Node 24 is the longest
-  single job on a main push. Next speed pass should look there, not at the suite wall.
+- **`ceiling` (149s) is now the pole**, not the tests: the fast lane on Node 24 is the longest single job on a main push. Next speed pass should look there, not at the suite wall.
 
 ## Discovery: 2026-12-03 - `vant clean` swept the whole OS temp dir
 
-`bin/clean.js` `cleanTmp()` unlinked EVERY regular file in a hardcoded `/tmp` — not even
-`os.tmpdir()`, so TMPDIR was ignored and the path was a no-op on Windows. A cleanup meant for
-vant's own scratch files therefore deleted another application's lock file, an editor's swap file,
-or a neighbouring job's log. It bit this workspace twice before anyone looked: `node tests/ci.js`
-runs `vant clean` inside its smoke batch, and the run silently ate a marker file and a redirect log
-in /tmp (which is why a log written to /tmp during a smoke run "disappears").
+`bin/clean.js` `cleanTmp()` unlinked EVERY regular file in a hardcoded `/tmp` — not even `os.tmpdir()`, so TMPDIR was ignored and the path was a no-op on Windows. A cleanup meant for vant's own scratch files therefore deleted another application's lock file, an editor's swap file, or a neighbouring job's log. It bit this workspace twice before anyone looked: `node tests/ci.js` runs `vant clean` inside its smoke batch, and the run silently ate a marker file and a redirect log in /tmp (which is why a log written to /tmp during a smoke run "disappears").
 
-The sweep is now scoped. Project-local `.agent_tmp/` and `tmp/` keep the full sweep (those
-directories belong to the tree); the OS temp dir only loses `vant-*` regular files older than
-`clean.tmpAgeHours` (default 24h, `VANT_CLEAN_TMP_AGE_HOURS`) — a fresh vant- file may belong to a
-live vant process, and anything without the prefix was never ours to delete.
+The sweep is now scoped. Project-local `.agent_tmp/` and `tmp/` keep the full sweep (those directories belong to the tree); the OS temp dir only loses `vant-*` regular files older than `clean.tmpAgeHours` (default 24h, `VANT_CLEAN_TMP_AGE_HOURS`) — a fresh vant- file may belong to a live vant process, and anything without the prefix was never ours to delete.
 
-Pins: `tests/clean-tmp-scope.test.js` (7) drive the REAL bin as a child with TMPDIR and cwd pointed
-at a throwaway tree, so the host's own /tmp is never in reach. One pin is a shape check
-(`os.tmpdir()` + the `vant-` prefix + an mtime window, no literal '/tmp') because the pre-fix code
-ignored TMPDIR entirely: a sandboxed behavioral pin could never have caught it, and pointing a test
-at the real /tmp to prove the hazard would be the hazard.
+Pins: `tests/clean-tmp-scope.test.js` (7) drive the REAL bin as a child with TMPDIR and cwd pointed at a throwaway tree, so the host's own /tmp is never in reach. One pin is a shape check (`os.tmpdir()` + the `vant-` prefix + an mtime window, no literal '/tmp') because the pre-fix code ignored TMPDIR entirely: a sandboxed behavioral pin could never have caught it, and pointing a test at the real /tmp to prove the hazard would be the hazard.
 
 ### CI wall, second pass (measured on main `0d2d605c`)
 - `floor`: 4 -> 6 shards (448s in one job -> 121-139s at four -> ~71s per shard at six).
-- `ceiling` split: the fast half (`ci.js` + `release-verify`) stays on every push/PR; the wall
-  sample moved to `ceiling-wall`, TWO of six shards in parallel. The old single 4-way shard cost
-  111s (149s with the fast half) and sampled a QUARTER of the wall; two of six is a third, at ~74s
-  each — more coverage, shorter lane.
-- The 16-19s `node tests/ci.js` seed still runs in every shard job. Measured: the state the wall
-  needs is produced by ~10 bins (`qc`, `boot`, `init`, `migrate`, `prune`, `snapshot`,
-  `islands-boot`, `clean`, `docs`, `docs-build`, `build-test`), so a `--seed` mode on `ci.js` is
-  the next lever (~12s x 8 jobs) — measured, not built.
-- The shard-plan pin (P5) had frozen the floor denominator at `/4`. It now reads the job's matrix
-  and the run line's denominator (a job may take a SUBSET of the wall's shards, as `ceiling-wall`
-  does) and covers `ceiling-wall` too.
+- `ceiling` split: the fast half (`ci.js` + `release-verify`) stays on every push/PR; the wall sample moved to `ceiling-wall`, TWO of six shards in parallel. The old single 4-way shard cost 111s (149s with the fast half) and sampled a QUARTER of the wall; two of six is a third, at ~74s each — more coverage, shorter lane.
+- The 16-19s `node tests/ci.js` seed still runs in every shard job. Measured: the state the wall needs is produced by ~10 bins (`qc`, `boot`, `init`, `migrate`, `prune`, `snapshot`, `islands-boot`, `clean`, `docs`, `docs-build`, `build-test`), so a `--seed` mode on `ci.js` is the next lever (~12s x 8 jobs) — measured, not built.
+- The shard-plan pin (P5) had frozen the floor denominator at `/4`. It now reads the job's matrix and the run line's denominator (a job may take a SUBSET of the wall's shards, as `ceiling-wall` does) and covers `ceiling-wall` too.
 
 ### Local environment gotcha
-`node_modules` here was stale (`gamestruct` 1.5.1 against a lock of 1.6.0), so
-`tests/synmergia-adapter.test.js` S6 failed locally while CI was green on the same commit. Run
-`npm ci` before treating a wall failure as real.
+`node_modules` here was stale (`gamestruct` 1.5.1 against a lock of 1.6.0), so `tests/synmergia-adapter.test.js` S6 failed locally while CI was green on the same commit. Run `npm ci` before treating a wall failure as real.
 
 ## Discovery: 2026-12-02 - Round 3 (the config store nobody read, and a safety flag that inverted)
 
@@ -1786,8 +1431,7 @@ The header documents `encode <lane> [--out frame]`; `--out` was read nowhere. Re
 For each `bin/*.js`, classify every `--flag` occurrence as DOC (a line that is `console.log`/usage/comment) or CODE, then report flags with doc hits and zero code hits. 22 candidates, 18 false positives - the false-positive shapes to expect:
 - a **helper indirection** (`flag('from')`, `opt('title')`, `keyvals('data')`) reads `'--' + name`, so the literal `--from` never appears in code;
 - a **message about another command** (`vant migrate --brain-name` printed by `bin/health.js`);
-- a **subcommand dispatcher's** help (`bin/help.js`) listing other bins' flags.
-Verify each candidate by hand before calling it a finding.
+- a **subcommand dispatcher's** help (`bin/help.js`) listing other bins' flags. Verify each candidate by hand before calling it a finding.
 
 ### Testing laws learned this round
 - A documented flag can be dead and still exit 0 (bump) or exit 1 with a *usage* screen (rate) - both look like "working CLI" to a smoke test. Grade the OUTPUT, not the exit code.
@@ -2040,8 +1684,7 @@ The dispatcher spawns `[scriptPath, ...process.argv.slice(3)]`, so a child's fir
 `islands.getManifest()`, `autoHydrate()` and `hydrate()` are ASYNC. The CLI called all three without `await`:
 - `--list` -> `Object.entries(manifest.islands)` on a Promise -> raw `Cannot convert undefined or null to object`;
 - `bootBoot` -> `toHydrate.join` on a Promise -> raw `toHydrate.join is not a function`;
-- the per-island loop -> `result ? 'hydrated' : 'failed'` where `result` is a pending Promise -> **every island logged "hydrated"**, including names that do not exist.
-A pending Promise is truthy, so any `if (result)` on an unawaited call reports success. This is the round-11 family (static verdict vs enforcement verdict) with a different disguise.
+- the per-island loop -> `result ? 'hydrated' : 'failed'` where `result` is a pending Promise -> **every island logged "hydrated"**, including names that do not exist. A pending Promise is truthy, so any `if (result)` on an unawaited call reports success. This is the round-11 family (static verdict vs enforcement verdict) with a different disguise.
 
 ### R14-2: the success label on a refusal
 `console.log('[Islands] Created:', result.name || result.error)` prints `Created: Island already exists: identity` and exits 0. Same for delete/enable/disable. The verdict word (`Created:`) contradicts the payload, and the exit status agrees with the word. Fix: check `result.error` first, name the refusal (`Not created:`), write it to stderr, set exit 1.
@@ -2054,48 +1697,25 @@ A pending Promise is truthy, so any `if (result)` on an unawaited call reports s
 
 ## Discovery: 2026-12-02 - Round 15 (the async call nobody awaited, in lib/)
 
-Round 14 fixed `bin/islands-boot.js`; the same shape lived one layer down, in
-four lib modules. The detector was a probe that pairs each module's OWN
-`async function NAME` with call sites of that module's require-binding - a
-plain name scan is useless (`spawn`, `get`, `list`, `status` all collide).
+Round 14 fixed `bin/islands-boot.js`; the same shape lived one layer down, in four lib modules. The detector was a probe that pairs each module's OWN `async function NAME` with call sites of that module's require-binding - a plain name scan is useless (`spawn`, `get`, `list`, `status` all collide).
 
 ### The findings
-- `lib/boot.js boot()`/`main()`: `const toHydrate = islands.autoHydrate(...)` then
-  `for (const name of toHydrate)` -> **"toHydrate is not iterable" on every call**.
-  The documented runtime boot path was dead. `getManifest()` promised an Object
-  and returned a Promise.
-- `lib/branch.js push()`: the default is "current branch", but the old order
-  VAF-validated `branch || ''` first -> every `push()` refused with
-  "branch too short: min 1"; past that the fallback pushed the literal ref
-  `[object Promise]`. `commit()` logged `Committed on [object Promise]`.
-- `lib/update.js getStackUpdateStatus()` / `lib/skills.js getStackSkills()`:
-  sync aggregates calling async per-brain readers -> `byBrain[x]` was a Promise,
-  serializing to `{}`.
-- `lib/vant.js initAgent()`: fire-and-forget `autoHydrate` behind a log that
-  claimed the work was done.
+- `lib/boot.js boot()`/`main()`: `const toHydrate = islands.autoHydrate(...)` then `for (const name of toHydrate)` -> **"toHydrate is not iterable" on every call**. The documented runtime boot path was dead. `getManifest()` promised an Object and returned a Promise.
+- `lib/branch.js push()`: the default is "current branch", but the old order VAF-validated `branch || ''` first -> every `push()` refused with "branch too short: min 1"; past that the fallback pushed the literal ref `[object Promise]`. `commit()` logged `Committed on [object Promise]`.
+- `lib/update.js getStackUpdateStatus()` / `lib/skills.js getStackSkills()`: sync aggregates calling async per-brain readers -> `byBrain[x]` was a Promise, serializing to `{}`.
+- `lib/vant.js initAgent()`: fire-and-forget `autoHydrate` behind a log that claimed the work was done.
 
 ### Laws
-- **Validate the resolved value, not the placeholder.** `vaf.check(branch || '')`
-  turned the documented default into a permanent refusal. Resolve first, then
-  validate what you will actually use.
-- **A sync aggregate over an async reader is a Promise factory.** Any
-  `results[x] = reader()` inside a `for` loop is a bug when `reader` is async;
-  the tell is `JSON.stringify(result)` showing `{}`.
-- **A class scan needs the module-binding relation**, not a bare function name.
-  My first probe produced 104 candidates, 96 of them name collisions; keying on
-  `<binding>.<name>(` where binding is that module's require cut it to the real
-  four.
-- An existing pin can encode the bug: `tests/update.test.js` asserted
-  `getStackUpdateStatus().source === 'stack'` - true only because the function
-  was sync (and therefore broken). When the fix makes an API async, update the
-  pin and say so in the changelog.
+- **Validate the resolved value, not the placeholder.** `vaf.check(branch || '')` turned the documented default into a permanent refusal. Resolve first, then validate what you will actually use.
+- **A sync aggregate over an async reader is a Promise factory.** Any `results[x] = reader()` inside a `for` loop is a bug when `reader` is async; the tell is `JSON.stringify(result)` showing `{}`.
+- **A class scan needs the module-binding relation**, not a bare function name. My first probe produced 104 candidates, 96 of them name collisions; keying on `<binding>.<name>(` where binding is that module's require cut it to the real four.
+- An existing pin can encode the bug: `tests/update.test.js` asserted `getStackUpdateStatus().source === 'stack'` - true only because the function was sync (and therefore broken). When the fix makes an API async, update the pin and say so in the changelog.
 
 ## Discovery: 2026-12-04 - #447 (team-scoped mesh dispatch: a member could not see its own JV)
 
 ### The gap, measured
 
-The four-install dogfood (host plus three ring members, one org/dept/team) had
-a team-scoped broadcast received by every member and dispatched by none:
+The four-install dogfood (host plus three ring members, one org/dept/team) had a team-scoped broadcast received by every member and dispatched by none:
 
 ```
 host broadcast scope:{owner:'team:<id>', visibility:'scope'}
@@ -2103,430 +1723,171 @@ host broadcast scope:{owner:'team:<id>', visibility:'scope'}
 unscoped broadcast -> {dispatched:1} on every member
 ```
 
-`lib/scope.canAccess` resolves a `team:` owner through the LOCAL `lib/teams`
-store. A member install holds neither the org record nor the assignment — the
-only proof of membership it has is the JV it was vetted into during genesis,
-persisted in its own topology (`state/genesis.json` → `jv.team` + `self`).
-So every scoped envelope died at the receiver's gate, and `dispatched:0` was
-the honest report of a real refusal.
+`lib/scope.canAccess` resolves a `team:` owner through the LOCAL `lib/teams` store. A member install holds neither the org record nor the assignment — the only proof of membership it has is the JV it was vetted into during genesis, persisted in its own topology (`state/genesis.json` → `jv.team` + `self`). So every scoped envelope died at the receiver's gate, and `dispatched:0` was the honest report of a real refusal.
 
 ### The two designs (decision record)
 
-1. **Trust the locally-acked JV for self-membership** (chosen, behind a flag).
-   On a local resolve MISS, a `team:` owner matching the topology's
-   `jv.team` admits the node's OWN principal (`self.agentId`, or the node
-   name). Small, no new protocol, no cache, no invalidation story.
-2. **Federate membership** (rejected for now). Gossip team membership, or fetch
-   it from the host on demand, so the resolver has live data. Correct, but it
-   needs a cache, an invalidation trigger, and an availability story for a host
-   that is down — a protocol, not a fix.
+1. **Trust the locally-acked JV for self-membership** (chosen, behind a flag). On a local resolve MISS, a `team:` owner matching the topology's `jv.team` admits the node's OWN principal (`self.agentId`, or the node name). Small, no new protocol, no cache, no invalidation story.
+2. **Federate membership** (rejected for now). Gossip team membership, or fetch it from the host on demand, so the resolver has live data. Correct, but it needs a cache, an invalidation trigger, and an availability story for a host that is down — a protocol, not a fix.
 
-The flag is `VANT_SCOPE_LOCAL_JV=1` (`lib/scope.js` `LOCAL_JV_ENV`), **default
-OFF**, so an install that does not opt in keeps today's behaviour byte for
-byte. Design 2 is the follow-up; this is not silently "design 1 forever".
+The flag is `VANT_SCOPE_LOCAL_JV=1` (`lib/scope.js` `LOCAL_JV_ENV`), **default OFF**, so an install that does not opt in keeps today's behaviour byte for byte. Design 2 is the follow-up; this is not silently "design 1 forever".
 
 ### Failure modes (accepted, stated)
 
-- A member trusts its own genesis record, not LIVE membership: if the host
-  removes the member from the team without re-keying the mesh, the member keeps
-  seeing team-scoped payloads until its topology is re-minted.
+- A member trusts its own genesis record, not LIVE membership: if the host removes the member from the team without re-keying the mesh, the member keeps seeing team-scoped payloads until its topology is re-minted.
 - A rotated topology (re-genesis) is the invalidation — there is no other one.
-- The widening is **self-only**: it never admits another agent, so it cannot be
-  used to enumerate a team. An owner the local model DOES resolve is
-  authoritative, so a real local denial is never overridden.
+- The widening is **self-only**: it never admits another agent, so it cannot be used to enumerate a team. An owner the local model DOES resolve is authoritative, so a real local denial is never overridden.
 
 ### The pin
 
-`tests/mesh-team-scope.test.js` drives the real wire — two processes, real
-genesis ceremony, real HMAC-signed crew-bus envelopes — against two SEPARATE
-brains (the member must not share the host's org model, or the test answers its
-own question). It pins: scoped drops with the flag off; unscoped still
-dispatches; the same scoped payload dispatches with the flag on; another agent
-in the same install still refuses. Pre-fix the suite fails with exactly the
-dogfood shape (`received:true, handlers:1, dispatched:0`).
+`tests/mesh-team-scope.test.js` drives the real wire — two processes, real genesis ceremony, real HMAC-signed crew-bus envelopes — against two SEPARATE brains (the member must not share the host's org model, or the test answers its own question). It pins: scoped drops with the flag off; unscoped still dispatches; the same scoped payload dispatches with the flag on; another agent in the same install still refuses. Pre-fix the suite fails with exactly the dogfood shape (`received:true, handlers:1, dispatched:0`).
 
 ### Laws
 
-- **A resolve MISS and a resolve DENIAL are different answers.** Widening on a
-  miss is a membership gap; widening on a denial is a bypass. `canAccess` keeps
-  the distinction explicit.
-- **Two installs may share a checkout and still not share a brain.** A mesh
-  membership test must give each side its own `VANT_BRAIN`, otherwise the
-  host's teams store resolves the very ref under test.
-- **A flag defaulting OFF is the honest shape for "we chose the cheap design".**
-  Write the trade-off, the accepted failure mode and the rejected alternative
-  down with it, or the flag becomes the architecture.
+- **A resolve MISS and a resolve DENIAL are different answers.** Widening on a miss is a membership gap; widening on a denial is a bypass. `canAccess` keeps the distinction explicit.
+- **Two installs may share a checkout and still not share a brain.** A mesh membership test must give each side its own `VANT_BRAIN`, otherwise the host's teams store resolves the very ref under test.
+- **A flag defaulting OFF is the honest shape for "we chose the cheap design".** Write the trade-off, the accepted failure mode and the rejected alternative down with it, or the flag becomes the architecture.
 
 ## Discovery: 2026-12-02 - Rounds 16-19 (the canvas and the stego encoder)
 
-Four rounds walked one neighbourhood (art, secrets, stones) and every finding
-was measured on the real tree first, then pinned with a discriminating test.
+Four rounds walked one neighbourhood (art, secrets, stones) and every finding was measured on the real tree first, then pinned with a discriminating test.
 
 ### R16 (high): `canvas.share()` never settled - locked twice on one mutex
-`_share` called `save()` from INSIDE its own `_withLock` body. `save()` queues
-on the SAME in-process mutex behind the task that is waiting for it, so the
-returned promise **never settled**. Measured pre-fix: `canvas.share('x')`
-printed nothing after 300ms (no resolve, no reject); the CLI exited 0 silently.
-Worse, the pending task poisons `tail`, so every later canvas call in that
-process hangs too - an in-process probe suite hangs instead of failing, which
-is why the pins run the deadlock probes in a CHILD (`spawnSync` + timeout).
-Fix: `_share` calls the unlocked `_save`. **Law: a `_withLock` body must never
-call a locked sibling; call the `_x` inner.**
-Same round, same door: `bin/canvas.js` called async `paintSpiral`/`share`
-without awaiting (round 15's class) - `spiral` printed `Promise { <pending> }`,
-`share` printed nothing, `svg <name>` dropped its documented positional
-(`toSVG()` takes options, not a name), and `toMarkdown()` threw a raw TypeError
-on the null canvas state while `toSVG()` answers an empty document.
+`_share` called `save()` from INSIDE its own `_withLock` body. `save()` queues on the SAME in-process mutex behind the task that is waiting for it, so the returned promise **never settled**. Measured pre-fix: `canvas.share('x')` printed nothing after 300ms (no resolve, no reject); the CLI exited 0 silently. Worse, the pending task poisons `tail`, so every later canvas call in that process hangs too - an in-process probe suite hangs instead of failing, which is why the pins run the deadlock probes in a CHILD (`spawnSync` + timeout). Fix: `_share` calls the unlocked `_save`. **Law: a `_withLock` body must never call a locked sibling; call the `_x` inner.** Same round, same door: `bin/canvas.js` called async `paintSpiral`/`share` without awaiting (round 15's class) - `spiral` printed `Promise { <pending> }`, `share` printed nothing, `svg <name>` dropped its documented positional (`toSVG()` takes options, not a name), and `toMarkdown()` threw a raw TypeError on the null canvas state while `toSVG()` answers an empty document.
 
 ### R17 (medium): the public canvas half WAS the horcrux stone directory
-`getCanvasPath(true)` = `<public>/boot` - the tracked, search-hidden directory
-of encrypted brain stones that `lib/boot.js` scans for `-p_<password>.svg`.
-So `share()`/`save({public:true})`/`embed()` wrote user art into the shipped
-template (untracked pollution of a tracked tree), `list({public:true})` listed
-the brain's own backups as artwork, and an art named like a stone became a boot
-decrypt candidate. Fix: the public half gets its own `canvas/` dir.
-**Law: before pointing a writer at a directory, ask what else reads it.**
-`boot/` is a protocol surface (stone discovery), not a scratch dir.
+`getCanvasPath(true)` = `<public>/boot` - the tracked, search-hidden directory of encrypted brain stones that `lib/boot.js` scans for `-p_<password>.svg`. So `share()`/`save({public:true})`/`embed()` wrote user art into the shipped template (untracked pollution of a tracked tree), `list({public:true})` listed the brain's own backups as artwork, and an art named like a stone became a boot decrypt candidate. Fix: the public half gets its own `canvas/` dir. **Law: before pointing a writer at a directory, ask what else reads it.** `boot/` is a protocol surface (stone discovery), not a scratch dir.
 
 ### R18 (medium): the secret-art defaults disagreed with every sibling
-`save`/`load`/`list` default to the private tree; `embed`/`reveal`/`unwrap`
-defaulted to `public: true`. The documented flow failed at step two
-(`STORAGE_NOT_FOUND`) and a default-option embed put a secret in the public
-half. Fix: all three default private. Also `unwrap()` answered `{chain: []}`
-for undecodable art - the same shape as "no chain" - and now names
-`reason: not_found|undecodable|no_bootstrap|max_depth` + `stoppedAt`.
-**Law: sibling functions in one module must agree on their default side, and a
-refusal must not share a shape with an empty success.**
+`save`/`load`/`list` default to the private tree; `embed`/`reveal`/`unwrap` defaulted to `public: true`. The documented flow failed at step two (`STORAGE_NOT_FOUND`) and a default-option embed put a secret in the public half. Fix: all three default private. Also `unwrap()` answered `{chain: []}` for undecodable art - the same shape as "no chain" - and now names `reason: not_found|undecodable|no_bootstrap|max_depth` + `stoppedAt`. **Law: sibling functions in one module must agree on their default side, and a refusal must not share a shape with an empty success.**
 
 ### R19 (high): the stego encoder wrote the secret in PLAINTEXT
-`decodeSvg` refuses plaintext ("encrypted data required"); `encodeSvg` and
-`encodeToBuffer` still had `if (password) encrypt else plaintext`. With no
-password - the shape `canvas.embed(name, secret)` reaches - the carrier held
-base64 of the secret: readable by anyone, unreadable by this module. Fix: both
-encoders require a non-empty string password (typed `VAF_REQUIRED_FIELD`), and
-a carrier with no `</svg>` (a self-closing `<svg/>`) is refused instead of
-silently dropping the payload. `decodeSvg`/`decodeFromBuffer` answer `null` for
-hostile input instead of throwing raw TypeErrors.
-**Law: when a reader and a writer share a format, one policy lives in one
-place - and a writer that cannot place the payload must refuse, not return the
-carrier unchanged.**
+`decodeSvg` refuses plaintext ("encrypted data required"); `encodeSvg` and `encodeToBuffer` still had `if (password) encrypt else plaintext`. With no password - the shape `canvas.embed(name, secret)` reaches - the carrier held base64 of the secret: readable by anyone, unreadable by this module. Fix: both encoders require a non-empty string password (typed `VAF_REQUIRED_FIELD`), and a carrier with no `</svg>` (a self-closing `<svg/>`) is refused instead of silently dropping the payload. `decodeSvg`/`decodeFromBuffer` answer `null` for hostile input instead of throwing raw TypeErrors. **Law: when a reader and a writer share a format, one policy lives in one place - and a writer that cannot place the payload must refuse, not return the carrier unchanged.**
 
 ### Testing laws learned this round
-- A deadlock pin must run in a CHILD process. An in-process `Promise.race`
-  bound works for one call, but the poisoned mutex hangs every later call and
-  the suite dies without a verdict.
-- `VANT_BRAIN=<name> VANT_PUBLIC_PIN=1` pins BOTH halves to the scratch brain;
-  without the public pin, `share()` still writes into the operator's public
-  tree (and, before R17, into the tracked template).
-- A pre-fix leak pin is strongest when it names the leak: the R19 pin asserts
-  the pre-fix document contains `base64('BRN:'+secret)`.
-- `npm run build:home` is the regen for BOTH `web/home/src/generated/
-  changelog.json` (lint:changelog) and `stats.json` (lint:home) - a new suite
-  moves the test census, so both must be restamped in the same commit.
+- A deadlock pin must run in a CHILD process. An in-process `Promise.race` bound works for one call, but the poisoned mutex hangs every later call and the suite dies without a verdict.
+- `VANT_BRAIN=<name> VANT_PUBLIC_PIN=1` pins BOTH halves to the scratch brain; without the public pin, `share()` still writes into the operator's public tree (and, before R17, into the tracked template).
+- A pre-fix leak pin is strongest when it names the leak: the R19 pin asserts the pre-fix document contains `base64('BRN:'+secret)`.
+- `npm run build:home` is the regen for BOTH `web/home/src/generated/ changelog.json` (lint:changelog) and `stats.json` (lint:home) - a new suite moves the test census, so both must be restamped in the same commit.
 
 ## Discovery: 2026-12-02 - Round 21 (a snapshot made of metadata)
 
 ### R21 (medium): the census snapshot could not see a same-size rewrite
-`scripts/cli-census.js snapshotTree()` signed files with `mtimeMs:size`. The
-census exists to prove a bin did not scribble on the checkout, and a stat-only
-signature is blind to a same-length rewrite inside one clock tick - the exact
-class it watches for. It also false-positived on a bare `touch`. Now
-`size:sha1[:16]` per file (~50ms for the 5.4MB models tree).
-**Law: a fingerprint used to detect CHANGE must include content. mtime+size
-answers "did stat move", not "did the bytes move".**
-Symptom worth remembering: this showed up as a FLAKY pin in
-`tests/cli-census.test.js` (a same-size write in the same millisecond), not as
-a failing feature - a flaky pin is often a real detector defect wearing a
-disguise.
+`scripts/cli-census.js snapshotTree()` signed files with `mtimeMs:size`. The census exists to prove a bin did not scribble on the checkout, and a stat-only signature is blind to a same-length rewrite inside one clock tick - the exact class it watches for. It also false-positived on a bare `touch`. Now `size:sha1[:16]` per file (~50ms for the 5.4MB models tree). **Law: a fingerprint used to detect CHANGE must include content. mtime+size answers "did stat move", not "did the bytes move".** Symptom worth remembering: this showed up as a FLAKY pin in `tests/cli-census.test.js` (a same-size write in the same millisecond), not as a failing feature - a flaky pin is often a real detector defect wearing a disguise.
 
 ### Wall-run law (re-learned the hard way)
-`tests/cli-census.test.js` asserts the REAL checkout is byte-unchanged, so it
-cannot run while any other suite is writing `models/`. Running a suite by hand
-while the full wall is in the background makes it report a phantom
-"the census wrote into the real checkout". Grade the wall on an idle tree, one
-run at a time.
+`tests/cli-census.test.js` asserts the REAL checkout is byte-unchanged, so it cannot run while any other suite is writing `models/`. Running a suite by hand while the full wall is in the background makes it report a phantom "the census wrote into the real checkout". Grade the wall on an idle tree, one run at a time.
 
 ## Discovery: 2026-12-02 - Rounds 22-23 (two verdicts that disagreed; the verify that read the wrong brain)
 
 ### R22 (medium): `vant build-test` printed "0 failed" and exited 1
-`bin/build-test.js` runs `require('./health')` as a check. That require executes
-the health CLI IN-PROCESS: it prints a report and sets `process.exitCode`. The
-check only caught a throw, so the summary kept saying `Results: 15 passed, 0
-failed` while the process exited 1.
-**Law: when a check runs another CLI's module body in-process, the module's
-side effects (exit code, printed verdict) are part of the check. Capture them or
-the two verdicts will disagree.**
-The companion defect: `tests/cli-dead-gate.test.js`'s control graded
-`build-test`/`health` by EXIT CODE against the operator's brain - a diverged
-integrity anchor (or a brain with no public half) read as a capability-gate
-failure. The control now owns a seeded two-sided scratch brain
-(`models/{private,public}/<scratch>/identity.md` from the template). A control
-must own its environment or it grades the operator's.
+`bin/build-test.js` runs `require('./health')` as a check. That require executes the health CLI IN-PROCESS: it prints a report and sets `process.exitCode`. The check only caught a throw, so the summary kept saying `Results: 15 passed, 0 failed` while the process exited 1. **Law: when a check runs another CLI's module body in-process, the module's side effects (exit code, printed verdict) are part of the check. Capture them or the two verdicts will disagree.** The companion defect: `tests/cli-dead-gate.test.js`'s control graded `build-test`/`health` by EXIT CODE against the operator's brain - a diverged integrity anchor (or a brain with no public half) read as a capability-gate failure. The control now owns a seeded two-sided scratch brain (`models/{private,public}/<scratch>/identity.md` from the template). A control must own its environment or it grades the operator's.
 
 ### R23 (medium): a successful migration reported itself as failed
-`lib/migrations.js` verifies the import by reading through `lib/brain.js`.
-`brain.js getBrainPath()` resolves `VANT_BRAIN` ahead of any `switchBrain`, so
-with an ambient pin the verify read the PINNED brain: corpus empty ->
-`verified:false` -> `vant migrate --brain-name <name>` printed "could not verify
-the imported brain", exited 1, and WITHHELD the layout marker, leaving
-`onboard status` at `LEGACY / pending migrations (2)` on a fully migrated tree.
-Fix: the verify pins `process.env.VANT_BRAIN` to the imported brain for the read
-and restores the previous value in a `finally`.
-**Law: an env var that outranks every programmatic switch is a trap for any
-"verify what I just wrote" step. Pin the read to the target, then restore.**
-Repro (kept out of the tree): a legacy fixture + `VANT_BRAIN=envbrain` +
-`migrate --brain-name flagwin`; before = exit 1 + LEGACY, after = exit 0 +
-`Layout at v3` + `CURRENT`.
+`lib/migrations.js` verifies the import by reading through `lib/brain.js`. `brain.js getBrainPath()` resolves `VANT_BRAIN` ahead of any `switchBrain`, so with an ambient pin the verify read the PINNED brain: corpus empty -> `verified:false` -> `vant migrate --brain-name <name>` printed "could not verify the imported brain", exited 1, and WITHHELD the layout marker, leaving `onboard status` at `LEGACY / pending migrations (2)` on a fully migrated tree. Fix: the verify pins `process.env.VANT_BRAIN` to the imported brain for the read and restores the previous value in a `finally`. **Law: an env var that outranks every programmatic switch is a trap for any "verify what I just wrote" step. Pin the read to the target, then restore.** Repro (kept out of the tree): a legacy fixture + `VANT_BRAIN=envbrain` + `migrate --brain-name flagwin`; before = exit 1 + LEGACY, after = exit 0 + `Layout at v3` + `CURRENT`.
 
 ### Testing laws
-- A pre-existing failing pin on the base branch IS the discrimination proof for
-  the fix: `migrate-onboard-journey` "flag wins" and `cli-dead-gate` "control"
-  both failed on a clean `axolotl` and pass after - no new pin needed, but
-  `build-test-verdict.test.js` was added because nothing pinned the summary
-  contract itself.
-- A "fresh sandbox" control needs a SEEDED brain: an empty scratch dir fails
-  health ("Private model not initialized") and build-test ("public model
-  exists"), so seeding both halves from the public template is the minimum
-  fixture that makes exit 0 mean "the gate let it run".
+- A pre-existing failing pin on the base branch IS the discrimination proof for the fix: `migrate-onboard-journey` "flag wins" and `cli-dead-gate` "control" both failed on a clean `axolotl` and pass after - no new pin needed, but `build-test-verdict.test.js` was added because nothing pinned the summary contract itself.
+- A "fresh sandbox" control needs a SEEDED brain: an empty scratch dir fails health ("Private model not initialized") and build-test ("public model exists"), so seeding both halves from the public template is the minimum fixture that makes exit 0 mean "the gate let it run".
 
 ## Discovery: 2026-12-02 - Round 24 (the collector that decoded every pipe chunk on its own)
 
 ### R24 (medium): `spawnCollect` corrupted any multi-byte character split by the pipe
-`tests/_child.js` accumulated child output with `stdout += chunk`. `String(buffer)`
-decodes THAT chunk, so a character straddling a pipe read (64KiB at a time)
-became two U+FFFD: the capture is longer than the file it came from, and every
-byte-equality pin silently depends on where the output ends.
+`tests/_child.js` accumulated child output with `stdout += chunk`. `String(buffer)` decodes THAT chunk, so a character straddling a pipe read (64KiB at a time) became two U+FFFD: the capture is longer than the file it came from, and every byte-equality pin silently depends on where the output ends.
 
-Found by a pin that had nothing to do with it: `release-notes-budget` B4
-(`--full` captured stdout === `--full-out` file) passed on `axolotl` by luck and
-failed as soon as my CHANGELOG additions moved a `→` onto the 64KiB boundary
-(`captured 378225 / file 378224`).
+Found by a pin that had nothing to do with it: `release-notes-budget` B4 (`--full` captured stdout === `--full-out` file) passed on `axolotl` by luck and failed as soon as my CHANGELOG additions moved a `→` onto the 64KiB boundary (`captured 378225 / file 378224`).
 
-**Law: collect BYTES, decode ONCE.** `Buffer.concat(chunks).toString('utf8')`.
-Any collector that does `str += chunk` is a latent corruption.
+**Law: collect BYTES, decode ONCE.** `Buffer.concat(chunks).toString('utf8')`. Any collector that does `str += chunk` is a latent corruption.
 
-**Law: a length-dependent flake in a byte-equality pin is usually the
-collector, not the producer.** Reproduce deterministically with ONE write larger
-than the pipe capacity (`Buffer.concat(['a'.repeat(65535), arrow])`) - the reader
-takes 64KiB and the remainder, so the split is guaranteed rather than timing.
+**Law: a length-dependent flake in a byte-equality pin is usually the collector, not the producer.** Reproduce deterministically with ONE write larger than the pipe capacity (`Buffer.concat(['a'.repeat(65535), arrow])`) - the reader takes 64KiB and the remainder, so the split is guaranteed rather than timing.
 
-Scope: the same `out += d` shape is inline in ~40 older suites; they grep lines
-rather than compare bytes, so they were left alone. The shared harness is the
-one that matters.
+Scope: the same `out += d` shape is inline in ~40 older suites; they grep lines rather than compare bytes, so they were left alone. The shared harness is the one that matters.
 
 ### Round 24 also settled the post-rebase reds (attribution, not fixes)
-After rebasing onto `axolotl` (buffy's 9 commits), the wall showed 5 reds. Four
-are PRE-EXISTING on `origin/axolotl` and were proven so in a `git worktree` of
-the base commit: `fresh-dir-routing` (test-all count), `onboard-first-run`
-("first health did not anchor"), `livefire-kill9` and `livefire-stress` (the new
-lock stale-grace). Only `release-notes-budget` was mine - and it was R24, a
-harness defect my CHANGELOG length merely exposed.
-**Law: attribute a red with a base worktree before touching it**
-(`git worktree add /tmp/base origin/axolotl` + symlinked `node_modules`).
+After rebasing onto `axolotl` (buffy's 9 commits), the wall showed 5 reds. Four are PRE-EXISTING on `origin/axolotl` and were proven so in a `git worktree` of the base commit: `fresh-dir-routing` (test-all count), `onboard-first-run` ("first health did not anchor"), `livefire-kill9` and `livefire-stress` (the new lock stale-grace). Only `release-notes-budget` was mine - and it was R24, a harness defect my CHANGELOG length merely exposed. **Law: attribute a red with a base worktree before touching it** (`git worktree add /tmp/base origin/axolotl` + symlinked `node_modules`).
 
 ## Discovery: 2026-12-02 - Round 25 (the refusal that exited 0, and a cron door with two lists)
 
 ### R25-1 (medium): eight of ten "Unknown action" doors exited 0
-`bin/{brain-registry,branch,consciousness,memory,recursion,webhooks,zen,node-registry}.js`
-printed `Unknown action: <x>` and fell off the end: exit **0**, so a script that
-typed the verb wrong read success. `bin/registry.js` and `bin/backup.js` already
-exited 2 - the convention existed in 2 of 10 doors. `vant bump` had the same
-shape with no verb at all. All nine now exit 2.
+`bin/{brain-registry,branch,consciousness,memory,recursion,webhooks,zen,node-registry}.js` printed `Unknown action: <x>` and fell off the end: exit **0**, so a script that typed the verb wrong read success. `bin/registry.js` and `bin/backup.js` already exited 2 - the convention existed in 2 of 10 doors. `vant bump` had the same shape with no verb at all. All nine now exit 2.
 
-**Law: a CLI that REFUSES must not answer 0.** Sweep the whole surface, not the
-door you were looking at: 137 bins with a bogus verb found exactly 8.
+**Law: a CLI that REFUSES must not answer 0.** Sweep the whole surface, not the door you were looking at: 137 bins with a bogus verb found exactly 8.
 
-**Sweep recipe** (cheap, no CI): for every `bin/*.js`, spawn with
-`--definitely-not-a-flag-xyz` and with `frobnicate`; flag any run where
-`status === 0` and the output matches
-`/unknown (action|command|option)|is required/`. `node-registry` treats a leading
-dash as its documented help door, so it is exempt for flags and asserted for
-words.
+**Sweep recipe** (cheap, no CI): for every `bin/*.js`, spawn with `--definitely-not-a-flag-xyz` and with `frobnicate`; flag any run where `status === 0` and the output matches `/unknown (action|command|option)|is required/`. `node-registry` treats a leading dash as its documented help door, so it is exempt for flags and asserted for words.
 
 ### R25-2 (medium): `vant clean --remove-cron` removed a job that never existed
-Setup and removal each carried their OWN literal list; setup minted
-`daily-tmp-clean`, removal cancelled `weekly-tmp-clean`. Removal therefore
-reported a clean sweep while leaving the tmp job scheduled. Two more lies in the
-same blocks: `cron.cancel(id)` returns a BOOLEAN (false = not scheduled) and does
-NOT throw for an absent id, so the `try/catch` watched the wrong signal (error ->
-`[SKIP]`, no-op -> `[REMOVE]`); and a failed schedule printed `[ERROR]` then
-`✓ Done`, exit 0. One `CLEAN_CRON_JOBS` list now feeds both, the verdict is the
-boolean, and a failed setup exits 1 with a count.
+Setup and removal each carried their OWN literal list; setup minted `daily-tmp-clean`, removal cancelled `weekly-tmp-clean`. Removal therefore reported a clean sweep while leaving the tmp job scheduled. Two more lies in the same blocks: `cron.cancel(id)` returns a BOOLEAN (false = not scheduled) and does NOT throw for an absent id, so the `try/catch` watched the wrong signal (error -> `[SKIP]`, no-op -> `[REMOVE]`); and a failed schedule printed `[ERROR]` then `✓ Done`, exit 0. One `CLEAN_CRON_JOBS` list now feeds both, the verdict is the boolean, and a failed setup exits 1 with a count.
 
-**Law: two literal lists that must agree WILL drift.** Derive one from the other.
-**Law: read the callee's contract before wrapping it in try/catch** - a function
-that answers a boolean is not a function that throws, and catching nothing is a
-silent fail-open.
+**Law: two literal lists that must agree WILL drift.** Derive one from the other. **Law: read the callee's contract before wrapping it in try/catch** - a function that answers a boolean is not a function that throws, and catching nothing is a silent fail-open.
 
 ### Sweeps that came back CLEAN (record them, they are receipts)
-- Documented-but-unread flags across all 137 bins: 0 real hits (the 4 the scan
-  flagged are flags of OTHER commands quoted inside an example line).
-- Async functions in `lib/*.js` called without `await`: 0 (earlier rounds fixed
-  this class).
-- Catch blocks in `bin/*.js` that report but never set a failure code: 3, all in
-  per-job loops where the aggregate verdict is now explicit (R25-2).
+- Documented-but-unread flags across all 137 bins: 0 real hits (the 4 the scan flagged are flags of OTHER commands quoted inside an example line).
+- Async functions in `lib/*.js` called without `await`: 0 (earlier rounds fixed this class).
+- Catch blocks in `bin/*.js` that report but never set a failure code: 3, all in per-job loops where the aggregate verdict is now explicit (R25-2).
 
 ### Method note
-These broad sweeps are cheap (a spawn per bin, a grep per class) and find the
-verdict-shaped defects the narrow passes miss. Grade the EXIT CODE and the
-MESSAGE together: a refusal whose code is 0, or a success line after a failure
-line, is the signature.
+These broad sweeps are cheap (a spawn per bin, a grep per class) and find the verdict-shaped defects the narrow passes miss. Grade the EXIT CODE and the MESSAGE together: a refusal whose code is 0, or a success line after a failure line, is the signature.
 
 ### R25-3 (medium): the webhook door answered a client's bad bytes as a server fault
-`lib/webhooks.js` parsed the body with a bare `JSON.parse(payload)` inside the
-handler's generic try/catch, so `POST {not json` answered **500** with the
-parser's text. The same catch echoed `e.message` - an unauthenticated surface
-handing a stranger the internals of a failed request. Now: 400 +
-`Malformed JSON body` for a client error, 500 + a fixed message (log keeps the
-detail). The URL base was ALSO derived from the `port` argument
-(`new URL(req.url, 'http://localhost:' + port)`), so `startServer({ port: 0 })`
-- the natural object call - made the base invalid and the throw landed BEFORE
-the try block: every request became an uncaught exception. The base is a
-constant; only the pathname is read.
+`lib/webhooks.js` parsed the body with a bare `JSON.parse(payload)` inside the handler's generic try/catch, so `POST {not json` answered **500** with the parser's text. The same catch echoed `e.message` - an unauthenticated surface handing a stranger the internals of a failed request. Now: 400 + `Malformed JSON body` for a client error, 500 + a fixed message (log keeps the detail). The URL base was ALSO derived from the `port` argument (`new URL(req.url, 'http://localhost:' + port)`), so `startServer({ port: 0 })`
+- the natural object call - made the base invalid and the throw landed BEFORE the try block: every request became an uncaught exception. The base is a constant; only the pathname is read.
 
 ### R25-4 (low): `stego.parseBootstrap` threw on a hostile document
-`decodeSvg` in the same file states the law ("a decoder answers; it never
-throws on a hostile document"), but `parseBootstrap('not-json')` threw a raw
-`SyntaxError`. It answers `null` now. A wrong PASSWORD still throws from
-`decrypt` - a caller error, not a bad document, and an existing pin owns it.
+`decodeSvg` in the same file states the law ("a decoder answers; it never throws on a hostile document"), but `parseBootstrap('not-json')` threw a raw `SyntaxError`. It answers `null` now. A wrong PASSWORD still throws from `decrypt` - a caller error, not a bad document, and an existing pin owns it.
 
 ### Laws
-- **Route a client's bad input to 4xx, never 5xx.** A 5xx tells monitoring the
-  server broke and tells the client to retry.
-- **Never echo `e.message` on an unauthenticated surface.** Log it, answer a
-  fixed string.
-- **A handler's prologue runs OUTSIDE its try.** Anything before `try {` (a URL
-  parse, a header read) turns one bad request into an uncaught exception. Keep
-  the prologue total, or move it inside.
-- **Sweep recipe:** `JSON.parse(` in `lib/` + "is this inside a try, and is the
-  throw path a 5xx". Single-line `try { … } catch { }` sites are fine; a bare
-  parse in a request handler is not.
+- **Route a client's bad input to 4xx, never 5xx.** A 5xx tells monitoring the server broke and tells the client to retry.
+- **Never echo `e.message` on an unauthenticated surface.** Log it, answer a fixed string.
+- **A handler's prologue runs OUTSIDE its try.** Anything before `try {` (a URL parse, a header read) turns one bad request into an uncaught exception. Keep the prologue total, or move it inside.
+- **Sweep recipe:** `JSON.parse(` in `lib/` + "is this inside a try, and is the throw path a 5xx". Single-line `try { … } catch { }` sites are fine; a bare parse in a request handler is not.
 
 ### R25-5 (medium): `VANT_LOG_LEVEL` / `log.level` was declared and never read
-`lib/config.js` declared it twice and exported `logLevel()`; NOTHING called it.
-`lib/audit.js` (the logger) kept `_logLevel = 'info'` forever, so
-`VANT_LOG_LEVEL=debug` produced no `[DEBUG]` line and `VANT_LOG_LEVEL=error`
-still printed `[INFO]`. Now the logger resolves its level from config on first
-use (lazy require + a `_resolving` guard, the storage WAL-probe pattern),
-`setLevel()` still wins, and a bogus value falls back to `info`.
+`lib/config.js` declared it twice and exported `logLevel()`; NOTHING called it. `lib/audit.js` (the logger) kept `_logLevel = 'info'` forever, so `VANT_LOG_LEVEL=debug` produced no `[DEBUG]` line and `VANT_LOG_LEVEL=error` still printed `[INFO]`. Now the logger resolves its level from config on first use (lazy require + a `_resolving` guard, the storage WAL-probe pattern), `setLevel()` still wins, and a bogus value falls back to `info`.
 
-**Law (pass 394 again): a declared knob with no reader is a lie.** The check is
-not "does the env var string appear elsewhere" - most knobs are read through an
-ACCESSOR (`config.walEnabled()` in `lib/storage/file.js` was a false positive of
-the naive grep). The honest check is: find the accessor, then grep
-`\.<accessor>(` across `lib/ bin/ scripts/`.
+**Law (pass 394 again): a declared knob with no reader is a lie.** The check is not "does the env var string appear elsewhere" - most knobs are read through an ACCESSOR (`config.walEnabled()` in `lib/storage/file.js` was a false positive of the naive grep). The honest check is: find the accessor, then grep `\.<accessor>(` across `lib/ bin/ scripts/`.
 
 ### Config-knob audit receipts (round 25)
-- 132 `VANT_*` names appear in `lib/config.js`; 46 have no literal reader outside
-  it, and nearly all of those are accessor-read (walEnabled, webhookPort,
-  ragLimitMax, ...). The accessor sweep found exactly ONE genuine orphan:
-  `logLevel()` (R25-5).
-- `lib/qos.js` reads `VANT_QOS_MAX_PER_MINUTE` straight from the env instead of
-  through config, so `vant config set qos.maxPerMinute` does nothing. Documented,
-  not fixed (env-only by design there, and the hourly cap was already trued in
-  an earlier pass).
+- 132 `VANT_*` names appear in `lib/config.js`; 46 have no literal reader outside it, and nearly all of those are accessor-read (walEnabled, webhookPort, ragLimitMax, ...). The accessor sweep found exactly ONE genuine orphan: `logLevel()` (R25-5).
+- `lib/qos.js` reads `VANT_QOS_MAX_PER_MINUTE` straight from the env instead of through config, so `vant config set qos.maxPerMinute` does nothing. Documented, not fixed (env-only by design there, and the hourly cap was already trued in an earlier pass).
 
 ### R25-6 (HIGH): a stale read cache destroyed persisted memory rows
 `lib/brain.js` caches each successful load for 60s. Two faults:
-1. `brain.write()` never invalidated the entry it replaced → the next load in
-   the same process answered the PRE-write content.
-2. The entry was keyed by the file name alone (`memory/experiences`), so a
-   DUAL-MODE fallback hit (the stack brain or the public brain) was cached as
-   if it were the active brain's own content — brain A's rows served to brain B.
+1. `brain.write()` never invalidated the entry it replaced → the next load in the same process answered the PRE-write content.
+2. The entry was keyed by the file name alone (`memory/experiences`), so a DUAL-MODE fallback hit (the stack brain or the public brain) was cached as if it were the active brain's own content — brain A's rows served to brain B.
 
-Consequence: a cold `Memory` instance loaded the stale list, appended its row,
-and saved — **destroying the row the previous instance had just written**, while
-`remember()` answered `{remembered: true}`. Receipt: `memory.test.js` "a fresh
-Memory loads the persisted history instead of overwriting it" failed on a
-STARTED tree (a stack row seeded the stale entry) and passed on a pristine one.
+Consequence: a cold `Memory` instance loaded the stale list, appended its row, and saved — **destroying the row the previous instance had just written**, while `remember()` answered `{remembered: true}`. Receipt: `memory.test.js` "a fresh Memory loads the persisted history instead of overwriting it" failed on a STARTED tree (a stack row seeded the stale entry) and passed on a pristine one.
 
-Fix: entries are keyed `<brain>/<name>`; `invalidateCache(name)` drops that name
-under every brain (bare-name callers keep working); a completed write drops its
-own key (bare and `.md`) plus the corpus cache.
+Fix: entries are keyed `<brain>/<name>`; `invalidateCache(name)` drops that name under every brain (bare-name callers keep working); a completed write drops its own key (bare and `.md`) plus the corpus cache.
 
 ### Laws
-- **A cache must be invalidated by the writer, not only by the watcher.** The
-  only invalidator here was a filesystem watcher (usually off) — so the same
-  process read its own stale copy for up to 60s.
-- **A cache key that omits the tenancy is a cross-tenant read.** Any per-brain,
-  per-tenant, or per-scope cache key must carry the scope.
-- **A silently swallowed write (`catch (e) { /* fail silently */ }`) is the
-  other half of this family**: `_save()` still swallows, so a write that FAILS
-  reports `{remembered:true}`. Tracked as a follow-up (a durable-write verdict
-  belongs to its own pass, because `remember()` has many callers).
-- Structural pins can encode a SOURCE SHAPE (`backup-staleness` asserts
-  `brain.write` → `_piggybackAfterBrainWrite` within 400 chars). When editing
-  that seam, keep the shape or move your code AFTER the pinned call.
+- **A cache must be invalidated by the writer, not only by the watcher.** The only invalidator here was a filesystem watcher (usually off) — so the same process read its own stale copy for up to 60s.
+- **A cache key that omits the tenancy is a cross-tenant read.** Any per-brain, per-tenant, or per-scope cache key must carry the scope.
+- **A silently swallowed write (`catch (e) { /* fail silently */ }`) is the other half of this family**: `_save()` still swallows, so a write that FAILS reports `{remembered:true}`. Tracked as a follow-up (a durable-write verdict belongs to its own pass, because `remember()` has many callers).
+- Structural pins can encode a SOURCE SHAPE (`backup-staleness` asserts `brain.write` → `_piggybackAfterBrainWrite` within 400 chars). When editing that seam, keep the shape or move your code AFTER the pinned call.
 
 ### R25-7 (MEDIUM): `Memory._save()` swallowed the save that did not land
-A bare empty catch ("fail silently") around `brain.write` meant a refused write
-(a locked brain, a read-only habitat, ENOTDIR/EROFS) answered
-`{remembered:true}` / `{cleared:true}` while the on-disk list was untouched —
-the row looked durable, the wipe looked done, and the next cold instance wrote
-the OLD list back over whatever the caller believed.
+A bare empty catch ("fail silently") around `brain.write` meant a refused write (a locked brain, a read-only habitat, ENOTDIR/EROFS) answered `{remembered:true}` / `{cleared:true}` while the on-disk list was untouched — the row looked durable, the wipe looked done, and the next cold instance wrote the OLD list back over whatever the caller believed.
 
-Fix: `_save()` returns `{persisted, error?}`, emits `memory:persist:failed` and
-audits `memory_persist_failed`; `remember()` reports `persisted` (+`persistError`),
-`clear()`/`clearType()` report `persisted`. Nothing throws — a refused persist is
-a verdict.
+Fix: `_save()` returns `{persisted, error?}`, emits `memory:persist:failed` and audits `memory_persist_failed`; `remember()` reports `persisted` (+`persistError`), `clear()`/`clearType()` report `persisted`. Nothing throws — a refused persist is a verdict.
 
 ### Laws
-- **A `catch` that only comments is a lie about durability.** Telemetry may fail
-  silently; a WRITE may not. The verdict belongs in the return value.
-- **Test doubles must honour the contract they replace.** `memory.test.js`
-  stubbed `_save = async () => {}`; once `_save` returned a verdict the stub
-  crashed `remember()`. A stub returning `undefined` for a verdict-returning
-  seam is a latent crash, so the stub now returns `{persisted:true}`.
-- **Fail the real filesystem, not a mock.** To pin a persist refusal, create a
-  regular FILE where the target DIRECTORY must be — every write beneath it is a
-  genuine `ENOTDIR` with no stubbing.
+- **A `catch` that only comments is a lie about durability.** Telemetry may fail silently; a WRITE may not. The verdict belongs in the return value.
+- **Test doubles must honour the contract they replace.** `memory.test.js` stubbed `_save = async () => {}`; once `_save` returned a verdict the stub crashed `remember()`. A stub returning `undefined` for a verdict-returning seam is a latent crash, so the stub now returns `{persisted:true}`.
+- **Fail the real filesystem, not a mock.** To pin a persist refusal, create a regular FILE where the target DIRECTORY must be — every write beneath it is a genuine `ENOTDIR` with no stubbing.
 
 ### R26 (MEDIUM x2): the refusal answered as a value
-**`brain.writeTo`** joined the brain NAME and the KEY into a path. The storage
-layer refused a traversal, but `format.saveFile` answers `{error}` (it is also a
-CLI/format helper) and writeTo returned that value, so `await writeTo(...)`
-RESOLVED on a refusal with the code flattened to a string. Now: name + every key
-segment validated (typed `VAF_PATH_BLOCKED`), and a saveFile error is re-raised
-typed (`saveFile` preserves `code`).
+**`brain.writeTo`** joined the brain NAME and the KEY into a path. The storage layer refused a traversal, but `format.saveFile` answers `{error}` (it is also a CLI/format helper) and writeTo returned that value, so `await writeTo(...)` RESOLVED on a refusal with the code flattened to a string. Now: name + every key segment validated (typed `VAF_PATH_BLOCKED`), and a saveFile error is re-raised typed (`saveFile` preserves `code`).
 
-**`stateStore.persist/persistMerged`** answer a boolean that ~10 of ~30 consumers
-ignore; a failure printed one console.error and `clear()`'s catch was a bare
-`return false`. Now a failure emits `state:persist:failed` / `state:clear:failed`
-and audits `state:persist_failed` / `state:clear_failed` (lock refusals tagged
-`STATE_LOCK_UNAVAILABLE`).
+**`stateStore.persist/persistMerged`** answer a boolean that ~10 of ~30 consumers ignore; a failure printed one console.error and `clear()`'s catch was a bare `return false`. Now a failure emits `state:persist:failed` / `state:clear:failed` and audits `state:persist_failed` / `state:clear_failed` (lock refusals tagged `STATE_LOCK_UNAVAILABLE`).
 
 ### Laws
-- **A refusal must be a throw at an API boundary.** A helper may return
-  `{error}`; the API that wraps it must re-raise, or `await x()` resolves on
-  failure and the caller cannot tell. Same class as R25-7.
-- **A verdict nobody reads is not a verdict.** `persist()` returning `false` is
-  only honest if something hears it; when ten callers ignore the boolean, the
-  receipt belongs on the bus and in the audit ledger.
-- **`brain.currentBrain()` is the module-load pointer and IGNORES `VANT_BRAIN`.**
-  Never build a path from it (use `brain.getBrainPath()` or
-  `state-store.currentBrain()`); a process pinned with `VANT_BRAIN` writes into
-  the default brain otherwise. lib/mcp.js, lib/memory.js and lib/brain-lock.js
-  all carry the same warning; the resolver is too widely used to change safely,
-  so the rule is the fix.
-- **`lib/plates.js` is read-only by design** ("THE PLATE NEVER MUTATES"): the
-  swallowed-write class does not apply there.
-- **The runner's scratch brain does not cover BRAIN-ROOT manifests.**
-  `models/private/islands.json` (and any other brain-root index) is shared across
-  runs, so a suite that registers an entry there must tolerate its own prior run
-  (`island-boundaries.test.js` died on "Island already exists" on its second
-  run). Prefer idempotent registration or an explicit delete at the end.
-- **Never run two walls at once in one tree.** The shard runner shares
-  `models/private/islands.json` and the per-suite scratch brains live under the
-  same `models/private/`, so an overlapping second wall produced a FALSE red
-  (`forum-decisions-persistence` lost its "links present" precondition). One
-  wall at a time, and check `ps -eo pid,args | grep run-all.js` before starting.
-- **When the API 401s, mint from the git credential helper.** `GITHUB_TOKEN`,
-  `GITHUB_PAT` and both `OH_GIT_CREDENTIAL_ACCESS_TOKEN_*` values can all come
-  back `401 Bad credentials` while `git push` still works, because the push path
-  uses the configured helper
-  (`credential.https://github.com.helper=!"/home/openhands/.openhands/git-credential-helper" github-2`).
-  Ask that helper for the credential and use it as a Bearer token - it reads
-  the repo and writes PR bodies:
+- **A refusal must be a throw at an API boundary.** A helper may return `{error}`; the API that wraps it must re-raise, or `await x()` resolves on failure and the caller cannot tell. Same class as R25-7.
+- **A verdict nobody reads is not a verdict.** `persist()` returning `false` is only honest if something hears it; when ten callers ignore the boolean, the receipt belongs on the bus and in the audit ledger.
+- **`brain.currentBrain()` is the module-load pointer and IGNORES `VANT_BRAIN`.** Never build a path from it (use `brain.getBrainPath()` or `state-store.currentBrain()`); a process pinned with `VANT_BRAIN` writes into the default brain otherwise. lib/mcp.js, lib/memory.js and lib/brain-lock.js all carry the same warning; the resolver is too widely used to change safely, so the rule is the fix.
+- **`lib/plates.js` is read-only by design** ("THE PLATE NEVER MUTATES"): the swallowed-write class does not apply there.
+- **The runner's scratch brain does not cover BRAIN-ROOT manifests.** `models/private/islands.json` (and any other brain-root index) is shared across runs, so a suite that registers an entry there must tolerate its own prior run (`island-boundaries.test.js` died on "Island already exists" on its second run). Prefer idempotent registration or an explicit delete at the end.
+- **Never run two walls at once in one tree.** The shard runner shares `models/private/islands.json` and the per-suite scratch brains live under the same `models/private/`, so an overlapping second wall produced a FALSE red (`forum-decisions-persistence` lost its "links present" precondition). One wall at a time, and check `ps -eo pid,args | grep run-all.js` before starting.
+- **When the API 401s, mint from the git credential helper.** `GITHUB_TOKEN`, `GITHUB_PAT` and both `OH_GIT_CREDENTIAL_ACCESS_TOKEN_*` values can all come back `401 Bad credentials` while `git push` still works, because the push path uses the configured helper (`credential.https://github.com.helper=!"/home/openhands/.openhands/git-credential-helper" github-2`). Ask that helper for the credential and use it as a Bearer token - it reads the repo and writes PR bodies:
   ```bash
   TOK=$(printf 'protocol=https\nhost=github.com\n\n' | git credential fill | sed -n 's/^password=//p')
   curl -s -H "Authorization: Bearer $TOK" -H 'Accept: application/vnd.github+json' \
@@ -2536,90 +1897,40 @@ and audits `state:persist_failed` / `state:clear_failed` (lock refusals tagged
 
 ## Discovery: 2026-12-02 - Round 27 (the gate that could not report a hang)
 
-The `crashtest` CI job spent 15 minutes dying twice on shards 2 and 4 with **no
-output at all**, because `tests/ci-crashtest-gate.js` bounded the run root at
-`RUNROOT_TIMEOUT_MS = 15m` - the same number as the job's own
-`timeout-minutes: 15`. The job always died first, so the gate's verdict was
-unreachable: an unobservable bound is the same as no bound.
+The `crashtest` CI job spent 15 minutes dying twice on shards 2 and 4 with **no output at all**, because `tests/ci-crashtest-gate.js` bounded the run root at `RUNROOT_TIMEOUT_MS = 15m` - the same number as the job's own `timeout-minutes: 15`. The job always died first, so the gate's verdict was unreachable: an unobservable bound is the same as no bound.
 
 ### The law
-**An inner timeout must sit strictly inside the budget it runs in**, or it can
-never speak. The gate's bound is now 12m and a timeout is reported AS a timeout
-with the tail of what the run root printed, so the next hang names its own row.
-`tests/crashtest-shard-plan.test.js` P8 pins the RELATIONSHIP (gate bound < job
-budget, with a minute to spare), not two constants - verified discriminating by
-setting it back to 15m.
+**An inner timeout must sit strictly inside the budget it runs in**, or it can never speak. The gate's bound is now 12m and a timeout is reported AS a timeout with the tail of what the run root printed, so the next hang names its own row. `tests/crashtest-shard-plan.test.js` P8 pins the RELATIONSHIP (gate bound < job budget, with a minute to spare), not two constants - verified discriminating by setting it back to 15m.
 
 ### What the local reproduction taught (and why it does not settle the CI red)
-- Run the run root under **Node 22** to match CI (the crashtest job uses 22;
-  this sandbox defaults to 24). Under Node 22 a shard answers in 50-80s here,
-  under Node 24 the same shard takes 200-400s per pack - a 10-20x difference
-  that makes Node 24 timings useless for comparison.
-- Locally shards 2 and 4 hang on **both** trees (axolotl included): after the
-  rows print, the process spins synchronously (~80% CPU, **zero active
-  handles**). `kill -USR1 <pid>` does NOT open the inspector then, which is the
-  tell that the event loop is blocked in a sync loop - the watchdog pattern
-  (`process._getActiveHandles()` on an unref'd interval) is what distinguishes
-  "blocked in a sync loop" from "waiting on a socket".
-- So the CI hang could not be reproduced here; the gate receipt is the
-  instrument that will name it. Do not claim a local repro of a CI hang on this
-  sandbox without the axolotl control run - shards 1 and 3 exit cleanly, 2 and 4
-  do not, on an untouched tree.
-- `models/public/vant/boot/axolotl-p_axolotl-os-2026.svg` is a 3.5MB sealed
-  stone tracked in the brain; a test re-sealed it on this branch (payload
-  3,461,952 chars vs axolotl's 3,623,564). Not the hang (census timing is
-  identical on both trees), but worth a follow-up: a test writing a tracked
-  stone is the same residue class as a suite writing the operator's brain.
+- Run the run root under **Node 22** to match CI (the crashtest job uses 22; this sandbox defaults to 24). Under Node 22 a shard answers in 50-80s here, under Node 24 the same shard takes 200-400s per pack - a 10-20x difference that makes Node 24 timings useless for comparison.
+- Locally shards 2 and 4 hang on **both** trees (axolotl included): after the rows print, the process spins synchronously (~80% CPU, **zero active handles**). `kill -USR1 <pid>` does NOT open the inspector then, which is the tell that the event loop is blocked in a sync loop - the watchdog pattern (`process._getActiveHandles()` on an unref'd interval) is what distinguishes "blocked in a sync loop" from "waiting on a socket".
+- So the CI hang could not be reproduced here; the gate receipt is the instrument that will name it. Do not claim a local repro of a CI hang on this sandbox without the axolotl control run - shards 1 and 3 exit cleanly, 2 and 4 do not, on an untouched tree.
+- `models/public/vant/boot/axolotl-p_axolotl-os-2026.svg` is a 3.5MB sealed stone tracked in the brain; a test re-sealed it on this branch (payload 3,461,952 chars vs axolotl's 3,623,564). Not the hang (census timing is identical on both trees), but worth a follow-up: a test writing a tracked stone is the same residue class as a suite writing the operator's brain.
 
 ## Discovery: 2026-12-04 - The phantom-stack class, and how to spawn a real subagent
 
 ### A stack entry is not a brain (two failures, one shape)
-`getStackSkills()` pushed every persisted stack name with `pushBrain(name)`,
-which (a) defaults to the PRIVATE side and (b) throws `Brain not found` when
-the tree is gone. Both land in the same catch, so `byBrain[name]` became
-`{error: "Brain not found"}` and every consumer expecting `skills[]` broke:
+`getStackSkills()` pushed every persisted stack name with `pushBrain(name)`, which (a) defaults to the PRIVATE side and (b) throws `Brain not found` when the tree is gone. Both land in the same catch, so `byBrain[name]` became `{error: "Brain not found"}` and every consumer expecting `skills[]` broke:
 
-- **phantom**: a deleted brain still named in `models/state.json`. Measured:
-  the wall's only red suite (`async-called-sync`) failed with
-  `byBrain.wave1-other.skills is not an array` after
-  `tests/registry-persistence.test.js` pushed a throwaway brain onto the LIVE
-  stack from a child that deletes `VANT_BRAIN` and never restored the file.
-- **public-only**: a fresh checkout has `models/public/vant` but no
-  `models/private/vant` until init, so the same pin failed on a clean tree.
+- **phantom**: a deleted brain still named in `models/state.json`. Measured: the wall's only red suite (`async-called-sync`) failed with `byBrain.wave1-other.skills is not an array` after `tests/registry-persistence.test.js` pushed a throwaway brain onto the LIVE stack from a child that deletes `VANT_BRAIN` and never restored the file.
+- **public-only**: a fresh checkout has `models/public/vant` but no `models/private/vant` until init, so the same pin failed on a clean tree.
 
-Fix shape: `brain.resolveBrainPath(name)` answers *existence and side* - skip
-when null, push with `resolved.type`. Pins: `tests/skills-stack-phantom.test.js`
-(4; the public-side pin also fails against a skip-only fix).
+Fix shape: `brain.resolveBrainPath(name)` answers *existence and side* - skip when null, push with `resolved.type`. Pins: `tests/skills-stack-phantom.test.js` (4; the public-side pin also fails against a skip-only fix).
 
-Harness law: a suite that writes `models/state.json` must snapshot and restore
-it (`tests/registry-persistence.test.js` now does, in a `finally`).
-`tests/scratch-brain.js` covers the `VANT_BRAIN` case; it does not cover a
-child that deletes the pin to exercise the real stack.
+Harness law: a suite that writes `models/state.json` must snapshot and restore it (`tests/registry-persistence.test.js` now does, in a `finally`). `tests/scratch-brain.js` covers the `VANT_BRAIN` case; it does not cover a child that deletes the pin to exercise the real stack.
 
 ### The wall is not idempotent on a reused checkout
-A second `node tests/run-all.js` in the same tree fails suites the first run
-left red (`cli-dead-gate`'s fresh-sandbox control fails once the brain diverges
-from its horcrux anchor; `gen-stats-check` fails when a new suite lands
-unstamped). Grade a wall on a FRESH worktree (`git worktree add --detach`),
-and re-anchor (`vant horcrux anchor`) if a reused tree reports DIVERGED.
+A second `node tests/run-all.js` in the same tree fails suites the first run left red (`cli-dead-gate`'s fresh-sandbox control fails once the brain diverges from its horcrux anchor; `gen-stats-check` fails when a new suite lands unstamped). Grade a wall on a FRESH worktree (`git worktree add --detach`), and re-anchor (`vant horcrux anchor`) if a reused tree reports DIVERGED.
 
 ### Spawning a subagent on the local agent-server actually works
-The conversation-creation payload needs three things beyond
-`/api/settings`'s `agent_settings`:
+The conversation-creation payload needs three things beyond `/api/settings`'s `agent_settings`:
 
-1. `secrets_encrypted: false` + an explicit `agent_settings.llm.api_key`.
-   The settings payload's key is empty; fetch the live one from
-   `$OH_LLM_API_KEY_REFRESH_URL` with header `X-Session-API-Key: <the
-   SESSION_API_KEY from /proc/1/environ>` (plain-text response).
-2. `agent_settings.llm.model` must be a model the key serves - the settings
-   payload can name one the proxy rejects (`gpt-5.6` -> 404 model error).
-   Copy the model from a running conversation
-   (`/api/conversations/search` -> `.agent.llm.model`).
+1. `secrets_encrypted: false` + an explicit `agent_settings.llm.api_key`. The settings payload's key is empty; fetch the live one from `$OH_LLM_API_KEY_REFRESH_URL` with header `X-Session-API-Key: <the SESSION_API_KEY from /proc/1/environ>` (plain-text response).
+2. `agent_settings.llm.model` must be a model the key serves - the settings payload can name one the proxy rejects (`gpt-5.6` -> 404 model error). Copy the model from a running conversation (`/api/conversations/search` -> `.agent.llm.model`).
 3. `agent_settings.llm.base_url = $OH_LLM_API_KEY_REFRESH_BASE_URLS`.
 
-Add the tools explicitly (`terminal`, `file_editor`, `task_tracker`) and point
-`workspace.working_dir` at a dedicated `git worktree` so parallel agents never
-share a checkout. Recipe: `/tmp/spawn/spawn2.sh`.
+Add the tools explicitly (`terminal`, `file_editor`, `task_tracker`) and point `workspace.working_dir` at a dedicated `git worktree` so parallel agents never share a checkout. Recipe: `/tmp/spawn/spawn2.sh`.
 
 ## Discovery: 2026-12-04 - The three lanes (mesh, travelers, ISO 9001) + a green wall
 
@@ -2631,8 +1942,7 @@ Wall: **353/353, 0 timeouts, 478.7s** (the first fully green wall; brain-pin-saf
 ### The "named but not proven" class (ISO 9001 8.5.2)
 A clause table can be green and still not be evidence. `iso9001-carriers.test.js` had 8 green clauses that never called `auditReport()` and never touched the pin ledger. Two 8.5.2 dimensions were NAMED-ONLY:
 - **retention** - `auditReport()` worked from the in-memory packet and named no retained artifact. It now names the brain-scoped index (+ `.sha256` pin) and the per-id body, says present/ABSENT for THIS id, and states the retention period truthfully (append-only, no prune verb; index keeps the last 1000 ids).
-- **auditor access** - `bin/traveler.js audit <id>` loaded the session pointer and ignored the id (the MCP door resolved by id all along). One loader now: `lib/traveler.js loadById(id)`, used by the CLI (`audit <id>`, `status <id>`) and the door.
-Rule: when a compliance row says "the auditor's copy", the pin must assert the copy NAMES the artifact and the artifact EXISTS. Otherwise the suite grades the prose.
+- **auditor access** - `bin/traveler.js audit <id>` loaded the session pointer and ignored the id (the MCP door resolved by id all along). One loader now: `lib/traveler.js loadById(id)`, used by the CLI (`audit <id>`, `status <id>`) and the door. Rule: when a compliance row says "the auditor's copy", the pin must assert the copy NAMES the artifact and the artifact EXISTS. Otherwise the suite grades the prose.
 
 ### The independence-by-pointer-name class (mesh)
 `labs/mesh/cross-install-real-run.js` could not run out of the box (hardcoded peer `/workspace/cairn-install`) and its phase-0 "two brains" check compared brain POINTER NAMES. Two fresh installs both say `vant`, so a genuinely separate pair failed; the suite's fixture passed for the wrong reason (both children inherited one pinned `VANT_BRAIN`; `getCurrentBrain()` ignores it, `getBrainPath()` honors it). Fixed: self-provision two roots under `os.tmpdir()` (repo `lib` symlinked, own `models/` + `state.json`), distinct `VANT_BRAIN` + door ports, compare RESOLVED PATHS, reap in `finally` (`process.exitCode`, never `process.exit`). Measured 6/6 phases, 0 gaps: genesis join across the boundary, a REMOTE ballot over the wire, and a gapped traveler leg vant -> cairn -> vant verifying continuity. Pin in `tests/cross-install.test.js` requires phase 0 to print two distinct roots.
@@ -2668,142 +1978,90 @@ CRASHTEST_RUN_POLICY=strict timeout 150 node scripts/crashtest-run.js --shard=2/
 
 A `cancelled` job is a timeout, not a verdict: it carries no failure output, so compare the base branch's run for the same shards before touching the PR.
 
-
 ## Discovery: 2026-12-02 - Round 54 (the trail that healed and told nobody)
 
 First slice on the `security` branch (the permanent red-team/solve branch, rebased onto `axolotl`; promotion to `axolotl` is a separate, deliberate act).
 
 ### R54-1 (HIGH): a torn audit trail healed itself and left no evidence
 
-`lib/audit.js` salvages a torn ledger from its intact prefix and heals the file
-(round 21, correct). But `audit:corrupt` and `audit:salvaged` were emitted to
-`lib/event` with **zero subscribers anywhere in the tree** (`grep -rn
-'audit:salvaged|audit:corrupt' lib bin tests` returns nothing outside the
-emitter). The healed chain then verified clean, so a truncated trail was
-indistinguishable from an intact one — the exact "signal nobody consumes"
-class, in the module that is the evidence substrate for every conformance
-claim.
+`lib/audit.js` salvages a torn ledger from its intact prefix and heals the file (round 21, correct). But `audit:corrupt` and `audit:salvaged` were emitted to `lib/event` with **zero subscribers anywhere in the tree** (`grep -rn 'audit:salvaged|audit:corrupt' lib bin tests` returns nothing outside the emitter). The healed chain then verified clean, so a truncated trail was indistinguishable from an intact one — the exact "signal nobody consumes" class, in the module that is the evidence substrate for every conformance claim.
 
-**Measured pre-fix:** truncate `.audit.json` mid-entry, call `getLedger()` →
-2 rows salvaged, `.corrupt-<ts>` written, and `verify()` answers
-`{ valid: true }`. Nothing anywhere names the tear.
+**Measured pre-fix:** truncate `.audit.json` mid-entry, call `getLedger()` → 2 rows salvaged, `.corrupt-<ts>` written, and `verify()` answers `{ valid: true }`. Nothing anywhere names the tear.
 
-**Fix:** a tamper journal (`<brain>/.audit-tamper.json`), append-only and
-hash-chained (`prev`/`hash`), one record per tear; `security:tamper` at
-`critical`; `verify()` splits into `valid` (digests match) and `tampered`
-(was this trail ever torn); `healthCheck()` is `degraded` until
-`acknowledgeTamper()` writes an `ack` record (the acknowledgement is chained
-evidence); an unrecoverable tear records `recoverable:false` **before** the
-typed refusal, so the throw leaves evidence.
+**Fix:** a tamper journal (`<brain>/.audit-tamper.json`), append-only and hash-chained (`prev`/`hash`), one record per tear; `security:tamper` at `critical`; `verify()` splits into `valid` (digests match) and `tampered` (was this trail ever torn); `healthCheck()` is `degraded` until `acknowledgeTamper()` writes an `ack` record (the acknowledgement is chained evidence); an unrecoverable tear records `recoverable:false` **before** the typed refusal, so the throw leaves evidence.
 
 ### Testing laws learned this round
-- **A control can fail pre-fix for the wrong reason.** T6 (intact ledger
-  raises nothing) fails pre-fix only because `tamperStatus` does not exist. It
-  is still worth writing: its job is to catch over-reach AFTER the fix.
-- A pack row must be **total**: pre-fix, calling a missing API threw instead of
-  answering `EXPLOITED`, and a throwing row reads as a harness error, not a
-  finding. Guard every call the fix introduces (`typeof x === 'function'`).
-- The tamper record does NOT go into the ledger. Writing a row into a ledger
-  you just found corrupted would change the round-21 salvage contract (and its
-  pin's row count) in the same commit that adds the feature — the exact
-  "weakened test" shape #671 exists to stop. The journal is a separate chain.
-- `clear()` is already the destructive admin action that drops every row, so it
-  resets the journal too; anything less would leave health permanently degraded
-  after an intentional reset.
+- **A control can fail pre-fix for the wrong reason.** T6 (intact ledger raises nothing) fails pre-fix only because `tamperStatus` does not exist. It is still worth writing: its job is to catch over-reach AFTER the fix.
+- A pack row must be **total**: pre-fix, calling a missing API threw instead of answering `EXPLOITED`, and a throwing row reads as a harness error, not a finding. Guard every call the fix introduces (`typeof x === 'function'`).
+- The tamper record does NOT go into the ledger. Writing a row into a ledger you just found corrupted would change the round-21 salvage contract (and its pin's row count) in the same commit that adds the feature — the exact "weakened test" shape #671 exists to stop. The journal is a separate chain.
+- `clear()` is already the destructive admin action that drops every row, so it resets the journal too; anything less would leave health permanently degraded after an intentional reset.
 
 ### Verification
-- `tests/audit-tamper-alarm.test.js` — 6 pins, **all 6 fail pre-fix**, all pass
-  post-fix (verified by `git stash push lib/audit.js`).
-- `packs/public/vant-spine` `audit-tamper-alarm` row — REFUSED post-fix,
-  **EXPLOITED pre-fix** (verified the same way).
-- Related suites green: audit-round21-ledger (4), audit-ledger-truth (12),
-  audit-round49-ledgertruth (7), audit-round50-ledger (8), audit.test (24),
-  audit-ledger-cli (13), audit-round41-integrityverdict (5),
-  audit-round22-health (4), audit-round24-health (4).
+- `tests/audit-tamper-alarm.test.js` — 6 pins, **all 6 fail pre-fix**, all pass post-fix (verified by `git stash push lib/audit.js`).
+- `packs/public/vant-spine` `audit-tamper-alarm` row — REFUSED post-fix, **EXPLOITED pre-fix** (verified the same way).
+- Related suites green: audit-round21-ledger (4), audit-ledger-truth (12), audit-round49-ledgertruth (7), audit-round50-ledger (8), audit.test (24), audit-ledger-cli (13), audit-round41-integrityverdict (5), audit-round22-health (4), audit-round24-health (4).
 
 ## Discovery: 2026-12-02 - Round 55 (the tarball nobody checked) + the fast-slice law
 
-Second slice on `security` (commit `e5ba57cb`): package posture (#642, #643) and
-review ownership (#611).
+Second slice on `security` (commit `e5ba57cb`): package posture (#642, #643) and review ownership (#611).
 
 ### The fast-slice law (adopted this round)
-The full wall is ~30 minutes in this sandbox. Running it after EVERY slice means
-the queue never moves: measure the wall at MILESTONES (end of a lane, before a
-promotion), and gate each slice with the focused set instead:
+The full wall is ~30 minutes in this sandbox. Running it after EVERY slice means the queue never moves: measure the wall at MILESTONES (end of a lane, before a promotion), and gate each slice with the focused set instead:
 
 ```
 /workspace/tools/slice.sh <suite> <suite> ...   # eslint on changed files + named suites
 ```
 
-A slice is done when: (a) its pins discriminate (stash the fix, the pins fail),
-(b) the suites it touches are green, (c) the structural gates that scan the tree
-(`catch-census`, `hash-canon`, `release-verify`, `lint:deps`, `struct:check`) are
-green, because a new file or a new `catch` can break those without touching any
-behavioural suite.
+A slice is done when: (a) its pins discriminate (stash the fix, the pins fail), (b) the suites it touches are green, (c) the structural gates that scan the tree (`catch-census`, `hash-canon`, `release-verify`, `lint:deps`, `struct:check`) are green, because a new file or a new `catch` can break those without touching any behavioural suite.
 
 ### What the wall caught that a focused run would not have
-- `hash-canon`: a `crypto.createHash('sha256')` in `lib/audit.js` — every chain
-  in the tree must hash through `lib/hash`.
-- `catch-census`: two comment-only catches pushed the swallow total from 604 to
-  606, over the 5% budget. The fix is not to raise the census: a catch that
-  records its failure (`_journalUnwritable` + a bus event) is not a swallow.
-- `gen-stats-check`: editing `CHANGELOG.md`/`AGENTS.md` drifts
-  `web/home/src/generated/stats.json` — regenerate with
-  `node web/home/scripts/gen-stats.mjs`.
-- `release-verify`: `npm pack --json` parses **stdout**, so a `prepack` script
-  that prints there breaks it. Human output belongs on stderr.
-- Flaky-under-wall (pass individually both ways): `audit-round15`,
-  `audit-round46-backupschedule`. Pre-existing on the base tip (verified by
-  stashing and re-running): `atomic-writes`, `backbone-wiring`,
-  `env-inventory-truth`, `hash-canon` (lib/transform.js), `world-reconnect`.
+- `hash-canon`: a `crypto.createHash('sha256')` in `lib/audit.js` — every chain in the tree must hash through `lib/hash`.
+- `catch-census`: two comment-only catches pushed the swallow total from 604 to 606, over the 5% budget. The fix is not to raise the census: a catch that records its failure (`_journalUnwritable` + a bus event) is not a swallow.
+- `gen-stats-check`: editing `CHANGELOG.md`/`AGENTS.md` drifts `web/home/src/generated/stats.json` — regenerate with `node web/home/scripts/gen-stats.mjs`.
+- `release-verify`: `npm pack --json` parses **stdout**, so a `prepack` script that prints there breaks it. Human output belongs on stderr.
+- Flaky-under-wall (pass individually both ways): `audit-round15`, `audit-round46-backupschedule`. Pre-existing on the base tip (verified by stashing and re-running): `atomic-writes`, `backbone-wiring`, `env-inventory-truth`, `hash-canon` (lib/transform.js), `world-reconnect`.
 
 ## Discovery: 2026-12-02 - Security lane: the base tip's five red gates, the breaker that ate the reconnect budget, and the signing canon
 
-Worked the permanent `security` branch (rebased from `axolotl`). Five structural gates were
-red **on the base tip itself** - a red immune system hides the next real regression, so they
-came first, then the P1 crypto issue the queue had been carrying.
+Worked the permanent `security` branch (rebased from `axolotl`). Five structural gates were red **on the base tip itself** - a red immune system hides the next real regression, so they came first, then the P1 crypto issue the queue had been carrying.
 
 ### The five red gates (all green now)
 - `hash-canon` - `lib/transform.js` hashed with `crypto.createHash('sha256')` at two sites.
 - `backbone-wiring` - eight bare `throw new Error` in `wal`/`brain`/`transform`/`brain-lock`.
-- `env-inventory-truth` - three env vars read by their owning module were unknown to
-  `PER_DOMAIN_ENV`, so setting one **correctly** made `vant health` cry "typo".
-- `atomic-writes` - six writers kept a corrupt state file with a bare `fs.writeFileSync`.
-  **The trap inside the fix**: `primitives.atomicWriteFile` opened its temp with `'w'`
-  (`0666 & ~umask`), so routing the `0600` writers (`era`, `scenario`) through it would have
-  made an evidence copy of a corrupt state file world-readable. The helper takes `{ mode }`.
+- `env-inventory-truth` - three env vars read by their owning module were unknown to `PER_DOMAIN_ENV`, so setting one **correctly** made `vant health` cry "typo".
+- `atomic-writes` - six writers kept a corrupt state file with a bare `fs.writeFileSync`. **The trap inside the fix**: `primitives.atomicWriteFile` opened its temp with `'w'` (`0666 & ~umask`), so routing the `0600` writers (`era`, `scenario`) through it would have made an evidence copy of a corrupt state file world-readable. The helper takes `{ mode }`.
 - `world-reconnect` - see below.
 
 ### The reconnect budget the breaker made unreachable
-The adapter retries a read twice (#499 read/write split) = exactly `CIRCUIT_THRESHOLD`, so one
-dropped `/observe` OPENs the transport breaker for the door's origin. `world.run()`'s
-session-level reconnect then never touched the wire: every retry was refused locally, so a door
-that came back was reported dead (exit 1). A session-level reconnect is a deliberate probe of a
-door the session already reached, so it now half-opens the breaker (`network.resetCircuit` via
-`probeTransport()` on the adapter). **Law: when a retry layer sits above a circuit breaker, the
-outer layer must open the breaker before it probes, or the outer budget is unreachable code.**
+The adapter retries a read twice (#499 read/write split) = exactly `CIRCUIT_THRESHOLD`, so one dropped `/observe` OPENs the transport breaker for the door's origin. `world.run()`'s session-level reconnect then never touched the wire: every retry was refused locally, so a door that came back was reported dead (exit 1). A session-level reconnect is a deliberate probe of a door the session already reached, so it now half-opens the breaker (`network.resetCircuit` via `probeTransport()` on the adapter). **Law: when a retry layer sits above a circuit breaker, the outer layer must open the breaker before it probes, or the outer budget is unreachable code.**
 
 ### stdout is the data channel; diagnostics go to stderr
-`lib/audit.js` defaulted `_logOutput` to `process.stdout`, so `[INFO] [CircuitBreaker] OPEN`
-landed inside `bin/play --json`'s payload (unparseable), and an **MCP stdio server uses stdout as
-its JSON-RPC wire** - one diagnostic line there desynchronises the client's framing. Default is
-`process.stderr` now (`setOutput` still overrides; `bin/carrier.js` had already reached for it by
-hand). Pins: `tests/log-stream.test.js`.
+`lib/audit.js` defaulted `_logOutput` to `process.stdout`, so `[INFO] [CircuitBreaker] OPEN` landed inside `bin/play --json`'s payload (unparseable), and an **MCP stdio server uses stdout as its JSON-RPC wire** - one diagnostic line there desynchronises the client's framing. Default is `process.stderr` now (`setOutput` still overrides; `bin/carrier.js` had already reached for it by hand). Pins: `tests/log-stream.test.js`.
 
 ### The signing canon (#630)
-`lib/crew-bus.js` signed `JSON.stringify(envelope)`; `lib/messaging.js` did the same behind a
-helper named `_canonicalBytes`. JSON.stringify is not a canon: insertion-ordered keys, `undefined`
-silently dropped (`{a:undefined}` and `{}` sign the same bytes), `NaN`/`Infinity` -> `null`.
-`canonical.encodeJson()` now sorts keys and REFUSES what cannot be represented unambiguously
-(`E_CANON_VALUE`). The receiver needed no change because it verifies the exact bytes received.
-**A pin can assert a defect**: `messaging-envelope` had `hmacVerify(JSON.stringify(e), ...)` -
-grep the pin's own text for the property you are changing, and rewrite it, don't "fix" the code
-to satisfy it.
+`lib/crew-bus.js` signed `JSON.stringify(envelope)`; `lib/messaging.js` did the same behind a helper named `_canonicalBytes`. JSON.stringify is not a canon: insertion-ordered keys, `undefined` silently dropped (`{a:undefined}` and `{}` sign the same bytes), `NaN`/`Infinity` -> `null`. `canonical.encodeJson()` now sorts keys and REFUSES what cannot be represented unambiguously (`E_CANON_VALUE`). The receiver needed no change because it verifies the exact bytes received. **A pin can assert a defect**: `messaging-envelope` had `hmacVerify(JSON.stringify(e), ...)` - grep the pin's own text for the property you are changing, and rewrite it, don't "fix" the code to satisfy it.
 
 ### Testing laws learned this round
-- Discrimination must be behavioural: stashing the whole new function proves nothing (the pins
-  fail with "not a function"). Temporarily aliasing the new function to the OLD implementation
-  and showing the pins flip is the honest proof.
-- `slice.sh` names must exist: `world`, `carrier`, `hash`, `state-store` are NOT suite names -
-  "exit 1" there means "no such file", not a failure. Check `ls tests | grep <name>` first.
+- Discrimination must be behavioural: stashing the whole new function proves nothing (the pins fail with "not a function"). Temporarily aliasing the new function to the OLD implementation and showing the pins flip is the honest proof.
+- `slice.sh` names must exist: `world`, `carrier`, `hash`, `state-store` are NOT suite names - "exit 1" there means "no such file", not a failure. Check `ls tests | grep <name>` first.
 - `git rev-parse origin/security` can be stale after a push; `git ls-remote origin` is the truth.
+
+## Discovery: 2026-12-02 - Security round 57 (doors: honest errors, a route table, a guest policy)
+
+Three slices on branch `security`, each measured on a live door before it was touched. Issues #601 (both halves, now fully closed) and #600.
+
+### The door that answered 200 for a refusal (#601, `8af94865`)
+The MCP door's tool catch was one line - `res.end(JSON.stringify({error: e.message}))` - so EVERY throw was HTTP 200 with the raw internal message. Measured: `compute_eval` without sudo -> `200 'EPERM: compute_eval requires sudo...'`; `vant_storage_read "../../etc/passwd"` -> `200 'Security: Path blocked'`; `brain_load` of a missing brain -> `200 null`; a `brain_restore` of a missing file -> `200 '<internal horcrux message>'`. A client branching on status read a sudo refusal and a traversal block as SUCCESS. `errors.httpStatusFor(e)` is now the ONE table both doors ask (server.js's inline chain folded in; `Retry-After` stays with the limiter that knows the TTL), a 5xx answers a generic body + `requestId` while the detail goes to the log, and a single-name `brain_load` miss is a typed `NOT_FOUND` (the ARRAY form keeps per-slot null - a roster read's job is to say which names missed).
+
+### The route table, and the two writers hiding behind read verbs (#601, `a24b355a`)
+`REST_ROUTES` rows were `{method, path, handler}` with the tool name inside the closure, so "which capability does this route need?" needed eighteen closures read - and `vant api routes` printed **ten MCP tool names**, a different surface than the one it named. Rows now name their tool, the handler is built from it, and the capability is DERIVED from `_isMcpWriteMethod`; `startREST` validates before mounting (no tool / unregistered tool / duplicate (method,path) / no handler / unknown method = refuse). Deriving it found the classifier's blind spot: **a domain verb reads like a read verb**. `market_list` ("list" = place for sale) CREATES a listing and `vant_memory_state` ("state" is the noun, store is the verb) WRITES a row; both answered `_isMcpWriteMethod() === false` and rode the PUBLIC pipeline with no capability gate and no escrow. One-way READ->WRITE overrides now name them. The direction is the law: read-misread-as-write only rides the stricter pipeline, write-misread-as-read is the hole.
+
+### A guest is a policy, not just a role (#600, `938281bc`)
+Three gaps, all measured live: no allowlist (every guest of a role could call every tool that role permitted), no write budget (the #185 read budget bounded enumeration only; the write branch fell through), no response cap (the door streamed whatever a tool returned, whole - a full copy is one authorised call away). Now: an optional per-guest `tools` list (`vant guest issue --tools a,b`, checked BEFORE the role grant so it can only narrow), `checkWriteBudget` (per-guest identity, 60/min, `VANT_GUESTS_WRITE_BUDGET`), and `capResponse` (256 KiB, `VANT_GUESTS_MAX_RESPONSE_BYTES`; over the cap the body is REPLACED with `{truncated, code:'E_GUEST_RESPONSE_CAPPED', bytes, maxBytes, preview}` - never streamed and then trimmed). `guests.policy()` publishes the lot as data.
+
+### Testing laws learned this round
+- **A pin can assert a defect.** `messaging-envelope` pinned `hmacVerify(JSON.stringify(e))` - the very property #630 says is wrong. When a fix contradicts a pin, the pin is the suspect: rewrite it, never satisfy it.
+- **Stashing a whole new function proves nothing.** A pin that grades a contract that did not exist (no row carried a tool name, no validator existed) fails pre-fix with a TypeError, which is not discrimination. Prove the ones that can flip by removing ONLY the enforcement seam (the override line, the write-budget branch, the cap), and say in the test header which pins are behavioural and which are shape guards.
+- **Re-baseline a ratchet to its measurement, not to the drift.** The catch census sat at 604 against wave 3's recorded 576 before this pass; the honest move is to record 605 with the reason (the fault log in the door catch), not to leave 5% of slack for the next swallow to hide in.
+- **The add-then-declare smell has a tell**: a new `capability` field that duplicates a tool name is a second name to drift. Derive it instead, and the validator becomes a drift detector rather than a checkbox.
+- A guest-policy pin needs the SAME env in the parent and the child: the knobs are read per call, so a parent asserting the default 256 KiB against a child running 200 bytes fails for the harness's reason, not the code's.
