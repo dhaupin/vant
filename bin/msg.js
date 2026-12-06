@@ -87,9 +87,9 @@ async function run() {
             for (const c of conversations) {
                 const found = (msg.messages(c.id, { limit: 200 }) || []).find(m => m.id === id);
                 if (found) {
-                    console.log('[' + found.id + '] from ' + term.sanitize(found.author) + ' at ' + new Date(found.timestamp).toISOString());
+                    console.log('[' + found.id + '] from ' + term.output(found.author) + ' at ' + new Date(found.timestamp).toISOString());
                     console.log('  conv: ' + c.id);
-                    console.log(term.sanitize(found.content));
+                    console.log(term.output(found.content));
                     return;
                 }
             }

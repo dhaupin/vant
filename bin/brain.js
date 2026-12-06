@@ -80,7 +80,7 @@ async function runMultiBrain() {
         for (const [key, values] of Object.entries(result.results)) {
             console.log('  ', key + ':');
             for (const v of values) {
-                console.log('    -', v.brain, ':', term.sanitize(v.content, { maxLength: 50 }) + '...');
+                console.log('    -', v.brain, ':', term.output(v.content, { maxLength: 50 }) + '...');
             }
         }
     } else if (subcmd === 'geo' || subcmd === 'geometry') {

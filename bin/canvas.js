@@ -51,7 +51,7 @@ async function run() {
                 process.exitCode = 1;
                 return;
             }
-            console.log(term.sanitize(art.content));
+            console.log(term.output(art.content));
             return;
         }
         console.log(canvas.toSVG());

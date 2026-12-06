@@ -145,7 +145,7 @@ async function runRerank(query) {
         const score = r.rerankScore || 0;
         console.log((i + 1) + '. [' + score + '] ' + r.title);
         if (hasVerbose && r.content) {
-            const preview = term.sanitize(r.content, { maxLength: 100 }).replace(/\n/g, ' ');
+            const preview = term.output(r.content, { maxLength: 100 }).replace(/\n/g, ' ');
             console.log('   ' + preview + '...');
         }
     }
