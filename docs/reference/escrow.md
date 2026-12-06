@@ -118,7 +118,7 @@ Market integration: `market.trade(listingId, buyerId, { workspace: 'org-acme' })
 | `vant escrow cap <ws> <agentId> <limit>` | Cap a member's pool draw (admin-gated) |
 | `vant escrow pools` | List all workspace pools |
 
-The companion market CLI (`vant market list | bid | trade | search | stats | get | bids`) rides on the same budget split described above.
+The companion market CLI (`vant market list | bid | trade | search | stats | get | bids`) rides on the same budget split described above. A lookup that answers `{ error: ... }` (an unknown listing, a refused trade) exits 1 with the refusal on stderr instead of printing the error object and reporting success.
 
 ## Multibrain and stack status
 
@@ -140,6 +140,10 @@ Per-brain state means each brain in a stack carries its own accountability ledge
 ## Crash safety and horcrux
 
 Escrow state (budgets, holds, approvals, quotas) persists to the store on every spend and restores on construction. For airgap transport, `gatherState()` / `restoreState(data)` serialize the ledger into (and out of) a horcrux payload, so a restored brain keeps its accounting history.
+
+A restore validates before it installs anything: an absent payload answers `{ restored: false, reason: 'no_data', persisted: false }`, an unusable one `{ restored: false, reason: 'invalid_payload', refused: [{ field, key?, reason, saw }], persisted: false }` with the live maps untouched, and a restore whose write is refused rolls the maps back and answers `{ restored: false, reason: 'persist_failed', persist, code }`. A landed restore reports `{ restored: true, fields, budgets, persisted }`, plus `memoryOnly: true` when only process memory took it.
+
+A torn or unreadable escrow file freezes the ledger for EVERY instance in the process, not just the one that noticed: `getBudget` answers the frozen row `{ spent: 0, limit: 0, available: 0, unknown: true, corrupt: true, code: 'E_ESCROW_STORE_CORRUPT', reason: 'store_corrupt' | 'store_unreadable' }`, `canSpend` answers `{ allowed: false, reason: 'store_corrupt', available: 0, code: 'E_ESCROW_STORE_CORRUPT' }`, and a hold or spend refuses under the same code - a cached row is never served from a store that could not be read. Repairing the file heals the next read (and rehydrates from it) without a restart; the `escrow:storeTorn` / `escrow:storeRepaired` events name both directions.
 
 ## Events
 
@@ -174,7 +178,7 @@ Escrow state (budgets, holds, approvals, quotas) persists to the store on every 
 | `execute(ctx)` | Strict middleware variant; throws on denial |
 | `getBrainEscrowStatus()` / `setBrainQuota(budget)` | Current-brain ledger |
 | `getStackEscrowStatus()` | Per-brain report across the stack |
-| `gatherState()` / `restoreState(data)` | Horcrux serialization |
+| `gatherState()` / `restoreState(data)` | Horcrux serialization (validates; answers `{ restored, reason, persisted }`) |
 
 > **Export note:** `escrow.resetBudget` was advertised on the
 > module exports but called a method that never existed - any call

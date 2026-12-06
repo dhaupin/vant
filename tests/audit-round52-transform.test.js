@@ -170,7 +170,14 @@ function errorsFor(res, label) {
     });
 
     await test('P5b control: a complete stone still restores clean', async () => {
-        const res = await transform.restore(payload({ boot: {} }));
+        // (round 56) This fixture used to restore NOTHING except `boot`, and
+        // passed only because `boot` was labelled as restored. boot is
+        // informational now, so the control needs a section that actually
+        // applies: a loaded brainStorage with no files is the pin's own subject
+        // (nothing omitted), and it lands as `brainStorage`.
+        const data = payload({ boot: {} });
+        data.payload.brainStorage = { brains: {}, loaded: true, complete: true };
+        const res = await transform.restore(data);
         assert(errorsFor(res, 'brainStorage').length === 0, 'a complete stone reported an omission');
         assert(res.verdict === 'complete', 'a complete stone was not complete: ' + res.verdict + ' ' + JSON.stringify(res.errors));
         assert(!res.omitted, 'a complete stone carried an omitted list');

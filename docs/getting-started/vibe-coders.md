@@ -63,10 +63,10 @@ Search across everything you taught it:
 
 ```bash
 vant search "why did we choose postgres"
-vant search "rate limits" --compact
+vant search "rate limits" -l 3
 ```
 
-Search runs keyword BM25 by default, so the words you stored match best; the `vant_search_semantic` tool adds embedding search when you only remember the meaning.
+Search runs keyword BM25 by default, so the words you stored match best; the `vant_search_semantic` tool adds embedding search when you only remember the meaning. (`--compact` is accepted for compatibility but does not shorten the answer yet - use `-l`/`--max-tokens` to bound it.)
 
 ## When you want sync
 

@@ -28,32 +28,26 @@ Query "python"
 | Layer | What | Speed |
 |-------|------|-------|
 | **LTC index** | Pre-built Long-Term-Core index over the corpus | Fast first hop |
-| **Compact** | Skip re-hydration, return summaries | Fast |
+| **Compact** | Accepted flag, NOT wired: no re-hydration skipping, no summaries | - |
 | **Lazy Load** | Defer heavy module loading | Fast boot |
 
 ### Layer 1: The LTC Index
 
 Search hits the LTC (Long Term Core) index instead of scanning raw files. Rebuild or refresh it with `freshLTC()`; read it with `getLTC()` (both real exports of lib/search.js).
 
-### Layer 2: Compact Mode
+### Layer 2: Compact Mode (accepted, not wired)
 
-Don't need full file content? Just summaries.
-
-**Compact returns summaries only. Skip re-hydration for speed.**
+**There is no compact mode yet.** `lib/search.js` has no `compact` key at all: `search.query('python', { compact: true })` returns exactly the same results and the same re-hydrated context as `search.query('python')`, and `vant search --compact` prints its own notice ("Accepted for compatibility; rehydration skipping is not wired yet"). Do not rely on it to shorten an answer - pass a smaller `limit`/`maxTokens` instead.
 
 ```javascript
 // Full search + rehydrate (rehydrateMaxSize: 5000 bytes default)
 const { results, context } = await search.query('python');
 
-// Compact - summaries only
-const { results, context } = await search.query('python', { compact: true });
-// context: "- Learned X\n- Decided Y..."
+// Accepted for compatibility, NOT read: the answer is identical to the call above.
+const same = await search.query('python', { compact: true });
 ```
 
-**When to use:**
-- Quick RAG checks
-- Building context for another agent
-- Debugging search results
+Re-hydration sketching (short summaries instead of full bodies) is a planned layer, not a current feature.
 
 ### Layer 3: Lazy Load
 
@@ -108,7 +102,7 @@ await search.freshLTC(); // rebuild it
 
 // Search modes
 search.query('python');                       // RAG: search + rehydrate
-search.query('python', { compact: true });    // Summaries only
+search.query('python', { compact: true });    // Accepted, NOT read (see Layer 2)
 search.hybrid('python');                      // keyword BM25 (fusion not wired)
 search.semantic('python', { limit: 10 });     // embedding-powered
 search.getSettings();  // { compressionThreshold: 2000, rehydrateMaxSize: 5000, ragLimitMax: 10, ragTokenLimit: 3000 }
@@ -116,10 +110,12 @@ search.getSettings();  // { compressionThreshold: 2000, rehydrateMaxSize: 5000, 
 
 (The `getCacheStats`/`clearCache`/`searchLTC` surface was fiction - there is no query-result cache in lib/search.js and the text hop is `getLTC`.)
 
+Every door says whether there was anything to search. An empty corpus answers `reason: 'no_corpus'` + `code: 'E_SEARCH_NO_CORPUS'` and `corpus: 0` from `queryBrain` (aliased `query`/`search`), `hybrid`, `hyde`, `semantic` and `stackSearch`; a populated corpus whose search found nothing carries no reason, so the two answers are distinguishable. `hyde` additionally reports `generated` (rows it synthesised for the prompt) and counts only corpus hits in `total`. `stackSearch` returns its results array with a non-enumerable, frozen `verdict` (`{ brains, corpus, total, truncated, reason?, code? }`) rather than adding shape keys to the rows.
+
 ```bash
 # CLI
 vant search python -l 3
-vant search python --mode rag --compact
+vant search python --mode rag -l 3   # --compact is accepted but does nothing yet
 ```
 
 **MCP tool available as `vant_search`** - call it with `{ "query": "python" }` (schema: `query` + `limit`; compact is a CLI option, not part of the registered tool schema).

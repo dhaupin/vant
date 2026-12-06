@@ -153,7 +153,8 @@ audit.logSync('github');
 
 // Get ledger (throws E_AUDIT_LEDGER_CORRUPT on an unparseable ledger:
 // it is never answered as an empty one, and the bytes are left untouched)
-const entries = audit.getLedger();
+const ledger = audit.getLedger();   // { version, entries: [...] }
+const entries = ledger.entries;
 
 // Health check
 const health = audit.healthCheck();
@@ -163,9 +164,37 @@ const health = audit.healthCheck();
 ### CLI
 
 ```bash
-vant validate --ledger  # Show entries
-vant validate --check   # Full check
+vant validate --ledger    # Show the last 10 entries
+vant validate --check     # Full check (schema + audit + circuits)
+vant validate --schema    # Schema verdict only
+vant validate --circuits  # Circuit breakers as JSON
 ```
+
+Exit status follows the verdict: `0` passed/printed, `1` refused, `2` usage error.
+
+### Recovery: a torn ledger
+
+A ledger that no longer parses is a refusal, not an empty trail: every read
+throws `E_AUDIT_LEDGER_CORRUPT` and the bytes are kept as
+`.audit.json.corrupt-<timestamp>` evidence next to the ledger. `vant validate
+--ledger` names that and exits 1.
+
+The way out is explicit:
+
+```javascript
+const r = audit.recoverLedger();
+// { recovered: true, salvaged: 0, quarantinedBytes: 2080, evidence: '.audit.json.corrupt-…', entries: 1 }
+```
+
+`recoverLedger()` copies the torn bytes to their `.corrupt-*` evidence file
+first, then reopens a writable trail whose first entry is
+`audit:ledger-quarantined` (carrying the evidence name, byte count and reason).
+It refuses to act on a readable ledger (`reason: 'readable'`) or on one whose
+tail the next `log()` can still salvage (`reason: 'salvageable'`); pass
+`{ force: true }` to override. A killed process is also survivable: the ledger
+write is an atomic replace, so the file is the previous complete ledger or the
+new one - and the ledger lock's wait now outlives its own stale window, so the
+next `log()` reclaims a dead holder's lock instead of timing out.
 
 ### Hash Chain
 
