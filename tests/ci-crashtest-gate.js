@@ -98,6 +98,19 @@ const WARNING_CENSUS = Object.fromEntries(
     Object.entries(WARNING_CENSUS_BASELINE).map(([cls, n]) => [cls, { max: Math.ceil(n * 1.2) + 20 }])
 );
 
+// An [ERROR] line is a swallowed failure ONLY when nothing in the run asked
+// for it. One crashtest row deliberately POISONS a critical pipeline handler -
+// the load-circuit breaker row proves the breaker opens by making vaf throw -
+// and the pipeline correctly logs that provocation as [ERROR]. Those lines are
+// the row's own EVIDENCE: the row's verdict grades them, so counting them here
+// failed the gate on a scenario that did exactly what it was written to do
+// (crashtest shards 1 and 4, head f3be8d9c). A line carrying the marker the
+// row itself declares is therefore skipped, and the marker is pinned against
+// scripts/crashtest-run.js (tests/crashtest-warning-census.test.js), so the
+// allowance cannot outlive the row that earned it.
+const PROVOKED_WEDGE_MARKER = 'census wedge:';
+const isProvokedError = (cls) => /^\[ERROR\]/.test(cls) && cls.includes(PROVOKED_WEDGE_MARKER);
+
 const WARNING_LEVEL = /\[(WARN|ERROR)\]/;
 const WARNING_POSTURE = /Sandbox not configured; allowing by default/;
 // Built from the code point so the source carries no literal control char
@@ -143,7 +156,12 @@ function runWarningCensus() {
         }
     }
     const problems = [];
+    let provoked = 0;
     for (const [cls, n] of counts) {
+        if (isProvokedError(cls)) {
+            provoked += n;
+            continue;
+        }
         if (/^\[ERROR\]/.test(cls)) {
             problems.push(`ERROR line (${n}x): ${cls}`);
             continue;
@@ -155,7 +173,7 @@ function runWarningCensus() {
     return {
         name: 'C: warning census',
         ok: problems.length === 0,
-        note: `${counts.size} known warning class(es), 0 ERROR lines`,
+        note: `${counts.size} known warning class(es), ${provoked} provoked ERROR line(s), 0 unasked ERROR lines`,
         reason: `${problems.length} warning-census problem(s) — a new or raised warning class is an unreviewed failure path`,
         violations: problems,
     };
@@ -341,6 +359,8 @@ if (require.main === module) main();
 module.exports = {
     normalizeWarningClass,
     censusWarnings,
+    isProvokedError,
+    PROVOKED_WEDGE_MARKER,
     WARNING_CENSUS_BASELINE,
     WARNING_CENSUS,
 };

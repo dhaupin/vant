@@ -30,7 +30,26 @@ const BOT_COMMANDS = [
     { command: 'sync', description: 'Trigger brain sync' }
 ];
 
+const USAGE = `
+VANT Telegram Bot
+
+Usage:
+  TELEGRAM_BOT_TOKEN=xxx node bin/bot.js
+
+Commands: /start  /status  /brain  /health  /sync
+`;
+
 async function main() {
+    // A bare `vant bot` is the USAGE invocation: without a token the bot can
+    // neither register its commands nor poll, and the old path loaded the
+    // Telegram client first, so the operator got an empty stdout and a
+    // "[ERROR] Bot failed" line instead of the usage screen. House convention:
+    // usage on STDOUT, exit 1.
+    if (!process.env.TELEGRAM_BOT_TOKEN) {
+        console.log(USAGE);
+        process.exit(1);
+    }
+
     // Set up command handlers
     telegram.onCommand('start', async (msg) => {
         const welcome = `👋 *Welcome to VANT*

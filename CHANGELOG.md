@@ -20,6 +20,24 @@ The tmp spaces are models-rooted (`models/tmp-space/<space>`), so **every proces
 `audit-round46-backupschedule` was a false RED with a real cause: the suite chdirs into a temp dir, the sweep runner pins `VANT_BRAIN`, and `cron.schedule` binds each job to the ambient brain - so `_fireScope` refused every fire `E_CRON_BRAIN_MISSING`. The scheduler was right; the suite now owns its world and drops the pin. Its 1s-cron pin also stopped using a fixed sleep as a clock.
 
 Wall after this pass: **545 suites, 545 passed, 0 failed**.
+
+### The bare invocation: one bin invented a verb, the other failed instead of asking
+
+The CI smoke batch grades a bin on exit semantics and a non-empty **stdout**, and two bins were red on the base for the same reason - they answered the invocation every operator types first with something that was not usage.
+
+`vant embed` defaulted its verb to the literal string `'help'` (`const subcmd = args[0] || 'help'`), and no branch handled `'help'`, so a bare `vant embed` fell through to the unknown-verb refusal: **"Unknown embed verb: help"** - naming a verb the operator never typed. It now prints its usage screen on stdout and exits 1 (an explicit `help`/`-h`/`--help` exits 0, and a genuinely unknown verb is still a usage refusal, rc 2).
+
+`vant bot` loaded the Telegram client before checking anything, so with no token it exited 1 with an **empty stdout** and a `[ERROR] Bot failed: "TELEGRAM_BOT_TOKEN not set"` line - the smoke batch read that as a broken binary. It now answers the missing token with its usage on stdout and exits 1, naming the env it needs.
+
+Pins: `tests/cli-usability.test.js` V9a/V9c (both red against the pre-fix bins), V9b is the no-over-reach control.
+
+### The warning census counted the errors a scenario asked for
+
+The crashtest census fails a run that prints an `[ERROR]` line, because an error nobody asked for is a swallowed failure. But one row deliberately **poisons a critical pipeline handler** - the load-circuit breaker row makes `vaf` throw so the breaker opens - and the pipeline correctly logs that provocation as `[ERROR]`. Shards 1 and 4 therefore went red on a scenario doing exactly what it was written to do, with sixteen error lines that were the row's own evidence.
+
+A line carrying the marker the row itself declares (`census wedge:`) is now skipped and counted as provoked; any other `[ERROR]` line still fails the gate. The marker is pinned against `scripts/crashtest-run.js`, so the allowance cannot outlive the row that earned it.
+
+Pins: `tests/crashtest-warning-census.test.js` W5 (discriminating), W6 (an unasked `[ERROR]` line is still a problem), W7 (the runner still declares the marker).
 ### A traveler's address depended on key order, so the canonical bus refused valid packets
 
 `#630` moved the crew bus onto a canonical (sorted-key) envelope encoding, which is the right property for signing and silently broke content addressing: `contentAddress()` hashed `JSON.stringify(slots)` in the sender's insertion order, so a packet that came back through the bus re-serialized with sorted keys, the receiver re-derived a different address, and a valid traveler was refused with `E_TRAVELER_ADDRESS`. `tests/traveler-mesh.test.js` was green before `#630` and red at every commit after.
