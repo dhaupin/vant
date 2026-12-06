@@ -191,7 +191,12 @@ if (leaked.length) problems.push(`${leaked.length} leaked lockfile(s): ${leaked.
 const GLOBAL_KINDS = new Set([
     'auth-lockout',   // .circuit-auth.json at repo root — security state, all brains
     'vaf-blocked',    // .circuit-vaf.json at repo root — security state, all brains
-    'mcp-insights'    // models/public/insights.json — cross-brain knowledge feed
+    'mcp-insights',   // models/public/insights.json — cross-brain knowledge feed
+    // (round 50) Both added WITH the justification this list asks for. Each is
+    // one file at a repo/models root shared by every brain, so a per-brain lock
+    // would let two processes pinned to different brains write it concurrently:
+    'brain-state',    //  models/state.json — the brain stack + current pointer
+    'qos-circuit'     //  the circuit snapshot, which may live outside models/ (network's .circuit-network.json)
 ]);
 const globalCallers = [];
 for (const dir of ['lib', 'bin']) {
@@ -210,9 +215,15 @@ for (const dir of ['lib', 'bin']) {
 }
 // And the inverse: the three §8.5 global writers must still be on the
 // global root (a quiet swap to per-brain pathFor would split-brain them).
-for (const [f, kind] of [['lib/auth.js', 'auth-lockout'], ['lib/vaf.js', 'vaf-blocked'], ['lib/mcp.js', 'mcp-insights']]) {
+for (const [f, kind] of [
+    ['lib/auth.js', 'auth-lockout'], ['lib/vaf.js', 'vaf-blocked'], ['lib/mcp.js', 'mcp-insights'],
+    ['lib/brain.js', 'brain-state'], ['lib/qos.js', 'qos-circuit']
+]) {
     const s = fs.readFileSync(path.join(ROOT, f), 'utf8');
-    if (!s.includes(`pathForGlobal('${kind}')`)) {
+    // Match the call, not one spelling of it: some kinds are taken with an id
+    // (`pathForGlobal('brain-state', 'state.json')`), so a literal
+    // `pathForGlobal('<kind>')` test would report a live guard as regressed.
+    if (!new RegExp("pathForGlobal\\(\\s*['\"]" + kind + "['\"]").test(s)) {
         problems.push(`${f} no longer locks '${kind}' via pathForGlobal — the §8.5 repo-scoped guard regressed (a per-brain lock would split-brain two processes pinned to different brains)`);
     }
 }

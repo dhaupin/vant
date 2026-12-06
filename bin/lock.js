@@ -53,23 +53,6 @@ function _checkWrite() { require('../lib/gate').requireCapability('canWrite', { 
 const LEGACY_TOKEN_FILE = path.join(__dirname, '..', '.lock-brain-token');
 
 /**
- * Where lib/brain-lock.js anchors its lease files. That module builds
- * `basePath: path.join(brain.getBrainPath(), '..')` at load time; this mirrors
- * the same expression so the token record lands beside the lease it describes.
- * Computed once, like the module does.
- */
-let _cachedBasePath = null;
-function _lockBasePath() {
-    if (_cachedBasePath) return _cachedBasePath;
-    try {
-        _cachedBasePath = path.join(require('../lib/brain').getBrainPath(), '..');
-    } catch (e) {
-        _cachedBasePath = path.join('models', 'private');
-    }
-    return _cachedBasePath;
-}
-
-/**
  * The ACTIVE brain's lease key (the module's own resolution: VANT_BRAIN >
  * state.json > default), validated the way the module validates it - a brain
  * name is interpolated into a filename.
@@ -85,7 +68,9 @@ function _activeBrainKey() {
 }
 
 function _tokenFile() {
-    return path.join(_lockBasePath(), '.locks', '.lock-token-' + _activeBrainKey());
+    // (round 50) The lease root and its filename belong to lib/brain-lock.js;
+    // this module asks for the path instead of rebuilding it (the audit's law 1).
+    return lock.tokenPathFor(_activeBrainKey());
 }
 
 /**
