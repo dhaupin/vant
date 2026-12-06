@@ -238,7 +238,7 @@ Sample of the wider surface (full list in the reference):
 
 | Tool | Description | Params |
 |------|-------------|--------|
-| `vant_search_hybrid` | BM25+vector+RRF search | `query`, `topK` |
+| `vant_search_hybrid` | keyword BM25 search (vector fusion not wired) | `query`, `topK` |
 | `vant_config_get` | Get config (flags then brain then global) | `key` |
 | `vant_config_set` | Set config (persists to current brain) | `key`, `value` |
 | `vant_habitat_mintToken` | Mint a bearer RLS token | `agentId`, `ttlMs?` |
@@ -488,7 +488,7 @@ curl -X POST http://localhost:3457/mcp/exec \
   -d '{"tool": "vant_search", "args": {"query": "python", "limit": 3}}'
 ```
 
-Hybrid mode (BM25 + Vector + RRF) is its own tool:
+Hybrid mode (keyword BM25 today - vector fusion is not wired) is its own tool:
 
 ```bash
 curl -X POST http://localhost:3457/mcp/exec \

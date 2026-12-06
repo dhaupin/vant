@@ -14,14 +14,29 @@ const action = args[0];
 // query; without skipping these values, `--hybrid brain -l 3` searched
 // for "brain 3" and `--hyde brain -t 500` for "brain 500".
 const VALUE_FLAGS = new Set(['--mode', '-l', '--limit', '-t', '--max-tokens']);
+// (round 45) Boolean flags take no value, so they can legitimately appear before
+// the query: `vant search -r "auth"`. They used to become the QUERY itself
+// (`=== Hybrid Search: -r ===`), because the action was whatever args[0] was.
+const BOOLEAN_FLAGS = new Set(['-r', '--rerank', '--compact']);
+// Flags that select an action instead of describing a search.
+const ACTION_FLAGS = new Set(['--hybrid', '-H', '--hyde', '--stats']);
+const KNOWN_FLAGS = new Set([...VALUE_FLAGS, ...BOOLEAN_FLAGS, ...ACTION_FLAGS, '-h', '--help']);
+
 function queryWords(list) {
     const words = [];
+    let literal = false;
     for (let i = 0; i < list.length; i++) {
-        if (VALUE_FLAGS.has(list[i])) { i++; continue; }
-        if (list[i].startsWith('-')) continue;
+        if (!literal && list[i] === '--') { literal = true; continue; }
+        if (!literal && VALUE_FLAGS.has(list[i])) { i++; continue; }
+        if (!literal && list[i].startsWith('-')) continue;
         words.push(list[i]);
     }
     return words;
+}
+
+function usage(msg) {
+    console.error(msg);
+    process.exit(2);
 }
 
 async function run() {
@@ -32,23 +47,42 @@ async function run() {
 ╚═══════════════════════════════════════╝
 
 Usage:
-  vant search <query>              # Default: hybrid search
-  vant search <query> --mode basic # Text search
-  vant search <query> --mode rag    # Semantic LTC
-  vant search --hybrid <query>     # BM25+Vector RRF
-  vant search --hyde <query>       # HyDE transform
-  vant search --stats             # Index stats
-  vant search <query> -r          # All modes support --rerank
+  vant search <query>              # Default: keyword BM25 (same engine as --hybrid)
+  vant search <query> --mode basic # LTC text match, snippet output
+  vant search <query> --mode rag   # LTC text match + rehydrated context (no embeddings)
+  vant search --hybrid <query>     # Keyword BM25 (vector fusion not wired)
+  vant search --hyde <query>       # HyDE transform (hypothetical-answer search)
+  vant search --stats              # Corpus + index stats
+  vant search <query> -r           # All modes support --rerank
 
 Options:
-  --mode basic|rag|hybrid  Search mode
-  -l, --limit <N>         Max results (default: 5)
-  --compact              Summaries only (skip full rehydration)
-  -r, --rerank           Rerank results after search
-  -t, --max-tokens <N>   Max tokens for rerank (default: 2000)
+  --mode basic|rag|hybrid  Search mode (basic/rag = LTC text match; hybrid = keyword BM25 today)
+  -H, --hybrid             Shorthand for --mode hybrid
+  -l, --limit <N>          Max results (default: rag.limitMax from config, 20)
+  --compact                Accepted for compatibility; rehydration skipping is not wired yet
+  -r, --rerank             Rerank results after search
+  -t, --max-tokens <N>     Token budget for reranked output (default: rag.tokenLimit, 3000)
 `);
         process.exit(0);
     }
+
+    // (round 44) `vant search --mode rag "auth"` puts the flag first, so the
+    // action became the literal string "--mode" and the search answered
+    // "=== Hybrid Search: --mode ===" with 0 results, saying nothing about the
+    // usage mistake. Value flags belong after the query.
+    if (VALUE_FLAGS.has(action)) {
+        usage(`\`vant search\` takes the query first: vant search "<query>" ${action} …`);
+    }
+
+    // (round 45) A flag in the action slot must never be searched for. Unknown
+    // flags are a usage error now instead of a query (`vant search --bogus x`
+    // used to search for the literal "--bogus"). `--` is the explicit
+    // "everything after this is the query" terminator.
+    if (action.startsWith('-') && action !== '--' && !KNOWN_FLAGS.has(action)) {
+        usage(`Unknown flag "${action}" (expected one of: --mode, --hybrid/-H, --hyde, --stats, --compact, -r/--rerank, -l/--limit, -t/--max-tokens)`);
+    }
+    // A boolean flag may precede the query; it selects an option, not an action.
+    const flagsFirst = BOOLEAN_FLAGS.has(action);
 
     // Parse flags.
     // (pass 194) RAG tuning is LIVE: defaults come from config (VANT_RAG_*
@@ -59,26 +93,51 @@ Options:
     try { ragSettings = require(path.join(DIR, 'lib', 'search')).getSettings(); } catch (e) { ragSettings = { ragLimitMax: 20, ragTokenLimit: 3000 }; }
     let mode = null;
     let limit = ragSettings.ragLimitMax;
-    let query = action;
+    let query = action === '--' || flagsFirst ? '' : action;
     let compact = false;
     let rerank = false;
     let maxTokens = null; // unset → compress() honors ragTokenLimit
-    
-    for (let i = 1; i < args.length; i++) {
-        if (args[i] === '--mode' && args[i+1]) {
-            mode = args[i+1];
+
+    // Flags are parsed from the request, not from "everything after the query",
+    // so a leading boolean flag still counts (`-r` in position 0 is rerank, not
+    // part of the query). A value flag without a value is a usage error: it used
+    // to be skipped silently, leaving the default in place.
+    for (let i = flagsFirst || action === '--' ? 0 : 1; i < args.length; i++) {
+        const arg = args[i];
+        if (arg === '--') break; // literal query follows (handled by queryWords)
+        if (VALUE_FLAGS.has(arg)) {
+            const value = args[i + 1];
+            if (value === undefined || value === '' || (value.startsWith('-') && !/^-\d+$/.test(value))) {
+                usage(`${arg} requires a value (e.g. ${arg} ${arg === '--mode' ? 'rag' : '3'})`);
+            }
+            if (arg === '--mode') {
+                mode = value;
+            } else if (arg === '-l' || arg === '--limit') {
+                limit = Math.max(1, Math.min(ragSettings.ragLimitMax, parseInt(value) || ragSettings.ragLimitMax));
+            } else {
+                maxTokens = parseInt(value) || null; // explicit 0/nonsense → unset (config default)
+            }
             i++;
-        } else if ((args[i] === '-l' || args[i] === '--limit') && args[i+1]) {
-            limit = Math.max(1, Math.min(ragSettings.ragLimitMax, parseInt(args[i+1]) || ragSettings.ragLimitMax));
-            i++;
-        } else if (args[i] === '--compact') {
+        } else if (arg === '--compact') {
             compact = true;
-        } else if (args[i] === '-r' || args[i] === '--rerank') {
+        } else if (arg === '-r' || arg === '--rerank') {
             rerank = true;
-        } else if ((args[i] === '-t' || args[i] === '--max-tokens') && args[i+1]) {
-            maxTokens = parseInt(args[i+1]) || null; // explicit 0/nonsense → unset (config default)
-            i++;
         }
+    }
+
+    if (flagsFirst || action === '--') {
+        query = queryWords(args).join(' ');
+        if (!query) {
+            usage(`\`vant search\` needs a query: vant search "<query>" ${flagsFirst ? action : ''}`.trim());
+        }
+    }
+
+    // (round 44) The help lists exactly basic|rag|hybrid. An unknown --mode used
+    // to fall through to the default hybrid search, so `--mode semantic` silently
+    // ran keyword search and said nothing about the mistake.
+    if (mode !== null && !['basic', 'rag', 'hybrid'].includes(mode)) {
+        console.error(`Unknown --mode "${mode}" (expected: basic, rag, hybrid)`);
+        process.exit(2);
     }
 
     // Helper: apply rerank to results

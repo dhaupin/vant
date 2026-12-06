@@ -34,7 +34,7 @@ User Query
     ▼
 ┌─────────────┐
 │   Vant      │
-│  Search    │──▶ Query brain (BM25 + Vector)
+│  Search    │──▶ Query brain (keyword BM25)
 └─────────────┘
     │
     ▼
@@ -127,11 +127,12 @@ async function ragAgent(question) {
 
 ## Hybrid Search
 
-Use BM25 + Vector for better results:
+`search.hybrid()` is keyword BM25 today - vector fusion is not wired, and the answer says so (`mode: 'bm25'`, `fusion: 'none'`). For embeddings use `search.semantic()`:
 
 ```javascript
 const result = await search.hybrid('question', { limit: 5 });
-// result.fused is the BM25-ranked result list
+// result.fused is the BM25-ranked result list (identical to result.results)
+const semantic = await search.semantic('question', { limit: 5 });
 ```
 
 See [Brain Search](/vant/memory/search) for details.

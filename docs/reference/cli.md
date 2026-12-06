@@ -117,9 +117,9 @@ vant memory learn goals "Ship the T2 sweep."  # Store a document (persists)
 vant memory recall goals                      # Recall it (learn-layout fallback reads what learn wrote)
 vant memory query goals                       # Read the learned doc directly (same layout, query path)
 
-vant search <query>                # Default: hybrid
+vant search <query>                # Default: keyword (BM25)
 vant search <query> --mode basic   # Text search
-vant search <query> --mode rag     # Semantic LTC
+vant search <query> --mode rag     # LTC text match + rehydrate (no embeddings)
 vant search --hyde <query>         # HyDE transform
 vant search <query> -r             # Rerank results
 vant search --stats                # Index stats
