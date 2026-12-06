@@ -242,5 +242,46 @@ test('V8 bin/help.js has no duplicate rows (a shadowed row hides a fix)', () => 
     assert.deepStrictEqual(dups, [], 'duplicate help rows: ' + dups.join(', '));
 });
 
+// ── V9 the no-arg usage invocation (round 59b) ──────────────────────────
+// Two bins answered the bare invocation wrongly, and the CI smoke batch grades
+// exit semantics + a non-empty STDOUT, so both were RED on the base:
+//   * `vant embed` defaulted its verb to the literal string 'help', which no
+//     branch handled -> "Unknown embed verb: help" for a verb nobody typed.
+//   * `vant bot` loaded the Telegram client first, so with no token it exited
+//     1 with an EMPTY stdout and a "[ERROR] Bot failed" line instead of usage.
+// V9a/V9c are discriminating; V9b is the CONTROL (an explicit bogus verb is
+// still a usage refusal, rc 2).
+function runBin(name, argv, env) {
+    return spawnSync(process.execPath, [path.join(ROOT, 'bin', name + '.js'), ...argv], {
+        cwd: fs.mkdtempSync(path.join(os.tmpdir(), 'vant-ux-')),
+        env: { ...process.env, VANT_GATE_QUIET: '1', ...(env || {}) },
+        encoding: 'utf8',
+        timeout: 30000
+    });
+}
+
+test('V9a bare `vant embed` presents usage on stdout (rc 1), never a phantom verb', () => {
+    const r = runBin('embed', []);
+    assert.strictEqual(r.status, 1, 'a bare bin is a usage invocation: rc ' + r.status);
+    assert.ok(strip(r.stdout).trim().length > 0, 'usage must reach STDOUT, not stderr only');
+    assert.ok(/embed/i.test(strip(r.stdout)), 'the usage screen names the tool');
+    assert.ok(!/Unknown embed verb/i.test(both(r)), 'it must not name a verb the operator never typed');
+});
+
+test('V9b CONTROL an explicit bogus embed verb is still a usage refusal (rc 2)', () => {
+    const r = runBin('embed', ['definitely-not-a-verb']);
+    assert.strictEqual(r.status, 2, 'unknown verb is a usage error: rc ' + r.status);
+    assert.ok(/unknown embed verb/i.test(both(r)), 'the refusal names the verb');
+});
+
+test('V9c bare `vant bot` presents usage on stdout instead of a failed start', () => {
+    const env = { ...process.env };
+    delete env.TELEGRAM_BOT_TOKEN;
+    const r = runBin('bot', [], env);
+    assert.strictEqual(r.status, 1, 'no token is a usage invocation: rc ' + r.status);
+    assert.ok(/TELEGRAM_BOT_TOKEN/.test(strip(r.stdout)), 'usage names the env the bot needs, on STDOUT');
+    assert.ok(!/Bot failed/i.test(both(r)), 'no stack-shaped failure for a missing token');
+});
+
 console.log('\n=== cli-usability: ' + passed + ' passed, ' + failed + ' failed ===\n');
 process.exit(failed === 0 ? 0 : 1);
