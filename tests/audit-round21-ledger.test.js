@@ -110,18 +110,33 @@ function resetBrain() {
             'restore has no size-vs-body guard for a stone minted by the old slice');
     });
 
-    await check('R21-L4 an oversized file is omitted and named, a normal one is gathered whole', async () => {
+    await check('R21-L4 an oversized file is never clipped, and a normal one is gathered whole', async () => {
         resetBrain();
         const big = 'x'.repeat(120000);
-        fs.writeFileSync(path.join(brainDir(), 'big.json'), JSON.stringify({ blob: big }));
+        const bigBody = JSON.stringify({ blob: big });
+        fs.writeFileSync(path.join(brainDir(), 'big.json'), bigBody);
         fs.writeFileSync(path.join(brainDir(), 'notes.md'), '# notes\n\nA whole note.\n');
 
         const gathered = await transform.gatherBrainStorage({ brains: [SCRATCH_BRAIN] });
         assert(gathered && gathered.loaded, 'gather did not run: ' + JSON.stringify(gathered));
         const files = (gathered.brains[SCRATCH_BRAIN] || {}).files || [];
         const names = files.map(f => f.path);
-        assert(!names.includes('big.json'),
-            'the oversized file was gathered (it would have been clipped): ' + JSON.stringify(names));
+        // (round 53) An oversized file is no longer OMITTED: it is carried as
+        // ordered chunks that reassemble to the exact bytes. The law this pin
+        // grades is "never clipped" - either named as omitted, or gathered in
+        // full through chunks - so a plain single clipped record still fails.
+        const bigRecords = files.filter(f => f.path === 'big.json');
+        const omitted = (gathered.omitted || []).some(o => o.path === 'big.json');
+        if (bigRecords.length) {
+            const chunked = bigRecords.every(r => r.chunk && r.chunk.total > 1);
+            assert(chunked, 'the oversized file was gathered without chunk metadata (it would have been clipped): ' + JSON.stringify(bigRecords.map(r => r.path)));
+            const joined = bigRecords.slice().sort((a, b) => a.chunk.index - b.chunk.index)
+                .map(r => r.content).join('');
+            assert(joined === bigBody, 'the chunks do not reassemble to the file bytes');
+            assert(bigRecords.length === bigRecords[0].chunk.total, 'not every declared chunk was gathered');
+        } else {
+            assert(omitted, 'the oversized file was neither chunked nor named as omitted: ' + JSON.stringify(names));
+        }
         const note = files.find(f => f.path === 'notes.md');
         assert(note && note.content === '# notes\n\nA whole note.\n', 'an ordinary file was not gathered whole');
         assert(note.size === note.content.length, 'gathered record declares a size it does not carry');
