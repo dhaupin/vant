@@ -6,6 +6,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [0.8.6] - the base tip's own gates were red
+### A guest is a policy, not just a role (`lib/guests.js`, `lib/mcp.js`, `bin/guest.js`)
+
+A guest token is the most exposed credential in the system, and the door had three gaps:
+
+- **No allowlist.** `guests.authorize` answered from the role classifier alone, so every guest of a role could call every tool that role permitted. There was no way to issue a guest that may post messages and nothing else. A guest record now carries an optional `tools` list (`vant guest issue --tools msg_post,brain_save`), checked *before* the role grant so an allowlist can only narrow, never widen.
+- **No write budget.** The read budget (#185 pass 215) bounded enumeration only; the write-class branch fell straight through, so one valid token could fill a ledger as fast as the socket allowed. `checkWriteBudget` is the other half of the same shape: per guest identity (two guests behind one NAT stay independent), fixed window, 60/min default, `VANT_GUESTS_WRITE_BUDGET` to tune and `0` to disable.
+- **No response cap.** `res.end(JSON.stringify({ result }))` streamed whatever the tool returned, whole — one authorised call that returns a large payload is a full copy of it. Over the guest's cap (256 KiB default, `VANT_GUESTS_MAX_RESPONSE_BYTES`) the body is *replaced*, never streamed and then trimmed, with `{truncated, code:'E_GUEST_RESPONSE_CAPPED', bytes, maxBytes, preview}` so the caller learns the size and nothing it could not already ask for.
+
+`guests.policy()` publishes the whole thing as data (role, allowlist, rate, cap) so it can be printed, tested, and enforced in one place.
+
+Pins: `tests/guest-policy.test.js` P1–P6, graded on a live door. Against a tree with only the three enforcement seams removed, P1/P3/P4/P6 fail and the two controls (P2 "still works inside the list", P5 the helper's own contract) hold.
+
 ### The REST route table is data, and two writers were hiding behind read verbs (`lib/api.js`, `lib/mcp.js`, `bin/api.js`)
 
 `REST_ROUTES` rows were `{method, path, handler}` with the tool name spelled inside the closure, so "which capability does this route need?" could only be answered by reading eighteen closures - and `vant api routes` answered a *different* question, printing the first ten MCP tool names. A row now names its tool, the handler is built from that name, and the capability is derived from the same write classifier the MCP chain runs, so a route cannot declare one thing and dispatch another. `startREST` validates the table before mounting and refuses a row that names no tool, names an unregistered tool, repeats a `(method, path)`, has no handler, or uses an unknown method. `vant api routes` prints the real table; the old census moved to `vant api tools`.

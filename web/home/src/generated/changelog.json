@@ -10,6 +10,14 @@
       "title": "the base tip's own gates were red",
       "sections": [
         {
+          "name": "A guest is a policy, not just a role (`lib/guests.js`, `lib/mcp.js`, `bin/guest.js`)",
+          "items": [
+            "**No allowlist.** `guests.authorize` answered from the role classifier alone, so every guest of a role could call every tool that role permitted. There was no way to issue a guest that may post messages and nothing else. A guest record now carries an optional `tools` list (`vant guest issue --tools msg_post,brain_save`), checked *before* the role grant so an allowlist can only narrow, never widen.",
+            "**No write budget.** The read budget (#185 pass 215) bounded enumeration only; the write-class branch fell straight through, so one valid token could fill a ledger as fast as the socket allowed. `checkWriteBudget` is the other half of the same shape: per guest identity (two guests behind one NAT stay independent), fixed window, 60/min default, `VANT_GUESTS_WRITE_BUDGET` to tune and `0` to disable.",
+            "**No response cap.** `res.end(JSON.stringify({ result }))` streamed whatever the tool returned, whole — one authorised call that returns a large payload is a full copy of it. Over the guest's cap (256 KiB default, `VANT_GUESTS_MAX_RESPONSE_BYTES`) the body is *replaced*, never streamed and then trimmed, with `{truncated, code:'E_GUEST_RESPONSE_CAPPED', bytes, maxBytes, preview}` so the caller learns the size and nothing it could not already ask for."
+          ]
+        },
+        {
           "name": "The REST route table is data, and two writers were hiding behind read verbs (`lib/api.js`, `lib/mcp.js`, `bin/api.js`)",
           "items": []
         },
