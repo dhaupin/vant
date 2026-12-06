@@ -2720,3 +2720,39 @@ typed refusal, so the throw leaves evidence.
   audit-round49-ledgertruth (7), audit-round50-ledger (8), audit.test (24),
   audit-ledger-cli (13), audit-round41-integrityverdict (5),
   audit-round22-health (4), audit-round24-health (4).
+
+## Discovery: 2026-12-02 - Round 55 (the tarball nobody checked) + the fast-slice law
+
+Second slice on `security` (commit `e5ba57cb`): package posture (#642, #643) and
+review ownership (#611).
+
+### The fast-slice law (adopted this round)
+The full wall is ~30 minutes in this sandbox. Running it after EVERY slice means
+the queue never moves: measure the wall at MILESTONES (end of a lane, before a
+promotion), and gate each slice with the focused set instead:
+
+```
+/workspace/tools/slice.sh <suite> <suite> ...   # eslint on changed files + named suites
+```
+
+A slice is done when: (a) its pins discriminate (stash the fix, the pins fail),
+(b) the suites it touches are green, (c) the structural gates that scan the tree
+(`catch-census`, `hash-canon`, `release-verify`, `lint:deps`, `struct:check`) are
+green, because a new file or a new `catch` can break those without touching any
+behavioural suite.
+
+### What the wall caught that a focused run would not have
+- `hash-canon`: a `crypto.createHash('sha256')` in `lib/audit.js` — every chain
+  in the tree must hash through `lib/hash`.
+- `catch-census`: two comment-only catches pushed the swallow total from 604 to
+  606, over the 5% budget. The fix is not to raise the census: a catch that
+  records its failure (`_journalUnwritable` + a bus event) is not a swallow.
+- `gen-stats-check`: editing `CHANGELOG.md`/`AGENTS.md` drifts
+  `web/home/src/generated/stats.json` — regenerate with
+  `node web/home/scripts/gen-stats.mjs`.
+- `release-verify`: `npm pack --json` parses **stdout**, so a `prepack` script
+  that prints there breaks it. Human output belongs on stderr.
+- Flaky-under-wall (pass individually both ways): `audit-round15`,
+  `audit-round46-backupschedule`. Pre-existing on the base tip (verified by
+  stashing and re-running): `atomic-writes`, `backbone-wiring`,
+  `env-inventory-truth`, `hash-canon` (lib/transform.js), `world-reconnect`.
