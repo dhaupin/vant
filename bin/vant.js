@@ -402,6 +402,49 @@ if (cmd === 'help' && args[1]) {
     return;
 }
 
+// (round 42) The command that WRITES owns the baseline.
+//
+// AGENTS.md's law: "a tripwire may not excuse itself - move the baseline to the
+// writer". `vant learn` writes brain content (`models/private/<brain>/<key>/
+// default.md`) but never anchored, so the NEXT health run reported
+// `brain-integrity fail: DIVERGED from the last anchor` and exited 1 for the
+// install's own write - and round 40 made `vant start` refuse a non-zero health
+// child, so an ordinary install stopped booting. Health stays strict (a
+// divergence with no writer behind it is still a fail); this command anchors
+// what IT wrote.
+//
+// Two different situations, and they must not be confused:
+//   - the brain was already diverged BEFORE this command (someone else's
+//     change, a crash, an out-of-band edit): the write proceeds - blocking a
+//     user's content over an unrelated change is not this command's job - but
+//     the baseline is NOT moved, and the divergence is named on stderr, so the
+//     tripwire keeps its teeth and health still fails;
+//   - the brain verified (or carried no anchor yet): after the write the new
+//     state is anchored with a cause naming the command.
+function _learnIntegrityTarget() {
+    const brain = require('../lib/brain');
+    const resolved = typeof brain.getBrainPathSource === 'function'
+        ? brain.getBrainPathSource()
+        : { path: brain.getBrainPath(), source: 'default' };
+    const { BrainVerifier } = require('../lib/state/brain-verify');
+    return { bv: new BrainVerifier(resolved.path), path: resolved.path };
+}
+
+function _learnPreflight() {
+    try {
+        const { bv, path } = _learnIntegrityTarget();
+        const v = bv.verify();
+        if (!v.lastAnchored) return { state: 'none', path };
+        if (v.ok) return { state: 'ok', path };
+        return { state: 'diverged', path, divergence: v.divergence || null };
+    } catch (e) {
+        // A preflight that cannot read the ledger must not block the write; it
+        // also must not silently re-bless it, so it lands in the \"unknown\"
+        // state below and no anchor is taken.
+        return { state: 'unknown', reason: e.message };
+    }
+}
+
 // Handle learn/remember commands directly
 if (cmd === 'learn' || cmd === 'remember') {
     const vant = require('../lib/vant');
@@ -440,10 +483,27 @@ if (cmd === 'learn' || cmd === 'remember') {
             
             if (cmd === 'learn') {
                 const options = ttl ? { ttl } : {};
+                const pre = _learnPreflight();
+                if (pre.state === 'diverged') {
+                    console.error(`⚠ Brain integrity: DIVERGED from the last anchor (${pre.divergence || 'content changed'}).`);
+                    console.error('  This command will NOT re-anchor that change. If it was yours: vant horcrux anchor "<reason>"');
+                } else if (pre.state === 'unknown') {
+                    console.error(`⚠ Brain integrity could not be checked: ${pre.reason}`);
+                }
                 const result = await vant.withSecurity(
                     () => memory.learn(key, content || '', options),
                     { type: 'write', key, args: { key, content: content || '' } }
                 );
+                if (pre.state === 'diverged' || pre.state === 'unknown') {
+                    // Deliberately no anchor: the baseline must never move over a
+                    // change this command did not make.
+                } else {
+                    const reanchor = require('../lib/state/brain-verify')
+                        .reanchorCurrent(`vant ${cmd}`);
+                    if (!reanchor.anchored) {
+                        console.error(`⚠ Wrote the document, but the brain anchor was not recorded: ${reanchor.reason || 'unknown'}`);
+                    }
+                }
                 console.log(`✅ Learned: ${key}`, result.ttl ? `(TTL: ${result.ttl}ms)` : '');
             } else {
                 // remember

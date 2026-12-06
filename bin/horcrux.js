@@ -237,7 +237,29 @@ async function run() {
         const result = await boot.restoreFromHorcrux(horcruxPath, opts);
         console.log('Version:', result.version);
         console.log('Timestamp:', new Date(result.timestamp));
-        console.log('Restored:', result.restored.join(', '));
+        // (round 42) `restored` is a label list; transform now also answers the
+        // verdict and the files it REFUSED. Printing labels alone let a restore
+        // with 0 files on disk look finished.
+        console.log('Restored:', (result.restored || []).join(', ') || '(nothing)');
+        const refused = result.refused || [];
+        if (refused.length > 0) {
+            console.log(`Refused ${refused.length} brain file(s) (NOT restored):`);
+            for (const r of refused.slice(0, 10)) {
+                console.log('  ✗', r.path ? `${r.brain || '?'}/${r.path}` : (r.brain || '?'), '-', r.error);
+            }
+            if (refused.length > 10) console.log(`  … +${refused.length - 10} more`);
+        }
+        if (result.brainFiles) {
+            const f = result.brainFiles;
+            console.log(`Brain files: ${f.landed}/${f.declared} landed, ${f.refused} refused`);
+        }
+        const verdict = result.verdict || 'unknown';
+        if (!result.complete) {
+            const n = (result.errors || []).length;
+            console.log(`❌ Restore ${String(verdict).toUpperCase()} — not a clean restore${n ? ` (${n} error(s))` : ''}`);
+            process.exit(1);
+        }
+        console.log('✅ Restore complete');
         
     } else if (subcmd === 'create') {
         // (pass 21) Default lands in the CURRENT BRAIN's boot dir with the
