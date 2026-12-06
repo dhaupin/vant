@@ -32,9 +32,6 @@
 
 'use strict';
 
-const path = require('path');
-const ROOT = path.resolve(__dirname, '..');
-
 process.env.VANT_BRAIN = require('./scratch-brain').scratchBrain('r59baddr' + Date.now().toString(36));
 
 let passed = 0, failed = 0;
