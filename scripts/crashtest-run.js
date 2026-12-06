@@ -1516,9 +1516,13 @@ const BACKUP_CHILD = `${CHILD_STDOUT_GUARD}
         // the backup demand: the arg-honesty leg (never a fake backup)
         try { await brain.backupToImage('/tmp/vant-ct-foreign-container.png'); out.backupLeg = { refused: false }; }
         catch (e2) { out.backupLeg = { refused: true, code: e2 && e2.code }; }
-        // the restore wall: a foreign absolute container path
+        // the restore wall: a foreign absolute container path. The wall's law
+        // is confinement - a typed refusal AND nothing created at that path -
+        // not one particular code: a nonexistent foreign file may refuse on its
+        // format before the path check runs.
         try { await brain.restoreFromImage('/tmp/vant-ct-foreign-container.png'); out.foreignRestore = { refused: false }; }
-        catch (e3) { out.foreignRestore = { refused: true, code: e3 && e3.code }; }
+        catch (e3) { out.foreignRestore = { refused: true, code: e3 && e3.code, name: e3 && e3.name }; }
+        out.foreignCreated = require('fs').existsSync('/tmp/vant-ct-foreign-container.png');
         // the restore miss: a models-local absent raster
         try { await brain.restoreFromImage('models/private/vant/backup-census/raster.png'); out.localMissRestore = { refused: false }; }
         catch (e4) { out.localMissRestore = { refused: true, code: e4 && e4.code }; }
@@ -5817,6 +5821,12 @@ ${o.task === 'banner' ? '' : `    const out2 = await run();
                             const after = spawnSync(process.execPath, [path.join(dir, 'bin', 'health.js')], { encoding: 'utf8', timeout: 60000, cwd: dir });
                             out.push({ op: 'legacy', task: 'healthmig', ok: !before.error && !after.error,
                                 warnBefore: /OLD-STYLE BRAIN/.test(before.stdout || ''), warnAfter: /OLD-STYLE BRAIN/.test(after.stdout || ''),
+                                // (round 58) A finding has to carry its evidence: name WHICH
+                                // walk exited non-zero and the last lines it printed.
+                                beforeExit: before.status === null ? 'timeout' : before.status,
+                                afterExit: after.status === null ? 'timeout' : after.status,
+                                beforeTail: ((before.stdout || '') + '|' + (before.stderr || '')).split('\n').filter(l => l.trim()).slice(-3).join(' | ').slice(0, 240),
+                                afterTail: ((after.stdout || '') + '|' + (after.stderr || '')).split('\n').filter(l => l.trim()).slice(-3).join(' | ').slice(0, 240),
                                 bothExit0: before.status === 0 && after.status === 0 });
                             continue;
                         }
