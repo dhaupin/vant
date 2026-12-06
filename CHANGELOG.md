@@ -5,6 +5,12 @@ All notable changes to Vant will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.6] - the tarball nobody checked
+
+- **Package posture (#642, #643).** `files` shipped `web/` wholesale with no gate, and nothing stopped a `postinstall` appearing in a future app: a consumer-side install script runs on a stranger's machine before any review, and whatever is in the tarball is published permanently. `scripts/check-package-posture.js` refuses a consumer-side install hook (`preinstall`/`install`/`postinstall`/`prepublish`), refuses private residue in the declared file set (`models/`, `.env`, `*.map`, `node_modules/`, key material), and refuses a package with no `files` whitelist. It runs as `prepack`, so `npm pack`/`npm publish` cannot skip it, and it writes human output to **stderr** because `npm pack --json` parses stdout. `web/` is reported as a warning, not refused: dropping the frontends from the tarball is a release decision, not a hygiene fix.
+- **Review ownership (#611).** `.github/CODEOWNERS` names the security owner for the gates, the crypto/key paths, the evidence ledgers, the doors, the mesh identity modules, the harness (`packs/`, `tests/`) and the release pipeline. Process is a control only when it is enforced.
+- Pins: `tests/package-posture.test.js` (6 - the gate refuses every bad shape and allows every legitimate one; the controls hold both ways).
+
 ## [0.8.6] - the trail that healed and told nobody
 
 - **Round 54 (the alarm with no subscriber).** `lib/audit.js` salvages a torn ledger from its intact prefix and heals the file (round 21) - correct - but the healing left **no durable trace**. `audit:corrupt` and `audit:salvaged` were emitted to the event bus with **zero subscribers anywhere in the tree**, and the recovered chain verified clean, so a truncated trail was indistinguishable from an intact one afterwards. Measured: truncate `.audit.json`, read it, and `verify()` answered `{ valid: true }` while nothing anywhere named the tear.
