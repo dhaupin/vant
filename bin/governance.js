@@ -88,6 +88,9 @@ async function main() {
             console.log('  vant governance status <topic>');
             console.log('  vant governance list');
             console.log('  vant governance stats');
+            // (round 54) A bogus subcommand printed help and exited 0. Help is
+            // rc 0; an unrecognised word is a usage error (the house law).
+            if (!/^(-h|--help|help)$/.test(String(cmd || ''))) process.exit(2);
     }
 }
 

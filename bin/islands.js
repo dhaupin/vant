@@ -92,8 +92,24 @@ const opts = process.argv.slice(3);
                     loadOpts.userCtx = ctx;
                     console.log(`[islands] Acting as: ${ctx.agentId} (workspace: ${ctx.workspace || 'none'})`);
                 }
-                const data = await islands.load(name, loadOpts);
-                console.log(`[islands] Loaded ${name}:`, data?.content?.slice(0, 100) || 'empty');
+                // (round 54) load() answers null for an unknown island AND for a
+                // known-but-empty one, so this printed "Loaded no-such-island:
+                // empty" and exited 0 - a missing island read as a successful
+                // empty load. loadVerdict names which null it was.
+                const verdict = await islands.loadVerdict(name, loadOpts);
+                if (!verdict.found) {
+                    console.error(`[islands] Island not found: ${name}`);
+                    console.error('        (no manifest entry and no corpus file - try `vant islands list`)');
+                    process.exit(1);
+                }
+                const data = verdict.data;
+                if (data && data.refused === true) {
+                    console.error(`[islands] Loaded ${name}: refused (${data.code || 'unknown'}) - ${data.error || 'source refused'}`);
+                    process.exit(1);
+                }
+                const body = data?.content?.slice(0, 100)
+                    || (verdict.reason === 'empty' ? 'empty (known island, no data yet)' : 'empty');
+                console.log(`[islands] Loaded ${name}:`, body);
                 break;
             }
             case 'boundaries': {

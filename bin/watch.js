@@ -126,14 +126,31 @@ function main() { _checkRead();
     let daemon = false;
     
     // Parse args
+    // (round 54) Unknown arguments were ignored and the watcher started, so a
+    // typo (`--intervl 30`) ran at the default rate forever. Usage is 2, and a
+    // missing --interval value is the same mistake.
+    const unknown = [];
     for (let i = 0; i < args.length; i++) {
-        if (args[i] === '--interval' && args[i + 1]) {
+        if (args[i] === '--interval') {
             const intervalArg = args[i + 1];
+            if (intervalArg === undefined || intervalArg.startsWith('--')) {
+                console.error('Usage: vant watch [--interval <seconds>] [--daemon]');
+                console.error('--interval needs a value');
+                process.exit(2);
+            }
             vaf.check(intervalArg, {type: "string", name: "interval", maxLength: 10});
             interval = parseInt(intervalArg);
+            i++;
         } else if (args[i] === '--daemon') {
             daemon = true;
+        } else {
+            unknown.push(args[i]);
         }
+    }
+    if (unknown.length) {
+        console.error('Usage: vant watch [--interval <seconds>] [--daemon]');
+        console.error('Unknown argument(s): ' + unknown.join(' '));
+        process.exit(2);
     }
     
     if (daemon) {

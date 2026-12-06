@@ -78,7 +78,19 @@ function showStorage() {
     console.log(`\nStorage totals: ops=${m.totals.ops} bytes=${fmtBytes(m.totals.bytes)} errors=${m.totals.errors}`);
 }
 
+// (round 54) An unrecognised subcommand fell through to the summary and exited
+// 0 - a typo read as success. `summary` (and no arg) keep the default surface.
+const KNOWN_SUBCMDS = new Set([
+    'summary', '--prom', 'prom', 'prometheus', 'get', 'inc', 'increment',
+    'gauge', 'observe', 'timing', 'storage', 'reset', 'clear'
+]);
+
 function run() {
+    if (!KNOWN_SUBCMDS.has(subcmd)) {
+        console.error('metrics refused: unknown subcommand \'' + subcmd + '\'');
+        console.error('Usage: vant metrics [summary|--prom|get|inc|gauge|observe|storage|reset]');
+        process.exit(2);
+    }
     if (subcmd === '--prom' || subcmd === 'prom' || subcmd === 'prometheus') {
         process.stdout.write(metrics.toPrometheus());
         return;
