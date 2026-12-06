@@ -485,7 +485,7 @@ vant audit-ledger --all --action fatal --limit 20  # filter + newest N
 | `vant cron` | Cron job scheduler |
 | `vant clean` | Unified cleanup (logs, tmp, cache, prune) |
 | `vant config` | Configuration get/set/list |
-| `vant validate` | Schema, audit, and circuit validation |
+| `vant validate` | Schema, audit, and circuit validation: `--check` (schema + audit + circuits), `--schema` (schema verdict only), `--ledger` (the last 10 audit entries), `--circuits` (circuit breakers as JSON); exits 1 only for a genuine refusal, and a torn ledger names `audit.recoverLedger()` |
 | `vant auth` | Authentication management |
 | `vant update` | Check for new releases (any non-help argument is usage 2) |
 | `vant bump` | Bump version and tag a release |
@@ -534,7 +534,10 @@ vant config get <key>
 vant config set <key> <value>
 vant config list
 
-vant validate --check           # Full validation
+vant validate --check           # Full validation (schema + audit + circuits)
+vant validate --schema          # Schema verdict only
+vant validate --ledger          # The last 10 audit entries
+vant validate --circuits        # Circuit breakers as JSON
 
 vant auth login <user>
 vant auth logout

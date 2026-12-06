@@ -149,10 +149,27 @@ A torn or unreadable escrow file freezes the ledger for EVERY instance in the pr
 
 | Event | When |
 |-------|------|
+| `escrow:loaded` | The store was read successfully on construction |
+| `escrow:loadError` | The store could not be read (the error rides the event) |
+| `escrow:saved` | State was written through the store |
+| `escrow:saveError` | A state write failed or was refused |
+| `escrow:storeTorn` | A torn/unreadable store froze the ledger; every instance in the process adopts the verdict |
+| `escrow:storeRepaired` | A previously torn store became readable, the tear cleared and rows rehydrated |
 | `escrow:budget:check` | `canSpend` evaluated |
+| `escrow:budget:malformed` | A stored budget row could not be interpreted |
+| `escrow:budget:refused` | A budget/limit write did not land |
 | `escrow:spend:recorded` | Spend recorded |
+| `escrow:spend:refused` | Spend refused (the `why` field names the reason) |
+| `escrow:spend:unpersisted` | The spend applied in memory but its write did not land |
+| `escrow:spendAlert` | The spend-alert threshold was crossed |
+| `escrow:runaway` | The runaway detector sampled a spend |
 | `escrow:runaway:blocked` | Runaway-spend detector blocked a recordSpend |
+| `escrow:refund:refused` | Refund refused |
+| `escrow:hold:refused` / `escrow:release:refused` / `escrow:check:refused` | A hold, release, or hold check was refused |
+| `escrow:approval:refused` | An approval could not be recorded |
+| `escrow:restore:refused` | A restore's write was refused and the live maps were rolled back |
 | `escrow:execute:before` / `escrow:execute:check` / `escrow:execute:after` | The middleware gate lifecycle |
+| `escrow:kernelWitnessRefused` | The kernel witness refused the operation |
 | `escrow:restored` | Persisted state loaded on construction |
 
 ## Function reference
