@@ -20,6 +20,43 @@ Vant uses AES-256-GCM for message encryption. Every method returns an authTag, s
 | `Encrypt.encrypt/decrypt` | AES-256-GCM | Yes (authTag) |
 | `Encrypt.hmacSign/hmacVerify` | HMAC-SHA256 | - |
 
+## GCM nonce budget
+
+AES-256-GCM breaks catastrophically on a nonce reuse: two messages under one
+key and one nonce leak the XOR of their plaintexts and hand out enough keystream
+to forge. The budget for a random 96-bit nonce is a birthday bound on a 2^96
+space - about **2^32 messages per key** before the collision probability is
+worth worrying about.
+
+`Encrypt.encrypt(data, key)` never reaches that bound, and the reason is worth
+stating plainly: the salt is random **per message**, so PBKDF2 derives a fresh
+key for every message and the budget is per-message. There is no long-lived key
+to exhaust.
+
+The bound becomes real the moment a caller pins the salt:
+
+```javascript
+// A stable key: every message shares one derived key.
+const salt = Buffer.from('…16 bytes…', 'hex');
+Encrypt.encrypt(data, key, { salt });
+```
+
+That path is now counted per `(key, salt)` pair and **refuses** at the budget
+with `ENCRYPT_NONCE_BUDGET`:
+
+| setting | default | meaning |
+|---|---|---|
+| budget | 1,048,576 messages | 4096x margin under the 2^32 bound |
+| `VANT_GCM_NONCE_BUDGET` | unset | raise or lower it (a positive integer) |
+| `Encrypt.nonceUsage(key, salt)` | - | `{used, budget, remaining}` for a pinned key |
+
+**Rekeying means a new salt** - that is what changes the derived key, and every
+ciphertext carries its own salt, so old data still decrypts after a rekey.
+
+The counter is per process: it bounds one long-lived runtime, not a fleet. An
+install that pins a salt should also rotate it on a schedule (a salt per
+reporting period, say), because a restart resets the count.
+
 ## Token signing
 
 | Method | Algorithm |
