@@ -656,6 +656,11 @@ Round 59's wall named six failures. Triaging them by bisection (not by opinion) 
 - `child-bounds`: `package-posture` and `rest-route-table` spawned children with no timeout.
 - `audit-round2`: a rebase conflict resolution DROPPED four CODES entries axolotl carries (`LOCK_TOKEN_INPUT_INVALID`, `SEARCH_NO_CORPUS`, `WAL_SEALED_NO_OPENER`, `WAL_SEALED_UNOPENABLE`). The totality pin caught it. Restoring them re-exposed a pre-existing axolotl defect: `SEARCH_NO_CORPUS` held the BARE string while every path in `lib/search.js` emits `E_SEARCH_NO_CORPUS`. Value aligned.
 
+### The last two reds were harness lies, and one gate could not see its own drop
+- The tmp spaces are models-rooted, so EVERY process in a tree shares `models/tmp-space/<space>`. `audit-round15` makes a space unusable to prove a failed write exits non-zero - mutually destructive with any sibling suite. `VANT_TMP_ROOT` now pins the root; the override must move `_getPath`, the `FileStorage` basePath AND `_rel`, or the write is refused as `Path blocked` (a path-only override fails containment).
+- `audit-round46-backupschedule` chdir'd into a temp dir while the runner pinned `VANT_BRAIN`: brain roots then resolve under `<tmp>/models`, `cron.schedule` binds the job to the ambient brain, and `_fireScope` refuses every fire `E_CRON_BRAIN_MISSING`. The scheduler was right; 35 suites call `process.chdir`, so any that arms a brain-bound job meets the same mismatch. A suite that owns its world must drop the pin.
+- `lint:changelog` compares the generated JSON with a fresh generation, so a `###` block placed ABOVE the `##` version heading is dropped by BOTH and the gate stays green. Always insert a new subsection directly under its version heading.
+
 ### Method laws
 - Triage a red wall by BISECTION on a worktree of the base, never by guessing: `git worktree add /tmp/wt-<sha> <sha>` plus a symlink to the real `node_modules` runs a suite at any commit in ~40s.
 - Two reds are pre-existing/flaky and must NOT be "fixed" blindly: `no-legacy-bloat` fails on `origin/axolotl` itself (lib/transform.js:2954), and `audit-round46-backupschedule` / `audit-round15` are timing-sensitive under the parallel runner and pass alone.
