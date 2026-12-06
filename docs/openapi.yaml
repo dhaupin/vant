@@ -324,6 +324,11 @@ paths:
       responses:
         '200':
           description: File content (id/name/content)
+        '404':
+          description: >-
+            No such brain. A single-name load that resolves to nothing is a
+            typed NOT_FOUND refusal (never a 200 with a `null` body), so a
+            client can tell a missing brain from an empty one.
 
     post:
       tags:
