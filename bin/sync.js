@@ -23,8 +23,11 @@ if (args[0] === '-h' || args[0] === '--help') {
     console.log('');
     console.log('  -h, --help    Show this help');
     console.log('  -p, --push   Push to GitHub');
-    console.log('  -r, --pull   Pull from GitHub (default)');
+    console.log('  -r, --pull   Pull from GitHub (default, fast-forward only)');
     console.log('  -s, --status Show git status');
+    console.log('  --branch <b> Target branch instead of the current one');
+    console.log('  --reset      DESTRUCTIVE: hard-reset the current branch to origin/<b>.');
+    console.log('               Discards local commits and uncommitted edits. Never the default.');
     console.log('');
     console.log('  message     Optional commit message for push');
     process.exit(0);
@@ -32,12 +35,16 @@ if (args[0] === '-h' || args[0] === '--help') {
 
 // Parse args: support both -p/--push, -r/--pull, -s/--status, --branch <name>
 const argsSet = new Set(args);
+const branchFlagIdx = args.indexOf('--branch');
+const branchFlag = branchFlagIdx !== -1 ? args[branchFlagIdx + 1] : undefined;
+// Only `--reset` (alias `--force`) may throw work away, and only when the
+// caller spelled it out. Everything else is fast-forward only.
+const destructive = argsSet.has('--reset') || argsSet.has('--force');
+const positional = args.filter(a => !a.startsWith('-') && a !== branchFlag);
 const action = (argsSet.has('-p') || argsSet.has('--push')) ? 'push' :
               (argsSet.has('-r') || argsSet.has('--pull')) ? 'pull' :
               (argsSet.has('-s') || argsSet.has('--status')) ? 'status' :
-              args[0] || 'pull';
-const branchFlagIdx = args.indexOf('--branch');
-const branchFlag = branchFlagIdx !== -1 ? args[branchFlagIdx + 1] : undefined;
+              positional[0] || 'pull';
 
 const { execSync, execFileSync } = require('child_process');
 const fs = require('fs');
@@ -76,14 +83,28 @@ function getCurrentBranch() {
         return null;
     }
 }
-function hasUpstream() {
+function remoteRefExists(branch) {
     try {
-        execFileSync('git', ['rev-parse', '--abbrev-ref', '--symbolic-full-name', '@{u}'], { encoding: 'utf8', stdio: 'pipe' });
+        execFileSync('git', ['rev-parse', '--verify', '--quiet', `refs/remotes/origin/${branch}`], { stdio: 'pipe' });
         return true;
     } catch (e) {
         return false;
     }
 }
+
+/** Commits on HEAD that origin/<branch> does not have. */
+function localOnlyCommits(branch) {
+    const out = execFileSync('git', ['rev-list', '--count', `origin/${branch}..HEAD`], { encoding: 'utf8', stdio: 'pipe' }).trim();
+    const n = parseInt(out, 10);
+    return Number.isFinite(n) ? n : 0;
+}
+
+/** Paths git reports as modified/staged/untracked — unpublished work. */
+function dirtyPaths() {
+    const out = execFileSync('git', ['status', '--porcelain'], { encoding: 'utf8', stdio: 'pipe' });
+    return out.split('\n').filter(l => l.trim().length > 0);
+}
+
 function resolveTargetBranch(flags = {}) {
     if (flags.branch) {
         if (!/^[a-zA-Z0-9][a-zA-Z0-9._/-]*$/.test(flags.branch) || flags.branch.includes('..')) {
@@ -181,11 +202,17 @@ function pull() {
         const branch = resolveTargetBranch({ branch: branchFlag });
         const current = getCurrentBranch();
 
-        // GUARD: reset --hard discards ALL uncommitted/branch work. On a
-        // protected branch require the explicit --branch opt-in; otherwise
-        // refuse rather than destroy agent work.
+        if (!current) {
+            console.log('[Sync] REFUSED: detached HEAD - check out a branch before pulling.');
+            return { success: false, error: 'detached HEAD' };
+        }
+
+        // GUARD: a pull used to be `git reset --hard origin/<branch>` on ANY
+        // branch, so one `vant sync --pull` on a feature branch threw away
+        // every local commit and uncommitted edit it had. On a protected
+        // branch the explicit --branch opt-in is still required.
         if (PROTECTED_BRANCHES.includes(branch) && branchFlag === undefined) {
-            console.log(`[Sync] REFUSED: pull would 'git reset --hard origin/${branch}' on protected branch '${branch}'.`);
+            console.log(`[Sync] REFUSED: pull targets protected branch '${branch}'.`);
             console.log('        Pass --branch ' + branch + ' explicitly to confirm, or run from a feature branch.');
             return { success: false, error: 'protected branch requires --branch' };
         }
@@ -195,17 +222,61 @@ function pull() {
         }
 
         execFileSync('git', ['fetch', 'origin'], { stdio: 'pipe' });
-        // (pass 246, issue #200) reset --hard is argv-routed: the shell
-        // string form executed any hostile LOCAL branch NAME (git-legal
-        // names carry `;` `$` `(` `>`) as a live shell payload — verified
-        // PoC in the issue. Branch names are now data, never code.
-        if (current && branch === current) {
-            // Fast-forward-ish reset against the tracked upstream of THIS branch
-            const target = hasUpstream() ? `origin/${branch}` : `origin/${branch}`;
-            execFileSync('git', ['reset', '--hard', target], { stdio: 'pipe' });
-        } else {
-            // Explicit cross-branch pull: still reset --hard, but at least it is opt-in
+        // (pass 246, issue #200) git is invoked with argv, never a shell
+        // string: git-legal branch names carry `;` `$` `(` `>` and were a
+        // live shell payload under the old execSync form.
+        if (!remoteRefExists(branch)) {
+            console.log(`[Sync] REFUSED: origin has no branch '${branch}' - nothing to pull onto.`);
+            return { success: false, error: `no origin/${branch}` };
+        }
+
+        // A pull must never be the thing that discards work. A dirty tree is
+        // a refusal, not a reset: staged and unstaged edits are unpublished.
+        const dirty = dirtyPaths();
+        if (dirty.length > 0 && !destructive) {
+            console.log(`[Sync] REFUSED: working tree has ${dirty.length} uncommitted path(s); refusing to pull onto it.`);
+            console.log('        Commit or stash them first, or rerun with --reset to discard them deliberately.');
+            return { success: false, error: 'dirty tree', dirty: dirty.length };
+        }
+
+        // Cross-branch pull is a checkout decision, not a sync: moving HEAD to
+        // another branch's remote silently is how work disappears.
+        if (current !== branch && !destructive) {
+            console.log(`[Sync] REFUSED: --branch ${branch} is not the current branch ('${current}').`);
+            console.log('        Check it out first, or rerun with --reset to force this branch onto origin/' + branch + '.');
+            return { success: false, error: 'branch mismatch' };
+        }
+
+        if (destructive) {
+            // The only path that throws work away, and only because the caller
+            // named it: --reset.
+            const ahead = current === branch ? localOnlyCommits(branch) : 0;
+            if (dirty.length > 0) console.log(`[Sync] --reset: discarding ${dirty.length} uncommitted path(s).`);
+            if (ahead > 0) console.log(`[Sync] --reset: discarding ${ahead} local commit(s) not on origin/${branch}.`);
             execFileSync('git', ['reset', '--hard', `origin/${branch}`], { stdio: 'pipe' });
+            console.log(`[Sync] Reset ${current} to origin/${branch} (--reset).`);
+            return { success: true, branch, reset: true, discardedCommits: ahead };
+        }
+
+        // Default: fast-forward only. Local commits are never thrown away by
+        // a sync; a branch that is ahead must push, and a diverged branch must
+        // be merged by a human.
+        const ahead = localOnlyCommits(branch);
+        if (ahead > 0) {
+            console.log(`[Sync] REFUSED: ${ahead} local commit(s) are not on origin/${branch}; a pull would not include them.`);
+            console.log('        Push them (`vant sync --push`), or rerun with --reset to discard them deliberately.');
+            return { success: false, error: 'local commits ahead', localOnly: ahead };
+        }
+        try {
+            execFileSync('git', ['merge', '--ff-only', `origin/${branch}`], { stdio: 'pipe' });
+        } catch (e) {
+            const msg = String((e && e.stderr) || '') + ' ' + String((e && e.message) || '');
+            if (/divergent|not possible to fast-forward|refusing to merge/i.test(msg)) {
+                console.log(`[Sync] REFUSED: '${branch}' and origin/${branch} have diverged; refusing to rewrite history.`);
+                console.log('        Merge or rebase manually, or rerun with --reset to take the remote and discard local commits.');
+                return { success: false, error: 'diverged' };
+            }
+            throw e;
         }
         console.log(`[Sync] Pulled ${branch} successfully`);
         return { success: true, branch };
