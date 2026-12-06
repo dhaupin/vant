@@ -95,6 +95,9 @@ async function main() {
     // The hot backing caches a null for BOTH corrupt and unmarked payloads;
     // the reason re-derived on that path was inverted, so a parseable file
     // without the protocol-state marker was always reported 'corrupt'.
+    // (round 58) this pin's subject is the REASON staying distinct on the hot
+    // path; the states themselves are now CORRUPT/UNMARKED so no caller can
+    // branch on ABSENT and treat a torn file as a fresh install.
     await test('hot: unmarked vs corrupt reasons stay distinct (cold and warm)', async () => {
         const UNMARKED = 'state/wiring184-unmarked.json';
         const CORRUPT = 'state/wiring184-corrupt.json';
@@ -106,8 +109,8 @@ async function main() {
             for (const pass of ['cold', 'warm']) {
                 const u = stateStore.treeFor(UNMARKED);
                 const c = stateStore.treeFor(CORRUPT);
-                assert(u.state === 'ABSENT' && u.reason === 'unmarked', pass + ' unmarked got ' + JSON.stringify(u));
-                assert(c.state === 'ABSENT' && c.reason === 'corrupt', pass + ' corrupt got ' + JSON.stringify(c));
+                assert(u.state === 'UNMARKED' && u.reason === 'unmarked', pass + ' unmarked got ' + JSON.stringify(u));
+                assert(c.state === 'CORRUPT' && c.reason === 'corrupt', pass + ' corrupt got ' + JSON.stringify(c));
             }
         } finally {
             fs.rmSync(brainPath(UNMARKED), { force: true });
