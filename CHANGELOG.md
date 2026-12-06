@@ -6,6 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [0.8.6] - the base tip's own gates were red
+### The reconnect budget the breaker made unreachable (`lib/world.js`, `lib/network.js`, `lib/adapters/synmergia.js`)
+
+`world-reconnect` R6 failed on the base tip for two stacked reasons, both real:
+
+1. **The transport retry spent the breaker's budget.** A dropped `/observe` is retried twice by the adapter (the read/write split), which is exactly the breaker's failure threshold: the third failure opens the circuit for that origin. `world.run()`'s own session-level reconnect then never reached the wire - every retry was refused locally as `NETWORK_CIRCUIT_OPEN`, so the reconnect budget was unreachable code and a door that came back was reported as a dead session (exit 1). A session-level reconnect is a deliberate probe of a door the session already reached, so it now half-opens the breaker for that origin (`network.resetCircuit(origin)` via a new `probeTransport()` on the adapter). This is a reset, not a bypass: the next failure re-opens the circuit for everyone.
+2. **A diagnostic line broke the machine contract.** `lib/audit.js` defaulted its log stream to `process.stdout`, so `[INFO] [CircuitBreaker] OPEN ...` landed in the middle of `bin/play --json`'s output, which then could not be parsed. Diagnostics now default to **stderr** (`setOutput()` still overrides - `bin/carrier.js` had already reached for exactly this). stdout is the data channel: a `--json` command must emit one parseable payload, and an MCP stdio server uses stdout as its JSON-RPC wire, where a single log line desynchronises the client's framing.
+
+`world-reconnect`: 7/7 (was 6/7). Pins: `tests/log-stream.test.js` (L1 and L3 fail pre-fix; L2 is the override control).
+
 
 Four structural gates failed on `axolotl`'s tip, which is the worst place for them to fail: a red immune system hides the next real regression.
 
