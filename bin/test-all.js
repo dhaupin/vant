@@ -74,8 +74,12 @@ Runs from any directory; exits 1 on any failure.
     // without one the correct answer is the named refusal, not a crash.
     test('load', 'load', o => o.includes('Brain loaded') || o.includes('Failed to load brain'), true);
     test('summary', 'summary', o => o.includes('Session'));
-    test('search basic', 'search --mode basic github', o => o.includes('Results') || o.includes('Search'));
-    test('search rag', 'search --mode rag github', o => o.includes('Results') || o.includes('Search'));
+    // (round 49) `vant search` takes the QUERY first and refuses a value flag in
+    // that slot with usage 2 (round 44/45), so `search --mode basic github` made
+    // this checklist report 15/17 on a perfectly healthy install. Use the
+    // documented order the CLI actually accepts.
+    test('search basic', 'search github --mode basic', o => o.includes('Results') || o.includes('Search'));
+    test('search rag', 'search github --mode rag', o => o.includes('Results') || o.includes('Search'));
     test('search hybrid', 'search github', o => o.includes('Fused'));
     test('search hyde', 'search --hyde github', o => o.includes('HyDE'));
     test('search stats', 'search --stats', o => o.includes('corpus') || o.includes('Stats'));
