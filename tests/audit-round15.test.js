@@ -26,6 +26,12 @@ const { spawnSync } = require('child_process');
 
 const ROOT = path.resolve(__dirname, '..');
 const SCRATCH = path.join(ROOT, 'tmp', 'agent-round15');
+// The tmp spaces are models-rooted and therefore SHARED by every process in
+// this tree, so a pin that makes a space unusable raced every other suite
+// using it (R15-9/R15-10 went red only under the parallel runner). Pin the
+// root at this suite's own scratch dir: the in-process call and the child
+// both resolve the same hermetic space.
+process.env.VANT_TMP_ROOT = path.join(SCRATCH, 'tmp-root');
 
 let passed = 0, failed = 0;
 const failures = [];
