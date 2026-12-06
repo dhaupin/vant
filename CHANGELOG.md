@@ -38,6 +38,20 @@ The crashtest census fails a run that prints an `[ERROR]` line, because an error
 A line carrying the marker the row itself declares (`census wedge:`) is now skipped and counted as provoked; any other `[ERROR]` line still fails the gate. The marker is pinned against `scripts/crashtest-run.js`, so the allowance cannot outlive the row that earned it.
 
 Pins: `tests/crashtest-warning-census.test.js` W5 (discriminating), W6 (an unasked `[ERROR]` line is still a problem), W7 (the runner still declares the marker).
+
+### A started install's stack search answered nothing, because a directory is not a document
+
+Dual mode is a **per-file** law: `brain.read(name)` looks in the private root and falls back to the public one, so an install whose private brain has not overridden a document still reads the public document. `loadStackCorpus()` did not follow that law - it resolved each brain with `resolveBrainPath()`, which stops at the **first existing directory** - so on any install that had merely been started (`models/private/<brain>/` holding `config.json`, `state/`, `stream/` and no docs) the public brain was invisible to the whole stack.
+
+Measured on a seeded tree: `search.queryBrain('vant')` answered 5 hits while `search.stackSearch('vant')` answered 0 - the stack search was searching an empty corpus. That is the exact lie the search suite exists to catch, and it is why sweep shard 5 was red while a developer's populated tree stayed green.
+
+Both branches of `loadStackCorpus()` now walk the private then the public directory of each stack brain and keep the first document of each name, so a private document shadows its public namesake exactly as `brain.read` does.
+
+Pins: `tests/search-answer-truth.test.js` S8 (a fixture install with a doc-less private brain dir and one public doc; red against the pre-fix module, and it is also the S2 failure CI reported from shard 5).
+
+### Two gates the smoke batch had been hiding
+
+`ci` stopped at the smoke batch for long enough that the steps behind it never ran, and one of them was red on the base: `lint:helpers` refused three `lib/escrow.js` exports (`requestApproval`, `approve`, `consumeApproval`) for building throwaway `Escrow` instances. Fresh-per-call is the documented contract for those three - each mutation persists itself inside the store lock, and a shared instance's stale snapshot is what the pass-83 finding was about - so they now carry the `HELPER-MODEL:` tag the gate asks for, with the reason on the line the gate reads.
 ### A traveler's address depended on key order, so the canonical bus refused valid packets
 
 `#630` moved the crew bus onto a canonical (sorted-key) envelope encoding, which is the right property for signing and silently broke content addressing: `contentAddress()` hashed `JSON.stringify(slots)` in the sender's insertion order, so a packet that came back through the bus re-serialized with sorted keys, the receiver re-derived a different address, and a valid traveler was refused with `E_TRAVELER_ADDRESS`. `tests/traveler-mesh.test.js` was green before `#630` and red at every commit after.
