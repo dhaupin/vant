@@ -6,6 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [0.8.6] - the base tip's own gates were red
+### The REST route table is data, and two writers were hiding behind read verbs (`lib/api.js`, `lib/mcp.js`, `bin/api.js`)
+
+`REST_ROUTES` rows were `{method, path, handler}` with the tool name spelled inside the closure, so "which capability does this route need?" could only be answered by reading eighteen closures - and `vant api routes` answered a *different* question, printing the first ten MCP tool names. A row now names its tool, the handler is built from that name, and the capability is derived from the same write classifier the MCP chain runs, so a route cannot declare one thing and dispatch another. `startREST` validates the table before mounting and refuses a row that names no tool, names an unregistered tool, repeats a `(method, path)`, has no handler, or uses an unknown method. `vant api routes` prints the real table; the old census moved to `vant api tools`.
+
+Building the table exposed the classifier's own blind spot: **a domain verb reads like a read verb.** `market_list` ("list" = place for sale) creates a listing and `vant_memory_state` ("state" is the noun; the verb is store) writes a row, and both answered `_isMcpWriteMethod() === false`, so both rode the PUBLIC pipeline - no capability gate, no escrow. They are named in a one-way READ->WRITE override list. The direction is the point: a read tool misread as write only rides the stricter pipeline, while a write tool misread as read is the hole.
+
+`POST /market/list` and `POST /market/bid` were also the only POST rows the derived table had to be checked against - both now print `write`, and so do `GET /trust/score/:entity`, `GET /trust/leaderboard` and `GET /market/stats`, which the classifier has always called write (fail-closed on an unknown tail).
+
+Pins: `tests/rest-route-table.test.js` T1-T8. T3/T4 (the two writers) and T7 (the lying command) were measured red against the old tree; T1/T5/T6 guard the new shape, which did not exist before.
+
 ### A door may not answer 200 for a refusal (`lib/error.js`, `lib/mcp.js`, `lib/server.js`)
 
 The MCP door's tool-execution catch was one line: `res.end(JSON.stringify({ error: e.message }))`. Every throw became **HTTP 200** carrying the raw internal message. Measured on the live door:

@@ -5,7 +5,8 @@
  * 
  * Usage:
  *   vant api status                # Show API status
- *   vant api routes               # List routes
+ *   vant api routes               # List the REST route table
+ *   vant api tools                # List the MCP tools
  *   vant api call <endpoint>      # Call endpoint
  */
 
@@ -18,7 +19,8 @@ Vant API CLI - API utilities
 
 Usage:
   vant api status                   Show API status
-  vant api routes                   List API routes
+  vant api routes                   List the REST route table (capability per route)
+  vant api tools                    List the MCP tools
   vant api call <endpoint>         Call endpoint
   vant api docs                     Show API docs
 `);
@@ -39,12 +41,31 @@ async function run() {
         console.log('  Errors:', status.errors ?? 'N/A');
         console.log('  Uptime (s):', Math.round((status.uptime || 0) / 1000));
     } else if (subcmd === 'routes' || subcmd === 'list' || subcmd === 'ls') {
-        // MCP methods as "routes"
+        // (#601) `vant api routes` listed MCP TOOL NAMES - a different surface
+        // than the one it named, and only the first ten of them. The REST
+        // door's own table is data now (lib/api.js REST_ROUTES), so print it:
+        // method, path, the tool it backs onto, and the capability DERIVED
+        // from the same write classifier the MCP chain runs.
+        const table = api.routeTable();
+        if (!table.ok) {
+            console.error('REST route table REFUSED to mount:');
+            table.problems.forEach(p => console.error('  - ' + p));
+            process.exit(1);
+        }
+        console.log('REST routes:', table.rows.length);
+        const width = Math.max(...table.rows.map(r => r.method.length));
+        table.rows.forEach(r => {
+            console.log('  ' + r.method.padEnd(width) + ' ' + r.path.padEnd(26) + ' ' +
+                r.capability.padEnd(6) + ' ' + (r.tool || '-'));
+        });
+        const writes = table.rows.filter(r => r.capability === 'write').length;
+        console.log('  ' + writes + ' write, ' + (table.rows.length - writes) + ' read');
+    } else if (subcmd === 'tools' || subcmd === 'mcp-tools') {
+        // The MCP tool census (what `routes` used to print).
         const mcp = require('../lib/mcp');
         const tools = mcp.listTools();
-        console.log('API Routes (MCP tools):', tools.length);
-        tools.slice(0, 10).forEach(t => console.log('  ' + t.name));
-        if (tools.length > 10) console.log('  ... and', tools.length - 10, 'more');
+        console.log('MCP tools:', tools.length);
+        tools.forEach(t => console.log('  ' + t.name));
     } else if (subcmd === 'call' || subcmd === 'request' || subcmd === 'get') {
         const endpoint = args[1];
         if (!endpoint) {
