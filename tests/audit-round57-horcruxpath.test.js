@@ -1,0 +1,202 @@
+/**
+ * Audit round 57 — an operator's output path is honoured, a library path is walled
+ *
+ * THE GAP: `toHorcrux` ran every output path through `vaf.checkPathTraversal`,
+ * whose system-prefix deny list blocks `/tmp/`, `/home/…`, `/var/…`. So the
+ * documented `vant horcrux create <path>` could not write a backup to a mounted
+ * drive, the operator's home, or a temp dir: measured
+ * `node bin/horcrux.js create /tmp/r57.svg` -> printed the path, then
+ * `Error: Path traversal blocked`, exit 1. The library wall is right for a path
+ * that may come from data; it is wrong for the destination an operator typed.
+ *
+ * THE LAW now: two lanes, one direction.
+ *   - default (library): the full VAF wall, unchanged — absolute system paths
+ *     and any `..` refuse.
+ *   - trustedOutputPath (the CLI's explicit destination): absolute paths
+ *     outside the workspace are allowed; `..` traversal, an unexpanded `~`,
+ *     a null byte and the system directories still refuse, BY NAME.
+ *
+ * Pins:
+ *   L1  library + trustedOutputPath writes an absolute /tmp stone (discriminating)
+ *   L2  library without the flag still refuses /tmp (the wall is preserved)
+ *   L3  trusted + '../escape.svg' refuses traversal (security control)
+ *   L4  trusted + '/etc/…' refuses a system directory (security control)
+ *   C1  the real CLI writes an absolute stone and exits 0 (discriminating)
+ *   C2  the real CLI still writes a relative stone (behaviour control)
+ *   C3  the real CLI refuses '../…' with a named traversal refusal (security)
+ *
+ * Run: node tests/audit-round57-horcruxpath.test.js
+ */
+
+'use strict';
+
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+
+const ROOT = path.resolve(__dirname, '..');
+const { runNode, runBin } = require('./_child');
+const SCRATCH_BRAIN = require('./scratch-brain').scratchBrain(
+    'r57horc' + Date.now().toString(36)
+);
+const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'vant-r57-horcrux-'));
+
+let passed = 0;
+const failures = [];
+
+async function test(name, fn) {
+    try {
+        await fn();
+        passed++;
+        console.log('  \u2713 ' + name);
+    } catch (e) {
+        failures.push(name + ': ' + (e && e.message ? e.message : e));
+        console.log('  \u2717 ' + name + ': ' + (e && e.message ? String(e.message).split('\n')[0] : e));
+    }
+}
+
+function assert(cond, msg) { if (!cond) throw new Error(msg || 'assertion failed'); }
+function rmrf(p) { try { fs.rmSync(p, { recursive: true, force: true }); } catch (e) { /* absent */ } }
+
+/** Library calls run in a child (cwd = a throwaway tree) so a stone never lands in the repo. */
+function libChild(body) {
+    const script = `
+        const transform = require(${JSON.stringify(path.join(ROOT, 'lib', 'transform.js'))});
+        (async () => {
+            const out = await (async () => { ${body} })();
+            console.log('R57:' + JSON.stringify(out));
+        })().catch((e) => {
+            console.log('R57:' + JSON.stringify({ threw: true, code: e && e.code, message: e && e.message }));
+        });
+    `;
+    return runNode(script, { cwd: TMP, timeoutMs: 60000 });
+}
+
+function parse(stdout) {
+    const line = String(stdout || '').split('\n').find((l) => l.startsWith('R57:'));
+    assert(line, 'child printed no verdict: ' + String(stdout).slice(-200));
+    return JSON.parse(line.slice('R57:'.length));
+}
+
+function cliEnv() {
+    // The scratch brain and its override travel into the CLI child; the password
+    // rides the env (never argv) so the deprecation path is not exercised here.
+    return {
+        ...process.env,
+        VANT_BRAIN: SCRATCH_BRAIN,
+        VANT_ALLOW_SCRATCH_BRAIN: '1',
+        VANT_BRAIN_PASSWORD: 'round57pw'
+    };
+}
+
+async function main() {
+    console.log('\n\u23f1  AUDIT ROUND 57 (HORCRUX OUTPUT PATH) PINS\n');
+    fs.writeFileSync(path.join(ROOT, 'models', 'private', SCRATCH_BRAIN, 'identity.md'),
+        '# identity\n\nA scratch brain for the round-57 output-path pins.\n');
+
+    const absStone = path.join(TMP, 'absolute.svg');
+
+    // ---------------------------------------------------------------- L1
+    await test('L1 library + trustedOutputPath writes an absolute /tmp stone', async () => {
+        rmrf(absStone);
+        const out = parse(await libChild(`
+            return await transform.toHorcrux(${JSON.stringify(absStone)}, {
+                password: 'round57pw', brains: [${JSON.stringify(SCRATCH_BRAIN)}], trustedOutputPath: true
+            });
+        `));
+        assert(!out.threw, 'trusted absolute output was refused: ' + (out.code || '') + ' ' + (out.message || ''));
+        assert(fs.existsSync(absStone), 'the stone was not written at ' + absStone);
+        assert(fs.statSync(absStone).size > 1000, 'the stone is suspiciously small');
+        assert(fs.readFileSync(absStone, 'utf8').includes('<svg'), 'the stone is not an SVG carrier');
+    });
+
+    // ---------------------------------------------------------------- L2
+    await test('L2 library without the flag still refuses /tmp (wall preserved)', async () => {
+        const out = parse(await libChild(`
+            return await transform.toHorcrux(${JSON.stringify(path.join(TMP, 'untrusted.svg'))}, {
+                password: 'round57pw', brains: [${JSON.stringify(SCRATCH_BRAIN)}]
+            });
+        `));
+        assert(out.threw === true, 'an untrusted absolute path was accepted');
+        assert(out.code === 'SECURITY_PATH_TRAVERSAL', 'wrong code: ' + out.code);
+        assert(!fs.existsSync(path.join(TMP, 'untrusted.svg')), 'a refused path was written');
+    });
+
+    // ---------------------------------------------------------------- L3
+    await test('L3 trusted + ../escape.svg still refuses traversal', async () => {
+        const out = parse(await libChild(`
+            return await transform.toHorcrux('../r57-escape.svg', {
+                password: 'round57pw', brains: [${JSON.stringify(SCRATCH_BRAIN)}], trustedOutputPath: true
+            });
+        `));
+        assert(out.threw === true, 'a trusted traversal path was accepted');
+        assert(out.code === 'SECURITY_PATH_TRAVERSAL', 'wrong code: ' + out.code);
+        assert(/traversal/i.test(String(out.message)), 'the refusal does not name traversal: ' + out.message);
+    });
+
+    // ---------------------------------------------------------------- L4
+    await test('L4 trusted + /etc/… still refuses a system directory', async () => {
+        const out = parse(await libChild(`
+            return await transform.toHorcrux('/etc/vant-r57.svg', {
+                password: 'round57pw', brains: [${JSON.stringify(SCRATCH_BRAIN)}], trustedOutputPath: true
+            });
+        `));
+        assert(out.threw === true, 'a trusted system-directory path was accepted');
+        assert(out.code === 'SECURITY_PATH_TRAVERSAL', 'wrong code: ' + out.code);
+        assert(/system directory/i.test(String(out.message)), 'the refusal does not name the system directory: ' + out.message);
+    });
+
+    // ---------------------------------------------------------------- C1
+    await test('C1 the CLI writes an absolute stone and exits 0', async () => {
+        const cliStone = path.join(TMP, 'cli-absolute.svg');
+        rmrf(cliStone);
+        const stdout = await runBin(path.join(ROOT, 'bin', 'horcrux.js'),
+            ['create', cliStone, '--brains', SCRATCH_BRAIN],
+            { cwd: ROOT, env: cliEnv(), timeoutMs: 90000 });
+        assert(fs.existsSync(cliStone), 'the CLI did not write ' + cliStone + ' :: ' + String(stdout).slice(-200));
+        assert(fs.readFileSync(cliStone, 'utf8').includes('<svg'), 'the CLI output is not an SVG carrier');
+        assert(String(stdout).includes(path.resolve(cliStone)), 'the CLI did not print the absolute path it wrote');
+    });
+
+    // ---------------------------------------------------------------- C2
+    await test('C2 the CLI still writes a relative stone', async () => {
+        const rel = 'tmp/r57-relative-' + Date.now().toString(36) + '.svg';
+        const relAbs = path.join(ROOT, rel);
+        rmrf(relAbs);
+        try {
+            const stdout = await runBin(path.join(ROOT, 'bin', 'horcrux.js'),
+                ['create', rel, '--brains', SCRATCH_BRAIN],
+                { cwd: ROOT, env: cliEnv(), timeoutMs: 90000 });
+            assert(fs.existsSync(relAbs), 'the relative path was not written :: ' + String(stdout).slice(-200));
+        } finally {
+            rmrf(relAbs);
+        }
+    });
+
+    // ---------------------------------------------------------------- C3
+    await test('C3 the CLI refuses ../ with a named traversal refusal', async () => {
+        let err = null;
+        try {
+            await runBin(path.join(ROOT, 'bin', 'horcrux.js'),
+                ['create', '../r57-cli-escape.svg', '--brains', SCRATCH_BRAIN],
+                { cwd: ROOT, env: cliEnv(), timeoutMs: 90000 });
+        } catch (e) { err = e; }
+        assert(err, 'the CLI accepted an escaping path');
+        assert(err.code !== 0, 'wrong exit code: ' + err.code);
+        assert(/traversal/i.test(String(err.stderr || '')), 'the refusal does not name traversal: ' + String(err.stderr || '').slice(-200));
+        assert(!fs.existsSync(path.join(ROOT, '..', 'r57-cli-escape.svg')), 'an escaping path was written');
+    });
+
+    rmrf(TMP);
+    console.log('\n' + passed + ' passed, ' + failures.length + ' failed');
+    if (failures.length) {
+        console.log('\nFailures:');
+        for (const f of failures) console.log('  - ' + f);
+    }
+    process.exit(failures.length ? 1 : 0);
+}
+
+main().catch((e) => {
+    console.error('suite crashed: ' + (e && e.stack ? e.stack : e));
+    process.exit(1);
+});

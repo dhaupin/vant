@@ -51,6 +51,9 @@ Usage:
   vant horcrux inspect [path]            Preview horcrux contents
   vant horcrux restore [path] [password] Restore from horcrux
   vant horcrux create [path] [password]  Create horcrux from current state
+                                         (path may be absolute - a mounted
+                                         drive, $HOME or /tmp - while '..'
+                                         and system dirs are refused)
   vant horcrux refresh [password]        Regenerate the boot horcrux in place
                                          (fresh brain snapshot, same path —
                                          without this, point-in-time boot
@@ -309,7 +312,12 @@ async function run() {
             process.exit(2);
         }
         
-        console.log('Creating horcrux:', outputPath);
+        // (round 57) The path here is the operator's own destination, not
+        // untrusted data: `trustedOutputPath` lets an absolute target outside
+        // the workspace work (a mounted drive, $HOME, /tmp) while the library
+        // keeps the full VAF wall for every other caller. Say the path we will
+        // actually write, so a relative arg is not mistaken for a repo path.
+        console.log('Creating horcrux:', path.resolve(outputPath));
         
         const transform = require('../lib/transform');
         // (#195, pass 207) Optional carrier art pack: `vant horcrux create <path> <pw> --art backup|stone|comms|airgap|crest`.
@@ -339,7 +347,7 @@ async function run() {
             }
             console.log('Payload scope: only ' + brainsFilter.join(', '));
         }
-        const result = await transform.toHorcrux(outputPath, { password, templateStyle, brains: brainsFilter });
+        const result = await transform.toHorcrux(outputPath, { password, templateStyle, brains: brainsFilter, trustedOutputPath: true });
         
         console.log('\n✅ Created!');
         console.log('Path:', result.path);
