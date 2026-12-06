@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [0.8.6] - the base tip's own gates were red
+### A traveler's address depended on key order, so the canonical bus refused valid packets
+
+`#630` moved the crew bus onto a canonical (sorted-key) envelope encoding, which is the right property for signing and silently broke content addressing: `contentAddress()` hashed `JSON.stringify(slots)` in the sender's insertion order, so a packet that came back through the bus re-serialized with sorted keys, the receiver re-derived a different address, and a valid traveler was refused with `E_TRAVELER_ADDRESS`. `tests/traveler-mesh.test.js` was green before `#630` and red at every commit after.
+
+The address is a content identity, so it is now hashed over the canonical encoder - key order is not content. The legacy derivation stays verifiable (`verify()` answers `legacyAddressing: true`), so a traveler minted before the switch is not called tampered on upgrade, and a changed payload still breaks BOTH derivations.
+
+Pins: `tests/traveler-transport-address.test.js` R59b-T1..T5 (T2 and T5 are red against the pre-fix module).
+
 ### The audit trail was a list, not a chain - a row could be deleted and it still read healthy
 
 Every row in `.audit.json` carried a digest of itself and nothing else, so the evidence substrate for every conformance claim could be rewritten with an editor. Measured on the tree before this landed: deleting a MIDDLE row, deleting the LAST row, or swapping two rows all left `verify()` at `valid:true, tampered:false` and `healthCheck()` at `status:'ok'`.

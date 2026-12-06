@@ -92,12 +92,12 @@ test('P5: web/ is a warning, not a refusal (CONTROL: no over-reach)', () => {
 });
 
 test('P6: the CLI exit code carries the verdict', () => {
-    const clean = execFileSync(process.execPath, [path.join(ROOT, 'scripts', 'check-package-posture.js'), '--json'], { encoding: 'utf8' });
+    const clean = execFileSync(process.execPath, [path.join(ROOT, 'scripts', 'check-package-posture.js'), '--json'], { encoding: 'utf8', timeout: 60000 });
     const parsed = JSON.parse(clean);
     assert.strictEqual(parsed.ok, true, 'the CLI reported a finding on the real package.json');
     let code = 0;
     try {
-        execFileSync(process.execPath, [path.join(ROOT, 'scripts', 'check-package-posture.js'), '--json', '--pkg', '/nonexistent/package.json'], { encoding: 'utf8', stdio: 'pipe' });
+        execFileSync(process.execPath, [path.join(ROOT, 'scripts', 'check-package-posture.js'), '--json', '--pkg', '/nonexistent/package.json'], { encoding: 'utf8', stdio: 'pipe', timeout: 60000 });
     } catch (e) { code = e.status; }
     assert.strictEqual(code, 2, 'an unreadable package.json exited ' + code + ', expected 2');
 });

@@ -10,6 +10,10 @@
       "title": "the base tip's own gates were red",
       "sections": [
         {
+          "name": "A traveler's address depended on key order, so the canonical bus refused valid packets",
+          "items": []
+        },
+        {
           "name": "The audit trail was a list, not a chain - a row could be deleted and it still read healthy",
           "items": []
         },
