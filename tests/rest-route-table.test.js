@@ -134,7 +134,7 @@ function get(port, p) {
 
     test('T7: `vant api routes` prints the real table, not MCP tool names', () => {
         const out = execFileSync(process.execPath, [path.join(ROOT, 'bin', 'api.js'), 'routes'], {
-            cwd: ROOT, encoding: 'utf8', env: { ...process.env, VANT_GATE_QUIET: '1' },
+            cwd: ROOT, encoding: 'utf8', env: { ...process.env, VANT_GATE_QUIET: '1' }, timeout: 60000,
         });
         assert.ok(/REST routes: \d+/.test(out), 'the command does not print a REST route count: ' + out.slice(0, 200));
         assert.ok(out.includes('POST /market/list'), 'the table is missing POST /market/list');
