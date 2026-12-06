@@ -6,6 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [0.8.6] - the base tip's own gates were red
+### The GCM nonce budget: stated, counted, and enforced where it is real (`lib/encrypt.js`)
+
+The issue's premise needed correcting before it could be fixed. A random 96-bit nonce is safe to about **2^32 messages per key**, and the shipped path never gets there: `opts.salt` is random **per message**, so PBKDF2 derives a fresh key for every message and the budget is per-message. There is no long-lived key to exhaust, and counting the default path would have refused a healthy install for no reason.
+
+The bound is real on exactly one path - a caller who **pins** the salt to get a stable key. Measured before this change: with a pinned salt, `Encrypt.encrypt` minted a new nonce under the same key indefinitely and nothing counted, warned, or documented it.
+
+Now that path is counted per `(key, salt)` and **refuses** at the budget with a typed `ENCRYPT_NONCE_BUDGET` naming the remedy. Budget 1,048,576 messages (4096x under the bound), `VANT_GCM_NONCE_BUDGET` to tune, `Encrypt.nonceUsage(key, salt)` to inspect. Rekeying means a new salt - that is what changes the derived key - and every ciphertext carries its own salt, so old data still decrypts afterwards. The counter is per process and the doc says so rather than pretending otherwise: an install that pins a salt should also rotate it on a schedule.
+
+The arithmetic is now written down in `docs/security/encryption.md` (the acceptance's first box), with the enforcement and the rekey in `tests/gcm-nonce-budget.test.js` N1-N6.
+
 ### A guest is a policy, not just a role (`lib/guests.js`, `lib/mcp.js`, `bin/guest.js`)
 
 A guest token is the most exposed credential in the system, and the door had three gaps:
