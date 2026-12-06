@@ -46,6 +46,20 @@ function _fail(r) {
     process.exit(1);
 }
 
+// (round 54) The classic verbs printed the tool answer and exited 0 even when
+// it was {error:'Listing not found'} - a refusal that looks like a result to
+// every script. Print the answer (the JSON contract) and make the exit status
+// equal the verdict.
+function _printVerdict(out) {
+    console.log(JSON.stringify(out, null, 2));
+    if (out && typeof out === 'object' && out.error) {
+        console.error('Market refused: ' + out.error);
+        if (out.code) console.error('  code: ' + out.code);
+        process.exit(1);
+    }
+    return out;
+}
+
 // Give the CLI process the capabilities the market gates demand
 // (same shape the other operator CLIs use — session only, never persisted).
 require('../lib/sandbox').defaultSandbox.setCapabilities({
@@ -62,32 +76,32 @@ require('../lib/sandbox').defaultSandbox.setCapabilities({
             const param1 = args[1], param2 = args[2];
             if (action === 'list') {
                 if (!param1 || !param2) { console.error('Usage: vant market list <type> <title>'); process.exit(2); }
-                console.log(JSON.stringify(await mcp.execute('market_list', {
+                _printVerdict(await mcp.execute('market_list', {
                     type: param1, title: param2,
                     summary: args.slice(3).join(' ') || 'Listed via CLI',
                     seller: callerId(), tags: ['cli'], context: ctx
-                }), null, 2));
+                }));
             } else if (action === 'bid') {
                 if (!param1) { console.error('Usage: vant market bid <title>'); process.exit(2); }
-                console.log(JSON.stringify(await mcp.execute('market_bid', {
+                _printVerdict(await mcp.execute('market_bid', {
                     title: param1, description: args.slice(2).join(' ') || 'Bid via CLI',
                     bidder: callerId(), tags: ['cli'], context: ctx
-                }), null, 2));
+                }));
             } else if (action === 'search') {
                 const filters = {};
                 if (param1 && !param1.startsWith('-')) filters.type = param1;
                 if (param2 && !param2.startsWith('-')) filters.tags = [param2];
-                console.log(JSON.stringify(await mcp.execute('market_search', filters), null, 2));
+                _printVerdict(await mcp.execute('market_search', filters));
             } else if (action === 'trade') {
                 if (!param1 || !param2) { console.error('Usage: vant market trade <listingId> <buyerId>'); process.exit(2); }
-                console.log(JSON.stringify(await mcp.execute('market_trade', { listingId: param1, buyerId: param2, context: ctx }), null, 2));
+                _printVerdict(await mcp.execute('market_trade', { listingId: param1, buyerId: param2, context: ctx }));
             } else if (action === 'stats') {
-                console.log(JSON.stringify(await mcp.execute('market_stats', {}), null, 2));
+                _printVerdict(await mcp.execute('market_stats', {}));
             } else if (action === 'get') {
                 if (!param1) { console.error('Usage: vant market get <listingId>'); process.exit(2); }
-                console.log(JSON.stringify(await mcp.execute('market_get', { listingId: param1 }), null, 2));
+                _printVerdict(await mcp.execute('market_get', { listingId: param1 }));
             } else {
-                console.log(JSON.stringify(await mcp.execute('market_getBids', {}), null, 2));
+                _printVerdict(await mcp.execute('market_getBids', {}));
             }
             break;
         }
