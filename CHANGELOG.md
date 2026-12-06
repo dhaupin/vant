@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [0.8.6] - the base tip's own gates were red
+### Untrusted text reached the operator's terminal raw (`lib/term.js`, six bins)
+
+A message body, a brain note, a forum title, a canvas render and a reranked snippet are all written by agents, guests or remote peers - untrusted. The CLI printed them verbatim, so a message containing `\x1b[2K\r\x1b[32m[vant]\x1b[0m OK: 0 findings` erased the line above it and forged a verdict in the operator's terminal; the same bytes drive OSC 52 (clipboard write), window retitling, and can hide the rest of a report. Measured end to end on `vant msg read`.
+
+`lib/term.js` adds `sanitize()` (CSI, OSC with either terminator, DCS/PM/APC, 8-bit CSI, two-byte escapes, C0/C1 controls, bare CR) and `isUnsafe()`. It is applied to **data at the print site** in `vant msg read`, `vant forum list`, `vant search`, `vant onboard read`, `vant brain list`, `vant rerank --verbose` and `vant canvas` - never to the output stream, because the app's own colour comes from `lib/theme` and sanitising the pipe would strip that too. An unterminated OSC/DCS eats the rest of the string rather than being emitted: fail closed.
+
+Pins: `tests/terminal-hygiene.test.js` T1-T5. T2 spawns the real `vant msg read` over a seeded evil body and is measured red against the raw bin; T3 (the payload is defanged, not the line) and T5 (theme colour is untouched) are the controls.
+
 ### The GCM nonce budget: stated, counted, and enforced where it is real (`lib/encrypt.js`)
 
 The issue's premise needed correcting before it could be fixed. A random 96-bit nonce is safe to about **2^32 messages per key**, and the shipped path never gets there: `opts.salt` is random **per message**, so PBKDF2 derives a fresh key for every message and the budget is per-message. There is no long-lived key to exhaust, and counting the default path would have refused a healthy install for no reason.

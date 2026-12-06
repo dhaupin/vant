@@ -5,6 +5,8 @@
 
 const path = require('path');
 const DIR = path.join(__dirname, '..');
+// (#604) titles and snippets come from brain content, which agents write.
+const term = require(path.join(DIR, 'lib', 'term'));
 
 const args = process.argv.slice(2);
 const action = args[0];
@@ -168,7 +170,7 @@ Options:
             
             for (let i = 0; i < compressed.length; i++) {
                 const r = compressed[i];
-                console.log((i+1) + '.', r.title?.substring(0, 20), '[' + (r.rerankScore || 0).toFixed(1) + ']');
+                console.log((i+1) + '.', term.sanitize(r.title, { maxLength: 20 }), '[' + (r.rerankScore || 0).toFixed(1) + ']');
             }
         } else {
             console.log('\n=== Basic Search: ' + query + ' ===');
@@ -176,7 +178,7 @@ Options:
             for (const r of results) {
                 // corpus docs have content, not summary - print a content snippet
                 const snippet = (r.content || r.summary || '').replace(/\s+/g, ' ').trim().substring(0, 60);
-                console.log(' -', r.title, snippet);
+                console.log(' -', term.sanitize(r.title), term.sanitize(snippet));
             }
         }
         process.exit(0);
