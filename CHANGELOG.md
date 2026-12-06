@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [0.8.6] - the base tip's own gates were red
+### The signing canon: crew-bus and messaging signed `JSON.stringify` (`lib/state/canonical.js`, `lib/crew-bus.js`, `lib/messaging.js`)
+
+`lib/crew-bus.js` built the signed body with `JSON.stringify(envelope)`, and `lib/messaging.js` did the same behind a helper named `_canonicalBytes`. JSON.stringify is not a signing canon: key order follows insertion order (the same envelope built two ways signs differently), `undefined` values vanish (so `{a: undefined}` and `{}` sign the SAME bytes), and `NaN`/`Infinity` become `null` (a third envelope colliding with both). A signature must cover an unambiguous, order-independent byte string.
+
+`lib/state/canonical.js` now exports `encodeJson(value)` - sorted keys at every level, JSON's own string/number escaping, and a typed refusal (`E_CANON_VALUE`) for anything that cannot be represented unambiguously (undefined, an array hole, a function/symbol/bigint, a non-finite number, a cycle) instead of dropping or coercing it. Both signing paths use it. The receiver is unchanged: `lib/webhooks` still verifies the exact bytes it received, and canonical text survives a `JSON.parse` -> re-encode hop byte-identically.
+
+Pins: `tests/sign-canonical.test.js` (C1 key-order shuffle, C3 undefined refused, C4 non-finite refused all fail against the old `JSON.stringify` body; C2/C5 are controls). `tests/messaging-envelope.test.js`'s parity pin asserted the defect (`hmacVerify(JSON.stringify(e), ...)`) and now asserts the canonical body. crew-bus 21, crew-bus-lan-peer 5, messaging-envelope 35, canonical 4, hash-canon 29 green.
+
 ### The reconnect budget the breaker made unreachable (`lib/world.js`, `lib/network.js`, `lib/adapters/synmergia.js`)
 
 `world-reconnect` R6 failed on the base tip for two stacked reasons, both real:
