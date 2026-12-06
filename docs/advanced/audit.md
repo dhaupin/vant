@@ -198,8 +198,28 @@ next `log()` reclaims a dead holder's lock instead of timing out.
 
 ### Hash Chain
 
-Each entry's hash covers the full serialized entry (timestamp, action, data):
-- `SHA256(JSON.stringify(entry))` -> first 16 hex chars
+A row's digest covers its content, its position, and its predecessor:
+
+- `SHA256({timestamp, action, data, seq, prev})` -> first 16 hex chars
+
+`seq` counts from 1 and `prev` is the previous row's hash, so the trail is a chain, not a list. Deleting a row breaks the link that follows it; swapping two rows breaks both links.
+
+A per-row digest alone cannot notice a row that is *gone*, so the head is anchored too. `.audit-head.json` sits next to the ledger and records where the trail ended (`seq`, `hash`, `count`, `at`). Cutting rows off the end leaves the anchor higher than the ledger, which `verify()` reports as `truncated` with the missing count.
+
+`vant validate --check` reports either shape as a failure:
+
+| verdict | what it means |
+|---|---|
+| `chain.brokenTotal > 0` | a row does not follow its predecessor (removed, reordered, spliced) |
+| `truncated: true` | the ledger is shorter than its recorded head (`missing` names the gap) |
+| `anchorMissing: true` | the ledger is chained but the anchor is gone |
+| `anchorForged: true` | the anchor was edited after signing |
+
+Set `VANT_TOKEN_SECRET` and the anchor is HMAC-signed, so editing it is detectable; without a secret the anchor still catches a ledger-only cut, and `verify()` reports `anchor.verified: null` rather than pretending otherwise.
+
+An append after a cut heals the trail forward, and the alarm stays in the tamper journal (`.audit-tamper.json`) until an operator acknowledges it with `audit.acknowledgeTamper()`. A later write must not launder a cut.
+
+Ledgers written before the chain existed (rows with no `seq`/`prev`, no anchor) still verify: the next append chains onto them and writes the anchor.
 
 ### Integration
 
