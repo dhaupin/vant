@@ -194,7 +194,11 @@ async function main() {
                 const out = {};
                 for (const [label, extra] of [
                     ['noMarket', { cron: cronSection }],
-                    ['withMarket', { market: { items: [], count: 0 }, agents2: { agents: [{ id: 'agent_x', name: 'okname', role: 'Agent', state: 'idle', created: Date.now() }] }, cron: cronSection }]
+                    // (round 51) market.restoreState now answers whether rows LANDED, so
+                    // the control needs a real market section (listings/bids/trades) with
+                    // a real listing - an items-only section was a presence fixture that
+                    // the old label-on-presence transform counted as a restore.
+                    ['withMarket', { market: { listings: [['lst_r20c8', { id: 'lst_r20c8', seller: 'okname', price: 1, status: 'open' }]], bids: [], trades: [], count: 1 }, agents2: { agents: [{ id: 'agent_x', name: 'okname', role: 'Agent', state: 'idle', created: Date.now() }] }, cron: cronSection }]
                 ]) {
                     const r = await transform.restore(JSON.parse(JSON.stringify({ agents, ...extra })));
                     out[label] = r.restored;
@@ -218,7 +222,9 @@ async function main() {
             'cron was NOT restored without a market section: ' + JSON.stringify(restored.noMarket));
         assert(restored.noMarket.some((x) => /^cron:dormant\(1 /.test(x)),
             'the dormant (handler-less) restore was not named: ' + JSON.stringify(restored.noMarket));
-        assert(restored.withMarket.indexOf('market') !== -1,
+        // (round 51) a landed section is labelled with its count - market(1) - so the
+        // control grades the section, not one exact spelling of it.
+        assert(restored.withMarket.some((x) => /^market\(/.test(x)),
             'control: market did not restore: ' + JSON.stringify(restored.withMarket));
         assert(restored.withMarket.indexOf('agents2') === -1,
             'agents2 was restored twice (section 6 already restores it): ' + JSON.stringify(restored.withMarket));
