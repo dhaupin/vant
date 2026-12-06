@@ -10,6 +10,10 @@
       "title": "the base tip's own gates were red",
       "sections": [
         {
+          "name": "The GCM nonce budget: stated, counted, and enforced where it is real (`lib/encrypt.js`)",
+          "items": []
+        },
+        {
           "name": "A guest is a policy, not just a role (`lib/guests.js`, `lib/mcp.js`, `bin/guest.js`)",
           "items": [
             "**No allowlist.** `guests.authorize` answered from the role classifier alone, so every guest of a role could call every tool that role permitted. There was no way to issue a guest that may post messages and nothing else. A guest record now carries an optional `tools` list (`vant guest issue --tools msg_post,brain_save`), checked *before* the role grant so an allowlist can only narrow, never widen.",
