@@ -1,8 +1,52 @@
 {
   "_source": "CHANGELOG.md (root), parsed, never hand-copied; regenerate with npm run build:home",
   "_generatedBy": "web/home/scripts/parse-changelog.mjs",
-  "_headingCount": 174,
+  "_headingCount": 177,
   "entries": [
+    {
+      "kind": "release",
+      "version": "0.8.6",
+      "date": null,
+      "title": "the base tip's own gates were red",
+      "sections": [
+        {
+          "name": "The REST route table is data, and two writers were hiding behind read verbs (`lib/api.js`, `lib/mcp.js`, `bin/api.js`)",
+          "items": []
+        },
+        {
+          "name": "A door may not answer 200 for a refusal (`lib/error.js`, `lib/mcp.js`, `lib/server.js`)",
+          "items": []
+        },
+        {
+          "name": "The signing canon: crew-bus and messaging signed `JSON.stringify` (`lib/state/canonical.js`, `lib/crew-bus.js`, `lib/messaging.js`)",
+          "items": []
+        },
+        {
+          "name": "The reconnect budget the breaker made unreachable (`lib/world.js`, `lib/network.js`, `lib/adapters/synmergia.js`)",
+          "items": [
+            "**`hash-canon`** (`lib/transform.js`). The chunked gather (write) and the reassembly check (restore) called `crypto.createHash('sha256')` directly, so the one-hash-surface law was broken in the module that proves a restore reassembled the original bytes. Both now use `lib/hash.sha256` (byte-identical: the same `createHash` chain). Gate: 29/29, was 28 passed / 1 failed.",
+            "**`backbone-wiring`** (`lib/wal.js`, `lib/brain.js`, `lib/transform.js`, `lib/brain-lock.js`). Eight bare `throw new Error(...)` calls meant a caller could not branch on a refusal and every one read as an unexpected crash. Each is now a `VantError` with its own code (`WAL_SEALED_NO_OPENER`, `WAL_SEALED_OPEN_FAILED`, `BRAIN_HORCRUX_INVALID`, `TRANSFORM_RECORD_TRUNCATED`, `TRANSFORM_WRITE_NOT_LANDED`, `TRANSFORM_CONFIG_STORAGE_UNSUPPORTED`, `TRANSFORM_ISLAND_STORAGE_UNSUPPORTED`, `BRAIN_LOCK_INVALID_NAME`); messages are unchanged, so the catch sites that print `e.message` behave exactly as before. Gate: 11/11, was 10 / 1.",
+            "**`env-inventory-truth`** (`lib/config.js`). `VANT_MCP_TRUST_PROXY`, `VANT_START_HEALTH_BIN` and `VANT_START_SYNC_BIN` are dialed directly by their owning module, so they are declared `PER_DOMAIN_ENV`: KNOWN, not settable. Setting one correctly used to answer \"unknown VANT_* var (typo)\" from `vant health` - training an operator to ignore the detector that matters for a security knob. Gate: 7/7.",
+            "**`atomic-writes`** (`lib/{era,ledger,notices,scenario,trust,bus-durable}.js`). Five modules preserved a corrupt state file as `<target>.corrupt-<stamp>` with a bare `fs.writeFileSync` (a crash mid-write leaves a half copy that then reads as evidence), and the durable bus truncated its journal the same way. All six go through `primitives.atomicWriteFile`; the bus truncates. `atomicWriteFile` gained an optional `{ mode }`, because two of those writers asked for `0600` and routing them through a helper that opens with `'w'` would have made the evidence copy world-readable. Gate: 13/13, was 12 / 1.",
+            "Pins: `tests/atomic-write-mode.test.js` (3 - A1 fails pre-fix at 644, the two controls hold both ways)."
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "release",
+      "version": "0.8.6",
+      "date": null,
+      "title": "the tarball nobody checked",
+      "sections": []
+    },
+    {
+      "kind": "release",
+      "version": "0.8.6",
+      "date": null,
+      "title": "the trail that healed and told nobody",
+      "sections": []
+    },
     {
       "kind": "release",
       "version": "0.8.6",
