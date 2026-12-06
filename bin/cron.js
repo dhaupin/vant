@@ -57,6 +57,11 @@ async function run() {
                 process.exit(2);
             }
             const result = await cron.add(spec, cmd);
+            if (!result || typeof result !== 'object' || !result.id) {
+                console.error('Failed to schedule job:', spec, '- no schedule id was returned');
+                process.exitCode = 1;
+                return;
+            }
             // add() returns the schedule() envelope ({ id, scheduled }) —
             // print the human copyable id, not the envelope, so the id the
             // user pastes into `cron remove` is the id remove accepts.
@@ -85,7 +90,9 @@ async function run() {
             if (existed) {
                 console.log('Removed job:', id);
             } else {
-                console.log('No scheduled job with id:', id, '(nothing was scheduled in this process)');
+                // Informational, not a failure: this CLI is one-shot, so the id
+                // usually lives in another process. Nothing was removed here.
+                console.error('No scheduled job with id:', id, '(nothing was scheduled in this process)');
             }
         } else if (subcmd === 'run' || subcmd === 'execute' || subcmd === 'now') {
             const id = args[1];
@@ -93,11 +100,21 @@ async function run() {
                 console.error('Usage: vant cron run <id>');
                 process.exit(2);
             }
-            const r = cron.run(id);
-            if (r && r.error) {
-                console.log('Run failed:', r.error);
+            // (round 46) `cron.run()` returns a PROMISE for an async handler.
+            // Not awaiting it meant the process exited on the old 150ms timer
+            // before the handler settled: a handler that threw printed
+            // "Ran job" with rc 0 and its error was never shown. Await the
+            // verdict, say what happened, and let the exit status match it.
+            const r = await cron.run(id);
+            if (!r) {
+                console.error('Run failed:', id, '(no result from the handler)');
+                process.exitCode = 1;
+            } else if (r.error) {
+                console.error('Run failed:', r.error);
+                if (r.code) console.error('  code:', r.code);
+                process.exitCode = 1;
             } else {
-                console.log('Ran job:', id);
+                console.log('Ran job:', id, r.runs ? '(runs: ' + r.runs + ')' : '');
             }
         } else if (subcmd === 'status' || subcmd === 'info') {
             // (bin-truthfulness) lib/cron.getStatus() returns
@@ -108,7 +125,8 @@ async function run() {
             console.log('Cron daemon (this process):');
             console.log('  Tasks:', st.tasks ? st.tasks : cron.list().length); // STATUS-FIELD-OK: lib/cron.js:384 returns {enabled, tasks: _tasks.size} — real field on the real shape
         } else {
-            console.log('Usage: vant cron <command>');
+            console.error('Unknown cron command:', subcmd);
+            console.error('Usage: vant cron <list|add|remove|run|status> [args]');
             process.exit(2);
         }
     } catch (e) {
@@ -117,11 +135,34 @@ async function run() {
     }
 }
 
-run();
+// (round 46) The exit status is the verdict, and the process stays alive until
+// the command's own work settles. The old tail was a 150ms unref'd timer that
+// always exited 0 — an async `cron run` handler was cut off before it could
+// throw, so a failing job answered "Ran job" with rc 0.
+const HARD_TIMEOUT_MS = 120000;
+const startedAt = Date.now();
+let finished = false;
+
+run().then(
+    () => { finished = true; },
+    (e) => {
+        console.error('Error:', (e && e.message) || String(e));
+        process.exitCode = 1;
+        finished = true;
+    }
+);
 
 // (R4-F1, #194) A scheduled interval keeps the event loop alive — without an
 // explicit exit, `vant cron add 30s ...` HUNG after printing its result. The
 // CLI is one-shot: report, then leave (the schedule itself is in-process only
 // and dies with the process, which the add/list copy already says).
+const watchdog = setInterval(() => {
+    if (!finished && Date.now() - startedAt < HARD_TIMEOUT_MS) return;
+    clearInterval(watchdog);
+    if (!finished) {
+        console.error('Error: the command did not settle within ' + HARD_TIMEOUT_MS + 'ms');
+        process.exit(1);
+    }
+    process.exit(process.exitCode || 0);
+}, 25);
 process.on('exit', () => {});
-setTimeout(() => process.exit(0), 150).unref();
