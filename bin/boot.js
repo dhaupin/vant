@@ -215,13 +215,36 @@ async function boot(imageInput, decryptPassword) {
         restoreResult = { restored: [], errors: [e.message] };
     }
     
+    // (round 42) A restore label is a claim. transform now answers a verdict
+    // (complete|partial|failed|empty) and names the files it REFUSED, because
+    // a read-scoped restore used to print every label with 0 files on disk.
+    // The catch path above builds a bare {restored, errors}, so derive its
+    // verdict from what is actually there.
+    const restoreVerdict = restoreResult.verdict
+        || ((restoreResult.restored || []).length > 0 ? 'partial' : 'failed');
+    const refusedFiles = restoreResult.refused || [];
+
     // Show what was restored
     console.log('\n[Boot] Restored systems:');
-    for (const item of restoreResult.restored || []) {
+    const restoredLabels = restoreResult.restored || [];
+    for (const item of restoredLabels) {
         console.log('  -', item);
     }
+    if (restoredLabels.length === 0) console.log('  (nothing)');
     if (restoreResult.errors && restoreResult.errors.length > 0) {
         console.log('[Boot] Restore warnings:', restoreResult.errors.length);
+    }
+    if (refusedFiles.length > 0) {
+        console.log(`[Boot] Refused ${refusedFiles.length} brain file(s) (NOT restored):`);
+        for (const r of refusedFiles.slice(0, 10)) {
+            console.log('  ✗', r.path ? `${r.brain || '?'}/${r.path}` : (r.brain || '?'), '-', r.error);
+        }
+        if (refusedFiles.length > 10) console.log(`  … +${refusedFiles.length - 10} more`);
+    }
+    if (restoreVerdict !== 'complete') {
+        const files = restoreResult.brainFiles;
+        console.log(`⚠ Restore verdict: ${restoreVerdict.toUpperCase()}`
+            + (files ? ` (files declared ${files.declared}, landed ${files.landed}, refused ${files.refused})` : ''));
     }
     
     // Show horcrux metadata
@@ -254,7 +277,16 @@ async function boot(imageInput, decryptPassword) {
     console.log('\n[Boot] Ghost in the Machine: ✓');
     console.log('[Boot] Next: vant sync to sync with remote, or vant run to start');
     
-    return { success: true, restored: restoreResult.restored, data: horcruxData };
+    return {
+        success: restoreVerdict === 'complete',
+        verdict: restoreVerdict,
+        complete: restoreVerdict === 'complete',
+        partial: restoreVerdict === 'partial',
+        refused: refusedFiles,
+        brainFiles: restoreResult.brainFiles || null,
+        restored: restoredLabels,
+        data: horcruxData
+    };
 }
 
 // Help
@@ -375,7 +407,15 @@ async function main() { _checkRead();
         for (const src of sources) {
             console.log('[Boot] Trying', src.type + ':', src.source);
             try {
-                await boot(src.source, decrypt);
+                const r = await boot(src.source, decrypt);
+                // (round 42) The printed verdict and the exit status agree:
+                // complete -> 0; partial -> 1 (data landed, do NOT try another
+                // source over it); nothing landed -> try the next source.
+                if (r && r.partial) {
+                    console.log('[Boot] Partial restore — NOT a clean boot (exit 1).');
+                    process.exit(1);
+                }
+                if (r && !r.success) throw new Error(`restore ${r.verdict || 'incomplete'} (nothing landed)`);
                 process.exit(0);
             } catch (e) {
                 console.log('[Boot] Failed:', e.message);
@@ -391,7 +431,15 @@ async function main() { _checkRead();
     }
     
     try {
-        await boot(imageArg || 'auto', decrypt);
+        const r = await boot(imageArg || 'auto', decrypt);
+        // (round 42) An explicit boot's exit status follows its verdict:
+        // a partial restore is not a clean boot, and a stone that landed
+        // nothing falls through to the fallback sources below.
+        if (r && r.partial) {
+            console.log('[Boot] Partial restore — NOT a clean boot (exit 1).');
+            process.exit(1);
+        }
+        if (r && !r.success) throw new Error(`restore ${r.verdict || 'incomplete'} (nothing landed)`);
     } catch (e) {
         console.error('[Boot] Error:', e.message);
         
@@ -401,7 +449,12 @@ async function main() { _checkRead();
             for (const src of sources) {
                 console.log('[Boot] Fallback:', src.type);
                 try {
-                    await boot(src.source, decrypt);
+                    const r = await boot(src.source, decrypt);
+                    if (r && r.partial) {
+                        console.log('[Boot] Partial restore — NOT a clean boot (exit 1).');
+                        process.exit(1);
+                    }
+                    if (r && !r.success) continue;
                     process.exit(0);
                 } catch (e2) {
                     console.log('[Boot] Fallback failed:', e2.message);

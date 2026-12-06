@@ -87,6 +87,22 @@ async function main() {
     assert(fs.existsSync(agentsFile), 'org demo did not persist agents.json');
     await test('mutations land (identity edit, lesson, org demo)', () => true);
 
+    // (round 42) The fixture writes identity.md OUT OF BAND, i.e. it is a
+    // writer whose write no vant code path performed — so it owns the
+    // baseline. `vant start` now refuses a health FAIL (round 40) and the
+    // brain-integrity tripwire correctly reports DIVERGED from the last anchor
+    // (round 41 keeps that a hard fail; the law in AGENTS.md is "move the
+    // baseline to the writer", never "soften the tripwire"). A real operator
+    // who edits a brain file by hand anchors it for the same reason, so the
+    // fixture does exactly what the product documents:
+    //     vant horcrux anchor "<why the brain moved>"
+    // Without this the suite measured the tripwire working, not a re-seed bug.
+    const anchor = vant(['horcrux', 'anchor',
+        'p94 second-boot fixture: deliberate out-of-band identity edit']);
+    assert(anchor.status === 0, 'fixture could not re-anchor its own write: ' +
+        (anchor.stderr || anchor.stdout || '').slice(-160));
+    await test('fixture re-anchors its own out-of-band write (tripwire, not a bug)', () => true);
+
     // ---------- boot 2: the existing-brain boot ----------
     const identityBefore = sha(path.join(BRAIN_DIR, 'identity.md'));
     const boot2Out = vant(['start']);

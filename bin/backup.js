@@ -21,7 +21,7 @@ Vant Brain Backup
 
 USAGE:
   vant backup create [type]            # Create backup (horcrux|json|incremental)
-  vant backup restore <file>           # Restore a full horcrux/json backup
+  vant backup restore <file>           # Restore a full horcrux/json backup (exit 0 only on a complete restore)
   vant backup validate <file>          # Decode + verify one artifact (exit 1 on failure)
   vant backup info <file>              # Metadata + verdict for one artifact
   vant backup list                     # List artifacts (deltas marked non-restorable)
@@ -37,6 +37,9 @@ EXAMPLES:
 
 NOTE: an incremental backup is a DELTA against the newest full backup (its
 "base"). It cannot be restored on its own — restore the full backup instead.
+
+EXIT STATUS: a restore exits 0 only when its verdict is "complete" — a
+partial/failed/empty restore exits 1 and names what did not land.
 `);
     process.exit(0);
 }
@@ -84,7 +87,7 @@ async function main() {
             break;
         }
             
-        case 'restore':
+        case 'restore': {
             const backupFile = args[1];
             if (!backupFile) {
                 console.error('Usage: vant backup restore <file>');
@@ -98,9 +101,51 @@ async function main() {
                 console.error('Error: backup module does not support restore');
                 process.exit(1);
             }
-            await mod.restore(backupFile);
+            // (round 43) The restore answer is a VERDICT, not a formality.
+            // lib/transform.restore has returned `verdict` (complete|partial|
+            // failed|empty), `refused[]` and `brainFiles` since round 41 —
+            // exactly because it used to report success while every write was
+            // denied. This CLI ignored all of it: measured with read scopes
+            // only, it printed 'Restored from:' and exited like a success
+            // while the one brain file was refused. Report what landed, name
+            // what did not, and let the exit status BE the verdict (house
+            // contract: refusal 1).
+            const result = await mod.restore(backupFile);
+            const restored = result && Array.isArray(result.restored) ? result.restored : [];
+            const refused = result && Array.isArray(result.refused) ? result.refused : [];
+            const errors = result && Array.isArray(result.errors) ? result.errors : [];
+            const verdict = result && result.verdict ? result.verdict : 'complete';
+            const files = result && result.brainFiles ? result.brainFiles : null;
+
             console.log('Restored from:', backupFile);
-            break;
+            console.log('  verdict:', verdict);
+            console.log('  restored:', restored.length ? restored.join(', ') : '(nothing)');
+            if (files) {
+                console.log('  brain files: ' + files.landed + '/' + files.declared + ' landed' +
+                    (files.refused ? ', ' + files.refused + ' refused' : ''));
+            }
+            if (refused.length) {
+                console.error('  Refused ' + refused.length + ' brain file(s):');
+                for (const r of refused) console.error('    ' + r.brain + '/' + r.path + ' — ' + r.error);
+            }
+            if (errors.length) {
+                // The verdict is the headline; these are its reasons. A failure
+                // in one section must be readable without re-running with debug.
+                const shown = errors.slice(0, 5).map((e) => Object.entries(e).map(([k, v]) => k + ': ' + v).join(' '));
+                for (const line of shown) console.error('  error: ' + line);
+                if (errors.length > shown.length) console.error('  … ' + (errors.length - shown.length) + ' more error(s)');
+            }
+            if (verdict === 'complete') break;
+            if (verdict === 'empty') {
+                console.error('Nothing was restored: this artifact carries no restorable sections.');
+                process.exit(1);
+            }
+            console.error(verdict === 'partial'
+                ? '⚠ Partial restore — some state did not land (NOT a clean restore).'
+                : '✗ Restore failed — no state landed.');
+            process.exit(1);
+            break; // unreachable (process.exit), but no-fallthrough is a gate
+        }
             
         case 'validate': {
             // (round 14c) the module has had validate() all along and the CLI
