@@ -2756,3 +2756,54 @@ behavioural suite.
   `audit-round46-backupschedule`. Pre-existing on the base tip (verified by
   stashing and re-running): `atomic-writes`, `backbone-wiring`,
   `env-inventory-truth`, `hash-canon` (lib/transform.js), `world-reconnect`.
+
+## Discovery: 2026-12-02 - Security lane: the base tip's five red gates, the breaker that ate the reconnect budget, and the signing canon
+
+Worked the permanent `security` branch (rebased from `axolotl`). Five structural gates were
+red **on the base tip itself** - a red immune system hides the next real regression, so they
+came first, then the P1 crypto issue the queue had been carrying.
+
+### The five red gates (all green now)
+- `hash-canon` - `lib/transform.js` hashed with `crypto.createHash('sha256')` at two sites.
+- `backbone-wiring` - eight bare `throw new Error` in `wal`/`brain`/`transform`/`brain-lock`.
+- `env-inventory-truth` - three env vars read by their owning module were unknown to
+  `PER_DOMAIN_ENV`, so setting one **correctly** made `vant health` cry "typo".
+- `atomic-writes` - six writers kept a corrupt state file with a bare `fs.writeFileSync`.
+  **The trap inside the fix**: `primitives.atomicWriteFile` opened its temp with `'w'`
+  (`0666 & ~umask`), so routing the `0600` writers (`era`, `scenario`) through it would have
+  made an evidence copy of a corrupt state file world-readable. The helper takes `{ mode }`.
+- `world-reconnect` - see below.
+
+### The reconnect budget the breaker made unreachable
+The adapter retries a read twice (#499 read/write split) = exactly `CIRCUIT_THRESHOLD`, so one
+dropped `/observe` OPENs the transport breaker for the door's origin. `world.run()`'s
+session-level reconnect then never touched the wire: every retry was refused locally, so a door
+that came back was reported dead (exit 1). A session-level reconnect is a deliberate probe of a
+door the session already reached, so it now half-opens the breaker (`network.resetCircuit` via
+`probeTransport()` on the adapter). **Law: when a retry layer sits above a circuit breaker, the
+outer layer must open the breaker before it probes, or the outer budget is unreachable code.**
+
+### stdout is the data channel; diagnostics go to stderr
+`lib/audit.js` defaulted `_logOutput` to `process.stdout`, so `[INFO] [CircuitBreaker] OPEN`
+landed inside `bin/play --json`'s payload (unparseable), and an **MCP stdio server uses stdout as
+its JSON-RPC wire** - one diagnostic line there desynchronises the client's framing. Default is
+`process.stderr` now (`setOutput` still overrides; `bin/carrier.js` had already reached for it by
+hand). Pins: `tests/log-stream.test.js`.
+
+### The signing canon (#630)
+`lib/crew-bus.js` signed `JSON.stringify(envelope)`; `lib/messaging.js` did the same behind a
+helper named `_canonicalBytes`. JSON.stringify is not a canon: insertion-ordered keys, `undefined`
+silently dropped (`{a:undefined}` and `{}` sign the same bytes), `NaN`/`Infinity` -> `null`.
+`canonical.encodeJson()` now sorts keys and REFUSES what cannot be represented unambiguously
+(`E_CANON_VALUE`). The receiver needed no change because it verifies the exact bytes received.
+**A pin can assert a defect**: `messaging-envelope` had `hmacVerify(JSON.stringify(e), ...)` -
+grep the pin's own text for the property you are changing, and rewrite it, don't "fix" the code
+to satisfy it.
+
+### Testing laws learned this round
+- Discrimination must be behavioural: stashing the whole new function proves nothing (the pins
+  fail with "not a function"). Temporarily aliasing the new function to the OLD implementation
+  and showing the pins flip is the honest proof.
+- `slice.sh` names must exist: `world`, `carrier`, `hash`, `state-store` are NOT suite names -
+  "exit 1" there means "no such file", not a failure. Check `ls tests | grep <name>` first.
+- `git rev-parse origin/security` can be stale after a push; `git ls-remote origin` is the truth.
