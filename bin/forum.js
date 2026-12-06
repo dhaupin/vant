@@ -50,6 +50,9 @@ tagged posts are visible to their tenant (+ registry admins).
 
 const jsonOut = args.includes('--json');
 
+// (#604) publication titles and authors are agent-authored.
+const term = require('../lib/term');
+
 function forum() { return require('../lib/forum').forum; }
 
 async function main() {
@@ -65,7 +68,7 @@ async function main() {
                 console.log(`Forum Publications (${r.publications.length} visible):`);
                 for (const p of r.publications) {
                     const ws = p.workspace ? ' [ws:' + p.workspace + ']' : '';
-                    console.log('  -', p.id, p.title + ws, 'by', p.author);
+                    console.log('  -', p.id, term.sanitize(p.title) + ws, 'by', term.sanitize(p.author));
                 }
             }
             if (r.tenancy && r.tenancy.workspace) {
@@ -83,7 +86,7 @@ async function main() {
                 console.error('✗ Not published:', r.reason || 'unknown');
                 process.exit(1);
             }
-            console.log('✅ Published:', r.publication.id, '-', r.publication.title);
+            console.log('✅ Published:', r.publication.id, '-', term.sanitize(r.publication.title));
             if (r.publication.workspace) console.log('   tenancy:', r.publication.workspace);
             break;
         }

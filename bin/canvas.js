@@ -10,6 +10,8 @@
  *   vant canvas share [name]      # Save + report the share verdict
  */
 const canvas = require('../lib/canvas');
+// (#604) canvas art is generated from brain data: sanitise at print.
+const term = require('../lib/term');
 
 const args = process.argv.slice(2);
 const subcmd = args[0] || 'help';
@@ -49,7 +51,7 @@ async function run() {
                 process.exitCode = 1;
                 return;
             }
-            console.log(art.content);
+            console.log(term.sanitize(art.content));
             return;
         }
         console.log(canvas.toSVG());
