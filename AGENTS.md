@@ -643,6 +643,24 @@ The strengthened R10-7 scan now strips comments and flags any `try { …capabili
 - When a fix routes N call sites through a helper, the class scan must assert *the shape*, not the count — the class reopened in files round 10 skipped.
 - "Already shadowed by a correct outer gate" is a reason to downgrade severity, never a reason to leave the inner gate broken: the outer layer is one refactor away from gone.
 
+## Discovery: 2026-12-02 - Round 59b (the wall triaged six reds; identity vs key order)
+
+Round 59's wall named six failures. Triaging them by bisection (not by opinion) found four that were mine and two that were not - and one of the four was a real break in shipped behaviour.
+
+### The class: a content address hashed over `JSON.stringify` is not a content address
+`#630` moved the crew bus onto `state/canonical.encodeJson` (sorted keys) - the right property for signing - and silently broke the traveler: `contentAddress()` hashed `JSON.stringify(slots)` in the sender's INSERTION order, so a packet that came back through the bus re-serialized with sorted keys, the receiver re-derived a different address, and refused a valid traveler with `E_TRAVELER_ADDRESS`. Green before `#630`, red at every commit after; the suite that proves the mesh landing (`traveler-mesh`) stayed red for several slices. Fix: hash the canonical encoding; keep `contentAddressLegacy()` so a pre-switch traveler verifies (flagged `legacyAddressing: true`) and a changed payload still breaks BOTH derivations. Pin: `traveler-transport-address` R59b-T1..T5. Law: grep any function that computes an address/id for `JSON.stringify` - a canonicalizing transport will hand the receiver a re-sorted object.
+
+### The smaller ones, all self-inflicted
+- `hash-canon`: #596's nonce key id used `crypto.createHash` directly; route through `lib/hash` (the one sha256 surface).
+- `env-inventory-truth`: `VANT_GCM_NONCE_BUDGET` was read but unregistered, so setting the knob answered "unknown VANT_* var (typo)".
+- `child-bounds`: `package-posture` and `rest-route-table` spawned children with no timeout.
+- `audit-round2`: a rebase conflict resolution DROPPED four CODES entries axolotl carries (`LOCK_TOKEN_INPUT_INVALID`, `SEARCH_NO_CORPUS`, `WAL_SEALED_NO_OPENER`, `WAL_SEALED_UNOPENABLE`). The totality pin caught it. Restoring them re-exposed a pre-existing axolotl defect: `SEARCH_NO_CORPUS` held the BARE string while every path in `lib/search.js` emits `E_SEARCH_NO_CORPUS`. Value aligned.
+
+### Method laws
+- Triage a red wall by BISECTION on a worktree of the base, never by guessing: `git worktree add /tmp/wt-<sha> <sha>` plus a symlink to the real `node_modules` runs a suite at any commit in ~40s.
+- Two reds are pre-existing/flaky and must NOT be "fixed" blindly: `no-legacy-bloat` fails on `origin/axolotl` itself (lib/transform.js:2954), and `audit-round46-backupschedule` / `audit-round15` are timing-sensitive under the parallel runner and pass alone.
+- After restoring a dropped block, re-run the pins that READ it: a value that matches the base is not the same as a value that matches the code.
+
 ## Discovery: 2026-12-03 - the follow-ups: parity, one child helper, a crashtest home
 
 ### What landed (feat/ci-hardening)
