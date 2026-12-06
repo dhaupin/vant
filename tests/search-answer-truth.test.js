@@ -141,6 +141,50 @@ console.log('\n🔎 SEARCH ANSWER TRUTH (lib/search.js)\n');
         refusals.every(c => typeof c === 'string' && c.startsWith('VAF_')),
         JSON.stringify(refusals));
 
+    // ------------------------------------------------------------------ S8 ---
+    // The stack corpus is dual-mode PER FILE. A private brain dir that exists
+    // but holds no documents (every install that has only ever been STARTED:
+    // models/private/<brain>/ carries config.json, state/, stream/ and no
+    // docs) used to hide the public brain completely - resolveBrainPath stops
+    // at the first existing directory - so stackSearch answered "0 results"
+    // for a corpus queryBrain read five hits from. Measured on a seeded tree
+    // (this is the S2 failure CI reported from sweep shard 5).
+    //
+    // Graded in a CHILD process against a fixture install, so the pin does not
+    // depend on whether THIS tree happens to have private docs: the fixture has
+    // a private brain dir with state only and a public brain with one doc.
+    {
+        const fs = require('fs');
+        const os = require('os');
+        const { spawnSync } = require('child_process');
+        const root = fs.mkdtempSync(path.join(os.tmpdir(), 'vant-stackcorpus-'));
+        fs.mkdirSync(path.join(root, 'models', 'private', 'vant', 'state'), { recursive: true });
+        fs.mkdirSync(path.join(root, 'models', 'public', 'vant'), { recursive: true });
+        fs.writeFileSync(path.join(root, 'models', 'state.json'),
+            JSON.stringify({ stack: ['vant'], currentBrain: 'vant' }));
+        fs.writeFileSync(path.join(root, 'models', 'public', 'vant', 'identity.md'),
+            '# identity\n\nthe public brain of the fixture install\n');
+        const probe = `
+            const brain = require(${JSON.stringify(path.join(ROOT, 'lib', 'brain'))});
+            brain.loadStackCorpus().then((docs) => {
+                const names = (docs || []).map((d) => d.title + '|' + d.brain);
+                console.log(JSON.stringify({ n: names.length, names }));
+            }).catch((e) => { console.log(JSON.stringify({ error: e.message })); });
+        `;
+        const r = spawnSync(process.execPath, ['-e', probe], {
+            cwd: root,
+            env: { ...process.env, VANT_BRAIN: '', VANT_GATE_QUIET: '1' },
+            encoding: 'utf8',
+            timeout: 60000
+        });
+        let seen = { n: 0, names: [] };
+        try { seen = JSON.parse(String(r.stdout || '{}').trim().split('\n').pop() || '{}'); } catch (_e) { /* reported below */ }
+        try { fs.rmSync(root, { recursive: true, force: true }); } catch (_e) { /* best effort */ }
+        report('S8 a private brain dir with no docs does not hide its public docs',
+            seen.n >= 1 && (seen.names || []).includes('identity|vant'),
+            JSON.stringify(seen) + (r.stderr ? ' stderr=' + String(r.stderr).slice(0, 200) : ''));
+    }
+
     console.log(`\n=== search answer truth: ${results.passed} passed, ${results.failed} failed ===`);
     process.exit(results.failed ? 1 : 0);
 })().catch((e) => {
