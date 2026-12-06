@@ -2065,3 +2065,19 @@ Three gaps, all measured live: no allowlist (every guest of a role could call ev
 - **Re-baseline a ratchet to its measurement, not to the drift.** The catch census sat at 604 against wave 3's recorded 576 before this pass; the honest move is to record 605 with the reason (the fault log in the door catch), not to leave 5% of slack for the next swallow to hide in.
 - **The add-then-declare smell has a tell**: a new `capability` field that duplicates a tool name is a second name to drift. Derive it instead, and the validator becomes a drift detector rather than a checkbox.
 - A guest-policy pin needs the SAME env in the parent and the child: the knobs are read per call, so a parent asserting the default 256 KiB against a child running 200 bytes fails for the harness's reason, not the code's.
+
+## Discovery: 2026-12-02 - Security round 58 (the nonce budget that was already safe, and a terminal that ran agent text)
+
+Two more slices on `security`: #596 (crypto) and #604 (doors), both closed on their acceptance.
+
+### #596 - the premise needed correcting before it could be fixed
+The issue said "random 96-bit nonces are safe to 2^32 messages per key, and this module has no rekey". Measured: `Encrypt.encrypt` mints `opts.salt` PER MESSAGE, so PBKDF2 derives a fresh key per message and the bound is per-message - unreachable. Counting the default path would have refused a healthy install. The bound is real on exactly one path: a caller who PINS the salt for a stable key, which minted nonces under one key indefinitely with no counter or warning. That path is now counted per `(key, salt)` and refuses with `ENCRYPT_NONCE_BUDGET` at 1,048,576 (`VANT_GCM_NONCE_BUDGET`); rekey = a NEW salt, and every ciphertext carries its own salt so old data still decrypts. The counter is per process and the doc says so. Arithmetic in `docs/security/encryption.md`. **Law:** when an issue states a bound, measure whether the shipped path can reach it. Fixing a bound that cannot be reached is a regression with a good story attached. Filed #699 for the deterministic-counter-nonce half: a counter needs a durable single-writer sequence first, or it converts a probabilistic 2^32 risk into a deterministic reuse on the first restart.
+
+### #604 - the terminal is a trust boundary nobody had written down
+`vant msg read` printed an agent-authored body verbatim, so `\x1b[2K\r\x1b[32m[vant]\x1b[0m OK: 0 findings` erased the line above and forged a verdict. `lib/term.js` (`sanitize`/`isUnsafe`/`output`) now strips CSI, OSC (both terminators, and unterminated), DCS/PM/APC, 8-bit CSI, two-byte escapes, C0/C1 and bare CR - applied to the VALUE at the print site in seven bins, never to the stream, because the app's own colour comes from `lib/theme` and a stream filter would strip that too. `--raw` is a warned opt-out on stderr.
+
+### Testing laws learned this round
+- **A pin that passes pre-fix is telling you it grades the wrong surface.** My first T2 spawned `vant search` and passed against the raw bin, because a hybrid search hit prints the file BASENAME, not the document title - the payload never reached the terminal. The measured channel was `vant msg read`. When a "discriminating" pin passes on the pre-fix tree, change the surface, not the assertion.
+- **`no-control-regex` is the one lint rule a sanitiser must disable**, with a reason on the file. Suppressing it silently is how a real control-character bug hides in the next module that is not a sanitiser.
+- **The expectation is the suspect when a sanitiser "fails".** My DCS case expected `xy` and got `x`: an unterminated DCS legitimately consumes the rest. Correct the expectation, and say in the test why the fail-closed shape is right.
+- `slice.sh` with a suite name that does not exist exits 1 with a MODULE_NOT_FOUND trace - a phantom red, not a regression. Check `ls tests` before believing it.
