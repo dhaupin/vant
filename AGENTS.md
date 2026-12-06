@@ -2081,3 +2081,31 @@ The issue said "random 96-bit nonces are safe to 2^32 messages per key, and this
 - **`no-control-regex` is the one lint rule a sanitiser must disable**, with a reason on the file. Suppressing it silently is how a real control-character bug hides in the next module that is not a sanitiser.
 - **The expectation is the suspect when a sanitiser "fails".** My DCS case expected `xy` and got `x`: an unterminated DCS legitimately consumes the rest. Correct the expectation, and say in the test why the fail-closed shape is right.
 - `slice.sh` with a suite name that does not exist exits 1 with a MODULE_NOT_FOUND trace - a phantom red, not a regression. Check `ls tests` before believing it.
+
+## Discovery: 2026-12-02 - Security round 59 (the audit "chain" that was a list)
+
+#607 was already closed-green from round 54 (tear → salvage → alarm → journal → health degraded). Verifying it green is not the same as covering it: the round-54 work detects a TORN file (invalid JSON, salvageable prefix). The shape it cannot see is a CLEAN cut, where every surviving row's digest is still valid.
+
+### Measured on the tree before the fix (all three read healthy)
+- delete a MIDDLE row from `.audit.json` → `verify()` `valid:true`, `tampered:false`, `healthCheck()` `status:'ok'`.
+- delete the LAST row → same.
+- swap two rows → same.
+
+Each row's digest covered only itself, so the file was a list. The evidence substrate for every conformance claim was editable with an editor, and every downstream surface called it healthy.
+
+### The fix (two facts, both durable)
+- **Link the rows**: `seq` (from 1) + `prev` (previous row's hash), both inside the digest. A removal breaks the link that follows it; a swap breaks two.
+- **Anchor the head**: `.audit-head.json` (its own file, so a ledger-only cut cannot lower it) records `seq`/`hash`/`count`/`at`, HMAC-signed when `VANT_TOKEN_SECRET` is set. A tail cut leaves the anchor higher than the ledger → `truncated:true` + `missing:n`.
+
+`verify()` now answers `chain.brokenTotal`, `truncated`/`missing`, `anchorMissing`, `anchorForged`; all four fail `healthCheck()`, which is what `vant validate --check` reads.
+
+### The laundering law (found by testing my own fix)
+The first version healed a cut with one `log()`: the append rewrote the anchor past the cut and the trail read `valid:true / ok` again. An append after a cut must record the cut in the tamper journal BEFORE moving the anchor - the trail heals forward, the evidence stays, health stays degraded until `acknowledgeTamper()`. Pin R59-T6 exists for exactly this and was written after watching it fail.
+
+### Testing laws learned this round
+- **"Already closed" is a prompt to look for the adjacent shape, not a reason to move on.** The tear was covered; the clean cut was not, and the clean cut is the one an attacker actually performs.
+- **A new-field pin cannot be a pure control.** T4 (intact) and T5 (legacy) fail pre-fix only because they assert `chained`/`anchor.seq`, which do not exist there. Their control value is the FIRST assertion (`valid === true`, `health === 'ok'`), which holds in both trees; say so in the header instead of claiming a clean two-way control.
+- **Compatibility is a pin, not a hope.** Legacy rows (no `seq`/`prev`, no anchor) must still verify, and the next append must chain onto them. R59-T5 computes a legacy row with the OLD digest formula to prove it.
+- `tamperStatus()` only alarms on `kind === 'tamper'`; a new event kind is invisible to the operator surface. Reuse the existing kind and name the shape in `reason`.
+- `healthCheck()`'s generic `'0 ledger entr(ies) do not match their digest'` line fired for chain/truncation failures too - a misleading count on the most important surface. Gate it on `brokenTotal > 0`.
+- The audit doc's "Hash Chain" section described a per-row digest with no linkage - the doc was as wrong as the code. Fix the prose in the same commit.
