@@ -45,7 +45,7 @@ Market trades ride the same split (`market.trade` draws the buyer's workspace po
 
 ## State that survives crashes and jumps
 
-The ledger (budgets, holds, approvals, quotas) persists to the brain store on every spend and restores on construction. Horcrux transport serializes it (`gatherState` / `restoreState`), so a restored brain keeps its accounting history - accountability does not reset between incarnations.
+The ledger (budgets, holds, approvals, quotas) persists to the brain store on every spend and restores on construction. Horcrux transport serializes it (`gatherState` / `restoreState`), so a restored brain keeps its accounting history - accountability does not reset between incarnations. A restore validates first and says what landed: `{ restored: false, reason: 'no_data' | 'invalid_payload' | 'persist_failed', refused?, code? }` for a payload it did not install, `{ restored: true, persisted }` (or `memoryOnly: true`) only for rows that reached the store. A torn escrow file freezes every instance in the process (`corrupt: true`, `E_ESCROW_STORE_CORRUPT`, spends and holds refused) rather than serving a cached budget - corruption can hand out an allowance once, and this is how that is prevented.
 
 ## Where it shows up
 
