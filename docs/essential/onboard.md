@@ -168,7 +168,7 @@ cat models/private/vant/identity.md
 
 - [Brain](/vant/memory/brain) - Brain structure
 - [Getting Started/getting-started/index) - Getting started guide
-- [Hybrid Search](/vant/integrations/hybrid) - Hybrid search
+- [Hybrid Sync](/vant/integrations/hybrid) - public/private brain split sync
 
 ## Next
 

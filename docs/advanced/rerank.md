@@ -16,7 +16,7 @@ Vant's rerank module provides **Retrieval-Augmented Generation** capabilities:
 - **Compress** content to fit token budgets
 - **Pipeline** mode runs both in sequence
 
-This is distinct from search (semantic BM25/Vector) - rerank does keyword matching on results.
+This is distinct from search (keyword BM25 by default, embeddings via the semantic tool) - rerank does keyword matching on results.
 
 ## CLI Usage
 
