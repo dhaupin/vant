@@ -13,10 +13,9 @@
 const embed = require('../lib/embed');
 
 const args = process.argv.slice(2);
-const subcmd = args[0] || 'help';
+const subcmd = args[0] || '';
 
-if (subcmd === '-h' || subcmd === '--help') {
-    console.log(`
+const USAGE = `
 Vant Embed CLI - Embedding/vector operations
 
 Usage:
@@ -30,8 +29,15 @@ Providers:
   - hash:   Word-hashing (free, always works)
   - local:  Local transformers (requires @xenova/transformers)
   - openai: OpenAI ada-002 (requires OPENAI_API_KEY)
-`);
-    process.exit(0);
+`;
+
+// A bare `vant embed` is the USAGE invocation: it used to default the verb to
+// the literal string 'help', which no branch handled, so the operator was told
+// "Unknown embed verb: help" - a verb they never typed. House convention:
+// usage on STDOUT, exit 1 for no args, exit 0 for an explicit help request.
+if (!subcmd || subcmd === 'help' || subcmd === '-h' || subcmd === '--help') {
+    console.log(USAGE);
+    process.exit(subcmd ? 0 : 1);
 }
 
 async function run() {
