@@ -5,6 +5,8 @@ All notable changes to Vant will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.6] - the base tip's own gates were red
+
 ### The wall's remaining reds: a code that named nothing, a space every suite shared, and a job refused by its own harness
 
 `npm run sweep` was 539/545 at the start of this pass. Four of the six were mine (recorded above and in the round-59b note); the last two were not.
@@ -18,8 +20,6 @@ The tmp spaces are models-rooted (`models/tmp-space/<space>`), so **every proces
 `audit-round46-backupschedule` was a false RED with a real cause: the suite chdirs into a temp dir, the sweep runner pins `VANT_BRAIN`, and `cron.schedule` binds each job to the ambient brain - so `_fireScope` refused every fire `E_CRON_BRAIN_MISSING`. The scheduler was right; the suite now owns its world and drops the pin. Its 1s-cron pin also stopped using a fixed sleep as a clock.
 
 Wall after this pass: **545 suites, 545 passed, 0 failed**.
-
-## [0.8.6] - the base tip's own gates were red
 ### A traveler's address depended on key order, so the canonical bus refused valid packets
 
 `#630` moved the crew bus onto a canonical (sorted-key) envelope encoding, which is the right property for signing and silently broke content addressing: `contentAddress()` hashed `JSON.stringify(slots)` in the sender's insertion order, so a packet that came back through the bus re-serialized with sorted keys, the receiver re-derived a different address, and a valid traveler was refused with `E_TRAVELER_ADDRESS`. `tests/traveler-mesh.test.js` was green before `#630` and red at every commit after.
