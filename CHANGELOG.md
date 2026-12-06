@@ -5,6 +5,20 @@ All notable changes to Vant will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+### The wall's remaining reds: a code that named nothing, a space every suite shared, and a job refused by its own harness
+
+`npm run sweep` was 539/545 at the start of this pass. Four of the six were mine (recorded above and in the round-59b note); the last two were not.
+
+`errors.CODES.SEARCH_NO_CORPUS` held the **bare** string while every path in `lib/search.js` emits `E_SEARCH_NO_CORPUS` (four sites plus the verdict builder), so a consumer switching on the constant never matched the code the module answered. The value now matches the code.
+
+`no-legacy-bloat` failed on `origin/axolotl` itself: the island restore loop caught a refusal into `r = { error: e.message }`, the exact stub shape that gate refuses. The refusal did reach `refused` and the restore receipt, so nothing was lost - but the shape is indistinguishable from a swallow at a glance, and it now pushes the refusal where it is read.
+
+The tmp spaces are models-rooted (`models/tmp-space/<space>`), so **every process in a tree shares them**; `audit-round15` replaces a space with a file to prove a failed write exits non-zero, which is mutually destructive with any sibling suite writing there. `VANT_TMP_ROOT` now pins the root. The override has to move three things or the write is refused as `Path blocked` - `_getPath`, the `FileStorage` basePath, and `_rel` - which is why a path-only override fails containment. With no override set every path resolves exactly as before.
+
+`audit-round46-backupschedule` was a false RED with a real cause: the suite chdirs into a temp dir, the sweep runner pins `VANT_BRAIN`, and `cron.schedule` binds each job to the ambient brain - so `_fireScope` refused every fire `E_CRON_BRAIN_MISSING`. The scheduler was right; the suite now owns its world and drops the pin. Its 1s-cron pin also stopped using a fixed sleep as a clock.
+
+Wall after this pass: **545 suites, 545 passed, 0 failed**.
+
 ## [0.8.6] - the base tip's own gates were red
 ### A traveler's address depended on key order, so the canonical bus refused valid packets
 
