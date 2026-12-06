@@ -9,7 +9,12 @@
  * `pull` peeks: an empty stream is reported as empty, never as a successful
  * pull.
  *
- * Exit codes: 0 ok · 1 refused/failed operation · 2 usage error.
+ * (round 51) The exit code EQUALS the verdict that was printed. `push` used to
+ * print `persisted:false` and exit 0, so a caller that only reads the status
+ * (a script, a `&&` chain) saw a durable enqueue that never happened.
+ *
+ * Exit codes: 0 ok · 1 refused/failed operation (including "enqueued but not
+ * durable") · 2 usage error.
  */
 
 const args = process.argv.slice(2);
@@ -24,7 +29,7 @@ Usage:
   vant stream pull <name>          Peek the next pending item (never claims a pull)
   vant stream delete <name>        Delete a stream
 
-Exit codes: 0 ok · 1 refused/failed · 2 usage error`;
+Exit codes: 0 ok · 1 refused/failed (incl. enqueued-but-not-durable) · 2 usage error`;
 
 if (subcmd === '-h' || subcmd === '--help' || subcmd === 'help') {
     console.log(USAGE);
@@ -59,6 +64,7 @@ function fail(msg) {
         const r = await stream.create(name);
         if (r && r.error) fail('create: ' + r.error);
         console.log(JSON.stringify(r, null, 2));
+        if (!r || r.created !== true) fail('create: ' + name + ' was not created');
         process.exit(0);
     }
 
@@ -72,6 +78,13 @@ function fail(msg) {
         const r = await stream.enqueue(name, data);
         if (r && r.error) fail('push: ' + r.error);
         console.log(JSON.stringify(r, null, 2));
+        // The row is in memory, but the status must say it is not durable —
+        // printing `persisted:false` and exiting 0 was the round-51 defect.
+        if (r && r.persisted === false) {
+            console.error('\u2717 push: enqueued but NOT durable (' +
+                (r.persistCode || 'E_STREAM_PERSIST') + '): ' + (r.persistReason || 'unknown'));
+            process.exit(1);
+        }
         process.exit(0);
     }
 
@@ -100,6 +113,17 @@ function fail(msg) {
         const r = await stream.deleteStream(name);
         if (r && r.error) fail('delete: ' + r.error);
         console.log(JSON.stringify(r, null, 2));
+        if (!r || r.deleted !== true) fail('delete: ' + name + ' was not deleted');
+        // A partial shard cleanup is a FACT to report, not a refused delete:
+        // the absent shards are already gone, so the stream is gone with them.
+        if (r.partsRemovedComplete === false) {
+            console.error('\u26a0 delete: ' + Math.max(0, (r.partsExpected || 0) - (r.partsRemoved || 0)) +
+                ' shard(s) of ' + name + ' were already absent (partsExpected=' + r.partsExpected +
+                ', partsRemoved=' + r.partsRemoved + ')');
+        }
+        if (r.persistedRemoved === false) {
+            console.error('\u26a0 delete: no persisted row was found for ' + name + ' (memory-only stream)');
+        }
         process.exit(0);
     }
 
