@@ -30,6 +30,13 @@ const readline = require('readline');
 
 const BIN_DIR = __dirname;
 
+// (round 40) Test seams: the verdict of `vant start` is defined by the exit
+// codes of the two children it spawns, and pinning that must not require a
+// real (slow, environment-dependent) health or sync run. Env is process-local
+// and trusted — these only choose WHICH script runs, never what is reported.
+const HEALTH_BIN = process.env.VANT_START_HEALTH_BIN || path.join(BIN_DIR, 'health.js');
+const SYNC_BIN = process.env.VANT_START_SYNC_BIN || path.join(BIN_DIR, 'sync.js');
+
 // (round 14) Canon: lib/brain.js isValidBrainName. This pattern accepted
 // SPACES while every backup/restore lane (transform._safeBrainName) refuses
 // them, so `vant start --brain-name "my brain"` seeded a brain that could
@@ -233,6 +240,24 @@ function main() {
     const doSync = args.includes('--sync');
     const doMigrate = !args.includes('--no-migrate');
 
+    // (round 40) --help used to be ignored entirely: `vant start --help` ran
+    // the full startup (migrate, seed, health, sync) and could print `Ready!`
+    // over a failing health check. House contract: help is 0 and does nothing.
+    if (args.includes('--help') || args.includes('-h')) {
+        console.log('\nUsage: vant start [--sync] [--no-migrate] [--no-seed] [--seed-starter] [--brain-name <name>]');
+        console.log('');
+        console.log('Full startup: layout migration → brain seed (first run) → health check → ready.');
+        console.log('  --sync            also run `vant sync pull` after the health check');
+        console.log('  --no-migrate      skip the brain-layout migration step');
+        console.log('  --no-seed         never seed a starter brain');
+        console.log('  --seed-starter    seed a starter brain without asking');
+        console.log('  --brain-name <n>  name the seeded brain');
+        console.log('');
+        console.log('Exit status is 0 only when every step that ran reported OK.');
+        console.log('');
+        return;
+    }
+
     console.log(`
 ╔═══════════════════════════════════════╗
 ║         Vant Starting             ║
@@ -248,31 +273,63 @@ function main() {
     // Post-migration the seed resolves the imported brain from the
     // synthesized stack and stays a no-op there.
 
+    /**
+     * (round 40) The verdict and the exit status are the same answer now.
+     * `Ready!` used to print unconditionally and the process always exited 0,
+     * so `vant start && deploy` proceeded on a failing health check (measured:
+     * a FAIL health still printed `Ready!` and exited 0). A step that ran and
+     * did not answer 0 makes the process exit 1; a step that could not be RUN
+     * (spawn error) is treated as failed, never as success.
+     */
+    const finish = (ready, detail) => {
+        if (ready) {
+            console.log('\n[Start] Ready!');
+            if (!doSync) console.log('[Start] Run "vant sync pull" manually when ready');
+            console.log('');
+            process.exitCode = 0;
+            return;
+        }
+        console.log(`\n[Start] Not ready: ${detail}.`);
+        console.log('[Start] Fix the warnings above, then re-run "vant start".');
+        console.log('[Start] Exit status 1 — startup did not complete cleanly.');
+        console.log('');
+        process.exitCode = 1;
+    };
+
     const runHealth = () => {
         // Run health check
         console.log('\n[Start] Running health check...');
-        const health = spawn('node', [path.join(BIN_DIR, 'health.js')], {
+        const health = spawn('node', [HEALTH_BIN], {
             stdio: 'inherit'
         });
-        health.on('close', (code) => {
-            console.log(`\n[Start] Health: ${code === 0 ? 'OK' : 'WARNINGS'}`);
+        let healthDone = false;
+        const afterHealth = (healthCode) => {
+            if (healthDone) return;
+            healthDone = true;
+            console.log(`\n[Start] Health: ${healthCode === 0 ? 'OK' : 'WARNINGS'}`);
 
             if (doSync) {
                 console.log('\n[Start] Syncing...');
-                const sync = spawn('node', [path.join(BIN_DIR, 'sync.js'), 'pull'], {
+                const sync = spawn('node', [SYNC_BIN, 'pull'], {
                     stdio: 'inherit'
                 });
-
-                sync.on('close', (code) => {
-                    console.log(`\n[Start] Sync: ${code === 0 ? 'OK' : 'FAILED'}`);
-                    console.log('\n[Start] Ready!\n');
-                });
+                let syncDone = false;
+                const afterSync = (syncCode) => {
+                    if (syncDone) return;
+                    syncDone = true;
+                    const syncOk = syncCode === 0;
+                    console.log(`\n[Start] Sync: ${syncOk ? 'OK' : 'FAILED'}`);
+                    finish(healthCode === 0 && syncOk,
+                        `health=${healthCode === 0 ? 'OK' : 'WARNINGS'}, sync=${syncOk ? 'OK' : 'FAILED'}`);
+                };
+                sync.on('close', (code) => afterSync(Number.isInteger(code) ? code : 1));
+                sync.on('error', () => afterSync(1));
             } else {
-                console.log('\n[Start] Ready!');
-                console.log('[Start] Run "vant sync pull" manually when ready');
-                console.log('');
+                finish(healthCode === 0, `health check reported warnings (exit ${healthCode})`);
             }
-        });
+        };
+        health.on('close', (code) => afterHealth(Number.isInteger(code) ? code : 1));
+        health.on('error', () => afterHealth(1));
     };
 
     // (pass 35) Install state via the onboard hub (lib/onboard) — one honest
