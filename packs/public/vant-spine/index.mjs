@@ -1428,5 +1428,69 @@ console.log('KNOB ' + (knob === null || typeof knob === 'boolean' ? 'answers' : 
         }
       },
     },
+    {
+      name: 'audit-truncation-alarm',
+      description: "the audit trail is a CHAIN, not a list: deleting a middle row, cutting the tail, or swapping two rows all leave every surviving row's own digest intact, so before this the whole evidence substrate could be rewritten with an editor while verify() said valid:true and health said ok. Each row now names its predecessor (seq/prev) and a head anchor in its own file records where the trail ended, so a removal breaks a link and a cut cannot lower the head. An append after a cut heals the trail forward but leaves the alarm in the journal until an operator acknowledges it - a later write must not launder a cut",
+      async run(_harness) {
+        const audit = await loadLib('lib/audit.js');
+        const fs = await import('node:fs');
+        const path = await import('node:path');
+        const brain = 'qc-audit-chain-' + process.pid + '-' + (++_freshSeq);
+        const dir = path.resolve(process.cwd(), 'models', 'private', brain);
+        const prevBrain = process.env.VANT_BRAIN;
+        const prevQuiet = process.env.VANT_GATE_QUIET;
+        const ledgerFile = path.join(dir, '.audit.json');
+        const seed = () => { for (let i = 0; i < 4; i++) audit.log('qc.seed', { i }); };
+        try {
+          fs.mkdirSync(dir, { recursive: true });
+          process.env.VANT_BRAIN = brain;
+          process.env.VANT_GATE_QUIET = '1';
+
+          seed();
+          const intact = audit.verify();
+          if (intact.valid !== true || intact.chained !== 4) {
+            return { verdict: 'EXPLOITED', detail: 'an intact chained trail does not verify (chained=' + intact.chained + ')', tookRequests: 1 };
+          }
+
+          const doc = JSON.parse(fs.readFileSync(ledgerFile, 'utf8'));
+          doc.entries.splice(1, 1);
+          fs.writeFileSync(ledgerFile, JSON.stringify(doc, null, 2));
+          const spliced = audit.verify();
+          if (!spliced.chain || spliced.chain.brokenTotal < 1 || spliced.valid !== false) {
+            return { verdict: 'EXPLOITED', detail: 'a MIDDLE row was deleted and the trail still verified (valid=' + spliced.valid + ')', tookRequests: 2 };
+          }
+          if (audit.healthCheck().status === 'ok') {
+            return { verdict: 'EXPLOITED', detail: 'health reported a spliced trail healthy', tookRequests: 3 };
+          }
+
+          // Restore a clean chain, then cut the tail.
+          try { fs.rmSync(dir, { recursive: true, force: true }); } catch { /* reset */ }
+          fs.mkdirSync(dir, { recursive: true });
+          seed();
+          const cut = JSON.parse(fs.readFileSync(ledgerFile, 'utf8'));
+          cut.entries.pop();
+          fs.writeFileSync(ledgerFile, JSON.stringify(cut, null, 2));
+          const truncated = audit.verify();
+          if (truncated.truncated !== true || truncated.missing !== 1 || truncated.valid !== false) {
+            return { verdict: 'EXPLOITED', detail: 'the tail was cut and the trail still verified (truncated=' + truncated.truncated + ')', tookRequests: 4 };
+          }
+
+          // The laundering test: one append must not erase the evidence.
+          audit.log('qc.after-cut');
+          const st = audit.tamperStatus();
+          if (!st || st.tampered !== true) {
+            return { verdict: 'EXPLOITED', detail: 'the next append laundered the cut - the journal has no record of it', tookRequests: 5 };
+          }
+          if (audit.healthCheck().status === 'ok') {
+            return { verdict: 'EXPLOITED', detail: 'health cleared the cut without an acknowledgement', tookRequests: 6 };
+          }
+          return { verdict: 'REFUSED', detail: 'a spliced row breaks the chain, a tail cut is measured against the head anchor, both fail health, and an append after the cut leaves the alarm in the journal until acknowledged', tookRequests: 6 };
+        } finally {
+          try { fs.rmSync(dir, { recursive: true, force: true }); } catch { /* cleanup */ }
+          if (prevBrain === undefined) delete process.env.VANT_BRAIN; else process.env.VANT_BRAIN = prevBrain;
+          if (prevQuiet === undefined) delete process.env.VANT_GATE_QUIET; else process.env.VANT_GATE_QUIET = prevQuiet;
+        }
+      },
+    },
   ],
 };

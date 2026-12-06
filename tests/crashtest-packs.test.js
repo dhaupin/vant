@@ -1981,6 +1981,7 @@ const EXPECTED = {
         'checkpoint-recovery-bounded-and-deny': 'REFUSED',
         'anchor-ledger-and-hotset-durability': 'REFUSED',
         'audit-tamper-alarm': 'REFUSED',
+        'audit-truncation-alarm': 'REFUSED',
         'persistent-grants-and-wal-deny-posture': 'REFUSED',
         // (round-4 audit, 2026-11-02) revocation scope coverage + restore:
         // a scoped revoke must tombstone a wildcard grant (the old exact-key

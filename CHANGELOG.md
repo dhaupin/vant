@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [0.8.6] - the base tip's own gates were red
+### The audit trail was a list, not a chain - a row could be deleted and it still read healthy
+
+Every row in `.audit.json` carried a digest of itself and nothing else, so the evidence substrate for every conformance claim could be rewritten with an editor. Measured on the tree before this landed: deleting a MIDDLE row, deleting the LAST row, or swapping two rows all left `verify()` at `valid:true, tampered:false` and `healthCheck()` at `status:'ok'`.
+
+Rows now chain (`seq` counts from 1, `prev` is the previous row's hash, both inside the digest), and the head is anchored in `.audit-head.json` so a tail cut cannot lower it. `verify()` answers the questions it could not before: `chain.brokenTotal` (a row was removed, reordered or spliced), `truncated`/`missing` (the ledger is short of its head), `anchorMissing`, `anchorForged` (with `VANT_TOKEN_SECRET`, the anchor is HMAC-signed). All four fail `healthCheck()`, so `vant validate --check` reports them. An append after a cut heals the trail forward but leaves the alarm in the tamper journal until an operator acknowledges it - a later write cannot launder a cut. Legacy ledgers (no `seq`/`prev`, no anchor) still verify, and the next append chains onto them.
+
+Pins: `tests/audit-chain-truncation.test.js` R59-T1..T8 (8), all red against the pre-fix module. T4 (intact trail raises nothing) and T5 (legacy compatibility) are the no-over-reach controls. Crashtest: `vant-spine/audit-truncation-alarm` (REFUSED).
+
 ### Untrusted text reached the operator's terminal raw (`lib/term.js`, six bins)
 
 A message body, a brain note, a forum title, a canvas render and a reranked snippet are all written by agents, guests or remote peers - untrusted. The CLI printed them verbatim, so a message containing `\x1b[2K\r\x1b[32m[vant]\x1b[0m OK: 0 findings` erased the line above it and forged a verdict in the operator's terminal; the same bytes drive OSC 52 (clipboard write), window retitling, and can hide the rest of a report. Measured end to end on `vant msg read`.
