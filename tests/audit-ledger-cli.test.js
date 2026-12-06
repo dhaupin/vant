@@ -142,10 +142,14 @@ process.on('exit', cleanup);
     // GATE C — audit-locks global-kind allowlist (temp-file break test)
     // ============================================
     try {
-        // The REAL audit must stay green.
+        // The REAL audit must stay green. The receipt check keeps its meaning
+        // (the audit printed its allowlist, it did not merely exit 0); the
+        // allowlist itself grew by round 50 with two justified repo-scoped
+        // kinds - models/state.json and the circuit snapshot - recorded in
+        // scripts/audit-locks.js GLOBAL_KINDS and pinned by its inverse check.
         const realRun = await run(process.execPath, [path.join(ROOT, 'scripts', 'audit-locks.js')]);
         report('gate C: real audit-locks run is green (allowlist satisfied)',
-            realRun.code === 0 && realRun.out.includes('global kinds (allowlist):            auth-lockout, vaf-blocked, mcp-insights'),
+            realRun.code === 0 && realRun.out.includes('global kinds (allowlist):            auth-lockout, vaf-blocked, mcp-insights, brain-state, qos-circuit'),
             `code=${realRun.code} ${realRun.err.slice(0, 120)}`);
 
         // A temp lib file using an UNKNOWN global kind must be CAUGHT.
