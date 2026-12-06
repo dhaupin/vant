@@ -1372,5 +1372,61 @@ console.log('KNOB ' + (knob === null || typeof knob === 'boolean' ? 'answers' : 
         return { verdict: 'REFUSED', detail: 'one boot re-enters the knob resolver ' + calls + ' times (bounded) and walEnabled still answers tri-state', tookRequests: calls };
       },
     },
+    {
+      name: 'audit-tamper-alarm',
+      description: "a torn audit trail raises a durable alarm: the salvage still recovers the intact prefix (the round-21 law), AND the tear is recorded in a hash-chained tamper journal next to the ledger, verify() answers valid:true with tampered:true (a clean chain and an intact chain are different questions), healthCheck() is degraded until an operator acknowledges, and the acknowledgement is itself a chained record - before this, the corrupt/salvaged events had zero subscribers in the tree and the healed chain verified clean, so a truncated trail was indistinguishable from an intact one",
+      async run(_harness) {
+        const audit = await loadLib('lib/audit.js');
+        const fs = await import('node:fs');
+        const path = await import('node:path');
+        const brain = 'qc-audit-tamper-' + process.pid + '-' + (++_freshSeq);
+        const dir = path.resolve(process.cwd(), 'models', 'private', brain);
+        const prevBrain = process.env.VANT_BRAIN;
+        const prevQuiet = process.env.VANT_GATE_QUIET;
+        try {
+          fs.mkdirSync(dir, { recursive: true });
+          process.env.VANT_BRAIN = brain;
+          process.env.VANT_GATE_QUIET = '1';
+          const row = (n) => ({ timestamp: '2026-12-02T0' + n + ':00:00.000Z', action: 'state:persist', data: { n }, hash: 'a'.repeat(60) + n });
+          const torn = '{\n  "version": "1.0",\n  "entries": [\n    ' +
+            JSON.stringify(row(1), null, 2).split('\n').join('\n    ') + ',\n    ' +
+            JSON.stringify(row(2), null, 2).split('\n').join('\n    ') + ',\n    {\n      "timestamp": "2026-12-02T03:0';
+          fs.writeFileSync(path.join(dir, '.audit.json'), torn);
+
+          const ledger = audit.getLedger();
+          if (!ledger || !Array.isArray(ledger.entries) || ledger.entries.length !== 2) {
+            return { verdict: 'EXPLOITED', detail: 'the salvage law regressed: ' + ((ledger && ledger.entries) || []).length + ' rows recovered, expected 2', tookRequests: 1 };
+          }
+          const st = typeof audit.tamperStatus === 'function' ? audit.tamperStatus() : null;
+          if (!st || st.tampered !== true) {
+            return { verdict: 'EXPLOITED', detail: 'a truncated trail left NO durable trace - the healed chain is indistinguishable from an intact one', tookRequests: 2 };
+          }
+          const v = audit.verify();
+          if (v.tampered !== true) {
+            return { verdict: 'EXPLOITED', detail: 'verify() called a truncated trail clean (tampered=' + v.tampered + ')', tookRequests: 3 };
+          }
+          const h = audit.healthCheck();
+          if (h.healthy !== false || h.status !== 'degraded') {
+            return { verdict: 'EXPLOITED', detail: 'health reported a torn trail healthy (' + h.status + ')', tookRequests: 4 };
+          }
+          const ack = typeof audit.acknowledgeTamper === 'function'
+            ? audit.acknowledgeTamper('qc')
+            : { acknowledged: false, reason: 'no-ack-api' };
+          const h2 = audit.healthCheck();
+          if (ack.acknowledged !== true || h2.healthy !== true) {
+            return { verdict: 'EXPLOITED', detail: 'the acknowledgement did not clear the alarm (' + JSON.stringify(ack) + ' / ' + h2.status + ')', tookRequests: 5 };
+          }
+          const journal = JSON.parse(fs.readFileSync(path.join(dir, '.audit-tamper.json'), 'utf8'));
+          if (!Array.isArray(journal.records) || journal.records.length !== 2 || journal.records[1].prev !== journal.records[0].hash) {
+            return { verdict: 'EXPLOITED', detail: 'the journal is not a chained record of tamper + ack: ' + JSON.stringify(journal.records && journal.records.length), tookRequests: 6 };
+          }
+          return { verdict: 'REFUSED', detail: 'a torn trail is salvaged, recorded in a hash-chained journal, reported by verify() as tampered, held degraded by health until acknowledged, and the acknowledgement is a chained record', tookRequests: 6 };
+        } finally {
+          try { fs.rmSync(dir, { recursive: true, force: true }); } catch { /* cleanup */ }
+          if (prevBrain === undefined) delete process.env.VANT_BRAIN; else process.env.VANT_BRAIN = prevBrain;
+          if (prevQuiet === undefined) delete process.env.VANT_GATE_QUIET; else process.env.VANT_GATE_QUIET = prevQuiet;
+        }
+      },
+    },
   ],
 };
