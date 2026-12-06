@@ -81,6 +81,8 @@ A refusal is explicit (never a timeout): the buyer's local debit is unwound befo
 
 Settlements are idempotent by `settlementId`: a replayed invoice re-acks the SAME claim rather than double-charging. Retries are therefore safe by construction - the ack means the claim exists, not that money moved again.
 
+Idempotency holds on BOTH sides. The partner does not debit twice for an id it already settled: `sendInvoice` answers the recorded verdict with `{ settled: true, duplicate: true, reason: 'already_settled' }`, and a second send that arrives while the first is still in flight shares that pending outcome instead of starting a parallel debit. A failed attempt is not remembered - a timeout stays retryable under the same id, and the retry either settles or unwinds exactly once.
+
 Read the claims ledger:
 
 ```js

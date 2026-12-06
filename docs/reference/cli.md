@@ -15,6 +15,10 @@ Core commands live in `bin/vant.js`. Everything else is `bin/<command>.js`, disp
 
 Alias map (same handler, several spellings; kept truth-listed): `bot` is the Telegram bot runner (documented as `vant telegram`); `mcp`/`api`/`all`/`headless`/`distributed` share one inline serving-pod path (`vant headless` and `vant mcp` below are the documented faces).
 
+## Exit codes
+
+A routed command's status is the status of what it reported: `0` success (and `--help`), `1` a refusal the command named on stderr (missing file or listing, invalid input, a verdict that says the work did not land), `2` a usage error (unknown verb or argument). A command must never print a refusal and exit 0: `vant islands load <unknown>` (`E_ISLAND_NOT_FOUND`), `vant market get <missing>`, `vant stream push` when the write is not durable, and `vant vaf validate` on an invalid or missing payload all exit 1. Command-specific contracts ride on top and are stated in the row (`vant trust can` exits 1 on DENIED, `vant health` exits 1 on a failed check).
+
 ## Start here
 
 | Command | Description |
@@ -41,7 +45,7 @@ vant health
 |---------|-------------|
 | `vant sync` | Pull/push brain from/to GitHub |
 | `vant hybrid` | Public/private brain split sync (routes bin/hybrid-sync.js) |
-| `vant watch` | Poll GitHub for changes |
+| `vant watch` | Poll GitHub for changes (unknown flags and a valueless `--interval` are usage 2, before any watcher starts) |
 | `vant repos` | Mount and sync external repositories |
 | `vant load` | Load brain files (.md, .json, .yaml, .ini, .txt) |
 | `vant onboard` | Browse brain files interactively |
@@ -192,7 +196,7 @@ vant keys rotate <principal>      # Re-key locally; peers follow the signed chai
 
 vant islands                # Show islands
 vant islands-boot           # Boot islands (auto; --prompt <p>, --island <n>, --list)
-vant islands load <name> [--as <agentId>]   # Load an island (optionally as an agent)
+vant islands load <name> [--as <agentId>]   # Load an island; unknown name exits 1, a known-but-empty one exits 0
 vant islands boundaries     # List RLS-gated islands + rules
 
 vant mcp --stdio            # STDIO mode
@@ -273,7 +277,7 @@ Clients authenticate with `X-API-Key: <key>` or `Authorization: Bearer <key>`.
 | `vant storage` | Storage status and stats |
 | `vant cache` | Cache management |
 | `vant tmp` | Temp file management |
-| `vant stream` | Stream operations (`list`, `create`, `push`, `delete` call the lib; `pull` PEEKS - an empty stream is reported empty, never as a completed pull) |
+| `vant stream` | Stream operations (`list`, `create`, `push`, `delete` call the lib; `pull` PEEKS - an empty stream is reported empty, never as a completed pull; `push` exits 1 with the reason and code on stderr when the persist verdict is `persisted: false`, and `delete` exits 1 when the stream could not be removed) |
 | `vant wal` | Write-ahead journal status and recovery |
 | `vant mirror` | Storage replication |
 | `vant s3` | S3-compatible remote storage (S3, R2, MinIO, B2) |
@@ -307,7 +311,7 @@ vant export bundle --out compliance-2026 --password <pw>  # Self-verifying bundl
 vant export verify compliance-2026        # Recompute the hash chain (fail-closed on tamper)
 vant tmp list               # List temp files (workspace space)
 vant tmp create "text"      # Create a temp file
-vant tmp clean              # Clear the workspace temp space
+vant tmp clean              # Clear the workspace temp space; prints the removed count and exits 1 if any delete was refused
 vant tmp stats              # File count + task context
 
 vant wal --status <basePath>  # Journal state (records, pending intents)
@@ -477,13 +481,13 @@ vant audit-ledger --all --action fatal --limit 20  # filter + newest N
 
 | Command | Description |
 |---------|-------------|
-| `vant metrics` | Metrics registry dashboard |
+| `vant metrics` | Metrics registry dashboard (unknown subcommand is usage 2) |
 | `vant cron` | Cron job scheduler |
 | `vant clean` | Unified cleanup (logs, tmp, cache, prune) |
 | `vant config` | Configuration get/set/list |
 | `vant validate` | Schema, audit, and circuit validation |
 | `vant auth` | Authentication management |
-| `vant update` | Check for new releases |
+| `vant update` | Check for new releases (any non-help argument is usage 2) |
 | `vant bump` | Bump version and tag a release |
 | `vant rate` | Rate limiter status and reset |
 | `vant docs` | Build docs for release |
@@ -514,8 +518,9 @@ vant metrics storage            # Per-store aggregation
 vant cron list                 # Scheduled slots in THIS process
 vant cron add <spec> <cmd>     # Prints the job id to paste into remove
 vant cron remove <id>          # Removes a slot added in this process
-vant cron run <id>
-vant cron status
+vant cron run <id>             # Settles lastRun/lastOutcome/nextRun like a timer fire
+vant cron status               # runs/failures/timeouts/refusals/overlaps/inFlight/lastSkip
+                               # A tick during a running fire is skipped (task:skipped), never overlapped
 
 vant clean --dry-run            # Preview without changes (self-grants write
                                 # on a fresh sandbox, like vant snapshot)
@@ -600,8 +605,8 @@ Experimental social, governance, and meta surfaces. Each is a real module with i
 | Command | Description |
 |---------|-------------|
 | `vant teams` | Organization and team management (create, list, get, dept, team, role, assign, perms) |
-| `vant governance` | Governance decision making |
-| `vant market` | Knowledge trading (list, bid, trade, search, stats) + paid skills (Wave U6.5/6.6 productized: `skill-list/buy/deliver/settle/status/sweep/gate` - delivery-confirmed settlement over real escrow, TTL evidence sweep for stale holds, shill-resistant pre-trade reputation; `skill-list --supply N|Infinity` opts a skill into scarcity (default unlimited labor, enforced `E_SKILL_SOLD_OUT`); settlement identity: only the buyer of record settles; gated by `market.skillsEnabled`, env alias `VANT_MARKET_SKILLS_ENABLED`, sweep TTL `VANT_MARKET_SKILLS_TRADE_TTL_MS`) ([reference](/vant/reference/escrow), [playbook](/vant/operations/skills-marketplace)) |
+| `vant governance` | Governance decision making (unknown subcommand is usage 2) |
+| `vant market` | Knowledge trading (list, bid, trade, search, stats; `get`/`list` answer an `{error}` object and exit 1 when the lookup fails) + paid skills (Wave U6.5/6.6 productized: `skill-list/buy/deliver/settle/status/sweep/gate` - delivery-confirmed settlement over real escrow, TTL evidence sweep for stale holds, shill-resistant pre-trade reputation; `skill-list --supply N|Infinity` opts a skill into scarcity (default unlimited labor, enforced `E_SKILL_SOLD_OUT`); settlement identity: only the buyer of record settles; gated by `market.skillsEnabled`, env alias `VANT_MARKET_SKILLS_ENABLED`, sweep TTL `VANT_MARKET_SKILLS_TRADE_TTL_MS`) ([reference](/vant/reference/escrow), [playbook](/vant/operations/skills-marketplace)) |
 | `vant forum` | Forum and discussion (list, post, view, message) - tenancy-aware: anonymous sees the global commons only; votes ride consensus; `decisions <barcode>` inspects a thread's deliberation->decision trail (link, ballots, escrow holds, voted outcome - Wave U4) |
 
 | `vant escrow` | Budgets and holds (status, hold, release, list, pool, cap, pools) ([reference](/vant/reference/escrow)) |

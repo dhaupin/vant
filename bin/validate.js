@@ -7,9 +7,14 @@
 // -h/--help: show help and exit
 const args = process.argv.slice(2);
 if (args[0] === '-h' || args[0] === '--help') {
-    console.log('Usage: vant validate [--check]');
+    console.log('Usage: vant validate [--check|--schema|--ledger|--circuits]');
     console.log('');
-    console.log('  --check   Run full validation');
+    console.log('  --check     Run the full validation (schema + audit + circuits)');
+    console.log('  --schema    Print valid/invalid for the brain schemas');
+    console.log('  --ledger    Print the last 10 audit entries');
+    console.log('  --circuits  Print the sync circuit breakers as JSON');
+    console.log('');
+    console.log('Exit: 0 passed/printed, 1 refused, 2 usage error.');
     process.exit(0);
 }
 
@@ -88,10 +93,29 @@ async function run() {
     }
     
     if (action === '--ledger') {
-        const entries = audit.getLedger(10);
-        console.log('Last ' + entries.length + ' entries:');
-        for (const e of entries) {
-            console.log('  ' + e.timestamp.substring(11, 19) + ' ' + e.action);
+        // (round 56) getLedger() takes no argument and returns the LEDGER
+        // OBJECT `{version, entries}`. This read it as an array (`entries.length`,
+        // `for…of`), so `vant validate --ledger` printed 'Last undefined entries:'
+        // and then threw 'entries is not iterable' with exit 1 - the documented
+        // command could never work. Read `.entries`, and keep a torn ledger an
+        // explicit refusal that names the recovery path instead of a stack trace.
+        let ledger;
+        try {
+            ledger = audit.getLedger();
+        } catch (e) {
+            console.error('✗ audit ledger unreadable: ' + (e.code || 'E_AUDIT_LEDGER_CORRUPT'));
+            console.error('  ' + e.message);
+            console.error('  recovery: audit.recoverLedger() quarantines the torn bytes (as .corrupt-* evidence) and reopens a writable trail');
+            process.exit(1);
+        }
+        const all = ledger && Array.isArray(ledger.entries) ? ledger.entries : [];
+        const last = all.slice(-10);
+        console.log('Last ' + last.length + ' of ' + all.length + ' entries:');
+        for (const e of last) {
+            const ts = e && typeof e.timestamp === 'string' ? e.timestamp.substring(11, 19) : '--:--:--';
+            const actionName = (e && e.action) || '(no action)';
+            const hash = e && e.hash ? ' [' + String(e.hash).slice(0, 8) + ']' : '';
+            console.log('  ' + ts + ' ' + actionName + hash);
         }
         process.exit(0);
     }
