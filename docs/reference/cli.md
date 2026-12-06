@@ -431,7 +431,7 @@ vant telegram
 | `vant guest` | Per-identity multi-guest auth (issue/list/revoke + pairing redemption; H1 of #185 - [reference](/vant/security/multi-guest-auth)) |
 
 ```bash
-vant guest issue --name <name> [--role human|agent|observer] [--scope team:backend] [--expires 7d]
+vant guest issue --name <name> [--role human|agent|observer] [--scope team:backend] [--expires 7d] [--tools msg_post,brain_save]
 vant guest list
 vant guest revoke <id>
 vant guest pair --code <code-from-vant-headless>

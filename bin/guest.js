@@ -3,7 +3,7 @@
  * Guests CLI — the per-identity multi-guest auth door (H1 of #185, pass 211).
  *
  * Usage:
- *   vant guest issue --name <name> [--role human|agent|observer]
+ *   vant guest issue --name <name> [--role human|agent|observer] [--tools a,b] [--tools a,b]
  *                    [--scope org:|dept:|team:|agent:<x>] [--trust high|medium|low|none]
  *                    [--expires <spec>] [--brain <name>]
  *   vant guest list                              Roster (no secrets, ever)
@@ -49,18 +49,24 @@ const brain = flag('--brain') !== undefined ? flag('--brain') : undefined;
 if (subcmd === 'issue' || subcmd === 'i') {
     const name = flag('--name');
     if (!name) {
-        console.error('Usage: vant guest issue --name <name> [--role human|agent|observer] [--scope <ref>] [--trust <level>] [--expires <spec>]');
+        console.error('Usage: vant guest issue --name <name> [--role human|agent|observer] [--scope <ref>] [--trust <level>] [--expires <spec>] [--tools a,b]');
         process.exit(2);
     }
     try {
+        // (#600) --tools narrows what the role already permits: a guest that
+        // may post messages and nothing else. Omitted = the classifier's
+        // verdict (no narrowing), which is the pre-#600 behaviour.
+        const toolsFlag = flag('--tools');
         const issued = guests.issue(name, {
+            tools: toolsFlag === undefined ? undefined : String(toolsFlag).split(',').map(t => t.trim()).filter(Boolean),
             role: flag('--role') === undefined ? undefined : flag('--role'),
             scopeOwner: flag('--scope') === undefined ? undefined : flag('--scope'),
             trustLevel: flag('--trust') === undefined ? undefined : flag('--trust'),
             expires: flag('--expires') === undefined ? undefined : flag('--expires'),
             brain
         });
-        console.log('🎟️  Guest issued: ' + issued.guest.id + ' (' + issued.guest.name + ', ' + issued.guest.role + ', trust ' + issued.guest.trustLevel + ')');
+        console.log('🎟️  Guest issued: ' + issued.guest.id + ' (' + issued.guest.name + ', ' + issued.guest.role + ', trust ' + issued.guest.trustLevel
+            + (issued.guest.tools ? ', tools ' + issued.guest.tools.join(',') : '') + ')');
         console.log('   TOKEN (shown ONCE — the roster stores only its SHA-256 hash):');
         console.log('   ' + issued.token);
         console.log('   hand it to the client as a Bearer header: Authorization: Bearer ' + issued.token.slice(0, 12) + '...');
@@ -82,6 +88,7 @@ if (subcmd === 'list' || subcmd === 'ls') {
         const state = g.revokedAt ? 'REVOKED' : (g.expiresAt && Date.now() > g.expiresAt ? 'EXPIRED' : 'active');
         console.log('  ' + g.id + '  ' + g.name + '  role=' + g.role + '  trust=' + g.trustLevel
             + (g.scopeOwner ? '  scope=' + g.scopeOwner : '')
+            + (g.tools ? '  tools=' + g.tools.join(',') : '')
             + '  [' + state + ']'
             + (g.lastSeenAt ? '  last-seen ' + new Date(g.lastSeenAt).toISOString() : '  never-used'));
     }
