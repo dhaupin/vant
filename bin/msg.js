@@ -39,6 +39,8 @@ async function run() {
         try {
             require('../lib/sandbox').defaultSandbox.setCapabilities({ canRead: true, canWrite: true });
         } catch (e) { /* sandbox unavailable — gates open default */ }
+        // (#604) message bodies and authors are written by agents and peers.
+        const term = require('../lib/term');
         const msg = require('../lib/msg');
         
         if (subcmd === 'send' || subcmd === 'post' || subcmd === 'write') {
@@ -85,9 +87,9 @@ async function run() {
             for (const c of conversations) {
                 const found = (msg.messages(c.id, { limit: 200 }) || []).find(m => m.id === id);
                 if (found) {
-                    console.log('[' + found.id + '] from ' + found.author + ' at ' + new Date(found.timestamp).toISOString());
+                    console.log('[' + found.id + '] from ' + term.output(found.author) + ' at ' + new Date(found.timestamp).toISOString());
                     console.log('  conv: ' + c.id);
-                    console.log(found.content);
+                    console.log(term.output(found.content));
                     return;
                 }
             }

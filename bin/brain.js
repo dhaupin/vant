@@ -11,6 +11,8 @@
  */
 
 const brain = require('../lib/brain');
+// (#604) brain content is agent-authored: sanitise at print, never the pipe.
+const term = require('../lib/term');
 
 const args = process.argv.slice(2);
 const subcmd = args[0] || 'mode';
@@ -78,7 +80,7 @@ async function runMultiBrain() {
         for (const [key, values] of Object.entries(result.results)) {
             console.log('  ', key + ':');
             for (const v of values) {
-                console.log('    -', v.brain, ':', v.content?.slice(0, 50) + '...');
+                console.log('    -', v.brain, ':', term.output(v.content, { maxLength: 50 }) + '...');
             }
         }
     } else if (subcmd === 'geo' || subcmd === 'geometry') {

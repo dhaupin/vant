@@ -14,6 +14,8 @@
  */
 const vaf = require("../lib/vaf");
 const onboard = require("../lib/onboard");
+// (#604) brain content is agent-authored: sanitise at print, never the pipe.
+const term = require("../lib/term");
 
 const args = process.argv.slice(2);
 
@@ -117,7 +119,7 @@ async function main() {
             return
         }
         console.log(`# ${file.title}\n`)
-        console.log(file.content)
+        console.log(term.output(file.content))
     } else if (cmd === 'search') {
         const query = args.slice(1).join(' ')
         if (!query) {

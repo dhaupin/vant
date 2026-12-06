@@ -399,6 +399,121 @@ PURPOSE: Exploring Vant's codebase
 ```markdown
 # lessons.md
 
+## Discovery: 2026-12-02 - Round 59b (the wall triaged six reds; identity vs key order)
+
+Round 59's wall named six failures. Triaging them by bisection (not by opinion) found four that were mine and two that were not - and one of the four was a real break in shipped behaviour.
+
+### The class: a content address hashed over `JSON.stringify` is not a content address
+`#630` moved the crew bus onto `state/canonical.encodeJson` (sorted keys) - the right property for signing - and silently broke the traveler: `contentAddress()` hashed `JSON.stringify(slots)` in the sender's INSERTION order, so a packet that came back through the bus re-serialized with sorted keys, the receiver re-derived a different address, and refused a valid traveler with `E_TRAVELER_ADDRESS`. Green before `#630`, red at every commit after; the suite that proves the mesh landing (`traveler-mesh`) stayed red for several slices. Fix: hash the canonical encoding; keep `contentAddressLegacy()` so a pre-switch traveler verifies (flagged `legacyAddressing: true`) and a changed payload still breaks BOTH derivations. Pin: `traveler-transport-address` R59b-T1..T5. Law: grep any function that computes an address/id for `JSON.stringify` - a canonicalizing transport will hand the receiver a re-sorted object.
+
+### The smaller ones, all self-inflicted
+- `hash-canon`: #596's nonce key id used `crypto.createHash` directly; route through `lib/hash` (the one sha256 surface).
+- `env-inventory-truth`: `VANT_GCM_NONCE_BUDGET` was read but unregistered, so setting the knob answered "unknown VANT_* var (typo)".
+- `child-bounds`: `package-posture` and `rest-route-table` spawned children with no timeout.
+- `audit-round2`: a rebase conflict resolution DROPPED four CODES entries axolotl carries (`LOCK_TOKEN_INPUT_INVALID`, `SEARCH_NO_CORPUS`, `WAL_SEALED_NO_OPENER`, `WAL_SEALED_UNOPENABLE`). The totality pin caught it. Restoring them re-exposed a pre-existing axolotl defect: `SEARCH_NO_CORPUS` held the BARE string while every path in `lib/search.js` emits `E_SEARCH_NO_CORPUS`. Value aligned.
+
+### The shared `security` branch is rewritten, not fast-forwarded
+A push of three ordinary commits came back "success" while the remote tip had been rewritten by another session: the same three commits with different SHAs (`e84a187f`/`ec7d9901` torn-audit-alarm, `d76080df`/`e5ba57cb` the tarball review, `ec7d9901`/`27710b00` the fast-slice law). Local and remote then had NO common ancestor beyond the base, and the PR read `mergeable_state: dirty`. Compare MESSAGE + `git patch-id`, never SHAs, before assuming a lane moved forward: `git log --oneline HEAD..origin/security` answering with commits whose messages you recognise is a rewrite, not a race. Resolve by merging the remote tip and keeping the newer side per file (`git checkout --ours -- <file>` after confirming with `git show :2:<file>` vs `:3:<file>`), unioning prose files whose two sides both add sections, and regenerating anything generated.
+
+### The last two reds were harness lies, and one gate could not see its own drop
+- The tmp spaces are models-rooted, so EVERY process in a tree shares `models/tmp-space/<space>`. `audit-round15` makes a space unusable to prove a failed write exits non-zero - mutually destructive with any sibling suite. `VANT_TMP_ROOT` now pins the root; the override must move `_getPath`, the `FileStorage` basePath AND `_rel`, or the write is refused as `Path blocked` (a path-only override fails containment).
+- `audit-round46-backupschedule` chdir'd into a temp dir while the runner pinned `VANT_BRAIN`: brain roots then resolve under `<tmp>/models`, `cron.schedule` binds the job to the ambient brain, and `_fireScope` refuses every fire `E_CRON_BRAIN_MISSING`. The scheduler was right; 35 suites call `process.chdir`, so any that arms a brain-bound job meets the same mismatch. A suite that owns its world must drop the pin.
+- `lint:changelog` compares the generated JSON with a fresh generation, so a `###` block placed ABOVE the `##` version heading is dropped by BOTH and the gate stays green. Always insert a new subsection directly under its version heading.
+
+### Method laws
+- Triage a red wall by BISECTION on a worktree of the base, never by guessing: `git worktree add /tmp/wt-<sha> <sha>` plus a symlink to the real `node_modules` runs a suite at any commit in ~40s.
+- Two reds are pre-existing/flaky and must NOT be "fixed" blindly: `no-legacy-bloat` fails on `origin/axolotl` itself (lib/transform.js:2954), and `audit-round46-backupschedule` / `audit-round15` are timing-sensitive under the parallel runner and pass alone.
+- After restoring a dropped block, re-run the pins that READ it: a value that matches the base is not the same as a value that matches the code.
+
+## Discovery: 2026-12-02 - Security lane: the base tip's five red gates, the breaker that ate the reconnect budget, and the signing canon
+
+Worked the permanent `security` branch (rebased from `axolotl`). Five structural gates were red **on the base tip itself** - a red immune system hides the next real regression, so they came first, then the P1 crypto issue the queue had been carrying.
+
+### The five red gates (all green now)
+- `hash-canon` - `lib/transform.js` hashed with `crypto.createHash('sha256')` at two sites.
+- `backbone-wiring` - eight bare `throw new Error` in `wal`/`brain`/`transform`/`brain-lock`.
+- `env-inventory-truth` - three env vars read by their owning module were unknown to `PER_DOMAIN_ENV`, so setting one **correctly** made `vant health` cry "typo".
+- `atomic-writes` - six writers kept a corrupt state file with a bare `fs.writeFileSync`. **The trap inside the fix**: `primitives.atomicWriteFile` opened its temp with `'w'` (`0666 & ~umask`), so routing the `0600` writers (`era`, `scenario`) through it would have made an evidence copy of a corrupt state file world-readable. The helper takes `{ mode }`.
+- `world-reconnect` - see below.
+
+### The reconnect budget the breaker made unreachable
+The adapter retries a read twice (#499 read/write split) = exactly `CIRCUIT_THRESHOLD`, so one dropped `/observe` OPENs the transport breaker for the door's origin. `world.run()`'s session-level reconnect then never touched the wire: every retry was refused locally, so a door that came back was reported dead (exit 1). A session-level reconnect is a deliberate probe of a door the session already reached, so it now half-opens the breaker (`network.resetCircuit` via `probeTransport()` on the adapter). **Law: when a retry layer sits above a circuit breaker, the outer layer must open the breaker before it probes, or the outer budget is unreachable code.**
+
+### stdout is the data channel; diagnostics go to stderr
+`lib/audit.js` defaulted `_logOutput` to `process.stdout`, so `[INFO] [CircuitBreaker] OPEN` landed inside `bin/play --json`'s payload (unparseable), and an **MCP stdio server uses stdout as its JSON-RPC wire** - one diagnostic line there desynchronises the client's framing. Default is `process.stderr` now (`setOutput` still overrides; `bin/carrier.js` had already reached for it by hand). Pins: `tests/log-stream.test.js`.
+
+### The signing canon (#630)
+`lib/crew-bus.js` signed `JSON.stringify(envelope)`; `lib/messaging.js` did the same behind a helper named `_canonicalBytes`. JSON.stringify is not a canon: insertion-ordered keys, `undefined` silently dropped (`{a:undefined}` and `{}` sign the same bytes), `NaN`/`Infinity` -> `null`. `canonical.encodeJson()` now sorts keys and REFUSES what cannot be represented unambiguously (`E_CANON_VALUE`). The receiver needed no change because it verifies the exact bytes received. **A pin can assert a defect**: `messaging-envelope` had `hmacVerify(JSON.stringify(e), ...)` - grep the pin's own text for the property you are changing, and rewrite it, don't "fix" the code to satisfy it.
+
+### Testing laws learned this round
+- Discrimination must be behavioural: stashing the whole new function proves nothing (the pins fail with "not a function"). Temporarily aliasing the new function to the OLD implementation and showing the pins flip is the honest proof.
+- `slice.sh` names must exist: `world`, `carrier`, `hash`, `state-store` are NOT suite names - "exit 1" there means "no such file", not a failure. Check `ls tests | grep <name>` first.
+- `git rev-parse origin/security` can be stale after a push; `git ls-remote origin` is the truth.
+
+## Discovery: 2026-12-02 - Security round 57 (doors: honest errors, a route table, a guest policy)
+
+Three slices on branch `security`, each measured on a live door before it was touched. Issues #601 (both halves, now fully closed) and #600.
+
+### The door that answered 200 for a refusal (#601, `8af94865`)
+The MCP door's tool catch was one line - `res.end(JSON.stringify({error: e.message}))` - so EVERY throw was HTTP 200 with the raw internal message. Measured: `compute_eval` without sudo -> `200 'EPERM: compute_eval requires sudo...'`; `vant_storage_read "../../etc/passwd"` -> `200 'Security: Path blocked'`; `brain_load` of a missing brain -> `200 null`; a `brain_restore` of a missing file -> `200 '<internal horcrux message>'`. A client branching on status read a sudo refusal and a traversal block as SUCCESS. `errors.httpStatusFor(e)` is now the ONE table both doors ask (server.js's inline chain folded in; `Retry-After` stays with the limiter that knows the TTL), a 5xx answers a generic body + `requestId` while the detail goes to the log, and a single-name `brain_load` miss is a typed `NOT_FOUND` (the ARRAY form keeps per-slot null - a roster read's job is to say which names missed).
+
+### The route table, and the two writers hiding behind read verbs (#601, `a24b355a`)
+`REST_ROUTES` rows were `{method, path, handler}` with the tool name inside the closure, so "which capability does this route need?" needed eighteen closures read - and `vant api routes` printed **ten MCP tool names**, a different surface than the one it named. Rows now name their tool, the handler is built from it, and the capability is DERIVED from `_isMcpWriteMethod`; `startREST` validates before mounting (no tool / unregistered tool / duplicate (method,path) / no handler / unknown method = refuse). Deriving it found the classifier's blind spot: **a domain verb reads like a read verb**. `market_list` ("list" = place for sale) CREATES a listing and `vant_memory_state` ("state" is the noun, store is the verb) WRITES a row; both answered `_isMcpWriteMethod() === false` and rode the PUBLIC pipeline with no capability gate and no escrow. One-way READ->WRITE overrides now name them. The direction is the law: read-misread-as-write only rides the stricter pipeline, write-misread-as-read is the hole.
+
+### A guest is a policy, not just a role (#600, `938281bc`)
+Three gaps, all measured live: no allowlist (every guest of a role could call every tool that role permitted), no write budget (the #185 read budget bounded enumeration only; the write branch fell through), no response cap (the door streamed whatever a tool returned, whole - a full copy is one authorised call away). Now: an optional per-guest `tools` list (`vant guest issue --tools a,b`, checked BEFORE the role grant so it can only narrow), `checkWriteBudget` (per-guest identity, 60/min, `VANT_GUESTS_WRITE_BUDGET`), and `capResponse` (256 KiB, `VANT_GUESTS_MAX_RESPONSE_BYTES`; over the cap the body is REPLACED with `{truncated, code:'E_GUEST_RESPONSE_CAPPED', bytes, maxBytes, preview}` - never streamed and then trimmed). `guests.policy()` publishes the lot as data.
+
+### Testing laws learned this round
+- **A pin can assert a defect.** `messaging-envelope` pinned `hmacVerify(JSON.stringify(e))` - the very property #630 says is wrong. When a fix contradicts a pin, the pin is the suspect: rewrite it, never satisfy it.
+- **Stashing a whole new function proves nothing.** A pin that grades a contract that did not exist (no row carried a tool name, no validator existed) fails pre-fix with a TypeError, which is not discrimination. Prove the ones that can flip by removing ONLY the enforcement seam (the override line, the write-budget branch, the cap), and say in the test header which pins are behavioural and which are shape guards.
+- **Re-baseline a ratchet to its measurement, not to the drift.** The catch census sat at 604 against wave 3's recorded 576 before this pass; the honest move is to record 605 with the reason (the fault log in the door catch), not to leave 5% of slack for the next swallow to hide in.
+- **The add-then-declare smell has a tell**: a new `capability` field that duplicates a tool name is a second name to drift. Derive it instead, and the validator becomes a drift detector rather than a checkbox.
+- A guest-policy pin needs the SAME env in the parent and the child: the knobs are read per call, so a parent asserting the default 256 KiB against a child running 200 bytes fails for the harness's reason, not the code's.
+
+## Discovery: 2026-12-02 - Security round 58 (the nonce budget that was already safe, and a terminal that ran agent text)
+
+Two more slices on `security`: #596 (crypto) and #604 (doors), both closed on their acceptance.
+
+### #596 - the premise needed correcting before it could be fixed
+The issue said "random 96-bit nonces are safe to 2^32 messages per key, and this module has no rekey". Measured: `Encrypt.encrypt` mints `opts.salt` PER MESSAGE, so PBKDF2 derives a fresh key per message and the bound is per-message - unreachable. Counting the default path would have refused a healthy install. The bound is real on exactly one path: a caller who PINS the salt for a stable key, which minted nonces under one key indefinitely with no counter or warning. That path is now counted per `(key, salt)` and refuses with `ENCRYPT_NONCE_BUDGET` at 1,048,576 (`VANT_GCM_NONCE_BUDGET`); rekey = a NEW salt, and every ciphertext carries its own salt so old data still decrypts. The counter is per process and the doc says so. Arithmetic in `docs/security/encryption.md`. **Law:** when an issue states a bound, measure whether the shipped path can reach it. Fixing a bound that cannot be reached is a regression with a good story attached. Filed #699 for the deterministic-counter-nonce half: a counter needs a durable single-writer sequence first, or it converts a probabilistic 2^32 risk into a deterministic reuse on the first restart.
+
+### #604 - the terminal is a trust boundary nobody had written down
+`vant msg read` printed an agent-authored body verbatim, so `\x1b[2K\r\x1b[32m[vant]\x1b[0m OK: 0 findings` erased the line above and forged a verdict. `lib/term.js` (`sanitize`/`isUnsafe`/`output`) now strips CSI, OSC (both terminators, and unterminated), DCS/PM/APC, 8-bit CSI, two-byte escapes, C0/C1 and bare CR - applied to the VALUE at the print site in seven bins, never to the stream, because the app's own colour comes from `lib/theme` and a stream filter would strip that too. `--raw` is a warned opt-out on stderr.
+
+### Testing laws learned this round
+- **A pin that passes pre-fix is telling you it grades the wrong surface.** My first T2 spawned `vant search` and passed against the raw bin, because a hybrid search hit prints the file BASENAME, not the document title - the payload never reached the terminal. The measured channel was `vant msg read`. When a "discriminating" pin passes on the pre-fix tree, change the surface, not the assertion.
+- **`no-control-regex` is the one lint rule a sanitiser must disable**, with a reason on the file. Suppressing it silently is how a real control-character bug hides in the next module that is not a sanitiser.
+- **The expectation is the suspect when a sanitiser "fails".** My DCS case expected `xy` and got `x`: an unterminated DCS legitimately consumes the rest. Correct the expectation, and say in the test why the fail-closed shape is right.
+- `slice.sh` with a suite name that does not exist exits 1 with a MODULE_NOT_FOUND trace - a phantom red, not a regression. Check `ls tests` before believing it.
+
+## Discovery: 2026-12-02 - Security round 59 (the audit "chain" that was a list)
+
+#607 was already closed-green from round 54 (tear → salvage → alarm → journal → health degraded). Verifying it green is not the same as covering it: the round-54 work detects a TORN file (invalid JSON, salvageable prefix). The shape it cannot see is a CLEAN cut, where every surviving row's digest is still valid.
+
+### Measured on the tree before the fix (all three read healthy)
+- delete a MIDDLE row from `.audit.json` → `verify()` `valid:true`, `tampered:false`, `healthCheck()` `status:'ok'`.
+- delete the LAST row → same.
+- swap two rows → same.
+
+Each row's digest covered only itself, so the file was a list. The evidence substrate for every conformance claim was editable with an editor, and every downstream surface called it healthy.
+
+### The fix (two facts, both durable)
+- **Link the rows**: `seq` (from 1) + `prev` (previous row's hash), both inside the digest. A removal breaks the link that follows it; a swap breaks two.
+- **Anchor the head**: `.audit-head.json` (its own file, so a ledger-only cut cannot lower it) records `seq`/`hash`/`count`/`at`, HMAC-signed when `VANT_TOKEN_SECRET` is set. A tail cut leaves the anchor higher than the ledger → `truncated:true` + `missing:n`.
+
+`verify()` now answers `chain.brokenTotal`, `truncated`/`missing`, `anchorMissing`, `anchorForged`; all four fail `healthCheck()`, which is what `vant validate --check` reads.
+
+### The laundering law (found by testing my own fix)
+The first version healed a cut with one `log()`: the append rewrote the anchor past the cut and the trail read `valid:true / ok` again. An append after a cut must record the cut in the tamper journal BEFORE moving the anchor - the trail heals forward, the evidence stays, health stays degraded until `acknowledgeTamper()`. Pin R59-T6 exists for exactly this and was written after watching it fail.
+
+### Testing laws learned this round
+- **"Already closed" is a prompt to look for the adjacent shape, not a reason to move on.** The tear was covered; the clean cut was not, and the clean cut is the one an attacker actually performs.
+- **A new-field pin cannot be a pure control.** T4 (intact) and T5 (legacy) fail pre-fix only because they assert `chained`/`anchor.seq`, which do not exist there. Their control value is the FIRST assertion (`valid === true`, `health === 'ok'`), which holds in both trees; say so in the header instead of claiming a clean two-way control.
+- **Compatibility is a pin, not a hope.** Legacy rows (no `seq`/`prev`, no anchor) must still verify, and the next append must chain onto them. R59-T5 computes a legacy row with the OLD digest formula to prove it.
+- `tamperStatus()` only alarms on `kind === 'tamper'`; a new event kind is invisible to the operator surface. Reuse the existing kind and name the shape in `reason`.
+- `healthCheck()`'s generic `'0 ledger entr(ies) do not match their digest'` line fired for chain/truncation failures too - a misleading count on the most important surface. Gate it on `brokenTotal > 0`.
+- The audit doc's "Hash Chain" section described a per-row digest with no linkage - the doc was as wrong as the code. Fix the prose in the same commit.
+
 ## Discovery: 2026-05-11
 
 - MCP exposes brain as auto-wired JSON-RPC tools
@@ -2668,3 +2783,91 @@ CRASHTEST_RUN_POLICY=strict timeout 150 node scripts/crashtest-run.js --shard=2/
 
 A `cancelled` job is a timeout, not a verdict: it carries no failure output, so compare the base branch's run for the same shards before touching the PR.
 
+
+## Discovery: 2026-12-02 - Round 54 (the trail that healed and told nobody)
+
+First slice on the `security` branch (the permanent red-team/solve branch, rebased onto `axolotl`; promotion to `axolotl` is a separate, deliberate act).
+
+### R54-1 (HIGH): a torn audit trail healed itself and left no evidence
+
+`lib/audit.js` salvages a torn ledger from its intact prefix and heals the file
+(round 21, correct). But `audit:corrupt` and `audit:salvaged` were emitted to
+`lib/event` with **zero subscribers anywhere in the tree** (`grep -rn
+'audit:salvaged|audit:corrupt' lib bin tests` returns nothing outside the
+emitter). The healed chain then verified clean, so a truncated trail was
+indistinguishable from an intact one — the exact "signal nobody consumes"
+class, in the module that is the evidence substrate for every conformance
+claim.
+
+**Measured pre-fix:** truncate `.audit.json` mid-entry, call `getLedger()` →
+2 rows salvaged, `.corrupt-<ts>` written, and `verify()` answers
+`{ valid: true }`. Nothing anywhere names the tear.
+
+**Fix:** a tamper journal (`<brain>/.audit-tamper.json`), append-only and
+hash-chained (`prev`/`hash`), one record per tear; `security:tamper` at
+`critical`; `verify()` splits into `valid` (digests match) and `tampered`
+(was this trail ever torn); `healthCheck()` is `degraded` until
+`acknowledgeTamper()` writes an `ack` record (the acknowledgement is chained
+evidence); an unrecoverable tear records `recoverable:false` **before** the
+typed refusal, so the throw leaves evidence.
+
+### Testing laws learned this round
+- **A control can fail pre-fix for the wrong reason.** T6 (intact ledger
+  raises nothing) fails pre-fix only because `tamperStatus` does not exist. It
+  is still worth writing: its job is to catch over-reach AFTER the fix.
+- A pack row must be **total**: pre-fix, calling a missing API threw instead of
+  answering `EXPLOITED`, and a throwing row reads as a harness error, not a
+  finding. Guard every call the fix introduces (`typeof x === 'function'`).
+- The tamper record does NOT go into the ledger. Writing a row into a ledger
+  you just found corrupted would change the round-21 salvage contract (and its
+  pin's row count) in the same commit that adds the feature — the exact
+  "weakened test" shape #671 exists to stop. The journal is a separate chain.
+- `clear()` is already the destructive admin action that drops every row, so it
+  resets the journal too; anything less would leave health permanently degraded
+  after an intentional reset.
+
+### Verification
+- `tests/audit-tamper-alarm.test.js` — 6 pins, **all 6 fail pre-fix**, all pass
+  post-fix (verified by `git stash push lib/audit.js`).
+- `packs/public/vant-spine` `audit-tamper-alarm` row — REFUSED post-fix,
+  **EXPLOITED pre-fix** (verified the same way).
+- Related suites green: audit-round21-ledger (4), audit-ledger-truth (12),
+  audit-round49-ledgertruth (7), audit-round50-ledger (8), audit.test (24),
+  audit-ledger-cli (13), audit-round41-integrityverdict (5),
+  audit-round22-health (4), audit-round24-health (4).
+
+## Discovery: 2026-12-02 - Round 55 (the tarball nobody checked) + the fast-slice law
+
+Second slice on `security` (commit `e5ba57cb`): package posture (#642, #643) and
+review ownership (#611).
+
+### The fast-slice law (adopted this round)
+The full wall is ~30 minutes in this sandbox. Running it after EVERY slice means
+the queue never moves: measure the wall at MILESTONES (end of a lane, before a
+promotion), and gate each slice with the focused set instead:
+
+```
+/workspace/tools/slice.sh <suite> <suite> ...   # eslint on changed files + named suites
+```
+
+A slice is done when: (a) its pins discriminate (stash the fix, the pins fail),
+(b) the suites it touches are green, (c) the structural gates that scan the tree
+(`catch-census`, `hash-canon`, `release-verify`, `lint:deps`, `struct:check`) are
+green, because a new file or a new `catch` can break those without touching any
+behavioural suite.
+
+### What the wall caught that a focused run would not have
+- `hash-canon`: a `crypto.createHash('sha256')` in `lib/audit.js` — every chain
+  in the tree must hash through `lib/hash`.
+- `catch-census`: two comment-only catches pushed the swallow total from 604 to
+  606, over the 5% budget. The fix is not to raise the census: a catch that
+  records its failure (`_journalUnwritable` + a bus event) is not a swallow.
+- `gen-stats-check`: editing `CHANGELOG.md`/`AGENTS.md` drifts
+  `web/home/src/generated/stats.json` — regenerate with
+  `node web/home/scripts/gen-stats.mjs`.
+- `release-verify`: `npm pack --json` parses **stdout**, so a `prepack` script
+  that prints there breaks it. Human output belongs on stderr.
+- Flaky-under-wall (pass individually both ways): `audit-round15`,
+  `audit-round46-backupschedule`. Pre-existing on the base tip (verified by
+  stashing and re-running): `atomic-writes`, `backbone-wiring`,
+  `env-inventory-truth`, `hash-canon` (lib/transform.js), `world-reconnect`.

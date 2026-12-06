@@ -1,8 +1,96 @@
 {
   "_source": "CHANGELOG.md (root), parsed, never hand-copied; regenerate with npm run build:home",
   "_generatedBy": "web/home/scripts/parse-changelog.mjs",
-  "_headingCount": 174,
+  "_headingCount": 177,
   "entries": [
+    {
+      "kind": "release",
+      "version": "0.8.6",
+      "date": null,
+      "title": "the base tip's own gates were red",
+      "sections": [
+        {
+          "name": "The wall's remaining reds: a code that named nothing, a space every suite shared, and a job refused by its own harness",
+          "items": []
+        },
+        {
+          "name": "The bare invocation: one bin invented a verb, the other failed instead of asking",
+          "items": []
+        },
+        {
+          "name": "The warning census counted the errors a scenario asked for",
+          "items": []
+        },
+        {
+          "name": "A started install's stack search answered nothing, because a directory is not a document",
+          "items": []
+        },
+        {
+          "name": "Two gates the smoke batch had been hiding",
+          "items": []
+        },
+        {
+          "name": "A traveler's address depended on key order, so the canonical bus refused valid packets",
+          "items": []
+        },
+        {
+          "name": "The audit trail was a list, not a chain - a row could be deleted and it still read healthy",
+          "items": []
+        },
+        {
+          "name": "Untrusted text reached the operator's terminal raw (`lib/term.js`, six bins)",
+          "items": []
+        },
+        {
+          "name": "The GCM nonce budget: stated, counted, and enforced where it is real (`lib/encrypt.js`)",
+          "items": []
+        },
+        {
+          "name": "A guest is a policy, not just a role (`lib/guests.js`, `lib/mcp.js`, `bin/guest.js`)",
+          "items": [
+            "**No allowlist.** `guests.authorize` answered from the role classifier alone, so every guest of a role could call every tool that role permitted. There was no way to issue a guest that may post messages and nothing else. A guest record now carries an optional `tools` list (`vant guest issue --tools msg_post,brain_save`), checked *before* the role grant so an allowlist can only narrow, never widen.",
+            "**No write budget.** The read budget (#185 pass 215) bounded enumeration only; the write-class branch fell straight through, so one valid token could fill a ledger as fast as the socket allowed. `checkWriteBudget` is the other half of the same shape: per guest identity (two guests behind one NAT stay independent), fixed window, 60/min default, `VANT_GUESTS_WRITE_BUDGET` to tune and `0` to disable.",
+            "**No response cap.** `res.end(JSON.stringify({ result }))` streamed whatever the tool returned, whole — one authorised call that returns a large payload is a full copy of it. Over the guest's cap (256 KiB default, `VANT_GUESTS_MAX_RESPONSE_BYTES`) the body is *replaced*, never streamed and then trimmed, with `{truncated, code:'E_GUEST_RESPONSE_CAPPED', bytes, maxBytes, preview}` so the caller learns the size and nothing it could not already ask for."
+          ]
+        },
+        {
+          "name": "The REST route table is data, and two writers were hiding behind read verbs (`lib/api.js`, `lib/mcp.js`, `bin/api.js`)",
+          "items": []
+        },
+        {
+          "name": "A door may not answer 200 for a refusal (`lib/error.js`, `lib/mcp.js`, `lib/server.js`)",
+          "items": []
+        },
+        {
+          "name": "The signing canon: crew-bus and messaging signed `JSON.stringify` (`lib/state/canonical.js`, `lib/crew-bus.js`, `lib/messaging.js`)",
+          "items": []
+        },
+        {
+          "name": "The reconnect budget the breaker made unreachable (`lib/world.js`, `lib/network.js`, `lib/adapters/synmergia.js`)",
+          "items": [
+            "**`hash-canon`** (`lib/transform.js`). The chunked gather (write) and the reassembly check (restore) called `crypto.createHash('sha256')` directly, so the one-hash-surface law was broken in the module that proves a restore reassembled the original bytes. Both now use `lib/hash.sha256` (byte-identical: the same `createHash` chain). Gate: 29/29, was 28 passed / 1 failed.",
+            "**`backbone-wiring`** (`lib/wal.js`, `lib/brain.js`, `lib/transform.js`, `lib/brain-lock.js`). Eight bare `throw new Error(...)` calls meant a caller could not branch on a refusal and every one read as an unexpected crash. Each is now a `VantError` with its own code (`WAL_SEALED_NO_OPENER`, `WAL_SEALED_OPEN_FAILED`, `BRAIN_HORCRUX_INVALID`, `TRANSFORM_RECORD_TRUNCATED`, `TRANSFORM_WRITE_NOT_LANDED`, `TRANSFORM_CONFIG_STORAGE_UNSUPPORTED`, `TRANSFORM_ISLAND_STORAGE_UNSUPPORTED`, `BRAIN_LOCK_INVALID_NAME`); messages are unchanged, so the catch sites that print `e.message` behave exactly as before. Gate: 11/11, was 10 / 1.",
+            "**`env-inventory-truth`** (`lib/config.js`). `VANT_MCP_TRUST_PROXY`, `VANT_START_HEALTH_BIN` and `VANT_START_SYNC_BIN` are dialed directly by their owning module, so they are declared `PER_DOMAIN_ENV`: KNOWN, not settable. Setting one correctly used to answer \"unknown VANT_* var (typo)\" from `vant health` - training an operator to ignore the detector that matters for a security knob. Gate: 7/7.",
+            "**`atomic-writes`** (`lib/{era,ledger,notices,scenario,trust,bus-durable}.js`). Five modules preserved a corrupt state file as `<target>.corrupt-<stamp>` with a bare `fs.writeFileSync` (a crash mid-write leaves a half copy that then reads as evidence), and the durable bus truncated its journal the same way. All six go through `primitives.atomicWriteFile`; the bus truncates. `atomicWriteFile` gained an optional `{ mode }`, because two of those writers asked for `0600` and routing them through a helper that opens with `'w'` would have made the evidence copy world-readable. Gate: 13/13, was 12 / 1.",
+            "Pins: `tests/atomic-write-mode.test.js` (3 - A1 fails pre-fix at 644, the two controls hold both ways)."
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "release",
+      "version": "0.8.6",
+      "date": null,
+      "title": "the tarball nobody checked",
+      "sections": []
+    },
+    {
+      "kind": "release",
+      "version": "0.8.6",
+      "date": null,
+      "title": "the trail that healed and told nobody",
+      "sections": []
+    },
     {
       "kind": "release",
       "version": "0.8.6",

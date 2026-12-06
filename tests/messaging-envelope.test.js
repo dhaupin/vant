@@ -61,7 +61,12 @@ require('crypto');
     pin('verify true', M.verifyEnvelope(e, 's3cret', sig) === true);
     pin('wrong key refused', M.verifyEnvelope(e, 'other', sig) === false);
     pin('tampered payload refused', M.verifyEnvelope({ ...e, payload: { taskId: 'hacked' } }, 's3cret', sig) === false);
-    pin('Encrypt parity on same json', Encrypt.hmacVerify(JSON.stringify(e), 's3cret', sig) === true);
+    // (#630) the signing canon is canonical.encodeJson, NOT JSON.stringify:
+    // insertion order and undefined-dropping make the default serializer an
+    // unsafe body to sign. This pin used to assert parity over
+    // JSON.stringify(e), i.e. it pinned the defect.
+    pin('Encrypt parity on the canonical body', Encrypt.hmacVerify(require('../lib/state/canonical').encodeJson(e), 's3cret', sig) === true);
+    pin('JSON.stringify is NOT the signed body', Encrypt.hmacVerify(JSON.stringify(e), 's3cret', sig) === false || JSON.stringify(e) === require('../lib/state/canonical').encodeJson(e));
 }
 
 // 4. crew-bus parity — delegation moves ONE object

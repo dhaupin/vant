@@ -1,0 +1,64 @@
+# CODEOWNERS - security-sensitive paths require the security owner's review.
+# (security #611) Process is a control only when it is enforced: these are the
+# files where a small-looking diff can remove a gate, weaken a verdict, or
+# change a key path. A PR touching them needs an explicit security review, not
+# just a green wall.
+#
+# Keep this list short and honest: it is reviewed quarterly with the
+# adversarial round, and every entry should be a file where "looks fine" is
+# not enough.
+
+# --- the gates and the capability chain ---
+/lib/sandbox.js            @dhaupin
+/lib/gate.js               @dhaupin
+/lib/guards.js             @dhaupin
+/lib/pipeline.js           @dhaupin
+/lib/security.js           @dhaupin
+/lib/vaf.js                @dhaupin
+/lib/qos.js                @dhaupin
+/lib/sudo.js               @dhaupin
+/lib/escrow.js             @dhaupin
+
+# --- identity, keys, crypto, tokens ---
+/lib/agent-keys.js         @dhaupin
+/lib/encrypt.js            @dhaupin
+/lib/hash.js               @dhaupin
+/lib/auth.js               @dhaupin
+/lib/habitat.js            @dhaupin
+/lib/rls.js                @dhaupin
+
+# --- evidence: the audit chain, the ledgers, the traveler ---
+/lib/audit.js              @dhaupin
+/lib/ledger.js             @dhaupin
+/lib/kernel-ledger.js      @dhaupin
+/lib/pass-ledger.js        @dhaupin
+/lib/traveler.js           @dhaupin
+
+# --- transport and the doors ---
+/lib/network.js            @dhaupin
+/lib/mcp.js                @dhaupin
+/lib/server.js             @dhaupin
+/lib/api.js                @dhaupin
+/lib/webhooks.js           @dhaupin
+/lib/crew-bus.js           @dhaupin
+/lib/messaging.js          @dhaupin
+
+# --- mesh identity ---
+/lib/genesis.js            @dhaupin
+/lib/consensus.js          @dhaupin
+/lib/teams.js              @dhaupin
+/lib/guests.js             @dhaupin
+
+# --- the harness that grades everything ---
+/packs/                    @dhaupin
+/tests/                    @dhaupin
+/scripts/audit-deps.js     @dhaupin
+/scripts/scan-leaks.js     @dhaupin
+/scripts/check-package-posture.js @dhaupin
+
+# --- the pipeline that ships it ---
+/.github/workflows/        @dhaupin
+/.github/CODEOWNERS        @dhaupin
+/Dockerfile                @dhaupin
+/package.json              @dhaupin
+/package-lock.json         @dhaupin

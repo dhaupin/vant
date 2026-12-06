@@ -87,5 +87,41 @@ test('W4 (discriminating): a synthetic shard log raises no unreviewed class', ()
     return true;
 });
 
+// W5/W6 (#59b): a row that POISONS a handler asks for the [ERROR] lines it
+// provokes. The load-circuit row makes vaf throw so the breaker opens, and the
+// pipeline logs that as [ERROR] - which the census counted as an unread
+// failure, so crashtest shards 1 and 4 went RED on a scenario doing its job.
+// W6 is the CONTROL: the allowance is the row's own declared marker, never
+// "any [ERROR] line".
+const WEDGE = 'census wedge: poisoned critical handler';
+const fs = require('fs');
+const path = require('path');
+const RUNNER = fs.readFileSync(path.join(__dirname, '..', 'scripts', 'crashtest-run.js'), 'utf8');
+
+test('W5 (discriminating): the provoked wedge ERROR lines are not a census problem', () => {
+    const log = [
+        `[ERROR] [BRAIN PIPELINE] FATAL: vaf threw error: ${WEDGE}`,
+        `[ERROR] [BRAIN PIPELINE] Stack: Error: ${WEDGE}`,
+        `[ERROR] [brain] Load circuit OPEN after 2 consecutive failures: ${WEDGE}`
+    ].join('\n');
+    const counts = gate.censusWarnings(log);
+    const leaked = [...counts.keys()].filter((cls) => !gate.isProvokedError(cls));
+    if (leaked.length) return { error: `provoked lines read as unasked: ${JSON.stringify(leaked)}` };
+    return true;
+});
+
+test('W6 (control): an unasked ERROR line is still a problem', () => {
+    const cls = gate.normalizeWarningClass('[ERROR] [brain] the write did not land: /tmp/x');
+    if (gate.isProvokedError(cls)) return { error: 'an unrelated ERROR line was excused' };
+    return true;
+});
+
+test('W7 (structural): the allowance names a wedge the runner actually declares', () => {
+    if (!RUNNER.includes(gate.PROVOKED_WEDGE_MARKER)) {
+        return { error: `scripts/crashtest-run.js no longer declares "${gate.PROVOKED_WEDGE_MARKER}" - the census allowance is stale` };
+    }
+    return true;
+});
+
 console.log(`\n${results.passed} passed, ${results.failed} failed\n`);
 process.exit(results.failed ? 1 : 0);

@@ -15,6 +15,8 @@
 
 const path = require('path');
 const DIR = path.join(__dirname, '..');
+// (#604) reranked snippets come from brain content: sanitise at print.
+const term = require(path.join(DIR, 'lib', 'term'));
 
 // -h/--help
 const args = process.argv.slice(2);
@@ -143,7 +145,7 @@ async function runRerank(query) {
         const score = r.rerankScore || 0;
         console.log((i + 1) + '. [' + score + '] ' + r.title);
         if (hasVerbose && r.content) {
-            const preview = r.content.substring(0, 100).replace(/\n/g, ' ');
+            const preview = term.output(r.content, { maxLength: 100 }).replace(/\n/g, ' ');
             console.log('   ' + preview + '...');
         }
     }
