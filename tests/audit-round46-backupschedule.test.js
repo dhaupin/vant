@@ -71,6 +71,12 @@ function captureConsole() {
 async function main() {
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'r46-backup-'));
     process.chdir(tmp);
+    // This suite owns its world: it runs in a temp cwd, so the brain roots are
+    // <tmp>/models and no ambient brain can resolve. Under the sweep runner
+    // VANT_BRAIN pins a scratch brain, `cron.schedule` binds the job to it, and
+    // the first fire is refused E_CRON_BRAIN_MISSING - a false RED about the
+    // harness, not about the scheduler. Drop the pin.
+    delete process.env.VANT_BRAIN;
     // A throwaway artifact needs a password; nothing here is a real secret.
     if (!process.env.VANT_BRAIN_PASSWORD) process.env.VANT_BRAIN_PASSWORD = 'round46-test-only';
 
