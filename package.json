@@ -99,7 +99,7 @@
     "eslint": "^10.16.0",
     "eslint-plugin-react-hooks": "7.1.1",
     "eyestruct": "^1.5.0",
-    "govstruct": "^1.1.1",
+    "govstruct": "^1.2.0",
     "memstruct": "^1.0.0",
     "monoforge": "^1.2.0",
     "packstruct": "^1.1.4",
