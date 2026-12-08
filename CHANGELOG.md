@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.8.6] - the base tip's own gates were red
 
+### A batch vector write bypassed the connector's own batch (issue #708)
+
+`VectorStorage.addBulk(docs)` looped `await this.addAsync(...)` for every document and never asked whether the attached connector had a batch write, so a connector-level `addBulk` could not run at all. On a Mycelium sidecar over 120 Vant documents (918 chunks at 384D) that cost **19.9 s** against **287 ms** for the connector's own batch - 69x - and on a snapshot connector it meant one save per vector instead of one save per batch.
+
+`addBulk` now checks the write gate **once**, then delegates to `connector.addBulk(docs)` when the backend declares it. A connector without a batch keeps the per-document path, which still forwards every write to that same backend, so no document lands in a local map the read half never consults. The batch answer passes the same write boundary as `add`/`addAsync`: a `{ error }` answer is a named remote failure, not a success.
+
+Pins: `tests/vector-addbulk-delegation.test.js` B1/B2/B3/B7 (all red against the pre-fix loop), B4/B5/B6 are the controls (fallback path, connector-free store, write deny before the connector is touched).
+
 ### The wall's remaining reds: a code that named nothing, a space every suite shared, and a job refused by its own harness
 
 `npm run sweep` was 539/545 at the start of this pass. Four of the six were mine (recorded above and in the round-59b note); the last two were not.
