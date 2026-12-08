@@ -10,6 +10,10 @@
       "title": "the base tip's own gates were red",
       "sections": [
         {
+          "name": "A batch vector write bypassed the connector's own batch (issue #708)",
+          "items": []
+        },
+        {
           "name": "The wall's remaining reds: a code that named nothing, a space every suite shared, and a job refused by its own harness",
           "items": []
         },
