@@ -10,6 +10,10 @@
       "title": "the base tip's own gates were red",
       "sections": [
         {
+          "name": "Round 63: an ungraded RLS answer, a read gate that consulted the wrong table, and five bins that granted themselves permission",
+          "items": []
+        },
+        {
           "name": "Round 62: a misuse corrupted the scope list, and three gates read a verdict no policy owner had given",
           "items": []
         },
