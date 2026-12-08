@@ -10,6 +10,10 @@
       "title": "the base tip's own gates were red",
       "sections": [
         {
+          "name": "Round 61: brain reads skipped their own gate, a cascade reported success it did not have, and an async RLS denial went nowhere",
+          "items": []
+        },
+        {
           "name": "Round 60: a broken sandbox read as \"no sandbox\", teams resurrected restored rows, and a batch could answer success for unwritten rows",
           "items": []
         },
