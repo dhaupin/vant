@@ -33,12 +33,11 @@ Usage:
 
 async function run() {
     try {
-        // (Issue #170 QC) The conversation write path needs canWrite; the
-        // operator CLI gets session caps like the other gate-demanding CLIs
-        // (market/org/scenario). Session-only, never persisted.
-        try {
-            require('../lib/sandbox').defaultSandbox.setCapabilities({ canRead: true, canWrite: true });
-        } catch (e) { /* sandbox unavailable — gates open default */ }
+        // (Issue #170 QC, round 63) This CLI used to WRITE canWrite into the
+        // sandbox at start-up, which overrode an explicitly locked-down host
+        // and flipped the process into enforcement mode for every capability
+        // it did not name. Only the send path needs a write verdict, and it
+        // now asks lib/gate.js at that point; the read verbs need no grant.
         // (#604) message bodies and authors are written by agents and peers.
         const term = require('../lib/term');
         const msg = require('../lib/msg');
@@ -49,6 +48,12 @@ async function run() {
             if (!to || !message) {
                 console.error('Usage: vant msg send <to> <message>');
                 process.exit(2);
+            }
+            try {
+                require('../lib/gate').requireCapability('canWrite', { scope: 'msg-cli', operation: 'msg send' });
+            } catch (e) {
+                console.error('[msg] refused (' + ((e && e.code) || 'CAPABILITY_NOT_ALLOWED') + '): ' + ((e && e.message) || e));
+                process.exit(1);
             }
             // (Issue #170 QC) The old verb was a print-and-exit no-op — the
             // message never landed anywhere (msg list stayed empty). Wire it
@@ -127,7 +132,7 @@ async function run() {
             process.exit(2);
         }
     } catch (e) {
-        console.error('Error:', e.message);
+        console.error('Error' + (e && e.code ? ' [' + e.code + ']' : '') + ':', e.message);
         process.exit(1);
     }
 }

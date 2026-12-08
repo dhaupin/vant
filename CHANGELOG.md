@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.8.6] - the base tip's own gates were red
 
+### Round 63: an ungraded RLS answer, a read gate that consulted the wrong table, and five bins that granted themselves permission
+
+**Quasicrystal.** `lib/geometry/quasicrystal.js` wrapped its RLS answer in `Promise.resolve(...)` and never graded it, and its `_getSandbox()` answered `null` when `lib/gate.js` failed to load - so a present-but-unusable sandbox, a resolved `{allowed:false}`, and an `rls` object with no usable method all read as "no policy here". Measured pre-fix: an RLS policy that returned a denial still wrote the record, the read path returned tenant data, and an `assertSync`-only policy was skipped. One `_checkRls()` now asks the gate, refuses `RLS_DENIED` when the sandbox is present but unusable or when the attached policy exposes nothing it can enforce, and awaits and grades the answer (`true`/`{allowed:true}` passes; `false`, `null`, `undefined`, `{allowed:false}` refuse). A genuinely absent `rls` keeps the internal-actuator posture. `lib/consciousness.js` carried a dead `_getSandbox()` probe that nothing called; removed.
+
+Pins: `tests/audit-round63-consciousness.test.js` (10; 6 red pre-fix).
+
+**Transform.** `lib/transform.js` `_checkSecurity()` read the STATIC `getCapabilities()` table, so a sudo-granted read was refused and an explicitly configured `canRead:false` was allowed (the static table still said `read:true`), and every refusal carried `UNKNOWN` instead of a named code. It now asks `gate.checkCapability('canRead', {scope:'transform'})` and throws `CAPABILITY_NOT_ALLOWED` with the gate's cause; the module's documented refusal for a genuinely absent sandbox module is kept. `getLayerStatus()` now reports `sandboxUnavailable` with the cause instead of showing a broken sandbox as absent.
+
+Pins: `tests/audit-round63-transformgate.test.js` (7; 4 red pre-fix; three controls).
+
+**The bins.** Measured with a `-r` preload that locks `canWrite`: `vant clean` and `vant snapshot` refused with a bare `Error` carrying no code, `vant compress` died with a raw stack trace out of a module-scope VAF check, and `vant msg send` **succeeded** because `bin/msg.js` wrote `canRead:true,canWrite:true` into the sandbox at start-up - a CLI granting itself the capability it was about to check. The three write bins now call `gate.requireCapability('canWrite', {scope, operation})`, print `refused (CODE)` to stderr and exit 1; `compress` gates its decompress and plain-compress branches too (only adaptive mode was gated) and prints the code instead of flattening it. `bin/msg.js` no longer self-grants; only `msg send` asks the gate, so read verbs need no grant.
+
+Pins: `tests/audit-round63-bingate.test.js` (8; 6 red pre-fix; two controls, including a census that fails if a bin reintroduces an untyped `Write capability required` refusal or the start-up self-grant).
+
 ### Round 62: a misuse corrupted the scope list, and three gates read a verdict no policy owner had given
 
 **Scopes.** `Sandbox.setScopes()` assigned its argument verbatim, so the natural misuse `setScopes({canRead:false})` (two shipped tests did exactly this) stored a capability object where the scope list belongs - and the next `hasScope()` threw `scopes.includes is not a function` while `getScopes()` threw on the spread. The input is now validated before anything mutates: a non-array, or an array holding a non-string or blank entry, refuses with a typed `CONFIG_INVALID` that points at `setCapabilities()`, and the previous scopes survive the refusal. `hasScope()` answers `false` for a corrupted list instead of throwing (a query is total). The default-export wrapper also forwarded no `options`, so `sandbox.setScopes(x, { merge: true })` - the boot path that must widen and never narrow a host's grant - silently replaced instead. An empty array is still accepted: that is a deliberate lockdown, not a misuse.

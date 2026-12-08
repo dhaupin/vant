@@ -27,21 +27,18 @@ const { readFileSync, statSync, mkdirSync, readdirSync } = require('fs');
 const path = require('path');
 
 // (1b) Capability gate — vpatch writes land in models/latent.
-// (parity with bin/snapshot.js / bin/clean.js) A user-invoked CLI write on
-// a fresh default sandbox self-grants with a notice; an EXPLICITLY locked
-// down sandbox still refuses.
+// (round 63) Routed through lib/gate.js (parity with clean/snapshot). The old
+// probe read the STATIC verdict and self-granted by flipping the sandbox into
+// enforcement mode; its catch also swallowed every non-"capability" failure,
+// so an unloadable sandbox or a missing defaultSandbox read as ALLOW. The gate
+// keeps the first-run posture and refuses a locked-down host typed.
 function _checkWrite() {
     try {
-        const sandbox = require('../lib/sandbox');
-        if (sandbox.canWrite()) return;
-        const ds = sandbox.defaultSandbox;
-        if (ds && ds._explicitlyConfigured) {
-            throw new Error('Write capability required for compress output (sandbox explicitly locked down; ask the host to grant canWrite)');
-        }
-        ds.setCapabilities({ canRead: true, canWrite: true });
-        console.log('[compress] granted write capability for this process (fresh sandbox)');
+        require('../lib/gate').requireCapability('canWrite', { scope: 'compress-cli', operation: 'compress' });
     } catch (e) {
-        if (/capability/i.test(e.message)) throw e;
+        const code = (e && e.code) || 'CAPABILITY_NOT_ALLOWED';
+        console.error('[compress] refused (' + code + '): ' + ((e && e.message) || e));
+        process.exit(1);
     }
 }
 
@@ -103,8 +100,16 @@ for (let i = 1; i < args.length; i++) {
     }
 }
 
-// Validate input
-vaf.check(inputPath, { type: 'path', name: 'inputPath' });
+// Validate input.
+// (round 63) This module-scope check runs the VAF write gate, so a locked-down
+// sandbox used to crash out of a raw stack trace ("Node.js v...") instead of
+// naming the refusal. Print the typed verdict and stop like every other gate.
+try {
+    vaf.check(inputPath, { type: 'path', name: 'inputPath' });
+} catch (e) {
+    console.error('[compress] refused (' + ((e && e.code) || 'CAPABILITY_NOT_ALLOWED') + '): ' + ((e && e.message) || e));
+    process.exit(1);
+}
 
 // Main async function
 (async () => {
@@ -131,6 +136,7 @@ Compression Potential:
 `);
         } else if (decompress) {
             // Decompress .vpatch file
+            _checkWrite();
             console.log('[Entropy] Decompressing:', inputPath);
             const outputPath = inputPath.replace('.vpatch', '.decompressed');
             entropy.decompress(inputPath, outputPath);
@@ -147,6 +153,7 @@ Compression Potential:
             console.log('  Patches:', patch.metadata.totalPatches);
         } else {
             // Compress input
+            _checkWrite();
             console.log('[Entropy] Compressing:', inputPath);
             
             // Ensure output dir exists
@@ -192,7 +199,8 @@ Compression Potential:
             }
         }
     } catch (e) {
-        console.error('[Entropy] Error:', e.message);
+        // A typed refusal names its code: the catch must not flatten it.
+        console.error('[Entropy] Error' + (e && e.code ? ' [' + e.code + ']' : '') + ':', e.message);
         process.exit(1);
     }
 })();
