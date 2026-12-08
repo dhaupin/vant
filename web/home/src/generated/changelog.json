@@ -10,6 +10,10 @@
       "title": "the base tip's own gates were red",
       "sections": [
         {
+          "name": "Round 60: a broken sandbox read as \"no sandbox\", teams resurrected restored rows, and a batch could answer success for unwritten rows",
+          "items": []
+        },
+        {
           "name": "A batch vector write bypassed the connector's own batch (issue #708)",
           "items": []
         },
