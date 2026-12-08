@@ -223,9 +223,10 @@ test('bad keys are refused BEFORE any network op (vaf + absolute/backslash guard
 test('capability gating: configured canWrite:false blocks write/delete (B-2 shared gate)', async () => {
     const sandbox = require('../lib/sandbox').defaultSandbox;
     if (!sandbox || typeof sandbox.setScopes !== 'function') return { success: false, error: 'sandbox unavailable' };
+    // (round 62) A capability object is setCapabilities(), not setScopes().
     const was = sandbox._explicitlyConfigured;
-    sandbox._explicitlyConfigured = true;
-    sandbox.setScopes({ canRead: true, canWrite: false });
+    const wasCaps = { ...sandbox.capabilities };
+    sandbox.setCapabilities({ canRead: true, canWrite: false });
     try {
         const s = mkStore(makeFakeClient());
         let wErr = null;
@@ -241,6 +242,7 @@ test('capability gating: configured canWrite:false blocks write/delete (B-2 shar
         if (await s2.read('missing-again.txt') !== null) return { success: false, error: 'read broken under read-allowed config' };
         return true;
     } finally {
+        sandbox.capabilities = wasCaps;
         sandbox._explicitlyConfigured = was;
     }
 });
