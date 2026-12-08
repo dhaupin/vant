@@ -8,24 +8,23 @@
 
 const vaf = require("../lib/vaf");
 
-// (1b) Capability gate — the 'log' subcommand rewrites the succession ledger
+// (1b) Capability gate — the 'log' subcommand rewrites the succession ledger.
+// (round 64) lib/gate.js owns this policy now. The pass-74 inline probe had
+// three faults, all one class: it read the STATIC sandbox.canWrite() verdict
+// (sudo-blind), its catch swallowed every failure whose message did not match
+// /capability/i — so a sandbox module that failed to load, or resolved to a
+// partial export, read as "no sandbox here" and ALLOWED the write — and its
+// refusal was a bare Error with no code. gate.requireCapability keeps the
+// documented first-run posture (an untouched stub allows with one advisory),
+// honours sudo task scopes and durable grants, refuses an unusable sandbox by
+// name, and refuses a locked-down host with CAPABILITY_NOT_ALLOWED.
 function _checkWrite() {
     try {
-        const sandbox = require('../lib/sandbox');
-        if (!sandbox) return;
-        // (pass 74) Align with the storage middleware philosophy: a fresh,
-        // unconfigured sandbox ALLOWS with a warning — that is how every
-        // other write path in the CLI works (storage.js logs "Sandbox not
-        // configured; allowing by default"). The old unconditional
-        // canWrite() gate made `vant succession log` unreachable on every
-        // default install, since DEFAULT_CAPABILITIES.canWrite is false.
-        // Enforce denial only when the sandbox was explicitly configured.
-        if (sandbox.defaultSandbox && sandbox.defaultSandbox._explicitlyConfigured !== true) return;
-        if (!sandbox.canWrite()) {
-            throw new Error('Write capability required for succession log - grant write to this process (explicit sandbox capabilities or sudo escalate) and retry in the SAME process');
-        }
+        require('../lib/gate').requireCapability('canWrite', { scope: 'succession-cli', operation: 'succession log' });
     } catch (e) {
-        if (/capability/i.test(e.message)) throw e;
+        const code = (e && e.code) || 'CAPABILITY_NOT_ALLOWED';
+        console.error('[succession] refused (' + code + '): ' + ((e && e.message) || e));
+        process.exit(1);
     }
 }
 

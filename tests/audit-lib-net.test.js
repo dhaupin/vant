@@ -948,8 +948,11 @@ asyncTest('secret: get() honors a sandbox that denies canRead (the gate tested t
         (async () => {
             const out = {};
             try { out.open = await secret.get('libnetprobe'); } catch (e) { out.openErr = e.message; }
-            sb.defaultSandbox.capabilities.canRead = false;
-            sb.defaultSandbox.scopes = sb.defaultSandbox.scopes.filter((x) => x !== 'read');
+            // (round 62) The gate enforces an EXPLICITLY configured sandbox;
+            // mutating the capability field directly left _explicitlyConfigured
+            // false, so the check read the untouched-stub posture and allowed.
+            // setCapabilities() is the documented way to configure a denial.
+            sb.defaultSandbox.setCapabilities({ canRead: false });
             out.canRead = sb.canRead();
             try { out.closed = await secret.get('libnetprobe'); } catch (e) { out.closedErr = e.message; }
             console.log('RESULT ' + JSON.stringify(out));

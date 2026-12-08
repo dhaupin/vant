@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.8.6] - the base tip's own gates were red
 
+### Round 64: a door that granted itself the capability it needed, storage's orphaned RLS denial, and a CLI whose catch ate its own gate
+
+**The scenario door.** `lib/mcp.js`'s `vant_scenario_crew` handler did `defaultSandbox.setCapabilities({canRead:true, canWrite:true, canSpawn:true})` and called it "persist-free - for THIS execution". It was not: the mutation is process-wide, survives the handler, marks the sandbox explicitly configured (changing every other module's gate posture), and overrode a host's explicit denial. Measured: after one call the capability table stayed lifted, `can('canWrite')` stayed true, and the lift survived a throwing assembly. The handler now borrows the lift: an explicitly configured sandbox wins (a denial returns `{ok:false, code}`), an untouched stub gets a snapshot-and-restore in `finally` that also restores the configuration markers, and `_assertNotGuestAuthority` still runs first.
+
+Pins: `tests/audit-round64-scenariogrant.test.js` (6; 5 red pre-fix).
+
+**Storage's RLS half.** `lib/storage/shared.js` `_checkRead()`/`_checkWrite()` fired the per-record policy as `rls.checkRead(...).catch(() => {})` when no `assertSync` existed - the round-61 class again: the denial became an orphaned rejection after the row had already been returned, and an `rls` with no usable method threw a raw TypeError (or, in the capability-only path, skipped). One `_assertRls()` now owns it: no context keeps the internal-actuator posture, a genuinely absent policy stays open, an async-only or unusable policy refuses `RLS_DENIED`, and `assertSync`'s throw reaches the caller.
+
+Pins: `tests/audit-round64-storagerls.test.js` (9; 4 red pre-fix).
+
+**The succession CLI.** `bin/succession.js` wrapped its own gate in `try { ... } catch (e) { if (/capability/i.test(e.message)) throw e; }` - so every failure whose message did not contain "capability" (an unloadable sandbox, a partial export) was swallowed and the ledger write proceeded, the verdict was the static `canWrite()`, and the refusal was a bare `Error`. It now calls `gate.requireCapability('canWrite', {scope:'succession-cli'})`, prints `refused (CODE)` and exits 1. `lib/config.js`'s own refusal - the first gate most CLIs meet - also answered the same sentence for an explicit denial, an unusable sandbox and a gate that could not load; it now names the cause.
+
+Pins: `tests/audit-round64-successiongate.test.js` (5; 2 red pre-fix, the other three are controls including the fresh-install log and `--help` under a locked sandbox). The `audit-lib-net` pin for `secret.get()` mutated `capabilities.canRead` directly, which round 62 now (correctly) reads as the untouched stub; it configures the denial through `setCapabilities()` instead.
+
 ### Round 63: an ungraded RLS answer, a read gate that consulted the wrong table, and five bins that granted themselves permission
 
 **Quasicrystal.** `lib/geometry/quasicrystal.js` wrapped its RLS answer in `Promise.resolve(...)` and never graded it, and its `_getSandbox()` answered `null` when `lib/gate.js` failed to load - so a present-but-unusable sandbox, a resolved `{allowed:false}`, and an `rls` object with no usable method all read as "no policy here". Measured pre-fix: an RLS policy that returned a denial still wrote the record, the read path returned tenant data, and an `assertSync`-only policy was skipped. One `_checkRls()` now asks the gate, refuses `RLS_DENIED` when the sandbox is present but unusable or when the attached policy exposes nothing it can enforce, and awaits and grades the answer (`true`/`{allowed:true}` passes; `false`, `null`, `undefined`, `{allowed:false}` refuse). A genuinely absent `rls` keeps the internal-actuator posture. `lib/consciousness.js` carried a dead `_getSandbox()` probe that nothing called; removed.
