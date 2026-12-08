@@ -114,10 +114,11 @@ function remote(opts = {}) {
     await check('B6 a locked sandbox refuses the batch before the connector writes', async () => {
         const sandbox = require(path.join(ROOT, 'lib', 'sandbox')).defaultSandbox;
         assert(sandbox && typeof sandbox.setScopes === 'function', 'sandbox unavailable');
+        // (round 62) This called setScopes() with a CAPABILITY OBJECT, which
+        // corrupted the scope list. A lock is setCapabilities().
         const wasFlag = sandbox._explicitlyConfigured;
-        const wasScopes = sandbox.capabilities;
-        sandbox._explicitlyConfigured = true;
-        sandbox.setScopes({ canRead: true, canWrite: false });
+        const wasCaps = { ...sandbox.capabilities };
+        sandbox.setCapabilities({ canRead: true, canWrite: false });
         try {
             const c = remote({ addBulk: () => ({ ok: true }) });
             const store = new VectorStorage({ connector: c });
@@ -129,7 +130,7 @@ function remote(opts = {}) {
             assert(c._calls.batch.length === 0,
                 'the connector wrote ' + c._calls.batch.length + ' batch(es) under a write deny');
         } finally {
-            sandbox.capabilities = wasScopes;
+            sandbox.capabilities = wasCaps;
             sandbox._explicitlyConfigured = wasFlag;
         }
     });
