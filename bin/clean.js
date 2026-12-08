@@ -21,27 +21,22 @@ const path = require('path');
 
 const config = require('../lib/config');
 
-// (1b) Capability gates — CLI writes route through the same sandbox check
-// as lib/ (sandbox.canX() is sudo-aware since the canX→can unification).
-// (R4-F2, #194) clean now uses the SAME posture as bin/snapshot.js's
-// documented self-grant: a direct user CLI invocation carries the same
-// trust as `vant org grant`, so a fresh (allow-with-warning) sandbox
-// self-grants with notice — while an explicitly locked-down host still
-// refuses. Previously every clean subverb demanded Write even for tmp/cache
-// and bounced fresh installs (cli.md documented all verbs as working).
-function _getSandbox() {
-    try { return require('../lib/sandbox'); } catch (e) { return null; }
-}
+// (1b) Capability gates — CLI writes route through lib/gate.js, the one
+// policy owner (round 63). The old probe read the STATIC sandbox verdict
+// (false on a fresh install) and "self-granted" by calling setCapabilities,
+// which flips the process into enforcement mode just to get its own write
+// through; a module that failed to load read as "no sandbox" and allowed;
+// and the refusal was a bare Error with no code. gate.requireCapability keeps
+// the documented first-run posture (an untouched stub allows with one
+// advisory) and refuses an explicitly locked-down host with a typed code.
 function _checkWrite() {
-    const sandbox = _getSandbox();
-    if (!sandbox) return;
-    if (sandbox.canWrite()) return;
-    const ds = sandbox.defaultSandbox;
-    if (ds && ds._explicitlyConfigured) {
-        throw new Error('Write capability required for clean operations (sandbox explicitly locked down; ask the host to grant canWrite)');
+    try {
+        require('../lib/gate').requireCapability('canWrite', { scope: 'clean-cli', operation: 'clean' });
+    } catch (e) {
+        const code = (e && e.code) || 'CAPABILITY_NOT_ALLOWED';
+        console.error('[clean] refused (' + code + '): ' + ((e && e.message) || e));
+        process.exit(1);
     }
-    ds.setCapabilities({ canRead: true, canWrite: true });
-    console.log('[clean] granted write capability for this process (fresh sandbox)');
 }
 
 // Handle cron setup commands early

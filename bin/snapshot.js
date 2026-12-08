@@ -62,18 +62,19 @@ const fromRoot = (p) => (path.isAbsolute(p) ? p : path.join(REPO_ROOT, p));
 // user CLI invocation), and still refuse when a host has deliberately
 // locked the sandbox down.
 function _checkWrite() {
+    // (round 63) lib/gate.js owns this policy. The pass-18 inline probe read
+    // the STATIC verdict, self-granted by calling setCapabilities (flipping the
+    // process into enforcement mode for every unlisted capability), swallowed
+    // every non-"capability" failure so an unloadable sandbox read as ALLOW,
+    // and refused with a bare Error carrying no code. The gate allows the
+    // untouched default stub with one advisory and refuses a deliberately
+    // locked-down host with CAPABILITY_NOT_ALLOWED.
     try {
-        const sandbox = require('../lib/sandbox');
-        if (sandbox.canWrite()) return;
-        const ds = sandbox.defaultSandbox;
-        if (ds && ds._explicitlyConfigured) {
-            throw new Error('Write capability required for snapshot output (sandbox explicitly locked down; ask the host to grant canWrite)');
-        }
-        // Fresh sandbox: self-grant for this user-invoked write, with notice
-        ds.setCapabilities({ canRead: true, canWrite: true });
-        console.log('[snapshot] granted write capability for this process (fresh sandbox)');
+        require('../lib/gate').requireCapability('canWrite', { scope: 'snapshot-cli', operation: 'snapshot' });
     } catch (e) {
-        if (/capability/i.test(e.message)) throw e;
+        const code = (e && e.code) || 'CAPABILITY_NOT_ALLOWED';
+        console.error('[snapshot] refused (' + code + '): ' + ((e && e.message) || e));
+        process.exit(1);
     }
 }
 
