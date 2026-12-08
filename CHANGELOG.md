@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.8.6] - the base tip's own gates were red
 
+### Round 60: a broken sandbox read as "no sandbox", teams resurrected restored rows, and a batch could answer success for unwritten rows
+
+**The gate.** `lib/gate.js` recorded an unavailable sandbox only when `require('./sandbox')` **threw**. A module that resolved but handed back a partial or foreign export (an early-exports object, a cached shim, a `defaultSandbox` with no `can()`) left the load error null, so `checkCapability()` answered the standalone posture - ALLOW - and `getSandbox()` answered `null`, which every `if (sandbox && sandbox.canX())` caller reads as "no sandbox here". Presence without a usable verdict is not absence. `getSandbox()` now answers a frozen refusing stand-in (carrying `_sandboxUnavailable`) for that state, `null` keeps its one meaning (genuinely absent), and a mid-require partial is still the transient circle case. `lib/sandbox.js` `canBrain()` also judged the static `DEFAULT_CAPABILITIES` table instead of the instance - a sandbox locked with `canRead:false` still answered `true` - and the export carried a second inline copy of that function, so fixing the first left the shipped one wrong. One implementation now asks `defaultSandbox.can(cap)` and denies on a throw.
+
+Pins: `tests/audit-round60-gatenull.test.js` (8; 4 red pre-fix: P1, P2, P6, P7; P3/P4/P5/P8 are the controls - mid-load partial, absent module, throwing module, untouched default).
+
+**The teams store.** `restoreState()` installed rows without noting them seen, so the next `_saveTeams()` hydrate saw an id it never saw and no longer in memory (just deleted) and re-adopted it: `deleteTeam` answered `{deleted:true}` while the team was readable **and on disk**. `deleteTeam` also snapshotted the model after removing the team's roles and assignments, so a fail-closed save refusal restored the team only and left the roles and member assignments gone. `updateOrg` `Object.assign`ed the payload verbatim, so `{id}` rewrote a record's identity and the next hydrate adopted it as a second org, and a blank name was stored. Creating orgs, depts and teams all metered one `'global'` counter with three different maxima (10/20/30), so ten dept creates refused a legitimate `createOrg` on a fresh minute.
+
+Pins: `tests/audit-round60-teams-tombstone.test.js` (9; 6 red pre-fix: P1, P3, P4, P6, P8, P9; P2/P5/P7 are the controls).
+
+**The vector batch.** Issue #708 made `addBulk` delegate to a connector batch; the answer then went through a boundary that only named an `{ error }`. A batch answering `[{ok:true},{ok:false,error:'quota exceeded'},{ok:true}]` was returned as the batch result, a 2-row answer for 3 documents resolved as a success, `null` and `{ ok: false }` (no reason) resolved, a rejected promise reached the caller unnamed, and a non-iterable `docs` or a document with no id reached the connector raw. `_connectorBatch` now grades the answer as N rows: a short or long array is a partial write that names the first unreported id, any failed row (an `error`, `ok:false`, `success:false`, `false`, a `null` row) is a named refusal that lists the ids and says the landed rows are not rolled back, and an honest array is returned verbatim. `_asBatch` refuses bad input typed, and the single-write boundary now refuses `{ok:false}` with no reason too, so `add`/`addAsync`/`addBulk` agree.
+
+Pins: `tests/audit-round60-vectorbatch.test.js` (13; 10 red pre-fix; V10/V11/V12 are the controls - honest array verbatim, `undefined` ack, no-batch fallback).
+
+Deliberate limits: a non-array batch ack cannot be length-checked (`{ok:true, inserted:1}` for three documents is accepted because the shape is ambiguous), a partial batch is never rolled back, and the Pinecone connector still exposes no `addBulk`.
+
 ### A batch vector write bypassed the connector's own batch (issue #708)
 
 `VectorStorage.addBulk(docs)` looped `await this.addAsync(...)` for every document and never asked whether the attached connector had a batch write, so a connector-level `addBulk` could not run at all. On a Mycelium sidecar over 120 Vant documents (918 chunks at 384D) that cost **19.9 s** against **287 ms** for the connector's own batch - 69x - and on a snapshot connector it meant one save per vector instead of one save per batch.
