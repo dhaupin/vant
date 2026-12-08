@@ -228,54 +228,51 @@ test('forum has unpublish method', () => {
     return { success: typeof forum.unpublish === 'function' };
 });
 
-test('forum source has sandbox check in unpublish', () => {
-    // Verify the T6 sandbox check is wired up
+test('forum source has a capability gate in unpublish', () => {
+    // (round 62) This pin used to assert the literal `sandbox.canWrite` probe -
+    // the STATIC verdict, false on every stock install and sudo-blind. The
+    // unpublish gate now asks lib/gate.js, so the pin targets that seam.
     const src = fs.readFileSync(path.join(ROOT, 'lib', 'forum.js'), 'utf8');
     const hasUnpublish = src.includes('async unpublish(');
-    const hasSandboxCheck = /async unpublish\([^)]*\)\s*\{[\s\S]{0,500}sandbox\.canWrite/.test(src);
+    const hasGateCheck = /async unpublish\([^)]*\)\s*\{[\s\S]{0,1200}checkCapability\(\s*'canWrite'/.test(src);
     return {
-        success: hasUnpublish && hasSandboxCheck,
-        error: !hasUnpublish ? 'no unpublish method' : !hasSandboxCheck ? 'no sandbox.canWrite in unpublish' : null
+        success: hasUnpublish && hasGateCheck,
+        error: !hasUnpublish ? 'no unpublish method' : !hasGateCheck ? 'no gate checkCapability(canWrite) in unpublish' : null
     };
 });
 
 asyncTest('forum unpublish blocks when sandbox denies write', async () => {
+    // (round 62) A cache-injected fake sandbox export no longer reaches the
+    // verdict: unpublish asks lib/gate.js, which asks the REAL defaultSandbox
+    // (a foreign module export is refused as unusable, not obeyed). Configure
+    // the real posture instead, exactly as an operator would.
     const forumPath = path.join(ROOT, 'lib', 'forum.js');
-    const sandboxPath = path.join(ROOT, 'lib', 'sandbox.js');
-    const originalSandbox = require.cache[sandboxPath];
-    delete require.cache[sandboxPath];
-    require.cache[sandboxPath] = {
-        id: sandboxPath, filename: sandboxPath, loaded: true,
-        exports: { canWrite: () => false, canRead: () => false }
-    };
+    const sb = require(path.join(ROOT, 'lib', 'sandbox')).defaultSandbox;
+    const was = { caps: { ...sb.capabilities }, flag: sb._explicitlyConfigured, agent: sb.agentId };
     delete require.cache[forumPath];
-    const forum = require(forumPath);
-    const result = await forum.unpublish('PUB-NONEXISTENT');
-    // Restore
-    delete require.cache[forumPath];
-    delete require.cache[sandboxPath];
-    if (originalSandbox) require.cache[sandboxPath] = originalSandbox;
-    return {
-        success: result && result.unpublished === false && result.reason === 'sandbox_write_denied',
-        error: result ? `got: ${JSON.stringify(result)}` : 'no result'
-    };
+    try {
+        sb.agentId = 'forum-test-no-sudo-task';
+        sb.setCapabilities({ canWrite: false });
+        const forum = require(forumPath);
+        const result = await forum.unpublish('PUB-NONEXISTENT');
+        return {
+            success: result && result.unpublished === false && result.reason === 'sandbox_write_denied',
+            error: result ? `got: ${JSON.stringify(result)}` : 'no result'
+        };
+    } finally {
+        sb.capabilities = { ...was.caps };
+        sb._explicitlyConfigured = was.flag;
+        sb.agentId = was.agent;
+        delete require.cache[forumPath];
+    }
 });
 
 asyncTest('forum unpublish returns not_found for missing barcode', async () => {
+    // (round 62) No fake sandbox export: the untouched default posture allows
+    // (allow-with-advisory), so a missing barcode must answer not_found.
     const forumPath = path.join(ROOT, 'lib', 'forum.js');
-    const sandboxPath = path.join(ROOT, 'lib', 'sandbox.js');
-    const originalSandbox = require.cache[sandboxPath];
-    delete require.cache[sandboxPath];
-    require.cache[sandboxPath] = {
-        id: sandboxPath, filename: sandboxPath, loaded: true,
-        exports: { canWrite: () => true, canRead: () => true }
-    };
-    delete require.cache[forumPath];
     const forum = require(forumPath);
     const result = await forum.unpublish('PUB-DOES-NOT-EXIST');
-    delete require.cache[forumPath];
-    delete require.cache[sandboxPath];
-    if (originalSandbox) require.cache[sandboxPath] = originalSandbox;
     return {
         success: result && result.unpublished === false && result.reason === 'not_found',
         error: result ? `got: ${JSON.stringify(result)}` : 'no result'

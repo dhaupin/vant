@@ -10,6 +10,10 @@
       "title": "the base tip's own gates were red",
       "sections": [
         {
+          "name": "Round 62: a misuse corrupted the scope list, and three gates read a verdict no policy owner had given",
+          "items": []
+        },
+        {
           "name": "Round 61: brain reads skipped their own gate, a cascade reported success it did not have, and an async RLS denial went nowhere",
           "items": []
         },

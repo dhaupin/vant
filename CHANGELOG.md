@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.8.6] - the base tip's own gates were red
 
+### Round 62: a misuse corrupted the scope list, and three gates read a verdict no policy owner had given
+
+**Scopes.** `Sandbox.setScopes()` assigned its argument verbatim, so the natural misuse `setScopes({canRead:false})` (two shipped tests did exactly this) stored a capability object where the scope list belongs - and the next `hasScope()` threw `scopes.includes is not a function` while `getScopes()` threw on the spread. The input is now validated before anything mutates: a non-array, or an array holding a non-string or blank entry, refuses with a typed `CONFIG_INVALID` that points at `setCapabilities()`, and the previous scopes survive the refusal. `hasScope()` answers `false` for a corrupted list instead of throwing (a query is total). The default-export wrapper also forwarded no `options`, so `sandbox.setScopes(x, { merge: true })` - the boot path that must widen and never narrow a host's grant - silently replaced instead. An empty array is still accepted: that is a deliberate lockdown, not a misuse.
+
+Pins: `tests/audit-round62-scopes.test.js` (7; 6 red pre-fix, T6 is the control).
+
+**Health and secrets.** `lib/health.js`'s `_checkRead()` and `lib/secret.js`'s `_checkSecurity()` each carried their own probe of the sandbox module. Health asked the STATIC `canRead()` (false-by-default, sudo-blind) and read a module that failed to load - or resolved to a partial export - as "no sandbox here", which allowed; secret's truthiness fallback judged a non-function `canRead` property, so a number decided the gate. Both now ask `gate.checkCapability('canRead', { scope })`, the one policy owner: an unloadable or unusable sandbox refuses by name, the untouched default stub keeps its documented standalone posture, and a sudo task or durable grant is honoured.
+
+Pins: `tests/audit-round62-healthsecret.test.js` (7; 3 red pre-fix; four controls including the untouched default and the sudo-granted read that the static verdict called denied).
+
+**Forum and brain-lock.** `Forum.unpublish()` asked the static `canWrite()` inside a try/catch that graded a THROW as a denial, so "unavailable" and "denied" had the same anonymous answer and no code. It now asks the gate and returns `{ unpublished:false, reason:'sandbox_write_denied', code, detail }` on a refusal, leaving the publication live. `lib/brain-lock.js` `_checkWrite()` emitted `brain-lock:writePermissionMissing` on the static verdict, which is false on every stock install - so every lease acquire announced a missing write permission, and a sudo grant could never clear it. It now emits only on a real gate denial and carries the code; the lease stays non-throwing by design (coordination must work read-only).
+
+Pins: `tests/audit-round62-forumbrainlock.test.js` (6; 4 red pre-fix; two controls). `tests/forum.test.js` had two pins that asserted the removed shape; they now grade the gate seam rather than the literal static call.
+
 ### Round 61: brain reads skipped their own gate, a cascade reported success it did not have, and an async RLS denial went nowhere
 
 **Brain reads.** `lib/brain.js`'s private accessor answered `null` whenever `require('./sandbox')` threw, and `_checkRead()` opened with `if (!sandbox) return;` - so the one state where no policy can be read (sandbox present, broken) was the state that skipped BOTH the capability check and the RLS assert. Measured in a child with `Module._load` throwing for `./sandbox`: a read returned `null` exactly like a healthy install. The accessor now remembers the load failure, a present-but-unloadable sandbox refuses `CAPABILITY_NOT_ALLOWED` naming the cause, the standalone allow posture survives only for a genuine `Cannot find module './sandbox'`, and RLS is read from the **instance** first (the shape `sandbox.js` uses after `initRLS`) with the module-level property as fallback - the old code only read the module-level one, so an instance-attached policy was never consulted.
