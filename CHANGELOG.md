@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.8.6] - the base tip's own gates were red
 
+### Round 69: a revoke that tombstoned nothing, and a durable grant printed as persisted
+
+**The grants ledger.** `revoke({actor})` with no capability (or a blank one) appended a record anyway - `JSON.stringify` dropped the `undefined`, `covers()` compared it against every grant and matched none - so the caller held a receipt for a revoke that revoked nothing while the capability stayed allowed. Both now refuse `E_GRANTS_INPUT` and append nothing. The replay also removed a covering tombstone whenever a later persist matched it, so `persist(A) → revoke(A,'*') → persist(A)` brought the pre-revoke grant back: measured, the ledger listed `["first","second"]` where only the second was ever re-granted. Each grant is now graded against the revokes that follow it. `vant org grant --persist` with empty `--scopes`/`--capabilities` printed "persisted to durable grants ledger" (zero rows) and "write ops are now permitted", exited 0, and left the sandbox denying everything; it now refuses exit 2 before mutating, and reads each capability back through `allows()` before printing a receipt.
+
+Pins: `tests/audit-round69-grantledger.test.js` (7; 4 red pre-fix; three controls, including a normal `--persist` that writes and reads back).
+
 ### Round 68: the CLI lied about a switch, a traveler read a torn ledger as empty, and a backup called damage "unknown"
 
 **The CLI verdicts.** `vant rls workspace ten-ghost` printed `Workspace set: ten-ghost` and exited 0 although `setWorkspace()` answered `false`; it now reads the verdict, prints the workspace the process is actually in, and refuses `RLS_WORKSPACE_UNKNOWN`. `vant habitat init` over an existing workspace printed `✓ Workspace created` while rebuilding the roles table and dropping every grant; it now refuses `E_WORKSPACE_EXISTS` unless `--force`. `vant habitat policy` accepted `'[]'` and printed `✓ Policy set` while the stored boundary was the default; a non-object payload now refuses `E_POLICY_SHAPE`.

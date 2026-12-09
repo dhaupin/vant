@@ -164,6 +164,18 @@ async function main() {
             if (scopes.includes(scopeName) && !caps.includes(cap)) caps.push(cap);
         }
 
+        // (round 69) AN EMPTY GRANT IS A LOCKDOWN, NOT A GRANT. Measured:
+        // `org grant --scopes '' --capabilities '' --persist` printed
+        // "persisted to durable grants ledger" (writing zero rows), then
+        // "Teams/agents write ops are now permitted" - while
+        // setCapabilities({}) marked the sandbox explicitly configured and
+        // denied every capability. Refuse before anything is mutated.
+        if (!Array.isArray(caps) || caps.length === 0) {
+            console.error('vant org grant: refusing an empty grant - a capability list of nothing would configure the sandbox to deny everything.');
+            console.error('  pass --capabilities canWrite[,...] and/or --scopes read,write (see `vant org grant --help`)');
+            process.exit(2);
+        }
+
         // Create a sudo task so scope-level verdicts apply (mirrors boot())
         sudo.createTask('org-operator', scopes);
         sandbox.setScopes(scopes);
@@ -185,10 +197,28 @@ async function main() {
         if (persist) {
             const { PersistentGrants } = require('../lib/persistent-grants');
             const ledger = new PersistentGrants();
-            for (const c of caps) {
-                ledger.persist({ capability: c, scope: scopes.join(','), grantor: 'org-operator' });
+            let written = 0;
+            try {
+                for (const c of caps) {
+                    ledger.persist({ capability: c, scope: scopes.join(','), grantor: 'org-operator' });
+                    written++;
+                }
+                // (round 69) READ THE LEDGER BACK. An append that returned a
+                // record is not a grant a later process can replay: the flag
+                // promises durability, so grade the replay before saying
+                // "persisted". A corrupt ledger refuses here instead of
+                // printing a receipt for rows `allows()` will never honour.
+                const notBacked = caps.filter((c) => ledger.allows(c).allowed !== true);
+                if (notBacked.length > 0) {
+                    console.error('  \u2717 durable grant did not read back for: ' + notBacked.join(', ') +
+                        ' - ' + written + ' record(s) in ' + ledger.ledgerPath + '; not reporting them as persisted');
+                    process.exit(1);
+                }
+            } catch (e) {
+                console.error('  \u2717 durable grant refused (' + ((e && e.code) || 'E_GRANTS_WRITE') + '): ' + ((e && e.message) || e));
+                process.exit(1);
             }
-            console.log('  persisted to durable grants ledger: ' + ledger.ledgerPath);
+            console.log('  persisted to durable grants ledger: ' + ledger.ledgerPath + ' (' + written + ' capability(ies) read back)');
         }
 
         // (pass 88 — prime #108/#105) Persist the grant by default. The
