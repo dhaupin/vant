@@ -7,6 +7,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.8.6] - the base tip's own gates were red
 
+### Round 68: the CLI lied about a switch, a traveler read a torn ledger as empty, and a backup called damage "unknown"
+
+**The CLI verdicts.** `vant rls workspace ten-ghost` printed `Workspace set: ten-ghost` and exited 0 although `setWorkspace()` answered `false`; it now reads the verdict, prints the workspace the process is actually in, and refuses `RLS_WORKSPACE_UNKNOWN`. `vant habitat init` over an existing workspace printed `✓ Workspace created` while rebuilding the roles table and dropping every grant; it now refuses `E_WORKSPACE_EXISTS` unless `--force`. `vant habitat policy` accepted `'[]'` and printed `✓ Policy set` while the stored boundary was the default; a non-object payload now refuses `E_POLICY_SHAPE`.
+
+Pins: `tests/audit-round68-cliverdict.test.js` (6; 3 red pre-fix).
+
+**The crew bus.** Intake had no registered-peer gate: the route HMAC key is shared by every peer, so a valid signature proved only "a holder of the key", and an envelope whose `from` was an impostor dispatched. When peers are registered, a `from` outside them is dropped with `crew:peer:refused`. The scope gate also read truthiness, so `{scope:''}` and `{scope:0}` skipped `canAccess` (which denies exactly those shapes); the gate now runs whenever the field is present and not null. `lib/messaging.js` was read and left alone - its ceremony already refuses an empty key and totals a bad body to `false`.
+
+Pins: `tests/audit-round68-envelope.test.js` (9; 4 red pre-fix).
+
+**The traveler ledger.** Every ledger reader parsed inside `catch (e) { /* fresh */ }`, so damage read as absence: `persist()` over a torn ledger answered `{ok:true}` and replaced the file with one row, `status()` said `seen:false` for a job that landed, `lineage()` said `empty:true`, `loadById()` answered `null` (which the door reports as "traveler not found"), and `_can()` allowed when its probe threw or the verdict was `{}`. One `_readLedger()` now treats only ENOENT as fresh and throws `E_TRAVELER_LEDGER` for unreadable, unparseable, non-object, non-array or foreign-kind files, leaving the bytes untouched. `_can()` refuses when the gate cannot answer and reads `allowed === true`.
+
+Pins: `tests/audit-round68-traveler.test.js` (10; 7 red pre-fix; three controls, including a marker-less well-formed ledger that still appends).
+
+**Backup.** `backup.info()` on a truncated artifact answered only `{error:'Unexpected end of JSON input'}` - no validity, no code - while `validate()` answered a definite false; it now answers `valid:false`, `restorable:false` and the same password/corrupt classification. `list()` called a zero-byte artifact `restorable:true, validated:true, encrypted:true` on the strength of its file name; it now marks `empty:true` and withholds those claims. `stalenessReport()` documented `findings` and always returned `null`; it now carries the rows the caller reads. A receipt stamped in the future read `RECENT` with `ageMs:0` - the damaged receipt was the freshest thing the health gate could see - and is now `STALE` with `finding:true`.
+
+Pins: `tests/audit-round68-backupverdict.test.js` (6; 4 red pre-fix).
+
+**Cron and notices.** `notices.push()` answered `{pushed:true}` for any resolved send, including a refused envelope (`ok:false, handlers:0`); it now answers `pushed:false` with `reason:'refused'|'not_handled'` and keeps the old reading for a stub bus with no counters. `pull()` let a refused ask wait out the whole timeout, and its catch-up ack said `{ok:true, pulled:n}` while the persist had refused; both now name the refusal (`refused`/`not_handled`/`persist_refused`). The context heartbeat's handler swallowed a failed `context.ping()` and resolved, so the fire recorded `runs:1, failures:0, lastOutcome:'ok'`; it rethrows after emitting, so `cron.run` and the timer settle through `_fireFailed`.
+
+Pins: `tests/audit-round68-cronnotice.test.js` (7; 5 red pre-fix).
+
+Note: `tests/msg-sync.test.js` fails its two-process JV standup pin with `reason:"timeout"`. Reproduced at `ee12f643` and `f9acea46` (before this round), so it is pre-existing or environmental, not from this work.
+
 ### Round 67: five lanes on the answer a refusal was hiding behind
 
 **Escrow and the agora wire.** `Escrow.afterExecute()` called `recordSpend()` and threw the verdict away, then answered `{recorded:true}` - measured: cost 5 against limit 0 gave `E_BUDGET_EXCEEDED`, the row still read `spent:0`, and the hook reported success. It now answers `{executed, recorded, spend, code/reason}` from the real verdict. `_workspaceAdmitted()` wrapped the tenancy check in one catch and returned `true` on any throw, so a habitat module present but broken admitted an unregistered workspace to spend; only a genuinely absent habitat keeps the bare-library posture, and present-but-unusable now refuses `E_ESCROW_RLS_UNAVAILABLE`. `agora-sync` `push()`/`msgPush()` answered `{pushed:true}` whenever `bus.send()` resolved, even on `ok:false` or `handlers:0`; they now answer `pushed:false` with `reason:'refused'|'not_handled'|'no_answer'`.

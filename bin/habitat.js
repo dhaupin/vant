@@ -111,7 +111,16 @@ function run() {
         for (const w of ws) console.log('  -', typeof w === 'string' ? w : (w.id || w.name), JSON.stringify(w));
     } else if (subcmd === 'init' || subcmd === 'create' || subcmd === 'new') {
         const id = args[1];
-        if (!id) { console.error('Usage: vant habitat init <id>'); process.exit(2); }
+        if (!id) { console.error('Usage: vant habitat init <id> [--force]'); process.exit(2); }
+        // (round 68) Creating over an existing workspace REPLACED its roles
+        // table (owner only, every grant dropped) and still printed "Workspace
+        // created". Refuse unless the operator asks for it with --force.
+        const exists = h.listWorkspaces().some(w => w && (w.id || w) === id);
+        const force = args.includes('--force');
+        if (exists && !force) {
+            console.error('[habitat] refused (E_WORKSPACE_EXISTS): ' + id + ' already exists; its roles and policy are preserved. Use --force to re-create it.');
+            process.exit(1);
+        }
         const created = h.createWorkspace(id, {});
         console.log('✓ Workspace created:', created.id || id);
         console.log('  Current workspace is still:', h.getCurrentWorkspace(), '(use `vant habitat use ' + (created.id || id) + '` to switch)');
@@ -143,6 +152,14 @@ function run() {
         if (!resource || !json) { console.error('Usage: vant habitat policy <resource> <json>'); process.exit(2); }
         let policy;
         try { policy = JSON.parse(json); } catch (e) { console.error('✗ Policy must be valid JSON: ' + e.message); process.exit(2); }
+        // (round 68) lib/habitat.js spreads the payload over the default policy,
+        // so an ARRAY (or null/primitive) spread to the defaults and the CLI
+        // still printed "Policy set" - a malformed policy read as an applied
+        // one. A boundary policy is a JSON object of rule lists.
+        if (!policy || typeof policy !== 'object' || Array.isArray(policy)) {
+            console.error('[habitat] refused (E_POLICY_SHAPE): policy must be a JSON object of rule lists, not ' + (Array.isArray(policy) ? 'an array' : typeof policy));
+            process.exit(2);
+        }
         h.setPolicy(resource, policy);
         console.log('✓ Policy set for', resource);
         console.log(' ', JSON.stringify(h.getBoundaries()[resource]));
