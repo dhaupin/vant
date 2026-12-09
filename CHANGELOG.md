@@ -7,6 +7,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.8.6] - the base tip's own gates were red
 
+### Round 67: five lanes on the answer a refusal was hiding behind
+
+**Escrow and the agora wire.** `Escrow.afterExecute()` called `recordSpend()` and threw the verdict away, then answered `{recorded:true}` - measured: cost 5 against limit 0 gave `E_BUDGET_EXCEEDED`, the row still read `spent:0`, and the hook reported success. It now answers `{executed, recorded, spend, code/reason}` from the real verdict. `_workspaceAdmitted()` wrapped the tenancy check in one catch and returned `true` on any throw, so a habitat module present but broken admitted an unregistered workspace to spend; only a genuinely absent habitat keeps the bare-library posture, and present-but-unusable now refuses `E_ESCROW_RLS_UNAVAILABLE`. `agora-sync` `push()`/`msgPush()` answered `{pushed:true}` whenever `bus.send()` resolved, even on `ok:false` or `handlers:0`; they now answer `pushed:false` with `reason:'refused'|'not_handled'|'no_answer'`.
+
+Pins: `tests/audit-round67-escrowagora.test.js` (10; 6 red pre-fix).
+
+**Habitat and RLS.** `rls.getWorkspace()` answered `"default"` while the shared habitat was in `ten-a`, `rls.setWorkspace('ten-b')` returned `undefined` and did not switch (yet `bin/rls.js` printed "Workspace set"), a scoped `forWorkspace()` call left the process in the wrong tenant, `rls.context(validToken)` resolved to `anonymous` unless the caller had called `initRLS()`, and `habitat.addRole()` silently dropped a grant for a role row that did not exist. All five now claim the shared habitat / create the row; 5 of 8 pins fail pre-fix.
+
+Pins: `tests/audit-round67-habitatrls.test.js` (8; 5 red pre-fix).
+
+**Sync and genesis.** `lib/sync.js` claimed an "RLS check (REQUIRED)" but called `_checkWrite(options.userCtx, resource)` - a function that takes no arguments - so the context and resource were dropped and only the global capability gate ran. One `_assertRls()` now enforces it. `_checkNetwork()` stopped reading a private accessor that answered `null` for both "no sandbox" and "sandbox failed to load". `lib/genesis.js` discarded the registry anchor's and the JV assignment's `{error}` answers, then acked `acked:true` with a `jv` the host never granted; a graded `_vetMembership()` now carries the verdict, `admit()` refuses `member_registry_refused` before handing out the ring secret, and an introduction that failed says so.
+
+Pins: `tests/audit-round67-syncgenesis.test.js` (9; 7 red pre-fix).
+
+**Connectors.** Measured on a loopback S3 stub: `put()` into a missing bucket (404 `NoSuchBucket`) resolved **true**, and `list()` answered **[]** for that 404, for a 200 non-XML proxy page and for a 200 empty body. Only a one-key `get`/`getBuffer`/`stat`/`delete` may read 404 as absence now; `put` and the bucket-root `list` refuse `API_RESPONSE_ERROR`, and `list` requires a `ListBucketResult` element. `BaseConnector.getStatus()` also stored the pending `ping()` promise in `available`, so a missing interpreter read as available; it now reports the last measured answer.
+
+Pins: `tests/audit-round67-connectors.test.js` (8; 6 red pre-fix).
+
+**The state layer.** A damaged `universe-manifests.json` became `{manifests:{}}` and `loadSnapshot` answered "no stored manifest matches" - corruption read as absence; `recordSnapshot` hydrated the cell store inside `catch {}` and then wrote one row over the whole file (`{ok:true}`); `resumeSnapshot({materialize:true})` had the same swallow and would have written one row after charging the escrow draw; and `resolveUniverse({configPath})` fell back to the default universe digest for a corrupt config, changing every derived seed. All four name the damage (`E_STATE_READ`, `E_SEED_CONFIG`) and leave the file untouched; absence still reads fresh, and the refund path still runs.
+
+Pins: `tests/audit-round67-stateverdict.test.js` (6; 4 red pre-fix).
+
 ### Round 66: a response cap measured in characters, not bytes
 
 `lib/guests.js` `capResponse()` compared `JSON.stringify(value).length` - UTF-16 code units - against `maxResponseBytes` (default 262144, the `VANT_GUESTS_MAX_RESPONSE_BYTES` knob). Measured: a 100k-character CJK answer reported `truncated:false` while 300008 UTF-8 bytes left the door, and 70k emoji reported 140000 for 280008 bytes. The one exfiltration bound the door has was 3x-4x looser than its own configuration says, and a non-Latin answer slipped under it. The cap now measures `Buffer.byteLength(body, 'utf8')` and reports that count.
