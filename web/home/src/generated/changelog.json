@@ -10,6 +10,10 @@
       "title": "the base tip's own gates were red",
       "sections": [
         {
+          "name": "Round 65: an outbound webhook that called a 503 a delivery, and a guest policy that widened when its own field was malformed",
+          "items": []
+        },
+        {
           "name": "Round 64: a door that granted itself the capability it needed, storage's orphaned RLS denial, and a CLI whose catch ate its own gate",
           "items": []
         },
