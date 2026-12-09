@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.8.6] - the base tip's own gates were red
 
+### Round 65: an outbound webhook that called a 503 a delivery, and a guest policy that widened when its own field was malformed
+
+**The senders.** `lib/webhooks.js` `send()` answered `!!data` and `sendWebhook()` hardcoded `{ ok: true, status: 200 }`. A fetch that RESOLVES is not a delivery: the answer carries the remote's status, and any transport (or `allowStatus` caller) that resolves a non-2xx body answered `{ok:true,status:200}` - probe-measured with a resolved `{ok:false,status:503}` and with a `Response` of 503, both reported as delivered. One `_gradeAnswer()` now reads the answer's own status (a non-2xx, an `ok:false`, or no answer is not a delivery), `send()` answers `false`, and `sendWebhook()` reports the real status instead of 200.
+
+**The guest policy.** Three ways a field the policy owns was misread: `authorize()` called `verified.caps.includes(...)` with no guard, so a record without a capabilities array THREW out of the door gate ("Cannot read properties of undefined") - a gate that throws cannot say no; a `tools` allowlist that was not an array (a string, an object) was IGNORED, which widened the guest back to its whole role; and `capResponse()` answered `truncated:false` for a value `JSON.stringify` could not measure (a circular structure, a throwing `toJSON`), skipping the one exfiltration bound the door has. A missing caps value is now no capabilities, a malformed allowlist refuses `E_GUEST_POLICY`, and an unmeasurable answer is replaced with `E_GUEST_RESPONSE_UNMEASURABLE` instead of passed whole.
+
+Pins: `tests/audit-round65-webhookguest.test.js` (10; 6 red pre-fix; four controls - a resolved 2xx still delivers, an under-cap answer stays identical, a valid caps array still grants, a valid allowlist still narrows).
+
 ### Round 64: a door that granted itself the capability it needed, storage's orphaned RLS denial, and a CLI whose catch ate its own gate
 
 **The scenario door.** `lib/mcp.js`'s `vant_scenario_crew` handler did `defaultSandbox.setCapabilities({canRead:true, canWrite:true, canSpawn:true})` and called it "persist-free - for THIS execution". It was not: the mutation is process-wide, survives the handler, marks the sandbox explicitly configured (changing every other module's gate posture), and overrode a host's explicit denial. Measured: after one call the capability table stayed lifted, `can('canWrite')` stayed true, and the lift survived a throwing assembly. The handler now borrows the lift: an explicitly configured sandbox wins (a denial returns `{ok:false, code}`), an untouched stub gets a snapshot-and-restore in `finally` that also restores the configuration markers, and `_assertNotGuestAuthority` still runs first.
