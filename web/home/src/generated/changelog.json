@@ -10,6 +10,10 @@
       "title": "the base tip's own gates were red",
       "sections": [
         {
+          "name": "Round 70b: a restore that never moved house, a write whose file never landed, and a demo that built a chart of undefined ids",
+          "items": []
+        },
+        {
           "name": "Round 70: the door listed a torn traveler ledger as an empty node",
           "items": []
         },
