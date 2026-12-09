@@ -41,9 +41,18 @@ function run() {
             console.error('Usage: vant rls workspace <name>');
             process.exit(2);
         }
-        rls.setWorkspace(name);
-        console.log('Workspace set:', name);
-    } else if (subcmd === 'get-workspace' || subcmd === 'workspace') {
+        // (round 68) Read the verdict. lib/rls.js answers `false` for an
+        // unknown or forbidden workspace (round 67); this bin printed
+        // "Workspace set: <name>" and exited 0 for every answer, so a typo
+        // looked like a tenant switch. The success line now names the
+        // workspace the process is ACTUALLY in.
+        const switched = rls.setWorkspace(name);
+        if (switched === false) {
+            console.error('[rls] refused (RLS_WORKSPACE_UNKNOWN): unknown or forbidden workspace: ' + name);
+            process.exit(1);
+        }
+        console.log('Workspace set:', rls.getWorkspace());
+    } else if (subcmd === 'get-workspace') {
         const ws = rls.getWorkspace();
         console.log('Current workspace:', ws);
     } else if (subcmd === 'context') {
