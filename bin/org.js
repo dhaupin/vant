@@ -125,13 +125,33 @@ async function main() {
         sandbox.defaultSandbox.setCapabilities({ canRead: true, canWrite: true, canSpawn: true });
         const teams = require('../lib/teams');
         const agents = require('../lib/agents');
+
+        // (round 70) GRADE EVERY STEP. The demo graded createOrg only. A
+        // refused createDept left `dept.id === undefined`, and the flow went on
+        // to build a team with no parent, spawn an agent, print every id as if
+        // the org chart existed, and exit 0 - a half-built org reported as a
+        // complete demonstration. Each step now stops the demo at the first
+        // refusal, names it with its code, and says what stays behind.
+        const stop = (step, refused) => {
+            console.error(step + ': ' + ((refused && refused.error) || 'refused') +
+                ' (' + ((refused && refused.code) || 'E_UNKNOWN') + ')');
+            console.error('  demo stopped at ' + step + '; the steps that succeeded stay in the store');
+            console.error("  (clean up with: teams.deleteOrg('<id>') or teams.deleteOrg('<id>', {dryRun:true}))");
+            process.exit(1);
+        };
+
         const org = teams.createOrg('DemoOrg' + Date.now().toString(36).slice(-4), { desc: 'vant org demo' });
-        if (org.error) { console.error('createOrg:', org.error, org.code); process.exit(1); }
+        if (org && org.error) stop('createOrg', org);
         const dept = teams.createDept('Research', { org: org.id });
+        if (dept && dept.error) stop('createDept', dept);
         const team = teams.createTeam('Wranglers', { dept: dept.id });
+        if (team && team.error) stop('createTeam', team);
         const role = teams.createRole('agent-wrangler', { team: team.id, org: org.id, permissions: ['brain.read'] });
+        if (role && role.error) stop('createRole', role);
         const agent = agents.spawn({ name: 'Wrangler-1' });
+        if (agent && agent.error) stop('spawn', agent);
         const assignment = agent.id ? teams.assign(agent.id, { role: 'agent-wrangler', team: team.id, org: org.id }) : null;
+        if (assignment && assignment.error) stop('assign', assignment);
         console.log('Demo org flow:');
         console.log('  org:  ', org.id, org.name);
         console.log('  dept: ', dept.id, dept.name);

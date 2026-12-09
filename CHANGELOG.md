@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.8.6] - the base tip's own gates were red
 
+### Round 70b: a restore that never moved house, a write whose file never landed, and a demo that built a chart of undefined ids
+
+**Restore.** `transform.restore` graded a brain switch that THREW as a clean restore: measured with a throwing `switchBrain`, it answered `verdict:'complete'`, `errors:[]`, and left `_setSkipSave` true, so every later brain save in that process was silently skipped. The switch block now records the refusal as `{currentBrain: message}`, clears the skip flag in a `finally`, and saves neuron state only after the switch landed. A payload whose `restoreNeuronState` is missing is an error; an inapplicable `config` section is named in `skipped` (a stock backup carries it and no build can apply it).
+
+Pins: `tests/audit-round70-restoretruth.test.js` (7; 4 red pre-fix).
+
+**Storage primitives.** `StateStorage.getCurrent()`/`getStatic()` threw a raw `TypeError` on a torn `.state.json` while `get()` answered `undefined`; both now answer `undefined` and leave the verdict to `getStatus()`, and `setTemp()` refuses `E_STATE_CORRUPT` after one repair re-read. `FileStorage.readJson()` answered `null` for a body that does not parse - the same answer as an absent file - and now throws `STORAGE_FORMAT_INVALID`. `write()`'s post-write `lstat` read `ENOENT` as "fine, the file was not written" and returned true; it now throws `STORAGE_ERROR`. `_walkRel()` swallowed every `readdir` failure, so `snapshot()` omitted an unreadable subtree and still answered `{files:1}` while a restore read it as extra; only `ENOENT` stays quiet now.
+
+Pins: `tests/audit-round70-storagewrite.test.js` (9; 5 red pre-fix).
+
+**World and carriers.** `world.turn()` let a refused ring read act anyway, and `_act()` graded an answerless act `ok:true`; a throwing read escaped `drain()` and a throwing write was retried. A refused read now spends no act, an unknown outcome is recorded as unknown and never retried. `carriers` read a torn/foreign plate store as an empty roster and overwrote it; one `_readPlates()` now refuses `E_CARRIER_PLATE_STORE` (ENOENT stays empty), and a corrupt pointer body answers `E_CARRIER_BODY` instead of `no-body`.
+
+Pins: `tests/audit-round70-worldcarrier.test.js` (12; 7 red pre-fix).
+
+**The org demo.** `vant org demo` graded `createOrg` only: with a refused `createDept` it built a team with no parent, spawned an agent, printed every chart line with `undefined` ids and exited 0. It now stops at the first refusal, prints `<step>: <error> (<code>)` on stderr, states that successful steps stay in the store, and exits 1. The library's own create paths were read and left alone - they already validate, return typed refusals and roll back on a fail-closed save.
+
+Pins: `tests/audit-round70-orgdemo.test.js` (5; 4 red pre-fix). Note: `vant org demo` does not exit after printing its chart on this tree (reproduced on HEAD before this round), so the control grades the printed chart, not the exit status.
+
 ### Round 70: the door listed a torn traveler ledger as an empty node
 
 `traveler_list` in `lib/mcp.js` read the pin ledger inside `try { JSON.parse(fs.readFileSync(...)) } catch { /* an absent ledger is an honest empty roster */ }`, so a torn or truncated ledger, an unreadable path (`EISDIR`), a foreign store and a non-array `travelers` field all answered `{ ids: [], count: 0 }` - the same answer as a node that never landed a traveler. Round 68 had already made every reader in `lib/traveler.js` refuse that state with `E_TRAVELER_LEDGER`; the door kept its own private read. It now follows the ledger's law: only `ENOENT` is an empty roster, damage refuses with `E_TRAVELER_LEDGER`, and the bytes are never touched.
