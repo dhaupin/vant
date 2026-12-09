@@ -10,6 +10,14 @@
       "title": "the base tip's own gates were red",
       "sections": [
         {
+          "name": "Round 66: a response cap measured in characters, not bytes",
+          "items": []
+        },
+        {
+          "name": "Round 65b: a write graded as a read from the caller's own payload, two doors that mistook an answer for a fault, and an RLS check nobody waited for",
+          "items": []
+        },
+        {
           "name": "Round 65: an outbound webhook that called a 503 a delivery, and a guest policy that widened when its own field was malformed",
           "items": []
         },
