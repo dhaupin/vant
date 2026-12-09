@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.8.6] - the base tip's own gates were red
 
+### Round 66: a response cap measured in characters, not bytes
+
+`lib/guests.js` `capResponse()` compared `JSON.stringify(value).length` - UTF-16 code units - against `maxResponseBytes` (default 262144, the `VANT_GUESTS_MAX_RESPONSE_BYTES` knob). Measured: a 100k-character CJK answer reported `truncated:false` while 300008 UTF-8 bytes left the door, and 70k emoji reported 140000 for 280008 bytes. The one exfiltration bound the door has was 3x-4x looser than its own configuration says, and a non-Latin answer slipped under it. The cap now measures `Buffer.byteLength(body, 'utf8')` and reports that count.
+
+Pins: `tests/audit-round66-guestbytes.test.js` (4; 2 red pre-fix; two controls - an ASCII answer under the cap stays whole, and a body exactly at the cap still passes while one byte over is capped).
+
+### Round 65b: a write graded as a read from the caller's own payload, two doors that mistook an answer for a fault, and an RLS check nobody waited for
+
+**The /call classifier.** `lib/server.js` derived the capability class as `request.read ? 'read' : 'write'` - from the CALLER'S payload. A `read:true` flag graded a write tool as a read (and the string `"false"` was truthy), so on a router that takes `/call` the sandbox checked `canRead` for an operation that wrote. It now asks `mcp._isMcpWriteMethod(tool)` (the honest classifier) and an unknown name is a write.
+
+**Two doors, one shape.** A handler written in raw-http style (`res.writeHead(400); res.end(...)`) was handed a wrapper with none of those methods, threw `TypeError`, and the door answered `500 Internal error` - a refusal read as a server fault. The wrapper now carries `writeHead`/`setHeader`/`end` onto the real response. And when a handler answered for itself, the door still wrote its own 200 afterwards: `ERR_HTTP_HEADERS_SENT`, graded by the catch as a 5xx, so the handler's own 400 or 204 became "Internal error". The door now returns as soon as `res.headersSent` and never overwrites the first answer.
+
+Pins: `tests/audit-round65-doorverdict.test.js` (7; 5 red pre-fix).
+
+**The crew gate.** `lib/agents/core.js` `spawn()` read a private `internal._getSandbox()`, which answered `null` for a sandbox module that failed to load - presence read as absence on the one gate that mints a crew, so the `canSpawn` denial was skipped. It now asks `gate.getSandbox()` and refuses by name for the unusable state (the deny-by-default posture is unchanged). `lib/agents/internal.js` `_checkRead()` fired `sandbox.rls.checkRead(...)` with no await and no catch: the denial became an unhandled rejection after the roster had been returned. One `_assertRls()` now refuses `RLS_DENIED` when the attached policy cannot be enforced synchronously, lets `assertSync`'s refusal reach the caller, and keeps the no-context internal posture.
+
+Pins: `tests/audit-round65-agentgate.test.js` (10; 6 red pre-fix).
+
 ### Round 65: an outbound webhook that called a 503 a delivery, and a guest policy that widened when its own field was malformed
 
 **The senders.** `lib/webhooks.js` `send()` answered `!!data` and `sendWebhook()` hardcoded `{ ok: true, status: 200 }`. A fetch that RESOLVES is not a delivery: the answer carries the remote's status, and any transport (or `allowStatus` caller) that resolves a non-2xx body answered `{ok:true,status:200}` - probe-measured with a resolved `{ok:false,status:503}` and with a `Response` of 503, both reported as delivered. One `_gradeAnswer()` now reads the answer's own status (a non-2xx, an `ok:false`, or no answer is not a delivery), `send()` answers `false`, and `sendWebhook()` reports the real status instead of 200.
