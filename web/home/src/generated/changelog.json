@@ -10,6 +10,10 @@
       "title": "the base tip's own gates were red",
       "sections": [
         {
+          "name": "Round 70: the door listed a torn traveler ledger as an empty node",
+          "items": []
+        },
+        {
           "name": "Round 69: a revoke that tombstoned nothing, and a durable grant printed as persisted",
           "items": []
         },
