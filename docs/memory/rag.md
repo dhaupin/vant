@@ -127,7 +127,7 @@ async function ragAgent(question) {
 
 ## Hybrid Search
 
-`search.hybrid()` is keyword BM25 today - vector fusion is not wired, and the answer says so (`mode: 'bm25'`, `fusion: 'none'`). For embeddings use `search.semantic()`:
+`search.hybrid()` ranks with keyword BM25 and adds the vector lane's ranking by reciprocal rank when `vector.mode` is `git` or `vector` ([Vector Modes](/vant/reference/vector-modes)). On the default `local` mode the answer says `mode: 'bm25'`, `fusion: 'none'`. For embeddings without a lane use `search.semantic()`:
 
 ```javascript
 const result = await search.hybrid('question', { limit: 5 });

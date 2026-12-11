@@ -19,6 +19,7 @@ description: Complete Vant reference - CLI, configuration, APIs, error codes, an
 | [REST API](/vant/reference/rest-api) | Headless server endpoints |
 | [MCP Tools](/vant/reference/mcp-tools) | Tool surface exposed over MCP |
 | [Embed](/vant/reference/embed) | Embedding providers |
+| [Vector Modes](/vant/reference/vector-modes) | The retrieval mode key: git, vector, or local |
 | [Compute](/vant/reference/compute) | Multi-language code execution |
 | [Stream](/vant/reference/stream) | Async queues |
 | [Storage](/vant/reference/storage) | Storage API |

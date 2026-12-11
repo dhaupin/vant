@@ -103,7 +103,7 @@ await search.freshLTC(); // rebuild it
 // Search modes
 search.query('python');                       // RAG: search + rehydrate
 search.query('python', { compact: true });    // Accepted, NOT read (see Layer 2)
-search.hybrid('python');                      // keyword BM25 (fusion not wired)
+search.hybrid('python');                      // keyword BM25 + resolved vector lane
 search.semantic('python', { limit: 10 });     // embedding-powered
 search.getSettings();  // { compressionThreshold: 2000, rehydrateMaxSize: 5000, ragLimitMax: 10, ragTokenLimit: 3000 }
 ```

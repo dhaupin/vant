@@ -1,0 +1,84 @@
+{
+  "vendor": "mycelium",
+  "source": "https://github.com/dhaupin/mycelium",
+  "commit": "fb451eeea6361573cf3f6ae8a31229880dda243e",
+  "commit_short": "fb451ee",
+  "vendored_at": "2026-12-11",
+  "contract": {
+    "snapshot": "MYCS3 (reads MYCS1/MYCS2/MYCS3)",
+    "delta": "MYCD3 (reads MYCD1/MYCD2)"
+  },
+  "files": [
+    {
+      "local": "mycelium-snapshot.js",
+      "source": "integrations/vant/lib/mycelium-snapshot.js",
+      "upstream_sha256": "819703916c8a0972a21f143def828d8ff3751fd2bc48aea5834831d9aa5aaa0b",
+      "local_sha256": "751d8c2e3d8bc42642790362c6f239af881001c25d5a832fd16bfdb7bb5df078"
+    },
+    {
+      "local": "codec-core.js",
+      "source": "shared/codec-core.js",
+      "upstream_sha256": "aedac138f2cb9cecbfa0e94642d81037173af412587026575ee0d1cc58af1efd",
+      "local_sha256": "aedac138f2cb9cecbfa0e94642d81037173af412587026575ee0d1cc58af1efd"
+    },
+    {
+      "local": "../../connectors/mycelium.js",
+      "source": "integrations/vant/lib/connectors/mycelium.js",
+      "upstream_sha256": "405e643b08759e7c9a812d2257b960db3212591960bb0c71d16d36b3442d494a",
+      "local_sha256": "532526a797ca365798bef3b9fba8c54d5b69cda6838e1fa92a0d9dea340990c3"
+    },
+    {
+      "local": "../../adapters/mycelium.js",
+      "source": "integrations/vant/lib/adapters/mycelium.js",
+      "upstream_sha256": "a4799c649b5ad03bfed60d7a2cf1b789572327c3c3aefd2374c9207a4b9447e5",
+      "local_sha256": "2de1709f8a964958b72b202f8d1447ce0c475d9f71cb11701b6af9d648e1906d"
+    }
+  ],
+  "patches": [
+    {
+      "file": "mycelium-snapshot.js",
+      "marker": "[vant-vendor] patch 1",
+      "what": "codec-core is required locally (./codec-core) instead of the mycelium monorepo path ../../../shared/codec-core",
+      "why": "the vendored copy is not inside the mycelium tree"
+    },
+    {
+      "file": "mycelium-snapshot.js",
+      "marker": "[vant-vendor] patch 2",
+      "what": "a zero-byte <file>.delta sidecar reads as no records instead of throwing 'not a mycelium delta journal'",
+      "why": "a git checkout or a touch can leave the placeholder; a good snapshot must stay readable",
+      "issue": "dhaupin/mycelium#50"
+    },
+    {
+      "file": "../../connectors/mycelium.js",
+      "marker": "[vant-vendor] header",
+      "what": "a provenance header naming the commit and VENDOR.json",
+      "why": "the vendored copy must say where it came from; no code change"
+    },
+    {
+      "file": "../../connectors/mycelium.js",
+      "marker": "[vant-vendor] patch 1",
+      "what": "export `create` as an alias of the upstream `mycelium(config)` factory",
+      "why": "lib/vector-modes.js builds every lane through create(config); upstream only exported `mycelium`"
+    },
+    {
+      "file": "../../connectors/mycelium.js",
+      "marker": "[vant-vendor] patch 2",
+      "what": "connect() accepts contract 2 only; contract 1 and any newer contract refuse with MYCELIUM_CONTRACT_MISMATCH",
+      "why": "contract 1 has no /get-many, /compare-and-set or /write-batch, so accepting it moved the failure from connect() to the first caller that needed a missing route (vant#711)",
+      "issue": "dhaupin/vant#711"
+    },
+    {
+      "file": "../../adapters/mycelium.js",
+      "marker": "[vant-vendor] header",
+      "what": "a provenance header naming the commit and VENDOR.json",
+      "why": "the vendored copy must say where it came from; no code change"
+    },
+    {
+      "file": "../../adapters/mycelium.js",
+      "marker": "[vant-vendor] patch 1",
+      "what": "add `create(config)`, which injects VectorStorage from ../storage/vector",
+      "why": "the resolver's factory contract; upstream takes the class by injection because it lives outside a Vant tree"
+    }
+  ],
+  "remedy": "Re-vendor from <commit> when the format changes, re-apply the [vant-vendor] patches below, update upstream_sha256/local_sha256 here, then run node --test tests/git-vector.test.js tests/vector-mode-parity.test.js"
+}
