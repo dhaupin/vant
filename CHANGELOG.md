@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.8.6] - the base tip's own gates were red
 
+### Round 76: an SBOM, a claim-to-test gate, timeout budgets, brain checksums, restore proof, and a security doctor
+
+**An SBOM from the lockfile (vant#538).** `scripts/sbom.js` emits CycloneDX 1.5: 188 lock entries, 184 components (4 nested duplicates folded), 238 graph edges, three `NOASSERTION` licences counted and never invented, a content-derived serial and no timestamp, so two runs byte-match. `.github/sbom/vant-os.cdx.json` is committed and `sbom --check` runs in CI: a dependency change without a regenerated SBOM fails the wall.
+
+**Claims bind to tests (vant#554).** `scripts/check-claims-tests.js`: 394 test paths named in prose, 47 bound pin claims, 42 resolve, 10 known gaps printed, 0 findings. Three ledgers with a reason per row and a stale row fails. The binding is narrow on purpose: only a backticked path followed by a parenthesis is a claim, because this tree is full of id-shaped tokens ("Wave U6", "H1 of #185", "round R4").
+
+**Timeouts sit inside their budget (vant#555).** `scripts/scan-timeouts.js`: 100 numeric timeout sites in `lib/`, one nested under an envelope, and one real gap - `lib/remote.js:183` passes `timeout: timeoutMs` inside a race whose arm is `setTimeout(..., timeoutMs)`, so both fire and the provider's reason is lost to the generic rejection.
+
+**Brain files have a checksum manifest (vant#594).** `lib/brain-checksums.js` (`vant.brain-checksums/1`) answers five separate things - match, missing, changed, extra, unchecked - and never collapses them: after a lossy restore the manifest is the witness, so a manifest row with no file is MISSING, not "extra". 182 rows over `models/public/vant`, all matching. No signature: a corrupt file and its manifest can be rewritten together, and the page says so.
+
+**A backup proves it restores (vant#589).** `lib/restore-verify.js` decodes a real artifact, reassembles every chunk, proves each file's digest, parses every JSON file, writes the tree to a temp dir, reads it back, and re-verifies the audit chain. One break per copy is pinned: dropped record, corrupted body, altered chunk digest, edited audit row, traversal path, bumped manifest - each with its own typed code.
+
+**A security doctor (vant#577).** `lib/doctor-security.js` runs ten checks over real state with a tri-state answer, where `unknown` never prints "all good" and ranks above `warn`. On this tree: 5 ok, 4 warn, 1 fail - `config.ini` is mode 0644 and holds a token.
+
 ### Round 75: three source-shape gates, a bulkhead map, and a clock that refuses instead of guessing
 
 **Three structural scans (vant#548, #549, #550).** `scripts/audit-runtime.js` holds the six request and process modules (`http`, `https`, `net`, `dns`, `child_process`, `vm`) to a ledger with 25 reviewed rows and one printed gap: `lib/context.js:588` builds a shell string. Its `fs` clause is a printed census, not a gate: 81 files and 511 call sites, because a gate that is red on every run gets turned off, and the adapter migration is its own issue. `scripts/dispatch-scan.js` finds 0 handler calls outside `pipeline.run`. `scripts/audit-swallow.js` reads 9 verdict-raising `try` blocks and 0 swallowed catches; both historical shapes fail a fixture pin.

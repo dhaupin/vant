@@ -98,6 +98,9 @@ jobs:
           node scripts/audit-runtime.js
           node scripts/dispatch-scan.js
           node scripts/audit-swallow.js
+          node scripts/check-claims-tests.js
+          node scripts/scan-timeouts.js
+          node scripts/sbom.js --check
 
       - name: npm tarball pins (vant#642)
         # What a consumer installs is a decision, not a side effect: no built
