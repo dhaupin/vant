@@ -15,6 +15,14 @@ Security fixes land on the active development branch and ship in the next releas
 | Node.js `>= 20.19` | Supported | Declared in `engines.node`. The floor is real: `zlib.crc32` needs 20.15 and ESM pack detection needs 20.19. Verified by a full suite run on 20.19.5; CI runs Node 22. |
 | Linux | Tested platform | CI runs Linux. Other POSIX systems are expected to work but are not part of the tested matrix. |
 
+## Cryptography
+
+The algorithms, key sizes and parameters this project ships are inventoried in
+[Cryptography and export control](https://docs.creadev.org/vant/security/crypto-export).
+The page cites the code for every value, names the limits it measured, and states
+the export-control posture in plain words. It is a factual inventory, not legal
+advice.
+
 ## Reporting a vulnerability
 
 **Do not open a public issue for anything exploitable.**
