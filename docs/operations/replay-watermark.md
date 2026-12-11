@@ -16,9 +16,15 @@ pool forgets.
 
 ## The mark
 
-`lib/replay-watermark.js` stores one number per route: the highest freshness
-stamp accepted so far. The store is a sibling of the replay ledger,
-`<ledger>.watermark.json`, written atomically with mode `0600`.
+`lib/replay-watermark.js` stores one number per route and declaring sender:
+the highest freshness stamp that origin has had accepted. The store is a
+sibling of the replay ledger, `<ledger>.watermark.json`, written atomically
+with mode `0600`.
+
+Keying per sender matters. A mark is one origin's clock, so a fresher event
+from sender B must not refuse sender A's slightly older event on the same
+route. Inside one sender, a stamp below its own mark is the captured-envelope
+shape and is refused.
 
 A stamp at or below the mark is refused with HTTP 409. The refusal happens
 before the signature pool is consulted, so eviction changes nothing.
@@ -57,8 +63,10 @@ contract change, not a bug.
 ## Named limits
 
 - Equal-millisecond duplicates rely on the signature pool, not the mark.
-- A sender that delivers an older event after a newer one is refused. Retries
-  with the same bytes still answer 409.
+- One sender that delivers an older event after a newer one is refused. Its
+  retries with the same bytes still answer 409.
+- An envelope that names no sender shares the route-only mark with every other
+  unnamed sender on that route.
 
 ## Pins
 

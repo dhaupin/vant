@@ -140,8 +140,8 @@ console.log('\n=== deadline scan pins ===\n');
         assert.deepStrictEqual(gaps, [
             'lib/brain.js:2209',
             'lib/branch.js:88',
-            'lib/embedders/openai.js:39',
-            'lib/embedders/openai.js:70',
+            'lib/embedders/openai.js:46',
+            'lib/embedders/openai.js:78',
         ], 'the gap list moved: ' + gaps.join(', '));
         const stale = staleAllowEntries(reviewed);
         assert.strictEqual(stale.length, 0, 'stale rows: ' + stale.map((s) => s.file + ' ' + s.call).join(', '));
