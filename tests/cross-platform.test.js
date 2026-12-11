@@ -145,7 +145,7 @@ function review(hits) {
 
 /** Fold every tracked path to lower case and return the groups with >1 member. */
 function caseCollisions(dir) {
-    const out = execFileSync('git', ['ls-files', '-z'], { cwd: dir, encoding: 'utf8' });
+    const out = execFileSync('git', ['ls-files', '-z'], { cwd: dir, encoding: 'utf8', timeout: 20000, maxBuffer: 8 << 20 });
     const files = out.split('\0').filter(Boolean);
     const byFold = new Map();
     for (const f of files) {
@@ -216,11 +216,11 @@ pin('P10 the collision scan read the real index', real.total > 1000, 'tracked fi
 
 const fixture = fs.mkdtempSync(path.join(require('os').tmpdir(), 'vant-case-'));
 try {
-    execFileSync('git', ['init', '-q'], { cwd: fixture });
+    execFileSync('git', ['init', '-q'], { cwd: fixture, timeout: 20000 });
     fs.writeFileSync(path.join(fixture, 'A.md'), 'x');
     fs.writeFileSync(path.join(fixture, 'a.md'), 'x');
     fs.writeFileSync(path.join(fixture, 'b.md'), 'x');
-    execFileSync('git', ['add', '-A'], { cwd: fixture });
+    execFileSync('git', ['add', '-A'], { cwd: fixture, timeout: 20000 });
     const caught = caseCollisions(fixture);
     pin('P11 the detector FIRES on a fixture repo holding A.md and a.md',
         caught.groups.length === 1 && caught.groups[0].length === 2,
