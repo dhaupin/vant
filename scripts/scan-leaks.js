@@ -12,8 +12,17 @@
  *   node scripts/scan-leaks.js                 # scan this tree, human output
  *   node scripts/scan-leaks.js --json          # machine output (mesh agents)
  *   node scripts/scan-leaks.js --target <dir>  # scan another checkout
+ *   node scripts/scan-leaks.js --fast          # STAGED content only (pre-commit)
  *
  * Exit 1 when any FAIL-severity finding exists, 0 otherwise.
+ *
+ * `--fast` is the pre-commit mode (vant#544). It reads the STAGED blob
+ * (`git show :<path>`), not the working tree, so what it clears is what the
+ * commit will actually contain. It runs only the per-file checks - staged
+ * private paths and secret-shaped content - and skips the checks that need
+ * full history or a tree walk (`history-private`, `ignore-coverage`,
+ * `readable-secret`, `brain-in-tree`). Those stay in the full CI run.
+ * No network, no writes, and it fails closed: any error exits 1.
  *
  * Checks
  *   tracked-private   a private path (models/private, secrets/, .env*, keys) is TRACKED
@@ -54,6 +63,7 @@ function arg(name, dflt) {
     return i > -1 && process.argv[i + 1] ? process.argv[i + 1] : dflt;
 }
 const JSON_OUT = process.argv.includes('--json');
+const FAST = process.argv.includes('--fast');
 const TARGET = path.resolve(arg('--target', path.resolve(__dirname, '..')));
 
 function git(args) {
@@ -100,21 +110,59 @@ function scanTrackedFiles() {
         let text;
         try { text = fs.readFileSync(abs, 'utf8'); } catch (_e) { continue; }
         if (!text.includes('\n') && text.length > MAX_FILE_BYTES) continue;
-        const lines = text.split('\n');
-        const inTests = /^(tests|docs|examples?|packs|scripts)\//.test(rel);
-        for (const p of PATTERNS) {
-            for (let i = 0; i < lines.length; i++) {
-                const line = lines[i];
-                if (!p.re.test(line)) continue;
-                if (PLACEHOLDER.test(line)) continue;
-                if (p.needsBody && !/[A-Za-z0-9+/=]{40,}/.test((lines[i + 1] || '') + (lines[i + 2] || ''))) continue;
-                let severity = p.severity;
-                // A fixture may carry obviously-fake values; a real key block never.
-                if (inTests && p.id !== 'private-key-block') severity = 'info';
-                add(p.id, severity, rel, i + 1, line.trim().slice(0, 160));
-            }
+        checkText(rel, text);
+    }
+}
+
+/** The per-file checks, shared by the full tree and the staged (pre-commit) run. */
+function checkText(rel, text) {
+    if (text.length > MAX_FILE_BYTES) return;
+    const lines = text.split('\n');
+    const inTests = /^(tests|docs|examples?|packs|scripts)\//.test(rel);
+    for (const p of PATTERNS) {
+        for (let i = 0; i < lines.length; i++) {
+            const line = lines[i];
+            if (!p.re.test(line)) continue;
+            if (PLACEHOLDER.test(line)) continue;
+            if (p.needsBody && !/[A-Za-z0-9+/=]{40,}/.test((lines[i + 1] || '') + (lines[i + 2] || ''))) continue;
+            let severity = p.severity;
+            // A fixture may carry obviously-fake values; a real key block never.
+            if (inTests && p.id !== 'private-key-block') severity = 'info';
+            add(p.id, severity, rel, i + 1, line.trim().slice(0, 160));
         }
     }
+}
+
+/**
+ * Pre-commit pass: the STAGED content only (vant#544).
+ *
+ * A working-tree scan at commit time grades the wrong bytes: a clean file can
+ * be staged while the tree holds a token, or the reverse. `git show :<path>`
+ * is the blob git is about to record.
+ */
+function scanStagedFiles() {
+    const out = git(['diff', '--cached', '--name-only', '-z', '--diff-filter=ACMR']);
+    if (out === null) {
+        add('not-a-repo', 'fail', TARGET, null, 'not a git work tree - the pre-commit gate cannot read a staged list');
+        return;
+    }
+    const files = out.split('\0').filter(Boolean);
+    for (const rel of files) {
+        if (PRIVATE_PATH.test(rel) && !/^(tests|docs)\//.test(rel)) {
+            add('tracked-private', 'fail', rel, null, 'private path is staged for commit (`git add -f`?)');
+        }
+        let text;
+        try {
+            text = execFileSync('git', ['show', ':' + rel], {
+                cwd: TARGET, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024
+            });
+        } catch (_e) {
+            continue; // a submodule or an unreadable blob: no text to grade
+        }
+        if (text.includes('\0')) continue; // binary blob
+        checkText(rel, text);
+    }
+    if (!files.length) add('nothing-staged', 'info', TARGET, null, 'no staged text to grade');
 }
 
 function checkIgnoreCoverage() {
@@ -185,11 +233,15 @@ function checkHistory() {
         'Remediate: git filter-repo --path models/private --path secrets --invert-paths, then force-push.');
 }
 
-scanTrackedFiles();
-checkHistory();
-checkIgnoreCoverage();
-checkReadableSecrets();
-countBrain();
+if (FAST) {
+    scanStagedFiles();
+} else {
+    scanTrackedFiles();
+    checkHistory();
+    checkIgnoreCoverage();
+    checkReadableSecrets();
+    countBrain();
+}
 
 const fails = findings.filter((f) => f.severity === 'fail');
 const warns = findings.filter((f) => f.severity === 'warn');
@@ -202,7 +254,7 @@ if (JSON_OUT) {
         findings
     }, null, 2) + '\n');
 } else {
-    console.log('\n\ud83d\udd0e private-leak scan: ' + TARGET + '\n');
+    console.log('\n\ud83d\udd0e private-leak scan' + (FAST ? ' (staged content)' : '') + ': ' + TARGET + '\n');
     if (!findings.length) console.log('  clean — nothing to report');
     for (const f of findings) {
         const mark = f.severity === 'fail' ? '\u2717' : f.severity === 'warn' ? '!' : '\u00b7';

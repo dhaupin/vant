@@ -1,0 +1,27 @@
+#!/bin/sh
+# Vant leak gate (vant#544) - the pre-commit half of the privacy wall.
+#
+# `scripts/scan-leaks.js` answers "is the brain still private?" in full mode at
+# CI time. This hook runs the FAST mode on the STAGED content before the commit
+# exists: the staged private path and the secret-shaped string are the two
+# classes where the first minute decides, because a pushed secret must be
+# rotated, not deleted.
+#
+# No network, no writes outside git, and fail CLOSED: a missing scanner, a
+# missing node, or a non-repo cwd all refuse the commit instead of allowing it.
+set -u
+
+root=$(git rev-parse --show-toplevel 2>/dev/null) || {
+    echo "[leak-gate] not a git work tree - refusing the commit" >&2
+    exit 1
+}
+
+hook_dir=$(cd "$(dirname "$0")" && pwd)
+scanner="$root/scripts/scan-leaks.js"
+[ -f "$scanner" ] || scanner="$hook_dir/../scripts/scan-leaks.js"
+[ -f "$scanner" ] || {
+    echo "[leak-gate] scripts/scan-leaks.js not found - refusing the commit" >&2
+    exit 1
+}
+
+exec node "$scanner" --fast --target "$root"
