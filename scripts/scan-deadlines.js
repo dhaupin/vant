@@ -60,7 +60,11 @@ const ALLOW = [
     { file: 'lib/connectors/rust.js', call: "spawn(cmd, args, {", decision: 'ok', why: '`_spawn(cmd, args, timeout)` sets its own kill timer from that timeout' },
     { file: 'lib/sidecar.js', call: "spawn(cmd, args, {", decision: 'ok', why: 'the start timer below rejects on `spec.startTimeout` and the caller stops the proc' },
     { file: 'lib/connectors/pinecone.js', call: 'fetch(`${baseUrl}${path}`, opts)', decision: 'ok', why: '`opts.signal = AbortSignal.timeout(timeoutMs)` six lines above (line 146)' },
-    { file: 'lib/network.js', call: 'fetch(next, { ...options', decision: 'ok', why: 'inside lib/network.js fetch(); `options.timeout` was merged from CONFIG.DEFAULT_TIMEOUT_MS before the redirect hop' },
+    // (vant#662) The hop now opens with `skipDomainCheck: false` before
+    // `...options`, so the reviewed call text is the head of the call, not the
+    // whole spread. The deadline is unchanged: `options.timeout` was merged from
+    // CONFIG.DEFAULT_TIMEOUT_MS before the redirect hop.
+    { file: 'lib/network.js', call: 'fetch(next, {', decision: 'ok', why: 'inside lib/network.js fetch(); `options.timeout` was merged from CONFIG.DEFAULT_TIMEOUT_MS before the redirect hop' },
     { file: 'lib/network.js', call: "fetch(url, { ...options, headers", decision: 'ok', why: 'the post() helper routes to the module fetch, which owns the deadline' },
     // ---- local git reads: no remote, no network, so no network deadline
     { file: 'lib/adapters/memstruct.js', call: "execFileSync('git', args, {", decision: 'ok', why: 'local `git log` read for file mtimes; no remote verb, stdio ignore' },
