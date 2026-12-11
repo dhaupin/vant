@@ -135,6 +135,8 @@
   items:
   - title: Overview
     url: /vant/operations/
+  - title: Release Signing
+    url: /vant/operations/release-signing
   - title: Storage
     url: /vant/operations/storage
   - title: Locks
@@ -182,6 +184,10 @@
   items:
   - title: Overview
     url: /vant/security/
+  - title: Known Gaps
+    url: /vant/security/known-gaps
+  - title: Advisories
+    url: /vant/security/advisories
   - title: Sandbox
     url: /vant/security/sandbox
   - title: VAF

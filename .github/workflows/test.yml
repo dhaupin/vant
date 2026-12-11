@@ -95,6 +95,12 @@ jobs:
           node scripts/scan-config-readers.js
           node scripts/scan-zero-defaults.js
 
+      - name: npm tarball pins (vant#642)
+        # What a consumer installs is a decision, not a side effect: no built
+        # dist, no tests, the `files` field and the tarball agree, and a size
+        # ceiling. ~5s, so it fails fast before the wall.
+        run: node tests/npm-tarball.test.js
+
       - name: Smoke doors (runner + 39-pin smoke batch)
         run: |
           node -e "console.log('vant', require('./package.json').version)"
