@@ -62,8 +62,14 @@ cached document twice cannot disagree with itself.
 
 ## Index writes
 
-`search.indexDocument(doc)` answers a typed verdict instead of indexing a row it
-cannot attribute:
+Only a **tainted** surface is refused. `unknown` (a document that records no
+provenance at all) still indexes and is labelled quoted evidence at read time:
+refusing every write that omits a field would break the index on the day of the
+upgrade. A write above `tainted` keeps the long-documented return shape
+`{indexed: doc}`, so a caller that never heard of trust keeps working.
+
+`search.indexDocument(doc)` answers this typed verdict instead of indexing a row
+it cannot attribute:
 
 ```javascript
 { schema: 'vant.search-trust/1', indexed: false, quarantined: true,

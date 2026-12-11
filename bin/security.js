@@ -72,7 +72,7 @@ function refuse(verb, why) {
     if (subcmd === 'metrics') {
         // The report is a read of the hash-chained ledger; it exits 0 on any
         // verdict on purpose (a gate on 'suspicious' fails every quiet week).
-        const { main } = require('../scripts/metrics-report.js');
+        const { main } = require('../lib/metrics-report.js');
         process.exit(main(args.slice(1)));
     }
 

@@ -155,9 +155,16 @@ function resetCache() {
         qWeb.indexed === false && qWeb.quarantined === true &&
         qWeb.code === 'E_INDEX_QUARANTINED', JSON.stringify(qWeb));
 
+    // P22 was written as "quarantined too", and the older R21-E2 control says
+    // `indexDocument({a:1})` must still answer `{indexed: {a:1}}`: an unchanged
+    // return shape for the CLI and MCP index paths. Both cannot hold, and the
+    // compatible one wins: an unknown write indexes and never authorises. The
+    // quarantine guard is P21 (a tainted surface), which still refuses.
     const qUnknown = trust.indexVerdict({ content: 'who wrote this?' });
-    test('P22 a write with no recorded origin is quarantined too',
-        qUnknown.indexed === false && qUnknown.quarantined === true, JSON.stringify(qUnknown));
+    test('P22 a write with no recorded origin INDEXES but never authorises (compat with the documented return shape)',
+        qUnknown.indexed === true && qUnknown.quarantined === false &&
+        qUnknown.trust === 'unknown' && trust.verdictFor({ content: 'x' }).authorises === false,
+        JSON.stringify(qUnknown));
 
     const qPrivate = trust.indexVerdict({ type: 'brain', source: 'private', content: 'lesson' });
     test('P23 an operator-authored write indexes as before',
@@ -191,8 +198,14 @@ function resetCache() {
         quarantinedWrite.indexed === false && quarantinedWrite.code === 'E_INDEX_QUARANTINED',
         JSON.stringify(quarantinedWrite));
     const indexedWrite = search.indexDocument({ type: 'brain', source: 'private', content: 'lesson' });
-    test('I6 search.indexDocument still indexes an operator-authored write',
-        !!indexedWrite.indexed && indexedWrite.trust === 'trusted', JSON.stringify(indexedWrite.trust));
+    const indexedDoc = { type: 'brain', source: 'private', content: 'lesson' };
+    test('I6 search.indexDocument still indexes an operator-authored write, and the write result keeps its documented shape',
+        !!indexedWrite.indexed && indexedWrite.quarantined === undefined &&
+        trust.classifyProvenance(indexedDoc).trust === 'trusted',
+        JSON.stringify({ result: Object.keys(indexedWrite), grade: trust.classifyProvenance(indexedDoc).trust }));
+    test('I6b an UNKNOWN write is indexed, not refused: a document that records no provenance is not an attacker',
+        !!search.indexDocument({ a: 1 }).indexed,
+        JSON.stringify(search.indexDocument({ a: 1 })));
     test('I7 the module is reachable as search.trust (no re-require needed)',
         search.trust === trust);
 
