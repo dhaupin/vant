@@ -141,6 +141,12 @@
     url: /vant/operations/limits
   - title: Docker Hardening
     url: /vant/operations/docker-hardening
+  - title: Audit Anchor
+    url: /vant/operations/audit-anchor
+  - title: Chain Witness
+    url: /vant/operations/chain-witness
+  - title: Replay Watermark
+    url: /vant/operations/replay-watermark
   - title: Storage
     url: /vant/operations/storage
   - title: Locks
@@ -210,6 +216,12 @@
     url: /vant/security/privacy
   - title: Encryption
     url: /vant/security/encryption
+  - title: Content Taint
+    url: /vant/security/taint
+  - title: Delegation
+    url: /vant/security/delegation
+  - title: Egress Filter
+    url: /vant/security/egress
 
 - title: Advanced
   items:

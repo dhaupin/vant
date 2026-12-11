@@ -37,6 +37,11 @@ const path = require('path');
 const ROOT = path.resolve(__dirname, '..');
 require('./scratch-brain').scratchBrain('r38wh-' + process.pid);
 
+// (stability/mesh #536) The R38-5 control posts a signed body that carries no
+// `ts`, so this fixture declares the ts-less exception it depends on; the
+// default posture is REFUSE (pinned in tests/replay-watermark.test.js).
+process.env.VANT_WEBHOOK_TSLESS_ALLOW = process.env.VANT_WEBHOOK_TSLESS_ALLOW || '*';
+
 const webhooks = require(path.join(ROOT, 'lib', 'webhooks'));
 const Encrypt = require(path.join(ROOT, 'lib', 'encrypt'));
 
