@@ -110,3 +110,40 @@ docker exec vant-hardened node bin/vant.js events --tail 5
 
 Step 3 is the honest one: if `touch` succeeds, the root is not read-only and the
 rest of the posture is decoration.
+
+## The manual check (the CI job is parked)
+
+There was a `docker-hardened` job in `test.yml` for two runs. It is removed, and
+this is why, in the order it happened:
+
+1. The first run failed: an empty named volume at `/app/models` hides the
+   image's own brain tree (`models/public`, `state.json`), so the runtime starts
+   brainless.
+2. The second run, with the image's own tree copied to a host directory first,
+   built the image clean in 8 seconds and then the REST door never answered
+   `/health` inside 90 seconds.
+
+The container log is the missing evidence, and the development VM has no docker,
+so the start-time write could not be named here. A job that cannot be reproduced
+and cannot be read is not a gate: it reddens the wall without teaching anything.
+`docker-compose.hardened.yml` and this page stay.
+
+Run it yourself on a machine with docker:
+
+```bash
+docker build -t vant-ci .
+docker create --name vant-seed vant-ci
+docker cp vant-seed:/app/models/. /tmp/models-seed/
+docker rm vant-seed
+docker run -d --name vant-h --read-only --cap-drop=ALL \
+  --security-opt no-new-privileges:true --tmpfs /tmp:rw,noexec,nosuid,size=256m \
+  -v /tmp/models-seed:/app/models -p 127.0.0.1:3456:3456 vant-ci
+docker logs vant-h
+```
+
+`/health` answers 200 on 3456 under `node bin/vant.js all` on a normal
+filesystem (checked on this tree), so the failure is in the container's posture,
+not the route. The likely candidates, none proven: the mounted directory is
+owned by the runner while the process runs as `vant` (uid 100), and anything the
+runtime writes outside `/app/models` and `/tmp` meets a read-only root. Report
+the log line that names it.

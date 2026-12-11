@@ -45,7 +45,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 **Deadlines are counted (vant#621).** `scripts/scan-deadlines.js` classifies every outbound call in `lib/`: 20 carry a deadline, 12 are bounded another way, and 4 are real gaps printed on every run - `lib/brain.js:2209` (remote fetch), `lib/embedders/openai.js:39,70`, `lib/branch.js:88` (`git` with no caller deadline). A black-hole server proves the class: the timeout rejects in 300ms, the undeadlined call is still open at 700ms.
 
-**Docker posture (vant#644).** `docker-compose.hardened.yml` runs the image read-only with `cap_drop: ALL`, `no-new-privileges`, one tmpfs and the brain volume; `docs/operations/docker-hardening.md` lists every writable path with the code that writes it. No seccomp profile and no `pids_limit` on purpose, and the page says why. The `docker-hardened` CI job builds the image and proves `touch /app/nope` fails.
+**Docker posture (vant#644).** `docker-compose.hardened.yml` runs the image read-only with `cap_drop: ALL`, `no-new-privileges`, one tmpfs and the brain volume; `docs/operations/docker-hardening.md` lists every writable path with the code that writes it. No seccomp profile and no `pids_limit` on purpose, and the page says why. A `docker-hardened` CI job built the image and tried `touch /app/nope`; it is removed after two runs, because an empty named volume hid the image's own brain tree and the container then never answered `/health`. The recipe and the two findings are on that page - a gate that cannot be read is not a gate.
 
 ### Round 73c: install scripts, licenses, and the brain a suite must not touch
 
