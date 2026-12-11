@@ -268,7 +268,14 @@ pin('M12 against this checkout\'s ledger the counts agree with a direct scan', (
         return inside && pm.classify(e).refusal;
     }).length;
     assert.strictEqual(r.refusals, direct, 'aggregate() and a direct scan must agree');
-    assert.ok(r.refusals >= r.byCode.UNCODED, 'every uncoded refusal is counted');
+    // The bucket sum, not `byCode.UNCODED`: a checkout whose ledger holds more
+    // than 40 distinct codes folds the tail into `other` (that is the cap doing
+    // its job), so a named bucket can legitimately be absent. This assert held
+    // on a dev tree with 2 codes and failed on CI's busier ledger.
+    const bucketSum = Object.values(r.byCode).reduce((a, b) => a + b, 0);
+    assert.strictEqual(bucketSum, r.refusals,
+        'the code buckets must sum to the refusal count, folded or not');
+    assert.strictEqual(r.refusals >= (r.byCode.UNCODED || 0), true, 'no negative bucket');
     console.log('      ledger rows=' + entries.length + ' window rows=' + r.rows +
         ' refusals=' + r.refusals + ' verdict=' + r.verdict +
         ' codes=' + JSON.stringify(r.byCode));
