@@ -21,13 +21,13 @@ Search the corpus:
 vant search "why did the WAL replay fail"
 ```
 
-The default mode is keyword BM25 search. Vector fusion is not wired: `hybrid()` (the default, and `--hybrid`) scores with BM25 only and reports `mode: 'bm25'`, `fusion: 'none'`. Embedding search is the explicit semantic path - the `vant_search_semantic` MCP tool, or `search.semantic()` in code. All modes:
+The default mode is keyword BM25 search. `hybrid()` (the default, and `--hybrid`) ranks with BM25 and, when `vector.mode` is `git` or `vector`, fuses that ranking with the lane's ranking by reciprocal rank ([Vector Modes](/vant/reference/vector-modes)). The answer names what ran: `mode: 'hybrid'`, `fusion: 'rrf'` with a lane, and `mode: 'bm25'`, `fusion: 'none'` on the default `local` mode. A lane that cannot answer degrades to BM25 and the payload says `vector: { ok: false }`. Embedding search is the explicit semantic path - the `vant_search_semantic` MCP tool, or `search.semantic()` in code. All modes:
 
 ```bash
 vant search "query"                # keyword BM25 (default)
 vant search "query" --mode basic   # text search over current brain files
 vant search "query" --mode rag     # LTC text match + rehydrate (no embeddings)
-vant search --hybrid "query"       # explicit hybrid (keyword BM25 today)
+vant search --hybrid "query"       # explicit hybrid (BM25 + the resolved vector lane)
 vant search --hyde "query"         # HyDE query transform
 vant search --stats                # index stats
 ```
@@ -60,8 +60,8 @@ const search = vant.search;
 // live in search.semantic, not in this path)
 const { results, context } = await search.query('authentication');
 
-// Hybrid: keyword BM25 today - vector fusion is not wired, so `fused` is the
-// BM25 list (identical to `results`) and the answer carries mode/fusion labels
+// Hybrid: keyword BM25, plus the vector lane's ranking when vector.mode is git
+// or vector; `fused` is the returned list and the answer carries mode/fusion
 const fused = await vant.search.hybrid('authentication');
 
 // HyDE: transform the query into a hypothetical answer, search with it
@@ -98,7 +98,7 @@ Search is exposed to agents as separate MCP tools - one per mode, no mode parame
 |------|------|--------------|
 | `vant_search` | `query`, `limit` | text search via `queryBrain` |
 | `vant_search_semantic` | `query`, `limit` | embedding search |
-| `vant_search_hybrid` | `query`, `topK` | keyword BM25 (fusion not wired) |
+| `vant_search_hybrid` | `query`, `topK` | keyword BM25 plus the resolved vector lane |
 | `vant_search_hyde` | `query`, `topK` | HyDE transform |
 
 ```javascript
