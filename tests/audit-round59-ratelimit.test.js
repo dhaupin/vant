@@ -24,6 +24,7 @@
 
 'use strict';
 
+const fs = require('fs');
 const path = require('path');
 const { execFileSync } = require('child_process');
 
@@ -166,7 +167,15 @@ check('R9 no raw throw new Error( reintroduced in lib/', () => {
         out = execFileSync('grep', ['-rn', 'throw new Error(', 'lib/', '--include=*.js'],
             { cwd: ROOT, encoding: 'utf8', timeout: 30000 });
     } catch (e) { out = e.stdout || ''; }
-    const offenders = out.split('\n').filter(Boolean).filter(l => !(l.startsWith('lib/primitives.js') && (
+    // Vendored files are exempt on CLOSED terms (see VENDOR.json): a copied
+    // upstream body stays as copied, and an UNDECLARED file under lib/vendor/
+    // is still an offender.
+    const VENDORED = new Set((() => {
+        const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'lib/vendor/mycelium/VENDOR.json'), 'utf8'));
+        return (manifest.files || []).map((row) =>
+            path.relative(ROOT, path.resolve(ROOT, 'lib/vendor/mycelium', row.local)).split(path.sep).join('/'));
+    })());
+    const offenders = out.split('\n').filter(Boolean).filter(l => !VENDORED.has(l.split(':')[0])).filter(l => !(l.startsWith('lib/primitives.js') && (
         l.includes("throw new Error('atomicWriteFile: filePath required')")
         || l.includes('throw new Error(`atomicWriteFile: cannot resolve ')
     )));
