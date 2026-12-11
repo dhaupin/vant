@@ -131,7 +131,18 @@ async function main() {
                 '-rn', 'throw new Error(', 'lib/', '--include=*.js'
             ], { encoding: 'utf8', timeout: 30000 });
         } catch (e) { out = e.stdout || ''; } // grep exits 1 on no matches — that's the pass
+        // Vendored files are exempt on CLOSED terms: `lib/vendor/mycelium/` is a
+        // copy of upstream, pinned by hash in VENDOR.json, and a re-vendor must
+        // stay a copy. A file under lib/vendor/ that VENDOR.json does NOT
+        // declare is still an offender, so the exemption cannot hide new code.
+        const VENDORED = new Set((() => {
+            const manifest = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'lib', 'vendor', 'mycelium', 'VENDOR.json'), 'utf8'));
+            const root = path.join(__dirname, '..');
+            return (manifest.files || []).map((row) =>
+                path.relative(root, path.resolve(root, 'lib', 'vendor', 'mycelium', row.local)).split(path.sep).join('/'));
+        })());
         const offenders = out.split('\n').filter(Boolean)
+            .filter(l => !VENDORED.has(l.split(':')[0]))
             // (pass 169) Documented exception: lib/primitives.js is the
             // ZERO-VANT-REQUIRES bootstrap module — it cannot throw VantError
             // because error.js re-exports primitives' helpers (the cycle is

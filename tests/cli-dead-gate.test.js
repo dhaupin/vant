@@ -67,7 +67,11 @@ test('no bin CLI defines a capability gate it never calls', () => {
         for (const gate of ['_checkRead', '_checkWrite']) {
             const defined = new RegExp('function ' + gate + '\\s*\\(').test(src);
             if (!defined) continue;
-            const called = new RegExp('(^|[^\\w.])' + gate + '\\s*\\(\\s*\\)', 'm').test(
+            // A call may pass a label (`_checkWrite('carrier plate define')`) as
+            // well as nothing (`_checkRead()`); the pin asks only whether the
+            // gate is CALLED, so any argument list counts. Matching `()` alone
+            // reported carrier.js's wired gate as dead (sweep 6).
+            const called = new RegExp('(^|[^\\w.])' + gate + '\\s*\\(', 'm').test(
                 src.replace(new RegExp('function ' + gate + '\\s*\\([^)]*\\)[^\\n]*', 'g'), ''));
             if (!called) dead.push(`${f}:${gate}`);
         }
