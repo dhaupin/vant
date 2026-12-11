@@ -189,8 +189,8 @@ See: vant node --help`
     },
     config: {
         desc: 'Get/set configuration',
-        usage: 'vant config get|set|list <key> [value]',
-        detail: 'Manage vant configuration.'
+        usage: 'vant config get|set|list <key> [value]  |  vant config egress <allow|redact|block> [provider]',
+        detail: 'Manage vant configuration. `egress` sets the model-provider prompt filter.'
     },
     teams: {
         desc: 'Team permissions & roles',

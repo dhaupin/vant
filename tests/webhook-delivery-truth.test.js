@@ -39,7 +39,12 @@ const SECRET = 'delivery-truth-secret-aaaaaaaa';
 // this suite never writes into the repo's brain.
 const LEDGER = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'vant-wht-')), 'replay.json');
 process.env.VANT_WEBHOOK_REPLAY_LEDGER = LEDGER;
+process.env.VANT_WEBHOOK_WATERMARK_LEDGER = path.join(path.dirname(LEDGER), 'replay.watermark.json');
 process.env.VANT_BRAIN = process.env.VANT_BRAIN || 'wh-delivery-truth';
+// (stability/mesh #536) These fixtures post signed bodies with no `ts`, so the
+// suite declares the ts-less exception it depends on. The default (refuse) is
+// pinned in tests/replay-watermark.test.js.
+process.env.VANT_WEBHOOK_TSLESS_ALLOW = process.env.VANT_WEBHOOK_TSLESS_ALLOW || '*';
 
 const webhooks = require(path.join(ROOT, 'lib', 'webhooks'));
 const event = require(path.join(ROOT, 'lib', 'event'));

@@ -10,6 +10,10 @@
       "title": "the base tip's own gates were red",
       "sections": [
         {
+          "name": "Round 77: six stability issues, and the door each one needed",
+          "items": []
+        },
+        {
           "name": "Round 76: an SBOM, a claim-to-test gate, timeout budgets, brain checksums, restore proof, and a security doctor",
           "items": []
         },

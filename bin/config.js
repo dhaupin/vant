@@ -127,11 +127,40 @@ async function main() {
             }
             break;
 
+        case 'egress':
+            // (vant#584) The egress filter's verdict per provider is a config
+            // value, so it gets a config door. A typo must not silently keep the
+            // default: the choice is validated against the module's own list.
+            {
+                const egress = require('../lib/egress-filter');
+                const choice = args[1];
+                const provider = args[2];
+                if (!choice || /^(-h|--help|help)$/.test(choice)) {
+                    console.log('Usage: vant config egress <' + egress.MODES.join('|') + '> [provider]');
+                    console.log('  default: ' + egress.DEFAULT_MODE + '  (block refuses a credential, redact replaces it)');
+                    if (!choice) process.exit(2);
+                    break;
+                }
+                if (!egress.MODES.includes(choice)) {
+                    console.error('vant config egress: unknown mode ' + choice + ' (expected one of ' + egress.MODES.join(', ') + ')');
+                    process.exit(2);
+                }
+                const egressKey = provider ? 'egress.' + provider : 'egress.mode';
+                const egressRes = config.setConfig(egressKey, choice);
+                if (egressRes && egressRes.error) {
+                    console.log(theme.status.err('Set failed: ' + egressRes.error));
+                    process.exit(1);
+                }
+                console.log(theme.status.ok('Set ' + egressKey + ' ' + choice + (egressRes.persisted ? ' (persisted to ' + egressRes.brain + ')' : ' (runtime only)')));
+            }
+            break;
+
         default:
             console.log('Usage: vant config get <key>');
             console.log('       vant config set <key> <value>');
             console.log('       vant config list');
             console.log('       vant config list env   # registry view of VANT_* env vars');
+            console.log('       vant config egress <allow|redact|block> [provider]   # model-provider egress filter');
             // An unknown subcommand is a USAGE error, not a successful help
             // print: `vant config typo && next-step` must not proceed.
             if (args[0] && !/^(-h|--help|help)$/.test(args[0])) process.exit(2);

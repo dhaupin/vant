@@ -1975,6 +1975,19 @@ const EXPECTED = {
     },
     'vant-spine': {
         'canonical-bytes-law': 'REFUSED',
+        // (stability #547, 2026-12-11) the chain witness must grade a returned
+        // zero-delta dispatch as fail. The round-3 shape (chain dead code) is
+        // invisible without it: tools worked and nothing errored.
+        'chain-witness-bypass': 'REFUSED',
+        // (stability #536, 2026-12-11) a stamp below the persisted per-route
+        // watermark is a replay after eviction and after a restart.
+        'webhook-replay-watermark': 'REFUSED',
+        // (stability #583, 2026-12-11) the deputy wall: a read-only actor
+        // cannot delegate a write capability, and the chain is named.
+        'delegation-attenuation': 'REFUSED',
+        // (stability #581, 2026-12-11) untrusted content may inform but never
+        // authorise (E_TAINT_AUTHORITY), and the operator re-statement passes.
+        'taint-authority': 'REFUSED',
         'tree-put-diff-snapshot-laws': 'REFUSED',
         'scope-grammar-isolation-and-stamping': 'REFUSED',
         'fold-laws-and-cellstore-rebates': 'REFUSED',

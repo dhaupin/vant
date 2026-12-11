@@ -537,6 +537,8 @@ vant clean all
 vant config get <key>
 vant config set <key> <value>
 vant config list
+vant config egress redact openai   # allow|redact|block, per provider (default redact)
+vant config egress block           # global mode: egress.mode
 
 vant validate --check           # Full validation (schema + audit + circuits)
 vant validate --schema          # Schema verdict only

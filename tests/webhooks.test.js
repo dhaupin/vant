@@ -15,6 +15,14 @@ const httpAddr = require('./_http');
 const crypto = require('crypto');
 const ROOT = path.resolve(__dirname, '..');
 
+// (stability/mesh #536) This suite posts signed bodies that carry no `ts`, so
+// the fixture declares itself in the ts-less exception list — the default is
+// REFUSE (pinned in tests/replay-watermark.test.js). The scratch stores keep
+// the dedupe ledger and the monotonic watermark out of the repo brain.
+process.env.VANT_WEBHOOK_TSLESS_ALLOW = process.env.VANT_WEBHOOK_TSLESS_ALLOW || '*';
+process.env.VANT_WEBHOOK_REPLAY_LEDGER = process.env.VANT_WEBHOOK_REPLAY_LEDGER || path.join(require('os').tmpdir(), `vant-wh-basic-${process.pid}.json`);
+process.env.VANT_WEBHOOK_WATERMARK_LEDGER = process.env.VANT_WEBHOOK_WATERMARK_LEDGER || path.join(require('os').tmpdir(), `vant-wh-basic-wm-${process.pid}.json`);
+
 const results = { passed: 0, failed: 0, skipped: 0 };
 const _pending = [];
 

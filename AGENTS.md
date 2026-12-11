@@ -3000,3 +3000,18 @@ and the policy must not silently override an override.
   restore into a temp dir, compared against the artifact's own digests and the chain.
 - **A posture check has three states, and unknown is not ok.** `unknown` ranks above
   `warn` and never prints a pass line.
+
+### Round 77 laws
+- **A control that ran is not a control that is wired.** The security chain has a
+  witness counter now: `_executeTool` measures its own delta and refuses at zero,
+  because a bypass leaves every tool working and the trail looking normal.
+- **A bounded set that forgets is not a replay defence.** Store the watermark
+  (one number per route), not the seen-set, and refuse before the set is asked.
+- **A timestamp-less signed request has no ordering.** Refuse it by default and
+  name the exceptions, because a signature over bytes cannot say "newer".
+- **Delegation is an intersection.** A child gets `parent ∩ requested`, never the
+  union and never a default, and the audit row names the chain.
+- **Ingested content may inform but may not authorise.** A tainted value is
+  refused as authority until the operator re-states it out of band.
+- **An anchor inside the guarded tree is not an anchor.** Publish outside it, and
+  read every anchor file so deleting the live one cannot lower the head.
