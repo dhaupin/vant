@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.8.6] - the base tip's own gates were red
 
+### Round 77: six stability issues, and the door each one needed
+
+**The security chain has a runtime witness (vant#547).** `lib/chain-witness.js` counts entries into `pipeline.run` and dispatches into `_executeTool`. `_executeTool` measures the delta across its own chain call and throws typed `CHAIN_WITNESS_FAILED` at zero, with a `security:chain-witness-failed` audit row, so a bypass cannot pass silently again. `vant health` prints `chain-witness` as a ratio; `0/0` is a pass, and an in-flight dispatch is not evidence. 12 pins. The bypass pin fails when only the delta check is removed.
+
+**A captured webhook cannot replay after eviction (vant#536).** `lib/replay-watermark.js` stores one freshness mark per route beside the replay ledger and refuses a stamp at or below it with 409, before the signature pool is consulted. The mark is capped at now, so a future date cannot refuse honest traffic. A timestamp-less envelope has no ordering and is now refused (401) unless its route is named in `VANT_WEBHOOK_TSLESS_ALLOW`. This is a deliberate contract change. 9 pins.
+
+**Delegation is attenuated (vant#583).** `lib/delegation.js` gives a child the intersection of the parent's capabilities and the request, never the union and never a default. `authorize` refuses with `E_DELEGATE_CAPABILITY`, and `chainFor` returns a label such as `helper <- reader <- operator` that lands in the audit row. A spawn grant to an unknown parent is refused. Named gap: no shipped door passes `capabilities` yet, so the wall is proven and not enforced. 18 pins, 10 of them flip when attenuation is stubbed to identity.
+
+**Prompts are filtered on the way out (vant#584).** `lib/egress-filter.js` scans the assembled model-provider body by value and answers `allow`, `redact` or `block`, default `redact`. The only live request builder is `lib/embedders/openai.js`, and the filter runs there before the transport. The audit row carries provider, category and count, never the value or its length. `vant config egress <mode> [provider]` is the door. 14 pins; reverting only the embedder wiring turns the planted-token pin red.
+
+**Ingested content carries taint (vant#581).** `lib/taint.js` marks content with `{source, trust, fetchedAt}` and refuses an authority use with `E_TAINT_AUTHORITY` until the operator re-states it. `network.fetchJson` marks the parsed body today. The unmarked seams are named on the page: webhooks, MCP results and arguments, crew relay, memory writes and raw text fetches. 10 pins, six flip when the refusal is removed.
+
+**The audit head has an offsite anchor (vant#593).** `lib/audit-anchor.js` publishes the head to an append-only signed JSONL outside the ledger directory, rotates past 1 MiB, and reads every anchor file so deleting the active one cannot lower the head. A sink inside the brain is refused with `E_AUDIT_ANCHOR_INSIDE`. `verify()` adds `offsite`, `offsiteTruncated`, `offsiteForged` and `offsiteMissing`, and health names each one. Peer and timestamp sinks are interfaces with tests, not wired. 10 pins, five flip when the comparison is stubbed off.
+
 ### Round 76: an SBOM, a claim-to-test gate, timeout budgets, brain checksums, restore proof, and a security doctor
 
 **An SBOM from the lockfile (vant#538).** `scripts/sbom.js` emits CycloneDX 1.5: 188 lock entries, 184 components (4 nested duplicates folded), 238 graph edges, three `NOASSERTION` licences counted and never invented, a content-derived serial and no timestamp, so two runs byte-match. `.github/sbom/vant-os.cdx.json` is committed and `sbom --check` runs in CI: a dependency change without a regenerated SBOM fails the wall.

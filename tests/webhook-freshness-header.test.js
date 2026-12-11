@@ -17,6 +17,7 @@ const crypto = require('crypto');
 
 // Hermetic dedupe ledger: never touch the workspace brain.
 process.env.VANT_WEBHOOK_REPLAY_LEDGER = path.join(os.tmpdir(), `vant-wh-fresh-${process.pid}.json`);
+process.env.VANT_WEBHOOK_WATERMARK_LEDGER = path.join(os.tmpdir(), `vant-wh-fresh-wm-${process.pid}.json`);
 
 const ROOT = path.resolve(__dirname, '..');
 const webhooks = require(path.join(ROOT, 'lib', 'webhooks'));
@@ -121,12 +122,29 @@ test('payload ts wins over the header (crew envelope keeps its own freshness)', 
         `expected payload-ts refusal, got ${JSON.stringify(r)}`);
 });
 
-test('control: a dedupe-only route still accepts a ts-less payload, and replays 409', () => {
-    const name = routeName('dedupe-only');
-    const first = webhooks._replayCheck(name, { hello: 'world' }, 'sig-9');
-    if (!first.ok) return { success: false, error: `ts-less control refused: ${JSON.stringify(first)}` };
-    const again = webhooks._replayCheck(name, { hello: 'world' }, 'sig-9');
-    return ok(again.ok === false && again.code === 409, `expected 409 replay, got ${JSON.stringify(again)}`);
+test('ts-less envelopes are REFUSED unless the route is allow-listed (#536)', () => {
+    // Contract change: this used to be a control asserting that a ts-less
+    // envelope was ACCEPTED (dedupe-only posture). That posture is the defect
+    // #536 names: a signature over bytes with no timestamp has no ordering, so
+    // its only defense is a set that forgets (capacity eviction, TTL). The
+    // default is now REFUSE; VANT_WEBHOOK_TSLESS_ALLOW names the exceptions.
+    const name = routeName('tsless');
+    const before = process.env.VANT_WEBHOOK_TSLESS_ALLOW;
+    try {
+        delete process.env.VANT_WEBHOOK_TSLESS_ALLOW;
+        const refused = webhooks._replayCheck(name, { hello: 'world' }, 'sig-9');
+        if (!(refused.ok === false && refused.code === 401 && /VANT_WEBHOOK_TSLESS_ALLOW/.test(refused.error))) {
+            return { success: false, error: 'default posture accepted a ts-less envelope: ' + JSON.stringify(refused) };
+        }
+        process.env.VANT_WEBHOOK_TSLESS_ALLOW = name;
+        const first = webhooks._replayCheck(name, { hello: 'world' }, 'sig-9');
+        if (!first.ok) return { success: false, error: `allow-listed route refused: ${JSON.stringify(first)}` };
+        const again = webhooks._replayCheck(name, { hello: 'world' }, 'sig-9');
+        return ok(again.ok === false && again.code === 409, `expected 409 replay, got ${JSON.stringify(again)}`);
+    } finally {
+        if (before === undefined) delete process.env.VANT_WEBHOOK_TSLESS_ALLOW;
+        else process.env.VANT_WEBHOOK_TSLESS_ALLOW = before;
+    }
 });
 
 test('register refuses a non-string timestampHeader (typed)', () => {
@@ -185,7 +203,7 @@ testAsync('live: /info reports the freshness posture and never the secret', () =
             const h = await (await fetch(`${origin}/info/${encodeURIComponent(hdr.name)}`)).json();
             const p = await (await fetch(`${origin}/info/${encodeURIComponent(plain.name)}`)).json();
             if (h.freshness !== 'header:X-Slack-Request-Timestamp') { finish({ success: false, error: 'header route posture: ' + h.freshness }); return; }
-            if (p.freshness !== 'payload-ts-or-dedupe') { finish({ success: false, error: 'plain route posture: ' + p.freshness }); return; }
+            if (p.freshness !== 'payload-ts-or-tsless-list') { finish({ success: false, error: 'plain route posture: ' + p.freshness }); return; }
             const serialized = JSON.stringify([h, p]);
             if (/secret/i.test(serialized) || serialized.includes(hdr.secret)) { finish({ success: false, error: 'secret leaked from /info' }); return; }
             finish(true);
