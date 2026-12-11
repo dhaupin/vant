@@ -1,0 +1,39 @@
+{
+  "record": "traveler-tr1",
+  "format": "tr/1",
+  "encoder": "lib/traveler.js mint({ now })",
+  "why": "initial corpus for vant#649: envelope, traveler, grant row, audit row",
+  "note": "mint() takes an explicit `now` (pass 256), so the packet, its birth step and its content address are a pure function of the input. The id IS the content address: re-deriving it from the sample is the identity pin.",
+  "clock": 1765500000000,
+  "clock_iso": "2025-12-12T00:40:00.000Z",
+  "canonicalBytes": "{\"from\":\"station-a\",\"id\":\"cd1631f6f2a7480000838f0579e1fc3fa630f972cb4103829d1023030e44e9f0\",\"seq\":1,\"slots\":{\"title\":\"golden packet\"},\"steps\":[{\"by\":\"station-a\",\"op\":\"open\",\"seq\":1,\"ts\":1765500000000}],\"tr\":\"tr/1\",\"v\":{\"major\":2}}",
+  "sha256": "1eb4a850141386ddc7a753f3c2ba7de885d1b22d0a46feadb36a1b5ceb8c1dd1",
+  "sample": {
+    "tr": "tr/1",
+    "id": "cd1631f6f2a7480000838f0579e1fc3fa630f972cb4103829d1023030e44e9f0",
+    "from": "station-a",
+    "seq": 1,
+    "steps": [
+      {
+        "seq": 1,
+        "op": "open",
+        "by": "station-a",
+        "ts": 1765500000000
+      }
+    ],
+    "slots": {
+      "title": "golden packet"
+    },
+    "v": {
+      "major": 2
+    }
+  },
+  "extra": {
+    "content_address": "cd1631f6f2a7480000838f0579e1fc3fa630f972cb4103829d1023030e44e9f0",
+    "travel_version": "tr/1",
+    "verifies": {
+      "ok": true,
+      "id": "cd1631f6f2a7480000838f0579e1fc3fa630f972cb4103829d1023030e44e9f0"
+    }
+  }
+}

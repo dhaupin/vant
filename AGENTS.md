@@ -2917,3 +2917,35 @@ behavioural suite.
   `REAL_TREE_SUITES` stays pinned to `['slate.test.js']` so a new real-tree suite needs a
   reason. It found one: `tests/teams.test.js` wrote `models/private/vant/orgchart/teams.json`
   on every direct run. (Not done: a `run-all.js --verify-tree` hash of the whole tree.)
+
+## Discovery: 2026-12-11 - Round 74 (silence is not health, and a pattern is a promise)
+
+### The laws this round made executable
+- **`unknown` is never `ok`.** `lib/health-verdict.js` ranks `fail > unknown > warn > ok`;
+  a probe past its deadline, a probe that throws past its own catch, or a row that
+  cannot be classified is `unknown`, and `vant health` exits non-zero for it. `warn`
+  (alias `degraded`) stays exit 0 by default because a first boot must not read as
+  broken - `--strict` is the mode that makes it fatal. `guarded()` in
+  `health-report.js` used to answer `warn` for a check that THREW; a pass mark for
+  silence is the defect this round removed.
+- **A pattern from an operator is input, not code.** `lib/regex-safety.js` refuses
+  nested quantifiers, prefix-ambiguous alternation, backreferences, oversized repeats
+  and long patterns with a typed code before `new RegExp` runs. Webhook filter
+  expressions are validated at ADD time. `{ unsafe: true }` opts into slow, never into
+  unbounded.
+- **A cap belongs to a policy, not a door.** `lib/limits.js` names every cap and its
+  real source, and `tests/limits-census.test.js` derives the door set from the tree so
+  a new door must choose: enforce, delegate, or say why it is not a door.
+- **A wire format is a contract.** `tests/golden/` freezes the bytes; regeneration
+  needs a written `--why`. If an encoder stamps the clock with no seam, the corpus
+  freezes the clock rather than scrubbing the value - a scrub hides the drift.
+- **A call with no deadline is a promise held forever.** `scripts/scan-deadlines.js`
+  classifies every outbound call; an allow row needs a reason, and the gaps print on
+  every run.
+
+### Left as reported gaps (not blessed)
+`lib/legal.js:227` builds a RegExp from an unescaped section name. Four outbound calls
+carry no deadline (`lib/brain.js:2209`, `lib/embedders/openai.js:39,70`,
+`lib/branch.js:88`). Three surfaces are uncapped (`rest.headers`, `rest.response`,
+`stream.queue`). The limits wiring is NOT landed: three caps are operator-configurable,
+and the policy must not silently override an override.

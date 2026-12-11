@@ -1,0 +1,281 @@
+#!/usr/bin/env node
+/**
+ * The one size-cap policy: census + parity (vant#617).
+ *
+ * Two halves, because they catch different failures:
+ *
+ * PARITY - every cap in `lib/limits.js` must equal the number in the module
+ * that owns it today (parsed out of that module, never copied). A door that
+ * changes its cap without the policy is a split policy: this fails.
+ *
+ * CENSUS - every module that receives a wire payload or holds a stream is
+ * DERIVED from the tree (the cap sources the policy names, plus any module
+ * that opens a listener, reads a request body or reads stdin). Each one must
+ * either enforce through `limits` or be listed with a reason. A module that
+ * starts enforcing must be moved out of the list in the same commit, so the
+ * list cannot rot into "we already did that".
+ *
+ * The census is deliberately honest about the state it grades: no door
+ * enforces through `limits` yet, so each payload door carries the EXACT call to
+ * add (`wire`). `PENDING` is pinned, and each row's `marker` must still exist
+ * in its file - when the code moves, the wiring text must be re-derived rather
+ * than trusted.
+ */
+
+'use strict';
+
+const fs = require('fs');
+const path = require('path');
+
+const ROOT = path.join(__dirname, '..');
+const limits = require('../lib/limits');
+
+let passed = 0;
+let failed = 0;
+
+function pin(name, fn) {
+    try {
+        const r = fn();
+        if (r === false) throw new Error('returned false');
+        passed++;
+        console.log('  ✓ ' + name);
+    } catch (e) {
+        failed++;
+        console.log('  ✗ ' + name + ' — ' + (e && e.message ? e.message : e));
+    }
+}
+
+function read(rel) {
+    return fs.readFileSync(path.join(ROOT, rel), 'utf8');
+}
+
+/** Multiply-only arithmetic: the forms the tree actually uses ("32 * 1024 * 1024", "90000"). */
+function arith(expr) {
+    const clean = String(expr).replace(/\s+/g, '');
+    if (!/^[\d*+]+$/.test(clean)) return NaN;
+    const sum = clean.split('+').reduce((acc, part) => {
+        const product = part.split('*').reduce((a, n) => a * Number(n), 1);
+        return acc + product;
+    }, 0);
+    return Number.isFinite(sum) ? sum : NaN;
+}
+
+// ---- PARITY: policy number === the owning module's number ------------------
+// Each row: the surface, the file, the regex that captures the LIVE number,
+// and the unit that number is measured in.
+const PARITY = [
+    { surface: 'rest.body', file: 'lib/server.js',
+        re: /requestLimit:\s*numOr\(options\.requestLimit,\s*([^)]+)\)/, unit: 'bytes' },
+    { surface: 'mcp.body', file: 'lib/mcp.js',
+        re: /const MCP_BODY_LIMIT = ([\d\s*+]+);/, unit: 'bytes' },
+    { surface: 'webhook.body', file: 'lib/webhooks.js',
+        re: /const WEBHOOK_BODY_LIMIT = ([\d\s*+]+);/, unit: 'bytes' },
+    { surface: 'traveler.slots', file: 'lib/traveler.js',
+        re: /const TRAVEL_MAX_CTEXT = ([\d\s*+]+);/, unit: 'chars' },
+    { surface: 'provider.response', file: 'lib/remote.js',
+        // anchored INSIDE the maxBodyChars closure. A bare /return (\d+);/, and
+        // even that closure's own `return raw` guard, matched an unrelated
+        // timeout default earlier in the file (measured: it read 60000).
+        re: /const maxBodyChars = \(\(\) => \{[\s\S]{0,400}?return ([\d\s*+]+);/, unit: 'chars' },
+    { surface: 'network.response', file: 'lib/network.js',
+        re: /MAX_BODY_CHARS:\s*config\.get\('network\.maxBodyChars'\)\s*\|\|\s*([\d\s*+]+),/, unit: 'chars' },
+    { surface: 'stream.shard', file: 'lib/stream.js',
+        re: /const STREAM_SHARD_LIMIT = ([\d\s*+]+);/, unit: 'chars' },
+];
+
+console.log('\n📐 SIZE CAP POLICY (vant#617)\n');
+
+for (const row of PARITY) {
+    pin(`parity: ${row.surface} matches ${row.file}`, () => {
+        const src = read(row.file);
+        const m = row.re.exec(src);
+        if (!m) throw new Error('the cap literal is gone from ' + row.file + ' — re-derive the wiring');
+        const live = arith(m[1]);
+        if (!Number.isFinite(live)) throw new Error('could not parse "' + m[1] + '" in ' + row.file);
+        const policy = limits.capOf(row.surface);
+        if (!policy) throw new Error(row.surface + ' is not in the policy');
+        if (policy.bytes !== live) {
+            throw new Error(`${row.file} says ${live}, the policy says ${policy.bytes} — one cap, two numbers`);
+        }
+        if (policy.unit !== row.unit) {
+            throw new Error(`${row.surface} is measured in ${policy.unit} here, ${row.unit} in ${row.file}`);
+        }
+        if (!String(policy.source).includes(row.file)) {
+            throw new Error(row.surface + ' source does not name ' + row.file);
+        }
+    });
+}
+
+// ---- CENSUS: every payload door, derived ---------------------------------
+const MARKER = /createServer\s*\(|\.listen\s*\(|req\.on\('data'|request\.on\('data'|process\.stdin/;
+
+function allLibFiles(dir = path.join(ROOT, 'lib'), out = []) {
+    for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+        const p = path.join(dir, e.name);
+        if (e.isDirectory()) { allLibFiles(p, out); continue; }
+        if (e.name.endsWith('.js')) out.push(path.relative(ROOT, p).split(path.sep).join('/'));
+    }
+    return out;
+}
+
+/** Doors by marker, plus the modules the policy names as cap sources. */
+function deriveDoors() {
+    const found = new Map(); // rel -> why it is a door
+    for (const rel of allLibFiles()) {
+        if (rel === 'lib/limits.js') continue;
+        const src = read(rel);
+        if (MARKER.test(src)) found.set(rel, 'opens a listener, reads a request body, or reads stdin');
+    }
+    for (const [surface, row] of Object.entries(limits.SURFACES)) {
+        const file = String(row.source).split(' ')[0];
+        if (!found.has(file)) found.set(file, 'owns a capped surface (' + surface + ')');
+    }
+    return found;
+}
+
+// Every door, classified. `pending` = it uses its own number today and must be
+// wired through limits; `delegate`/`non-door` = it has no payload of its own.
+const CLASSIFIED = {
+    'lib/server.js': { status: 'pending', surface: 'rest.body',
+        marker: 'bodySize > requestLimit',
+        wire: "limits.enforce('rest.body', bodySize, { requestId })" },
+    'lib/mcp.js': { status: 'pending', surface: 'mcp.body',
+        marker: 'bodySize > MCP_BODY_LIMIT',
+        wire: "limits.enforce('mcp.body', bodySize)" },
+    'lib/webhooks.js': { status: 'pending', surface: 'webhook.body',
+        marker: 'bodySize > WEBHOOK_BODY_LIMIT',
+        wire: "limits.enforce('webhook.body', bodySize, { delivery })" },
+    'lib/traveler.js': { status: 'pending', surface: 'traveler.slots',
+        marker: 'JSON.stringify(t.slots).length > TRAVEL_MAX_CTEXT',
+        wire: "limits.enforce('traveler.slots', JSON.stringify(t.slots).length, { id: t.id })" },
+    'lib/remote.js': { status: 'pending', surface: 'provider.response',
+        marker: 'body.length > maxBodyChars',
+        wire: "limits.enforce('provider.response', body.length, { url })" },
+    'lib/network.js': { status: 'pending', surface: 'network.response',
+        marker: 'data.length > maxBodyChars',
+        wire: "limits.enforce('network.response', data.length, { url })" },
+    'lib/stream.js': { status: 'pending', surface: 'stream.shard',
+        marker: 'const STREAM_SHARD_LIMIT = 90000;',
+        wire: "limits.enforce('stream.shard', encoded.length, { stream: streamName })" },
+    'lib/api.js': { status: 'delegate',
+        why: 'delegates to lib/server.js: startMCP() constructs a Server and registers routes, '
+            + 'so req.body arrives through the REST door and its cap' },
+    'lib/crew-bus.js': { status: 'delegate',
+        why: 'delegates to lib/webhooks.js startServer() - crew envelopes arrive at the webhook door' },
+    'lib/genesis.js': { status: 'delegate',
+        why: 'calls crewBus.listen(), which starts the webhook door' },
+    'lib/health.js': { status: 'non-door',
+        why: 'a local GET-only server: it reads no request body' },
+    'lib/node-registry.js': { status: 'non-door',
+        why: 'names bus.listen() in a comment; it opens no listener and holds no payload' },
+    'lib/secret.js': { status: 'non-door',
+        why: 'spawns a child with process.stdin as INPUT; it receives no wire payload' },
+    'lib/vant.js': { status: 'delegate',
+        why: 'delegates to lib/api.js startMCP() -> lib/server.js' },
+};
+
+pin('census: the derived door set equals the classified set (no unknown door, no stale row)', () => {
+    const doors = [...deriveDoors().keys()].sort();
+    const known = Object.keys(CLASSIFIED).sort();
+    const unknown = doors.filter((d) => !known.includes(d));
+    if (unknown.length) throw new Error('door(s) with no class: ' + unknown.join(', '));
+    const stale = known.filter((d) => !doors.includes(d));
+    if (stale.length) throw new Error('classified row(s) that are no longer doors: ' + stale.join(', '));
+});
+
+for (const [rel, row] of Object.entries(CLASSIFIED)) {
+    if (row.status !== 'pending') {
+        pin(`census: ${rel} is ${row.status} with a stated reason`, () => {
+            if (!row.why || row.why.length < 20) throw new Error('no reason recorded');
+            const src = read(rel);
+            if (/limits\.enforce\s*\(/.test(src)) {
+                throw new Error(rel + ' enforces through limits now — move it out of the census list');
+            }
+            return true;
+        });
+        continue;
+    }
+    pin(`census: ${rel} still carries its own cap (wiring is the next commit)`, () => {
+        const src = read(rel);
+        if (/limits\.enforce\s*\(/.test(src) || /require\('\.\/limits'\)/.test(src)) {
+            throw new Error(rel + ' is wired now — delete its pending row and pin the wiring');
+        }
+        if (!src.includes(row.marker)) {
+            throw new Error(rel + ': marker "' + row.marker + '" is gone — re-derive the wiring');
+        }
+        if (!limits.capOf(row.surface)) throw new Error(rel + ' names an unknown surface ' + row.surface);
+        if (!row.wire || !row.wire.startsWith('limits.enforce(')) {
+            throw new Error(rel + ': no usable wiring call recorded');
+        }
+        return true;
+    });
+}
+
+// ---- the refusal path ----------------------------------------------------
+pin('enforce: a payload over its cap refuses typed, with the surface and the source', () => {
+    const cap = limits.capOf('rest.body').bytes;
+    let err = null;
+    try { limits.enforce('rest.body', cap + 1, { requestId: 'r-1' }); } catch (e) { err = e; }
+    if (!err) throw new Error('an oversize body was accepted');
+    if (err.code !== limits.CODES.EXCEEDED) throw new Error('code is ' + err.code);
+    if (err.details.surface !== 'rest.body' || err.details.cap !== cap) throw new Error('details are incomplete');
+    if (!String(err.message).includes('lib/server.js')) throw new Error('the refusal does not name its source');
+    if (err.details.requestId !== 'r-1') throw new Error('caller details were dropped');
+    return true;
+});
+
+pin('enforce: a payload at the cap passes, and reports the remaining room', () => {
+    const cap = limits.capOf('traveler.slots').bytes;
+    const r = limits.enforce('traveler.slots', cap - 10);
+    if (!r.ok || r.remaining !== 10) throw new Error('at-cap call answered ' + JSON.stringify(r));
+});
+
+pin('enforce: an unknown surface refuses (a typo is never "no limit")', () => {
+    let err = null;
+    try { limits.enforce('rest.bdy', 1); } catch (e) { err = e; }
+    if (!err || err.code !== limits.CODES.UNKNOWN_SURFACE) throw new Error('typo answered ' + (err && err.code));
+    return true;
+});
+
+pin('enforce: an UNCAPPED surface refuses and says why (no silent pass)', () => {
+    for (const surface of Object.keys(limits.UNCAPPED)) {
+        let err = null;
+        try { limits.enforce(surface, 1); } catch (e) { err = e; }
+        if (!err || err.code !== limits.CODES.UNCAPPED_SURFACE) {
+            throw new Error(surface + ' answered ' + (err && err.code));
+        }
+        if (!String(err.message).includes('NO cap')) throw new Error(surface + ' refusal does not explain itself');
+    }
+    return true;
+});
+
+pin('enforce: a broken measurement refuses instead of passing', () => {
+    for (const bad of [NaN, -1, '1024', null, undefined, Infinity]) {
+        let err = null;
+        try { limits.enforce('rest.body', bad); } catch (e) { err = e; }
+        if (!err || err.code !== limits.CODES.MEASUREMENT_INVALID) {
+            throw new Error(String(bad) + ' answered ' + (err && err.code));
+        }
+    }
+    return true;
+});
+
+pin('policy: every surface has a named unit and a door, and every cap is a positive integer', () => {
+    for (const [surface, row] of Object.entries(limits.SURFACES)) {
+        if (!['bytes', 'chars'].includes(row.unit)) throw new Error(surface + ' unit ' + row.unit);
+        if (!Number.isInteger(row.bytes) || row.bytes <= 0) throw new Error(surface + ' cap ' + row.bytes);
+        if (!row.door || row.door.length < 20) throw new Error(surface + ' has no door description');
+    }
+});
+
+pin('policy: the uncapped list is pinned to the three surfaces with no cap today', () => {
+    const want = ['rest.headers', 'stream.queue', 'rest.response'];
+    const have = Object.keys(limits.UNCAPPED).sort();
+    if (have.join(',') !== want.sort().join(',')) {
+        throw new Error('uncapped surface set changed: ' + have.join(', ') + ' — a cap that lands deletes its row');
+    }
+    return true;
+});
+
+console.log(`\n=== limits census: ${passed} passed, ${failed} failed ===`);
+if (failed) process.exit(1);

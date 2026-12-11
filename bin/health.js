@@ -32,8 +32,11 @@ if (args[0] === '-h' || args[0] === '--help') {
     console.log('  -q, --quiet  Minimal output');
     console.log('  --sweep      Remove stranded write temps (debris janitor, pass 117)');
     console.log('  --json       Machine-readable report on stdout (exit 1 when a check fails, issue #450)');
+    console.log('  --strict     Treat a degraded (warn) row as fatal too - only a fully green tree exits 0');
     console.log('');
-    console.log('Exit: 0 when every check is ok or warn; 1 when a check fails.');
+    console.log('Exit: 0 when every check is ok or warn (or ok only, under --strict);');
+    console.log('      1 when a check fails OR cannot answer (unknown: a probe that hung past its');
+    console.log('      deadline, threw, or returned no row) - an unanswered check is not a pass.');
     process.exit(0);
 }
 
@@ -44,7 +47,7 @@ if (args[0] === '-h' || args[0] === '--help') {
 // The doors do not come through here (REST /health?deep=1 and the MCP tool
 // call lib/health-report.collect() directly), so refusing an unknown flag
 // cannot break them.
-const KNOWN_FLAGS = new Set(['-h', '--help', '-q', '--quiet', '--sweep', '--json']);
+const KNOWN_FLAGS = new Set(['-h', '--help', '-q', '--quiet', '--sweep', '--json', '--strict']);
 const unknownFlags = args.filter((a) => !KNOWN_FLAGS.has(a));
 if (unknownFlags.length > 0) {
     console.error('vant health: unknown flag ' + unknownFlags.map((f) => JSON.stringify(f)).join(', ') +
@@ -58,6 +61,12 @@ if (unknownFlags.length > 0) {
 const argsSet = new Set(args);
 const sweep = argsSet.has('--sweep');
 const jsonMode = argsSet.has('--json');
+// (vant#609) STRICT MODE: a machine that wants "only a fully green tree passes"
+// asks for it. The default keeps `warn` non-fatal, because a fresh install has
+// no .env and has never backed up - making that fatal turned every first boot
+// into a warning boot, and `vant start` labels a non-zero child WARNINGS.
+// `unknown` (a probe that did not answer) is fatal in BOTH modes.
+const strict = argsSet.has('--strict');
 // A fresh sandbox is allow-with-warning and an explicitly locked-down one
 // is enforced - the same policy lib/gate.js applies to every lib write. The
 // old inline probe read the STATIC verdict (canWrite is false by default),
@@ -107,7 +116,7 @@ function anchorBaselineIfNeeded(report) {
  */
 function run() {
     _checkRead();
-    const report = collect({ sweep });
+    const report = collect({ sweep, strict });
     const anchorNote = anchorBaselineIfNeeded(report);
     const { text, verdict: v } = render(report, { anchorNote });
     process.stdout.write(text);
@@ -123,12 +132,17 @@ if (jsonMode) {
     _checkRead();
     let report;
     try {
-        report = collect({ sweep });
+        report = collect({ sweep, strict });
     } catch (e) {
+        // A report that could not be BUILT is an unknown install, not a broken
+        // one: no probe ran, so nothing is known. Exit is 1 either way; the
+        // status is what the operator reads.
         report = {
             ok: false,
-            status: 'fail',
+            status: 'unknown',
             exitCode: 1,
+            strict,
+            unknowns: ['report'],
             version: require('../package.json').version,
             generatedAt: new Date().toISOString(),
             checks: [{ id: 'report', status: 'fail', detail: e.message }]

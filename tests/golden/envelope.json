@@ -1,0 +1,33 @@
+{
+  "record": "messaging-envelope",
+  "format": "crew/1",
+  "encoder": "lib/messaging.js makeEnvelope() + signEnvelope()",
+  "why": "initial corpus for vant#649: envelope, traveler, grant row, audit row",
+  "note": "makeEnvelope stamps `ts: Date.now()` and has no `ts` option, so the build freezes the clock; the nonce is passed in opts. The HMAC rides the canonical encoder (`lib/state/canonical encodeJson`), which sorts keys.",
+  "clock": 1765500000000,
+  "clock_iso": "2025-12-12T00:40:00.000Z",
+  "canonicalBytes": "{\"event\":\"crew.agenda.publish\",\"from\":\"station-a\",\"nonce\":424242,\"payload\":{\"topic\":\"golden\"},\"ts\":1765500000000,\"type\":\"agenda.publish\",\"v\":{\"major\":1,\"minor\":0}}",
+  "sha256": "f0daa7fc3f2153596e894bfea38cc3fdf4b89745c1cf969690192082f03f486e",
+  "sample": {
+    "event": "crew.agenda.publish",
+    "from": "station-a",
+    "type": "agenda.publish",
+    "payload": {
+      "topic": "golden"
+    },
+    "ts": 1765500000000,
+    "nonce": 424242,
+    "v": {
+      "major": 1,
+      "minor": 0
+    }
+  },
+  "extra": {
+    "hmac_sha256": "c083731cdee6d07eeda13c2bbb9b9311bbad995eb542af9b03ee68af3fb82667",
+    "envelope_version": {
+      "major": 1,
+      "minor": 0
+    },
+    "validates": true
+  }
+}

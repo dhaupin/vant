@@ -1,0 +1,77 @@
+# VANT Docker Compose - hardened override (vant#644)
+#
+# This file does not run on its own. It layers the runtime posture on top of
+# docker-compose.yml:
+#
+#   docker compose -f docker-compose.yml -f docker-compose.hardened.yml up -d
+#
+# What each line buys, and what it costs:
+#
+#   read_only: true            the image filesystem is immutable at run time, so
+#                              a bug that writes a file cannot persist into the
+#                              next container and a wiped container is a wiped
+#                              container. Cost: every write path must be a mount
+#                              or a tmpfs, listed below.
+#   cap_drop: [ALL]            a non-root user with the default capability set
+#                              can still chown, change file capabilities, and
+#                              kill outside its uid in some configurations. The
+#                              runtime needs no capability to bind 3456/3457
+#                              (unprivileged ports), read its own tree, or write
+#                              its brain volume.
+#   no-new-privileges:true     a setuid binary inside the image cannot raise the
+#                              process above vant's uid, even if one is added
+#                              later.
+#   init: true                 docker's tini reaps orphans; without it a crashed
+#                              child inside the long-running `vant all` process
+#                              stays a zombie for the life of the container.
+#   tmpfs /tmp                 the runtime needs a writable temporary directory
+#                              (see the census in docs/operations/docker-hardening).
+#                              noexec/nosuid so a dropped payload there cannot be
+#                              executed, size-bounded so it cannot fill RAM.
+#
+# The brain volume (`vant-models` -> /app/models) stays writable on purpose: it
+# IS the memory. The read-only root is what makes a second, accidental write
+# path visible as a crash instead of a silent copy on the image layer.
+
+services:
+  app:
+    init: true
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      # vant writes here through os.tmpdir(): the event spool
+      # (<tmp>/vant-events, lib/event.js), connector scratch dirs
+      # (vant-rust-*, lib/connectors/rust.js), and the boot horcrux render
+      # (vant-horcrux-*.svg, bin/boot.js). 256 MiB is generous for those.
+      - /tmp:rw,noexec,nosuid,size=256m
+    volumes:
+      # Redeclared so this file is readable on its own; compose merges by
+      # container path, so this is the same mount the base file declares.
+      - vant-models:/app/models
+
+  bot:
+    init: true
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m
+    volumes:
+      - vant-models:/app/models
+
+# seccomp: this file does NOT ship a profile, and that is a decision, not an
+# omission. Docker's default profile is the maintained baseline; a hand-trimmed
+# allow-list for Node (clone, clone3, epoll_*, futex, mmap, ...) that nobody has
+# run against this image is a profile that will break a release and then be
+# relaxed to `unconfined` - which is worse than the default. If a host needs a
+# stricter profile, pass `--security-opt seccomp=<profile>` (compose:
+# `security_opt: [seccomp=<file>]`) and run the check in the docs page first.
+#
+# `--pids-limit` is also left to the host: the runtime forks for shell, git, and
+# connectors, so a low pid cap breaks `vant shell` before it limits an attacker.
+# A host that does not use those verbs can add `pids_limit: 256`.

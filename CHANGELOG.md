@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.8.6] - the base tip's own gates were red
 
+### Round 74: a hung probe is not healthy, and a pattern is not a promise
+
+**Health is tri-state (vant#609).** `lib/health-verdict.js` now ranks `fail > unknown > warn > ok`, and `unknown` is fatal in every mode: a probe past its 5s deadline, a probe that throws past its own catch, a row that cannot be classified. `vant health` exits 1 for `unknown` and `--strict` adds `warn`. `health-report.guarded()` had the defect in one line - a check that threw returned `warn`, which is a pass mark; it is `unknown` now. `degraded` is accepted as an alias for `warn`.
+
+**Operator patterns get a door (vant#618).** `lib/regex-safety.js` validates a pattern before `new RegExp`: a length ceiling, nested quantifiers (`(a+)+`, `(a*)*`, `(a+){2,}`), prefix-ambiguous alternation (`(a|aa)+`), backreferences, oversized repeats, and it refuses typed. `lib/webhooks.js` filter expressions are validated at ADD time, so a catastrophic filter is refused when it is set, not when it runs. `{ unsafe: true }` opts into a slow pattern and still cannot opt into an unbounded one. Not wired, and reported: `lib/legal.js:227` interpolates a section name into `new RegExp` unescaped.
+
+**One limits policy (vant#617).** `lib/limits.js` names seven caps and their real sources (1 MiB bodies on REST/MCP/webhook, 512KB travel, 32M provider/network responses, 90K stream shard) plus three surfaces that are NOT capped (`rest.headers`, `rest.response`, `stream.queue`) with a reason each. `tests/limits-census.test.js` derives the door set from the tree: 7 payload doors carry their exact pending wiring call, 4 delegate, 3 are not doors. The wiring itself is NOT landed - an operator-configurable cap must not be silently overridden by the policy default, so each site needs the override decision.
+
+**Golden wire formats (vant#649).** `tests/golden/` freezes the bytes of the messaging envelope, the traveler tr/1 packet, a persistent-grant row and an audit-ledger row, with `scripts/regen-golden.js` requiring `--why`. A changed field fails and names it (`~sample.payload.topic`). Two encoders stamp the wall clock with no seam (`messaging.makeEnvelope`, `audit.log`); the corpus freezes the clock in a child process instead of scrubbing the value.
+
+**Deadlines are counted (vant#621).** `scripts/scan-deadlines.js` classifies every outbound call in `lib/`: 20 carry a deadline, 12 are bounded another way, and 4 are real gaps printed on every run - `lib/brain.js:2209` (remote fetch), `lib/embedders/openai.js:39,70`, `lib/branch.js:88` (`git` with no caller deadline). A black-hole server proves the class: the timeout rejects in 300ms, the undeadlined call is still open at 700ms.
+
+**Docker posture (vant#644).** `docker-compose.hardened.yml` runs the image read-only with `cap_drop: ALL`, `no-new-privileges`, one tmpfs and the brain volume; `docs/operations/docker-hardening.md` lists every writable path with the code that writes it. No seccomp profile and no `pids_limit` on purpose, and the page says why. The `docker-hardened` CI job builds the image and proves `touch /app/nope` fails.
+
 ### Round 73c: install scripts, licenses, and the brain a suite must not touch
 
 **Install scripts (vant#643).** `vant-os` declares no `preinstall`/`install`/`postinstall` - only `prepack` and `prepublishOnly`, which run on the packer's machine - and no lockfile node carries `hasInstallScript` (189 nodes: 184 dev, 5 prod). `tests/install-scripts.test.js` pins both halves and then checks the claim the way a user meets it: every bare `require` in `index.js`, `lib/` and `bin/` is a builtin, a declared dependency or one of three documented optionals behind a `try/catch`, and no shipped code execs a `node_modules/.bin` tool. So `npm ci --ignore-scripts` suppresses nothing, and the README now says so.

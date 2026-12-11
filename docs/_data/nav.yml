@@ -137,6 +137,10 @@
     url: /vant/operations/
   - title: Release Signing
     url: /vant/operations/release-signing
+  - title: Limits
+    url: /vant/operations/limits
+  - title: Docker Hardening
+    url: /vant/operations/docker-hardening
   - title: Storage
     url: /vant/operations/storage
   - title: Locks
