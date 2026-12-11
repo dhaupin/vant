@@ -106,9 +106,11 @@ const ID_SHAPE = /^[A-Z]{1,3}\d{1,3}(-[A-Za-z0-9]{1,4})?$/;
 const DECL_RE = /\b(?:test|pin|check|it|asyncTest|report|scenario)\(\s*['"`]([A-Za-z0-9][A-Za-z0-9._-]{0,40})/g;
 
 function scanned(rel) {
-    const parts = rel.split('/');
+    // `rel` came from path.*, so the separator is the platform's: a '/' literal
+    // cannot match on Windows (the cross-platform gate pins this shape).
+    const parts = rel.split(path.sep);
     for (let i = 1; i <= parts.length; i++) {
-        if (SKIP_DIRS.has(parts.slice(0, i).join('/'))) return false;
+        if (SKIP_DIRS.has(parts.slice(0, i).join(path.sep))) return false;
     }
     return TEXT_EXT.has(path.extname(rel));
 }

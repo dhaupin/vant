@@ -20,6 +20,11 @@ const COMMANDS = {
         usage: 'vant qc',
         detail: 'memory, sync --status, governance, forum, encrypt, horcrux, universe,\nescrow and config, each in a fresh process. All green = the install works.'
     },
+    doctor: {
+        desc: 'Hardening self-check - 10 checks, unknown is not a pass',
+        usage: 'vant doctor --security [--json]',
+        detail: 'Exit 0 = ok or warn, 1 = fail, 2 = unknown (a check could not\nread its input), 3 = usage. See: docs/operations/doctor-security'
+    },
     start: {
         desc: 'Full startup - health → sync → load → run',
         usage: 'vant start'
