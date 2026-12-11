@@ -113,6 +113,13 @@ Gate: `release.yml` refuses a pushed tag that is not `v` plus the packaged versi
 
 Gate: all three green, with the release carrying the same bytes the registry serves.
 
+## Custody and rotation
+
+There is no long-lived signing key: the cut trusts a per-run OIDC identity and
+the registry's provenance attestation. Who holds each credential, how to rotate
+it, how to recover from a lost or compromised one, and what a consumer must do
+when it changes is on [Release Signing and Key Custody](/vant/operations/release-signing).
+
 ## Do not dispatch a publish
 
 Use `verify-only` dispatch freely; it re-runs the trust ladder against what is already published and releases nothing. A `publish` dispatch is refused unless the ref is exactly `refs/tags/v<version>`, and the release object is created with `--target "$GITHUB_SHA"`, so a dispatch can no longer mint the tag at the default branch's HEAD. Tag pushes remain the only cut path.

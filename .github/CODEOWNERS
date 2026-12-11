@@ -9,15 +9,20 @@
 # not enough.
 
 # --- the gates and the capability chain ---
+# (`/lib/guards.js` used to be listed here; the module never existed under that
+# name - the functions live in sandbox/gate/pipeline/security below, and
+# `tests/codeowners.test.js` now fails a literal path that is not in the tree.)
 /lib/sandbox.js            @dhaupin
 /lib/gate.js               @dhaupin
-/lib/guards.js             @dhaupin
 /lib/pipeline.js           @dhaupin
+/lib/pipeline-kernel-witness.js @dhaupin
 /lib/security.js           @dhaupin
 /lib/vaf.js                @dhaupin
 /lib/qos.js                @dhaupin
 /lib/sudo.js               @dhaupin
 /lib/escrow.js             @dhaupin
+/lib/primitives.js         @dhaupin
+/lib/error.js              @dhaupin
 
 # --- identity, keys, crypto, tokens ---
 /lib/agent-keys.js         @dhaupin
@@ -26,6 +31,8 @@
 /lib/auth.js               @dhaupin
 /lib/habitat.js            @dhaupin
 /lib/rls.js                @dhaupin
+/lib/brain-lock.js         @dhaupin
+/lib/connectors/s3.js      @dhaupin
 
 # --- evidence: the audit chain, the ledgers, the traveler ---
 /lib/audit.js              @dhaupin
@@ -52,13 +59,25 @@
 # --- the harness that grades everything ---
 /packs/                    @dhaupin
 /tests/                    @dhaupin
-/scripts/audit-deps.js     @dhaupin
-/scripts/scan-leaks.js     @dhaupin
+/scripts/audit-*.js        @dhaupin
+/scripts/scan-*.js         @dhaupin
 /scripts/check-package-posture.js @dhaupin
+
+# --- vendored code we patch ---
+# A vendored body is upstream's, but `VENDOR.json` records the patches WE apply
+# (the contract-2 refusal changes what the connector accepts), so a diff here is
+# a security change even when it looks like a copy. The manifest also declares
+# two files that live OUTSIDE lib/vendor (the connector and the adapter that
+# apply the patch), so they carry their own rules.
+/lib/vendor/               @dhaupin
+/lib/connectors/mycelium.js @dhaupin
+/lib/adapters/mycelium.js  @dhaupin
 
 # --- the pipeline that ships it ---
 /.github/workflows/        @dhaupin
 /.github/CODEOWNERS        @dhaupin
+/.githooks/                @dhaupin
 /Dockerfile                @dhaupin
 /package.json              @dhaupin
 /package-lock.json         @dhaupin
+/docs/Gemfile              @dhaupin

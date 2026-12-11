@@ -89,7 +89,7 @@ Vant treats the operator as the root of trust and everything below as constraine
 These are deliberate, documented defaults. Reporting them as vulnerabilities is noise; reporting a **bypass of them** is exactly what we want.
 
 - **An unconfigured sandbox allows operations, with an advisory.** Standalone library use has no boot to configure capabilities, so `lib/gate.js` warns and proceeds. Boot configures the sandbox; a *configured* deny that can be bypassed is in scope.
-- **`lib/sync.js` network gating is fail-open by documentation.** There is no system-task grant path yet; wiring one and misusing this gate is in scope.
+- **`lib/sync.js` network gating is enforced only for a host-configured sandbox.** Round 67 made the gate real: a durable `network` grant, a sudo task scope or a static capability answers `canNetwork === true`, and a sandbox the HOST configured without that capability refuses with `NETWORK_DENIED`. The remaining limit is honest: vant's own boot floor (read/write/execute, no network scope) still allows sync, because reading it as an operator deny would stop every stock install. The system-task grant path named in the original note does not exist yet, so this gate is enforced but not the only door.
 - **Loopback binds are the default.** `VANT_WEBHOOK_BIND` and `VANT_MCP_BIND` widen deliberately; a network-exposed deployment without TLS and auth is a configuration error, and the docs say so.
 - **`/info` on a webhook route answers metadata, never the HMAC secret.** Reading a secret from any other route is in scope.
 - **Guest roles may write; they may not hold authority.** `human` guests can mutate ordinary state, but `sudo_*`, `vant_habitat_*`, and crew-spawn verbs are admin-only.

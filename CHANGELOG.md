@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.8.6] - the base tip's own gates were red
 
+### Round 73b: what a consumer installs, what a reviewer owns, and what the docs admit
+
+**The tarball (vant#642).** 650 entries, 9.62 MiB unpacked, of which 283 were `web/`: this machine's `web/home/dist` build (1.91 MiB, and it changed between two packs of the same tree), 48 `web/*/test` files in a consumer's `node_modules`, and the home site's build inputs. `web/*/src`, `public`, `functions` and `web/kit` DO ship - `lib/mcp.js` Mode B serves `<frontend>/dist`, and the consumer builds it - so the negations are `web/*/dist`, `web/*/test`, `web/home/scripts`, `web/home/migrations`: 575 entries, 7.48 MiB. `tests/npm-tarball.test.js` pins it: no path git ignores (asked of `git check-ignore`), no dist, no node_modules, no secrets or brain paths, `files` and the tarball agree, every shipped `web/` path has a reason, and a size ceiling.
+
+**CODEOWNERS (vant#611, #614).** The file existed; the pin did not, and it had drifted - `/lib/guards.js` named a module that has never existed (coverage that covered nothing) while `lib/brain-lock.js` (constant-time compare), `lib/connectors/s3.js` (SigV4 key material), `lib/vendor/**` and the two vendored connector files declared outside it were unowned. `tests/codeowners.test.js` derives the sensitive surface from the tree (vendor manifest, workflows, hooks, `scripts/(scan|audit)-*.js`, and every `lib/` module that signs, MACs, encrypts or compares in constant time) and fails when one is uncovered. GitHub enforces this only on a protected branch - that half is a repo setting.
+
+**Docs (vant#616, #572, #545).** `docs/security/known-gaps.md` states eleven limits with the surface each one touches, `docs/security/advisories.md` states how a report becomes an advisory and the response clock, and `docs/operations/release-signing.md` states the real custody chain (per-run OIDC identity plus npm provenance, checked by `scripts/verify-release.cjs`) and names where no key exists at all rather than inventing one. The nav rows landed with them, and `SECURITY.md`'s `lib/sync.js` "fail-open by documentation" line is corrected: round 67 made that gate refuse a host-configured sandbox without `canNetwork`.
+
 ### Round 73: the red wall had four different causes, and three of them were gates
 
 **`docs / build`.** Dead in 24 seconds on every push since round 71: `bundler: failed to load command: jekyll` -> `cannot load such file -- bigdecimal`, raised from liquid 4.0.4. Ruby 3.4 stopped shipping `bigdecimal` as a default gem and this Gemfile never declared it. Declared now, so `bundle install` provides it.

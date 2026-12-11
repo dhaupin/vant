@@ -13,7 +13,11 @@
     "!web/home/.eslintignore",
     "!web/*/package-lock.json",
     "!web/*/tsconfig.tsbuildinfo",
-    "!web/*/*.tsbuildinfo"
+    "!web/*/*.tsbuildinfo",
+    "!web/*/dist",
+    "!web/*/test",
+    "!web/home/scripts",
+    "!web/home/migrations"
   ],
   "bin": {
     "vant": "bin/vant.js",
@@ -51,6 +55,7 @@
   "scripts": {
     "prepack": "node scripts/check-package-posture.js",
     "test": "node bin/build-test.js",
+    "test:tarball": "node tests/npm-tarball.test.js",
     "test:crashtest": "node tests/ci-crashtest-gate.js",
     "struct:stamp": "node scripts/struct-feed-stamp.js",
     "struct:check": "node scripts/struct-feed-stamp.js --check",
