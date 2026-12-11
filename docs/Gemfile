@@ -1,3 +1,8 @@
 source 'https://rubygems.org'
 gem 'jekyll', '~> 4.4'
 gem 'jekyll-redirect-from'
+# Ruby 3.4 dropped bigdecimal from the default gems; liquid 4 (a jekyll
+# dependency) requires it at load, so `bundle exec jekyll build` died with
+# "cannot load such file -- bigdecimal" and docs / build was red. Declaring it
+# here pins it as a direct dependency instead of relying on a default gem.
+gem 'bigdecimal', '~> 3.1'
