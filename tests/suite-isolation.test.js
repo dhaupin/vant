@@ -84,8 +84,17 @@ pin('I1 the guard grades models/state.json on disk, not VANT_BRAIN', () => {
         assert.strictEqual(before, 'vant', 'fixture root resolves vant');
         assert.strictEqual(during, before, 'a VANT_BRAIN in the guard process moved the target');
         const real = guard.snapshotOperator();
-        assert.strictEqual(real.brain, guard.activeBrain(), 'the real snapshot and the disk pointer disagree');
-        assert.ok(real.entries.has('models/state.json'), 'the real snapshot omits models/state.json');
+        // A CLEAN CLONE (CI) has no operator brain: `models/state.json` is runtime
+        // state, not a committed file. Then there is nothing to protect, and the
+        // honest answer is to say so, not to fail - the fixture pins below still
+        // grade the guard, and a developer tree grades the real one.
+        if (fs.existsSync(path.join(ROOT, 'models', 'state.json'))) {
+            assert.strictEqual(real.brain, guard.activeBrain(), 'the real snapshot and the disk pointer disagree');
+            assert.ok(real.entries.has('models/state.json'), 'the real snapshot omits models/state.json');
+        } else {
+            console.log('    · I1 real-tree half skipped: no models/state.json in this tree (clean clone)');
+            assert.strictEqual(real.brain, 'vant', 'a clean tree still resolves the default brain');
+        }
     } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
 
