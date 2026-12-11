@@ -76,6 +76,10 @@ asyncTest('R8-1a: restart pin — child A records, dies; fresh child B refuses t
     // Child A: fresh module, 26 inserts (dirty>=25 forces the throttled flush), exit.
     _child(`
         process.env.VANT_WEBHOOK_REPLAY_LEDGER = ${JSON.stringify(ledger)};
+        // (vant#536) a ts-less source is refused unless it is named; these pins
+        // grade the durable ledger and the TTL horizon, so they declare the
+        // documented exception for their own route.
+        process.env.VANT_WEBHOOK_TSLESS_ALLOW = ${JSON.stringify(route)};
         const webhooks = require(${JSON.stringify(path.join(ROOT, 'lib/webhooks.js'))});
         for (let i = 1; i <= 26; i++) {
             const r = webhooks._replayCheck(${JSON.stringify(route)}, {}, 'r8-sig-' + i);
@@ -85,6 +89,7 @@ asyncTest('R8-1a: restart pin — child A records, dies; fresh child B refuses t
     // Child B: fresh module, hydrates from the ledger, same signature must 409.
     const out = _child(`
         process.env.VANT_WEBHOOK_REPLAY_LEDGER = ${JSON.stringify(ledger)};
+        process.env.VANT_WEBHOOK_TSLESS_ALLOW = ${JSON.stringify(route)};
         const webhooks = require(${JSON.stringify(path.join(ROOT, 'lib/webhooks.js'))});
         const r = webhooks._replayCheck(${JSON.stringify(route)}, {}, 'r8-sig-1');
         console.log(JSON.stringify({ ok: r.ok, code: r.code || null }));`, {});
@@ -100,6 +105,7 @@ asyncTest('R8-1b: the ledger file actually exists in tmp (never the repo tree �
     const ledger = path.join(tmp, 'webhook-replay.json');
     _child(`
         process.env.VANT_WEBHOOK_REPLAY_LEDGER = ${JSON.stringify(ledger)};
+        process.env.VANT_WEBHOOK_TSLESS_ALLOW = 'evt-r8-b';
         const webhooks = require(${JSON.stringify(path.join(ROOT, 'lib/webhooks.js'))});
         for (let i = 1; i <= 26; i++) {
             if (!webhooks._replayCheck('evt-r8-b', {}, 'r8b-sig-' + i).ok) process.exit(3);
@@ -125,6 +131,7 @@ asyncTest('R8-2: hydration re-refuses a durably-stamped ts-less signature; past-
     // would collide with hydration; one route, two sigs, two calls is honest here).
     const out = _child(`
         process.env.VANT_WEBHOOK_REPLAY_LEDGER = ${JSON.stringify(path.join(tmp, 'webhook-replay.json'))};
+        process.env.VANT_WEBHOOK_TSLESS_ALLOW = ${JSON.stringify(route)};
         const webhooks = require(${JSON.stringify(path.join(ROOT, 'lib/webhooks.js'))});
         const fresh = webhooks._replayCheck(${JSON.stringify(route)}, {}, 'r8-fresh-sig');
         const ancient = webhooks._replayCheck(${JSON.stringify(route)}, {}, 'r8-ancient-sig');
@@ -180,6 +187,7 @@ asyncTest('R8-4: future-stamped ledger rows are skipped, and past-TTL rows are n
     }));
     _child(`
         process.env.VANT_WEBHOOK_REPLAY_LEDGER = ${JSON.stringify(path.join(tmp, 'ledger.json'))};
+        process.env.VANT_WEBHOOK_TSLESS_ALLOW = ${JSON.stringify(route)};
         const webhooks = require(${JSON.stringify(path.join(ROOT, 'lib/webhooks.js'))});
         // A future-stamped sig must be treated as NEVER-SEEN (skipped): blind
         // hydration would 409 it as "already processed". First delivery must
