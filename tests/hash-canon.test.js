@@ -159,6 +159,17 @@ for (const b of byteSamples) {
 }
 
 // 5. GREP GATE — no crypto.createHash('sha256') outside lib/hash.js
+//
+// Vendored files are exempt for one stated reason: `lib/vendor/mycelium/`
+// hashes a sha256 TRAILER that is part of the MYCS3 file format, so routing it
+// through lib/hash would change the bytes of every stored snapshot. Integrity
+// is pinned by hash instead (`VENDOR.json`), and the exemption is CLOSED: a
+// file under `lib/vendor/` that VENDOR.json does not declare is an offender.
+const VENDORED = (() => {
+    const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'lib/vendor/mycelium/VENDOR.json'), 'utf8'));
+    return new Set((manifest.files || []).map((row) =>
+        path.relative(ROOT, path.resolve(ROOT, 'lib/vendor/mycelium', row.local)).split(path.sep).join('/')));
+})();
 {
     const offenders = [];
     const walk = (dir) => {
@@ -166,8 +177,11 @@ for (const b of byteSamples) {
             const p = path.join(dir, f.name);
             if (f.isDirectory()) walk(p);
             else if (f.name.endsWith('.js') && !p.includes('lib' + path.sep + 'hash.js')) {
+                const rel = path.relative(ROOT, p).split(path.sep).join('/');
                 const src = fs.readFileSync(p, 'utf8');
-                if (/crypto\.createHash\('sha256'\)/.test(src)) offenders.push(path.relative(ROOT, p));
+                if (!/crypto\.createHash\('sha256'\)/.test(src)) continue;
+                if (rel.startsWith('lib/vendor/') && VENDORED.has(rel)) continue;
+                offenders.push(rel);
             }
         }
     };
