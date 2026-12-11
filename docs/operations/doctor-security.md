@@ -1,0 +1,83 @@
+---
+version: 0.8.6
+permalink: /operations/doctor-security
+layout: default
+title: Doctor Security
+description: An operator self-check of the hardening posture - ten checks that read real state, each with a remedy, and an honest unknown when a check cannot measure.
+nav_order: 78
+---
+
+# Doctor security
+
+`vant health` answers "does this runtime work". This answers a different
+question: "is it safe to leave running as configured". A green health line has
+never implied a hardened install, and the two checks read different things.
+
+The code is `lib/doctor-security.js`; the CLI is
+`node scripts/doctor-security.js [--json]`.
+
+```bash
+node scripts/doctor-security.js            # human report, one block per check
+node scripts/doctor-security.js --json     # machine report
+```
+
+Exit codes:
+
+| Code | Status | Meaning |
+|------|--------|---------|
+| 0 | ok, warn | Working install. A warn is a finding, not a breakage. |
+| 1 | fail | The install cannot do what it claims. |
+| 2 | unknown | A check could not read its input. This is not a pass. |
+
+The two non-zero codes are different on purpose. `vant health` folds `unknown`
+into 1 because a person or `vant start` reads it; a script that automates a
+posture gate needs to tell "bad" from "blind". The ranking is the one
+`lib/health-verdict.js` already owns: fail > unknown > warn > ok. This module
+calls that classifier instead of copying it.
+
+## The checks
+
+| Check | Severity | What it reads | A fail means |
+|-------|----------|---------------|--------------|
+| `rest-bind-exposure` | critical | `config.serverBind()`, `config.serverCert()` | The REST door is reachable from another host and has no TLS |
+| `rest-plaintext` | high | bind, cert, `VANT_SERVER_INSECURE` | Plaintext HTTP on a non-loopback bind |
+| `auth-door` | high | `config.authPosture()` | No auth key and a wide bind: the door answers anyone |
+| `secret-file-permissions` | high | mode of `.env` and `config.ini`, whether each holds a secret-shaped line | A secret file is readable by group or other |
+| `operator-grant` | high | `config.loadBrainConfig().orgchart.operatorScopes` | Not a fail: a missing `write` scope is a warning that a fresh write process can bounce |
+| `audit-chain` | critical | `audit.verify()` | The ledger does not match its own digests, or it was torn and salvaged |
+| `audit-anchor` | medium | `audit.readHead()` | The head anchor exists but its MAC does not verify |
+| `sandbox-posture` | medium | `sandbox.capabilityPosture()` | Not a fail: allow-by-default is a warning, because it is the documented default |
+| `uncapped-surfaces` | low | `limits.UNCAPPED` | Not a fail: names the payload surfaces that carry no cap |
+| `known-gaps-page` | low | row count of `docs/security/known-gaps.md` | Not reachable: a missing or shortened page is `unknown` or `warn` |
+
+Only five rows can reach `fail`. The rest are findings on a working install,
+which is why they answer `warn`: turning them into failures would fail every
+first boot, the same call `lib/health-verdict.js` documents for `vant health`.
+
+## What unknown means here
+
+Every fact is collected in its own `try`. A module that throws, a config that
+answers nothing, a ledger that cannot be read: the check that needed it answers
+`unknown` with a remedy, and the overall status rises to `unknown`. There is no
+path where a missing input renders as `ok`. The script never prints a pass line
+while an `unknown` is present; it prints `COULD NOT MEASURE` and names the rows.
+
+## What it does not check
+
+- **Anything that needs a network call.** No provider probe, no certificate
+  expiry, no DNS. A doctor that reaches out is a doctor an attacker can point
+  somewhere else.
+- **The brain's content.** Injection-shaped text in memory is
+  `security.checkBrainHealth()` and the crashtest packs, not this.
+- **A docker posture.** `docs/operations/docker-hardening.md` covers the
+  container flags; this module reads the install from inside the process, so it
+  cannot see a read-only root or a dropped capability.
+- **Remediation.** Every row carries a remedy, and nothing here runs it. A
+  self-check that changes the tree cannot be trusted to grade it.
+- **Per-tenant or per-agent posture.** This grades one install.
+
+## Wiring
+
+The module is self-contained and read-only. The CLI route is
+`vant doctor --security`, which dispatches to `scripts/doctor-security.js`
+(`bin/vant.js`); until that route lands, run the script directly as shown above.

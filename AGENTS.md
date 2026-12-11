@@ -2982,3 +2982,21 @@ and the policy must not silently override an override.
   resurrected by a stale writer.
 - **Durations come from the monotonic clock; a wall jump is an event.** While the clock is
   untrusted, freshness refuses instead of guessing.
+
+### Round 76 laws
+- **A generated artifact is evidence only when it is regenerated with its source.** The
+  SBOM is committed and `--check`ed against the lockfile; a dependency bump without it
+  fails the wall.
+- **A claim names a test, or it is a rumour.** `check-claims-tests` resolves every
+  backticked path and the ids bound in the parenthesis after it; a missing file, a
+  missing pin or a file with no pins fails. An example in the gate's own docs names a
+  real suite, because an example against a fake file is the rumour the gate exists for.
+- **An inner timeout must fire strictly before its budget.** A tie means the envelope
+  fires first and the reason is lost.
+- **A manifest is a witness, not a signature.** Five answers (match, missing, changed,
+  extra, unchecked) are never collapsed, and the page says a manifest can be rewritten
+  alongside the bytes.
+- **A backup that exists is not a backup that restores.** The verdict comes from a real
+  restore into a temp dir, compared against the artifact's own digests and the chain.
+- **A posture check has three states, and unknown is not ok.** `unknown` ranks above
+  `warn` and never prints a pass line.

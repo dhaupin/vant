@@ -85,6 +85,11 @@ function allowListed(rel) {
     if (rel.startsWith('.migration-fixture/')) return true; // gitignored pre-multi-brain test fixture, point-in-time by design
     if (rel === 'CHANGELOG.md') return true;
     if (rel === 'package-lock.json') return true;
+    // (vant#538) The SBOM is GENERATED FROM the lockfile: it repeats every
+    // name and version the lockfile holds, including the fictional ones. The
+    // lockfile is exempt for exactly that reason, so its derivative is too -
+    // regenerating it must not be the thing that turns this gate red.
+    if (rel.startsWith('.github/sbom/')) return true;
     if (rel.startsWith('node_modules/') || rel.startsWith('.git/')) return true;
     // (pass 296) THROWAWAY COPY TREES: tests/tmp/ is the gitignored scratch
     // for external-tool QC installs — a snapshot COPY of this very repo.
