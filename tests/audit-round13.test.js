@@ -299,10 +299,17 @@ asyncTest('R13-7 a cross-origin redirect drops the body and every credential hea
         res.end();
     });
     await new Promise((r) => aSrv.listen(0, '127.0.0.1', r));
+    // (vant#662) THE HOP TAKES THE FULL WALL NOW. `skipDomainCheck` is the
+    // caller's decision about the URL IT NAMED, and it no longer spreads into a
+    // redirect, so this fixture reaches its loopback sink the ordinary way: the
+    // test host is allowlisted and the LAN posture is the documented carve-out.
+    // The property under test is unchanged - a cross-origin hop must drop the
+    // body and every credential header.
+    network.setAllowedDomains(['127.0.0.1']);
     try {
         await network.fetch(`http://127.0.0.1:${aSrv.address().port}/start`, {
-            skipDomainCheck: true,
             system: true,
+            internalPolicy: 'privateLan',
             method: 'POST',
             body: JSON.stringify({ password: 'hunter2' }),
             headers: { 'x-api-key': 'KEY-X', 'content-type': 'application/json', 'x-plain': 'kept' }
@@ -313,7 +320,7 @@ asyncTest('R13-7 a cross-origin redirect drops the body and every credential hea
         if (sink.method !== 'GET') return { error: 'a cross-origin hop kept method ' + sink.method };
         if (sink.plain !== 'kept') return { error: 'control: a non-credential header was stripped too' };
         return true;
-    } finally { aSrv.close(); bSrv.close(); }
+    } finally { aSrv.close(); bSrv.close(); network.setAllowedDomains([]); }
 });
 
 asyncTest('R13-8 a drip-feeding peer still hits the request deadline (idle timer never fired)', async () => {
