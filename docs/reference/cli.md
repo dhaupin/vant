@@ -509,6 +509,7 @@ vant audit-ledger --all --action fatal --limit 20  # filter + newest N
 | `vant trace` | Event-trail tracing |
 | `vant init` | The First Five Minutes wizard (interactive first-boot setup; #182) |
 | `vant qc` | First-user self-check battery (reality, brain, membrane, doors; #181 Part B) |
+| `vant doctor` | Hardening self-check, 10 checks, `unknown` is not a pass (`--security`, `--json`; #577) |
 
 ```bash
 vant metrics                    # Registry summary
