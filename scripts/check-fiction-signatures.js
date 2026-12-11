@@ -101,6 +101,13 @@ function allowListed(rel) {
 // gate's job in prose - not a regression. Skip those lines.
 const NEGATION = /there is no\b|does not exist|never existed|no built-in|removed in 0\.8\.6|was deleted|originally said|errata|folklore|no enforcing code|never fires/i;
 
+// (vant#646) A DEPENDENCY's own version is a fact, not a claim about Vant. The
+// NOTICE.md row `| modern-tar | 0.8.7 | MIT |` names a third-party package at
+// the version the lockfile resolves; the bare 0.8.7 signature exists to catch
+// Vant forward-dating its own features. Only that table-row shape is skipped,
+// and only for the version signature - "ships in 0.8.7" still fails.
+const DEP_VERSION_ROW = /^\|\s*[^|]+\|\s*v?\d+\.\d+\.\d+\s*\|/;
+
 // text extensions worth scanning; anything else is binary/not prose
 const TEXT_EXT = new Set(['.md', '.js', '.mjs', '.cjs', '.ts', '.html', '.json',
     '.yml', '.yaml', '.txt', '.ini', '.sh', '.css', '.rb']);
@@ -129,6 +136,7 @@ let scanned = 0;
             // negations often wrap ("there is no X ... separate class")
             const context = (lines[hitLine - 1] || '') + '\n' + line;
             if (NEGATION.test(context)) continue; // debunk line, not a regression
+            if (re.source === '\\b0\\.8\\.7\\b' && DEP_VERSION_ROW.test(line)) continue; // a dependency's version
             hits.push(`${rel}:${hitLine + 1}: "${line.trim().slice(0, 120)}" — ${why}`);
         }
     }
