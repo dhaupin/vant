@@ -2909,3 +2909,11 @@ behavioural suite.
   code that was right.
 - Ruby 3.4 removed `bigdecimal` from the default gems; any Ruby job needs it in the
   Gemfile, not in the runner image.
+
+- **A suite never writes the operator's brain.** `tests/_isolation-guard.js` snapshots the
+  real `models/` tree and `tests/suite-isolation.test.js` grades the property by running
+  suites: a fixture that writes the brain is caught and named, a scratch brain is the
+  isolation and is not flagged, a `state.json` rewrite is caught and restored, and
+  `REAL_TREE_SUITES` stays pinned to `['slate.test.js']` so a new real-tree suite needs a
+  reason. It found one: `tests/teams.test.js` wrote `models/private/vant/orgchart/teams.json`
+  on every direct run. (Not done: a `run-all.js --verify-tree` hash of the whole tree.)
