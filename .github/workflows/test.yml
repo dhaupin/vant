@@ -94,6 +94,7 @@ jobs:
           node scripts/audit-deps.js --dev
           node scripts/scan-config-readers.js
           node scripts/scan-zero-defaults.js
+          node scripts/scan-bounds.js
 
       - name: npm tarball pins (vant#642)
         # What a consumer installs is a decision, not a side effect: no built
@@ -641,26 +642,38 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Build the image
-        run: docker build -t vant-ci .
+      - name: Build the image and seed a writable brain from it
+        run: |
+          docker build -t vant-ci .
+          # An EMPTY named volume mounted at /app/models hides the image's own
+          # tree (models/public, state.json), so vant would start brainless.
+          # Copy the image's tree out first, then mount that copy writable.
+          docker create --name vant-seed vant-ci
+          mkdir -p "$RUNNER_TEMP/models-seed"
+          docker cp vant-seed:/app/models/. "$RUNNER_TEMP/models-seed/"
+          docker rm vant-seed
 
       - name: Run under the hardened flags
         run: |
           docker run -d --name vant-h --read-only --cap-drop=ALL \
             --security-opt no-new-privileges:true \
             --tmpfs /tmp:rw,noexec,nosuid,size=256m \
-            -v vant-models:/app/models -p 127.0.0.1:3456:3456 vant-ci
-          for i in $(seq 1 30); do
-            docker exec vant-h node -e "require('http').get('http://127.0.0.1:3456/health', r => process.exit(r.statusCode === 200 ? 0 : 1))" && break
+            -v "$RUNNER_TEMP/models-seed:/app/models" -p 127.0.0.1:3456:3456 vant-ci
+          ok=0
+          for i in $(seq 1 45); do
+            if docker exec vant-h node -e "require('http').get('http://127.0.0.1:3456/health', r => process.exit(r.statusCode === 200 ? 0 : 1)).on('error', () => process.exit(1))"; then ok=1; break; fi
             sleep 2
           done
+          if [ "$ok" != "1" ]; then echo '::error::the REST door never answered /health'; docker logs vant-h; exit 1; fi
 
       - name: The root is read-only and the brain persists
         run: |
-          if docker exec vant-h sh -c 'touch /app/nope'; then echo "::error::root is writable"; exit 1; fi
-          docker exec vant-h node bin/vant.js remember ci-proof ok
-          docker restart vant-h && sleep 5
-          docker exec vant-h node bin/vant.js recall ci-proof | grep -q ok
+          if docker exec vant-h sh -c 'touch /app/nope'; then echo '::error::root is writable'; exit 1; fi
+          docker exec vant-h node bin/vant.js storage snapshot ci-proof
+          docker restart vant-h && sleep 8
+          if ! docker exec vant-h node bin/vant.js storage snapshots | grep -q ci-proof; then
+            echo '::error::the snapshot did not survive the restart'; docker logs vant-h; exit 1
+          fi
 
   crashtest-contract:
     # Phase A: the expected-table contract across every pack, whole (no shard -

@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.8.6] - the base tip's own gates were red
 
+### Round 74b: a security row that a SIEM can read, and the collections nobody bounded
+
+**One security event schema (vant#606).** `lib/security-event.js` defines `vant.security-event/1`: eleven closed fields, a frozen row, a bounded `detail` map, `toJSONL`, and an adapter from the bus. The census in `tests/security-event.test.js` derives the 13 emitters from `lib/event-wiring.js` and reports every one as a GAP for the same measured reason - the payload carries no severity, outcome, code, actor or correlation, and detail is unbounded. A new emitter fails as unclassified; a fixed one must move its row to `conforms` in the same commit. The wiring itself is not landed.
+
+**Bounds have a census (vant#619).** `scripts/scan-bounds.js` reads module-level containers only (an instance field dies with its object, a different question) and passes one with printed evidence: a cap, a delete/clear, a Weak container, a fixed key domain, or every write inside a registration function. This tree: 124 proved bounded, 23 reviewed, 0 findings, and **9 known gaps printed on every run** - `brain._evolutionChanges`, `consensus._audit`, `encrypt._nonceUsage`, `escrow._spendHistory`, `kernel._journal`, `sudo._grants`, `transform._delegationHistory`, `vaf.failedAttempts`.
+
+**Optional deps fail closed (vant#647), and the tree passes.** Seven real require sites in three packages (`@xenova/transformers`, `express`, `memstruct`), proved by a child process that masks each package: the embedder answers `isAvailable() === false` then refuses `CONFIG_MISSING`; the express door refuses `HEALTH_EXPRESS_UNAVAILABLE` naming the REST alternative; `memstruct` falls back structurally. No bare `MODULE_NOT_FOUND` reaches a caller.
+
+**Cross-platform pins (vant#651).** `tests/cross-platform.test.js` grades a `/` applied to a value that came from `path.*` (provenance, not punctuation), `git ls-files` case collisions (zero today, and the detector is proved on a throwaway repo with `A.md` + `a.md`), and the runner's own separator discipline. One real DEBT is printed: `tests/audit-round14.test.js:97` compares a filesystem path with a `/` literal, so the assertion cannot fire on Windows.
+
+**The docker job learns the truth about volumes.** An empty named volume at `/app/models` hides the image's own tree, so the hardened run now copies that tree out first and mounts the copy.
+
 ### Round 74: a hung probe is not healthy, and a pattern is not a promise
 
 **Health is tri-state (vant#609).** `lib/health-verdict.js` now ranks `fail > unknown > warn > ok`, and `unknown` is fatal in every mode: a probe past its 5s deadline, a probe that throws past its own catch, a row that cannot be classified. `vant health` exits 1 for `unknown` and `--strict` adds `warn`. `health-report.guarded()` had the defect in one line - a check that threw returned `warn`, which is a pass mark; it is `unknown` now. `degraded` is accepted as an alias for `warn`.

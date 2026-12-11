@@ -2949,3 +2949,18 @@ carry no deadline (`lib/brain.js:2209`, `lib/embedders/openai.js:39,70`,
 `lib/branch.js:88`). Three surfaces are uncapped (`rest.headers`, `rest.response`,
 `stream.queue`). The limits wiring is NOT landed: three caps are operator-configurable,
 and the policy must not silently override an override.
+
+### Round 74b laws
+- **A security row a SIEM can read has a schema.** `lib/security-event.js` is the one
+  shape: eleven closed fields, a frozen row, a bounded `detail`. Its census derives the
+  emitters from `lib/event-wiring.js`; every one is a GAP today because the payload has
+  no severity/outcome/code/actor/correlation. Wiring an emitter means moving its row to
+  `conforms` in the same commit.
+- **A collection that grows with traffic needs a bound.** `scripts/scan-bounds.js` reads
+  module-level containers and demands evidence (cap, delete/clear, Weak, fixed key
+  domain, registration-time write). Nine known gaps print on every run.
+- **Path separators are about provenance, not punctuation.** A `/` on a value that came
+  from `path.*` is a Windows defect; `tests/cross-platform.test.js` grades that, plus
+  `git ls-files` case collisions (zero today, detector proved on a fixture repo).
+- **An absent optional dependency is a refusal with a name.** Seven sites, three
+  packages, proved by masking each package in a child process.

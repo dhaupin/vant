@@ -62,6 +62,7 @@
     "test:golden": "node tests/golden-wire.test.js",
     "gen:golden": "node scripts/regen-golden.js",
     "lint:deadlines": "node scripts/scan-deadlines.js",
+    "lint:bounds": "node scripts/scan-bounds.js",
     "gen:attributions": "node scripts/gen-attributions.js",
     "lint:attributions": "node scripts/gen-attributions.js --check",
     "test:crashtest": "node tests/ci-crashtest-gate.js",
