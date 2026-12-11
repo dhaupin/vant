@@ -2873,3 +2873,39 @@ behavioural suite.
   `audit-round46-backupschedule`. Pre-existing on the base tip (verified by
   stashing and re-running): `atomic-writes`, `backbone-wiring`,
   `env-inventory-truth`, `hash-canon` (lib/transform.js), `world-reconnect`.
+
+## Discovery: 2026-12-11 - Round 73 (the red wall: four causes, three of them gates)
+
+### The laws this round made executable
+- **A declared config knob needs a reader.** `scripts/scan-config-readers.js` derives
+  the declared surface from `lib/config.js` itself (`ENV_REGISTRY` + `_DOMAIN_GETTERS`)
+  and fails when nothing outside the registry names the key, its env var, an object
+  path of it, or calls its accessor. A write-only or forwarded knob is allow-listed
+  WITH a reason (20+ chars, stale entries fail). A knob that gates nothing is a
+  reported GAP, never blessed: fixing it deletes its allow row and the pin fails
+  until the list is updated, so the list cannot rot.
+- **Zero is a value.** `scripts/scan-zero-defaults.js` flags `|| <number>` and
+  `|| true|false` on a budget/cap/limit/ttl/timeout/threshold/quota name. `??` or an
+  explicit presence check is the fix; a deferred entry is printed on every run and
+  the count is pinned, so a new swallow cannot join silently.
+- **A scan outside the pipeline is documentation.** `.githooks/pre-commit` runs
+  `scan-leaks.js --fast` over the STAGED blob (fail-closed, < 2s), the `leak-scan`
+  CI job runs the full mode with `fetch-depth: 0`, and `SECURITY.md` carries the
+  runbook: rotate first, scrub second, announce third.
+- **Audit what builds, not only what ships.** `audit-deps.js --dev` is the reported
+  dev-chain census (`--strict` is the verdict mode); `npm ci --ignore-scripts` is
+  the audit job's install, so no lifecycle script runs in it.
+
+### Gate lessons (again)
+- A structural gate that greps a directory will meet vendored code. The honest
+  answer is a CLOSED exemption keyed to the vendor manifest, never a path skip:
+  `lib/vendor/**` is exempt only for files `VENDOR.json` declares, and the four
+  gates that need it (`atomic-writes`, `hash-canon`, `backbone-wiring`,
+  `audit-round59-ratelimit` R9) all say so in place. Our own code never takes it.
+- A pin that matches `_checkWrite()` alone reports a WIRED gate as dead the moment
+  someone passes a label. Match the call, not one argument list.
+- A scenario string is a claim too. Round 60 renamed the rate bucket to
+  `org:create`; the pack kept asserting `'global'` and the wall stayed red for a
+  code that was right.
+- Ruby 3.4 removed `bigdecimal` from the default gems; any Ruby job needs it in the
+  Gemfile, not in the runner image.

@@ -49,7 +49,23 @@
  * and found), not a tool fault; anything but schema-1-shaped output on
  * a stamp run is an absence.
  *
+ * THE DEV CHAIN (vant#540). `npm audit --omit=dev` audits what SHIPS. What
+ * BUILDS it — the toolchain that runs with repo credentials and rewrites the
+ * artifact — was the one surface nobody audited. `--dev` closes that: it runs
+ * (or reads) an audit at `moderate`, splits the rows into SHIPPED and
+ * DEV-ONLY by the lockfile's `dev` markers, and REPORTS the dev rows. It is a
+ * census, not a wall: the default exit is 0, and `--strict` turns a dev
+ * advisory into exit 1 so a pin can prove the lane catches a real one.
+ *
+ * `--provenance <name>` and `--provenance-from <prev-package.json>` print the
+ * provenance of a (new) dep: licence, publish age, maintainer count and
+ * repository, straight from the registry packument. Informational — it never
+ * changes the exit code; a registry that cannot answer says so instead.
+ *
  * Usage: node scripts/audit-deps.js [--json] [--probe <name>]
+ *        node scripts/audit-deps.js --dev [--audit-file <npm-audit.json>] [--strict] [--json]
+ *        node scripts/audit-deps.js --provenance <name[@version]>
+ *        node scripts/audit-deps.js --provenance-from <previous-package.json>
  *   (no flags: the full census; --json: the stamp emit; --probe: the
  *   pickup handler, one dep graded through the same verdict math)
  */
@@ -58,9 +74,15 @@
 
 const fs = require('fs');
 const path = require('path');
+const { spawnSync } = require('child_process');
 
 const ROOT = path.resolve(__dirname, '..');
 const asJson = process.argv.includes('--json');
+const devMode = process.argv.includes('--dev');
+const strict = process.argv.includes('--strict');
+// Registry seam: the default is the public packument API; a test points it
+// at a local server so the provenance lane grades offline.
+const REGISTRY = (process.env.VANT_DEPSTRUCT_REGISTRY || 'https://registry.npmjs.org').replace(/\/+$/, '');
 
 // ---- the ledger (the law) ----
 // lane: 'code'  — required by pod code at runtime
@@ -551,6 +573,284 @@ function probeExit() {
     process.exitCode = fails.length > 0 ? 1 : 0;
 }
 
+// ---- the dev-chain audit (vant#540) ----
+// npm's severity order; the lane's floor is `moderate` (the root gate's floor
+// for what ships is `high`).
+const SEVERITY = ['info', 'low', 'moderate', 'high', 'critical'];
+const atFloor = (sev) => SEVERITY.indexOf(sev) >= SEVERITY.indexOf('moderate');
+
+/**
+ * The audit under test: an `npm audit --json` report, from a file (the test
+ * seam, and how CI can reuse a cached report) or from npm itself.
+ *
+ * `npm audit` exits 1 when it finds something, so the JSON on stdout is the
+ * answer either way. No JSON at all is a TOOL fault (exit 2): the build chain
+ * was not audited, and that is never a clean bill.
+ */
+function npmAuditReport(auditFile) {
+    if (auditFile) {
+        try {
+            return { json: JSON.parse(fs.readFileSync(path.resolve(auditFile), 'utf8')), source: path.basename(auditFile) };
+        } catch (e) {
+            return { fault: `${auditFile} is not readable JSON (${String(e.message).slice(0, 120)})` };
+        }
+    }
+    const out = spawnSync('npm', ['audit', '--json', '--audit-level=moderate'], {
+        cwd: ROOT, encoding: 'utf8', timeout: 180000, shell: process.platform === 'win32',
+    });
+    const text = String(out.stdout || '');
+    const start = text.indexOf('{');
+    if (start === -1) {
+        const why = out.error ? out.error.message : String(out.stderr || 'no output');
+        return { fault: `npm audit answered no JSON (${why.slice(0, 160)})` };
+    }
+    try {
+        return { json: JSON.parse(text.slice(start)), source: 'npm audit --audit-level=moderate' };
+    } catch (e) {
+        return { fault: `npm audit JSON is unreadable (${String(e.message).slice(0, 120)})` };
+    }
+}
+
+/** lockfile dev markers: `node_modules/x` -> true when the package is dev-only. */
+function lockDevMarkers() {
+    const marks = new Map();
+    try {
+        const lock = JSON.parse(read('package-lock.json') || '{}');
+        for (const [key, entry] of Object.entries(lock.packages || {})) {
+            if (!entry || typeof entry !== 'object') continue;
+            marks.set(key, entry.dev === true);
+        }
+    } catch {
+        // an unreadable lock marks nothing; the classification then fails closed
+    }
+    return marks;
+}
+
+/** Normalise npm's two report shapes into one advisory row. */
+function advisoryRows(report) {
+    const rows = [];
+    const vulns = report && report.vulnerabilities;
+    if (vulns && typeof vulns === 'object' && !Array.isArray(vulns)) {
+        for (const [name, v] of Object.entries(vulns)) {
+            const via = Array.isArray(v.via) ? v.via.filter((x) => x && typeof x === 'object') : [];
+            const first = via[0] || {};
+            rows.push({
+                name,
+                severity: String(v.severity || first.severity || 'unknown'),
+                nodes: Array.isArray(v.nodes) ? v.nodes.slice() : [],
+                direct: v.isDirect === true,
+                title: String(first.title || name + ' advisory'),
+                url: String(first.url || ''),
+                range: String(v.range || first.range || ''),
+                fix: v.fixAvailable === true ? 'available'
+                    : (v.fixAvailable ? `${v.fixAvailable.name}@${v.fixAvailable.version}` : 'none'),
+            });
+        }
+        return rows;
+    }
+    // npm 6 shape: advisories keyed by id
+    for (const a of Object.values(report && report.advisories ? report.advisories : {})) {
+        rows.push({
+            name: a.module_name,
+            severity: String(a.severity || 'unknown'),
+            nodes: [`node_modules/${a.module_name}`],
+            direct: false,
+            title: String(a.title || 'advisory'),
+            url: String(a.url || ''),
+            range: String(a.vulnerable_versions || ''),
+            fix: 'unknown',
+        });
+    }
+    return rows;
+}
+
+/**
+ * A row is DEV-ONLY when every node it names is a dev-only lock entry. An
+ * empty node list fails closed as SHIPPED: the census never calls a tree it
+ * cannot name a build-chain package.
+ */
+function devOnly(row, marks) {
+    if (!row.nodes.length) return false;
+    return row.nodes.every((n) => marks.get(n) === true);
+}
+
+function devChain({ auditFile, json }) {
+    const got = npmAuditReport(auditFile);
+    if (got.fault) {
+        console.error(`✗ depstruct --dev: ${got.fault} — the build chain was NOT audited (tool fault, not a clean bill)`);
+        process.exitCode = 2;
+        return;
+    }
+    const marks = lockDevMarkers();
+    const rows = advisoryRows(got.json);
+    const all = [...marks.values()];
+    const devPkgs = all.filter(Boolean).length;
+    const prodPkgs = all.length - devPkgs;
+    const dev = rows.filter((r) => devOnly(r, marks))
+        .sort((a, b) => SEVERITY.indexOf(b.severity) - SEVERITY.indexOf(a.severity));
+    const shipped = rows.filter((r) => !devOnly(r, marks));
+    const devAtFloor = dev.filter((r) => atFloor(r.severity));
+    // strict is the pin's proof: a dev advisory becomes the verdict.
+    const level = strict && devAtFloor.length ? 'fail' : 'warn';
+    const emitRows = [];
+    for (const r of dev) {
+        emitRows.push({
+            id: 'dev:advisory',
+            page: r.name,
+            level: atFloor(r.severity) ? level : 'info',
+            message: `dev-chain advisory: ${r.name} — ${r.severity}${r.direct ? ', direct' : ', transitive'} — ${r.title}`
+                + (r.range ? ` (${r.range})` : '') + (r.url ? ` — ${r.url}` : '')
+                + (atFloor(r.severity) ? '' : ' — below the moderate floor, reported not counted'),
+        });
+    }
+    for (const r of shipped) {
+        emitRows.push({
+            id: 'shipped:advisory',
+            page: r.name,
+            level: 'info',
+            message: `ships in the artifact: ${r.name} — ${r.severity} — ${r.title} (the root audit gate owns this row)`,
+        });
+    }
+
+    if (json) {
+        const severity = {};
+        for (const s of SEVERITY) severity[s] = dev.filter((r) => r.severity === s).length;
+        process.stdout.write(JSON.stringify({
+            schema: 1,
+            source: 'depstruct',
+            version: 'depstruct-dev/1',
+            generatedAt: new Date().toISOString().slice(0, 10),
+            counts: { dev: dev.length, devAtFloor: devAtFloor.length, shipped: shipped.length, devPackages: devPkgs, prodPackages: prodPkgs },
+            severity,
+            strict,
+            findings: emitRows,
+            _census: {
+                by: 'scripts/audit-deps.js --dev',
+                from: got.source + ' + package-lock.json dev markers',
+                legend: 'the dev chain is audited at moderate and REPORTED; --strict is what makes it a verdict',
+            },
+        }, null, 2) + '\n');
+        process.exitCode = strict && devAtFloor.length ? 1 : 0;
+        return;
+    }
+
+    console.log('\n🔧 DEV-CHAIN AUDIT (depstruct)\n');
+    console.log(`  source:   ${got.source}`);
+    console.log(`  packages: ${devPkgs} dev-only, ${prodPkgs} shipped`);
+    console.log(`  advisories: ${dev.length} dev (${devAtFloor.length} at/above moderate), ${shipped.length} shipped`);
+    for (const r of dev) {
+        console.log(`  [dev]   ${r.name}${r.range ? '@' + r.range : ''} — ${r.severity} — ${r.title}${r.direct ? ' (direct)' : ''}`);
+        if (r.fix && r.fix !== 'none' && r.fix !== 'unknown') console.log(`          fix: ${r.fix}`);
+    }
+    for (const r of shipped) {
+        console.log(`  [ships] ${r.name} — ${r.severity} — ${r.title}`);
+    }
+    if (!devAtFloor.length) {
+        console.log(`\n✓ DEV CHAIN CLEAN — no build-chain advisory at or above moderate across ${devPkgs} dev-only packages.`);
+    } else if (strict) {
+        console.log(`\n✗ DEV CHAIN FAILED (--strict): ${devAtFloor.length} dev advisory(ies) at or above moderate — the toolchain this repo trusts with its credentials is vulnerable.`);
+    } else {
+        console.log(`\n⚠ DEV CHAIN REPORTED (non-blocking): ${devAtFloor.length} dev advisory(ies) at or above moderate. The census reports; --strict makes it a verdict.`);
+    }
+    console.log('');
+    process.exitCode = strict && devAtFloor.length ? 1 : 0;
+}
+
+// ---- dev-dep provenance (vant#540, acceptance 2) ----
+// A PR that adds a dev dep now prints where that dep comes from: licence,
+// publish age, maintainer count, repository. Informational only — it never
+// changes the exit code, and a registry that cannot answer says so.
+function getJson(url, timeoutMs = 8000) {
+    return new Promise((resolve) => {
+        let settled = false;
+        const done = (v) => { if (!settled) { settled = true; resolve(v); } };
+        const mod = url.startsWith('https:') ? require('https') : require('http');
+        const req = mod.get(url, { headers: { accept: 'application/json', 'user-agent': 'vant-depstruct' } }, (res) => {
+            if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
+                res.resume();
+                getJson(new URL(res.headers.location, url).toString(), timeoutMs).then(done);
+                return;
+            }
+            let body = '';
+            res.setEncoding('utf8');
+            res.on('data', (c) => {
+                body += c;
+                if (body.length > 4_000_000) { res.destroy(); done({ error: 'packument too large' }); }
+            });
+            res.on('end', () => {
+                if (res.statusCode !== 200) return done({ error: `registry answered HTTP ${res.statusCode}` });
+                try { done({ json: JSON.parse(body) }); } catch { done({ error: 'registry answered non-JSON' }); }
+            });
+        });
+        req.setTimeout(timeoutMs, () => { req.destroy(); done({ error: `registry did not answer within ${timeoutMs}ms` }); });
+        req.on('error', (e) => done({ error: e.message }));
+    });
+}
+
+async function provenanceFor(name) {
+    const at = name.lastIndexOf('@');
+    const bare = at > 0 ? name.slice(0, at) : name;
+    const wanted = at > 0 ? name.slice(at + 1) : '';
+    const got = await getJson(`${REGISTRY}/${bare.replace('/', '%2F')}`);
+    if (got.error) return { name: bare, error: got.error };
+    const p = got.json || {};
+    const version = wanted || (p['dist-tags'] && p['dist-tags'].latest) || '';
+    const released = version && p.time ? p.time[version] : null;
+    const ageDays = released ? Math.max(0, Math.floor((Date.now() - Date.parse(released)) / 86400000)) : null;
+    let license = p.license;
+    if (license && typeof license === 'object') license = license.type || license.name;
+    const maintainers = Array.isArray(p.maintainers) ? p.maintainers.length : null;
+    const repo = p.repository ? (typeof p.repository === 'string' ? p.repository : p.repository.url) : null;
+    return { name: bare, version, license: license || 'unknown', released, ageDays, maintainers, repo };
+}
+
+function provenanceLine(r) {
+    if (r.error) return `  ${r.name}: provenance UNAVAILABLE — ${r.error} (ask the registry, never guess)`;
+    const age = r.ageDays === null ? 'publish age unknown' : `published ${String(r.released).slice(0, 10)} (${r.ageDays} day${r.ageDays === 1 ? '' : 's'} ago)`;
+    const maint = r.maintainers === null ? 'maintainers unknown' : `${r.maintainers} maintainer${r.maintainers === 1 ? '' : 's'}`;
+    return `  ${r.name}@${r.version || '?'}${r.declared ? ` (declared ${r.declared})` : ''} — ${r.license} — ${age} — ${maint}${r.repo ? ` — ${r.repo}` : ''}`;
+}
+
+async function provenanceOne(spec) {
+    const r = await provenanceFor(spec);
+    console.log('\n📋 DEP PROVENANCE (depstruct)\n');
+    console.log(provenanceLine(r));
+    console.log(`\n  lane: informational — the registry answers, the census does not guess. Source: ${REGISTRY}\n`);
+}
+
+async function provenanceDiff(prevFile) {
+    let prev;
+    try {
+        prev = JSON.parse(fs.readFileSync(path.resolve(prevFile), 'utf8'));
+    } catch (e) {
+        console.error(`✗ depstruct --provenance-from: ${prevFile} is not readable JSON (${String(e.message).slice(0, 120)})`);
+        process.exitCode = 2;
+        return;
+    }
+    const cur = JSON.parse(read('package.json'));
+    const added = [];
+    for (const kind of ['dependencies', 'devDependencies']) {
+        const before = prev[kind] || {};
+        for (const [name, range] of Object.entries(cur[kind] || {})) {
+            if (!(name in before)) added.push({ name, kind: kind === 'devDependencies' ? 'dev' : 'runtime', declared: range });
+        }
+    }
+    console.log('\n📋 NEW-DEP PROVENANCE (depstruct)\n');
+    console.log(`  previous: ${prevFile}`);
+    const devCount = added.filter((a) => a.kind === 'dev').length;
+    console.log(`  new deps: ${added.length} (${devCount} dev, ${added.length - devCount} runtime)`);
+    if (!added.length) {
+        console.log('\n✓ no new dependencies — nothing to look up.\n');
+        return;
+    }
+    for (const a of added) {
+        const r = await provenanceFor(a.name);
+        r.declared = a.declared;
+        console.log(`  [${a.kind}] ` + provenanceLine(r).trim());
+    }
+    console.log('\n  lane: informational — a new dep prints where it comes from before a reviewer trusts it.\n');
+}
+
 function summarize({ pkg, declared, ledgerNames }) {
     // the human census table + verdict
     const counts = {
@@ -613,16 +913,37 @@ function emit({ declared, ledgerNames }) {
     process.exitCode = counts.fail > 0 ? 1 : 0;
 }
 
-const ctx = census();
 const probeIdx = process.argv.indexOf('--probe');
 const probeName = probeIdx !== -1 ? (process.argv[probeIdx + 1] || '').trim() : null;
+const auditFileIdx = process.argv.indexOf('--audit-file');
+const auditFile = auditFileIdx !== -1 ? (process.argv[auditFileIdx + 1] || '').trim() : null;
+const provIdx = process.argv.indexOf('--provenance');
+const provSpec = provIdx !== -1 ? (process.argv[provIdx + 1] || '').trim() : null;
+const provFromIdx = process.argv.indexOf('--provenance-from');
+const provFrom = provFromIdx !== -1 ? (process.argv[provFromIdx + 1] || '').trim() : null;
 
-if (probeIdx !== -1 && !probeName) {
-    console.error('usage: node scripts/audit-deps.js [--json] [--probe <dep-name>] — --probe needs the name of a declared dep or adjacent record');
+function usage(msg) {
+    console.error(`usage: ${msg}`);
     process.exit(2);
 }
 
-if (probeName) {
-    probe(probeName);
-} else if (asJson) emit(ctx);
-else summarize(ctx);
+if (probeIdx !== -1 && !probeName) usage('node scripts/audit-deps.js [--json] [--probe <dep-name>] — --probe needs the name of a declared dep or adjacent record');
+if (auditFileIdx !== -1 && !auditFile) usage('--audit-file needs the path of an `npm audit --json` report');
+if (provIdx !== -1 && !provSpec) usage('--provenance needs a dep name, optionally name@version');
+if (provFromIdx !== -1 && !provFrom) usage('--provenance-from needs the path of a previous package.json');
+if (devMode && probeName) usage('--dev and --probe are separate lanes — run them one at a time');
+if (devMode && (provSpec || provFrom)) usage('--dev and --provenance are separate lanes — run them one at a time');
+if (provSpec && provFrom) usage('--provenance and --provenance-from are separate lanes — run them one at a time');
+
+if (devMode) {
+    devChain({ auditFile, json: asJson });
+} else if (provSpec) {
+    provenanceOne(provSpec).catch((e) => { console.error(`✗ depstruct --provenance: ${e.message}`); process.exitCode = 2; });
+} else if (provFrom) {
+    provenanceDiff(provFrom).catch((e) => { console.error(`✗ depstruct --provenance-from: ${e.message}`); process.exitCode = 2; });
+} else {
+    const ctx = census();
+    if (probeName) probe(probeName);
+    else if (asJson) emit(ctx);
+    else summarize(ctx);
+}

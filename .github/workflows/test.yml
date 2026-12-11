@@ -86,6 +86,15 @@ jobs:
           # tree stays clean-0-high, and that is the surface CI promises.
           npm audit --omit=dev --audit-level=high
 
+      - name: Structural scans (dev chain, config knobs, zero defaults)
+        # (vant#540, #551, #552) three laws that were prose until now. The dev
+        # chain census is REPORTED here and strict in its own job below: a
+        # compromised build tool is a warning first, a verdict when asked.
+        run: |
+          node scripts/audit-deps.js --dev
+          node scripts/scan-config-readers.js
+          node scripts/scan-zero-defaults.js
+
       - name: Smoke doors (runner + 39-pin smoke batch)
         run: |
           node -e "console.log('vant', require('./package.json').version)"
@@ -547,6 +556,59 @@ jobs:
 
       - name: Crashtest gate (real-harness run root, shard ${{ matrix.shard }}/4)
         run: node tests/ci-crashtest-gate.js --phase=b --shard=${{ matrix.shard }}/4
+
+  # (vant#544) the leak scanner ran when someone remembered. A scan outside the
+  # pipeline is documentation, and its class - an accidental secret or brain
+  # path - is the one where the first minute matters. Full mode needs the
+  # history, so this job fetches all of it (depth 1 would grade one commit and
+  # call it clean).
+  leak-scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+
+      - name: Private-leak scan (tracked + history + ignore coverage)
+        run: node scripts/scan-leaks.js
+
+  # (vant#540) `--omit=dev --audit-level=high` (the ci job) owns what SHIPS; this
+  # owns what BUILDS it. A compromised build tool runs with repo credentials and
+  # rewrites the artifact, so the chain that produces it stops being the one
+  # surface nobody audits. REPORTED, not blocking - `--strict` is the mode that
+  # turns a dev advisory into a verdict, and the pin proves it.
+  audit-dev:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+          cache: npm
+
+      # (vant#540) no lifecycle script runs in this job at all: the audit lane
+      # reads the lockfile and the registry, so it does not need to install.
+      - name: Install dependencies
+        run: npm ci --ignore-scripts
+
+      - name: Dev-chain census (reported)
+        run: node scripts/audit-deps.js --dev
+
+      - name: New dependencies print their provenance (pull requests)
+        if: github.event_name == 'pull_request'
+        run: |
+          git fetch --depth=1 origin "${{ github.base_ref }}"
+          git show FETCH_HEAD:package.json > "$RUNNER_TEMP/prev-package.json"
+          node scripts/audit-deps.js --provenance-from "$RUNNER_TEMP/prev-package.json"
 
   crashtest-contract:
     # Phase A: the expected-table contract across every pack, whole (no shard -

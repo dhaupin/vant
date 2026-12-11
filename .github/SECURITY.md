@@ -119,6 +119,37 @@ The project proves security with tests, not adjectives:
 
 Contributions of new crashtest rows are welcome: a row that demonstrates a refusal becomes a regression test forever.
 
+## Leak gate and remediation runbook
+
+The brain is private by design (`models/private` is gitignored), so the repository has to prove it *stays* private. `scripts/scan-leaks.js` checks that, and it runs at two points — not when someone remembers:
+
+| Point | Mode | What it grades |
+|-------|------|----------------|
+| `pre-commit` (`.githooks/pre-commit`) | `--fast`, staged content only | A staged private path, a secret-shaped string in the staged blob. No network, under 2 seconds, fail-closed. |
+| CI (`leak scan` job) | full | The above on every tracked file, plus ignore coverage, world-readable secret files, and private paths still reachable in history. |
+
+Install the hook once per clone:
+
+```bash
+git config core.hooksPath .githooks
+```
+
+Run either mode by hand:
+
+```bash
+node scripts/scan-leaks.js --fast    # what the next commit would carry
+node scripts/scan-leaks.js --json    # full scan, machine output
+```
+
+**If a leak lands, the order is not negotiable: rotate, scrub, announce.**
+
+1. **Rotate first.** A secret that reached a pushed commit is disclosed, even if the commit is force-pushed away within seconds. Revoke and reissue the credential, then update the environment that used it. Deleting the file is not remediation.
+2. **Scrub second.** Remove the path from the current tree, then from history: `git filter-repo --path <path> --invert-paths`, and rotate any credential the history exposes. `history-private` in the full scan lists what is still fetchable.
+3. **Announce third.** Record what leaked, where, for how long, and what was rotated — in the advisory or the changelog entry for the fix. Silence after a leak is a second failure.
+4. **Pin it.** Add the pattern or path to `scripts/scan-leaks.js` and a case to `tests/scan-leaks.test.js` (or `tests/scan-leaks-precommit.test.js` for the hook). The scan that caught it once must catch it forever.
+
+A private key found in a *fixture* is downgraded to `info` by the scanner; a real key block never is. If you believe a downgrade is wrong, that is a finding, not a false positive to ignore.
+
 ## Safe harbor
 
 We will not pursue legal action against researchers who act in good faith under this policy. In return: do not access, modify, or exfiltrate data you do not own; do not degrade service; do not run social engineering; and give us reasonable time to fix and coordinate disclosure. We will credit you unless you prefer anonymity.
