@@ -27,6 +27,10 @@
  *   W7  the ts-less policy: refused by default, accepted when the route is
  *       named in VANT_WEBHOOK_TSLESS_ALLOW, accepted for `*`.
  *   W8  the store is written 0600 (it names routes and their traffic times).
+ *   W9  the mark is keyed per route AND declaring sender: a fresher event from
+ *       sender B does not refuse sender A's older event, while the same
+ *       sender's older event is still refused. DISCRIMINATING against a
+ *       route-only key (the relay pack found this: one route, two senders).
  *
  * Run: node tests/replay-watermark.test.js
  */
@@ -230,6 +234,26 @@ test('W8 the watermark store is written 0600', () => {
     if (!r.ok) return { success: false, error: 'fresh envelope refused: ' + JSON.stringify(r) };
     const mode = fs.statSync(WATERMARK).mode & 0o777;
     return ok(mode === 0o600, `expected 0600, got 0${mode.toString(8)}`);
+});
+
+// ---- W9: one route, two senders, one clock each ----------------------------
+
+test('W9 the mark is per route AND sender (one origin clock, never shared)', () => {
+    const route = routeName('peers');
+    const now = Date.now();
+    // Sender B's clock runs 1s ahead of A's and arrives first.
+    const orgB = webhooks._replayCheck(route, { from: 'peer-b', ts: now + 1000 }, 'sig-peer-b-1');
+    if (!orgB.ok) return { success: false, error: 'sender B first event refused: ' + JSON.stringify(orgB) };
+    // A's FIRST event is older than B's. A route-only key refuses it (the
+    // pre-fix shape this pin discriminates); a per-sender key accepts it.
+    const orgA = webhooks._replayCheck(route, { from: 'peer-a', ts: now }, 'sig-peer-a-1');
+    if (!orgA.ok) return { success: false, error: 'sender B refused sender A traffic: ' + JSON.stringify(orgA) };
+    // The same sender going backwards is the captured-envelope shape.
+    const aBack = webhooks._replayCheck(route, { from: 'peer-a', ts: now - 500 }, 'sig-peer-a-2');
+    if (!(aBack.ok === false && aBack.code === 409)) {
+        return { success: false, error: 'a sender rewound its own clock and passed: ' + JSON.stringify(aBack) };
+    }
+    return ok(true, 'per-sender marks hold');
 });
 
 Promise.all(_pending).then(() => {
