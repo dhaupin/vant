@@ -167,17 +167,28 @@ const FUSION_CLAIMS = [
     check('R43-4 the code reports keyword-BM25 labels (mode/fusion)',
         /mode: 'bm25'/.test(lib) && /fusion: 'none'/.test(lib),
         'lib/search.js no longer carries the honest labels');
-    check('R43-4b _rrf is still documented as not wired in the code',
-        /NOT WIRED/.test(lib), 'the source no longer says the fusion is unwired');
+    // (round 72, vant#712) The fusion is WIRED now: `search.hybrid` asks the
+    // resolved lane for a ranking and fuses it. This pin used to assert the
+    // opposite - a pin can assert a defect, and this one did. It now asserts
+    // the wiring AND that the default path still reports the honest labels.
+    check('R43-4b the fusion is wired for a lane, and the default stays keyword-only',
+        /\(vant#712\) WIRED/.test(lib) &&
+            /_rrf\(\[bm25List, vectorList\]\)/.test(lib) &&
+            /fusionLabel = 'rrf'/.test(lib),
+        'the source no longer wires the lane ranking into hybrid');
     // Both surfaces must name keyword BM25 as the default. The CLI half allows
     // any wording after "keyword ... BM25" (round 44 appended "same engine as
     // --hybrid"), but a help that called the default hybrid still fails here.
     check('R43-4c CLI help and the CLI reference agree on the default',
         /Default: keyword[^\n]*BM25/.test(cli) && /# Default: keyword \(BM25\)/.test(cliDoc),
         'bin/search.js help and docs/reference/cli.md disagree');
-    check('R43-4d the docs state the fusion is not wired, in the same words as the code',
-        /fusion is not wired|fusion not wired/.test(cliDoc + searchDoc),
-        'no page names the unwired fusion');
+    // Same rewrite as R43-4b: the docs must say WHEN fusion runs, and that a
+    // lane which cannot answer degrades with a label instead of pretending.
+    check('R43-4d the docs state when the fusion runs, in the same words as the code',
+        /reciprocal rank/.test(cliDoc + searchDoc) &&
+            /fusion: 'rrf'/.test(cliDoc + searchDoc) &&
+            /vector\.mode/.test(cliDoc + searchDoc),
+        'no page names the reciprocal-rank fusion or its mode key');
 }
 
 // ---- R43-5: the factual content survives (no fix-by-deletion) -----------

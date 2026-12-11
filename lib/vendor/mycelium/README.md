@@ -1,0 +1,63 @@
+# Vendored mycelium files
+
+Vant serves the same vector lane two ways, and both must work from this tree
+alone: **git mode** reads a committed `MYCS3` file plus a `MYCD3` delta, and
+**vector mode** talks to a mycelium sidecar. Neither may need a mycelium
+checkout, a Python process or a server to load, so the four files below are
+copied in and pinned by commit.
+
+| File | Source (dhaupin/mycelium @ `fb451ee`) |
+| --- | --- |
+| `mycelium-snapshot.js` | `integrations/vant/lib/mycelium-snapshot.js` |
+| `codec-core.js` | `shared/codec-core.js` |
+| `../../connectors/mycelium.js` | `integrations/vant/lib/connectors/mycelium.js` |
+| `../../adapters/mycelium.js` | `integrations/vant/lib/adapters/mycelium.js` |
+
+`VENDOR.json` records the commit, the upstream hashes and the local patches.
+
+## Why vendored, not required
+
+- The reader is two plain CommonJS files with no dependencies. A `require` into
+  a sibling checkout would make Vant's index unreadable on a machine that has
+  no mycelium clone.
+- The bytes are a contract (`MYCS3` / `MYCD3`), not an API. A pin plus a test
+  is the honest way to depend on a format. The checksum only proves the bytes
+  are the bytes; the pin proves which reader produced them.
+
+## Local patches
+
+All are marked `[vant-vendor]` in the source; `VENDOR.json` holds the upstream
+and local hash of every file.
+
+1. `codec-core` is required locally (`./codec-core`) instead of the mycelium
+   monorepo path `../../../shared/codec-core`.
+2. A zero-byte `<file>.delta` sidecar reads as "no records". A git checkout or
+   a `touch` can leave that placeholder, and a good snapshot must not become
+   unreadable because of it (mycelium#50).
+3. `lib/connectors/mycelium.js` exports `create`, an alias of the upstream
+   `mycelium(config)` factory, and `lib/adapters/mycelium.js` adds
+   `create(config)` which injects `VectorStorage` from `../storage/vector`.
+   Both exist because `lib/vector-modes.js` builds every lane through
+   `create(config)` - that is what makes `git` and `vector` equal modes.
+4. `connect()` accepts contract 2 only (upstream accepted 1 or 2). Contract 1
+   has no `/get-many`, `/compare-and-set` or `/write-batch`, so accepting it
+   moved the failure from `connect()` to the first caller that needed a route
+   the sidecar never had (vant#711).
+
+## Re-vendoring
+
+Copy the four files from the new commit, re-apply the `[vant-vendor]` patches,
+update `VENDOR.json`, and run `node --test tests/git-vector.test.js
+tests/vector-mode-parity.test.js`. When the format changes (`MYCS4`, a new
+codec, a new delta op), the reader must be bumped deliberately - never
+silently.
+
+## Upstream gaps this lane works around
+
+- mycelium#49: a delta journal needs a git merge driver (the magic appears once
+  per file); two branches writing one key merge last-write-wins with no marker.
+- mycelium#50: an empty delta sidecar is refused (patched here).
+- mycelium#51: the Vant snapshot connector rewrites the whole base on every
+  write; this lane appends instead.
+- mycelium#52: two compacted branches do not converge byte-for-byte because key
+  order follows history.

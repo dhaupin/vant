@@ -52,13 +52,14 @@ Usage:
   vant search <query>              # Default: keyword BM25 (same engine as --hybrid)
   vant search <query> --mode basic # LTC text match, snippet output
   vant search <query> --mode rag   # LTC text match + rehydrated context (no embeddings)
-  vant search --hybrid <query>     # Keyword BM25 (vector fusion not wired)
+  vant search --hybrid <query>     # Keyword BM25 + the resolved vector lane
   vant search --hyde <query>       # HyDE transform (hypothetical-answer search)
   vant search --stats              # Corpus + index stats
   vant search <query> -r           # All modes support --rerank
 
 Options:
-  --mode basic|rag|hybrid  Search mode (basic/rag = LTC text match; hybrid = keyword BM25 today)
+  --mode basic|rag|hybrid  Search mode (basic/rag = LTC text match; hybrid = keyword
+                           BM25, fused with the vector lane when vector.mode is set)
   -H, --hybrid             Shorthand for --mode hybrid
   -l, --limit <N>          Max results (default: rag.limitMax from config, 20)
   --compact                Accepted for compatibility; rehydration skipping is not wired yet
