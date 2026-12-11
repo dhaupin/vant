@@ -18,7 +18,7 @@
  * turned every first boot into a warning boot).
  *
  * Pins (each names the old behaviour it kills):
- *   V1  one mapping            - ok/warn -> 0, fail -> 1, unknown -> warn (never a silent 0 for garbage)
+ *   V1  one mapping            - ok/warn -> 0, fail/unknown -> 1 (vant#609: silent probe = no answer = not a pass)
  *   V2  CONTROL: healthy tree  - both surfaces 0 / ok:true (passed before too; the control)
  *   V3  warning-only tree      - BOTH exit 0, and the ids each surface names are the same set
  *                                (pre-fix: the human surface named no ids at all - no verdict line)
@@ -125,20 +125,35 @@ function statuses(report) {
 const idsWith = (report, status) => report.checks.filter((c) => c.status === status).map((c) => c.id).sort();
 
 // ---- V1 -------------------------------------------------------------------
-test('V1 one mapping: ok/warn exit 0, fail exits 1, and garbage is never a green light', () => {
+// (vant#609) The tri-state. `warn` is the issue's `degraded` and stays exit 0
+// (a fresh install warns); `unknown` - a row that did not answer, or an answer
+// this module cannot classify - is exit 1 in both modes. Before this pin, a
+// garbage status was counted as a `warn`, so an unreadable verdict bought the
+// same green light as a passing probe.
+test('V1 one mapping: ok/warn exit 0, fail/unknown exit 1, and garbage is never a green light', () => {
     assert.deepStrictEqual(classify([{ id: 'a', status: 'ok' }]),
-        { status: 'ok', exitCode: 0, fails: [], warns: [], counts: { ok: 1, warn: 0, fail: 0 }, total: 1 });
+        { status: 'ok', exitCode: 0, strict: false, fails: [], warns: [], unknowns: [], counts: { ok: 1, warn: 0, unknown: 0, fail: 0 }, total: 1 });
     assert.strictEqual(classify([{ id: 'a', status: 'warn' }]).exitCode, 0, 'a warn must not be fatal');
     const f = classify([{ id: 'a', status: 'fail' }, { id: 'b', status: 'warn' }]);
     assert.strictEqual(f.status, 'fail');
     assert.strictEqual(f.exitCode, 1);
     assert.deepStrictEqual(f.fails, ['a']);
     assert.deepStrictEqual(f.warns, ['b']);
-    // An unclassified row buys neither a pass nor a break.
+    // An unclassified row is UNKNOWN now: it buys neither a pass nor a break,
+    // but it does not buy a green light either (vant#609).
     const g = classify([{ id: 'x', status: 'banana' }]);
-    assert.strictEqual(g.status, 'warn');
-    assert.strictEqual(g.exitCode, 0);
-    assert.deepStrictEqual(g.warns, ['x']);
+    assert.strictEqual(g.status, 'unknown');
+    assert.strictEqual(g.exitCode, 1);
+    assert.deepStrictEqual(g.unknowns, ['x']);
+    assert.deepStrictEqual(g.warns, []);
+    // `degraded` is the issue's word for the same state as `warn`.
+    const d = classify([{ id: 'y', status: 'degraded' }]);
+    assert.strictEqual(d.status, 'warn');
+    assert.strictEqual(d.exitCode, 0);
+    // STRICT: warn becomes fatal; unknown was already fatal.
+    assert.strictEqual(classify([{ id: 'a', status: 'warn' }], { strict: true }).exitCode, 1);
+    assert.strictEqual(classify([{ id: 'a', status: 'unknown' }], { strict: true }).exitCode, 1);
+    assert.strictEqual(classify([{ id: 'a', status: 'ok' }], { strict: true }).exitCode, 0);
 });
 
 // ---- V2 -------------------------------------------------------------------

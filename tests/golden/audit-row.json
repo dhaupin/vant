@@ -1,0 +1,26 @@
+{
+  "record": "audit-ledger-row",
+  "format": "audit/1.0",
+  "encoder": "lib/audit.js log() (ledger .audit.json)",
+  "why": "initial corpus for vant#649: envelope, traveler, grant row, audit row",
+  "note": "The trail is the record of what happened, so its row shape and its chain digest are a contract with history. log() stamps `new Date().toISOString()` with no seam, so the build freezes the clock in a CHILD process and writes into a throwaway brain; the row then follows the canonical digest rule (timestamp, action, data, seq, prev, hash). The child is not a convenience: the storage layer resolves its base path at load, so a ledger write has to happen before any other lib fixes a cwd.",
+  "clock": 1765500000000,
+  "clock_iso": "2025-12-12T00:40:00.000Z",
+  "canonicalBytes": "{\"action\":\"golden.row\",\"data\":{\"n\":1,\"note\":\"wire format\"},\"hash\":\"076a7b182810075a\",\"prev\":null,\"seq\":1,\"timestamp\":\"2025-12-12T00:40:00.000Z\"}",
+  "sha256": "43500554bcc1b6401c28b70c3db9984cb7ba8d1ad73ebdadd91763321ee436bd",
+  "sample": {
+    "timestamp": "2025-12-12T00:40:00.000Z",
+    "action": "golden.row",
+    "data": {
+      "note": "wire format",
+      "n": 1
+    },
+    "seq": 1,
+    "prev": null,
+    "hash": "076a7b182810075a"
+  },
+  "extra": {
+    "ledger_verifies": true,
+    "entries": 1
+  }
+}

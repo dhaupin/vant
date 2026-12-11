@@ -110,6 +110,13 @@ jobs:
           node scripts/gen-attributions.js --check
           node tests/suite-isolation.test.js
 
+      - name: Resilience and format pins (golden wires, deadlines)
+        # (vant#649, #621) A wire format is a contract with peers and history,
+        # and an outbound call with no deadline is a promise held forever.
+        run: |
+          node tests/golden-wire.test.js
+          node scripts/scan-deadlines.js
+
       - name: Smoke doors (runner + 39-pin smoke batch)
         run: |
           node -e "console.log('vant', require('./package.json').version)"
@@ -624,6 +631,36 @@ jobs:
           git fetch --depth=1 origin "${{ github.base_ref }}"
           git show FETCH_HEAD:package.json > "$RUNNER_TEMP/prev-package.json"
           node scripts/audit-deps.js --provenance-from "$RUNNER_TEMP/prev-package.json"
+
+  # (vant#644) the image must come up under the posture the docs claim: a
+  # read-only root, no capabilities, no new privileges, one tmpfs. The build
+  # proves the flags; the touch probe proves the root is really read-only.
+  docker-hardened:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Build the image
+        run: docker build -t vant-ci .
+
+      - name: Run under the hardened flags
+        run: |
+          docker run -d --name vant-h --read-only --cap-drop=ALL \
+            --security-opt no-new-privileges:true \
+            --tmpfs /tmp:rw,noexec,nosuid,size=256m \
+            -v vant-models:/app/models -p 127.0.0.1:3456:3456 vant-ci
+          for i in $(seq 1 30); do
+            docker exec vant-h node -e "require('http').get('http://127.0.0.1:3456/health', r => process.exit(r.statusCode === 200 ? 0 : 1))" && break
+            sleep 2
+          done
+
+      - name: The root is read-only and the brain persists
+        run: |
+          if docker exec vant-h sh -c 'touch /app/nope'; then echo "::error::root is writable"; exit 1; fi
+          docker exec vant-h node bin/vant.js remember ci-proof ok
+          docker restart vant-h && sleep 5
+          docker exec vant-h node bin/vant.js recall ci-proof | grep -q ok
 
   crashtest-contract:
     # Phase A: the expected-table contract across every pack, whole (no shard -
