@@ -126,6 +126,24 @@ test('helper contract: is exported from storage.js as the one-door re-export', (
 
 function readLib(p) { return fs.readFileSync(path.join(ROOT, p), 'utf8'); }
 
+/**
+ * The vendored files this repo copies in and pins by hash.
+ *
+ * A vendored body is upstream's code, not ours to restyle through the house
+ * helper: every re-vendor would become a rewrite. The exemption is CLOSED -
+ * a file under `lib/vendor/` that is not declared here is still an offender,
+ * so "put it in vendor/" cannot hide a new raw writer.
+ */
+function vendoredFiles() {
+    const manifest = JSON.parse(readLib('lib/vendor/mycelium/VENDOR.json'));
+    const set = new Set();
+    for (const row of manifest.files || []) {
+        const rel = path.posix.normalize(path.posix.join('lib/vendor/mycelium', row.local));
+        set.add(rel);
+    }
+    return set;
+}
+
 test('structural: lib has no bare fs.writeFileSync outside storage.js temp-path internals', () => {
     // storage.js is ALLOWED exactly one: the temp write inside atomicWrite().
     const offenders = [];
@@ -150,6 +168,11 @@ test('structural: lib has no bare fs.writeFileSync outside storage.js temp-path 
                     }
                 } else if (hits.length !== 1 || !hits[0].includes('tempPath')) {
                     offenders.push(`${rel}: ${hits.length} writeFileSync lines (expected only tempPath)`);
+                }
+            } else if (rel.startsWith('lib/vendor/')) {
+                // Upstream's own write, integrity-pinned in VENDOR.json.
+                if (!vendoredFiles().has(rel)) {
+                    offenders.push(`${rel}: vendored write is not declared in VENDOR.json`);
                 }
             } else {
                 offenders.push(rel);
