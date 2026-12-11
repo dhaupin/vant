@@ -147,6 +147,8 @@
     url: /vant/operations/chain-witness
   - title: Replay Watermark
     url: /vant/operations/replay-watermark
+  - title: Layout Downgrade
+    url: /vant/operations/downgrade
   - title: Storage
     url: /vant/operations/storage
   - title: Locks
@@ -165,6 +167,8 @@
     url: /vant/operations/ci
   - title: Testing
     url: /vant/operations/testing
+  - title: Test Quarantine
+    url: /vant/testing/quarantine
   - title: QoS
     url: /vant/operations/qos
   - title: Network
@@ -222,6 +226,10 @@
     url: /vant/security/delegation
   - title: Egress Filter
     url: /vant/security/egress
+  - title: Credentials and URLs
+    url: /vant/security/token-urls
+  - title: Cryptography Statement
+    url: /vant/security/crypto-export
 
 - title: Advanced
   items:
@@ -262,6 +270,8 @@
     url: /vant/reference/rest-api
   - title: MCP Tools
     url: /vant/reference/mcp-tools
+  - title: Tool Capabilities
+    url: /vant/reference/tool-capabilities
   - title: Embed API
     url: /vant/reference/embed
   - title: Compute API

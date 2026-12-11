@@ -39,7 +39,8 @@ const body = await network.fetch('https://api.example.com/data');
 // body is a string; parse JSON yourself or use fetchJson
 
 const data = await network.fetchJson('https://api.example.com/data');
-// fetchJson: JSON.parse with a string fallback
+// fetchJson refuses a body that does not parse (NETWORK_BAD_JSON),
+// so a caller never reads properties off an HTML error page
 ```
 
 ### Options
@@ -59,7 +60,9 @@ const response = await network.fetch('https://api.example.com/data', {
 });
 ```
 
-Redirects (3xx + Location) are followed automatically.
+Redirects (3xx + Location) are followed automatically, and every hop is a new URL: the domain allowlist and the DNS/IP wall run again on it, up to `MAX_REDIRECTS` (10).
+
+`skipDomainCheck` is a trust decision about the URL **you** name. A hop does not inherit it, because an open redirect on a peer you trust must not admit an address you never named. An allowlisted target passes the wall, so an allowlisted chain still works. `tests/ssrf-redirect-hops.test.js` pins this.
 
 ## Retry
 

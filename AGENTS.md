@@ -3015,3 +3015,31 @@ and the policy must not silently override an override.
   refused as authority until the operator re-states it out of band.
 - **An anchor inside the guarded tree is not an anchor.** Publish outside it, and
   read every anchor file so deleting the live one cannot lower the head.
+
+### Round 78 laws
+- **A door that mints a deputy is a delegation, not a grant.** An attenuation
+  applied by the library is not enforcement until a shipped door passes the
+  parent through: a set with no named delegator was read as "the operator asks
+  for it" and skipped the intersection entirely.
+- **A result that came from outside carries its provenance out.** The client
+  that receives a fetched page is the next caller; a marker that dies at the
+  wire makes every downstream gate blind. Carry it in the explicit envelope and
+  keep an unmarked result's shape untouched.
+- **A stored value is a copy, so the record is the durable half.** The write
+  seam stores the provenance on the row and the read re-attaches it; a marker
+  held only on the caller's object never reaches the next session.
+- **Argument order is part of the wire.** `hmacSign(data, key)` had two call
+  sites passing the two swapped, so the MAC was keyed on the public payload and
+  the round trip still verified. A verifier that accepts only the correct order
+  is what makes the next swapped call fail.
+- **A caller's escape ends at the first hop.** `skipDomainCheck` is a trust
+  decision about one URL; spreading it into a redirect recurse let a 302 reach a
+  loopback origin with the wall green.
+- **A tree from the future is refused, not migrated.** An older binary that
+  reads a newer layout either truncates it or invents a step.
+- **A skipped check is a claim.** A security suite that does not run needs a
+  named owner, a reason and an expiry, and the failure stays visible in the
+  shard set.
+- **An interface table is generated or it drifts.** 356 tools measured, and the
+  first run of the generator found two rows where the derived capability was
+  wrong.
