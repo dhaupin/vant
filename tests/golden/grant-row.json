@@ -1,0 +1,23 @@
+{
+  "record": "persistent-grant-row",
+  "format": "grants/1",
+  "encoder": "lib/persistent-grants.js PersistentGrants({ now }).persist()",
+  "why": "initial corpus for vant#649: envelope, traveler, grant row, audit row",
+  "note": "The ledger is append-only JSONL at 0600. The record is what a later process replays to rebuild authority, and `now` is injectable, so the row is a pure function of the input. `line` is the exact bytes appended.",
+  "clock": 1765500000000,
+  "clock_iso": "2025-12-12T00:40:00.000Z",
+  "canonicalBytes": "{\"capability\":\"canWrite\",\"expires_at\":1765503600000,\"granted_at\":1765500000000,\"grantor\":\"owner:golden\",\"op\":\"persist\",\"scope\":\"golden\"}",
+  "sha256": "b2617e9a61eef0cf4eaa1e493700cbda1a7d26b321161683283d9a7e4a74f81c",
+  "sample": {
+    "op": "persist",
+    "capability": "canWrite",
+    "scope": "golden",
+    "grantor": "owner:golden",
+    "granted_at": 1765500000000,
+    "expires_at": 1765503600000
+  },
+  "extra": {
+    "line": "{\"op\":\"persist\",\"capability\":\"canWrite\",\"scope\":\"golden\",\"grantor\":\"owner:golden\",\"granted_at\":1765500000000,\"expires_at\":1765503600000}\n",
+    "ledger_mode": "0600"
+  }
+}
