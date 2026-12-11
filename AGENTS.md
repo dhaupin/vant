@@ -2964,3 +2964,21 @@ and the policy must not silently override an override.
   `git ls-files` case collisions (zero today, detector proved on a fixture repo).
 - **An absent optional dependency is a refusal with a name.** Seven sites, three
   packages, proved by masking each package in a child process.
+
+### Round 75 laws
+- **A source-shape gate prints its own blind spots.** `audit-runtime` gates six modules and
+  *prints* the `fs` census (81 files, 511 sites). A gate that is red on every run gets
+  switched off; a census that prints on every run cannot be forgotten.
+- **A bulkhead is only isolation if it is separate.** One shared semaphore fails the pin.
+  Every cap carries a reason, `E_SHED` carries the surface and the depth, and a shed is
+  counted. No call site is wired until an operator says which surfaces may shed.
+- **A metric needs a suspicious verdict, not just a count.** Zero refusals over a window
+  with rows is a control that stopped running. Label values are capped and folded, or the
+  metric is a memory leak.
+- **Retrieval grades by provenance, and unknown is never trusted.** Only the operator's own
+  tree authorises a tool call; everything else is quoted evidence.
+- **A shared row carries a revision.** A write names the revision it read and is refused
+  with both versions. A legacy row upgrades on the next write; a tombstone cannot be
+  resurrected by a stale writer.
+- **Durations come from the monotonic clock; a wall jump is an event.** While the clock is
+  untrusted, freshness refuses instead of guessing.
