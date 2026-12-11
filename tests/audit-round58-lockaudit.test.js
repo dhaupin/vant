@@ -95,7 +95,11 @@ try {
 
         const r = audit();
         assert(r.code === 0, 'the audit failed on scratch residue (rc ' + r.code + '): ' + r.out.slice(-400));
-        assert(/tolerated scratch locks:\s+1/.test(r.out),
+        // The count is not pinned to 1: another suite in the same shard may
+        // leave its own marked scratch brain behind, and that residue is
+        // exactly what this pin exists to keep visible, not to fail on. S1's
+        // own path is named below, so a pin that never fires is impossible.
+        assert(/tolerated scratch locks:\s+[1-9]\d*/.test(r.out),
             'the tolerated lock was not reported (residue must stay visible): ' + r.out.slice(-400));
         assert(r.out.indexOf('r58audit-scratch') !== -1,
             'the tolerated lock was not named');
