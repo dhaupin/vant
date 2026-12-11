@@ -4,6 +4,7 @@
   "description": "The memory-first agent OS: persistent brain memory, fail-closed security chain, agent crews, and MCP/REST/web doors",
   "files": [
     "index.js",
+    "NOTICE.md",
     "bin/",
     "lib/",
     "web/",
@@ -56,6 +57,10 @@
     "prepack": "node scripts/check-package-posture.js",
     "test": "node bin/build-test.js",
     "test:tarball": "node tests/npm-tarball.test.js",
+    "test:install-scripts": "node tests/install-scripts.test.js",
+    "test:isolation": "node tests/suite-isolation.test.js",
+    "gen:attributions": "node scripts/gen-attributions.js",
+    "lint:attributions": "node scripts/gen-attributions.js --check",
     "test:crashtest": "node tests/ci-crashtest-gate.js",
     "struct:stamp": "node scripts/struct-feed-stamp.js",
     "struct:check": "node scripts/struct-feed-stamp.js --check",

@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.8.6] - the base tip's own gates were red
 
+### Round 73c: install scripts, licenses, and the brain a suite must not touch
+
+**Install scripts (vant#643).** `vant-os` declares no `preinstall`/`install`/`postinstall` - only `prepack` and `prepublishOnly`, which run on the packer's machine - and no lockfile node carries `hasInstallScript` (189 nodes: 184 dev, 5 prod). `tests/install-scripts.test.js` pins both halves and then checks the claim the way a user meets it: every bare `require` in `index.js`, `lib/` and `bin/` is a builtin, a declared dependency or one of three documented optionals behind a `try/catch`, and no shipped code execs a `node_modules/.bin` tool. So `npm ci --ignore-scripts` suppresses nothing, and the README now says so.
+
+**Licenses (vant#646).** `NOTICE.md` is generated from `package-lock.json` by `scripts/gen-attributions.js` - 4 shipped rows and 180 build-only rows, deduped by `name@version`, no timestamps - and it ships (it is in `files`). `tests/attributions.test.js` re-derives the rows from the lock, fails on a stale file, a missing license, or an allow entry that now carries a real id. Three struct-family tarballs record a license POINTER rather than an id; each pointer row states that it points at the package's own LICENSE file.
+
+**Suite isolation (vant#556).** `tests/_isolation-guard.js` snapshots the operator's real brain tree (572 files) and `tests/suite-isolation.test.js` proves it discriminates: a fixture that writes the brain is caught and named, a scratch-brain write is not flagged (that IS the isolation), a `state.json` rewrite is caught and restored, and five real suites leave the tree byte-identical. It found one real leak - `tests/teams.test.js` wrote `models/private/vant/orgchart/teams.json` on every direct run - now on `scratchBrain()`. The pins grade behaviour, not a grep: `REAL_TREE_SUITES` is pinned to exactly `['slate.test.js']`, so a new real-tree suite fails until someone adds it with a reason.
+
 ### Round 73b: what a consumer installs, what a reviewer owns, and what the docs admit
 
 **The tarball (vant#642).** 650 entries, 9.62 MiB unpacked, of which 283 were `web/`: this machine's `web/home/dist` build (1.91 MiB, and it changed between two packs of the same tree), 48 `web/*/test` files in a consumer's `node_modules`, and the home site's build inputs. `web/*/src`, `public`, `functions` and `web/kit` DO ship - `lib/mcp.js` Mode B serves `<frontend>/dist`, and the consumer builds it - so the negations are `web/*/dist`, `web/*/test`, `web/home/scripts`, `web/home/migrations`: 575 entries, 7.48 MiB. `tests/npm-tarball.test.js` pins it: no path git ignores (asked of `git check-ignore`), no dist, no node_modules, no secrets or brain paths, `files` and the tarball agree, every shipped `web/` path has a reason, and a size ceiling.

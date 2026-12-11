@@ -101,6 +101,15 @@ jobs:
         # ceiling. ~5s, so it fails fast before the wall.
         run: node tests/npm-tarball.test.js
 
+      - name: Consumer-facing pins (install scripts, attributions, suite isolation)
+        # (vant#643, #646, #556) Three properties a user pays for and nobody was
+        # grading: nothing runs a lifecycle script on install, every shipped
+        # license has a row, and no suite writes the operator's brain.
+        run: |
+          node tests/install-scripts.test.js
+          node scripts/gen-attributions.js --check
+          node tests/suite-isolation.test.js
+
       - name: Smoke doors (runner + 39-pin smoke batch)
         run: |
           node -e "console.log('vant', require('./package.json').version)"
