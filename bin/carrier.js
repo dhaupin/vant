@@ -29,7 +29,49 @@
 // precede the carriers require: plate hydration logs at module load.
 try { require('../lib/audit').setOutput(process.stderr); } catch (e) { /* logger absent: nothing to reroute */ }
 
-const carriers = require('../lib/carriers');
+// (round 71) A lib that cannot LOAD is not a lib that is absent. The plain
+// top-level require let the failure escape as an uncaught stack; every other
+// bin names its refusal and exits (bin/connector.js's pattern). config.js is
+// the first reader of the sandbox, so an unloadable sandbox surfaces HERE -
+// before any verb runs, and before the write gate can be asked at all.
+let carriers;
+try {
+    carriers = require('../lib/carriers');
+} catch (e) {
+    console.error('[carrier] refused (' + ((e && e.code) || 'E_CARRIER_LOAD') + '): the carrier lib could not load: ' + ((e && e.message) || e));
+    process.exit(1);
+}
+
+// (round 71) THE WRITE GATE, ASKED ONCE. The plate and `--out` writes used to
+// wrap the check in `try { ... } catch (e) { /* allow */ }` AND hand the gate a
+// sandbox of their own. Both halves were holes:
+//   - gate.checkCapability skips its own "present but broken" refusal when an
+//     override is passed in (`if (!options.sandbox && _sandboxLoadError)`), so
+//     the CLI could vouch for a sandbox the gate would not;
+//   - the catch ate EVERY failure - an unloadable sandbox (SyntaxError /
+//     MODULE_NOT_FOUND), a gate that threw - and the row was written anyway.
+// A broken sandbox is not an absent one (round 58's law): a module that cannot
+// load is corruption, and corruption must not read as permission. The gate
+// keeps the documented first-run posture (an untouched stub allows with ONE
+// advisory); everything else refuses here, typed, before the lib is called.
+function _checkWrite(operation) {
+    let verdict;
+    try {
+        verdict = require('../lib/gate').checkCapability('canWrite', { scope: 'carrier-cli', operation });
+    } catch (e) {
+        // The gate itself is unusable. Fail CLOSED: the write is not authorised
+        // by anything we could ask, and that is a refusal, not a pass.
+        console.error('[carrier] refused (' + ((e && e.code) || 'GATE_UNAVAILABLE') + '): the capability gate could not answer: ' + ((e && e.message) || e));
+        process.exit(1);
+    }
+    // Strict allow: only an explicit `allowed: true` passes. A verdict the CLI
+    // cannot read is a refusal, never an accidental pass.
+    if (verdict && verdict.allowed === true) return;
+    const code = (verdict && verdict.code) || 'CAPABILITY_NOT_ALLOWED';
+    const why = (verdict && (verdict.error || verdict.reason)) || 'canWrite is denied by the configured sandbox';
+    console.error('[carrier] refused (' + code + '): ' + why + ' - ' + operation + ' writes the brain store');
+    process.exit(1);
+}
 
 const args = process.argv.slice(2);
 const sub = args[0];
@@ -58,7 +100,29 @@ Examples:
     process.exit(sub ? 0 : 2);
 }
 
+// (round 71, the read side) A plate store that cannot be READ is damaged, not
+// empty: since round 70b `plateList()` refuses it typed (E_CARRIER_PLATE_STORE)
+// instead of answering "no plates", and both read verbs below used to let that
+// refusal escape as a raw stack. The CLI names it like every write refusal.
+// An ABSENT store still answers an empty roster - that is a first run, not
+// damage, and the lib owns that distinction.
+function _readRefused(e, operation) {
+    console.error('[carrier] refused (' + ((e && e.code) || 'E_CARRIER_PLATE_STORE') + '): ' +
+        ((e && e.message) || e) + ' - ' + operation + ' could not read the plate store');
+    process.exit(1);
+}
+
 if (sub === 'list') {
+    // `list()` is the roster the registry holds: hydration runs at module load
+    // and a damaged store must not fail the PROCESS, so it degrades to the
+    // built-ins (named on the bus + trail by _hydratePlates). The CLI's own
+    // promise is 'built-ins + plates', so a store it cannot read makes the
+    // answer incomplete: ask the STRICT reader first, then build the roster.
+    try {
+        carriers.plateList();
+    } catch (e) {
+        _readRefused(e, 'carrier list');
+    }
     const roster = carriers.list();
     console.log(`Carrier roster (${Array.isArray(roster) ? roster.length : 0}):`);
     for (const c of (Array.isArray(roster) ? roster : [])) {
@@ -68,7 +132,12 @@ if (sub === 'list') {
 }
 
 if (sub === 'plates') {
-    const plates = carriers.plateList();
+    let plates;
+    try {
+        plates = carriers.plateList();
+    } catch (e) {
+        _readRefused(e, 'carrier plates');
+    }
     if (!plates.length) { console.log('No plates defined in this brain yet (vant carrier plate <id> ...).'); process.exit(0); }
     console.log(`Persisted plates (${plates.length}):`);
     for (const p of plates) {
@@ -85,13 +154,7 @@ if (sub === 'plate') {
     // (house law) a CLI write routes the same capability check as every lib
     // write: the untouched default sandbox stub allows (gate.js posture);
     // an explicitly locked-down host refuses here, not midway.
-    try {
-        const sandbox = require('../lib/sandbox');
-        const gate = require('../lib/gate');
-        const sb = sandbox.defaultSandbox || sandbox;
-        const verdict = gate.checkCapability('canWrite', { scope: 'carrier-cli', sandbox: sb });
-        if (verdict.allowed === false) { console.error('❌ write capability denied (canWrite): ' + (verdict.reason || 'sandbox says no')); process.exit(1); }
-    } catch (e) { /* gate unavailable = the default allow posture */ }
+    _checkWrite('carrier plate define');
     try {
         const persisted = carriers.plateDefine({
             id,
@@ -131,10 +194,7 @@ if (sub === 'encode' || sub === 'decode') {
             if (sub !== 'encode') { console.error('vant carrier decode: --out writes an ENCODE artifact (there is no frame to save on decode).'); process.exit(1); }
             if (!dest) { console.error('usage: vant carrier encode <lane> --out <path>'); process.exit(2); }
             // (house law) a CLI write routes the same capability check as `plate`.
-            const gate = require('../lib/gate');
-            const sandbox = require('../lib/sandbox');
-            const verdict = gate.checkCapability('canWrite', { scope: 'carrier-cli', sandbox: sandbox.defaultSandbox || sandbox });
-            if (verdict.allowed === false) { console.error('❌ write capability denied (canWrite): ' + (verdict.reason || 'sandbox says no')); process.exit(1); }
+            _checkWrite('carrier encode --out');
             // The artifact key follows the lane (stone/svg/nsc9/text are the
             // rendered forms; json carries the packet object; frame is the
             // generic name a plate lane may use).

@@ -7,6 +7,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.8.6] - the base tip's own gates were red
 
+### Round 71: a gate that could not answer read as permission, a traveler that never crossed acked as landed
+
+**The carrier CLI.** Both writes (`plate`, `encode --out`) asked the gate inside `try { ... } catch (e) { /* gate unavailable = allow */ }` and handed `checkCapability` a sandbox of their own - which also skipped the gate's own "present but broken" refusal (`if (!options.sandbox && _sandboxLoadError)`). Measured: with `checkCapability` throwing, the plate was written and the CLI exited 0; `encode --out` leaked a raw uncaught stack; an unloadable sandbox surfaced as a `VantError` traceback from `lib/config.js`; a real denial printed `sandbox says no` and dropped its code. One `_checkWrite()` now asks the gate without an override, allows only an explicit `allowed: true`, and refuses typed otherwise; the top-level `require` names a lib that cannot load; and the two READ verbs (`list`, `plates`) name a damaged plate store (`E_CARRIER_PLATE_STORE`) instead of letting it escape as a stack - `list` asks the strict reader before it prints, because a roster missing its plate half is not the roster it promises.
+
+Pins: `tests/audit-round71-carriercli.test.js` (8; 7 red pre-fix; T5 is the control that the untouched stub still allows a first-run write).
+
+**The mesh landing.** `install(bus)`'s land handler answered `{landed:true, already:true}` on `status(packet).seen` alone. `seen` is a ledger QUERY (it matches a 12-char id prefix), so a packet whose body was never written, a row sharing only that prefix, and a different traveler written over the same id all acked as landed. A landing is now a verdict about the stored row: the exact id must be in the pin ledger AND the retained body at `state/travelers/<id>.json` must verify; otherwise the ack is `{landed:false, code:'E_TRAVELER_BODY'}` (new `CODES.BODY`), and a damaged ledger answers `E_TRAVELER_LEDGER` at the seam instead of falling through. The exact same packet re-delivered is still `already:true` - a transport retries, and idempotency is what makes that safe.
+
+Pins: `tests/audit-round71-travelerlanding.test.js` (13; 8 red pre-fix).
+
+**The guest roster filter.** The pass-213 tenant filter's catch answered `{agents:[], count:0}` for a filter that THREW - the exact answer a tenant with an empty crew gets. Rows are still withheld at every miss, and the answer now says why: `tenantFilter: {applied:true, failed:false, scopeOwner}` when it ran, `{applied:true, failed:true, code:'E_TENANT_FILTER'}` plus an `mcp:auth:failed` event when it did not. A non-array `agents` field is withheld too (it cannot be filtered); non-guest calls are untouched.
+
+Pins: `tests/audit-round71-tenantfilter.test.js` (6; 3 red pre-fix).
+
+**The org demo's exit.** `vant org demo` ended `await agents.flush(); return;`, leaving termination to "nothing else is live". It now flushes, writes through stdout/stderr's callbacks, and exits 0, so a live handle from any booted subsystem cannot hold a finished demo open and the chart cannot be cut on a pipe. The hang recorded in round 70b did not reproduce in this round's environment (measured: the demo exits in ~0.4s on the round-70 tree); the exit is explicit either way.
+
+Pins: `tests/audit-round71-orgdemoexit.test.js` (5; 2 red pre-fix - an armed interval and a pending timer both held the old demo open past 6s).
+
+**The plate store's pin.** A define writes the rows and then their `.sha256` pin; a pin failure threw the filesystem's own `EISDIR` AND left the row on disk while the process did not register the plate. Both halves now answer `E_CARRIER_PLATE_STORE`, the refusal says the row LANDED and the store is unpinned, and the landed plate is registered so store and process agree. `renderPlate` answers a throwing rows provider as `failed: [{channel, code:'E_PLATE_ROWS'}]` + `gateFailed` + `degraded` instead of `count:0`, and a persisted row skipped at hydrate is named (`carrier:plate_hydrate_skipped`) instead of vanishing.
+
+Pins: `tests/audit-round71-platestore.test.js` (10; 4 red pre-fix).
+
 ### Round 70b: a restore that never moved house, a write whose file never landed, and a demo that built a chart of undefined ids
 
 **Restore.** `transform.restore` graded a brain switch that THREW as a clean restore: measured with a throwing `switchBrain`, it answered `verdict:'complete'`, `errors:[]`, and left `_setSkipSave` true, so every later brain save in that process was silently skipped. The switch block now records the refusal as `{currentBrain: message}`, clears the skip flag in a `finally`, and saves neuron state only after the switch landed. A payload whose `restoreNeuronState` is missing is an error; an inapplicable `config` section is named in `skipped` (a stock backup carries it and no build can apply it).

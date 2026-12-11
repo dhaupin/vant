@@ -1365,7 +1365,9 @@ member ballot: it casts the HOST's agent on the member's ledger, so it reports
   add the mesh leg with the door's landing law: registered peers only, the
   receiver re-derives the address BEFORE anything lands, append-only store.
   A re-landing answers `already:true` (a transport retries; idempotent landing
-  is what makes the retry safe), a bent packet never ships and never lands.
+  is what makes the retry safe) - and since round 71 only when the retained
+  body still verifies, not on the pin ledger's prefix match alone; a bent
+  packet never ships and never lands.
 - Live proof of the mesh leg (2026-12-02, 4-node lab): the host minted seq 1,
   hopped to seq 2, `sendTraveler` to alpha -> landed; alpha hopped it (seq 2,
   NEW address) and sent it back -> the host landed it. Pins:

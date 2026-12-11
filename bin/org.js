@@ -47,6 +47,21 @@ function parseList(v) {
     return String(v || '').split(',').map(s => s.trim()).filter(Boolean);
 }
 
+// (round 71) A command that has printed its whole answer must END. Returning
+// from main() leaves termination to the event loop, so ONE live handle held by
+// any subsystem the demo booted (a bus, a beat, a lease, a socket) turns a
+// finished demo into a hang - a script that waits on the command sees "still
+// working" forever, and nothing on stdout says otherwise. Every sibling bin
+// exits explicitly; the demo now does the same, after both streams have
+// drained so the exit cannot cut the chart when stdout is a pipe.
+function exitAfterFlush(code) {
+    let pending = 2;
+    const done = () => { if (--pending === 0) process.exit(code); };
+    for (const stream of [process.stdout, process.stderr]) {
+        try { stream.write('', done); } catch (e) { done(); }
+    }
+}
+
 async function main() {
     const args = process.argv.slice(2);
     const cmd = args[0] || 'status';
@@ -162,8 +177,13 @@ async function main() {
         console.log("\nClean up with: teams.deleteOrg('" + org.id + "') or teams.deleteOrg('" + org.id + "', {dryRun:true}) to preview cascade");
         // (pass 88 — prime #109) The spawn's persistence is async; exiting
         // before it lands silently lost the agent (agents.json never
-        // written). Drain the save chain before exit.
+        // written). Drain the save chain before exit. The teams writes above
+        // are already durable (_saveTeams is synchronous), so the flush is
+        // the last thing this command owes the store.
         await agents.flush();
+        // (round 71) ...and then END, rather than trusting the event loop to
+        // have nothing left. See exitAfterFlush.
+        exitAfterFlush(0);
         return;
     }
 
