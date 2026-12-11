@@ -1,0 +1,273 @@
+#!/usr/bin/env node
+/**
+ * scripts/scan-timeouts.js pins (vant#555).
+ *
+ * The scan exists because the P8 class is silent: an inner timeout that is not
+ * strictly inside its envelope lets the envelope fire first, so the caller reads
+ * a generic timeout for a subsystem that would have named its own reason. The
+ * pins are:
+ *
+ *   T1  an inner timeout LONGER than its envelope is a violation
+ *   T2  an inner timeout strictly inside its envelope is bounded
+ *   T3  a TIE is a violation (the envelope fires with the inner timer)
+ *   T4  a symbolic tie is a violation without reading the value
+ *   T5  the envelope budget can be a module constant or a parameter default
+ *   T6  the inner value can be a constant or arithmetic
+ *   T7  an envelope whose budget cannot be read is a GAP, not a pass
+ *   T8  a timer with no envelope is out of scope, not a finding
+ *   T9  the timer that IS the envelope is never reported as an inner site
+ *   T10 prose is not a site (`timeout:` in a comment)
+ *   T11 scanText is pure
+ *   T12 every allow-list row has a reason and a closed decision, and a stale
+ *       row fails
+ *   T13 the CLI fails a violating fixture and passes a bounded one, with --json
+ *   T14 this tree: the measured numbers, and the one real gap by name
+ */
+const assert = require('assert');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { spawnSync } = require('child_process');
+
+const ROOT = path.resolve(__dirname, '..');
+const SCANNER = path.join(ROOT, 'scripts', 'scan-timeouts.js');
+const {
+    scan, scanText, staleAllowEntries, ALLOW, resolveMs, numberLiteral, splitArgs,
+} = require(SCANNER);
+
+let passed = 0, failed = 0;
+function test(name, fn) {
+    try { fn(); passed++; console.log('  \u2713 ' + name); }
+    catch (e) { failed++; console.log('  \u2717 ' + name + ': ' + String(e.message || e).split('\n')[0]); }
+}
+
+function tree(files) {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'scan-timeouts-'));
+    for (const [rel, text] of Object.entries(files)) {
+        const abs = path.join(dir, rel);
+        fs.mkdirSync(path.dirname(abs), { recursive: true });
+        fs.writeFileSync(abs, text);
+    }
+    return dir;
+}
+const cli = (dir) => spawnSync(process.execPath, [SCANNER, '--json', '--target', dir], { encoding: 'utf8', timeout: 30000 });
+const rm = (dir) => { try { fs.rmSync(dir, { recursive: true, force: true }); } catch (_e) { /* leave */ } };
+const verdicts = (rows) => rows.map((r) => r.verdict);
+
+console.log('\n=== timeout budget pins ===\n');
+
+// ---------------------------------------------------------------- T1, T2, T3
+function envelope(inner, outer) {
+    return [
+        "'use strict';",
+        'async function call(work) {',
+        '    return Promise.race([',
+        '        work({ timeout: ' + inner + ' }),',
+        '        new Promise((_, reject) => { setTimeout(() => reject(new Error("envelope")), ' + outer + '); })',
+        '    ]);',
+        '}',
+        'module.exports = { call };',
+    ].join('\n');
+}
+
+test('T1 an inner timeout LONGER than its envelope is a violation', () => {
+    const rows = scanText(envelope('30000', '5000'));
+    assert.deepStrictEqual(verdicts(rows), ['violation'], JSON.stringify(rows));
+    assert.strictEqual(rows[0].ms, 30000);
+    assert.strictEqual(rows[0].budget, 5000);
+});
+
+test('T2 an inner timeout strictly inside its envelope is bounded', () => {
+    const rows = scanText(envelope('1000', '5000'));
+    assert.deepStrictEqual(verdicts(rows), ['bounded'], JSON.stringify(rows));
+});
+
+test('T3 a TIE is a violation: the envelope fires with the inner timer, and the reason is lost', () => {
+    const rows = scanText(envelope('5000', '5000'));
+    assert.deepStrictEqual(verdicts(rows), ['violation'], JSON.stringify(rows));
+});
+
+// ---------------------------------------------------------------------- T4
+test('T4 a symbolic tie is a violation without reading the value', () => {
+    const rows = scanText([
+        'async function call(work, timeoutMs) {',
+        '    return Promise.race([',
+        '        work({ timeout: timeoutMs }),',
+        '        new Promise((_, reject) => { setTimeout(() => reject(new Error("x")), timeoutMs); })',
+        '    ]);',
+        '}',
+    ].join('\n'));
+    assert.deepStrictEqual(verdicts(rows), ['violation'], JSON.stringify(rows));
+    assert.strictEqual(rows[0].ms, null, 'the value is unreadable, the tie is not');
+});
+
+// ---------------------------------------------------------------------- T5
+test('T5 the envelope budget resolves from a module constant', () => {
+    const rows = scanText([
+        'const WORK_BUDGET_MS = 4000;',
+        'async function call(work) {',
+        '    return Promise.race([',
+        '        work({ timeout: 9000 }),',
+        '        new Promise((_, reject) => { setTimeout(() => reject(new Error("x")), WORK_BUDGET_MS); })',
+        '    ]);',
+        '}',
+    ].join('\n'));
+    assert.deepStrictEqual(verdicts(rows), ['violation'], JSON.stringify(rows));
+    assert.strictEqual(rows[0].budget, 4000);
+});
+
+test('T5b the envelope budget resolves from a parameter default that names a constant', () => {
+    const rows = scanText([
+        'const DEFAULT_TIMEOUT_MS = 30000;',
+        'function withTimeout(promise, ms = DEFAULT_TIMEOUT_MS) {',
+        '    return Promise.race([promise, new Promise((_, reject) => { setTimeout(() => reject(new Error("x")), ms); })]);',
+        '}',
+        'function call(work) {',
+        '    return withTimeout(work({ timeout: 45000 }), 2000);',
+        '}',
+    ].join('\n'));
+    const v = rows.filter((r) => r.verdict === 'violation');
+    assert.strictEqual(v.length, 1, JSON.stringify(rows));
+    assert.strictEqual(v[0].budget, 2000, 'the call site budget wins for the nested call');
+});
+
+// ---------------------------------------------------------------------- T6
+test('T6 the inner value resolves from a constant, and arithmetic resolves to a number', () => {
+    const rows = scanText([
+        'const PROVIDER_TIMEOUT_MS = 12000;',
+        'function call(work) {',
+        '    return Promise.race([',
+        '        work({ timeout: PROVIDER_TIMEOUT_MS }),',
+        '        new Promise((_, reject) => { setTimeout(() => reject(new Error("x")), 5 * 1000); })',
+        '    ]);',
+        '}',
+    ].join('\n'));
+    assert.deepStrictEqual(verdicts(rows), ['violation'], JSON.stringify(rows));
+    assert.strictEqual(rows[0].ms, 12000);
+    assert.strictEqual(rows[0].budget, 5000);
+    assert.strictEqual(numberLiteral('5 * 1000'), 5000);
+    assert.strictEqual(resolveMs('3_000', new Map()), 3000);
+    assert.strictEqual(resolveMs('opts.timeout', new Map()), null, 'a symbol is not a number');
+    assert.strictEqual(numberLiteral('process.exit(1)'), null, 'nothing is executed');
+    // The argument splitter is load-bearing: a comma inside a callback or a
+    // string is not a separator, and reading it as one reported a string as a
+    // delay during development.
+    assert.deepStrictEqual(splitArgs("() => reject(new Error('x')), ms"), ["() => reject(new Error('x'))", 'ms']);
+    assert.deepStrictEqual(splitArgs("a, (b, c), 'd,e'"), ['a', '(b, c)', "'d,e'"]);
+});
+
+// ---------------------------------------------------------------------- T7
+test('T7 an envelope whose budget cannot be read is a GAP, not a pass', () => {
+    const rows = scanText([
+        'async function call(work, timeoutPromise) {',
+        '    return Promise.race([',
+        '        work({ timeout: 9000 }),',
+        '        timeoutPromise',
+        '    ]);',
+        '}',
+    ].join('\n'));
+    assert.deepStrictEqual(verdicts(rows), ['gap'], JSON.stringify(rows));
+    assert.ok(/cannot resolve/.test(rows[0].why), rows[0].why);
+});
+
+// ---------------------------------------------------------------------- T8
+test('T8 a timer with no envelope is out of scope, not a finding', () => {
+    const rows = scanText([
+        'function later(fn) {',
+        '    return setTimeout(fn, 30000);',
+        '}',
+        'const opts = { timeout: 9000 };',
+    ].join('\n'));
+    assert.deepStrictEqual(rows, [], JSON.stringify(rows));
+});
+
+// ---------------------------------------------------------------------- T9
+test('T9 the timer that IS the envelope is the budget, never an inner site', () => {
+    const rows = scanText(envelope('1000', '5000'));
+    assert.strictEqual(rows.length, 1, 'only the inner option is a site: ' + JSON.stringify(rows));
+    assert.strictEqual(rows[0].kind, 'option');
+});
+
+// --------------------------------------------------------------------- T10
+test('T10 prose is not a site: a `timeout:` in a comment is text', () => {
+    const rows = scanText([
+        '// call({ timeout: 99999 }) inside Promise.race([x, setTimeout(y, 1000)])',
+        'async function call(work) {',
+        '    return Promise.race([work({ timeout: 500 }), new Promise((_, rej) => setTimeout(rej, 1000))]);',
+        '}',
+    ].join('\n'));
+    assert.deepStrictEqual(verdicts(rows), ['bounded'], JSON.stringify(rows));
+    assert.strictEqual(rows[0].line, 3);
+});
+
+// --------------------------------------------------------------------- T11
+test('T11 scanText is pure: two runs on one source agree', () => {
+    const src = envelope('30000', '5000');
+    assert.deepStrictEqual(scanText(src), scanText(src));
+});
+
+// --------------------------------------------------------------------- T12
+test('T12 every allow-list row has a reason and a closed decision', () => {
+    for (const row of ALLOW) {
+        assert.ok(row.file && row.call && row.why, 'incomplete row: ' + JSON.stringify(row));
+        assert.ok(['ok', 'gap'].includes(row.decision), 'decision must be ok or gap: ' + row.decision);
+        assert.ok(row.why.length > 30, 'the reason must say something: ' + row.why);
+    }
+});
+
+test('T12b a stale allow-list row fails: it matches nothing in the scanned rows', () => {
+    const rows = scanText(envelope('1000', '5000'));
+    const stale = staleAllowEntries(rows);
+    assert.strictEqual(stale.length, ALLOW.length, 'no fixture row can satisfy a lib/ decision');
+    assert.ok(stale.every((s) => s.file.includes('/')), JSON.stringify(stale));
+});
+
+// --------------------------------------------------------------------- T13
+test('T13 the CLI fails a violating fixture and passes a bounded one, with --json', () => {
+    const bad = tree({
+        'lib/connector.js': envelope('30000', '5000'),
+        'lib/vendor/mycelium/VENDOR.json': JSON.stringify({ files: [] }),
+    });
+    const good = tree({
+        'lib/connector.js': envelope('1000', '5000'),
+        'lib/vendor/mycelium/VENDOR.json': JSON.stringify({ files: [] }),
+    });
+    try {
+        const badRun = cli(bad);
+        assert.strictEqual(badRun.status, 1, 'a violation must exit 1: ' + badRun.stdout);
+        const payload = JSON.parse(badRun.stdout);
+        assert.strictEqual(payload.schema, 'vant.timeout-budget/1');
+        assert.strictEqual(payload.violations.length, 1);
+        assert.strictEqual(payload.violations[0].file, 'lib/connector.js');
+        assert.deepStrictEqual(Object.keys(payload).sort(),
+            ['bounded', 'gaps', 'nested', 'schema', 'seen', 'stale', 'target', 'unresolved', 'violations']);
+
+        const goodRun = cli(good);
+        assert.strictEqual(goodRun.status, 0, 'a bounded site must exit 0: ' + goodRun.stdout);
+        assert.strictEqual(JSON.parse(goodRun.stdout).bounded, 1);
+    } finally {
+        rm(bad);
+        rm(good);
+    }
+});
+
+// --------------------------------------------------------------------- T14
+test('T14 this tree: the measured counts, and the one real gap by name', () => {
+    const { rows, seen } = scan(ROOT);
+    const byVerdict = (v) => rows.filter((r) => r.verdict === v && !(v === 'violation' && r.decision));
+    assert.strictEqual(seen, 100, 'numeric timeout sites in lib/ (a new one changes this number)');
+    assert.strictEqual(rows.length, 1, 'sites nested under an envelope (was 1: lib/remote.js:183)');
+    assert.strictEqual(byVerdict('bounded').length, 0, JSON.stringify(byVerdict('bounded')));
+    assert.strictEqual(byVerdict('violation').length, 0, 'every violation must carry a decision row');
+    assert.strictEqual(byVerdict('unresolved').length, 0);
+
+    const gaps = rows.filter((r) => r.decision === 'gap' || r.verdict === 'gap');
+    assert.strictEqual(gaps.length, 1, JSON.stringify(gaps));
+    assert.strictEqual(gaps[0].file, 'lib/remote.js');
+    assert.strictEqual(gaps[0].verdict, 'violation', 'a symbolic tie: inner `timeoutMs` == envelope `timeoutMs`');
+    assert.ok(/timeoutMs/.test(gaps[0].why || gaps[0].reason || ''), 'the gap names the symbol');
+    assert.deepStrictEqual(staleAllowEntries(rows), [], 'every allow-list row still matches a live site');
+});
+
+console.log('\n=== timeout budget pins: ' + passed + ' passed, ' + failed + ' failed ===\n');
+process.exit(failed ? 1 : 0);
