@@ -174,6 +174,10 @@ Full docs at **[docs.creadev.org/vant](https://docs.creadev.org/vant)**
 - [Runtime](https://docs.creadev.org/vant/runtime/runtime) - Programmatic API
 - [MCP](https://docs.creadev.org/vant/runtime/mcp) - Tools for AI agents
 
+### Security
+
+- [Cryptography and export control](https://docs.creadev.org/vant/security/crypto-export) - What ships, with the parameters read from code
+
 ### Reference
 
 - [CLI](https://docs.creadev.org/vant/reference/cli) - All commands
