@@ -9,6 +9,14 @@
 const path = require('path');
 const ROOT = path.resolve(__dirname, '..');
 
+// Hermetic (vant#556): a direct `node tests/teams.test.js` used to write the
+// OPERATOR's brain - `models/private/<active>/orgchart/teams.json` gained
+// TestOrg / Issue120Org rows on every run. The suite asserts fixed org and
+// dept names, so it wants a fresh store anyway: scratchBrain mints a
+// throwaway brain, points VANT_BRAIN at it and reaps it on exit. The wall
+// already runs every suite this way; this makes the direct run match it.
+require('./scratch-brain').scratchBrain('teams-unit-' + process.pid.toString(36));
+
 const results = { passed: 0, failed: 0, skipped: 0, tests: [] };
 
 function test(name, fn) {
