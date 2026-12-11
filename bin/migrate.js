@@ -72,6 +72,21 @@ Layout target: v${migrations.LAYOUT_VERSION}
         // 'no marker'. Say what is wrong, print the evidence, and exit 1 so a
         // script or a start banner never reads a corrupt layout as current.
         const markerBroken = status.markerState === 'corrupt' || status.markerState === 'unreadable';
+        // (vant#656) A tree written by a NEWER binary is not a pending job, it
+        // is an unreadable future: name it and exit 1, exactly like a corrupt
+        // marker, so a script never reads a downgraded tree as current.
+        if (status.downgrade) {
+            console.log('  marker version: v' + status.markerVersion + ' (NEWER than this binary)');
+            console.log('  target version: v' + status.targetVersion);
+            console.log('');
+            console.log('  \u274c This brain was written by a newer Vant (layout v' + status.markerVersion +
+                '); this binary supports v' + status.targetVersion + '.');
+            console.log('     Nothing was changed. Upgrade the binary to read this tree.');
+            for (const row of (status.pending || [])) {
+                if (row.evidence && row.evidence.length) console.log('     evidence: ' + row.evidence.join(', '));
+            }
+            process.exit(1);
+        }
         if (markerBroken) {
             console.log('  marker state:', status.markerState + ' (' + status.markerReason + ')' +
                 (status.markerCode ? ' [' + status.markerCode + ']' : ''));

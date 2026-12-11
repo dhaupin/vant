@@ -48,17 +48,35 @@ against the acting agent, then writes a `delegation:granted`,
 `delegation:queued` or `delegation:refused` audit row whose `data.chain` names
 the chain.
 
-## Named gaps
+## The shipped door
 
-- No shipped door passes `capabilities` yet. `bin/agents.js` and the MCP
-  `agent_spawn` tool do not mint an attenuated crew, so the wall is proven but
-  not enforced in the shipped path.
+`agent_spawn` over MCP is the wired door. It accepts `capabilities` and passes
+it to `spawn()`, so the child receives parent ∩ request.
+
+The door also refuses a capability set that names NO parent, with
+`E_DELEGATION_PARENT_UNKNOWN`. A set with no delegator cannot be attenuated,
+and reading a bare request as "the operator asks for this" was the deputy hole
+one layer up: any caller could ask the door for a broad deputy.
+
+A granted mint writes a `delegation:granted` audit row with the child, the
+parent, the resulting set and the chain. A refusal writes `delegation:refused`
+with the reason and the chain it could resolve.
+
+`bin/agents.js spawn --parent <id>` uses the same library path and inherits the
+parent's set. It takes no capability flag, so an operator mint keeps the
+process posture. `capabilityFor()` maps `agent_spawn`, `agent_delegate`,
+`agent_terminate` and `work_assign` to `canSpawn`.
+
+## Named gap
+
 - `delegateAsync` stamps `delegatedBy` with the target's name, not the
   delegator. This is a pre-existing defect and is not fixed here.
 
 ## Pins
 
-`tests/delegation-attenuation.test.js` (18 pins). Stubbing attenuation back to
+`tests/delegation-attenuation.test.js` (24 pins). Stubbing attenuation back to
 the identity function flips 10 pins red, including the over-grant at mint, the
-read-only actor and the queued escalation. The crashtest row
-`delegation-attenuation` grades the intersection and the chain label.
+read-only actor and the queued escalation. Group E grades the MCP door: a set
+with no parent is refused, the door attenuates, an unknown parent is refused,
+and a mint with no set is unchanged. The crashtest row `delegation-attenuation`
+grades the intersection and the chain label.

@@ -1333,7 +1333,7 @@ Caught by the coverage crosscheck - no prose for these (yet); params are exact f
 | msg_subscribe | channel, handler - required: channel |
 | recursion_register | name, type - required: name, type |
 | brain_share | insight, source, tags - required: insight |
-| agent_spawn | name, role, parent, brain, team, roleId, reportsTo |
+| agent_spawn | name, role, parent, brain, team, roleId, reportsTo, capabilities (a capability set needs a named parent; it is attenuated to parent ∩ request) |
 | work_assign | task, agentId, name, role, budget - required: task (composition verb: spawn-or-reuse + escrow hold + delegate + era fold; typed refusals fire before side effects) |
 | agent_list | - |
 | agent_kill | id |

@@ -219,6 +219,63 @@ const audit = require(lib('audit'));
         assert(row.data.capability === 'canRead', 'row capability: ' + row.data.capability);
     });
 
+    // ---------------- Group E: the shipped door (the wave-8 gap) ----------------
+    // The library wall was proven in round 77 and not enforced in any shipped
+    // path. `agent_spawn` is the door now: it refuses a set with no delegator,
+    // attenuates the one it is given, and records both verdicts.
+    const mcp = require(lib('mcp'));
+    const stamp = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+
+    await check('E1 the MCP door refuses a capability set with no named delegator', async () => {
+        const before = internal._agents.size;
+        const res = await mcp.execute('agent_spawn', { name: 'door-bare-' + stamp(), capabilities: ['canWrite'] });
+        assert(res.error, 'the door minted a deputy with no delegator: ' + JSON.stringify(res));
+        assert(res.code === 'E_DELEGATION_PARENT_UNKNOWN', 'expected E_DELEGATION_PARENT_UNKNOWN, got ' + res.code);
+        eq(internal._agents.size, before, 'a refused door call must not mint an agent');
+    });
+
+    await check('E2 the door attenuates parent ∩ request (enforced, not just proven)', async () => {
+        const res = await mcp.execute('agent_spawn', {
+            name: 'door-child-' + stamp(),
+            parent: parent.id,
+            capabilities: ['canWrite', 'canExecute']
+        });
+        assert(res.id, 'the door refused an attenuable grant: ' + JSON.stringify(res));
+        eq(res.capabilities, ['canWrite'], 'door child capabilities');
+        assert(delegation.chainFor(res.id).chain[0] === res.id, 'the minted child must lead its own chain');
+    });
+
+    await check('E3 the door refuses a set against an unknown parent', async () => {
+        const res = await mcp.execute('agent_spawn', {
+            name: 'door-ghost-' + stamp(),
+            parent: 'agent_ghost_583e',
+            capabilities: ['canRead']
+        });
+        assert(res.error, 'expected a refusal, got ' + JSON.stringify(res));
+        assert(res.code === 'E_DELEGATION_PARENT_UNKNOWN', 'expected E_DELEGATION_PARENT_UNKNOWN, got ' + res.code);
+    });
+
+    await check('E4 CONTROL: a door mint with no capability set is unchanged (operator path)', async () => {
+        const res = await mcp.execute('agent_spawn', { name: 'door-plain-' + stamp() });
+        assert(res.id, 'an ordinary spawn was refused: ' + JSON.stringify(res));
+        eq(res.capabilities, null, 'no parent and no request stays ROOT');
+    });
+
+    await check('E5 the spawn verbs derive canSpawn, not the generic execute power', () => {
+        eq(delegation.capabilityFor({ mcp: { tool: 'agent_spawn' } }), 'canSpawn');
+        eq(delegation.capabilityFor({ mcp: { tool: 'work_assign' } }), 'canSpawn');
+        eq(delegation.capabilityFor({ mcp: { tool: 'agent_terminate' } }), 'canSpawn');
+    });
+
+    await check('E6 a granted door mint lands an audit row that names the chain', () => {
+        const entries = (audit.getLedger() || {}).entries || [];
+        const row = entries.filter((e) => e.action === 'delegation:granted' && e.data && e.data.door === 'mcp:agent_spawn').pop();
+        assert(row, 'no delegation:granted row from the MCP door');
+        assert(row.data.parent === parent.id, 'row parent: ' + JSON.stringify(row.data));
+        assert(row.data.chain && row.data.chain.indexOf(row.data.child) === 0,
+            'row chain must start at the child: ' + row.data.chain);
+    });
+
     console.log('\n' + (failed === 0 ? '\u2705' : '\u274c') + ' ' + passed + ' passed, ' + failed + ' failed\n');
     if (failed) {
         for (const f of failures) console.log('  - ' + f);

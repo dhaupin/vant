@@ -7,6 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.8.6] - the base tip's own gates were red
 
+### Round 78: the two wave-8 gaps, the deputy at the door, and six stability issues
+
+**The MCP door attenuates a delegated crew (vant#583).** `agent_spawn` now declares and accepts `capabilities`, and it REFUSES a set that names no parent with `E_DELEGATION_PARENT_UNKNOWN`: a set with no delegator cannot be attenuated, and reading a bare request as "the operator asks for this set" was the deputy hole one layer up. A granted mint writes `delegation:granted` with the child, the parent, the resulting set and the chain; a refusal writes `delegation:refused`. `capabilityFor()` maps the spawn verbs to `canSpawn` (measured: `agent_spawn` and `work_assign` derived `canExecute`). Group E of the attenuation suite adds 6 pins.
+
+**Taint reaches the next caller (vant#581).** `_executeTool` returns a tainted result inside an explicit carrier, scanned to four levels, so the provenance crosses the JSON wire; a result with no taint keeps its exact shape. `memory.remember()` and `memory.state()` store the record on the row, and a read re-attaches the marker to the value and reports `taint` beside it; `find()` reports it per row. Four new pins grade the memory round trip and the carrier, including one nested object. The remaining seams are named on the page: webhooks, crew relay, tool arguments and `memory.learn()` text.
+
+**The audit head MAC is keyed by the secret.** `lib/encrypt.js` defines `hmacSign(data, key)`; `lib/audit.js` and `lib/audit-anchor.js` passed the two arguments swapped since round 77, so the MAC was keyed on the public payload with the secret as the message and a low-entropy `VANT_TOKEN_SECRET` could be tested offline against a record. Both now key with the secret, and both still accept a legacy record so an upgrade does not report a forgery. `tests/crypto-inventory.test.js` C13 grades all three facts.
+
+**A redirect hop cannot inherit the caller's escape (vant#662).** The SSRF wall re-ran on an ordinary hop, but the recursion spread `skipDomainCheck` into it: a 302 from an allowlisted URL to a second loopback origin was fetched with no domain check and no DNS guard (measured). The hop now clears the escape; an allowlisted target still passes. `tests/ssrf-redirect-hops.test.js` has 6 pins, and the finding pins fail with only that line removed.
+
+**A newer brain layout is refused by name (vant#656).** `lib/migrations.js` refuses a layout version above the supported one with typed `E_LAYOUT_DOWNGRADE`, before any write, and `status()` reports `downgrade` plus the on-disk and supported versions. `vant migrate --status` now exits 1 on that tree. 6 pins; 3 fail with only the two guards disabled.
+
+**Every MCP tool has a capability contract (vant#683).** `scripts/tool-contract.js` derives one row per tool from the live registry: door class, guest verdict and the delegation capability. The doc carries 356 rows and a stamped count, and the pin fails when the page and the registry disagree. It measured that 201 tools are guest-write and 15 are guest-admin.
+
+**A skipped security test needs a register (vant#654).** `scripts/test-quarantine.js` scans `tests/` for skip markers and refuses an unregistered, stale or expired entry; `tests/quarantine.json` is the register, and `docs/testing/quarantine.md` states the review clock. The real tree scan finds 0 markers in 641 suites. 11 pins against fixture trees.
+
+**The cryptography inventory states what the code does (vant#669).** `docs/security/crypto-export.md` lists every primitive with a citation, the parameter values read from code (100,000 PBKDF2 iterations, 16-byte salt, 12/16-byte nonce, 1,048,576 nonce budget, 2048-bit RSA floor), the limits measured, and a plain export-control posture. `tests/crypto-inventory.test.js` has 17 pins and fails when a stated value leaves the code.
+
+**A credential cannot ride a URL (vant#666).** The REST door authenticated from the header only, but `server:request` emitted `req.url` whole, so `?token=<secret>` reached the event stream (measured). The event now carries the path and parameter NAMES only, and a credential-shaped query parameter is refused with 401 and `Cache-Control: no-store`. 7 pins; 4 fail with the refusal and the redaction disabled.
+
 ### Round 77: six stability issues, and the door each one needed
 
 **The security chain has a runtime witness (vant#547).** `lib/chain-witness.js` counts entries into `pipeline.run` and dispatches into `_executeTool`. `_executeTool` measures the delta across its own chain call and throws typed `CHAIN_WITNESS_FAILED` at zero, with a `security:chain-witness-failed` audit row, so a bypass cannot pass silently again. `vant health` prints `chain-witness` as a ratio; `0/0` is a pass, and an in-flight dispatch is not evidence. 12 pins. The bypass pin fails when only the delta check is removed.

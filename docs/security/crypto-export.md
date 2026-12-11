@@ -1,0 +1,96 @@
+---
+version: 0.8.6
+permalink: /security/crypto-export
+layout: default
+title: Cryptography and export control
+description: An inventory of the cryptography this project ships, the parameters read from code, the limits measured, and the export-control posture in plain words.
+nav_order: 124
+---
+
+# Cryptography and export control
+
+This page is a factual inventory. It lists the cryptography the code uses, with a citation for every claim, and it states the export-control posture in plain words.
+
+The maintainers are not lawyers. This page is not legal advice.
+
+Every parameter below was read from the code on this pass. Line numbers can move, so the pin `tests/crypto-inventory.test.js` asserts the code text that carries each value, not the line number.
+
+## Algorithms in use
+
+| Purpose | Algorithm | Where |
+|---|---|---|
+| Content digest | SHA-256 | `lib/hash.js:56` |
+| Keyed digest | HMAC-SHA-256 | `lib/hash.js:96`, `lib/encrypt.js:444` |
+| Message encryption | AES-256-GCM | `lib/encrypt.js:29`, `lib/encrypt.js:241` |
+| Key derivation from a password | PBKDF2-HMAC-SHA-256 | `lib/encrypt.js:265`, `lib/encrypt.js:339` |
+| Password hashing | PBKDF2-HMAC-SHA-256, 64-byte output | `lib/encrypt.js:377`, `lib/encrypt.js:403` |
+| Auth token signing | HMAC-SHA-256 | `lib/encrypt.js:130`, `lib/encrypt.js:163` |
+| Crew envelope signing | HMAC-SHA-256 | `lib/crew-bus.js:402` |
+| Webhook signature check | HMAC-SHA-256, timing safe | `lib/webhooks.js:513` |
+| Audit head MAC | HMAC-SHA-256 | `lib/audit.js:630` |
+| Ballot and key rotation signatures | Ed25519 | `lib/agent-keys.js:163`, `lib/agent-keys.js:223` |
+| Asymmetric encryption | RSA-OAEP-SHA-256 | `lib/encrypt.js:507`, `lib/encrypt.js:531` |
+| RSA signatures | RSA with SHA-256 | `lib/encrypt.js:571` |
+| Image checksum | CRC32, not cryptographic | `lib/hash.js:74` |
+
+No proprietary or closed algorithm appears in this table. Every row is a published standard, and every row is implemented by the Node.js core `crypto` module or by `zlib` for the CRC32 row.
+
+## Parameters measured
+
+| Parameter | Value | Source |
+|---|---|---|
+| PBKDF2 iterations for encryption | 100,000 | `lib/encrypt.js:265` |
+| PBKDF2 digest | SHA-256 | `lib/encrypt.js:265` |
+| Derived key length | 32 bytes | `lib/encrypt.js:30` |
+| Salt length | 16 bytes, random per message | `lib/encrypt.js:31`, `lib/encrypt.js:242` |
+| Nonce length | 12 bytes, or 16 bytes for a legacy record | `lib/encrypt.js:37`, `lib/encrypt.js:38`, `lib/encrypt.js:246` |
+| GCM nonce budget per pinned salt | 1,048,576 messages | `lib/encrypt.js:45` |
+| Password hash output | 64 bytes | `lib/encrypt.js:377` |
+| Token lifetime clamp | 1000 ms to 7 days | `lib/encrypt.js:146` |
+| Minimum RSA key size | 2048 bits | `lib/encrypt.js:507` |
+| Audit head secret floor | 16 characters | `lib/audit.js:609` |
+| Private key file mode | 0600 | `lib/agent-keys.js:126` |
+
+The nonce budget is per process. A restart resets the count, so an install that pins a salt should rotate the salt on a schedule. `docs/security/encryption.md` states the same rule.
+
+## Limits measured
+
+These are properties the code does not have. They are listed so an operator is not told the cryptography is stronger than it is.
+
+- **The GCM auth tag length is not pinned.** The code never calls `setAuthTagLength`, so it takes the Node.js default of 16 bytes. A future default change would move it without a code change.
+- **PBKDF2 cost is a literal.** The iteration count is `100000` in the call, not a parameter and not a config key, so an operator cannot raise the cost for a slow host or lower it for a fast one.
+- **The audit head MAC was keyed on the public payload, and old records still are.** `lib/encrypt.js:444` defines `hmacSign(data, key)`. Until round 78, `lib/audit.js` and `lib/audit-anchor.js` passed the two arguments swapped, so the MAC was keyed on the payload and the secret was the message, and a low-entropy `VANT_TOKEN_SECRET` could be tested offline against a record. Both call sites now key with the secret. Both still ACCEPT a record written the old way, so an upgrade does not report a forgery. A legacy record keeps the weak keying until it is replaced.
+- **RSA signature padding is not pinned.** `lib/encrypt.js:571` calls `createSign('SHA256')` and takes the Node.js default padding for that call.
+- **The `algorithm` option is accepted and ignored.** `lib/encrypt.js:241` hardcodes `aes-256-gcm` while several callers pass `{ algorithm: 'aes-256-gcm' }`. The option does not select an algorithm, so a caller must not read it as crypto agility.
+- **A stored record does not name its algorithm.** The ciphertext format is `salt:iv:authTag:encrypted` with four fields, so a reader infers the algorithm from the code rather than from the record.
+- **A docstring disagrees with the code.** `lib/encrypt.js:362` says "scrypt" and `lib/encrypt.js:377` uses PBKDF2. The code is the fact. The comment is wrong.
+- **The nonce budget only covers a pinned salt.** With the default random salt, PBKDF2 derives a new key per message, so the bound is per message and the counter stays at zero. That is sound, but it means the counter is not a fleet-wide limit.
+
+## Export control posture
+
+This project publishes source code. The source calls published cryptographic primitives from the Node.js standard library. It contains no proprietary cipher, no closed binary, and no hidden key exchange.
+
+In plain words:
+
+- The cryptography here is standard, published, and widely available.
+- The project ships no weapon and no exploit.
+- Network features are separate from this page, and this page makes no claim about them.
+- Export classification depends on the jurisdiction, the end user, and the end use. Standard published cryptography of this kind is commonly not controlled, but a determination is a legal question, not a code question.
+- The maintainers are not lawyers and make no control determination here. An operator who needs one should ask counsel in their own jurisdiction.
+
+This page is a factual inventory. It is not a legal opinion, not a warranty, and not a claim about any specific export regime.
+
+## Pins
+
+`tests/crypto-inventory.test.js` reads the modules cited above and refuses when a stated value no longer appears in the code. It also refuses when a cited path does not exist. C13 fails if the audit head MAC stops being keyed by the secret, if the legacy acceptance is removed, or if this page is not updated with either change.
+
+Run it with:
+
+```bash
+node tests/crypto-inventory.test.js
+```
+
+## Related
+
+- [Encryption](/vant/security/encryption) - the primitives and the nonce budget
+- [Security](/vant/security/) - security overview
