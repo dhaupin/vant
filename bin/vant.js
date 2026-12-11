@@ -291,6 +291,8 @@ const COMMANDS = {
     trace: 'trace.js',
     // vant qc: the first-user battery (issue #181 Part B)
     qc: 'qc.js',
+    // vant doctor: the hardening self-check (vant#577)
+    doctor: 'doctor.js',
     // vant init: the First Five Minutes wizard (issue #182)
     init: 'init.js',
     // vant tempo: the time-dilation keeper door (issue #197)
@@ -582,6 +584,7 @@ Start here:
   vant init         First five minutes — config.ini, .env, operator grant, cheatsheet
                     (--yes for agents; a piped stdin runs those defaults too)
   vant qc           First-user battery — 9 end-to-end round-trips, all green = ready
+  vant doctor       Hardening self-check — 10 checks, unknown is not a pass (--security, --json)
   vant start        Wake — load the brain + health check
 
 Core:
