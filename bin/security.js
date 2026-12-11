@@ -26,6 +26,8 @@ const USAGE = `Vant Security CLI - security utilities
 Usage:
   vant security audit              Run the lib self-test suite (rc 1 if any test fails)
   vant security report             Layer / capability status
+  vant security metrics [--since 7d] [--json] [--prometheus]
+                                   Refusal counts from the audit ledger (see --help)
   vant security scan <path>        Refused: lib/security.js has no filesystem scanner
   vant security check <item>       Refused: no item checker (use audit/report)
 
@@ -65,6 +67,13 @@ function refuse(verb, why) {
     if (subcmd === 'report' || subcmd === 'summary') {
         console.log(JSON.stringify(security.getStatus(), null, 2));
         process.exit(0);
+    }
+
+    if (subcmd === 'metrics') {
+        // The report is a read of the hash-chained ledger; it exits 0 on any
+        // verdict on purpose (a gate on 'suspicious' fails every quiet week).
+        const { main } = require('../scripts/metrics-report.js');
+        process.exit(main(args.slice(1)));
     }
 
     if (subcmd === 'scan' || subcmd === 'check') {

@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.8.6] - the base tip's own gates were red
 
+### Round 75: three source-shape gates, a bulkhead map, and a clock that refuses instead of guessing
+
+**Three structural scans (vant#548, #549, #550).** `scripts/audit-runtime.js` holds the six request and process modules (`http`, `https`, `net`, `dns`, `child_process`, `vm`) to a ledger with 25 reviewed rows and one printed gap: `lib/context.js:588` builds a shell string. Its `fs` clause is a printed census, not a gate: 81 files and 511 call sites, because a gate that is red on every run gets turned off, and the adapter migration is its own issue. `scripts/dispatch-scan.js` finds 0 handler calls outside `pipeline.run`. `scripts/audit-swallow.js` reads 9 verdict-raising `try` blocks and 0 swallowed catches; both historical shapes fail a fixture pin.
+
+**Posture metrics (vant#610).** `lib/posture-metrics.js` counts refusals by code, module and actor from the hash-chained ledger only, plus the chain-witness ratio, and answers `suspicious` on a zero-refusal window that has rows (a control that stopped running, not a quiet week). Label caps fold 45 codes into 40 plus `other`. `vant security metrics --since 7d --json` reads this tree: 1741 rows, 244 refusals, 88% of them uncoded. No `/metrics` endpoint: an unauthenticated posture read stays an operator decision.
+
+**Bulkheads with a reason per cap (vant#620).** `lib/bulkhead.js` wraps the existing `lib/qos.js` primitive, whose queue never bounded, and adds a typed `E_SHED` with the surface and the depth. Four separate semaphores: provider 8/32, mesh 8/16, storage 16/64, webhooks 4/32. Saturating the provider leaves storage serving, and a registry that shared one semaphore fails the pin. No call site is wired; 13 are named with line numbers.
+
+**Retrieval grades its hits (vant#624).** `lib/search-trust.js` grades `trusted > known > unknown > tainted` from recorded provenance, never from the document's text. Only the operator's own tree authorises; unknown degrades to quoted evidence, never to trusted. An unattributable index write is quarantined with `E_INDEX_QUARANTINED`.
+
+**Memory writes carry a revision (vant#627).** `lib/memory-rev.js` refuses the second writer with `E_MEMORY_CONFLICT` and both versions, upgrades a legacy row instead of refusing it forever, and cannot resurrect a tombstone. `learn()` markdown and the semantic `experiences` array still write last-wins, stated with counts. The CAS is read-then-write: cross-host atomicity needs a storage swap primitive.
+
+**The clock is checked, not trusted (vant#637).** `lib/clock.js` splits `nowWall()` from `nowMono()` behind a 5s skew budget, and `lib/clock-guard.js` turns a jump into a `security:clock` row and refuses freshness decisions while the clock is untrusted. A backward jump does not re-admit a replay; a forward jump does not silently void a hold; drift inside the budget refuses nothing. 916 `Date.now()` sites in 130 modules still opt out, named with line numbers.
+
 ### Round 74b: a security row that a SIEM can read, and the collections nobody bounded
 
 **One security event schema (vant#606).** `lib/security-event.js` defines `vant.security-event/1`: eleven closed fields, a frozen row, a bounded `detail` map, `toJSONL`, and an adapter from the bus. The census in `tests/security-event.test.js` derives the 13 emitters from `lib/event-wiring.js` and reports every one as a GAP for the same measured reason - the payload carries no severity, outcome, code, actor or correlation, and detail is unbounded. A new emitter fails as unclassified; a fixed one must move its row to `conforms` in the same commit. The wiring itself is not landed.
