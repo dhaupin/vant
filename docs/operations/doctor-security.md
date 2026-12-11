@@ -13,12 +13,13 @@ nav_order: 78
 question: "is it safe to leave running as configured". A green health line has
 never implied a hardened install, and the two checks read different things.
 
-The code is `lib/doctor-security.js`; the CLI is
-`node scripts/doctor-security.js [--json]`.
+The code is `lib/doctor-security.js`; the door is `bin/doctor.js`, routed as
+`vant doctor`.
 
 ```bash
-node scripts/doctor-security.js            # human report, one block per check
-node scripts/doctor-security.js --json     # machine report
+vant doctor --security            # human report, one block per check
+vant doctor --security --json     # machine report
+node scripts/doctor-security.js   # the same report without the CLI wrapper
 ```
 
 Exit codes:
@@ -78,6 +79,6 @@ while an `unknown` is present; it prints `COULD NOT MEASURE` and names the rows.
 
 ## Wiring
 
-The module is self-contained and read-only. The CLI route is
-`vant doctor --security`, which dispatches to `scripts/doctor-security.js`
-(`bin/vant.js`); until that route lands, run the script directly as shown above.
+The module is self-contained and read-only. The route is `vant doctor` in
+`bin/vant.js`'s command table, dispatching to `bin/doctor.js`; the script in
+`scripts/` is a wrapper for a checkout that has no CLI on the PATH.
