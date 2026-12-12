@@ -139,14 +139,26 @@ console.log('\n🚫 SAVE-REFUSAL PARITY GATES (pass 116)\n');
         const before = fs.existsSync(insights) ? fs.readFileSync(insights) : null;
         breakRoot(GLOBAL_ROOT);
         let res;
+        let thrown = null;
         try {
             res = await mcp.execute('brain_share', { insight: 'parity refusal probe ' + Date.now(), source: 'parity-test' });
+        } catch (e) {
+            // (vant#659 wiring) A write-class tool that cannot take the install
+            // lock now refuses TYPED and BEFORE its handler, and the door throws
+            // that refusal the way it throws the chain-witness one. `models/`
+            // `.locks-global` is BOTH the global mutex root and the install-lock
+            // root, so breaking it now refuses at the install lock first - the
+            // law under test (a refusal is surfaced, nothing is written) holds;
+            // the code is the install lock's until the save path is reached.
+            thrown = e;
         } finally {
             fixRoot(GLOBAL_ROOT);
         }
         const after = fs.existsSync(insights) ? fs.readFileSync(insights) : null;
-        report('mcp gate: brain_share refusal surfaced (E_SAVE_REFUSED, no shared:true)',
-            res && res.code === 'E_SAVE_REFUSED' && !res.shared, JSON.stringify(res).slice(0, 120));
+        const code = (res && res.code) || (thrown && thrown.code) || null;
+        report('mcp gate: brain_share refusal surfaced (E_SAVE_REFUSED / E_INSTALL_LOCK_UNAVAILABLE, no shared:true)',
+            (code === 'E_SAVE_REFUSED' || code === 'E_INSTALL_LOCK_UNAVAILABLE') && !(res && res.shared),
+            JSON.stringify({ code, res: res && String(JSON.stringify(res)).slice(0, 100), thrown: thrown && thrown.message }));
         report('mcp gate: insights.json byte-identical under a refused save (body never ran)',
             Buffer.compare(before || Buffer.alloc(0), after || Buffer.alloc(0)) === 0,
             'insights.json changed');
