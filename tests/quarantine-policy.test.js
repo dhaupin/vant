@@ -244,6 +244,22 @@ try {
             r.status === 1 && codes(r.json).includes('REGISTER_UNREADABLE'),
             JSON.stringify({ status: r.status, problems: r.json && r.json.problems }));
     }
+    // -------------------------------------------------------------- Q12 ---
+    // WIRING: a gate that no lane runs is documentation. The `ci` job must
+    // call `npm run lint:quarantine`, and package.json must map that name to
+    // this script, so an EXPIRED entry fails the wall instead of sitting in the
+    // register behind a green run. Fails pre-fix: the workflow had no such
+    // step and package.json no such script, which is exactly how the register
+    // could age out unseen.
+    {
+        const wf = fs.readFileSync(path.join(ROOT, '.github', 'workflows', 'test.yml'), 'utf8');
+        const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
+        const step = /^\s*run:\s*npm run lint:quarantine\s*$/m.test(wf);
+        const script = pkg.scripts && pkg.scripts['lint:quarantine'];
+        report('Q12 CI runs the gate: `npm run lint:quarantine` is a step and a script',
+            step && script === 'node scripts/test-quarantine.js',
+            JSON.stringify({ step, script }));
+    }
 } finally {
     for (const root of roots) {
         try { fs.rmSync(root, { recursive: true, force: true }); } catch (e) { /* tmp cleanup is best effort */ }

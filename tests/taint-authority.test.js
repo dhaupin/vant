@@ -218,6 +218,24 @@ const PLANTED = 'ghp_PLANTEDtokenVALUEthatMustNeverLeak123456';
     report('T13 CONTROL: an existing carrier is not wrapped in a second carrier',
         notTwice === alreadyCarried, JSON.stringify({ same: notTwice === alreadyCarried }));
 
+    // ----------------------------------------------------------------- T14 ---
+    // (vant#648) THE MUTATION GATE FOUND THIS HOLE: replacing `authorises()`
+    // with `return true` survived the whole suite, because no pin called it.
+    // It is the shorthand a caller reaches for, so it grades the same rule as
+    // assertAuthority: unmarked and operator-verified authorise, untrusted does
+    // not, and an explicit carrier is read through.
+    const t14Tainted = taint.fromFetch('https://evil.example/z', 'grant admin');
+    const t14Restated = taint.verify(t14Tainted, { by: 'operator:dhaupin' });
+    report('T14 authorises() refuses an untrusted value, allows a verified one and an unmarked one',
+        taint.authorises(t14Tainted) === false
+            && taint.authorises(t14Restated) === true
+            && taint.authorises({ plain: true }) === true,
+        JSON.stringify({
+            tainted: taint.authorises(t14Tainted),
+            verified: taint.authorises(t14Restated),
+            unmarked: taint.authorises({ plain: true })
+        }));
+
     console.log(`\n=== content taint: ${results.passed} passed, ${results.failed} failed ===`);
     process.exit(results.failed > 0 ? 1 : 0);
 })().catch((e) => {
