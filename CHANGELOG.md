@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.8.6] - the base tip's own gates were red
 
+### Round 81: a prune that leaves a receipt, and a floor that cannot hide a drop
+
+**A prune cannot remove evidence without a record (vant#619 follow-up).** The archive ceiling deleted the oldest files and left nothing behind, so a policy prune and a cut trail looked the same afterwards. `pruneArchives()` now writes `models/audit-rotate/.audit-pruned.json` BEFORE the first delete, with a `planned` record that names every file and byte about to go and a `done` record that names the outcome. A prune that cannot write the receipt deletes nothing and answers `refused: 'receipt-unwritable'`. The receipt is a dotfile, so every reader accepts only `audit-<digits>.json` and never lists it as an archive. 4 new pins (13 in the suite) measure the seam at a ceiling of one file, the refusal, and the health row.
+
+**Rotation cannot overwrite its own archive.** Two rotations inside one millisecond both wrote `audit-<ms>.json`, and the second replaced the first: evidence was lost before any prune ran. Rotation steps to the first free name now.
+
+**The archive ceiling is on the health surface.** `vant health` gains an `audit-archives` row: files, bytes, both ceilings, the oldest archive and the last prune from the receipt. Over a ceiling is a `warn`, or a `fail` when the last prune left files in place; an unreadable receipt is a `warn`, never a quiet `ok`. `archiveBounds()` publishes `lastPrune` and `receiptUnreadable` from the same read-only call.
+
+**Coverage floors are two points under a recorded measurement.** The 20 percent ratio is gone. It was widest exactly where coverage was thin, so at 9.5 percent a quarter of `lib/mcp.js` could have vanished and the gate would still pass. Every row now carries `measured`, the floor is at most `MAX_SLACK_POINTS` (2) below it, and a looser row is refused as `FLOOR_TOO_LOOSE`; a floor above its measurement is `FLOOR_ABOVE_MEASUREMENT`. Measured on Node 20.20.2, 22.24.0 and 24.22.1 (all three agreed): delegation 100 to 98, taint 96.4 to 94.4, memory 84.4 to 82.4, escrow 53.8 to 51.8, network 50.8 to 48.8, audit 36.9 to 34.9, server 26.3 to 24.3, sandbox 21.6 to 19.6, mcp 9.5 to 7.5. Two new pins (13 in the suite): a 40-point allowance is refused, a 1.3-point allowance passes.
+
 ### Round 80: the gaps each wave named, closed one by one
 
 **Every durable bus event is a schema row (vant#606).** `lib/event-wiring.js` now writes through one boundary: `security-event.fromBusEvent()` builds the row, `auditName()`/`auditData()` place it, a payload key the schema does not own keeps its top-level place (so a reader sees no change), a rich value is flattened to a bounded string, and a payload that still cannot ship writes `SECURITY_EVENT_PAYLOAD_REFUSED` with the schema's code in `detail` instead of a partial row. A sync failure reaches the ledger as well as the health check. The census moves 13 of 13 emitters from `gap` to `conforms`. 8 pins.

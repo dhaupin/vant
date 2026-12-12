@@ -19,6 +19,10 @@
  *   P2/P6  the same 66.7% measurement fails at floor 90 and passes at --floor 50
  *   P4     a module no driver loads is NOT_LOADED, never "0% but green"
  *   P5     a driver that exits 1 REFUSES the number (DRIVER_FAILED)
+ *   P11    a floor 40 points under its own recorded measurement is refused as
+ *          FLOOR_TOO_LOOSE (round 81: the 20-percent-ratio hole, closed)
+ *   P12    the SAME measured/floor pair at 1.3 points of slack is accepted, so
+ *          P11 grades the allowance rather than refusing every row
  *
  * The fixtures are tiny trees this test builds itself (scripts/, lib/, tests/)
  * with their own `coverage-floor.json` table, so the real module list and the
@@ -85,7 +89,11 @@ function fixture(files) {
 }
 
 function table(root, modules) {
-    fs.writeFileSync(path.join(root, 'coverage-floor.json'), JSON.stringify({ modules }, null, 2) + '\n');
+    // Round 81: every row states the measurement its floor was set from, so the
+    // slack rule can read it. A fixture whose floor IS its measurement states a
+    // 0-point allowance; P11/P12 set the pair explicitly to grade the rule.
+    const rows = modules.map((m) => ({ measured: m.floor, ...m }));
+    fs.writeFileSync(path.join(root, 'coverage-floor.json'), JSON.stringify({ modules: rows }, null, 2) + '\n');
 }
 
 function run(root, args = []) {
@@ -241,17 +249,25 @@ try {
     // driver exists, and the floor is a percentage. A table that names a suite
     // the tree does not carry is the drift this gate exists to prevent.
     {
-        const { MODULES } = require(SCRIPT);
+        const { MODULES, MAX_SLACK_POINTS } = require(SCRIPT);
         const missingModules = MODULES.filter((m) => !fs.existsSync(path.join(ROOT, m.file))).map((m) => m.file);
         const missingDrivers = [];
         const badFloors = [];
+        const loose = [];
+        const unmeasured = [];
         for (const m of MODULES) {
             for (const d of m.drivers) if (!fs.existsSync(path.join(ROOT, d))) missingDrivers.push(d);
             if (!(m.floor >= 0 && m.floor <= 100)) badFloors.push(m.file);
+            if (!Number.isFinite(m.measured)) unmeasured.push(m.file);
+            else if (m.measured - m.floor > MAX_SLACK_POINTS || m.floor > m.measured) loose.push(m.file);
         }
         report('P9 the built-in table names real modules, real drivers and real floors',
             MODULES.length >= 6 && missingModules.length === 0 && missingDrivers.length === 0 && badFloors.length === 0,
             JSON.stringify({ count: MODULES.length, missingModules, missingDrivers, badFloors }));
+        report('P9b every built-in row carries its measurement and sits within the 2-point allowance',
+            unmeasured.length === 0 && loose.length === 0,
+            JSON.stringify({ unmeasured, loose, maxSlackPoints: MAX_SLACK_POINTS,
+                rows: MODULES.map((m) => m.file + ' ' + m.measured + '->' + m.floor) }));
     }
 
     // --------------------------------------------------------------- P10 ---
@@ -269,6 +285,31 @@ try {
         report('P10 the real tree measures a named module (lib/taint.js) above zero',
             r.status === 0 && m && m.file === 'lib/taint.js' && m.total > 0 && m.pct >= m.floor,
             JSON.stringify({ status: r.status, module: m, stderr: (r.stderr || '').slice(-300) }));
+    }
+    // --------------------------------------------------------------- P11 ---
+    // ROUND 81: THE RATIO MARGIN WAS THE HOLE. A row may sit at most two points
+    // under its own recorded measurement; a 40-point allowance is refused by
+    // name, so a table cannot hide a regression behind a wide margin.
+    {
+        const root = partialFixture(90);
+        table(root, [{ file: 'lib/tiny.js', floor: 50, measured: 90, drivers: ['tests/one.test.js'] }]);
+        const r = run(root, ['--json']);
+        report('P11 a floor 40 points under its measurement is refused (FLOOR_TOO_LOOSE)',
+            r.status === 1 && codes(r.json).includes('FLOOR_TOO_LOOSE') && r.json.ok === false,
+            JSON.stringify({ status: r.status, problems: r.json && r.json.problems }));
+    }
+
+    // --------------------------------------------------------------- P12 ---
+    // The accepted side of the same rule: 1.3 points of slack passes, and the
+    // measurement is reported beside the floor so the allowance is visible.
+    {
+        const root = partialFixture(90);
+        table(root, [{ file: 'lib/tiny.js', floor: 66.7, measured: 68, drivers: ['tests/one.test.js'] }]);
+        const r = run(root, ['--json']);
+        const m = r.json && r.json.modules && r.json.modules[0];
+        report('P12 a 1.3-point allowance is accepted, and the report names measured and slack',
+            r.status === 0 && m && m.pct === 66.7 && m.measured === 68 && m.slack === 1.3 && m.ok === true,
+            JSON.stringify({ status: r.status, module: m, problems: r.json && r.json.problems }));
     }
 } finally {
     for (const root of roots) {

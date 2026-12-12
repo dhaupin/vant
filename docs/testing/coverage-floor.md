@@ -29,21 +29,23 @@ A bare checkout needs the seed first. The driver suites read state that other do
 
 ## The table
 
-The floors were measured on this tree on 2026-12-12 on Node 24 and are set 20 percent under the measurement. The margin is a ratio rather than two points because a re-measurement on Node 22, the CI node, moved `lib/network.js` by 6.9 points: 50.8 percent here, 43.9 percent there. The function count V8 reports for a file is not the same on every major, so a two-point allowance read an honest number as a regression. Each row also names its driver suites, so the number is reproducible.
+The floors were measured on this tree on 2026-12-12 and each row records the number it was set from (`measured`). The allowance is two POINTS, not a ratio. Round 79 used a 20 percent ratio because one earlier run read `lib/network.js` at 43.9 percent on Node 22 against 50.8 percent on Node 24. That run did not reproduce: Node 20.20.2, 22.24.0 and 24.22.1 measured every module to the same tenth on this tree, and a ratio was the wrong shape in any case, because it is widest exactly where coverage is thin (at 9.5 percent, 20 percent of the module could vanish and the gate would pass).
 
-| Module | Covered / functions | Measured | Floor |
-|---|---|---|---|
-| `lib/delegation.js` | 14 / 14 | 100.0% | 80% |
-| `lib/taint.js` | 27 / 28 | 96.4% | 77% |
-| `lib/memory.js` | 54 / 64 | 84.4% | 67% |
-| `lib/escrow.js` | 77 / 143 | 53.8% | 43% |
-| `lib/network.js` | 31 / 61 on Node 24, 25 / 57 on Node 22 | 50.8% | 40% |
-| `lib/audit.js` | 31 / 78 | 39.7% | 31% |
-| `lib/server.js` | 26 / 99 | 26.3% | 21% |
-| `lib/sandbox.js` | 21 / 97 | 21.6% | 17% |
-| `lib/mcp.js` | 41 / 431 | 9.5% | 7% |
+| Module | Covered / functions | Measured | Floor | Allowance |
+|---|---|---|---|---|
+| `lib/delegation.js` | 14 / 14 | 100.0% | 98% | 2.0 |
+| `lib/taint.js` | 27 / 28 | 96.4% | 94.4% | 2.0 |
+| `lib/memory.js` | 54 / 64 | 84.4% | 82.4% | 2.0 |
+| `lib/escrow.js` | 77 / 143 | 53.8% | 51.8% | 2.0 |
+| `lib/network.js` | 31 / 61 | 50.8% | 48.8% | 2.0 |
+| `lib/audit.js` | 31 / 84 | 36.9% | 34.9% | 2.0 |
+| `lib/server.js` | 26 / 99 | 26.3% | 24.3% | 2.0 |
+| `lib/sandbox.js` | 21 / 97 | 21.6% | 19.6% | 2.0 |
+| `lib/mcp.js` | 41 / 431 | 9.5% | 7.5% | 2.0 |
 
-The low row is the honest one. A 9.5 percent floor does not bless `lib/mcp.js`. It puts a number on a known gap and stops the number from falling while the gap is closed.
+The low row is the honest one. A 9.5 percent floor does not bless `lib/mcp.js`. It puts a number on a known gap and stops the number from falling while the gap is closed, and two points there is 0.8 of a covered function, not a quarter of the module.
+
+A row whose floor sits more than two points under its own `measured` is refused with `FLOOR_TOO_LOOSE`, so the table cannot drift back open. A row whose floor sits above its `measured` is refused with `FLOOR_ABOVE_MEASUREMENT`, because it fails on the first run. A row with no `measured` is refused: a floor with no recorded measurement is an assertion nobody can check.
 
 ## The ratchet
 
@@ -76,7 +78,9 @@ Exit 2 is a usage error. Exit 1 is a floor missed or a measurement refused. Exit
 | `DRIVER_MISSING` | A declared driver suite does not exist |
 | `MODULE_MISSING` | A declared module does not exist |
 | `NO_COVERAGE_REPORT` | The node did not write a coverage report |
-| `INVALID_ENTRY` | A table row breaks the field rules |
+| `FLOOR_TOO_LOOSE` | The floor sits more than two points under its own recorded measurement |
+| `FLOOR_ABOVE_MEASUREMENT` | The floor is above the measurement it claims to sit under |
+| `INVALID_ENTRY` | A table row breaks the field rules, including a row with no `measured` |
 | `CONFIG_UNREADABLE` | The table file is not valid JSON, or has no modules array |
 | `NO_SUCH_MODULE` | `--modules` named nothing in the table |
 
@@ -88,4 +92,4 @@ Exit 2 is a usage error. Exit 1 is a floor missed or a measurement refused. Exit
 - function coverage is not branch coverage. A function whose error path never runs still counts as covered.
 - the driver list is a choice, not a proof. A module can sit at its floor and still have a large uncovered surface.
 
-`tests/coverage-floor.test.js` holds ten pins against fixture trees it builds itself. P1 and P2 are a pair: the same fully covered fixture passes, and fails at a 90 percent floor once one function is uncalled (66.7 percent). P2 and P6 are a pair on the floor rule: the same 66.7 percent measurement fails at 90 and passes at `--floor 50`. P4 refuses a module no driver loads, P5 refuses a driver that exits 1, and P9 keeps the built-in table pointing at modules and suites that exist.
+`tests/coverage-floor.test.js` holds thirteen pins against fixture trees it builds itself. P1 and P2 are a pair: the same fully covered fixture passes, and fails at a 90 percent floor once one function is uncalled (66.7 percent). P2 and P6 are a pair on the floor rule: the same 66.7 percent measurement fails at 90 and passes at `--floor 50`. P4 refuses a module no driver loads, P5 refuses a driver that exits 1, and P9 keeps the built-in table pointing at modules and suites that exist. P9b checks every built-in row carries its measurement within the two-point allowance. P11 and P12 are the pair for that rule: a floor 40 points under its measurement is refused as `FLOOR_TOO_LOOSE`, and the same shape at 1.3 points of slack passes.

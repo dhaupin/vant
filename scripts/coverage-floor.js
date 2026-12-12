@@ -18,12 +18,18 @@
  * every branch ran. It does make "this module was never called" impossible to
  * hide behind an aggregate suite count.
  *
- * THE FLOORS are measured on this tree, not invented. Each floor sits two
- * points under the measurement (see docs/testing/coverage-floor.md), so the
- * gate fails on a real DROP rather than on a cross-node rounding difference.
- * The ratchet only turns one way: a floor is raised when the number improves,
- * never lowered to make a red build green. A floor that has to fall is a
- * finding to write down, not an edit to make quietly.
+ * THE FLOORS are measured on this tree, not invented. Each row CARRIES the
+ * measurement it sits under (`measured`) and the floor is at most
+ * MAX_SLACK_POINTS (2) below it. The margin used to be a 20 percent RATIO,
+ * which let a real regression hide: at 9.5 percent a ratio margin of 2.5 points
+ * is a quarter of the covered surface, and deleting mcp's whole error path
+ * would still pass. Two POINTS is the same allowance where the module is
+ * almost covered (100 -> 98) and a much smaller one where it is thin. A row
+ * whose floor is looser than that allowance is refused as FLOOR_TOO_LOOSE, so
+ * the table cannot drift back open. The ratchet only turns one way: a floor is
+ * raised when the number improves, never lowered to make a red build green. A
+ * floor that has to fall is a finding to write down, not an edit to make
+ * quietly.
  *
  * HONEST LIMITS:
  *   - a driver that exits non-zero REFUSES the measurement (DRIVER_FAILED).
@@ -60,63 +66,78 @@ const DEFAULT_ROOT = path.resolve(__dirname, '..');
 const CONFIG_NAME = 'coverage-floor.json';
 const METRIC = 'function';
 const DEFAULT_TIMEOUT_MS = 120000;
-const MARGIN_RATIO = 0.2;
+// (round 81) The widest an honest floor may sit under its recorded measurement.
+// A RATIO was tried and read backwards: it was generous exactly where coverage
+// was thin. Two points is an absolute allowance, so a module at 9.5 percent
+// cannot lose a quarter of its covered surface and still pass.
+const MAX_SLACK_POINTS = 2;
 
 /**
- * The built-in table. `floor` is a percentage, measured 2026-12-12 on this
- * tree and set MARGIN_RATIO (20%) under the measurement. The margin is a RATIO,
- * not two points, because a re-measurement on another node moved lib/network.js
- * by 6.9 points (50.8% on 24, 43.9% on 22) and a two-point allowance read that
- * as a regression. Each row records the measurement it sits under.
+ * The built-in table. `floor` is a percentage and `measured` is the number it
+ * was set from on 2026-12-12, measured on Node 20.20.2, 22.24.0 and 24.22.1
+ * (all three agreed to the tenth). The floor is MAX_SLACK_POINTS under it. A
+ * row without `measured` cannot be checked for slack, so validateModule()
+ * refuses one rather than trusting a bare number.
  * `drivers` are the suites whose run defines the number; adding a suite can only
  * raise it.
  */
 const MODULES = [
     {
         file: 'lib/delegation.js',
-        floor: 80,
+        measured: 100,
+        floor: 98,
         drivers: ['tests/delegation-attenuation.test.js', 'tests/delegation-ledger.test.js']
     },
     {
         file: 'lib/taint.js',
-        floor: 77,
+        measured: 96.4,
+        floor: 94.4,
         drivers: ['tests/taint-authority.test.js']
     },
     {
         file: 'lib/memory.js',
-        floor: 67,
+        measured: 84.4,
+        floor: 82.4,
         drivers: ['tests/memory.test.js']
     },
     {
         file: 'lib/escrow.js',
-        floor: 43,
+        measured: 53.8,
+        floor: 51.8,
         drivers: ['tests/escrow.test.js']
     },
     {
         file: 'lib/network.js',
-        floor: 40,
+        measured: 50.8,
+        floor: 48.8,
         drivers: ['tests/ssrf-redirect-hops.test.js', 'tests/audit-round29-netgate.test.js']
     },
     {
         file: 'lib/audit.js',
-        floor: 31,
+        measured: 36.9,
+        floor: 34.9,
         drivers: ['tests/audit-lib-net.test.js']
     },
     {
         file: 'lib/server.js',
-        floor: 21,
+        measured: 26.3,
+        floor: 24.3,
         drivers: ['tests/server.test.js']
     },
     {
         file: 'lib/sandbox.js',
-        floor: 17,
+        measured: 21.6,
+        floor: 19.6,
         drivers: ['tests/sandbox.test.js']
     },
     {
         // The floor says the quiet part: a 9.5% measurement is a gap with a
-        // number on it, not a pass mark. It exists so the number cannot fall.
+        // number on it, not a pass mark. It exists so the number cannot fall -
+        // and at two points the fall it allows is 0.8 of a covered function,
+        // not a quarter of the module.
         file: 'lib/mcp.js',
-        floor: 7,
+        measured: 9.5,
+        floor: 7.5,
         drivers: ['tests/mcp.test.js', 'tests/mcp-schema.test.js']
     }
 ];
@@ -208,6 +229,38 @@ function validateModule(entry, index) {
             code: 'INVALID_ENTRY',
             file: entry.file,
             message: where + ': "floor" must be a percentage, 0..100'
+        };
+    }
+    // A floor with no recorded measurement is an assertion nobody can check, so
+    // it is refused. A floor looser than MAX_SLACK_POINTS under its own
+    // measurement is the 20-percent-margin hole wearing a new name: refused.
+    if (!Number.isFinite(Number(entry.measured)) || Number(entry.measured) < 0 || Number(entry.measured) > 100) {
+        return {
+            code: 'INVALID_ENTRY',
+            file: entry.file,
+            message: where + ': "measured" must be the percentage the floor was set from, 0..100'
+        };
+    }
+    const measured = Number(entry.measured);
+    if (floor > measured) {
+        return {
+            code: 'FLOOR_ABOVE_MEASUREMENT',
+            file: entry.file,
+            measured,
+            floor,
+            message: entry.file + ' has a ' + floor + '% floor above its ' + measured +
+                '% measurement: a floor the tree never met fails on the first run'
+        };
+    }
+    if (measured - floor > MAX_SLACK_POINTS) {
+        return {
+            code: 'FLOOR_TOO_LOOSE',
+            file: entry.file,
+            measured,
+            floor,
+            message: entry.file + ' floor ' + floor + '% sits ' + (Math.round((measured - floor) * 10) / 10) +
+                ' points under its ' + measured + '% measurement: the allowance is ' + MAX_SLACK_POINTS +
+                ' points, because a wider one lets a real regression pass'
         };
     }
     if (!Array.isArray(entry.drivers) || entry.drivers.length === 0) {
@@ -317,6 +370,8 @@ function measureModule(root, entry, opts) {
     const result = {
         file: entry.file,
         floor: Number(entry.floor),
+        measured: Number(entry.measured),
+        slack: Math.round((Number(entry.measured) - Number(entry.floor)) * 10) / 10,
         drivers: entry.drivers.slice(),
         covered: 0,
         total: 0,
@@ -415,7 +470,8 @@ function printHuman(report) {
     for (const m of report.modules) {
         const mark = m.ok && !report.problems.some((p) => p.file === m.file) ? '✓' : '✗';
         console.log('  ' + mark + ' ' + m.file.padEnd(20) + String(m.covered).padStart(4) + '/' +
-            String(m.total).padEnd(4) + String(m.pct).padStart(6) + '%  (floor ' + m.floor + '%)');
+            String(m.total).padEnd(4) + String(m.pct).padStart(6) + '%  (floor ' + m.floor +
+            '%, measured ' + m.measured + '%)');
     }
     for (const p of report.problems) {
         console.log('  ' + p.code + ': ' + p.message);
@@ -464,6 +520,7 @@ function main(argv) {
     const report = {
         ok: problems.length === 0 && modules.every((m) => m.ok),
         metric: METRIC,
+        maxSlackPoints: MAX_SLACK_POINTS,
         node: process.version,
         root: opts.root,
         table: table.source,
@@ -484,7 +541,7 @@ module.exports = {
     MODULES,
     METRIC,
     DEFAULT_TIMEOUT_MS,
-    MARGIN_RATIO,
+    MAX_SLACK_POINTS,
     collect,
     measureModule,
     validateModule,

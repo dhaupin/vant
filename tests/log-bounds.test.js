@@ -23,6 +23,20 @@
  * grades the report. L7 is the CONTROL: under the ceiling nothing is pruned,
  * which is what stops a "delete anyway" fix from passing.
  *
+ * ROUND 81 adds the evidence half. A prune deletes history, so it must not be
+ * indistinguishable from a cut:
+ *   L10 the SEAM survives the tightest ceiling - the newest archive still holds
+ *       the row the live ledger's first row names as its predecessor, which is
+ *       the one link an operator and a reader need across the boundary
+ *   L11 NO RECEIPT, NO DELETE: with the receipt path unwritable, a prune that
+ *       would remove three files removes none and names the refusal
+ *   L12 health shows the ceiling, the bytes and the last prune (it showed
+ *       nothing before this round)
+ *   L13 health WARNS when the family is over its ceiling instead of reading
+ *       healthy
+ * L10 and L12/L13 are guards on new surfaces; L11 is behavioural and fails on
+ * the pre-round-81 prune, which deletes first and records nothing.
+ *
  * Each pin runs in its OWN temp directory (a child process with that cwd), so
  * the measure never reads or writes the operator's brain.
  *
@@ -92,7 +106,8 @@ try {
         const r = scenario([
             rotateTimes(40),
             'const b = audit.archiveBounds();',
-            "out({ files: b.files, bytes: b.bytes, maxFiles: b.maxFiles, over: b.overCeiling, dir: fs.readdirSync('models/audit-rotate').length });"
+            "const onDisk = fs.readdirSync('models/audit-rotate').filter((f) => /^audit-\\d+\\.json$/.test(f)).length;",
+            'out({ files: b.files, bytes: b.bytes, maxFiles: b.maxFiles, over: b.overCeiling, dir: onDisk });'
         ].join('\n'));
         const j = r.json || {};
         report('L1 the archive family holds its ceiling under 40 rotations (it was 40 files)',
@@ -109,10 +124,10 @@ try {
             'for (let r = 0; r < 30; r++) {',
             "  for (let i = 0; i < 8; i++) audit.log('probe:row', { r, i });",
             '  audit.rotate(2);',
-            "  const list = fs.readdirSync('models/audit-rotate').sort();",
+            "  const list = fs.readdirSync('models/audit-rotate').filter((f) => /^audit-\\d+\\.json$/.test(f)).sort();",
             '  if (r === 0) seen.push(list[0]);',
             '}',
-            "const list = fs.readdirSync('models/audit-rotate').sort();",
+            "const list = fs.readdirSync('models/audit-rotate').filter((f) => /^audit-\\d+\\.json$/.test(f)).sort();",
             "out({ firstEver: seen[0], oldestNow: list[0], files: list.length });"
         ].join('\n'));
         const j = r.json || {};
@@ -214,7 +229,7 @@ try {
         const r = scenario([
             rotateTimes(12),
             'const prune = audit.pruneArchives({ maxFiles: 1 });',
-            "const list = fs.readdirSync('models/audit-rotate').sort();",
+            "const list = fs.readdirSync('models/audit-rotate').filter((f) => /^audit-\\d+\\.json$/.test(f)).sort();",
             'out({ files: list.length, name: list[0], oldest: prune.oldest, pruned: prune.pruned });'
         ].join('\n'));
         const j = r.json || {};
@@ -239,6 +254,91 @@ try {
         const j = r.json || {};
         report('L9 archiveBounds() is read-only: two calls agree and touch no file',
             r.status === 0 && j.same === true && j.untouched === true && j.files === 6,
+            JSON.stringify({ status: r.status, j }));
+    }
+    // --------------------------------------------------------------- L10 ---
+    // THE SEAM. `rotate()` writes a seam linking the live ledger's first row to
+    // the newest archive, and the reader and an operator both need that one
+    // link to survive the boundary. A prune may take the oldest archives; it
+    // may not take the archive the live ledger points into.
+    {
+        const r = scenario([
+            rotateTimes(40),
+            "const files = fs.readdirSync('models/audit-rotate').filter((f) => /^audit-\\d+\\.json$/.test(f)).sort();",
+            "const newest = JSON.parse(fs.readFileSync(path.join('models/audit-rotate', files[files.length - 1]), 'utf8'));",
+            'const live = audit.getLedger().entries;',
+            'const tight = audit.pruneArchives({ maxFiles: 1, trigger: "seam" });',
+            "const after = fs.readdirSync('models/audit-rotate').filter((f) => /^audit-\\d+\\.json$/.test(f));",
+            'out({ liveFirstPrev: live[0].prev, newestLastHash: newest[newest.length - 1].hash,',
+            '  kept: after.length, pruned: tight.pruned });'
+        ].join('\n'));
+        const j = r.json || {};
+        report('L10 the seam survives the tightest ceiling: one archive holds the live ledger predecessor',
+            r.status === 0 && !!j.liveFirstPrev && j.liveFirstPrev === j.newestLastHash
+                && j.kept === 1 && j.pruned > 0,
+            JSON.stringify({ status: r.status, j }));
+    }
+
+    // --------------------------------------------------------------- L11 ---
+    // NO RECEIPT, NO DELETE. The receipt is written BEFORE the first delete, so
+    // a prune that cannot record what it takes must take nothing. Pre-round-81
+    // this deleted three files and left no record at all.
+    {
+        const r = scenario([
+            'for (let r0 = 0; r0 < 4; r0++) {',
+            "  for (let i = 0; i < 6; i++) audit.log('probe:row', { r0, i });",
+            '  audit.rotate(2);',
+            '}',
+            "const before = fs.readdirSync('models/audit-rotate').filter((f) => /^audit-\\d+\\.json$/.test(f)).length;",
+            "fs.mkdirSync('models/audit-rotate/.audit-pruned.json');",
+            'const pr = audit.pruneArchives({ maxFiles: 1, trigger: "probe" });',
+            "const after = fs.readdirSync('models/audit-rotate').filter((f) => /^audit-\\d+\\.json$/.test(f)).length;",
+            'out({ before, after, pruned: pr.pruned, refused: pr.refused, failed: pr.failed.length, reason: pr.receiptError });'
+        ].join('\n'));
+        const j = r.json || {};
+        report('L11 an unwritable receipt refuses the prune: nothing deleted, the refusal named',
+            r.status === 0 && j.before === 4 && j.after === 4 && j.pruned === 0
+                && j.refused === 'receipt-unwritable' && j.failed === 1 && /EISDIR|EEXIST|rename/.test(String(j.reason || '')),
+            JSON.stringify({ status: r.status, j }));
+    }
+
+    // --------------------------------------------------------------- L12 ---
+    // The health report shows the ceiling: files, bytes, both ceilings and the
+    // last prune. Before this round no surface carried any of it.
+    {
+        const r = scenario([
+            rotateTimes(30),
+            "const report = require(ROOT + '/lib/health-report').collect({ brainPath: path.join(process.cwd(), 'models', 'private', 'vant') });",
+            "const row = report.checks.find((c) => c.id === 'audit-archives');",
+            'out({ found: !!row, status: row && row.status, files: row && row.data.files,',
+            '  maxFiles: row && row.data.maxFiles, maxBytes: row && row.data.maxBytes,',
+            '  over: row && row.data.overCeiling, detail: row && row.detail });'
+        ].join('\n'));
+        const j = r.json || {};
+        report('L12 health shows the archive ceiling, the bytes and the last prune',
+            r.status === 0 && j.found === true && j.status === 'ok' && j.files === 24
+                && j.maxFiles === 24 && j.maxBytes === 67108864 && j.over === false
+                && /ceiling/.test(String(j.detail || '')) && /last prune/.test(String(j.detail || '')),
+            JSON.stringify({ status: r.status, j }));
+    }
+
+    // --------------------------------------------------------------- L13 ---
+    // Over the ceiling is a WARN with the numbers, never a healthy reading: the
+    // family can only get there when a prune failed or a writer skipped it.
+    {
+        const r = scenario([
+            "fs.mkdirSync('models/audit-rotate', { recursive: true });",
+            'for (let i = 0; i < 30; i++) {',
+            "  fs.writeFileSync(path.join('models/audit-rotate', 'audit-' + (1700000000000 + i) + '.json'), '[]');",
+            '}',
+            "const report = require(ROOT + '/lib/health-report').collect({ brainPath: path.join(process.cwd(), 'models', 'private', 'vant') });",
+            "const row = report.checks.find((c) => c.id === 'audit-archives');",
+            'out({ status: row && row.status, files: row && row.data.files, over: row && row.data.overCeiling, detail: row && row.detail });'
+        ].join('\n'));
+        const j = r.json || {};
+        report('L13 health WARNS when the family is over its ceiling, and names the number',
+            r.status === 0 && j.status === 'warn' && j.files === 30 && j.over === true
+                && /OVER its ceiling/.test(String(j.detail || '')) && /30 file/.test(String(j.detail || '')),
             JSON.stringify({ status: r.status, j }));
     }
 } finally {
