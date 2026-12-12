@@ -96,21 +96,22 @@ const MODULES = [
     },
     {
         file: 'lib/memory.js',
-        measured: 84.4,
-        floor: 82.4,
-        drivers: ['tests/memory.test.js']
+        measured: 85.3,
+        floor: 83.3,
+        drivers: ['tests/memory.test.js', 'tests/clock-callers-wave2.test.js']
     },
     {
         file: 'lib/escrow.js',
-        measured: 53.8,
-        floor: 51.8,
-        drivers: ['tests/escrow.test.js']
+        measured: 59.2,
+        floor: 57.2,
+        drivers: ['tests/escrow.test.js', 'tests/clock-callers-wave2.test.js']
     },
     {
         file: 'lib/network.js',
-        measured: 50.8,
-        floor: 48.8,
-        drivers: ['tests/ssrf-redirect-hops.test.js', 'tests/audit-round29-netgate.test.js']
+        measured: 55.4,
+        floor: 53.4,
+        drivers: ['tests/ssrf-redirect-hops.test.js', 'tests/audit-round29-netgate.test.js',
+            'tests/clock-callers-wave2.test.js']
     },
     {
         file: 'lib/audit.js',
