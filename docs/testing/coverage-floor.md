@@ -25,6 +25,8 @@ Function coverage is crude on purpose. It does not claim that every branch ran. 
 
 The child environment drops `VANT_BRAIN`, so a run never reads or writes the operator's brain.
 
+A bare checkout needs the seed first. The driver suites read state that other doors create (a brain lock, a roster, a config), and on an unseeded tree they answer `DRIVER_FAILED` and the gate refuses. Run `node tests/ci.js --seed` before the gate, as the sweep shards do. The CI step runs both in one command, so the gate never depends on the order of the steps around it.
+
 ## The table
 
 The floors were measured on this tree on 2026-12-12 and are set two points under the measurement. The two points are the allowance for a cross-node difference between the floor node (20.19), CI (22) and the ceiling (24). Each row also names its driver suites, so the number is reproducible.

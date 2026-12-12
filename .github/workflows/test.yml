@@ -137,7 +137,13 @@ jobs:
         # Function coverage from V8 process coverage (NODE_V8_COVERAGE), one
         # floor per module taken from a measured run minus two points. A module
         # that drops under its floor fails and names the number. Measured 9s.
-        run: npm run lint:coverage-floor
+        # The driver suites read the state `--seed` creates (the same seed the
+        # sweep shards run), so this step seeds itself instead of depending on
+        # the order of the steps around it. First CI run of the gate failed
+        # here: the drivers answered DRIVER_FAILED on a bare checkout.
+        run: |
+          node tests/ci.js --seed
+          npm run lint:coverage-floor
 
       - name: Resilience and format pins (golden wires, deadlines)
         # (vant#649, #621) A wire format is a contract with peers and history,
