@@ -62,26 +62,27 @@ function wiredEmitters() {
 /**
  * One row per emitter. `gap` names the schema fields the current writer cannot
  * fill; `conforms` means the emitter goes through `create()`/`fromBusEvent()`.
- * Today every emitter is a gap, and the reason is the SAME for all of them
- * because the writer is the same: `{ event: name, ...payload }` has no
- * severity, outcome, code, actor or correlation, and its detail is whatever the
- * emitter passed (unbounded). That uniformity is itself pinned in S8b.
+ *
+ * (vant#606, the wiring half) EVERY emitter is `conforms` now: the one writer in
+ * `lib/event-wiring.js` builds a row through `fromBusEvent()` and writes it with
+ * `auditName()`/`auditData()`, and a payload it cannot take writes the refusal
+ * row rather than an unbounded one. The uniform move is the point, so S8b pins
+ * the uniformity rather than 13 separate decisions.
  */
-const CENSUS_REASON = 'written by event-wiring as {event, ...payload}: no severity/outcome/code/actor/correlation, and detail is unbounded';
 const CENSUS = {
-    'market:blocked': { status: 'gap', missing: ['severity', 'outcome', 'code', 'actor', 'correlation'] },
-    'rls:denied': { status: 'gap', missing: ['severity', 'outcome', 'code', 'actor', 'correlation'] },
-    'secret:accessed': { status: 'gap', missing: ['severity', 'outcome', 'code', 'actor', 'correlation'] },
-    'secret:cleared': { status: 'gap', missing: ['severity', 'outcome', 'code', 'actor', 'correlation'] },
-    'secret:denied': { status: 'gap', missing: ['severity', 'outcome', 'code', 'actor', 'correlation'] },
-    'secret:set': { status: 'gap', missing: ['severity', 'outcome', 'code', 'actor', 'correlation'] },
-    'stego:decoded': { status: 'gap', missing: ['severity', 'outcome', 'code', 'actor', 'correlation'] },
-    'stego:encoded': { status: 'gap', missing: ['severity', 'outcome', 'code', 'actor', 'correlation'] },
-    'storage:error': { status: 'gap', missing: ['severity', 'outcome', 'code', 'actor', 'correlation'] },
-    'sync:push:failed': { status: 'gap', missing: ['severity', 'outcome', 'code', 'actor', 'correlation'] },
-    'sync:pull:failed': { status: 'gap', missing: ['severity', 'outcome', 'code', 'actor', 'correlation'] },
-    'trust:blocked': { status: 'gap', missing: ['severity', 'outcome', 'code', 'actor', 'correlation'] },
-    'vaf:blocked': { status: 'gap', missing: ['severity', 'outcome', 'code', 'actor', 'correlation'] }
+    'market:blocked': { status: 'conforms' },
+    'rls:denied': { status: 'conforms' },
+    'secret:accessed': { status: 'conforms' },
+    'secret:cleared': { status: 'conforms' },
+    'secret:denied': { status: 'conforms' },
+    'secret:set': { status: 'conforms' },
+    'stego:decoded': { status: 'conforms' },
+    'stego:encoded': { status: 'conforms' },
+    'storage:error': { status: 'conforms' },
+    'sync:push:failed': { status: 'conforms' },
+    'sync:pull:failed': { status: 'conforms' },
+    'trust:blocked': { status: 'conforms' },
+    'vaf:blocked': { status: 'conforms' }
 };
 
 /** Grade a derived list against a table. Both directions are failures. */
@@ -216,21 +217,25 @@ pin('S8a the emitter census is derived from the real wiring, and every emitter h
     assert.deepStrictEqual(problems, [], 'census problems: ' + problems.join('; '));
 });
 
-pin('S8b every current emitter is a GAP for the same reason (one writer, one shape)', () => {
-    // The uniformity is the finding: it is not 13 separate defects, it is the
-    // one `{ event: name, ...payload }` writer lacking the schema fields.
+pin('S8b every emitter conforms through the one adapter, and no hand-built writer is left', () => {
+    // The uniformity is still the finding, inverted: it is not 13 separate
+    // fixes, it is the one writer now building rows the schema accepts.
     const emitters = wiredEmitters();
     for (const name of emitters) {
-        assert.strictEqual(CENSUS[name].status, 'gap', name + ' claims to conform without a create() call');
-        assert.deepStrictEqual(CENSUS[name].missing, ['severity', 'outcome', 'code', 'actor', 'correlation'],
-            name + ' does not name the same missing set');
+        assert.strictEqual(CENSUS[name].status, 'conforms', name + ' still claims a gap');
+        assert.strictEqual(CENSUS[name].missing, undefined, name + ' conforms but still names missing fields');
     }
-    // and no emitter goes through the schema yet
     const wiring = fs.readFileSync(path.join(ROOT, 'lib', 'event-wiring.js'), 'utf8');
-    assert.ok(!/security-event/.test(wiring),
-        'event-wiring imports the schema now - move its rows to `conforms` in the SAME commit');
-    assert.ok(/\{\s*event:\s*name,\s*\.\.\./.test(wiring),
-        CENSUS_REASON + ' - the writer shape changed, so re-read it and update the census');
+    assert.ok(/require\('\.\/security-event'\)/.test(wiring),
+        'event-wiring no longer imports the schema');
+    assert.ok(/fromBusEvent\(/.test(wiring),
+        'event-wiring writes rows without the adapter');
+    assert.ok(/auditName\(/.test(wiring),
+        'event-wiring builds the ledger action by hand again - use auditName()');
+    // Comments keep the history of the old writer, so the check reads CODE.
+    const code = wiring.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+    assert.ok(!/\{\s*event:\s*name,\s*\.\.\./.test(code),
+        'a hand-built {event, ...payload} writer survived');
 });
 
 pin('S8c a new emitter fails the census until it gets a row', () => {
@@ -254,12 +259,16 @@ pin('S8e a gap with no named field is a rumour, not a row', () => {
 });
 
 // ---- S9: the ledger name ------------------------------------------------
-pin('S9 the audit name matches the literal lib/event-wiring.js already writes', () => {
+pin('S9 the audit name is the literal lib/security-event.js writes', () => {
     const row = se.create({ event: 'vaf:blocked', code: 'X_1' });
     assert.strictEqual(se.auditName(row), 'event-wiring:vaf:blocked');
-    const wiring = fs.readFileSync(path.join(ROOT, 'lib', 'event-wiring.js'), 'utf8');
-    assert.ok(wiring.includes("'event-wiring:' + name"),
+    // The literal lives in the schema module now, and the wiring calls it.
+    const seSrc = fs.readFileSync(path.join(ROOT, 'lib', 'security-event.js'), 'utf8');
+    assert.ok(seSrc.includes("'event-wiring:' + row.event"),
         'the ledger name moved - update auditName() in the same commit');
+    const wiring = fs.readFileSync(path.join(ROOT, 'lib', 'event-wiring.js'), 'utf8');
+    assert.ok(wiring.includes('se.auditName('),
+        'lib/event-wiring.js writes the ledger action some other way - update this pin in the same commit');
     const data = se.auditData(row);
     assert.deepStrictEqual(Object.keys(data).sort(), se.FIELDS.filter(f => f !== 'schema').concat(['schema']).sort());
 });

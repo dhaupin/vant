@@ -28,10 +28,14 @@ it.
 | 0004 | [A redirect hop passes the wall again](0004-network-wall-per-hop.md) | accepted | A permission for one URL is not a permission for the next one. |
 | 0005 | [The audit head is chained, signed and anchored](0005-audit-head-mac-and-anchor.md) | accepted | Rows chain by `seq` and `prev`, the head carries a MAC, and an offsite sink holds the head. |
 | 0006 | [One version number, and claims derive from it](0006-one-version-truth.md) | accepted | `package.json` is the only hand-written version, and every living claim is checked against it. |
+| 0007 | [Key material is separated by purpose](0007-key-separation-by-purpose.md) | accepted | Encryption derives a fresh key per message, envelopes sign with the node secret, ballots use Ed25519, and one shared pair is named as a gap. |
+| 0008 | [Ingested content crosses a door as an explicit carrier](0008-taint-carrier-at-the-door.md) | accepted | Outside content carries its provenance in a shape that survives JSON, and a tainted value cannot authorise. |
+| 0009 | [A freshness decision that cannot be trusted refuses](0009-fail-closed-clock.md) | accepted | The guard samples wall against monotonic time before it answers, and a jump or a future stamp refuses. |
+| 0010 | [A skipped test carries a name, a reason and a clock](0010-quarantine-with-a-clock.md) | accepted | A quarantine needs an owner, a reason and an expiry, and the gate that checks them runs in CI. |
 
 ## How to add a record
 
-1. Copy the shape of an existing record. Frontmatter needs `version`,
+1. Start from `docs/adr/TEMPLATE.md`, or copy the shape of an existing record. Frontmatter needs `version`,
    `permalink` (start it with `/adr/`), `layout`, `title`, `description` and
    `nav_order`.
 2. Number it with the next free four digits and name the file

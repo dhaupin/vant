@@ -181,6 +181,8 @@
     url: /vant/operations/cache
   - title: Cache Bounds
     url: /vant/operations/bounds
+  - title: Log Bounds
+    url: /vant/operations/logs
   - title: Agora
     url: /vant/operations/agora
   - title: Notices
@@ -257,6 +259,16 @@
     url: /vant/adr/0005-audit-head-mac-and-anchor
   - title: 0006 One version truth
     url: /vant/adr/0006-one-version-truth
+  - title: 0007 Key separation
+    url: /vant/adr/0007-key-separation-by-purpose
+  - title: 0008 Taint carrier at the door
+    url: /vant/adr/0008-taint-carrier-at-the-door
+  - title: 0009 Fail-closed clock
+    url: /vant/adr/0009-fail-closed-clock
+  - title: 0010 Quarantine with a clock
+    url: /vant/adr/0010-quarantine-with-a-clock
+  - title: Template
+    url: /vant/adr/template
 
 - title: Advanced
   items:

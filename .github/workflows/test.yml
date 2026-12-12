@@ -126,6 +126,14 @@ jobs:
         # whose skip is gone. Sub-second, so it fails fast.
         run: npm run lint:quarantine
 
+      - name: Quarantine flake lane (vant#654 - a quarantined suite is still watched)
+        # Runs every REGISTERED suite once and records the run in
+        # tests/quarantine-runs.jsonl under a 2000-line ceiling, then reports a
+        # rate per suite. It never blocks: a failing suite is a data point here,
+        # not a verdict, and only torn bytes or a usage error exit non-zero. With
+        # an empty register it costs nothing.
+        run: npm run lint:quarantine-flake
+
       - name: Mutation gate (vant#648 - a pin is worth what it can catch)
         # Six declared mutations across lib/taint.js and lib/delegation.js,
         # applied in the child's memory only (a --require loader hook, no tree
@@ -144,6 +152,13 @@ jobs:
         run: |
           node tests/ci.js --seed
           npm run lint:coverage-floor
+
+      - name: Read-only tool probe (vant#683 - a read row is measured, not assumed)
+        # 62 of 356 tools classify as read-only. A sample of eleven runs through
+        # the real dispatch path against a temp brain, and a changed byte fails
+        # the job naming the tool and the path. A write that throws is still a
+        # write, and a skip is counted and never read as a pass.
+        run: npm run lint:tool-probe
 
       - name: Resilience and format pins (golden wires, deadlines)
         # (vant#649, #621) A wire format is a contract with peers and history,

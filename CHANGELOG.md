@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.8.6] - the base tip's own gates were red
 
+### Round 80: the gaps each wave named, closed one by one
+
+**Every durable bus event is a schema row (vant#606).** `lib/event-wiring.js` now writes through one boundary: `security-event.fromBusEvent()` builds the row, `auditName()`/`auditData()` place it, a payload key the schema does not own keeps its top-level place (so a reader sees no change), a rich value is flattened to a bounded string, and a payload that still cannot ship writes `SECURITY_EVENT_PAYLOAD_REFUSED` with the schema's code in `detail` instead of a partial row. A sync failure reaches the ledger as well as the health check. The census moves 13 of 13 emitters from `gap` to `conforms`. 8 pins.
+
+**The audit archive family has a ceiling (vant#619).** Rotation capped the live ledger and left the archive directory unbounded: 40 rotations produced 40 files and 66,340 bytes with nothing counting them. `pruneArchives({maxFiles, maxBytes})` removes the oldest archives until 24 files and 64 MiB hold, through the shared `FileStorage` so a delete carries containment, the capability gate and the WAL. `archiveBounds()` states files, bytes, ceilings, oldest and newest. The active ledger is structurally out of reach, and `verify()` still walks the retained chain. 9 pins.
+
+**A grant, a rate window and a ride nonce ask the clock guard (vant#637).** `lib/sudo.js can()` refuses a TTL grant check while the wall and monotonic readings disagree, `lib/qos.js RateLimiter.check()` refuses instead of letting a forward step empty a window, and `lib/api.js` refuses a ride with `E_RIDE_CLOCK_UNTRUSTED`. Each site keeps one guard and makes a new one when the clock source changes, so a fake clock gets a new baseline. 10 pins over injected jumps, 4 of them flip when the trust helper is stubbed. Still unwired and named on the page: escrow, habitat, persistent-grants, memory, network.
+
+**Ten architecture records, a template and a PR ask (vant#661).** `docs/adr/` gains key separation, the taint carrier at the door, the fail-closed clock and the quarantine clock, plus `TEMPLATE.md` and a pull-request section that asks for a record on a security-relevant change. Each record states what it costs and cites real paths; `tests/adr-index.test.js` fails when a cited path does not resolve, the count is not ten, the template loses a section or the PR ask disappears. 9 pins.
+
+**A quarantine has a security floor and a flake rate (vant#654).** The gate refuses `SECURITY_QUARANTINE` for seven declared security suites and for any entry that sets `security: true`, because a security assertion is fixed and never parked. `scripts/quarantine-flake.js` runs every registered suite, records the run in `tests/quarantine-runs.jsonl` under a 2,000-line ceiling, and reports runs, passes, failures, rate and the last failure per suite. It never blocks: a failing suite is a data point, and only torn bytes exit non-zero. Both lanes run in the `ci` job. 15 policy pins, 9 lane pins.
+
+**A read row is measured, not assumed (vant#683).** `scripts/tool-contract.js --probe` classifies every tool by the door class and the guest verdict (62 of 356 read-only), then runs a sample of eleven read tools through the real dispatch path against a temp brain and fails when a byte changes. A write followed by a throw is still a write, a skip is counted and never read as a pass, and a sampled tool outside the class is refused by name. It runs in the `ci` job. 11 pins.
+
 ### Round 79: the quarantine gate in CI, six stability issues, and two new test gates
 
 **An expired quarantine fails the wall (vant#654).** The register had a gate and no lane: `npm run lint:quarantine` runs `scripts/test-quarantine.js` in the `ci` job of every push and pull request, so an entry past its `expires` date, a skip with no entry, an entry with no skip and a malformed entry each fail the build. The real tree scans 0 markers in 649 suites. Q12 grades the wiring itself: it reads the workflow and `package.json` and fails when either half of the step is gone. 12 pins.
