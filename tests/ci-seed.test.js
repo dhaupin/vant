@@ -6,8 +6,10 @@
  * (`models/state.json`, the brain state dir, the layout marker). Before this
  * pass every shard job paid the whole smoke batch (~19.5s) for that side
  * effect alone; `--seed` runs only the bins that CREATE the state (measured:
- * 11 of them, 3.9s). The full batch still runs on every push in `ci` (node 22)
- * and `ceiling` (node 24), and in `floor` on the oldest node.
+ * 10 of them; `snapshot` was removed because it rewrote the tracked boot
+ * stone, a backup operation, not precondition state - see S5). The full batch
+ * still runs on every push in `ci` (node 22) and `ceiling` (node 24), and in
+ * `floor` on the oldest node.
  *
  * The pins:
  *   S1 --seed runs the seed bins and NOTHING else (no lib tests, no other bin)
@@ -15,6 +17,8 @@
  *   S3 every SEED_BINS name exists in bin/ (the list cannot rot silently)
  *   S4 the workflow wires --seed into the shard lanes and keeps the full batch
  *      in the lanes that are the gate
+ *   S5 a seed run does not rewrite the tracked boot stone (the artifact
+ *      `bin/snapshot.js` used to overwrite on every shard)
  *
  * Run: node tests/ci-seed.test.js
  */
@@ -26,6 +30,9 @@ const { spawnSync } = require('child_process');
 const ROOT = path.resolve(__dirname, '..');
 const CI = path.join(ROOT, 'tests', 'ci.js');
 const WF = path.join(ROOT, '.github', 'workflows', 'test.yml');
+const STONE = path.join(ROOT, 'models', 'public', 'vant', 'boot', 'axolotl-p_axolotl2026.svg');
+// Captured at module load, BEFORE seedRun() is ever called.
+const stoneBefore = fs.existsSync(STONE) ? fs.readFileSync(STONE) : null;
 
 const results = { passed: 0, failed: 0 };
 function test(name, fn) {
@@ -128,6 +135,17 @@ test('S4 the workflow seeds the shard lanes and keeps the full batch where it ga
         if (!/node tests\/ci\.js(?!\s*--seed)\s*$/m.test(block)) {
             return `the ${gate} lane no longer runs the full smoke batch`;
         }
+    }
+    return true;
+});
+
+test('S5 a seed run does not rewrite the tracked boot stone', () => {
+    if (!stoneBefore) return 'the tracked boot stone is absent, so the pin grades nothing';
+    if (seedRun().status !== 0) return 'the seed run failed, so the stone proves nothing';
+    if (!fs.existsSync(STONE)) return 'the seed deleted the tracked boot stone';
+    const after = fs.readFileSync(STONE);
+    if (Buffer.compare(stoneBefore, after) !== 0) {
+        return 'the seed rewrote models/public/vant/boot/axolotl-p_axolotl2026.svg (a tracked artifact) - a seed must not take a snapshot';
     }
     return true;
 });

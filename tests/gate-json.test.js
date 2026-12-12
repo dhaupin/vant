@@ -11,13 +11,18 @@
  *   node scripts/check-language.js --json    -> "LANGUAGE GATE: PASS (...)"
  *
  * `--json` was ignored: a dashboard had to parse that line, and a FAIL summary
- * names a count, not the file. The fix gives the four gates ONE schema
+ * names a count, not the file. The fix gives the docs gates ONE schema
  * (`scripts/gate-json.js`, version 1) and one exit-code rule.
+ *
+ * The fifth gate in the chain, `check-docs-truthfulness.js`, was prose-only
+ * for the same reason (`--json` printed the PASS line). It is converted here
+ * too, so the family is uniform; its rows below are `docs-truthfulness`.
  *
  * SCOPE. This pins the docs chain, and says so rather than claiming the fleet:
  * the scan-*, audit-* and coverage gates already emit `--json`, and rewriting
- * them is not this issue's work. What is still prose-only is named in the
- * issue comment.
+ * them is not this issue's work. One gate outside the chain is still
+ * prose-only - `scripts/check-fiction-signatures.js` (`npm run lint:claims`) -
+ * and is named in the issue for its own conversion.
  *
  * THE PINS
  *   G1  each gate, on a CLEAN fixture tree, answers one JSON object: schema
@@ -57,7 +62,8 @@ const GATES = [
     { id: 'docs-style', script: 'check-docs-style.js' },
     { id: 'docs-links', script: 'check-docs-links.js' },
     { id: 'docs-frontmatter', script: 'check-docs-frontmatter.js' },
-    { id: 'language', script: 'check-language.js' }
+    { id: 'language', script: 'check-language.js' },
+    { id: 'docs-truthfulness', script: 'check-docs-truthfulness.js' }
 ];
 
 const CLEAN_PAGE = [
@@ -80,6 +86,7 @@ const CLEAN_PAGE = [
 //   links: a bad /vant/ permalink and a missing relative target
 //   frontmatter: a missing field, a relative permalink, a non-integer order
 //   language: a 4-character Han run
+//   truthfulness: a lib require that resolves nowhere, a vant verb no bin has
 const BROKEN_PAGE = [
     '---',
     'version: 0.8.6',
@@ -100,6 +107,11 @@ const BROKEN_PAGE = [
     '```',
     '',
     'A Han run: 你好世界',
+    '',
+    '```bash',
+    'vant zzz-unknown-verb',
+    "require('./lib/not-a-real-module')",
+    '```',
     ''
 ].join('\n');
 
@@ -122,12 +134,19 @@ function tempRoot() {
     return d;
 }
 
-/** A fixture tree: <root>/scripts/{gate-json + the four gates} + <root>/docs/page.md */
+/** A fixture tree: <root>/scripts/{gate-json + the five gates} + <root>/docs/page.md */
 function fixture(page, opts = {}) {
     const root = tempRoot();
     fs.mkdirSync(path.join(root, 'scripts'), { recursive: true });
     fs.mkdirSync(path.join(root, 'docs'), { recursive: true });
+    fs.mkdirSync(path.join(root, 'bin'), { recursive: true });
     fs.writeFileSync(path.join(root, 'docs', 'page.md'), page);
+    // The truthfulness gate resolves `vant <verb>` against the COMMANDS table
+    // and reads the root README, so a fixture that is a real tree for it needs
+    // both. Neither adds a finding: the README is plain English and the two
+    // commands are only the truth source for the verbs the page claims.
+    fs.writeFileSync(path.join(root, 'README.md'), '# Fixture\n');
+    fs.writeFileSync(path.join(root, 'bin', 'vant.js'), "const COMMANDS = { docs: 'docs.js', help: null };\n");
     fs.copyFileSync(path.join(ROOT, 'scripts', 'gate-json.js'), path.join(root, 'scripts', 'gate-json.js'));
     for (const g of GATES) {
         if (opts.noJson) {
@@ -192,7 +211,8 @@ pin('G2 each gate answers verdict fail with structured findings and exit 1 (brok
         'docs-style': ['trailing-whitespace', 'fence-language', 'heading-skip'],
         'docs-links': ['broken-permalink', 'broken-relative'],
         'docs-frontmatter': ['missing-field', 'permalink-relative', 'nav-order'],
-        language: ['non-english-script']
+        language: ['non-english-script'],
+        'docs-truthfulness': ['lib-module-missing', 'unknown-verb']
     };
     for (const g of GATES) {
         const out = run(brokenRoot, g.script, ['--json']);
@@ -222,7 +242,8 @@ pin('G3 without --json the human output is byte-identical and still exits 1 on f
         'docs-style': /^DOCS STYLE: FAIL \(\d+ issues\)$/m,
         'docs-links': /^DOCS LINKS: FAIL \(\d+ broken\)$/m,
         'docs-frontmatter': /^FRONTMATTER: FAIL \(\d+ issues? in \d+ pages\)$/m,
-        language: /^LANGUAGE GATE: FAIL \(\d+ findings in \d+ prose files\)$/m
+        language: /^LANGUAGE GATE: FAIL \(\d+ findings in \d+ prose files\)$/m,
+        'docs-truthfulness': /^DOCS TRUTHFULNESS: FAIL \(\d+ proven-absent promises\)$/m
     };
     for (const g of GATES) {
         const out = run(brokenRoot, g.script, []);
@@ -239,6 +260,9 @@ pin('G3 without --json the human output is byte-identical and still exits 1 on f
         }
         if (g.id === 'docs-links') {
             assert.match(out.stdout, /^BROKEN \(bad \/vant\/ permalink\) in page\.md -> \/vant\/not-here$/m, 'links finding line shape changed');
+        }
+        if (g.id === 'docs-truthfulness') {
+            assert.match(out.stdout, /^ {2}docs\/page\.md:\d+ lib module does not exist: lib\/not-a-real-module$/m, 'truthfulness finding line shape changed');
         }
     }
 });

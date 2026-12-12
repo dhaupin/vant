@@ -146,11 +146,25 @@ A runtime secret (the crew-bus HMAC key, a signing key file) is not visible to
 it the same way. A root that doubles as a working key is refused: a root that is
 used directly is not a root.
 
-**Not wired at boot yet.** `assertSeparated()` is the configuration validator,
-and no boot path calls it today. The one-line call belongs in the config load;
-until it lands, the rule is available to a health probe and a test, not enforced
-at startup. This page says so rather than implying an enforcement that does not
-exist.
+**Enforced at boot.** `lib/config.js` `assertKeySeparation()` puts the resolved
+environment through the rule, and BOTH boot doors call it before any state
+moves: `lib/vant.js` init (the programmatic runtime) and `lib/boot.js` init (the
+layer boot used by the API and MCP doors). A configuration where
+`VANT_TOKEN_SECRET` and `VANT_STORAGE_KEY` are the same material is refused with
+the typed `ENCRYPT_KEY_INVALID`; the message names the colliding purposes and
+their sources, never the material. A stock install with one key, or none, still
+starts: an absent key is skipped, not a collision.
+
+`vant health` carries the same verdict as a `keys` row: `ok` with the accounted
+purpose keys and their `kid` labels, or `fail` naming the collision. The row is
+computed from the live environment, so a health process that never booted still
+answers honestly.
+
+**What boot cannot see**, stated because a green row must not imply more:
+runtime-only purposes. The crew-bus HMAC secret and a signing key file are not
+environment variables; a caller that holds one passes it as a record to
+`assertKeySeparation(extra)` / `keys.audit(records)` and it is graded the same
+way.
 
 ## RSA
 

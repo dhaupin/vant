@@ -80,7 +80,7 @@ Covered:
 - `memory.forget()` with `expectRev`
 - `recall(key, { envelope: true })` reports `rev` and `legacyRevision`
 - `memory.learn()` with `expectRev` (a document; see below), and `memory.learnRev(key)` reads the revision to pass back
-- `memory.resolveConflict()` applies a refused write's resolution and records it (see "Resolution")
+- `memory.resolveConflict()` and `vant memory resolve` apply a refused write's resolution and record it (see "Resolution")
 
 Write doors that can adopt `expectRev` today, one line each. They do NOT pass it yet, so they stay last-wins until a caller asks:
 `lib/api.js:426`, `lib/habitat.js:1270`, `lib/nature.js:296`,
@@ -132,7 +132,34 @@ try {
 - The resolution takes the next revision and writes a `memory_conflict_resolved` row to the audit chain: `{ key, kept, fromRev, toRev, resolvedBy, reason, currentWriters }`.
 - A tombstoned row is refused (`MEMORY_INPUT_INVALID`): there is nothing to resolve, and resurrecting takes an explicit `expectRev` write. The same code answers a bad `keep`, a missing `value` and an absent row.
 
-Not wired: the `vant memory resolve` verb. The library operation is done; the CLI needs one verb in `bin/memory.js` (dispatched by `bin/vant.js`) that prints both versions from the refusal, takes `--keep current|attempted` (plus a `--merged` value), and calls `resolveConflict`. That file belongs to the CLI pass, not this library change.
+## The operator verb
+
+A refused write exists only in the caller that hit it, so the CLI asks the operator to name both halves of the conflict it is showing:
+
+```bash
+vant memory resolve invoice:4421 --expect-rev 2 --attempted '{"body":"draft"}'
+```
+
+It prints the stored side (`Stored: rev 3, value ...`) and the refused side (`Refused: rev 2, value ...`) in one read of the row, so the two revisions cannot disagree. The exit code says what happened:
+
+| code | meaning |
+|---|---|
+| 0 | resolved, or `--expect-rev` still matches (no conflict) |
+| 1 | refused: absent row, tombstone, or another typed refusal |
+| 2 | usage: missing key, bad `--keep`, missing value |
+| 3 | `E_MEMORY_CONFLICT`: `--expect-rev` is no longer the stored revision |
+
+To resolve, name the winner. The reason is recorded with the decision:
+
+```bash
+vant memory resolve invoice:4421 --keep current --by operator:dhaupin --reason "the stored version is reviewed"
+vant memory resolve invoice:4421 --keep attempted --attempted '{"body":"draft"}' --by operator:dhaupin
+vant memory resolve invoice:4421 --keep merged --value '{"body":"hold #4421 live"}'
+```
+
+- `--keep current` keeps the stored value; `--keep attempted` writes the refused value (`--attempted` is also the value to write); `--keep merged` needs `--value`.
+- The write goes through `resolveConflict()`, so it takes the row's CURRENT revision and a third writer still cannot be overwritten silently. The `memory_conflict_resolved` audit row is the same one the library writes - there is no second ledger.
+- A stale `--expect-rev` still resolves when `--keep` is present: the CLI says the row moved and resolves against the current revision. Without `--keep`, the same state answers exit 3 and writes nothing.
 
 Also still open: `MEMORY_CONFLICT: 'E_MEMORY_CONFLICT'` is not in `lib/error.js` `CODES` (the code is a literal in `lib/memory-rev.js`), so the typed-code list is one entry short.
 

@@ -13,7 +13,13 @@
  * Usage:
  *   vant security audit            Run the lib's own self-test suite
  *   vant security report           Layer / capability status
+ *   vant security signals          Recent anomaly signals from the audit chain
  *   vant security scan <path>      Refused: no filesystem scanner exists
+ *
+ * `signals` (vant#608) reads the DURABLE half: the rows the boot wiring
+ * exports to `audit.log('anomaly:*', ...)`. The detector's in-memory baseline
+ * does not survive a restart, but the signals do, so this reader works in a
+ * fresh process and a past incident is still listable.
  *
  * Exit codes: 0 ok · 1 refusal or a failed check · 2 usage error.
  */
@@ -28,6 +34,8 @@ Usage:
   vant security report             Layer / capability status
   vant security metrics [--since 7d] [--json] [--prometheus]
                                    Refusal counts from the audit ledger (see --help)
+  vant security signals [--json] [--limit N] [--code CODE]
+                                   Recent anomaly signals from the audit chain
   vant security scan <path>        Refused: lib/security.js has no filesystem scanner
   vant security check <item>       Refused: no item checker (use audit/report)
 
@@ -41,6 +49,97 @@ if (subcmd === '-h' || subcmd === '--help' || subcmd === 'help') {
 function refuse(verb, why) {
     console.error('Refused: ' + verb + ' is not implemented. ' + why);
     process.exit(1);
+}
+
+/**
+ * `vant security signals` - read the anomaly rows the boot wiring wrote.
+ *
+ * This is a READER over the audit chain, not over the live detector: the
+ * baseline is in-process, but the exported rows are durable, so a fresh
+ * process (and a past incident) can still be listed. One JSON object on
+ * stdout for `--json`; diagnostics never go there (lib/audit.js logs to
+ * stderr). Exit 0 on any verdict: a quiet week is not a failure.
+ */
+function signals(rest) {
+    let json = false;
+    let limit = 20;
+    let code = null;
+    for (let i = 0; i < rest.length; i++) {
+        const a = rest[i];
+        if (a === '--json') { json = true; continue; }
+        if (a === '--limit') { limit = parseInt(rest[++i], 10); continue; }
+        if (a.startsWith('--limit=')) { limit = parseInt(a.slice('--limit='.length), 10); continue; }
+        if (a === '--code') { code = rest[++i]; continue; }
+        if (a.startsWith('--code=')) { code = a.slice('--code='.length); continue; }
+        console.error('vant security signals: unknown argument "' + a + '" (use [--json] [--limit N] [--code CODE])');
+        process.exit(2);
+    }
+    if (!Number.isInteger(limit) || limit < 1) {
+        console.error('vant security signals: --limit needs a positive integer');
+        process.exit(2);
+    }
+
+    const audit = require('../lib/audit');
+    let entries;
+    try {
+        entries = audit.getLedger().entries || [];
+    } catch (e) {
+        console.error('vant security signals: the audit ledger could not be read: ' + (e && e.message ? e.message : e));
+        process.exit(1);
+    }
+
+    const all = entries.filter((r) => String((r && r.action) || '').startsWith('anomaly:'));
+    const chosen = code ? all.filter((r) => r && r.data && r.data.code === code) : all;
+    const rows = chosen.slice(-limit).map((r) => {
+        const d = (r && r.data && typeof r.data === 'object') ? r.data : {};
+        return {
+            timestamp: r.timestamp,
+            action: r.action,
+            code: d.code || null,
+            severity: d.severity || null,
+            subject: d.subject || null,
+            brain: d.brain === undefined ? null : d.brain,
+            count: Number.isFinite(d.count) ? d.count : 1,
+            windowMs: Number.isFinite(d.windowMs) ? d.windowMs : null,
+            threshold: Number.isFinite(d.threshold) ? d.threshold : null,
+            detail: (d.detail && typeof d.detail === 'object') ? d.detail : {}
+        };
+    });
+
+    let source = '(unknown)';
+    try {
+        const path = require('path');
+        const brain = require('../lib/brain');
+        if (typeof brain.getBrainPath === 'function') source = path.join(brain.getBrainPath(), '.audit.json');
+    } catch { /* the path is a courtesy; the rows are the report */ }
+
+    const answer = {
+        schema: 'vant-security-signals/1',
+        source,
+        counts: { rows: rows.length, total: all.length },
+        signals: rows
+    };
+
+    if (json) {
+        process.stdout.write(JSON.stringify(answer, null, 2) + '\n');
+        process.exit(0);
+    }
+
+    console.log('anomaly signals  (' + answer.schema + ')');
+    console.log('  source  ' + source);
+    console.log('  rows    ' + rows.length + ' of ' + all.length);
+    if (rows.length === 0) {
+        console.log('  (none)');
+        process.exit(0);
+    }
+    for (const row of rows) {
+        const when = Number.isFinite(Number(row.timestamp)) ? new Date(Number(row.timestamp)).toISOString() : String(row.timestamp);
+        const detail = Object.entries(row.detail).slice(0, 4).map(([k, v]) => k + '=' + v).join(' ');
+        console.log('  ' + when + '  ' + String(row.severity || '?').padEnd(6) + '  ' +
+            String(row.code || '?').padEnd(30) + '  ' + String(row.subject || '?') +
+            (detail ? '  ' + detail : ''));
+    }
+    process.exit(0);
 }
 
 (async () => {
@@ -74,6 +173,10 @@ function refuse(verb, why) {
         // verdict on purpose (a gate on 'suspicious' fails every quiet week).
         const { main } = require('../lib/metrics-report.js');
         process.exit(main(args.slice(1)));
+    }
+
+    if (subcmd === 'signals' || subcmd === 'anomaly') {
+        return signals(args.slice(1));
     }
 
     if (subcmd === 'scan' || subcmd === 'check') {

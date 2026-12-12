@@ -29,11 +29,21 @@
  * Escape hatch: `<!-- TRUTHFULNESS-OK: reason -->` line exempts the
  * single line after it.
  *
- * Run: node scripts/check-docs-truthfulness.js
+ * `--json` (vant#558) answers the one machine shape from scripts/gate-json.js
+ * (gate id `docs-truthfulness`, schema version 1), so this gate joins the rest
+ * of the `npm run lint:docs` chain. The findings are the same findings: a lib
+ * reference that does not resolve (`lib-module-missing`), an unknown vant verb
+ * (`unknown-verb`), or a file that cannot be read (`unreadable`). Without the
+ * flag the human output is unchanged, byte for byte.
+ *
+ * Run: node scripts/check-docs-truthfulness.js [--json]
  */
 
 const fs = require('fs');
 const path = require('path');
+const gateJson = require('./gate-json');
+
+const GATE = 'docs-truthfulness';
 
 const ROOT = path.join(__dirname, '..');
 const DOCS_DIR = path.join(ROOT, 'docs');
@@ -139,7 +149,12 @@ function checkFile(file, ctx) {
             const relPath = m[1];
             const line = raw.substr(0, raw.indexOf(m[0])).split('\n').length;
             if (!libResolves(m[1])) {
-                findings.push(`${rel}:${line} lib module does not exist: ${relPath}`);
+                findings.push({
+                    code: 'lib-module-missing',
+                    file: rel,
+                    line,
+                    message: `lib module does not exist: ${relPath}`
+                });
             }
         }
 
@@ -156,7 +171,12 @@ function checkFile(file, ctx) {
             // m[0] is relative to scannable - backtrack via verb occurrence in span
             const verbIdx = span.indexOf('vant ' + verb);
             const line = verbIdx === -1 ? 0 : raw.substr(0, raw.indexOf(span.slice(0, verbIdx + 12))).split('\n').length;
-            findings.push(`${rel}:${line} unknown vant verb in docs: ${verb}${sub ? ' ' + sub : ''}`);
+            findings.push({
+                code: 'unknown-verb',
+                file: rel,
+                line,
+                message: `unknown vant verb in docs: ${verb}${sub ? ' ' + sub : ''}`
+            });
         }
     }
 
@@ -186,7 +206,24 @@ function main() {
     const findings = [];
     for (const f of files) {
         try { findings.push(...checkFile(f, ctx)); }
-        catch (e) { findings.push(`${path.relative(ROOT, f)}: unreadable (${e.message})`); }
+        catch (e) {
+            findings.push({
+                code: 'unreadable',
+                file: path.relative(ROOT, f),
+                line: 0,
+                message: `unreadable (${e.message})`
+            });
+        }
+    }
+
+    // (vant#558) One JSON object on stdout and nothing else. The exit code is
+    // derived from the verdict by the shared helper, so it cannot drift from
+    // the shape the other docs gates answer.
+    if (gateJson.wantsJson()) {
+        const answer = gateJson.report(GATE, files.length, findings.map((f) =>
+            gateJson.finding(f.code, f.file, f.line, f.message)));
+        gateJson.emit(answer);
+        process.exit(gateJson.exitCode(answer));
     }
 
     if (findings.length === 0) {
@@ -194,7 +231,7 @@ function main() {
         process.exit(0);
     }
     console.log(`DOCS TRUTHFULNESS: FAIL (${findings.length} proven-absent promises)\n`);
-    for (const f of findings) console.log('  ' + f);
+    for (const f of findings) console.log(`  ${f.file}:${f.line} ${f.message}`);
     console.log('\nFix the promise in the doc OR add the missing thing to the tree.');
     console.log('Deliberate fiction/preview: exempt with <!-- TRUTHFULNESS-OK: reason --> on the line.');
     process.exit(1);

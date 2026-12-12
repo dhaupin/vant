@@ -204,9 +204,15 @@ const SERVER_BINS = new Set(['mcp', 'watch', 'server']);
 // `ceiling` (node 24) run the full batch on every push, and `floor` keeps it
 // on the oldest node. A name that no longer exists is a hard failure, so the
 // list cannot rot silently.
+// (vant#559 side effect) `snapshot` is NOT here: with no --output it rewrites
+// the TRACKED boot stone (models/public/vant/boot/<agent>-p_<pw>.svg) and its
+// sidecar, so every shard seed mutated a committed artifact. It wrote none of
+// the state this precondition exists for (models/state.json, the layout marker,
+// the brain state dir - boot/init/migrate/qc do), and a boot stone is refreshed
+// deliberately by `vant horcrux refresh` / `vant snapshot`, never by a test run.
 const SEED_BINS = [
   'boot', 'build-test', 'clean', 'docs', 'docs-build', 'init',
-  'islands-boot', 'migrate', 'prune', 'qc', 'snapshot'
+  'islands-boot', 'migrate', 'prune', 'qc'
 ];
 
 // (vant#655) A migration previews unless it is told to write, so the seed's
