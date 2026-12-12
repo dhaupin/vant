@@ -276,6 +276,29 @@ function tempDir() {
         grants._resetGrantsClockGuard();
     });
 
+    // ---------------------------------------------------------------- E10 ---
+    // (vant#639 follow-up) The MINT and the CHECK must read the same clock.
+    // `requestApproval` stamped `createdAt` from `Date.now()` while
+    // `_approvalExpired()` compared against `clock.nowWall()`, so a mint under
+    // an injected clock was stamped with the REAL time and its own window
+    // measured a different span. Measured pre-fix: the stamp carries the real
+    // wall time, and an approval 61 s past its window still reads live.
+    await withFake(async (fake) => {
+        escrow._resetEscrowClockGuard();
+        fake.jump(-HOUR);                          // the injected clock is 1 h off the real one
+        const e = new escrow.Escrow({ persistBudgets: false, approvalTtlMs: 60000 });
+        const minted = e.requestApproval('delete', 'clock2 stamp pin', { ttlMs: 60000 });
+        const row = e._approvals.get(minted.approvalId);
+        const stamped = row && row.createdAt === fake.wallNow;
+        e.approve(minted.approvalId, 'operator');
+        fake.tick(61000);                          // honestly past the record window
+        const after = e.checkApproval(minted.approvalId);
+        report('E10 the approval is stamped by the clock surface, and its own window expires it',
+            stamped === true && after && after.approved === false && after.reason === 'expired',
+            JSON.stringify({ stamped, at: row && row.createdAt, wall: fake.wallNow, after }));
+        escrow._resetEscrowClockGuard();
+    });
+
     // --------------------------------------------------------------- H12 ---
     // CONTROL: on an honest clock an expired token still answers null. The guard
     // gates the answer; it does not replace the expiry rule.
