@@ -24,10 +24,32 @@ delete process.env.VANT_BRAIN;
  *                       43s - on ONE shard, which is the shape this forbids)
  *   P5 CI wiring      - the workflow actually passes --shard to both the
  *                       crashtest gate and the floor wall
+ *   P9 base-side grade (vant#671) - a pull request is graded by the MERGE
+ *                       BASE's packs and gate, with only lib/ and bin/ taken
+ *                       from the PR head (DISCRIMINATING: pre-change there is
+ *                       no such job, and that is the whole finding)
+ *   P10 required names (vant#694) - the PR crashtest jobs keep the exact ids
+ *                       branch protection keys on, and nothing gates them away
+ *                       from pull_request (CONTROL: holds on both trees; it
+ *                       exists so a rename cannot silently un-require them)
+ *   P11 nightly fleet (vant#694) - the FULL fleet runs nightly on its own
+ *                       cron, every shard of phase B plus the whole contract
+ *                       table, and NO other job joins that nightly run (a job
+ *                       without a guard would turn a weekly drift check into
+ *                       a daily bill). Each job's ceiling stays outside the
+ *                       gate's own bound (DISCRIMINATING: the pre-change tree
+ *                       has one cron and no nightly jobs)
+ *   P12 deleted-row fixture (vant#671 acceptance 1) - a fixture PR that
+ *                       DELETES a pack row still finds that row in the merge
+ *                       base's copy, which is what the base-side job grades
+ *                       (MECHANISM pin: it holds on both trees by design - it
+ *                       proves the extraction semantics P9 wires, not the
+ *                       wiring itself)
  *
  * Run: node tests/crashtest-shard-plan.test.js
  */
 
+const os = require('os');
 const path = require('path');
 const fs = require('fs');
 const { spawnSync } = require('child_process');
@@ -199,6 +221,159 @@ async function main() {
         // not swallowed into a bare spawn error.
         assert(/timed out after/.test(gate), 'the gate does not name a run-root timeout');
         assert(/output: tail\(/.test(gate), 'the gate does not surface the rows a timeout reached');
+    });
+
+    await test('P9 the base-side crashtest job grades a PR with the MERGE BASE\'s packs and gate', async () => {
+        const YAML = require('yaml');
+        const wf = YAML.parse(fs.readFileSync(path.join(ROOT, '.github', 'workflows', 'test.yml'), 'utf8'));
+        const job = wf.jobs['crashtest-base'];
+        assert(job, 'no crashtest-base job: a PR still grades itself with its own packs');
+        assert(/pull_request/.test(String(job.if || '')),
+            'crashtest-base is not gated to pull_request (if: ' + job.if + ')');
+        const steps = job.steps || [];
+        const runs = steps.map((s) => String(s.run || '')).join('\n');
+        assert(/git merge-base/.test(runs), 'crashtest-base does not compute a merge base');
+        assert(/git archive/.test(runs), 'crashtest-base does not materialise the base tree');
+        assert(/rm -rf [^\n]*\/lib/.test(runs) && /rm -rf [^\n]*\/bin/.test(runs),
+            'the base tree lib/bin are not replaced by the PR implementation');
+        assert(/cp -R lib/.test(runs) && /cp -R bin/.test(runs),
+            'the PR implementation is not overlaid onto the base tree');
+        const checkout = steps.find((s) => String(s.uses || '').startsWith('actions/checkout@'));
+        assert(checkout && checkout.with && Number(checkout.with['fetch-depth']) === 0,
+            'the base job checks out shallow: merge-base needs the shared history');
+        const gateStep = steps.find((s) => /tests\/ci-crashtest-gate\.js/.test(String(s.run || '')));
+        assert(gateStep, 'crashtest-base never runs the gate');
+        assert(String(gateStep['working-directory'] || '').includes('base'),
+            'the gate runs from the PR head, not the base tree: ' + gateStep['working-directory']);
+        assert(/--phase=a/.test(String(gateStep.run)), 'the base-side run is not the contract table');
+        assert(steps.some((s) => /GITHUB_STEP_SUMMARY/.test(String(s.run || ''))),
+            'the PR pack diff is not printed in the job summary');
+    });
+
+    await test('P10 the PR crashtest jobs keep the ids branch protection requires', async () => {
+        const YAML = require('yaml');
+        const wf = YAML.parse(fs.readFileSync(path.join(ROOT, '.github', 'workflows', 'test.yml'), 'utf8'));
+        // yaml v2 parses YAML 1.2, where `on` stays a string; older parsers
+        // answer boolean true. Read both so the pin does not grade a quirk.
+        const triggers = wf.on || wf[true];
+        assert(triggers && triggers.pull_request, 'the workflow has no pull_request trigger');
+        const pr = triggers.pull_request;
+        if (pr.branches) {
+            assert(Array.isArray(pr.branches) && pr.branches.includes('axolotl'),
+                'PR CI does not cover axolotl (the dev branch work PRs target): ' + JSON.stringify(pr.branches));
+        }
+        // A PR must still reach the job. An empty `if:` does; so does the
+        // nightly-cron guard (a pull_request is not a schedule); so does a
+        // condition that names pull_request. What must not happen is a
+        // condition that only admits a push or another event.
+        const reachableOnPr = (cond) => {
+            if (!cond) return true;
+            if (/github\.event_name\s*!=\s*'schedule'/.test(cond)) return true;
+            if (/github\.event_name\s*!=\s*'pull_request'/.test(cond)) return false;
+            return /pull_request/.test(cond);
+        };
+        for (const id of ['crashtest', 'crashtest-contract']) {
+            const job = wf.jobs[id];
+            assert(job, 'the required check `' + id + '` is gone - branch protection keys on this exact id');
+            const only = String(job.if || '');
+            assert(reachableOnPr(only),
+                '`' + id + '` can be excluded from pull_request by `if: ' + only + '`');
+        }
+    });
+
+    await test('P11 the FULL fleet runs nightly on its own cron, and no other job joins it', async () => {
+        const YAML = require('yaml');
+        const wf = YAML.parse(fs.readFileSync(path.join(ROOT, '.github', 'workflows', 'test.yml'), 'utf8'));
+        const triggers = wf.on || wf[true];
+        const crons = (triggers.schedule || []).map((s) => String(s.cron).trim());
+        const daily = crons.filter((c) => {
+            const f = c.split(/\s+/);
+            return f.length === 5 && f[2] === '*' && f[3] === '*' && f[4] === '*';
+        });
+        assert(daily.length === 1,
+            'no daily cron for the fleet (crons: ' + JSON.stringify(crons) + ') - the full run only happens when a PR opens');
+        const NIGHTLY = daily[0];
+        const WEEKLY = crons.find((c) => c !== NIGHTLY);
+        assert(WEEKLY, 'the weekly drift cron is gone: the nightly job must coexist with it');
+
+        const contract = wf.jobs['crashtest-nightly-contract'];
+        const fleet = wf.jobs['crashtest-nightly'];
+        assert(contract, 'no crashtest-nightly-contract job');
+        assert(fleet, 'no crashtest-nightly job');
+        assert(String(contract.if || '').includes(NIGHTLY), 'the nightly contract job does not name the nightly cron');
+        assert(String(fleet.if || '').includes(NIGHTLY), 'the nightly fleet job does not name the nightly cron');
+        assert(contract.steps.some((s) => /--phase=a/.test(String(s.run || ''))),
+            'the nightly lane does not run the whole contract table');
+        const shards = fleet.strategy && fleet.strategy.matrix && fleet.strategy.matrix.shard;
+        assert(Array.isArray(shards) && shards.length === 4, 'the nightly fleet is not the 4-shard matrix');
+        const run = fleet.steps.map((s) => String(s.run || '')).join('\n');
+        assert(/--phase=b/.test(run), 'the nightly fleet does not run the real harness');
+        assert(/--shard=\$\{\{ matrix\.shard \}\}\/4/.test(run), 'the nightly fleet does not shard the harness');
+
+        // A scheduled event wakes EVERY job with no `if:`. Each other job must
+        // exclude the nightly cron (by naming the weekly one) or be PR-only.
+        const nightly = new Set(['crashtest-nightly-contract', 'crashtest-nightly']);
+        for (const [id, job] of Object.entries(wf.jobs)) {
+            if (nightly.has(id)) continue;
+            const cond = String(job.if || '');
+            assert(cond.length > 0, 'job `' + id + '` has no `if:`, so it joins the nightly crashtest run');
+            assert(!cond.includes(NIGHTLY), 'job `' + id + '` runs on the nightly crashtest cron');
+            const excluded = cond.includes(WEEKLY) || /github\.event_name\s*==\s*'pull_request'/.test(cond);
+            assert(excluded, 'job `' + id + '` does not exclude the nightly cron (if: ' + cond + ')');
+        }
+
+        // The gate's own bound must stay strictly inside every nightly ceiling,
+        // or a hang is killed by the job with no verdict (P8's law, #694).
+        const gate = fs.readFileSync(path.join(ROOT, 'tests', 'ci-crashtest-gate.js'), 'utf8');
+        const m = gate.match(/const RUNROOT_TIMEOUT_MS = (\d+) \* 60 \* 1000;/);
+        assert(m, 'RUNROOT_TIMEOUT_MS is not a readable whole-minute constant');
+        const gateMs = Number(m[1]) * 60 * 1000;
+        for (const id of nightly) {
+            const t = Number(wf.jobs[id]['timeout-minutes']);
+            assert(Number.isFinite(t), 'nightly job `' + id + '` has no timeout-minutes');
+            assert(t * 60000 > gateMs + 60000,
+                'nightly job `' + id + '` ceiling (' + t + 'm) leaves no room past the gate bound (' + (gateMs / 60000) + 'm)');
+        }
+    });
+
+    await test('P12 a PR that deletes a pack row is still graded by the merge base copy (fixture PR)', async () => {
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vant-base-671-'));
+        const git = (argv) => {
+            const r = spawnSync('git', argv, { cwd: dir, encoding: 'utf8', timeout: 30000 });
+            assert(r.status === 0, 'git ' + argv.join(' ') + ' failed: ' + String(r.stderr || '').trim());
+            return String(r.stdout || '').trim();
+        };
+        try {
+            git(['init', '-q']);
+            git(['config', 'user.email', 'pin@example.invalid']);
+            git(['config', 'user.name', 'pin']);
+            const pack = path.join(dir, 'packs', 'public', 'p', 'index.mjs');
+            fs.mkdirSync(path.dirname(pack), { recursive: true });
+            fs.writeFileSync(pack, 'export default { rows: [{ id: "row-A" }] };\n');
+            git(['add', '-A']);
+            git(['commit', '-qm', 'base: the row exists']);
+            const base = git(['rev-parse', 'HEAD']);
+            git(['checkout', '-q', '-b', 'fixture-pr']);
+            fs.writeFileSync(pack, 'export default { rows: [] };\n');
+            git(['add', '-A']);
+            git(['commit', '-qm', 'the PR deletes row-A']);
+            const head = git(['rev-parse', 'HEAD']);
+            assert(git(['merge-base', base, head]) === base,
+                'the fixture merge base is not the base commit');
+            // The EXACT selection the crashtest-base job performs.
+            const extract = path.join(dir, 'extract');
+            fs.mkdirSync(extract);
+            const arch = spawnSync('bash', ['-c', 'git archive "$0" | tar -x -C "$1"', base, extract],
+                { cwd: dir, encoding: 'utf8', timeout: 30000 });
+            assert(arch.status === 0, 'the base extraction failed: ' + String(arch.stderr || '').trim());
+            const graded = fs.readFileSync(path.join(extract, 'packs', 'public', 'p', 'index.mjs'), 'utf8');
+            const prHead = fs.readFileSync(pack, 'utf8');
+            assert(/row-A/.test(graded),
+                'the base copy lost the row the PR deleted - the base-side grade would grade nothing');
+            assert(!/row-A/.test(prHead), 'the fixture PR did not delete the row');
+        } finally {
+            fs.rmSync(dir, { recursive: true, force: true });
+        }
     });
 
     console.log(`\n  ${results.passed} passed, ${results.failed} failed\n`);

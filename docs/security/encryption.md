@@ -18,6 +18,7 @@ Vant uses AES-256-GCM for message encryption. Every method returns an authTag, s
 | Method | Algorithm | Auth |
 |--------|-----------|------|
 | `Encrypt.encrypt/decrypt` | AES-256-GCM | Yes (authTag) |
+| `Encrypt.encrypt/decrypt` key derivation | scrypt (N=2^14, r=8, p=1) | - |
 | `Encrypt.hmacSign/hmacVerify` | HMAC-SHA256 | - |
 
 ## GCM nonce budget
@@ -29,7 +30,7 @@ space - about **2^32 messages per key** before the collision probability is
 worth worrying about.
 
 `Encrypt.encrypt(data, key)` never reaches that bound, and the reason is worth
-stating plainly: the salt is random **per message**, so PBKDF2 derives a fresh
+stating plainly: the salt is random **per message**, so the KDF derives a fresh
 key for every message and the budget is per-message. There is no long-lived key
 to exhaust.
 
@@ -57,6 +58,44 @@ The counter is per process: it bounds one long-lived runtime, not a fleet. An
 install that pins a salt should also rotate it on a schedule (a salt per
 reporting period, say), because a restart resets the count.
 
+## Key derivation and its cost floor
+
+A passphrase is not a key. `Encrypt.encrypt(data, passphrase)` derives one with
+**scrypt**, which is memory-hard: the GPU advantage a fast KDF leaves open is
+the difference between "encrypted" and "encrypted in name".
+
+| Parameter | Value | Meaning |
+|-----------|-------|---------|
+| KDF | scrypt | memory-hard, in Node's core `crypto` |
+| `N` | 16384 (2^14) | CPU/memory cost (~16 MiB per derivation) |
+| `r` | 8 | block size |
+| `p` | 1 | parallelism |
+| salt | 16 bytes, random per message | carried in the record |
+| measured cost | ~32-44 ms | this runner class, 5-run mean |
+
+For comparison, the old path used PBKDF2-SHA256 with 100,000 iterations,
+~14.7 ms on the same runner. scrypt at these parameters is the write policy.
+
+**The parameters ride the record.** The ciphertext still has four fields, and
+field 0 names the KDF and its cost:
+
+```text
+vant-kdf-v2$scrypt$16384$8$1$<salt hex>:<iv hex>:<authTag hex>:<ciphertext hex>
+```
+
+A record written before this format has a bare salt in field 0 and is read with
+PBKDF2-SHA256 at 100,000 iterations forever. That is why no migration is
+needed, and it is why the cost could change at all: a reader takes the
+parameters from the record, not from the code.
+
+**The floor is tested, not tunable.** There is no env knob for these values: a
+knob that can weaken a cost floor is the defect wearing a configuration name.
+`tests/encrypt-kdf.test.js` hardcodes the floor (N >= 16384, r >= 8, p >= 1)
+and compares it to `Encrypt.KDF`; lowering the constants fails the suite in
+three places (the recorded cost, the floor, and the >= 20 ms timing pin). The
+same suite proves a pre-v2 record and a v2 record under an older parameter set
+both still decrypt.
+
 ## Token signing
 
 | Method | Algorithm |
@@ -68,6 +107,43 @@ Fail-closed laws (audit rounds 4/5): a non-string or EMPTY secret is refused -
 `signToken` throws typed `ENCRYPT_KEY_REQUIRED`, and a token minted under the
 empty key no longer verifies; `hmacSign`/`hmacVerify` are total (an
 unverifiable body/key answers a typed refusal or `false`, never a raw throw).
+
+## Key hierarchy and separation
+
+One secret must not do two jobs: a leak of the MAC key would become a token
+forgery, and a protocol flaw in one use would contaminate the other. `lib/keys`
+holds the rule and the derivation.
+
+```text
+root key (a secret the caller holds, optional)
+  -> purpose key   HKDF-SHA256(root, info="vant:purpose:<purpose>")
+       purposes: token | bus | storage | sign
+  -> key id        kid_<12 hex> - a public label for logs and audit rows
+```
+
+A purpose key is either its **own** material (`VANT_TOKEN_SECRET`,
+`VANT_STORAGE_KEY`, a bus secret handed to `configure()`, a signing key file) or
+**derived** from the root. Both are supported. The same material under two
+purposes is refused.
+
+| Call | What it answers |
+|------|-----------------|
+| `keys.derive(root, purpose, {label})` | a 32-byte purpose key, distinct per purpose and label |
+| `keys.fromEnv(env)` | the records the environment declares (`VANT_TOKEN_SECRET`, `VANT_STORAGE_KEY`) |
+| `keys.audit(records)` | `{ok, checked, keys, collisions}` - one `kid` per key, no secret material |
+| `keys.assertSeparated(records)` | the same verdict, or a typed `ENCRYPT_KEY_INVALID` refusal naming the colliding purposes |
+| `keys.kid(material)` | the public `kid_...` label for one key |
+
+A runtime secret (the crew-bus HMAC key, a signing key file) is not visible to
+`fromEnv()`. A caller that holds one passes it as a record, and the audit grades
+it the same way. A root that doubles as a working key is refused: a root that is
+used directly is not a root.
+
+**Not wired at boot yet.** `assertSeparated()` is the configuration validator,
+and no boot path calls it today. The one-line call belongs in the config load;
+until it lands, the rule is available to a health probe and a test, not enforced
+at startup. This page says so rather than implying an enforcement that does not
+exist.
 
 ## RSA
 

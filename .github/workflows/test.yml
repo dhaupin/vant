@@ -50,6 +50,14 @@ on:
     branches: [main, staging, axolotl]
   schedule:
     - cron: '0 0 * * 0'  # Weekly (default branch only); the gates + shards fanout re-measures drift
+    # (vant#694) THE NIGHTLY CRON IS THE CRASHTEST FLEET ONLY. A scheduled
+    # event wakes EVERY job that has no `if:`, so each job below carries the
+    # guard `github.event_name != 'schedule' || github.event.schedule ==
+    # '0 0 * * 0'` and the two nightly jobs below name THIS cron. A job added
+    # later without a guard would join the nightly run and turn a weekly drift
+    # check into a daily bill; tests/crashtest-shard-plan.test.js P11 fails on
+    # exactly that omission.
+    - cron: '15 3 * * *'  # Nightly: the full crashtest fleet (see `crashtest-nightly`)
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -64,6 +72,8 @@ permissions:
 
 jobs:
   ci:
+    # (vant#694) The nightly cron is the crashtest fleet only - not this lane.
+    if: github.event_name != 'schedule' || github.event.schedule == '0 0 * * 0'
     runs-on: ubuntu-latest
     # (pass 293) 8 → 12: the per-suite baseline restore (~0.2s × 217) and
     # live-fire timer suites (lock/lease ~15-20s each) must survive a slow
@@ -384,6 +394,7 @@ jobs:
   # `sh: 1: eslint: not found` on the first CI run of this lane, which is the
   # receipt for the redundancy.
   web-dashboard:
+    if: github.event_name != 'schedule' || github.event.schedule == '0 0 * * 0'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -412,6 +423,7 @@ jobs:
         run: npm --prefix web/dashboard run build
 
   web-relay:
+    if: github.event_name != 'schedule' || github.event.schedule == '0 0 * * 0'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -450,6 +462,7 @@ jobs:
   # slow clusters — tests/run-all.js --shard). fail-fast is off on purpose:
   # a red shard must not cancel the others' receipts.
   sweep:
+    if: github.event_name != 'schedule' || github.event.schedule == '0 0 * * 0'
     runs-on: ubuntu-latest
     timeout-minutes: 12
     # Six shards: the suite wall is ~395s of test time over ~31s of fixed cost
@@ -499,7 +512,7 @@ jobs:
   # locally; Node 18.20.8 answers 257/261 (crc32 + ESM detection), which is
   # why the floor moved to 20.19 in the first place.
   floor:
-    if: github.event_name == 'schedule' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+    if: (github.event_name == 'schedule' && github.event.schedule == '0 0 * * 0') || (github.event_name == 'push' && github.ref == 'refs/heads/main')
     # Sharded like the sweep: the union of the six shards is every suite on
     # the floor node, so the claim is unchanged - only the wall is (448s in
     # one job -> 121-139s at four shards, measured on main 0d2d605c; the
@@ -543,6 +556,7 @@ jobs:
   # release-verify, ~45s). The wall sample on main and the weekly cron lives
   # in `ceiling-wall` below, so the fast half never waits behind a shard.
   ceiling:
+    if: github.event_name != 'schedule' || github.event.schedule == '0 0 * * 0'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -572,7 +586,7 @@ jobs:
   # (see the sweep lane) and the fast half still runs on every push/PR in
   # `ceiling` above, so a PR keeps its version-sensitivity check.
   ceiling-wall:
-    if: github.event_name == 'schedule' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+    if: (github.event_name == 'schedule' && github.event.schedule == '0 0 * * 0') || (github.event_name == 'push' && github.ref == 'refs/heads/main')
     strategy:
       fail-fast: false
       matrix:
@@ -604,7 +618,7 @@ jobs:
   # gate that proves nothing, so this lane pays the REAL durations weekly.
   # SLOW=1 = scale 1; nothing in lib/ or bin/ reads it (the seam is test-only).
   slow-timers:
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    if: (github.event_name == 'schedule' && github.event.schedule == '0 0 * * 0') || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -634,7 +648,15 @@ jobs:
   # regression and fails the job. Honest skips and the whitelisted pins
   # never mask a new raise; a fix that flips a row REFUSED succeeds and the
   # gate asks loudly for the whitelist line to be deleted.
+  #
+  # (vant#671) THIS LANE GRADES THE PR AS WRITTEN — its packs are the PR's
+  # packs, so it is NOT the one to trust for a pack edit. `crashtest-base`
+  # below runs the same contract table from the MERGE BASE, and that is the
+  # authoritative grade.
   crashtest:
+    # (vant#694) Not on the nightly cron: the nightly run is `crashtest-nightly`
+    # below, and grading the same PR tree twice a day buys nothing.
+    if: github.event_name != 'schedule' || github.event.schedule == '0 0 * * 0'
     # The gate is two halves with very different shapes: the CONTRACT table is
     # cheap and whole (13s, its own job below), while the real-harness run root
     # is a pack + route/module sweep (224s in one job - the PR wall's pole).
@@ -679,6 +701,7 @@ jobs:
   # history, so this job fetches all of it (depth 1 would grade one commit and
   # call it clean).
   leak-scan:
+    if: github.event_name != 'schedule' || github.event.schedule == '0 0 * * 0'
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
@@ -700,6 +723,7 @@ jobs:
   # surface nobody audits. REPORTED, not blocking - `--strict` is the mode that
   # turns a dev advisory into a verdict, and the pin proves it.
   audit-dev:
+    if: github.event_name != 'schedule' || github.event.schedule == '0 0 * * 0'
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
@@ -726,7 +750,89 @@ jobs:
           git show FETCH_HEAD:package.json > "$RUNNER_TEMP/prev-package.json"
           node scripts/audit-deps.js --provenance-from "$RUNNER_TEMP/prev-package.json"
 
+  # (vant#671) THE GRADE DOES NOT COME FROM THE PR. A pull request can edit
+  # both the implementation and the attack that grades it (`packs/`, `tests/`).
+  # CODEOWNERS asks a human reviewer for those paths; this is the machine
+  # control. The attack set, the expected-verdict table and the gate itself are
+  # taken from the MERGE BASE (`git merge-base <base> HEAD`); only the code
+  # under test (`lib/`, `bin/`) is the PR head's. A row a PR deletes or relaxes
+  # still grades that PR, because the base copy of it still runs.
+  #
+  # The trade this accepts: an author who legitimately needs a base row to
+  # change cannot do it inside the same PR — the relaxation has to reach the
+  # base branch first (maintainer merge), which is the review the issue asks
+  # for. The PR's own pack diff is printed in the job summary, so a reviewer
+  # sees exactly what moved.
+  #
+  # Cost: phase A is 13s whole, plus one `npm ci` (~30s). Phase B (the real
+  # harness) stays on the head lane and the nightly fleet, so the PR wall does
+  # not pay for the same 224s twice.
+  crashtest-base:
+    # A push has no merge base to trust (its own `crashtest` lane is that
+    # branch's true head), so this lane exists only for pull requests.
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # merge-base needs the history the two branches share; a depth-1
+          # checkout answers "no merge base" and the lane would grade nothing.
+          fetch-depth: 0
+
+      - name: Setup Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+
+      - name: Materialise the merge base (trusted grader) and overlay the PR's code
+        # The env route, not `${{ github.base_ref }}` inside `run:` — the
+        # workflow-injection scan's safe pattern (vant#673).
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin "+refs/heads/$BASE_REF:refs/remotes/origin/base"
+          BASE=$(git merge-base origin/base HEAD)
+          echo "merge base: $BASE"
+          mkdir -p "$RUNNER_TEMP/base"
+          git archive "$BASE" | tar -x -C "$RUNNER_TEMP/base"
+          # The exam stays the base's: packs/, tests/ and scripts/ are the merge
+          # base's copies. Only the code under test is the PR's.
+          rm -rf "$RUNNER_TEMP/base/lib" "$RUNNER_TEMP/base/bin"
+          cp -R lib "$RUNNER_TEMP/base/lib"
+          cp -R bin "$RUNNER_TEMP/base/bin"
+
+      - name: Install the base tree's dependencies
+        working-directory: ${{ runner.temp }}/base
+        run: npm ci
+
+      - name: Crashtest contract table (BASE grader vs the PR's code)
+        working-directory: ${{ runner.temp }}/base
+        run: node tests/ci-crashtest-gate.js --phase=a
+
+      - name: Pack changes in this PR (job summary)
+        # Runs even when the grade above is red — the diff is what a reviewer
+        # needs to see next to the verdict.
+        if: always()
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          set -euo pipefail
+          BASE=$(git merge-base "origin/$BASE_REF" HEAD)
+          {
+            echo '## Crashtest packs: base -> PR head'
+            echo ''
+            echo "The authoritative grade came from $BASE (the merge base). This is what this PR changed under packs/."
+            echo ''
+            echo '```'
+            git diff --stat "$BASE" HEAD -- packs/ || true
+            git diff "$BASE" HEAD -- packs/ | head -400 || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
   crashtest-contract:
+    if: github.event_name != 'schedule' || github.event.schedule == '0 0 * * 0'
     # Phase A: the expected-table contract across every pack, whole (no shard -
     # it is 13s and a partial table would grade nothing).
     runs-on: ubuntu-latest
@@ -748,3 +854,59 @@ jobs:
 
       - name: Crashtest contract table (phase A)
         run: node tests/ci-crashtest-gate.js --phase=a
+
+  # (vant#694) THE FULL FLEET ON A CLOCK. The pull-request lanes above grade a
+  # change when someone opens a PR; this lane grades the shipped line every
+  # night, whether or not anyone touched it. Weekly would leave a regression in
+  # the default branch for up to seven days, which is why the cron is daily.
+  #
+  # Budget, measured on a 4-vCPU runner (see the `crashtest` comment): phase A
+  # is 13s whole, phase B is 62-98s per shard of four (224s in one) plus ~30s
+  # for `npm ci`. Every job's 15-minute ceiling sits strictly outside the
+  # gate's own 10-minute run-root bound, so a hang is REPORTED by the gate with
+  # the rows it reached instead of being killed by the job (P8's law).
+  crashtest-nightly-contract:
+    if: github.event_name == 'schedule' && github.event.schedule == '15 3 * * *'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Determinism preflight
+        run: npx crashtest lint-determinism
+
+      - name: Crashtest contract table (phase A, whole)
+        run: node tests/ci-crashtest-gate.js --phase=a
+
+  crashtest-nightly:
+    if: github.event_name == 'schedule' && github.event.schedule == '15 3 * * *'
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Determinism preflight
+        run: npx crashtest lint-determinism
+
+      - name: Crashtest fleet (real harness, shard ${{ matrix.shard }}/4)
+        run: node tests/ci-crashtest-gate.js --phase=b --shard=${{ matrix.shard }}/4

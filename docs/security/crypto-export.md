@@ -22,7 +22,7 @@ Every parameter below was read from the code on this pass. Line numbers can move
 | Content digest | SHA-256 | `lib/hash.js:56` |
 | Keyed digest | HMAC-SHA-256 | `lib/hash.js:96`, `lib/encrypt.js:444` |
 | Message encryption | AES-256-GCM | `lib/encrypt.js:29`, `lib/encrypt.js:241` |
-| Key derivation from a password | PBKDF2-HMAC-SHA-256 | `lib/encrypt.js:265`, `lib/encrypt.js:339` |
+| Key derivation from a password | scrypt (N=16384, r=8, p=1) for new records; PBKDF2-HMAC-SHA-256, 100,000 for pre-v2 records | `lib/encrypt.js:66`, `lib/encrypt.js:96` |
 | Password hashing | PBKDF2-HMAC-SHA-256, 64-byte output | `lib/encrypt.js:377`, `lib/encrypt.js:403` |
 | Auth token signing | HMAC-SHA-256 | `lib/encrypt.js:130`, `lib/encrypt.js:163` |
 | Crew envelope signing | HMAC-SHA-256 | `lib/crew-bus.js:402` |
@@ -39,8 +39,10 @@ No proprietary or closed algorithm appears in this table. Every row is a publish
 
 | Parameter | Value | Source |
 |---|---|---|
-| PBKDF2 iterations for encryption | 100,000 | `lib/encrypt.js:265` |
-| PBKDF2 digest | SHA-256 | `lib/encrypt.js:265` |
+| scrypt cost for encryption (write path) | N=16384, r=8, p=1 - one named constant, with a floor asserted by `tests/encrypt-kdf.test.js` | `lib/encrypt.js:66`, `lib/encrypt.js:75` |
+| KDF parameters on a record | field 0 of the ciphertext (`vant-kdf-v2$scrypt$N$r$p$salt`), read back on decrypt | `lib/encrypt.js:79`, `lib/encrypt.js:100` |
+| PBKDF2 iterations for a legacy record | 100,000 | `lib/encrypt.js:96` |
+| PBKDF2 digest | SHA-256 (legacy read path only) | `lib/encrypt.js:96` |
 | Derived key length | 32 bytes | `lib/encrypt.js:30` |
 | Salt length | 16 bytes, random per message | `lib/encrypt.js:31`, `lib/encrypt.js:242` |
 | Nonce length | 12 bytes, or 16 bytes for a legacy record | `lib/encrypt.js:37`, `lib/encrypt.js:38`, `lib/encrypt.js:246` |
@@ -58,13 +60,12 @@ The nonce budget is per process. A restart resets the count, so an install that 
 These are properties the code does not have. They are listed so an operator is not told the cryptography is stronger than it is.
 
 - **The GCM auth tag length is not pinned.** The code never calls `setAuthTagLength`, so it takes the Node.js default of 16 bytes. A future default change would move it without a code change.
-- **PBKDF2 cost is a literal.** The iteration count is `100000` in the call, not a parameter and not a config key, so an operator cannot raise the cost for a slow host or lower it for a fast one.
+- **The KDF cost is not a config key.** The write cost is the named `KDF` constant (scrypt N=16384, r=8, p=1), with a floor asserted by a test so a later edit cannot quietly lower it. An operator cannot tune it - that is deliberate, because a knob that lowers the cost is a way to make the floor quiet.
 - **The audit head MAC was keyed on the public payload, and old records still are.** `lib/encrypt.js:444` defines `hmacSign(data, key)`. Until round 78, `lib/audit.js` and `lib/audit-anchor.js` passed the two arguments swapped, so the MAC was keyed on the payload and the secret was the message, and a low-entropy `VANT_TOKEN_SECRET` could be tested offline against a record. Both call sites now key with the secret. Both still ACCEPT a record written the old way, so an upgrade does not report a forgery. A legacy record keeps the weak keying until it is replaced.
 - **RSA signature padding is not pinned.** `lib/encrypt.js:571` calls `createSign('SHA256')` and takes the Node.js default padding for that call.
 - **The `algorithm` option is accepted and ignored.** `lib/encrypt.js:241` hardcodes `aes-256-gcm` while several callers pass `{ algorithm: 'aes-256-gcm' }`. The option does not select an algorithm, so a caller must not read it as crypto agility.
-- **A stored record does not name its algorithm.** The ciphertext format is `salt:iv:authTag:encrypted` with four fields, so a reader infers the algorithm from the code rather than from the record.
-- **A docstring disagrees with the code.** `lib/encrypt.js:362` says "scrypt" and `lib/encrypt.js:377` uses PBKDF2. The code is the fact. The comment is wrong.
-- **The nonce budget only covers a pinned salt.** With the default random salt, PBKDF2 derives a new key per message, so the bound is per message and the counter stays at zero. That is sound, but it means the counter is not a fleet-wide limit.
+- **A record names its KDF, not its cipher.** The record keeps four fields, and field 0 names the KDF and its parameters, so a cost change never breaks an old record. The cipher (`aes-256-gcm`) is still fixed by the code, not by the record.
+- **The nonce budget only covers a pinned salt.** With the default random salt, the KDF derives a new key per message, so the bound is per message and the counter stays at zero. That is sound, but it means the counter is not a fleet-wide limit.
 
 ## Export control posture
 
