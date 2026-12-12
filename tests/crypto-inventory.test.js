@@ -9,7 +9,9 @@
  *
  *   C1   every `lib/...js:NNN` path cited by the page exists
  *   C2   AES-256-GCM is the only message cipher (encrypt and decrypt)
- *   C3   PBKDF2 parameters: 100,000 iterations, SHA-256, 32-byte key
+ *   C3   the WRITE KDF is scrypt with the tested floor, a legacy record keeps
+ *        its PBKDF2-SHA-256 100,000 read path, and the page says both
+ *        (vant#598 - the old pin graded the pre-fix PBKDF2 write path)
  *   C4   salt 16 bytes and random per message
  *   C5   nonce 12 bytes modern, 16 bytes legacy
  *   C6   the pinned-salt nonce budget is 1,048,576 (1 << 20)
@@ -22,9 +24,10 @@
  *   C13  the audit head MAC argument order named as a defect is still present
  *        (a fix must update the page, which this pin forces)
  *   C14  the audit secret floor is 16 characters
- *   C15  the encrypt() docstring still says scrypt while the code uses PBKDF2
- *        (the page states the disagreement; a fix must update the page)
- *   C16  the ciphertext record has four fields and names no algorithm
+ *   C15  the password-hash docstring and the code AGREE (PBKDF2-SHA256, 100k,
+ *        64-byte output) - the old "says scrypt" disagreement is fixed
+ *   C16  the ciphertext record keeps four fields, and field 0 NAMES the KDF
+ *        and its parameters (vant#598)
  *   C17  the page names no algorithm the code does not use
  *
  * Run: node tests/crypto-inventory.test.js
@@ -85,12 +88,16 @@ report('C2 AES-256-GCM is the message cipher at encrypt and decrypt',
     'sites=' + gcmSites);
 
 // ---------------------------------------------------------------- C3 ---
-report('C3 PBKDF2 parameters: 100000 iterations, sha256, 32-byte key',
-    encrypt.includes("pbkdf2Sync(key, salt, 100000, KEY_LEN, 'sha256')")
+report('C3 the write KDF is scrypt with the floor, and the legacy PBKDF2 record still reads',
+    /name: 'scrypt'/.test(encrypt)
+        && /N: 16384/.test(encrypt)
+        && /LEGACY_KDF = Object.freeze\(\{ name: 'pbkdf2-sha256', iterations: 100000/.test(encrypt)
+        && encrypt.includes("pbkdf2Sync(key, salt, 100000, KEY_LEN, 'sha256')")
         && encrypt.includes('const KEY_LEN = 32;')
+        && doc.includes('scrypt (N=16384, r=8, p=1)')
         && doc.includes('100,000')
         && doc.includes('32 bytes'),
-    'encrypt.js derivation');
+    'encrypt.js derivation (scrypt write path + legacy read path)');
 
 // ---------------------------------------------------------------- C4 ---
 report('C4 salt is 16 bytes and random per message',
@@ -183,16 +190,16 @@ report('C14 the audit head secret floor is 16 characters',
     'secret floor');
 
 // ---------------------------------------------------------------- C15 ---
-report('C15 the scrypt docstring and the PBKDF2 code both still disagree',
-    encrypt.includes('Hash data with optional salt (scrypt)')
+report('C15 the password-hash docstring and the code now agree (PBKDF2-SHA256, 100k, 64-byte)',
+    encrypt.includes('PBKDF2-SHA256, 100000 iterations, 64-byte digest')
         && encrypt.includes("pbkdf2Sync(data, salt, 100000, 64, 'sha256')")
-        && doc.includes('says "scrypt"')
-        && doc.includes('lib/encrypt.js:377'),
+        && !encrypt.includes('Hash data with optional salt (scrypt)'),
     'docstring');
 
 // ---------------------------------------------------------------- C16 ---
-report('C16 the ciphertext record has four fields and names no algorithm',
-    encrypt.includes("salt.toString('hex') + ':' + iv.toString('hex') + ':' + authTag + ':' + encrypted")
+report('C16 the ciphertext record keeps four fields and field 0 names the KDF and its cost',
+    encrypt.includes("const result = _kdfHeader(salt) + ':' + iv.toString('hex') + ':' + authTag + ':' + encrypted")
+        && encrypt.includes("const KDF_HEADER = 'vant-kdf-v2';")
         && doc.includes('four fields'),
     'record shape');
 
