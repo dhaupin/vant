@@ -18,11 +18,11 @@
  * for the same reason (`--json` printed the PASS line). It is converted here
  * too, so the family is uniform; its rows below are `docs-truthfulness`.
  *
- * SCOPE. This pins the docs chain, and says so rather than claiming the fleet:
- * the scan-*, audit-* and coverage gates already emit `--json`, and rewriting
- * them is not this issue's work. One gate outside the chain is still
- * prose-only - `scripts/check-fiction-signatures.js` (`npm run lint:claims`) -
- * and is named in the issue for its own conversion.
+ * SCOPE. This pins the two chained prose families, and says so rather than
+ * claiming the fleet: the scan-*, audit-* and coverage gates already emit
+ * `--json`, and rewriting them is not this issue's work. `lint:claims` runs
+ * `scripts/check-fiction-signatures.js`, the last prose-only gate, so it is
+ * converted here too (`fiction-signatures`).
  *
  * THE PINS
  *   G1  each gate, on a CLEAN fixture tree, answers one JSON object: schema
@@ -63,7 +63,8 @@ const GATES = [
     { id: 'docs-links', script: 'check-docs-links.js' },
     { id: 'docs-frontmatter', script: 'check-docs-frontmatter.js' },
     { id: 'language', script: 'check-language.js' },
-    { id: 'docs-truthfulness', script: 'check-docs-truthfulness.js' }
+    { id: 'docs-truthfulness', script: 'check-docs-truthfulness.js' },
+    { id: 'fiction-signatures', script: 'check-fiction-signatures.js' }
 ];
 
 const CLEAN_PAGE = [
@@ -112,6 +113,8 @@ const BROKEN_PAGE = [
     'vant zzz-unknown-verb',
     "require('./lib/not-a-real-module')",
     '```',
+    '',
+    'Run npm install -g vant to install.',
     ''
 ].join('\n');
 
@@ -212,7 +215,8 @@ pin('G2 each gate answers verdict fail with structured findings and exit 1 (brok
         'docs-links': ['broken-permalink', 'broken-relative'],
         'docs-frontmatter': ['missing-field', 'permalink-relative', 'nav-order'],
         language: ['non-english-script'],
-        'docs-truthfulness': ['lib-module-missing', 'unknown-verb']
+        'docs-truthfulness': ['lib-module-missing', 'unknown-verb'],
+        'fiction-signatures': ['fiction-signature']
     };
     for (const g of GATES) {
         const out = run(brokenRoot, g.script, ['--json']);
@@ -243,12 +247,15 @@ pin('G3 without --json the human output is byte-identical and still exits 1 on f
         'docs-links': /^DOCS LINKS: FAIL \(\d+ broken\)$/m,
         'docs-frontmatter': /^FRONTMATTER: FAIL \(\d+ issues? in \d+ pages\)$/m,
         language: /^LANGUAGE GATE: FAIL \(\d+ findings in \d+ prose files\)$/m,
-        'docs-truthfulness': /^DOCS TRUTHFULNESS: FAIL \(\d+ proven-absent promises\)$/m
+        'docs-truthfulness': /^DOCS TRUTHFULNESS: FAIL \(\d+ proven-absent promises\)$/m,
+        'fiction-signatures': /^FICTION SIGNATURES: FAIL \(\d+ hits? in \d+ files\)$/m
     };
     for (const g of GATES) {
         const out = run(brokenRoot, g.script, []);
         assert.strictEqual(out.code, 1, g.id + ' exited ' + out.code + ' on the broken tree without --json');
-        const text = g.id === 'docs-frontmatter' ? out.stderr : out.stdout;
+        // The fiction gate reports a hit on STDERR (its human contract) and
+        // the frontmatter gate moved its failure lines there in round 3.
+        const text = (g.id === 'docs-frontmatter' || g.id === 'fiction-signatures') ? out.stderr : out.stdout;
         assert.match(text, lines[g.id], g.id + ' human summary changed: ' + JSON.stringify(text.slice(-200)));
         assert.ok(!text.trim().startsWith('{'), g.id + ' printed JSON without --json');
         if (g.id === 'docs-frontmatter') {

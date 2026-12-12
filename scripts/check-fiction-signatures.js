@@ -41,9 +41,14 @@
  *
  * Add a signature here the moment a fiction is caught twice. Exit 1 on
  * any hit outside the allow-list.
+ *
+ * `--json` (vant#558) answers the one machine shape from scripts/gate-json.js,
+ * gate id `fiction-signatures`. The human output is unchanged when the flag is
+ * absent; a hit is one finding, with the signature's explanation as its message.
  */
 const fs = require('fs');
 const path = require('path');
+const gateJson = require('./gate-json');
 
 const ROOT = path.resolve(__dirname, '..');
 
@@ -74,6 +79,10 @@ const SIGNATURES = [
 // path is relative to ROOT; return true to skip the file
 function allowListed(rel) {
     if (rel === 'scripts/check-fiction-signatures.js') return true;
+    // (vant#558) tests/gate-json.test.js must CONTAIN one fiction (a broken
+    // fixture page) to prove this gate answers --json with a structured
+    // finding. Quoting a signature to grade the gate is the point, not a claim.
+    if (rel === 'tests/gate-json.test.js') return true;
     if (/^scripts\/check-.*\.js$/.test(rel)) return true; // gates may quote signatures in their own checks/messages
     if (rel.startsWith('labs/archives/')) return true;
     // (pass 241) TASKS-ARCHIVE.md joins the archive exemption (same
@@ -118,6 +127,7 @@ const TEXT_EXT = new Set(['.md', '.js', '.mjs', '.cjs', '.ts', '.html', '.json',
     '.yml', '.yaml', '.txt', '.ini', '.sh', '.css', '.rb']);
 
 const hits = [];
+const findings = [];
 let scanned = 0;
 (function walk(dir) {
     for (const f of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -143,9 +153,17 @@ let scanned = 0;
             if (NEGATION.test(context)) continue; // debunk line, not a regression
             if (re.source === '\\b0\\.8\\.7\\b' && DEP_VERSION_ROW.test(line)) continue; // a dependency's version
             hits.push(`${rel}:${hitLine + 1}: "${line.trim().slice(0, 120)}" — ${why}`);
+            findings.push(gateJson.finding('fiction-signature', rel, hitLine + 1,
+                `${line.trim().slice(0, 120)} — ${why}`));
         }
     }
 })(ROOT);
+
+if (gateJson.wantsJson()) {
+    const answer = gateJson.report('fiction-signatures', scanned, findings);
+    gateJson.emit(answer);
+    process.exit(gateJson.exitCode(answer));
+}
 
 if (hits.length) {
     console.error(`FICTION SIGNATURES: FAIL (${hits.length} hit${hits.length === 1 ? '' : 's'} in ${scanned} files)`);
