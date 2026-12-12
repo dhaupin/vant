@@ -60,8 +60,18 @@ console.log('\n🔎 SEARCH ANSWER TRUTH (lib/search.js)\n');
     if (target) {
         const stats = search.getStackSearchStats();
         const row = stats && stats.byBrain ? stats.byBrain[target] : null;
-        const corpus = brain.loadCorpus({ sync: true });
-        const expected = Array.isArray(corpus) ? corpus.length : 0;
+        // (round 82) The row is for `target`, so the expected count must be read
+        // with THAT brain active. The old line read the AMBIENT brain's corpus
+        // and only matched while the first stack brain happened to be current:
+        // the stale corpus cache (vant#623) made those two agree, so this pin
+        // passed for the bug's reason. A multi-brain stack now fails honestly.
+        let expected = 0;
+        try {
+            const corpus = brain.withActiveBrain(target, () => brain.loadCorpus({ sync: true }));
+            expected = Array.isArray(corpus) ? corpus.length : 0;
+        } catch (e) {
+            expected = -1;
+        }
         report('S1 stack search stats count the corpus it can see',
             !!row && row.error === undefined && row.corpus === expected && row.corpus > 0,
             JSON.stringify(row) + ' expected ' + expected);

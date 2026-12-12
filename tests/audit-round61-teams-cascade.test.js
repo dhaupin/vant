@@ -79,8 +79,14 @@ const createdOrgs = [];
 let CLOCK = Date.now();
 Date.now = () => CLOCK;
 
+// (round 82) The escrow spend-rate window asks `lib/clock-guard.js` now, and
+// this suite moves the wall clock on purpose. Re-baseline the guard after each
+// step, or its own harness reads as an untrusted clock.
+const escrowMod = require(path.join(ROOT, 'lib', 'escrow'));
+
 async function check(name, fn) {
     CLOCK += 120000;
+    escrowMod._resetEscrowClockGuard();
     try {
         await fn();
         passed++;
