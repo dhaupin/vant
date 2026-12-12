@@ -374,7 +374,11 @@ function main() {
     // stdio pipe (not inherit) so we can detect whether the import actually
     // moved anything and give legacy users a clear, friendly alert.
     console.log('[Start] Checking brain layout...');
-    const mig = spawn('node', [path.join(BIN_DIR, 'migrate.js')], {
+    // (vant#655) Boot names the write intent explicitly: `vant migrate` bare is
+    // a preview now, so start asks for the apply it actually wants - and the
+    // snapshot migrate takes is what makes a boot-time migration recoverable
+    // (`vant migrate --rollback`).
+    const mig = spawn('node', [path.join(BIN_DIR, 'migrate.js'), '--apply'], {
         stdio: ['ignore', 'pipe', 'inherit']
     });
 

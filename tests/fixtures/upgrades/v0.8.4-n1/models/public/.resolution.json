@@ -1,0 +1,14 @@
+{
+  "resolutions": [
+    {
+      "file": "fears",
+      "entry": "fear of rejection",
+      "status": "resolved",
+      "reason": "resolved in a scrubbed fixture",
+      "resolved_by": "fixture",
+      "branch": "main",
+      "resolved_at": "2026-04-20T21:07:57.744Z",
+      "superseded_by": null
+    }
+  ]
+}

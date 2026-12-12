@@ -148,7 +148,7 @@ function probe(dir, body) {
         const dir = makeTree('corrupt-refuse');
         const torn = '{"version": 2, "migratedAt": "2026';
         writeMarker(dir, torn);
-        const r = probe(dir, 'return await m.migrate();');
+        const r = probe(dir, 'return await m.migrate({ apply: true });');
         assert(r.err, 'migrate() did not refuse: ' + JSON.stringify(r.ok));
         assert(r.err.code === 'E_LAYOUT_MARKER_CORRUPT', 'refusal code is not named: ' + JSON.stringify(r.err));
         const after = fs.readFileSync(markerPath(dir), 'utf8');
@@ -161,7 +161,7 @@ function probe(dir, body) {
         const dir = makeTree('corrupt-force');
         const torn = 'not json at all';
         writeMarker(dir, torn);
-        const r = probe(dir, 'return await m.migrate({ force: true });');
+        const r = probe(dir, 'return await m.migrate({ apply: true, force: true });');
         assert(r.ok, 'forced migrate threw: ' + JSON.stringify(r.err));
         assert(r.ok.ok === true, 'forced migrate did not report ok: ' + JSON.stringify(r.ok));
         assert(typeof r.ok.markerEvidence === 'string' && /\.corrupt-/.test(r.ok.markerEvidence),
@@ -194,7 +194,7 @@ function probe(dir, body) {
             assert(st.ok && st.ok.markerState === 'unreadable', 'unreadable marker state: ' + JSON.stringify(st.ok && st.ok.markerState));
             assert(st.ok.markerUnreadable === true, 'unreadable marker not flagged');
             assert(st.ok.markerCorrupt === false, 'an unreadable marker must not be called corrupt');
-            const r = probe(dir, 'return await m.migrate();');
+            const r = probe(dir, 'return await m.migrate({ apply: true });');
             assert(r.err && r.err.code === 'E_LAYOUT_MARKER_CORRUPT', 'unreadable marker was not refused: ' + JSON.stringify(r.err || r.ok));
         } finally {
             try { fs.chmodSync(markerPath(dir), 0o600); } catch (e) { /* gone */ }
@@ -205,9 +205,9 @@ function probe(dir, body) {
     await check('P6 a second migrate after a forced repair is a clean no-op', async () => {
         const dir = makeTree('repair-idempotent');
         writeMarker(dir, '{"version":');
-        const forced = probe(dir, 'return await m.migrate({ force: true });');
+        const forced = probe(dir, 'return await m.migrate({ apply: true, force: true });');
         assert(forced.ok && forced.ok.ok === true, 'forced repair failed: ' + JSON.stringify(forced.err || forced.ok));
-        const again = probe(dir, 'return await m.migrate();');
+        const again = probe(dir, 'return await m.migrate({ apply: true });');
         assert(again.ok, 'second migrate threw: ' + JSON.stringify(again.err));
         assert(again.ok.ok === true, 'second migrate was not ok: ' + JSON.stringify(again.ok));
         assert(again.ok.applied.length === 0, 'second migrate re-applied steps: ' + JSON.stringify(again.ok.applied));
@@ -238,7 +238,7 @@ function probe(dir, body) {
         assert(st.ok && st.ok.markerVersion === null, 'fresh tree markerVersion: ' + JSON.stringify(st.ok && st.ok.markerVersion));
         assert(st.ok.upToDate === false, 'fresh tree reported up to date');
         assert(st.ok.pending.some((p) => p.id === 'marker.write'), 'fresh tree does not show marker.write pending: ' + JSON.stringify(st.ok.pending));
-        const r = probe(dir, 'return await m.migrate();');
+        const r = probe(dir, 'return await m.migrate({ apply: true });');
         assert(r.ok && r.ok.ok === true, 'fresh migrate failed: ' + JSON.stringify(r.err || r.ok));
         const marker = JSON.parse(fs.readFileSync(markerPath(dir), 'utf8'));
         assert(marker.version === 3, 'fresh migrate left no v3 marker: ' + JSON.stringify(marker));
@@ -251,7 +251,7 @@ function probe(dir, body) {
         const st = probe(dir, 'return m.status();');
         assert(st.ok && st.ok.markerVersion === 3, 'valid markerVersion: ' + JSON.stringify(st.ok && st.ok.markerVersion));
         assert(st.ok.upToDate === true, 'valid v3 marker is not up to date: ' + JSON.stringify(st.ok.pending));
-        const r = probe(dir, 'return await m.migrate();');
+        const r = probe(dir, 'return await m.migrate({ apply: true });');
         assert(r.ok && r.ok.ok === true, 'valid-tree migrate failed: ' + JSON.stringify(r.err || r.ok));
         assert(r.ok.applied.length === 0, 'a settled tree re-applied steps: ' + JSON.stringify(r.ok.applied));
     });

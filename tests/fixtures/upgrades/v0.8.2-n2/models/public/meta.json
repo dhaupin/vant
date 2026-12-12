@@ -1,0 +1,11 @@
+{
+  "model": "Vant Project",
+  "version": "0.8.3",
+  "license": "MIT",
+  "status": "dev",
+  "description": "Scrubbed upgrade fixture",
+  "files": [
+    "identity.md",
+    "ego.md"
+  ]
+}

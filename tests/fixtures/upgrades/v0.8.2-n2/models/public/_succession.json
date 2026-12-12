@@ -1,0 +1,10 @@
+{
+  "version": "0.8.3",
+  "succession": {
+    "previous": {
+      "version": "0.8.2",
+      "commit": "8fed7d2",
+      "label": "Full public model (19 files)"
+    }
+  }
+}

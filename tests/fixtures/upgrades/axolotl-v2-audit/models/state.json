@@ -1,0 +1,12 @@
+{
+  "stack": [
+    "vant"
+  ],
+  "currentBrain": "vant",
+  "mode": "dual",
+  "neurons": {
+    "attention": {
+      "identity": 0.2
+    }
+  }
+}

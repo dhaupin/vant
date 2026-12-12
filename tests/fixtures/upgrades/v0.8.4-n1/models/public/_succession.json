@@ -1,0 +1,9 @@
+{
+  "version": "0.8.5",
+  "succession": {
+    "previous": {
+      "version": "0.8.4",
+      "label": "scrubbed fixture"
+    }
+  }
+}

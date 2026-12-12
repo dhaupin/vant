@@ -21,6 +21,10 @@ concurrency:
   group: ${{ github.workflow }}
   cancel-in-progress: false
 
+# (vant#674) A capture lane reads the tree and uploads artifacts.
+permissions:
+  contents: read
+
 jobs:
   spot:
     runs-on: ubuntu-latest

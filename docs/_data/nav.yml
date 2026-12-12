@@ -183,6 +183,10 @@
     url: /vant/operations/bounds
   - title: Log Bounds
     url: /vant/operations/logs
+  - title: Log Redaction and Retention
+    url: /vant/operations/log-retention
+  - title: Release Cache
+    url: /vant/operations/release-cache
   - title: Agora
     url: /vant/operations/agora
   - title: Notices
@@ -208,6 +212,16 @@
     url: /vant/security/
   - title: Known Gaps
     url: /vant/security/known-gaps
+  - title: Secure Defaults
+    url: /vant/security/defaults
+  - title: Data Flow
+    url: /vant/security/data-flow
+  - title: Right to Erasure
+    url: /vant/security/erasure
+  - title: Workflow Injection
+    url: /vant/security/workflow-injection
+  - title: Workflow Permissions
+    url: /vant/security/workflow-permissions
   - title: Advisories
     url: /vant/security/advisories
   - title: Sandbox

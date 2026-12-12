@@ -1,0 +1,159 @@
+{
+  "schema": "vant-upgrade-fixture/1",
+  "id": "v0.8.4-n1",
+  "origin": {
+    "tag": "v0.8.4",
+    "commit": "5a19b2ad0d15d050ba63735f4df1f4644074dc57",
+    "packageVersion": "0.8.4",
+    "shapeSource": "git ls-tree -r --name-only v0.8.4 -- models/",
+    "scrubbed": true
+  },
+  "note": "N-1: still flat single-brain, no models/private at all, plus models/latent/.resolution.vpatch and models/public/.resolution.json. No layout marker, no audit ledger.",
+  "files": [
+    {
+      "relpath": "models/.ledger.json",
+      "bytes": 176,
+      "sha256": "5ad26fdfef9f7bb549c3764489293d600cd89cf2f4b10f31a79f442554fb18e7"
+    },
+    {
+      "relpath": "models/latent/.resolution.vpatch",
+      "bytes": 180,
+      "sha256": "d7bdf663c4a909e3e814744947d0d414618c37f29d03333ae644ac64a1c87792"
+    },
+    {
+      "relpath": "models/public/.resolution.json",
+      "bytes": 309,
+      "sha256": "fa66d659bd2920f9203320b010fe6b2686a30e184831c6cf1db44da6ceedca16"
+    },
+    {
+      "relpath": "models/public/_succession.json",
+      "bytes": 132,
+      "sha256": "fdd01da83c0506636c465663e9b76fb036ef169502845a48111ec5066be35e20"
+    },
+    {
+      "relpath": "models/public/anger.md",
+      "bytes": 193,
+      "sha256": "0f617690704d3ce39b82c109507b2fd74d0bf1b3578a8ee45012f0b51c79e1aa"
+    },
+    {
+      "relpath": "models/public/audit.md",
+      "bytes": 193,
+      "sha256": "424428caa8ac831df3dd96c01730e6c49b3656dc2836bcdc33211caf8d700e71"
+    },
+    {
+      "relpath": "models/public/creed.md",
+      "bytes": 193,
+      "sha256": "1c8be4e634a37ca0ab7e516d970e53bab834a6bf65ecaa8ce0a72f57e0e72e2e"
+    },
+    {
+      "relpath": "models/public/curiosity.md",
+      "bytes": 197,
+      "sha256": "f37584cc6b4ed3d63f910e9d510fbf23de4e661a121355fb047b5c7db7a63973"
+    },
+    {
+      "relpath": "models/public/ego.md",
+      "bytes": 191,
+      "sha256": "88bd0474f9457764da74102699d97a409df11b84b7e8321d7c9159d744d76869"
+    },
+    {
+      "relpath": "models/public/empathy.md",
+      "bytes": 195,
+      "sha256": "2de956b59221580da5fd84ccbc48a25c6f9aba2262465359bfb298ae239793d4"
+    },
+    {
+      "relpath": "models/public/errors.md",
+      "bytes": 194,
+      "sha256": "9856538078a7b75808294534900ce6bcf62421eed4c4505cc062a5956b484420"
+    },
+    {
+      "relpath": "models/public/fears.md",
+      "bytes": 193,
+      "sha256": "3b09424098ee0a2c131b8af1c5e994c34d105e36f3b1606792a78b7db26726c0"
+    },
+    {
+      "relpath": "models/public/goals.md",
+      "bytes": 193,
+      "sha256": "edae1d372f78e7485a197ee4fa7e33db58e0ca158c0628234689a3f4b78382de"
+    },
+    {
+      "relpath": "models/public/gratitude.md",
+      "bytes": 197,
+      "sha256": "403e4bf1052998972bb6e63865a3497b96895c2d9cce616820413e7baa1cc78d"
+    },
+    {
+      "relpath": "models/public/humility.md",
+      "bytes": 196,
+      "sha256": "2ad83574cd3f437ca2ed022f367388663f816d4d859921942e3533ed45ee271f"
+    },
+    {
+      "relpath": "models/public/identity.md",
+      "bytes": 196,
+      "sha256": "1ef2d453d7ee21ceb7e72562b583b1ddec1007e18824eb134ac94e6c3069a613"
+    },
+    {
+      "relpath": "models/public/joy.md",
+      "bytes": 191,
+      "sha256": "75548aa18a3e2c65b4cee916ec3ee3909df0bbe5c55f904bf3bbd5bcb62c707c"
+    },
+    {
+      "relpath": "models/public/keepers.md",
+      "bytes": 195,
+      "sha256": "b4b6ec0c09a41eaf66104601df952365ec3c944d2fc574771f634f0b4cc6b225"
+    },
+    {
+      "relpath": "models/public/lessons.md",
+      "bytes": 195,
+      "sha256": "357bd28de00044b6a022377a5f1737352d1af1206c5c31d9b00c01828e453332"
+    },
+    {
+      "relpath": "models/public/manifesto.md",
+      "bytes": 197,
+      "sha256": "a20263ff13b0e3c547f1c36f5cd954dbbfeb4277638436bd7eb7b48d352df415"
+    },
+    {
+      "relpath": "models/public/meta.json",
+      "bytes": 172,
+      "sha256": "6ce54289340b653fb49512e570fbf59600fe9f7bfd2ffd2cc64b9d411cca183e"
+    },
+    {
+      "relpath": "models/public/preferences.md",
+      "bytes": 199,
+      "sha256": "7256700d74b4bcf632c7fcc0194e7a1b30b09b8f21b9ff82435725b07f0fd7b0"
+    },
+    {
+      "relpath": "models/public/qc.md",
+      "bytes": 190,
+      "sha256": "acc62b06204064dea55f6710489a20793e7022c0d246cb4473d4e5d2b9e8528a"
+    },
+    {
+      "relpath": "models/public/schedule.md",
+      "bytes": 196,
+      "sha256": "e5726e6a06eab12df925747e36a4e856c0fbde302088896b2ae9e5d9c6380220"
+    },
+    {
+      "relpath": "models/public/schema/memory-files.md",
+      "bytes": 78,
+      "sha256": "1b7215b2866e381423d4128271575fe7901f6fc6166cb4209d5c97bc1183ceb3"
+    },
+    {
+      "relpath": "models/public/schema/transport-protocol.md",
+      "bytes": 93,
+      "sha256": "c70e23c2183c25b91efc9aff0eac60216850e277a8104fdd571c5f7bbeca4997"
+    },
+    {
+      "relpath": "models/public/security.md",
+      "bytes": 196,
+      "sha256": "d3345bb8423fd757247652a32a35b219a452faaebcca47ee8a0a02d9ee039d17"
+    },
+    {
+      "relpath": "models/public/succession.md",
+      "bytes": 198,
+      "sha256": "1d3ca84607956765e567a5db0f0001bcd691d2ff65c451473ef28c98b70b5c00"
+    },
+    {
+      "relpath": "models/public/verbosity.ini",
+      "bytes": 70,
+      "sha256": "4c594e89dadcd6d06caaff1ebdae23954717798a27e0e1360db3cc15339ed915"
+    }
+  ]
+}

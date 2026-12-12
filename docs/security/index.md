@@ -25,6 +25,11 @@ description: The Vant security chain - VAF input validation, sandbox capabilitie
 | [Ethics](/vant/security/ethics) | How Vant influences, and what it refuses to do |
 | [Known Gaps](/vant/security/known-gaps) | What Vant does NOT protect against, and what would close each gap |
 | [Advisories](/vant/security/advisories) | How a report becomes an advisory, the severity ladder and the changelog row |
+| [Secure Defaults](/vant/security/defaults) | Every security default, its value, its code path and how to change it |
+| [Data Flow](/vant/security/data-flow) | Every outbound call site, its destination, its data class and its opt-out |
+| [Right to Erasure](/vant/security/erasure) | Erasing personal data without destroying the audit chain |
+| [Workflow Injection](/vant/security/workflow-injection) | Why PR text never reaches a `run:` block, and the safe pattern |
+| [Workflow Permissions](/vant/security/workflow-permissions) | Every workflow names its token scope; only the release lane writes |
 
 ## The terminal is a trust boundary
 

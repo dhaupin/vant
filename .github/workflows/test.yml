@@ -55,6 +55,13 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+# (vant#674) The workflow declares its token scope instead of inheriting the
+# repository default (which can be contents: write). A job that needs more says
+# so at job level; `tests/workflow-permissions.test.js` fails the build when a
+# workflow has no block at all.
+permissions:
+  contents: read
+
 jobs:
   ci:
     runs-on: ubuntu-latest
@@ -167,6 +174,28 @@ jobs:
         # The strict half already lives in lint:pins; this is the census that
         # names each ref and its verdict, and it refuses a docker tag too.
         run: npm run lint:action-pins
+
+      - name: Workflow injection scan (vant#673 - PR text never reaches a run block)
+        # Every `${{ }}` inside every `run:` block, classified. An untrusted
+        # context (a PR title, a head ref, an event payload) fails with
+        # file:line; the safe route is `env:` then a quoted use.
+        run: npm run lint:workflow-injection
+
+      - name: Workflow token permissions (vant#674 - every workflow names its scope)
+        # A workflow with no `permissions:` block inherits the repository
+        # default. The census fails by name, and only the release jobs may
+        # ask for a write scope.
+        run: npm run lint:workflow-permissions
+
+      - name: Release cache posture (vant#675 - a PR cannot write a release cache)
+        # No release lane restores a cache a pull request can write. The lint
+        # names any `node_modules` cache key and any cache in a release job.
+        run: npm run lint:release-cache
+
+      - name: Upgrade paths (vant#660 - the N-1 and N-2 fixtures reach HEAD intact)
+        # The checked-in older trees upgrade through the shipped CLI, keep
+        # every byte, and their audit trails still verify.
+        run: npm run lint:upgrade
 
       - name: Read-only tool probe (vant#683 - a read row is measured, not assumed)
         # 62 of 356 tools classify as read-only. A sample of eleven runs through

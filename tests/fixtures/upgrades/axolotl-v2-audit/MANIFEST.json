@@ -1,0 +1,38 @@
+{
+  "schema": "vant-upgrade-fixture/1",
+  "id": "axolotl-v2-audit",
+  "origin": {
+    "layoutVersion": 2,
+    "targetLayoutVersion": 3,
+    "shapeSource": "lib/migrations.js STEPS ids + lib/audit.js ledger path",
+    "scrubbed": true
+  },
+  "note": "A v2 multibrain tree (marker v2) that already carries an audit ledger with three PRE-CHAIN rows (no seq/prev). The v2 to v3 upgrade is the marker step only: the trail must still verify and the next append must chain onto it.",
+  "files": [
+    {
+      "relpath": "models/private/.layout-version.json",
+      "bytes": 187,
+      "sha256": "1f62059ce0a226a5920d62559a6d66d50fd318010d3919b08ba7dce5717aae84"
+    },
+    {
+      "relpath": "models/private/vant/.audit.json",
+      "bytes": 681,
+      "sha256": "26adca97ad7a5fb3bef64a30cb2a2bbedab74db756b69869ae271475c647a1cd"
+    },
+    {
+      "relpath": "models/private/vant/identity.md",
+      "bytes": 116,
+      "sha256": "f3a778840eaae047fa8b1dc93c674025b79b8ff20701f954c88e761345a63219"
+    },
+    {
+      "relpath": "models/public/vant/identity.md",
+      "bytes": 204,
+      "sha256": "2758c4e3355027abd86cea6ed7586cc7aa3b93f2f6fc489c726d2e23ac4d10ef"
+    },
+    {
+      "relpath": "models/state.json",
+      "bytes": 143,
+      "sha256": "a51fd88ae1838c9838990c8f1e439b1f1ceea073b091265ce53bfd0ffcf9efe8"
+    }
+  ]
+}
