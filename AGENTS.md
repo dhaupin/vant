@@ -3188,3 +3188,10 @@ and the policy must not silently override an override.
   reads them as 500 and the door writes 200. A refusal that must answer 409 (or
   403, or 429) throws its typed error and lets the one status table map it.
   Measured on the live door before this was written down.
+- **A fallback is for an outage, not for an answer.** The document gate first
+  rethrew only a `VAF_` content refusal and hashed everything else, so a
+  document the SECURITY CHAIN refused landed as a 128-wide vector and the batch
+  answered `[true]`. Allow the fallback for the embedder's own absence
+  (`EMBED_PROVIDER_INVALID`, or an untyped fault) and rethrow every coded
+  refusal; invert the check so a new code cannot join the fallback by default.
+  PR #714 found this in a fix this repo had already landed.
