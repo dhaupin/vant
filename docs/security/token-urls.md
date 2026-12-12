@@ -17,7 +17,7 @@ and a pod that logs its own requests copies it into its own event stream.
 The rule for the HTTP doors is one sentence: **a credential is sent in a header,
 never in a URL.**
 
-## What the REST door does
+## What the doors do
 
 `lib/server.js` reads the transport key from the `x-api-key` request header
 only. It never read a query parameter. The leak that remained was upstream of
@@ -61,6 +61,24 @@ The refused names are `token`, `access_token`, `api_key`, `apikey`, `api-key`,
 No shipped REST route reads one of these names from `req.query`, so a working
 caller is not affected.
 
+### The MCP door answers the same way
+
+The MCP door (`lib/mcp.js`) parsed its own request and never read a key from a
+query string, so no caller worked through one. It also never refused one: a
+caller that appended `?token=` got the honest 404, after the secret had already
+travelled in the URL.
+
+The door now refuses that request before it routes, with the same `401`,
+the same `AUTH_DENIED` code, the same message and the same `params` list as the
+REST door. The vocabulary, the message and the log rule live in one module,
+`lib/url-credential.js`, and both doors ask it, so the list cannot drift. The
+door also emits one `mcp:auth:failed` row with `method: 'url_credential_refused'`
+and the parameter NAMES only.
+
+A parameter that is not credential-shaped is left alone. `?beat=<ms>` on the
+event tap and `?p=<property>` in a frontend call are routing data, not
+credentials, and both still work.
+
 ## What a caller should do
 
 Send the key in the header:
@@ -74,16 +92,22 @@ of a shared URL.
 
 ## Named gaps
 
-- The MCP door (`lib/mcp.js`) parses its own request and is not covered here.
-  Its guest tokens arrive as `Authorization: Bearer`, which is the right shape,
-  but this page does not claim a pin on its URL handling.
+- There is no one-time code exchange, and none is needed. No shipped flow takes
+a credential in a URL, so a caller that sends one is misconfigured: the door
+refuses it and names the header to use. Build the exchange only when a real
+browser flow cannot set a header.
 - An outbound `fetch` to a third party with a key in the query string is a
   different seam. `lib/egress-filter.js` governs where a request may go, and the
   provider contract decides the credential shape. This page does not claim it.
 
 ## Pins
 
-`tests/token-url-leak.test.js` (7 pins) starts the real listener on port 0. It
-measures the refusal, the absence of the secret in the body and the headers, the
-`Referer` path, and the event payload. Against the pre-fix tree the refusal is
-the generic `VAF_REQUIRED_FIELD`, and the event carries the secret whole.
+`tests/token-url-leak.test.js` (7 pins) starts the real REST listener on port
+0. It measures the refusal, the absence of the secret in the body and the
+headers, the `Referer` path, and the event payload. Against the pre-fix tree the
+refusal is the generic `VAF_REQUIRED_FIELD`, and the event carries the secret
+whole.
+
+`tests/url-token-refusal.test.js` (3 pins) does the same for the MCP door. V1
+and V2 fail against the pre-fix tree, where the request answers 404 and the
+secret is never mentioned; V3 is the control and holds on both trees.

@@ -41,6 +41,19 @@ so `vant validate --check` reports a divergence. There is no separate
 Round 59 laws are unchanged. An append after a cut records the alarm before it
 moves the anchor, and health stays degraded until `acknowledgeTamper()`.
 
+## The alarm
+
+A disagreement between the local trail and the offsite head is a tamper, not
+only a health status. `verify()` records it in the tamper journal and emits
+`security:tamper` at critical severity. The reason names both heads: the seq the
+ledger ends at and the seq the offsite head holds. A second verification of the
+same disagreement does not append a second row. An acknowledged alarm that
+persists raises a new row on the next verification.
+
+The local anchor and the offsite copy are written on the same append. The
+sink directory is `VANT_AUDIT_ANCHOR_DIR`. It is declared in `PER_DOMAIN_ENV`,
+so `vant health` knows the name, and it is not settable with `vant config set`.
+
 ## Rotation
 
 `rotate()` returns a seam: `lastArchivedSeq`, `lastArchivedHash`,
@@ -59,3 +72,7 @@ configured, a chained trail that has never published degrades health as
 `configured: false` flips five pins red. The publish, containment, sink
 rotation, seam and unconfigured pins grade separate behaviours and hold both
 ways.
+
+`tests/audit-anchor-offsite.test.js` (3 pins): the alarm, the no-duplicate rule
+and the airgapped control. O1 and O2 fail on the pre-fix tree, where no event
+and no journal row existed. O3 holds both ways.
