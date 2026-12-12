@@ -92,6 +92,11 @@ Date.now = () => _realNow() + _clockOffset;
 
 function reset() {
     _clockOffset += 61000;
+    // (round 82) A deliberate clock step is not a jump to refuse: the escrow
+    // spend-rate window asks `lib/clock-guard.js` now, so the harness tells the
+    // guard the new reading is its baseline. Without this the guard reads the
+    // suite's own 61s step as an untrusted clock and the check refuses.
+    require(path.join(ROOT, 'lib', 'escrow'))._resetEscrowClockGuard();
     teams._resetHydration();
     fs.rmSync(STORE_FILE, { force: true });
 }
