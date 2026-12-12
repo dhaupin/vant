@@ -5800,7 +5800,7 @@ ${o.task === 'banner' ? '' : `    const out2 = await run();
                                 };
                             `);
                             const s = spawnSync(process.execPath, [path.join(dir, 'bin', 'migrate.js'), '--status'], { encoding: 'utf8', timeout: 30000, cwd: dir });
-                            const fail = spawnSync(process.execPath, [path.join(dir, 'bin', 'migrate.js')], { encoding: 'utf8', timeout: 60000, cwd: dir,
+                            const fail = spawnSync(process.execPath, [path.join(dir, 'bin', 'migrate.js'), '--apply'], { encoding: 'utf8', timeout: 60000, cwd: dir,
                                 env: Object.assign({}, process.env, { NODE_OPTIONS: '--require ' + path.join(dir, 'sabotage.js') }) });
                             out.push({ op: 'legacy', task: 'clifail', ok: true,
                                 statusNotice: /OLD-STYLE BRAIN/.test(s.stdout || ''), statusExit0: s.status === 0,

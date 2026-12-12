@@ -209,6 +209,10 @@ const SEED_BINS = [
   'islands-boot', 'migrate', 'prune', 'qc', 'snapshot'
 ];
 
+// (vant#655) A migration previews unless it is told to write, so the seed's
+// migrate needs its one flag or the marker the wall reads is never written.
+const SEED_ARGS = { migrate: ['--apply'] };
+
 // (pass 21) Per-binary budgets. Bins that legitimately need longer than the
 // smoke timeout get their own allowance so the watchdog doesn't kill a
 // healthy-but-slow check. test-all runs 17 sub-checks (10s timeout each via
@@ -269,7 +273,7 @@ function detailLine(combined, patterns) {
  * @param {string} name - Binary name
  * @returns {Promise<object>} { code, signal, out, err, watchdog, error? }
  */
-function runBin(name) {
+function runBin(name, args = []) {
   const binPath = path.join(ROOT, 'bin', name + '.js');
   return new Promise(resolve => {
     const budget = binBudget(name);
@@ -277,7 +281,7 @@ function runBin(name) {
     // CLIs (setup.js) block on readline waiting for input, and a piped stdin
     // never delivers EOF, so they'd hang the watchdog. 'ignore' is /dev/null
     // without an extra fd to clean up.
-    const proc = spawn('node', [binPath], {
+    const proc = spawn('node', [binPath].concat(args), {
       timeout: budget,
       killSignal: 'SIGKILL',
       stdio: ['ignore', 'pipe', 'pipe']
@@ -330,7 +334,7 @@ async function testBin(name, options = {}, started = null) {
     return;
   }
 
-  const result = await (started || runBin(name));
+  const result = await (started || runBin(name, options.args || []));
 
   // Spawn failure: binary genuinely cannot run
   if (result.error) {
@@ -561,7 +565,7 @@ async function main() {
         }
         await testBin(bin, {}, serverRuns.get(bin));
       } else {
-        await testBin(bin);
+        await testBin(bin, options.seed ? { args: SEED_ARGS[bin] || [] } : {});
       }
     }
   }

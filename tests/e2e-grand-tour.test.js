@@ -105,7 +105,8 @@ console.log('\n🚌 E2E GRAND TOUR (pass 119)\n');
             health.includes('Starter content layered from public template models/public/vant'),
             health.slice(-160));
 
-        execFileSync('node', ['bin/migrate.js'], { cwd: tmpClone, env, timeout: 60000 });
+        // (vant#655) a migrate previews unless it is told to write.
+        execFileSync('node', ['bin/migrate.js', '--apply'], { cwd: tmpClone, env, timeout: 60000 });
         const status = execFileSync('node', ['bin/migrate.js', '--status'], { cwd: tmpClone, env, timeout: 60000 }).toString();
         report('gate A: fresh `vant migrate` reaches layout v3',
             status.includes('marker version: v3') && status.includes('up to date'),
