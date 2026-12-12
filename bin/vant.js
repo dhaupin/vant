@@ -184,6 +184,10 @@ const COMMANDS = {
     // command" for months (usability pass, 2026-12-04). Distinct from
     // `vant audit`, which reads the LIVE ledger.
     'audit-ledger': 'audit-ledger.js',
+    // Right to erasure against the immutable trail (vant#667, lane legal): the
+    // brain file is erased and one `legal:erase` tombstone is appended, so the
+    // chain stays whole. See docs/security/erasure.md.
+    erase: 'erase.js',
     clean: 'clean.js',
     
     // Branch management

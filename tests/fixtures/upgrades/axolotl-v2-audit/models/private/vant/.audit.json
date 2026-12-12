@@ -1,0 +1,32 @@
+{
+  "version": "1.0",
+  "entries": [
+    {
+      "timestamp": "2026-10-01T00:00:00.000Z",
+      "action": "fixture.legacy",
+      "data": {
+        "i": 1,
+        "note": "UPGRADE-FIXTURE AXOLOTL-V2"
+      },
+      "hash": "4d0acabfca657d38"
+    },
+    {
+      "timestamp": "2026-10-02T00:00:00.000Z",
+      "action": "fixture.legacy",
+      "data": {
+        "i": 2,
+        "note": "UPGRADE-FIXTURE AXOLOTL-V2"
+      },
+      "hash": "0b25b673b0c68a7c"
+    },
+    {
+      "timestamp": "2026-10-03T00:00:00.000Z",
+      "action": "fixture.legacy",
+      "data": {
+        "i": 3,
+        "note": "UPGRADE-FIXTURE AXOLOTL-V2"
+      },
+      "hash": "e4051b2604f13800"
+    }
+  ]
+}

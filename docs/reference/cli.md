@@ -49,7 +49,7 @@ vant health
 | `vant repos` | Mount and sync external repositories |
 | `vant load` | Load brain files (.md, .json, .yaml, .ini, .txt) |
 | `vant onboard` | Browse brain files interactively |
-| `vant migrate` | Brain layout migration (multi-brain import; `--status` exits 1 on a corrupt layout marker, `--force` migrates over one keeping its bytes as evidence, unknown flags are usage 2) |
+| `vant migrate` | Brain layout migration (multi-brain import; a preview unless `--apply`; `--rollback` restores the snapshot a migrate took; `--status` exits 1 on a corrupt layout marker, `--force` migrates over one keeping its bytes as evidence, unknown flags are usage 2) |
 | `vant lock` | Brain write lock for multi-agent safety |
 | `vant lineage` | Trace/audit trail for brain changes (`trace`/`children` read a PER-PROCESS store, so a fresh CLI answers absent with rc 1; `history`/`graph`/`parents`/`verify` are refused - the lib exports neither) |
 | `vant prune` | Prune old or stale brain files |
@@ -68,10 +68,12 @@ vant load --latest      # Force latest
 vant onboard files      # List brain files
 
 vant migrate --status   # Layout version and pending migrations
-vant migrate --dry-run  # Preview what would move, no changes
-vant migrate            # Apply pending migrations
-vant migrate --brain-name mybrain  # Name the imported brain (default: vant)
-vant migrate --force               # Keep a corrupt layout marker aside (.corrupt-<ts>) and migrate
+vant migrate --dry-run  # Preview what would move, no changes (the default)
+vant migrate --apply    # Snapshot, then apply pending migrations
+vant migrate --rollback # Restore the last migration snapshot
+vant migrate --snapshots              # List migration snapshots
+vant migrate --apply --brain-name mybrain  # Name the imported brain (default: vant)
+vant migrate --apply --force               # Keep a corrupt layout marker aside (.corrupt-<ts>) and migrate
 
 vant lock acquire
 vant lock release
@@ -80,7 +82,8 @@ vant lock status
 
 `vant migrate` notes:
 
-- `vant start` runs migration automatically before health; `--no-migrate` skips it.
+- `vant start` runs migration automatically before health, with `--apply`; `--no-migrate` skips it.
+- A migration writes nothing without `--apply`. Before the first write it takes a verified snapshot under `models/.snapshots/migrations/<id>/`; a snapshot that cannot be written or verified blocks the migration, and `--rollback` restores it byte for byte. The audit ledger and the lock/WAL families are evidence and runtime state, so a rollback never rewrites them.
 - Detection is content-based, so it is safe to run at any time.
 - Every step is idempotent; a second run is a no-op.
 - A failed import is retryable: the marker is withheld and the next run retries.
@@ -430,6 +433,7 @@ vant telegram
 | `vant escrow` | Escrow service for operations ([reference](/vant/reference/escrow)) |
 | `vant audit` | Generate an audit report |
 | `vant audit-ledger` | Inspect rotated audit-ledger archives in models/audit-rotate/ (pass 118) |
+| `vant erase` | Erase a subject's brain files and keep the proof: a dry run unless `--apply`, one `legal:erase` tombstone, a receipt in `<brain>/legal/erasures/` ([reference](/vant/security/erasure)) |
 | `vant traveler` | The Traveler pin + certified letter (passes 255-261): open/hop/attach/carry/replay/status/audit/verify/finger the content-addressed job packet (prd-web §11, ISO 8.5.2) |
 | `vant guest` | Per-identity multi-guest auth (issue/list/revoke + pairing redemption; H1 of #185 - [reference](/vant/security/multi-guest-auth)) |
 

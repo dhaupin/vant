@@ -23,6 +23,13 @@ The page cites the code for every value, names the limits it measured, and state
 the export-control posture in plain words. It is a factual inventory, not legal
 advice.
 
+## Defaults
+
+The security-relevant defaults this project ships are inventoried in
+[Secure defaults](https://docs.creadev.org/vant/security/defaults). Every row
+names the value, the code path that produces it and the exact way to change it,
+and a test fails when a documented value stops matching the code.
+
 ## Reporting a vulnerability
 
 **Do not open a public issue for anything exploitable.**
