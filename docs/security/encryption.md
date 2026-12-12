@@ -88,6 +88,13 @@ PBKDF2-SHA256 at 100,000 iterations forever. That is why no migration is
 needed, and it is why the cost could change at all: a reader takes the
 parameters from the record, not from the code.
 
+**One exception, and it is a wire.** The r/2 relay hop envelope has a frozen
+shape (`web/kit/contracts/relay-contract.js`: 32-hex salt first, four fields),
+so the relay seal calls `Encrypt.encrypt(..., { envelope: 'legacy' })` and
+writes the bare-salt record. A peer that has not upgraded can still read it.
+At-rest records - storage, memory, stego, msg - use the v2 header. A decrypt
+reads both, and `tests/encrypt-kdf.test.js` D9 holds the split.
+
 **The floor is tested, not tunable.** There is no env knob for these values: a
 knob that can weaken a cost floor is the defect wearing a configuration name.
 `tests/encrypt-kdf.test.js` hardcodes the floor (N >= 16384, r >= 8, p >= 1)

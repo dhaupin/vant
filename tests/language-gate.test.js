@@ -49,6 +49,9 @@ function runChecker(fixtureRoot, envExtra = []) {
     const scriptsDir = path.join(fixtureRoot, 'scripts');
     fs.mkdirSync(scriptsDir, { recursive: true });
     fs.copyFileSync(CHECKER, path.join(scriptsDir, 'check-language.js'));
+    // (vant#558) the gate now shares scripts/gate-json.js: a fixture that
+    // copies only the gate cannot require its helper.
+    fs.copyFileSync(path.join(path.dirname(CHECKER), 'gate-json.js'), path.join(scriptsDir, 'gate-json.js'));
     const cp = execFileSync('node', [path.join(scriptsDir, 'check-language.js')], { timeout: 30000,
         cwd: fixtureRoot,
         encoding: 'utf8',
@@ -62,6 +65,7 @@ function runCheckerFail(fixtureRoot, envExtra = []) {
     const scriptsDir = path.join(fixtureRoot, 'scripts');
     fs.mkdirSync(scriptsDir, { recursive: true });
     fs.copyFileSync(CHECKER, path.join(scriptsDir, 'check-language.js'));
+    fs.copyFileSync(path.join(path.dirname(CHECKER), 'gate-json.js'), path.join(scriptsDir, 'gate-json.js'));
     try {
         let out;
         try {
