@@ -3114,3 +3114,10 @@ and the policy must not silently override an override.
 - **Findings in a measurement harness are pins, not edits.** A fault harness
   that fixes the product while measuring it cannot report the product's
   behaviour; it pins what it saw and names the reproduction.
+- **A suite that moves the clock must re-baseline the guard.** Two teams suites
+  step the wall clock to clear a 60s rate window; once the window asked the
+  clock guard, the suite's own step read as an untrusted clock. Call the
+  module's `_reset<X>ClockGuard()` after a deliberate step.
+- **A pin can pass for the bug's reason.** `search-answer-truth` S1 compared
+  the first STACK brain's stats to the CURRENT brain's corpus, and the stale
+  cache made them agree. Read the surface for the brain you named.

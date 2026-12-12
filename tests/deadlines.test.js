@@ -138,7 +138,7 @@ console.log('\n=== deadline scan pins ===\n');
         assert.strictEqual(findings.length, 0, 'unreviewed: ' + findings.map((f) => f.file + ':' + f.line).join(', '));
         const gaps = reviewed.filter((r) => r.decision === 'gap').map((r) => r.file + ':' + r.line).sort();
         assert.deepStrictEqual(gaps, [
-            'lib/brain.js:2209',
+            'lib/brain.js:2231',
             'lib/branch.js:88',
             'lib/embedders/openai.js:46',
             'lib/embedders/openai.js:78',
