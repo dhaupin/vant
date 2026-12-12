@@ -10,6 +10,7 @@
  *   vant memory query <key>           # Query document
  *   vant memory address <data>        # Store at geometric address
  *   vant memory locate <barcode>      # Locate by barcode
+ *   vant memory resolve <key>         # List a conflict, or keep one side
  *   vant memory list                  # Show stats
  *   vant memory clear                 # Clear all
  */
@@ -30,8 +31,22 @@ USAGE:
   vant memory query <key>           Query document
   vant memory address <data>        Store at geometric address (NSC9)
   vant memory locate <barcode>     Locate by barcode (NSC9)
+  vant memory resolve <key>         List both sides of a conflict
+  vant memory resolve <key> --keep current|attempted|merged [--value <json>]
+                                    Resolve a refused write (recorded in the audit chain)
   vant memory list                  Show stats
   vant memory clear                 Clear all
+
+RESOLVE OPTIONS:
+  --expect-rev <n>   The revision you read (the one your refused write named)
+  --attempted <json> The refused value, shown as the other side
+  --value <json>     The value to write for --keep attempted|merged
+  --by <who>         Who resolved it (default: $VANT_AGENT, else 'operator')
+  --reason <text>    Why this side was kept (recorded with the decision)
+
+RESOLVE EXIT CODES:
+  0  resolved, or no conflict    1  refused (absent or tombstoned row)
+  2  usage                       3  E_MEMORY_CONFLICT (--expect-rev no longer matches)
 
 SECURITY:
   All operations are secured via sandbox + RLS
@@ -43,6 +58,8 @@ EXAMPLES:
   vant memory query notes
   vant memory address '{"note": "test"}'
   vant memory locate 1-12345-67890-5
+  vant memory resolve invoice:4421 --expect-rev 2 --attempted '{"body":"draft"}'
+  vant memory resolve invoice:4421 --keep current --by operator --reason "the stored version is reviewed"
 `);
     process.exit(0);
 }
@@ -60,6 +77,134 @@ function getMemory() {
         }
     }
     return _memory;
+}
+
+// `vant memory resolve` exit codes. 3 is the CONFLICT: the caller named the
+// revision it read and the row is no longer there. It is distinct from 1 (any
+// other refusal) and 2 (usage) so a script can tell a lost race from a bad
+// command line.
+const EXIT_CONFLICT = 3;
+
+/** The value of `--flag value` or `--flag=value`, or null when absent. */
+function flagValue(argv, name) {
+    for (let i = 0; i < argv.length; i++) {
+        const arg = String(argv[i]);
+        if (arg === name) {
+            const next = argv[i + 1];
+            return next === undefined || String(next).startsWith('--') ? '' : next;
+        }
+        if (arg.startsWith(name + '=')) return arg.slice(name.length + 1);
+    }
+    return null;
+}
+
+/** CLI values are JSON when they parse and text when they do not (state's rule). */
+function parseCliValue(raw) {
+    try { return JSON.parse(raw); } catch (e) { return raw; }
+}
+
+function printSide(label, side) {
+    const when = side.storedAt ? new Date(Number(side.storedAt)).toISOString() : 'unknown time';
+    console.log(`${label}: rev ${side.rev}${side.legacy ? ' (pre-revision row)' : ''}, written ${when}`);
+    console.log(`  value: ${JSON.stringify(side.value)}`);
+}
+
+/**
+ * (vant#627) `vant memory resolve <key>` - list both sides of a refused write,
+ * or apply a named winner through memory.resolveConflict(), which records the
+ * decision in the audit chain.
+ */
+async function resolveCmd(mem) {
+    const key = args[1];
+    if (!key) {
+        console.error('Usage: vant memory resolve <key> [--keep current|attempted|merged] [--value <json>]');
+        console.error('       vant memory resolve <key> --expect-rev <n> [--attempted <json>]   # show both sides');
+        process.exit(2);
+    }
+
+    const keep = flagValue(args, '--keep');
+    const attemptedRaw = flagValue(args, '--attempted');
+    const valueRaw = flagValue(args, '--value');
+    const expectRaw = flagValue(args, '--expect-rev');
+    const reason = flagValue(args, '--reason');
+    const resolvedBy = flagValue(args, '--by') || process.env.VANT_AGENT || 'operator';
+
+    if (keep !== null && ['current', 'attempted', 'merged'].indexOf(keep) === -1) {
+        console.error(`Usage: --keep must be current, attempted or merged (got ${JSON.stringify(keep)})`);
+        process.exit(2);
+    }
+    let expectRev = null;
+    if (expectRaw !== null) {
+        expectRev = Number(expectRaw);
+        if (!Number.isInteger(expectRev) || expectRev < 0) {
+            console.error(`Usage: --expect-rev must be a non-negative integer (got ${JSON.stringify(expectRaw)})`);
+            process.exit(2);
+        }
+    }
+
+    const current = await mem.stateRevision(key);
+    if (!current) {
+        console.error(`MEMORY_INPUT_INVALID: no live row at ${JSON.stringify(key)} - nothing to resolve`);
+        process.exit(1);
+    }
+    if (current.deleted) {
+        console.error(`MEMORY_INPUT_INVALID: ${JSON.stringify(key)} is a tombstone - nothing to resolve`);
+        process.exit(1);
+    }
+
+    printSide('Stored', current);
+    if (attemptedRaw !== null) {
+        console.log(`Refused: rev ${expectRev === null ? 'unknown' : expectRev}`);
+        console.log(`  value: ${JSON.stringify(parseCliValue(attemptedRaw))}`);
+    } else if (expectRev !== null) {
+        console.log(`Refused: rev ${expectRev} (no value supplied with --attempted)`);
+    } else {
+        console.log('Refused: (not supplied - add --expect-rev <n> --attempted <json> to show the other side)');
+    }
+
+    const stale = expectRev !== null && expectRev !== current.rev;
+    if (keep === null) {
+        if (stale) {
+            console.error(`E_MEMORY_CONFLICT: the row is at rev ${current.rev}, your attempt named rev ${expectRev}`);
+            process.exit(EXIT_CONFLICT);
+        }
+        console.log(expectRev === null
+            ? 'No conflict check requested; pass --keep to resolve.'
+            : 'No conflict: the row is still at the revision you read.');
+        process.exit(0);
+    }
+
+    if (stale) {
+        console.log(`Note: the row moved from rev ${expectRev} to rev ${current.rev} since your attempt; resolving against the current revision.`);
+    }
+
+    let value;
+    if (keep === 'attempted') {
+        if (attemptedRaw !== null) value = parseCliValue(attemptedRaw);
+        else if (valueRaw !== null) value = parseCliValue(valueRaw);
+        else {
+            console.error('Usage: --keep attempted needs the refused value (--attempted <json> or --value <json>)');
+            process.exit(2);
+        }
+    } else if (keep === 'merged') {
+        if (valueRaw === null) {
+            console.error('Usage: --keep merged needs the merged value (--value <json>)');
+            process.exit(2);
+        }
+        value = parseCliValue(valueRaw);
+    }
+
+    const opts = { keep, resolvedBy };
+    if (value !== undefined) opts.value = value;
+    if (reason !== null && reason !== '') opts.reason = reason;
+    const resolved = await mem.resolveConflict(key, opts);
+
+    console.log(`Resolved: ${key}`);
+    console.log(`  kept:   ${resolved.kept}`);
+    console.log(`  rev:    ${current.rev} -> ${resolved.rev}`);
+    console.log(`  by:     ${resolved.resolvedBy}`);
+    if (reason) console.log(`  reason: ${reason}`);
+    process.exit(0);
 }
 
 async function main() {
@@ -142,6 +287,11 @@ async function main() {
             console.log(result || '(not found)');
             break;
 
+        // (vant#627) List a conflict's two sides, or keep one (audited)
+        case 'resolve':
+            await resolveCmd(mem);
+            break;
+
         case 'list':
         case 'stats':
             console.log(JSON.stringify(mem.getStats(), null, 2));
@@ -160,6 +310,10 @@ async function main() {
 }
 
 main().catch(err => {
-    console.error('Error:', err.message);
-    process.exit(1);
+    const code = err && err.code ? String(err.code) : null;
+    console.error((code ? code + ': ' : 'Error: ') + (err && err.message ? err.message : String(err)));
+    if (code === 'E_MEMORY_CONFLICT' && err.details) {
+        console.error(`  revisions: expected ${err.details.expectedRev}, stored ${err.details.actualRev}`);
+    }
+    process.exit(code === 'E_MEMORY_CONFLICT' ? EXIT_CONFLICT : 1);
 });

@@ -62,16 +62,20 @@ const FUTURE = Date.now() + 60000;
 console.log('\n\u23f1  TRAVELER POLICY (#560)\n');
 
 // ---------------------------------------------------------------- P1 ---
-// CONTROL: a packet with no carried policy is byte-identical to before this
-// change, and the defaults are what it gets - said out loud, not implied.
+// CONTROL: a packet with no carried policy gets the defaults - said out loud,
+// not implied - and still answers to ONE deterministic address.
 {
     const t = T.mint({ from: 'qa-a', slots: { title: 'plain' }, now: FIXED });
     const p = T.policyFor(t);
-    // The literal address was measured on the pre-#560 tree (git show
-    // HEAD:lib/traveler.js, same args): b61d2081...3508. A no-policy packet is
-    // byte-identical, so no persisted id in any brain moves.
-    const preFixAddress = 'b61d2081234f2380d5c9ad59205e44428115c8bb40efdb19ff53c585a18d3508';
-    ok('P1 control: no policy -> defaults, and the packet address is the pre-#560 one',
+    // The literal address moved at the v2 ADDRESS bump (vant#559, signer-set
+    // half): the id now folds the address version and the carried ring. The
+    // pre-bump id for these exact args was b61d2081...3508, and it is still
+    // the v1 derivation of this packet (`T.contentAddressV1(t)`), which is why
+    // an old id verifies read-only instead of becoming "tampered". A
+    // no-policy packet is still byte-identical in every OTHER field.
+    const v2Address = 'daae630ca79d1424104842b83c06bcbeff37c48a23ea53f3db392a8e91ec217e';
+    const preFixAddress = v2Address;
+    ok('P1 control: no policy -> defaults, and the packet address is the deterministic v2 one',
         t.policy === undefined && p.defaults === true && p.maxSteps === T.TRAVEL_STEP_MAX
         && p.maxBytes === T.TRAVEL_MAX_CTEXT && p.deadline === null
         && t.id === preFixAddress,

@@ -15,8 +15,10 @@ then sends it out. Each step is allowed by every gate, because none of them is
 an error. Only a deviation from the baseline shows them.
 
 `lib/anomaly.js` is that surface. It consumes the event bus - the same `*` tap
-the SSE board uses - and raises typed signals. It is **on** when a caller
-attaches it; it does not start itself.
+the SSE board uses - and raises typed signals. The boot wiring attaches it
+(`lib/event-wiring.js` -> `lib/anomaly.js` `wire()`), and each signal is
+exported as one durable audit row, so it is **on** in a booted process and a
+reader can list it after a restart.
 
 ## The signals
 
@@ -90,22 +92,31 @@ No timers and no background work: state moves only when an event arrives.
 
 ## Wiring
 
-The module does not attach itself. Three calls make it live, each owned by the
-surface that should make it:
+The module does not attach itself; the boot seam does. `lib/boot.js` calls
+`require('./event-wiring').wire()`, and that now calls `anomaly.wire()`:
 
-1. **Boot:** `require('./anomaly').start()` attaches the default detector to the
-   process event bus.
-2. **Audit:** pass `onSignal: (row) => audit.log(row.action, row.data)` to keep
-   the signal in the immutable chain.
-3. **A reader:** `recent({ limit, code, subject })` is the list a CLI command
-   would print. No CLI command reads it yet.
+1. **Boot:** `wire()` attaches the default detector to the process event bus
+   through its `*` tap. It is idempotent, so a second call stacks no handler.
+2. **Audit:** the signal is written once as `audit.log(row.action, row.data)`.
+   The row is already the audit shape, so nothing is re-shaped. A failed
+   write never breaks the detector, and the signal stays in `recent()`.
+3. **Reader:** `vant security signals [--json] [--limit N] [--code CODE]` reads
+   the durable `anomaly:*` rows from the audit chain. `recent({ limit, code,
+   subject })` is the in-process reader an embedded host can use.
+
+One signal is one row. The in-process guard drops a second export of the same
+row, and at attach time the cooldown is primed from rows already in the chain,
+so a restart inside the cooldown window does not repeat a signal. Only rows at
+or before the current time are used, so a future timestamp cannot mute the
+detector. The most recent 64 rows are read; older signals are not primed.
 
 ## Honest limits
 
 - The bus is the input. A write that emits nothing is invisible, and
   `storage:saved` is one event per store call, not per byte.
 - The detector is in-process and in-memory. It survives no restart, and two
-  processes keep two baselines.
+  processes keep two baselines. The SIGNALS do survive: they are exported to
+  the audit chain, and the cooldown is primed from it at attach.
 - `ANOMALY_TRAVELER_OFF_ROUTE` has no emitter yet, so it never fires today.
 - A signal is not proof. It says "this is unusual"; the audit chain is what
   says what happened.

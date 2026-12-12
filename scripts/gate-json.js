@@ -7,18 +7,22 @@
  * without parsing it, and a summary that names a COUNT cannot say which file
  * failed without a reader scraping the lines above it.
  *
- * SCOPE, and why this one. `npm run lint:docs` chains four gates:
+ * SCOPE, and why this one. `npm run lint:docs` chains five gates:
  *
- *   scripts/check-docs-style.js        -> gate `docs-style`
- *   scripts/check-docs-links.js        -> gate `docs-links`
- *   scripts/check-docs-frontmatter.js  -> gate `docs-frontmatter`
- *   scripts/check-language.js          -> gate `language`
+ *   scripts/check-docs-style.js          -> gate `docs-style`
+ *   scripts/check-docs-links.js          -> gate `docs-links`
+ *   scripts/check-docs-frontmatter.js    -> gate `docs-frontmatter`
+ *   scripts/check-language.js            -> gate `language`
+ *   scripts/check-docs-truthfulness.js   -> gate `docs-truthfulness`
  *
  * They were the whole docs chain, they already shared a shape (walk a tree,
  * collect lines, exit 1), and none of them had a machine mode. The other gate
- * families (scan-*, audit-*, check-claims-tests, audit-deps, tool-contract,
- * coverage-floor ...) already emit `--json`; rewriting those is churn, not
- * this issue's work. What is still prose-only is named in the issue comment.
+ * families either already emit `--json` (scan-*, audit-*, audit-deps,
+ * tool-contract, coverage-floor, and check-claims-tests under its own
+ * `vant.claims-tests/1` shape) or are a separate conversion: one gate is still
+ * prose-only today, `scripts/check-fiction-signatures.js` (`npm run
+ * lint:claims`). It is measured, named, and left for its own pass rather than
+ * folded in here.
  *
  * SHAPE (schema version 1):
  *
@@ -59,7 +63,8 @@ const GATE_IDS = Object.freeze([
     'docs-style',
     'docs-links',
     'docs-frontmatter',
-    'language'
+    'language',
+    'docs-truthfulness'
 ]);
 
 /** A path in the wire shape: relative, POSIX separators. */

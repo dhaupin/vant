@@ -1589,7 +1589,7 @@ relay_status()
 
 ### traveler_open
 
-The Traveler (prd-web.md §11, pass 254-255): the job envelope that rides station-to-station across nodes/mesh/pods - content-addressed (sha256 over canonical slots + the append-only ledger), ISO 9001 8.5.2 traceability pin. `traveler_open` mints a fresh packet and persists it in the brain-scoped pin ledger (`state/traveler-ledger.json` + the packet body). Write-class (default gate).
+The Traveler (prd-web.md §11, pass 254-255): the job envelope that rides station-to-station across nodes/mesh/pods - content-addressed (sha256 over canonical slots + the append-only ledger, plus the address version `av`, the carried policy when present, and the sorted allowed signer set), ISO 9001 8.5.2 traceability pin. `traveler_open` mints a fresh packet and persists it in the brain-scoped pin ledger (`state/traveler-ledger.json` + the packet body). Write-class (default gate).
 
 **Params:**
 

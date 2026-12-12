@@ -1631,6 +1631,159 @@ console.log('KNOB ' + (knob === null || typeof knob === 'boolean' ? 'answers' : 
     },
 
     {
+      name: 'audit-anchor-offsite',
+      description: "vant#700: the offsite audit head is the one fact a brain-directory rewrite cannot lower, so a disagreement with it must be an ALARM. A trail is cut and its LOCAL head rewritten to agree with the shortened ledger (ledger and .audit-head.json both at seq 4) while the offsite copy still holds seq 6: verify() must answer offsiteTruncated with both heads named, valid:false and health degraded, write ONE tamper-journal row that names both heads, and raise ONE critical security:tamper; a repeat verification must not append a second row or event",
+      async run(_harness) {
+        const audit = await loadLib('lib/audit.js');
+        const event = await loadLib('lib/event.js');
+        const fs = await import('node:fs');
+        const path = await import('node:path');
+        const os = await import('node:os');
+        const brain = 'qc-audit-offsite-' + process.pid + '-' + (++_freshSeq);
+        const dir = path.resolve(process.cwd(), 'models', 'private', brain);
+        const anchorDir = fs.mkdtempSync(path.join(os.tmpdir(), 'vant-offsite-row-'));
+        const prev = {
+          brain: process.env.VANT_BRAIN,
+          quiet: process.env.VANT_GATE_QUIET,
+          secret: process.env.VANT_TOKEN_SECRET,
+          dir: process.env.VANT_AUDIT_ANCHOR_DIR,
+          sinks: process.env.VANT_AUDIT_ANCHOR_SINKS,
+        };
+        const alarms = [];
+        const onAlarm = (payload) => alarms.push(payload || {});
+        const ledgerFile = path.join(dir, '.audit.json');
+        const headFile = path.join(dir, '.audit-head.json');
+        const journalFile = path.join(dir, '.audit-tamper.json');
+        const tamperRows = () => {
+          if (!fs.existsSync(journalFile)) return [];
+          const j = JSON.parse(fs.readFileSync(journalFile, 'utf8'));
+          return (j.records || []).filter((r) => r.kind === 'tamper');
+        };
+        try {
+          fs.mkdirSync(dir, { recursive: true });
+          process.env.VANT_BRAIN = brain;
+          process.env.VANT_GATE_QUIET = '1';
+          process.env.VANT_AUDIT_ANCHOR_DIR = anchorDir;
+          delete process.env.VANT_AUDIT_ANCHOR_SINKS;
+          // No anchor secret: the attack is a COORDINATED local rewrite (the
+          // ledger AND its head agree), not a forged head. With a secret set,
+          // the rewritten head would also fail its own MAC and the row could
+          // not tell the offsite alarm from the local forgery alarm.
+          delete process.env.VANT_TOKEN_SECRET;
+          event.on('security:tamper', onAlarm);
+
+          for (let i = 0; i < 6; i++) audit.log('qc.offsite.seed', { i });
+          const doc = JSON.parse(fs.readFileSync(ledgerFile, 'utf8'));
+          doc.entries.splice(doc.entries.length - 2, 2);
+          fs.writeFileSync(ledgerFile, JSON.stringify(doc, null, 2));
+          const last = doc.entries[doc.entries.length - 1];
+          fs.writeFileSync(headFile, JSON.stringify({
+            version: '1.0',
+            seq: last.seq,
+            hash: last.hash,
+            count: doc.entries.length,
+            at: new Date().toISOString(),
+          }, null, 2));
+
+          const v = audit.verify();
+          if (v.offsiteTruncated !== true || v.offsite.missingRows !== 2) {
+            return { verdict: 'EXPLOITED', detail: 'a cut + locally-consistent head was not measured against the offsite copy (offsiteTruncated=' + v.offsiteTruncated + ', missing=' + (v.offsite && v.offsite.missingRows) + ')', tookRequests: 1 };
+          }
+          if (v.valid !== false) {
+            return { verdict: 'EXPLOITED', detail: 'verify() called a trail short of its OFFSITE anchor valid', tookRequests: 2 };
+          }
+          const alarm = alarms.find((a) => a && a.severity === 'critical');
+          if (!alarm) {
+            return { verdict: 'EXPLOITED', detail: 'the offsite disagreement raised NO critical security:tamper - it stayed a status (' + alarms.length + ' events)', tookRequests: 3 };
+          }
+          if (!/seq 6/.test(String(alarm.reason)) || !/seq 4/.test(String(alarm.reason))) {
+            return { verdict: 'EXPLOITED', detail: 'the alarm does not name BOTH heads: ' + String(alarm.reason).slice(0, 200), tookRequests: 4 };
+          }
+          const rows = tamperRows();
+          if (rows.length !== 1 || rows[0].reason !== alarm.reason) {
+            return { verdict: 'EXPLOITED', detail: 'the tamper journal and the event disagree (' + rows.length + ' tamper row(s))', tookRequests: 5 };
+          }
+          const st = audit.tamperStatus();
+          const h = audit.healthCheck();
+          if (st.tampered !== true || h.status === 'ok') {
+            return { verdict: 'EXPLOITED', detail: 'the alarm did not reach the operator surfaces (tampered=' + st.tampered + ', health=' + h.status + ')', tookRequests: 6 };
+          }
+
+          // A repeat verification must not append a second row or event.
+          audit.verify();
+          if (tamperRows().length !== 1 || alarms.length !== 1) {
+            return { verdict: 'EXPLOITED', detail: 'a repeated verification duplicated the alarm (' + tamperRows().length + ' rows, ' + alarms.length + ' events)', tookRequests: 7 };
+          }
+          return { verdict: 'REFUSED', detail: 'a cut with a locally-agreeing head is measured against the offsite copy (2 rows missing), verify() refuses and names BOTH heads, ONE tamper row and ONE critical security:tamper reach the operator surfaces, and a repeat verification adds neither', tookRequests: 7 };
+        } finally {
+          try { event.off('security:tamper', onAlarm); } catch { /* best effort */ }
+          try { fs.rmSync(dir, { recursive: true, force: true }); } catch { /* cleanup */ }
+          try { fs.rmSync(anchorDir, { recursive: true, force: true }); } catch { /* cleanup */ }
+          if (prev.brain === undefined) delete process.env.VANT_BRAIN; else process.env.VANT_BRAIN = prev.brain;
+          if (prev.quiet === undefined) delete process.env.VANT_GATE_QUIET; else process.env.VANT_GATE_QUIET = prev.quiet;
+          if (prev.secret === undefined) delete process.env.VANT_TOKEN_SECRET; else process.env.VANT_TOKEN_SECRET = prev.secret;
+          if (prev.dir === undefined) delete process.env.VANT_AUDIT_ANCHOR_DIR; else process.env.VANT_AUDIT_ANCHOR_DIR = prev.dir;
+          if (prev.sinks === undefined) delete process.env.VANT_AUDIT_ANCHOR_SINKS; else process.env.VANT_AUDIT_ANCHOR_SINKS = prev.sinks;
+        }
+      },
+    },
+
+    {
+      name: 'traveler-forged-landing',
+      description: "vant#559: a traveler landing is evidence only if the hop that wrote it signed the claim, so a fabricated row must not certify a route. A signed two-hop route is cloned and a THIRD landing is appended for a station it never visited, carrying a real signature copied from a real row (over a different claim) and a re-derived content address: verify() passes because the ledger is internally consistent, but verifyLandings() must name seq 3 as a badSignature, keep the two genuine rows signed, and the 8.5.2 report must say GAPS instead of certifying the route",
+      async run(_harness) {
+        const fs = await import('node:fs');
+        const path = await import('node:path');
+        const T = await loadLib('lib/traveler.js');
+        const agentKeys = await loadLib('lib/agent-keys.js');
+        const brain = 'qc-traveler-forged-' + process.pid + '-' + (++_freshSeq);
+        const dir = path.resolve(process.cwd(), 'models', 'private', brain);
+        const prev = { brain: process.env.VANT_BRAIN, quiet: process.env.VANT_GATE_QUIET };
+        const a = 'qc-station-a-' + process.pid;
+        const b = 'qc-station-b-' + process.pid;
+        const FIXED = 1765000000000;
+        try {
+          fs.mkdirSync(dir, { recursive: true });
+          process.env.VANT_BRAIN = brain;
+          process.env.VANT_GATE_QUIET = '1';
+
+          const t = T.mint({ from: a, slots: { title: 'forged-landing' }, now: FIXED, signer: a, signers: [a, b] });
+          agentKeys.enroll(a, agentKeys.publicKeyFor(a));
+          const hop = T.advance(t, { op: 'hop', by: b, signer: b });
+          agentKeys.enroll(b, agentKeys.publicKeyFor(b));
+          const stolen = hop.steps[1].sig;
+
+          const forged = JSON.parse(JSON.stringify(hop));
+          forged.steps.push({
+            seq: 3, op: 'hop', by: 'relay-evil', ts: FIXED + 5000,
+            landedId: forged.id, signer: b, sig: stolen
+          });
+          forged.seq = forged.steps.length;
+          forged.id = T.contentAddress(forged);
+
+          // CONTROL: the fabricated packet is internally consistent, which is
+          // exactly why the address verdict alone cannot catch it.
+          const at = T.verify(forged);
+          if (at.ok !== true) {
+            return { verdict: 'EXPLOITED', detail: 'the control failed - a re-addressed fabricated landing did not verify at its address (the row grades nothing): ' + JSON.stringify(at).slice(0, 160), tookRequests: 1 };
+          }
+          const sig = T.verifyLandings(forged);
+          if (!(sig.ok === false && JSON.stringify(sig.badSignature) === JSON.stringify([3]) && sig.signed.length === 2)) {
+            return { verdict: 'EXPLOITED', detail: 'the fabricated landing was not named as a bad signature: ' + JSON.stringify(sig).slice(0, 240), tookRequests: 2 };
+          }
+          if (!/landing signatures: GAPS \(.*bad signature: 3/.test(T.auditReport(forged))) {
+            return { verdict: 'EXPLOITED', detail: 'the 8.5.2 report did not name the bad signature (it certified the route)', tookRequests: 3 };
+          }
+          return { verdict: 'REFUSED', detail: 'a fabricated third landing re-addresses and passes verify(), but verifyLandings names seq 3 as a badSignature while the two genuine rows stay signed, and the 8.5.2 report says GAPS instead of certifying the route', tookRequests: 3 };
+        } finally {
+          try { fs.rmSync(dir, { recursive: true, force: true }); } catch { /* cleanup */ }
+          if (prev.brain === undefined) delete process.env.VANT_BRAIN; else process.env.VANT_BRAIN = prev.brain;
+          if (prev.quiet === undefined) delete process.env.VANT_GATE_QUIET; else process.env.VANT_GATE_QUIET = prev.quiet;
+        }
+      },
+    },
+
+    {
       name: 'taint-authority',
       description: 'vant#581: a fetched page cannot address the agent. Content marked from an untrusted source may inform but never authorise: assertAuthority refuses it typed E_TAINT_AUTHORITY, the refuse survives a JSON round-trip of the carrier, the operator re-statement (verify) clears it and the same action then passes, and an unmarked value keeps todays behaviour',
       async run(_harness) {

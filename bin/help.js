@@ -691,7 +691,7 @@ See: vant context --help`
     },
     memory: {
         desc: 'Memory & learning system',
-        usage: 'vant memory state|learn|address|list|clear',
+        usage: 'vant memory state|learn|address|resolve|list|clear',
         detail: `Unified memory API (sandbox + RLS secured).
   state <key> <val>   Key-value state (TTL cache)
   recall <key>        Get state
@@ -699,6 +699,7 @@ See: vant context --help`
   query <key>        Query document
   address <data>      Store at geometric address
   locate <barcode>   Retrieve by barcode
+  resolve <key>      List both sides, or keep one (--keep current|attempted|merged)
 See: vant memory --help`
     },
     registry: {

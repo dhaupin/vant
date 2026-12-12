@@ -2,10 +2,10 @@
   "source": "packstruct",
   "ok": true,
   "version": "packstruct-lint/1",
-  "generatedAt": "2026-12-11",
+  "generatedAt": "2026-12-12",
   "counts": {
     "packs": 27,
-    "ids": 362,
+    "ids": 364,
     "honored": 7,
     "pinned": 3,
     "violations": 0

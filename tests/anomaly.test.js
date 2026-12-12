@@ -34,6 +34,19 @@
  *   A12 stop() detaches; a direct feed needs no bus
  *   A13 a bad bus is a typed refusal
  *
+ * WIRING (vant#608's named gap, added after the library):
+ *   A14 the BOOT SEAM attaches the default detector and the process bus
+ *       feeds it (DISCRIMINATING: pre-fix, wire() left started:false / fed:0
+ *       and an elevated grant produced no signal)
+ *   A15 one signal is one durable audit row; a second wire() adds no handler
+ *   A16 the durable row carries the audit schema (code/severity/subject/detail)
+ *       and a normal workload writes none (control)
+ *   A17 `vant security signals --json` reads the durable rows in a fresh
+ *       process, and stdout is exactly one JSON object
+ *   A18 attach() primes the cooldown from the chain: a restart inside the
+ *       window does not repeat a signal (DISCRIMINATING: pre-fix there was
+ *       no attach(), so the require failed)
+ *
  * Run: node tests/anomaly.test.js
  */
 
@@ -43,9 +56,21 @@ const path = require('path');
 const assert = require('assert');
 
 const ROOT = path.resolve(__dirname, '..');
+const SCRATCH_BRAIN = require('./scratch-brain').scratchBrain('r608anomaly' + Date.now().toString(36));
+process.env.VANT_BRAIN = SCRATCH_BRAIN;
+
 const anomaly = require(path.join(ROOT, 'lib', 'anomaly'));
 const { SignalDetector, CODES, SEVERITIES } = anomaly;
 const { Event } = require(path.join(ROOT, 'lib', 'event'));
+const eventBus = require(path.join(ROOT, 'lib', 'event'));
+const audit = require(path.join(ROOT, 'lib', 'audit'));
+
+/** The durable anomaly rows, oldest first. */
+function anomalyRows() {
+    let entries = [];
+    try { entries = audit.getLedger().entries || []; } catch (e) { entries = []; }
+    return entries.filter((r) => String((r && r.action) || '').startsWith('anomaly:'));
+}
 
 const results = { passed: 0, failed: 0 };
 
@@ -241,6 +266,92 @@ function codes(rows) {
         assert.throws(() => det.start({ on: 1 }), (e) => e.code === 'INPUT_VALIDATION_FAILED', 'a bad bus was accepted');
         assert.throws(() => new SignalDetector({ windowMs: 0 }), (e) => e.code === 'INPUT_VALIDATION_FAILED', 'windowMs 0 was accepted');
         assert.throws(() => new SignalDetector('nope'), (e) => e.code === 'INPUT_VALIDATION_FAILED', 'a string option was accepted');
+    });
+
+    // ── Wiring: the gap this issue stayed open for ──────────────────────
+
+    await pin('A14 the boot seam attaches the detector and the process bus feeds it', () => {
+        const wiring = require(path.join(ROOT, 'lib', 'event-wiring'));
+        wiring.wire();   // exactly what lib/boot.js calls
+        const attached = anomaly.snapshot();
+        assert.strictEqual(attached.started, true, 'wire() did not attach the default detector (boot would stay blind)');
+        assert.ok(wiring.isWired('anomaly:signal'), 'wire() did not list the anomaly tap');
+        const before = attached.fed;
+        eventBus.emit('sudo:escalation_granted', { taskId: 'boot-pin', scope: 'admin' });
+        assert.ok(anomaly.snapshot().fed > before, 'the process bus did not reach the detector');
+        const row = anomaly.recent().filter((r) => r.data.subject === 'boot-pin').slice(-1)[0];
+        assert.ok(row, 'the attached detector raised no signal for an elevated grant');
+        assert.strictEqual(row.data.code, CODES.GRANT_ESCALATION, 'code: ' + row.data.code);
+        assert.strictEqual(row.data.severity, 'high', 'severity: ' + row.data.severity);
+    });
+
+    await pin('A15 one signal is one row; a second wire() stacks no handler', () => {
+        const start = anomalyRows().length;
+        eventBus.emit('sudo:escalation_granted', { taskId: 'wire-one', scope: 'exec' });
+        const afterFirst = anomalyRows().length;
+        assert.strictEqual(afterFirst, start + 1, 'one signal wrote ' + (afterFirst - start) + ' rows');
+        eventBus.emit('sudo:escalation_granted', { taskId: 'wire-one', scope: 'exec' });
+        assert.strictEqual(anomalyRows().length, afterFirst, 'a cooldown repeat wrote a second row');
+        require(path.join(ROOT, 'lib', 'event-wiring')).wire();   // idempotent
+        eventBus.emit('sudo:escalation_granted', { taskId: 'wire-two', scope: 'exec' });
+        assert.strictEqual(anomalyRows().length, afterFirst + 1,
+            'a second wire() stacked a second handler (one signal wrote two rows)');
+    });
+
+    await pin('A16 the durable row is audit-shaped; a normal workload writes none', () => {
+        const rows = anomalyRows();
+        const row = rows.filter((r) => r.data && r.data.subject === 'wire-one').slice(-1)[0];
+        assert.ok(row, 'the exported row is missing');
+        assert.strictEqual(row.action, 'anomaly:grant-escalation', 'action: ' + row.action);
+        assert.strictEqual(row.data.code, CODES.GRANT_ESCALATION, 'code: ' + row.data.code);
+        assert.strictEqual(row.data.severity, 'high', 'severity: ' + row.data.severity);
+        assert.strictEqual(row.data.detail.scope, 'exec', 'detail lost the scope: ' + JSON.stringify(row.data.detail));
+        // The ledger normalises the stamp to ISO 8601 (`audit.log`), so grade
+        // that it is a readable time, not its JSON type.
+        assert.ok(!Number.isNaN(Date.parse(String(row.timestamp))), 'timestamp is not readable: ' + row.timestamp);
+        // Control: an ordinary write is below every threshold and exports nothing.
+        const before = anomalyRows().length;
+        eventBus.emit('storage:saved', { brain: 'control', key: 'one' });
+        assert.strictEqual(anomalyRows().length, before, 'a normal workload wrote an anomaly row');
+    });
+
+    await pin('A17 vant security signals --json reads the durable rows in a fresh process', () => {
+        const { spawnSync } = require('child_process');
+        const r = spawnSync(process.execPath,
+            [path.join(ROOT, 'bin', 'security.js'), 'signals', '--json', '--limit', '50'],
+            {
+                encoding: 'utf8',
+                cwd: ROOT,
+                timeout: 30000,
+                env: Object.assign({}, process.env, { VANT_BRAIN: SCRATCH_BRAIN })
+            });
+        assert.strictEqual(r.status, 0, 'security signals exited ' + r.status + ': ' + (r.stderr || '').slice(0, 300));
+        let answer;
+        try { answer = JSON.parse(r.stdout); }
+        catch (e) { throw new Error('stdout is not exactly one JSON object: ' + JSON.stringify(r.stdout.slice(0, 300))); }
+        assert.strictEqual(answer.schema, 'vant-security-signals/1', 'schema: ' + answer.schema);
+        assert.ok(Array.isArray(answer.signals), 'signals is not an array');
+        assert.ok(answer.signals.some((s) => s.subject === 'wire-one' && s.action === 'anomaly:grant-escalation'),
+            'the signal exported in this run is not readable by a fresh process');
+        assert.ok(answer.counts.total >= 1, 'counts.total: ' + answer.counts.total);
+    });
+
+    await pin('A18 attach() primes the cooldown from the chain (a restart does not repeat)', () => {
+        // A row an earlier process exported. audit.log stamps it with NOW.
+        audit.log('anomaly:grant-escalation', {
+            code: CODES.GRANT_ESCALATION, severity: 'high', subject: 'prime-pin',
+            brain: null, count: 1, windowMs: null, threshold: null, detail: { scope: 'admin' }
+        });
+        const det = new SignalDetector({ now: () => Date.now() });
+        const bus = new Event();
+        const exported = [];
+        anomaly.attach(det, { bus, export: (row) => exported.push(row) });
+        const repeat = det.feed('sudo:escalation_granted', { taskId: 'prime-pin', scope: 'admin' });
+        assert.strictEqual(repeat, null, 'the primed cooldown did not suppress a repeat after restart');
+        assert.strictEqual(exported.length, 0, 'a suppressed repeat was exported');
+        const other = det.feed('sudo:escalation_granted', { taskId: 'prime-other', scope: 'admin' });
+        assert.ok(other, 'priming muted an unrelated subject');
+        assert.strictEqual(exported.length, 1, 'the unrelated signal was not exported');
     });
 
     console.log('\n' + results.passed + ' passed, ' + results.failed + ' failed');

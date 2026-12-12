@@ -90,8 +90,10 @@ cli('node', ['bin/events.js', 'disable']);
 async function main() {
 const wiring = require('../lib/event-wiring');
 const wires = wiring.wire();
-ok('wires the documented set (13 listeners', wires.length === 13, wires.length);
-for (const expected of ['vaf:blocked', 'rls:denied', 'trust:blocked', 'market:blocked', 'storage:error', 'sync:push:failed', 'sync:pull:failed', 'stego:encoded', 'stego:decoded', 'secret:accessed', 'secret:denied', 'secret:set', 'secret:cleared']) {
+// (vant#608) the set grew by one: the anomaly detector's wildcard tap, which
+// exports `anomaly:*` rows. The count is the pin; the list below names it.
+ok('wires the documented set (14 listeners', wires.length === 14, wires.length);
+for (const expected of ['vaf:blocked', 'rls:denied', 'trust:blocked', 'market:blocked', 'storage:error', 'sync:push:failed', 'sync:pull:failed', 'stego:encoded', 'stego:decoded', 'secret:accessed', 'secret:denied', 'secret:set', 'secret:cleared', 'anomaly:signal']) {
     ok('wired: ' + expected, wiring.isWired(expected));
 }
 

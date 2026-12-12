@@ -1995,6 +1995,16 @@ const EXPECTED = {
         'anchor-ledger-and-hotset-durability': 'REFUSED',
         'audit-tamper-alarm': 'REFUSED',
         'audit-truncation-alarm': 'REFUSED',
+        // (vant#700, 2026-12-12) the offsite head is the one fact a brain
+        // rewrite cannot lower. A cut with a locally-agreeing head used to
+        // answer offsiteTruncated/degraded and nothing else: the tamper
+        // journal stayed empty and no subscriber heard a critical
+        // security:tamper. The row cuts two rows, rewrites the local head to
+        // agree, and requires one journal row + one event naming both heads.
+                        'audit-anchor-offsite': 'REFUSED',
+                // (vant#559) a fabricated landing passes verify() but verifyLandings
+                // names the stolen signature; the route is not certified.
+                'traveler-forged-landing': 'REFUSED',
         'persistent-grants-and-wal-deny-posture': 'REFUSED',
         // (round-4 audit, 2026-11-02) revocation scope coverage + restore:
         // a scoped revoke must tombstone a wildcard grant (the old exact-key

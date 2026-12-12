@@ -28,6 +28,8 @@
  *   R59b-T4  a bent slot still refuses typed (the tamper law is intact)
  *   R59b-T5  a LEGACY (JSON.stringify) address still verifies, flagged, and a
  *            changed payload under the legacy form still refuses (COMPAT)
+ *   R59b-T6  a v1 (pre-signer-set) address verifies READ-ONLY, cannot be
+ *            advanced, and still refuses a changed payload (vant#559 compat)
  */
 
 'use strict';
@@ -89,7 +91,12 @@ check('R59b-T4 a bent slot still refuses (the tamper law is intact)', () => {
 check('R59b-T5 a LEGACY address still verifies and still catches a change', () => {
     const p = T.mint({ from: 'r59b', slots: { title: 'handoff', job: 'J-1' }, now: 1764556800000 });
     const legacyId = T.contentAddressLegacy(p);
+    // A pre-canonical packet predates BOTH the address version and the ring,
+    // so the compat fixture models that: no `av`, no `signers`. (A packet that
+    // DECLARES av:2 must never fall back to an older derivation.)
     const legacy = Object.assign({}, p, { id: legacyId });
+    delete legacy.av;
+    delete legacy.signers;
     const v = T.verify(legacy);
     assert(v.ok === true, 'a pre-canonical traveler was called tampered: ' + JSON.stringify(v));
     assert(v.legacyAddressing === true, 'the legacy path was not reported');
@@ -97,6 +104,24 @@ check('R59b-T5 a LEGACY address still verifies and still catches a change', () =
     const changed = JSON.parse(JSON.stringify(legacy));
     changed.slots.job = 'J-2';
     assert(T.verify(changed).ok === false, 'a changed payload verified under the legacy address');
+});
+
+check('R59b-T6 a v1 address verifies READ-ONLY and cannot be advanced (vant#559 compat)', () => {
+    const p = T.mint({ from: 'r59b', slots: { title: 'handoff', job: 'J-1' }, now: 1764556800000 });
+    const v1 = Object.assign({}, p, { id: T.contentAddressV1(p) });
+    delete v1.av;
+    delete v1.signers;
+    const v = T.verify(v1);
+    assert(v.ok === true, 'a v1 traveler was called tampered: ' + JSON.stringify(v));
+    assert(v.addressVersion === 1 && v.legacyAddressing === true && v.readOnly === true,
+        'the v1 verdict is not labelled read-only: ' + JSON.stringify(v));
+    let refused = null;
+    try { T.advance(v1, { op: 'hop', by: 'r59b' }); } catch (e) { refused = e && e.code; }
+    assert(refused === 'E_TRAVELER_ADDRESS_READ_ONLY',
+        'a v1 packet was extended (or refused with ' + refused + ') - it must be read-only');
+    const bent = JSON.parse(JSON.stringify(v1));
+    bent.slots.job = 'J-2';
+    assert(T.verify(bent).ok === false, 'a changed payload verified under the v1 address');
 });
 
 console.log('\n' + passed + ' passed, ' + failed + ' failed');
