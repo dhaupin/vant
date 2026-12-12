@@ -1,0 +1,75 @@
+---
+version: 0.8.6
+permalink: /operations/bounds
+layout: default
+title: Cache bounds
+description: The cache has two ceilings, entries and stored bytes, and it reports the evictions it makes. This page names each number and the metric to watch.
+nav_order: 122
+---
+
+# Cache bounds
+
+`lib/cache.js` holds in-memory values for the brain, the network layer and the temp bridge. A cache with no ceiling is a slow crash: the process grows until it dies, and every counter still reads healthy. The cache had one ceiling, the entry count. This page states the two ceilings, the eviction policy and the metric an operator watches.
+
+## The two ceilings
+
+| Ceiling | Option | Default | Unit |
+|---|---|---|---|
+| Entry count | `maxSize` | 1000 | keys |
+| Stored bytes | `maxBytes` | 33554432 (32 MiB) | characters, as the per-value check measures them |
+
+A write is admitted only when both ceilings accept it. Whichever trips first evicts.
+
+The unit is the length of the string that sits in memory, or the length of the JSON text for a value that is not a string. That is the same unit the 10 MB per-value check uses. For ASCII this is also the byte count. For text with wide characters it undercounts, so treat it as a lower bound on memory, not a byte meter.
+
+A value that arrives compressed is measured after compression, because the compressed string is what is resident.
+
+## The per-value ceiling
+
+One value may not exceed 10 MB. A larger value is refused with `EFBIG`, before the byte ceiling is consulted. A caller that reaches this refusal has to send less data, not a faster disk.
+
+The same refusal covers a value that is larger than `maxBytes`. Storing it would either break the ceiling or evict every other entry to make room for one value, and still sit over the ceiling.
+
+## The eviction policy
+
+Eviction is oldest first. The cache keeps the order in which keys first arrived, and a re-set key keeps its slot. When a write does not fit, the cache removes entries from the front of that order until both ceilings accept the new value, then stores it.
+
+A write never evicts the key it is writing. A stale slot frees nothing and is not counted as an eviction.
+
+## The metric
+
+`cache.bounds()` is the report:
+
+```js
+const b = cache.bounds();
+// { entries, maxSize, sizeUtilization, bytes, maxBytes, bytesUtilization,
+//   peakBytes, evictions, evictedBytes, evictionsBy: { size, bytes },
+//   pools, maxPools, poolEvictions }
+```
+
+- `bytes` and `maxBytes` answer "how full is the memory ceiling".
+- `bytesUtilization` is that ratio, to four decimal places.
+- `peakBytes` is the high-water mark since the instance was made. It never goes down, so a spike stays visible after the cache drains.
+- `evictions` counts entries removed to make room. `evictedBytes` is what they held.
+- `evictionsBy` splits the count by the ceiling that caused it, `size` or `bytes`. A cache that evicts on `bytes` is holding values that are too large; one that evicts on `size` is holding too many keys.
+- `pools`, `maxPools` and `poolEvictions` do the same for the buffer pool map.
+
+`cache.stats()` keeps its old shape and answers the hit and miss census. It is not the memory metric, and a memory report must not be read from it.
+
+## The buffer pool map
+
+`acquire(name)` creates a pool for any name it is given, so the pool map was unbounded even though each pool is capped. The map holds at most `maxPools` (default 64) names. Past that, the oldest name is dropped and `poolEvictions` counts it. A dropped pool is re-created empty on the next `acquire()` for that name.
+
+## Changing a ceiling
+
+`configure({ maxBytes: n })` and `configure({ maxSize: n })` take effect at once. A tighter ceiling evicts down to the new limit in the same call, so a caller that lowers the ceiling for a low-memory lane does not keep the old bytes until the next write.
+
+## What this page does not bound
+
+- The per-brain store `_brainCaches` has one key per brain name. The number of brains is the bound, and it is small by construction.
+- The event sink has its own 5 MB ring bound (`lib/event.js`), and the write-ahead log compacts itself when every record is done (`lib/wal.js`). Neither is part of the cache.
+- A caller that builds its own arrays or maps outside the cache is outside this page.
+
+## Pins
+
+`tests/cache-bounds.test.js` holds the pins. B1 and B2 measure the ceiling and the eviction census, B3 the refusal, B4 the accounting on remove, expiry and clear, B5 the compressed size, B6 the live `configure`, and B7 the pool map. B8 and B9 are controls: the entry ceiling with its FIFO order, and the 10 MB per-value refusal, both unchanged.

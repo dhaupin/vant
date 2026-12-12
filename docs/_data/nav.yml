@@ -169,12 +169,18 @@
     url: /vant/operations/testing
   - title: Test Quarantine
     url: /vant/testing/quarantine
+  - title: Mutation Gate
+    url: /vant/testing/mutation
+  - title: Coverage Floor
+    url: /vant/testing/coverage-floor
   - title: QoS
     url: /vant/operations/qos
   - title: Network
     url: /vant/operations/network
   - title: Cache
     url: /vant/operations/cache
+  - title: Cache Bounds
+    url: /vant/operations/bounds
   - title: Agora
     url: /vant/operations/agora
   - title: Notices
@@ -224,12 +230,33 @@
     url: /vant/security/taint
   - title: Delegation
     url: /vant/security/delegation
+  - title: Clock Windows
+    url: /vant/security/clock
+  - title: Security Events
+    url: /vant/security/events
   - title: Egress Filter
     url: /vant/security/egress
   - title: Credentials and URLs
     url: /vant/security/token-urls
   - title: Cryptography Statement
     url: /vant/security/crypto-export
+
+- title: Architecture Decisions
+  items:
+  - title: Index
+    url: /vant/adr
+  - title: 0001 Fail-closed capability gate
+    url: /vant/adr/0001-fail-closed-capability-gate
+  - title: 0002 Delegation attenuation
+    url: /vant/adr/0002-delegation-attenuation
+  - title: 0003 Taint authority
+    url: /vant/adr/0003-taint-authority
+  - title: 0004 Network wall per hop
+    url: /vant/adr/0004-network-wall-per-hop
+  - title: 0005 Audit head MAC and anchor
+    url: /vant/adr/0005-audit-head-mac-and-anchor
+  - title: 0006 One version truth
+    url: /vant/adr/0006-one-version-truth
 
 - title: Advanced
   items:

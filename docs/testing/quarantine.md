@@ -70,6 +70,19 @@ Exit 2 is a usage error. Exit 0 means every skip in the tree is lodged and insid
 
 The scan is read-only. It never runs a suite, never edits one and never removes an entry.
 
+## In CI
+
+The gate runs in the `ci` job of every push and pull request:
+
+```yaml
+- name: Test quarantine gate (vant#654 - a skip needs a name and a clock)
+  run: npm run lint:quarantine
+```
+
+A register entry past its `expires` date fails that job. So does a skip with no entry, an entry with no skip, and an entry that breaks the field rules. The gate is static and read-only, so it costs about a tenth of a second and never touches a suite.
+
+Run it locally before a push: `npm run lint:quarantine`.
+
 ## The review clock
 
 The default window is 30 days. The gate allows 31, so a one-day clock difference between a laptop and CI is not a red build.
