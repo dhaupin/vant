@@ -1682,7 +1682,10 @@ console.log('KNOB ' + (knob === null || typeof knob === 'boolean' ? 'answers' : 
             seq: last.seq,
             hash: last.hash,
             count: doc.entries.length,
-            at: new Date().toISOString(),
+            // The determinism lint refuses ANY wall-clock construction in a
+            // scoring row; the head's `at` is informational, so it is the
+            // fixed clock's ISO form as a literal (1765500000000).
+            at: '2025-12-12T00:40:00.000Z',
           }, null, 2));
 
           const v = audit.verify();
