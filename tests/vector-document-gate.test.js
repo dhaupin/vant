@@ -1,0 +1,150 @@
+#!/usr/bin/env node
+/**
+ * A document is not a prompt (issue #709).
+ *
+ * THE FINDING. `VectorStorage.addBulk` -> `addAsync` -> `_textToEmbedding` ->
+ * `embed.generate` runs `pipeline.run` with `mode: PUBLIC`, and that chain
+ * includes VAF's caller-input content scan. So document text was screened as
+ * if it were a prompt. Measured on this tree:
+ *
+ *   a markdown table   -> VAF_INPUT_INVALID "Content blocked: /\|/"
+ *   a code fence       -> VAF_INPUT_INVALID "Content blocked: /`.*`/"
+ *
+ * On a FRESH store the refusal was worse than fatal: `_textToEmbedding` fell
+ * back to the 128-wide hash, registered that width, and the documents landed
+ * at a width the query path never uses. The store answered `[true,true]` and
+ * could not be searched. Against an established 384-wide store the same
+ * refusal aborted the batch and named no document.
+ *
+ * WHAT THIS SUITE GRADES:
+ *   G1 a markdown table and a code fence land through addBulk at the store's
+ *      one width (DISCRIMINATING: pre-fix they land 128-wide)
+ *   G2 one refused document is named by id, the rest of the batch lands, and
+ *      the refusal says the written rows are not rolled back (DISCRIMINATING:
+ *      pre-fix the batch dies on a width message with no id in it)
+ *   G3 a single addAsync of a refused document refuses and writes nothing
+ *      (DISCRIMINATING: pre-fix it lands 128-wide)
+ *   G4 CONTROL: the QUERY path keeps every caller-input scan, the document
+ *      path asks for `blobContent` (the recorded seam, both ways)
+ *   G5 CONTROL: a fresh store still falls back to the hash when the EMBEDDER
+ *      is unavailable - a content refusal is not a missing provider
+ *
+ * Run: node tests/vector-document-gate.test.js
+ */
+
+'use strict';
+
+const path = require('path');
+const assert = require('assert');
+
+const ROOT = path.resolve(__dirname, '..');
+const { VectorStorage } = require(path.join(ROOT, 'lib', 'storage', 'vector'));
+const embed = require(path.join(ROOT, 'lib', 'embed'));
+const vaf = require(path.join(ROOT, 'lib', 'vaf'));
+
+const results = { passed: 0, failed: 0 };
+
+async function pin(name, fn) {
+    try {
+        await fn();
+        results.passed++;
+        console.log('  \u2713 ' + name);
+    } catch (e) {
+        results.failed++;
+        console.log('  \u2717 ' + name + ': ' + e.message);
+    }
+}
+
+const TABLE = '## Core Runtime\n\n| Module | Purpose |\n|--------|---------|\n| brain  | memory  |\n| search | ranking |\n';
+const FENCE = 'Run the CLI:\n\n```bash\nvant search "a | b"\n```\n';
+const WIDTH = 384;
+
+function tooLong() {
+    const cap = Number(vaf.CONFIG.MAX_STRING_LENGTH) || 100000;
+    return 'word '.repeat(Math.ceil((cap + 500) / 5));
+}
+
+(async () => {
+    console.log('\n=== vector-document-gate ===\n');
+
+    await pin('G1 a markdown table and a code fence land through addBulk at one width', async () => {
+        const store = new VectorStorage();
+        const out = await store.addBulk([
+            { id: 'table-doc', text: TABLE, metadata: { kind: 'table' } },
+            { id: 'fence-doc', text: FENCE, metadata: { kind: 'fence' } }
+        ]);
+        assert.deepStrictEqual(out, [true, true], 'the batch did not report both documents written: ' + JSON.stringify(out));
+        assert.strictEqual(store._data.size, 2, 'indexed ' + store._data.size + ' of 2 documents');
+        const widths = Array.from(store._data.values()).map((d) => d.vector.length);
+        assert.deepStrictEqual(widths, [WIDTH, WIDTH],
+            'the documents did not embed at the store width (a 128-wide hash is the silent downgrade): ' + JSON.stringify(widths));
+        const hits = await store.searchAsync('core runtime module');
+        assert.ok(hits.some((h) => h.id === 'table-doc'),
+            'a table document is stored but not searchable: ' + JSON.stringify(hits.map((h) => h.id)));
+    });
+
+    await pin('G2 a refused document is named by id and the rest of the batch lands', async () => {
+        const store = new VectorStorage();
+        let err = null;
+        try {
+            await store.addBulk([
+                { id: 'ok-table', text: TABLE },
+                { id: 'refused-huge', text: tooLong() },
+                { id: 'ok-fence', text: FENCE }
+            ]);
+        } catch (e) { err = e; }
+        assert.ok(err, 'a batch with one refused document answered success');
+        assert.strictEqual(err.code, 'VAF_INPUT_INVALID', 'the refusal is not typed: ' + err.code);
+        assert.match(String(err.message), /refused-huge/,
+            'the refusal does not name the refused document: ' + err.message);
+        assert.doesNotMatch(String(err.message), /ok-table|ok-fence/,
+            'the refusal names a document that was written: ' + err.message);
+        assert.match(String(err.message), /2 document\(s\) were written/,
+            'the refusal does not report the written rows: ' + err.message);
+        assert.deepStrictEqual(Array.from(store._data.keys()).sort(), ['ok-fence', 'ok-table'],
+            'the rows after the refused document did not land: ' + Array.from(store._data.keys()).join(','));
+    });
+
+    await pin('G3 a single refused document refuses and writes nothing', async () => {
+        const store = new VectorStorage();
+        let err = null;
+        try { await store.addAsync('refused-huge', tooLong()); } catch (e) { err = e; }
+        assert.ok(err, 'a refused document was indexed anyway');
+        assert.strictEqual(err.code, 'VAF_INPUT_INVALID', 'the refusal is not typed: ' + err.code);
+        assert.strictEqual(store._data.size, 0, 'a refused document entered the store');
+        assert.strictEqual(store._spaceDimension, null,
+            'a refused document fixed the store width: ' + store._spaceDimension);
+    });
+
+    await pin('G4 (control) the query path keeps the caller scans, the document path uses blobContent', async () => {
+        const seen = [];
+        const real = embed.generate;
+        embed.generate = async (text, options) => { seen.push({ document: !!options && options.blobContent === true }); return new Array(WIDTH).fill(0.1); };
+        try {
+            const store = new VectorStorage();
+            await store.addAsync('doc', TABLE);
+            await store.searchAsync('core runtime');
+        } finally {
+            embed.generate = real;
+        }
+        assert.deepStrictEqual(seen, [{ document: true }, { document: false }],
+            'the seam is not one call each way: ' + JSON.stringify(seen));
+    });
+
+    await pin('G5 (control) an unavailable embedder still falls back on a fresh store', async () => {
+        const store = new VectorStorage();
+        const original = embed.getProvider();
+        try {
+            embed.setProvider('openai');   // no key in this process: generate() throws
+            const ok = await store.addAsync('fresh-doc', 'epsilon zeta');
+            assert.strictEqual(ok, true, 'a fresh store lost its hash fallback');
+            assert.strictEqual(store._data.get('fresh-doc').vector.length, 128,
+                'the fallback is the 128-wide hash');
+        } finally {
+            embed.setProvider(typeof original === 'string' ? original : 'hash');
+        }
+    });
+
+    console.log('\n' + results.passed + ' passed, ' + results.failed + ' failed');
+    process.exit(results.failed ? 1 : 0);
+})();

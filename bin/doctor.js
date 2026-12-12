@@ -45,8 +45,27 @@ function main(argv) {
     const asJson = args.includes('--json');
     const report = run();
 
+    // (vant#640) ORPHANS BEFORE THE REAPER RUNS. A dead process's escrow hold,
+    // an in-flight traveler and a stale lockfile are REPORTED by this door and
+    // never reclaimed here: a self-check must not mutate the thing it grades.
+    // A lane that cannot be read is named, never answered as "none".
+    let orphans;
+    try {
+        orphans = require('../lib/orphan-reaper').scan();
+    } catch (e) {
+        orphans = {
+            ok: false, orphans: [],
+            problems: [{ lane: 'orphans', reason: 'unreadable', error: String((e && e.message) || e).slice(0, 160) }]
+        };
+    }
+    const orphanProblems = (orphans && orphans.problems) || [];
+    const orphanCount = (orphans && orphans.orphans ? orphans.orphans.length : 0);
+
     if (asJson) {
-        console.log(JSON.stringify(report, null, 2));
+        console.log(JSON.stringify(Object.assign({}, report, {
+            orphans: (orphans && orphans.orphans) || [],
+            orphanProblems
+        }), null, 2));
         return report.exitCode;
     }
 
@@ -59,6 +78,18 @@ function main(argv) {
     for (const r of report.rows) {
         console.log('  ' + SYMBOL[r.status] + ' ' + r.id + ' [' + r.severity + '] ' + r.detail);
         if (r.status !== 'ok') console.log('      remedy: ' + r.remedy);
+    }
+
+    // Only when there is something to say: a clean tree's report is byte-stable.
+    if (orphanCount > 0 || orphanProblems.length > 0) {
+        console.log('');
+        for (const o of (orphans.orphans || [])) {
+            console.log('  ! orphan [' + o.kind + '] ' + (o.id || o.reqId) + ' owner pid ' + (o.ownerPid === null ? 'unknown' : o.ownerPid) + ' is gone');
+        }
+        for (const p of orphanProblems) {
+            console.log('  ? orphans not measured (' + p.lane + '): ' + (p.error || p.reason));
+        }
+        console.log('  Reclaim with: node -e "require(\'./lib/orphan-reaper\').reap()"');
     }
 
     console.log('');
