@@ -3162,3 +3162,29 @@ and the policy must not silently override an override.
   the operator to call `installLock.forceReclaim()`, a function no shell could
   reach. `vant lock install --force` exists because the message names it; write
   the escape hatch in the same change as the refusal.
+
+### Round 84 laws
+- **A document is not a prompt.** `VectorStorage.addBulk` screened stored text
+  with the caller-input scans, so a markdown table or a code fence was refused
+  as an injection. Pick the gate from the role of the text (document or query),
+  never from the one gate that was nearest. A fallback that silently re-embeds
+  a refused document in another vector space hides the refusal and fixes the
+  store's width to the wrong number.
+- **A verification that names a tamper and writes nothing is a status, not an
+  alarm.** `verify()` knew the offsite head disagreed and left the tamper
+  journal empty. A detection surface must record on the durable surface the
+  operator acknowledges against, and dedupe on a reason the journal hash
+  already covers.
+- **A refusal on one door and not the other is not a law.** The REST door
+  refused a URL credential; the MCP door answered 404 after the secret had
+  already crossed the wire. Put the vocabulary and the message in a module both
+  doors ask, and refuse BEFORE routing.
+- **A record that does not name its owner cannot be reaped.** Stamp `ownerPid`
+  when you create a durable claim, and let liveness decide, never age: a live
+  owner's stale heartbeat must not cost it its work. `vant doctor` reports
+  orphans and never reaps them, so the operator sees the pass before it runs.
+- **A refusal at the door is a THROW.** Result objects are the success channel
+  plus the pre-handler shape checks; they carry no `code`, so `httpStatusFor`
+  reads them as 500 and the door writes 200. A refusal that must answer 409 (or
+  403, or 429) throws its typed error and lets the one status table map it.
+  Measured on the live door before this was written down.
