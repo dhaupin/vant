@@ -3052,8 +3052,11 @@ and the policy must not silently override an override.
   read with `||` turns an operator's `0` into the default; the scan refuses it.
 - **A coverage number is not portable between node majors.** V8 reports a
   different function count per major, so a floor set two points under one
-  measurement failed on another node; the margin is a ratio and the page names
-  the node it was measured on.
+  measurement failed on another node. Round 79 answered with a 20 percent
+  ratio; round 81 measured 20.20 / 22.24 / 24.22 to the same tenth and a ratio
+  was the wrong shape anyway (it is widest exactly where coverage is thin).
+  The allowance is two POINTS under a recorded `measured`, and a looser row is
+  refused.
 - **A mutation gate will find a pin you believed in.** Making `authorises()`
   return true survived the whole taint suite; the gate is what said so.
 
@@ -3073,3 +3076,21 @@ and the policy must not silently override an override.
 - **A security assertion is fixed, never parked.** A quarantine entry for a
   declared security suite is refused, because the skip would hide the gap the
   suite was written to catch.
+
+### Round 81 laws
+- **A prune that leaves no receipt is a cut with a policy name.** Deleting the
+  oldest archives produces the same shape as tampering: rows gone, no record.
+  The receipt is written BEFORE the first delete and a prune that cannot record
+  what it takes deletes nothing.
+- **Rotation named its archives after a millisecond.** Two rotations inside one
+  millisecond wrote the same file, so the second silently replaced the first and
+  evidence was lost before any prune ran. Step to the first free name.
+- **A ratio margin hides regressions where coverage is thin.** At 9.5 percent a
+  20 percent allowance is a quarter of the covered surface. Two points is the
+  same allowance at 100 and a much smaller one at 9.5.
+- **A ceiling no surface reports cannot be audited.** 24 files and 64 MiB were
+  enforced and invisible; `vant health` now carries an `audit-archives` row with
+  the numbers, the oldest archive and the last prune.
+- **A dotfile in a family directory is not a member.** The receipt ends in
+  `.json` and the inspector listed it as a phantom unreadable archive; every
+  reader now uses the same `audit-<digits>.json` shape the prune does.
