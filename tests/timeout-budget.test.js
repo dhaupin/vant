@@ -255,7 +255,11 @@ test('T13 the CLI fails a violating fixture and passes a bounded one, with --jso
 test('T14 this tree: the measured counts, and the one real gap by name', () => {
     const { rows, seen } = scan(ROOT);
     const byVerdict = (v) => rows.filter((r) => r.verdict === v && !(v === 'violation' && r.decision));
-    assert.strictEqual(seen, 100, 'numeric timeout sites in lib/ (a new one changes this number)');
+    // 101, up from 100 (vant#640). The new site is lib/orphan-reaper.js's
+    // `timeout:` REPORT FIELD (the value it prints for an orphaned hold), not an
+    // options object and not a call. It sits under no envelope, so the scan
+    // judges nothing new; the ratchet still moves because the census counted it.
+    assert.strictEqual(seen, 101, 'numeric timeout sites in lib/ (a new one changes this number)');
     assert.strictEqual(rows.length, 1, 'sites nested under an envelope (was 1: lib/remote.js:183)');
     assert.strictEqual(byVerdict('bounded').length, 0, JSON.stringify(byVerdict('bounded')));
     assert.strictEqual(byVerdict('violation').length, 0, 'every violation must carry a decision row');
