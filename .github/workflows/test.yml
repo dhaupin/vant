@@ -202,6 +202,15 @@ jobs:
         # names any `node_modules` cache key and any cache in a release job.
         run: npm run lint:release-cache
 
+      - name: CI workflow posture (vant#680, #681, #682 - the pipeline's own trust boundary)
+        # pull_request_target, dispatch inputs, the secret inventory and the
+        # dependabot base were prose until this gate. It reads the workflow
+        # tree with no YAML library (it must run before anything is installed),
+        # fails by rule name, and grades the inventory table in
+        # .github/SECURITY.md both ways - an unlisted reference and a dead row
+        # are both drift.
+        run: node scripts/ci-workflow-posture.js
+
       - name: Upgrade paths (vant#660 - the N-1 and N-2 fixtures reach HEAD intact)
         # The checked-in older trees upgrade through the shipped CLI, keep
         # every byte, and their audit trails still verify.

@@ -87,10 +87,24 @@ const cap = limits.capOf('webhook.body').bytes;
 
 ## What is wired today
 
-No door calls `enforce()` yet. Each one compares against its own number and
-answers its own shape of refusal. The census test (`tests/limits-census.test.js`)
-lists every door with the exact call still to add, and fails when a door starts
-enforcing without leaving that list.
+The REST door, the MCP door and the relay hop read their number from this
+module. A door has no cap literal of its own to drift:
+
+- `lib/server.js` and `lib/mcp.js` take the body cap from `capOf()`. A declared
+  `Content-Length` over the cap answers **413 before one body byte is read**;
+  a streamed body (no `Content-Length`) still stops at the cap.
+- `lib/server.js` accepts an explicit `requestLimit` only as a **tightening**.
+  An option above the policy is clamped to the policy, so a caller cannot pick
+  the weakest door.
+- `lib/api.js` reads the relay hop's answer under the `rest.body` cap. An
+  answer over the cap is **refused** (`ok: false`, and the error names the
+  cap); it is never returned as a silently truncated body.
+
+The webhook receiver, the traveler, the provider transport, the network
+transport and the stream shard still compare against their own number. The
+census test (`tests/limits-census.test.js`) lists each one with the exact call
+still to add, and fails when a door starts reading the policy without leaving
+that list.
 
 This is a stated limit, not a finished control: the numbers are one policy, and
 the wiring lands door by door. Read the cap table as the set of ceilings, and

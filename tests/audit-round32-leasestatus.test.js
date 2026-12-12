@@ -143,6 +143,22 @@ function runCli(args, env) {
         eq(lock.brainLockStatus(), null, 'the lease survived its own release');
 
         await check('R32-5 CONTROL: contention refused; CLI status exits 0 and prints no token', async () => {
+            // (vant#640) The contention half needs a LIVE holder. A CLI child
+            // that acquired and exited owns nothing a writer could trust, and
+            // its lease is now reclaimable at once (reason owner-gone), so
+            // contending against it would grade liveness, not contention.
+            // Take the lease in THIS process first, then let the CLI part run.
+            const live = await lock.acquireBrainLockResult('agent-r32-live', 60000);
+            eq(!!live && typeof live.token === 'string' && live.token.length > 0, true,
+                'could not take the live lease for the contention half: ' + JSON.stringify(live));
+            const contendedLive = await lock.acquireBrainLockResult('agent-r32-second', 60000);
+            eq(contendedLive.token, null,
+                'a second agent acquired a live holder\'s lease: ' + JSON.stringify(contendedLive));
+            eq(contendedLive.state, 'held',
+                'contention answered ' + contendedLive.state + ': ' + JSON.stringify(contendedLive));
+            const liveRelease = await lock.releaseBrainLock('agent-r32-live', live.token);
+            eq(liveRelease.success, true, 'the live holder could not release: ' + JSON.stringify(liveRelease));
+
             const a = runCli(['lock', 'acquire', '--agent', 'agent-r32-cli']);
             eq(a.status, 0,
                 'CLI acquire exited ' + a.status + ': ' + a.stdout + a.stderr);
@@ -155,12 +171,6 @@ function runCli(args, env) {
                 assert(/Lock Status/.test(s.stdout), 'CLI status printed no status block: ' + s.stdout);
                 assert(!s.stdout.includes(cliToken),
                     'CLI status printed the ownership token: ' + s.stdout);
-
-                const contended = await lock.acquireBrainLockResult('agent-r32-second', 60000);
-                eq(contended.token, null,
-                    'a second agent acquired a held lease: ' + JSON.stringify(contended));
-                eq(contended.state, 'held',
-                    'contention answered ' + contended.state + ': ' + JSON.stringify(contended));
 
                 const rel = runCli(['lock', 'release'], { VANT_AGENT_ID: 'agent-r32-cli' });
                 eq(rel.status, 0,
