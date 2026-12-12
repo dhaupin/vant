@@ -3094,3 +3094,23 @@ and the policy must not silently override an override.
 - **A dotfile in a family directory is not a member.** The receipt ends in
   `.json` and the inspector listed it as a phantom unreadable archive; every
   reader now uses the same `audit-<digits>.json` shape the prune does.
+
+### Round 82 laws
+- **A clock refusal that is read as "no row" is a silent grant.** Two memory read
+  paths answered a miss on every error, so `E_CLOCK_UNTRUSTED` looked like an
+  absent record; a `catch` around an expiry read must re-throw the guard's code.
+- **A prune of expired holds is a write.** Escrow's load-time prune erased live
+  holds on a forward clock step; a clock refusal there must skip, not erase.
+- **A claim that is an in-memory flag is not a guarantee.** Two schedulers ran
+  one job until the claim became an atomic file with a token, a TTL and a
+  takeover that records itself.
+- **A cache keyed by "mode" is keyed by the wrong thing.** `loadCorpus()` served
+  the previous brain's corpus after a switch while `read()` answered correctly;
+  key a memo by every input the read uses, and drop it on a switch.
+- **A ceiling is per-module, and new helpers move it.** The clock work added
+  functions to three floored modules and dropped their percentage; the drivers
+  that exercise the new code restored it, and the floors moved UP with the
+  measurement, never down.
+- **Findings in a measurement harness are pins, not edits.** A fault harness
+  that fixes the product while measuring it cannot report the product's
+  behaviour; it pins what it saw and names the reproduction.

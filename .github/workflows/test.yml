@@ -153,6 +153,21 @@ jobs:
           node tests/ci.js --seed
           npm run lint:coverage-floor
 
+      - name: Property invariants (vant#652 - budgets, chains, caps and attenuation)
+        # Seeded generation over the four places a cap or a sequence is claimed:
+        # escrow budgets, the audit chain, cache ceilings and delegation
+        # attenuation. Six invariants, 42 cases, and each one is handed a broken
+        # seam first so a harness that cannot catch a break fails too. The
+        # counterexample is shrunk and its seed printed. Measured under 1s.
+        run: npm run lint:property
+
+      - name: Action pin audit (vant#672 - a tag is a ref someone else can move)
+        # Every `uses:` in every workflow, classified as SHA, tag, local or
+        # docker. A floating ref fails the job with file:line and the action.
+        # The strict half already lives in lint:pins; this is the census that
+        # names each ref and its verdict, and it refuses a docker tag too.
+        run: npm run lint:action-pins
+
       - name: Read-only tool probe (vant#683 - a read row is measured, not assumed)
         # 62 of 356 tools classify as read-only. A sample of eleven runs through
         # the real dispatch path against a temp brain, and a changed byte fails

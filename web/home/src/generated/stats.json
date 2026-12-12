@@ -4,8 +4,8 @@
   "memorySystems": 3,
   "cli": 132,
   "mcp": 356,
-  "libModules": 230,
+  "libModules": 231,
   "docPages": 178,
-  "testSuites": 654,
+  "testSuites": 660,
   "version": "0.8.6"
 }

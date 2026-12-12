@@ -45,7 +45,19 @@ async function run() {
             // help says so). list stays the in-memory view of that one fact.
             const jobs = cron.list();
             console.log('Cron jobs (this process, not persisted):', jobs.length);
-            jobs.forEach(j => console.log(' -', j.id, ':', j.enabled ? 'enabled' : 'disabled'));
+            // (vant#641) The lease is part of the row: a job held by another
+            // process must LOOK held, or "why did my job not run" has no answer
+            // on the operator surface.
+            jobs.forEach(j => {
+                // `held` is list()'s own _leaseView() shape, not a status field.
+                const lease = j.lease && j.lease.held // STATUS-FIELD-OK: from list()'s _leaseView()
+                    ? ' [leased by pid ' + ((j.lease.holder && j.lease.holder.pid) || '?') +
+                        (j.lease.expiresAt ? ' until ' + new Date(j.lease.expiresAt).toISOString() : '') +
+                        (j.lease.expired ? ', expired: next run may take over' : '') + ']'
+                    : '';
+                console.log(' -', j.id, ':', j.enabled ? 'enabled' : 'disabled',
+                    j.skips ? '(' + j.skips + ' fire(s) skipped: lease held)' : '', lease);
+            });
         } else if (subcmd === 'add' || subcmd === 'schedule') {
             // (R4-F1, #194) routed to lib/cron.add with interval specs
             // ("30s"/"10m"/"2h"/ms); cron expressions are rejected with a

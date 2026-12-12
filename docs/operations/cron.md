@@ -68,6 +68,20 @@ cron.status('hourly');  // one task's status
 
 Every field answers a question a bare counter cannot: `runs` counts fires that actually RAN, while a command that could not spawn, a compute/embed refusal or a handler throw is `failures` (with `lastError` and `lastOutcome: 'error'`), never a run. `timeouts` counts the subset settled by a deadline and `lastTimedOut` is its timestamp. A tick that arrives while the previous fire is still running is SKIPPED, not run concurrently: `overlaps` counts the skips, `lastSkip` names the reason (`'overlap'`), a `task:skipped` event fires, and `inFlight` says a fire is running right now - `lastOutcome` keeps the last real fire's outcome, so a skip cannot disguise a success. A manual `cron.run(id)` settles the same fields (`lastRun`, `lastOutcome`, `nextRun`) as a timer fire, and `brain` names the brain the task is pinned to.
 
+## Single flight
+
+Two processes that share a brain each hold their own task table, so the `inFlight` flag above cannot see the other one: both timers fired and both handlers ran. Every run now takes a durable per-job CLAIM before the handler is called (`lib/single-flight.js`), stored in the brain's state directory at `state/cron-leases/`. The claim is created atomically, so exactly one contender wins it.
+
+- a second runner is refused with `E_JOB_LEASED` and told who holds the claim (`holder.pid`, `host`, `at`, `expiresAt`); the refused fire runs nothing, counts on `skips`, and sets `lastSkip: 'leased'`
+- a claim is a LEASE with a TTL (60s by default, `leaseTtlMs` per job). A running job renews it by heartbeat, so a long fire is not taken over
+- a claim left by a dead holder expires. The next runner takes it over through an atomic rename and verifies its own token landed, so two takers cannot both win, and the takeover is written to the audit ledger as `cron:lease:takeover` with the previous holder and the reason
+- a claim that cannot be read is not free: it blocks until its file is older than the TTL, then is taken over through the same audited path, so a torn claim cannot wedge a job forever
+- a claim that cannot be written fails CLOSED: the job does not run without one, because an unclaimed run is the duplicate side effect this exists to stop
+
+The lease is visible: `cron.list()` and `cron.status(id)` carry `lease` (`held`, `holder`, `expiresAt`, `remainingMs`, `expired`) or `null`, `skips` counts refused fires, and `cron.inspectLease(id)` reads the claim file directly. `vant cron list` prints the holder and the skip count.
+
+The honest limit: a claim coordinates processes that share a brain directory. Two installs with separate brain directories share no file, so this is not a mesh-wide election.
+
 ## Deadlines and retention
 
 `lib/cron.js` exports `JobWorker` for in-process work queues (dream consolidation uses it). Each job has a deadline - 5 minutes by default, overridable per worker (`new JobWorker({ timeoutMs })`) or per job (`add(name, handler, payload, { timeoutMs })`; `0`/`Infinity` means no deadline). A hung job settles as `failed` with `timedOut: true` and `E_JOB_TIMEOUT`, the queue moves on, and `stats()` reports `timedOut`. Settled rows are pruned to `maxCompleted` (default 100), so a long-lived worker does not grow without bound; `stats()` reports how many were pruned.
@@ -83,7 +97,7 @@ cron.scheduleEmbed('reindex', options);                // vectorization
 
 ## CLI
 
-`vant cron` is also a routed command (see `vant cron --help`): `list` / `add <spec> <cmd>` / `remove <id>` / `run <id>` / `status`. Specs are interval-style ("30s", "10m", "2h", or ms integer). Jobs are scheduler slots in the invoking process - they are not persisted across restarts; for durable system-time schedules use a real crontab entry. `status` names runs, failures, timeouts, refusals, overlaps, `inFlight`, `lastRun`/`lastOutcome`/`lastError`/`lastSkip`, so "never ran" and "ran and failed" are different answers.
+`vant cron` is also a routed command (see `vant cron --help`): `list` / `add <spec> <cmd>` / `remove <id>` / `run <id>` / `status`. Specs are interval-style ("30s", "10m", "2h", or ms integer). Jobs are scheduler slots in the invoking process - they are not persisted across restarts; for durable system-time schedules use a real crontab entry. `status` names runs, failures, timeouts, refusals, overlaps, skips, `inFlight`, the `lease`, `lastRun`/`lastOutcome`/`lastError`/`lastSkip`, so "never ran", "ran and failed" and "refused because another process held the claim" are different answers.
 
 ---
 

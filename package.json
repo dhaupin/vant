@@ -99,6 +99,8 @@
     "lint:tool-probe": "node scripts/tool-contract.js --probe",
     "lint:mutation": "node scripts/mutation-gate.js",
     "lint:coverage-floor": "node scripts/coverage-floor.js",
+    "lint:property": "node scripts/property-invariants.js",
+    "lint:action-pins": "node scripts/action-pin-audit.js",
     "lint:home": "node scripts/check-home.js && node scripts/check-web-home-style.js && node web/home/scripts/gen-stats.mjs --check",
     "build:home": "cd web/home && node scripts/gen-stats.mjs && node scripts/parse-changelog.mjs && npx prestruct build",
     "lint:changelog": "node scripts/check-changelog-parity.js",
