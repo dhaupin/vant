@@ -112,11 +112,18 @@ const MODULES = [
         // functions and covers one fewer, which is an environment difference,
         // not a drop. The floor is set from the LOWER number, because that is
         // the one the gate will grade in CI (measured on the 2026-12-12 run).
+        // (round 86, vant#663) The TLS work added five functions (the graded
+        // CA bundle, the lazy agent, `tlsPolicy`), and they are exercised by the
+        // suite that OWNS them - so `tests/tls-policy.test.js` is a driver now.
+        // Without it the denominator grew and the row read 45.5% in CI. The
+        // floor and `measured` stay at the last CI-graded numbers: the ratchet
+        // moves on a measurement taken by the gate that grades it, not on a
+        // local run, and this row passes at 59.2% locally with the driver.
         file: 'lib/network.js',
         measured: 49.2,
         floor: 47.2,
         drivers: ['tests/ssrf-redirect-hops.test.js', 'tests/audit-round29-netgate.test.js',
-            'tests/clock-callers-wave2.test.js']
+            'tests/clock-callers-wave2.test.js', 'tests/tls-policy.test.js']
     },
     {
         file: 'lib/audit.js',
