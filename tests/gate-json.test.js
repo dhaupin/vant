@@ -232,7 +232,7 @@ pin('G3 without --json the human output is byte-identical and still exits 1 on f
         assert.ok(!text.trim().startsWith('{'), g.id + ' printed JSON without --json');
         if (g.id === 'docs-frontmatter') {
             assert.strictEqual(out.stdout.trim(), '', 'frontmatter moved its failure lines to stdout');
-            assert.match(out.stderr, /^  docs\/page\.md: /m, 'frontmatter finding line shape changed');
+            assert.match(out.stderr, /^ {2}docs\/page\.md: /m, 'frontmatter finding line shape changed');
         }
         if (g.id === 'docs-style') {
             assert.match(out.stdout, /^page\.md:\d+ trailing whitespace$/m, 'style finding line shape changed');
