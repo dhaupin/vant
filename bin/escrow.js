@@ -11,6 +11,8 @@
  *   vant escrow pool <ws>                    # Show workspace org-pool budget
  *   vant escrow cap <ws> <agentId> <limit>   # Cap a member's pool draw
  *   vant escrow pools                        # List all workspace pools
+ *   vant escrow daily [<n>]                  # Show or set the install-wide
+ *                                            # daily spend cap (audited)
  */
 
 const args = process.argv.slice(2);
@@ -29,6 +31,8 @@ Usage:
   vant escrow pool <ws>                 Show workspace org-pool budget
   vant escrow cap <ws> <agentId> <n>    Cap a member's pool draw
   vant escrow pools                     List all workspace pools
+  vant escrow daily [<n>]               Show or set the install-wide daily
+                                        spend cap (0 = off; setting is audited)
 `);
     process.exit(0);
 }
@@ -51,6 +55,16 @@ async function run() {
         console.log('  Tracked agents:', agents.length);
         console.log('  Approvals:', Object.keys(state.approvals || {}).length);
         console.log('  Quotas:', Object.keys(state.quotas || {}).length);
+        // (vant#635) the install-wide daily cap and its remaining headroom.
+        const daily = state.daily || {};
+        if (daily.refused) {
+            console.log('  Daily cap: unavailable (' + (daily.code || 'E_CLOCK_UNTRUSTED') + ')');
+        } else if (daily.enforced) {
+            console.log('  Daily cap: ' + daily.spent + ' / ' + daily.cap
+                + ' (headroom ' + daily.headroom + ', UTC day ' + daily.day + ')');
+        } else {
+            console.log('  Daily cap: off (spent today: ' + (daily.spent || 0) + '; set one: vant escrow daily <n>)');
+        }
     } else if (subcmd === 'hold' || subcmd === 'lock' || subcmd === 'create') {
         const id = args[1];
         if (!id) {
@@ -136,6 +150,33 @@ async function run() {
         for (const p of pools) {
             console.log('  ' + p.workspace + ': spent ' + p.spent + ' / ' + p.limit + ' (available ' + p.available + ')');
         }
+    } else if (subcmd === 'daily' || subcmd === 'daily-cap' || subcmd === 'cap-daily') {
+        // (vant#635) Read with no argument; setting is the audited action.
+        const capArg = args[1];
+        if (capArg === undefined) {
+            const w = escrow.getDailyCap();
+            if (w.refused) { console.log('Daily cap: unavailable (' + (w.code || 'E_CLOCK_UNTRUSTED') + ')'); return; }
+            console.log('Daily spend cap:');
+            if (w.enforced) {
+                console.log('  spent ' + w.spent + ' / ' + w.cap + ' (headroom ' + w.headroom + ', UTC day ' + w.day + ')');
+            } else {
+                console.log('  off (spent today: ' + w.spent + ')');
+            }
+            return;
+        }
+        const n = Number(capArg);
+        if (!Number.isFinite(n) || n < 0) {
+            console.error('Cap must be a number >= 0 (0 disables it)');
+            process.exit(2);
+        }
+        const by = process.env.VANT_ADMIN_ID || 'cli-admin';
+        const r = escrow.setDailyCap(n, { by });
+        if (r.changed === false) {
+            console.error('✗ Daily cap unchanged: ' + (r.error || r.reason || 'not changed'));
+            process.exit(1);
+        }
+        console.log('✓ Daily cap: ' + r.cap + ' (was ' + r.previous + ', by ' + r.by
+            + ', audited: ' + (r.audited ? 'yes' : 'unchanged') + ')');
     } else {
         console.log('Usage: vant escrow <command>');
         process.exit(2);
