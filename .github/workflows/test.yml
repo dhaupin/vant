@@ -117,6 +117,28 @@ jobs:
           node scripts/gen-attributions.js --check
           node tests/suite-isolation.test.js
 
+      - name: Test quarantine gate (vant#654 - a skip needs a name and a clock)
+        # An expired quarantine must fail the WALL, not sit in a file. This ran
+        # nowhere in CI before: `tests/quarantine.json` could hold an entry past
+        # its date and every lane stayed green. The gate is static and
+        # read-only - it names every literal skip in tests/ that the register
+        # does not lodge, every entry past its expires date, and every entry
+        # whose skip is gone. Sub-second, so it fails fast.
+        run: npm run lint:quarantine
+
+      - name: Mutation gate (vant#648 - a pin is worth what it can catch)
+        # Six declared mutations across lib/taint.js and lib/delegation.js,
+        # applied in the child's memory only (a --require loader hook, no tree
+        # write) and graded by each module's own suite. A survivor fails the
+        # job and names the mutation. Measured 1.8s.
+        run: npm run lint:mutation
+
+      - name: Coverage floor (vant#653 - nine security modules under a measured floor)
+        # Function coverage from V8 process coverage (NODE_V8_COVERAGE), one
+        # floor per module taken from a measured run minus two points. A module
+        # that drops under its floor fails and names the number. Measured 9s.
+        run: npm run lint:coverage-floor
+
       - name: Resilience and format pins (golden wires, deadlines)
         # (vant#649, #621) A wire format is a contract with peers and history,
         # and an outbound call with no deadline is a promise held forever.

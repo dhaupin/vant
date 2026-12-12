@@ -56,6 +56,24 @@ how many name a predecessor (`chained`), with `ratio = hashed / rows`. It is
 evidence, not a gate: a ratio below 1 says the trail in this window is not the
 chained one.
 
+## Coverage of the security modules
+
+The posture also depends on the pins behind each module. `npm run lint:coverage-floor` measures function coverage for nine security-critical modules from V8 process coverage and fails when one drops under its measured floor:
+
+| Module | Coverage | Floor |
+| --- | --- | --- |
+| `lib/delegation.js` | 100.0% | 98 |
+| `lib/taint.js` | 96.4% | 94 |
+| `lib/memory.js` | 84.4% | 82 |
+| `lib/escrow.js` | 53.8% | 51 |
+| `lib/network.js` | 50.8% | 48 |
+| `lib/audit.js` | 39.7% | 37 |
+| `lib/server.js` | 26.3% | 24 |
+| `lib/sandbox.js` | 21.6% | 19 |
+| `lib/mcp.js` | 9.5% | 7 |
+
+The floor is the measured number minus two points, so a refactor that removes a covered path fails instead of passing quietly. The gate, the metric and the limit are on [the coverage floor page](/testing/coverage-floor).
+
 ## JSON shape
 
 `--json` prints the frozen report from `aggregate()` plus `source` and label
