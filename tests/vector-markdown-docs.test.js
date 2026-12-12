@@ -58,6 +58,10 @@ function assert(cond, msg) {
         assert(Array.isArray(out) && out.length === 2, 'expected 2 results, got ' + JSON.stringify(out));
         assert(out[0] === true && out[1] === true, 'expected both rows written, got ' + JSON.stringify(out));
         assert(store._data.size === 2, 'expected store size 2, got ' + store._data.size);
+        assert(store._data.get('md-table').vector.length === 384,
+            'table doc must embed at provider width (384), not 128-wide hash fallback; got ' + store._data.get('md-table').vector.length);
+        assert(store._data.get('md-fence').vector.length === 384,
+            'code-fence doc must embed at provider width (384), not 128-wide hash fallback; got ' + store._data.get('md-fence').vector.length);
     });
 
     await check('M2 one deliberately blocked document names its id and still writes valid siblings', async () => {
@@ -98,6 +102,40 @@ function assert(cond, msg) {
             err = e;
         }
         assert(err, 'expected searchAsync to still reject shell-pipe caller query');
+    });
+
+    await check('M4 non-row-scoped denial (E_CAPABILITY_DENIED) is never downgraded to hash and aborts addBulk', async () => {
+        const embed = require(path.join(ROOT, 'lib', 'embed'));
+        const errors = require(path.join(ROOT, 'lib', 'error'));
+        const origGenerate = embed.generate;
+        let calls = 0;
+        embed.generate = async (text, opts) => {
+            calls++;
+            if (calls === 2) {
+                throw new errors.VantError('capability denied', { code: 'E_CAPABILITY_DENIED', retryable: false });
+            }
+            return origGenerate(text, opts);
+        };
+        try {
+            const store = new VectorStorage();
+            let err = null;
+            try {
+                await store.addBulk([
+                    { id: 'first-ok', text: 'First document' },
+                    { id: 'denied-row', text: 'Second document' },
+                    { id: 'never-reached', text: 'Third document' }
+                ]);
+            } catch (e) {
+                err = e;
+            }
+            assert(err && err.code === 'E_CAPABILITY_DENIED',
+                'expected E_CAPABILITY_DENIED refusal, got ' + (err && err.code));
+            assert(err.written === 1, 'expected err.written === 1, got ' + err.written);
+            assert(store._data.size === 1 && store._data.has('first-ok') && !store._data.has('never-reached'),
+                'batch must abort immediately on non-row-scoped denial without writing later rows');
+        } finally {
+            embed.generate = origGenerate;
+        }
     });
 
     console.log('\n' + passed + ' passed, ' + failed + ' failed');
