@@ -1613,7 +1613,7 @@ traveler_open({ title: "batch-42 release" })
 
 ### traveler_hop
 
-Record a station-landing on a traveler (append-only ledger step). Any edit re-addresses the packet: the next id is derived from the new content, and `readdressed: true` says so. The landing tail is verified at every hop - a tampered packet refuses typed `E_TRAVELER_ADDRESS`. Resolves `id` explicitly, or the LATEST packet in the pin ledger when omitted. Write-class (default gate).
+Record a station-landing on a traveler (append-only ledger step). Any edit re-addresses the packet: the next id is derived from the new content, and `readdressed: true` says so. The landing tail is verified at every hop - a tampered packet refuses typed `E_TRAVELER_ADDRESS` and is never re-addressed. A v1 (pre-ring) address is read-only: the hop upgrades it to v2 only with a PROVEN ring (pass `signers`, or carry landings all signed by one enrolled principal), records `upgradedFrom`, and otherwise refuses `E_TRAVELER_ADDRESS_READ_ONLY`. Resolves `id` explicitly, or the LATEST packet in the pin ledger when omitted. Write-class (default gate).
 
 **Params:**
 
