@@ -45,6 +45,29 @@ function main(argv) {
     const asJson = args.includes('--json');
     const report = run();
 
+    // (vant#656) The brain layout is a WRITE-SAFETY fact, not a hardening
+    // check: a tree written by a newer binary is read-only to this one, and an
+    // operator needs to see the two versions side by side. A reader that can
+    // read the tree may still write nothing. Reported on every run, so the
+    // green lines never imply "writable".
+    let layout;
+    try {
+        const s = require('../lib/migrations').status();
+        layout = {
+            onDisk: s.markerVersion,
+            markerState: s.markerState,
+            supported: s.targetVersion,
+            readOnly: !!s.downgrade,
+            refusal: s.downgrade || null
+        };
+    } catch (e) {
+        layout = {
+            onDisk: null, markerState: 'unknown', supported: null, readOnly: null,
+            error: String((e && e.message) || e).slice(0, 160)
+        };
+    }
+    const exitCode = layout.readOnly ? 1 : report.exitCode;
+
     // (vant#640) ORPHANS BEFORE THE REAPER RUNS. A dead process's escrow hold,
     // an in-flight traveler and a stale lockfile are REPORTED by this door and
     // never reclaimed here: a self-check must not mutate the thing it grades.
@@ -64,15 +87,22 @@ function main(argv) {
     if (asJson) {
         console.log(JSON.stringify(Object.assign({}, report, {
             orphans: (orphans && orphans.orphans) || [],
-            orphanProblems
+            orphanProblems,
+            layout
         }), null, 2));
-        return report.exitCode;
+        return exitCode;
     }
 
     console.log('\nvant doctor --security  (' + SCHEMA + ')');
     console.log('checks=' + report.total + '  status=' + report.status.toUpperCase() +
         '  ok=' + report.counts.ok + ' warn=' + report.counts.warn +
         ' fail=' + report.counts.fail + ' unknown=' + report.counts.unknown);
+    console.log('');
+    console.log('layout: ' + (layout.markerState === 'absent' ? 'no marker (fresh tree)' : 'v' + layout.onDisk)
+        + '  this binary supports up to v' + layout.supported + '  '
+        + (layout.readOnly ? 'READ-ONLY' : 'writable'));
+    if (layout.readOnly) console.log('  refusal: ' + layout.refusal.message);
+    if (layout.error) console.log('  layout could not be read: ' + layout.error);
     console.log('');
 
     for (const r of report.rows) {
@@ -93,7 +123,9 @@ function main(argv) {
     }
 
     console.log('');
-    if (report.status === 'fail') {
+    if (layout.readOnly) {
+        console.log('READ-ONLY: this binary is older than the brain layout. Upgrade the binary before any write.');
+    } else if (report.status === 'fail') {
         console.log('FAIL: ' + report.fails.join(', '));
         if (report.unknowns.length) {
             console.log('Also unmeasured: ' + report.unknowns.join(', ') + ' (not a pass either)');
@@ -111,7 +143,7 @@ function main(argv) {
     console.log('');
     console.log('What this does not check: ' + CHECKS.length + ' checks only.');
     console.log('See docs/operations/doctor-security.md for the list and the seams.');
-    return report.exitCode;
+    return exitCode;
 }
 
 if (require.main === module) process.exitCode = main(process.argv.slice(2));

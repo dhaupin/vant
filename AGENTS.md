@@ -3195,3 +3195,25 @@ and the policy must not silently override an override.
   (`EMBED_PROVIDER_INVALID`, or an untyped fault) and rethrow every coded
   refusal; invert the check so a new code cannot join the fallback by default.
   PR #714 found this in a fix this repo had already landed.
+
+### Round 85 laws
+- **A marker newer than the binary is a WRITE refusal, not a read refusal.** An
+  older vant that can read a v4 tree will also write it back as v3 and lose the
+  fields it never knew. Refuse at the one write path, name both versions, keep
+  reads working, and say READ-ONLY on the operator surface (`vant doctor`) with
+  an exit code, or the mode exists only in the source.
+- **Measure the wire before you harden it.** The relay built no caller header at
+  all, and Node already refused CR/LF with a raw `TypeError` and sent 0
+  requests. The finding was the refusal's TYPE and the unwritten grammar, not an
+  injection. A pin that grades "Node throws" grades the runtime, not the code.
+- **Provenance a caller declares is self-attestation.** With no model call site
+  in the process, the ledger can prove who claimed which model and when, and
+  detect drift, but it cannot prove what served the request. Say that in the
+  known-gaps row; a field named `provenance` invites the stronger reading.
+- **A cap that a per-task budget can lift is not a cap.** Enforce the
+  install-wide window before the per-task check, keep it durable across
+  restarts, let an untrusted clock refuse rather than open a new day, and audit
+  the change to the cap BEFORE accepting the new value.
+- **Absence is not a flip.** A new suite whose pins fail pre-fix only with
+  `not a function` grades nothing. Remove the enforcement seam alone and show
+  the behaviour: the un-capped loop then records every debit.

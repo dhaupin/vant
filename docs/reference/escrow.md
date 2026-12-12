@@ -117,6 +117,9 @@ Market integration: `market.trade(listingId, buyerId, { workspace: 'org-acme' })
 | `vant escrow pool <ws>` | Show a workspace org-pool budget |
 | `vant escrow cap <ws> <agentId> <limit>` | Cap a member's pool draw (admin-gated) |
 | `vant escrow pools` | List all workspace pools |
+| `vant escrow daily [<n>]` | Show or set the install-wide daily spend cap (0 = off) |
+
+Daily spend cap (vant#635): per-agent budgets bound one task; they cannot bound a thousand small tasks that each stay under their own limit. `escrow.setDailyCap(n, { by })` sets an install-wide ceiling on the sum of all debits in one UTC day, persisted in `escrow.json` as `daily`/`dailyCap` so a restart does not reset it. The debit that would cross it is refused `E_DAILY_CAP_EXCEEDED` with `spent`, `cap` and `headroom`; the task's own budget is untouched. `vant escrow status` prints the headroom. Setting or raising the cap is audited: the `escrow:daily-cap` row is appended before the new value is accepted, and a row that cannot be written refuses the change (`E_ESCROW_CAP_UNAUDITED`). A cap set mid-day counts debits made while it is set, not the earlier part of the day.
 
 The companion market CLI (`vant market list | bid | trade | search | stats | get | bids`) rides on the same budget split described above. A lookup that answers `{ error: ... }` (an unknown listing, a refused trade) exits 1 with the refusal on stderr instead of printing the error object and reporting success.
 
