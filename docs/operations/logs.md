@@ -24,6 +24,30 @@ Measured before this change: 40 rotations of an 8-row ledger left 40 archive fil
 
 `pruneArchives()` removes archives from the OLDEST first and stops as soon as both ceilings hold. A file is removed through the shared `FileStorage`, so the delete carries the same path containment, capability gate and write-ahead journal as every other write in the tree. A delete that fails is reported, not swallowed, and the file stays counted.
 
+## The receipt: no record, no delete
+
+A prune removes history, and a removal by policy looks exactly like a cut: the rows are gone either way. The bus event alone is not evidence, because it has no consumer and no file. Every prune therefore writes `models/audit-rotate/.audit-pruned.json` first, and the record names every file it is about to remove:
+
+```json
+{ "version": "1.0", "records": [
+  { "at": "2026-12-12T02:13:45.253Z", "phase": "planned", "trigger": "rotate",
+    "maxFiles": 24, "maxBytes": 67108864,
+    "remove": [{ "name": "audit-1797041625123.json", "bytes": 1101 }],
+    "removeCount": 1, "removeBytes": 1101 },
+  { "at": "2026-12-12T02:13:45.288Z", "phase": "done", "trigger": "rotate",
+    "removed": 1, "removedBytes": 1101, "files": 24, "failed": [] }
+] }
+```
+
+The guard is the rule behind it: a prune that cannot write the receipt deletes nothing. It answers `refused: 'receipt-unwritable'`, names the reason, and leaves the family over its ceiling for health to report. A history is not lost to a full disk or a refused write.
+
+The receipt is a dotfile on purpose. Every reader accepts only `audit-<digits>.json`, so the receipt is never a prune candidate and never appears in the archive list. The list keeps the newest 24 records, which is 12 prunes of history.
+
+Two more facts about the same family:
+
+- an archive name is a millisecond. Two rotations inside one millisecond used to write the same file, and the second replaced the first. Rotation now steps to the first free name, so an archive is never overwritten.
+- the seam survives. The newest archive holds the row the live ledger's first row names as its predecessor, so the one link across the boundary is intact even at a ceiling of one file.
+
 The LIVE ledger is never a candidate. It is `<brain>/.audit.json` under the brain directory, while the family is `models/audit-rotate/audit-<timestamp>.json`; the name filter only accepts the second shape.
 
 ## When it runs
@@ -39,7 +63,8 @@ A prune emits `audit:archives-pruned` with the count and the bytes it took.
 const audit = require('./lib/audit');
 
 audit.archiveBounds();
-// { files, bytes, maxFiles, maxBytes, oldest, newest, overCeiling }
+// { files, bytes, maxFiles, maxBytes, oldest, newest, overCeiling,
+//   lastPrune, receiptUnreadable }
 
 audit.pruneArchives({ maxFiles: 12, maxBytes: 8 * 1024 * 1024 });
 // { files, bytes, pruned, prunedBytes, maxFiles, maxBytes, oldest, failed }
@@ -47,11 +72,21 @@ audit.pruneArchives({ maxFiles: 12, maxBytes: 8 * 1024 * 1024 });
 
 `archiveBounds()` is read-only: two calls in a row agree and touch no file. `oldest` is the oldest retained archive, so an operator can see the depth of the history that is left.
 
-`pruneArchives()` takes the same two options. A ceiling of `0` is honoured and prunes everything, which is a deliberate operator act, never a default.
+`pruneArchives()` takes the same two options and an optional `trigger` tag (`rotate`, `ledger-cap`, `manual`) that the receipt records. A ceiling of `0` is honoured and prunes everything, which is a deliberate operator act, never a default. With no receipt write available, it prunes nothing and says so.
+
+## The health row
+
+`vant health` carries an `audit-archives` row from the same read-only `archiveBounds()` call:
+
+- `ok`: the family is inside both ceilings, and the detail names the files, the bytes, the ceilings, the oldest archive and the last prune (or that no prune has run).
+- `warn`: the family is over a ceiling, or the receipt cannot be read. An unreadable receipt is a warn, not an ok: a removal that cannot be told from a cut is a finding.
+- `fail`: the family is over a ceiling AND the last prune left files in place, so the ceiling cannot be enforced while the family grows.
 
 ## What a prune does not break
 
 The chain check walks the live ledger, not the archive family, and its first row is exempt from the predecessor rule because the ledger cap can drop the row that came before it. A prune therefore cannot turn `verify()` red: the retained live rows still match their digests and still follow each other. `tests/log-bounds.test.js` grades that after 16 prunes.
+
+`verify()` needs nothing from the archives, so a prune cannot break it. An operator needs one thing from them: the link across the boundary. That link is kept, because the prune takes the oldest first and the tightest ceiling that keeps one file keeps the newest one, which holds the row the live ledger names as its predecessor. L10 measures that link after 40 rotations and a prune to one file.
 
 ## What is still unbounded
 
