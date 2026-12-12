@@ -66,12 +66,26 @@ function main(argv) {
     const args = parseArgs(argv);
     if (args.help) { process.stdout.write(USAGE); return 0; }
     const erasure = require('../lib/erasure');
-    const result = erasure.erase({
+    const run = () => erasure.erase({
         subject: args.subject,
         files: args.files,
         brainRoot: args.brainRoot || undefined,
         apply: args.apply
     });
+    // (vant#659 wiring) --apply deletes files and writes a receipt: it takes the
+    // install lock, so a second install cannot erase under a live writer. A plan
+    // writes nothing and takes nothing.
+    let result;
+    if (args.apply) {
+        const installLock = require('../lib/install-lock');
+        result = installLock.withInstallLock(run, { waitMs: installLock.HOLD_WAIT_MS });
+        if (result && result.aborted) {
+            process.stderr.write('erase: ' + result.detail + '\n');
+            return 1;
+        }
+    } else {
+        result = run();
+    }
     if (args.json) {
         process.stdout.write(JSON.stringify(result, null, 2) + '\n');
         return 0;

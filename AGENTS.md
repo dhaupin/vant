@@ -3149,3 +3149,16 @@ and the policy must not silently override an override.
   `docs/reference/cli.md` took an `erase` row and a `--apply` rewrite in
   parallel; the parent has to re-read both after a wave, because "disjoint
   files" holds only if the brief names them before the agents start.
+- **A lock nobody takes is a module, not a guarantee.** `lib/install-lock.js`
+  shipped passing 10 pins while its own header said no production entry point
+  called it. A pin on the module proves the module; only a pin that drives the
+  ENTRY POINT (with the guard stubbed to refuse) proves the wiring. Stub the
+  seam the entry point actually calls: `withInstallLock` uses its own
+  module-local `acquire`, so `bin/erase.js` is pinned at `lib/lock.acquire`.
+- **Re-entrancy is a depth, not a flag.** An inner release that unlinks opens
+  the tree to a peer while the outer call is still writing. Count depth per
+  models root and unlink only at zero; a nested acquire costs nothing.
+- **A refusal is only as useful as the door it names.** The refusal line told
+  the operator to call `installLock.forceReclaim()`, a function no shell could
+  reach. `vant lock install --force` exists because the message names it; write
+  the escape hatch in the same change as the refusal.
