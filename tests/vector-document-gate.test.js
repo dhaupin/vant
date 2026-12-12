@@ -31,6 +31,11 @@
  *   G6 a TYPED refusal (E_CAPABILITY_DENIED) on the document path is rethrown
  *      and writes nothing (DISCRIMINATING: pre-fix it landed 128-wide, found in
  *      review of PR #714)
+ *   G7 a batch refusal carries `written` and one `results` row per document
+ *      (DISCRIMINATING: pre-fix both fields are undefined)
+ *   G8 a refusal that ABORTS the batch carries what landed before it
+ *      (DISCRIMINATING: pre-fix `written`/`results` are undefined), fix 2 of
+ *      PR #714 by j-w-i, landed with credit
  *
  * Run: node tests/vector-document-gate.test.js
  */
@@ -62,6 +67,10 @@ async function pin(name, fn) {
 const TABLE = '## Core Runtime\n\n| Module | Purpose |\n|--------|---------|\n| brain  | memory  |\n| search | ranking |\n';
 const FENCE = 'Run the CLI:\n\n```bash\nvant search "a | b"\n```\n';
 const WIDTH = 384;
+
+function failedIds(err) {
+    return Array.isArray(err && err.failed) ? err.failed.map((f) => f.id) : [];
+}
 
 function tooLong() {
     const cap = Number(vaf.CONFIG.MAX_STRING_LENGTH) || 100000;
@@ -154,6 +163,59 @@ function tooLong() {
     // document refused by the security chain, escrow, the clock or the lock was
     // hashed 128-wide and stored. Measured before the fix: addBulk answered
     // `[true]`, size 1, width 128 for an E_CAPABILITY_DENIED document.
+    await pin('G7 a batch refusal carries written and one row per document', async () => {
+        const store = new VectorStorage();
+        let err = null;
+        try {
+            await store.addBulk([
+                { id: 'ok-table', text: TABLE },
+                { id: 'refused-huge', text: tooLong() },
+                { id: 'ok-fence', text: FENCE }
+            ]);
+        } catch (e) { err = e; }
+        assert.ok(err, 'a batch with one refused document answered success');
+        assert.strictEqual(err.written, 2,
+            'err.written is ' + err.written + ' instead of 2 (a caller must not parse the message)');
+        assert.ok(Array.isArray(err.results), 'err.results is not an array: ' + typeof err.results);
+        assert.strictEqual(err.results.length, 3,
+            'err.results has ' + err.results.length + ' rows for 3 documents');
+        assert.deepStrictEqual(
+            err.results.map((r) => (r === true ? 'written' : r.id + ':' + r.ok + ':' + r.code)),
+            ['written', 'refused-huge:false:VAF_INPUT_INVALID', 'written'],
+            'the per-document rows do not line up with the batch: ' + JSON.stringify(err.results));
+        assert.deepStrictEqual(failedIds(err), ['refused-huge'],
+            'err.failed does not name the refused document: ' + JSON.stringify(err.failed));
+        assert.deepStrictEqual(Array.from(store._data.keys()).sort(), ['ok-fence', 'ok-table'],
+            'the rows after the refused document did not land: ' + Array.from(store._data.keys()).join(','));
+    });
+
+    await pin('G8 an aborting typed refusal carries what landed before it', async () => {
+        const original = embed.generate;
+        embed.generate = async (text) => {
+            if (String(text).includes('DENY')) {
+                throw new errors.VantError('refused by the chain', { code: 'E_CAPABILITY_DENIED' });
+            }
+            return new Array(WIDTH).fill(0.1);
+        };
+        const store = new VectorStorage();
+        let err = null;
+        try {
+            await store.addBulk([
+                { id: 'first-ok', text: 'alpha' },
+                { id: 'second-denied', text: 'DENY' },
+                { id: 'third-never', text: 'gamma' }
+            ]);
+        } catch (e) { err = e; }
+        finally { embed.generate = original; }
+        assert.ok(err, 'a batch the chain refused answered success');
+        assert.strictEqual(err.code, 'E_CAPABILITY_DENIED', 'the refusal was replaced by ' + (err && err.code));
+        assert.strictEqual(err.written, 1, 'err.written is ' + err.written + ' instead of 1');
+        assert.deepStrictEqual(err.results, [true],
+            'err.results does not report the landed row: ' + JSON.stringify(err.results));
+        assert.deepStrictEqual(Array.from(store._data.keys()), ['first-ok'],
+            'the store holds: ' + Array.from(store._data.keys()).join(','));
+    });
+
     await pin('G6 a TYPED chain refusal on the document path is rethrown, never hashed', async () => {
         const original = embed.generate;
         embed.generate = async () => {
