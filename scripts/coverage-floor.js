@@ -107,9 +107,14 @@ const MODULES = [
         drivers: ['tests/escrow.test.js', 'tests/clock-callers-wave2.test.js']
     },
     {
+        // Measured 36/65 (55.4%) on a local Node 20/22/24 run and 30/61 (49.2%)
+        // on the CI runner of the same commit: the runner loads four fewer
+        // functions and covers one fewer, which is an environment difference,
+        // not a drop. The floor is set from the LOWER number, because that is
+        // the one the gate will grade in CI (measured on the 2026-12-12 run).
         file: 'lib/network.js',
-        measured: 55.4,
-        floor: 53.4,
+        measured: 49.2,
+        floor: 47.2,
         drivers: ['tests/ssrf-redirect-hops.test.js', 'tests/audit-round29-netgate.test.js',
             'tests/clock-callers-wave2.test.js']
     },

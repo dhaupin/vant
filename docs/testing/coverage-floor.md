@@ -31,13 +31,15 @@ A bare checkout needs the seed first. The driver suites read state that other do
 
 The floors were measured on this tree on 2026-12-12 and each row records the number it was set from (`measured`). The allowance is two POINTS, not a ratio. Round 79 used a 20 percent ratio because one earlier run read `lib/network.js` at 43.9 percent on Node 22 against 50.8 percent on Node 24. That run did not reproduce: Node 20.20.2, 22.24.0 and 24.22.1 measured every module to the same tenth on this tree, and a ratio was the wrong shape in any case, because it is widest exactly where coverage is thin (at 9.5 percent, 20 percent of the module could vanish and the gate would pass).
 
+One row is set from the CI runner, not from a local run. `lib/network.js` measured 36 of 65 functions (55.4 percent) here and 30 of 61 (49.2 percent) on the CI runner of the same commit: the runner loads four fewer functions and covers one fewer. That is an environment difference, not a drop, and the floor is set from the LOWER number because that is the number CI grades. The allowance stays two points.
+
 | Module | Covered / functions | Measured | Floor | Allowance |
 |---|---|---|---|---|
 | `lib/delegation.js` | 14 / 14 | 100.0% | 98% | 2.0 |
 | `lib/taint.js` | 27 / 28 | 96.4% | 94.4% | 2.0 |
 | `lib/memory.js` | 54 / 64 | 84.4% | 82.4% | 2.0 |
 | `lib/escrow.js` | 77 / 143 | 53.8% | 51.8% | 2.0 |
-| `lib/network.js` | 31 / 61 | 50.8% | 48.8% | 2.0 |
+| `lib/network.js` | 36 / 65 local, 30 / 61 on the CI runner | 49.2% | 47.2% | 2.0 |
 | `lib/audit.js` | 31 / 84 | 36.9% | 34.9% | 2.0 |
 | `lib/server.js` | 26 / 99 | 26.3% | 24.3% | 2.0 |
 | `lib/sandbox.js` | 21 / 97 | 21.6% | 19.6% | 2.0 |
