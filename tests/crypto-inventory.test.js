@@ -27,7 +27,8 @@
  *   C15  the password-hash docstring and the code AGREE (PBKDF2-SHA256, 100k,
  *        64-byte output) - the old "says scrypt" disagreement is fixed
  *   C16  the ciphertext record keeps four fields, and field 0 NAMES the KDF
- *        and its parameters (vant#598)
+ *        and its parameters (vant#598) - except the relay wire, which asks for
+ *        the frozen salt-first shape by name
  *   C17  the page names no algorithm the code does not use
  *
  * Run: node tests/crypto-inventory.test.js
@@ -198,7 +199,8 @@ report('C15 the password-hash docstring and the code now agree (PBKDF2-SHA256, 1
 
 // ---------------------------------------------------------------- C16 ---
 report('C16 the ciphertext record keeps four fields and field 0 names the KDF and its cost',
-    encrypt.includes("const result = _kdfHeader(salt) + ':' + iv.toString('hex') + ':' + authTag + ':' + encrypted")
+    encrypt.includes("const field0 = wireEnvelope ? salt.toString('hex') : _kdfHeader(salt);")
+        && encrypt.includes("const result = field0 + ':' + iv.toString('hex') + ':' + authTag + ':' + encrypted")
         && encrypt.includes("const KDF_HEADER = 'vant-kdf-v2';")
         && doc.includes('four fields'),
     'record shape');
