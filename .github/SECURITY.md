@@ -134,6 +134,34 @@ The project proves security with tests, not adjectives:
 
 Contributions of new crashtest rows are welcome: a row that demonstrates a refusal becomes a regression test forever.
 
+## CI and release pipeline posture
+
+The pipeline is a trust boundary in its own right: it holds the repository's write token, and on a release it holds the credentials that publish the artifact. `scripts/ci-workflow-posture.js` runs in the `ci` job and fails the build by rule name when a workflow widens one of these surfaces.
+
+| Rule | What it enforces |
+|------|------------------|
+| `PRT-FORBIDDEN` | `pull_request_target` is refused. A workflow that truly needs it must annotate the safe pattern (`# ci-posture: allow-pull_request_target`), check out `github.event.pull_request.base.sha` in every checkout step, and never read the PR head. |
+| `DISPATCH-NO-RUN-INPUT` / `DISPATCH-TYPED` | A `workflow_dispatch` input declares a `type:` and is never interpolated into a `run:` block (the safe route is `env:` then a quoted use). A free-form `string` input carries `# ci-posture: validate <name>` and a step that validates it. |
+| `SECRET-INVENTORY` / `SECRET-RELEASE-ONLY` / `RELEASE-ENVIRONMENT` | Every `secrets.X` reference has a row in the table below, a publish secret is read by exactly one job of a release-class workflow, and that job declares `environment:`. |
+| `DEP-BASE` / `DEP-SECURITY-GROUP` / `DEP-LIMIT` | Dependabot targets `axolotl` (the dev branch, AGENTS.md) for every ecosystem, groups security updates apart from feature updates, and keeps a bounded PR count. |
+
+### Pipeline secret inventory
+
+Each row is a job that can read a stored secret, and why it needs to. A job with no row reads no stored secret: the ordinary CI lanes install from the lockfile and need no credential.
+
+<!-- ci-secrets -->
+| workflow | job | secret | why it is needed |
+|----------|-----|--------|------------------|
+| docker.yml | build | DOCKERHUB_USERNAME | logs in to Docker Hub to push the image from a release ref |
+| docker.yml | build | DOCKERHUB_TOKEN | the Docker Hub password for that same login |
+<!-- /ci-secrets -->
+
+The `github.token` context the release and staging-sync jobs use is each job's own automatic token, scoped by its workflow's `permissions:` block. It is not a stored secret and it is not readable by another repository.
+
+**Environment approval is owner-side.** The Docker Hub credentials sit behind the `docker-release` environment: the `build` job declares it, and the protection rule is where the wait lives. Creating that environment with **required reviewers** is a repository setting (Settings → Environments → `docker-release`), not a file in this tree. The gate names the missing declaration and the doc records the requirement, but only the setting enforces the approval; until the reviewers are configured, the job starts as soon as the ref matches.
+
+**Not automated here: merging a security update.** The separate security group makes the advisory PR arrive alone and fast, but auto-merge needs the repository's auto-merge setting and a required-check set this tree cannot verify. That is the governance lane's call (vant#615); until it lands, the group is the fast lane and the merge is a human's.
+
 ## Leak gate and remediation runbook
 
 The brain is private by design (`models/private` is gitignored), so the repository has to prove it *stays* private. `scripts/scan-leaks.js` checks that, and it runs at two points — not when someone remembers:

@@ -15,11 +15,12 @@
  * starts enforcing must be moved out of the list in the same commit, so the
  * list cannot rot into "we already did that".
  *
- * The census is deliberately honest about the state it grades: no door
- * enforces through `limits` yet, so each payload door carries the EXACT call to
- * add (`wire`). `PENDING` is pinned, and each row's `marker` must still exist
- * in its file - when the code moves, the wiring text must be re-derived rather
- * than trusted.
+ * The census is deliberately honest about the state it grades, and the state
+ * moved with #617's wiring pass: the REST and MCP body caps now READ the
+ * policy (`policy` status), so a `pending` row carries the EXACT call still to
+ * add (`wire`) only where a door keeps its own number. PENDING is pinned, and
+ * each row's `marker` must still exist in its file - when the code moves, the
+ * wiring text must be re-derived rather than trusted.
  */
 
 'use strict';
@@ -64,10 +65,12 @@ function arith(expr) {
 // Each row: the surface, the file, the regex that captures the LIVE number,
 // and the unit that number is measured in.
 const PARITY = [
-    { surface: 'rest.body', file: 'lib/server.js',
-        re: /requestLimit:\s*numOr\(options\.requestLimit,\s*([^)]+)\)/, unit: 'bytes' },
-    { surface: 'mcp.body', file: 'lib/mcp.js',
-        re: /const MCP_BODY_LIMIT = ([\d\s*+]+);/, unit: 'bytes' },
+    // (vant#617 wiring) These two doors read the number FROM the policy now, so
+    // parity means "the door names the surface", not "two literals match".
+    { surface: 'rest.body', file: 'lib/server.js', fromPolicy: true,
+        re: /limits\.capOf\('rest\.body'\)/, unit: 'bytes' },
+    { surface: 'mcp.body', file: 'lib/mcp.js', fromPolicy: true,
+        re: /limits\.capOf\('mcp\.body'\)/, unit: 'bytes' },
     { surface: 'webhook.body', file: 'lib/webhooks.js',
         re: /const WEBHOOK_BODY_LIMIT = ([\d\s*+]+);/, unit: 'bytes' },
     { surface: 'traveler.slots', file: 'lib/traveler.js',
@@ -89,11 +92,20 @@ for (const row of PARITY) {
     pin(`parity: ${row.surface} matches ${row.file}`, () => {
         const src = read(row.file);
         const m = row.re.exec(src);
-        if (!m) throw new Error('the cap literal is gone from ' + row.file + ' — re-derive the wiring');
-        const live = arith(m[1]);
-        if (!Number.isFinite(live)) throw new Error('could not parse "' + m[1] + '" in ' + row.file);
+        if (!m) throw new Error('the cap reference is gone from ' + row.file + ' — re-derive the wiring');
         const policy = limits.capOf(row.surface);
         if (!policy) throw new Error(row.surface + ' is not in the policy');
+        if (row.fromPolicy) {
+            if (policy.unit !== row.unit) {
+                throw new Error(`${row.surface} is measured in ${policy.unit}, but ${row.file} reads it as ${row.unit}`);
+            }
+            if (!String(policy.source).includes(row.file)) {
+                throw new Error(row.surface + ' source does not name ' + row.file);
+            }
+            return true;
+        }
+        const live = arith(m[1]);
+        if (!Number.isFinite(live)) throw new Error('could not parse "' + m[1] + '" in ' + row.file);
         if (policy.bytes !== live) {
             throw new Error(`${row.file} says ${live}, the policy says ${policy.bytes} — one cap, two numbers`);
         }
@@ -136,12 +148,17 @@ function deriveDoors() {
 // Every door, classified. `pending` = it uses its own number today and must be
 // wired through limits; `delegate`/`non-door` = it has no payload of its own.
 const CLASSIFIED = {
-    'lib/server.js': { status: 'pending', surface: 'rest.body',
-        marker: 'bodySize > requestLimit',
-        wire: "limits.enforce('rest.body', bodySize, { requestId })" },
-    'lib/mcp.js': { status: 'pending', surface: 'mcp.body',
-        marker: 'bodySize > MCP_BODY_LIMIT',
-        wire: "limits.enforce('mcp.body', bodySize)" },
+    // (vant#617 wiring) The two body doors read the cap from the policy and
+    // refuse a declared oversize Content-Length before buffering. `policy`
+    // status means: the number comes from limits, proven by the marker.
+    'lib/server.js': { status: 'policy', surface: 'rest.body',
+        marker: "limits.capOf('rest.body')",
+        why: 'the door default IS the policy cap, an explicit requestLimit may only tighten it, and a '
+            + 'declared Content-Length over the cap answers 413 before the body is read' },
+    'lib/mcp.js': { status: 'policy', surface: 'mcp.body',
+        marker: "limits.capOf('mcp.body')",
+        why: 'the door reads its body cap from the policy and answers a declared oversize Content-Length '
+            + 'with 413 before the body is read' },
     'lib/webhooks.js': { status: 'pending', surface: 'webhook.body',
         marker: 'bodySize > WEBHOOK_BODY_LIMIT',
         wire: "limits.enforce('webhook.body', bodySize, { delivery })" },
@@ -159,7 +176,8 @@ const CLASSIFIED = {
         wire: "limits.enforce('stream.shard', encoded.length, { stream: streamName })" },
     'lib/api.js': { status: 'delegate',
         why: 'delegates to lib/server.js: startMCP() constructs a Server and registers routes, '
-            + 'so req.body arrives through the REST door and its cap' },
+            + 'so req.body arrives through the REST door and its cap; its own relay hop reads the door\'s '
+            + 'answer under the same policy cap (rest.body) and refuses an oversize answer' },
     'lib/crew-bus.js': { status: 'delegate',
         why: 'delegates to lib/webhooks.js startServer() - crew envelopes arrive at the webhook door' },
     'lib/genesis.js': { status: 'delegate',
@@ -184,6 +202,18 @@ pin('census: the derived door set equals the classified set (no unknown door, no
 });
 
 for (const [rel, row] of Object.entries(CLASSIFIED)) {
+    if (row.status === 'policy') {
+        pin(`census: ${rel} reads its cap from the policy (${row.surface})`, () => {
+            const src = read(rel);
+            if (!src.includes(row.marker)) {
+                throw new Error(rel + ': marker "' + row.marker + '" is gone — re-derive the wiring');
+            }
+            if (!limits.capOf(row.surface)) throw new Error(rel + ' names an unknown surface ' + row.surface);
+            if (!row.why || row.why.length < 20) throw new Error(rel + ': no reason recorded');
+            return true;
+        });
+        continue;
+    }
     if (row.status !== 'pending') {
         pin(`census: ${rel} is ${row.status} with a stated reason`, () => {
             if (!row.why || row.why.length < 20) throw new Error('no reason recorded');

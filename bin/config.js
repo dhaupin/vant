@@ -17,9 +17,36 @@ const currentBrain = () => {
 };
 
 const args = process.argv.slice(2);
-const action = args[0];
-const key = args[1];
-const value = args[2];
+// (vant#599) `--reveal` is a FLAG, not a positional: the old parser read it as
+// a key/value and ignored it, so `vant config get mcp.apiKey --reveal` printed
+// exactly what the masked path prints and looked like a working reveal.
+const REVEAL = args.includes('--reveal');
+const rest = args.filter((a) => a !== '--reveal');
+const action = rest[0];
+const key = rest[1];
+const value = rest[2];
+
+/**
+ * (vant#599) The ONLY path that prints a secret in plain text. It needs an
+ * interactive terminal and an explicit `y`: a piped or CI invocation cannot
+ * confirm, so it refuses instead of dumping the credential into a log. A
+ * declined confirm prints the masked value, the same as the default path.
+ * @returns {Promise<boolean>} true = print raw
+ */
+async function confirmReveal(k) {
+    if (!process.stdin.isTTY || !process.stdout.isTTY) {
+        console.error('vant config: --reveal needs an interactive terminal (stdin is not a TTY).\n'
+            + '  A piped or CI read cannot confirm the reveal. Use the key in its own process\n'
+            + '  (for example: node -e "console.log(require(\'./lib/config\').get(\'' + k + '\'))"),\n'
+            + '  or read the 0600 file at models/private/<brain>/config.json.');
+        process.exit(2);
+    }
+    const readline = require('readline');
+    const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
+    const answer = await new Promise((resolve) => rl.question('Reveal ' + k + ' in plain text? [y/N] ', resolve));
+    rl.close();
+    return /^y(es)?$/i.test(String(answer).trim());
+}
 
 async function main() {
     switch (action) {
@@ -51,6 +78,16 @@ async function main() {
             // (`github`) yields the nested object — deep-redact it and print
             // JSON (the old `[object Object]` was both unreadable and, worse,
             // unredacted).
+            if (REVEAL) {
+                const yes = await confirmReveal(key);
+                if (yes) {
+                    console.log(`${key}=${typeof val === 'object' ? JSON.stringify(val) : val}`);
+                } else {
+                    console.log(`${key}=${typeof val === 'object' ? JSON.stringify(config.redactSecrets(val)) : (config.maskIfSecret(key, val) ?? val)}`);
+                    if (process.stdin.isTTY) console.error('vant config: not revealed (answer y to print it).');
+                }
+                break;
+            }
             if (val !== null && typeof val === 'object') {
                 console.log(`${key}=${JSON.stringify(config.redactSecrets(val))}`);
             } else {
@@ -112,7 +149,7 @@ async function main() {
             walk(redacted, '');
             // env  — the pass-179 registry view: every VANT_* env var vant
             // consumes, resolved with source (env vs fallback) + typo flags
-            if (args[1] === 'env') {
+            if (rest[1] === 'env') {
                 const reg = config.listEnvConfig({ maskSecrets: true, includeUnset: true });
                 console.log('\n# environment registry (VANT_* vars)');
                 for (const e of reg) {
@@ -133,8 +170,8 @@ async function main() {
             // default: the choice is validated against the module's own list.
             {
                 const egress = require('../lib/egress-filter');
-                const choice = args[1];
-                const provider = args[2];
+                                    const choice = rest[1];
+                    const provider = rest[2];
                 if (!choice || /^(-h|--help|help)$/.test(choice)) {
                     console.log('Usage: vant config egress <' + egress.MODES.join('|') + '> [provider]');
                     console.log('  default: ' + egress.DEFAULT_MODE + '  (block refuses a credential, redact replaces it)');
@@ -156,9 +193,10 @@ async function main() {
             break;
 
         default:
-            console.log('Usage: vant config get <key>');
+            console.log('Usage: vant config get <key> [--reveal]');
             console.log('       vant config set <key> <value>');
             console.log('       vant config list');
+            console.log('  --reveal prints a secret key in plain text; it needs an interactive terminal');
             console.log('       vant config list env   # registry view of VANT_* env vars');
             console.log('       vant config egress <allow|redact|block> [provider]   # model-provider egress filter');
             // An unknown subcommand is a USAGE error, not a successful help

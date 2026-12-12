@@ -65,6 +65,14 @@ jobs:
 
   build:
     runs-on: ubuntu-latest
+    # (vant#682) The only job in this repository that reads a stored publish
+    # secret (DOCKERHUB_*), so it is the only one behind an approval gate. The
+    # environment's REQUIRED REVIEWERS setting is owner-side (Settings ->
+    # Environments -> docker-release); this declaration is the half a workflow
+    # file can carry, and `scripts/ci-workflow-posture.js` fails when the
+    # declaration or the documented requirement goes missing. A run that only
+    # builds (the `verify` job above) reads no secret and needs no approval.
+    environment: docker-release
 
     # Publish only from the release lines: main, the release/v* branches, or
     # a tag. The verify job above owns every other lane.

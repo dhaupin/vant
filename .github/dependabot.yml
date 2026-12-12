@@ -22,6 +22,24 @@
 # that no longer exists, so most arrive already satisfied or superseded and
 # each needs a hand rebuild on `axolotl` (the 2026-12-01 sweep: #413-#421 were
 # all stale this way). `staging` and `main` receive these through promotion.
+#
+# (vant#681) THE BASE IS A CHECKED FACT, NOT A HABIT. `target-branch:` is one
+# line per entry and the default is `main`, so one omitted line silently moves
+# an ecosystem back to a dead base. `scripts/ci-workflow-posture.js`
+# (`DEP-BASE`) fails the build when any entry targets something else.
+#
+# SECURITY UPDATES RIDE THEIR OWN GROUP. A security bump behind three feature
+# PRs is the fix target in SECURITY.md missed for no reason, and dependabot's
+# group defaults do not separate the two sets: every entry below names an
+# `applies-to: version-updates` group for the routine bumps and an
+# `applies-to: security-updates` group for the advisory-driven ones, so the
+# security PR arrives alone with its own review. The gate's
+# `DEP-SECURITY-GROUP` rule refuses an entry that loses one.
+#
+# Auto-merge on green is deliberately NOT configured here: it needs the
+# repository's auto-merge setting and a required-check set this file cannot
+# verify, and it is the governance lane's call (vant#615). The group is the
+# fast lane; the merge stays a human's until that lane says otherwise.
 
 version: 2
 updates:
@@ -36,11 +54,16 @@ updates:
       prefix: "deps"
     groups:
       npm-minor-patch:
+        applies-to: version-updates
         patterns:
           - "*"
         update-types:
           - minor
           - patch
+      npm-security:
+        applies-to: security-updates
+        patterns:
+          - "*"
 
   - package-ecosystem: npm
     directory: /web/home
@@ -53,11 +76,16 @@ updates:
       prefix: "deps"
     groups:
       npm-minor-patch:
+        applies-to: version-updates
         patterns:
           - "*"
         update-types:
           - minor
           - patch
+      npm-security:
+        applies-to: security-updates
+        patterns:
+          - "*"
 
   - package-ecosystem: npm
     directory: /web/dashboard
@@ -70,11 +98,16 @@ updates:
       prefix: "deps"
     groups:
       npm-minor-patch:
+        applies-to: version-updates
         patterns:
           - "*"
         update-types:
           - minor
           - patch
+      npm-security:
+        applies-to: security-updates
+        patterns:
+          - "*"
 
   - package-ecosystem: npm
     directory: /web/relay
@@ -87,11 +120,16 @@ updates:
       prefix: "deps"
     groups:
       npm-minor-patch:
+        applies-to: version-updates
         patterns:
           - "*"
         update-types:
           - minor
           - patch
+      npm-security:
+        applies-to: security-updates
+        patterns:
+          - "*"
 
   - package-ecosystem: npm
     directory: /docs
@@ -104,11 +142,16 @@ updates:
       prefix: "deps"
     groups:
       npm-minor-patch:
+        applies-to: version-updates
         patterns:
           - "*"
         update-types:
           - minor
           - patch
+      npm-security:
+        applies-to: security-updates
+        patterns:
+          - "*"
 
   - package-ecosystem: docker
     directory: /
@@ -116,8 +159,14 @@ updates:
     schedule:
       interval: weekly
       day: monday
+    open-pull-requests-limit: 3
     commit-message:
       prefix: "deps"
+    groups:
+      docker-security:
+        applies-to: security-updates
+        patterns:
+          - "*"
 
   - package-ecosystem: github-actions
     directory: /
@@ -125,10 +174,12 @@ updates:
     schedule:
       interval: weekly
       day: monday
+    open-pull-requests-limit: 3
     commit-message:
       prefix: "ci"
     groups:
       github-actions:
+        applies-to: version-updates
         patterns:
           - "*"
         # Without this filter the group swallows majors too, contradicting the
@@ -137,3 +188,7 @@ updates:
         update-types:
           - minor
           - patch
+      actions-security:
+        applies-to: security-updates
+        patterns:
+          - "*"

@@ -45,7 +45,11 @@ jobs:
     steps:
       - name: Fast-forward (or restore) staging to main
         env:
-          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # The job's own automatic token, scoped by the workflow's
+          # `permissions: contents: write` - not a stored secret. (vant#682:
+          # the secret census counts what a job can read; a token every job
+          # already has is not one more thing to leak.)
+          TOKEN: ${{ github.token }}
           EVENT: ${{ github.event_name }}
           DELETED_REF: ${{ github.event.ref }}
           DELETED_TYPE: ${{ github.event.ref_type }}
