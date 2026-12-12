@@ -61,6 +61,8 @@ The WRITE gate covers `models/state.json`, the file every writer rewrites whole 
 
 Code that takes the verdict itself calls `migrations.assertWritable(where)`, which throws the same typed refusal with `details.where` naming the writer.
 
+The FILE writers ask the same question at the store. `lib/storage/file.js` `write()`, `writeJson()`, `delete()` and the snapshot restore that rides them refuse a path under a newer `models/` tree, before the WAL intent and before any bytes land, with the same `E_LAYOUT_DOWNGRADE` and `details.where` naming the operation. The guard measures the tree it is about to write (`<nearest models ancestor>/private/.layout-version.json`), not this process's install, and it costs one `statSync` per mutation. Reads are not refused, a path with no `models` ancestor is never refused, and the explicit `writeRaw`/`deleteRaw` bypasses stay bypasses.
+
 ## Read-only mode
 
 A newer layout puts the binary in READ-ONLY mode, not in a broken state. Reads still work: the brain, the neurons and the marker are all readable. Writes refuse, loudly, with the code and the two versions.
@@ -75,15 +77,16 @@ READ-ONLY: this binary is older than the brain layout. Upgrade the binary before
 
 The same facts are in `--json` under `layout` (`onDisk`, `markerState`, `supported`, `readOnly`, `refusal`). A read-only tree exits 1, the same code as a failed check.
 
+`vant health`'s `migration` row fails on a downgrade and names both versions, because a read-only tree is a finding and not an absence of pending work. The human surface prints the versions and the remedy; `vant migrate` is not offered, because it refuses this tree as well.
+
 ## Named gaps
 
-- The health report's `migration` row does not yet fail on a downgrade. It reads the pending step ids and treats `upToDate: false` without a legacy import as "ok". `status().downgrade` and `writeRefusal()` carry the verdict for that row to use.
-- Direct brain-content writers (`lib/storage/file.js`) are not guarded. Those handle one file at a time and have no layout map to get wrong; `models/state.json` and the migration gate are the two whole-tree seams. Wiring the file writer is a separate change with a measured cost per write.
+None for this issue. The guard is a per-write `statSync` on a small marker: an install whose marker is on a slow mount pays that stat on every brain write. The marker is memoised on (path, mtime, size), so the parse happens once per marker revision.
 
 ## Pins
 
 `tests/brain-layout-downgrade.test.js` (6 pins): a v4 marker is refused by a dry run and a real run, the tree is unchanged (file list, marker bytes and `state.json` bytes), and `status()` names the downgrade.
 
-`tests/layout-write-refusal.test.js` (5 pins): `writeRefusal()`/`assertWritable()` name the downgrade, `saveNeuronState` refuses with `E_LAYOUT_DOWNGRADE` and models/ stays byte-identical, and `vant doctor` reports both versions, marks the tree READ-ONLY and exits 1. Controls: a v3 tree still writes and is called writable, and a v4 tree is still readable.
+`tests/layout-write-refusal.test.js` (8 pins): `writeRefusal()`/`assertWritable()` name the downgrade, `saveNeuronState` refuses with `E_LAYOUT_DOWNGRADE` and models/ stays byte-identical, `vant doctor` reports both versions, marks the tree READ-ONLY and exits 1, the health `migration` row fails and names both versions, and a `FileStorage` write and delete of a brain file both refuse while models/ stays byte-identical. Controls: a v3 tree still writes and is called writable, a v4 tree is still readable, a v3 tree still takes a `FileStorage` write and delete, and a store outside `models/` is writable on either tree.
 
-The three W1/W2/W3 pins fail on the pre-fix tree (the exports do not exist, the write lands, doctor has no layout field); the two controls hold on both trees, so a fail-closed hoist that refuses every tree cannot pass this suite.
+Five pins fail on the pre-fix tree (W1/W2/W3 as described above, W6 with `the migration row is "ok" on a v4 tree`, W7 with `a FileStorage write landed on a newer layout: {"ok":true}`); every control holds on both trees, so a fail-closed hoist that refuses every tree cannot pass this suite.

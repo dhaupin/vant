@@ -308,7 +308,8 @@ Clients authenticate with `X-API-Key: <key>` or `Authorization: Bearer <key>`.
 | `vant schema` | Brain-storage schema validation (`validate`/`lint`, rc 1 when invalid); a schema-vs-data check and schema generation are refused - lib/schema.js has neither |
 | `vant universe` | Genesis snapshots + stored scenario manifests: derive/fork a world's deterministic identity; record/diff/resume content-addressed manifests; resume `--materialize` restores recorded cell values escrow-gated (Wave U3) (`bin/universe.js`) |
 | `vant scenario` | Governance playbook (Wave U3): scenario crew over one shared escrow pool, delegated task under quarantine+escrow+consensus gates, roster/pool status (`bin/scenario.js`) |
-| `vant export` | Provenance/compliance bundle (Wave U5): `bundle --out <dir>` assembles a self-verifying bundle (registry manifest, citations, audit excerpt, encrypted horcrux, L-hashed running content manifest); `verify <dir>` recomputes the chain and FAILS CLOSED on tamper (`E_BUNDLE_TAMPERED`) (`bin/export.js`) |
+| `vant export` | Provenance/compliance bundle (Wave U5): `bundle --out <dir>` assembles a self-verifying bundle (registry manifest, citations, audit excerpt, model provenance, encrypted horcrux, L-hashed running content manifest); `verify <dir>` recomputes the chain and FAILS CLOSED on tamper (`E_BUNDLE_TAMPERED`) (`bin/export.js`) |
+| `vant model` | Model provenance (vant#631): `pin <provider> <model> [--version <v>] [--template <id>] [--by <who>]` records the pin and one audit row (a changed version appends `model:drift` naming both); `list` shows the pins in `<brain>/state/model-pins.json`; `verify` compares the declared model with its pin and exits 1 on drift or a malformed declaration. A pin is a record, not proof: it says who claimed which model and when, never what the provider served (`bin/model.js`) |
 
 ```bash
 vant storage                # Show storage status
@@ -538,6 +539,7 @@ vant cron list                 # Scheduled slots in THIS process
 vant cron add <spec> <cmd>     # Prints the job id to paste into remove
 vant cron remove <id>          # Removes a slot added in this process
 vant cron run <id>             # Settles lastRun/lastOutcome/nextRun like a timer fire
+vant cron grant <id> --for 30d --by <you>  # Renews a job's authority (never widens the set)
 vant cron status               # runs/failures/timeouts/refusals/overlaps/inFlight/lastSkip
                                # A tick during a running fire is skipped (task:skipped), never overlapped
 

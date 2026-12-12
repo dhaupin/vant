@@ -38,6 +38,22 @@ This is the detail most callers get wrong:
 
 The market integration relies on exactly this split (`lib/market.js`): `canSpend` compares `available >= amount` before a trade, the hold records the reservation, and the debit happens separately through `recordSpend`. If you need a true "reserve funds" semantic, do it the market's way: check, hold, then spend on success (or `refund` on failure).
 
+### A hold expires on a duration, not on a wall reading (vant#639)
+
+A hold's window is a **duration** - 5 minutes by default - and a wall clock can be moved by an NTP step, a VM resume or an operator. So each hold carries two deadlines, taken from one pair of samples when it is created:
+
+| Field | Clock | Scope |
+|-------|-------|-------|
+| `timeout` | wall (`clock.nowWall()`) | absolute; the only half that survives a restart |
+| `monoDeadline` + `monoOrigin` + `monoEpoch` | monotonic (`clock.nowMono()`) | in-process only; `monoEpoch` names the process that wrote it |
+| `createdWall` | wall | the stamp another process compares against, to notice the wall went backwards |
+
+`checkHold()` answers from the monotonic deadline when the row carries **this** process's epoch, because a `settimeofday` cannot move it. The wall reading is kept as the witness: when the two disagree by more than the clock guard's skew budget (5s), the answer carries `inconsistent: true` and `skewMs`, and one `escrow:hold:inconsistent` event names the hold. A row written by another process - or by an older binary, which carries no monotonic stamp - has no origin we can vouch for, so it answers from its absolute expiry; if its `createdWall` is in the future beyond the budget, the wall stepped back since it was written, and the check **refuses** (`E_CLOCK_UNTRUSTED`) instead of resurrecting the hold.
+
+The store-load prune asks the same liveness rule, so a forward step can no longer delete a live hold, and `hold()` takes its deadline from `lib/clock` rather than `Date.now()`, so `clock.fake()` can move a hold in a test.
+
+**The honest limit.** A monotonic origin dies with the process. A forward step across a restart is indistinguishable from a row that is simply old, so a hold carried across one keeps only the absolute expiry; the backward direction is caught by `createdWall`. Within one process, the instance that took the hold is not special - the stamp travels in the row, so a second instance in the same process reads it too. While the clock guard is untrusted (60s of monotonic time after a step), every hold answer refuses rather than guessing (vant#637).
+
 ## The execute middleware
 
 The integration point used by callers that want one gate:
@@ -119,7 +135,11 @@ Market integration: `market.trade(listingId, buyerId, { workspace: 'org-acme' })
 | `vant escrow pools` | List all workspace pools |
 | `vant escrow daily [<n>]` | Show or set the install-wide daily spend cap (0 = off) |
 
-Daily spend cap (vant#635): per-agent budgets bound one task; they cannot bound a thousand small tasks that each stay under their own limit. `escrow.setDailyCap(n, { by })` sets an install-wide ceiling on the sum of all debits in one UTC day, persisted in `escrow.json` as `daily`/`dailyCap` so a restart does not reset it. The debit that would cross it is refused `E_DAILY_CAP_EXCEEDED` with `spent`, `cap` and `headroom`; the task's own budget is untouched. `vant escrow status` prints the headroom. Setting or raising the cap is audited: the `escrow:daily-cap` row is appended before the new value is accepted, and a row that cannot be written refuses the change (`E_ESCROW_CAP_UNAUDITED`). A cap set mid-day counts debits made while it is set, not the earlier part of the day.
+Daily spend cap (vant#635): per-agent budgets bound one task; they cannot bound a thousand small tasks that each stay under their own limit. `escrow.setDailyCap(n, { by })` sets an install-wide ceiling on the sum of all debits in one spend day, persisted in `escrow.json` as `daily`/`dailyCap` so a restart does not reset it. The debit that would cross it is refused `E_DAILY_CAP_EXCEEDED` with `spent`, `cap` and `headroom`; the task's own budget is untouched. `vant escrow status` prints the headroom. Setting or raising the cap is audited: the `escrow:daily-cap` row is appended before the new value is accepted, and a row that cannot be written refuses the change (`E_ESCROW_CAP_UNAUDITED`).
+
+The day total is written on EVERY debit, whether or not a cap is set, so a cap set at noon bounds the rest of the day against the whole day's spend. The residual: a debit recorded by a binary older than this one left no day total, and an escrow budget row carries a cumulative `spent` with no timestamps, so those debits cannot be reconstructed.
+
+The window rolls at `escrow.dayReset` (env `VANT_ESCROW_DAY_RESET`), a UTC offset written `±HH:MM` and default `+00:00` (UTC midnight). The day key is the date of `wall clock + offset`, so every process agrees on it. An unusable value refuses the window with `E_ESCROW_DAY_RESET_INVALID`; it never falls back to UTC. An untrusted clock still refuses the window instead of opening a new day. Changing the boundary mid-day starts a new window: the row belongs to the day key it was written under.
 
 The companion market CLI (`vant market list | bid | trade | search | stats | get | bids`) rides on the same budget split described above. A lookup that answers `{ error: ... }` (an unknown listing, a refused trade) exits 1 with the refusal on stderr instead of printing the error object and reporting success.
 
@@ -169,6 +189,8 @@ A torn or unreadable escrow file freezes the ledger for EVERY instance in the pr
 | `escrow:runaway:blocked` | Runaway-spend detector blocked a recordSpend |
 | `escrow:refund:refused` | Refund refused |
 | `escrow:hold:refused` / `escrow:release:refused` / `escrow:check:refused` | A hold, release, or hold check was refused |
+| `escrow:hold:inconsistent` | A hold's absolute and monotonic readings disagree past the clock budget (vant#639); the hold is answered from the monotonic reading |
+| `escrow:holds_pruned` / `escrow:holds_prune_refused` | The store-load prune dropped expired holds, or refused because the clock is untrusted |
 | `escrow:approval:refused` | An approval could not be recorded |
 | `escrow:restore:refused` | A restore's write was refused and the live maps were rolled back |
 | `escrow:execute:before` / `escrow:execute:check` / `escrow:execute:after` | The middleware gate lifecycle |

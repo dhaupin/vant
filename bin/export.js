@@ -60,6 +60,8 @@ What a bundle contains:
   manifest.json          registry export (point-in-time)
   citations.json         citation ledger
   audit-excerpt.json     audit ledger excerpt (scoped, default last 100)
+  provenance.json        model declaration: pins + model:drift rows (vant#631)
+                         and every prompt template digest (vant#632)
   horcrux.svg            encrypted brain snapshot (password-gated)
   content-manifest.json  L-hashed running chain (lib/hash.js only)
   bundle.json            handle: names the chain's terminal digest
@@ -99,6 +101,9 @@ vaf.check(cmd, { type: 'string', name: 'cmd', maxLength: 8 });
                 console.log(`  registry:      ${r.registry} registered agent(s)`);
                 console.log(`  citations:     ${r.citations} source(s)`);
                 console.log(`  audit excerpt: ${r.auditEntries} entr(y|ies)`);
+                if (r.provenance && r.provenance.templates !== undefined) {
+                    console.log(`  templates:     ${r.provenance.templates} prompt digest(s) (provenance.json)`);
+                }
                 console.log(`  horcrux:       ${r.files.includes('horcrux.svg') ? 'encrypted brain snapshot included' : 'omitted (--no-horcrux)'}`);
                 console.log('\nVerify any time: vant export verify ' + r.dir);
             }

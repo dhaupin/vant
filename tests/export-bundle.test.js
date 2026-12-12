@@ -50,14 +50,14 @@ async function main() {
 
     let digest = null;
     
-    ok('U5.1: no-horcrux bundle assembles with four hashed files + manifest + handle', async () => {
+    ok('U5.1: no-horcrux bundle assembles with five hashed files + manifest + handle', async () => {
         const r = await eb.exportBundle({ out: OUT, includeHorcrux: false, label: 'pin-suite' });
         assert(r.ok === true, 'assemble refused: ' + JSON.stringify(r).slice(0, 140));
         bundle = r;
         digest = r.digest;
         assert(/^[0-9a-f]{64}$/.test(digest), 'digest is not sha256 hex');
-        assert(r.files.length === 4, 'expected 4 hashed data files (no horcrux), got ' + r.files.length);
-        for (const f of ['manifest.json', 'citations.json', 'audit-excerpt.json', 'content-manifest.json', 'bundle.json']) {
+        assert(r.files.length === 5, 'expected 5 hashed data files (no horcrux: 4 data + content-manifest), got ' + r.files.length);
+        for (const f of ['manifest.json', 'citations.json', 'audit-excerpt.json', 'provenance.json', 'content-manifest.json', 'bundle.json']) {
             assert(fs.existsSync(path.join(OUT, f)), 'missing artifact: ' + f);
         }
         // Real content: registry export inside the manifest
@@ -66,7 +66,7 @@ async function main() {
         // Content manifest shape: running chain fields present
         const cm = JSON.parse(fs.readFileSync(path.join(OUT, 'content-manifest.json'), 'utf8'));
         assert(cm.kind === 'vant-bundle-content-manifest', 'content-manifest wrong kind');
-        assert(Array.isArray(cm.entries) && cm.entries.length === 4, 'chain entries != 4');
+        assert(Array.isArray(cm.entries) && cm.entries.length === 5, 'chain entries != 5 (vant#631 added provenance.json)');
         assert(cm.digest === digest, 'terminal digest mismatch with export result');
     });
 
@@ -96,7 +96,7 @@ async function main() {
         const v = eb.verifyBundle({ dir: OUT });
         assert(v.ok === true, JSON.stringify(v).slice(0, 140));
         assert(v.digest === digest, 'recomputed digest !== bundle digest');
-        assert(v.verified.length === 4, 'verified file list wrong');
+        assert(v.verified.length === 5, 'verified file list wrong');
     });
 
     ok('U5.2: byte-drift in a data file → E_BUNDLE_TAMPERED', async () => {
