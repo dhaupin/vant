@@ -260,6 +260,60 @@ try {
             step && script === 'node scripts/test-quarantine.js',
             JSON.stringify({ step, script }));
     }
+
+    // -------------------------------------------------------------- Q13 ---
+    // THE SECURITY RULE, half 1: a suite the gate declares as security may not
+    // be quarantined. Pre-fix the entry passed, because the gate had no such
+    // rule: a security assertion could be parked behind a date.
+    {
+        const root = fixture({
+            'tests/taint-authority.test.js': '  ' + SKIP_TEST + "'a security pin', () => {});\n"
+        });
+        register(root, [entry({ file: 'tests/taint-authority.test.js' })]);
+        const r = run(root, ['--json']);
+        const refused = (r.json && r.json.problems || []).find((p) => p.code === 'SECURITY_QUARANTINE');
+        report('Q13 a declared security suite cannot be quarantined, even with a valid entry',
+            r.status === 1 && !!refused && refused.declared === 'list'
+                && refused.file === 'tests/taint-authority.test.js',
+            JSON.stringify({ status: r.status, problems: r.json && r.json.problems }));
+    }
+
+    // -------------------------------------------------------------- Q14 ---
+    // THE SECURITY RULE, half 2: an author cannot opt a suite into the rule's
+    // blind side by leaving it off the list, because the entry's own word is a
+    // refusal too. Same fixture twice, one field apart: the control proves the
+    // flag is the difference, not the file.
+    {
+        const declaredRoot = skippedFixture();
+        register(declaredRoot, [entry({ security: true })]);
+        const declared = run(declaredRoot, ['--json']);
+
+        const plainRoot = skippedFixture();
+        register(plainRoot, [entry()]);
+        const plain = run(plainRoot, ['--json']);
+
+        const refused = (declared.json && declared.json.problems || [])
+            .find((p) => p.code === 'SECURITY_QUARANTINE');
+        report('Q14 `security: true` is refused too, and the control entry still passes',
+            declared.status === 1 && !!refused && refused.declared === 'entry'
+                && plain.status === 0 && plain.json && plain.json.ok === true,
+            JSON.stringify({
+                declared: { status: declared.status, problems: declared.json && declared.json.problems },
+                plain: plain.status
+            }));
+    }
+
+    // -------------------------------------------------------------- Q15 ---
+    // The declared list is protection only while its paths are real. A renamed
+    // suite would drop out of SECURITY_SUITES silently, so each path is checked
+    // against the tree. This is a read of names, never a run of a suite.
+    {
+        const { SECURITY_SUITES } = require(SCRIPT);
+        const missing = (SECURITY_SUITES || []).filter((f) => !fs.existsSync(path.join(ROOT, f)));
+        report('Q15 every declared security suite exists on this tree',
+            Array.isArray(SECURITY_SUITES) && SECURITY_SUITES.length >= 5 && missing.length === 0,
+            JSON.stringify({ count: (SECURITY_SUITES || []).length, missing }));
+    }
 } finally {
     for (const root of roots) {
         try { fs.rmSync(root, { recursive: true, force: true }); } catch (e) { /* tmp cleanup is best effort */ }

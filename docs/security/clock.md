@@ -54,18 +54,47 @@ Waiting out the settle window does not launder a replay. A stamp recorded before
 a backward step stays in the future of the corrected clock, so the window
 refuses it as future-dated even when the clock is trusted again.
 
+## The callers
+
+Three freshness decisions ask the guard now. Each one is an answer whose wrong
+direction is a security promise.
+
+| Site | The decision | The wrong direction | Refusal on an untrusted clock |
+|---|---|---|---|
+| `lib/sudo.js` `can()` | is a TTL escalation grant still live? | a backward step re-admits a grant that ended | the check answers `false` and writes a `grant_clock_untrusted` row; the grant is neither honoured nor revoked, so a live task keeps it |
+| `lib/qos.js` `RateLimiter.check()` | is this client inside its window? | a forward step empties the window and a flood is admitted | the check answers `false` (not admitted, the limiter's existing refusal path), warns once per window, and emits `qos:clock-untrusted` |
+| `lib/api.js` `_rideReplayDecision()` | was this ride nonce seen inside its TTL? | a forward step expires every nonce and a captured ride rides again | the ride is refused with `E_RIDE_CLOCK_UNTRUSTED`, and `_relayStats.rideClockRefused` counts it |
+
+Each site keeps one guard and makes a new one when the clock source changes. A
+pin that installs `clock.fake()` therefore gets a new baseline instead of an
+apparent jump on its first decision. The seams are `sudo._resetClockGuard()`,
+`qos._resetRateLimiterClockGuard()` and `api._resetRideClockGuard()`, and the
+censuses are `sudo.clockRefusals()` and `qos.clockRefusals()`.
+
+The ordinary clock is unchanged. A live grant authorises, a client inside its
+window is admitted, and a fresh nonce is accepted. The refusal appears only
+while the wall reading and the monotonic reading disagree past the budget, and
+it ends when the clock settles.
+
 ## What this does not change
 
-The guard has no caller in the tree yet. `lib/api.js`, `lib/escrow.js`,
-`lib/sudo.js` and the rest still answer freshness questions from `Date.now()`
-directly, and [Clock](/operations/clock) lists those sites. This page does not
-claim that they are protected. It states what the guard does when a caller does
-use it.
+Five sites still answer freshness from `Date.now()` directly, and they are named
+here rather than claimed: `lib/escrow.js` (hold expiry and load prune),
+`lib/habitat.js` (`verifyToken`), `lib/persistent-grants.js`, `lib/memory.js`
+(`_isExpired`) and `lib/network.js` (`isExpired`). [Clock](/operations/clock)
+lists them.
 
 ## Pins
 
 `tests/clock-window.test.js` holds seven pins on a fake clock, so a one hour jump
 costs no wall time. Six of them fail against the pre-fix decision path.
+
+`tests/clock-callers.test.js` holds ten pins over the three callers. Four are
+discriminating (a grant honoured through a backward step, a grant ended by a
+forward step, a flood admitted after a forward step, a ride admitted after a
+forward step); the other six are controls that grade the ordinary path and the
+return of trust after the settle. Every jump is injected, so the suite costs no
+wall time.
 
 | Pin | Claim |
 |---|---|

@@ -15,6 +15,17 @@
  *   - every entry carries an owner, a reason, an opened date and an expiry
  *   - the default window is 30 days. A maintainer may extend it once, to 90
  *     days, by naming themselves in `extendedBy`. A longer window is refused.
+ *   - a SECURITY assertion may never be quarantined. A suite that grades a
+ *     security property is refused with SECURITY_QUARANTINE, whether the
+ *     register names it in SECURITY_SUITES or the entry itself sets
+ *     `security: true`. Fix the suite or its determinism instead.
+ *
+ * THE SECURITY CLASSIFICATION is a declared list plus the entry's own word. It
+ * is not a heuristic: a pattern that guessed from the file name or the assert
+ * text would flag half the tree, and a gate that is wrong on every run gets
+ * turned off. What it cannot see: a security assertion inside a suite that is
+ * not declared, and a suite whose pins were weakened instead of skipped. The
+ * list is short on purpose and grows by one line when a suite joins it.
  *
  * The scan is STATIC and read-only. It reads bytes; it never runs a suite,
  * never edits one, and never deletes a register entry.
@@ -44,6 +55,22 @@ const EXTENDED_WINDOW_DAYS = 90;  // one maintainer extension
 const MIN_REASON_CHARS = 10;
 
 /**
+ * Suites that grade a security property. A quarantine for any of these is
+ * refused: the gap they catch must be fixed, not parked behind a date. This is
+ * a declared list, not a guess, because a heuristic would flag half the tree.
+ * Every path here is checked by the pin suite, so a renamed suite fails loudly.
+ */
+const SECURITY_SUITES = [
+    'tests/taint-authority.test.js',
+    'tests/delegation-attenuation.test.js',
+    'tests/ssrf-redirect-hops.test.js',
+    'tests/crypto-inventory.test.js',
+    'tests/token-url-leak.test.js',
+    'tests/audit-anchor.test.js',
+    'tests/security-event-schema.test.js'
+];
+
+/**
  * A skip is not one syntax. These are the literal forms the tree uses or is
  * likely to grow. Each entry names its shape so a report says WHAT it found.
  */
@@ -63,6 +90,7 @@ function usage() {
         '',
         'Every literal test skip in tests/ must be named in tests/quarantine.json',
         'with an owner, a reason, an opened date and an expiry.',
+        'A security suite may not be quarantined: fix the suite instead.',
         '',
         'Exit: 0 clean, 1 problems found, 2 usage error.'
     ].join('\n');
@@ -199,6 +227,13 @@ function validateEntry(entry, index) {
             message: where + ': "reason" must say what is skipped and why (' + MIN_REASON_CHARS + '+ chars)'
         });
     }
+    if (entry.security !== undefined && typeof entry.security !== 'boolean') {
+        problems.push({
+            code: 'INVALID_ENTRY',
+            file: entry.file,
+            message: where + ': "security" must be true or false when it is present'
+        });
+    }
     const opened = isoDay(entry.opened);
     const expires = isoDay(entry.expires);
     if (opened === null || expires === null) {
@@ -229,6 +264,33 @@ function validateEntry(entry, index) {
     return problems;
 }
 
+/**
+ * The one rule a register cannot buy: a security assertion is fixed, not
+ * parked. Two shapes reach it, because both are honest ways to name the suite:
+ * the declared list in this file, and the entry's own `security: true`.
+ */
+function securityProblem(entry) {
+    if (entry.security === true) {
+        return {
+            code: 'SECURITY_QUARANTINE',
+            file: entry.file,
+            declared: 'entry',
+            message: entry.file + ' is declared a security suite by its own register entry: ' +
+                'a security assertion is fixed, never quarantined'
+        };
+    }
+    if (SECURITY_SUITES.includes(entry.file)) {
+        return {
+            code: 'SECURITY_QUARANTINE',
+            file: entry.file,
+            declared: 'list',
+            message: entry.file + ' grades a security property (declared in SECURITY_SUITES): ' +
+                'fix the suite or its determinism instead'
+        };
+    }
+    return null;
+}
+
 function evaluate(root, now) {
     const { suites, markers } = scanSuites(root);
     const register = readRegister(root);
@@ -253,6 +315,8 @@ function evaluate(root, now) {
             });
             return;
         }
+        const security = securityProblem(entry);
+        if (security) problems.push(security);
         registered.set(entry.file, entry);
         if (expires < now) {
             problems.push({
@@ -297,6 +361,7 @@ function evaluate(root, now) {
         root,
         suites: suites.length,
         markers,
+        securitySuites: SECURITY_SUITES.length,
         register: register.entries.length,
         registerFile: REGISTER_REL.split(path.sep).join('/'),
         problems
@@ -306,7 +371,8 @@ function evaluate(root, now) {
 function printHuman(report) {
     if (report.ok) {
         console.log('QUARANTINE: PASS (' + report.markers.length + ' skip marker(s) in ' +
-            report.suites + ' suites, ' + report.register + ' register entry(ies))');
+            report.suites + ' suites, ' + report.register + ' register entry(ies), ' +
+            report.securitySuites + ' security suite(s) that may not be quarantined)');
         return;
     }
     console.log('QUARANTINE: FAIL (' + report.problems.length + ' problem(s))');
@@ -335,6 +401,7 @@ if (require.main === module) {
 
 module.exports = {
     MARKERS,
+    SECURITY_SUITES,
     DEFAULT_WINDOW_DAYS,
     EXTENDED_WINDOW_DAYS,
     listSuites,

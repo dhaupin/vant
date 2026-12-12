@@ -115,14 +115,33 @@ as a stringified `seq` or a hash that is not the 16-hex prefix, is refused too.
 The bound is enforced at creation, not at ship time. A collector line that can
 grow to 10 MB is a second denial of service.
 
-## What is not wired
+## What is wired
 
-The bus writers in `lib/event-wiring.js` still write
-`{event: name, ...payload}`, so their rows do not satisfy the schema yet.
-`tests/security-event.test.js` derives the emitter list from that file and
-reports every emitter as a gap, for the same measured reason. A new emitter
-fails that census until it gets a row, and an emitter that moves to the schema
-must move its row to `conforms` in the same commit.
+Every durable bus write in `lib/event-wiring.js` goes through the schema. One
+boundary builds the row with `fromBusEvent()` and writes it with
+`auditName()` and `auditData()`, so the row a listener writes and the row a
+projection reads are the same shape. A denial, a storage error, a secret
+lifecycle event, a stego operation and a sync failure all land as
+`vant.security-event/1` rows.
+
+Three rules hold at that boundary:
+
+- **Additive.** Payload keys the schema does not own keep their top level place
+  beside the row fields, so a reader of `data.path` or `data.error` still finds
+  it. The schema owned keys come from the validated row, so a payload cannot
+  set its own `detail`.
+- **Flattened.** A payload value that is not a scalar becomes a bounded string.
+  An Error becomes its message, anything else becomes JSON text, and the result
+  is capped at 200 characters. A cut value ends in `...`, so a reader can see
+  that it was cut.
+- **Refused.** A payload the schema still cannot take writes the
+  `SECURITY_EVENT_PAYLOAD_REFUSED` row with the schema's own code in `detail`.
+  It never writes a partial or unbounded row, and it never drops the record.
+
+The census in `tests/security-event.test.js` derives the emitter list from
+`lib/event-wiring.js` and reports all 13 emitters as `conforms`. A new emitter
+fails that census until it gets a row, and an emitter that regresses to a hand
+built writer fails pin S8b.
 
 ## Pins
 
@@ -131,3 +150,7 @@ the transport shape and the refusals. E8 is a control: it grades the shared
 payload lifting that the change refactored, and it passes on both trees.
 `tests/security-event.test.js` holds 14 pins over the schema, the bounds, the
 wire line and the emitter census.
+`tests/security-event-wiring.test.js` holds 8 pins over the boundary itself:
+the row a denial writes, the additive payload keys, the flattening, the refusal
+row, every emitter, and the control that a missing ledger writer is not a new
+failure. W6 is that control.
