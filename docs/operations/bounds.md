@@ -20,6 +20,8 @@ nav_order: 122
 
 A write is admitted only when both ceilings accept it. Whichever trips first evicts.
 
+A ceiling read from options uses `??`, not `||`. An explicit `0` is a value and is not replaced by the default: a zero `maxBytes` refuses every write, and a zero `maxPools` keeps no buffer. Both are fail-closed readings of an operator who asked for nothing, never a silent fall back to the default.
+
 The unit is the length of the string that sits in memory, or the length of the JSON text for a value that is not a string. That is the same unit the 10 MB per-value check uses. For ASCII this is also the byte count. For text with wide characters it undercounts, so treat it as a lower bound on memory, not a byte meter.
 
 A value that arrives compressed is measured after compression, because the compressed string is what is resident.
