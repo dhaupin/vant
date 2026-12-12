@@ -76,7 +76,7 @@ audit.pruneArchives({ maxFiles: 12, maxBytes: 8 * 1024 * 1024 });
 
 ## The health row
 
-`vant health` carries an `audit-archives` row from the same read-only `archiveBounds()` call:
+`vant health` carries an `audit-archives` row from the same read-only `archiveBounds()` call. The row measures the tree the report was asked about: the models root is derived from the resolved brain path, so a report on a copied, restored or inspected tree counts that tree's family. A brain path that is not under a `models/` root has no archive family, and the row says so. `collect({ brainPath })` and `archiveBounds({ modelRoot })` take the tree, never the current directory.
 
 - `ok`: the family is inside both ceilings, and the detail names the files, the bytes, the ceilings, the oldest archive and the last prune (or that no prune has run).
 - `warn`: the family is over a ceiling, or the receipt cannot be read. An unreadable receipt is a warn, not an ok: a removal that cannot be told from a cut is a finding.

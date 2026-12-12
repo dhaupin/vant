@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.8.6] - the base tip's own gates were red
 
+### Round 83: the archive row measured the wrong tree
+
+**The archive row answers for the tree the report names (round 81 follow-up).** `collect({ brainPath })` measures the tree it was given: every row uses the resolved path. The `audit-archives` row did not. It read `process.cwd()/models`, so a report about a copied, restored or inspected tree printed the CURRENT install's file count, bytes and prune receipt. The models root is now derived from the resolved brain path (the nearest ancestor named `models`), and `archiveBounds()` takes `modelRoot` so the reader and the report cannot disagree. A brain path with no `models/` ancestor answers `no archive family`, never this process's family. Measured on the pre-fix tree: a report naming a tree with 1 archive answered 3, the count of the current directory. Pin L14 flips on that measurement, and it is the only pin in the suite that does.
+
 ### Round 82: six lanes in parallel, and every clock site wired
 
 **Five more clock sites ask the guard (vant#637).** The last named gap is closed: `lib/network.js isExpired()`, `lib/memory.js _isExpired()` (whose two read paths used to read a clock refusal as "no such row"), `lib/escrow.js` hold, approval and spend-rate checks (the load-time hold prune now skips instead of erasing live holds), `lib/persistent-grants.js list({activeOnly})` and `lib/habitat.js` token verify and mint take one reading. All five refuse `E_CLOCK_UNTRUSTED` through a jump. 14 pins, 8 of them flip when the guard call alone is replaced; `lib/escrow.js` 59.2 and `lib/memory.js` 85.3 now measure higher locally, so their floors move up with them. `lib/network.js` is the exception: 55.4 here and 49.2 on the CI runner of the same commit, so its floor is set from the lower number and the row says why.
