@@ -32,15 +32,20 @@
  *   T10 CONTROL: the door's own 1 MiB BODY cap still answers 413
  *   T11 the tokenizer agrees with `JSON.parse` on a corpus of valid documents
  *   T12 the per-array / per-object / per-string / depth caps each refuse
+ *   T13 the STDIO lane refuses a duplicate key on the text and dispatches
+ *       nothing (DISCRIMINATING: pre-fix the tool ran - measured)
  *
  * Run: node tests/tool-payload.test.js
  */
 
 'use strict';
 
+const fs = require('fs');
 const http = require('http');
+const os = require('os');
 const path = require('path');
 const assert = require('assert');
+const { runBin } = require('./_child');
 
 const ROOT = path.resolve(__dirname, '..');
 
@@ -216,6 +221,46 @@ function post(port, raw) {
                 assert.ok(err, 'the ' + label + ' cap did not refuse');
                 assert.strictEqual(err.code, 'E_TOOL_PAYLOAD_INVALID', 'the ' + label + ' refusal is not typed: ' + err.code);
                 assert.match(String(err.message), re, 'the ' + label + ' refusal is unclear: ' + err.message);
+            }
+        });
+        await pin('T13 the stdio lane refuses a duplicate key on the text (-32700, nothing dispatched)', async () => {
+            // The child gets its own models root, so this suite never arms a
+            // door against the operator's brain.
+            const root = fs.mkdtempSync(path.join(os.tmpdir(), 'vant-stdio-'));
+            fs.mkdirSync(path.join(root, 'models', 'private', 'vant'), { recursive: true });
+            fs.writeFileSync(path.join(root, 'models', 'private', 'vant', 'identity.md'), '# identity\n');
+            fs.writeFileSync(path.join(root, 'models', 'state.json'), JSON.stringify({
+                stack: ['vant'], currentBrain: 'vant', currentBrainType: 'private'
+            }));
+            const env = Object.assign({}, process.env, { VANT_GATE_QUIET: '1', VANT_ALLOW_SCRATCH_BRAIN: '1' });
+            delete env.VANT_BRAIN;
+            const reply = (stdout) => {
+                const line = String(stdout).split('\n').reverse().find((l) => l.trim().startsWith('{'));
+                assert(line, 'the stdio lane printed no JSON reply: ' + String(stdout).slice(0, 300));
+                return JSON.parse(line);
+            };
+            try {
+                const bad = await runBin(path.join(ROOT, 'bin', 'mcp.js'), ['--stdio'], {
+                    cwd: root, env, label: 'mcp stdio',
+                    input: '{"jsonrpc":"2.0","id":1,"method":"vant_health","params":{"a":1,"a":2}}'
+                });
+                const refused = reply(bad);
+                assert.strictEqual(refused.error && refused.error.code, -32700,
+                    'the stdio lane answered ' + JSON.stringify(refused).slice(0, 300));
+                assert.strictEqual(refused.error.reason, 'E_TOOL_PAYLOAD_DUPLICATE_KEY',
+                    'the refusal is not typed: ' + JSON.stringify(refused.error).slice(0, 300));
+                assert.strictEqual(refused.result, undefined, 'the tool ran on a duplicate-key payload');
+
+                // CONTROL: the same lane still answers a valid request.
+                const ok = await runBin(path.join(ROOT, 'bin', 'mcp.js'), ['--stdio'], {
+                    cwd: root, env, label: 'mcp stdio',
+                    input: '{"jsonrpc":"2.0","id":2,"method":"vant_health","params":{}}'
+                });
+                const answered = reply(ok);
+                assert.ok(answered.result, 'a valid stdio request was refused: ' + JSON.stringify(answered).slice(0, 300));
+                assert.strictEqual(answered.error, undefined, 'a valid stdio request answered an error');
+            } finally {
+                fs.rmSync(root, { recursive: true, force: true });
             }
         });
     } finally {

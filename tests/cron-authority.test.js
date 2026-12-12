@@ -56,6 +56,7 @@ const SCRATCH = require('./scratch-brain').scratchBrain('cronauth-' + Date.now()
 const REPO = path.resolve(__dirname, '..');
 const BIN = path.join(REPO, 'bin', 'cron.js');
 const CRON = path.join(REPO, 'lib', 'cron.js');
+const MCP = path.join(REPO, 'lib', 'mcp.js');
 const BRAIN = path.join(REPO, 'lib', 'brain.js');
 const INTERNAL = path.join(REPO, 'lib', 'agents', 'internal.js');
 const AGENTS = path.join(REPO, 'lib', 'agents');
@@ -399,6 +400,48 @@ function runRoot(root, body) {
         assert(ran >= 1, 'a legacy record stopped firing (ran=' + ran + ')');
         eq(st.authority.legacy, true, 'the legacy flag');
         eq(st.authority.creator, null, 'a legacy record names no creator');
+    });
+
+    // --------------------------- Group F: the MCP door names its caller (#638)
+    // The gap the first pass named: `cron_schedule` passed no creator, so any
+    // job minted through the door was ROOT. These pins drive the door's OWN
+    // request context (`_requestAls.run`, the seam the HTTP door uses) so the
+    // verdict is the door's, not a hand-built `creator` option.
+
+    await check('F1 a door-minted job carries the caller the door verified', async () => {
+        const mcp = require(MCP);
+        const runner = agents.spawn({ name: 'c638-runner-' + STAMP, capabilities: ['canRead', 'canExecute'] });
+        assert(!runner.error, 'runner spawn refused: ' + JSON.stringify(runner));
+        const out = await mcp._requestAls.run(
+            { verifiedCtx: { agentId: runner.id, userId: runner.id }, guest: null, token: null },
+            () => mcp.execute('cron_schedule', { id: 'f1', interval: 60000 })
+        );
+        assert(out && out.authority, 'the door-minted job carries no authority block: ' + JSON.stringify(out));
+        eq(out.authority.creator, runner.id, 'creator (a door-minted job was ROOT)');
+        eq(out.authority.capabilities, ['canRead', 'canExecute'], 'the grant is the caller\'s own set');
+        eq(cron.status('f1').authority.creator, runner.id, 'the operator surface does not name the caller');
+    });
+
+    await check('F2 a guest-identity door call cannot mint a ROOT job (it is named, then refused)', async () => {
+        const mcp = require(MCP);
+        let verdict = null;
+        try {
+            verdict = await mcp._requestAls.run(
+                { verifiedCtx: { userId: 'guest:g638', agentId: null }, guest: { id: 'g638' }, token: null },
+                () => mcp.execute('cron_schedule', { id: 'f2', interval: 60000 })
+            );
+        } catch (e) { verdict = e; }
+        eq(verdict && verdict.code, 'E_CRON_AUTHORITY_DENIED', 'door verdict');
+        assert(/guest:g638/.test(String(verdict.message)), 'the refusal does not name the caller: ' + (verdict && verdict.message));
+        eq(cron.status('f2'), null, 'a guest-minted job was armed');
+    });
+
+    await check('F3 CONTROL: the operator lane (no verified caller) still mints a ROOT job', async () => {
+        const mcp = require(MCP);
+        const out = await mcp.execute('cron_schedule', { id: 'f3', interval: 60000 });
+        assert(out && out.authority, 'the operator lane did not schedule: ' + JSON.stringify(out));
+        eq(out.authority.capabilities, null, 'ROOT is null, never an empty set');
+        eq(out.authority.known, false, 'the ambient operator name is not a crew agent');
     });
 
     cron.stop();

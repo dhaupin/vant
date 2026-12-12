@@ -85,6 +85,7 @@ async function call(tool, params) {
             const r = await call('trust_getScore', { entityId: entity });
             console.log(JSON.stringify(r, null, 2));
             process.exit(0);
+            break;
         }
 
         case 'record': {
@@ -104,6 +105,7 @@ async function call(tool, params) {
             });
             console.log(JSON.stringify(r, null, 2));
             process.exit(0);
+            break;
         }
 
         case 'leaderboard':
@@ -113,12 +115,14 @@ async function call(tool, params) {
                 const r = await call('trust_leaderboard', {});
                 console.log(JSON.stringify(r, null, 2));
                 process.exit(0);
+                break;
             }
             const limit = Number(raw);
             if (!Number.isFinite(limit)) usage('limit must be a number, got: ' + raw);
             const r = await call('trust_leaderboard', { limit });
             console.log(JSON.stringify(r, null, 2));
             process.exit(0);
+            break;
         }
 
         case 'can': {
@@ -130,6 +134,7 @@ async function call(tool, params) {
             const allowed = !!(r && r.allowed === true);
             console.log(allowed ? 'ALLOWED' : 'DENIED');
             process.exit(allowed ? 0 : 1);
+            break;
         }
 
         case 'required': {
@@ -147,6 +152,7 @@ async function call(tool, params) {
             const r = await call('trust_setRequired', { permission, minTrust });
             console.log(JSON.stringify(r, null, 2));
             process.exit(0);
+            break;
         }
 
         default:

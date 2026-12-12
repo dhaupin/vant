@@ -79,9 +79,11 @@ this gate runs. Its status and message are unchanged.
 
 ## What is not covered
 
-- **The stdio lane.** `bin/mcp.js` reads its own lines with `JSON.parse`, so it
-  inherits the argument gate inside `_executeTool` but not the duplicate-key
-  scan. It needs the same `parse()` call; that file belongs to another pass.
+- **The stdio lane has the text gate.** `bin/mcp.js` sends a JSON request
+  through `parse()` before dispatch, so a duplicate key, an over-deep document
+  or an over-size request is refused on the text and answered as JSON-RPC
+  `-32700`. A YAML request keeps the format parser, which refuses a duplicated
+  mapping key itself.
 - **A value already parsed by someone else.** A caller that hands
   `assertArguments` an object has already lost any duplicate key the parser
   collapsed. The gate can bound the object; only the text gate can see a
