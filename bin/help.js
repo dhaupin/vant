@@ -517,10 +517,14 @@ See: vant geometry --help`,
     },
     migrate: {
         desc: 'Brain layout migration (multi-brain import)',
-        usage: 'vant migrate [--status|--dry-run] [--brain-name <name>]',
-        detail: `Layout versioning. No args applies pending migrations.
+        usage: 'vant migrate [--apply|--status|--rollback] [--brain-name <name>]',
+        detail: `Layout versioning. No args PREVIEWS the pending migrations.
   --status              Show layout version + pending migrations
-  --dry-run             Preview what would move (no changes)
+  --dry-run             Preview what would move (no changes, the default)
+  --apply               Write: takes a verified snapshot, then migrates
+  --rollback [id]       Restore the snapshot a migrate took
+  --snapshots           List migration snapshots
+  --force               Migrate over a corrupt marker (with --apply)
   --brain-name <name>   Name the imported brain (default: vant)
 See: vant migrate --help`
     },
@@ -828,6 +832,11 @@ See: vant traveler --help`
         desc: 'Observe the shared event bus (session sink)',
         usage: 'vant events tail|enable|disable|stats [--name <type>] [--module <prefix>] [--max N] [--json] [--follow]',
         detail: 'Recording is OFF by default and per-process; `enable` starts it for\nTHAT process, `tail` reads the sink back.\nSee: vant events --help'
+    },
+    erase: {
+        desc: 'Erase a subject\'s brain files, keep the audit chain and the proof',
+        usage: 'vant erase <subject> --file <rel> [--file <rel>] [--apply] [--json] [--brain-root <dir>]',
+        detail: 'A dry run unless --apply. The files go, one legal:erase tombstone is\nappended, and a receipt lands in <brain>/legal/erasures/.\nSee: docs/security/erasure.md'
     },
 };
 

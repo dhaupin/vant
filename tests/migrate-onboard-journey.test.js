@@ -159,7 +159,7 @@ define('journey pre: onboard wake survives a not-yet-migrated brain', async () =
 
 define('journey: real CLI migrate --brain-name imports and names the brain', async () => {
     const dir = journeyDir();
-    const r = runCli(dir, 'migrate.js', ['--brain-name', 'axolotlbrain']);
+    const r = runCli(dir, 'migrate.js', ['--apply', '--brain-name', 'axolotlbrain']);
     const out = r.stdout || '';
     // 6 public (3 flat md + _succession.json + boot/start.md + agents/claude.json)
     // + 3 private (identity.md, journal.md, state/session.json) = 9 files;
@@ -217,7 +217,7 @@ define('journey settled: --status up to date; re-run is a no-op (dropfiles must 
     const dir = journeyDir();
     const s = runCli(dir, 'migrate.js', ['--status']);
     const upToDate = /up to date/.test(s.stdout || '');
-    const r = runCli(dir, 'migrate.js', []);
+    const r = runCli(dir, 'migrate.js', ['--apply']);
     const noop = /Nothing to migrate/.test(r.stdout || '');
     return { success: s.status === 0 && upToDate && r.status === 0 && noop,
              error: `statusCode=${s.status} upToDate=${upToDate} statusOut=${(s.stdout || '').slice(0, 250)} | runCode=${r.status} noop=${noop} runOut=${(r.stdout || '').slice(0, 250)} err=${errOf(r)}` };
@@ -227,7 +227,7 @@ define('journey settled: --status up to date; re-run is a no-op (dropfiles must 
 
 define('security: --brain-name traversal falls back to a safe brain name', async () => {
     const dir = makeJourneyFixture('traversal');
-    const r = runCli(dir, 'migrate.js', ['--brain-name', '../../pwn']);
+    const r = runCli(dir, 'migrate.js', ['--apply', '--brain-name', '../../pwn']);
     const out = r.stdout || '';
     const safeNamed = /"brain":"vant"/.test(out);
     const nested = fs.existsSync(path.join(dir, 'models', 'public', 'vant', 'identity.md'));
@@ -315,7 +315,7 @@ define('naming: explicit --brain-name beats VANT_BRAIN (flag wins)', async () =>
     const dir = makeJourneyFixture('flag-vs-env');
     const env = childEnv();
     env.VANT_BRAIN = 'envbrain';
-    const r = spawnSync(process.execPath, [path.join(dir, 'bin', 'migrate.js'), '--brain-name', 'flagwin'], {
+    const r = spawnSync(process.execPath, [path.join(dir, 'bin', 'migrate.js'), '--apply', '--brain-name', 'flagwin'], {
         cwd: dir, encoding: 'utf8', timeout: 90000, env
     });
     const out = r.stdout || '';
@@ -345,7 +345,7 @@ define('naming: hostile VANT_BRAIN falls back to the safe default name', async (
     const dir = makeJourneyFixture('hostile-env');
     const env = childEnv();
     env.VANT_BRAIN = '../../pwn2';
-    const r = spawnSync(process.execPath, [path.join(dir, 'bin', 'migrate.js')], {
+    const r = spawnSync(process.execPath, [path.join(dir, 'bin', 'migrate.js'), '--apply'], {
         cwd: dir, encoding: 'utf8', timeout: 90000, env
     });
     const out = r.stdout || '';

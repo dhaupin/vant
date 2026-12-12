@@ -3132,3 +3132,20 @@ and the policy must not silently override an override.
   `archiveBounds()` measured `_auditModelRoot` with no way to name another
   tree. Take the root as an argument; a caller-named tree with no receipt is
   an absence (never pruned), not an unreadable record.
+- **A migration that always runs is a migration nobody consented to.** The
+  default is now the plan; a write needs `--apply` and a verified snapshot,
+  and a boot writes only because `bin/start.js` passes the flag by name. Moving
+  the default moved every caller: the crashtest probes and three suites had to
+  say `apply: true` or they measured a preview.
+- **A census that fails on the current tree is not a broken gate.** The
+  workflow-permissions census was red until the YAML landed, and that is what a
+  census is for: it named three workflows and the release job scopes, and the
+  YAML was one small change. Do not weaken it to make the tree green.
+- **A fixture is a measurement, not a sketch.** The N-1 and N-2 upgrade trees
+  came from the real tags (`git ls-tree v0.8.2`), each with a manifest of tag,
+  commit and a hash per file, so `UPGRADE-FIXTURE` bytes prove which tree an
+  upgraded byte came from.
+- **Two agents edited two shared docs at once.** `bin/help.js` and
+  `docs/reference/cli.md` took an `erase` row and a `--apply` rewrite in
+  parallel; the parent has to re-read both after a wave, because "disjoint
+  files" holds only if the brief names them before the agents start.

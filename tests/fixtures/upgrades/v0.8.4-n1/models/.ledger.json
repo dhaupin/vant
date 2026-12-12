@@ -1,0 +1,11 @@
+{
+  "version": "0.8.5",
+  "created": "2026-05-01T00:00:00Z",
+  "successions": [
+    {
+      "from": "0.8.4",
+      "to": "0.8.5",
+      "label": "scrubbed fixture"
+    }
+  ]
+}

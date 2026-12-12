@@ -24,6 +24,10 @@ on:
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: 'true'
 
+# (vant#674) Name the token scope; a build reads the tree and pushes nothing.
+permissions:
+  contents: read
+
 jobs:
   # The image must BUILD on every PR. The push job below is gated to
   # non-PR events, so before this job existed a broken Dockerfile was only

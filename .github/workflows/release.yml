@@ -83,14 +83,18 @@ on:
         type: choice
         options: ['publish', 'verify-only']
 
+# (vant#674) The workflow default is read; each job takes only what it uses,
+# and the two write scopes below are the only ones in this repository.
 permissions:
-  contents: write
-  id-token: write
+  contents: read
 
 jobs:
   publish:
     if: github.event_name == 'push' || inputs.mode != 'verify-only'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write   # npm trusted publishing (OIDC)
     # prepublishOnly rides the whole battery (test + crashtest gate + the lint
     # set), which is the slow half of this job: the ceiling is generous on
     # purpose, but it is a ceiling - an unbounded publish job can only be
@@ -192,6 +196,8 @@ jobs:
   release:
     needs: publish
     runs-on: ubuntu-latest
+    permissions:
+      contents: write   # creates the release object and uploads the tarball
     # The bounded poll is 300s by design (60 x 5s); everything else here is a
     # handful of gh calls.
     timeout-minutes: 15

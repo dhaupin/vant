@@ -748,10 +748,10 @@ function buildRoutes(sb) {
             return new Response(JSON.stringify({ error: 'dry-run threw: ' + e.name }), { status: 500 });
         }
         const afterDry = walk(path.join(sb, 'models'));
-        await migrations.migrate(); // run 1 (real)
+        await migrations.migrate({ apply: true }); // run 1 (real)
         const before2 = walk(path.join(sb, 'models'));
         let second;
-        try { second = await migrations.migrate(); } catch (e) {
+        try { second = await migrations.migrate({ apply: true }); } catch (e) {
             return new Response(JSON.stringify({ error: 'run 2 threw: ' + e.name }), { status: 500 });
         }
         const after2 = walk(path.join(sb, 'models'));

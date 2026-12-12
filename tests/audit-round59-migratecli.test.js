@@ -102,7 +102,7 @@ function cleanup(dir) {
 // M3 — --force reaches the library and keeps the bytes as evidence
 {
     const dir = fixture('{ this is not json');
-    const r = run(dir, ['--force', '--brain-name', 'vant']);
+    const r = run(dir, ['--apply', '--force', '--brain-name', 'vant']);
     const kept = corruptEvidence(dir);
     if (r.status !== 0) fail('M3 --force completes the migration', 'exited ' + r.status + ' :: ' + r.out.slice(0, 240));
     else if (kept.length === 0) fail('M3 --force keeps the corrupt bytes as .corrupt-<ts>', 'no evidence file beside ' + MARKER);

@@ -2161,9 +2161,9 @@ function buildRoutes(sb, Harness) {
             return new Response(JSON.stringify({ error: 'dry-run threw: ' + e.name }), { status: 500 });
         }
         const afterDry = walk(path.join(sb, 'models'));
-        await migrations.migrate();
+        await migrations.migrate({ apply: true });
         before2 = walk(path.join(sb, 'models'));
-        try { second = await migrations.migrate(); } catch (e) {
+        try { second = await migrations.migrate({ apply: true }); } catch (e) {
             return new Response(JSON.stringify({ error: 'run 2 threw: ' + e.name }), { status: 500 });
         }
         after2 = walk(path.join(sb, 'models'));
@@ -5450,7 +5450,7 @@ const LIFECYCLE_CHILD = `${CHILD_STDOUT_GUARD}
                     if (o.op === 'apply') {
                         const p = probe(`
                             const m = require(${MIG});
-                            const r = await m.migrate();
+                            const r = await m.migrate({ apply: true });
                             console.log('APPLIED:' + r.applied.map(a => a.id).join(','));
                             const fsmod = require('fs');
                             const pathmod = require('path');
@@ -5474,7 +5474,7 @@ const LIFECYCLE_CHILD = `${CHILD_STDOUT_GUARD}
                             console.log('DROP-MOVED:' + dropOk);
                             console.log('MYSTUFF-MOVED:' + myStuffOk);
                             console.log('MARKER:' + !!(m._readMarker() && m._readMarker().version >= 2));
-                            const r2 = await m.migrate();
+                            const r2 = await m.migrate({ apply: true });
                             console.log('IDEMPOTENT:' + (r2.applied.length === 0));
                         `);
                         const o2 = p.stdout || '';
@@ -5574,7 +5574,7 @@ ${o.task === 'banner' ? '' : `    const out2 = await run();
                             continue;
                         }
                         if (o.task === 'mcplegacy' || o.task === 'mcuptodate') {
-                            const pre = o.task === 'mcuptodate' ? `await m.migrate();\n` : '';
+                            const pre = o.task === 'mcuptodate' ? `await m.migrate({ apply: true });\n` : '';
                             const p = probe(`
                                 const m = require(${MIG});
                                 const mcp = require(${JSON.stringify(path.join(dir, 'lib', 'mcp.js'))});
@@ -5593,7 +5593,7 @@ ${o.task === 'banner' ? '' : `    const out2 = await run();
                         if (o.task === 'readfallback') {
                             const p = probe(`
                                 const m = require(${MIG});
-                                await m.migrate();
+                                await m.migrate({ apply: true });
                                 const brain = require(${JSON.stringify(path.join(dir, 'lib', 'brain.js'))});
                                 brain.setMode('dual');
                                 const id = await brain.read('identity');
@@ -5622,7 +5622,7 @@ ${o.task === 'banner' ? '' : `    const out2 = await run();
                             fs.writeFileSync(path.join(dir, 'models', 'public', 'goals2.md'), 'x');
                             const p = probe(`
                                 const m = require(${MIG});
-                                await m.migrate({ brainName: 'mybrain' });
+                                await m.migrate({ apply: true, brainName: 'mybrain' });
                                 const f = require('fs');
                                 console.log('PRIV-JOURNAL:' + f.readFileSync('models/private/mybrain/journal.md', 'utf8').includes('private journal'));
                                 console.log('PRIV-STATE:' + f.readFileSync('models/private/mybrain/state/session.json', 'utf8'));
@@ -5661,7 +5661,7 @@ ${o.task === 'banner' ? '' : `    const out2 = await run();
                             fs.writeFileSync(path.join(dir, 'models', 'public', 'goals2.md'), 'x');
                             const p = probe(`
                                 const m = require(${MIG});
-                                await m.migrate({ brainName: 'nova' });
+                                await m.migrate({ apply: true, brainName: 'nova' });
                                 const fsmod = require('fs');
                                 console.log('NOVA-NESTED:' + fsmod.existsSync('models/public/nova/identity.md'));
                                 console.log('NOVA-STACK:' + JSON.stringify(JSON.parse(fsmod.readFileSync('models/state.json', 'utf8')).stack));
@@ -5701,7 +5701,7 @@ ${o.task === 'banner' ? '' : `    const out2 = await run();
                             if (o.variant === 'selfnest') {
                                 body2 = `
                                 const m = require(${MIG});
-                                const r = await m.migrate();
+                                const r = await m.migrate({ apply: true });
                                 const f = require('fs');
                                 console.log('NO-SELF-NEST:' + !f.existsSync('models/public/vant/vant'));
                                 console.log('ARTIFACT-OK:' + f.readFileSync('models/public/vant/runtime-note.md', 'utf8'));
@@ -5711,7 +5711,7 @@ ${o.task === 'banner' ? '' : `    const out2 = await run();
                             } else if (o.variant === 'stackrewrite') {
                                 body2 = `
                                 const m = require(${MIG});
-                                const r = await m.migrate({ brainName: 'mybrain' });
+                                const r = await m.migrate({ apply: true, brainName: 'mybrain' });
                                 const st = JSON.parse(require('fs').readFileSync('models/state.json', 'utf8'));
                                 console.log('STACK:' + JSON.stringify(st.stack));
                                 console.log('NEURONS:' + !!(st.neurons && st.neurons.attention));
@@ -5720,7 +5720,7 @@ ${o.task === 'banner' ? '' : `    const out2 = await run();
                             } else if (o.variant === 'mbwin') {
                                 body2 = `
                                 const m = require(${MIG});
-                                const r = await m.migrate();
+                                const r = await m.migrate({ apply: true });
                                 const f = require('fs');
                                 console.log('NO-CLOBBER:' + f.readFileSync('models/public/vant/identity.md', 'utf8').includes('LIVE MULTIBRAIN'));
                                 const step = r.applied.find(a => a.id === 'legacy.multibrain-import');
@@ -5729,7 +5729,7 @@ ${o.task === 'banner' ? '' : `    const out2 = await run();
                             } else if (o.variant === 'symlink') {
                                 body2 = `
                                 const m = require(${MIG});
-                                const r = await m.migrate();
+                                const r = await m.migrate({ apply: true });
                                 const f = require('fs');
                                 console.log('CANARY-INTACT:' + f.readFileSync('outside-canary/canary.md', 'utf8'));
                                 console.log('IMPORT-OK:' + f.readFileSync('models/public/vant/identity.md', 'utf8').includes('legacy user'));
@@ -5753,7 +5753,7 @@ ${o.task === 'banner' ? '' : `    const out2 = await run();
                                     }
                                     return mod;
                                 };
-                                const r = await m.migrate();
+                                const r = await m.migrate({ apply: true });
                                 console.log('OK:' + r.ok);
                                 console.log('FAILED-VERIFY:' + (r.failedVerify === true));
                                 console.log('MARKER:' + JSON.stringify(m._readMarker()));`;
@@ -5817,7 +5817,7 @@ ${o.task === 'banner' ? '' : `    const out2 = await run();
                             fs.writeFileSync(path.join(dir, 'models', 'public', 'lessons2.md'), 'x');
                             fs.writeFileSync(path.join(dir, 'models', 'public', 'goals2.md'), 'x');
                             const before = spawnSync(process.execPath, [path.join(dir, 'bin', 'health.js')], { encoding: 'utf8', timeout: 60000, cwd: dir });
-                            probe(`const m = require(${MIG}); await m.migrate();`);
+                            probe(`const m = require(${MIG}); await m.migrate({ apply: true });`);
                             const after = spawnSync(process.execPath, [path.join(dir, 'bin', 'health.js')], { encoding: 'utf8', timeout: 60000, cwd: dir });
                             out.push({ op: 'legacy', task: 'healthmig', ok: !before.error && !after.error,
                                 warnBefore: /OLD-STYLE BRAIN/.test(before.stdout || ''), warnAfter: /OLD-STYLE BRAIN/.test(after.stdout || ''),
@@ -5845,7 +5845,7 @@ ${o.task === 'banner' ? '' : `    const out2 = await run();
                         if (o.task === 'apply') {
                             const p = probe(`
                                 const m = require(${MIG});
-                                const r = await m.migrate();
+                                const r = await m.migrate({ apply: true });
                                 const fsmod = require('fs');
                                 console.log('APPLIED:' + r.applied.map(a => a.id).join(','));
                                 console.log('FLAT-GONE:' + (!fsmod.existsSync('models/public/identity.md') && !fsmod.existsSync('models/public/lessons.md')));
@@ -5855,7 +5855,7 @@ ${o.task === 'banner' ? '' : `    const out2 = await run();
                                 const state = JSON.parse(fsmod.readFileSync('models/state.json', 'utf8'));
                                 console.log('STACK:' + JSON.stringify({ s: state.stack, c: state.currentBrain, n: !!(state.neurons && state.neurons.attention) }));
                                 console.log('MARKER-V3:' + (m._readMarker() || {}).version);
-                                const r2 = await m.migrate();
+                                const r2 = await m.migrate({ apply: true });
                                 console.log('IDEMPOTENT:' + (r2.applied.filter(a => a.id === 'legacy.multibrain-import').length === 0));
                                 const stepResult = r.applied.find(a => a.id === 'legacy.multibrain-import');
                                 console.log('VERIFIED:' + (stepResult && stepResult.result && stepResult.result.verified === true));
@@ -5894,7 +5894,7 @@ ${o.task === 'banner' ? '' : `    const out2 = await run();
                     if (o.op === 'noClobber') {
                         const p = probe(`
                             const m = require(${MIG});
-                            await m.migrate();
+                            await m.migrate({ apply: true });
                             const c = require('fs').readFileSync('models/tmp-space/myStuff/old-drop.md', 'utf8');
                             console.log('NO-CLOBBER:' + (c === 'CURRENT WINS'));
                         `);
@@ -5908,8 +5908,8 @@ ${o.task === 'banner' ? '' : `    const out2 = await run();
                             console.log('STEPS:' + okSteps + ':' + m.STEPS.length);
                             const s = m.status();
                             console.log('STATUS:' + (s.targetVersion === m.LAYOUT_VERSION) + ':' + (typeof s.upToDate === 'boolean'));
-                            const r = await m.migrate();
-                            const r2 = await m.migrate();
+                            const r = await m.migrate({ apply: true });
+                            const r2 = await m.migrate({ apply: true });
                             console.log('IDEMPOTENT:' + (r2.applied.length === 0 && r2.skipped.length === m.STEPS.length));
                         `);
                         const o2 = p.stdout || '';

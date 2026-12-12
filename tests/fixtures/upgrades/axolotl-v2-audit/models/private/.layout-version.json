@@ -1,0 +1,10 @@
+{
+  "version": 2,
+  "migratedAt": "2026-11-01T00:00:00.000Z",
+  "applied": [
+    "orgchart.brain-scope",
+    "tmpspace.models-anchor",
+    "dropfiles.tmp-space",
+    "marker.write"
+  ]
+}
