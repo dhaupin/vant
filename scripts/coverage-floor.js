@@ -98,7 +98,11 @@ const MODULES = [
         file: 'lib/memory.js',
         measured: 85.3,
         floor: 83.3,
-        drivers: ['tests/memory.test.js', 'tests/clock-callers-wave2.test.js']
+        // (vant#627) memory-conflict and memory-rev drive the merge, the CAS
+        // and the resolver - without them the row measures a thinner module
+        // than the one that ships (the TLS-row lesson).
+        drivers: ['tests/memory.test.js', 'tests/clock-callers-wave2.test.js',
+            'tests/memory-conflict.test.js', 'tests/memory-rev.test.js']
     },
     {
         file: 'lib/escrow.js',

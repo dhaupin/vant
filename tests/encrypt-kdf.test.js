@@ -155,14 +155,31 @@ pin('D7 the derivation costs at least 20 ms (a floor a fast KDF cannot meet)', (
     assert.ok(median >= 20, 'the KDF took ' + median.toFixed(1) + ' ms (median of 3) - below the 20 ms floor');
 });
 
-pin('D8 the WRITE path uses the KDF header, not a bare salt', () => {
+pin('D8 the WRITE path uses the KDF header, not a bare salt (one named wire exception)', () => {
     const src = require('fs').readFileSync(path.join(ROOT, 'lib', 'encrypt.js'), 'utf8');
-    assert.ok(/const derivedKey = _deriveScrypt\(key, salt, KDF\);/.test(src),
+    assert.ok(/let derivedKey = _deriveScrypt\(key, salt, KDF\);/.test(src),
         'encrypt() does not derive with the named policy');
-    assert.ok(/const result = _kdfHeader\(salt\) \+ ':' \+ iv/.test(src),
-        'encrypt() does not write the v2 header');
+    assert.ok(/const field0 = wireEnvelope \? salt\.toString\('hex'\) : _kdfHeader\(salt\);/.test(src),
+        'encrypt() does not write the v2 header (or the named wire exception)');
+    assert.ok(/const result = field0 \+ ':' \+ iv/.test(src),
+        'the record assembly changed shape');
     assert.ok(/return crypto\.pbkdf2Sync\(key, salt, 100000, KEY_LEN, 'sha256'\);/.test(src),
         'the legacy read path is gone (old records would stop opening)');
+});
+
+pin('D9 the relay wire keeps the frozen salt-first shape, and still decrypts', () => {
+    const Encrypt = require(path.join(ROOT, 'lib', 'encrypt'));
+    const key = 'wire-pin-' + Date.now();
+    const wire = Encrypt.encrypt('hop-body', key, { envelope: 'legacy' });
+    // The frozen r/2 shape (`web/kit/contracts/relay-contract.js`, and
+    // `tests/relay-parity.test.js` keeps the face and the kit identical).
+    const re = new RegExp('^[0-9a-f]{32}:[0-9a-f]{24,32}:[0-9a-f]{32}:[0-9a-f]{2,}$');
+    assert.ok(re.test(wire), 'the wire record left the frozen r/2 shape: ' + wire.slice(0, 60));
+    assert.strictEqual(Encrypt.decrypt(wire, key), 'hop-body', 'the wire record does not open');
+    const atRest = Encrypt.encrypt('store-body', key);
+    assert.ok(atRest.startsWith('vant-kdf-v2$'), 'the default record stopped naming its KDF');
+    assert.ok(!re.test(atRest), 'the at-rest record now claims the wire shape');
+    assert.strictEqual(Encrypt.decrypt(atRest, key), 'store-body');
 });
 
 console.log('\n' + results.passed + ' passed, ' + results.failed + ' failed\n');
