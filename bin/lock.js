@@ -166,6 +166,9 @@ Commands:
   release (rel)    Release brain lock [token]
   status (stat)    Show lock status (active brain + whole stack)
   force           Force release (admin)
+  install         Show the install lock (the one the write entry points take)
+                  --force takes a live one and records the takeover
+                  --release removes this process's own lock
 
 Identity:
   --agent <id>    Who is asking (default: $VANT_AGENT_ID, else agent-<pid>)
@@ -279,6 +282,49 @@ async function main() {
             }
             // Nothing to remove is a no-op, not a refusal: the state was read
             // and reported truthfully.
+            return 0;
+        }
+
+        case 'install': {
+            // (vant#659 wiring) THE OPERATOR DOOR for the lock the write entry
+            // points take. The refusal line tells an operator to run
+            // `vant lock install --force`; without this verb that advice named a
+            // function no shell can call.
+            const il = require('../lib/install-lock');
+            const flags = positional.slice(1);
+            if (flags.includes('--force')) {
+                const forced = il.forceReclaim();
+                if (forced.reclaimed) {
+                    console.log(theme.status.ok('Install lock reclaimed from pid '
+                        + ((forced.holder && forced.holder.pid) === null ? 'unknown' : forced.holder.pid)));
+                    return 0;
+                }
+                console.log(theme.status.warn('No install lock reclaimed'
+                    + (forced.reason ? ' (' + forced.reason + ')' : '')));
+                return 1;
+            }
+            if (flags.includes('--release')) {
+                const rel = il.release();
+                if (rel.released) {
+                    console.log(theme.status.ok('Install lock released'));
+                    return 0;
+                }
+                console.log(theme.status.fail('Install lock still held by pid '
+                    + ((rel.holder && rel.holder.pid) === null ? 'unknown' : rel.holder.pid)));
+                return 1;
+            }
+            const st = il.status();
+            if (!st.present) {
+                console.log(theme.status.ok('No install lock held'));
+                return 0;
+            }
+            console.log('Install lock:');
+            console.log('  Path:', st.path);
+            console.log('  Pid:', st.pid === null ? 'unknown' : st.pid);
+            if (st.installRoot) console.log('  Install:', st.installRoot);
+            console.log('  Held:', st.heldMs === null ? 'unknown' : st.heldMs + ' ms');
+            console.log('  Stale:', st.stale);
+            if (st.unreadable) console.log('  Unreadable:', st.unreadable);
             return 0;
         }
 

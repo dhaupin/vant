@@ -78,7 +78,18 @@ vant migrate --apply --force               # Keep a corrupt layout marker aside 
 vant lock acquire
 vant lock release
 vant lock status
+
+vant lock install           # The install lock: who holds this models tree
+vant lock install --force   # Take a live lock and record the takeover
+vant lock install --release # Remove this process's own install lock
 ```
+
+`vant lock install` reports the lock the write entry points take: an MCP write
+tool, `vant migrate --apply`, `vant migrate --rollback` and `vant erase --apply`
+hold it for the length of their write. A second process is refused with the
+holder's pid and the other install root; a read tool, a migration preview and an
+erase plan are never refused. A refusal names the holder, and `--force` is the
+override that records the takeover in the audit ledger.
 
 `vant migrate` notes:
 
