@@ -31,11 +31,16 @@
  *
  * Inside fenced code blocks and inline-code spans are literal DATA, not
  * prose — exempt (same posture as check-docs-style.js).
+ *
+ * `--json` (vant#558) answers the one machine shape from scripts/gate-json.js
+ * (`language`); without it the human output is byte-identical to before.
  */
 const fs = require('fs');
 const path = require('path');
+const gateJson = require('./gate-json');
 
 const ROOT = path.resolve(__dirname, '..');
+const json = gateJson.wantsJson();
 
 // ---- DATA: tune here -------------------------------------------------
 const MIN_RUN = 3;
@@ -146,7 +151,7 @@ const seen = new Set();
 const unique = files.filter(f => { if (seen.has(f)) return false; seen.add(f); return true; });
 
 let issues = 0;
-const findings = [];
+const found = [];
 for (const f of unique) {
     const rel = path.relative(ROOT, f);
     const lines = fs.readFileSync(f, 'utf8').split('\n');
@@ -160,13 +165,19 @@ for (const f of unique) {
         if (isAllowed(line)) continue;
         for (const r of findScriptRuns(line)) {
             if (r.run >= MIN_RUN) {
-                findings.push(`${rel}:${n} ${r.name} (${r.run} chars): ${lines[i].trim().slice(0, 100)}`);
                 issues++;
+                const detail = `${r.name} (${r.run} chars): ${lines[i].trim().slice(0, 100)}`;
+                found.push(gateJson.finding('non-english-script', rel, n, detail));
+                if (!json) console.log(`${rel}:${n} ${detail}`);
             }
         }
     }
 }
-for (const f of findings) console.log(f);
+if (json) {
+    const answer = gateJson.report('language', unique.length, found);
+    gateJson.emit(answer);
+    process.exit(gateJson.exitCode(answer));
+}
 console.log(issues === 0
     ? `LANGUAGE GATE: PASS (English-only) — ${unique.length} prose files scanned`
     : `LANGUAGE GATE: FAIL (${issues} findings in ${unique.length} prose files)`);

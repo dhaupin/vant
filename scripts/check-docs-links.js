@@ -7,10 +7,16 @@
  *   - relative links must resolve on disk
  * Skips code fences, inline code, external URLs, and pure anchors.
  * Exit 1 on any broken link.
+ *
+ * `--json` (vant#558) answers the one machine shape from scripts/gate-json.js
+ * (`docs-links`); without it the human output is byte-identical to before.
  */
 const fs = require('fs');
 const path = require('path');
-const DOCS = path.resolve(__dirname, '..', 'docs');
+const gateJson = require('./gate-json');
+const ROOT = path.resolve(__dirname, '..');
+const DOCS = path.join(ROOT, 'docs');
+const json = gateJson.wantsJson();
 
 // normalize: leading slash, no trailing slash ('' -> '/')
 const norm = (s) => {
@@ -35,10 +41,18 @@ for (const f of files) {
 }
 
 let broken = 0;
+const found = [];
+/** Record one broken link: the historical human line, and the JSON shape. */
+function note(code, label, file, line, target) {
+    broken++;
+    found.push(gateJson.finding(code, path.relative(ROOT, file), line, label + ' -> ' + target));
+    if (!json) console.log('BROKEN (' + label + ') in', file.replace(DOCS + '/', ''), '->', target);
+}
 for (const f of files) {
     const lines = fs.readFileSync(f, 'utf8').split('\n');
     let inFence = false;
-    for (const line of lines) {
+    for (let lineNo = 1; lineNo <= lines.length; lineNo++) {
+        const line = lines[lineNo - 1];
         if (/^\s*```/.test(line)) { inFence = !inFence; continue; }
         if (inFence) continue;
         const parts = line.split('`');
@@ -49,32 +63,29 @@ for (const f of files) {
                 const anchor = u.includes('#') ? u.slice(u.indexOf('#')) : '';
                 u = anchor ? u.slice(0, u.length - anchor.length) : u;
                 if (!u) continue; // pure anchor
-                const rel = f.replace(DOCS + '/', '');
                 if (u.startsWith('/vant/') || u === '/vant') {
                     const key = norm(u.replace(/^\/vant\/?/, ''));
-                    if (!perm.has(key)) {
-                        console.log('BROKEN (bad /vant/ permalink) in', rel, '->', m[1]);
-                        broken++;
-                    }
+                    if (!perm.has(key)) note('broken-permalink', 'bad /vant/ permalink', f, lineNo, m[1]);
                     continue;
                 }
                 if (u.startsWith('/')) {
                     const key = norm(u);
-                    if (!perm.has(key) && !fs.existsSync(path.join(DOCS, u))) {
-                        console.log('BROKEN (abs) in', rel, '->', m[1]);
-                        broken++;
-                    }
+                    if (!perm.has(key) && !fs.existsSync(path.join(DOCS, u))) note('broken-absolute', 'abs', f, lineNo, m[1]);
                     continue;
                 }
                 const p = path.resolve(path.dirname(f), u.replace(/\.md$/, ''));
                 if (fs.existsSync(p + '.md') || fs.existsSync(path.join(p, 'index.md')) || fs.existsSync(p)) continue;
-                console.log('BROKEN (rel) in', rel, '->', m[1]);
-                broken++;
+                note('broken-relative', 'rel', f, lineNo, m[1]);
             }
         }
     }
 }
 
+if (json) {
+    const answer = gateJson.report('docs-links', files.length, found);
+    gateJson.emit(answer);
+    process.exit(gateJson.exitCode(answer));
+}
 console.log(broken === 0
     ? 'DOCS LINKS: PASS (' + files.length + ' files)'
     : 'DOCS LINKS: FAIL (' + broken + ' broken)');

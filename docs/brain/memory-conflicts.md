@@ -74,59 +74,67 @@ refusal.
 
 ## What is covered, and what is not
 
-Covered (the state row family, `state/<key>.json`):
+Covered:
 
-- `memory.state()` with `expectRev`
+- `memory.state()` with `expectRev` (the state row family, `state/<key>.json`)
 - `memory.forget()` with `expectRev`
 - `recall(key, { envelope: true })` reports `rev` and `legacyRevision`
+- `memory.learn()` with `expectRev` (a document; see below), and `memory.learnRev(key)` reads the revision to pass back
+- `memory.resolveConflict()` applies a refused write's resolution and records it (see "Resolution")
 
-Write doors that can adopt `expectRev` today, one line each. They do NOT pass
-it yet, so they stay last-wins until a caller asks:
+Write doors that can adopt `expectRev` today, one line each. They do NOT pass it yet, so they stay last-wins until a caller asks:
 `lib/api.js:426`, `lib/habitat.js:1270`, `lib/nature.js:296`,
 `lib/mcp.js:5808` (`vant_memory_state`), `bin/vant.js:514`,
 `bin/boot.js:383`, `bin/memory.js:82`. That is 7 doors, and a census of
 `.state(` call sites outside `lib/memory.js` finds 12 matches in total (the rest
 are reads or comments).
 
-NOT covered, and why:
+`learn()` documents (`<category>/<key>.md`) are covered by an **opt-in** CAS, because `query()` answers the author's content verbatim and a revision marker inside the document would become part of what the reader sees. The revision rides a reserved state row instead, keyed `learn-rev.<sha256(path)[0..32]>`:
 
-1. **`learn()` documents** (`<category>/<key>.md`). `query()` answers the
-   author's content verbatim, so a revision marker inside the file would become
-   part of the document a reader sees. 8 call sites. Last-wins.
-2. **The semantic store** (`memory/experiences`, one JSON array rewritten
-   whole by `remember()` / `_save()`). 2 call sites. A CAS here would refuse a
-   memory write because a peer appended one, which is a different negotiation
-   than this issue asked for. Last-wins.
-3. **Cross-host concurrency.** The CAS is read-then-write. Two processes on one
-   host that write at the same instant can both pass the check. What the change
-   removes is the SILENT loss: a caller that names its revision always hears
-   about the loss. True atomicity would need an O_EXCL lock or a
-   compare-and-swap in the storage layer, which `lib/storage/file.js` does not
-   offer yet.
+```js
+await memory.learn('notes/plan', 'v1', { expectRev: 0 });   // rev 1
+const { rev } = await memory.learnRev('notes/plan');        // 1
+await memory.learn('notes/plan', 'v2', { expectRev: rev }); // rev 2, or E_MEMORY_CONFLICT
+```
+
+The revision is **reserved before the document bytes move**, so two checked writers cannot both pass the check and then overwrite each other. Two honest limits: a crash between the reservation and the document write leaves the revision one ahead of the file, and a write with **no** `expectRev` is still last-wins - the 8 existing `learn()` call sites are unchanged, exactly like the state doors.
+
+The **semantic store** (`memory/experiences`, one JSON array rewritten whole) now **merges** instead of overwriting. An append re-reads the on-disk list and unions it with this process's rows by row `id` (older rows fall back to type + timestamp + payload), then applies the size cap to the OLDEST end. So a writer that loaded before a peer appended no longer erases the peer's row. `clear()` and `clearType()` pass no merge: a wipe must not resurrect what it erased.
+
+Still NOT covered, and why:
+
+1. **A simultaneous save.** Merge-on-append narrows the window; it does not close it. Two processes that save at the same instant can still interleave, and each reads the disk once. The honest claim is that a stale writer no longer drops a peer's row, not that the store is atomic.
+2. **Cross-host concurrency.** The CAS is read-then-write. Two processes on one host that write at the same instant can both pass the check. What the change removes is the SILENT loss: a caller that names its revision always hears about the loss. True atomicity would need an O_EXCL lock or a compare-and-swap in the storage layer, which `lib/storage/file.js` does not offer yet.
 
 File families on disk in this tree today: 35 private brains and 5 public brains
 carry a `state/` directory, so the upgrade path is not theoretical: the next
 write to each of those rows moves it to revision 1.
 
-## Resolution story
+## Resolution
 
-No resolver is wired yet. The pieces a resolver needs already exist:
+A refused write carries both versions in `err.details.current` and `err.details.attempted`. `memory.resolveConflict()` applies the caller's choice as a normal revisioned write against the row's CURRENT revision, so a third writer still cannot be overwritten silently:
 
-- the refusal carries both versions (`details.current`, `details.attempted`);
-- `recall(key, { envelope: true })` reads a tombstone loudly, so a resurrect
-  attempt is visible as `deleted: true` plus the receipt;
-- `state()` records the union of note `writers` across revisions, so a resolved
-  row keeps every author.
+```js
+try {
+  await memory.state('invoice:4421', next, { expectRev: rev });
+} catch (err) {
+  if (err.code !== 'E_MEMORY_CONFLICT') throw err;
+  await memory.resolveConflict('invoice:4421', {
+    keep: 'current',                 // or 'attempted' / 'merged'
+    value: mergedValue,              // required unless keep is 'current'
+    resolvedBy: 'operator:dhaupin',
+    reason: 'the stored version is the reviewed one'
+  });
+}
+```
 
-Wiring lines for `vant memory resolve <key>` (not landed):
+- `keep: 'current'` keeps the stored value, `keep: 'attempted'` writes the refused one, and `keep: 'merged'` writes the value the caller supplies.
+- The resolution takes the next revision and writes a `memory_conflict_resolved` row to the audit chain: `{ key, kept, fromRev, toRev, resolvedBy, reason, currentWriters }`.
+- A tombstoned row is refused (`MEMORY_INPUT_INVALID`): there is nothing to resolve, and resurrecting takes an explicit `expectRev` write. The same code answers a bad `keep`, a missing `value` and an absent row.
 
-1. `lib/error.js`: add `MEMORY_CONFLICT: 'E_MEMORY_CONFLICT'` to `CODES`. The
-   code is a literal string in `lib/memory-rev.js` today, so the tree's typed
-   code list is one entry short.
-2. `bin/vant.js`: a `resolve` verb under the memory command that prints
-   `details.current` and `details.attempted`, takes `--keep current|attempted`,
-   re-reads the row, and retries the write with the fresh `rev`.
-3. Audit: record the resolution as a `memory_conflict_resolved` row.
+Not wired: the `vant memory resolve` verb. The library operation is done; the CLI needs one verb in `bin/memory.js` (dispatched by `bin/vant.js`) that prints both versions from the refusal, takes `--keep current|attempted` (plus a `--merged` value), and calls `resolveConflict`. That file belongs to the CLI pass, not this library change.
+
+Also still open: `MEMORY_CONFLICT: 'E_MEMORY_CONFLICT'` is not in `lib/error.js` `CODES` (the code is a literal in `lib/memory-rev.js`), so the typed-code list is one entry short.
 
 ## The law
 
