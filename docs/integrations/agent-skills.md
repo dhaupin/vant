@@ -34,7 +34,7 @@ description: >
   sessions via markdown brain files. Use when AI agents need persistent memory,
   session inheritance, or multi-agent coordination.
 license: MIT
-compatibility: Requires Node.js 18+, Git
+compatibility: Requires Node.js 20.19+ (<25), Git
 metadata:
   author: Vant Project
   version: "0.8.6"

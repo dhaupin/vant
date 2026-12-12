@@ -12,7 +12,7 @@ Get Vant up and running in minutes. Choose your preferred method:
 
 | Method | Best For | Time | Requirements |
 |--------|----------|------|--------------|
-| [From Source](#from-source) | Quick setup | 5 min | Node.js 18+, Git |
+| [From Source](#from-source) | Quick setup | 5 min | Node.js 20.19+ (below 25), Git |
 | [Docker](#docker) | Production | 1 min | Docker |
 | [AI Agent](#ai-agent-setup) | Self-setup | 2 min | GitHub token |
 
@@ -39,9 +39,25 @@ vant setup
 ```
 
 ### Requirements
-- Node.js 18 or higher
+- Node.js 20.19 or higher, below 25 (see the support policy below)
 - npm (comes with Node.js)
 - Git
+
+### Node.js support policy
+
+`engines.node` is the admission range: `>=20.19.0 <25.0.0`. The CI matrix runs the floor, the LTS lines this tree supports, and the tested ceiling: job `floor` on 20.19, jobs `ci` and `sweep` on 22, jobs `ceiling` and `ceiling-wall` on 24 (`.github/workflows/test.yml`).
+
+| Line | Upstream status | End of life | This tree |
+|------|-----------------|-------------|-----------|
+| 20.x | End-of-Life | 2026-04-30 | Admitted as a compatibility floor. Upstream ships no security fixes for it, so it is not a supported line. |
+| 21.x | End-of-Life | 2024-06-01 | Never supported (odd, non-LTS). |
+| 22.x | Maintenance LTS | 2027-04-30 | Supported and tested. |
+| 23.x | End-of-Life | 2025-06-01 | Never supported (odd, non-LTS). |
+| 24.x | Maintenance LTS | 2028-04-30 | Supported; the tested ceiling. |
+| 25.x | End-of-Life | 2026-06-01 | Never supported (odd, non-LTS). |
+| 26.x | Active LTS | 2029-04-30 | Newer than tested: `vant doctor` warns, and the suite has not run there. |
+
+A newer major is a warning, not a refusal: `vant doctor` prints one `node:` line saying which line you are on and whether this tree has tested it. Only a version below the floor fails that line. The floor moves in a release note, and the `floor` CI job moves with it. Dates follow the [Node.js release schedule](https://nodejs.org/en/about/previous-releases).
 
 ### Check Node Version
 
@@ -49,7 +65,7 @@ Check your Node version:
 
 ```bash
 node --version
-# Should be v18.x.x or higher
+# Should be v20.19.x or higher, below v25
 ```
 
 If you need to install Node.js, [download it here](https://nodejs.org/) or use a version manager:
@@ -57,13 +73,13 @@ If you need to install Node.js, [download it here](https://nodejs.org/) or use a
 ```bash
 # Using nvm (macOS/Linux)
 curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.39.0/install.sh | bash
-nvm install 18
-nvm use 18
+nvm install 22
+nvm use 22
 
 # Using nvm-windows
 winget install nvm
-nvm install 18
-nvm use 18
+nvm install 22
+nvm use 22
 ```
 
 ---
@@ -256,22 +272,22 @@ npm config set prefix '~/.npm-global'
 export PATH=~/.npm-global/bin:$PATH
 
 # Or use nvm
-nvm install 18
-nvm use 18
+nvm install 22
+nvm use 22
 npm link
 ```
 
 ### "Node version too old"
 ```bash
-# Update Node.js
+# Update Node.js (22 is the tested LTS line; 20.19 is the floor)
 # macOS/Linux
-nvm install 18
-nvm use 18
+nvm install 22
+nvm use 22
 
 # Windows
 winget install nvm
-nvm install 18
-nvm use 18
+nvm install 22
+nvm use 22
 ```
 
 ### "GitHub connection failed"

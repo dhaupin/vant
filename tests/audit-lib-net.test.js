@@ -174,32 +174,61 @@ asyncTest('server/mcp: a request body split mid-character decodes intact at both
     const http = require('http');
     const body = Buffer.from(JSON.stringify({ tool: 'probe_世界', args: {} }), 'utf8');
     const cut = body.indexOf(Buffer.from('世', 'utf8')) + 1; // inside the 3-byte char
-    // REST door (lib/server.js), driven in-process with two raw chunks
-    const { Server } = require(path.join(ROOT, 'lib', 'server'));
-    const s = new Server({ port: 0, requestTimeout: 60000 });
-    const pair = fakePair({ url: '/call', method: 'POST' });
-    const p = s._handleRequest(pair.req, pair.res);
-    pair.req.emit('data', body.subarray(0, cut));
-    pair.req.emit('data', body.subarray(cut));
-    pair.req.emit('end');
-    await p;
-    for (let i = 0; i < 200 && pair.res.status === null; i++) await new Promise((r) => setTimeout(r, 10));
-    if (!pair.res.body.includes('probe_世界')) return { error: 'REST door saw: ' + pair.res.body.slice(0, 160) };
-    // MCP door (lib/mcp.js), over a real socket with the body in two writes
-    const mcp = require(path.join(ROOT, 'lib', 'mcp'));
-    const { port, server } = await mcp.start({ port: 0, bind: '127.0.0.1' });
+    // (vant#686) the door body is a catalogue sentence now, so it must NOT
+    // echo the input. The decode is proved where it went: the server-side
+    // detail, keyed by the same correlation id. A door that truncated the
+    // body would lose the character there instead.
+    const bus = require(path.join(ROOT, 'lib', 'event'));
+    const seenErrors = [];
+    const onErr = (e) => { if (e) seenErrors.push(e); };
+    bus.on('server:error', onErr);
+    const restore = () => {
+        if (typeof bus.removeListener === 'function') bus.removeListener('server:error', onErr);
+    };
     try {
-        const answer = await new Promise((resolve, reject) => {
-            const req = http.request({ host: '127.0.0.1', port, path: '/mcp/exec', method: 'POST', headers: { 'Content-Type': 'application/json', 'Content-Length': body.length } }, (res) => {
-                let d = ''; res.setEncoding('utf8'); res.on('data', (c) => { d += c; }); res.on('end', () => resolve(d));
+        // REST door (lib/server.js), driven in-process with two raw chunks
+        const { Server } = require(path.join(ROOT, 'lib', 'server'));
+        const s = new Server({ port: 0, requestTimeout: 60000 });
+        const pair = fakePair({ url: '/call', method: 'POST' });
+        const p = s._handleRequest(pair.req, pair.res);
+        pair.req.emit('data', body.subarray(0, cut));
+        pair.req.emit('data', body.subarray(cut));
+        pair.req.emit('end');
+        await p;
+        for (let i = 0; i < 200 && pair.res.status === null; i++) await new Promise((r) => setTimeout(r, 10));
+        if (pair.res.body.includes('�')) return { error: 'REST door emitted U+FFFD: ' + pair.res.body.slice(0, 160) };
+        let restBody = null;
+        try { restBody = JSON.parse(pair.res.body); } catch (e) { /* checked below */ }
+        if (!restBody || !restBody.correlationId) return { error: 'REST door body has no correlation id: ' + pair.res.body.slice(0, 160) };
+        const restRaw = seenErrors.filter((e) => e.correlationId === restBody.correlationId)
+            .map((e) => String(e.error || '')).join('\n');
+        if (!restRaw.includes('probe_世界')) {
+            return { error: 'REST server-side detail lost the split body: body=' + pair.res.body.slice(0, 160)
+                + ' details=' + JSON.stringify(seenErrors.map((e) => e.error)).slice(0, 200) };
+        }
+        // MCP door (lib/mcp.js), over a real socket with the body in two writes
+        const mcp = require(path.join(ROOT, 'lib', 'mcp'));
+        const { port, server } = await mcp.start({ port: 0, bind: '127.0.0.1' });
+        try {
+            const answer = await new Promise((resolve, reject) => {
+                const req = http.request({ host: '127.0.0.1', port, path: '/mcp/exec', method: 'POST', headers: { 'Content-Type': 'application/json', 'Content-Length': body.length } }, (res) => {
+                    let d = ''; res.setEncoding('utf8'); res.on('data', (c) => { d += c; }); res.on('end', () => resolve(d));
+                });
+                req.on('error', reject);
+                req.write(body.subarray(0, cut));
+                setTimeout(() => req.end(body.subarray(cut)), 30);
             });
-            req.on('error', reject);
-            req.write(body.subarray(0, cut));
-            setTimeout(() => req.end(body.subarray(cut)), 30);
-        });
-        return { success: answer.includes('probe_世界') && !answer.includes('�'), error: 'MCP door saw: ' + answer.slice(0, 160) };
+            // an unknown tool is a normal result here, and it echoes the name:
+            // that is the MCP leg's proof that the split body decoded.
+            if (!answer.includes('probe_世界') || answer.includes('�')) {
+                return { error: 'MCP door saw: ' + answer.slice(0, 160) };
+            }
+            return { success: true };
+        } finally {
+            await new Promise((r) => server.close(r));
+        }
     } finally {
-        await new Promise((r) => server.close(r));
+        restore();
     }
 });
 

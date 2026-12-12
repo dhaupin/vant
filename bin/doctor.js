@@ -14,6 +14,7 @@
 'use strict';
 
 const { run, SCHEMA, CHECKS } = require('../lib/doctor-security');
+const nodeSupport = require('../lib/node-support');
 
 const USAGE = `Usage: vant doctor --security [--json]
 
@@ -66,7 +67,19 @@ function main(argv) {
             error: String((e && e.message) || e).slice(0, 160)
         };
     }
-    const exitCode = layout.readOnly ? 1 : report.exitCode;
+    // (vant#645) The Node.js support policy is an environment fact, like the
+    // layout: a newer major WARNS (the operator may be trying the next LTS on
+    // purpose) and only a below-floor version changes the exit code.
+    let nodeVerdict;
+    try {
+        nodeVerdict = nodeSupport.check();
+    } catch (e) {
+        nodeVerdict = {
+            version: process.versions.node, major: null, status: 'unknown', ok: false, line: null,
+            message: 'the node support policy could not be read: ' + String((e && e.message) || e).slice(0, 160)
+        };
+    }
+    const exitCode = (layout.readOnly || nodeSupport.fails()) ? 1 : report.exitCode;
 
     // (vant#640) ORPHANS BEFORE THE REAPER RUNS. A dead process's escrow hold,
     // an in-flight traveler and a stale lockfile are REPORTED by this door and
@@ -88,7 +101,8 @@ function main(argv) {
         console.log(JSON.stringify(Object.assign({}, report, {
             orphans: (orphans && orphans.orphans) || [],
             orphanProblems,
-            layout
+            layout,
+            node: nodeVerdict
         }), null, 2));
         return exitCode;
     }
@@ -103,6 +117,8 @@ function main(argv) {
         + (layout.readOnly ? 'READ-ONLY' : 'writable'));
     if (layout.readOnly) console.log('  refusal: ' + layout.refusal.message);
     if (layout.error) console.log('  layout could not be read: ' + layout.error);
+    console.log('node: v' + nodeVerdict.version + '  ' + String(nodeVerdict.status).toUpperCase()
+        + ' - ' + nodeVerdict.message);
     console.log('');
 
     for (const r of report.rows) {

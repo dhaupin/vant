@@ -39,10 +39,38 @@ async function hashHex(parts: unknown): Promise<string> {
 }
 
 const MAX_STRING = 4096;
+// (vant#559) The address generation is CONTENT: the pod derives v2 over
+// {av, tr, slots, steps, policy?, signers?} with the ring sorted. A packet
+// minted here must carry what that derivation covers, or the pod reads it as
+// tampered (a declared `av` never falls back to v1).
+const ADDRESS_VERSION = 2;
+
+/** The address body: the law part of each step only (seq, op, by, ts), the
+ *  carried policy when present, and the sorted ring when one is declared.
+ *  Mirrors lib/traveler.js `contentAddress` — free-form step extras and
+ *  landing signatures never re-address. */
+function addressBody(t: {
+  slots: Record<string, unknown>;
+  steps: TravelerStep[];
+  policy?: unknown;
+  signers?: string[];
+}): Record<string, unknown> {
+  const body: Record<string, unknown> = {
+    av: ADDRESS_VERSION,
+    tr: TRAVEL_VERSION,
+    slots: t.slots,
+    steps: t.steps.map((s) => ({ seq: s.seq, op: s.op, by: s.by, ts: s.ts })),
+  };
+  if (t.policy !== undefined) body.policy = t.policy;
+  if (Array.isArray(t.signers)) body.signers = [...new Set(t.signers)].sort();
+  return body;
+}
 
 export interface TravelerMint {
   from: string;
   slots: Record<string, unknown>;
+  /** optional allowed signer ring; the writer sorts + de-duplicates it */
+  signers?: string[];
 }
 
 /** Mint a fresh traveler: one birth step { open }, content-addressed. */
@@ -55,9 +83,11 @@ export async function mintTraveler(p: TravelerMint): Promise<Traveler> {
     throw new Error("traveler mint needs `slots` as an object (the state payload)");
   }
   const steps: TravelerStep[] = [{ seq: 1, op: "open", by: from, ts: Date.now() }];
-  const id = await hashHex({ from, slots: p.slots, steps });
-  return {
+  const signers = Array.isArray(p.signers) ? [...new Set(p.signers)].sort() : undefined;
+  const id = await hashHex(addressBody({ slots: p.slots, steps, signers }));
+  const out: Traveler = {
     tr: TRAVEL_VERSION,
+    av: ADDRESS_VERSION,
     id,
     from,
     seq: steps.length,
@@ -65,6 +95,8 @@ export async function mintTraveler(p: TravelerMint): Promise<Traveler> {
     slots: p.slots,
     v: { major: 2 },
   };
+  if (signers) out.signers = signers;
+  return out;
 }
 
 /** Append one station step: the ledger grows by ONE, the address moves —
@@ -83,7 +115,7 @@ export async function advanceTraveler(
   const landing: TravelerStep = { seq: t.steps.length + 1, op, by: String(step.by ?? t.from), ts: Date.now() };
   if (step.detail && step.detail !== null) landing.detail = step.detail;
   const next: TravelerStep[] = t.steps.concat([landing]);
-  const id = await hashHex({ from: t.from, slots: t.slots, steps: next });
+  const id = await hashHex(addressBody({ slots: t.slots, steps: next, policy: t.policy, signers: t.signers }));
   return { ...t, id, seq: next.length, steps: next };
 }
 

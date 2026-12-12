@@ -125,4 +125,20 @@ describe("traveler — the browser emitter (tr/1)", () => {
     const bent = wireTraveler({ id: "zz", from: "bolete-client", slots: {} });
     expect(localShape(bent)?.code).toBe("E_TRAVELER_ADDRESS");
   });
+
+  it("M4: a minted packet carries the v2 address generation, so the pod can advance it (vant#559)", async () => {
+    // The pod's contentAddress() folds { av: 2, tr, slots, steps, signers? }.
+    // A packet that omits the generation reads as v1 at the pod and is
+    // read-only; one that declares av:2 without the body matching reads as
+    // tampered. The browser writer must emit the same body it hashes.
+    const pkt = await mintTraveler({ from: "bolete-client", slots: { title: "m4" }, signers: ["press-b", "press-a", "press-a"] });
+    expect(pkt.av).toBe(2);
+    expect(pkt.signers).toEqual(["press-a", "press-b"]);
+    expect(localShape(pkt)).toBeNull();
+    const hopped = await advanceTraveler(pkt, { op: "station:press", by: "press-a" });
+    expect(hopped.av).toBe(2);
+    expect(hopped.signers).toEqual(["press-a", "press-b"]);
+    expect(hopped.id).not.toBe(pkt.id);
+    expect(localShape(hopped)).toBeNull();
+  });
 });

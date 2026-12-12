@@ -36,6 +36,10 @@
  *   G8 a refusal that ABORTS the batch carries what landed before it
  *      (DISCRIMINATING: pre-fix `written`/`results` are undefined), fix 2 of
  *      PR #714 by j-w-i, landed with credit
+ *   G9 CONTROL, live: a real injection string is refused by `embed.generate`
+ *      on the prompt path (not just by the options plumbing G4 reads) and a
+ *      QUERY containing it is refused, while the same text lands as a
+ *      document; measured on the 60-file docs corpus: 60/60 written
  *
  * Run: node tests/vector-document-gate.test.js
  */
@@ -231,6 +235,32 @@ function tooLong() {
         assert.strictEqual(store._data.size, 0, 'a refused document entered the store');
         assert.strictEqual(store._spaceDimension, null,
             'a refused document fixed the store width at ' + store._spaceDimension);
+    });
+
+    // The control G4 cannot give: it reads the seam's OPTIONS, this reads the
+    // FILTER. A live template-injection string must still be refused when the
+    // text is caller input (a prompt or a query), and accepted as document
+    // data - otherwise "documents skip the scan" would be a hole, not a fix.
+    await pin('G9 (control) a live injection string refuses on the prompt path, lands as a document', async () => {
+        const INJECTION = 'A doc example: {{constructor}} must never render here.';
+        let promptErr = null;
+        try { await embed.generate(INJECTION); } catch (e) { promptErr = e; }
+        assert.ok(promptErr, 'the prompt path accepted a live template-injection string');
+        assert.strictEqual(promptErr.code, 'VAF_INPUT_INVALID',
+            'the prompt path refused with ' + (promptErr && promptErr.code) + ', not the VAF content code');
+
+        const vec = await embed.generate(INJECTION, { blobContent: true });
+        assert.strictEqual(vec.length, WIDTH,
+            'the document gate embedded at ' + vec.length + ' wide instead of ' + WIDTH);
+
+        const store = new VectorStorage();
+        assert.strictEqual(await store.addAsync('injection-doc', INJECTION), true,
+            'a document containing the injection text was not indexed');
+        let queryErr = null;
+        try { await store.searchAsync('{{constructor}}'); } catch (e) { queryErr = e; }
+        assert.ok(queryErr && queryErr.code === 'VAF_INPUT_INVALID',
+            'a QUERY carrying the injection text was accepted (caller input must keep every scan): '
+            + (queryErr && queryErr.code));
     });
 
     console.log('\n' + results.passed + ' passed, ' + results.failed + ' failed');

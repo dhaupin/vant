@@ -17,9 +17,11 @@
 //   ULA true with public misses 8.8.8.8 + 2606:4700::1111; isHardPrivateIp:
 //   cloud metadata + 0.0.0.0 true, 10.0.0.5 soft), the envelope shape law
 //   (32/24-32/32/2+ hex colon format, sub-shape refuses, cap refuses,
-//   no-colon refuses), and the traveler bank (wireTraveler shape,
-//   travelerShape refusals + the legal-accepts leg, the ledger gap +
-//   re-open laws, schemaRize: tr/0 -> tr/1 rize-append, tr/1 untouched).
+//   no-colon refuses), and the traveler bank (wireTraveler stamps tr/1 +
+//   v.major 2 + av:2 with an optional sorted signer ring, travelerShape
+//   refusals + the legal-accepts leg, the ledger gap + re-open laws,
+//   schemaRize: tr/0 -> tr/1 rize-append, tr/1 untouched). The address-v2
+//   cross-check against lib/traveler lives in tests/kit-traveler-address.test.js.
 //
 // VALIDATION STATUS: validated against a vant run root (the kit children
 // pass standalone + in-run; fires grade it live).
@@ -118,7 +120,7 @@ export default {
     },
     {
       name: 'kit-contracts-census',
-      description: 'the web/kit contract census: freeze laws on every frozen vocabulary (canary writes refused), the two-tier private-IP wall (loopback/RFC1918/link-local/ULA true, 8.8.8.8-class misses false, fail-closed shape, and the HARD subset — cloud metadata + 0.0.0.0 — refusing in every posture while RFC1918 stays soft), the envelope shape law at its exact colon-separated hex shape (sub-shape, over-cap and no-colon bodies refuse), the traveler bank (wireTraveler stamps tr/1 + v.major 2, travelerShape refuses SHAPE/ADDRESS/SCHEMA/STEP with the legal-accepts leg green, ledger gap + re-open laws), and the schema-rizer lift (tr/0 -> tr/1 via the rize-append ledger, tr/1 untouched, unknown future refused)',
+      description: 'the web/kit contract census: freeze laws on every frozen vocabulary (canary writes refused), the two-tier private-IP wall (loopback/RFC1918/link-local/ULA true, 8.8.8.8-class misses false, fail-closed shape, and the HARD subset — cloud metadata + 0.0.0.0 — refusing in every posture while RFC1918 stays soft), the envelope shape law at its exact colon-separated hex shape (sub-shape, over-cap and no-colon bodies refuse), the traveler bank (wireTraveler stamps tr/1 + v.major 2 + av:2 with an optional sorted signer ring, travelerShape refuses SHAPE/ADDRESS/SCHEMA/STEP with the legal-accepts leg green, ledger gap + re-open laws), and the schema-rizer lift (tr/0 -> tr/1 via the rize-append ledger, tr/1 untouched, unknown future refused). The address v2 cross-check against lib/traveler lives in tests/kit-traveler-address.test.js',
       async run(harness) {
         const r = await tryRun(harness, 'kit-contracts', {
           method: 'POST',

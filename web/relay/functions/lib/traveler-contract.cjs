@@ -15,6 +15,13 @@
  *      Any edit is a NEW id (the sender re-addresses through its own
  *      crypto layer - like the r/2 signing rule, crypto never lives in
  *      the kit). Validators treat the id as an opaque hex address.
+ *      (vant#559) The writer stamps `av: 2` and, when given one, the sorted
+ *      `signers` ring, because lib/traveler.js derives v2 over
+ *      {av, tr, slots, steps, policy?, signers?}. The kit still does NOT
+ *      compute the id: the sender's hash layer must use that same v2
+ *      derivation so the pod can advance the packet. A packet with no `av`
+ *      stays legal (a v1 packet in flight), but a v1 id is read-only at the
+ *      pod - it must be re-addressed before a hop can extend it.
  *   2. APPEND-ONLY LEDGER: `steps` is the workflow assimilation ledger.
  *      Steps arrive in ascending `seq`, never rewritten, never removed.
  *      A re-opened ledger (old seq again) is a REFUSAL, not a repair.
@@ -39,10 +46,23 @@
 // ---------------- identity ----------------
 
 const TRAVEL_VERSION = 'tr/1';               // the current schema generation
+// (vant#559, kit half) THE ADDRESS GENERATION. `tr/N` is the SCHEMA; `av` is
+// the ADDRESS derivation. lib/traveler.js derives v2 over
+// {av:2, tr, slots, steps, policy?, signers?} with the ring sorted. A packet
+// with NO `av` is a legal v1 packet (the door still relays old in-flight
+// packets), but the writer stamps 2 so a newly built packet is advanceable.
+// The kit NEVER computes the id: the sender's hash layer must derive v2 with
+// the lib's formula before calling this builder (identity stays sender-side).
+const TRAVEL_ADDRESS_VERSION = 2;
 const TRAVEL_WIRE_EVENT = 'relay.travel';    // the r/2 bridge lane event
 const TRAVEL_MAX_CTEXT = 524288;             // 512 KiB state ceiling (r/2 face alignment)
 const TRAVEL_STEP_MAX = 512;                 // step-ledger ceiling per packet
 const TRAVEL_ID_RE_SOURCE = '^[0-9a-f]{16,64}$';
+// (vant#559) The signer ring: principal names, the same shape lib/agent-keys
+// pins. At most 64 members; the writer sorts and de-duplicates, the shape law
+// refuses anything that is not a unique principal name.
+const TRAVEL_PRINCIPAL_RE_SOURCE = '^[A-Za-z0-9_-]{1,64}$';
+const TRAVEL_SIGNER_MAX = 64;
 
 // legacy generation accepted by the rizer (structural normalize + ledger birth)
 const TRAVEL_LEGACY_VERSIONS = ['tr/0'];
@@ -60,11 +80,13 @@ const TRAVEL_CODES = Object.freeze({
 
 /**
  * The sender-side traveler builder (pure): schema-stamped, envelope-ready.
- * @param {object} p  { id, from, slots, steps?, legacy? }
- *   id      hex content digest (16-64) - the sender's own hash layer
- *   from    sender label (non-secret)
- *   slots   the state payload (object; opaque to every hop)
- *   steps   existing ledger when re-opening a packet; else one birth step
+ * @param {object} p  { id, from, slots, steps?, ts?, signers? }
+ *   id       hex content digest (16-64) - the sender's own hash layer, which
+ *            must derive it under the lib's v2 formula when a ring is carried
+ *   from     sender label (non-secret)
+ *   slots    the state payload (object; opaque to every hop)
+ *   steps    existing ledger when re-opening a packet; else one birth step
+ *   signers  the allowed signer ring (optional; sorted + de-duplicated here)
  * @returns {object}
  */
 function wireTraveler(p) {
@@ -72,8 +94,9 @@ function wireTraveler(p) {
     const steps = Array.isArray(o.steps)
         ? o.steps.slice(0, TRAVEL_STEP_MAX)
         : [{ seq: 1, op: 'open', by: o.from || 'unknown', ts: o.ts || 0 }];
-    return {
+    const out = {
         tr: TRAVEL_VERSION,
+        av: TRAVEL_ADDRESS_VERSION,
         id: o.id || '',
         from: o.from || 'vant-traveler',
         seq: steps.length,
@@ -81,6 +104,23 @@ function wireTraveler(p) {
         slots: o.slots || {},
         v: { major: 2 }
     };
+    // A ring is content: a set has no order, so the writer sorts and
+    // de-duplicates it. A malformed entry is preserved (as its JSON text) so
+    // travelerShape() refuses it by name instead of the builder hiding it.
+    if (o.signers !== undefined) out.signers = _ring(o.signers);
+    return out;
+}
+
+/** The ring as the writer stamps it: copies, de-duplicates, sorts. A non-array
+ *  passes through untouched so the shape law can refuse it. */
+function _ring(signers) {
+    if (!Array.isArray(signers)) return signers;
+    const out = [];
+    for (const raw of signers) {
+        const name = typeof raw === 'string' ? raw : JSON.stringify(raw);
+        if (out.indexOf(name) === -1) out.push(name);
+    }
+    return out.sort();
 }
 
 // ---------------- structural law (no crypto in the kit) ----------------
@@ -103,6 +143,36 @@ function travelerShape(t) {
             ? TRAVEL_CODES.SCHEMA : TRAVEL_CODES.SHAPE;
         return refusalDef(code, 'unknown traveler version `' + (t.tr === undefined ? '(none)' : t.tr) +
             '` - known: ' + TRAVEL_KNOWN.join(', ') + '. The rizer never guesses forward.');
+    }
+    // (vant#559) THE ADDRESS GENERATION. No `av` is legal: a packet minted
+    // before the signer-set change is a v1 packet, and the door still relays
+    // it. A PRESENT `av` must be the generation this contract speaks; the kit
+    // never guesses a future one.
+    if (t.av !== undefined && t.av !== TRAVEL_ADDRESS_VERSION) {
+        return refusalDef(TRAVEL_CODES.SHAPE, 'av must be ' + TRAVEL_ADDRESS_VERSION +
+            ' when present (omit it for a v1 packet, which the door still relays).');
+    }
+    // A ring only makes sense on an v2 packet: v1's derivation does not cover
+    // it, so a bolted-on set would not answer to the id it travels under.
+    if (t.signers !== undefined) {
+        if (t.av !== TRAVEL_ADDRESS_VERSION) {
+            return refusalDef(TRAVEL_CODES.SHAPE, 'signers requires av: ' + TRAVEL_ADDRESS_VERSION +
+                ' (a v1 address does not cover the ring).');
+        }
+        if (!Array.isArray(t.signers) || t.signers.length === 0 || t.signers.length > TRAVEL_SIGNER_MAX) {
+            return refusalDef(TRAVEL_CODES.SHAPE, 'signers must be a non-empty array (max ' + TRAVEL_SIGNER_MAX + ').');
+        }
+        const principal = new RegExp(TRAVEL_PRINCIPAL_RE_SOURCE);
+        const seen = [];
+        for (const s of t.signers) {
+            if (typeof s !== 'string' || !principal.test(s)) {
+                return refusalDef(TRAVEL_CODES.SHAPE, 'a signer must be a principal name ([A-Za-z0-9_-], 1-64).');
+            }
+            if (seen.indexOf(s) !== -1) {
+                return refusalDef(TRAVEL_CODES.SHAPE, 'signers must be unique (the ring is a set).');
+            }
+            seen.push(s);
+        }
     }
     if (typeof t.id !== 'string' || !new RegExp(TRAVEL_ID_RE_SOURCE).test(t.id)) {
         return refusalDef(TRAVEL_CODES.ADDRESS, 'id must be an opaque hex content address (16-64 hex chars).');
@@ -157,6 +227,10 @@ function schemaRize(t) {
     // migrate the ledger with ONE truthful rize step, stamp the migration.
     const withStamp = Object.assign({}, t, {
         tr: TRAVEL_VERSION,
+        // (vant#559) A legacy packet has no address generation; the rizer
+        // lifts it to the current one so the caller re-addresses under v2.
+        // The id stays the legacy one until that re-address happens.
+        av: TRAVEL_ADDRESS_VERSION,
         steps: (t.steps ? t.steps : []).concat([{ seq: (t.steps ? t.steps.length : 0) + 1, op: 'rize', by: t.from || 'unknown', from: t.tr, ts: 0 }]),
         rized: { from: t.tr, to: TRAVEL_VERSION }
     });
@@ -165,7 +239,8 @@ function schemaRize(t) {
 }
 
 module.exports = {
-    TRAVEL_VERSION, TRAVEL_WIRE_EVENT, TRAVEL_MAX_CTEXT, TRAVEL_STEP_MAX,
-    TRAVEL_ID_RE_SOURCE, TRAVEL_KNOWN, TRAVEL_CODES,
+    TRAVEL_VERSION, TRAVEL_ADDRESS_VERSION, TRAVEL_WIRE_EVENT, TRAVEL_MAX_CTEXT,
+    TRAVEL_STEP_MAX, TRAVEL_ID_RE_SOURCE, TRAVEL_PRINCIPAL_RE_SOURCE,
+    TRAVEL_SIGNER_MAX, TRAVEL_KNOWN, TRAVEL_CODES,
     wireTraveler, travelerShape, schemaRize
 };

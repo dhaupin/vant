@@ -28,8 +28,10 @@
  *   R59b-T4  a bent slot still refuses typed (the tamper law is intact)
  *   R59b-T5  a LEGACY (JSON.stringify) address still verifies, flagged, and a
  *            changed payload under the legacy form still refuses (COMPAT)
- *   R59b-T6  a v1 (pre-signer-set) address verifies READ-ONLY, cannot be
- *            advanced, and still refuses a changed payload (vant#559 compat)
+ *   R59b-T6  a v1 (pre-signer-set) address verifies READ-ONLY, upgrades to v2
+ *            only when the hop proves the ring (recording the old id), and an
+ *            unproven v1 still refuses - while a changed payload refuses
+ *            E_TRAVELER_ADDRESS instead of being re-addressed (vant#559 compat)
  */
 
 'use strict';
@@ -106,7 +108,7 @@ check('R59b-T5 a LEGACY address still verifies and still catches a change', () =
     assert(T.verify(changed).ok === false, 'a changed payload verified under the legacy address');
 });
 
-check('R59b-T6 a v1 address verifies READ-ONLY and cannot be advanced (vant#559 compat)', () => {
+check('R59b-T6 a v1 address verifies READ-ONLY, upgrades only with a proven ring, and still catches a change', () => {
     const p = T.mint({ from: 'r59b', slots: { title: 'handoff', job: 'J-1' }, now: 1764556800000 });
     const v1 = Object.assign({}, p, { id: T.contentAddressV1(p) });
     delete v1.av;
@@ -115,13 +117,26 @@ check('R59b-T6 a v1 address verifies READ-ONLY and cannot be advanced (vant#559 
     assert(v.ok === true, 'a v1 traveler was called tampered: ' + JSON.stringify(v));
     assert(v.addressVersion === 1 && v.legacyAddressing === true && v.readOnly === true,
         'the v1 verdict is not labelled read-only: ' + JSON.stringify(v));
+    // Unproven: the unsigned landings and no hop ring cannot name a set.
     let refused = null;
     try { T.advance(v1, { op: 'hop', by: 'r59b' }); } catch (e) { refused = e && e.code; }
     assert(refused === 'E_TRAVELER_ADDRESS_READ_ONLY',
-        'a v1 packet was extended (or refused with ' + refused + ') - it must be read-only');
+        'an unproven v1 packet was extended (or refused with ' + refused + ') - it must refuse with the successor rule');
+    // Proven: the hop names the set, and the upgrade records the old id.
+    const upgraded = T.advance(v1, { op: 'hop', by: 'r59b', signers: ['r59b'] });
+    assert(upgraded.av === 2 && JSON.stringify(upgraded.signers) === JSON.stringify(['r59b']),
+        'the upgrade did not write av:2 + the named ring');
+    assert(T.verify(upgraded).ok === true && T.verify(upgraded).addressVersion === 2,
+        'the upgraded packet does not verify at the v2 address');
+    assert(upgraded.upgradedFrom && upgraded.upgradedFrom.id === v1.id && upgraded.upgradedFrom.addressVersion === 1,
+        'the upgrade did not record where the route was opened');
     const bent = JSON.parse(JSON.stringify(v1));
     bent.slots.job = 'J-2';
     assert(T.verify(bent).ok === false, 'a changed payload verified under the v1 address');
+    let tampered = null;
+    try { T.advance(bent, { op: 'hop', by: 'r59b', signers: ['r59b'] }); } catch (e) { tampered = e && e.code; }
+    assert(tampered === 'E_TRAVELER_ADDRESS',
+        'a tampered v1 packet was re-addressed (refused with ' + tampered + ')');
 });
 
 console.log('\n' + passed + ' passed, ' + failed + ' failed');
