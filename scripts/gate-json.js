@@ -19,10 +19,9 @@
  * collect lines, exit 1), and none of them had a machine mode. The other gate
  * families either already emit `--json` (scan-*, audit-*, audit-deps,
  * tool-contract, coverage-floor, and check-claims-tests under its own
- * `vant.claims-tests/1` shape) or are a separate conversion: one gate is still
- * prose-only today, `scripts/check-fiction-signatures.js` (`npm run
- * lint:claims`). It is measured, named, and left for its own pass rather than
- * folded in here.
+ * `vant.claims-tests/1` shape). The last prose-only gate, the fiction-signature
+ * gate (`npm run lint:claims`), is converted too -> gate `fiction-signatures`,
+ * so both chained families are uniform.
  *
  * SHAPE (schema version 1):
  *
@@ -48,7 +47,7 @@
  * finding is not about one line (a missing frontmatter field, say).
  *
  * This module never decides a gate's findings. It fixes the SHAPE and the
- * exit-code agreement, so the four gates cannot drift apart.
+ * exit-code agreement, so the gates cannot drift apart.
  */
 
 'use strict';
@@ -64,7 +63,8 @@ const GATE_IDS = Object.freeze([
     'docs-links',
     'docs-frontmatter',
     'language',
-    'docs-truthfulness'
+    'docs-truthfulness',
+    'fiction-signatures'
 ]);
 
 /** A path in the wire shape: relative, POSIX separators. */
