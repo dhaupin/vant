@@ -115,6 +115,24 @@ try {
 
 const mcp = require('../lib/mcp');
 const format = require('../lib/format');
+const toolPayload = require('../lib/tool-payload');
+
+/**
+ * (vant#633) The stdio lane read its request with `JSON.parse`, so it inherited
+ * the argument gate inside `_executeTool` but never the duplicate-key scan: a
+ * `{"a":1,"a":2}` body was collapsed by the parser before any gate saw it.
+ * A JSON body now goes through the SAME text gate the HTTP door uses (size,
+ * duplicate keys, depth, per-string caps); a YAML body keeps the format parser,
+ * which already refuses a duplicated mapping key.
+ */
+function parseRequest(text) {
+    const first = String(text || '').trimStart()[0];
+    if (first === '{' || first === '[') {
+        return toolPayload.parse(text, { where: 'the MCP stdio request' });
+    }
+    const parsed = format.parse(text, { validate: false });
+    return parsed.data || JSON.parse(text);
+}
 
 if (mode === 'stdio') {
     // STDIO mode - read JSON/YAML from stdin, write to stdout
@@ -127,9 +145,9 @@ if (mode === 'stdio') {
         // read (null only for parse errors / invalid requests).
         let id;
         try {
-            // Use format.js for flexible parsing (yaml/json)
-            const parsed = format.parse(buffer, { validate: false });
-            const request = parsed.data || JSON.parse(buffer);  // Fallback
+            // Use format.js for flexible parsing (yaml/json); a JSON body is
+            // graded by the tool-payload text gate first (#633).
+            const request = parseRequest(buffer);
             const { method, params = {} } = request;
             id = request.id;
 
@@ -149,7 +167,14 @@ if (mode === 'stdio') {
             const result = await mcp.execute(method, params);
             console.log(JSON.stringify({ jsonrpc: '2.0', result, id }));
         } catch (e) {
-            console.log(JSON.stringify({ jsonrpc: '2.0', error: { code: -32603, message: e.message }, id: id === undefined ? null : id }));
+            // A refused payload is a JSON-RPC parse error (-32700), the same
+            // answer the HTTP door gives; any other failure keeps -32603.
+            const refusal = e && typeof e.code === 'string' && e.code.indexOf('E_TOOL_PAYLOAD_') === 0;
+            const error = { code: refusal ? -32700 : -32603, message: e.message };
+            // The HTTP door publishes the typed code as `reason`; the stdio lane
+            // must answer the same shape or a client has to read prose.
+            if (refusal) error.reason = e.code;
+            console.log(JSON.stringify({ jsonrpc: '2.0', error, id: id === undefined ? null : id }));
         }
     });
 } else {
