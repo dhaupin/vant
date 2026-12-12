@@ -348,12 +348,16 @@ function measureModule(root, entry, opts) {
                 timeout: opts.timeout
             });
             if (run.error || run.status !== 0) {
+                // Name WHY it failed, not only that it did: a bare "exited 1"
+                // sent one CI run hunting a floor that was never the problem.
+                const detail = String((run.stderr || run.stdout || '').trim().split(/\r?\n/).filter(Boolean).pop() || '').slice(-300);
                 problems.push({
                     code: 'DRIVER_FAILED',
                     file: entry.file,
                     driver,
                     status: run.status,
                     message: driver + ' exited ' + (run.error ? String(run.error.message) : String(run.status)) +
+                        (detail ? ' (' + detail + ')' : '') +
                         ': a suite that fails halfway reports a smaller denominator, so the measurement is refused'
                 });
             }
@@ -409,7 +413,14 @@ function printHuman(report) {
         console.log('  ' + mark + ' ' + m.file.padEnd(20) + String(m.covered).padStart(4) + '/' +
             String(m.total).padEnd(4) + String(m.pct).padStart(6) + '%  (floor ' + m.floor + '%)');
     }
-    for (const p of report.problems) console.log('  ' + p.code + ': ' + p.message);
+    for (const p of report.problems) {
+        console.log('  ' + p.code + ': ' + p.message);
+        // A CI reader sees the summary, not this log, so a refusal becomes an
+        // annotation on the run and names the module and the number there.
+        if (process.env.GITHUB_ACTIONS === 'true') {
+            console.log('::error title=COVERAGE FLOOR::' + p.code + ': ' + String(p.message).replace(/\r?\n/g, ' '));
+        }
+    }
 }
 
 function main(argv) {
