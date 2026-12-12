@@ -28,6 +28,9 @@
  *      path asks for `blobContent` (the recorded seam, both ways)
  *   G5 CONTROL: a fresh store still falls back to the hash when the EMBEDDER
  *      is unavailable - a content refusal is not a missing provider
+ *   G6 a TYPED refusal (E_CAPABILITY_DENIED) on the document path is rethrown
+ *      and writes nothing (DISCRIMINATING: pre-fix it landed 128-wide, found in
+ *      review of PR #714)
  *
  * Run: node tests/vector-document-gate.test.js
  */
@@ -41,6 +44,7 @@ const ROOT = path.resolve(__dirname, '..');
 const { VectorStorage } = require(path.join(ROOT, 'lib', 'storage', 'vector'));
 const embed = require(path.join(ROOT, 'lib', 'embed'));
 const vaf = require(path.join(ROOT, 'lib', 'vaf'));
+const errors = require(path.join(ROOT, 'lib', 'error'));
 
 const results = { passed: 0, failed: 0 };
 
@@ -143,6 +147,28 @@ function tooLong() {
         } finally {
             embed.setProvider(typeof original === 'string' ? original : 'hash');
         }
+    });
+
+    // (PR #714, fix 1) A refusal that CARRIES a code is not an outage. The first
+    // version of the document gate rethrew only a VAF_ content refusal, so a
+    // document refused by the security chain, escrow, the clock or the lock was
+    // hashed 128-wide and stored. Measured before the fix: addBulk answered
+    // `[true]`, size 1, width 128 for an E_CAPABILITY_DENIED document.
+    await pin('G6 a TYPED chain refusal on the document path is rethrown, never hashed', async () => {
+        const original = embed.generate;
+        embed.generate = async () => {
+            throw new errors.VantError('refused by the chain', { code: 'E_CAPABILITY_DENIED' });
+        };
+        const store = new VectorStorage();
+        let err = null;
+        try { await store.addBulk([{ id: 'denied-doc', text: TABLE }]); } catch (e) { err = e; }
+        finally { embed.generate = original; }
+        assert.ok(err, 'a document the chain refused was indexed anyway');
+        assert.strictEqual(err.code, 'E_CAPABILITY_DENIED',
+            'the refusal was replaced by ' + (err && err.code));
+        assert.strictEqual(store._data.size, 0, 'a refused document entered the store');
+        assert.strictEqual(store._spaceDimension, null,
+            'a refused document fixed the store width at ' + store._spaceDimension);
     });
 
     console.log('\n' + results.passed + ' passed, ' + results.failed + ' failed');
