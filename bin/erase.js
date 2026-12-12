@@ -60,6 +60,9 @@ function parseArgs(argv) {
 }
 
 function main(argv) {
+    // (smoke law) no arguments is a usage screen on stdout, exit 0: a bare
+    // `vant erase` has nothing to plan, so it must not read as a broken bin.
+    if (argv.length === 0) { process.stdout.write(USAGE); return 0; }
     const args = parseArgs(argv);
     if (args.help) { process.stdout.write(USAGE); return 0; }
     const erasure = require('../lib/erasure');

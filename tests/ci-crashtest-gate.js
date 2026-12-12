@@ -80,6 +80,11 @@ const WARNING_CENSUS_BASELINE = {
     '[storage] Sandbox not configured; allowing by default. Configure sandbox capabilities to enforce.': 5,
     '[traveler] Sandbox not configured; allowing by default. Configure sandbox capabilities to enforce.': 3,
     '[WARN] [Traveler] RLS refused: bod outside agent:aria/private': 3,
+    // (vant#658) The log redactor masks a high-entropy team id, so the same
+    // refusal now reads `outside team:<redacted>`. `normalizeWarningClass`
+    // folds the marker to `<id>`, so every run mints this ONE class, not a
+    // class per masked value.
+    '[WARN] [Traveler] RLS refused: <id> outside team:<id>': 6,
     '[vaf] Sandbox not configured; allowing by default. Configure sandbox capabilities to enforce.': 3,
     "[WARN] [Webhook] Unrecognized filter (fail-closed): starts_with(ref, 'refs/heads/')": 3,
     '[WARN] [auth] No VANT_TOKEN_SECRET configured — using an EPHEMERAL in-memory signing key. Tokens DO NOT survive a restar': 2,
@@ -128,6 +133,10 @@ function normalizeWarningClass(line) {
     // run minted a class the baseline had already reviewed. Key on the
     // PREFIX + token, never on a digit being present.
     s = s.replace(/\b(?:outsider|insider)-[A-Za-z0-9]+/g, '<id>');
+    // (vant#658) The log redactor prints `[REDACTED:<reason>]` in place of a
+    // masked value. It is an id-shaped placeholder, so fold it like one before
+    // the digit rules: otherwise a masked team id mints a class per value.
+    s = s.replace(/\[REDACTED(?::[A-Za-z-]+)?\]/g, '<id>');
     // Generated ids (brain names, team ids, approval ids) carry a digit;
     // replacing only those tokens keeps prose like "agent:aria" stable.
     s = s.replace(/\b[A-Za-z0-9_:-]*\d[A-Za-z0-9_:-]*\b/g, '<id>');

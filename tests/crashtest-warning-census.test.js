@@ -98,6 +98,24 @@ const fs = require('fs');
 const path = require('path');
 const RUNNER = fs.readFileSync(path.join(__dirname, '..', 'scripts', 'crashtest-run.js'), 'utf8');
 
+// (vant#658) The log redactor prints `[REDACTED:<reason>]` where a masked value
+// stood. That marker is an id-shaped placeholder: a masked team id must fold
+// into the reviewed class, never mint one class per masked value.
+test('W8 (discriminating): a redacted value folds into the reviewed class', () => {
+    const cls = gate.normalizeWarningClass(
+        '[WARN] [Traveler] RLS refused: outsider-rtmxalgncqbwocpc outside team:[REDACTED:high-entropy-token]'
+    );
+    if (cls !== '[WARN] [Traveler] RLS refused: <id> outside team:<id>') {
+        return { error: `a redacted marker did not fold: "${cls}"` };
+    }
+    if (!(cls in gate.WARNING_CENSUS_BASELINE)) return { error: 'the folded class is not in the reviewed baseline' };
+    const other = gate.normalizeWarningClass(
+        '[WARN] [Traveler] RLS refused: outsider-rtmxalmallnaqgjdb outside team:[REDACTED:secret-key]'
+    );
+    if (other !== cls) return { error: `two masked values mint different classes: "${cls}" vs "${other}"` };
+    return true;
+});
+
 test('W5 (discriminating): the provoked wedge ERROR lines are not a census problem', () => {
     const log = [
         `[ERROR] [BRAIN PIPELINE] FATAL: vaf threw error: ${WEDGE}`,
