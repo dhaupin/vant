@@ -3217,3 +3217,41 @@ and the policy must not silently override an override.
 - **Absence is not a flip.** A new suite whose pins fail pre-fix only with
   `not a function` grades nothing. Remove the enforcement seam alone and show
   the behaviour: the un-capped loop then records every debit.
+
+### Round 86 laws
+- **A gap you named must be closed by name.** "Staying open for X" is honest the
+  first time and a debt the second. Close it in a measured pass, replace the
+  named-gap section with what is now true, and keep the residual only when it is
+  a limit of the world (self-attestation, a restart losing a monotonic clock),
+  not of the code.
+- **Guard the store, not the caller.** The brain writers were guarded one at a
+  time; `lib/storage/file.js` is where every one of them lands. A refusal in the
+  store measures the tree it is WRITING (nearest `models` ancestor), so a rollback
+  binary cannot rewrite a copied or restored tree either, and reads stay open.
+- **A new gate can mask an older pin, and the order is a decision.** The payload
+  gate runs before the schema validator on purpose (an oversize or over-deep
+  document must not be walked as schema input), so a call with both a missing
+  required field and an undeclared one answers the second code. Update the pin
+  and write the reason; never reorder the gate to satisfy a pin.
+- **A lock-audit red can be your own debris.** Three suites read the LOCAL
+  `models/` tree, so a stale `.locks/*.lock` from an earlier run fails them while
+  CI (a fresh checkout) is green. Read the holder pid first: a dead pid is
+  debris, a live one is another session's, and untracked debris is never a
+  reason to edit a gate.
+- **A redaction can destroy evidence.** Masking every high-entropy blob turned a
+  delegation row's `actor`, `agent` and `chain` into `[REDACTED]`. Grade the
+  payload before the digest covers it, then restore an opaque identifier in
+  place - the shapes that must stay masked are credentials, secret-named keys
+  and home paths.
+- **For a brand-new module, the pre-fix suite dies at `require`.** Say that in
+  the test header and prove discrimination by removing the enforcement seam
+  (the shadow check, the cap) and showing the pin flip. An absence is not a
+  flip, and a header that claims one is worse than the gap.
+- **A monotonic clock is in-process only.** Use it as the primary witness where
+  the row carries this process's epoch, keep the absolute expiry as the only
+  cross-process fact, refuse on a `createdWall` in the future, and state the
+  restart limit in the doc rather than implying a step can never fool it.
+- **Four agents, one `lib/error.js`.** The CODES table took entries from every
+  agent in the wave. After the wave, grep every code a new module references
+  against `CODES` before you run a gate: a lost one-line edit reads as a
+  code-less refusal at the door, which looks like the door's bug.

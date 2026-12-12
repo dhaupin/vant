@@ -147,7 +147,7 @@ const ALLOW = [
 // lib/escrow.js (an untrusted clock refuses the window, it does not open a new
 // day), and the layout-marker read in lib/migrations.js. C1 still passes at
 // zero undocumented awaited-write swallows, and UNDOCUMENTED_MAX stays 0.
-const CENSUS_TOTAL = 638;          // swallow-shaped catches measured 2026-12-12
+const CENSUS_TOTAL = 647;          // swallow-shaped catches measured 2026-12-12 (round 86)
 // Wave 3 documented the last 32 in place (each catch body now says why the
 // swallow is safe), so the budget is ZERO: a new bare `catch {}` fails C2 and
 // has to either explain itself or be added here with a reason.

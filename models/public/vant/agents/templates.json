@@ -1,0 +1,162 @@
+{
+  "version": "1.0",
+  "note": "Shipped prompt templates (agents/*/AGENT.md) and their digests. A change here needs a `template: <id> <old-hash> -> <new-hash>` note in CHANGELOG.md.",
+  "templates": {
+    "api": {
+      "sha256": "ba5bc7f7d137cbb1bd639a393b39637e894aa4a9a89b7ca1504e70aff87e47d3",
+      "bytes": 3478,
+      "source": "shipped",
+      "rel": "models/public/vant/agents/vant-agent-api/AGENT.md"
+    },
+    "architect": {
+      "sha256": "e8fab29fda6c476ddef7973642d81858361e10009fded3b5d4cb645176583333",
+      "bytes": 3478,
+      "source": "shipped",
+      "rel": "models/public/vant/agents/vant-agent-architect/AGENT.md"
+    },
+    "assistant": {
+      "sha256": "b7ac844b94b5615941ba59706294402069befb5ee0e9c83cc8b2a3a2c7ef51f7",
+      "bytes": 2431,
+      "source": "shipped",
+      "rel": "models/public/vant/agents/vant-agent-assistant/AGENT.md"
+    },
+    "backend": {
+      "sha256": "ba1d5facbd193dd1022c26b23a04caa2e3a83b74a1343c9e0bd70f461ccce9af",
+      "bytes": 3130,
+      "source": "shipped",
+      "rel": "models/public/vant/agents/vant-agent-backend/AGENT.md"
+    },
+    "ci": {
+      "sha256": "86fe65d6fae83f598e197b02ef81993d2c8c086d7785f91f80b18022fcedad0c",
+      "bytes": 2615,
+      "source": "shipped",
+      "rel": "models/public/vant/agents/vant-agent-ci/AGENT.md"
+    },
+    "content": {
+      "sha256": "0171740d18589e7ee9ead20ac250730aed3b89a2296e4160708cc105d551e6a7",
+      "bytes": 3334,
+      "source": "shipped",
+      "rel": "models/public/vant/agents/vant-agent-content/AGENT.md"
+    },
+    "debug": {
+      "sha256": "8bfa8aa839f004ff17b86b7023d48c270021778b13adcd35ce5cd4539fab6f7b",
+      "bytes": 3084,
+      "source": "shipped",
+      "rel": "models/public/vant/agents/vant-agent-debug/AGENT.md"
+    },
+    "designer": {
+      "sha256": "579b4073da10701f70269963afa19bf307e77c51d8eb15c5a4e7bec33d76a0e7",
+      "bytes": 3069,
+      "source": "shipped",
+      "rel": "models/public/vant/agents/vant-agent-designer/AGENT.md"
+    },
+    "docs": {
+      "sha256": "fe32ff1723b926491cf4e7f8e3b10ef4cb4f72390814c01625f94d060d59646f",
+      "bytes": 2895,
+      "source": "shipped",
+      "rel": "models/public/vant/agents/vant-agent-docs/AGENT.md"
+    },
+    "emergency": {
+      "sha256": "d1d3ca79b3dfeee20539e83688c7fdb04e72bf896b8e02ea9808cf2ed3ea3bb7",
+      "bytes": 3302,
+      "source": "shipped",
+      "rel": "models/public/vant/agents/vant-agent-emergency/AGENT.md"
+    },
+    "engineer": {
+      "sha256": "052c6d7c2143a0f7d6d5a3b7ba3e471524b6c259fb852a53654da66361d7114b",
+      "bytes": 3442,
+      "source": "shipped",
+      "rel": "models/public/vant/agents/vant-agent-engineer/AGENT.md"
+    },
+    "frontend": {
+      "sha256": "a286b3bdebe98c3f3f1be1726a625f5e51b3e66430901b8717dafb344602662d",
+      "bytes": 3070,
+      "source": "shipped",
+      "rel": "models/public/vant/agents/vant-agent-frontend/AGENT.md"
+    },
+    "general": {
+      "sha256": "14207d0752805f79732900d5e0b824f2a2699037e10a9a12b9172c4f2f86ce9a",
+      "bytes": 5806,
+      "source": "shipped",
+      "rel": "models/public/vant/agents/vant-agent-general/AGENT.md"
+    },
+    "grep": {
+      "sha256": "015fed9767a266779bb776d416b57db2b706a6a47b251adfdab0f4d5fab898c8",
+      "bytes": 3133,
+      "source": "shipped",
+      "rel": "models/public/vant/agents/vant-agent-grep/AGENT.md"
+    },
+    "help": {
+      "sha256": "5d7e2e7f307abb9fe7712c69c3deed3c208193c43b5dddf986ca7bf044d89f67",
+      "bytes": 4255,
+      "source": "shipped",
+      "rel": "models/public/vant/agents/vant-agent-help/AGENT.md"
+    },
+    "integration": {
+      "sha256": "861f9921d73f9df8f867aebd313e673d94099b259f0c113a9b523cb28a179f93",
+      "bytes": 3073,
+      "source": "shipped",
+      "rel": "models/public/vant/agents/vant-agent-integration/AGENT.md"
+    },
+    "iterate": {
+      "sha256": "802b519640b2258fc27f89865c2e0105c36b198705e6dc6c94f9d5b281bba2e2",
+      "bytes": 6553,
+      "source": "shipped",
+      "rel": "models/public/vant/agents/vant-agent-iterate/AGENT.md"
+    },
+    "ops": {
+      "sha256": "5299145ad3390bef022be0523a7425df45cf36ea98df87d5344292a76e259303",
+      "bytes": 3103,
+      "source": "shipped",
+      "rel": "models/public/vant/agents/vant-agent-ops/AGENT.md"
+    },
+    "qc": {
+      "sha256": "d2408e84382cdd699cb915c37acb3501f07eb25e8bd8b600e3d06f1f0c534e99",
+      "bytes": 4656,
+      "source": "shipped",
+      "rel": "models/public/vant/agents/vant-agent-qc/AGENT.md"
+    },
+    "qos": {
+      "sha256": "cfe58739007b938ef5df5bcc7af605666521cde8c6cc023a2d1c7b7638bb469c",
+      "bytes": 3430,
+      "source": "shipped",
+      "rel": "models/public/vant/agents/vant-agent-qos/AGENT.md"
+    },
+    "reliability": {
+      "sha256": "59008c41c3012a84df740cadc0141fb95cc6670cb3d3ee9183140dc096a7287b",
+      "bytes": 2940,
+      "source": "shipped",
+      "rel": "models/public/vant/agents/vant-agent-reliability/AGENT.md"
+    },
+    "security": {
+      "sha256": "d8e316302a51988e8e4ae51bcbd20dd0763aa9d6ec222c5c7a241a693cb89f4f",
+      "bytes": 3948,
+      "source": "shipped",
+      "rel": "models/public/vant/agents/vant-agent-security/AGENT.md"
+    },
+    "sed": {
+      "sha256": "6c672127e016104eafdfe4fa194293cc52205087c8d3476727cf8baf9622b86f",
+      "bytes": 3163,
+      "source": "shipped",
+      "rel": "models/public/vant/agents/vant-agent-sed/AGENT.md"
+    },
+    "seo": {
+      "sha256": "c462ed4a037e065bc8f0e2a0c60dd4f79a2eab43bb450b3b703aafa689e241b4",
+      "bytes": 3066,
+      "source": "shipped",
+      "rel": "models/public/vant/agents/vant-agent-seo/AGENT.md"
+    },
+    "tester": {
+      "sha256": "afad6167eaf137b2b2cbae1962b61081d8f74ff8f47ae0c3f63042937d7edcea",
+      "bytes": 3191,
+      "source": "shipped",
+      "rel": "models/public/vant/agents/vant-agent-tester/AGENT.md"
+    },
+    "wut": {
+      "sha256": "bfc9d4dad1317960985cd4915497be86b70a50cf0f74a1289a0f6b4e6caae55f",
+      "bytes": 1575,
+      "source": "shipped",
+      "rel": "models/public/vant/agents/vant-agent-wut/AGENT.md"
+    }
+  }
+}

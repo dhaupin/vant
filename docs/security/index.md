@@ -15,7 +15,10 @@ description: The Vant security chain - VAF input validation, sandbox capabilitie
 | Page | Job |
 |------|-----|
 | [VAF](/vant/security/vaf) | Input validation firewall (types, lengths, traversal, shell chars) |
+| [Tool Payloads](/vant/security/tool-payloads) | A tool call is an untrusted document: size, duplicate keys, depth and undeclared arguments are refused before a handler reads them |
+| [Streams and Upgrades](/vant/security/streams) | A protocol upgrade authenticates with the route's own rule before any socket opens, and carries message, byte, duration and idle caps |
 | [Sandbox](/vant/security/sandbox) | Capability gating: what an agent process may do |
+| [Prompt Templates](/vant/security/prompt-templates) | A system prompt is policy: every shipped template is hashed, and a brain copy may not replace one silently |
 | [Escrow](/vant/security/escrow) | Operation budgets and spend tracking |
 | [Encryption](/vant/security/encryption) | AES-256-GCM, HMAC tokens, RSA primitives |
 | [Environment & Limits](/vant/security/environment) | Env vars, quotas, and hard ceilings |

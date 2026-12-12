@@ -21,6 +21,7 @@ A right to erasure asks for deletion. The two requests do not cancel each other,
 | An audit row's digest and link | No | the chain is never rewritten; rewriting it destroys the evidence the same operator needs |
 | A reference to the subject | Yes | one `legal:erase` tombstone row, carrying a one-way subject reference, never the plaintext |
 | A record of what was erased | Yes | the receipt in `<brain>/legal/erasures/`, outside the archive prune family |
+| A credit-card token or API key inside a row | masked before the row is hashed | `lib/audit.js` `_gradePayload()` |
 | The ledger, the head anchor, the tamper journal, the receipts | No | refused as targets with `E_ERASE_EVIDENCE` |
 
 ## What `vant erase` does
@@ -52,16 +53,21 @@ The receipt proves:
 
 The receipt cannot prove silence. **A tombstone proves that a record existed. Erasure is not silence**, and no design that keeps evidence can offer silence. The page states this because an operator who promises more than the system can show is the party exposed when the request comes.
 
-## The open half: audit rows still carry payloads
+## Audit rows are graded, not copied
 
-Acceptance for this policy also asks that audit rows carry references, not personal payloads. Measured on this tree, they do not: `audit.log(action, data)` writes `data` whole, and `tests/erasure-chain.test.js` E12 is a census that names the single-line payload sites it finds (for example `lib/single-flight.js` and `lib/escrow.js`). The writer is not changed here; the census records the gap so it cannot be claimed shut.
+Acceptance for this policy also asks that audit rows carry references, not personal payloads. Measured before this landed, they did not: `audit.log(action, data)` wrote `data` whole, so a token, an API key or a whole envelope dump reached the one file this tree never rewrites, while the same bytes were already redacted on their way to stderr.
 
-Two ways out, in order of preference:
+`lib/audit.js` grades the payload before the row digest covers it (`_gradePayload`, called by both `log()` and `batch()`). The redaction is the log layer's own (`lib/redact.js`): known credential shapes from the egress pattern table, a secret-named key masking its whole value, and a home path masked. A masked value is stored as `[REDACTED:<category>]` or `[REDACTED:secret-key]`, and because the grade happens before the digest, `verify()` stays honest about the bytes the file holds. Nothing opts in: a new module that appends a row inherits the grade, and no module outside `lib/audit.js` writes the ledger.
 
-1. Redact at the writer: a shared redaction layer strips values that match the leak patterns before `data` reaches the row (see the log redaction lane).
-2. Rotate and retain: a row that holds a payload ages out of the live ledger into the archive family, and the archive family has a ceiling of its own (`docs/operations/logs.md`). Rotation bounds retention; it does not erase a row on request.
+One shape is deliberately NOT masked in a row: the entropy heuristic (`high-entropy-token`). It is right for a log line, where nothing proves what a 32+ character blob is; a row names its own action and the blob sits under a field the module chose. Measured, masking it turned a delegation row's `actor`, `agent` and `chain` into `[REDACTED:high-entropy-token]`, and a row that cannot say who acted or over which chain is not evidence. So a value the heuristic masked whole is restored, while every exact credential shape, every secret-named key and every home path stay masked. E14 carries the control for it.
 
-Until one of those lands, an erasure removes the brain copy and leaves any earlier payload inside the trail. The receipt says so by pointing at this page, and the census counts the sites.
+**The residual, stated plainly.** The table holds credential SHAPES, not personal data. An email address, a name, a sentence about a person or a long opaque secret that matches no exact shape still lands in the row, and an erasure cannot take it back without breaking the chain. Three ways to bound that, in order of preference:
+
+1. Name the subject by a reference at the call site: log `subjectRef` (see `lib/erasure.js` `subjectRef()`) instead of the identity itself.
+2. Keep personal detail in the brain, not in a row: the row names the file and its digest, and the file is erasable.
+3. Rotate and retain: a row that holds a payload ages out of the live ledger into the archive family, and the archive family has a ceiling of its own (`docs/operations/logs.md`). Rotation bounds retention; it does not erase a row on request.
+
+The pins are in `tests/erasure-chain.test.js`: E14 grades the writer against a credential corpus (it fails on the pre-fix tree, where the plaintext landed), E12 names the payload writers and refuses a ledger write outside `lib/audit.js`, and E15 pins the residual so a later personal-data classifier cannot make this page wrong without failing a test.
 
 ## What is refused, on purpose
 

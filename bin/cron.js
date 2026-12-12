@@ -8,6 +8,7 @@
  *   vant cron add <spec> <cmd> # Add cron job
  *   vant cron remove <id>   # Remove cron job
  *   vant cron run <id>      # Run job now
+ *   vant cron grant <id>    # Renew a job's authority (vant#638)
  *   vant cron status        # Show cron status
  */
 
@@ -19,10 +20,11 @@ if (subcmd === '-h' || subcmd === '--help') {
 Vant Cron CLI - Cron job management
 
 Usage:
-  vant cron list              List cron jobs
+  vant cron list              List cron jobs, with each job's authority
   vant cron add <spec> <cmd>  Add interval job
   vant cron remove <id>       Remove cron job
   vant cron run <id>          Run job immediately
+  vant cron grant <id>        Renew a job's grant
   vant cron status            Show cron daemon status
 
 Spec format (INTERVALS):
@@ -30,8 +32,28 @@ Spec format (INTERVALS):
   10m    = every 10 minutes
   2h     = every 2 hours
   90000  = milliseconds (1000-86400000)
+
+Authority (vant#638): a timer is unattended authority, so each job records who
+minted it, the capability set it was granted and when that grant lapses. A fire
+past the expiry refuses instead of running. Renew it with:
+  vant cron grant <id> --for 30d --by <you>
+A renewal can only NARROW the set, never widen it. --for takes 30d / 12h / 45m /
+90s.
 `);
     process.exit(0);
+}
+
+/** One job's authority, as an operator reads it. */
+function authorityLine(a) {
+    if (!a) return 'authority: unknown';
+    if (a.legacy) return 'authority: legacy record - no grant, the process posture decides';
+    const caps = a.capabilities === null || a.capabilities === undefined
+        ? 'root'
+        : (a.capabilities.length ? '[' + a.capabilities.join(',') + ']' : 'no capabilities');
+    const until = a.expiresAt === null || a.expiresAt === undefined
+        ? 'no expiry'
+        : (a.expired ? 'EXPIRED at ' : 'until ') + new Date(a.expiresAt).toISOString();
+    return 'authority: ' + a.creator + ' ' + caps + ' (needs ' + (a.capability || '?') + '), ' + until;
 }
 
 async function run() {
@@ -57,6 +79,8 @@ async function run() {
                     : '';
                 console.log(' -', j.id, ':', j.enabled ? 'enabled' : 'disabled',
                     j.skips ? '(' + j.skips + ' fire(s) skipped: lease held)' : '', lease);
+                // (vant#638) acceptance: authority and expiry are visible.
+                console.log('     ', authorityLine(j.authority));
             });
         } else if (subcmd === 'add' || subcmd === 'schedule') {
             // (R4-F1, #194) routed to lib/cron.add with interval specs
@@ -128,6 +152,43 @@ async function run() {
             } else {
                 console.log('Ran job:', id, r.runs ? '(runs: ' + r.runs + ')' : '');
             }
+        } else if (subcmd === 'grant') {
+            // (vant#638) An expiry with no way back is a dead end: this is the
+            // renewal the fire-time refusal names.
+            const id = args[1];
+            if (!id) {
+                console.error('Usage: vant cron grant <id> [--for 30d] [--by <who>] [--capability <cap>]');
+                process.exit(2);
+            }
+            const opts = {};
+            for (let i = 2; i < args.length; i++) {
+                const a = args[i];
+                const eq = a.indexOf('=');
+                const name = eq === -1 ? a : a.slice(0, eq);
+                const value = eq === -1 ? args[++i] : a.slice(eq + 1);
+                if (name === '--for') opts.for = value;
+                else if (name === '--by') opts.by = value;
+                else if (name === '--capability') opts.capability = value;
+                else {
+                    console.error('Unknown option:', a);
+                    console.error('Usage: vant cron grant <id> [--for 30d] [--by <who>] [--capability <cap>]');
+                    process.exit(2);
+                }
+            }
+            // The renewal is an attended decision: name the operator, so the
+            // audit row is not another anonymous timer.
+            if (!opts.by) opts.by = process.env.VANT_AGENT || process.env.USER || 'operator';
+            const r = cron.grant(id, opts);
+            if (r.error) {
+                console.error('Grant failed:', r.error);
+                process.exitCode = 1;
+                return;
+            }
+            console.log('Renewed job:', r.id);
+            console.log('  ' + authorityLine(r.authority));
+            console.log('  audit row:', r.audit && r.audit.recorded
+                ? 'cron:grant written by ' + opts.by
+                : 'NOT written (' + ((r.audit && r.audit.code) || 'unknown') + ')');
         } else if (subcmd === 'status' || subcmd === 'info') {
             // (bin-truthfulness) lib/cron.getStatus() returns
             // { enabled, tasks } — the arrow-property shape the gate's fn/class
@@ -138,7 +199,7 @@ async function run() {
             console.log('  Tasks:', st.tasks ? st.tasks : cron.list().length); // STATUS-FIELD-OK: lib/cron.js:384 returns {enabled, tasks: _tasks.size} — real field on the real shape
         } else {
             console.error('Unknown cron command:', subcmd);
-            console.error('Usage: vant cron <list|add|remove|run|status> [args]');
+            console.error('Usage: vant cron <list|add|remove|run|grant|status> [args]');
             process.exit(2);
         }
     } catch (e) {
