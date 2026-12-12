@@ -24,6 +24,15 @@
  * two verdicts answer different questions (`verify` = the payload answers to
  * its address; `verifyLandings` = the hops that wrote it did).
  *
+ * THE UPGRADE (follow-up to #559; S9-S13). A v1/v0 address is read-only, but
+ * `advance()` may UPGRADE it to v2 when the ring is PROVEN: the hop names
+ * `signers`, or every landing verifies under ONE enrolled principal. The
+ * upgrade sets `av:2`, re-derives the id, and records `upgradedFrom` OUTSIDE
+ * the address, so the old id stays evidence. Unproven packets still refuse
+ * with the successor rule, and a packet whose address does not derive refuses
+ * E_TRAVELER_ADDRESS instead of being re-addressed (the pre-existing
+ * advance()-does-not-verify-its-input gap, closed here too).
+ *
  * THE RING (the second half of #559). The allowed signer set was NOT in the
  * address, so two deployments with different trusted signers resolved the same
  * id. Measured pre-fix: mint at a fixed instant with `signers:['station-a']`
@@ -237,6 +246,108 @@ agentKeys.clear();
         offVerdict.ok === false && JSON.stringify(offVerdict.offRing) === JSON.stringify([2])
         && offVerdict.signed.length === 0 && /off ring: 2/.test(T.auditReport(off)),
         JSON.stringify(offVerdict));
+}
+
+// ---------------------------------------------------------------- S9 ---
+// (upgrade half) A v1 packet upgrades when the HOP names the ring.
+function asV1(t, opts) {
+    const o = opts || {};
+    const out = clone(t);
+    delete out.av;
+    delete out.signers;
+    delete out.upgradedFrom;
+    if (o.unsigned) {
+        for (const row of out.steps) { delete row.sig; delete row.signer; delete row.landedId; }
+    }
+    out.id = T.contentAddressV1(out);
+    return out;
+}
+{
+    const base = T.mint({ from: 'up-a', slots: { title: 'v1 explicit ring' }, now: FIXED });
+    const v1 = asV1(base, { unsigned: true });
+    agentKeys.enroll('up-a', agentKeys.ensure('up-a').publicKey);
+    let next = null, threw = null;
+    try { next = T.advance(v1, { op: 'hop', by: 'up-a', signer: 'up-a', signers: ['up-a'] }); }
+    catch (e) { threw = e; }
+    const nv = next ? T.verify(next) : {};
+    ok('S9 a v1 packet upgrades when the hop names the ring: av 2, ring carried, verifies',
+        !!next && next.av === 2 && JSON.stringify(next.signers) === JSON.stringify(['up-a'])
+        && nv.ok === true && nv.addressVersion === 2 && nv.readOnly === false,
+        threw ? threw.code + ': ' + threw.message : JSON.stringify({ av: next && next.av, signers: next && next.signers, verdict: nv }));
+    ok('S9b the upgrade records the OLD id outside the address, and status reports it',
+        !!next && next.upgradedFrom && next.upgradedFrom.id === v1.id && next.upgradedFrom.addressVersion === 1
+        && next.id !== v1.id && T.status(next).upgradedFrom.id === v1.id
+        && T.status(next).addressVersion === 2,
+        !next ? 'no upgraded packet' : JSON.stringify({ upgradedFrom: next.upgradedFrom, status: T.status(next) }));
+    if (!next) {
+        ok('S9c the upgraded packet is then advanceable, and the provenance rides every hop', false, 'no upgraded packet');
+    } else {
+        const again = T.advance(next, { op: 'hop', by: 'up-a', signer: 'up-a' });
+        ok('S9c the upgraded packet is then advanceable, and the provenance rides every hop',
+            again.upgradedFrom && again.upgradedFrom.id === v1.id && T.verify(again).ok === true
+            && T.verify(again).addressVersion === 2,
+            JSON.stringify({ again: again.id, upgradedFrom: again.upgradedFrom, verdict: T.verify(again) }));
+    }
+}
+
+// ---------------------------------------------------------------- S10 ---
+// A v1 packet whose landings all verify under one enrolled key proves its
+// own one-member ring; no hop declaration needed.
+{
+    agentKeys.enroll('up-b', agentKeys.ensure('up-b').publicKey);
+    const base = T.mint({ from: 'up-b', slots: { title: 'v1 signed birth' }, now: FIXED, signer: 'up-b' });
+    const v1 = asV1(base);
+    ok('S10 control: the v1 packet carries a valid landing signature, and no ring',
+        T.verifyLandings(v1).ok === true && v1.signers === undefined);
+    let next = null, threw = null;
+    try { next = T.advance(v1, { op: 'hop', by: 'up-b', signer: 'up-b' }); } catch (e) { threw = e; }
+    ok('S10 a v1 packet with one signed principal derives that one-member ring and upgrades',
+        !!next && JSON.stringify(next.signers) === JSON.stringify(['up-b']) && T.verify(next).ok === true
+        && next.upgradedFrom && next.upgradedFrom.id === v1.id,
+        threw ? threw.code + ': ' + threw.message : JSON.stringify({ signers: next && next.signers, upgradedFrom: next && next.upgradedFrom }));
+}
+
+// ---------------------------------------------------------------- S11 ---
+// An unproven packet still refuses - the successor rule, not an invented ring.
+{
+    const v1 = asV1(T.mint({ from: 'up-a', slots: { title: 'v1 unproven' }, now: FIXED }), { unsigned: true });
+    let err = null;
+    try { T.advance(v1, { op: 'hop', by: 'up-a' }); } catch (e) { err = e; }
+    ok('S11 (control) an unsigned v1 packet with no hop ring REFUSES with the successor rule',
+        err && err.code === 'E_TRAVELER_ADDRESS_READ_ONLY' && /Mint a successor/.test(err.message),
+        JSON.stringify(err && { code: err.code, message: err.message }));
+    ok('S11b the refusal NAMES why no ring could be proven (a signature condition)',
+        err && /landing\(s\) carry no signature/.test(err.message),
+        JSON.stringify(err && { message: err.message }));
+}
+
+// ---------------------------------------------------------------- S12 ---
+// The upgrade runs only on an address that DERIVES. Tamper never re-addresses.
+{
+    const v1 = asV1(T.mint({ from: 'up-a', slots: { title: 'v1 bent' }, now: FIXED }), { unsigned: true });
+    v1.slots.title = 'bent after the address was written';
+    let err = null;
+    try { T.advance(v1, { op: 'hop', by: 'up-a', signers: ['up-a'] }); } catch (e) { err = e; }
+    ok('S12 a tampered v1 packet refuses E_TRAVELER_ADDRESS, not the upgrade path',
+        err && err.code === 'E_TRAVELER_ADDRESS', JSON.stringify(err && { code: err.code }));
+    const v2 = T.mint({ from: 'up-a', slots: { title: 'v2 bent' }, now: FIXED });
+    v2.slots.title = 'bent after the address was written';
+    let err2 = null;
+    try { T.advance(v2, { op: 'hop', by: 'up-a' }); } catch (e) { err2 = e; }
+    ok('S12b a tampered v2 packet refuses too (advance verifies its input)',
+        err2 && err2.code === 'E_TRAVELER_ADDRESS', JSON.stringify(err2 && { code: err2.code }));
+}
+
+// ---------------------------------------------------------------- S13 ---
+// A hop-declared ring must COVER the landings the old packet already carries.
+{
+    const base = T.mint({ from: 'up-b', slots: { title: 'v1 off-ring' }, now: FIXED, signer: 'up-b' });
+    const v1 = asV1(base);
+    let err = null;
+    try { T.advance(v1, { op: 'hop', by: 'up-a', signers: ['up-a'] }); } catch (e) { err = e; }
+    ok('S13 an upgrade ring that omits a real landing signer refuses E_TRAVELER_SIGNERS',
+        err && err.code === 'E_TRAVELER_SIGNERS' && /up-b/.test(err.message),
+        JSON.stringify(err && { code: err.code, message: err.message }));
 }
 
 console.log('\n--- RESULTS ---');

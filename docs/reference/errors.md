@@ -18,6 +18,22 @@ Reference for all Vant error codes.
 
 There is no `VantRetryableError` class - retryability is the `retryable` option on a `VantError`, checked as `error.retryable`.
 
+## Door Error Bodies
+
+The HTTP doors (REST and MCP) never put an internal error message on the wire (vant#686). A message written for a log quotes paths, module names and the caller's own input; that is free reconnaissance and the text most likely to be copied into a public bug report.
+
+Every door error body is built by `errors.doorErrorBody()` and carries:
+
+| Field | Meaning |
+|-------|---------|
+| `code` | The typed refusal code on a 4xx. A 5xx carries no code (the MCP door keeps its historical `INTERNAL` label). |
+| `message` | A fixed sentence from the catalogue in `lib/error.js` (`DOOR_MESSAGES`, with a total status fallback). |
+| `correlationId` | The id of this request. The raw detail, with its stack, is in the log under the same id. |
+| `error` | Historical alias of `message`, kept for older clients. |
+| `requestId` | Historical alias of `correlationId`. |
+
+The status still comes from the one table, `errors.httpStatusFor()`; a 4xx keeps its class (401, 403, 404, 409, 429, 400) and a 5xx answers `Internal error`. To read the raw cause, grep the log for the correlation id - never the response body. The catalogue is total: every code in this reference answers a sentence, and `tests/error-surface.test.js` fails when a new code has none.
+
 ## Error Codes
 
 Common errors and their meanings.

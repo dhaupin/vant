@@ -63,6 +63,24 @@ const status = await sync.getStatus();
 
 `pullAny` returns the pulled corpus plus per-provider results; a provider that fails is skipped and the next is tried. Also exported: `rebase(provider)`, `diffCorpus()`, `scanConflictMarkers()`, `getConfiguredProviders()`, plus the round-trip verify seams `verifyProvider(name)` / `verifyAllProviders()`.
 
+## Remote history rewrites (vant#628)
+
+A sync must tell "the remote advanced" from "the remote was rewritten". Each successful sync records the remote tip it accepted, per branch, in the provider's `.providers.json` row (`tips`). The next sync fetches the branch and asks one question: is the last accepted tip an ancestor of the new one?
+
+| Verdict | Meaning | Answer |
+|---|---|---|
+| `first` | no tip recorded (a new install or a new branch) | accept |
+| `same` | the tip did not move | accept |
+| `advance` | the old tip reaches the new one | accept |
+| `rewind` | the new tip reaches the old one (history went backwards) | refuse |
+| `rewrite` | neither reaches the other (a force-push) | refuse |
+
+A refusal is typed `SYNC_CONFLICT` and names both tips; the pull or push is never reached, so nothing is applied and nothing is published. The push side also refuses a remote that advanced unseen (`pull before pushing`) before it commits.
+
+The explicit override is `force: true` on `pullAny()`/`pushAll()` (the MCP tools take `force`), or `VANT_SYNC_ALLOW_REWRITE=1` in the environment. The answer marks it `remote.override: true`, so an accepted rewrite is visible in the result, never silent. `pullAny({ dryRun: true })` reports the same verdict without applying anything.
+
+A provider that does not expose the three git reads (`remoteHead`, `fetchBranch`, `isAncestor`) is skipped by the guard, never guessed at.
+
 ## Configuration
 
 A provider is configured when its token + repo resolve. Tokens come from config or env per provider class (`lib/connectors/`):

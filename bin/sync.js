@@ -263,6 +263,11 @@ function pull() {
         // be merged by a human.
         const ahead = localOnlyCommits(branch);
         if (ahead > 0) {
+            // NOTE (vant#628): this count cannot TELL "local is ahead" from
+            // "the remote was rewound" - in both, origin/<branch> is an
+            // ancestor of HEAD. The guarded seam that can tell them apart is
+            // lib/sync.js, which remembers the last accepted tip; this CLI
+            // keeps its honest "local commits ahead" refusal.
             console.log(`[Sync] REFUSED: ${ahead} local commit(s) are not on origin/${branch}; a pull would not include them.`);
             console.log('        Push them (`vant sync --push`), or rerun with --reset to discard them deliberately.');
             return { success: false, error: 'local commits ahead', localOnly: ahead };
