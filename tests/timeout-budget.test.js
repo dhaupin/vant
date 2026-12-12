@@ -266,7 +266,12 @@ test('T14 this tree: the measured counts, and the one real gap by name', () => {
     // lib/cron.js's child spawn carries `timeout: timeoutMs` (#638's bounded
     // run). Neither nests under an envelope, so rows stays at the one named gap
     // and no verdict moved.
-    assert.strictEqual(seen, 103, 'numeric timeout sites in lib/ (a new one changes this number)');
+    // 105, up from 103. Two sites, both a real bound rather than a second
+    // envelope: lib/config.js's keychain `execFileSync` timeout (1500ms,
+    // vant#599) and lib/webhooks.js's ROTATION_WINDOW_MS (24h, the window a
+    // rotated webhook secret stays verifiable). Neither nests under an
+    // envelope, so the one named gap is unchanged.
+    assert.strictEqual(seen, 105, 'numeric timeout sites in lib/ (a new one changes this number)');
     assert.strictEqual(rows.length, 1, 'sites nested under an envelope (was 1: lib/remote.js:183)');
     assert.strictEqual(byVerdict('bounded').length, 0, JSON.stringify(byVerdict('bounded')));
     assert.strictEqual(byVerdict('violation').length, 0, 'every violation must carry a decision row');

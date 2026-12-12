@@ -185,7 +185,10 @@ async function main() {
     switch (action) {
         case 'acquire':
         case 'acq': {
-            const res = await lock.acquireBrainLockResult(agentId, undefined, {});
+            // (vant#640) A CLI acquire is held by a SHELL, not by this process:
+            // this pid is gone when the next command asks, so the lease records
+            // no owner and stays TTL-bound instead of looking like a crash.
+            const res = await lock.acquireBrainLockResult(agentId, undefined, { recordOwner: false });
             if (res && res.token) {
                 _writeTokenRecord(res.agentId || agentId, res.token);
                 console.log(theme.status.ok(res.state === 'refreshed' ? 'Lock refreshed' : 'Lock acquired'));

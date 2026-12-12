@@ -239,7 +239,12 @@ test('stale-takeover race yields exactly ONE holder (pass 108 CAS)', async () =>
                 while (!fs.existsSync(process.argv[3]) && Date.now() - t0 < 5000) {}
                 bl.acquireBrainLock('qc-racer-' + process.argv[4], 60000).then(t => {
                     console.log(JSON.stringify({ got: !!t }));
-                    process.exit(0);
+                    // (vant#640) A winner that exits the instant it prints is
+                    // a DEAD owner by the time the loser retries, so the loser
+                    // may reclaim it - correctly, but that is not a double
+                    // holder. Hold the lease for the whole contested window so
+                    // both racers are alive while the CAS is judged.
+                    setTimeout(() => process.exit(0), 2500);
                 }).catch(() => { console.log(JSON.stringify({ got: false })); process.exit(0); });
             `, path.join(ROOT, 'lib', 'brain-lock.js'), ready, startFile, String(id)], { cwd: ROOT });
             let out = '';

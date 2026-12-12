@@ -174,6 +174,16 @@ way.
 | `Encrypt.rsaEncrypt/decrypt` | RSA-OAEP-SHA256 | 2048 bits |
 | `Encrypt.rsaSign/Verify` | RSA-SHA256 | 2048 bits |
 
+## Secrets on disk
+
+A secret is only a secret while nobody else can read it. Vant keeps two files that can hold one: `.env` (minted by `vant init`, mode 0600) and the brain config `models/private/<brain>/config.json` (written by `vant config set`, mode 0600 through the storage layer). The write contract is pinned: `config set` replaces a looser mode with 0600, and it never writes a secret file with a mode that group or other can read.
+
+On the read side, `lib/config.js` checks the mode of the brain config before it parses it. A file with group or other bits set (0644, 0640, 0664) is still read - refusing to read the operator's own config would lock them out of their install - but the read logs a warning that names the mode and the exact command that fixes it (`chmod 600 <absolute path>`). A stricter mode such as 0400 is left alone: a read never loosens a mode.
+
+`vant config get` masks secret keys (`****`, with no part of the value), and so do `vant config list` and `vant config list env`. The one plain-text path is `vant config get <key> --reveal`, which needs an interactive terminal and an explicit `y`; a piped or CI invocation refuses with exit 2 instead of writing the key to a log.
+
+An OS keychain is an OPTIONAL backend, off by default, with no added dependency. Set `VANT_KEYCHAIN=1` and `resolveAuthKey()` asks the platform's own tool for service `vant`, account `auth`: `security find-generic-password -s vant -a auth -w` on macOS, `secret-tool lookup service vant account auth` on Linux. Store the value with the same tool (`security add-generic-password` or `secret-tool store --label='vant auth' service vant account auth`). A missing tool, a locked keychain or no entry answers null and the resolver falls through to its other sources. An exported `VANT_AUTH_KEY` still wins over the keychain, and the keychain wins over the persisted `mcp.apiKey`, so moving off the file needs no other change. `vant` ships no keychain writer; that command is the operator's.
+
 ## Environment variables
 
 | Variable | Purpose |
@@ -181,6 +191,7 @@ way.
 | `VANT_TOKEN_SECRET` | Secret for signing auth tokens |
 | `VANT_API_KEY` | Server authentication |
 | `VANT_MSG_ENCRYPTED` | Enable message encryption (default: true) |
+| `VANT_KEYCHAIN` | Use the OS keychain for the transport key (default: false) |
 
 Token payloads are base64 (visible, signature-protected, not secret). Tokens are signed, not encrypted: use only for data that is safe to expose to the holder. For key hygiene and secret handling in agent workflows, see [Best Practices](/vant/security/best-practices) and [Environment & Limits](/vant/security/environment).
 

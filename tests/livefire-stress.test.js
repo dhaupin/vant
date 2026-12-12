@@ -9,7 +9,11 @@
  *      no iteration may end with the lock still held (leak).
  *   B. Lease CAS at scale (8 iterations): a stale lease is raced by three
  *      real children that HOLD what they win; exactly one may end up the
- *      holder (O_EXCL create-or-fail is the arbiter).
+ *      holder (O_EXCL create-or-fail is the arbiter). (vant#640) The hold is a
+ *      BARRIER, not a timer: a lease whose recorded owner process has exited
+ *      is reclaimable by design now, so a fixed (scaled) sleep let the winner
+ *      exit and be reclaimed, which proved the reaper rather than the CAS.
+ *      Each racer stays alive until all three have decided.
  *   C. Symlink replant (mutex): an attacker repeatedly swaps the lock path
  *      for a symlink to a victim file while a writer loops 30 guarded ops;
  *      the sweep must unlink the LINK (never the target), the victim must
@@ -119,11 +123,23 @@ wipe();
         const ids = ['L1-' + i, 'L2-' + i, 'L3-' + i];
         const racers = await Promise.all(ids.map(id => runChild(PRELUDE + `
             (async () => {
+                const fs = require("fs");
                 const token = await brainLock.acquireBrainLock(${JSON.stringify(id)}, 30000, { brain: BRAIN });
                 console.log(${JSON.stringify(id)} + ":" + (token ? "won" : "lost"));
-                // hold what we win for the whole iteration (no release):
-                // a second winner would prove the CAS broke.
-                await new Promise(res => setTimeout(res, ${T(2500)}));
+                // (vant#640) HOLD BY BARRIER, NOT BY A TIMER. A lease whose
+                // recorded owner process has exited is reclaimable at once, so
+                // a racer that exits after winning is a dead holder by design
+                // and a peer would rightly reclaim it - two "winners" that
+                // prove the reaper, not a broken CAS. Every racer stays alive
+                // until all three have written their verdict.
+                const mark = "ready-${i}-";
+                try { fs.writeFileSync(${JSON.stringify(DIR)} + "/" + mark + ${JSON.stringify(id)}, "1"); } catch (e) {}
+                for (let n = 0; n < 4000; n++) {
+                    let seen = 0;
+                    try { seen = fs.readdirSync(${JSON.stringify(DIR)}).filter(f => f.indexOf(mark) === 0).length; } catch (e) { seen = 0; }
+                    if (seen >= 3) break;
+                    await new Promise(res => setTimeout(res, ${T(5)}));
+                }
                 process.exit(token ? 0 : 1);
             })().catch(e => { console.error(e.message); process.exit(1); });
         `)));

@@ -33,8 +33,14 @@ Hooks are registered IN PROCESS, in code, with lib/webhooks.js:
 
   const webhooks = require('./lib/webhooks');
   const hook = webhooks.register({ name: 'deploy', source: 'github',
-                                   eventKeyExpr: 'event', secret: process.env.HOOK_SECRET });
+                                   eventKeyExpr: 'event', secret: process.env.HOOK_SECRET,
+                                   allowSources: ['10.0.0.0/8'] });  // optional, refuses other peers with 403
   webhooks.startServer(port);       // POST <hook.webhook_url>
+
+  // Rotate a live route: the new secret answers immediately, the old one keeps
+  // working for the overlap window (default 24h), then it is refused.
+  const rotated = webhooks.rotate('deploy', { windowMs: 24 * 60 * 60 * 1000 });
+  console.log(rotated.secret);      // hand this to the sender; /info never shows it
 
 Outbound sends use webhooks.send(url, payload) / webhooks.sendWebhook(...).
 `;

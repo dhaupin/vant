@@ -33,6 +33,22 @@
  * E_TRAVELER_ADDRESS instead of being re-addressed (the pre-existing
  * advance()-does-not-verify-its-input gap, closed here too).
  *
+ * THE BINDING (follow-up to the two halves above; S14-S15). A row's claim
+ * names the id it certifies (`landedId`), and the claim was graded against
+ * ITSELF, so a signature lifted from another packet verified here: two packets
+ * minted at the same instant by the same station have byte-identical step
+ * coordinates (seq/op/by/ts), and those are the only fields in the address,
+ * so swapping one row for the other left `verify()` green and the stolen
+ * signature read as a landing. `verifyLandings()` now names that class
+ * (`foreignLanding`) unless the row certifies an address this packet can
+ * DERIVE for itself: its own id, or the id of one of its prefixes (a row at
+ * seq k was written when the packet had k steps). The derivation reconstructs
+ * the two shapes a hop may change - a part merged into `slots` and a ring that
+ * narrowed - so a genuine earlier row still binds. The boundary is named in
+ * S16: a ring that DROPPED a principal who never landed is not
+ * reconstructible, so such an earlier row reads as unproven (never as
+ * foreign-signed); it is a fail-closed verdict, not an over-certification.
+ *
  * THE RING (the second half of #559). The allowed signer set was NOT in the
  * address, so two deployments with different trusted signers resolved the same
  * id. Measured pre-fix: mint at a fixed instant with `signers:['station-a']`
@@ -260,6 +276,15 @@ function asV1(t, opts) {
         for (const row of out.steps) { delete row.sig; delete row.signer; delete row.landedId; }
     }
     out.id = T.contentAddressV1(out);
+    // A real v1 packet signed over ITS OWN address. Re-stamp and re-sign, or
+    // the fixture would carry a claim naming the v2 id it never had.
+    if (!o.unsigned) {
+        for (const row of out.steps) {
+            if (!row.signer) continue;
+            row.landedId = out.id;
+            row.sig = agentKeys.sign(row.signer, T.landingClaim(row));
+        }
+    }
     return out;
 }
 {
@@ -348,6 +373,96 @@ function asV1(t, opts) {
     ok('S13 an upgrade ring that omits a real landing signer refuses E_TRAVELER_SIGNERS',
         err && err.code === 'E_TRAVELER_SIGNERS' && /up-b/.test(err.message),
         JSON.stringify(err && { code: err.code, message: err.message }));
+}
+
+// ---------------------------------------------------------------- S14 ---
+// THE BINDING: a row certifies ONE packet. Two packets minted by the same
+// station at the same instant share their step coordinates, so a row moved
+// between them does not move the content address. Pre-fix the stolen
+// signature read as a landing; now it is named FOREIGN.
+{
+    agentKeys.enroll('up-a', agentKeys.ensure('up-a').publicKey);
+    const a = T.mint({ from: 'up-a', slots: { title: 'packet a' }, now: FIXED, signer: 'up-a' });
+    const b = T.mint({ from: 'up-a', slots: { title: 'packet b' }, now: FIXED, signer: 'up-a' });
+    ok('S14 control: two packets share their step coordinates and differ only by id',
+        a.id !== b.id && JSON.stringify(a.steps[0]) !== JSON.stringify(b.steps[0])
+        && a.steps[0].seq === b.steps[0].seq && a.steps[0].by === b.steps[0].by && a.steps[0].ts === b.steps[0].ts,
+        JSON.stringify({ a: a.id, b: b.id }));
+    ok('S14a control: the genuine packet is SIGNED (so the lift below is a real signature)',
+        T.verifyLandings(a).ok === true && JSON.stringify(T.verifyLandings(a).signed) === JSON.stringify([1]));
+
+    const lifted = clone(a);
+    lifted.steps[0] = clone(b.steps[0]);          // same coords -> the address does not move
+    ok('S14b control: the lifted row leaves the address untouched - verify() still passes',
+        T.contentAddress(lifted) === a.id && T.verify(lifted).ok === true);
+    const sig = T.verifyLandings(lifted);
+    ok('S14c a signature lifted from another packet is named ANOTHER PACKET, not signed',
+        sig.ok === false && JSON.stringify(sig.foreignLanding) === JSON.stringify([1])
+        && sig.signed.length === 0 && sig.badSignature.length === 0 && sig.unsigned.length === 0,
+        JSON.stringify(sig));
+    ok('S14d the 8.5.2 report names the foreign landing instead of certifying the route',
+        /landing signatures: GAPS \(.*another packet: 1/.test(T.auditReport(lifted)));
+    ok('S14e status() publishes the gap too',
+        (T.status(lifted).signatures.foreignLanding || []).length === 1
+        && T.status(lifted).signatures.foreignLanding[0] === 1);
+    ok('S14f a stamped id that names no row is FOREIGN, not merely unsigned',
+        (T.verifyLandings(Object.assign(clone(lifted), { steps: [Object.assign(clone(lifted.steps[0]), { landedId: 'deadbeef' })] })).foreignLanding || []).length === 1);
+}
+
+// ---------------------------------------------------------------- S15 ---
+// The upgrade keeps its own evidence: rows signed under the predecessor id
+// stay signed (the old id is a prefix derivation of this payload), and naming
+// a stranger as the predecessor buys nothing.
+{
+    const base = T.mint({ from: 'up-b', slots: { title: 'upgrade chain' }, now: FIXED, signer: 'up-b' });
+    agentKeys.enroll('up-b', agentKeys.ensure('up-b').publicKey);
+    const v1 = asV1(base);
+    const upgraded = T.advance(v1, { op: 'hop', by: 'up-b', signer: 'up-b' });
+    const sig = T.verifyLandings(upgraded);
+    ok('S15 control: a real upgrade keeps BOTH rows signed (the predecessor id derives from this payload)',
+        !!upgraded.upgradedFrom && upgraded.upgradedFrom.id === v1.id
+        && sig.ok === true && JSON.stringify(sig.signed) === JSON.stringify([1, 2]) && (sig.foreignLanding || []).length === 0,
+        JSON.stringify({ upgradedFrom: upgraded.upgradedFrom, sig }));
+
+    const stranger = T.mint({ from: 'up-b', slots: { title: 'another route' }, now: FIXED, signer: 'up-b' });
+    const declared = clone(upgraded);
+    declared.upgradedFrom = { id: stranger.id, addressVersion: 1 };
+    ok('S15b the verdict binds by DERIVATION, not by the declared upgradedFrom: re-declaring it changes nothing',
+        T.verifyLandings(declared).ok === true && T.verify(declared).ok === true);
+
+    const lifted = clone(declared);
+    lifted.steps[0] = clone(stranger.steps[0]);    // same coords -> the address does not move
+    ok('S15c control: the lifted row leaves the address untouched - verify() passes',
+        T.contentAddress(lifted) === upgraded.id && T.verify(lifted).ok === true);
+    const lv = T.verifyLandings(lifted);
+    ok('S15d a row lifted from another packet stays FOREIGN even when upgradedFrom names that packet',
+        lv.ok === false && JSON.stringify(lv.foreignLanding) === JSON.stringify([1])
+        && JSON.stringify(lv.signed) === JSON.stringify([2]), JSON.stringify(lv));
+}
+
+// ---------------------------------------------------------------- S16 ---
+// The prefix reconstruction: a station merges a part into `slots`, so the
+// earlier address had different slots. The row still binds, and it gets its
+// LAST part below.
+{
+    agentKeys.enroll('up-a', agentKeys.ensure('up-a').publicKey);
+    const t = T.mint({ from: 'up-a', slots: { title: 'assembly' }, now: FIXED, signer: 'up-a', signers: ['up-a'] });
+    const h1 = T.advance(t, { op: 'hop', by: 'up-a', signer: 'up-a', part: { name: 'gear', payload: { teeth: 12 } } });
+    const h2 = T.advance(h1, { op: 'hop', by: 'up-a', signer: 'up-a' });
+    const sig = T.verifyLandings(h2);
+    ok('S16 a part merged mid-route does not orphan the earlier rows (slots are reconstructed per prefix)',
+        h2.slots.assembly && h2.slots.assembly.gear && sig.ok === true
+        && JSON.stringify(sig.signed) === JSON.stringify([1, 2, 3]), JSON.stringify(sig));
+    // The named boundary: a ring that dropped a principal who never landed is
+    // not in the packet, so that earlier address cannot be re-derived. The
+    // verdict is unproven (fail-closed), never a signature credited to a row
+    // this payload cannot answer for.
+    const narrow = T.mint({ from: 'up-a', slots: { title: 'narrowed' }, now: FIXED, signer: 'up-a', signers: ['up-a', 'up-b'] });
+    const n1 = T.advance(narrow, { op: 'hop', by: 'up-a', signer: 'up-a', signers: ['up-a'] });
+    const nsig = T.verifyLandings(n1);
+    ok('S16b boundary: an unlanded signer dropped by a narrowing ring leaves seq 1 UNPROVEN (named, never credited)',
+        nsig.ok === false && JSON.stringify(nsig.foreignLanding) === JSON.stringify([1])
+        && JSON.stringify(nsig.signed) === JSON.stringify([2]), JSON.stringify(nsig));
 }
 
 console.log('\n--- RESULTS ---');
