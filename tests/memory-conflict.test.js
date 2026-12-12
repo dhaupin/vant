@@ -29,7 +29,10 @@ require('./scratch-brain').scratchBrain('mem-conflict-' + Date.now().toString(36
  *     existing call sites are untouched;
  *   - `resolveConflict(key, { keep, value, resolvedBy, reason })` applies the
  *     choice against the row's current revision and writes a
- *     `memory_conflict_resolved` row to the audit chain.
+ *     `memory_conflict_resolved` row to the audit chain;
+ *   - `vant memory resolve` is the operator door: it lists the stored side and
+ *     the refused side (with both revisions), applies a named winner, and
+ *     answers exit code 3 for `E_MEMORY_CONFLICT` and 2 for usage.
  *
  * DISCRIMINATING: against 273e1559, L1 leaves only the later row on disk, and
  * C1 accepts the stale learn writer and overwrites the document. R1/R2 fail
@@ -39,6 +42,7 @@ require('./scratch-brain').scratchBrain('mem-conflict-' + Date.now().toString(36
 
 const fs = require('fs');
 const path = require('path');
+const { spawnSync } = require('child_process');
 
 const ROOT = path.resolve(__dirname, '..');
 const brain = require(path.join(ROOT, 'lib', 'brain'));
@@ -66,6 +70,14 @@ async function diskDoc(key) {
     const fileKey = parts.slice(1).join('/') || 'default.md';
     const row = await brain.load(category + '/' + fileKey.replace(/\.md$/, ''), { fresh: true });
     return row && typeof row.content === 'string' ? row.content : null;
+}
+
+/** Run `bin/memory.js` against THIS scratch brain (VANT_BRAIN is inherited). */
+function cli(argv) {
+    const r = spawnSync(process.execPath, [path.join(ROOT, 'bin', 'memory.js'), ...argv], {
+        cwd: ROOT, env: Object.assign({}, process.env), encoding: 'utf8', timeout: 60000
+    });
+    return { status: r.status, out: String(r.stdout || '') + String(r.stderr || '') };
 }
 
 /** Audit rows of one action, read off the ledger file (the cron suite's way). */
@@ -244,6 +256,81 @@ pin('R4 control: no call, no resolution row (the audit chain is not noisy)', asy
     await m.state(key, 'quiet', { ttl: 600000, fresh: true });
     const rows = auditRows('memory_conflict_resolved').filter((r) => r.data && r.data.key === key);
     assert(rows.length === 0, 'a plain write recorded a resolution row');
+});
+
+// ==================== the CLI door (vant memory resolve) ====================
+
+pin('R5 the CLI lists BOTH sides with their revisions and exits 3 on a stale rev, without writing', async () => {
+    const key = 'cf627-cli-list-' + stamp();
+    const m = new memoryMod.Memory();
+    await m.state(key, { body: 'stored' }, { ttl: 600000, fresh: true });
+    await m.state(key, { body: 'stored' }, { ttl: 600000, expectRev: 1 });   // rev 2
+
+    const r = cli(['resolve', key, '--expect-rev', '1', '--attempted', '{"body":"refused"}']);
+    assert(r.status === 3, 'a stale --expect-rev did not exit 3: ' + r.status + ' | ' + r.out);
+    assert(/E_MEMORY_CONFLICT/.test(r.out), 'the refusal did not name E_MEMORY_CONFLICT: ' + r.out);
+    assert(/Stored: rev 2/.test(r.out), 'the stored revision is not printed: ' + r.out);
+    assert(/Refused: rev 1/.test(r.out), 'the refused revision is not printed: ' + r.out);
+    assert(/"stored"/.test(r.out) && /"refused"/.test(r.out), 'both values are not printed: ' + r.out);
+
+    const after = await m.stateRevision(key);
+    assert(after.rev === 2, 'the listing wrote the row: ' + JSON.stringify(after));
+    const rows = auditRows('memory_conflict_resolved').filter((row) => row.data && row.data.key === key);
+    assert(rows.length === 0, 'a listing recorded a resolution row: ' + rows.length);
+});
+
+pin('R6 control: a matching --expect-rev exits 0 and says there is no conflict', async () => {
+    const key = 'cf627-cli-clean-' + stamp();
+    const m = new memoryMod.Memory();
+    await m.state(key, 'current', { ttl: 600000, fresh: true });
+    const r = cli(['resolve', key, '--expect-rev', '1', '--attempted', '"refused"']);
+    assert(r.status === 0, 'a matching revision did not exit 0: ' + r.status + ' | ' + r.out);
+    assert(/No conflict/.test(r.out), 'the clean answer is not stated: ' + r.out);
+});
+
+pin('R7 the CLI resolves toward the stored side and names the resolver and reason in the audit chain', async () => {
+    const key = 'cf627-cli-keep-' + stamp();
+    const m = new memoryMod.Memory();
+    await m.state(key, { body: 'stored' }, { ttl: 600000, fresh: true });
+
+    const r = cli(['resolve', key, '--keep', 'current', '--by', 'cli-pin', '--reason', 'the stored version is reviewed']);
+    assert(r.status === 0, 'the resolution did not exit 0: ' + r.status + ' | ' + r.out);
+    assert(/kept:\s+current/.test(r.out), 'the kept side is not printed: ' + r.out);
+    assert(/rev:\s+1 -> 2/.test(r.out), 'the revision move is not printed: ' + r.out);
+
+    const row = auditRows('memory_conflict_resolved').find((x) => x.data && x.data.key === key);
+    assert(row, 'the CLI resolution left no audit row for ' + key);
+    assert(row.data.kept === 'current' && row.data.fromRev === 1 && row.data.toRev === 2,
+        'the audit row does not carry the decision: ' + JSON.stringify(row.data));
+    assert(row.data.resolvedBy === 'cli-pin' && row.data.reason === 'the stored version is reviewed',
+        'the audit row does not name who and why: ' + JSON.stringify(row.data));
+});
+
+pin('R8 the CLI can keep the REFUSED side through --attempted, and writes it', async () => {
+    const key = 'cf627-cli-attempt-' + stamp();
+    const m = new memoryMod.Memory();
+    await m.state(key, { body: 'stored' }, { ttl: 600000, fresh: true });
+
+    const r = cli(['resolve', key, '--keep', 'attempted', '--attempted', '{"body":"refused"}', '--by', 'cli-pin']);
+    assert(r.status === 0, 'keeping the refused side did not exit 0: ' + r.status + ' | ' + r.out);
+    const after = await m.stateRevision(key);
+    assert(after.rev === 2 && after.value && after.value.body === 'refused',
+        'the refused value did not land: ' + JSON.stringify(after));
+});
+
+pin('R9 misuse is usage (exit 2), not a crash or a silent write', async () => {
+    const key = 'cf627-cli-misuse-' + stamp();
+    const m = new memoryMod.Memory();
+    await m.state(key, 'value', { ttl: 600000, fresh: true });
+
+    const missing = cli(['resolve']);
+    assert(missing.status === 2, 'a missing key did not exit 2: ' + missing.status);
+    const badKeep = cli(['resolve', key, '--keep', 'whatever']);
+    assert(badKeep.status === 2, 'a bad --keep did not exit 2: ' + badKeep.status);
+    const missingValue = cli(['resolve', key, '--keep', 'merged']);
+    assert(missingValue.status === 2, 'a missing merged value did not exit 2: ' + missingValue.status);
+    const after = await m.stateRevision(key);
+    assert(after.rev === 1, 'a usage refusal wrote the row: ' + JSON.stringify(after));
 });
 
 (async () => {

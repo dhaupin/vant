@@ -24,6 +24,22 @@
  * two verdicts answer different questions (`verify` = the payload answers to
  * its address; `verifyLandings` = the hops that wrote it did).
  *
+ * THE RING (the second half of #559). The allowed signer set was NOT in the
+ * address, so two deployments with different trusted signers resolved the same
+ * id. Measured pre-fix: mint at a fixed instant with `signers:['station-a']`
+ * and with `signers:['station-a','station-b']` both answered
+ * e67c7573...9fbf, and neither packet carried a ring at all. v2 folds the
+ * sorted set into the id; a v1 id still verifies READ-ONLY.
+ *
+ * WHICH S8 PINS DISCRIMINATE, stated honestly. Measured on a clean worktree of
+ * 164bbeff with this file copied in: S8 (different ids) and S8c (the ring is
+ * carried + the v2 verdict) fail on BEHAVIOUR. S8b (set order does not
+ * re-address) is a CONTROL that holds on both trees. S8d is a SHAPE GUARD -
+ * `contentAddressV1` did not exist, so the pre-fix run ABORTS there; S8e, S8f
+ * and S8g were therefore never reached on the old tree and their
+ * discrimination is by construction (the old advance ignores `signers` and the
+ * old verify ignores a bolted-on ring), not a number this header can show.
+ *
  * DISCRIMINATION, stated honestly. The signature CONTRACT did not exist before
  * this change, so S1/S2/S3/S5/S6 fail pre-fix by absence, not by a wrong
  * answer. S4 is the behavioural pin: its first assertion (a fabricated packet
@@ -91,7 +107,9 @@ agentKeys.clear();
 // ---------------------------------------------------------------- S3 ---
 // Every hop signs its own landing; the whole route verifies.
 {
-    const t = T.mint({ from: 'station-a', slots: { title: 'route' }, now: FIXED, signer: 'station-a' });
+    // A multi-hop route declares its ring at birth: station-a's birth signature
+    // alone would imply a one-member set, and a later widening is refused.
+    const t = T.mint({ from: 'station-a', slots: { title: 'route' }, now: FIXED, signer: 'station-a', signers: ['station-a', 'station-b'] });
     agentKeys.enroll('station-a', agentKeys.publicKeyFor('station-a'));
     const hop1 = T.advance(t, { op: 'hop', by: 'station-b', signer: 'station-b' });
     const hop2 = T.advance(hop1, { op: 'hop', by: 'station-a', signer: 'station-a' });
@@ -109,7 +127,7 @@ agentKeys.clear();
 // keeps the ledger internally consistent (re-derives the id), and copies a
 // valid signature from a real row. verify() passes; verifyLandings does not.
 {
-    const t = T.mint({ from: 'station-a', slots: { title: 'forged' }, now: FIXED, signer: 'station-a' });
+    const t = T.mint({ from: 'station-a', slots: { title: 'forged' }, now: FIXED, signer: 'station-a', signers: ['station-a', 'station-b'] });
     agentKeys.enroll('station-a', agentKeys.publicKeyFor('station-a'));
     const hop = T.advance(t, { op: 'hop', by: 'station-b', signer: 'station-b' });
     agentKeys.enroll('station-b', agentKeys.publicKeyFor('station-b'));
@@ -167,6 +185,58 @@ agentKeys.clear();
     })();
     ok('S7 a signer the key lane cannot name refuses typed E_TRAVELER_SIGNATURE',
         out.threw && out.code === 'E_TRAVELER_SIGNATURE', JSON.stringify(out));
+}
+
+// ---------------------------------------------------------------- S8 ---
+// THE RING: the allowed signer set is address content (vant#559, 2nd half).
+{
+    const a = T.mint({ from: 'station-a', slots: { title: 'ring' }, now: FIXED, signers: ['station-a'] });
+    const b = T.mint({ from: 'station-a', slots: { title: 'ring' }, now: FIXED, signers: ['station-a', 'station-b'] });
+    ok('S8 the same payload under DIFFERENT signer sets has different addresses',
+        a.id !== b.id, JSON.stringify({ one: a.id, two: b.id }));
+    const reordered = T.mint({ from: 'station-a', slots: { title: 'ring' }, now: FIXED, signers: ['station-b', 'station-a'] });
+    ok('S8b the set is sorted: insertion order does not re-address', reordered.id === b.id,
+        JSON.stringify({ b: b.id, reordered: reordered.id }));
+    ok('S8c the packet carries the SORTED ring and verifies at the v2 address',
+        JSON.stringify(b.signers) === JSON.stringify(['station-a', 'station-b'])
+        && T.verify(b).ok === true && T.verify(b).addressVersion === 2 && T.verify(b).readOnly === false,
+        JSON.stringify({ signers: b.signers, verdict: T.verify(b) }));
+    const v1 = clone(a);
+    delete v1.av;
+    delete v1.signers;   // a pre-ring packet exists before the ring did
+    v1.id = T.contentAddressV1(v1);
+    const v1v = T.verify(v1);
+    ok('S8d an old v1 address still verifies, flagged legacy AND read-only',
+        v1v.ok === true && v1v.addressVersion === 1 && v1v.readOnly === true && v1v.legacyAddressing === true,
+        JSON.stringify(v1v));
+    let widened = null;
+    try { T.advance(a, { op: 'hop', by: 'station-b', signers: ['station-a', 'station-b'] }); } catch (e) { widened = e && e.code; }
+    let offRingHop = null;
+    try { T.advance(a, { op: 'hop', by: 'station-b', signer: 'station-b' }); } catch (e) { offRingHop = e && e.code; }
+    const narrowed = T.advance(b, { op: 'hop', by: 'station-a', signers: ['station-a'] });
+    ok('S8e a hop may NARROW the ring, never widen it, and an off-ring signer cannot land',
+        widened === 'E_TRAVELER_SIGNERS' && offRingHop === 'E_TRAVELER_SIGNERS'
+        && JSON.stringify(narrowed.signers) === JSON.stringify(['station-a']) && T.verify(narrowed).ok === true,
+        JSON.stringify({ widened, offRingHop, narrowed: narrowed.signers }));
+    // A signature that is real but outside the packet's own ring is its own
+    // gap class - the enrolled ring is this NODE's trust, not the route's.
+    const off = clone(a);
+    const row = { seq: 2, op: 'hop', by: 'station-b', ts: FIXED + 1 };
+    off.steps = off.steps.concat([row]);
+    off.seq = 2;
+    off.id = T.contentAddress(off);
+    row.landedId = off.id;
+    row.signer = 'station-b';
+    row.sig = agentKeys.sign('station-b', T.landingClaim(row));
+    const offVerdict = T.verifyLandings(off);
+    const bolted = clone(v1);
+    bolted.signers = ['station-b'];
+    ok('S8g a ring bolted onto a v1 id does not verify (the legacy fallback is closed)',
+        T.verify(bolted).ok === false, JSON.stringify(T.verify(bolted)));
+    ok('S8f a well-formed signature from outside the carried ring is named OFF RING, not signed',
+        offVerdict.ok === false && JSON.stringify(offVerdict.offRing) === JSON.stringify([2])
+        && offVerdict.signed.length === 0 && /off ring: 2/.test(T.auditReport(off)),
+        JSON.stringify(offVerdict));
 }
 
 console.log('\n--- RESULTS ---');
