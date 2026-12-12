@@ -26,7 +26,10 @@
 'use strict';
 
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
+const crypto = require('crypto');
+const cp = require('child_process');
 
 const ROOT = path.resolve(__dirname, '..');
 const DOC_PATH = path.join(ROOT, 'docs', 'reference', 'tool-capabilities.md');
@@ -35,6 +38,41 @@ const NAV_ORDER = 122;
 
 const DOOR_CLASSES = ['read', 'write'];
 const GUEST_VERDICTS = ['read', 'write', 'admin'];
+
+/**
+ * THE READ-ONLY RULE (vant#683). A tool is READ-ONLY when BOTH name-based
+ * classifiers answer `read`: the door class (`_isMcpWriteMethod`) and the guest
+ * verdict (`classifyTool`). Neither is a proof. Two independent classifiers
+ * agreeing is the strongest signal the tree carries without running the tool,
+ * and the probe below is what turns the signal into evidence.
+ */
+const READONLY_RULE = 'door class read AND guest verdict read';
+
+/**
+ * The sample. Every name here is read-classified today (pin P1 fails when one
+ * drifts out of the class). The first group runs offline with no arguments; the
+ * last two need arguments, so the probe SENDS none and reports them as skipped
+ * by name - a skip is counted, never read as a pass.
+ */
+const PROBE_SAMPLE = [
+    'agent_list',
+    'brain_list',
+    'brain_geo_list',
+    'cron_list',
+    'era_list',
+    'stream_list',
+    'traveler_list',
+    'compute_list',
+    'market_search',
+    'skill_proto_list',
+    'brain_state',
+    'brain_read',
+    'auth_verify'
+];
+
+/** Files a call may touch without that being a brain write. */
+const PROBE_EXCLUDES = [/\.lock$/, /\.pid$/, /(^|\/)\.git(\/|$)/];
+const PROBE_CHILD_TIMEOUT_MS = 60000;
 
 /**
  * Every tool with its three verdicts, sorted by name.
@@ -140,6 +178,44 @@ ${renderTable(rows)}
 
 ${renderSummary(rows)}
 
+## The read-only probe
+
+A row is derived from names. The probe is the measurement:
+
+\`\`\`bash
+node scripts/tool-contract.js --probe           # report, exit 0 or 1
+node scripts/tool-contract.js --probe --json    # one line, prefixed PROBE-JSON
+node scripts/tool-contract.js --probe --sample agent_list,compute_list
+\`\`\`
+
+The rule: a tool is READ-ONLY when BOTH name-based classifiers answer \`read\`,
+the door class and the guest verdict. On this tree that is 62 of 356 tools.
+
+The probe runs the sample through the real dispatch path, each call in its own
+child process with \`VANT_BRAIN\` pointed at a fresh temp directory, and
+snapshots that tree before and after the call. A changed byte is a FAIL, and the
+report names the tool and the path.
+
+| Result | Meaning |
+|---|---|
+| \`clean\` | It ran, it returned, and it wrote nothing |
+| \`wrote\` | It wrote at least one file: FAIL, even when the call also threw |
+| \`skipped\` | It answered an error without writing: counted, never a pass |
+| \`unknown\` | The registry holds no such tool: FAIL |
+| \`unclassified\` | The rule does not call it read-only: FAIL |
+
+The sample. These run with no arguments: \`agent_list\`, \`brain_list\`,
+\`brain_geo_list\`, \`cron_list\`, \`era_list\`, \`stream_list\`, \`traveler_list\`,
+\`compute_list\`, \`market_search\`, \`skill_proto_list\`, \`brain_state\`.
+\`brain_read\` and \`auth_verify\` need arguments, so the probe sends none and
+reports them as skipped by name. A skip is not a pass: the summary line always
+prints how many ran and how many were skipped.
+
+The probe sees the brain tree only. A write to a log outside it, to another
+directory, or over the network is invisible to the snapshot. It also grades one
+call per tool, so a write that fires on the second call, or only under a flag,
+is out of reach. The read-only class is 62 tools; the sample is 13.
+
 ## What this proves
 
 Every registered tool answers all three questions, and the answers come from the
@@ -158,10 +234,12 @@ new tool that lands without a row is a red gate.
 - **An unclassified tool is fail-closed write.** The door class and the guest
   verdict both default to \`write\` for a tool name they do not recognise, so a
   missing row is not a hole; it is the stricter class.
-- **Read class is not read-only by construction.** The classifier reads the tool
-  name. A domain verb that reads like a read verb needs an explicit override
-  (\`vant_memory_state\` and \`market_list\` carry one), and a tool that mutates
-  under a read name is a defect in the classifier, not in this page.
+- **A read row is measured, not assumed.** The probe above grades a sample of
+  the read-only class against a temp brain and refuses a write. It is evidence
+  for those tools, not a proof for all 62. A domain verb that reads like a read
+  verb needs an explicit override (\`vant_memory_state\` and \`market_list\` carry
+  one), and a tool that mutates under a read name is a defect in the classifier
+  that the probe reports as a write.
 - **The delegation capability is a default, not a declaration.** It maps the tool
   name to a capability; a task may state its own \`capability\` and that value wins.
 - **Spawn-class tools map to \`canExecute\`.** \`lib/delegation.js\`
@@ -175,7 +253,9 @@ new tool that lands without a row is a red gate.
 ## Regenerate
 
 \`\`\`bash
-node scripts/tool-contract.js --write
+node scripts/tool-contract.js --write    # regenerate this page
+node scripts/tool-contract.js --check    # exit 1 when this page is stale
+node scripts/tool-contract.js --probe    # grade the read-only sample
 \`\`\`
 `;
 }
@@ -201,15 +281,245 @@ function parseTable(markdown) {
     return rows;
 }
 
+// ==================== READ-ONLY PROBE (vant#683) ====================
+
+/**
+ * Which tools both classifiers call read. Returns the rule, the names and the
+ * census, so a report can state how large the class it grades actually is.
+ */
+function classifyReadOnly(rows) {
+    const readOnly = rows.filter((r) => r.door === 'read' && r.guest === 'read').map((r) => r.tool);
+    const writing = rows.filter((r) => r.door === 'read' && r.guest === 'read' ? false : true).map((r) => r.tool);
+    return {
+        rule: READONLY_RULE,
+        total: rows.length,
+        readOnly,
+        census: { readOnly: readOnly.length, writing: writing.length }
+    };
+}
+
+/** Every file under a tree, with its size and digest. */
+function snapshotTree(root) {
+    const out = {};
+    (function walk(dir) {
+        let entries;
+        try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch (e) { return; }
+        for (const entry of entries) {
+            const full = path.join(dir, entry.name);
+            const rel = path.relative(root, full).split(path.sep).join('/');
+            if (PROBE_EXCLUDES.some((re) => re.test(rel))) continue;
+            if (entry.isDirectory()) { walk(full); continue; }
+            if (!entry.isFile()) continue;
+            try {
+                const bytes = fs.readFileSync(full);
+                out[rel] = crypto.createHash('sha256').update(bytes).digest('hex') + ':' + bytes.length;
+            } catch (e) {
+                out[rel] = 'unreadable';
+            }
+        }
+    })(root);
+    return out;
+}
+
+/** What changed between two snapshots. */
+function diffTrees(before, after) {
+    const changes = [];
+    for (const rel of Object.keys(after)) {
+        if (!(rel in before)) changes.push({ path: rel, kind: 'added' });
+        else if (before[rel] !== after[rel]) changes.push({ path: rel, kind: 'changed' });
+    }
+    for (const rel of Object.keys(before)) {
+        if (!(rel in after)) changes.push({ path: rel, kind: 'removed' });
+    }
+    changes.sort((a, b) => a.path.localeCompare(b.path));
+    return changes;
+}
+
+function skipReason(outcome) {
+    if (!outcome) return 'the dispatcher answered nothing';
+    if (outcome.code === 'MCP_INPUT_INVALID') return 'requires arguments; the probe sends none';
+    const message = String(outcome.error || 'an error').split('\n')[0].slice(0, 120);
+    return 'the tool answered an error (' + (outcome.code || 'no code') + '): ' + message;
+}
+
+/**
+ * Run each sampled tool against `root`, snapshotting around it. A change is a
+ * FAIL even when the call also errored: a tool that writes and then throws has
+ * still written. A tool that errors WITHOUT writing is a skip, named.
+ */
+function probeReadOnly(options) {
+    const root = options.root;
+    const sample = options.sample || PROBE_SAMPLE;
+    const known = new Set(options.readOnly || []);
+    const results = [];
+    for (const tool of sample) {
+        if (known.size > 0 && !known.has(tool)) {
+            results.push({ tool, status: 'unclassified', reason: 'the ' + READONLY_RULE + ' rule does not classify it as read-only' });
+            continue;
+        }
+        const before = snapshotTree(root);
+        let outcome;
+        try {
+            outcome = options.dispatch(tool);
+        } catch (e) {
+            outcome = { tool, ok: false, code: e && e.code, error: String((e && e.message) || e) };
+        }
+        const changes = diffTrees(before, snapshotTree(root));
+        if (changes.length > 0) {
+            results.push({ tool, status: 'wrote', changes, note: outcome && outcome.error ? String(outcome.error).slice(0, 120) : null });
+        } else if (outcome && outcome.ok) {
+            results.push({ tool, status: 'clean' });
+        } else if (outcome && outcome.code === 'not found') {
+            results.push({ tool, status: 'unknown', reason: 'the registry holds no tool by that name' });
+        } else {
+            results.push({ tool, status: 'skipped', reason: skipReason(outcome) });
+        }
+    }
+    const wrote = results.filter((r) => r.status === 'wrote');
+    const unknown = results.filter((r) => r.status === 'unknown' || r.status === 'unclassified');
+    const skipped = results.filter((r) => r.status === 'skipped');
+    return {
+        ok: results.length > 0 && wrote.length === 0 && unknown.length === 0,
+        rule: READONLY_RULE,
+        sample,
+        results,
+        ran: results.length - skipped.length - unknown.length,
+        skipped: skipped.length,
+        wrote: wrote.length,
+        unknown: unknown.length
+    };
+}
+
+/** The child half: one tool, one temp brain, one JSON line. */
+async function probeOne(tool) {
+    const out = { tool };
+    try {
+        const mcp = require(path.join(ROOT, 'lib', 'mcp'));
+        const result = await mcp.execute(tool, {});
+        out.result = result;
+        out.ok = true;
+        if (result && typeof result === 'object' && typeof result.error === 'string') {
+            out.ok = false;
+            out.code = result.error;
+            out.error = result.error + (Array.isArray(result.problems) ? ': ' + result.problems.join('; ') : '');
+        }
+    } catch (e) {
+        out.ok = false;
+        out.code = e && e.code ? e.code : null;
+        out.error = String((e && e.message) || e);
+    }
+    process.stdout.write('\nPROBE-ONE ' + JSON.stringify(out) + '\n');
+    return 0;
+}
+
+/** The parent half: a fresh temp brain per tool, so a write is attributable. */
+function runInChild(tool, root) {
+    const child = cp.spawnSync(process.execPath, [__filename, '--probe-one', tool], {
+        cwd: root,
+        env: Object.assign({}, process.env, { VANT_BRAIN: root }),
+        encoding: 'utf8',
+        timeout: PROBE_CHILD_TIMEOUT_MS
+    });
+    const line = String(child.stdout || '').split('\n').filter((l) => l.startsWith('PROBE-ONE ')).pop();
+    if (!line) {
+        return { tool, ok: false, code: 'PROBE_CHILD_FAILED', error: child.error ? String(child.error.message) : 'the child printed no result (exit ' + child.status + ')' };
+    }
+    try { return JSON.parse(line.slice('PROBE-ONE '.length)); } catch (e) {
+        return { tool, ok: false, code: 'PROBE_CHILD_FAILED', error: 'unreadable child result' };
+    }
+}
+
+function probeCli(opts) {
+    const rows = buildRows();
+    const census = classifyReadOnly(rows);
+    const sample = opts.sample || PROBE_SAMPLE;
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'vant-tool-probe-'));
+    let report;
+    try {
+        report = probeReadOnly({
+            root,
+            sample,
+            readOnly: census.readOnly,
+            dispatch: (tool) => runInChild(tool, root)
+        });
+    } finally {
+        try { fs.rmSync(root, { recursive: true, force: true }); } catch (e) { /* tmp cleanup is best effort */ }
+    }
+    report.census = census.census;
+    report.rule = census.rule;
+    if (opts.json) {
+        // ONE marked line, not a pretty-printed blob: lib/mcp.js prints its own
+        // load notices on stdout, so a reader must be able to find the report
+        // without trusting that nothing else is on the stream.
+        console.log('PROBE-JSON ' + JSON.stringify(report));
+    } else {
+        console.log('READ-ONLY PROBE: ' + (report.ok ? 'PASS' : 'FAIL') +
+            ' (rule: ' + census.rule + '; ' + report.ran + ' ran, ' + report.skipped + ' skipped, ' +
+            report.wrote + ' wrote, ' + report.unknown + ' unknown)' +
+            '  [read-only class: ' + census.census.readOnly + ' of ' + census.total + ' tools]');
+        for (const r of report.results) {
+            if (r.status === 'clean') console.log('  ✓ ' + r.tool + ' (wrote nothing)');
+            else if (r.status === 'wrote') console.log('  ✗ ' + r.tool + ' WROTE ' + r.changes.map((c) => c.kind + ' ' + c.path).join(', '));
+            else if (r.status === 'skipped') console.log('  - ' + r.tool + ' (skipped: ' + r.reason + ')');
+            else console.log('  ✗ ' + r.tool + ' (' + r.status + ': ' + r.reason + ')');
+        }
+        console.log('  A tool can write and then throw, so a change is graded before the error.');
+    }
+    return report.ok ? 0 : 1;
+}
+
+function usage() {
+    return [
+        'Usage: node scripts/tool-contract.js [--write|--check|--probe]',
+        '',
+        '  --write          rewrite docs/reference/tool-capabilities.md',
+        '  --check          exit 1 when the page and the registry disagree',
+        '  --probe          run each sampled read-only tool against a temp brain',
+        '  --json           one machine-readable line, prefixed PROBE-JSON',
+        '  --sample a,b     probe these tools instead of the built-in sample',
+        '',
+        'Exit: 0 clean, 1 a write or a stale page, 2 usage.',
+        'A probe runs with VANT_BRAIN pointed at a temp dir and is deleted after.'
+    ].join('\n');
+}
+
+function parseArgs(argv) {
+    const opts = { write: false, check: false, probe: false, json: false, sample: null, probeOne: null, help: false };
+    for (let i = 0; i < argv.length; i++) {
+        const a = argv[i];
+        if (a === '--write') opts.write = true;
+        else if (a === '--check') opts.check = true;
+        else if (a === '--probe') opts.probe = true;
+        else if (a === '--json') opts.json = true;
+        else if (a === '--help' || a === '-h') opts.help = true;
+        else if (a === '--sample') {
+            const next = argv[++i];
+            if (!next) return { error: '--sample needs a comma-separated list' };
+            opts.sample = next.split(',').map((s) => s.trim()).filter(Boolean);
+            if (opts.sample.length === 0) return { error: '--sample named no tool' };
+        } else if (a === '--probe-one') {
+            const next = argv[++i];
+            if (!next) return { error: '--probe-one needs a tool name' };
+            opts.probeOne = next;
+        } else return { error: 'unknown argument: ' + a };
+    }
+    return opts;
+}
+
 function main(argv) {
+    const opts = parseArgs(argv);
+    if (opts.error) { console.error(opts.error + '\n\n' + usage()); return 2; }
+    if (opts.help) { console.log(usage()); return 0; }
+    if (opts.probeOne) return probeOne(opts.probeOne).then((code) => process.exit(code));
+    if (opts.probe) return probeCli(opts);
     const rows = buildRows();
     const date = new Date().toISOString().slice(0, 10);
-    if (argv.includes('--write')) {
+    if (opts.write) {
         fs.writeFileSync(DOC_PATH, renderPage(rows, date));
         console.log('tool-contract: wrote ' + path.relative(ROOT, DOC_PATH) + ' (' + rows.length + ' tools)');
         return 0;
     }
-    if (argv.includes('--check')) {
+    if (opts.check) {
         let markdown = '';
         try { markdown = fs.readFileSync(DOC_PATH, 'utf8'); } catch (e) {
             console.error('tool-contract: cannot read ' + path.relative(ROOT, DOC_PATH) + ': ' + e.message);
@@ -239,17 +549,31 @@ module.exports = {
     NAV_ORDER,
     DOOR_CLASSES,
     GUEST_VERDICTS,
+    READONLY_RULE,
+    PROBE_SAMPLE,
+    PROBE_EXCLUDES,
     buildRows,
+    classifyReadOnly,
+    snapshotTree,
+    diffTrees,
+    probeReadOnly,
+    runInChild,
     renderSummary,
     renderTable,
     renderPage,
     parseTable,
-    stamp
+    stamp,
+    usage
 };
 
 if (require.main === module) {
-    process.exitCode = main(process.argv.slice(2));
     // lib/mcp.js opens timers and connectors at load; a CLI that printed its
-    // answer must not wait on them.
-    process.exit(process.exitCode);
+    // answer must not wait on them. The child half of the probe is async, so a
+    // promise is settled before the exit, never coerced into one.
+    const result = main(process.argv.slice(2));
+    if (result && typeof result.then === 'function') {
+        result.then((code) => process.exit(code));
+    } else {
+        process.exit(typeof result === 'number' ? result : process.exitCode || 0);
+    }
 }

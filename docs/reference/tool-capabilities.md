@@ -9,7 +9,7 @@ nav_order: 122
 
 # Tool capability contract
 
-Tool count: 356 (registry: 356). Generated: 2026-12-11.
+Tool count: 356 (registry: 356). Generated: 2026-12-12.
 
 Three questions per tool, each answered by the function the runtime asks:
 
@@ -394,6 +394,44 @@ Three questions per tool, each answered by the function the runtime asks:
 | Delegation capability | `canSpawn` | 2 |
 | Delegation capability | `canWrite` | 1 |
 
+## The read-only probe
+
+A row is derived from names. The probe is the measurement:
+
+```bash
+node scripts/tool-contract.js --probe           # report, exit 0 or 1
+node scripts/tool-contract.js --probe --json    # one line, prefixed PROBE-JSON
+node scripts/tool-contract.js --probe --sample agent_list,compute_list
+```
+
+The rule: a tool is READ-ONLY when BOTH name-based classifiers answer `read`,
+the door class and the guest verdict. On this tree that is 62 of 356 tools.
+
+The probe runs the sample through the real dispatch path, each call in its own
+child process with `VANT_BRAIN` pointed at a fresh temp directory, and
+snapshots that tree before and after the call. A changed byte is a FAIL, and the
+report names the tool and the path.
+
+| Result | Meaning |
+|---|---|
+| `clean` | It ran, it returned, and it wrote nothing |
+| `wrote` | It wrote at least one file: FAIL, even when the call also threw |
+| `skipped` | It answered an error without writing: counted, never a pass |
+| `unknown` | The registry holds no such tool: FAIL |
+| `unclassified` | The rule does not call it read-only: FAIL |
+
+The sample. These run with no arguments: `agent_list`, `brain_list`,
+`brain_geo_list`, `cron_list`, `era_list`, `stream_list`, `traveler_list`,
+`compute_list`, `market_search`, `skill_proto_list`, `brain_state`.
+`brain_read` and `auth_verify` need arguments, so the probe sends none and
+reports them as skipped by name. A skip is not a pass: the summary line always
+prints how many ran and how many were skipped.
+
+The probe sees the brain tree only. A write to a log outside it, to another
+directory, or over the network is invisible to the snapshot. It also grades one
+call per tool, so a write that fires on the second call, or only under a flag,
+is out of reach. The read-only class is 62 tools; the sample is 13.
+
 ## What this proves
 
 Every registered tool answers all three questions, and the answers come from the
@@ -412,22 +450,26 @@ new tool that lands without a row is a red gate.
 - **An unclassified tool is fail-closed write.** The door class and the guest
   verdict both default to `write` for a tool name they do not recognise, so a
   missing row is not a hole; it is the stricter class.
-- **Read class is not read-only by construction.** The classifier reads the tool
-  name. A domain verb that reads like a read verb needs an explicit override
-  (`vant_memory_state` and `market_list` carry one), and a tool that mutates
-  under a read name is a defect in the classifier, not in this page.
+- **A read row is measured, not assumed.** The probe above grades a sample of
+  the read-only class against a temp brain and refuses a write. It is evidence
+  for those tools, not a proof for all 62. A domain verb that reads like a read
+  verb needs an explicit override (`vant_memory_state` and `market_list` carry
+  one), and a tool that mutates under a read name is a defect in the classifier
+  that the probe reports as a write.
 - **The delegation capability is a default, not a declaration.** It maps the tool
   name to a capability; a task may state its own `capability` and that value wins.
-- **Spawn-class tools map to `canSpawn`.** `lib/delegation.js`
-  `TOOL_CAPABILITIES` names the spawn verbs, so `agent_spawn`, `agent_delegate`,
-  `agent_terminate` and `work_assign` ask for `canSpawn` rather than the generic
-  `canExecute`. The mapping was measured wrong before round 78 and the table
-  showed it; a row that flips back shows here as drift.
+- **Spawn-class tools map to `canExecute`.** `lib/delegation.js`
+  `TOOL_CAPABILITIES` lists no `agent_*` verb, so `agent_spawn` and
+  `work_assign` ask for `canExecute` rather than `canSpawn`. The sandbox gate
+  still demands `canSpawn` when the crew is minted, but this column alone does
+  not, and the table shows what the function answers today.
 - **This page says nothing about arguments.** It does not grade an input schema,
   an origin, an egress rule or a taint record. Those are separate gates.
 
 ## Regenerate
 
 ```bash
-node scripts/tool-contract.js --write
+node scripts/tool-contract.js --write    # regenerate this page
+node scripts/tool-contract.js --check    # exit 1 when this page is stale
+node scripts/tool-contract.js --probe    # grade the read-only sample
 ```

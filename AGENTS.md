@@ -3043,3 +3043,33 @@ and the policy must not silently override an override.
 - **An interface table is generated or it drifts.** 356 tools measured, and the
   first run of the generator found two rows where the derived capability was
   wrong.
+
+### Round 79 laws
+- **A gate no lane runs is documentation.** The quarantine register could age
+  out behind a green wall until `npm run lint:quarantine` became a `ci` step, and
+  a pin now grades the wiring itself, not only the rule.
+- **A ceiling that swallows an explicit zero is not a ceiling.** A budget knob
+  read with `||` turns an operator's `0` into the default; the scan refuses it.
+- **A coverage number is not portable between node majors.** V8 reports a
+  different function count per major, so a floor set two points under one
+  measurement failed on another node; the margin is a ratio and the page names
+  the node it was measured on.
+- **A mutation gate will find a pin you believed in.** Making `authorises()`
+  return true survived the whole taint suite; the gate is what said so.
+
+### Round 80 laws
+- **A durable event is a schema row or it is a drift.** Every bus emitter wrote
+  its own shape until one boundary built the row through the module's own
+  validator; the census moved 13 of 13 from gap to conforms in the same change.
+- **Rotation without a total ceiling only renames the leak.** The live ledger was
+  capped and the archive directory was not: 40 rotations left 40 files with
+  nothing counting them.
+- **A guard with no caller is a library, not a control.** A clock guard that
+  refuses jumps changes nothing while seven sites compare wall clock directly;
+  the first three callers now ask it and the rest are named on the page.
+- **A read-only claim is measured.** A contract derived from a declaration says
+  what a tool says about itself; the probe runs it against a temp brain and fails
+  when a byte moves.
+- **A security assertion is fixed, never parked.** A quarantine entry for a
+  declared security suite is refused, because the skip would hide the gap the
+  suite was written to catch.
