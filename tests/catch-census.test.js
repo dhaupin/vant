@@ -140,7 +140,14 @@ const ALLOW = [
 // fault log in lib/mcp.js's door catch ("a fault log never masks the
 // response", the same idiom lib/server.js already carries). Re-baselined to
 // the measurement rather than leaving the ratchet 5% loose.
-const CENSUS_TOTAL = 605;          // swallow-shaped catches measured 2026-12-02
+// 2026-12-12 re-baseline, to the measurement: 638, not to the 5% slack. The
+// new rows are the wins of rounds 84-85, each with its reason in the catch:
+// lib/model-provenance.js (a pin file that cannot be read answers `unreadable`,
+// it does not crash the caller's audit write), the daily-window read in
+// lib/escrow.js (an untrusted clock refuses the window, it does not open a new
+// day), and the layout-marker read in lib/migrations.js. C1 still passes at
+// zero undocumented awaited-write swallows, and UNDOCUMENTED_MAX stays 0.
+const CENSUS_TOTAL = 638;          // swallow-shaped catches measured 2026-12-12
 // Wave 3 documented the last 32 in place (each catch body now says why the
 // swallow is safe), so the budget is ZERO: a new bare `catch {}` fails C2 and
 // has to either explain itself or be added here with a reason.
