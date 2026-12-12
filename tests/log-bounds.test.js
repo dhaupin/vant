@@ -341,6 +341,32 @@ try {
                 && /OVER its ceiling/.test(String(j.detail || '')) && /30 file/.test(String(j.detail || '')),
             JSON.stringify({ status: r.status, j }));
     }
+    // --------------------------------------------------------------- L14 ---
+    // THE ROW MEASURED THE WRONG TREE. `collect({brainPath})` names a tree and
+    // every other row measures it; the archive row read `process.cwd()/models`.
+    // Measured pre-fix: the report for a copied tree printed the CURRENT
+    // install's file count and the current directory's path. Here the cwd tree
+    // holds 3 archives and the named tree holds 1, so a cwd measurement answers
+    // 3 and the two trees cannot be confused.
+    {
+        const r = scenario([
+            "fs.mkdirSync('models/audit-rotate', { recursive: true });",
+            'for (let i = 0; i < 3; i++) {',
+            "  fs.writeFileSync(path.join('models/audit-rotate', 'audit-' + (1700000000000 + i) + '.json'), '[]');",
+            '}',
+            "const other = path.join(process.cwd(), 'copy');",
+            "fs.mkdirSync(path.join(other, 'models', 'audit-rotate'), { recursive: true });",
+            "fs.writeFileSync(path.join(other, 'models', 'audit-rotate', 'audit-1700000009999.json'), '[]');",
+            "const report = require(ROOT + '/lib/health-report').collect({ brainPath: path.join(other, 'models', 'private', 'vant') });",
+            "const row = report.checks.find((c) => c.id === 'audit-archives');",
+            "out({ files: row && row.data.files, dir: row && row.data.dir, tree: row && row.data.tree,",
+            "  other: path.join(other, 'models', 'audit-rotate'), status: row && row.status });"
+        ].join('\n'));
+        const j = r.json || {};
+        report('L14 the archive row measures the tree the report names, not the current directory',
+            r.status === 0 && j.files === 1 && j.dir === j.other && j.status === 'ok',
+            JSON.stringify({ status: r.status, j }));
+    }
 } finally {
     for (const root of roots) {
         try { fs.rmSync(root, { recursive: true, force: true }); } catch (e) { /* tmp cleanup is best effort */ }

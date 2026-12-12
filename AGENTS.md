@@ -3121,3 +3121,14 @@ and the policy must not silently override an override.
 - **A pin can pass for the bug's reason.** `search-answer-truth` S1 compared
   the first STACK brain's stats to the CURRENT brain's corpus, and the stale
   cache made them agree. Read the surface for the brain you named.
+
+### Round 83 laws
+- **A row that reads `process.cwd()` answers a different question than the
+  report.** `collect({ brainPath })` names a tree; the `audit-archives` row
+  measured the current directory, so a report on a copied or restored tree
+  printed the live install's ceiling. Derive the root from the resolved path,
+  and pass it to the reader that owns the numbers.
+- **A reader that assumes its own root cannot serve a report.**
+  `archiveBounds()` measured `_auditModelRoot` with no way to name another
+  tree. Take the root as an argument; a caller-named tree with no receipt is
+  an absence (never pruned), not an unreadable record.
