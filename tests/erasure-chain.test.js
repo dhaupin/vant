@@ -10,8 +10,10 @@
  *
  * THE POLICY under test (docs/security/erasure.md):
  *   1. personal data lives in the brain and the brain is erasable
- *   2. audit rows carry references, not payloads  (NOT TRUE TODAY: E12 is the
- *      census that says so, and it names the sites)
+ *   2. audit rows carry references, not payloads  (the WRITER grades every
+ *      payload now: E14 flips on the pre-fix tree; E12 is the census that says
+ *      which writers go through the seam, and E15 pins the residual - a value
+ *      that matches no credential shape still lands)
  *   3. an erasure TOMBSTONE is appended, naming the subject by a one-way
  *      reference and each erased file by its pre-erase digest
  * and the order law: NO RECEIPT, NO DELETE.
@@ -21,9 +23,18 @@
  * TypeError), which is not a behavioural proof. The behavioural proof is the
  * tombstone seam. MEASURED by removing the single `audit.log('legal:erase',
  * ...)` call from lib/erasure.js and re-running this suite: E2, E3, E8, E9 and
- * E11 FAIL, while E1, E4, E5, E7, E10, E12 and E13 HOLD. So the tombstone,
- * the digest it carries and the receipt that names it are graded, and the
- * read-only, refusal and containment pins are graded independently of it.
+ * E11 FAIL, while E1, E4, E5, E7, E10, E12, E13, E14 and E15 HOLD. So the
+ * tombstone, the digest it carries and the receipt that names it are graded, and
+ * the read-only, refusal and containment pins are graded independently of it.
+ *
+ * E14 is the second behavioural proof and it does NOT depend on lib/erasure.js:
+ * it grades the ledger writer. Against the pre-fix tree (`10b3824e`) it FAILS
+ * with the plaintext token still in the row, because `log()` wrote `data` whole.
+ * It also carries the control for the one exception to the grade: an opaque
+ * identifier (a chain name, an actor id) is restored, because masking it turned
+ * a delegation row's evidence into `[REDACTED:high-entropy-token]`.
+ * E12 (the one graded seam) and E15 (the residual) hold on both trees by design:
+ * they are shape guards for the census, not behaviour flips.
  *
  * Every pin runs in its own temp cwd with its own `models/` tree, so the
  * measure never reads or writes the operator's brain.
@@ -311,32 +322,64 @@ try {
     }
 
     // --------------------------------------------------------------- E12 ---
-    // THE CENSUS, honestly. Acceptance item 2 says audit rows carry references,
-    // not personal payloads. Measured today they do NOT: `audit.log(action, data)`
-    // writes `data` whole. This pin states the current shape and names every
-    // single-line call site that passes a payload, so the gap is visible instead
-    // of claimed shut. When the writer becomes reference-only this pin FAILS on
-    // purpose and asks to be rewritten.
+    // THE CENSUS. Acceptance item 2 asks that audit rows carry references, not
+    // personal payloads. What is TRUE now, and what this pin grades:
+    //
+    //   - every row passes ONE grading function, `_gradePayload` in
+    //     `lib/audit.js`, which redacts the payload before the digest covers it
+    //     (E14 is the behavioural half). Both row writers - `log()` and `batch()`
+    //     - call it, so a module that appends a row inherits the grade.
+    //   - nothing else writes the ledger. This scan is the check: if a second
+    //     writer ever appears, the rows it appends are ungraded and this pin says
+    //     where.
+    //   - the inventory of payload writers is PRINTED for a human reader. It is
+    //     not compared to a recorded list: that list would be a ratchet on other
+    //     lanes' edits, and the property that matters (one graded seam) is what
+    //     is asserted instead.
+    //
+    // The residual is stated, not hidden: redaction is shape-based over
+    // credentials, so free-form prose still lands (E15).
     {
-        const sites = [];
+        const writers = [];
+        const outside = [];
         const walk = (dir) => {
             for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
                 const p = path.join(dir, ent.name);
                 if (ent.isDirectory()) { walk(p); continue; }
                 if (!ent.name.endsWith('.js')) continue;
-                const lines = fs.readFileSync(p, 'utf8').split('\n');
-                lines.forEach((line, i) => {
-                    if (/audit\.log\(\s*['"][^'"]+['"]\s*,\s*\{/.test(line)) {
-                        sites.push(path.relative(ROOT, p) + ':' + (i + 1));
-                    }
-                });
+                const rel = path.relative(ROOT, p);
+                const src = fs.readFileSync(p, 'utf8');
+                // a payload writer: audit.log(<action>, <payload>) anywhere in
+                // the source, multi-line call or not, but never inside a comment
+                const re = /audit\.log\(/g;
+                let m;
+                while ((m = re.exec(src))) {
+                    const before = src.slice(Math.max(0, m.index - 120), m.index);
+                    const lineStart = before.slice(before.lastIndexOf('\n') + 1);
+                    if (/\/\//.test(lineStart) || /^\s*\*/.test(lineStart)) continue;
+                    const after = src.slice(m.index + 10);
+                    const args = after.match(/^\s*(['"`])([^'"`]*)\1\s*(,\s*([^)]*))?/);
+                    if (!args || !args[3]) continue;
+                    writers.push(rel + ' ' + args[2]);
+                }
+                // a ledger write that does not go through the graded writers
+                if (rel === 'lib/audit.js') continue;
+                for (const line of src.split('\n')) {
+                    if (!/\.audit\.json|HEAD_FILE|\.audit-head\.json/.test(line)) continue;
+                    if (!/writeFile|writeFileSync|appendFile|renameSync|copyFileSync|createWriteStream/.test(line)) continue;
+                    outside.push(rel);
+                }
             }
         };
         walk(path.join(ROOT, 'lib'));
         walk(path.join(ROOT, 'bin'));
-        report('E12 census: audit rows carry payloads today (' + sites.length + ' single-line payload site(s)) - the open half of #667',
-            sites.length > 0,
-            'the census found no single-line `audit.log(action, { ... })` site; if the ledger writer really is reference-only now, rewrite this pin to claim that instead of passing it by accident. First sites: ' + sites.slice(0, 6).join(', '));
+        const unique = Array.from(new Set(writers)).sort();
+        report('E12 census: ' + unique.length + ' payload writer(s), all through the one graded seam; no ledger write outside lib/audit.js',
+            unique.length > 0 && outside.length === 0,
+            (outside.length
+                ? 'a ledger file is written outside lib/audit.js (ungraded): ' + Array.from(new Set(outside)).join(', ')
+                : 'the census found no payload writer at all: rewrite this pin only after checking `audit.log` really is the seam')
+                + ' | writers: ' + unique.slice(0, 12).join(' / '));
     }
 
     // --------------------------------------------------------------- E13 ---
@@ -357,6 +400,66 @@ try {
         report('E13 an erasure in a tree this process does not write to refuses (E_ERASE_TREE_MISMATCH)',
             r.status === 0 && j.code === 'E_ERASE_TREE_MISMATCH' && j.notesThere === true,
             JSON.stringify({ status: r.status, j }));
+    }
+
+    // --------------------------------------------------------------- E14 ---
+    // Acceptance item 2, the behavioural half: the WRITER grades the payload, so
+    // a known credential shape or a secret-named key never reaches the file. This
+    // is the pin that flips on the pre-fix tree, where `log()` wrote `data` whole.
+    {
+        const r = scenario([
+            "const secret = {",
+            "  token: 'plain-token-value',",
+            "  gh: 'ghp_' + 'A'.repeat(36),",
+            "  aws: 'AKIA' + 'B'.repeat(16),",
+            "  nested: { authorization: 'Bearer ' + 'z'.repeat(20) },",
+            "  chain: 'child-Q2xhdWRlR29sZFN0YW5kYXJkU2lnbmF0dXJlMTIzNDU2:parent-O5p6Q7r8',",
+            "  note: 'keep me'",
+            "};",
+            "audit.log('probe:payload', secret);",
+            "audit.log('probe:second-kind', { deep: { password: 'hunter2' } });",
+            ledgerRows(),
+            "const raw = fs.readFileSync(path.join(brain, '.audit.json'), 'utf8');",
+            "const row = rows[rows.length - 2];",
+            "const v = audit.verify();",
+            "out({ none: ['plain-token-value', 'ghp_', 'AKIA', 'Bearer', 'hunter2', 'z'.repeat(20)].every((s) => raw.indexOf(s) === -1),",
+            "  note: row.data.note, chain: row.data.chain, token: row.data.token, gh: row.data.gh, aws: row.data.aws,",
+            "  auth: row.data.nested.authorization, second: rows[rows.length - 1].data.deep.password,",
+            "  valid: v.valid, broken: v.chain.brokenTotal, digest: String(row.hash).length });"
+        ].join('\n'));
+        const j = r.json || {};
+        // The opaque-identifier control: the entropy heuristic masks any 32+
+        // character blob, and in a ROW that would erase the evidence (a delegation
+        // row lost its actor, agent and chain this way). An opaque id is restored;
+        // an exact credential shape is not.
+        report('E14 the writer grades every row payload: no credential lands, an ordinary value and an opaque id do',
+            r.status === 0 && j.none === true && j.note === 'keep me'
+                && j.chain === 'child-Q2xhdWRlR29sZFN0YW5kYXJkU2lnbmF0dXJlMTIzNDU2:parent-O5p6Q7r8'
+                && j.token === '[REDACTED:secret-key]'
+                && j.gh === '[REDACTED:github-token]'
+                && j.aws === '[REDACTED:aws-access-key]'
+                && j.auth === '[REDACTED:secret-key]'
+                && j.second === '[REDACTED:secret-key]'
+                && j.valid === true && j.broken === 0 && j.digest === 16,
+            JSON.stringify({ status: r.status, j, err: (r.stderr || '').trim().split('\n').pop() }));
+    }
+
+    // --------------------------------------------------------------- E15 ---
+    // THE RESIDUAL, as a fact about the code rather than a promise in a doc: the
+    // redaction table holds credential SHAPES. A personal value that matches no
+    // credential shape - an email in a note field - still lands in a row, and an
+    // erasure cannot take it back without breaking the chain. If the table ever
+    // grows a personal-data classifier this pin fails, so the doc's residual
+    // claim cannot drift away from the code: rewrite the pin AND the doc then.
+    {
+        const redact = require(path.join(ROOT, 'lib', 'redact'));
+        // the shape table is the egress filter's (lib/redact copies it); ask the
+        // module that owns it, and say which two mechanisms the writer applies.
+        const ids = require(path.join(ROOT, 'lib', 'egress-filter')).describe().patterns.map((p) => p.id);
+        const pii = ids.filter((id) => /email|phone|pii|ssn|iban|national/i.test(id));
+        report('E15 the residual is shape-based: ' + ids.length + ' credential shape(s) and no personal-data pattern',
+            ids.length > 0 && pii.length === 0 && redact.SECRET_KEY instanceof RegExp,
+            'the table now names ' + (pii.join(',') || '(no key rule)') + ' - rewrite this pin and docs/security/erasure.md, and check a row is graded for it');
     }
 } finally {
     for (const root of roots) {

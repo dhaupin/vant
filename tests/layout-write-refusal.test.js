@@ -21,6 +21,12 @@
  *      `layout` field at all)
  *   W4 CONTROL a v3 tree still writes and doctor still calls it writable
  *   W5 CONTROL a v4 tree is still READABLE: the existing neurons are returned
+ *   W6 health reports the downgrade as a FAIL naming both versions
+ *      (DISCRIMINATING: pre-fix the row is "ok: no pending migrations")
+ *   W7 FileStorage refuses a brain write and a brain delete on a v4 tree, and
+ *      models/ stays byte-identical (DISCRIMINATING: pre-fix both land). The
+ *      store outside models/ is a control that holds on both trees.
+ *   W8 CONTROL a v3 tree still takes a FileStorage write and delete
  *
  * Every verdict runs against a FIXTURE copy of the repo in its own child
  * process, so the fixture owns its marker and cwd, and the real tree is never
@@ -159,6 +165,51 @@ function probeMigrations(dir) {
     return JSON.parse(line.slice('R656M:'.length));
 }
 
+/** The deep health report of a fixture tree, as data. */
+function probeHealth(dir) {
+    const script = `
+        const h = require(${JSON.stringify(path.join(dir, 'lib', 'health-report.js'))});
+        const report = h.collect({ brainPath: ${JSON.stringify(path.join(dir, 'models', 'private', 'vant'))} });
+        const row = (report.checks || []).find((c) => c.id === 'migration') || null;
+        console.log('R656H:' + JSON.stringify({ row, exitCode: report.exitCode }));
+    `;
+    const run = node(dir, ['-e', script]);
+    const stdout = String(run.stdout || '');
+    const line = stdout.split('\n').find((l) => l.startsWith('R656H:'));
+    if (!line) {
+        throw new Error('the health probe produced no verdict (rc=' + run.status + '): ' +
+            (String(run.stderr || '') + ' ' + stdout).split('\n').filter(Boolean).slice(-4).join(' | '));
+    }
+    return JSON.parse(line.slice('R656H:'.length));
+}
+
+/** Drive FileStorage's write and delete in the fixture's own lib. */
+function probeFiles(dir) {
+    const script = `
+        const { FileStorage } = require(${JSON.stringify(path.join(dir, 'lib', 'storage'))});
+        const brain = new FileStorage({ basePath: ${JSON.stringify(path.join(dir, 'models', 'private', 'vant'))} });
+        const out = { write: null, del: null, outside: null };
+        try { brain.write('notes.md', 'x'); out.write = { ok: true }; }
+        catch (e) { out.write = { ok: false, code: e && e.code, message: (e && e.message) || String(e) }; }
+        try { brain.delete('identity.md'); out.del = { ok: true }; }
+        catch (e) { out.del = { ok: false, code: e && e.code, message: (e && e.message) || String(e) }; }
+        try {
+            const other = new FileStorage({ basePath: ${JSON.stringify(path.join(dir, 'tmp', 'space'))} });
+            other.write('x.txt', 'outside');
+            out.outside = { ok: true, content: other.read('x.txt') };
+        } catch (e) { out.outside = { ok: false, code: e && e.code, message: (e && e.message) || String(e) }; }
+        console.log('R656F:' + JSON.stringify(out));
+    `;
+    const run = node(dir, ['-e', script]);
+    const stdout = String(run.stdout || '');
+    const line = stdout.split('\n').find((l) => l.startsWith('R656F:'));
+    if (!line) {
+        throw new Error('the storage probe produced no verdict (rc=' + run.status + '): ' +
+            (String(run.stderr || '') + ' ' + stdout).split('\n').filter(Boolean).slice(-4).join(' | '));
+    }
+    return JSON.parse(line.slice('R656F:'.length));
+}
+
 function doctorJson(dir) {
     const run = node(dir, [path.join(dir, 'bin', 'doctor.js'), '--json']);
     let report = null;
@@ -247,6 +298,65 @@ check('W5 CONTROL a v4 tree is still READABLE', () => {
     assert(out.read && out.read.ok === true, 'a read was refused on a v4 tree: ' + JSON.stringify(out.read));
     assert(out.read.neurons && out.read.neurons.seed === 1,
         'the existing neurons are not readable: ' + JSON.stringify(out.read.neurons));
+});
+
+// ------------------------------------------------------------------- W6 ---
+// (vant#656, named gap 1) The health report called a read-only tree healthy.
+check('W6 health reports a downgraded tree as a FAIL that names both versions', () => {
+    const dir = makeTree('w6-v4', 4);
+    const out = probeHealth(dir);
+    assert(out.row, 'the health report has no migration row');
+    assert(out.row.status === 'fail',
+        'the migration row is "' + out.row.status + '" on a v4 tree: ' + out.row.detail);
+    assert(/v4/.test(out.row.detail) && /v3/.test(out.row.detail),
+        'the row does not name both versions: ' + out.row.detail);
+    assert(out.row.data && out.row.data.downgrade === true,
+        'the row carries no downgrade flag: ' + JSON.stringify(out.row.data));
+    assert(out.exitCode !== 0, 'the report exited 0 on a read-only tree');
+});
+
+// ------------------------------------------------------------------- W7 ---
+// (vant#656, named gap 2) The file-level brain writers were not guarded.
+check('W7 FileStorage refuses a brain write AND a brain delete on a v4 tree', () => {
+    const dir = makeTree('w7-v4', 4);
+    const before = snapshot(dir);
+    const out = probeFiles(dir);
+    assert(out.write && out.write.ok === false,
+        'a FileStorage write landed on a newer layout: ' + JSON.stringify(out.write));
+    assert(out.write.code === 'E_LAYOUT_DOWNGRADE',
+        'the refused write is not typed: ' + out.write.code + ' / ' + out.write.message);
+    assert(/v4/.test(out.write.message) && /v3/.test(out.write.message),
+        'the refusal does not name both versions: ' + out.write.message);
+    assert(out.del && out.del.ok === false,
+        'a FileStorage delete landed on a newer layout: ' + JSON.stringify(out.del));
+    assert(out.del.code === 'E_LAYOUT_DOWNGRADE',
+        'the refused delete is not typed: ' + out.del.code + ' / ' + out.del.message);
+
+    const after = snapshot(dir);
+    assert(!fs.existsSync(path.join(dir, 'models', 'private', 'vant', 'notes.md')),
+        'the refused write created notes.md');
+    for (const rel of Object.keys(before)) {
+        assert(before[rel] === after[rel], 'the refusal rewrote or removed ' + rel);
+    }
+
+    // The non-brain half is a CONTROL: it holds on both trees, so it grades
+    // "the guard measured the right tree", not the guard's existence.
+    assert(out.outside && out.outside.ok === true,
+        'a store OUTSIDE models/ was refused: ' + JSON.stringify(out.outside));
+    assert(out.outside.content === 'outside',
+        'the outside write did not read back: ' + JSON.stringify(out.outside));
+});
+
+// ------------------------------------------------------------------- W8 ---
+check('W8 CONTROL FileStorage still writes a brain file on a v3 tree', () => {
+    const dir = makeTree('w8-v3', 3);
+    const out = probeFiles(dir);
+    assert(out.write && out.write.ok === true,
+        'a v3 tree refused a FileStorage write: ' + JSON.stringify(out.write));
+    assert(fs.existsSync(path.join(dir, 'models', 'private', 'vant', 'notes.md')),
+        'the write reported success but notes.md is absent');
+    assert(out.del && out.del.ok === true,
+        'a v3 tree refused a FileStorage delete: ' + JSON.stringify(out.del));
 });
 
 console.log('\n' + passed + ' passed, ' + failed + ' failed');

@@ -264,6 +264,8 @@ const COMMANDS = {
     keys: 'keys.js',          // vote-signing identity: list/show/rotate (lib/agent-keys)
     error: 'error.js',
     escrow: 'escrow.js',
+    // (vant#631) model provenance: pin/list/verify over lib/model-provenance
+    model: 'model.js',
     nature: 'nature.js',
     agora: 'agora.js',
     genesis: 'genesis.js',

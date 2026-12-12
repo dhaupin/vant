@@ -1,0 +1,246 @@
+#!/usr/bin/env node
+/**
+ * Vant Model Provenance CLI (vant#631)
+ *
+ * THE GAP this closes: `lib/model-provenance.js` shipped `pin()`, `pins()` and
+ * `declared()` as library functions only. An operator could not pin a model,
+ * list the pins, or check that the model it declared still matches the pin -
+ * the surface most likely to be used in an incident review was a `require()`
+ * away from nobody.
+ *
+ * Usage:
+ *   vant model pin <provider> <model> [--version <v>] [--template <id>]
+ *                                   [--by <who>] [--json]
+ *   vant model list [--json]
+ *   vant model verify [--json]
+ *
+ * Contract:
+ *   - `pin` writes the pin store and one `model:pin` row (or `model:drift` when
+ *     the version changed) through the module's own `pin()`, so the CLI and a
+ *     library caller cannot record two different things.
+ *   - A malformed provider/model is the module's typed refusal
+ *     (`E_MODEL_PROVENANCE_INVALID`), printed with its code, exit 1.
+ *   - A missing verb or argument is a usage error, exit 2.
+ *   - `verify` answers the DECLARATION against the pin: 0 when it matches (or
+ *     nothing is declared), 1 when it drifted or the declaration is malformed.
+ *
+ * RESIDUAL, unchanged: a declaration is self-attestation. The pin records who
+ * claimed which model and when; it cannot prove the provider served it.
+ */
+
+'use strict';
+
+const args = process.argv.slice(2);
+const sub = args[0] || '';
+const jsonOut = args.includes('--json');
+
+function usage(code) {
+    console.log(`
+Vant Model Provenance CLI - which model produced the reasoning
+
+Usage:
+  vant model pin <provider> <model> [--version <v>] [--template <id>]
+                                  [--by <who>] [--json]
+        Record the model this install uses for a provider. The first pin for a
+        provider is the baseline; a later pin with a different --version appends
+        a model:drift row naming both versions.
+
+  vant model list [--json]
+        Show the pinned model per provider (file: <brain>/state/model-pins.json).
+
+  vant model verify [--json]
+        Compare the DECLARED model (VANT_MODEL_PROVIDER / VANT_MODEL /
+        VANT_MODEL_VERSION) with its pin. Exit 1 on drift or a malformed
+        declaration.
+
+The pin is a record, not proof: an agent declares its model, and the ledger
+proves who claimed what and when.
+`);
+    process.exit(code === undefined ? 0 : code);
+}
+
+function flag(name) {
+    const i = args.indexOf(name);
+    if (i === -1) return null;
+    const v = args[i + 1];
+    if (v === undefined || v.startsWith('--')) return null;
+    return v;
+}
+
+function _print(value) {
+    if (jsonOut) console.log(JSON.stringify(value, null, 2));
+}
+
+function _fail(message, code) {
+    if (jsonOut) console.log(JSON.stringify({ ok: false, code: code || 'E_MODEL_PROVENANCE', error: message }, null, 2));
+    else console.error((code ? '[' + code + '] ' : '') + message);
+}
+
+async function run() {
+    if (sub === '-h' || sub === '--help' || sub === 'help') return usage(0);
+    if (!sub) return usage(2);
+
+    const provenance = require('../lib/model-provenance');
+
+    if (sub === 'pin' || sub === 'pinset' || sub === 'set') {
+        const provider = args[1];
+        const model = args[2];
+        if (!provider || !model) return usage(2);
+        const by = flag('--by') || process.env.VANT_ADMIN_ID || 'cli-admin';
+        let result;
+        try {
+            result = provenance.pin({
+                provider,
+                model,
+                modelVersion: flag('--version'),
+                promptTemplateId: flag('--template'),
+                // An operator pin is a DECLARATION: the value comes from the
+                // person running the command, not from a caller's argument.
+                source: 'declared'
+            }, { by });
+        } catch (e) {
+            _fail(e.message, e.code || 'E_MODEL_PROVENANCE_INVALID');
+            process.exit(1);
+        }
+        if (result.error) {
+            // The store could not be read or written: the pin did NOT land, so
+            // this is a refusal (1), never a success with a warning.
+            _fail('pin not recorded: ' + result.error, 'E_MODEL_PROVENANCE_STORE');
+            process.exit(1);
+        }
+        const current = result.current;
+        const out = {
+            ok: true,
+            action: result.drift ? 'model:drift' : 'model:pin',
+            by,
+            provider: current.provider,
+            model: current.model,
+            modelVersion: current.modelVersion,
+            promptTemplateId: current.promptTemplateId,
+            source: current.source,
+            pinned: result.pinned,
+            recorded: result.recorded,
+            drift: result.drift,
+            previous: result.previous
+                ? { model: result.previous.model, modelVersion: result.previous.modelVersion, at: result.previous.at }
+                : null,
+            audited: result.audited,
+            file: result.file
+        };
+        if (jsonOut) console.log(JSON.stringify(out, null, 2));
+        else {
+            console.log('✓ Model pin: ' + current.provider + ' → ' + current.model
+                + (current.modelVersion ? ' (' + current.modelVersion + ')' : ' (no version)'));
+            if (result.drift) {
+                console.log('  DRIFT: was ' + (result.previous.modelVersion || 'unversioned')
+                    + ', now ' + (current.modelVersion || 'unversioned') + ' - a model:drift row was recorded');
+            } else if (result.pinned) {
+                console.log('  First pin for this provider: this is the baseline the next version is compared with.');
+            }
+            console.log('  By: ' + by + (result.audited ? ' (audited)' : ' (audit row NOT written)'));
+            console.log('  Store: ' + result.file);
+        }
+        return;
+    }
+
+    if (sub === 'list' || sub === 'ls' || sub === 'status') {
+        const store = provenance.pins();
+        const providers = Object.keys(store.pins || {});
+        const out = {
+            ok: !store.unreadable,
+            file: store.file,
+            version: store.version,
+            unreadable: store.unreadable || null,
+            count: providers.length,
+            pins: providers.map((p) => Object.assign({ provider: p }, store.pins[p]))
+        };
+        if (jsonOut) {
+            console.log(JSON.stringify(out, null, 2));
+            process.exit(store.unreadable ? 1 : 0);
+        }
+        console.log('Model pins (' + (store.unreadable ? 'store UNREADABLE' : providers.length + ' provider(s)') + ')');
+        if (store.unreadable) {
+            console.error('  [' + 'E_MODEL_PROVENANCE_STORE' + '] ' + store.unreadable + ' at ' + store.file);
+            process.exit(1);
+        }
+        if (!providers.length) console.log('  (none) - pin one: vant model pin <provider> <model> [--version <v>]');
+        for (const p of providers) {
+            const row = store.pins[p];
+            console.log('  ' + (row.provider || p) + ': ' + (row.model || '(no model)')
+                + (row.modelVersion ? ' (' + row.modelVersion + ')' : '')
+                + (row.promptTemplateId ? ' template=' + row.promptTemplateId : '')
+                + (row.at ? ' pinned ' + row.at : ''));
+        }
+        console.log('  File: ' + store.file);
+        return;
+    }
+
+    if (sub === 'verify' || sub === 'check') {
+        const store = provenance.pins();
+        let declared = null;
+        let declaredError = null;
+        try {
+            declared = provenance.declared();
+        } catch (e) {
+            // A malformed declaration is a refusal, not "no model": the typo
+            // must not read as a clean verification.
+            declaredError = { code: e.code || 'E_MODEL_PROVENANCE_INVALID', message: e.message };
+        }
+        let state = 'match';
+        let ok = true;
+        let detail = '';
+        let pinned = null;
+        if (declaredError) {
+            state = 'invalid-declaration';
+            ok = false;
+            detail = declaredError.message;
+        } else if (store.unreadable) {
+            state = 'unreadable';
+            ok = false;
+            detail = 'pin store unreadable: ' + store.unreadable;
+        } else if (!declared) {
+            state = 'undeclared';
+            detail = 'no model is declared (VANT_MODEL_PROVIDER / VANT_MODEL unset) - nothing to compare';
+        } else if (!store.pins[declared.provider]) {
+            state = 'unpinned';
+            detail = 'declared ' + declared.provider + '/' + declared.model + ' has no pin yet - pin it: vant model pin '
+                + declared.provider + ' ' + declared.model + (declared.modelVersion ? ' --version ' + declared.modelVersion : '');
+        } else {
+            pinned = store.pins[declared.provider];
+            const sameModel = pinned.model === declared.model;
+            const sameVersion = (pinned.modelVersion || null) === (declared.modelVersion || null);
+            if (!sameModel || !sameVersion) {
+                state = 'drift';
+                ok = false;
+                detail = 'pinned ' + pinned.model + ' (' + (pinned.modelVersion || 'unversioned')
+                    + ') but declared ' + declared.model + ' (' + (declared.modelVersion || 'unversioned') + ')';
+            } else {
+                detail = 'declared model matches the pin';
+            }
+        }
+        const out = {
+            ok,
+            state,
+            detail,
+            declared,
+            declaredError,
+            pinned,
+            file: store.file
+        };
+        if (jsonOut) console.log(JSON.stringify(out, null, 2));
+        else {
+            console.log((ok ? '✓ ' : '✗ ') + 'Model provenance: ' + state.toUpperCase() + ' - ' + detail);
+            if (pinned) console.log('  Pin: ' + pinned.model + (pinned.modelVersion ? ' (' + pinned.modelVersion + ')' : '') + (pinned.at ? ', ' + pinned.at : ''));
+            console.log('  File: ' + store.file);
+        }
+        process.exit(ok ? 0 : 1);
+    }
+
+    return usage(2);
+}
+
+run().catch((e) => {
+    if (jsonOut) console.log(JSON.stringify({ ok: false, code: e.code || 'E_MODEL_PROVENANCE', error: e.message }, null, 2));
+    else console.error((e.code ? '[' + e.code + '] ' : '') + e.message);
+    process.exit(1);
+});

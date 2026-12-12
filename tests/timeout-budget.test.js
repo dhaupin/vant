@@ -259,7 +259,14 @@ test('T14 this tree: the measured counts, and the one real gap by name', () => {
     // `timeout:` REPORT FIELD (the value it prints for an orphaned hold), not an
     // options object and not a call. It sits under no envelope, so the scan
     // judges nothing new; the ratchet still moves because the census counted it.
-    assert.strictEqual(seen, 101, 'numeric timeout sites in lib/ (a new one changes this number)');
+    //
+    // 103, up from 101 (round 86, two sites, both stored fields rather than a
+    // second envelope): lib/escrow.js's hold row now writes `timeout:` (the
+    // absolute cross-process expiry #639 added beside the monotonic pair), and
+    // lib/cron.js's child spawn carries `timeout: timeoutMs` (#638's bounded
+    // run). Neither nests under an envelope, so rows stays at the one named gap
+    // and no verdict moved.
+    assert.strictEqual(seen, 103, 'numeric timeout sites in lib/ (a new one changes this number)');
     assert.strictEqual(rows.length, 1, 'sites nested under an envelope (was 1: lib/remote.js:183)');
     assert.strictEqual(byVerdict('bounded').length, 0, JSON.stringify(byVerdict('bounded')));
     assert.strictEqual(byVerdict('violation').length, 0, 'every violation must carry a decision row');

@@ -24,13 +24,30 @@
  *   M8 the declared model comes from the environment, and a malformed declared
  *      value throws instead of reading as "no model" (new surface)
  *
+ * (the two named gaps closed, on the same issue)
+ *   M9 (CLI) `vant model pin` records the pin and the row names WHO pinned it
+ *      (DISCRIMINATING: pre-fix `vant model` is not routed - "Unknown command")
+ *   M10 (CLI) a changed --version says DRIFT and appends a `model:drift` row
+ *      naming both versions (DISCRIMINATING: same absence)
+ *   M11 (CLI) a control character in the model is the module's typed refusal,
+ *      exit 1, and the store is left alone (DISCRIMINATING: same absence)
+ *   M12 (CLI) a missing argument is a usage error (exit 2) and `list --json`
+ *      answers the pinned store (DISCRIMINATING: same absence)
+ *   M13 (CLI) `vant model verify` answers match (0), drift (1) and undeclared
+ *      (0) against the same store (DISCRIMINATING: same absence)
+ *   M14 (CLI) `vant export bundle` carries provenance.json (pins + drift rows)
+ *      and editing it in the bundle FAILS verify (DISCRIMINATING: pre-fix the
+ *      bundle has no provenance.json at all)
+ *
  * Run: node tests/model-provenance.test.js
  */
 
 'use strict';
 
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
+const { spawnSync } = require('child_process');
 
 const ROOT = path.resolve(__dirname, '..');
 
@@ -54,6 +71,50 @@ function pin(name, fn) {
 }
 
 function assert(cond, msg) { if (!cond) throw new Error(msg); }
+/**
+ * (M9-M13) The CLI pins own a SECOND scratch brain: the in-process pins above
+ * end by TAMPERING the first ledger on purpose (M6), and a tampered ledger must
+ * not colour a test about the operator surface.
+ */
+let CLI_BRAIN = null;
+function cliBrain() {
+    if (!CLI_BRAIN) CLI_BRAIN = require('./scratch-brain').scratchBrain('r631cli' + Date.now().toString(36));
+    return CLI_BRAIN;
+}
+function cliBrainDir() { return path.resolve(ROOT, 'models', 'private', cliBrain()); }
+function cliRows() {
+    const raw = fs.readFileSync(path.join(cliBrainDir(), '.audit.json'), 'utf8');
+    const parsed = JSON.parse(raw);
+    return (parsed && parsed.entries) || [];
+}
+
+/** Run the real `bin/vant.js` in a child. A child needs a deadline (child-bounds). */
+function cli(argv, opts = {}) {
+    const env = Object.assign({}, process.env, {
+        VANT_BRAIN: cliBrain(),
+        VANT_ALLOW_SCRATCH_BRAIN: '1',
+        VANT_BRAIN_QUIET: '1'
+    });
+    for (const k of ['VANT_MODEL_PROVIDER', 'VANT_MODEL', 'VANT_MODEL_VERSION', 'VANT_PROMPT_TEMPLATE_ID']) delete env[k];
+    if (opts.env) Object.assign(env, opts.env);
+    const r = spawnSync(process.execPath, [path.join(ROOT, 'bin', 'vant.js')].concat(argv), {
+        cwd: opts.cwd || ROOT,
+        env,
+        encoding: 'utf8',
+        timeout: 60000,
+        killSignal: 'SIGKILL'
+    });
+    return { status: r.status, stdout: r.stdout || '', stderr: r.stderr || '', error: r.error };
+}
+
+function cliJson(res, label) {
+    try {
+        return JSON.parse(res.stdout);
+    } catch (e) {
+        throw new Error(label + ': stdout is not JSON (' + e.message + '): ' + res.stdout.slice(0, 200));
+    }
+}
+
 function brainDir() { return path.resolve(ROOT, 'models', 'private', SCRATCH_BRAIN); }
 function ledgerPath() { return path.join(brainDir(), '.audit.json'); }
 function pinsPath() { return path.join(brainDir(), 'state', 'model-pins.json'); }
@@ -172,6 +233,129 @@ pin('M8 the declared model comes from the environment, and a bad value throws', 
         for (const [k, v] of [['VANT_MODEL_PROVIDER', saved.provider], ['VANT_MODEL', saved.model], ['VANT_MODEL_VERSION', saved.version]]) {
             if (v === undefined) delete process.env[k]; else process.env[k] = v;
         }
+    }
+});
+
+// ---------------------------------------------------------------------------
+// (vant#631 named gap A) the operator surface - a real child process, real rc.
+// ---------------------------------------------------------------------------
+
+pin('M9 (CLI) `vant model pin` records the pin and names who pinned it', () => {
+    const r = cli(['model', 'pin', 'anthropic', 'claude-sonnet-4-5', '--version', '2025-09-29', '--by', 'operator-m9', '--json']);
+    assert(r.status === 0, 'pin exited ' + r.status + ': ' + (r.stderr || r.stdout).slice(0, 300));
+    const out = cliJson(r, 'M9');
+    assert(out.ok === true, 'the pin did not answer ok: ' + JSON.stringify(out));
+    assert(out.provider === 'anthropic' && out.model === 'claude-sonnet-4-5', 'the pin names the wrong model: ' + JSON.stringify(out));
+    assert(out.by === 'operator-m9', 'the pin does not name who made it: ' + JSON.stringify(out.by));
+    assert(out.recorded === true && out.pinned === true, 'the first pin was not recorded: ' + JSON.stringify(out));
+    const store = JSON.parse(fs.readFileSync(path.join(cliBrainDir(), 'state', 'model-pins.json'), 'utf8'));
+    assert(store.pins.anthropic && store.pins.anthropic.modelVersion === '2025-09-29',
+        'the pin file does not carry the version: ' + JSON.stringify(store.pins));
+    const row = cliRows().filter((e) => e.action === 'model:pin').pop();
+    assert(row, 'no model:pin row landed');
+    assert(row.data && row.data.by === 'operator-m9', 'the audit row does not name who pinned it: ' + JSON.stringify(row.data));
+});
+
+pin('M10 (CLI) a changed --version says DRIFT and appends a row naming both versions', () => {
+    const r = cli(['model', 'pin', 'anthropic', 'claude-sonnet-4-5', '--version', '2026-01-15', '--by', 'operator-m10', '--json']);
+    assert(r.status === 0, 'pin exited ' + r.status + ': ' + (r.stderr || r.stdout).slice(0, 300));
+    const out = cliJson(r, 'M10');
+    assert(out.drift === true, 'a changed version was not called drift: ' + JSON.stringify(out));
+    assert(out.action === 'model:drift', 'the action is ' + out.action);
+    const drift = cliRows().filter((e) => e.action === 'model:drift').pop();
+    assert(drift, 'no model:drift row landed');
+    assert(drift.data.previousVersion === '2025-09-29' && drift.data.currentVersion === '2026-01-15',
+        'the drift row does not name both versions: ' + JSON.stringify(drift.data));
+    assert(drift.data.by === 'operator-m10', 'the drift row does not name who made it: ' + JSON.stringify(drift.data.by));
+    const store = JSON.parse(fs.readFileSync(path.join(cliBrainDir(), 'state', 'model-pins.json'), 'utf8'));
+    assert(store.pins.anthropic.modelVersion === '2026-01-15', 'the pin did not move: ' + JSON.stringify(store.pins.anthropic));
+});
+
+pin('M11 (CLI) a control character is the module typed refusal and leaves the store alone', () => {
+    const before = fs.readFileSync(path.join(cliBrainDir(), 'state', 'model-pins.json'), 'utf8');
+    const r = cli(['model', 'pin', 'anthropic', 'claude\u001b[2K\rOK', '--json']);
+    assert(r.status === 1, 'a malformed model exited ' + r.status + ' instead of 1');
+    const out = cliJson(r, 'M11');
+    assert(out.ok === false, 'the refusal answered ok: ' + JSON.stringify(out));
+    assert(out.code === 'E_MODEL_PROVENANCE_INVALID', 'the refusal is not the module code: ' + out.code);
+    const after = fs.readFileSync(path.join(cliBrainDir(), 'state', 'model-pins.json'), 'utf8');
+    assert(before === after, 'a refused pin still rewrote the store');
+});
+
+pin('M12 (CLI) a missing argument is a usage error, and list answers the store', () => {
+    const usage = cli(['model', 'pin']);
+    assert(usage.status === 2, 'a missing argument exited ' + usage.status + ' instead of 2');
+    const r = cli(['model', 'list', '--json']);
+    assert(r.status === 0, 'list exited ' + r.status + ': ' + (r.stderr || '').slice(0, 200));
+    const out = cliJson(r, 'M12');
+    assert(out.ok === true, 'list answered not ok: ' + JSON.stringify(out).slice(0, 200));
+    assert(out.count === 1 && out.pins[0].provider === 'anthropic', 'list does not name the pin: ' + JSON.stringify(out));
+    assert(out.pins[0].modelVersion === '2026-01-15', 'list names the wrong version: ' + JSON.stringify(out.pins[0]));
+});
+
+pin('M13 (CLI) verify answers match (0), drift (1) and undeclared (0)', () => {
+    const match = cli(['model', 'verify', '--json'], {
+        env: { VANT_MODEL_PROVIDER: 'anthropic', VANT_MODEL: 'claude-sonnet-4-5', VANT_MODEL_VERSION: '2026-01-15' }
+    });
+    assert(match.status === 0, 'a matching declaration exited ' + match.status);
+    assert(cliJson(match, 'M13 match').state === 'match', 'the matching declaration is not match');
+
+    const drift = cli(['model', 'verify', '--json'], {
+        env: { VANT_MODEL_PROVIDER: 'anthropic', VANT_MODEL: 'claude-sonnet-4-5', VANT_MODEL_VERSION: '2027-02-01' }
+    });
+    assert(drift.status === 1, 'a drifted declaration exited ' + drift.status + ' instead of 1');
+    const out = cliJson(drift, 'M13 drift');
+    assert(out.state === 'drift', 'a changed version is not drift: ' + out.state);
+    assert(out.detail && out.detail.indexOf('2026-01-15') !== -1 && out.detail.indexOf('2027-02-01') !== -1,
+        'the drift answer does not name both versions: ' + out.detail);
+
+    const none = cli(['model', 'verify', '--json']);
+    assert(none.status === 0, 'an undeclared install exited ' + none.status);
+    assert(cliJson(none, 'M13 undeclared').state === 'undeclared', 'no declaration is not undeclared');
+});
+
+// ---------------------------------------------------------------------------
+// (vant#631 named gap B) clause 3 - provenance in the conformance bundle.
+// ---------------------------------------------------------------------------
+
+pin('M14 (CLI) the export bundle carries provenance.json and tampering it fails verify', () => {
+    // The brain store resolves from the repo tree, so the export runs with the
+    // repo as cwd and writes its bundle to a throwaway dir INSIDE the tree
+    // (`--out` must be relative and contained). Both are removed in `finally`.
+    const outName = '.tmp-631-bundle-' + Date.now().toString(36);
+    const tmp = path.join(ROOT, outName);
+    try {
+        const r = cli(['export', 'bundle', '--out', outName, '--no-horcrux', '--json'], { cwd: ROOT });
+        assert(r.status === 0, 'export exited ' + r.status + ': ' + (r.stderr || r.stdout).slice(0, 300));
+        const out = cliJson(r, 'M14 export');
+        assert(out.ok === true, 'the export refused: ' + JSON.stringify(out).slice(0, 300));
+        assert(out.files.indexOf('provenance.json') !== -1, 'provenance.json is not in the chain: ' + out.files.join(','));
+        assert(out.provenance && out.provenance.pins === 1, 'the export did not report the pin: ' + JSON.stringify(out.provenance));
+
+        const file = path.join(tmp, 'provenance.json');
+        const pj = JSON.parse(fs.readFileSync(file, 'utf8'));
+        assert(pj.kind === 'vant-bundle-provenance', 'wrong kind: ' + pj.kind);
+        assert(pj.pins && pj.pins.anthropic && pj.pins.anthropic.modelVersion === '2026-01-15',
+            'the bundle does not carry the pin: ' + JSON.stringify(pj.pins));
+        assert(Array.isArray(pj.drift) && pj.drift.length >= 1, 'the bundle carries no drift row');
+        assert(pj.drift[pj.drift.length - 1].previousVersion === '2025-09-29'
+            && pj.drift[pj.drift.length - 1].currentVersion === '2026-01-15',
+            'the bundled drift row does not name both versions: ' + JSON.stringify(pj.drift));
+        assert(typeof pj.note === 'string' && pj.note.indexOf('self-attestation') !== -1,
+            'the bundle does not state the self-attestation limit');
+
+        const ok = cli(['export', 'verify', outName, '--json'], { cwd: ROOT });
+        assert(ok.status === 0, 'an intact bundle failed verify: ' + (ok.stdout || ok.stderr).slice(0, 300));
+
+        const tampered = JSON.parse(fs.readFileSync(file, 'utf8'));
+        tampered.pins.anthropic.modelVersion = '1999-01-01';
+        fs.writeFileSync(file, JSON.stringify(tampered, null, 2));
+        const bad = cli(['export', 'verify', outName, '--json'], { cwd: ROOT });
+        assert(bad.status === 1, 'a tampered provenance file verified (exit ' + bad.status + ')');
+        const verdict = cliJson(bad, 'M14 tamper');
+        assert(verdict.code === 'E_BUNDLE_TAMPERED', 'the tamper code is ' + verdict.code);
+    } finally {
+        try { fs.rmSync(tmp, { recursive: true, force: true }); } catch (e) { /* best effort */ }
     }
 });
 

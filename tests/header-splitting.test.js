@@ -25,6 +25,21 @@
  *   H7  the grammar's own edges (SHAPE GUARD: the module is new, so this pin
  *       can only pass post-fix; it is not counted as discrimination)
  *
+ * THE POD'S OWN RESPONSE HEADERS (the named gap closed here). `lib/server.js`
+ * handed every configured and route-built header to Node, which refused a
+ * control character with a raw TypeError that the door's catch read as a 500
+ * fault. The grammar is now applied at two points, and H8-H11 grade them:
+ *
+ *   H8  a boot CORS entry that cannot be a header line refuses construction
+ *       (DISCRIMINATING: pre-fix the server is built and serves)
+ *   H9  a route-built response header is refused typed AT THE SET POINT, and
+ *       the header never reaches the wire (DISCRIMINATING: pre-fix the code is
+ *       Node's `ERR_INVALID_CHAR`)
+ *   H10 CONTROL: a legal route header is emitted, and the security map too
+ *   H11 an uncaught bad response header answers a typed 400 with
+ *       `E_HEADER_INVALID`, not a 5xx fault (DISCRIMINATING: pre-fix the body
+ *       carries no `code`)
+ *
  * Run: node tests/header-splitting.test.js
  */
 
@@ -38,6 +53,7 @@ const ROOT = path.resolve(__dirname, '..');
 const network = require(path.join(ROOT, 'lib', 'network'));
 const webhooks = require(path.join(ROOT, 'lib', 'webhooks'));
 const errors = require(path.join(ROOT, 'lib', 'error'));
+const { Server } = require(path.join(ROOT, 'lib', 'server'));
 
 const results = { passed: 0, failed: 0 };
 
@@ -153,6 +169,74 @@ async function rejects(promise) {
             assert.throws(() => headerValue.assertHeaderName('x y'), (e) => e.code === 'E_HEADER_INVALID');
             assert.strictEqual(headerValue.assertHeaderName('x-test_1'), 'x-test_1');
         });
+        // ---- the pod's own response headers (vant#664, the named gap) ----
+
+        await pin('H8 a boot CORS entry that cannot be a header line refuses construction', async () => {
+            let err = null;
+            try { new Server({ port: 0, corsOrigins: ['https://ok.example\r\nX-Injected: yes'] }); }
+            catch (e) { err = e; }
+            assert.ok(err, 'the server was constructed with an allowlist entry that cannot be a header line');
+            assert.strictEqual(err.code, 'E_HEADER_INVALID', 'the boot refusal is not typed: ' + err.code + ' (' + err.message + ')');
+            assert.strictEqual(err.details && err.details.where, 'server.corsOrigins',
+                'the refusal does not name the option: ' + JSON.stringify(err.details));
+            assert.doesNotMatch(String(err.message), /X-Injected/, 'the boot refusal echoes the injected text');
+        });
+
+        const doorBad = [];
+        const door = new Server({ port: 0, host: '127.0.0.1', requestTimeout: 5000, requestLimit: 65536 });
+        door.route('/echo-bad-typed', async (req, res) => {
+            try { res.setHeader('X-Echo', 'a\r\nX-Injected: yes'); }
+            catch (e) { doorBad.push(e); }
+            return { ok: true };
+        }, 'get');
+        door.route('/echo-bad', async (req, res) => {
+            // Uncaught: the door must answer the refusal, not a fault.
+            res.setHeader('X-Echo', 'a\u0000b');
+            return { ok: true };
+        }, 'get');
+        door.route('/echo-ok', async (req, res) => {
+            res.setHeader('X-Echo', 'ok value');
+            return { ok: true };
+        }, 'get');
+        await door.listen(0, '127.0.0.1');
+        const doorBase = 'http://127.0.0.1:' + door._server.address().port;
+        const get = async (p) => {
+            const r = await fetch(doorBase + p, { signal: AbortSignal.timeout(5000) });
+            return { status: r.status, headers: r.headers, raw: [...r.headers.entries()], body: await r.text() };
+        };
+
+        try {
+            await pin('H9 a route-built response header is refused typed at the set point', async () => {
+                const out = await get('/echo-bad-typed');
+                assert.strictEqual(out.status, 200, 'the door answered ' + out.status + ': ' + out.body.slice(0, 160));
+                assert.strictEqual(doorBad.length, 1, 'the bad header was not refused (' + doorBad.length + ' refusal(s))');
+                const e = doorBad[0];
+                assert.strictEqual(e.code, 'E_HEADER_INVALID', 'the set-point refusal is not typed: ' + e.code + ' (' + e.message + ')');
+                assert.strictEqual(e.details && e.details.where, 'response', 'the refusal does not name the set point: ' + JSON.stringify(e.details));
+                assert.doesNotMatch(String(e.message), /X-Injected/, 'the refusal echoes the injected text');
+                const flat = out.raw.map(([k, v]) => (k + ': ' + v).toLowerCase());
+                assert.ok(!flat.some((h) => h.includes('x-injected')), 'an injected header reached the wire: ' + JSON.stringify(out.raw));
+                assert.ok(!flat.some((h) => h.startsWith('x-echo:')), 'the refused header was emitted anyway: ' + JSON.stringify(out.raw));
+            });
+
+            await pin('H10 (control) a legal route header is emitted, with the security map', async () => {
+                const out = await get('/echo-ok');
+                assert.strictEqual(out.status, 200, 'the control route answered ' + out.status);
+                assert.strictEqual(out.headers.get('x-echo'), 'ok value', 'the legal header changed or vanished: ' + JSON.stringify(out.raw));
+                assert.strictEqual(out.headers.get('x-content-type-options'), 'nosniff',
+                    'the security headers stopped being sent: ' + JSON.stringify(out.raw));
+            });
+
+            await pin('H11 an uncaught bad response header answers a typed 400, not a 5xx fault', async () => {
+                const out = await get('/echo-bad');
+                assert.strictEqual(out.status, 400, 'the refusal answered ' + out.status + ' instead of 400: ' + out.body.slice(0, 160));
+                const body = JSON.parse(out.body);
+                assert.strictEqual(body.code, 'E_HEADER_INVALID', 'the refusal body carries: ' + out.body.slice(0, 160));
+                assert.doesNotMatch(JSON.stringify(body), /at .*\.js:/, 'the refusal body carries a stack frame');
+            });
+        } finally {
+            try { await door.stop(); } catch (e) { /* already down */ }
+        }
     } finally {
         await new Promise((resolve) => server.close(resolve));
     }

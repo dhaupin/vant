@@ -207,6 +207,11 @@ See: vant node --help`
         usage: 'vant escrow status|hold|release',
         detail: 'Manage operation quotas.\nSee: vant escrow --help'
     },
+    model: {
+        desc: 'Model provenance - pin, list and verify the model behind a decision',
+        usage: 'vant model pin <provider> <model> [--version <v>] | list | verify',
+        detail: 'The pin records who claimed which model and when. verify compares the\ndeclared model (VANT_MODEL_PROVIDER / VANT_MODEL) with its pin and exits 1 on\ndrift. See: docs/reference/cli'
+    },
     governance: {
         desc: 'System governance rules',
         usage: 'vant governance check|set',

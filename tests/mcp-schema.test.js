@@ -16,6 +16,17 @@
  *   - array minItems/maxItems     → respected
  *   - no schema / bare {type:'object'} → pass through
  *
+ * (vant#633) ONE BULLET CHANGED, and the pin below changed with it. A schema
+ * that declares its own `properties` is a CLOSED object now: an undeclared key
+ * is refused typed (`E_TOOL_ARGUMENT_UNKNOWN`, 400) by `lib/tool-payload.js`
+ * before this validator runs, because "a field the validator ignores" is how an
+ * extra parameter becomes a behaviour change at an untrusted provider boundary.
+ * The bare-schema half of the contract is untouched - `test_schema_loose` {
+ * anything } still passes - so "declared nothing" is still not "declared
+ * closed". The old pin asserted the pass-through for a schema that DID declare
+ * its properties; that is the defect #633 names, so it was rewritten, not
+ * satisfied.
+ *
  * Async harness pattern from security-chain.test.js (promises chained).
  */
 
@@ -100,9 +111,14 @@ test('execute: array minItems respected', async () => {
     return { success: r && r.error === 'MCP_INPUT_INVALID' && /tags/.test(JSON.stringify(r.problems)) };
 });
 
-test('execute: undeclared keys pass through (permissive beyond schema)', async () => {
-    const r = await mcp.execute('test_schema_probe', { name: 'x', extra: { a: 1 } });
-    return { success: r && r.ok === true, error: JSON.stringify(r).slice(0, 120) };
+test('execute: an undeclared key is refused on a schema that declares its properties', async () => {
+    let err = null;
+    try { await mcp.execute('test_schema_probe', { name: 'x', extra: { a: 1 } }); }
+    catch (e) { err = e; }
+    return {
+        success: err && err.code === 'E_TOOL_ARGUMENT_UNKNOWN',
+        error: err ? err.code : 'the extra key was accepted'
+    };
 });
 
 test('call: same enforcement on the JSON-RPC-style door', async () => {

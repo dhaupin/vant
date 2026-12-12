@@ -161,6 +161,14 @@ test('expired holds are pruned at load — they cannot starve maxHolds (QC pass-
     const row = live._holds.get(id);
     if (!row) return { success: false, error: 'hold not hydrated into the load view' };
     row.timeout = Date.now() - 1000; // now-expired
+    // (vant#639) A row is expired when BOTH readings agree. This pin hand-edits
+    // only the absolute stamp, and on a row THIS process wrote that is a
+    // disagreement, not an expiry: the monotonic deadline still has ~299s left,
+    // and the monotonic reading decides (tests/escrow-hold-clock.test.js H1/H6
+    // pin exactly that). Force the shape the prune really meets on disk in the
+    // wild instead - a row an older binary wrote, which carries no monotonic
+    // stamp at all - so this pin keeps grading the legacy absolute rule.
+    delete row.monoEpoch;
     live.save();
     // Reload: a fresh instance must NOT see the expired hold.
     const reloaded = new escrow.Escrow();

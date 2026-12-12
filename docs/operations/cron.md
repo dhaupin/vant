@@ -82,6 +82,43 @@ The lease is visible: `cron.list()` and `cron.status(id)` carry `lease` (`held`,
 
 The honest limit: a claim coordinates processes that share a brain directory. Two installs with separate brain directories share no file, so this is not a mesh-wide election.
 
+## Scheduled authority
+
+A timer is unattended authority: the handler runs later, with whatever the process holds then, and nobody is present to authorise it. So a schedule record carries four facts, and two verdicts use them.
+
+The record:
+
+- `creator` - who minted the job (an explicit `authority.creator`, else the current agent, else the operator)
+- `capabilities` - the set it was granted. `null` is ROOT: the operator / the process posture, exactly as before. An array is an explicit set
+- `capability` - what the job needs. An undeclared job runs code, so the honest default is `canExecute`
+- `expiresAt` - when the grant lapses
+
+```javascript
+cron.schedule({
+    id: 'nightly-reindex',
+    interval: 3600000,
+    handler: reindex,
+    authority: { creator: agentId, capability: 'canWrite', expiresAt: '30d' }
+});
+```
+
+The verdicts:
+
+- `schedule()` refuses a capability the creator does not hold (`E_CRON_AUTHORITY_DENIED`), and nothing is armed. A `['canRead']` agent can arm a job that DECLARES `canRead`, not one that runs code.
+- A fire is graded against the INTERSECTION of the creation-time snapshot and the creator's current set, so a revoked capability stops firing and a widened one never widens the job. A lapsed grant refuses with `E_CRON_AUTHORITY_EXPIRED`. Either refusal is counted on `refusals`, emitted as `task:authority-refused`, and written to the ledger as `cron:authority-refused`; `lastRefusal` and `lastRefusalRecorded` carry the verdict and whether its evidence landed.
+- A manual `cron.run(id)` takes the same verdict. `vant cron grant <id> --for 30d --by <you>` renews it, and a renewal can only NARROW the set.
+
+Defaults and compatibility:
+
+- an agent-minted grant lapses after 30 days unless it is renewed. An operator job (ROOT) has no default expiry: the operator is the process that owns the timer.
+- an agent-minted grant that cannot be written to the ledger is NOT armed (`E_CRON_AUTHORITY_UNAUDITED`). An operator job still schedules, and `recorded: false` says the row is missing.
+- a record with NO authority block - one minted by an older binary, or restored by horcrux - keeps firing as it always did and `list()` marks it `legacy: true`. Refusing them would stop every backup a stock install already armed.
+- an expiry a restored record cannot read is treated as EXPIRED, not as "never": a tampered record cannot buy itself a free grant.
+
+The honest limit: the verdict grades the JOB's declared capability. A handler's own lib calls are still gated by the process posture and the sandbox, because an in-process identity held across an `await` is the attribution bug `brain.withActiveBrain` refuses. A job is graded at the boundary; it does not get a per-call capability context.
+
+`cron.status(id)` and `cron.list()` carry the whole block as `authority`, and `vant cron list` prints the creator, the set, the needed capability and the expiry per job.
+
 ## Deadlines and retention
 
 `lib/cron.js` exports `JobWorker` for in-process work queues (dream consolidation uses it). Each job has a deadline - 5 minutes by default, overridable per worker (`new JobWorker({ timeoutMs })`) or per job (`add(name, handler, payload, { timeoutMs })`; `0`/`Infinity` means no deadline). A hung job settles as `failed` with `timedOut: true` and `E_JOB_TIMEOUT`, the queue moves on, and `stats()` reports `timedOut`. Settled rows are pruned to `maxCompleted` (default 100), so a long-lived worker does not grow without bound; `stats()` reports how many were pruned.
@@ -97,7 +134,7 @@ cron.scheduleEmbed('reindex', options);                // vectorization
 
 ## CLI
 
-`vant cron` is also a routed command (see `vant cron --help`): `list` / `add <spec> <cmd>` / `remove <id>` / `run <id>` / `status`. Specs are interval-style ("30s", "10m", "2h", or ms integer). Jobs are scheduler slots in the invoking process - they are not persisted across restarts; for durable system-time schedules use a real crontab entry. `status` names runs, failures, timeouts, refusals, overlaps, skips, `inFlight`, the `lease`, `lastRun`/`lastOutcome`/`lastError`/`lastSkip`, so "never ran", "ran and failed" and "refused because another process held the claim" are different answers.
+`vant cron` is also a routed command (see `vant cron --help`): `list` / `add <spec> <cmd>` / `remove <id>` / `run <id>` / `grant <id> --for 30d --by <you>` / `status`. `list` prints each job's authority and expiry (`grant` takes `30d` / `12h` / `45m` / `90s`, and only ever narrows the set). Specs are interval-style ("30s", "10m", "2h", or ms integer). Jobs are scheduler slots in the invoking process - they are not persisted across restarts; for durable system-time schedules use a real crontab entry. `status` names runs, failures, timeouts, refusals, overlaps, skips, `inFlight`, the `lease`, `lastRun`/`lastOutcome`/`lastError`/`lastSkip`, so "never ran", "ran and failed" and "refused because another process held the claim" are different answers.
 
 ---
 

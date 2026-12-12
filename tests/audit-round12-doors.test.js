@@ -154,7 +154,16 @@ asyncTest('D4 a tool that refuses its params keeps ITS code (not "Unknown tool")
     if (/Unknown tool/i.test(text)) {
         return { error: `a parameter refusal was erased into a not-found answer: ${text.slice(0, 140)}` };
     }
-    if (!/MCP_INPUT_INVALID/.test(text)) return { error: `the refusal lost its code: ${text.slice(0, 140)}` };
+    // (Round 86) The payload gate (#633) answers BEFORE the declared-schema
+    // validator, so this caller gets E_TOOL_ARGUMENT_UNKNOWN (the undeclared
+    // `key`) rather than MCP_INPUT_INVALID (the missing `name`). Both are the
+    // tool's own typed refusal; the order is deliberate - the payload gate must
+    // run first so an oversize or over-deep document is never walked as schema
+    // input. What this pin exists to catch is the not-found answer above, and a
+    // code-less body, not which of the two typed codes arrives.
+    if (!/(MCP_INPUT_INVALID|E_TOOL_ARGUMENT_UNKNOWN|E_TOOL_PAYLOAD_[A-Z_]+)/.test(text)) {
+        return { error: `the refusal lost its typed code: ${text.slice(0, 200)}` };
+    }
     return true;
 }));
 

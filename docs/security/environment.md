@@ -182,11 +182,19 @@ ufw allow from 192.168.1.0/24 port 3456
 
 ### Proxy Support
 
-Set HTTP proxy:
+Vant implements no proxy tunnel of its own. The proxy is the runtime's job.
+
+On Node 24, start the process with the env-proxy flag and set the variable:
 ```bash
-export HTTP_PROXY=http://proxy:8080
+export NODE_USE_ENV_PROXY=1
 export HTTPS_PROXY=http://proxy:8080
+export VANT_CA_BUNDLE=/etc/vant/proxy-ca.pem   # the proxy's own CA
 ```
+
+Without `NODE_USE_ENV_PROXY=1`, Node ignores `HTTPS_PROXY`: the connection goes
+direct. Global `fetch()` is not covered even with the flag. Verification stays ON
+through the tunnel; trust the proxy's CA instead of disabling it. Measured
+details: [egress filter](/security/egress).
 
 ---
 ## ENVIRONMENT VARIABLES

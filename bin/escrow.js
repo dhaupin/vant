@@ -61,9 +61,14 @@ async function run() {
             console.log('  Daily cap: unavailable (' + (daily.code || 'E_CLOCK_UNTRUSTED') + ')');
         } else if (daily.enforced) {
             console.log('  Daily cap: ' + daily.spent + ' / ' + daily.cap
-                + ' (headroom ' + daily.headroom + ', UTC day ' + daily.day + ')');
+                + ' (headroom ' + daily.headroom + ', day ' + daily.day
+                + ', reset ' + (daily.boundary || '+00:00') + ')');
         } else {
-            console.log('  Daily cap: off (spent today: ' + (daily.spent || 0) + '; set one: vant escrow daily <n>)');
+            // The day total is tracked with the cap off too, so a cap set later
+            // bounds the whole day (vant#635 gap A).
+            console.log('  Daily cap: off (spent today: ' + (daily.spent || 0)
+                + '; day ' + (daily.day || 'unknown') + ', reset ' + (daily.boundary || '+00:00')
+                + '; set one: vant escrow daily <n>)');
         }
     } else if (subcmd === 'hold' || subcmd === 'lock' || subcmd === 'create') {
         const id = args[1];
@@ -158,9 +163,11 @@ async function run() {
             if (w.refused) { console.log('Daily cap: unavailable (' + (w.code || 'E_CLOCK_UNTRUSTED') + ')'); return; }
             console.log('Daily spend cap:');
             if (w.enforced) {
-                console.log('  spent ' + w.spent + ' / ' + w.cap + ' (headroom ' + w.headroom + ', UTC day ' + w.day + ')');
+                console.log('  spent ' + w.spent + ' / ' + w.cap + ' (headroom ' + w.headroom
+                    + ', day ' + w.day + ', reset ' + (w.boundary || '+00:00') + ')');
             } else {
-                console.log('  off (spent today: ' + w.spent + ')');
+                console.log('  off (spent today: ' + w.spent + ', day ' + (w.day || 'unknown')
+                    + ', reset ' + (w.boundary || '+00:00') + ')');
             }
             return;
         }
