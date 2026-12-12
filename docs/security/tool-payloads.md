@@ -1,5 +1,5 @@
 ---
-version: 0.9.0
+version: 0.8.6
 permalink: /security/tool-payloads
 layout: default
 title: Tool Payloads
