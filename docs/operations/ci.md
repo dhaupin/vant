@@ -169,6 +169,50 @@ npm test
 
 ---
 
+## Branch protection is verified, not assumed
+
+Every gate above depends on one repository setting: a red pull request cannot
+merge, and an admin cannot push past it. No file in this tree can see that
+setting, so `scripts/branch-protection.js` asks the API and answers one verdict
+for each property.
+
+| Property | It holds when |
+|----------|---------------|
+| `required-status-checks` | the required contexts cover `ci`, `sweep` and `crashtest` (a matrix job's `sweep (1)` counts) |
+| `required-reviews` | at least one approving review is required |
+| `code-owner-review` | `require_code_owner_reviews` is on, so `.github/CODEOWNERS` gates the merge |
+| `force-push` | `allow_force_pushes` is off |
+| `linear-history` | `required_linear_history` is on |
+| `admin-bypass` | `enforce_admins` is on, or the operator states the exception with `--allow-admin-bypass` |
+| `codeowners-file` | a CODEOWNERS file exists at one of the known paths |
+
+```bash
+# with an admin token
+GITHUB_TOKEN=... node scripts/branch-protection.js --repo dhaupin/vant --branch main
+
+# offline, against a saved answer
+node scripts/branch-protection.js --from protection.json --root .
+```
+
+Exit codes: `0` every property holds, `1` at least one is off and is named,
+`2` nothing was measured (no token, an HTTP error, an unreadable file). A `2`
+is never a pass.
+
+The check needs a repository admin token because that is what reading
+protection requires. The `ci` job's own `contents: read` token cannot read it,
+so this is an operator check, not a step the ordinary lane can run. `--from`
+exists for that: save the answer once, grade it anywhere. The answer holds
+settings, not secrets, so it is safe to keep beside a release record.
+
+Run it after any repository settings change and before a release cut. It
+records the setting; the setting is what enforces it.
+
+**Named gap:** nothing runs this on a schedule yet. A scheduled job needs a
+stored admin token, which this tree does not have. Until that arrives, the
+check is an operator step, and this section is where that is written down.
+
+---
+
 ## Troubleshooting
 
 ### Lint Errors
