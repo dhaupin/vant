@@ -1,0 +1,34 @@
+# Cloudflare Pages static-asset headers for vant.creadev.org.
+#
+# These apply to the built HTML, JS and CSS only. Pages does not apply
+# _headers to Functions responses, so /api/* keeps its own posture in code
+# (web/home/functions/_lib/status.js already answers nosniff + no-referrer).
+#
+# The page is a public lander. It fetches nothing off-origin: the only
+# fetch() calls in src/ are /api/status/summary and /api/status/admin, both
+# same-origin. That is why connect-src can stay 'self' here, unlike the
+# dashboard, which must reach the operator's pod endpoint.
+/*
+  X-Frame-Options: DENY
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
+  Cross-Origin-Opener-Policy: same-origin
+  # Report-Only first, the same call the dashboard made: a policy that can
+  # never break the page proves nothing about the page but everything about
+  # the next deploy. Violations land in the browser console and Pages logs.
+  #   style-src needs 'unsafe-inline': React sets inline style attributes.
+  #   script-src stays 'self': no inline scripts, no eval in the bundle.
+  #   img-src allows data: for the inline SVG favicon and the mask icons.
+  # Flip to the enforcing header once a deploy has shown a clean report.
+  Content-Security-Policy-Report-Only: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self'; worker-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'
+
+# Hashed build assets are immutable: cache hard, and they need no policy.
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+
+# HSTS is not set here on purpose: the Cloudflare zone owns it, because a
+# zone rule is the only thing that reaches every host, including the docs
+# site on GitHub Pages. Two Strict-Transport-Security headers on one
+# response make browsers ignore both. The dashboard's _headers file carries
+# the full reasoning.
