@@ -37,8 +37,13 @@
  *                            `# ci-posture: validate <name>` plus a step whose
  *                            name says it validates.
  *   DEP-BASE                 a dependabot update whose base is not `axolotl`
- *                            (AGENTS.md: the dev branch; staging/main receive
- *                            the bumps through promotion).
+ *                            (AGENTS.md: the dev branch, where a merge never
+ *                            touches `staging`). `staging` is the promotion
+ *                            lane the ff-only mirror fast-forwards FROM main,
+ *                            so a dependabot merge there moves staging ahead
+ *                            of main and the mirror refuses the push (vant#715).
+ *                            `main` lags the dev branch by design, so a bump
+ *                            computed against it arrives stale (#413-#421).
  *   DEP-SECURITY-GROUP       an update with no `applies-to: security-updates`
  *                            group, so a security bump shares a queue with
  *                            feature bumps.
@@ -495,8 +500,19 @@ function audit(opts) {
     if (yml === null) return { io: 'cannot read ' + opts.dependabot };
     for (const entry of dependabotEntries(yml)) {
         if (entry.targetBranch !== FLOW_BASE) {
+            // (vant#715) Name WHY each wrong base is wrong, so the next edit
+            // cannot read the refusal as a style preference. `staging` is the
+            // one branch the ff-only mirror cannot accept a merge into; `main`
+            // (the default) lags, which is the stale-PR tax #413-#421.
+            const base = entry.targetBranch || 'the default branch';
+            let why = '';
+            if (entry.targetBranch === 'staging') {
+                why = ' - `staging` is the promotion lane the ff-only mirror fast-forwards FROM main; a dependabot merge there moves it ahead of main and the mirror refuses the push';
+            } else if (entry.targetBranch === 'main' || !entry.targetBranch) {
+                why = ' - `main` lags the dev branch by design, so a bump computed against it arrives stale (#413-#421)';
+            }
             fail('DEP-BASE', 'dependabot entry `' + (entry.ecosystem || '?') + ' ' + (entry.directory || '?') + '` targets `'
-                + (entry.targetBranch || 'the default branch') + '`, not `' + FLOW_BASE + '` (AGENTS.md branch flow)');
+                + base + '`, not `' + FLOW_BASE + '` (AGENTS.md branch flow)' + why);
         }
         if (!entry.securityGroup) {
             fail('DEP-SECURITY-GROUP', 'dependabot entry `' + (entry.ecosystem || '?') + ' ' + (entry.directory || '?') + '` has no group with `applies-to: security-updates`');

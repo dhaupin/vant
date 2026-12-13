@@ -17,11 +17,17 @@
 # toolchains). The github-actions ecosystem moves the SHA-pinned refs
 # (packstruct#69) without a hand-edit.
 #
-# Every update targets `axolotl`, the dev branch. Left on the default (`main`,
-# which lags by dozens of commits) dependabot computes every PR against a tree
-# that no longer exists, so most arrive already satisfied or superseded and
-# each needs a hand rebuild on `axolotl` (the 2026-12-01 sweep: #413-#421 were
-# all stale this way). `staging` and `main` receive these through promotion.
+# Every update targets `axolotl`, the dev branch, and NEVER `staging`. Two
+# bases are refused on purpose (vant#715):
+#   - `staging` is the promotion lane. `staging-ff-sync.yml` fast-forwards it
+#     FROM `main`, so a dependabot merge into staging moves it ahead of main
+#     and the mirror's ff-only push is refused. A dependency PR must not strand
+#     the mirror, and retargeting one by hand is a treadmill (AGENTS.md).
+#   - `main` (the default) lags the dev branch by design. A bump computed
+#     against it arrives stale and needs a hand rebuild; the 2026-12-01 sweep
+#     measured that on #413-#421.
+# `staging` and `main` receive these bumps through promotion, where CI grades
+# the merged tree.
 #
 # (vant#681) THE BASE IS A CHECKED FACT, NOT A HABIT. `target-branch:` is one
 # line per entry and the default is `main`, so one omitted line silently moves
