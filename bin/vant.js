@@ -719,6 +719,10 @@ Core:
 
 Brain:
   vant brain mode <mode>  Set brain mode (dual/public/private/remote)
+  vant brain size         Bytes, files and line counts against the ceilings
+  vant brain compact      Archive a reversible digest of large brain files
+  vant brain restore [b]  Put the archived originals back (--file rel)
+  vant brain archives     List the archive batches beside this brain
   vant geometry          NSC9 quasicrystal storage (barcode addressing)
 
 NSC9 Geometric:

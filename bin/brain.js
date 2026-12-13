@@ -11,11 +11,44 @@
  */
 
 const brain = require('../lib/brain');
+const path = require('path');
 // (#604) brain content is agent-authored: sanitise at print, never the pipe.
 const term = require('../lib/term');
 
 const args = process.argv.slice(2);
 const subcmd = args[0] || 'mode';
+
+/** Read `--name value` or `--name=value`; null when absent or not a number. */
+function _numFlag(name) {
+    const at = args.findIndex((a) => a === name || a.startsWith(name + '='));
+    if (at === -1) return null;
+    const raw = args[at].includes('=') ? args[at].slice(name.length + 1) : args[at + 1];
+    const n = Number(raw);
+    return Number.isFinite(n) && n > 0 ? Math.floor(n) : null;
+}
+
+/** Read `--name value` / `--name=value` as a string. */
+function _flagValue(name) {
+    const at = args.findIndex((a) => a === name || a.startsWith(name + '='));
+    if (at === -1) return null;
+    const raw = args[at].includes('=') ? args[at].slice(name.length + 1) : args[at + 1];
+    return raw === undefined || raw === '' || String(raw).startsWith('--') ? null : String(raw);
+}
+
+/** (vant#626) compact/restore rewrite brain files: they ask the write gate. */
+function _checkWrite(operation) {
+    require('../lib/gate').requireCapability('canWrite', { scope: 'brain-cli', operation });
+}
+
+function _mib(bytes) {
+    return (Number(bytes) / (1024 * 1024)).toFixed(1) + ' MiB';
+}
+
+function _levelNote(level) {
+    if (level === 'hard') return 'OVER the hard ceiling - writes refuse with E_BRAIN_QUOTA. Run: vant brain compact';
+    if (level === 'soft') return 'over the soft ceiling - writes continue. Run: vant brain compact';
+    return 'within the soft ceiling';
+}
 
 if (subcmd === '-h' || subcmd === '--help') {
     console.log(`
@@ -27,6 +60,10 @@ Usage:
   vant brain modes           List available modes
   vant brain pipeline        Show pipeline for current mode
   vant brain set <key> <val> Set brain config
+  vant brain size             Bytes, files and line counts against the ceilings
+  vant brain compact          Reversible digest of large files (--dry-run)
+  vant brain restore [batch]  Put the archived originals back (--file rel)
+  vant brain archives         List the archive batches beside this brain
 
 Modes:
   dual    - Private overrides public (default)
@@ -166,6 +203,115 @@ if (multiBrainCmds.includes(subcmd)) {
         if (brain.isScratchBrain(name)) {
             console.log('kind:    scratch (minted by tests; deleted on exit)');
         }
+    } else if (subcmd === 'size') {
+        // (vant#626) The operator's answer: how big is this brain, against
+        // what ceiling, and which files carry the bytes.
+        const quota = require('../lib/brain-quota');
+        const root = brain.getBrainPath();
+        const st = quota.status(root, { fresh: true });
+        const m = quota.measure(root, { lines: args.includes('--lines'), top: _numFlag('--top') || 20 });
+        if (args.includes('--json')) {
+            console.log(JSON.stringify(Object.assign({}, st, { lines: m.lines, byFile: m.byFile }), null, 2));
+            return;
+        }
+        console.log('\nBrain size\n');
+        console.log('  brain:    ' + path.basename(st.root));
+        console.log('  path:     ' + st.root);
+        console.log('  files:    ' + st.files);
+        console.log('  bytes:    ' + st.bytes + ' (' + _mib(st.bytes) + ')');
+        if (m.lines !== null) console.log('  lines:    ' + m.lines);
+        console.log('  ceiling:  soft ' + _mib(st.softBytes) + ' / hard ' + _mib(st.hardBytes)
+            + ' (' + st.policySource + (st.policyAdjusted ? ', adjusted' : '') + ')');
+        console.log('  level:    ' + st.level + ' - ' + _levelNote(st.level));
+        if (st.unmeasured) console.log('  warning:  could not measure everything: ' + st.unmeasured);
+        if (m.byFile.length) {
+            console.log('\n  Largest files:');
+            for (const f of m.byFile) {
+                console.log('    ' + String(f.bytes).padStart(9) + ' B  ' + f.rel
+                    + (f.lines === null ? '' : '  (' + f.lines + ' line(s))'));
+            }
+        }
+        console.log('');
+    } else if (subcmd === 'compact') {
+        // (vant#626) Reversible: the original bytes are archived, the brain
+        // file becomes a dated digest that names its sha256.
+        const quota = require('../lib/brain-quota');
+        const dryRun = args.includes('--dry-run');
+        _checkWrite(dryRun ? 'brain compact --dry-run' : 'brain compact');
+        const res = quota.compact(brain.getBrainPath(), {
+            dryRun,
+            minBytes: _numFlag('--min-bytes') || undefined
+        });
+        if (args.includes('--json')) {
+            console.log(JSON.stringify(res, null, 2));
+        } else {
+            console.log('\n' + (dryRun ? 'Brain compact (dry run)' : 'Brain compact') + '\n');
+            console.log('  before:   ' + res.bytesBefore + ' B (' + _mib(res.bytesBefore) + '), ' + res.files + ' file(s)');
+            if (!dryRun) console.log('  after:    ' + res.bytesAfter + ' B (' + _mib(res.bytesAfter) + ')');
+            console.log('  archive:  ' + (res.archive || '(none)'));
+            if (res.entries && res.entries.length) {
+                console.log('\n  ' + (dryRun ? 'Would digest:' : 'Digested:'));
+                for (const e of res.entries) {
+                    console.log('    ' + String(e.bytes).padStart(9) + ' B  ' + e.rel + '  sha256 ' + String(e.sha256).slice(0, 12) + '...');
+                }
+            }
+            for (const s of res.skipped || []) console.log('    skipped  ' + s.rel + ' (' + s.reason + ')');
+            console.log('\n  ' + res.message);
+            if (!res.ok && res.code) console.log('  refused [' + res.code + ']');
+            console.log('');
+        }
+        if (!res.ok) process.exit(1);
+    } else if (subcmd === 'restore') {
+        // (vant#626) The reverse step: verify the archive sha256, then put the
+        // exact bytes back. A file edited after the compaction is left alone.
+        const quota = require('../lib/brain-quota');
+        const batch = args[1] && !String(args[1]).startsWith('-') ? String(args[1]) : undefined;
+        _checkWrite('brain restore');
+        const res = quota.restore(brain.getBrainPath(), {
+            batch,
+            file: _flagValue('--file') || undefined,
+            dropArchive: args.includes('--drop-archive')
+        });
+        if (args.includes('--json')) {
+            console.log(JSON.stringify(res, null, 2));
+        } else {
+            console.log('\nBrain restore\n');
+            console.log('  archive:  ' + res.archiveRoot);
+            for (const r of res.restored || []) {
+                console.log('  restored  ' + r.rel + ' (' + r.bytes + ' B, sha256 ' + String(r.sha256).slice(0, 12) + '...)');
+            }
+            for (const f of res.failed || []) {
+                console.log('  refused   ' + (f.rel || '(batch ' + f.batch + ')') + ' [' + (f.code || 'E_BRAIN_RESTORE') + '] ' + f.reason);
+            }
+            console.log('\n  ' + res.message);
+            if (!res.ok && res.code) console.log('  [' + res.code + ']');
+            console.log('');
+        }
+        if (!res.ok) process.exit(1);
+    } else if (subcmd === 'archives') {
+        const quota = require('../lib/brain-quota');
+        const res = quota.archives(brain.getBrainPath());
+        if (args.includes('--json')) {
+            console.log(JSON.stringify(res, null, 2));
+            return;
+        }
+        console.log('\nBrain archives\n');
+        console.log('  archive:  ' + res.archiveRoot);
+        if (!res.ok) {
+            console.log('  ' + res.message);
+            console.log('');
+            return;
+        }
+        if (!res.batches.length) {
+            console.log('  no batches (run `vant brain compact` to make one)');
+            console.log('');
+            return;
+        }
+        for (const b of res.batches) {
+            console.log('  ' + b.batch + '  ' + b.rows + ' file(s), ' + b.bytes + ' B archived' + (b.at ? '  at ' + b.at : ''));
+            for (const f of b.files) console.log('    - ' + f);
+        }
+        console.log('');
     } else if (subcmd === 'mode' && !args[1]) {
         // Show current mode
         const mode = brain.getMode();
