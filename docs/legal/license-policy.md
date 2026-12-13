@@ -1,3 +1,12 @@
+---
+version: 0.8.6
+permalink: /legal/license-policy
+layout: default
+title: License policy
+description: The dependency license policy, its classes, its dated exceptions, and the gate that fails CI on a denied component
+nav_order: 126
+---
+
 # License policy
 
 Vant ships under MIT. Its dependencies carry their own obligations, and a copyleft package that arrives transitively can obligate the published artifact without anyone choosing it. This page states the policy that prevents that surprise: what is allowed, where the boundary sits, and how a decision gets recorded.
