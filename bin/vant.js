@@ -154,6 +154,9 @@ const COMMANDS = {
     
     // Config get/set
     config: 'config.js',
+
+    // MCP tool tiers: the effective external surface (vant#684)
+    tools: 'tools.js',
     
     // Brain horcrux (backup/restore)
     horcrux: 'horcrux.js',
@@ -188,6 +191,10 @@ const COMMANDS = {
     // brain file is erased and one `legal:erase` tombstone is appended, so the
     // chain stays whole. See docs/security/erasure.md.
     erase: 'erase.js',
+    // Data subject access (vant#668, lane legal): export every category, or
+    // delete through the eraser and sign a receipt a third party can verify.
+    // See docs/legal/subject-access.md.
+    subject: 'subject.js',
     clean: 'clean.js',
     
     // Branch management
@@ -262,6 +269,7 @@ const COMMANDS = {
     // (status/routes/call/docs) via its documented direct invocation.
     agents: 'agents.js',
     keys: 'keys.js',          // vote-signing identity: list/show/rotate (lib/agent-keys)
+    key: 'key.js',            // at-rest key escrow: split/recover (vant#629)
     error: 'error.js',
     escrow: 'escrow.js',
     // (vant#631) model provenance: pin/list/verify over lib/model-provenance
@@ -299,6 +307,8 @@ const COMMANDS = {
     qc: 'qc.js',
     // vant doctor: the hardening self-check (vant#577)
     doctor: 'doctor.js',
+    // vant verify: release provenance + SBOM + cosign identity (vant#539)
+    verify: 'verify.js',
     // vant init: the First Five Minutes wizard (issue #182)
     init: 'init.js',
     // vant tempo: the time-dilation keeper door (issue #197)

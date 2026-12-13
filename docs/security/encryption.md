@@ -80,8 +80,11 @@ For comparison, the old path used PBKDF2-SHA256 with 100,000 iterations,
 field 0 names the KDF and its cost:
 
 ```text
-vant-kdf-v2$scrypt$16384$8$1$<salt hex>:<iv hex>:<authTag hex>:<ciphertext hex>
+vant-kdf-v2$scrypt$16384$8$1$<salt hex>$<cipher>:<iv hex>:<authTag hex>:<ciphertext hex>
 ```
+
+A record written after vantage#595 names its cipher as the last part of field 0 (`aes-256-gcm` today). A record without that part is read as `aes-256-gcm`, so older data still opens; an unknown cipher refuses with `E_DECRYPT_ALGORITHM`. The full rule, and the older shapes, are in [crypto-agility.md](crypto-agility.md).
+
 
 A record written before this format has a bare salt in field 0 and is read with
 PBKDF2-SHA256 at 100,000 iterations forever. That is why no migration is
@@ -184,6 +187,53 @@ On the read side, `lib/config.js` checks the mode of the brain config before it 
 
 An OS keychain is an OPTIONAL backend, off by default, with no added dependency. Set `VANT_KEYCHAIN=1` and `resolveAuthKey()` asks the platform's own tool for service `vant`, account `auth`: `security find-generic-password -s vant -a auth -w` on macOS, `secret-tool lookup service vant account auth` on Linux. Store the value with the same tool (`security add-generic-password` or `secret-tool store --label='vant auth' service vant account auth`). A missing tool, a locked keychain or no entry answers null and the resolver falls through to its other sources. An exported `VANT_AUTH_KEY` still wins over the keychain, and the keychain wins over the persisted `mcp.apiKey`, so moving off the file needs no other change. `vant` ships no keychain writer; that command is the operator's.
 
+## The brain tree at rest
+
+A brain is the most sensitive artifact in the product: the operator's context, decisions and work. By default it is stored as plaintext, because a stock install has no key and every reader must keep working. Encryption at rest is opt-in, and when it is on it covers the brain itself, not only the generic file store:
+
+```bash
+export VANT_STORAGE_KEY='<a long random string>'
+export VANT_STORAGE_ENCRYPT=1
+```
+
+With those two set, the brain writer seals each text file as `vant-enc:v1:` + AES-256-GCM ciphertext (the same envelope `lib/storage/file.js` already used). A file written by the brain writer opens in the file store and vice versa. A read without `VANT_STORAGE_KEY` refuses with `STORAGE_DECRYPT_KEY_REQUIRED`; it never falls back to plaintext. Text files only: images and other binary payloads in the brain tree are left alone, because decrypting them as UTF-8 would corrupt them.
+
+### Migrating an existing brain
+
+`brain.migrateAtRest()` seals a tree in place. It is idempotent: a file that is already sealed is decrypted to verify it and left untouched, so a second run seals 0 and never double-encrypts. Each plaintext file is sealed, opened again, compared to the original, and only then atomically replaced. A failure lands in `errors` and makes `ok` false, so a partial migration is never reported as clean.
+
+```js
+const brain = require('./lib/brain');
+const report = brain.migrateAtRest();   // or { root } for a specific tree
+// { scanned, sealed, alreadySealed, verified, skipped, errors, ok }
+```
+
+Losing the key is an explicit condition, not a silent one: every sealed file then refuses to open with `STORAGE_DECRYPT_KEY_REQUIRED`, and nothing rewrites it as plaintext. Keep the key outside the brain (a password manager or the OS keychain); the ciphertext does not carry it.
+
+`vant doctor --security` reports the posture in its `brain-at-rest` row: `ok` when encryption is on and a sampled file is sealed, `warn` when the brain is plaintext (the default), and `fail` when encryption is requested without a key or a file is still plaintext under an encryption-on posture.
+
+## Key recovery escrow
+
+Losing the key is the one failure at-rest encryption cannot answer on its own: the sealed tree stays sealed, and no amount of storage repair opens it. `lib/key-escrow` (and `vant key`) adds a threshold split, so a lost key has a documented recovery path.
+
+```bash
+# Split the key into 5 shares; any 3 rebuild it.
+vant key split --shares 5 --threshold 3 --out ./key-shares
+
+# Rebuild from 3 shares, write 0600, and audit the recovery.
+vant key recover \
+  --share ./key-shares/share-1.key \
+  --share ./key-shares/share-3.key \
+  --share ./key-shares/share-5.key \
+  --out ./recovered.key
+```
+
+The split is Shamir over GF(256) (`vant-key-share/1`), with no added dependency. Each share carries a set id, its index, the threshold, the total and a checksum; shares from two splits cannot be mixed, and a damaged share is refused by index rather than interpolated into a wrong key. Fewer than `threshold` shares answer `E_KEY_QUORUM` with the counts and no key material: `threshold - 1` shares are information-theoretically silent, but anyone who holds `threshold` shares holds the key. Put the shares in `threshold` or more different places.
+
+A successful recovery appends `key:recover` to the audit chain (set id, threshold, share count, key length, actor - never the key). If the row cannot land, `recover()` refuses with `E_KEY_AUDIT_REQUIRED` and releases nothing: an unlogged recovery is indistinguishable from an exfiltration.
+
+`vant key split` reads `VANT_STORAGE_KEY` or `--key-file`, and `--generate` mints a new 32-byte key (print it once; the shares are the backup). Share files are written mode 0600.
+
 ## Environment variables
 
 | Variable | Purpose |
@@ -192,6 +242,8 @@ An OS keychain is an OPTIONAL backend, off by default, with no added dependency.
 | `VANT_API_KEY` | Server authentication |
 | `VANT_MSG_ENCRYPTED` | Enable message encryption (default: true) |
 | `VANT_KEYCHAIN` | Use the OS keychain for the transport key (default: false) |
+| `VANT_STORAGE_KEY` | Key for at-rest storage and brain encryption (no default) |
+| `VANT_STORAGE_ENCRYPT` | Seal the storage and brain trees with AES-256-GCM (default: off) |
 
 Token payloads are base64 (visible, signature-protected, not secret). Tokens are signed, not encrypted: use only for data that is safe to expose to the holder. For key hygiene and secret handling in agent workflows, see [Best Practices](/vant/security/best-practices) and [Environment & Limits](/vant/security/environment).
 

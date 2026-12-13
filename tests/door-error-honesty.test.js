@@ -42,6 +42,8 @@ const path = require('path');
 const ROOT = path.resolve(__dirname, '..');
 // A door test must not read or write the operator's brain.
 if (!process.env.VANT_BRAIN) require('./scratch-brain').scratchBrain('door-error-suite');
+// (vant#684) this suite drives non-core tools through the door on purpose.
+process.env.VANT_TOOL_TIER = 'all';
 
 const errors = require(path.join(ROOT, 'lib', 'error.js'));
 const mcp = require(path.join(ROOT, 'lib', 'mcp.js'));

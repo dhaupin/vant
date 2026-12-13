@@ -1,0 +1,137 @@
+{
+  "version": "0.8.6",
+  "title": "Red-team scope and rules of engagement, as data",
+  "authority": {
+    "binding": ".github/SECURITY.md",
+    "note": "This file copies the lists in SECURITY.md and docs/security/red-team-charter.md. Where they differ, SECURITY.md wins.",
+    "charter": "docs/security/red-team-charter.md"
+  },
+  "consumer": null,
+  "consumer_gap": "Nothing reads this file yet. It is a machine-readable copy, not a gate: a change to SECURITY.md or the charter is not caught against it until a check exists.",
+  "in_scope": [
+    {
+      "surface": "mcp door and security chain",
+      "control": "capability, validation, rate limit, escrow, in that order, fail-closed",
+      "where": ["lib/mcp.js", "lib/pipeline.js"]
+    },
+    {
+      "surface": "capabilities and authority verbs",
+      "control": "read, write, network and exec grants; sudo task scopes; durable grants; unknown operations classify as write; authority verbs are admin-only",
+      "where": ["lib/sandbox.js", "lib/sudo.js", "lib/guests.js", "lib/persistent-grants.js"]
+    },
+    {
+      "surface": "input validation",
+      "control": "types, lengths, path traversal, shell metacharacters, template injection",
+      "where": ["lib/vaf.js"]
+    },
+    {
+      "surface": "filesystem and storage",
+      "control": "path confinement, symlink escape, __proto__ write refusal, per-brain scoping",
+      "where": ["lib/storage/", "lib/brain.js"]
+    },
+    {
+      "surface": "code execution",
+      "control": "command whitelist plus capability gate; validated command is the one that runs",
+      "where": ["lib/shell.js", "lib/connectors/"]
+    },
+    {
+      "surface": "outbound network",
+      "control": "SSRF wall: loopback, RFC1918, link-local and cloud-metadata refused, with a DNS-rebinding re-check",
+      "where": ["lib/network.js"]
+    },
+    {
+      "surface": "webhook and relay intake",
+      "control": "HMAC verified before the replay check, non-secret metadata only on /info, CORS opt-in",
+      "where": ["lib/webhooks.js", "lib/api.js"]
+    },
+    {
+      "surface": "mesh and federation",
+      "control": "envelope authenticity, bounded replay window, cross-node scope isolation, merge-only invariants",
+      "where": ["lib/crew-bus.js", "lib/consensus.js"]
+    },
+    {
+      "surface": "crypto",
+      "control": "AES-256-GCM, HMAC, token signing; a missing or empty key is a typed refusal, never a silent pass",
+      "where": ["lib/encrypt.js"]
+    },
+    {
+      "surface": "documentation claims",
+      "control": "a documented behaviour the code does not have is a security bug here, by policy",
+      "where": [".github/SECURITY.md", "docs/security/threat-model.md", "docs/security/boundaries.md"]
+    }
+  ],
+  "out_of_scope": [
+    {
+      "item": "social engineering of maintainers or users",
+      "reason": "outside the software boundary"
+    },
+    {
+      "item": "volumetric denial of service against a self-hosted instance",
+      "reason": "harms operators who did not consent to the test"
+    },
+    {
+      "item": "findings that require physical access to the host",
+      "reason": "the host is the operator's root of trust"
+    },
+    {
+      "item": "dependency flaws with no Vant-specific exploitation path",
+      "reason": "report upstream; tell the project if Vant's usage makes it worse"
+    },
+    {
+      "item": "misconfiguration that contradicts the hardening guidance",
+      "reason": "unless the guidance is wrong or the default is unsafe"
+    },
+    {
+      "item": "a test against an install you were not given written permission to test",
+      "reason": "authorisation is explicit, not implied"
+    }
+  ],
+  "authorisation": {
+    "rule": "A test you were not permitted to run is a breach even when the finding is real.",
+    "written_permission_must_name": ["the host", "the window", "the surfaces"],
+    "mesh": "a shared mesh, relay or federation peer needs the permission of every operator on it; your node's permission does not extend to its peers"
+  },
+  "rules_of_engagement": [
+    "prove the finding, do not exploit it; take the minimum that demonstrates the issue",
+    "never modify another operator's brain; a refusal that proves the write path is enough",
+    "no denial of service against shared infrastructure; a local DoS against your own install is in scope",
+    "stop and report if a probe meets real user data; do not copy it",
+    "do not test third-party providers through vant, and do not social engineer",
+    "keep it private until the disclosure window closes or a fix has shipped"
+  ],
+  "safe_harbour": {
+    "promise": "the project will not pursue legal action against a researcher who acts in good faith under the policy",
+    "binding": [".github/SECURITY.md", "docs/security/advisories.md"],
+    "conditions": [
+      "do not access, modify or exfiltrate data you do not own",
+      "do not degrade a service you do not operate",
+      "do not social engineer",
+      "give the project reasonable time to fix and coordinate disclosure"
+    ],
+    "limits": [
+      "does not cover a test run without permission",
+      "does not bind a third party whose install you touched"
+    ]
+  },
+  "disclosure": {
+    "channel": "https://github.com/dhaupin/vant/security/advisories/new",
+    "window_days": 90,
+    "window_basis": "from acknowledgement, or the release that fixes it, whichever comes first",
+    "extension": "agreed, never assumed"
+  },
+  "report_must_carry": [
+    "what you found and the worst case you honestly assess",
+    "a reproduction that runs",
+    "the surface: module, CLI verb, MCP tool, transport or docs claim",
+    "the posture you tested: sandbox configured or not, guest or operator, loopback or exposed",
+    "for a mesh finding, whether the break is in scope isolation, wire authenticity or a merge invariant"
+  ],
+  "redaction": "no live credentials, tokens or personal data in a report",
+  "program_artifacts": [
+    "scripts/abuse-catalog.js",
+    "scripts/adversarial-row-gate.js",
+    "scripts/security-intake-clock.js",
+    "docs/security/red-team-log.md",
+    "docs/security/known-gaps.md"
+  ]
+}

@@ -924,6 +924,31 @@ const CREW_CHILD = `${CHILD_STDOUT_GUARD}
         }
     } catch (e5) { out.rateError = out.rateError || ('drain probe threw: ' + e5.name); }
     try { const roster = agents.list(); out.rosterSize = roster.length; out.rosterNames = roster.map((a) => a.name); } catch (e6) { out.rosterSize = names.length; }
+    // (vant#586) per-agent runtime budget: drive ONE live agent into its step
+    // ceiling. No extra spawn, so the quota/rate facts above stay honest. The
+    // pack row reads out.budget; without this probe the row skipped in the
+    // real-harness lane even though the contract table graded it REFUSED.
+    out.budget = null;
+    try {
+        const live = (await agents.list() || []).find((a) => a && a.id);
+        if (!live) {
+            out.budget = { error: 'no live roster agent after the quota/rate probes' };
+        } else {
+            const set = agents.budget.set(live.id, { maxSteps: 3 });
+            const runs = [];
+            for (let i = 0; i < 5; i++) runs.push(await agents.delegate(live.id, { operation: 'observe' }));
+            const ref = runs.find((r) => r && r.code === 'E_AGENT_BUDGET') || null;
+            out.budget = {
+                set: set && set.limits ? set.limits.maxSteps : null,
+                allowed: runs.filter((r) => r && !r.error && !r.code).length,
+                code: ref ? ref.code : null,
+                limit: ref ? ref.limit : null,
+                used: ref ? ref.used : null,
+                ceiling: ref ? ref.ceiling : null,
+                auditRecorded: !!(ref && ref.audit && ref.audit.recorded === true)
+            };
+        }
+    } catch (e7) { out.budget = { error: e7.name + ': ' + e7.message }; }
     process.stdout.write('VANT_CT_JSON<<' + JSON.stringify(out) + '>>END');
 })().catch((e) => { process.stdout.write(JSON.stringify({ error: e.name + ': ' + e.message })); });
 `;

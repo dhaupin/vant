@@ -19,6 +19,8 @@
 const fs = require('fs');
 const path = require('path');
 const ROOT = path.resolve(__dirname, '..');
+// (vant#684) vant_search_semantic is not in the default core tier.
+process.env.VANT_TOOL_TIER = 'all';
 
 // The pins grade the SEARCH SHAPE, never the operator's brain: the suite owns
 // a scratch corpus so it answers the same on an empty install as on a full one.
