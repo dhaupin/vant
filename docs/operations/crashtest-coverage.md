@@ -26,7 +26,18 @@ that said how far the attack reached.
 | Directly attacked (a row names the module) | 70 |
 | Reached only through an attacked module | 130 |
 | Not reached at all | 45 |
+| Coverage, direct (`direct / modules`) | 28.6% (70 / 245) |
+| Coverage, total (`(direct + transitive) / modules`) | 81.6% (200 / 245) |
 | Recorded in the baseline | 175 |
+
+The script prints two percentages, rounded to one decimal. **Direct coverage** is
+`directly attacked / lib modules`: only a row that names the module counts, so
+this is the honest headline. **Total coverage** is
+`(directly attacked + transitive only) / lib modules`: it says what an attack
+touches at most, and it is printed so the stronger number cannot be mistaken for
+the row count. Both appear in the human output and as `coverage_direct_pct` and
+`coverage_total_pct` in `--json`; `tests/crashtest-coverage.test.js` recomputes
+them from the printed counts on every run.
 
 Third-party code under `lib/vendor/` is out of scope: a row that attacks a vendored
 file grades the vendor, not vant.
