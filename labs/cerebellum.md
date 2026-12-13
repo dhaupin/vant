@@ -63,10 +63,10 @@ Pins: `tests/lib-census.test.js` - 14 pins. C2-C8 assert verdicts a static scan 
 | `lib/plates.js` + `lib/boost.js` | publication primitive + organic rank lane | a channel producer that renders plates; boost ranks within it | 0.9.0 |
 | `lib/ledger.js` | credit side of the economy (earnings, holds) | `lib/settlement.js` writes; ledger reads and answers | 0.9.0 |
 | `lib/geometry/engine.js` | engine selection (Julia / Node) | `lib/geometry/index.js` delegates the choice instead of hardcoding JS | 0.9.0 |
-| `lib/bulkhead.js` | bounded queue + typed shed for QoS | **`lib/qos.js` must use it** - the doc already promises it | **0.8.6** |
-| `lib/security/gates.js` | stateful security tracking | already absorbed by `lib/trust.js`; make the module a delegation shim so no caller gets stale semantics | **0.8.6** |
+| `lib/bulkhead.js` | bounded queue + typed shed per surface | webhooks wired (PR #723); provider/mesh/storage call sites still pending | **0.8.6 (webhooks)** / 0.9.0 (rest) |
+| `lib/security/gates.js` | stateful security tracking | measured: `_recordTrust()` already delegates to `lib/trust.js` and refuses an async answer. Not divergent, just unused - a header note in the 0.9.0 cleanup | 0.9.0 |
 
-**Why `bulkhead` belongs in 0.8.6:** `docs/operations/bulkheads.md` states that `lib/bulkhead.js` caps the queue and names the unbounded `lib/qos.js` primitive as the problem it solves. `qos.js` still uses its own unbounded queue, so the shipped doc describes a fix that is not in the shipped code. That is a claim defect, not a feature - a small diff, and it must be true when 0.8.6 is published.
+**Why `bulkhead` gets one surface in 0.8.6:** the first reading was wrong. `docs/operations/bulkheads.md` is honest - it says "Not wired yet" and lists every measured call site. So nothing is false at release; the gap is documented. The 0.8.6 slice is therefore the one leaf seam where a single wrapper covers the surface (`lib/webhooks.js`, both senders), shipped as PR #723 with four discriminating pins. The provider, mesh and storage sites stay 0.9.0.
 
 **Why the rest wait:** they are new surface (publication, ranking, economy credit, game play, DB lanes) against upstreams that are still moving. Putting them in 0.8.6 would add untested surface to a release whose job is to be the first honest npm + Docker publication.
 
