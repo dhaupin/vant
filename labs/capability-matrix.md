@@ -186,7 +186,7 @@ trimmed source line, so a renamed function or a dropped check is visible.
 | `canRead` | traveler._can | `lib/traveler.js:1640` | `if (!_can('read')) throw coded(CODES.STEP, 'sandbox read capability required to read the traveler ledger.');` |
 | `canRead` | gate.check | `lib/vaf.js:53` | `const verdict = require('./gate').checkCapability('canRead', { scope: 'vaf' });` |
 | `canWrite` | gate.check | `lib/vaf.js:60` | `const verdict = require('./gate').checkCapability('canWrite', { scope: 'vaf' });` |
-| `canNetwork` | gate.check | `lib/webhooks.js:54` | `const verdict = require('./gate').checkCapability('canNetwork', { scope: 'webhooks' });` |
+| `canNetwork` | gate.check | `lib/webhooks.js:55` | `const verdict = require('./gate').checkCapability('canNetwork', { scope: 'webhooks' });` |
 
 ## What this table does not cover
 
