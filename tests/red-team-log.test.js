@@ -19,6 +19,8 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+// Every child below passes a timeout (tests/child-bounds.test.js grades it).
+const { execFileSync } = require('child_process');
 
 const ROOT = path.resolve(__dirname, '..');
 const { lint } = require(path.join(ROOT, 'scripts', 'red-team-log'));
@@ -109,6 +111,41 @@ const silentHall = fixture('## Round 99\n\n' + HEADER + GOOD_ROW, '## Credits\n\
 const silentHallOut = lint(silentHall);
 ok('L9 a hall of fame with no credits and no explicit sentence is refused',
     silentHallOut.ok === false && /No external credit is published yet/.test(errText(silentHallOut)), errText(silentHallOut));
+
+// ----------------------------------------------------------------- L10 ---
+// A depth-1 clone cannot answer "does this commit exist". The gate must
+// report that as UNVERIFIED, not invent a dead SHA - and the same log on a
+// full clone must still pass, so the branch is not a blanket excuse.
+const runGit = (cwd, args) => execFileSync('git', args, { cwd, stdio: 'ignore', timeout: 10000 });
+const srcRepo = path.join(tmp, 'shallow-src');
+fs.mkdirSync(srcRepo);
+runGit(srcRepo, ['init', '-q']);
+runGit(srcRepo, ['config', 'user.email', 'test@example.invalid']);
+runGit(srcRepo, ['config', 'user.name', 'Test']);
+fs.writeFileSync(path.join(srcRepo, 'a.txt'), 'a');
+runGit(srcRepo, ['add', 'a.txt']);
+runGit(srcRepo, ['commit', '-qm', 'first']);
+fs.writeFileSync(path.join(srcRepo, 'b.txt'), 'b');
+runGit(srcRepo, ['add', 'b.txt']);
+runGit(srcRepo, ['commit', '-qm', 'second']);
+const oldSha = execFileSync('git', ['rev-parse', 'HEAD~1'], { cwd: srcRepo, encoding: 'utf8', timeout: 10000 }).trim();
+const shallowDir = path.join(tmp, 'shallow-clone');
+execFileSync('git', ['clone', '-q', '--depth', '1', 'file://' + srcRepo, shallowDir], { stdio: 'ignore', timeout: 30000 });
+fs.mkdirSync(path.join(shallowDir, 'tests'), { recursive: true });
+fs.copyFileSync(path.join(ROOT, 'tests', 'tls-policy.test.js'), path.join(shallowDir, 'tests', 'tls-policy.test.js'));
+const shallowLog = fixture('## Round 99\n\n' + HEADER + GOOD_ROW.replace('9a0fbadc', oldSha.slice(0, 8)));
+const shallowOut = lint({ root: shallowDir, logPath: shallowLog.logPath, hallPath: shallowLog.hallPath });
+ok('L10 a shallow clone reports the unresolvable commit as unverified, not dead',
+    shallowOut.ok === true && shallowOut.shallow === true && shallowOut.unverified === 1
+    && shallowOut.commits === 1,
+    JSON.stringify({ ok: shallowOut.ok, shallow: shallowOut.shallow, unverified: shallowOut.unverified, errors: shallowOut.errors.slice(0, 2) }));
+fs.mkdirSync(path.join(srcRepo, 'tests'), { recursive: true });
+fs.copyFileSync(path.join(ROOT, 'tests', 'tls-policy.test.js'), path.join(srcRepo, 'tests', 'tls-policy.test.js'));
+const fullOut = lint({ root: srcRepo, logPath: shallowLog.logPath, hallPath: shallowLog.hallPath });
+ok('L11 control: the same log on a full clone is VERIFIED (no blanket unverified pass)',
+    fullOut.ok === true && fullOut.shallow === false && fullOut.unverified === 0
+    && fullOut.commits === 1,
+    JSON.stringify({ ok: fullOut.ok, shallow: fullOut.shallow, unverified: fullOut.unverified, errors: fullOut.errors.slice(0, 2) }));
 
 try { fs.rmSync(tmp, { recursive: true, force: true }); } catch (e) { /* best effort */ }
 
