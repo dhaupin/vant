@@ -10,12 +10,12 @@
  *   the wrong one was not distinguishable by its effect on an existing stone.
  *
  * THE FIX: `create` asks lib/horcrux-safe.createOverwriteVerdict() BEFORE it
- * prompts for a password. An existing target is refused (it may be the only
- * copy of a brain), and a discovered stone with no live brain is refused even
- * when the target differs (the railyard shape: a clone with the stone and no
- * models/private). Both refusals name `refresh`; `--force`/`--overwrite` is the
- * deliberate override. A live brain with a new stone path, and a fresh tree,
- * still pass - the documented first mint must not be blocked.
+ * prompts for a password. An EXISTING target is refused (it may be the only
+ * copy of a brain) and the refusal names `refresh`; `--force`/`--overwrite` is
+ * the deliberate override. A new target is always allowed, with or without a
+ * live brain and with or without another stone on disk: nothing is replaced,
+ * and a fresh install has no brain yet (G3 is that control - an over-broad
+ * guard here blocked the documented first mint).
  *
  * DISCRIMINATION, stated honestly: G6 is the behavioural pin (pre-fix: exit 0
  * and the file was replaced; post-fix: exit 1, bytes unchanged). G1-G5 grade
@@ -63,16 +63,19 @@ fs.writeFileSync(STONE, ORIGINAL);
     ok('G2 --force allows the deliberate re-mint and says so', forced.allowed === true && forced.code === null && /forced/.test(forced.message), JSON.stringify(forced));
 
     // ---------------------------------------------------------------- G3 ---
-    // The railyard shape: a stone on disk, no live brain, a DIFFERENT target.
-    // Minting here writes an empty brain; the stone is the only real copy.
+    // Control: a stone on disk, no live brain, a DIFFERENT target. That is the
+    // fresh-install mint; it writes a NEW file, so it must be allowed. The
+    // guard was over-broad here and blocked create in a brain-less tree
+    // (measured: horcrux-orgchart #100 and habitat-rls-qc #113 went red).
     const stoneOnly = createOverwriteVerdict({
         targetPath: FRESH,
         discoveredStone: path.join(TMP, 'models', 'public', 'railyard', 'boot', 'flint-p_sparkstone-2026.svg'),
         hasBrain: false,
         brainPath: path.join(TMP, 'models', 'private', 'railyard')
     });
-    ok('G3 a stone with no live brain refuses even for a new target', stoneOnly.allowed === false && stoneOnly.code === 'HORCRUX_CREATE_NO_BRAIN', JSON.stringify(stoneOnly));
-    ok('G3b that refusal names the stone path and `refresh`', /flint-p_sparkstone-2026\.svg/.test(stoneOnly.message) && /refresh/.test(stoneOnly.message), stoneOnly.message);
+    ok('G3 control: a new target with no live brain is allowed (nothing is replaced)', stoneOnly.allowed === true && stoneOnly.code === null, JSON.stringify(stoneOnly));
+    ok('G3b that verdict reports the discovered stone for diagnostics, not as a refusal',
+        /flint-p_sparkstone-2026\.svg$/.test(stoneOnly.discoveredStone || '') && /untouched/.test(stoneOnly.message), stoneOnly.message);
 
     // ---------------------------------------------------------------- G4 ---
     // Control: the documented first mint - a live brain, a new path, is ALLOWED.
