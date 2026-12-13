@@ -54,6 +54,9 @@ Usage:
                                          (path may be absolute - a mounted
                                          drive, $HOME or /tmp - while '..'
                                          and system dirs are refused)
+                                         Refuses an existing stone, and a stone
+                                         with no live brain: use 'refresh' to
+                                         re-seal. --force overrides on purpose.
   vant horcrux refresh [password]        Regenerate the boot horcrux in place
                                          (fresh brain snapshot, same path —
                                          without this, point-in-time boot
@@ -136,6 +139,28 @@ function findDefaultHorcrux(repoRoot) {
         } catch (e) { /* skip unreadable */ }
     }
     return null;
+}
+
+/** (vant#716) A live brain is CONTENT, not a directory name: `vant start`
+ *  creates models/private/<brain> early, so existence alone would call an
+ *  empty clone a brain and let `create` mint over its stone. The walk stops at
+ *  the first file (the answer, not a census) and never follows links. */
+function brainHasContent(dir) {
+    const stack = [path.resolve(String(dir || '.'))];
+    let seen = 0;
+    while (stack.length && seen < 20000) {
+        const at = stack.pop();
+        let entries;
+        try { entries = fs.readdirSync(at, { withFileTypes: true }); } catch (e) { continue; }
+        for (const ent of entries) {
+            seen++;
+            const full = path.join(at, ent.name);
+            if (ent.isSymbolicLink()) continue;
+            if (ent.isDirectory()) stack.push(full);
+            else if (ent.isFile()) return true;
+        }
+    }
+    return false;
 }
 
 async function run() {
@@ -280,6 +305,42 @@ async function run() {
             const stack = readBrainStack(REPO_ROOT);
             return stack[0] || 'vant';
         })();
+        // (vant#716) THE MINT VERB IS NOT THE OVERWRITE VERB BY DEFAULT.
+        // `refresh` re-seals a stone in place; `create` mints a snapshot, and
+        // in a tree that already carries a stone it replaces the only copy
+        // with a fresh (often empty) one - silently, because the stone stays
+        // valid. The guard runs BEFORE the password prompt: an operator who
+        // typed the wrong verb should not have to authenticate first.
+        const explicitPath = args[1] && !String(args[1]).startsWith('-') ? args[1] : null;
+        const outputPath = explicitPath || path.join(REPO_ROOT, 'models', 'public', currentBrain, 'boot', `${currentBrain}-horcrux.svg`);
+        const force = args.includes('--force') || args.includes('--overwrite');
+        const brainPath = (() => {
+            try {
+                const resolved = resolveBrainPath();
+                if (resolved && typeof resolved.path === 'string' && resolved.path) return resolved.path;
+            } catch (e) { /* fall through to the default layout */ }
+            return path.join(REPO_ROOT, 'models', 'private', currentBrain);
+        })();
+        let createVerdict;
+        try {
+            createVerdict = require('../lib/horcrux-safe').createOverwriteVerdict({
+                targetPath: outputPath,
+                discoveredStone: defaultPath,
+                hasBrain: brainHasContent(brainPath),
+                brainPath,
+                force
+            });
+        } catch (e) {
+            console.error('❌ horcrux create refused: the overwrite guard could not answer (' + e.message + ')');
+            process.exit(1);
+        }
+        if (!createVerdict.allowed) {
+            console.error('❌ ' + createVerdict.message);
+            console.error('   [' + createVerdict.code + ']');
+            process.exit(1);
+        }
+        if (force) console.error('⚠️  --force: an existing stone may be replaced.');
+
         // (pass 71, issue #93) Resolve the password BEFORE the default-path
         // template and before the guard below. (pass 246, issue #201) The
         // chain is arg -> env ONLY: the old p_-filename guess was a secret
@@ -304,7 +365,6 @@ async function run() {
                 });
             });
         }
-        const outputPath = args[1] || path.join(REPO_ROOT, 'models', 'public', currentBrain, 'boot', `${currentBrain}-horcrux.svg`);
         if (!password) {
             console.log('❌ Password required');
             console.log('Usage: vant horcrux create <path> <password>');
