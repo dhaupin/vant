@@ -68,6 +68,12 @@ const ALLOWED_WRITE = [
         why: 'npm trusted publishing mints the OIDC token in the publish job'
     },
     {
+        workflow: 'release.yml',
+        scope: 'attestations',
+        jobs: ['publish'],
+        why: 'actions/attest-build-provenance writes the SLSA attestation for the packed tarball in the publish job'
+    },
+    {
         workflow: 'docs.yml',
         scope: 'pages',
         jobs: ['docs'],
