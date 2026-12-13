@@ -20,6 +20,10 @@
 
 const SCRATCH_BRAIN = require('./scratch-brain').scratchBrain('ht-test-' + Date.now().toString(36));
 
+// (vant#684) the HTTP e2e drives vant_memory_state through the door; opt into
+// the full surface so the default core tier does not hide the tool.
+process.env.VANT_TOOL_TIER = 'all';
+
 const path = require('path');
 const ROOT = path.resolve(__dirname, '..');
 
