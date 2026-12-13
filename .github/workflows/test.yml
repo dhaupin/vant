@@ -82,6 +82,10 @@ jobs:
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # (vant#693) the adversarial-row gate diffs the PR against its base,
+          # so this job needs history rather than the depth-1 default.
+          fetch-depth: 0
 
       - name: Setup Node
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -382,6 +386,18 @@ jobs:
         # weekly cron re-runs this job, so drift is re-measured weekly
         # even when the week's commits never touched a ledger.
         run: npm run ledger:gate
+
+      - name: Adversarial row gate (a new sensitive module needs a row, vant#693)
+        # A changed lib module must be classified, and a sensitive one must
+        # cite a pack row (or an audited no-row, or a named gap). Pull requests
+        # only: a push has no base to diff against.
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          git fetch --no-tags --depth=1 origin "$BASE_REF"
+          git diff --name-only "FETCH_HEAD...HEAD" -- 'lib/*.js' > changed-lib.txt
+          node scripts/adversarial-row-gate.js --files-from changed-lib.txt
 
   # The two frontends that are NOT web/home. CI gated exactly one app, so
   # `web/dashboard` (20 test files) and `web/relay` were never installed,
