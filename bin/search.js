@@ -7,6 +7,14 @@ const path = require('path');
 const DIR = path.join(__dirname, '..');
 // (#604) titles and snippets come from brain content, which agents write.
 const term = require(path.join(DIR, 'lib', 'term'));
+// (vant#624) The grade travels with the hit; the CLI must SHOW it.
+const searchTrust = require(path.join(DIR, 'lib', 'search-trust'));
+
+/** The one-line provenance tag printed beside a hit. */
+function trustTag(hit) {
+    const v = searchTrust.verdictFor(hit);
+    return '[trust=' + v.trust + ' source=' + v.source + (v.authorises ? '' : ' \u00b7 not authority') + ']';
+}
 
 const args = process.argv.slice(2);
 const action = args[0];
@@ -161,7 +169,9 @@ Options:
                 id: r.id || r.title || 'unknown',
                 title: r.title || r.id || 'unknown',
                 content: r.content || r.summary || '',
-                date: r.date || new Date().toISOString()
+                date: r.date || new Date().toISOString(),
+                // (vant#624) The mapping must not drop the grade the search attached.
+                type: r.type, source: r.source, trust: r.trust, tainted: r.tainted, provenance: r.provenance
             }));
             const compressed = applyRerank(memories, query, limit, maxTokens);
             
@@ -171,7 +181,7 @@ Options:
             
             for (let i = 0; i < compressed.length; i++) {
                 const r = compressed[i];
-                console.log((i+1) + '.', term.output(r.title, { maxLength: 20 }), '[' + (r.rerankScore || 0).toFixed(1) + ']');
+                console.log((i+1) + '.', term.output(r.title, { maxLength: 20 }), '[' + (r.rerankScore || 0).toFixed(1) + ']', trustTag(r));
             }
         } else {
             console.log('\n=== Basic Search: ' + query + ' ===');
@@ -179,7 +189,7 @@ Options:
             for (const r of results) {
                 // corpus docs have content, not summary - print a content snippet
                 const snippet = (r.content || r.summary || '').replace(/\s+/g, ' ').trim().substring(0, 60);
-                console.log(' -', term.output(r.title), term.output(snippet));
+                console.log(' -', term.output(r.title), term.output(snippet), trustTag(r));
             }
         }
         process.exit(0);
@@ -196,7 +206,8 @@ Options:
                 id: r.type || 'unknown',
                 title: r.type?.substring(0, 20),
                 content: r.content || r.summary || '',
-                date: r.date || new Date().toISOString()
+                date: r.date || new Date().toISOString(),
+                type: r.type, source: r.source, trust: r.trust, tainted: r.tainted, provenance: r.provenance
             }));
             const compressed = applyRerank(memories, query, limit, maxTokens);
             
@@ -207,7 +218,7 @@ Options:
             
             for (let i = 0; i < compressed.length; i++) {
                 const r = compressed[i];
-                console.log((i+1) + '.', r.title?.substring(0, 20), '[' + (r.rerankScore || 0).toFixed(1) + ']');
+                console.log((i+1) + '.', r.title?.substring(0, 20), '[' + (r.rerankScore || 0).toFixed(1) + ']', trustTag(r));
             }
         } else {
             console.log('\n=== RAG Search: ' + query + ' ===');
@@ -216,7 +227,7 @@ Options:
             
             for (let i = 0; i < results.length; i++) {
                 const r = results[i];
-                console.log((i+1) + '.', r.title?.substring(0, 25));
+                console.log((i+1) + '.', r.title?.substring(0, 25), trustTag(r));
             }
             
             console.log('Settings:', JSON.stringify(settings));
@@ -234,7 +245,8 @@ Options:
                 id: r.title || r.id,
                 title: r.title || r.id,
                 content: r.content || r.summary || '',
-                date: r.date || new Date().toISOString()
+                date: r.date || new Date().toISOString(),
+                type: r.type, source: r.source, trust: r.trust, tainted: r.tainted, provenance: r.provenance
             }));
             const compressed = applyRerank(memories, query, limit, maxTokens);
             
@@ -244,7 +256,7 @@ Options:
             
             for (let i = 0; i < compressed.length; i++) {
                 const r = compressed[i];
-                console.log((i+1) + '.', r.title?.substring(0, 20), '[' + (r.rerankScore || 0).toFixed(1) + ']');
+                console.log((i+1) + '.', r.title?.substring(0, 20), '[' + (r.rerankScore || 0).toFixed(1) + ']', trustTag(r));
             }
         } else {
             console.log('\n=== Hybrid Search: ' + query + ' ===');
@@ -254,7 +266,7 @@ Options:
             console.log('Fused:', results.fused.length);
             for (const r of results.fused.slice(0, 5)) {
                 const title = r.title || r.id;
-                console.log(' -', title?.substring(0, 10), r.bm25Score?.toFixed(3));
+                console.log(' -', title?.substring(0, 10), r.bm25Score?.toFixed(3), trustTag(r));
             }
         }
         process.exit(0);
@@ -298,7 +310,8 @@ Options:
             id: r.id,
             title: r.title || r.id,
             content: r.content || r.summary || '',
-            date: r.date || new Date().toISOString()
+            date: r.date || new Date().toISOString(),
+            type: r.type, source: r.source, trust: r.trust, tainted: r.tainted, provenance: r.provenance
         }));
         const compressed = applyRerank(memories, query, limit, maxTokens);
         
@@ -308,14 +321,14 @@ Options:
         
         for (let i = 0; i < compressed.length; i++) {
             const r = compressed[i];
-            console.log((i+1) + '.', r.title?.substring(0, 20), '[' + (r.rerankScore || 0).toFixed(1) + ']');
+            console.log((i+1) + '.', r.title?.substring(0, 20), '[' + (r.rerankScore || 0).toFixed(1) + ']', trustTag(r));
         }
     } else {
         console.log('\n=== Hybrid Search: ' + query + ' ===');
         console.log('Fused:', results.fused.length);
         for (const r of results.fused.slice(0, limit)) {
             const title = r.title || r.id;
-            console.log(' -', title?.substring(0, 10), r.bm25Score?.toFixed(3));
+            console.log(' -', title?.substring(0, 10), r.bm25Score?.toFixed(3), trustTag(r));
         }
     }
 }
