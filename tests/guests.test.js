@@ -29,6 +29,9 @@ const ROOT = path.resolve(__dirname, '..');
 // same parent (run-all spawns suites with fresh envs). Un-cap BEFORE the
 // lib require, in THIS suite's own process.
 process.env.VANT_GUESTS_MAX = '500';
+// (vant#684) the default door exposes `core` only; this suite exercises guest
+// verbs (msg_list/msg_send) through that door, so it opts into the open tier.
+process.env.VANT_TOOL_TIER = 'extended';
 
 let passed = 0, failed = 0;
 function test(name, fn) {

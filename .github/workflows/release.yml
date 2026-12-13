@@ -94,7 +94,8 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      id-token: write   # npm trusted publishing (OIDC)
+      id-token: write   # npm trusted publishing + keyless cosign (OIDC)
+      attestations: write   # actions/attest-build-provenance (vant#539)
     # prepublishOnly rides the whole battery (test + crashtest gate + the lint
     # set), which is the slow half of this job: the ceiling is generous on
     # purpose, but it is a ceiling - an unbounded publish job can only be
@@ -193,6 +194,72 @@ jobs:
         if: steps.gate.outputs.publishable == 'true' && steps.served.outputs.served == 'false'
         run: npm publish --provenance
 
+      # (vant#539) The npm attestation is one claim; the release also carries a
+      # SLSA provenance bundle and a cosign blob bundle over the SAME tarball,
+      # so a consumer can verify offline (digests + identity) and then run
+      # cosign verify-blob for the signature itself.
+      - name: pack the exact tarball for attestation
+        if: steps.gate.outputs.publishable == 'true' && steps.served.outputs.served == 'false'
+        run: |
+          mkdir -p "$RUNNER_TEMP/provenance"
+          npm pack --pack-destination "$RUNNER_TEMP/provenance"
+
+      - name: install cosign (keyless)
+        if: steps.gate.outputs.publishable == 'true' && steps.served.outputs.served == 'false'
+        uses: sigstore/cosign-installer@398d4b0eeef1380460a10c8013a76f728fb906ac # v3
+
+      - name: SBOM for the tarball
+        if: steps.gate.outputs.publishable == 'true' && steps.served.outputs.served == 'false'
+        env:
+          BLOCK_VERSION: ${{ steps.gate.outputs.version }}
+        run: |
+          set -e
+          TAR="$RUNNER_TEMP/provenance/vant-os-$BLOCK_VERSION.tgz"
+          npm sbom --sbom-format=cyclonedx > "$TAR.sbom.json"
+          test -s "$TAR.sbom.json"
+
+      - id: attest
+        name: SLSA build provenance for the tarball
+        if: steps.gate.outputs.publishable == 'true' && steps.served.outputs.served == 'false'
+        uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2
+        with:
+          subject-path: ${{ runner.temp }}/provenance/vant-os-${{ steps.gate.outputs.version }}.tgz
+
+      - name: cosign sign-blob + attest-blob (bundles beside the tarball)
+        if: steps.gate.outputs.publishable == 'true' && steps.served.outputs.served == 'false'
+        env:
+          BLOCK_VERSION: ${{ steps.gate.outputs.version }}
+          ATTEST_BUNDLE: ${{ steps.attest.outputs.bundle-path }}
+        run: |
+          set -e
+          TAR="$RUNNER_TEMP/provenance/vant-os-$BLOCK_VERSION.tgz"
+          cosign sign-blob --yes --bundle "$TAR.sigstore.json" "$TAR"
+          cosign attest-blob --yes \
+            --predicate "$TAR.sbom.json" --type cyclonedx \
+            --bundle "$TAR.attestation.json" "$TAR"
+          cp "$ATTEST_BUNDLE" "$TAR.provenance.json"
+          test -s "$TAR.sigstore.json" && test -s "$TAR.provenance.json"
+
+      - name: provenance gate - a cut without registry attestations fails
+        if: steps.gate.outputs.publishable == 'true' && steps.served.outputs.served == 'false'
+        env:
+          BLOCK_VERSION: ${{ steps.gate.outputs.version }}
+        run: |
+          set -e
+          URL="$(npm view "vant-os@$BLOCK_VERSION" dist.attestations.url 2>/dev/null || true)"
+          if [ -z "$URL" ]; then
+            echo "::error::vant-os@$BLOCK_VERSION was published without provenance - the release gate refuses this cut (vant#539)"
+            exit 1
+          fi
+          echo "provenance gate: $URL"
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: steps.gate.outputs.publishable == 'true' && steps.served.outputs.served == 'false'
+        with:
+          name: release-provenance
+          path: ${{ runner.temp }}/provenance/*
+          if-no-files-found: error
+
   release:
     needs: publish
     runs-on: ubuntu-latest
@@ -274,6 +341,36 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
+      # (vant#539) The three provenance files ride the release beside the
+      # bytes they describe. The verify job downloads them and refuses a cut
+      # that lacks them (verify-only warns, because an old release never had
+      # them).
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        # A manual-first or already-served cut skips publish, so the artifact
+        # does not exist; the attach step names the absence instead of failing
+        # the release object.
+        continue-on-error: true
+        with:
+          name: release-provenance
+          path: ${{ runner.temp }}/provenance
+
+      - name: attach provenance, SBOM and cosign bundle to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BLOCK_VERSION: ${{ needs.publish.outputs.version }}
+          BLOCK_TAG: ${{ needs.publish.outputs.tag }}
+        run: |
+          set -e
+          DIR="$RUNNER_TEMP/provenance"
+          TAR="vant-os-$BLOCK_VERSION.tgz"
+          for f in "$TAR.provenance.json" "$TAR.sbom.json" "$TAR.sigstore.json"; do
+            if [ -f "$DIR/$f" ]; then
+              gh release upload "$BLOCK_TAG" "$DIR/$f" --clobber
+            else
+              echo "note: $f is absent (publish skipped or a pre-vant#539 cut) - the verify gate decides"
+            fi
+          done
+
 
   # verify judges what the registry AND GitHub actually serve, so it must
   # wait for release to cut the object and attach the tarball (vant#343): a
@@ -321,6 +418,37 @@ jobs:
             echo "::warning::release v$V carries no digest manifest (cut before vant#676) - the trust ladder's registry sha512 check still pins the asset"
           else
             echo "::error::release v$V carries no digest manifest - the release job must publish vant-os-$V.tgz.sha256 beside the tarball (vant#676). A re-cut of this tag with the lane repairs it."
+            exit 1
+          fi
+
+      # (vant#539) A release without provenance fails this gate. The three
+      # files are the producing lane's claim; `vant verify` re-derives the
+      # artifact digest and parses the certificate SAN against the documented
+      # workflow identity. Signature mathematics is cosign's job (named in the
+      # docs); a missing file is a hard refusal for a lane cut.
+      - name: release provenance gate (vant verify)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MODE: ${{ inputs.mode }}
+        run: |
+          set -e
+          V="$(node -p "require('./package.json').version")"
+          D="$RUNNER_TEMP/provenance-check"
+          mkdir -p "$D"
+          TAR="vant-os-$V.tgz"
+          ok=1
+          for f in "$TAR.provenance.json" "$TAR.sbom.json" "$TAR.sigstore.json"; do
+            gh release download "v$V" --pattern "$f" --dir "$D" || ok=0
+          done
+          if [ "$ok" = "1" ]; then
+            node bin/verify.js "$RUNNER_TEMP/asset/$TAR" \
+              --provenance "$D/$TAR.provenance.json" \
+              --sbom "$D/$TAR.sbom.json" \
+              --bundle "$D/$TAR.sigstore.json"
+          elif [ "$MODE" = "verify-only" ]; then
+            echo "::warning::release v$V carries no provenance bundle (pre-vant#539 cut) - the registry sha512 check still pins the asset"
+          else
+            echo "::error::release v$V carries no provenance bundle or SBOM - a lane cut must publish them (vant#539)"
             exit 1
           fi
 

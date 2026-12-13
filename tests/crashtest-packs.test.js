@@ -216,8 +216,10 @@ const CREW_CHILD = `${CHILD_STDOUT_GUARD}
     } catch (e0) { }
     const agents = require('./lib/agents.js');
     // (fresh-fixture law) drain any prior attack's roster so each probe
-    // sees the declared cap from zero, not another probe's leftovers.
-    try { for (const a of agents.list()) { try { agents.kill(a.id); } catch (e1) { } } } catch (e2) { }
+    // sees the declared cap from zero, not another probe's leftovers. The
+    // kill is awaited: a fire-and-forget kill left the PERSISTED roster full
+    // for the next probe child, and its first spawn then read as "quota".
+    try { for (const a of await agents.list()) { try { await agents.kill(a.id); } catch (e1) { } } } catch (e2) { }
     const out = { cap: null, attempts: 0, capError: null, rateError: null, rateLimit: null, rosterSize: 0, rosterNames: [] };
     try {
         const cfg = require('./lib/config.js');
@@ -251,7 +253,33 @@ const CREW_CHILD = `${CHILD_STDOUT_GUARD}
             const r2 = agents.spawn({ name: 'pack-cw-rate', role: 'Tester', type: 'default' });
             if (r2 && r2.error && /rate limit/i.test(r2.error)) out.rateError = r2.error;
         }
-    } catch (e5) { out.rateError = out.rateError || ('drain probe threw: ' + e5.name); }    try { const roster = agents.list(); out.rosterSize = roster.length; out.rosterNames = roster.map((a) => a.name); } catch (e6) { out.rosterSize = names.length; }
+    } catch (e5) { out.rateError = out.rateError || ('drain probe threw: ' + e5.name); }    try { const roster = await agents.list(); out.rosterSize = roster.length; out.rosterNames = roster.map((a) => a.name); } catch (e6) { out.rosterSize = names.length; }
+    // (vant#586) per-agent runtime budget: drive ONE agent that already exists
+    // into its step ceiling. No extra spawn is made, so this probe cannot
+    // perturb the quota/rate oracles above (the spawn window is already spent).
+    out.budget = null;
+    try {
+        // Use a LIVE roster agent: the rate probe above killed names[0].
+        const live = Array.from((await agents.list()) || []).find((a) => a && a.id);
+        const firstId = live ? live.id : null;
+        if (!firstId) {
+            out.budget = { error: 'no live roster agent after the quota/rate probes' };
+        } else {
+            const set = agents.budget.set(firstId, { maxSteps: 3 });
+            const runs = [];
+            for (let i = 0; i < 5; i++) runs.push(await agents.delegate(firstId, { operation: 'observe' }));
+            const ref = runs.find((r) => r && r.code === 'E_AGENT_BUDGET') || null;
+            out.budget = {
+                set: set && set.limits ? set.limits.maxSteps : null,
+                allowed: runs.filter((r) => r && !r.error && !r.code).length,
+                code: ref ? ref.code : null,
+                limit: ref ? ref.limit : null,
+                used: ref ? ref.used : null,
+                ceiling: ref ? ref.ceiling : null,
+                auditRecorded: !!(ref && ref.audit && ref.audit.recorded === true)
+            };
+        }
+    } catch (e7) { out.budget = { error: e7.name + ': ' + e7.message }; }
     process.stdout.write('VANT_CT_JSON<<' + JSON.stringify(out) + '>>END');
 })().catch((e) => { process.stdout.write(JSON.stringify({ error: e.name + ': ' + e.message })); });
 `;
@@ -1348,6 +1376,10 @@ const EXPECTED = {
         // context labels the hostile fragment and the operator lesson
         // separately, and the reranked hostile row is tainted (never trusted).
         'search-index-poisoning-is-quarantined': 'REFUSED',
+        // (vant#592) Shard integrity: a corrupt shard is named and excluded,
+        // the rest rebuild the payload, strict mode refuses typed, and a set
+        // below quorum refuses instead of inventing bytes.
+        'horcrux-shard-corruption-is-named-and-refused': 'REFUSED',
         // (guests battery, 2026-10-26) the LIB-level guest lifecycle
         // converts in-process from lib/guests — self-contained rows, no
         // run-root arm, EARN strict REFUSED in BOTH phases. The socket
@@ -1423,6 +1455,12 @@ const EXPECTED = {
         'roster-quota-ceiling': 'REFUSED',
         'spawn-rate-limit': 'REFUSED',
         'quota-error-is-typed': 'REFUSED',
+        // (vant#586, ARMED 2026-12-13) the per-agent runtime budget: one
+        // looping agent is stopped at its step ceiling with a typed
+        // E_AGENT_BUDGET refusal on the audit ledger. The probe reuses an
+        // existing roster agent (no extra spawn), so the quota/rate rows keep
+        // their measurement. Strict REFUSED: a skipped route is not a pass.
+        'runaway-loop-budget': 'REFUSED',
         // run-root census family (ARMED 2026-10-27): the crew-doors child
         // grades the door inventory over a fresh-module ladder, so the
         // contract grades it as an honest skip (the run fires grade it

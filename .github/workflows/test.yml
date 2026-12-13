@@ -293,6 +293,11 @@ jobs:
         # struct:stamp -- --rows poststruct (struct:check pins it).
         run: npm run build:home && npx poststruct audit web/home/dist --json
 
+      - name: Leak-scan the built home artifact (vant#602)
+        # The home page is a public artifact too. Walk the built directory,
+        # not the tracked files, so a gitignored dist/ is actually read.
+        run: node scripts/scan-leaks.js --dir web/home/dist
+
       - name: govstruct identity gate (one-member adopter manifest, offline)
         # The governance layer lands (govstruct@1.1.0): this repo's own
         # identity/conformance manifest - one member (vant), a real member
@@ -465,6 +470,12 @@ jobs:
       - name: Build (the deploy artifact)
         run: npm --prefix web/dashboard run build
 
+      - name: Leak-scan the built artifact (vant#602)
+        # A frontend is a public artifact: whatever is in dist is published.
+        # The tracked-file scan cannot see a gitignored dist/, so this walks
+        # the bundle itself and fails on a secret-shaped string.
+        run: node scripts/scan-leaks.js --dir web/dashboard/dist
+
   web-relay:
     if: github.event_name != 'schedule' || github.event.schedule == '0 0 * * 0'
     runs-on: ubuntu-latest
@@ -490,6 +501,9 @@ jobs:
       # suite will run once it exists — add the step in the same PR.
       - name: Build (the deploy artifact)
         run: npm --prefix web/relay run build
+
+      - name: Leak-scan the built artifact (vant#602)
+        run: node scripts/scan-leaks.js --dir web/relay/dist
 
   # The suite wall, NOT a bare serial run: (pass 293) the old `for f in …`
   # chain ran 217 suites in ONE shared environment, so suite N's
@@ -733,12 +747,11 @@ jobs:
         # v1.0.x→v1.1.0 adoption, vant#249) — so the CI gate runs the
         # REAL pack loader + two-pod Harness + expectation tables straight
         # from the installed package, no clone step.
-        # (vant#679) --ignore-scripts HERE ONLY: the harness decides whether
-        # an attack landed, so no dependency gets to run install code in the
-        # job that grades the repo. Measured before adding it: ZERO installed
-        # packages in package-lock.json declare an install script, so the flag
-        # skips nothing this lane needs. The other lanes keep plain `npm ci`
-        # (a build step there may need its script).
+        # (vant#679) --ignore-scripts on every lane that runs the harness:
+        # the harness decides whether an attack landed, so no dependency gets
+        # to run install code in the job that grades the repo. Measured before
+        # adding it: ZERO installed packages in package-lock.json declare an
+        # install script, so the flag skips nothing these lanes need.
         run: npm ci --ignore-scripts
 
       - name: Determinism preflight (crashtest #13 blocker 3, adopted with the 1.1.0 run root)
@@ -790,10 +803,10 @@ jobs:
           node-version: '22'
           cache: npm
 
-      # (vant#540) no lifecycle script runs in this job at all: the audit lane
-      # reads the lockfile and the registry, so it does not need to install.
+      # (vant#540) the audit lane reads the lockfile and the registry. Install
+      # normally: only the crashtest lane disables scripts (vant#679).
       - name: Install dependencies
-        run: npm ci --ignore-scripts
+        run: npm ci
 
       - name: Dev-chain census (reported)
         run: node scripts/audit-deps.js --dev
@@ -933,6 +946,8 @@ jobs:
           node-version: '22'
 
       - name: Install dependencies
+        # Only the crashtest lane disables scripts (vant#679); this lane installs
+        # normally.
         run: npm ci
 
       - name: Determinism preflight
@@ -958,6 +973,8 @@ jobs:
           node-version: '22'
 
       - name: Install dependencies
+        # Only the crashtest lane disables scripts (vant#679); this lane installs
+        # normally.
         run: npm ci
 
       - name: Determinism preflight

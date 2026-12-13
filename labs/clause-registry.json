@@ -1,0 +1,161 @@
+{
+    "schema": 1,
+    "standard": "ISO/IEC 27001:2022 Annex A",
+    "law": "A mapping, not a certificate. Each clause names the artefact in THIS tree that does the work and the artefact that proves it. scripts/clause-registry.js refuses a row whose path, symbol or evidence cannot be found, so the registry cannot drift into fiction. A clause this tree does not satisfy is listed under `gaps`, never under `clauses`.",
+    "kinds": ["doc", "code", "script", "test", "workflow"],
+    "clauses": [
+        {
+            "id": "A.5.1",
+            "title": "Policies for information security",
+            "mechanism": { "kind": "doc", "path": ".github/SECURITY.md", "contains": "Response targets" },
+            "evidence": { "kind": "script", "path": "scripts/check-claims-tests.js" },
+            "note": "The policy is published, and every claim it makes is checked against a test that exists."
+        },
+        {
+            "id": "A.5.7",
+            "title": "Threat intelligence",
+            "mechanism": { "kind": "script", "path": "scripts/cve-clock.js", "contains": "function parseTargets(" },
+            "evidence": { "kind": "test", "path": "tests/cve-clock.test.js" },
+            "note": "The response table in SECURITY.md is parsed and graded against a ledger, not read as prose."
+        },
+        {
+            "id": "A.5.15",
+            "title": "Access control",
+            "mechanism": { "kind": "code", "path": "lib/gate.js", "contains": "function checkCapability(" },
+            "evidence": { "kind": "script", "path": "scripts/capability-matrix.js" },
+            "note": "One function answers capability questions. The matrix lists every site that asks, so a missing gate is visible."
+        },
+        {
+            "id": "A.5.17",
+            "title": "Authentication information",
+            "mechanism": { "kind": "code", "path": "lib/encrypt.js", "contains": "hmacSign(" },
+            "evidence": { "kind": "test", "path": "tests/encrypt.test.js" },
+            "note": "Secrets are signed and verified in one module, and an empty key is refused rather than accepted."
+        },
+        {
+            "id": "A.5.24",
+            "title": "Information security incident management planning",
+            "mechanism": { "kind": "doc", "path": "docs/operations/incident-response.md" },
+            "evidence": { "kind": "doc", "path": "docs/security/tabletop-2026-12.md" },
+            "note": "The runbook is written, and a dated tabletop walked it."
+        },
+        {
+            "id": "A.5.28",
+            "title": "Collection of evidence",
+            "mechanism": { "kind": "code", "path": "lib/audit.js", "contains": "function verify(" },
+            "evidence": { "kind": "test", "path": "tests/audit-chain-truncation.test.js" },
+            "note": "Rows are hash-linked and anchored, so a clean cut in the middle is detected, not just a torn file."
+        },
+        {
+            "id": "A.5.33",
+            "title": "Protection of records",
+            "mechanism": { "kind": "doc", "path": "docs/security/erasure.md" },
+            "evidence": { "kind": "test", "path": "tests/erasure-chain.test.js" },
+            "note": "The page states which artefacts are erasable and which are evidence, and the pins hold that line."
+        },
+        {
+            "id": "A.5.34",
+            "title": "Privacy and protection of personal data",
+            "mechanism": { "kind": "code", "path": "lib/redact.js", "contains": "UNSCANNABLE" },
+            "evidence": { "kind": "doc", "path": "docs/security/privacy.md" },
+            "note": "Known credential shapes and secret-named keys are masked before they reach a log or a row."
+        },
+        {
+            "id": "A.8.2",
+            "title": "Privileged access rights",
+            "mechanism": { "kind": "code", "path": "lib/sandbox.js", "contains": "can(cap) {" },
+            "evidence": { "kind": "test", "path": "tests/sandbox.test.js" },
+            "note": "A capability answers only from the static table, a sudo task scope or a live durable grant."
+        },
+        {
+            "id": "A.8.8",
+            "title": "Management of technical vulnerabilities",
+            "mechanism": { "kind": "script", "path": "scripts/sbom.js" },
+            "evidence": { "kind": "doc", "path": "docs/security/advisories.md" },
+            "note": "The dependency surface is emitted as a bill of materials, and the advisory page names the path."
+        },
+        {
+            "id": "A.8.10",
+            "title": "Information deletion",
+            "mechanism": { "kind": "code", "path": "lib/erasure.js", "contains": "function subjectRef(" },
+            "evidence": { "kind": "test", "path": "tests/erasure-chain.test.js" },
+            "note": "A delete writes its receipt first, records a tombstone, and leaves the chain verifiable."
+        },
+        {
+            "id": "A.8.12",
+            "title": "Data leakage prevention",
+            "mechanism": { "kind": "script", "path": "scripts/scan-leaks.js" },
+            "evidence": { "kind": "doc", "path": "docs/security/egress.md" },
+            "note": "The egress rules are written down and a scan looks for the shapes that leave the process."
+        },
+        {
+            "id": "A.8.16",
+            "title": "Monitoring activities",
+            "mechanism": { "kind": "script", "path": "scripts/doctor-security.js" },
+            "evidence": { "kind": "doc", "path": "docs/security/clock.md" },
+            "note": "A single command reports the security posture of the install."
+        },
+        {
+            "id": "A.8.24",
+            "title": "Use of cryptography",
+            "mechanism": { "kind": "code", "path": "lib/encrypt.js", "contains": "signToken(" },
+            "evidence": { "kind": "doc", "path": "docs/security/encryption.md" },
+            "note": "One module owns hashing, signing and encryption, and the page states the nonce bound and its limits."
+        },
+        {
+            "id": "A.8.25",
+            "title": "Secure development life cycle",
+            "mechanism": { "kind": "script", "path": "scripts/branch-protection.js" },
+            "evidence": { "kind": "workflow", "path": ".github/workflows/test.yml", "contains": "ci:" },
+            "note": "Protection is asserted from the API, and the wall is the required check it asserts."
+        },
+        {
+            "id": "A.8.26",
+            "title": "Application security requirements",
+            "mechanism": { "kind": "script", "path": "scripts/model-authority-scan.js" },
+            "evidence": { "kind": "doc", "path": "docs/security/model-output-law.md" },
+            "note": "Model output is text, never authority, and a scan looks for a tainted token at a path or command sink."
+        },
+        {
+            "id": "A.8.28",
+            "title": "Secure coding",
+            "mechanism": { "kind": "script", "path": "scripts/audit-runtime.js" },
+            "evidence": { "kind": "doc", "path": "docs/security/structural-scans.md" },
+            "note": "Raw network, process and vm calls in lib/ need a reviewed ledger row, and a row that matches nothing fails."
+        },
+        {
+            "id": "A.8.32",
+            "title": "Change management",
+            "mechanism": { "kind": "script", "path": "scripts/cadence.js", "contains": "function cadenceFindings(" },
+            "evidence": { "kind": "test", "path": "tests/cadence-gate.test.js" },
+            "note": "A release cadence gate fails when the documented interval is missed."
+        }
+    ],
+    "gaps": [
+        {
+            "id": "A.5.29",
+            "title": "Information security during disruption",
+            "why": "No tested continuity plan. A single install has no failover path, and no drill proves recovery time."
+        },
+        {
+            "id": "A.5.30",
+            "title": "ICT readiness for business continuity",
+            "why": "No recovery objective is stated or measured. Backups are verified for integrity, not for a restore time."
+        },
+        {
+            "id": "A.6.3",
+            "title": "Information security awareness, education and training",
+            "why": "An organisation trains people. This repository has no training record to point at, so the clause has no mechanism here."
+        },
+        {
+            "id": "A.7.4",
+            "title": "Physical security monitoring",
+            "why": "Physical access is outside what a software tree can show. The hosting provider holds this control."
+        },
+        {
+            "id": "A.8.14",
+            "title": "Redundancy of information processing facilities",
+            "why": "The shipped posture is one node. The mesh can hold peers, but no pin proves redundancy or a failover."
+        }
+    ]
+}

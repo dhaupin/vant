@@ -2,10 +2,10 @@
   "_generatedBy": "web/home/scripts/gen-stats.mjs",
   "_source": "the repo at build time: coverage gates for cli/mcp, file census for lib/docs/tests, package.json for version",
   "memorySystems": 3,
-  "cli": 134,
+  "cli": 138,
   "mcp": 356,
-  "libModules": 246,
-  "docPages": 201,
-  "testSuites": 725,
+  "libModules": 250,
+  "docPages": 221,
+  "testSuites": 753,
   "version": "0.8.6"
 }

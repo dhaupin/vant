@@ -58,6 +58,8 @@ These are targets for a small maintainer team, not a commercial SLA:
 | Medium (low-cost denial of service, disclosure of non-secret state) | 5 business days | 15 days | 90 days |
 | Low (hardening, defense-in-depth, documentation mismatch) | 10 business days | Best effort | Next minor |
 
+The fix targets are checked by `scripts/cve-clock.js` against the advisory ledger in `labs/security-advisories.json` (it parses this table, so a loosened number loosens nothing silently). It exits 2, not 0, when there is no ledger to grade.
+
 Every fix follows the project's law: **a reproduction first, the fix second, a pinned test third.** The pin must fail without the fix; a security change that cannot demonstrate that is not finished.
 
 ## Scope
@@ -84,6 +86,8 @@ Every fix follows the project's law: **a reproduction first, the fix second, a p
 ## Trust model and enforcement points
 
 Vant treats the operator as the root of trust and everything below as constrained: agents, guests, peers, and inbound wire traffic. Each boundary has one enforcement point; a bypass is a bug in that module, not a policy debate.
+
+Two published artefacts carry this table: the [threat model](https://docs.creadev.org/vant/security/threat-model) (assets, STRIDE per surface, residual risk, open findings) and the [trust boundaries](https://docs.creadev.org/vant/security/boundaries) (each crossing with its control and the line that enforces it).
 
 | Boundary | What is enforced | Where |
 |----------|------------------|-------|

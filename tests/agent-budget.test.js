@@ -221,6 +221,17 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
         eq(agents.budget.set('x', { nope: 1 }).code, 'E_AGENT_BUDGET_INPUT', 'unknown key');
     });
 
+    await check('B13 a killed agent takes its ceiling with it (the map is roster-bounded)', async () => {
+        const id = await fresh();
+        agents.budget.set(id, { maxSteps: 2 });
+        eq(agents.budget.get(id).limits.maxSteps, 2, 'the ceiling was not installed');
+        await agents.kill(id);
+        // A killed id must answer the INSTALLED default, not the narrowed one:
+        // the entry left with the agent, so the map grows with the roster.
+        eq(agents.budget.get(id).limits.maxSteps, agents.budget.defaults().maxSteps,
+            'the ceiling survived the kill, so the map grows with every spawn');
+    });
+
     console.log('\n--- RESULTS ---\n');
     console.log('  Passed:  ' + passed);
     console.log('  Failed:  ' + failed);

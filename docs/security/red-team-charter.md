@@ -32,6 +32,29 @@ It does not replace the security policy. Scope, the trust model, the enforcement
 
 The mesh row is the one that matters. A crew-bus peer receives your envelopes and stores its own state; a cross-node finding is a finding about *their* install as much as yours.
 
+**Authorisation is explicit, not implied.** A test you were not permitted to run is a breach even when the finding is real. Written permission names the host, the window and the surfaces; nothing in this page widens it. If you are unsure whether you have permission, you do not, and the answer is to ask first.
+
+## Scope, and the file that carries it
+
+[SECURITY.md](https://github.com/dhaupin/vant/blob/axolotl/.github/SECURITY.md) is the authority on what is in and out of scope. This table is the short form, with the enforcement point named, because a researcher needs to know which module their finding is against:
+
+| Surface | In scope | Where the boundary lives |
+|---------|----------|--------------------------|
+| MCP door and the security chain | Capability, validation, rate limit, escrow, in that order | `lib/mcp.js`, `lib/pipeline.js` |
+| Capabilities and authority verbs | Read, write, network and exec grants; `sudo_*`, `vant_habitat_*`, crew spawn | `lib/sandbox.js`, `lib/sudo.js`, `lib/guests.js`, `lib/persistent-grants.js` |
+| Input validation | Types, lengths, traversal, shell metacharacters, template injection | `lib/vaf.js` |
+| Filesystem and storage | Confinement, symlink escape, prototype pollution, per-brain scoping | `lib/storage/`, `lib/brain.js` |
+| Code execution | Command whitelist plus capability gate, and any data-to-code path | `lib/shell.js`, `lib/connectors/` |
+| Outbound network | SSRF wall, cloud-metadata refusal, DNS-rebinding re-check | `lib/network.js` |
+| Webhook and relay intake | HMAC order, replay handling, secret exposure, CORS | `lib/webhooks.js`, `lib/api.js` |
+| Mesh and federation | Envelope authenticity, replay window, cross-node scope, merge invariants | `lib/crew-bus.js`, `lib/consensus.js` |
+| Crypto | AEAD, HMAC, token signing; an empty key must refuse, never pass | `lib/encrypt.js` |
+| Documentation claims | A documented behaviour that the code does not have | The page and the code it cites |
+
+Out of scope, by design: social engineering; volumetric denial of service against a self-hosted instance; findings that need physical access; a dependency flaw with no Vant-specific exploitation path; and a misconfiguration that contradicts the hardening checklist, unless the checklist or the default is itself wrong.
+
+The same two lists are published as data in `labs/redteam-scope.json`, so a tool can read what a person reads. **Named gap:** nothing consumes that file yet. It is a copy of this page's lists, not a gate, and a change to one is not caught against the other until a check exists.
+
 ## Rules of engagement
 
 1. **Prove the finding, do not exploit it.** Take the minimum that demonstrates the issue - one record, one file listing, one forged envelope. Do not persist, do not move laterally, do not read past the proof.
@@ -40,6 +63,20 @@ The mesh row is the one that matters. A crew-bus peer receives your envelopes an
 4. **Stop and report if you meet real user data.** If a probe reaches personal data, stop, do not copy it, and tell a maintainer what you saw and where. Do not paste credentials or personal data into a report; redact.
 5. **Do not test third-party providers through Vant**, and do not social engineer maintainers or users. A provider's behaviour is that provider's scope.
 6. **Keep it private until the window closes.** No public issue, no blog post, no paste, until the disclosure window below has passed or a fix has shipped.
+
+## Safe harbor, in this page's words
+
+The promise applies to work done under this charter, and the binding text is in [SECURITY.md](https://github.com/dhaupin/vant/blob/axolotl/.github/SECURITY.md#safe-harbor) and [Credit and safe harbor](/vant/security/advisories): we will not pursue legal action against a researcher who acts in good faith under the policy. The conditions are the ones above, restated plainly: do not access, modify or exfiltrate data you do not own; do not degrade a service you do not operate; do not social engineer; and give the project reasonable time to fix and coordinate disclosure. Safe harbor does not cover a test you had no permission to run, and it does not bind a third party whose install you touched.
+
+## What a report must carry
+
+A report that cannot be reproduced is still answered, but it cannot be pinned, and it cannot become a crashtest row. Carry these:
+
+1. **What and how bad.** The finding, and the worst case you honestly assess, not the best case.
+2. **A reproduction** that runs: a probe script, a request sequence or a failing test beats a paragraph.
+3. **The surface**, named as a module, a CLI verb, an MCP tool, a transport or a docs claim that does not match the code.
+4. **The posture you tested**: sandbox configured or not, guest or operator identity, loopback or network-exposed, and for a mesh finding whether the break is in scope isolation, wire authenticity or a merge invariant.
+5. **Redaction.** No live credentials, tokens or personal data. A maintainer will ask for the minimum needed.
 
 ## The disclosure window
 

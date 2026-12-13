@@ -27,6 +27,7 @@
 - [ ] I have performed self-review
 - [ ] I have commented complex code
 - [ ] I have updated documentation (if applicable)
+- [ ] A new component or a new trust boundary is drawn on `docs/security/boundaries.md`
 
 ## Security-relevant change
 

@@ -50,6 +50,7 @@ jobs:
     permissions:
       contents: read
       id-token: write     # npm trusted publishing mints the OIDC token here
+      attestations: write # actions/attest-build-provenance writes the SLSA attestation
   release:
     permissions:
       contents: write     # creates the release object, uploads the tarball
@@ -63,13 +64,14 @@ change both held the widest scope in the workflow.
 
 ## The allowance list
 
-Five write scopes exist in this tree. Each one is a row in the census with the
+Six write scopes exist in this tree. Each one is a row in the census with the
 jobs that may hold it and the reason.
 
 | Workflow | Scope | Jobs | Why |
 |---|---|---|---|
 | `release.yml` | `contents` | `release` | creates the GitHub release object and uploads the served tarball |
 | `release.yml` | `id-token` | `publish` | npm trusted publishing mints the OIDC token |
+| `release.yml` | `attestations` | `publish` | `actions/attest-build-provenance` writes the SLSA attestation for the packed tarball |
 | `docs.yml` | `pages` | `docs` | the Pages deploy runs inside the reusable docs lane |
 | `docs.yml` | `id-token` | `docs` | the Pages deploy exchanges an OIDC token in that same lane |
 | `staging-ff-sync.yml` | `contents` | `ff-sync` | the sync job pushes the staging ref |

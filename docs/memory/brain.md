@@ -145,7 +145,7 @@ The report names what the quarantine contains: island definitions, executable-ad
 
 Promotion is explicit and audited. `vant brain adopt` refuses a target that already exists, needs `--yes` when the report found anything, moves the tree into place, and appends `brain:import:adopt` (source, importer, digest, findings) to the audit chain. If that row cannot be written, the move is rolled back and the adoption refuses.
 
-Two limits stay named. `MemstructAdapter.importStore()` is the low-level record writer this door uses; a library caller can still construct it over a live brain, so the operator door is `vant brain import`. The legacy `vant migrate` import still lands in the named brain: it is the user's own pre-multibrain tree on this machine, and `vant start` boots from that path in the same run.
+One limit stays named. `MemstructAdapter.importStore()` is the low-level record writer this door uses, and it now refuses the ACTIVE brain by default (`E_MEMSTRUCT_ACTIVE_WRITE`), so a library caller cannot import over the brain the runtime loads. `allowActive: true` is the deliberate override for a caller that means it. The legacy `vant migrate` import still lands in the named brain: it is the user's own pre-multibrain tree on this machine, and `vant start` boots from that path in the same run.
 
 ## Island definitions are data
 

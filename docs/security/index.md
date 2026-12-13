@@ -16,6 +16,7 @@ description: The Vant security chain - VAF input validation, sandbox capabilitie
 |------|-----|
 | [VAF](/vant/security/vaf) | Input validation firewall (types, lengths, traversal, shell chars) |
 | [Tool Payloads](/vant/security/tool-payloads) | A tool call is an untrusted document: size, duplicate keys, depth and undeclared arguments are refused before a handler reads them |
+| [Model Output Law](/vant/security/model-output-law) | A model's text is untrusted input: it never chooses a path, a command or a module name without a gate, and a scan names every raw sink |
 | [Streams and Upgrades](/vant/security/streams) | A protocol upgrade authenticates with the route's own rule before any socket opens, and carries message, byte, duration and idle caps |
 | [Sandbox](/vant/security/sandbox) | Capability gating: what an agent process may do |
 | [Prompt Templates](/vant/security/prompt-templates) | A system prompt is policy: every shipped template is hashed, and a brain copy may not replace one silently |
@@ -34,6 +35,8 @@ description: The Vant security chain - VAF input validation, sandbox capabilitie
 | [Hall of Fame](/vant/security/hall-of-fame) | Opt-in credit for external reports, with the receipt every credit carries |
 | [Secure Defaults](/vant/security/defaults) | Every security default, its value, its code path and how to change it |
 | [Data Flow](/vant/security/data-flow) | Every outbound call site, its destination, its data class and its opt-out |
+| [Trust Boundaries](/vant/security/boundaries) | The boxes, the lines between them, and the named control on every crossing |
+| [Threat Model](/vant/security/threat-model) | The assets, the adversary classes, the assumptions and the non-goals - and the surface map from enforcement point to residual risk |
 | [Injection Corpus](/vant/security/injection-corpus) | A versioned payload set scored against the real context and terminal surfaces; a regression fails the score |
 | [Right to Erasure](/vant/security/erasure) | Erasing personal data without destroying the audit chain |
 | [Workflow Injection](/vant/security/workflow-injection) | Why PR text never reaches a `run:` block, and the safe pattern |
