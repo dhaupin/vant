@@ -141,7 +141,9 @@ jobs:
           # host directory: a read-only mount looks healthy until the first save.
           docker exec "$name" sh -c 'echo proof > /app/models/.boot-proof' \
             || fail 'boot: the models volume refused a write' "$(reason)"
-          [ "$(cat "$seed/.boot-proof" 2>/dev/null)" = proof ] \
+          # sudo, because the seed directory now belongs to the image user and
+          # the runner is neither its owner nor in its group (mode 700).
+          [ "$(sudo cat "$seed/.boot-proof" 2>/dev/null)" = proof ] \
             || fail 'boot: the volume write did not reach the host directory' 'the container wrote, the host directory did not see it'
           echo 'ok: the models volume takes a write'
 
