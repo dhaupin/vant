@@ -140,7 +140,7 @@ pin('K8 CLI split -> recover round-trips real files', () => {
     const dir = path.join(tmp, 'shares');
     const split = spawnSync(process.execPath, [path.join(ROOT, 'bin', 'key.js'), 'split',
         '--shares', '5', '--threshold', '3', '--out', dir, '--key-file', keyFile],
-    { cwd: ROOT, encoding: 'utf8' });
+    { cwd: ROOT, encoding: 'utf8', timeout: 60000 });
     assert.strictEqual(split.status, 0, 'split failed: ' + (split.stderr || split.stdout));
     for (let i = 1; i <= 5; i++) {
         assert.ok(fs.existsSync(path.join(dir, 'share-' + i + '.key')), 'share ' + i + ' was not written');
@@ -152,7 +152,7 @@ pin('K8 CLI split -> recover round-trips real files', () => {
         '--share', path.join(dir, 'share-1.key'),
         '--share', path.join(dir, 'share-3.key'),
         '--share', path.join(dir, 'share-5.key'),
-        '--out', out], { cwd: ROOT, encoding: 'utf8' });
+        '--out', out], { cwd: ROOT, encoding: 'utf8', timeout: 60000 });
     assert.strictEqual(recover.status, 0, 'recover failed: ' + (recover.stderr || recover.stdout));
     assert.strictEqual(fs.readFileSync(out, 'utf8').trim(), KEY_HEX, 'the CLI recovered a different key');
     assert.ok(/audited: yes/.test(recover.stdout), 'the CLI did not report the audit row');
@@ -162,7 +162,7 @@ pin('K9 the CLI below threshold exits non-zero and prints no key', () => {
     const dir = path.join(tmp, 'shares');
     const run = spawnSync(process.execPath, [path.join(ROOT, 'bin', 'key.js'), 'recover',
         '--share', path.join(dir, 'share-1.key'),
-        '--share', path.join(dir, 'share-2.key')], { cwd: ROOT, encoding: 'utf8' });
+        '--share', path.join(dir, 'share-2.key')], { cwd: ROOT, encoding: 'utf8', timeout: 60000 });
     assert.notStrictEqual(run.status, 0, 'the CLI accepted 2 of 5 shares');
     assert.ok(/E_KEY_QUORUM/.test(run.stderr), 'the CLI refusal does not name E_KEY_QUORUM: ' + run.stderr);
     assert.ok(!run.stdout.includes(KEY_HEX), 'the CLI printed a key below threshold');
