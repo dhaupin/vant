@@ -23,6 +23,8 @@ vant horcrux create <path> <password>
 
 The command gathers brain state, encrypts it, and embeds the payload into the carrier image. Output lands as a file you can copy, commit, or attach. Without a path it defaults to `models/public/<currentBrain>/boot/<brain>-p_<password>.svg`, the naming convention boot-time discovery scans for.
 
+**Re-seal with `refresh`; never `create` in a brain-less tree, because it mints an empty brain over a real one.** `create` refuses when the target stone already exists, and it refuses a tree that carries a stone but no live brain (a fresh clone on a machine with no `models/private/`) - the case where the stone is the only copy. Both refusals name `refresh`; `--force` (or `--overwrite`) is the deliberate override for a true re-mint.
+
 The path you give is honoured as typed, so a backup can land on a mounted drive, under `$HOME`, or in `/tmp`: the CLI tells the library this destination is the operator's own (`trustedOutputPath`). What still refuses, by name, is `..` traversal, an unexpanded `~`/`$HOME`, a null byte and the system directories (`/etc`, `/usr`, `/bin`, `/sbin`, `/boot`, `/dev`, `/sys`, `/proc`, `/lib`). Callers of the library API (`transform.toHorcrux(path)` without that flag) keep the full VAF path wall, because a library path may come from data rather than from the operator.
 
 ## Refresh (keep it current)
