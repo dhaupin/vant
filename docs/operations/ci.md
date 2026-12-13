@@ -213,6 +213,46 @@ check is an operator step, and this section is where that is written down.
 
 ---
 
+## The security fast lane
+
+A dependency fix driven by an advisory is not feature work, and it does not
+queue behind it. Each `dependabot.yml` entry carries two groups: a routine
+`version-updates` group (minor and patch together) and a `security-updates`
+group that is scoped to advisories only.
+
+| Everyday group | Fast-lane group | Covers |
+|----------------|-----------------|--------|
+| `npm-minor-patch` | `npm-security` | `/`, `/web/home`, `/web/dashboard`, `/web/relay`, `/docs` |
+| - | `docker-security` | the image base |
+| `github-actions` | `actions-security` | the SHA-pinned action refs |
+
+**Why the weekly schedule does not slow a fix down.** Dependabot raises a
+security update pull request when a fix is disclosed, independent of
+`schedule.interval`, and `cooldown` applies to version updates only (Dependabot
+options reference, read 2026-12-13). A per-group schedule is not expressible in
+`dependabot.yml`, and this lane does not need one.
+
+The queue rule is what makes it a lane rather than a label:
+
+1. A reviewer adds the `security` label. Nothing creates it; the reviewer does.
+2. The base is `axolotl`, like every other PR (`AGENTS.md`).
+3. It is reviewed next, and merged within the fix target SECURITY.md states:
+   30 days for Critical, 60 days for High.
+
+| What | Where | Gated by |
+|------|-------|----------|
+| the two groups per entry | `.github/dependabot.yml` | `DEP-SECURITY-GROUP` in `scripts/ci-workflow-posture.js`, and `tests/dependabot-lane.test.js` |
+| the queue rule and the two numbers | `CONTRIBUTING.md`, this page | `tests/security-fast-lane.test.js` (cross-file: a drift from `.github/SECURITY.md` fails) |
+| the advisory clock | `npm run security:clock` | `tests/security-intake-clock.test.js` |
+
+**Named gaps.** Nothing enables auto-merge: it needs the repository's
+auto-merge setting and a required-check set no file here can verify. Nothing
+runs the clock on a schedule: reading advisories needs a token with
+security-advisory access, so `npm run security:clock` is an operator step, and
+it exits 2 rather than 0 when it cannot measure.
+
+---
+
 ## Troubleshooting
 
 ### Lint Errors
