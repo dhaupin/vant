@@ -84,9 +84,9 @@ empty cell is visible:
 - **Imported brain to runtime** has no quarantine and no provenance check yet
   (vant#622). A brain file reaches the runtime through the same read path as a
   local one, so the crossing is drawn but its control is partial.
-- **A new component** is not detected. Until the threat model ships (vant#571),
-  the pull request checklist line is the only thing that asks for this page to
-  change with the code.
+- **A new component** is not detected. The pull request checklist line is the
+  thing that asks for this page and the
+  [threat model](/vant/security/threat-model) to change with the code.
 
 ## Keeping this page true
 
