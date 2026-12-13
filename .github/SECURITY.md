@@ -121,7 +121,7 @@ For any deployment that is more than a laptop:
 6. Treat `models/` as the crown jewels: it is plain markdown in your repository, so repository permissions are brain permissions.
 7. Keep Node on a supported major and upgrade Vant within the supported line.
 
-`DEPLOY.md` carries the full runbook; `docs/operations/` carries the per-lane playbooks.
+`DEPLOY.md` carries the full runbook; `docs/operations/` carries the per-lane playbooks, including the three disaster runbooks ([corrupted brain](docs/operations/runbook-brain-corruption.md), [lost key](docs/operations/runbook-key-loss.md), [mesh split](docs/operations/runbook-mesh-split.md)).
 
 ## Security testing
 
