@@ -66,32 +66,32 @@ would notice first.
 ## Surface map
 
 One row per surface. The enforcement point is the function that answers the
-question "may this cross?"; the STRIDE letters are the ones that have a row in
-the catalog or below; the residual risk is what remains true after the control
-runs.
+question "may this cross?"; the test is the pin in `tests/` that grades it; the
+STRIDE letters are the ones that have a row in the catalog or below; the
+residual risk is what remains true after the control runs.
 
-| Surface | Module | Enforcement point | STRIDE | Catalog section | Residual risk |
-|---|---|---|---|---|---|
-| CLI | `bin/vant.js` | `bin/vant.js:73` (the command table) | S T E | none | The operator is the principal, so the CLI cannot be a second wall: a mistyped verb refuses rather than guesses, and every value still passes VAF and the capability gate. |
-| MCP door | `lib/mcp.js` | `lib/mcp.js:6670` (`_executeTool`), then `lib/guests.js:134`, `lib/tool-payload.js:422` | S T R I D E | [mcp-door](/vant/security/abuse-cases#mcp-door) | The default surface is still everything the install allows (vant#684); a keyed door is a setting, not a default. |
-| REST door | `lib/server.js` | `lib/server.js:906` (key check) | S T R I D E | [rest-door](/vant/security/abuse-cases#rest-door) | A route the operator never keyed is reachable on loopback; the bind is the exposure control. |
-| Webhook intake | `lib/webhooks.js` | `lib/webhooks.js:525` (HMAC over the raw body) | S T R I D E | [webhooks](/vant/security/abuse-cases#webhooks) | Route creation is not covered by a capability matrix (vant#685). |
-| Brain write | `lib/brain.js` | `lib/brain.js:4066` (`write`) | S T R I D E | [brain-write](/vant/security/abuse-cases#brain-write) | An imported brain is still untrusted input with no quarantine (vant#622). |
-| Storage paths | `lib/storage/file.js` | `lib/storage/file.js:348` (containment) | S T I E | none | Containment is checked per call; a symlink created between the check and the open is the classic race, and nothing pins that window. |
-| Traveler | `lib/traveler.js` | `lib/traveler.js:318` (`contentAddress`) | S T R I D E | [traveler](/vant/security/abuse-cases#traveler) | Escrow approval is not yet bound to the hop and burned exactly once (vant#564). |
-| Mesh peer | `lib/crew-bus.js` | `lib/crew-bus.js:402` (envelope HMAC) | S T R I D E | [mesh-peer](/vant/security/abuse-cases#mesh-peer) | One shared key means one compromised node can speak for the rest (vant#531). |
-| Relay | `lib/api.js` | `lib/api.js:1262` (sealed send) | S T I D E | none | The edge queues without a bound (vant#605); the channel key is the operator's to keep. |
-| Model provider | `lib/network.js` | `lib/network.js:193` (SSRF wall) | S T I D | none | Metering is not reconciled to provider usage, so an over-spend is visible only on the bill (vant#634). |
-| Crypto | `lib/encrypt.js` | `lib/encrypt.js:253` (`verifyToken`) | S T R I D E | [crypto](/vant/security/abuse-cases#crypto) | Records carry no algorithm id, so a migration is still a big bang (vant#595). |
-| Horcrux | `lib/transform.js` | `lib/transform.js:2392` (`restore`) | S T R I D E | [horcrux](/vant/security/abuse-cases#horcrux) | Shards carry no quorum check (vant#592); a restore can land on a live brain (vant#716). |
-| Search context | `lib/search.js` | `lib/search.js:647` (`queryBrain`) | S T R I D E | [search-context](/vant/security/abuse-cases#search-context) | Retrieved text is not yet weighted as evidence rather than instruction (vant#582, vant#624). |
-| Agent exec | `lib/connectors/node.js` | `lib/connectors/node.js:50` (`_runIsolated`) | S T R I D E | [agent-exec](/vant/security/abuse-cases#agent-exec) | No resource ceiling and no per-run audit row (vant#588). |
-| Escrow and authority | `lib/escrow.js` | `lib/pipeline.js:647` (escrow consult) | S T R I D E | [escrow-authority](/vant/security/abuse-cases#escrow-authority) | One identity can still read another's spend row (vant#587). |
-| Islands | `lib/islands.js` | `lib/islands.js:335` (frozen tables) | S T R I D E | [islands](/vant/security/abuse-cases#islands) | The manifest is still a hand-editable file; import reports island definitions but does not quarantine them. |
-| Secrets and config | `lib/config.js` | `lib/config.js:935` (`tokenSecret`) | S T R I D E | [secrets-config](/vant/security/abuse-cases#secrets-config) | A token secret generated per process makes every old receipt unverifiable; the loss runbook names the trade. |
-| Web frontends | `web/dashboard/src/api.ts` | `web/dashboard/src/api.ts:95` (Bearer from a setting) | S T I | none | No CSP or header parity is checked (vant#602); a Pages setting is the only place a token may live. |
-| Operator terminal | `lib/term.js` | `lib/term.js:49` (`sanitize`) | S T I | none | Sanitising the value protects printed output; a tool that writes to a file the operator later `cat`s is outside this control. |
-| CI workflows | `.github/workflows` | `scripts/ci-workflow-posture.js:95` (the rule table entry point) | S T R I D E | [ci-workflows](/vant/security/abuse-cases#ci-workflows) | Protection settings are not verified in this tree yet (vant#677); a stored admin token is not available to a workflow. |
+| Surface | Module | Enforcement point | Test | STRIDE | Catalog section | Residual risk |
+|---|---|---|---|---|---|---|
+| CLI | `bin/vant.js` | `bin/vant.js:73` (the command table) | `tests/cli-smoke.test.js` | S T E | none | The operator is the principal, so the CLI cannot be a second wall: a mistyped verb refuses rather than guesses, and every value still passes VAF and the capability gate. |
+| MCP door | `lib/mcp.js` | `lib/mcp.js:6670` (`_executeTool`), then `lib/guests.js:134`, `lib/tool-payload.js:422` | `tests/guests.test.js` | S T R I D E | [mcp-door](/vant/security/abuse-cases#mcp-door) | The default surface is still everything the install allows (vant#684); a keyed door is a setting, not a default. |
+| REST door | `lib/server.js` | `lib/server.js:906` (key check) | `tests/auth.test.js` | S T R I D E | [rest-door](/vant/security/abuse-cases#rest-door) | A route the operator never keyed is reachable on loopback; the bind is the exposure control. |
+| Webhook intake | `lib/webhooks.js` | `lib/webhooks.js:525` (HMAC over the raw body) | `tests/webhook-hardening.test.js` | S T R I D E | [webhooks](/vant/security/abuse-cases#webhooks) | Route creation is not covered by a capability matrix (vant#685). |
+| Brain write | `lib/brain.js` | `lib/brain.js:4066` (`write`) | `tests/audit-round61-braingate.test.js` | S T R I D E | [brain-write](/vant/security/abuse-cases#brain-write) | An imported brain is still untrusted input with no quarantine (vant#622). |
+| Storage paths | `lib/storage/file.js` | `lib/storage/file.js:348` (containment) | `tests/audit-round11-storage.test.js` | S T I E | none | Containment is checked per call; a symlink created between the check and the open is the classic race, and nothing pins that window. |
+| Traveler | `lib/traveler.js` | `lib/traveler.js:318` (`contentAddress`) | `tests/traveler-transport-address.test.js` | S T R I D E | [traveler](/vant/security/abuse-cases#traveler) | Escrow approval is not yet bound to the hop and burned exactly once (vant#564). |
+| Mesh peer | `lib/crew-bus.js` | `lib/crew-bus.js:402` (envelope HMAC) | `tests/messaging-envelope.test.js` | S T R I D E | [mesh-peer](/vant/security/abuse-cases#mesh-peer) | One shared key means one compromised node can speak for the rest (vant#531). |
+| Relay | `lib/api.js` | `lib/api.js:1262` (sealed send) | `tests/relay.test.js` | S T I D E | none | The edge queues without a bound (vant#605); the channel key is the operator's to keep. |
+| Model provider | `lib/network.js` | `lib/network.js:193` (SSRF wall) | `tests/audit-lib-net.test.js` | S T I D | none | Metering is not reconciled to provider usage, so an over-spend is visible only on the bill (vant#634). |
+| Crypto | `lib/encrypt.js` | `lib/encrypt.js:253` (`verifyToken`) | `tests/encrypt.test.js` | S T R I D E | [crypto](/vant/security/abuse-cases#crypto) | Records carry no algorithm id, so a migration is still a big bang (vant#595). |
+| Horcrux | `lib/transform.js` | `lib/transform.js:2392` (`restore`) | `tests/audit-round57-horcruxpath.test.js` | S T R I D E | [horcrux](/vant/security/abuse-cases#horcrux) | Shards carry no quorum check (vant#592); a restore can land on a live brain (vant#716). |
+| Search context | `lib/search.js` | `lib/search.js:647` (`queryBrain`) | `tests/audit-round54-querybrain.test.js` | S T R I D E | [search-context](/vant/security/abuse-cases#search-context) | Retrieved text is not yet weighted as evidence rather than instruction (vant#582, vant#624). |
+| Agent exec | `lib/connectors/node.js` | `lib/connectors/node.js:50` (`_runIsolated`) | `tests/audit-round4.test.js` | S T R I D E | [agent-exec](/vant/security/abuse-cases#agent-exec) | No resource ceiling and no per-run audit row (vant#588). |
+| Escrow and authority | `lib/escrow.js` | `lib/pipeline.js:647` (escrow consult) | `tests/escrow.test.js` | S T R I D E | [escrow-authority](/vant/security/abuse-cases#escrow-authority) | One identity can still read another's spend row (vant#587). |
+| Islands | `lib/islands.js` | `lib/islands.js:335` (frozen tables) | `tests/island-source-allowlist.test.js` | S T R I D E | [islands](/vant/security/abuse-cases#islands) | The manifest is still a hand-editable file; import reports island definitions but does not quarantine them. |
+| Secrets and config | `lib/config.js` | `lib/config.js:935` (`tokenSecret`) | `tests/init-token-secret.test.js` | S T R I D E | [secrets-config](/vant/security/abuse-cases#secrets-config) | A token secret generated per process makes every old receipt unverifiable; the loss runbook names the trade. |
+| Web frontends | `web/dashboard/src/api.ts` | `web/dashboard/src/api.ts:95` (Bearer from a setting) | `tests/check-web-headers.test.js` | S T I | none | No CSP or header parity is checked (vant#602); a Pages setting is the only place a token may live. |
+| Operator terminal | `lib/term.js` | `lib/term.js:49` (`sanitize`) | `tests/terminal-hygiene.test.js` | S T I | none | Sanitising the value protects printed output; a tool that writes to a file the operator later `cat`s is outside this control. |
+| CI workflows | `.github/workflows` | `scripts/ci-workflow-posture.js:95` (the rule table entry point) | `tests/ci-workflow-posture.test.js` | S T R I D E | [ci-workflows](/vant/security/abuse-cases#ci-workflows) | Protection settings are not verified in this tree yet (vant#677); a stored admin token is not available to a workflow. |
 
 ## Surfaces the catalog does not cover
 
@@ -210,6 +210,7 @@ Each has a stable id so a row can cite it; file it before you fix it.
 - every surface in the boundary table appears here;
 - every `file:line` cited resolves, and every cited `file:line` names a real line;
 - every row has an enforcement point, at least one STRIDE letter and a non-empty residual risk;
+- every row names a test in `tests/` that exists on disk, so an enforcement point cannot lose its proof;
 - every threat row on the uncatalogued surfaces names a control or a finding id, and every finding id is defined;
 - every adversary class appears in at least one row;
 - the page is linked from the security index, and the boundaries page links here.
