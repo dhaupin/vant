@@ -206,7 +206,7 @@ jobs:
 
       - name: install cosign (keyless)
         if: steps.gate.outputs.publishable == 'true' && steps.served.outputs.served == 'false'
-        uses: sigstore/cosign-installer@v3
+        uses: sigstore/cosign-installer@398d4b0eeef1380460a10c8013a76f728fb906ac # v3
 
       - name: SBOM for the tarball
         if: steps.gate.outputs.publishable == 'true' && steps.served.outputs.served == 'false'
@@ -221,7 +221,7 @@ jobs:
       - id: attest
         name: SLSA build provenance for the tarball
         if: steps.gate.outputs.publishable == 'true' && steps.served.outputs.served == 'false'
-        uses: actions/attest-build-provenance@v2
+        uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2
         with:
           subject-path: ${{ runner.temp }}/provenance/vant-os-${{ steps.gate.outputs.version }}.tgz
 
@@ -253,7 +253,7 @@ jobs:
           fi
           echo "provenance gate: $URL"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: steps.gate.outputs.publishable == 'true' && steps.served.outputs.served == 'false'
         with:
           name: release-provenance
@@ -345,7 +345,7 @@ jobs:
       # bytes they describe. The verify job downloads them and refuses a cut
       # that lacks them (verify-only warns, because an old release never had
       # them).
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         # A manual-first or already-served cut skips publish, so the artifact
         # does not exist; the attach step names the absence instead of failing
         # the release object.
