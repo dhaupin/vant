@@ -16,7 +16,11 @@
  * write lands. lib/brain.js asks it on both write doors: over the hard ceiling
  * the write REFUSES with E_BRAIN_QUOTA and nothing is written; the first soft
  * crossing emits `brain:quota:soft` and one audit warning. `plan()` is a DRY
- * RUN compaction report - it mutates nothing.
+ * RUN compaction report - it mutates nothing. `compact()` archives each large
+ * text file's ORIGINAL bytes and replaces the file with a dated digest that
+ * names its sha256; `restore()` verifies that sha256 and puts the exact bytes
+ * back. `vant brain size` reports the numbers and the health report carries
+ * the same measurement as the `brain-size` row.
  *
  * DISCRIMINATION, stated honestly: every pin below fails pre-fix by ABSENCE
  * (the module did not exist, so the suite stops at require). The behavioural
@@ -25,10 +29,12 @@
  * P2b/P9 are the controls: a small brain stays `ok`, and a dry run leaves the
  * tree byte-identical.
  *
- * NAMED GAPS (not closed here): the reversible digest+archive compaction is
- * not implemented - `plan()` is its input report; `vant brain size` and the
- * `vant health` row live in bin/brain.js / lib/health-report.js, which this
- * pass does not own.
+ * P11-P14 pin the reversible compaction: a dry run writes nothing, the real
+ * pass archives the exact bytes and measures smaller, and restore returns the
+ * file byte-for-byte. P12b/P12c are the fail-closed halves: a file edited
+ * after compaction is not overwritten, and a tampered archive is refused.
+ * P15 pins the CLI surface (`vant brain size`, `vant brain compact --dry-run`)
+ * and P16 the `brain-size` row in `vant health` (ok / warn / fail).
  *
  * Run: node tests/brain-quota.test.js
  */
@@ -38,12 +44,15 @@
 require('./scratch-brain').scratchBrain('rb-brain-quota');
 
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 
 const ROOT = path.resolve(__dirname, '..');
 const BRAIN = require(path.join(ROOT, 'lib', 'brain'));
 const Q = require(path.join(ROOT, 'lib', 'brain-quota'));
 const config = require(path.join(ROOT, 'lib', 'config'));
+const hash = require(path.join(ROOT, 'lib', 'hash'));
+const { runBin } = require('./_child');
 
 let pass = 0, fail = 0;
 const ok = (name, cond, extra) => {
@@ -163,9 +172,12 @@ const setCaps = (soft, hard) => {
     ok('P9a plan() names the large file as a digest candidate',
         plan.dryRun === true && !!big && big.bytes > Q.DIGEST_FILE_BYTES
         && plan.reclaimableBytes >= big.bytes, JSON.stringify({ candidates: plan.candidates.length, bytes: plan.reclaimableBytes }));
-    ok('P9b control: the dry run mutates nothing (same bytes, the file still exists)',
+    // P9b used to assert the named GAP (`/not implemented/`). The gap is
+    // closed, so the pin now asserts the other half - the dry run mutates
+    // nothing - plus the note that points at the step which does write.
+    ok('P9b control: the dry run mutates nothing and names the command that performs it',
         Q.measure(BRAIN_PATH).bytes === beforePlan && fs.existsSync(path.join(BRAIN_PATH, 'quotanotes', 'big.md'))
-        && /not implemented/.test(plan.note));
+        && /vant brain compact/.test(plan.note));
 
     // ---------------------------------------------------------------- P10 ---
     // The knobs are registered, so setting one is not a "typo" to health.
@@ -181,7 +193,124 @@ const setCaps = (soft, hard) => {
     ok('P10d the registry knows the value is set and does not call it unknown',
         !config.unknownEnvVars().some((u) => u.env === 'VANT_BRAIN_SOFT_BYTES'));
 
+    // --------------------------------------------------------------- P11 ---
+    // Compaction is REVERSIBLE: a dry run writes nothing, the real pass
+    // archives the original bytes and leaves a digest that names them.
+    const archiveA = path.join(os.tmpdir(), 'vant-brain-archive-a-' + process.pid);
+    const archiveB = path.join(os.tmpdir(), 'vant-brain-archive-b-' + process.pid);
+    const archiveC = path.join(os.tmpdir(), 'vant-brain-archive-c-' + process.pid);
+    const cleanupArchives = () => {
+        for (const dir of [archiveA, archiveB, archiveC]) {
+            try { fs.rmSync(dir, { recursive: true, force: true }); } catch (e) { /* best effort */ }
+        }
+    };
+    cleanupArchives();
+    process.once('exit', cleanupArchives);
+
+    await BRAIN.write('quotanotes', 'big', 'B'.repeat(Q.DIGEST_FILE_BYTES + 4000));
+    const bigFile = path.join(BRAIN_PATH, 'quotanotes', 'big.md');
+    const originalBig = fs.readFileSync(bigFile);
+    const originalHash = hash.sha256(originalBig);
+    const bytesBefore = Q.measure(BRAIN_PATH).bytes;
+
+    const dry = Q.compact(BRAIN_PATH, { minBytes: 1000, archiveDir: archiveA, dryRun: true });
+    ok('P11a a dry run names the digest candidates and writes nothing',
+        dry.ok === true && dry.dryRun === true && dry.entries.some((e) => e.rel === 'quotanotes/big.md')
+        && fs.readFileSync(bigFile).equals(originalBig) && !fs.existsSync(archiveA) && /nothing was written/.test(dry.message),
+        JSON.stringify({ entries: dry.entries.map((e) => e.rel), message: dry.message }));
+
+    const cmp = Q.compact(BRAIN_PATH, { minBytes: 1000, archiveDir: archiveA });
+    const digestText = fs.readFileSync(bigFile, 'utf8');
+    ok('P11b compact() archives the original, digests it, and the brain measures smaller',
+        cmp.ok === true && cmp.entries.some((e) => e.rel === 'quotanotes/big.md')
+        && digestText.startsWith(Q.DIGEST_MARKER) && cmp.bytesAfter < bytesBefore
+        && fs.existsSync(cmp.archive),
+        JSON.stringify({ bytesBefore, bytesAfter: cmp.bytesAfter, entries: cmp.entries.map((e) => e.rel) }));
+    ok('P11c the digest names the original sha256 and the restore command',
+        digestText.includes(originalHash) && /vant brain restore/.test(digestText)
+        && /original size: \d+ bytes/.test(digestText),
+        digestText.slice(0, 400));
+    const manifest = JSON.parse(fs.readFileSync(path.join(cmp.archive, 'manifest.json'), 'utf8'));
+    const row = manifest.rows.find((r) => r.rel === 'quotanotes/big.md');
+    const archivedBytes = row ? fs.readFileSync(path.join(cmp.archive, row.archived)) : Buffer.alloc(0);
+    ok('P11d the manifest records the sha256 and the archive copy is the exact original',
+        !!row && row.sha256 === originalHash && archivedBytes.equals(originalBig),
+        row ? JSON.stringify(row) : 'no row');
+
+    // --------------------------------------------------------------- P12 ---
+    // The reverse step: byte-for-byte, verified, and fail-closed.
+    const back = Q.restore(BRAIN_PATH, { archiveDir: archiveA });
+    ok('P12a restore() puts the recorded original back byte-for-byte',
+        back.ok === true && back.restored.some((r) => r.rel === 'quotanotes/big.md')
+        && fs.readFileSync(bigFile).equals(originalBig) && hash.sha256(fs.readFileSync(bigFile)) === originalHash,
+        JSON.stringify({ restored: back.restored.map((r) => r.rel), message: back.message }));
+
+    Q.compact(BRAIN_PATH, { minBytes: 1000, archiveDir: archiveB });
+    fs.writeFileSync(bigFile, '# an agent wrote new content after the compaction\n');
+    const conflict = Q.restore(BRAIN_PATH, { archiveDir: archiveB });
+    const conflictRow = conflict.failed.find((f) => f.rel === 'quotanotes/big.md');
+    ok('P12b restore() refuses to overwrite a file edited after compaction',
+        conflict.ok === false && !!conflictRow && conflictRow.code === 'E_BRAIN_COMPACT_CONFLICT'
+        && fs.readFileSync(bigFile, 'utf8').startsWith('# an agent wrote new content'),
+        JSON.stringify(conflictRow || conflict.message));
+
+    await BRAIN.write('quotanotes', 'tamper', 'T'.repeat(5000));
+    const tamperFile = path.join(BRAIN_PATH, 'quotanotes', 'tamper.md');
+    const tcmp = Q.compact(BRAIN_PATH, { minBytes: 1000, archiveDir: archiveC });
+    const tman = JSON.parse(fs.readFileSync(path.join(tcmp.archive, 'manifest.json'), 'utf8'));
+    const trow = tman.rows.find((r) => r.rel === 'quotanotes/tamper.md');
+    fs.writeFileSync(path.join(tcmp.archive, trow.archived), 'tampered bytes');
+    const tampered = Q.restore(BRAIN_PATH, { archiveDir: archiveC, file: 'quotanotes/tamper.md' });
+    const tFail = tampered.failed.find((f) => f.rel === 'quotanotes/tamper.md');
+    ok('P12c restore() refuses an archive copy that does not match its sha256',
+        tampered.ok === false && !!tFail && tFail.code === 'E_BRAIN_ARCHIVE_MISMATCH'
+        && fs.readFileSync(tamperFile, 'utf8').startsWith(Q.DIGEST_MARKER),
+        JSON.stringify(tFail || tampered.message));
+
+    // --------------------------------------------------------------- P13 ---
+    // The operator's answer, through the real CLI.
+    const sizeJson = JSON.parse(await runBin(path.join(ROOT, 'bin', 'vant.js'), ['brain', 'size', '--json'], { cwd: ROOT }));
+    const listedBytes = Q.measure(BRAIN_PATH).bytes;
+    ok('P13 `vant brain size --json` reports the measured bytes and both ceilings',
+        sizeJson.root === path.resolve(BRAIN_PATH) && sizeJson.bytes === listedBytes
+        && sizeJson.files === Q.measure(BRAIN_PATH).files
+        && sizeJson.softBytes === Q.DEFAULTS.softBytes && sizeJson.hardBytes === Q.DEFAULTS.hardBytes
+        && ['ok', 'soft', 'hard'].includes(sizeJson.level) && Array.isArray(sizeJson.byFile),
+        JSON.stringify({ root: sizeJson.root, bytes: sizeJson.bytes, level: sizeJson.level }));
+
+    const cliDry = JSON.parse(await runBin(path.join(ROOT, 'bin', 'vant.js'), ['brain', 'compact', '--dry-run', '--json'], { cwd: ROOT }));
+    ok('P14 `vant brain compact --dry-run` is wired and writes nothing',
+        cliDry.dryRun === true && cliDry.ok === true && Q.measure(BRAIN_PATH).bytes === listedBytes,
+        JSON.stringify({ dryRun: cliDry.dryRun, message: cliDry.message }));
+
+    // --------------------------------------------------------------- P15 ---
+    // Size is reported by `vant health`, and the row follows the policy level.
+    const health = require(path.join(ROOT, 'lib', 'health-report'));
+    const human = require(path.join(ROOT, 'lib', 'health-human'));
     setCaps(null, null);
+    const hOk = health.collect({ brainPath: BRAIN_PATH });
+    const okRow = hOk.checks.find((c) => c.id === 'brain-size');
+    ok('P15a a brain under the soft ceiling draws an ok brain-size row',
+        !!okRow && okRow.status === 'ok' && okRow.data.bytes === Q.measure(BRAIN_PATH).bytes
+        && okRow.data.hardBytes === Q.DEFAULTS.hardBytes, JSON.stringify(okRow));
+    ok('P15b the human surface draws the row under its own label',
+        /Brain size:/.test(human.render(hOk).text) && /brain size /.test(okRow.detail));
+
+    const liveBytes = Q.measure(BRAIN_PATH).bytes;
+    setCaps(Math.max(1, liveBytes - 1), liveBytes + 10 * 1024 * 1024);
+    const hSoft = health.collect({ brainPath: BRAIN_PATH });
+    const softRow = hSoft.checks.find((c) => c.id === 'brain-size');
+    ok('P15c over the soft ceiling the row warns and names the compaction command',
+        !!softRow && softRow.status === 'warn' && /vant brain compact/.test(softRow.detail), JSON.stringify(softRow));
+
+    setCaps(1, 1);
+    const hHard = health.collect({ brainPath: BRAIN_PATH });
+    const hardRow = hHard.checks.find((c) => c.id === 'brain-size');
+    ok('P15d over the hard ceiling the row FAILS (writes refuse) and names E_BRAIN_QUOTA',
+        !!hardRow && hardRow.status === 'fail' && /E_BRAIN_QUOTA/.test(hardRow.detail), JSON.stringify(hardRow));
+
+    setCaps(null, null);
+    cleanupArchives();
     console.log('\n--- RESULTS ---');
     console.log('  Passed:  ' + pass);
     console.log('  Failed:  ' + fail);

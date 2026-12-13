@@ -100,6 +100,43 @@ const { memory } = require('./lib/memory');
 await memory.learn('lessons', 'Use exit codes, not tail text, to judge test suites.');
 ```
 
+## Growth, size and compaction
+
+A brain grows every session. Two ceilings bound it (`lib/brain-quota.js`):
+
+| Knob | Default | What happens |
+|---|---|---|
+| `VANT_BRAIN_SOFT_BYTES` | 8 MiB | The first write over it emits `brain:quota:soft` and one audit warning. Writes continue. |
+| `VANT_BRAIN_HARD_BYTES` | 64 MiB | A write that would grow the brain over it is refused with `E_BRAIN_QUOTA` and nothing is written. |
+
+Ask where a brain stands, and which files carry the bytes:
+
+```bash
+vant brain size            # bytes, files, line counts (--lines), the ceilings, the level
+vant brain size --json     # the same answer as data
+```
+
+`vant health` carries the same measurement as its **Brain size** row: `ok` under
+soft, `warn` over soft, and `fail` over hard (writes refuse there).
+
+Compaction is reversible. `vant brain compact` archives each large text file's
+exact original bytes in a dated batch beside the brain
+(`<models>/private/.brain-archive/<brain>/<batch>/`) and replaces the file with
+a dated digest that names the original `sha256` and the restore command.
+
+```bash
+vant brain compact --dry-run   # list what would be digested; writes nothing
+vant brain compact             # archive the originals, write the digests
+vant brain archives            # list the batches
+vant brain restore <batch>     # put the originals back (--file rel for one file)
+```
+
+A restore verifies the archived bytes against the recorded `sha256` before it
+writes. It refuses a file that changed after the compaction
+(`E_BRAIN_COMPACT_CONFLICT`) and a tampered archive copy
+(`E_BRAIN_ARCHIVE_MISMATCH`). The archive is kept after a restore by default;
+`--drop-archive` removes a batch once every row in it came back.
+
 ## Legacy layouts
 
 A pre-multi-brain install keeps files flat in `models/public/`. `vant start` detects and imports it automatically on first run. The manual path and its safety guarantees are in the [Migration Guide](/vant/getting-started/migration).
