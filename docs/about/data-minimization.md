@@ -45,7 +45,7 @@ Retention is your policy, not a timer in the code. Two mechanisms exist: `vant e
 
 What a delete removes, and what it keeps. Each statement was measured against the tree on 2026-12-13.
 
-- **A whole brain.** There is no whole-brain delete command today. `vant brain pop <name>` removes the name from `models/state.json` and leaves `models/private/<brain>/` and `models/public/<brain>/` on disk. Removing the files is a manual `rm -rf` of those two directories, outside the pod's API. `tests/brain-delete-residue.test.js` grades this line and records the gap.
+- **A whole brain.** There is no whole-brain delete command today. `vant brain pop <name>` removes the name from `models/state.json` and leaves `models/private/<brain>/` and `models/public/<brain>/` on disk. Removing the files is a manual `rm -rf` of those two directories, outside the pod's API. The missing command is recorded as a gap (vant#579).
 - **Named files.** `vant erase <subject> --file <rel> --apply` deletes the named files and writes a signed erasure receipt first; no receipt, no delete. See [Erasure](/security/erasure).
 - **One subject.** `vant subject delete` removes the brain files, traveler rows and message rows that name the subject, and keeps a signed receipt that verifies offline. See [Subject access](/legal/subject-access).
 
