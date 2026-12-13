@@ -17,7 +17,7 @@
  *              promotion is a fast-forward push from `staging` after the full
  *              wall, and a PR into `main` skips the integration lane.
  *   PREFIX     every non-merge commit subject starts with `agent-<name>:`,
- *              `fix:`, `chore:`, `docs:`, `test:`, `release:` or
+ *              `fix:`, `chore:`, `deps:`, `docs:`, `test:`, `release:` or
  *              `promotion:`. A `wip`, `fixup!` or `squash!` subject refuses.
  *   CHANGELOG  a PR that touches `lib/`, `bin/` or `scripts/` also touches
  *              `CHANGELOG.md`. The `no-changelog` label skips this half.
@@ -49,7 +49,7 @@ const { execFileSync } = require('child_process');
 const GIT_TIMEOUT_MS = 15000;
 
 /** A commit subject names its round: an agent lane or a kind. */
-const PREFIX = /^(agent-[a-z0-9][a-z0-9._-]*|fix|chore|docs|test|release|promotion|revert)(\([^)]*\))?:/i;
+const PREFIX = /^(agent-[a-z0-9][a-z0-9._-]*|fix|chore|deps|docs|test|release|promotion|revert)(\([^)]*\))?:/i;
 const WIP = /^(wip|fixup!|squash!)\b/i;
 const MERGE = /^Merge /;
 const THROWAWAY = /\bwip\b\.?$/i;
@@ -144,7 +144,7 @@ function cadenceFindings(input) {
         if (!PREFIX.test(subject)) {
             findings.push({
                 rule: 'PREFIX',
-                message: '`' + clip(subject) + '` carries no round prefix; name the lane (`agent-axolotl: ...`) or the kind (`fix:`, `chore:`, `docs:`, `test:`, `release:`, `promotion:`)'
+                message: '`' + clip(subject) + '` carries no round prefix; name the lane (`agent-axolotl: ...`) or the kind (`fix:`, `chore:`, `deps:`, `docs:`, `test:`, `release:`, `promotion:`)'
             });
         }
     }

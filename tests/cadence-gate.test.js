@@ -137,6 +137,7 @@ function goodPr(over) {
             ['agent-axolotl: change a thing', true],
             ['fix: repair the door', true],
             ['chore(ci): pin an action', true],
+            ['deps: bump the npm-minor-patch group', true],
             ['docs: explain the lane', true],
             ['test: cover the gate', true],
             ['release: cut the next checkpoint', true],
