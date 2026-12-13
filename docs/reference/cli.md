@@ -714,6 +714,23 @@ vant canvas markdown [name]
 vant canvas share [name]
 ```
 
+## Release verification and key custody
+
+| Command | Description |
+|---------|-------------|
+| `vant verify <artifact>` | Verify a tarball against its provenance subject digest, SBOM checksum and cosign certificate identity; rc 1 on any mismatch |
+| `vant key split --shares N --threshold M --out <path>` | Split the brain key into Shamir shares, written as 0600 files |
+| `vant key recover --share <path> ...` | Reconstruct the key from a quorum and write a `key:recover` audit row |
+
+```bash
+vant verify vant-0.8.6.tgz --provenance provenance.json \
+  --sbom sbom.json --bundle cosign.bundle
+
+vant key split --shares 5 --threshold 3 --generate --out ./shares
+vant key recover --share ./shares/1.key --share ./shares/3.key \
+  --share ./shares/5.key --out ./recovered.key
+```
+
 ## Internal
 
 These commands support development and CI. Most users will not need them.
