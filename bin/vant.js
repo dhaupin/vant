@@ -188,6 +188,10 @@ const COMMANDS = {
     // brain file is erased and one `legal:erase` tombstone is appended, so the
     // chain stays whole. See docs/security/erasure.md.
     erase: 'erase.js',
+    // Data subject access (vant#668, lane legal): export every category, or
+    // delete through the eraser and sign a receipt a third party can verify.
+    // See docs/legal/subject-access.md.
+    subject: 'subject.js',
     clean: 'clean.js',
     
     // Branch management
