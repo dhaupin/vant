@@ -77,17 +77,38 @@ jobs:
           image=vant:ci
           name=vant-hardened
 
+          # Every failure names itself. An annotation is the ONLY channel this
+          # job's log reaches outside Actions (the repo's log endpoint needs
+          # auth), so each check sends a short, specific message: a generic
+          # "exit code 1" is what parked the first two attempts.
+          state() {
+            docker inspect -f 'status={{.State.Status}} exit={{.State.ExitCode}} oom={{.State.OOMKilled}} err={{.State.Error}}' "$name" 2>/dev/null || echo 'container gone'
+          }
+          reason() {
+            docker logs "$name" 2>&1 | grep -Ei 'EACCES|EROFS|error|denied|refus|cannot|no such' | tail -2 | tr '\n' ' ' | cut -c1-300
+          }
+          fail() {
+            echo "::error title=$1::${2:-$(reason)}"
+            echo '--- container log ---'
+            docker logs "$name" 2>&1 | tail -60 || true
+            state
+            exit 1
+          }
+
           # The process runs as the image's USER (vant), so the bind mount
           # must belong to that uid/gid or the first brain write is EACCES.
           uid=$(docker run --rm "$image" id -u)
           gid=$(docker run --rm "$image" id -g)
+          echo "image user: uid=$uid gid=$gid"
 
           # An empty volume at /app/models hides the image's own brain tree
           # (measured: attempt 1 started brainless). Seed a host directory
           # from the image, then mount that.
           seed=$(mktemp -d)
-          docker create --name "$name-seed" "$image" >/dev/null
-          docker cp "$name-seed:/app/models/." "$seed/"
+          docker create --name "$name-seed" "$image" >/dev/null \
+            || fail 'boot: docker create failed' 'the image could not be created from'
+          docker cp "$name-seed:/app/models/." "$seed/" \
+            || fail 'boot: cannot seed the brain tree' 'docker cp of /app/models failed'
           docker rm "$name-seed" >/dev/null
           sudo chown -R "$uid:$gid" "$seed"
 
@@ -98,48 +119,45 @@ jobs:
             --tmpfs /tmp:rw,noexec,nosuid,size=256m \
             -v "$seed":/app/models \
             -p 127.0.0.1:3456:3456 \
-            "$image"
+            "$image" >/dev/null \
+            || fail 'boot: docker run refused the hardened flags' "$(state)"
 
           healthy=0
           for _ in $(seq 1 90); do
             if curl -fsS -o /dev/null http://127.0.0.1:3456/health; then healthy=1; break; fi
-            running=$(docker inspect -f '{{.State.Running}}' "$name" 2>/dev/null || echo false)
-            if [ "$running" != "true" ]; then break; fi
+            [ "$(docker inspect -f '{{.State.Running}}' "$name" 2>/dev/null || echo false)" = true ] || break
             sleep 1
           done
-
-          if [ "$healthy" -ne 1 ]; then
-            status=$(docker inspect -f '{{.State.Status}} exit={{.State.ExitCode}}' "$name" 2>/dev/null || echo 'container gone')
-            log=$(docker logs "$name" 2>&1 | tail -40 | sed ':a;N;$!ba;s/\n/%0A/g')
-            echo "::error title=hardened container did not answer /health ($status)::$log"
-            docker logs "$name" 2>&1 | tail -40 || true
-            exit 1
-          fi
-          echo "boot ok: /health answered under the hardened flags"
+          [ "$healthy" -eq 1 ] || fail 'boot: /health never answered under the hardened flags' "$(state) :: $(reason)"
+          echo 'ok: /health answered 200'
 
           # The assertion the flags exist for: the root refuses a write.
           if docker exec "$name" sh -c 'touch /app/.read-only-proof' 2>/dev/null; then
-            echo "::error title=the root filesystem is writable::touch /app/.read-only-proof succeeded inside the container, so the hardened flags are not in effect"
-            exit 1
+            fail 'boot: the root filesystem is writable' 'touch /app/.read-only-proof succeeded inside the container, so --read-only is not in effect'
           fi
-          echo "ok: /app refuses a write"
+          echo 'ok: /app refuses a write'
 
           # The brain volume must accept a write AND the write must reach the
           # host directory: a read-only mount looks healthy until the first save.
-          docker exec "$name" sh -c 'echo proof > /app/models/.boot-proof'
-          test "$(cat "$seed/.boot-proof")" = proof
-          echo "ok: the models volume takes a write"
+          docker exec "$name" sh -c 'echo proof > /app/models/.boot-proof' \
+            || fail 'boot: the models volume refused a write' "$(reason)"
+          [ "$(cat "$seed/.boot-proof" 2>/dev/null)" = proof ] \
+            || fail 'boot: the volume write did not reach the host directory' 'the container wrote, the host directory did not see it'
+          echo 'ok: the models volume takes a write'
 
           # The flags took effect, not just reached docker.
-          test "$(docker inspect -f '{{.HostConfig.ReadonlyRootfs}}' "$name")" = true
-          docker inspect -f '{{.HostConfig.CapDrop}}' "$name" | grep -q ALL
-          echo "ok: ReadonlyRootfs=true and CapDrop=[ALL]"
+          [ "$(docker inspect -f '{{.HostConfig.ReadonlyRootfs}}' "$name")" = true ] \
+            || fail 'boot: ReadonlyRootfs is not true' 'docker inspect disagrees with the flag'
+          docker inspect -f '{{.HostConfig.CapDrop}}' "$name" | grep -q ALL \
+            || fail 'boot: CapDrop does not include ALL' "$(docker inspect -f '{{.HostConfig.CapDrop}}' "$name")"
+          echo 'ok: ReadonlyRootfs=true and CapDrop=[ALL]'
 
           # A crash AFTER the probe (the first brain write is the likely one)
           # must fail the job too.
-          sleep 5
-          test "$(docker inspect -f '{{.State.Running}}' "$name")" = true
-          echo "ok: still running after the first brain write"
+          sleep 10
+          [ "$(docker inspect -f '{{.State.Running}}' "$name")" = true ] \
+            || fail 'boot: the container exited after /health (a write failed)' "$(state) :: $(reason)"
+          echo 'ok: still running after the post-boot window'
 
           docker rm -f "$name" >/dev/null
 
