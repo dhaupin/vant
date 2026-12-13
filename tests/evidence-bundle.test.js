@@ -26,6 +26,14 @@
  * E11 `../outside` and an absolute path are refused before any read
  * E12 a `..` row injected into the manifest by hand is refused (the manifest
  *     is untrusted input)
+ * E13 the bundle directory ALONE verifies on a clean machine with an empty
+ *     tree: the built-in copies are the evidence (#568 line 2)
+ * E14 a bundle built before copies existed still verifies from its tree
+ *     (backward compatibility)
+ * E15 verify --strict on an integrity refusal opens a dated nonconformity row
+ *     with the typed code (#569 line 1)
+ * E16 an open nonconformity is snapshotted into the bundle and fails --strict
+ *     (#569 line 3)
  *
  * E3-E7, E10-E12 are the discriminating half: each damages one input the tool
  * claims to check. E9 is the chain half. If E3-E12 pass on a tree where the
@@ -40,6 +48,7 @@ const path = require('path');
 
 const ROOT = path.resolve(__dirname, '..');
 const SCRIPT = path.join(ROOT, 'scripts', 'evidence-bundle.js');
+const nc = require(path.join(ROOT, 'scripts', 'nonconformity.js'));
 
 const SCRATCH_BRAIN = require('./scratch-brain').scratchBrain(
     'r568evidence' + Date.now().toString(36)
@@ -129,22 +138,23 @@ async function main() {
         expect(body.files === 3, 'expected 3 files, got ' + body.files);
     });
 
-    await check('E3 one appended byte fails and names the file', async () => {
-        fs.appendFileSync(path.join(tree, 'labs/a.md'), 'x');
+    await check('E3 one appended byte in the bundled copy fails and names the file', async () => {
+        const copy = path.join(bundle, 'artefacts', 'labs/a.md');
+        fs.appendFileSync(copy, 'x');
         const r = await run(['verify', bundle, '--json']);
         expect(r.code === 1, 'expected exit 1, got ' + r.code);
         const body = json(r);
         expect(body.ok === false, 'ok stayed true');
         expect(body.findings.some((f) => f.includes('labs/a.md') && f.includes('changed')), 'no changed finding for labs/a.md: ' + JSON.stringify(body.findings));
-        fs.writeFileSync(path.join(tree, 'labs/a.md'), 'first artefact\n');
+        fs.writeFileSync(copy, 'first artefact\n');
     });
 
-    await check('E4 a deleted artefact fails and names it', async () => {
-        const file = path.join(tree, 'labs/nested/c.json');
-        const body0 = fs.readFileSync(file);
-        fs.unlinkSync(file);
+    await check('E4 a deleted bundled copy fails and names it', async () => {
+        const copy = path.join(bundle, 'artefacts', 'labs/nested/c.json');
+        const body0 = fs.readFileSync(copy);
+        fs.unlinkSync(copy);
         const r = await run(['verify', bundle, '--json']);
-        fs.writeFileSync(file, body0);
+        fs.writeFileSync(copy, body0);
         expect(r.code === 1, 'expected exit 1, got ' + r.code);
         const body = json(r);
         expect(body.findings.some((f) => f.includes('labs/nested/c.json') && f.includes('missing')), 'no missing finding: ' + JSON.stringify(body.findings));
@@ -246,6 +256,57 @@ async function main() {
         expect(r.code === 1, 'expected exit 1, got ' + r.code);
         const body = json(r);
         expect(body.findings.some((f) => f.includes('escapes the tree')), 'no escape finding: ' + JSON.stringify(body.findings));
+    });
+
+    await check('E13 the bundle directory alone verifies with an empty tree', async () => {
+        const carried = path.join(TMP, 'bundle-carried');
+        fs.cpSync(bundle, carried, { recursive: true });
+        const empty = fixture('clean-machine', {});
+        const r = await run(['verify', carried, '--tree', empty, '--json']);
+        expect(r.code === 0, 'a copied bundle exited ' + r.code + ': ' + r.stderr + ' ' + r.stdout);
+        const body = json(r);
+        expect(body.ok === true && body.findings.length === 0, 'findings on a carried bundle: ' + JSON.stringify(body.findings));
+        expect(body.files === 3, 'expected 3 files, got ' + body.files);
+    });
+
+    await check('E14 a bundle with no copies still verifies from its tree', async () => {
+        const legacy = path.join(TMP, 'bundle-legacy');
+        fs.cpSync(bundle, legacy, { recursive: true });
+        fs.rmSync(path.join(legacy, 'artefacts'), { recursive: true, force: true });
+        const r = await run(['verify', legacy, '--tree', tree, '--json']);
+        expect(r.code === 0, 'a legacy bundle exited ' + r.code + ': ' + r.stderr);
+        const body = json(r);
+        expect(body.ok === true, 'findings: ' + JSON.stringify(body.findings));
+    });
+
+    await check('E15 a strict integrity refusal opens a dated typed nonconformity', async () => {
+        const reg = path.join(TMP, 'nc-e15.json');
+        const damaged = path.join(TMP, 'bundle-e15');
+        fs.cpSync(bundle, damaged, { recursive: true });
+        fs.appendFileSync(path.join(damaged, 'artefacts', 'labs/a.md'), 'x');
+        const r = await run(['verify', damaged, '--strict', '--nc-store', reg, '--json']);
+        expect(r.code === 1, 'expected exit 1, got ' + r.code);
+        const rows = nc.loadStore({ store: reg }).records;
+        expect(rows.length === 1, 'expected 1 nonconformity row, got ' + rows.length);
+        expect(rows[0].code === 'E_EVIDENCE_BUNDLE_STRICT', 'typed code is ' + rows[0].code);
+        expect(!Number.isNaN(Date.parse(rows[0].opened)), 'opened is not a timestamp: ' + rows[0].opened);
+        expect(/labs\/a.md/.test(rows[0].summary), 'the row does not name the finding: ' + rows[0].summary);
+    });
+
+    await check('E16 an open nonconformity is snapshotted and fails --strict', async () => {
+        const reg = path.join(TMP, 'nc-e16.json');
+        const row = nc.open({ summary: 'a prior gate refused', owner: 'ops', source: 'tests', severity: 'minor' }, { store: reg });
+        const carried = path.join(TMP, 'bundle-e16');
+        const b = await run(['build', carried, '--name', 'nc-pins', '--tree', tree, 'labs', '--nc-store', reg, '--json']);
+        expect(b.code === 0, 'build exited ' + b.code + ': ' + b.stderr);
+        const snapshot = JSON.parse(fs.readFileSync(path.join(carried, 'nonconformities.json'), 'utf8'));
+        expect(snapshot.open.length === 1 && snapshot.open[0].id === row.id, 'the snapshot does not carry the open row: ' + JSON.stringify(snapshot));
+        const v = await run(['verify', carried, '--strict', '--nc-store', reg, '--json']);
+        expect(v.code === 1, 'expected exit 1, got ' + v.code);
+        const body = json(v);
+        expect(body.findings.some((f) => f.includes(row.id)), 'the finding does not name ' + row.id + ': ' + JSON.stringify(body.findings));
+        expect(body.nonconformities.open.length === 1, 'the report does not carry the open row');
+        expect(nc.loadStore({ store: reg }).records.length === 1, 'an open-row failure must not open a duplicate row');
     });
 
     console.log('\n  Passed:  ' + passed);
