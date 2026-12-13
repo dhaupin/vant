@@ -228,7 +228,7 @@ test('contract 1 is refused at connect() by a contract-2 lane (vant#711)', async
             search.hybrid('needle', { maxResults: 5 })
         );
         assert.equal(answer.vector.ok, false);
-        assert.equal(answer.vector.code, 'MYCELIUM_CONTRACT_MISMATCH');
+        assert.equal(answer.vector.code, 'E_MYCELIUM_CONTRACT_UNSUPPORTED');
         assert.equal(answer.mode, 'bm25');
     } finally {
         brain.loadCorpus = originalLoadCorpus;

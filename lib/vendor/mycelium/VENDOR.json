@@ -25,13 +25,13 @@
       "local": "../../connectors/mycelium.js",
       "source": "integrations/vant/lib/connectors/mycelium.js",
       "upstream_sha256": "405e643b08759e7c9a812d2257b960db3212591960bb0c71d16d36b3442d494a",
-      "local_sha256": "532526a797ca365798bef3b9fba8c54d5b69cda6838e1fa92a0d9dea340990c3"
+      "local_sha256": "1fad6041310cb223ba0f2c332f28217711ac34d958b0c64aae5a658b85bbf3f5"
     },
     {
       "local": "../../adapters/mycelium.js",
       "source": "integrations/vant/lib/adapters/mycelium.js",
       "upstream_sha256": "a4799c649b5ad03bfed60d7a2cf1b789572327c3c3aefd2374c9207a4b9447e5",
-      "local_sha256": "2de1709f8a964958b72b202f8d1447ce0c475d9f71cb11701b6af9d648e1906d"
+      "local_sha256": "d397a95d4f42e5d0decbef94795b1cfde1c3467a7351dce2645b6ef9134ef4ce"
     }
   ],
   "patches": [
@@ -63,7 +63,7 @@
     {
       "file": "../../connectors/mycelium.js",
       "marker": "[vant-vendor] patch 2",
-      "what": "connect() accepts contract 2 only; contract 1 and any newer contract refuse with MYCELIUM_CONTRACT_MISMATCH",
+      "what": "connect() accepts contract 2 only; contract 1 and any newer contract refuse with E_MYCELIUM_CONTRACT_UNSUPPORTED (the supported number is exported as MyceliumConnector.SUPPORTED_CONTRACT so vant doctor prints the enforced value)",
       "why": "contract 1 has no /get-many, /compare-and-set or /write-batch, so accepting it moved the failure from connect() to the first caller that needed a missing route (vant#711)",
       "issue": "dhaupin/vant#711"
     },
@@ -72,6 +72,12 @@
       "marker": "[vant-vendor] header",
       "what": "a provenance header naming the commit and VENDOR.json",
       "why": "the vendored copy must say where it came from; no code change"
+    },
+    {
+      "file": "../../adapters/mycelium.js",
+      "marker": "[vant-vendor] patch 3",
+      "what": "the missing-VectorStorage refusal is a typed VantError (CONFIG_INVALID) instead of a plain Error, so the backbone/catch gates read it as a named refusal",
+      "why": "the repo's error law landed after this file was vendored; verified against the upstream file at the recorded commit on 2026-12-13 - this and the header are the only drift"
     },
     {
       "file": "../../adapters/mycelium.js",

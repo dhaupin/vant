@@ -42,7 +42,12 @@ and local hash of every file.
 4. `connect()` accepts contract 2 only (upstream accepted 1 or 2). Contract 1
    has no `/get-many`, `/compare-and-set` or `/write-batch`, so accepting it
    moved the failure from `connect()` to the first caller that needed a route
-   the sidecar never had (vant#711).
+   the sidecar never had (vant#711). It is refused as
+   `E_MYCELIUM_CONTRACT_UNSUPPORTED` (vant#710).
+5. `lib/connectors/git-vector.js` refuses a `MYCS4`/`MYCD4` container with
+   `E_MYCELIUM_FORMAT_UNSUPPORTED` before the reader parses it (vant#710).
+   `formatOf()` is the one place that answers which container version a file
+   carries; a newer one is a deliberate re-vendor, not corruption.
 
 ## Re-vendoring
 

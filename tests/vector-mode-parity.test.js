@@ -98,8 +98,8 @@ test('connect settles contract 2 and takes the dim from health', async () => {
 // an older contract now refuse by name at connect().
 test('contract 2 is the only accepted contract; 1 and 3 are refused by name', async () => {
     for (const [contract, connected, code] of [
-        [1, false, 'MYCELIUM_CONTRACT_MISMATCH'],
-        [3, false, 'MYCELIUM_CONTRACT_MISMATCH']
+        [1, false, 'E_MYCELIUM_CONTRACT_UNSUPPORTED'],
+        [3, false, 'E_MYCELIUM_CONTRACT_UNSUPPORTED']
     ]) {
         const { server, url } = await startFake({ contract });
         try {
