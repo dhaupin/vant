@@ -31,7 +31,7 @@ The first two are largely done and are the reason the other three are now cheap.
 - **The building blocks are finished.** 356 MCP tools with schemas, a four-stage pipeline, escrow budgets, an audit chain, streams with work queues, per-agent contexts and the deputy wall (#583), a state-store with write-ahead journaling, canonical encoding, and a crashtest engine. The hard part of an agent runtime - doing it safely - exists.
 - **The fleet is the missing primitive, not the missing safety.** What is absent is a model client, a loop, durable rosters and per-agent workspaces. None of those are research problems; all of them are composition problems.
 - **The tree has accumulated archaeology.** Modules were skeletoned for a scope that changed, wired partially, and left. A grep census in this tree (2026-12-13) finds 21 lib modules with no static `require()` user: some are dynamic (the connectors, loaded by name), some are exercised only from crashtest packs (`lib/state/cellstore.js`, `lib/adapters/github-fragmenter.js`), one is kept alive only by its own tests (`lib/security/gates.js`), and the verdicts for the rest need reading, not grepping. Nobody can currently tell which is which - and one of the two branch verbs was unroutable for months because another shadowed it. That is the definition of a system that has outgrown its own wiring.
-- **0.9.0 is a branch, not a scramble.** Work happens on `cerebellum`, which is rebased onto `axolotl` continuously and absorbed only after 0.8.6 ships.
+- **0.9.0 is a branch, not a scramble.** Work happens on `cerebellum`, which absorbs `axolotl` continuously by merge and lands only after 0.8.6 ships.
 
 ## 3. Scope: three tracks
 
@@ -77,8 +77,8 @@ Each onboarding lane is a script that runs on a clean clone and fails loudly.
 
 ## 5. Branch and release strategy
 
-- **`cerebellum`** is cut from `axolotl` and rebased onto it at least daily while Freebuff is committing there. Rebase conflicts on `web/home/src/generated/*` are resolved by regenerating, never by hand.
-- **Absorption, not merge.** When 0.8.6 ships, `cerebellum` is rebased onto the released `axolotl`, CI runs the full matrix on the branch head, and it lands as a fast-forwardable series (or a single squash if the history is noisy). The 0.8.6 line never sees 0.9.0 code.
+- **`cerebellum`** absorbs `axolotl` by **merge**, at least daily while Freebuff is committing there. The branch is protected against deletion and non-fast-forward pushes, so published history is never rewritten; a rebase would require a force-push the ruleset refuses. Merge conflicts on `web/home/src/generated/*` are resolved by regenerating, never by hand.
+- **Landing is a merge too.** When 0.8.6 ships, `cerebellum` absorbs the released `axolotl`, CI runs the full matrix on the branch head, and the frontier series lands as one merge (or a squash at the owner's discretion). The 0.8.6 line never sees 0.9.0 code.
 - **Spikes live on the branch.** A spike that touches `lib/agents/*` (which Freebuff is actively rewriting for #587) waits until that lands rather than fighting it.
 - **The fleet is not a release blocker for 0.9.0's docs.** Track S ships independently of Track A.
 

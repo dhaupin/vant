@@ -7,7 +7,7 @@
 ## The rules of this branch
 
 - **This is the only branch we push.** Until 0.8.6 is published to npm and Docker Hub, `cerebellum` is the sole destination for 0.9.0 work (`labs/prd-os-0.9.md` R0). No PRs to `axolotl`, no direct commits anywhere else.
-- **Rebase onto `axolotl` periodically, never merge.** `git fetch origin axolotl && git rebase origin/axolotl`. Conflicts on `web/home/src/generated/*` are resolved by regenerating, never by hand.
+- **Absorb `axolotl` with a merge, never rewrite.** The branch is protected (`deletion` + `non_fast_forward`), so published history is immutable: `git fetch origin axolotl && git merge origin/axolotl`. A rebase here would need a force-push the ruleset refuses. Conflicts on `web/home/src/generated/*` are resolved by regenerating, never by hand.
 - **New files over edits.** `axolotl` moves under several writers; a new file cannot conflict.
 - **Every claim gets a pin.** A census verdict, a refusal, a bound - if it cannot fail, it is not a test.
 
