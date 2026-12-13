@@ -22,6 +22,7 @@ Vant Brain Backup
 USAGE:
   vant backup create [type]            # Create backup (horcrux|json|incremental)
   vant backup restore <file>           # Restore a full horcrux/json backup (exit 0 only on a complete restore)
+  vant backup restore --at <ts>        # Restore the nearest snapshot at or before <ts> (ISO 8601 or epoch)
   vant backup validate <file>          # Decode + verify one artifact (exit 1 on failure)
   vant backup info <file>              # Metadata + verdict for one artifact
   vant backup list                     # List artifacts (deltas marked non-restorable)
@@ -32,6 +33,8 @@ EXAMPLES:
   VANT_BRAIN_PASSWORD=… vant backup create horcrux
   vant backup validate models/backup/backup-json-1796495715681.json
   vant backup restore models/backup/backup-horcrux-1796495715681.svg
+  vant backup restore --at 2026-12-01T14:02:00Z
+  vant backup restore --at 2026-12-01T14:02:00Z --dry-run   # report the choice and the discard list
   vant backup list
   vant backup schedule start
 
@@ -88,18 +91,48 @@ async function main() {
         }
             
         case 'restore': {
-            const backupFile = args[1];
-            if (!backupFile) {
-                console.error('Usage: vant backup restore <file>');
-                process.exit(2);
-            }
-            // (pass 24) lib/backup.restore was never exported — this used to
-            // print 'Restoring from: X' and exit 0 doing nothing. Fail loudly
-            // if the module can't restore; report AFTER success, and let
-            // main().catch surface validation/decoding failures.
-            if (!mod.restore) {
-                console.error('Error: backup module does not support restore');
-                process.exit(1);
+            // (vant#590) Point-in-time form: `restore --at <ts>` picks the
+            // nearest restorable snapshot at or before the timestamp, names
+            // every snapshot it will discard, and then runs the same restore
+            // path as a file argument.
+            const atEq = args.find((a) => a.startsWith('--at='));
+            const atIdx = args.indexOf('--at');
+            const at = atEq ? atEq.slice('--at='.length) : (atIdx >= 0 ? args[atIdx + 1] : null);
+            let backupFile = args[1];
+            let result = null;
+            if (at) {
+                if (!mod.restoreAt) {
+                    console.error('Error: backup module does not support --at');
+                    process.exit(1);
+                }
+                const pitr = await mod.restoreAt(at, { dryRun: args.includes('--dry-run') });
+                console.log('Snapshot at or before:', new Date(pitr.snapshot.timestamp).toISOString(), '—', path.basename(pitr.snapshot.path));
+                console.log('  digest:', pitr.snapshot.digest || '(unavailable)');
+                console.log('  verified:', pitr.snapshot.verified ? 'yes' : 'no');
+                console.log('  discarded:', pitr.discarded.length + (pitr.discarded.length === 1 ? ' snapshot' : ' snapshots') + ' newer than ' + pitr.at);
+                for (const d of pitr.discarded) {
+                    console.log('    - ' + path.basename(d.path) + '  ' + new Date(d.timestamp).toISOString() + (d.restorable ? '' : '  [delta]'));
+                }
+                if (pitr.dryRun) {
+                    console.log('  dry run: nothing restored');
+                    break;
+                }
+                backupFile = pitr.snapshot.path;
+                result = pitr.verdict;
+            } else {
+                if (!backupFile || backupFile.startsWith('--')) {
+                    console.error('Usage: vant backup restore <file> | vant backup restore --at <ts>');
+                    process.exit(2);
+                }
+                // (pass 24) lib/backup.restore was never exported — this used to
+                // print 'Restoring from: X' and exit 0 doing nothing. Fail loudly
+                // if the module can't restore; report AFTER success, and let
+                // main().catch surface validation/decoding failures.
+                if (!mod.restore) {
+                    console.error('Error: backup module does not support restore');
+                    process.exit(1);
+                }
+                result = await mod.restore(backupFile);
             }
             // (round 43) The restore answer is a VERDICT, not a formality.
             // lib/transform.restore has returned `verdict` (complete|partial|
@@ -110,7 +143,6 @@ async function main() {
             // while the one brain file was refused. Report what landed, name
             // what did not, and let the exit status BE the verdict (house
             // contract: refusal 1).
-            const result = await mod.restore(backupFile);
             const restored = result && Array.isArray(result.restored) ? result.restored : [];
             const refused = result && Array.isArray(result.refused) ? result.refused : [];
             const errors = result && Array.isArray(result.errors) ? result.errors : [];

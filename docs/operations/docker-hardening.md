@@ -111,24 +111,40 @@ docker exec vant-hardened node bin/vant.js events --tail 5
 Step 3 is the honest one: if `touch` succeeds, the root is not read-only and the
 rest of the posture is decoration.
 
-## The manual check (the CI job is parked)
+## The CI boot check
 
-There was a `docker-hardened` job in `test.yml` for two runs. It is removed, and
-this is why, in the order it happened:
+The flags above are pinned by `tests/docker-hardening.test.js`, but a declared
+flag cannot prove that the image starts. The `verify` job in
+`.github/workflows/docker.yml` boots the image under the same flags and asserts
+four things:
 
-1. The first run failed: an empty named volume at `/app/models` hides the
-   image's own brain tree (`models/public`, `state.json`), so the runtime starts
-   brainless.
-2. The second run, with the image's own tree copied to a host directory first,
-   built the image clean in 8 seconds and then the REST door never answered
-   `/health` inside 90 seconds.
+1. `/health` answers 200 on 3456 while the root is read-only.
+2. `touch /app/.read-only-proof` inside the container fails, so the root really
+   is read-only.
+3. A write to `/app/models` succeeds and reaches the host directory.
+4. `docker inspect` reports `ReadonlyRootfs: true` and `CapDrop: [ALL]`.
 
-The container log is the missing evidence, and the development VM has no docker,
-so the start-time write could not be named here. A job that cannot be reproduced
-and cannot be read is not a gate: it reddens the wall without teaching anything.
-`docker-compose.hardened.yml` and this page stay.
+The job also waits 10 seconds after the probe and fails if the container has
+exited. The runtime writes state after it starts serving, so a crash after
+`/health` is a failed boot, not a pass.
 
-Run it yourself on a machine with docker:
+Two steps make the boot work, and the earlier attempts found both the hard way:
+
+- **Seed the brain tree.** An empty volume at `/app/models` hides the image's
+  own tree (`models/public`, `state.json`), so the runtime starts brainless. The
+  job copies `/app/models` out of the image into a host directory, then mounts
+  that directory.
+- **Own the mount.** The process runs as `vant` (uid 100). A host directory owned
+  by the CI runner refuses the first brain write. The job reads the uid and gid
+  from the image and chowns the seed directory to them.
+
+When the job fails, read the `::error` annotation on the run first: it carries
+the last 40 lines of the container log, so the red run names the write that
+failed instead of only the timeout.
+
+## Run it yourself
+
+The same recipe on a machine with docker:
 
 ```bash
 docker build -t vant-ci .

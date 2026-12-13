@@ -134,12 +134,25 @@ Market integration: `market.trade(listingId, buyerId, { workspace: 'org-acme' })
 | `vant escrow cap <ws> <agentId> <limit>` | Cap a member's pool draw (admin-gated) |
 | `vant escrow pools` | List all workspace pools |
 | `vant escrow daily [<n>]` | Show or set the install-wide daily spend cap (0 = off) |
+| `vant escrow reconcile [--since 1d]` | Local estimate vs provider usage per agent, with the variance (`--json` for the machine shape) |
 
 Daily spend cap (vant#635): per-agent budgets bound one task; they cannot bound a thousand small tasks that each stay under their own limit. `escrow.setDailyCap(n, { by })` sets an install-wide ceiling on the sum of all debits in one spend day, persisted in `escrow.json` as `daily`/`dailyCap` so a restart does not reset it. The debit that would cross it is refused `E_DAILY_CAP_EXCEEDED` with `spent`, `cap` and `headroom`; the task's own budget is untouched. `vant escrow status` prints the headroom. Setting or raising the cap is audited: the `escrow:daily-cap` row is appended before the new value is accepted, and a row that cannot be written refuses the change (`E_ESCROW_CAP_UNAUDITED`).
 
 The day total is written on EVERY debit, whether or not a cap is set, so a cap set at noon bounds the rest of the day against the whole day's spend. The residual: a debit recorded by a binary older than this one left no day total, and an escrow budget row carries a cumulative `spent` with no timestamps, so those debits cannot be reconstructed.
 
 The window rolls at `escrow.dayReset` (env `VANT_ESCROW_DAY_RESET`), a UTC offset written `±HH:MM` and default `+00:00` (UTC midnight). The day key is the date of `wall clock + offset`, so every process agrees on it. An unusable value refuses the window with `E_ESCROW_DAY_RESET_INVALID`; it never falls back to UTC. An untrusted clock still refuses the window instead of opening a new day. Changing the boundary mid-day starts a new window: the row belongs to the day key it was written under.
+
+## Usage reconciliation (vant#634)
+
+A debit is a **local estimate**. The provider's own report is the fact, and nothing compared them before this pass, so a provider - or a retry loop - could consume more than the ledger charged while every surface read healthy.
+
+`escrow.recordUsage(agentId, { estimate, actual, retries, operation, provider })` records both numbers per call as an `escrow:usage` audit row. The delta and the relative variance are computed (`variance: null` means the estimate was 0 and the cost was not - unbounded, not zero). A variance above the threshold writes a second `escrow:usage:variance` row carrying `code: E_ESCROW_USAGE_VARIANCE`, `module: lib/escrow` and `actor: agent:<id>`, which is exactly the shape `lib/posture-metrics.js` aggregates, so the variance appears in the posture report by code, module and actor with no second log. The threshold is `escrow.usage.varianceThreshold` (env `VANT_ESCROW_VARIANCE_THRESHOLD`), default `0.10`; an unusable value refuses with `E_ESCROW_VARIANCE_THRESHOLD` rather than falling back.
+
+Retries are charged, not free. `recordSpend(agentId, amount, { retries })` debits `amount * (1 + retries)`; the same applies through `afterExecute({ cost, retries })`. A retry count that is not a whole number in 0..1000 refuses with `E_ESCROW_RETRIES_INVALID` before the ledger moves.
+
+`escrow.reconcile({ since })` reads the audit ledger (the same source as posture metrics) and returns per-agent `calls`, `retries`, `estimate`, `actual`, `delta`, `variance` and the count of over-threshold calls. `vant escrow reconcile --since 1d` prints that table; `--json` prints the same object.
+
+The honest limit: the provider usage is what the caller passes. A provider client that never reports its usage records nothing, and `reconcile` cannot invent it.
 
 The companion market CLI (`vant market list | bid | trade | search | stats | get | bids`) rides on the same budget split described above. A lookup that answers `{ error: ... }` (an unknown listing, a refused trade) exits 1 with the refusal on stderr instead of printing the error object and reporting success.
 
@@ -195,6 +208,8 @@ A torn or unreadable escrow file freezes the ledger for EVERY instance in the pr
 | `escrow:restore:refused` | A restore's write was refused and the live maps were rolled back |
 | `escrow:execute:before` / `escrow:execute:check` / `escrow:execute:after` | The middleware gate lifecycle |
 | `escrow:kernelWitnessRefused` | The kernel witness refused the operation |
+| `escrow:usage:recorded` | One call's local estimate and provider usage were recorded |
+| `escrow:usage:variance` | The variance crossed the threshold; the row carries `E_ESCROW_USAGE_VARIANCE` |
 | `escrow:restored` | Persisted state loaded on construction |
 
 ## Function reference
@@ -202,7 +217,9 @@ A torn or unreadable escrow file freezes the ledger for EVERY instance in the pr
 | Function | What |
 |----------|------|
 | `canSpend(agentId, amount, opts?)` | Budget check; `{ allowed, reason, available }`; `opts.workspace` scopes to an org pool |
-| `recordSpend(agentId, amount, opts?)` | Debit; runaway detector first; workspace form debits member AND pool |
+| `recordSpend(agentId, amount, opts?)` | Debit; runaway detector first; workspace form debits member AND pool; `opts.retries` charges every retry |
+| `recordUsage(agentId, spec)` | Record local estimate vs provider usage; over-threshold variance is audited and reaches posture metrics |
+| `reconcile(opts?)` | Per-agent variance over `since` (1d/24h/30m/90s/ISO) from the audit ledger |
 | `refund(agentId, amount, opts?)` | Credit back; never above limit; workspace form restores both rows |
 | `getBudget(agentId, opts?)` | `{ spent, limit, available }`; auto-creates; workspace form resolves pool/member rows |
 | `setBudgetLimit(agentId, limit, opts?)` | Change the limit, keep spent metrics; workspace form sets member cap or pool size |

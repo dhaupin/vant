@@ -10,6 +10,7 @@
 # the docs battery but cannot publish - the lane's deploy job gates to main
 # INSIDE the reusable workflow, because once a lane is in a trigger list the
 # trigger no longer keeps its content out of production; the branch check does.
+# (vant#715) Pull requests are in that list too: same build, no publish.
 #
 # Pins, never floats: the lane is called at a 40-hex SHA, and freestruct is
 # pinned EXACT (a range floats the engine = a random deploy). freestruct-cmd
@@ -21,6 +22,14 @@ name: Deploy Docs
 
 on:
   push:
+    branches: [main, staging, axolotl]
+    paths: ['docs/**', '.github/workflows/docs.yml']
+  # (vant#715) A docs change is graded on the PULL REQUEST, not only after the
+  # merge. Before this line a broken page or a dead link was first seen on a
+  # branch that already carried it. A PR run builds the battery and cannot
+  # publish: the lane's deploy job gates to main INSIDE the reusable workflow,
+  # because the trigger list never keeps content out of production.
+  pull_request:
     branches: [main, staging, axolotl]
     paths: ['docs/**', '.github/workflows/docs.yml']
   workflow_dispatch:

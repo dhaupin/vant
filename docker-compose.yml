@@ -10,6 +10,10 @@
 # Run:
 #   docker compose up -d
 #
+# Hardened runtime (vant#644): read-only root, no capabilities, no new
+# privileges, noexec /tmp. Layer the override - do not edit the flags here:
+#   docker compose -f docker-compose.yml -f docker-compose.hardened.yml up -d
+#
 # Pass 127: the old compose built images that exited immediately (health CMD
 # exits 0 by design) and mapped a port the REST server never listened on.
 

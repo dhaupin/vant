@@ -56,6 +56,21 @@ const COMMANDS = {
         usage: 'vant test-all',
         detail: 'Runs from any directory; exit 1 on any failure.\nSee: vant test-all --help'
     },
+    tools: {
+        desc: 'List or change the MCP tool tier (core, extended, admin)',
+        usage: 'vant tools [list [--tier] [--json] | enable [--grant] <name> | disable <name>]',
+        detail: 'A fresh install exposes the core tier only. A hidden tool answers\nexactly as an unknown one (no existence oracle). See: docs/reference/mcp-tools'
+    },
+    key: {
+        desc: 'Split the brain key into recovery shares, or recover it',
+        usage: 'vant key split --shares N --threshold M --out <dir> | vant key recover --share <file> ...',
+        detail: 'Any threshold shares rebuild the key; fewer refuse and reveal nothing.\nA recovery writes a key:recover audit row. See: docs/security/encryption'
+    },
+    verify: {
+        desc: 'Verify a release tarball against its provenance, SBOM and cosign identity',
+        usage: 'vant verify <artifact> --provenance <file> --sbom <file> --bundle <file>',
+        detail: 'Exit 1 on any digest or identity mismatch. See: docs/security/verify'
+    },
     changelog: {
         desc: 'View recent changes',
         usage: 'vant changelog'
@@ -843,6 +858,11 @@ See: vant traveler --help`
         desc: 'Erase a subject\'s brain files, keep the audit chain and the proof',
         usage: 'vant erase <subject> --file <rel> [--file <rel>] [--apply] [--json] [--brain-root <dir>]',
         detail: 'A dry run unless --apply. The files go, one legal:erase tombstone is\nappended, and a receipt lands in <brain>/legal/erasures/.\nSee: docs/security/erasure.md'
+    },
+    subject: {
+        desc: 'Data subject access: export everything held, delete with a verifiable receipt',
+        usage: 'vant subject export --id <subject> --out <file> | delete --id <subject> [--apply] [--receipt <file>] | verify --receipt <file>',
+        detail: 'An export names four categories (brain, audit, travelers, messages) with a\ncount each. A delete runs through vant erase, then signs a receipt that\nverify recomputes offline with VANT_TOKEN_SECRET.\nSee: docs/legal/subject-access.md'
     },
 };
 

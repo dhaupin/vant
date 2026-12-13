@@ -177,6 +177,7 @@ Full docs at **[docs.creadev.org/vant](https://docs.creadev.org/vant)**
 ### Security
 
 - [Cryptography and export control](https://docs.creadev.org/vant/security/crypto-export) - What ships, with the parameters read from code
+- [Data minimization](https://docs.creadev.org/vant/about/data-minimization) - What is collected, stored, and never sent
 
 ### Reference
 
