@@ -155,6 +155,31 @@ const realBase = real.rules.find((r) => r.id === 'DEP-BASE');
 ok('D8 the real tree passes DEP-BASE', !!realBase && realBase.ok === true,
     realBase ? realBase.findings.join(' | ') : 'rule not evaluated');
 
+// ------------------------------------------------------------------ D9 ---
+// (#715 part 1) A docs change is graded on the PULL REQUEST, not only after the
+// merge. Measured before this pin: `triggersOf(docs.yml)` was [push,
+// workflow_dispatch], so a broken page was first seen on a branch that already
+// carried it.
+const DOCS = read('.github/workflows/docs.yml');
+const docsTriggers = POSTURE.triggersOf(DOCS);
+const prAt = DOCS.indexOf('  pull_request:');
+const prBlock = prAt < 0 ? '' : DOCS.slice(prAt, DOCS.indexOf('  workflow_dispatch:', prAt));
+ok('D9 the docs lane runs on pull_request over docs/** and its own file',
+    docsTriggers.indexOf('pull_request') !== -1
+    && /branches:\s*\[main, staging, axolotl\]/.test(prBlock)
+    && /paths:\s*\['docs\/\*\*', '\.github\/workflows\/docs\.yml'\]/.test(prBlock),
+    JSON.stringify(docsTriggers) + ' :: ' + prBlock.replace(/\n/g, ' '));
+
+// ----------------------------------------------------------------- D10 ---
+// The new trigger must not become a publish path. The file owns NO deploy step:
+// it calls the pinned lane, whose deploy job gates to main from inside. A PR
+// builds the battery and stops.
+ok('D10 the PR build cannot publish: no deploy step here, the pinned lane holds it',
+    /uses:\s*dhaupin\/freestruct\/\.github\/workflows\/docs-lane\.yml@[0-9a-f]{40}/.test(DOCS)
+    && !/actions\/deploy-pages|gh-pages|pages deploy/.test(DOCS)
+    && /branches: \[main, staging, axolotl\]\n\s{4}paths: \['docs\/\*\*'/.test(DOCS),
+    'the push trigger or the pinned lane call changed');
+
 console.log('\n--- RESULTS ---');
 console.log('  Passed:  ' + pass);
 console.log('  Failed:  ' + fail);
