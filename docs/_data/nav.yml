@@ -224,6 +224,10 @@
     url: /vant/security/workflow-permissions
   - title: Advisories
     url: /vant/security/advisories
+  - title: Red-team Log
+    url: /vant/security/red-team-log
+  - title: Hall of Fame
+    url: /vant/security/hall-of-fame
   - title: Sandbox
     url: /vant/security/sandbox
   - title: VAF
