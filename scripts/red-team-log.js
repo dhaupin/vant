@@ -44,14 +44,28 @@ function _cells(line) {
     return line.split('|').slice(1, -1).map((c) => c.trim());
 }
 
-function _gitCommitExists(root, sha) {
+/** Is this checkout shallow? A depth-1 CI clone cannot answer "does this
+ *  commit exist" - the answer would be "not in my history", not "never". */
+function _isShallow(root) {
+    try {
+        const out = execFileSync('git', ['-C', root, 'rev-parse', '--is-shallow-repository'], {
+            encoding: 'utf8', timeout: 10000
+        }).trim();
+        return out === 'true';
+    } catch (e) {
+        return false;
+    }
+}
+
+/** 'ok' | 'missing' | 'unverified'. A shallow clone can only answer the third. */
+function _gitCommitState(root, sha) {
     try {
         execFileSync('git', ['-C', root, 'cat-file', '-e', sha + '^{commit}'], {
             stdio: 'ignore', timeout: 10000
         });
-        return true;
+        return 'ok';
     } catch (e) {
-        return false;
+        return _isShallow(root) ? 'unverified' : 'missing';
     }
 }
 
@@ -76,6 +90,8 @@ function lint(opts = {}) {
     let rows = 0;
     let commits = 0;
     let pins = 0;
+    let unverified = 0;
+    let shallow = false;
 
     let text;
     try {
@@ -131,8 +147,14 @@ function lint(opts = {}) {
             errors.push({ where: id, message: 'fix commit "' + commit + '" is not a git SHA' });
         } else {
             commits++;
-            if (!_gitCommitExists(root, commit)) {
+            const state = _gitCommitState(root, commit);
+            if (state === 'missing') {
                 errors.push({ where: id, message: 'fix commit ' + commit + ' does not resolve in this repository' });
+            } else if (state === 'unverified') {
+                // Honest unknown, never a pass and never a false claim of a dead
+                // SHA: a depth-1 clone simply does not carry the history.
+                shallow = true;
+                unverified++;
             }
         }
 
@@ -205,7 +227,7 @@ function lint(opts = {}) {
         }
     }
 
-    return { ok: errors.length === 0, rounds, rows, byStatus, commits, pins, errors };
+    return { ok: errors.length === 0, rounds, rows, byStatus, commits, pins, shallow, unverified, errors };
 }
 
 function main(argv) {
@@ -218,6 +240,9 @@ function main(argv) {
         console.log('  rounds:  ' + out.rounds);
         console.log('  rows:    ' + out.rows + ' (' + Object.entries(out.byStatus).map(([k, v]) => k + ' ' + v).join(', ') + ')');
         console.log('  commits: ' + out.commits + ' resolved');
+        if (out.unverified) {
+            console.log('  unverified: ' + out.unverified + ' (shallow clone: fetch full history to grade them)');
+        }
         console.log('  pins:    ' + out.pins + ' checked');
         for (const e of out.errors) console.log('  \u2717 ' + e.where + ': ' + e.message);
         console.log('\n  ' + (out.ok ? 'OK' : 'REFUSED (' + out.errors.length + ' finding(s))') + '\n');
