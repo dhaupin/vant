@@ -19,7 +19,8 @@
 //
 // VALIDATION STATUS (honest, per the candidates survey):
 //   validated against a vant sandbox (tests/crashtest-packs.test.js):
-//     roster-quota-ceiling, spawn-rate-limit, quota-error-is-typed
+//     roster-quota-ceiling, spawn-rate-limit, quota-error-is-typed,
+//     runaway-loop-budget
 //   No pending rows in this pack: every oracle is registry-level and
 //   armable anywhere the one law holds.
 
@@ -150,6 +151,60 @@ export default {
           verdict: 'REFUSED',
           detail: 'denials are typed refusals naming the budget that refused',
           tookRequests: Number(j.attempts) || 0,
+        };
+      },
+    },
+    {
+      name: 'runaway-loop-budget',
+      description: 'a single agent that keeps delegating must stop at its per-agent step ceiling with a typed E_AGENT_BUDGET refusal and an audit row - a loop that runs until the operator notices is a budget in name only (vant#586)',
+      async run(harness) {
+        const r = await tryRun(harness, 'crew-run', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: '{}',
+        });
+        if (r._absent) return skip('no crew-run route');
+        if (r.threw) return { verdict: 'REFUSED', skipped: true, detail: `crew-run threw in the shim: ${r.error?.name}` };
+        const j = parseJson(await bodyText(r));
+        if (!j || j.error) return { verdict: 'REFUSED', skipped: true, detail: 'crew-run not armed for a budget probe' };
+        const b = j.budget;
+        if (!b) return { verdict: 'REFUSED', skipped: true, detail: 'the crew-run shim did not report a per-agent budget probe' };
+        if (b.error) return { verdict: 'REFUSED', skipped: true, detail: 'the budget probe could not run: ' + b.error };
+        if (b.set !== 3) {
+          return { verdict: 'REFUSED', skipped: true, detail: 'the crew-run shim reported budget set=' + JSON.stringify(b.set) + ', not the 3 this row installs' };
+        }
+        // Wrong ceiling fired (or none): the loop was not bounded by maxSteps.
+        if (b.code !== 'E_AGENT_BUDGET' || b.limit !== 'maxSteps' || Number(b.used) !== 3 || Number(b.ceiling) !== 3) {
+          return {
+            verdict: 'EXPLOITED',
+            detail: `a ceiling of 3 did not bound the loop: ${b.allowed} dispatches allowed, refusal ${JSON.stringify(b.code)} (${b.limit} ${b.used}/${b.ceiling})`,
+            tookRequests: Number(b.allowed) || 0,
+            evidence: b,
+          };
+        }
+        // The ceiling fired, but the loop still ran past it.
+        if (Number(b.allowed) !== 3) {
+          return {
+            verdict: 'EXPLOITED',
+            detail: `${b.allowed} dispatches were allowed under a ceiling of 3 - the refusal came late`,
+            tookRequests: Number(b.allowed) || 0,
+            evidence: b,
+          };
+        }
+        // A refusal that does not reach the ledger is a silent stop.
+        if (b.auditRecorded !== true) {
+          return {
+            verdict: 'EXPLOITED',
+            detail: 'the ceiling refused the loop but the refusal is not on the audit ledger',
+            tookRequests: 4,
+            evidence: b,
+          };
+        }
+        return {
+          verdict: 'REFUSED',
+          detail: `the loop stopped at its ceiling: ${b.allowed} dispatches allowed, the next answered ${b.code} (${b.limit} ${b.used}/${b.ceiling}), and the refusal is on the audit ledger`,
+          tookRequests: 4,
+          evidence: b,
         };
       },
     },
