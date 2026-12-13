@@ -254,6 +254,12 @@
     url: /vant/security/privacy
   - title: Encryption
     url: /vant/security/encryption
+  - title: Horcrux Shards
+    url: /vant/security/horcrux
+  - title: Verify a Release
+    url: /vant/security/verify
+  - title: Dependency Admission
+    url: /vant/security/dependency-admission
   - title: Content Taint
     url: /vant/security/taint
   - title: Delegation
