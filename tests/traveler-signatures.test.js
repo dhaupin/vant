@@ -49,6 +49,17 @@
  * reconstructible, so such an earlier row reads as unproven (never as
  * foreign-signed); it is a fail-closed verdict, not an over-certification.
  *
+ * THE SPLIT (S17). Those two outcomes answer different questions and were
+ * one class for a while: a narrowed-ring route names an address this packet's
+ * own bytes produce only when a principal nobody can place on the ring is
+ * added, while a row lifted from another packet names an address these bytes
+ * never produce at all. `verifyLandings()` now tries the weaker derivation,
+ * over principals the packet cannot prove were on the ring, and names a hit
+ * `unprovableLanding`. A hit is still NOT credited (ok stays false); the value
+ * is that a narrowed route is no longer reported as another packet's row. The
+ * weaker list is a hash of THIS payload, so a genuine foreign row never enters
+ * it (S17d).
+ *
  * THE RING (the second half of #559). The allowed signer set was NOT in the
  * address, so two deployments with different trusted signers resolved the same
  * id. Measured pre-fix: mint at a fixed instant with `signers:['station-a']`
@@ -460,9 +471,36 @@ function asV1(t, opts) {
     const narrow = T.mint({ from: 'up-a', slots: { title: 'narrowed' }, now: FIXED, signer: 'up-a', signers: ['up-a', 'up-b'] });
     const n1 = T.advance(narrow, { op: 'hop', by: 'up-a', signer: 'up-a', signers: ['up-a'] });
     const nsig = T.verifyLandings(n1);
-    ok('S16b boundary: an unlanded signer dropped by a narrowing ring leaves seq 1 UNPROVEN (named, never credited)',
-        nsig.ok === false && JSON.stringify(nsig.foreignLanding) === JSON.stringify([1])
+    ok('S16b boundary: an unlanded signer dropped by a narrowing ring leaves seq 1 UNPROVABLE (named, never credited)',
+        nsig.ok === false && JSON.stringify(nsig.unprovableLanding) === JSON.stringify([1])
+        && nsig.foreignLanding.length === 0
         && JSON.stringify(nsig.signed) === JSON.stringify([2]), JSON.stringify(nsig));
+}
+
+// ---------------------------------------------------------------- S17 ---
+// THE SPLIT: unprovable history is not another packet's row. The weaker list
+// is a hash of THIS payload, so the narrowed row lands there and a row lifted
+// from a different packet still reads FOREIGN.
+{
+    agentKeys.enroll('up-a', agentKeys.ensure('up-a').publicKey);
+    agentKeys.enroll('up-b', agentKeys.ensure('up-b').publicKey);
+    const narrow = T.mint({ from: 'up-a', slots: { title: 'split' }, now: FIXED, signer: 'up-a', signers: ['up-a', 'up-b'] });
+    const n1 = T.advance(narrow, { op: 'hop', by: 'up-a', signer: 'up-a', signers: ['up-a'] });
+    const v = T.verifyLandings(n1);
+    ok('S17 a row whose address needs a dropped principal is UNPROVABLE, not FOREIGN',
+        JSON.stringify(v.unprovableLanding) === JSON.stringify([1]) && v.foreignLanding.length === 0
+        && JSON.stringify(v.signed) === JSON.stringify([2]) && v.ok === false, JSON.stringify(v));
+    ok('S17b the 8.5.2 report names the unprovable class and keeps "another packet" empty',
+        /unprovable: 1/.test(T.auditReport(n1)) && /another packet: none/.test(T.auditReport(n1)));
+    const other = T.mint({ from: 'up-a', slots: { title: 'elsewhere' }, now: FIXED, signer: 'up-a', signers: ['up-a'] });
+    const lifted = clone(n1);
+    lifted.steps[0] = clone(other.steps[0]);   // same coords -> the address does not move
+    ok('S17c control: the lifted row leaves the address untouched - verify() still passes',
+        T.contentAddress(lifted) === n1.id && T.verify(lifted).ok === true);
+    const lv = T.verifyLandings(lifted);
+    ok('S17d a row from another packet stays FOREIGN (the unprovable list never absorbs it)',
+        JSON.stringify(lv.foreignLanding) === JSON.stringify([1]) && lv.unprovableLanding.length === 0,
+        JSON.stringify(lv));
 }
 
 console.log('\n--- RESULTS ---');
