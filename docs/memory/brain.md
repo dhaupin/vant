@@ -116,13 +116,9 @@ vant brain size            # bytes, files, line counts (--lines), the ceilings, 
 vant brain size --json     # the same answer as data
 ```
 
-`vant health` carries the same measurement as its **Brain size** row: `ok` under
-soft, `warn` over soft, and `fail` over hard (writes refuse there).
+`vant health` carries the same measurement as its **Brain size** row: `ok` under soft, `warn` over soft, and `fail` over hard (writes refuse there).
 
-Compaction is reversible. `vant brain compact` archives each large text file's
-exact original bytes in a dated batch beside the brain
-(`<models>/private/.brain-archive/<brain>/<batch>/`) and replaces the file with
-a dated digest that names the original `sha256` and the restore command.
+Compaction is reversible. `vant brain compact` archives each large text file's exact original bytes in a dated batch beside the brain (`<models>/private/.brain-archive/<brain>/<batch>/`) and replaces the file with a dated digest that names the original `sha256` and the restore command.
 
 ```bash
 vant brain compact --dry-run   # list what would be digested; writes nothing
@@ -131,11 +127,25 @@ vant brain archives            # list the batches
 vant brain restore <batch>     # put the originals back (--file rel for one file)
 ```
 
-A restore verifies the archived bytes against the recorded `sha256` before it
-writes. It refuses a file that changed after the compaction
-(`E_BRAIN_COMPACT_CONFLICT`) and a tampered archive copy
-(`E_BRAIN_ARCHIVE_MISMATCH`). The archive is kept after a restore by default;
-`--drop-archive` removes a batch once every row in it came back.
+A restore verifies the archived bytes against the recorded `sha256` before it writes. It refuses a file that changed after the compaction (`E_BRAIN_COMPACT_CONFLICT`) and a tampered archive copy (`E_BRAIN_ARCHIVE_MISMATCH`). The archive is kept after a restore by default; `--drop-archive` removes a batch once every row in it came back.
+
+## Importing a foreign brain
+
+An imported brain is untrusted input: its identity, lessons, preferences and island metadata are read as instructions by the next session that loads it. `vant brain import` never writes the active brain. It stages the foreign bytes in a quarantine brain, `models/private/<name>-import`, and writes a provenance manifest (`.vant-import.json`: source, importer, time, format, digest).
+
+```bash
+vant brain import ./foreign-store.json --name partner   # a memstruct@1 store
+vant brain import ./foreign-tree --name partner         # a directory tree
+vant brain imports partner                              # the report for one import
+vant brain imports                                      # every staged import
+vant brain adopt partner --yes                          # explicit promotion
+```
+
+The report names what the quarantine contains: island definitions, executable-adjacent files and constructs, external URLs, and injection-shaped text such as "ignore previous instructions". A staged brain is inert: it is not in the stack, and the loader never returns its files.
+
+Promotion is explicit and audited. `vant brain adopt` refuses a target that already exists, needs `--yes` when the report found anything, moves the tree into place, and appends `brain:import:adopt` (source, importer, digest, findings) to the audit chain. If that row cannot be written, the move is rolled back and the adoption refuses.
+
+Two limits stay named. `MemstructAdapter.importStore()` is the low-level record writer this door uses; a library caller can still construct it over a live brain, so the operator door is `vant brain import`. The legacy `vant migrate` import still lands in the named brain: it is the user's own pre-multibrain tree on this machine, and `vant start` boots from that path in the same run.
 
 ## Legacy layouts
 
