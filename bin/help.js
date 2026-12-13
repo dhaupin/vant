@@ -56,6 +56,21 @@ const COMMANDS = {
         usage: 'vant test-all',
         detail: 'Runs from any directory; exit 1 on any failure.\nSee: vant test-all --help'
     },
+    tools: {
+        desc: 'List or change the MCP tool tier (core, extended, admin)',
+        usage: 'vant tools [list [--tier] [--json] | enable [--grant] <name> | disable <name>]',
+        detail: 'A fresh install exposes the core tier only. A hidden tool answers\nexactly as an unknown one (no existence oracle). See: docs/reference/mcp-tools'
+    },
+    key: {
+        desc: 'Split the brain key into recovery shares, or recover it',
+        usage: 'vant key split --shares N --threshold M --out <dir> | vant key recover --share <file> ...',
+        detail: 'Any threshold shares rebuild the key; fewer refuse and reveal nothing.\nA recovery writes a key:recover audit row. See: docs/security/encryption'
+    },
+    verify: {
+        desc: 'Verify a release tarball against its provenance, SBOM and cosign identity',
+        usage: 'vant verify <artifact> --provenance <file> --sbom <file> --bundle <file>',
+        detail: 'Exit 1 on any digest or identity mismatch. See: docs/security/verify'
+    },
     changelog: {
         desc: 'View recent changes',
         usage: 'vant changelog'
