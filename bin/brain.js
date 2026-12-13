@@ -11,6 +11,7 @@
  */
 
 const brain = require('../lib/brain');
+const fs = require('fs');
 const path = require('path');
 // (#604) brain content is agent-authored: sanitise at print, never the pipe.
 const term = require('../lib/term');
@@ -50,6 +51,28 @@ function _levelNote(level) {
     return 'within the soft ceiling';
 }
 
+/** Print a quarantine report (vant#622): inert until adopted. */
+function _printImportReport(rep) {
+    console.log('\n  staged:   ' + rep.stagedName + '   (INERT - not in the stack; the active brain was not touched)');
+    console.log('  path:     ' + rep.path);
+    console.log('  files:    ' + rep.files + ', ' + rep.bytes + ' B');
+    const prov = rep.provenance || {};
+    if (prov.source) console.log('  source:   ' + term.output(prov.source, { maxLength: 200 }));
+    if (prov.importer) console.log('  importer: ' + term.output(prov.importer, { maxLength: 120 }));
+    if (rep.digest) console.log('  digest:   ' + String(rep.digest).slice(0, 16) + '...');
+    const block = (label, rows, fmt) => {
+        if (!rows.length) return;
+        console.log('\n  ' + label + ' (' + rows.length + '):');
+        for (const row of rows.slice(0, 20)) console.log('    - ' + fmt(row));
+        if (rows.length > 20) console.log('    ... and ' + (rows.length - 20) + ' more');
+    };
+    block('Island definitions', rep.islands, (r) => r.rel + ' (' + r.reason + ')');
+    block('External references', rep.externalRefs, (r) => r.url + '  in ' + r.rel);
+    block('Executable-adjacent', rep.executableAdjacent, (r) => r.rel + ' (' + r.reason + ')');
+    block('Injection-shaped text', rep.tainted, (r) => r.rel + ' (' + r.reason + ')');
+    console.log('\n  ' + rep.message);
+}
+
 if (subcmd === '-h' || subcmd === '--help') {
     console.log(`
 Vant Brain Mode CLI - Brain source switching
@@ -64,6 +87,9 @@ Usage:
   vant brain compact          Reversible digest of large files (--dry-run)
   vant brain restore [batch]  Put the archived originals back (--file rel)
   vant brain archives         List the archive batches beside this brain
+  vant brain import <src>     Stage a foreign brain in quarantine (--name x)
+  vant brain imports [name]   List staged imports, or report one
+  vant brain adopt <name>     Promote a staged import (--to x, --yes)
 
 Modes:
   dual    - Private overrides public (default)
@@ -312,6 +338,105 @@ if (multiBrainCmds.includes(subcmd)) {
             for (const f of b.files) console.log('    - ' + f);
         }
         console.log('');
+    } else if (subcmd === 'import') {
+        // (vant#622) A foreign brain is untrusted input: it lands in a
+        // quarantine brain and is never written into the active one.
+        const importer = require('../lib/brain-import');
+        const source = args[1] && !String(args[1]).startsWith('-') ? String(args[1]) : null;
+        const name = _flagValue('--name');
+        if (!source || !name) {
+            console.error('Usage: vant brain import <store.json|directory> --name <name> [--from <label>] [--by <who>] [--json]');
+            process.exit(2);
+        }
+        _checkWrite('brain import');
+        let res;
+        let stat = null;
+        try { stat = fs.statSync(source); } catch (e) { stat = null; }
+        if (stat && stat.isDirectory()) {
+            res = importer.stageTree(source, { name, source: _flagValue('--from') || source, importer: _flagValue('--by') || undefined });
+        } else if (stat && stat.isFile()) {
+            let store;
+            try { store = JSON.parse(fs.readFileSync(source, 'utf8')); }
+            catch (e) {
+                console.error('Refused: ' + source + ' is not readable JSON (' + e.message + ')');
+                process.exit(1);
+            }
+            res = importer.stageStore(store, { name, source: _flagValue('--from') || source, importer: _flagValue('--by') || undefined });
+        } else {
+            console.error('Refused: no such file or directory: ' + source);
+            process.exit(1);
+        }
+        const rep = res.ok ? importer.report(name) : null;
+        if (args.includes('--json')) {
+            console.log(JSON.stringify(rep ? Object.assign({}, res, { report: rep }) : res, null, 2));
+        } else {
+            console.log('\nBrain import (quarantine)\n');
+            if (!res.ok) {
+                console.log('  refused [' + (res.code || 'E_IMPORT') + '] ' + res.message);
+                console.log('');
+            } else {
+                console.log('  ' + res.message);
+                _printImportReport(rep);
+                console.log('\n  Promote it: vant brain adopt ' + name + (rep.findings ? ' --yes' : '') + '\n');
+            }
+        }
+        if (!res.ok) process.exit(1);
+    } else if (subcmd === 'imports') {
+        const importer = require('../lib/brain-import');
+        const name = args[1] && !String(args[1]).startsWith('-') ? String(args[1]) : null;
+        if (name) {
+            const rep = importer.report(name);
+            if (args.includes('--json')) console.log(JSON.stringify(rep, null, 2));
+            else if (!rep.ok) { console.log('\n  refused [' + (rep.code || 'E_IMPORT') + '] ' + rep.message + '\n'); }
+            else _printImportReport(rep);
+            if (!rep.ok) process.exit(1);
+        } else {
+            const list = importer.listStaged();
+            if (args.includes('--json')) {
+                console.log(JSON.stringify(list, null, 2));
+            } else {
+                console.log('\nBrain imports (quarantine)\n');
+                if (!list.imports.length) console.log('  no staged imports (vant brain import <store.json|dir> --name x)');
+                for (const row of list.imports) {
+                    console.log('  ' + row.stagedName + '  ' + row.files + ' file(s), ' + row.bytes + ' B'
+                        + (row.at ? '  at ' + row.at : '') + '   INERT');
+                    if (row.source) console.log('    source: ' + term.output(row.source, { maxLength: 200 }));
+                }
+                console.log('');
+            }
+        }
+    } else if (subcmd === 'adopt') {
+        // (vant#622) Explicit promotion, audited. The quarantine is inert
+        // until this runs; a target that already exists is never overwritten.
+        const importer = require('../lib/brain-import');
+        const name = args[1] && !String(args[1]).startsWith('-') ? String(args[1]) : null;
+        if (!name) {
+            console.error('Usage: vant brain adopt <name> [--to <brain>] [--yes] [--by <who>] [--json]');
+            process.exit(2);
+        }
+        _checkWrite('brain adopt');
+        const res = importer.adopt(name, {
+            to: _flagValue('--to') || undefined,
+            by: _flagValue('--by') || undefined,
+            source: _flagValue('--from') || undefined,
+            confirm: args.includes('--yes')
+        });
+        if (args.includes('--json')) {
+            console.log(JSON.stringify(res, null, 2));
+        } else {
+            console.log('\nBrain adopt\n');
+            if (!res.ok) {
+                if (res.report) _printImportReport(res.report);
+                console.log('  refused [' + (res.code || 'E_IMPORT') + '] ' + res.message);
+            } else {
+                console.log('  ' + res.message);
+                console.log('  brain:    ' + res.path);
+                console.log('  audit:    brain:import:adopt  source=' + term.output(res.source, { maxLength: 160 })
+                    + '  importer=' + res.by);
+            }
+            console.log('');
+        }
+        if (!res.ok) process.exit(1);
     } else if (subcmd === 'mode' && !args[1]) {
         // Show current mode
         const mode = brain.getMode();

@@ -42,6 +42,8 @@ memstruct.importStore(store);                  // writes live records back
 
 `exportStore()` is deterministic: records are sorted by id, so the store is diffable and lint-stable across runs. `importStore()` refuses any id that escapes the brain root and any id that does not name a markdown file, so a store from a foreign system never writes outside `models/`.
 
+`importStore()` is the low-level record writer: it writes the root it was constructed with. A store from a foreign system is untrusted input, so the operator door is `vant brain import`, which stages it in a quarantine brain and reports what it contains before any explicit `vant brain adopt` (see [The Brain](/vant/memory/brain#importing-a-foreign-brain)).
+
 ## Sync (the replicated tier)
 
 Two installs of the same brain merge without a translation layer, because the merge is part of the grammar:
