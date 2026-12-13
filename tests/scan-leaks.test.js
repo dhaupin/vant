@@ -36,6 +36,15 @@ function scan(dir) {
     const r = spawnSync(process.execPath, [SCANNER, '--json', '--target', dir], { timeout: 30000, encoding: 'utf8' });
     return { code: r.status, report: JSON.parse(r.stdout) };
 }
+function scanDir(dir) {
+    const r = spawnSync(process.execPath, [SCANNER, '--json', '--dir', dir], { timeout: 30000, encoding: 'utf8' });
+    return { code: r.status, report: JSON.parse(r.stdout) };
+}
+function artifact() {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'scan-leaks-dist-'));
+    fs.mkdirSync(path.join(dir, 'assets'), { recursive: true });
+    return dir;
+}
 const ids = (report) => report.findings.map((f) => f.id);
 
 test('a clean tree with an ignored brain passes', () => {
@@ -98,6 +107,31 @@ test('a subdirectory target does not invent an ignore-coverage leak', () => {
     const { code, report } = scan(sub);
     assert.strictEqual(code, 0, 'a subdir target must not fail: ' + JSON.stringify(report.findings));
     assert.ok(!ids(report).includes('ignore-coverage'), 'ignore rules are repo-root rules');
+});
+
+test('a planted token in a build artifact directory fails the dir scan (vant#602)', () => {
+    const dir = artifact();
+    fs.writeFileSync(path.join(dir, 'assets', 'app.js'),
+        "const k = 'AKIA" + 'Q'.repeat(16) + "';\nexport default k;\n");
+    const { code, report } = scanDir(dir);
+    assert.strictEqual(code, 1, 'a planted AWS token in dist/ must fail the scan: ' + JSON.stringify(report.findings));
+    assert.ok(ids(report).includes('aws-access-key'), 'the failure must name aws-access-key');
+    assert.strictEqual(report.mode, 'dir');
+});
+
+test('a clean build artifact directory passes the dir scan', () => {
+    const dir = artifact();
+    fs.writeFileSync(path.join(dir, 'assets', 'app.js'), 'export const ok = 1;\n');
+    const { code, report } = scanDir(dir);
+    assert.strictEqual(code, 0, 'a clean dist/ must pass: ' + JSON.stringify(report.findings));
+    assert.strictEqual(report.counts.fail, 0);
+});
+
+test('a binary file in a build artifact directory is not decoded as text', () => {
+    const dir = artifact();
+    fs.writeFileSync(path.join(dir, 'assets', 'logo.png'), Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x00, 0x41, 0x4b, 0x49, 0x41]));
+    const { code, report } = scanDir(dir);
+    assert.strictEqual(code, 0, 'a binary artifact must not be scanned as text: ' + JSON.stringify(report.findings));
 });
 
 test('the vant tree itself has no fail-severity leak', () => {
