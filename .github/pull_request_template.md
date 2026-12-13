@@ -38,6 +38,16 @@
 - [ ] This change changes an existing decision, so a new record supersedes it and the old one says `superseded by NNNN`
 - [ ] This change touches no security decision
 
+## Release checklist
+
+<!-- Answer this when the change cuts or promotes a release. The checklist and
+     the gate behind each row are on docs/operations/release-checklist.md. -->
+
+- [ ] `node scripts/release-notes.js <version>` extracts a non-empty body
+- [ ] `node scripts/sbom.js --check` passes
+- [ ] `node scripts/release-verify.js release/v<version>` reports 0 findings
+- [ ] The advisory row was read and the answer is in the release record
+
 ## Related Issues
 
 <!-- Link related issues -->

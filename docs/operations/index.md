@@ -30,6 +30,7 @@ description: Running Vant day to day - storage, sync, cron, CI, events, networki
 | [Testing](/vant/operations/testing) | Test suites and how to run them |
 | [Release](/vant/operations/release) | Cutting a version: the two checkpoint artefacts, the ordered cut, the gates, the blockers |
 | [Release Signing](/vant/operations/release-signing) | Custody of the release identity: who holds what, rotation, recovery, and the gaps |
+| [Release Checklist](/vant/operations/release-checklist) | Every step a cut performs, the command that proves it, and the three that still need a person |
 | [Limits](/vant/operations/limits) | One cap per surface: body, response, stream shard, travel - and what is not capped |
 | [Docker Hardening](/vant/operations/docker-hardening) | Run the image read-only, capabilities dropped, one tmpfs: the flags and the paths they need |
 | [Steward Runbook](/vant/operations/steward-runbook) | Running a group's router install: orgs sharing one decision chain |
