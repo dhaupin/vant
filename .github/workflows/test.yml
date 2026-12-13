@@ -747,12 +747,11 @@ jobs:
         # v1.0.x→v1.1.0 adoption, vant#249) — so the CI gate runs the
         # REAL pack loader + two-pod Harness + expectation tables straight
         # from the installed package, no clone step.
-        # (vant#679) --ignore-scripts HERE ONLY: the harness decides whether
-        # an attack landed, so no dependency gets to run install code in the
-        # job that grades the repo. Measured before adding it: ZERO installed
-        # packages in package-lock.json declare an install script, so the flag
-        # skips nothing this lane needs. The other lanes keep plain `npm ci`
-        # (a build step there may need its script).
+        # (vant#679) --ignore-scripts on every lane that runs the harness:
+        # the harness decides whether an attack landed, so no dependency gets
+        # to run install code in the job that grades the repo. Measured before
+        # adding it: ZERO installed packages in package-lock.json declare an
+        # install script, so the flag skips nothing these lanes need.
         run: npm ci --ignore-scripts
 
       - name: Determinism preflight (crashtest #13 blocker 3, adopted with the 1.1.0 run root)
@@ -947,7 +946,9 @@ jobs:
           node-version: '22'
 
       - name: Install dependencies
-        run: npm ci
+        # (vant#679) scripts disabled: this lane runs the harness that grades
+        # the repo, so no dependency gets to run install code here either.
+        run: npm ci --ignore-scripts
 
       - name: Determinism preflight
         run: npx crashtest lint-determinism
@@ -972,7 +973,8 @@ jobs:
           node-version: '22'
 
       - name: Install dependencies
-        run: npm ci
+        # (vant#679) scripts disabled: this lane runs the real harness.
+        run: npm ci --ignore-scripts
 
       - name: Determinism preflight
         run: npx crashtest lint-determinism
