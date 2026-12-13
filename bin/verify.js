@@ -48,7 +48,11 @@ function main() {
     if (args.help) { console.log(USAGE); return 0; }
     if (args.error) { console.error('vant verify: ' + args.error + '\n\n' + USAGE); return 2; }
     if (!args.artifact || !args.provenance || !args.sbom || !args.bundle) {
-        console.error('vant verify: artifact, --provenance, --sbom and --bundle are required\n\n' + USAGE);
+        // The smoke pass spawns every bin with no args and accepts a usage
+        // screen only on STDOUT (tests/ci.js). A bare call is a help request,
+        // not a failure, so the usage goes to stdout; the exit stays 2 because
+        // the command did not run.
+        console.log('vant verify: artifact, --provenance, --sbom and --bundle are required\n\n' + USAGE);
         return 2;
     }
 
