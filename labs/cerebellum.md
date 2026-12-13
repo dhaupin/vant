@@ -23,11 +23,11 @@
 
 `scripts/lib-census.js` (`npm run census`) answers what a grep cannot: what is actually live in `lib/`. It resolves **six loader classes** - static require, computed `path.join(ROOT, 'lib', ...)`, name-based dynamic (`require(\`./connectors/${name}\`)`), `package.json` script strings, the bin routing table, and crashtest `loadAll([...])` - plus tests as a distinct consumer.
 
-Snapshot on the cut commit (`axolotl@08bd9eb0`, 246 modules):
+Snapshot on the current base (`axolotl@6cde4ee7`, 247 modules):
 
 | Verdict | Count | Meaning |
 |---|---|---|
-| `LIVE` | 216 | reached from a runtime entry by a static or computed path |
+| `LIVE` | 217 | reached from a runtime entry by a static or computed path |
 | `DYNAMIC` | 20 | reached only by name, by a pack, or through a script string |
 | `TEST-ONLY` | 8 | its own tests are the only consumer - a zombie with a pulse |
 | `ORPHAN` | 2 | no consumer of any kind |
