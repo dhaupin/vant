@@ -54,9 +54,10 @@ Usage:
                                          (path may be absolute - a mounted
                                          drive, $HOME or /tmp - while '..'
                                          and system dirs are refused)
-                                         Refuses an existing stone, and a stone
-                                         with no live brain: use 'refresh' to
-                                         re-seal. --force overrides on purpose.
+                                         Refuses to replace an EXISTING stone:
+                                         use 'refresh' to re-seal it in place.
+                                         A new path is always allowed.
+                                         --force overrides on purpose.
   vant horcrux refresh [password]        Regenerate the boot horcrux in place
                                          (fresh brain snapshot, same path —
                                          without this, point-in-time boot
