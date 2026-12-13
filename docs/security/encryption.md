@@ -212,6 +212,28 @@ Losing the key is an explicit condition, not a silent one: every sealed file the
 
 `vant doctor --security` reports the posture in its `brain-at-rest` row: `ok` when encryption is on and a sampled file is sealed, `warn` when the brain is plaintext (the default), and `fail` when encryption is requested without a key or a file is still plaintext under an encryption-on posture.
 
+## Key recovery escrow
+
+Losing the key is the one failure at-rest encryption cannot answer on its own: the sealed tree stays sealed, and no amount of storage repair opens it. `lib/key-escrow` (and `vant key`) adds a threshold split, so a lost key has a documented recovery path.
+
+```bash
+# Split the key into 5 shares; any 3 rebuild it.
+vant key split --shares 5 --threshold 3 --out ./key-shares
+
+# Rebuild from 3 shares, write 0600, and audit the recovery.
+vant key recover \
+  --share ./key-shares/share-1.key \
+  --share ./key-shares/share-3.key \
+  --share ./key-shares/share-5.key \
+  --out ./recovered.key
+```
+
+The split is Shamir over GF(256) (`vant-key-share/1`), with no added dependency. Each share carries a set id, its index, the threshold, the total and a checksum; shares from two splits cannot be mixed, and a damaged share is refused by index rather than interpolated into a wrong key. Fewer than `threshold` shares answer `E_KEY_QUORUM` with the counts and no key material: `threshold - 1` shares are information-theoretically silent, but anyone who holds `threshold` shares holds the key. Put the shares in `threshold` or more different places.
+
+A successful recovery appends `key:recover` to the audit chain (set id, threshold, share count, key length, actor - never the key). If the row cannot land, `recover()` refuses with `E_KEY_AUDIT_REQUIRED` and releases nothing: an unlogged recovery is indistinguishable from an exfiltration.
+
+`vant key split` reads `VANT_STORAGE_KEY` or `--key-file`, and `--generate` mints a new 32-byte key (print it once; the shares are the backup). Share files are written mode 0600.
+
 ## Environment variables
 
 | Variable | Purpose |
