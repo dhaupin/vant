@@ -122,6 +122,9 @@ jobs:
           node scripts/check-claims-tests.js
           node scripts/scan-timeouts.js
           node scripts/sbom.js --check
+          # (vant#670) The SBOM is an inventory; the policy is the verdict. A
+          # copyleft package or a stale exception fails here, not in review.
+          node scripts/license-policy.js
 
       - name: npm tarball pins (vant#642)
         # What a consumer installs is a decision, not a side effect: no built
@@ -398,6 +401,21 @@ jobs:
           git fetch --no-tags --depth=1 origin "$BASE_REF"
           git diff --name-only "FETCH_HEAD...HEAD" -- 'lib/*.js' > changed-lib.txt
           node scripts/adversarial-row-gate.js --files-from changed-lib.txt
+
+      - name: Cadence gate (vant#553 - the branch flow is checked, not remembered)
+        # The flow in AGENTS.md was prose: a PR against main, a work PR into
+        # staging, an unprefixed commit and a lib/ change with no changelog
+        # entry all passed every lane. Pull requests only - a push has no base.
+        # No --depth on the fetch: the three-dot diff needs a merge base, and a
+        # depth-1 base branch can answer "no merge base found". This job already
+        # checks out with fetch-depth 0, so a full fetch is the cheaper answer.
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          HEAD_REF: ${{ github.head_ref }}
+        run: |
+          git fetch --no-tags origin "$BASE_REF"
+          node scripts/cadence.js --base="$BASE_REF" --head="$HEAD_REF" --git-base=FETCH_HEAD
 
   # The two frontends that are NOT web/home. CI gated exactly one app, so
   # `web/dashboard` (20 test files) and `web/relay` were never installed,
@@ -715,7 +733,13 @@ jobs:
         # v1.0.x→v1.1.0 adoption, vant#249) — so the CI gate runs the
         # REAL pack loader + two-pod Harness + expectation tables straight
         # from the installed package, no clone step.
-        run: npm ci
+        # (vant#679) --ignore-scripts HERE ONLY: the harness decides whether
+        # an attack landed, so no dependency gets to run install code in the
+        # job that grades the repo. Measured before adding it: ZERO installed
+        # packages in package-lock.json declare an install script, so the flag
+        # skips nothing this lane needs. The other lanes keep plain `npm ci`
+        # (a build step there may need its script).
+        run: npm ci --ignore-scripts
 
       - name: Determinism preflight (crashtest #13 blocker 3, adopted with the 1.1.0 run root)
         # The no-wall-clock law enforced for free: flat-greps the declared

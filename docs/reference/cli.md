@@ -446,6 +446,7 @@ vant telegram
 | `vant audit` | Generate an audit report |
 | `vant audit-ledger` | Inspect rotated audit-ledger archives in models/audit-rotate/ (pass 118) |
 | `vant erase` | Erase a subject's brain files and keep the proof: a dry run unless `--apply`, one `legal:erase` tombstone, a receipt in `<brain>/legal/erasures/` ([reference](/vant/security/erasure)) |
+| `vant subject` | Data subject access: `export --id <subject> --out <file>` writes every category (brain, audit, travelers, messages); `delete --id <subject> --apply` erases through `vant erase` and signs a receipt; `verify --receipt <file>` checks it offline ([reference](/vant/legal/subject-access)) |
 | `vant traveler` | The Traveler pin + certified letter (passes 255-261): open/hop/attach/carry/replay/status/audit/verify/finger the content-addressed job packet (prd-web §11, ISO 8.5.2) |
 | `vant guest` | Per-identity multi-guest auth (issue/list/revoke + pairing redemption; H1 of #185 - [reference](/vant/security/multi-guest-auth)) |
 

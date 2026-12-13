@@ -121,7 +121,7 @@ For any deployment that is more than a laptop:
 6. Treat `models/` as the crown jewels: it is plain markdown in your repository, so repository permissions are brain permissions.
 7. Keep Node on a supported major and upgrade Vant within the supported line.
 
-`DEPLOY.md` carries the full runbook; `docs/operations/` carries the per-lane playbooks.
+`DEPLOY.md` carries the full runbook; `docs/operations/` carries the per-lane playbooks, including the three disaster runbooks ([corrupted brain](docs/operations/runbook-brain-corruption.md), [lost key](docs/operations/runbook-key-loss.md), [mesh split](docs/operations/runbook-mesh-split.md)).
 
 ## Security testing
 
@@ -133,6 +133,19 @@ The project proves security with tests, not adjectives:
 - Every security fix ships with a discriminating pin: stash the fix, the pin must fail.
 
 Contributions of new crashtest rows are welcome: a row that demonstrates a refusal becomes a regression test forever.
+
+## Ongoing adversarial work
+
+A report is one event; sustained adversarial work needs scope and a clock. The
+[Red-Team Charter](https://docs.creadev.org/vant/security/red-team-charter)
+states who may test which install (a shared mesh needs every operator's
+permission, not just your own), the rules of engagement, the 90-day disclosure
+window, and the path a finding takes from report to a discriminating pin. It
+does not replace this policy: where the two differ, this page wins.
+
+The fix half of the response clock is measured rather than remembered —
+`node scripts/security-intake-clock.js` grades every open advisory against the
+fix target for its severity and exits non-zero when one is past it.
 
 ## CI and release pipeline posture
 
@@ -192,6 +205,23 @@ node scripts/scan-leaks.js --json    # full scan, machine output
 4. **Pin it.** Add the pattern or path to `scripts/scan-leaks.js` and a case to `tests/scan-leaks.test.js` (or `tests/scan-leaks-precommit.test.js` for the hook). The scan that caught it once must catch it forever.
 
 A private key found in a *fixture* is downgraded to `info` by the scanner; a real key block never is. If you believe a downgrade is wrong, that is a finding, not a false positive to ignore.
+
+## When an incident happens
+
+A leaked secret is one kind of incident. The general runbook is
+[docs/operations/incident-response.md](docs/operations/incident-response.md):
+the severity ladder above, who decides, and the five phases - detect, contain,
+eradicate, recover, review. Two rules in it decide the worst outcome:
+
+1. **Copy the evidence before you repair it.** The damaged ledger is still
+   readable, so the copy feels optional; it is the one step that makes the
+   repair verifiable afterwards.
+2. **Rotate before you scrub.** A credential that reached a pushed commit is
+   disclosed, even if the commit is gone a minute later.
+
+The review that ends the runbook is a dated nonconformity record, not a
+paragraph. `vant validate --check` and `vant health` are read-only, and they are
+the two commands to run before and after every change in your response.
 
 ## Safe harbor
 

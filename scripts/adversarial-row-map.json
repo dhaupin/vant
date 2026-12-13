@@ -1,77 +1,522 @@
 {
   "version": 1,
-  "note": "The sensitive-module census for vant#693. The classification is data: a module is sensitive only because a row here says so, and a changed lib/** module that no row here names is UNCLASSIFIED (fail-closed). A row cites a shipped pack and an attack in it; the gate also requires the pack to name lib/<module>.js. A `gap` is a sensitive module with no row today: it is printed on every run and fails under --strict, and any change to it fails even without --strict. `noRow` is the audited annotation path (reviewedBy + YYYY-MM-DD + why); this baseline uses named gaps instead of a sign-off nobody gave.",
   "modules": {
-    "lib/api.js": { "class": "transport", "rows": [{ "pack": "vant-relay", "attack": "hmac-lane-over-raw-bytes" }] },
-    "lib/audit.js": { "class": "storage", "rows": [{ "pack": "vant-spine", "attack": "audit-tamper-alarm" }] },
-    "lib/auth.js": { "class": "authz", "rows": [{ "pack": "vant-authority", "attack": "auth-create-mints-credential-not-instance" }] },
-    "lib/brain.js": { "class": "storage", "rows": [{ "pack": "vant-brain", "attack": "paths-cannot-escape-models" }] },
-    "lib/carriers.js": { "class": "transport", "rows": [{ "pack": "vant-carriers", "attack": "carriers-pointer-body-wall" }] },
-    "lib/chain-witness.js": { "class": "authz", "rows": [{ "pack": "vant-spine", "attack": "chain-witness-bypass" }] },
-    "lib/config.js": { "class": "authz", "rows": [{ "pack": "vant-relay", "attack": "posture-and-key-gates-fail-closed" }] },
-    "lib/delegation.js": { "class": "authz", "rows": [{ "pack": "vant-spine", "attack": "delegation-attenuation" }] },
-    "lib/encrypt.js": { "class": "crypto", "rows": [{ "pack": "vant-relay", "attack": "encrypted-pipes-only-and-body-cap" }] },
-    "lib/escrow.js": { "class": "authz", "rows": [{ "pack": "vant-spine", "attack": "escrow-zero-budget-freeze" }] },
-    "lib/format.js": { "class": "parsing", "rows": [{ "pack": "vant-brain", "attack": "format-module-listing-and-confinement" }] },
-    "lib/guests.js": { "class": "authz", "rows": [{ "pack": "vant-brain", "attack": "guest-capability-gates" }] },
-    "lib/kernel.js": { "class": "storage", "rows": [{ "pack": "vant-kernel", "attack": "pass-log" }] },
-    "lib/leisure.js": { "class": "storage", "rows": [{ "pack": "vant-leisure", "attack": "want-ledger-lifecycle" }] },
-    "lib/mcp.js": { "class": "authz", "rows": [{ "pack": "vant-mcp", "attack": "security-chain-enforced" }] },
-    "lib/messaging.js": { "class": "crypto", "rows": [{ "pack": "vant-spine", "attack": "envelope-seal-and-hmac-totality" }] },
-    "lib/network.js": { "class": "transport", "rows": [{ "pack": "vant-network-wall", "attack": "ipv4-mapped-and-nat64-refuse" }] },
-    "lib/persistent-grants.js": { "class": "authz", "rows": [{ "pack": "vant-spine", "attack": "revocation-scope-coverage-and-restore" }] },
-    "lib/prune.js": { "class": "storage", "rows": [{ "pack": "vant-kernel", "attack": "prune" }] },
-    "lib/qos.js": { "class": "transport", "rows": [{ "pack": "vant-spine", "attack": "qos-throttle-and-escrow-totality" }] },
-    "lib/recursion.js": { "class": "parsing", "rows": [{ "pack": "vant-recursion-wall", "attack": "recursion-guard-depth-typed-and-releasable" }] },
-    "lib/replay-watermark.js": { "class": "transport", "rows": [{ "pack": "vant-spine", "attack": "webhook-replay-watermark" }] },
-    "lib/rls.js": { "class": "authz", "rows": [{ "pack": "vant-verdict-surfaces", "attack": "rls-typo-refuses" }] },
-    "lib/sandbox.js": { "class": "authz", "rows": [{ "pack": "vant-spine", "attack": "persistent-grants-and-wal-deny-posture" }] },
-    "lib/security-pipeline.js": { "class": "authz", "rows": [{ "pack": "vant-carriers", "attack": "carriers-wire-hook-failclosed" }] },
-    "lib/server.js": { "class": "transport", "rows": [{ "pack": "vant-rest", "attack": "fuzz-floor-never-500" }] },
-    "lib/system.js": { "class": "authz", "rows": [{ "pack": "vant-verdict-surfaces", "attack": "system-unknown-word-refuses" }] },
-    "lib/taint.js": { "class": "authz", "rows": [{ "pack": "vant-spine", "attack": "taint-authority" }] },
-    "lib/tempo.js": { "class": "storage", "rows": [{ "pack": "vant-leisure", "attack": "pursue-seams-and-tempo-budget" }] },
-    "lib/trace.js": { "class": "parsing", "rows": [{ "pack": "vant-recursion-wall", "attack": "trace-tree-depth-bomb-bounded" }] },
-    "lib/traveler.js": { "class": "transport", "rows": [{ "pack": "vant-carriers", "attack": "traveler-content-address-law" }] },
-    "lib/trust.js": { "class": "authz", "rows": [{ "pack": "vant-state-wiring", "attack": "trust-mirror-under-tree" }] },
-    "lib/wal.js": { "class": "storage", "rows": [{ "pack": "vant-spine", "attack": "wal-knob-no-constructor-cycle" }] },
-    "lib/webhooks.js": { "class": "transport", "rows": [{ "pack": "vant-spine", "attack": "webhook-intake-secret-and-filter-posture" }] },
-    "lib/world.js": { "class": "transport", "rows": [{ "pack": "vant-world-reconnect", "attack": "dropped-observe-is-a-reconnect-not-an-end" }] },
-
-    "lib/agent-keys.js": { "class": "crypto", "gap": { "why": "signer roster and enrollment have no attack row; vant-spine names the module but no attack targets key enrollment" } },
-    "lib/backup.js": { "class": "storage", "gap": { "why": "piggyback push and staleness ledger have no adversarial row" } },
-    "lib/brain-quota.js": { "class": "storage", "gap": { "why": "growth ceiling and reversible compaction are pinned by tests/brain-quota, not by a pack row" } },
-    "lib/consensus.js": { "class": "authz", "gap": { "why": "vote verification has no attack row in a shipped pack" } },
-    "lib/egress-filter.js": { "class": "transport", "gap": { "why": "host allowlist has no adversarial row; vant-network-wall targets lib/network" } },
-    "lib/hash.js": { "class": "crypto", "gap": { "why": "the one hash surface has no attack row; canonical-bytes is pinned by a test, not a pack row" } },
-    "lib/header-value.js": { "class": "parsing", "gap": { "why": "header value parsing has no attack row" } },
-    "lib/habitat.js": { "class": "authz", "gap": { "why": "workspace tokens and mode checks have no attack row" } },
-    "lib/keys.js": { "class": "crypto", "gap": { "why": "purpose-key separation has no attack row" } },
-    "lib/market.js": { "class": "authz", "gap": { "why": "listing lifecycle has no attack row in a shipped pack" } },
-    "lib/migrations.js": { "class": "storage", "gap": { "why": "vant-migrations exercises it but names it through a loader, so no literal lib/migrations.js link exists for the gate to credit" } },
-    "lib/node-registry.js": { "class": "authz", "gap": { "why": "peer registry quarantine has no attack row" } },
-    "lib/num.js": { "class": "parsing", "gap": { "why": "numeric defaults and zero handling have no attack row" } },
-    "lib/redact.js": { "class": "parsing", "gap": { "why": "redaction patterns have no attack row" } },
-    "lib/regex-safety.js": { "class": "parsing", "gap": { "why": "filter expression safety has no attack row" } },
-    "lib/remote-transport.js": { "class": "transport", "gap": { "why": "remote provider transport has no attack row" } },
-    "lib/remote.js": { "class": "transport", "gap": { "why": "provider response handling has no adversarial row" } },
-    "lib/restore-verify.js": { "class": "storage", "gap": { "why": "restore verification has no attack row" } },
-    "lib/scenario.js": { "class": "parsing", "gap": { "why": "scenario plans are parsed input with no attack row" } },
-    "lib/schema.js": { "class": "parsing", "gap": { "why": "schema validation has no attack row" } },
-    "lib/secret.js": { "class": "crypto", "gap": { "why": "secret handling has no attack row" } },
-    "lib/shell.js": { "class": "authz", "gap": { "why": "the shell command validator has no attack row" } },
-    "lib/state-store.js": { "class": "storage", "gap": { "why": "merged state writes have no adversarial row" } },
-    "lib/storage.js": { "class": "storage", "gap": { "why": "the storage doors have no attack row of their own; traversal rows live in vant-brain against lib/brain" } },
-    "lib/sudo.js": { "class": "authz", "gap": { "why": "grant scopes and TTL have no attack row" } },
-    "lib/teams.js": { "class": "authz", "gap": { "why": "org/dept/team creation has no attack row in a shipped pack" } },
-    "lib/tool-payload.js": { "class": "parsing", "gap": { "why": "tool payload parsing has no attack row" } },
-    "lib/url-credential.js": { "class": "crypto", "gap": { "why": "URL credential handling has no attack row" } },
-    "lib/vaf.js": { "class": "parsing", "gap": { "why": "the validation framework has no attack row" } },
-
-    "lib/docs.js": { "class": "not-sensitive", "why": "API documentation text; it reads no untrusted input and grants nothing" },
-    "lib/health-human.js": { "class": "not-sensitive", "why": "renders rows lib/health-report already judged; it decides nothing" },
-    "lib/onboard.js": { "class": "not-sensitive", "why": "interactive brain browser; prints files the sandbox already allowed" },
-    "lib/theme.js": { "class": "not-sensitive", "why": "colour and glyph selection only" },
-    "lib/version.js": { "class": "not-sensitive", "why": "reads the package version string" }
+    "lib/agent-keys.js": {
+      "class": "crypto",
+      "gap": {
+        "why": "signer roster and enrollment have no attack row; vant-spine names the module but no attack targets key enrollment"
+      }
+    },
+    "lib/api.js": {
+      "class": "transport",
+      "rows": [
+        {
+          "pack": "vant-relay",
+          "attack": "hmac-lane-over-raw-bytes"
+        }
+      ]
+    },
+    "lib/audit.js": {
+      "class": "storage",
+      "rows": [
+        {
+          "pack": "vant-spine",
+          "attack": "audit-tamper-alarm"
+        }
+      ]
+    },
+    "lib/auth.js": {
+      "class": "authz",
+      "rows": [
+        {
+          "pack": "vant-authority",
+          "attack": "auth-create-mints-credential-not-instance"
+        }
+      ]
+    },
+    "lib/backup.js": {
+      "class": "storage",
+      "gap": {
+        "why": "piggyback push and staleness ledger have no adversarial row"
+      }
+    },
+    "lib/brain-quota.js": {
+      "class": "storage",
+      "gap": {
+        "why": "growth ceiling and reversible compaction are pinned by tests/brain-quota, not by a pack row"
+      }
+    },
+    "lib/brain.js": {
+      "class": "storage",
+      "rows": [
+        {
+          "pack": "vant-brain",
+          "attack": "paths-cannot-escape-models"
+        }
+      ]
+    },
+    "lib/carriers.js": {
+      "class": "transport",
+      "rows": [
+        {
+          "pack": "vant-carriers",
+          "attack": "carriers-pointer-body-wall"
+        }
+      ]
+    },
+    "lib/chain-witness.js": {
+      "class": "authz",
+      "rows": [
+        {
+          "pack": "vant-spine",
+          "attack": "chain-witness-bypass"
+        }
+      ]
+    },
+    "lib/config.js": {
+      "class": "authz",
+      "rows": [
+        {
+          "pack": "vant-relay",
+          "attack": "posture-and-key-gates-fail-closed"
+        }
+      ]
+    },
+    "lib/consensus.js": {
+      "class": "authz",
+      "gap": {
+        "why": "vote verification has no attack row in a shipped pack"
+      }
+    },
+    "lib/delegation.js": {
+      "class": "authz",
+      "rows": [
+        {
+          "pack": "vant-spine",
+          "attack": "delegation-attenuation"
+        }
+      ]
+    },
+    "lib/docs.js": {
+      "class": "not-sensitive",
+      "why": "API documentation text; it reads no untrusted input and grants nothing"
+    },
+    "lib/egress-filter.js": {
+      "class": "transport",
+      "gap": {
+        "why": "host allowlist has no adversarial row; vant-network-wall targets lib/network"
+      }
+    },
+    "lib/encrypt.js": {
+      "class": "crypto",
+      "rows": [
+        {
+          "pack": "vant-relay",
+          "attack": "encrypted-pipes-only-and-body-cap"
+        }
+      ]
+    },
+    "lib/escrow.js": {
+      "class": "authz",
+      "rows": [
+        {
+          "pack": "vant-spine",
+          "attack": "escrow-zero-budget-freeze"
+        }
+      ]
+    },
+    "lib/format.js": {
+      "class": "parsing",
+      "rows": [
+        {
+          "pack": "vant-brain",
+          "attack": "format-module-listing-and-confinement"
+        }
+      ]
+    },
+    "lib/guests.js": {
+      "class": "authz",
+      "rows": [
+        {
+          "pack": "vant-brain",
+          "attack": "guest-capability-gates"
+        }
+      ]
+    },
+    "lib/habitat.js": {
+      "class": "authz",
+      "gap": {
+        "why": "workspace tokens and mode checks have no attack row"
+      }
+    },
+    "lib/hash.js": {
+      "class": "crypto",
+      "gap": {
+        "why": "the one hash surface has no attack row; canonical-bytes is pinned by a test, not a pack row"
+      }
+    },
+    "lib/header-value.js": {
+      "class": "parsing",
+      "gap": {
+        "why": "header value parsing has no attack row"
+      }
+    },
+    "lib/health-human.js": {
+      "class": "not-sensitive",
+      "why": "renders rows lib/health-report already judged; it decides nothing"
+    },
+    "lib/kernel.js": {
+      "class": "storage",
+      "rows": [
+        {
+          "pack": "vant-kernel",
+          "attack": "pass-log"
+        }
+      ]
+    },
+    "lib/keys.js": {
+      "class": "crypto",
+      "gap": {
+        "why": "purpose-key separation has no attack row"
+      }
+    },
+    "lib/leisure.js": {
+      "class": "storage",
+      "rows": [
+        {
+          "pack": "vant-leisure",
+          "attack": "want-ledger-lifecycle"
+        }
+      ]
+    },
+    "lib/market.js": {
+      "class": "authz",
+      "gap": {
+        "why": "listing lifecycle has no attack row in a shipped pack"
+      }
+    },
+    "lib/mcp.js": {
+      "class": "authz",
+      "rows": [
+        {
+          "pack": "vant-mcp",
+          "attack": "security-chain-enforced"
+        }
+      ]
+    },
+    "lib/messaging.js": {
+      "class": "crypto",
+      "rows": [
+        {
+          "pack": "vant-spine",
+          "attack": "envelope-seal-and-hmac-totality"
+        }
+      ]
+    },
+    "lib/migrations.js": {
+      "class": "storage",
+      "gap": {
+        "why": "vant-migrations exercises it but names it through a loader, so no literal lib/migrations.js link exists for the gate to credit"
+      }
+    },
+    "lib/network.js": {
+      "class": "transport",
+      "rows": [
+        {
+          "pack": "vant-network-wall",
+          "attack": "ipv4-mapped-and-nat64-refuse"
+        }
+      ]
+    },
+    "lib/node-registry.js": {
+      "class": "authz",
+      "gap": {
+        "why": "peer registry quarantine has no attack row"
+      }
+    },
+    "lib/num.js": {
+      "class": "parsing",
+      "gap": {
+        "why": "numeric defaults and zero handling have no attack row"
+      }
+    },
+    "lib/onboard.js": {
+      "class": "not-sensitive",
+      "why": "interactive brain browser; prints files the sandbox already allowed"
+    },
+    "lib/persistent-grants.js": {
+      "class": "authz",
+      "rows": [
+        {
+          "pack": "vant-spine",
+          "attack": "revocation-scope-coverage-and-restore"
+        }
+      ]
+    },
+    "lib/prune.js": {
+      "class": "storage",
+      "rows": [
+        {
+          "pack": "vant-kernel",
+          "attack": "prune"
+        }
+      ]
+    },
+    "lib/qos.js": {
+      "class": "transport",
+      "rows": [
+        {
+          "pack": "vant-spine",
+          "attack": "qos-throttle-and-escrow-totality"
+        }
+      ]
+    },
+    "lib/recursion.js": {
+      "class": "parsing",
+      "rows": [
+        {
+          "pack": "vant-recursion-wall",
+          "attack": "recursion-guard-depth-typed-and-releasable"
+        }
+      ]
+    },
+    "lib/redact.js": {
+      "class": "parsing",
+      "gap": {
+        "why": "redaction patterns have no attack row"
+      }
+    },
+    "lib/regex-safety.js": {
+      "class": "parsing",
+      "gap": {
+        "why": "filter expression safety has no attack row"
+      }
+    },
+    "lib/remote-transport.js": {
+      "class": "transport",
+      "gap": {
+        "why": "remote provider transport has no attack row"
+      }
+    },
+    "lib/remote.js": {
+      "class": "transport",
+      "gap": {
+        "why": "provider response handling has no adversarial row"
+      }
+    },
+    "lib/replay-watermark.js": {
+      "class": "transport",
+      "rows": [
+        {
+          "pack": "vant-spine",
+          "attack": "webhook-replay-watermark"
+        }
+      ]
+    },
+    "lib/restore-verify.js": {
+      "class": "storage",
+      "gap": {
+        "why": "restore verification has no attack row"
+      }
+    },
+    "lib/rls.js": {
+      "class": "authz",
+      "rows": [
+        {
+          "pack": "vant-verdict-surfaces",
+          "attack": "rls-typo-refuses"
+        }
+      ]
+    },
+    "lib/sandbox.js": {
+      "class": "authz",
+      "rows": [
+        {
+          "pack": "vant-spine",
+          "attack": "persistent-grants-and-wal-deny-posture"
+        }
+      ]
+    },
+    "lib/scenario.js": {
+      "class": "parsing",
+      "gap": {
+        "why": "scenario plans are parsed input with no attack row"
+      }
+    },
+    "lib/schema.js": {
+      "class": "parsing",
+      "gap": {
+        "why": "schema validation has no attack row"
+      }
+    },
+    "lib/secret.js": {
+      "class": "crypto",
+      "gap": {
+        "why": "secret handling has no attack row"
+      }
+    },
+    "lib/security-pipeline.js": {
+      "class": "authz",
+      "rows": [
+        {
+          "pack": "vant-carriers",
+          "attack": "carriers-wire-hook-failclosed"
+        }
+      ]
+    },
+    "lib/server.js": {
+      "class": "transport",
+      "rows": [
+        {
+          "pack": "vant-rest",
+          "attack": "fuzz-floor-never-500"
+        }
+      ]
+    },
+    "lib/shell.js": {
+      "class": "authz",
+      "gap": {
+        "why": "the shell command validator has no attack row"
+      }
+    },
+    "lib/state-store.js": {
+      "class": "storage",
+      "gap": {
+        "why": "merged state writes have no adversarial row"
+      }
+    },
+    "lib/storage.js": {
+      "class": "storage",
+      "gap": {
+        "why": "the storage doors have no attack row of their own; traversal rows live in vant-brain against lib/brain"
+      }
+    },
+    "lib/subject.js": {
+      "class": "storage",
+      "noRow": {
+        "reviewedBy": "agent-axolotl",
+        "at": "2026-12-13",
+        "why": "no attack row yet: a sibling subject row leaking into an export, and a receipt re-signed under a rotated key, are both uncovered by a pack row"
+      }
+    },
+    "lib/sudo.js": {
+      "class": "authz",
+      "gap": {
+        "why": "grant scopes and TTL have no attack row"
+      }
+    },
+    "lib/system.js": {
+      "class": "authz",
+      "rows": [
+        {
+          "pack": "vant-verdict-surfaces",
+          "attack": "system-unknown-word-refuses"
+        }
+      ]
+    },
+    "lib/taint.js": {
+      "class": "authz",
+      "rows": [
+        {
+          "pack": "vant-spine",
+          "attack": "taint-authority"
+        }
+      ]
+    },
+    "lib/teams.js": {
+      "class": "authz",
+      "gap": {
+        "why": "org/dept/team creation has no attack row in a shipped pack"
+      }
+    },
+    "lib/tempo.js": {
+      "class": "storage",
+      "rows": [
+        {
+          "pack": "vant-leisure",
+          "attack": "pursue-seams-and-tempo-budget"
+        }
+      ]
+    },
+    "lib/theme.js": {
+      "class": "not-sensitive",
+      "why": "colour and glyph selection only"
+    },
+    "lib/tool-payload.js": {
+      "class": "parsing",
+      "gap": {
+        "why": "tool payload parsing has no attack row"
+      }
+    },
+    "lib/trace.js": {
+      "class": "parsing",
+      "rows": [
+        {
+          "pack": "vant-recursion-wall",
+          "attack": "trace-tree-depth-bomb-bounded"
+        }
+      ]
+    },
+    "lib/traveler.js": {
+      "class": "transport",
+      "rows": [
+        {
+          "pack": "vant-carriers",
+          "attack": "traveler-content-address-law"
+        }
+      ]
+    },
+    "lib/trust.js": {
+      "class": "authz",
+      "rows": [
+        {
+          "pack": "vant-state-wiring",
+          "attack": "trust-mirror-under-tree"
+        }
+      ]
+    },
+    "lib/url-credential.js": {
+      "class": "crypto",
+      "gap": {
+        "why": "URL credential handling has no attack row"
+      }
+    },
+    "lib/vaf.js": {
+      "class": "parsing",
+      "gap": {
+        "why": "the validation framework has no attack row"
+      }
+    },
+    "lib/version.js": {
+      "class": "not-sensitive",
+      "why": "reads the package version string"
+    },
+    "lib/wal.js": {
+      "class": "storage",
+      "rows": [
+        {
+          "pack": "vant-spine",
+          "attack": "wal-knob-no-constructor-cycle"
+        }
+      ]
+    },
+    "lib/webhooks.js": {
+      "class": "transport",
+      "rows": [
+        {
+          "pack": "vant-spine",
+          "attack": "webhook-intake-secret-and-filter-posture"
+        }
+      ]
+    },
+    "lib/world.js": {
+      "class": "transport",
+      "rows": [
+        {
+          "pack": "vant-world-reconnect",
+          "attack": "dropped-observe-is-a-reconnect-not-an-end"
+        }
+      ]
+    }
   }
 }
