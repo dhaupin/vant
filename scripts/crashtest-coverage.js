@@ -17,6 +17,14 @@
 //   UNREACHED   no row names it and no attacked module requires it. This is the
 //               real gap list, and it is the list the baseline below records.
 //
+// COVERAGE PERCENTAGES (printed, and in --json as coverage_direct_pct and
+// coverage_total_pct):
+//   direct coverage = directly attacked / lib modules
+//   total coverage  = (directly attacked + transitive only) / lib modules
+// Both are rounded to one decimal. Reach is not a row, so direct coverage is
+// the honest headline; total coverage is the upper bound of what an attack
+// touches and is printed so the two cannot be confused.
+//
 // The ratchet (--check) fails when:
 //   - an uncovered module is listed in neither baseline tier (a new lib module
 //     landed with no attacker and nobody wrote the gap down), or
@@ -244,6 +252,11 @@ function rel(abs) {
     return path.relative(ROOT, abs).split(path.sep).join('/');
 }
 
+/** n/d as a percentage rounded to one decimal. An empty set is 0%. */
+function pct(n, d) {
+    return d > 0 ? Math.round((n / d) * 1000) / 10 : 0;
+}
+
 // Every .mjs/.js/.json under packs/public/<pack>/. Comments count on purpose: a
 // row's header naming the module it drives is the trail a reviewer follows.
 function packSources() {
@@ -346,6 +359,8 @@ function main(argv) {
         direct: direct.size,
         transitive_only: uncovered.filter((u) => u.transitive).length,
         not_reached: uncovered.filter((u) => !u.transitive).length,
+        coverage_direct_pct: pct(direct.size, modules.size),
+        coverage_total_pct: pct(direct.size + uncovered.filter((u) => u.transitive).length, modules.size),
         baseline: known.size,
         unreviewed,
         stale_baseline: stale.sort(),
@@ -360,6 +375,8 @@ function main(argv) {
         console.log(`  directly attacked   ${result.direct}`);
         console.log(`  transitive only     ${result.transitive_only}`);
         console.log(`  not reached at all  ${result.not_reached}`);
+        console.log(`  coverage (direct)   ${result.coverage_direct_pct}%  (${result.direct} / ${result.modules})`);
+        console.log(`  coverage (total)    ${result.coverage_total_pct}%  (${result.direct + result.transitive_only} / ${result.modules}, direct + transitive)`);
         console.log(`  baseline            ${result.baseline} (the gap this issue records)`);
         if (unreviewed.length) {
             console.log('\n  UNREVIEWED (no row, not in the baseline):');
@@ -374,7 +391,7 @@ function main(argv) {
     const bad = unreviewed.length + stale.length;
     if (argv.includes('--check')) {
         if (bad === 0) {
-            console.log(`\nCRASHTEST COVERAGE: ok (${result.direct} attacked, ${result.baseline} recorded gaps, 0 unreviewed, 0 stale)`);
+            console.log(`\nCRASHTEST COVERAGE: ok (${result.direct} attacked, ${result.coverage_direct_pct}% direct, ${result.baseline} recorded gaps, 0 unreviewed, 0 stale)`);
         } else {
             console.log(`\nCRASHTEST COVERAGE: ${unreviewed.length} unreviewed, ${stale.length} stale`);
         }
@@ -385,4 +402,4 @@ function main(argv) {
 
 if (require.main === module) process.exitCode = main(process.argv.slice(2));
 
-module.exports = { BASELINE_TRANSITIVE, BASELINE_UNREACHED, build, directRefs, localRequires, reachable };
+module.exports = { BASELINE_TRANSITIVE, BASELINE_UNREACHED, build, directRefs, localRequires, pct, reachable };

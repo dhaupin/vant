@@ -131,6 +131,24 @@ async function main() {
     ok('D9c uncovered === transitive_only + not_reached',
         parsed && parsed.transitive_only + parsed.not_reached === parsed.uncovered.length,
         parsed && `${parsed.transitive_only}+${parsed.not_reached} vs ${parsed.uncovered.length}`);
+    // D9d - the printed percentages are FUNCTIONS of the counts, not constants.
+    // They are recomputed from the JSON counts in this pin, so a drift in either
+    // the counts or the arithmetic fails here.
+    const wantDirect = parsed ? coverage.pct(parsed.direct, parsed.modules) : null;
+    const wantTotal = parsed ? coverage.pct(parsed.direct + parsed.transitive_only, parsed.modules) : null;
+    ok('D9d --json coverage_direct_pct matches direct / modules',
+        parsed && parsed.coverage_direct_pct === wantDirect,
+        parsed && `${parsed.coverage_direct_pct} vs ${wantDirect}`);
+    ok('D9e --json coverage_total_pct matches (direct + transitive) / modules',
+        parsed && parsed.coverage_total_pct === wantTotal,
+        parsed && `${parsed.coverage_total_pct} vs ${wantTotal}`);
+    const human = await run([SCRIPT]);
+    ok('D9f human output prints the direct coverage percentage',
+        parsed && human.stdout.includes(`${wantDirect}%`) && /coverage \(direct\)/.test(human.stdout),
+        human.stdout);
+    ok('D9g human output prints the total coverage percentage',
+        parsed && human.stdout.includes(`${wantTotal}%`) && /coverage \(total\)/.test(human.stdout),
+        human.stdout);
 
     for (const d of [tmp, clean, gap, stale]) fs.rmSync(d, { recursive: true, force: true });
 
