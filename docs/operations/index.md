@@ -33,6 +33,9 @@ description: Running Vant day to day - storage, sync, cron, CI, events, networki
 | [Limits](/vant/operations/limits) | One cap per surface: body, response, stream shard, travel - and what is not capped |
 | [Docker Hardening](/vant/operations/docker-hardening) | Run the image read-only, capabilities dropped, one tmpfs: the flags and the paths they need |
 | [Steward Runbook](/vant/operations/steward-runbook) | Running a group's router install: orgs sharing one decision chain |
+| [Runbook: Corrupted Brain](/vant/operations/runbook-brain-corruption) | Disaster runbook: name the damage, grade a backup before applying it, rebaseline the manifest last |
+| [Runbook: Lost Key](/vant/operations/runbook-key-loss) | Disaster runbook: name which key is lost, rotate the two that can be rotated, protect the one that cannot |
+| [Runbook: Mesh Split](/vant/operations/runbook-mesh-split) | Disaster runbook: decide the owner per topic, reconcile one topic at a time, never copy state |
 | [Federation Playbooks](/vant/operations/federation-playbooks) | Join, vote, sync, settle, catch up: mesh participant recipes |
 | [Agora](/vant/operations/agora) | Cross-node votes and ledger sync: the `vant agora` verbs |
 | [Notices](/vant/operations/notices) | The board: post, catch up, bridge decisions |
@@ -42,6 +45,8 @@ description: Running Vant day to day - storage, sync, cron, CI, events, networki
 ## Where to start
 
 Something feels slow or broken: [Storage](/vant/operations/storage) first, then [Cache](/vant/operations/cache). Brain changes not landing on the remote: [Sync](/vant/operations/sync). Wiring Vant into scheduled work: [Cron](/vant/operations/cron) and [Automation](/vant/operations/automation).
+
+When it is a disaster rather than a slowdown, go straight to the runbook that matches: [Corrupted Brain](/vant/operations/runbook-brain-corruption), [Lost Key](/vant/operations/runbook-key-loss) or [Mesh Split](/vant/operations/runbook-mesh-split). Each one starts read-only, names the decisions, and has a `Do not` section for the moves that make the damage worse.
 
 ## One command to remember
 
