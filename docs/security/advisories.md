@@ -95,9 +95,32 @@ action, and we will credit the finding unless anonymity is requested. In
 return: do not touch data you do not own, do not degrade service, and give
 us reasonable time to fix and coordinate before publication.
 
+## The clock is measured
+
+The targets above are graded, not remembered. `scripts/security-intake-clock.js`
+reads the repository's security advisories and holds each open one against the
+fix target its severity carries, in business days:
+
+```bash
+GITHUB_TOKEN=… node scripts/security-intake-clock.js          # human table
+GITHUB_TOKEN=… node scripts/security-intake-clock.js --json   # one machine row
+```
+
+| Exit | Meaning |
+|------|---------|
+| 0 | Every open advisory is inside its target |
+| 1 | At least one advisory is past its fix target |
+| 2 | Nothing was measured (no token, or the API refused) - never reported as a pass |
+
+One limit, stated rather than hidden: GitHub timestamps an advisory when a
+maintainer triages it, not when the report arrived, so this measures the fix
+half of the clock. The acknowledgement half is a human habit, recorded in the
+advisory body.
+
 ## Related
 
 - [Security policy](https://github.com/dhaupin/vant/blob/axolotl/.github/SECURITY.md) - scope, targets, enforcement points
+- [Red-Team Charter](/vant/security/red-team-charter) - who may test which install, the rules of engagement, the disclosure window
 - [Known Gaps](/vant/security/known-gaps) - the limits we have not closed yet
 - [Security overview](/vant/security/) - the four layers on every operation
 - [Audit & Compliance](/vant/advanced/audit) - the audit chain that records refusals
