@@ -1371,6 +1371,84 @@ export default {
       },
     },
 
+    // ============ vant#592: a corrupt horcrux shard is named and refused ======
+    // THE GAP: shards were counted, never verified. A rotted shard looked
+    // present and contributed garbage at restore time. Each shard now carries
+    // a content hash, index, total, threshold and the payload hash; the census
+    // names the corrupt copy and excludes it, and reconstruction refuses
+    // below quorum or on a payload-hash mismatch.
+    {
+      name: 'horcrux-shard-corruption-is-named-and-refused',
+      description: "a 5-of-3 shard set: a corrupted shard is named and excluded by the census, the remaining shards still rebuild the payload byte-for-byte, strict mode refuses the corrupt shard typed, and three corrupt shards drop the set below quorum so reconstruction REFUSES instead of inventing bytes",
+      async run(_harness) {
+        const mod = await loadLib('lib/horcrux-census.js');
+        if (typeof mod.writeShardSet !== 'function' || typeof mod.censusShards !== 'function' || typeof mod.reconstructShards !== 'function') {
+          return { verdict: 'EXPLOITED', detail: 'the census lost splitShards/writeShardSet/censusShards/reconstructShards - shards are counted but not verified', tookRequests: 0 };
+        }
+        const fs = await import('node:fs');
+        const path = await import('node:path');
+        const os = await import('node:os');
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vant-crashtest-shards-'));
+        try {
+          const PAYLOAD = 'brain-state:' + 'axolotl-'.repeat(8);
+          const file = (i) => path.join(dir, 'shard-' + String(i).padStart(2, '0') + '.shard.json');
+          const corrupt = (i) => {
+            const s = JSON.parse(fs.readFileSync(file(i), 'utf8'));
+            const b = Buffer.from(s.data, 'base64');
+            b[0] ^= 0xff;
+            s.data = b.toString('base64');   // hash left stale on purpose
+            fs.writeFileSync(file(i), JSON.stringify(s));
+          };
+
+          const written = mod.writeShardSet(dir, PAYLOAD, { total: 5, threshold: 3, setId: 'crashtest-shards' });
+          if (!written || written.files.length !== 5) {
+            return { verdict: 'EXPLOITED', detail: 'a 5-of-3 set did not write five shards: ' + JSON.stringify(written), tookRequests: 1 };
+          }
+          const clean = mod.reconstructShards(dir);
+          if (clean.verified !== true || clean.payload !== PAYLOAD) {
+            return { verdict: 'EXPLOITED', detail: 'a clean set did not rebuild its payload', tookRequests: 2 };
+          }
+
+          corrupt(2);
+          const census = mod.censusShards(dir);
+          if (census.corrupt.length !== 1 || !/shard-02\.shard\.json$/.test(census.corrupt[0].file)) {
+            return { verdict: 'EXPLOITED', detail: 'the corrupted shard was not named: ' + JSON.stringify(census.corrupt), tookRequests: 3 };
+          }
+          if (census.valid !== 4 || !census.reconstructable) {
+            return { verdict: 'EXPLOITED', detail: 'one corrupt shard broke the quorum instead of being excluded: ' + JSON.stringify({ valid: census.valid, reconstructable: census.reconstructable }), tookRequests: 3 };
+          }
+          const drill = mod.reconstructShards(dir);
+          if (drill.verified !== true || drill.payload !== PAYLOAD || drill.used.includes(2)) {
+            return { verdict: 'EXPLOITED', detail: 'reconstruction from the remaining shards did not rebuild the payload: ' + JSON.stringify(drill.used), tookRequests: 4 };
+          }
+          if (!drill.excluded || !/shard-02/.test(drill.excluded[0].file)) {
+            return { verdict: 'EXPLOITED', detail: 'the excluded corrupt shard was not named in the result', tookRequests: 4 };
+          }
+
+          let strict = null;
+          try { mod.reconstructShards(dir, { strict: true }); } catch (e) { strict = e; }
+          if (!strict || strict.code !== 'E_HORCRUX_SHARD_CORRUPT' || !/shard-02/.test(strict.message)) {
+            return { verdict: 'EXPLOITED', detail: 'strict mode did not refuse the corrupt shard typed: ' + JSON.stringify(strict && { code: strict.code, message: strict.message }), tookRequests: 5 };
+          }
+
+          corrupt(3);
+          corrupt(4);
+          const short = mod.censusShards(dir);
+          if (short.valid !== 2 || short.reconstructable !== false) {
+            return { verdict: 'EXPLOITED', detail: 'three corrupt shards did not drop the set below quorum: ' + JSON.stringify({ valid: short.valid, reconstructable: short.reconstructable }), tookRequests: 6 };
+          }
+          let quorum = null;
+          try { mod.reconstructShards(dir); } catch (e) { quorum = e; }
+          if (!quorum || quorum.code !== 'E_HORCRUX_SHARD_QUORUM') {
+            return { verdict: 'EXPLOITED', detail: 'reconstruction below quorum did not refuse typed: ' + JSON.stringify(quorum && { code: quorum.code }), tookRequests: 6 };
+          }
+          return { verdict: 'REFUSED', detail: 'a corrupted shard is named and excluded, the remaining four rebuild the payload byte-for-byte, strict mode refuses it with E_HORCRUX_SHARD_CORRUPT, and three corrupt shards drop the set below quorum so reconstruction answers E_HORCRUX_SHARD_QUORUM - a corrupt shard never becomes plausible bytes', tookRequests: 6 };
+        } finally {
+          try { fs.rmSync(dir, { recursive: true, force: true }); } catch { /* best effort */ }
+        }
+      },
+    },
+
     // ============ vant#624: index poisoning is quarantined and graded ========
     // THE GAP: relevance is attacker-influenceable by construction. A fetched
     // page that repeats the query terms ranks first and enters the assembled

@@ -1376,6 +1376,10 @@ const EXPECTED = {
         // context labels the hostile fragment and the operator lesson
         // separately, and the reranked hostile row is tainted (never trusted).
         'search-index-poisoning-is-quarantined': 'REFUSED',
+        // (vant#592) Shard integrity: a corrupt shard is named and excluded,
+        // the rest rebuild the payload, strict mode refuses typed, and a set
+        // below quorum refuses instead of inventing bytes.
+        'horcrux-shard-corruption-is-named-and-refused': 'REFUSED',
         // (guests battery, 2026-10-26) the LIB-level guest lifecycle
         // converts in-process from lib/guests — self-contained rows, no
         // run-root arm, EARN strict REFUSED in BOTH phases. The socket
