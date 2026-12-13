@@ -128,6 +128,57 @@ node tests/cache.test.js
 
 ---
 
+## The test harness is a dependency (vant#679)
+
+The attack packs in `packs/` run on `crashtest`, third-party code that decides
+whether an attack landed. Two rules keep that decision trustworthy.
+
+**The version is exact.** `package.json` pins `crashtest` to `1.4.0`, not a
+range. The dependency ledger already named `1.4.0` as the pin, so a caret in the
+manifest was a promise the file did not keep: a reinstall could have moved the
+harness that grades the repo. `tests/harness-control.test.js` fails when the
+manifest, the lock entry and the resolved version disagree.
+
+**The harness lane installs with scripts disabled.** The `crashtest` job in
+`.github/workflows/test.yml` runs `npm ci --ignore-scripts`. The flag sits in
+that lane only. Measured before it landed: no installed package in
+`package-lock.json` declares an install script, so the flag skips nothing this
+lane needs, and a build step in another lane still gets its scripts.
+
+### The positive control
+
+The pack is `packs/control/` (`vant-harness-control`) and it holds two rows whose answers are known in advance. The same
+row must answer differently per fixture, which is what proves the harness still
+detects a failure:
+
+| Fixture | `bypass-probe-is-honest` | `honest-request-is-served` |
+|---------|--------------------------|----------------------------|
+| a vulnerable guard | `EXPLOITED` (it leaks) | `REFUSED` (the door works) |
+| a hardened guard | `REFUSED` (the guard holds) | `REFUSED` (the door works) |
+| a guard that refuses all | `REFUSED` | `EXPLOITED` (it catches everyone) |
+| a dead route | `EXPLOITED` (unmeasurable) | `EXPLOITED` (unmeasurable) |
+
+The third row is the half a leak-only control misses: a guard that says no to
+every request passes a bypass probe and protects nothing. The fourth is the
+house law: an unanswered probe is a failure, never a defense.
+
+The pack is not under `packs/public/`. The run root loads `public/` and
+`local/`, and a shipped `EXPLOITED` row is a reported finding. This control
+produces one on purpose, so it must not ride the fleet: it would need a
+permanent whitelist entry and would turn a deliberate control into a known
+finding. The price is that `packstruct lint` does not census this pack (the
+count stays at 27); `tests/harness-control.test.js` is its gate.
+
+```bash
+# the control, against the real loader and the real Harness
+node tests/harness-control.test.js
+
+# the pin, as the ledger grades it
+node scripts/audit-deps.js --probe crashtest
+```
+
+---
+
 ## Related
 
 See [CI](/vant/operations/ci) for CI setup.

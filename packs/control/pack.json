@@ -1,0 +1,7 @@
+{
+  "schemaVersion": 1,
+  "name": "vant-harness-control",
+  "description": "The positive control for the crashtest harness itself (vant#679): two rows whose verdicts are known in advance. The bypass probe finds a deliberately vulnerable fixture and a hardened one, and the honest-request row catches a guard that refuses everything. A harness that stops detecting turns these rows green.",
+  "version": "0.1.0",
+  "entry": "index.mjs"
+}
