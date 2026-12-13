@@ -1,0 +1,72 @@
+{
+  "version": 1,
+  "reviewed": "2026-12-13",
+  "why": "The written license policy for this repository (vant#670). scripts/license-policy.js grades the committed SBOM (or a lockfile) against it and refuses a class that is not in `allowedClasses`. A change to this file is a licensing decision, so it is reviewed with the release and dated in `reviewed`.",
+  "classes": {
+    "permissive": {
+      "why": "No obligation beyond keeping the copyright and permission notice. CC-BY-4.0 is data, not code: it obliges attribution only, which NOTICE.md already carries.",
+      "spdx": [
+        "0BSD",
+        "Apache-2.0",
+        "BSD-2-Clause",
+        "BSD-3-Clause",
+        "BlueOak-1.0.0",
+        "CC-BY-4.0",
+        "CC0-1.0",
+        "ISC",
+        "MIT",
+        "Unlicense"
+      ]
+    },
+    "weak-copyleft": {
+      "why": "Obligations attach to the covered FILES or to the package itself, not to this repository's MIT code. Denied by default: agreeing one is a per-license decision in `exceptions`, never a blanket class.",
+      "spdx": [
+        "EPL-2.0",
+        "LGPL-2.1-only",
+        "LGPL-2.1-or-later",
+        "LGPL-3.0-only",
+        "LGPL-3.0-or-later",
+        "MPL-2.0",
+        "MPL-2.0-no-copyleft-exception"
+      ]
+    },
+    "strong-copyleft": {
+      "why": "A distributed artifact that combines with this code must be released under the same terms. A transitively arriving GPL or AGPL package would obligate the project without anyone choosing it, so the gate refuses it by default.",
+      "spdx": [
+        "AGPL-3.0-only",
+        "AGPL-3.0-or-later",
+        "GPL-2.0-only",
+        "GPL-2.0-or-later",
+        "GPL-3.0-only",
+        "GPL-3.0-or-later",
+        "OSL-3.0",
+        "SSPL-1.0"
+      ]
+    },
+    "unknown": {
+      "why": "A value no class names: a file pointer (\"SEE LICENSE IN LICENSE\"), a missing field, or an id nobody has decided on. Refused until a human writes an exception naming the package and the reason."
+    }
+  },
+  "allowedClasses": ["permissive"],
+  "exceptions": [
+    {
+      "license": "MPL-2.0",
+      "why": "The resvg-js platform bindings are build-and-test only and MPL-2.0 is file-scoped: it obliges the MPL-covered files inside those packages, not this repository's MIT code. Agreed per license, not per package, so a new MPL tool is covered; a production MPL package would still need its own review here."
+    },
+    {
+      "package": "monoforge",
+      "license": "NOASSERTION",
+      "why": "The struct-family tarball ships its own LICENSE file, so the lock records a pointer instead of an SPDX id. Read by hand on 2026-12-13; the same reason NOTICE.md carries."
+    },
+    {
+      "package": "packstruct",
+      "license": "NOASSERTION",
+      "why": "The struct-family tarball ships its own LICENSE file, so the lock records a pointer instead of an SPDX id. Read by hand on 2026-12-13; the same reason NOTICE.md carries."
+    },
+    {
+      "package": "poststruct",
+      "license": "NOASSERTION",
+      "why": "The struct-family tarball ships its own LICENSE file, so the lock records a pointer instead of an SPDX id. Read by hand on 2026-12-13; the same reason NOTICE.md carries."
+    }
+  ]
+}
