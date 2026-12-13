@@ -250,7 +250,10 @@ function measure(opts, cwd) {
     }
     return {
         files: git(['diff', '--name-only', base + '...HEAD'], cwd).split('\n').map((s) => s.trim()).filter(Boolean),
-        subjects: git(['log', '--format=%s', base + '..HEAD'], cwd).split('\n').map((s) => s.trim()).filter(Boolean),
+        // --first-parent: a bot that merges the base into its own branch must
+        // not be graded on the base's commits (they are already on the base).
+        // The branch's own line is what the PR adds; merges are exempt anyway.
+        subjects: git(['log', '--no-merges', '--first-parent', '--format=%s', base + '..HEAD'], cwd).split('\n').map((s) => s.trim()).filter(Boolean),
         source: 'git ' + base + '...HEAD'
     };
 }
