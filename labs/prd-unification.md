@@ -1,6 +1,6 @@
 # Vant Unification — Measure, Then Remove — Product Requirements Document
 
-**Version:** 1.0 **Branch:** `axolotl-0.9.0` **Date:** 2026-12-13 **Status:** PROPOSED — planning only. Depends on `labs/prd-os-0.9.md` (release gate R0).
+**Version:** 1.0 **Branch:** `cerebellum` **Date:** 2026-12-13 **Status:** PROPOSED — planning only. Depends on `labs/prd-os-0.9.md` (release gate R0).
 
 ---
 
