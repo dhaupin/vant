@@ -210,6 +210,10 @@
   items:
   - title: Overview
     url: /vant/security/
+  - title: Threat Model
+    url: /vant/security/threat-model
+  - title: Trust Boundaries
+    url: /vant/security/boundaries
   - title: Known Gaps
     url: /vant/security/known-gaps
   - title: Secure Defaults

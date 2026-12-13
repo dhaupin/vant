@@ -85,6 +85,8 @@ Every fix follows the project's law: **a reproduction first, the fix second, a p
 
 Vant treats the operator as the root of trust and everything below as constrained: agents, guests, peers, and inbound wire traffic. Each boundary has one enforcement point; a bypass is a bug in that module, not a policy debate.
 
+Two published artefacts carry this table: the [threat model](https://docs.creadev.org/vant/security/threat-model) (assets, STRIDE per surface, residual risk, open findings) and the [trust boundaries](https://docs.creadev.org/vant/security/boundaries) (each crossing with its control and the line that enforces it).
+
 | Boundary | What is enforced | Where |
 |----------|------------------|-------|
 | Every MCP tool call | Sandbox capability → VAF validation → QoS rate limit → escrow approval, in that order, fail-closed | `lib/mcp.js` (`_executeTool`), `lib/pipeline.js` |
