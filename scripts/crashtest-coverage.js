@@ -51,9 +51,10 @@ const PACKS = path.join(ROOT, 'packs', 'public');
 // vendor, not vant, so these are out of scope by directory rather than by scan.
 const EXCLUDED_DIRS = ['vendor'];
 
-// The gap this issue exists to close, recorded at the time of writing (352
-// attack rows across 27 packs, 70 modules named). A module leaves the baseline
-// by gaining a row; a module enters it by a deliberate edit that says why.
+// The gap this issue exists to close, recorded at the time of writing (354
+// attack rows across 27 packs, 72 modules named, 71 directly attacked). A
+// module leaves the baseline by gaining a row; a module enters it by a
+// deliberate edit that says why.
 const BASELINE_UNREACHED = [
     'lib/adapters/git-vector.js',
     'lib/adapters/mycelium.js',
@@ -82,7 +83,6 @@ const BASELINE_UNREACHED = [
     'lib/export-bundle.js',
     'lib/geometry/engine.js',
     'lib/health-human.js',
-    'lib/horcrux-census.js',
     'lib/ledger.js',
     'lib/metrics-report.js',
     'lib/node-support.js',
@@ -100,6 +100,12 @@ const BASELINE_UNREACHED = [
     'lib/term.js',
     'lib/theme.js',
     'lib/update.js',
+    // (vant#629, #539) new modules with no pack row yet; (vant#592) shamir is
+    // the shared field math that horcrux now uses. Each is a known gap, not a
+    // silent omission.
+    'lib/key-escrow.js',
+    'lib/release-verify.js',
+    'lib/shamir.js',
 ];
 
 const BASELINE_TRANSITIVE = [
