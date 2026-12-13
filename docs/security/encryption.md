@@ -187,6 +187,31 @@ On the read side, `lib/config.js` checks the mode of the brain config before it 
 
 An OS keychain is an OPTIONAL backend, off by default, with no added dependency. Set `VANT_KEYCHAIN=1` and `resolveAuthKey()` asks the platform's own tool for service `vant`, account `auth`: `security find-generic-password -s vant -a auth -w` on macOS, `secret-tool lookup service vant account auth` on Linux. Store the value with the same tool (`security add-generic-password` or `secret-tool store --label='vant auth' service vant account auth`). A missing tool, a locked keychain or no entry answers null and the resolver falls through to its other sources. An exported `VANT_AUTH_KEY` still wins over the keychain, and the keychain wins over the persisted `mcp.apiKey`, so moving off the file needs no other change. `vant` ships no keychain writer; that command is the operator's.
 
+## The brain tree at rest
+
+A brain is the most sensitive artifact in the product: the operator's context, decisions and work. By default it is stored as plaintext, because a stock install has no key and every reader must keep working. Encryption at rest is opt-in, and when it is on it covers the brain itself, not only the generic file store:
+
+```bash
+export VANT_STORAGE_KEY='<a long random string>'
+export VANT_STORAGE_ENCRYPT=1
+```
+
+With those two set, the brain writer seals each text file as `vant-enc:v1:` + AES-256-GCM ciphertext (the same envelope `lib/storage/file.js` already used). A file written by the brain writer opens in the file store and vice versa. A read without `VANT_STORAGE_KEY` refuses with `STORAGE_DECRYPT_KEY_REQUIRED`; it never falls back to plaintext. Text files only: images and other binary payloads in the brain tree are left alone, because decrypting them as UTF-8 would corrupt them.
+
+### Migrating an existing brain
+
+`brain.migrateAtRest()` seals a tree in place. It is idempotent: a file that is already sealed is decrypted to verify it and left untouched, so a second run seals 0 and never double-encrypts. Each plaintext file is sealed, opened again, compared to the original, and only then atomically replaced. A failure lands in `errors` and makes `ok` false, so a partial migration is never reported as clean.
+
+```js
+const brain = require('./lib/brain');
+const report = brain.migrateAtRest();   // or { root } for a specific tree
+// { scanned, sealed, alreadySealed, verified, skipped, errors, ok }
+```
+
+Losing the key is an explicit condition, not a silent one: every sealed file then refuses to open with `STORAGE_DECRYPT_KEY_REQUIRED`, and nothing rewrites it as plaintext. Keep the key outside the brain (a password manager or the OS keychain); the ciphertext does not carry it.
+
+`vant doctor --security` reports the posture in its `brain-at-rest` row: `ok` when encryption is on and a sampled file is sealed, `warn` when the brain is plaintext (the default), and `fail` when encryption is requested without a key or a file is still plaintext under an encryption-on posture.
+
 ## Environment variables
 
 | Variable | Purpose |
@@ -195,6 +220,8 @@ An OS keychain is an OPTIONAL backend, off by default, with no added dependency.
 | `VANT_API_KEY` | Server authentication |
 | `VANT_MSG_ENCRYPTED` | Enable message encryption (default: true) |
 | `VANT_KEYCHAIN` | Use the OS keychain for the transport key (default: false) |
+| `VANT_STORAGE_KEY` | Key for at-rest storage and brain encryption (no default) |
+| `VANT_STORAGE_ENCRYPT` | Seal the storage and brain trees with AES-256-GCM (default: off) |
 
 Token payloads are base64 (visible, signature-protected, not secret). Tokens are signed, not encrypted: use only for data that is safe to expose to the holder. For key hygiene and secret handling in agent workflows, see [Best Practices](/vant/security/best-practices) and [Environment & Limits](/vant/security/environment).
 
