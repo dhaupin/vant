@@ -154,6 +154,9 @@ const COMMANDS = {
     
     // Config get/set
     config: 'config.js',
+
+    // MCP tool tiers: the effective external surface (vant#684)
+    tools: 'tools.js',
     
     // Brain horcrux (backup/restore)
     horcrux: 'horcrux.js',

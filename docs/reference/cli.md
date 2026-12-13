@@ -505,6 +505,7 @@ vant audit-ledger --all --action fatal --limit 20  # filter + newest N
 | `vant cron` | Cron job scheduler |
 | `vant clean` | Unified cleanup (logs, tmp, cache, prune) |
 | `vant config` | Configuration get/set/list |
+| `vant tools` | MCP tool tiers: `list [--tier]`, `enable [--grant] <name>`, `disable <name>` (each audited) |
 | `vant validate` | Schema, audit, and circuit validation: `--check` (schema + audit + circuits), `--schema` (schema verdict only), `--ledger` (the last 10 audit entries), `--circuits` (circuit breakers as JSON); exits 1 only for a genuine refusal, and a torn ledger names `audit.recoverLedger()` |
 | `vant auth` | Authentication management |
 | `vant update` | Check for new releases (any non-help argument is usage 2) |
@@ -555,6 +556,8 @@ vant clean all
 vant config get <key>
 vant config set <key> <value>
 vant config list
+vant tools list --tier          # the effective external MCP surface, grouped
+vant tools enable brain_write   # opt one extended tool in (audited)
 vant config egress redact openai   # allow|redact|block, per provider (default redact)
 vant config egress block           # global mode: egress.mode
 
