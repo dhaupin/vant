@@ -844,6 +844,11 @@ See: vant traveler --help`
         usage: 'vant erase <subject> --file <rel> [--file <rel>] [--apply] [--json] [--brain-root <dir>]',
         detail: 'A dry run unless --apply. The files go, one legal:erase tombstone is\nappended, and a receipt lands in <brain>/legal/erasures/.\nSee: docs/security/erasure.md'
     },
+    subject: {
+        desc: 'Data subject access: export everything held, delete with a verifiable receipt',
+        usage: 'vant subject export --id <subject> --out <file> | delete --id <subject> [--apply] [--receipt <file>] | verify --receipt <file>',
+        detail: 'An export names four categories (brain, audit, travelers, messages) with a\ncount each. A delete runs through vant erase, then signs a receipt that\nverify recomputes offline with VANT_TOKEN_SECRET.\nSee: docs/legal/subject-access.md'
+    },
 };
 
 const ALIASES = {
