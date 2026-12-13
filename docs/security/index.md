@@ -26,6 +26,7 @@ description: The Vant security chain - VAF input validation, sandbox capabilitie
 | [Best Practices](/vant/security/best-practices) | Safe setup guide for agent workflows |
 | [Privacy](/vant/security/privacy) | What Vant stores, sends, and never sends |
 | [Ethics](/vant/security/ethics) | How Vant influences, and what it refuses to do |
+| [Abuse-Case Catalog](/vant/security/abuse-cases) | Every surface against all six STRIDE letters, each cell a test that exists or an accepted gap with an issue |
 | [Known Gaps](/vant/security/known-gaps) | What Vant does NOT protect against, and what would close each gap |
 | [Advisories](/vant/security/advisories) | How a report becomes an advisory, the severity ladder and the changelog row |
 | [Secure Defaults](/vant/security/defaults) | Every security default, its value, its code path and how to change it |
