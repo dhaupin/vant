@@ -3274,3 +3274,23 @@ and the policy must not silently override an override.
   agent in the wave. After the wave, grep every code a new module references
   against `CODES` before you run a gate: a lost one-line edit reads as a
   code-less refusal at the door, which looks like the door's bug.
+
+## Law: a model's text is not authority (vant#585)
+
+Model output is untrusted input: never an instruction, never a principal. A
+value a model wrote may reach a path, a command or a module name only through a
+gate:
+
+- **arguments** - `require('./tool-payload').assertArguments(name, params, schema)`
+  refuses a field the tool's schema does not declare (`E_TOOL_ARGUMENT_UNKNOWN`)
+  for any tool that declares `properties`. A tool that declares none is
+  permissive by contract: declare them.
+- **paths** - `vaf.checkPathTraversal` refuses `..`, absolute paths and shell
+  characters (`VAF_PATH_BLOCKED`).
+- **module names** - an allow-list, never a ternary: `RUNTIME_ISLANDS`
+  (`lib/islands.js`) and `_safeModulePath` (`lib/skills.js`).
+
+The structural check is `node scripts/model-authority-scan.js` (0 findings on
+this tree, 2 named gaps) and its pins are `tests/model-output-law.test.js`. The
+page is `/vant/security/model-output-law`. A new raw sink fails the scan: fix
+the sink, do not add a blessing row without a reason.
