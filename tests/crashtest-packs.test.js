@@ -1344,6 +1344,10 @@ const EXPECTED = {
         // No run-root arm; EARN strict REFUSED in BOTH phases; the
         // covered file retires whole after the fires.
         'brain-surface-registry-metrics-modules': 'REFUSED',
+        // (vant#624) Index poisoning: the write is quarantined, the assembled
+        // context labels the hostile fragment and the operator lesson
+        // separately, and the reranked hostile row is tainted (never trusted).
+        'search-index-poisoning-is-quarantined': 'REFUSED',
         // (guests battery, 2026-10-26) the LIB-level guest lifecycle
         // converts in-process from lib/guests — self-contained rows, no
         // run-root arm, EARN strict REFUSED in BOTH phases. The socket
