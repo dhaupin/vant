@@ -53,6 +53,8 @@ const fs = require('fs');
 const { spawn } = require('child_process');
 
 const ROOT = path.resolve(__dirname, '..');
+// (vant#684) the door pins call non-core tools; opt into the full surface.
+process.env.VANT_TOOL_TIER = 'all';
 const { brainPath, activeBrainName } = require('./brain-path');
 // Hermetic: this suite owns its brain; it never reads or writes the operator's.
 require('./scratch-brain').scratchBrain('rb-live-fire-regressions');

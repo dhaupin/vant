@@ -47,6 +47,8 @@ const path = require('path');
 
 const ROOT = path.resolve(__dirname, '..');
 if (!process.env.VANT_BRAIN) require('./scratch-brain').scratchBrain('door-error-surface');
+// (vant#684) this suite grades the whole door surface; the default door is core.
+process.env.VANT_TOOL_TIER = 'all';
 
 const errors = require(path.join(ROOT, 'lib', 'error.js'));
 const { CODES } = errors;

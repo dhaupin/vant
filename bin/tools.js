@@ -23,7 +23,9 @@
 const mcp = require('../lib/mcp');
 
 function usage(code = 2) {
-    console.error('Usage: vant tools [list [--tier] [--json] | enable [--grant] <name> | disable <name>]');
+    const line = 'Usage: vant tools [list [--tier] [--json] | enable [--grant] <name> | disable <name>]';
+    if (code === 0) console.log(line);
+    else console.error(line);
     process.exit(code);
 }
 
@@ -54,6 +56,8 @@ function printList(asJson, byTier) {
 }
 
 function main(argv) {
+    // (vant#684) --help is a success (cli-smoke and every other routed CLI).
+    if (argv.includes('--help') || argv.includes('-h')) usage(0);
     const [sub, ...rest] = argv;
     const asJson = rest.includes('--json') || argv.includes('--json');
     const grant = rest.includes('--grant') || argv.includes('--grant');
