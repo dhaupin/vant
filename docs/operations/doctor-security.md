@@ -36,6 +36,27 @@ posture gate needs to tell "bad" from "blind". The ranking is the one
 `lib/health-verdict.js` already owns: fail > unknown > warn > ok. This module
 calls that classifier instead of copying it.
 
+## Version pins it prints
+
+Three facts print above the checks, because each can drift silently and none
+is a hardening verdict on its own: the brain layout the tree was written for,
+the Node support verdict, and the mycelium pin.
+
+```text
+mycelium: pinned fb451ee  bytes: MYCS3 (reads MYCS1/MYCS2/MYCS3) / MYCD3 (reads MYCD1/MYCD2)  wire: contract 2
+sidecar: not contacted (doctor opens no sockets) - a vector search reads its live contract
+```
+
+The commit comes from `lib/vendor/mycelium/VENDOR.json`; the wire contract is
+`MyceliumConnector.SUPPORTED_CONTRACT`, the same number `connect()` enforces.
+The `--json` report carries the same facts under `mycelium` (`commit`,
+`snapshot`, `delta`, `contract`, `vendoredAt`).
+
+Doctor does not call the sidecar: this door opens no sockets by design, so a
+live sidecar version is read by a vector search, not by doctor. A vendor
+manifest that cannot be read prints `mycelium: pin unreadable - <reason>`
+rather than an empty pass.
+
 ## The checks
 
 | Check | Severity | What it reads | A fail means |
