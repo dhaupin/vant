@@ -145,12 +145,23 @@ function audit(doc) {
     if (surfaces.length < 18) f.push('the surface map has ' + surfaces.length + ' rows, fewer than 18');
     const seen = new Set();
     for (const row of surfaces) {
-        if (row.length < 6) { f.push('a surface row has ' + row.length + ' cells: ' + row.join(' | ')); continue; }
-        const [name, module, point, stride, , risk] = row;
+        if (row.length < 7) { f.push('a surface row has ' + row.length + ' cells: ' + row.join(' | ')); continue; }
+        const [name, module, point, test, stride, , risk] = row;
         if (emptyCell(name)) f.push('a surface row has no name');
         seen.add(name.toLowerCase());
         if (!/\.(js|ts|github)/.test(module)) f.push(name + ': module cell names no path (' + module + ')');
         if (!citations(point).length) f.push(name + ': enforcement point names no file:line');
+        // The test column is the proof half of the row: every surface must name
+        // a pin that is really in tests/, or the enforcement point is a claim.
+        if (emptyCell(test)) {
+            f.push(name + ': test cell is empty');
+        } else {
+            const refs = [...String(test).matchAll(/`(tests\/[\w./-]+\.js)`/g)].map((m) => m[1]);
+            if (!refs.length) f.push(name + ': test cell names no tests/ file (' + test + ')');
+            for (const rel of refs) {
+                if (!fs.existsSync(path.join(ROOT, rel))) f.push(name + ': test ' + rel + ' does not exist');
+            }
+        }
         if (!/\b[STRIDE]\b/.test(stride)) f.push(name + ': no STRIDE letter');
         if (emptyCell(risk)) f.push(name + ': residual risk is empty');
     }
@@ -324,6 +335,21 @@ const boundaries = read(BOUNDARIES) || '';
     const dropped = doc.replace(/\| Traveler \|[^\n]*\n/, '');
     ok('T15 dropping a catalog surface fails the census',
         audit(dropped).some((x) => /lib\/traveler\.js is not named here/.test(x)), why(audit(dropped)));
+
+    // A test cell that names a file which is not on disk fails.
+    const ghost = doc.replace('`tests/guests.test.js`', '`tests/does-not-exist.test.js`');
+    ok('T17 a test cell naming a missing file fails, naming the surface',
+        audit(ghost).some((x) => /MCP door: test tests\/does-not-exist\.test\.js does not exist/.test(x)),
+        why(audit(ghost)));
+
+    // An emptied test cell fails; the control above must not fire on the real page.
+    const targetRow = doc.split('\n').find((l) => l.startsWith('| MCP door |'));
+    const noTest = doc.replace(targetRow, targetRow.replace(/\|\s*`tests\/guests\.test\.js`\s*\|/, '|  |'));
+    ok('T18 a surface with no test cell fails, naming the surface',
+        audit(noTest).some((x) => /MCP door: test cell is empty/.test(x)), why(audit(noTest)));
+    ok('T18b the control does not fire on the real page',
+        !audit(doc).some((x) => /test cell is empty/.test(x)),
+        'the mutation probe must be a mutation');
 }
 
 // ---------------------------------------------------------- T16 the pair ---
