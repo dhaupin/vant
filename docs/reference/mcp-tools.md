@@ -9,9 +9,35 @@ nav_order: 113
 
 # MCP Tools Reference
 
-Reference for the core MCP tools. The live registry is larger and grows automatically (core libs are auto-wired): a running server exposes the full, current list via `tools/list` or `curl http://localhost:3457/tools`.
+Reference for the core MCP tools. The live registry is larger and grows automatically (core libs are auto-wired). A running server exposes the current list via `tools/list` or `curl http://localhost:3457/tools`, and since 0.8.6 that list is the **exposed tier**, not the whole registry (see [Tool tiers](#tool-tiers) below).
 
 Cross-org surfaces have their own sections below: [Agora and Mesh Tools](#agora-and-mesh-tools-11) (remote votes, ledger sync, consensus), [Market and Msg Tools](#market-and-msg-tools-8), and [Escrow Tools](#escrow-tools-5) (budgets, holds, ledger status). Escrow semantics in depth: [Escrow API](/vant/reference/escrow). Task-first usage: [Federation Playbooks](/vant/operations/federation-playbooks).
+
+## Tool tiers
+
+A fresh install registers every tool but exposes only the **core** tier on the MCP HTTP door. The rest is opt-in, so "what can this agent do" has an answer and the default surface is not the whole catalog.
+
+| Tier | Who gets it | How |
+|------|-------------|-----|
+| `core` | every install, always | the 15 read-only tools listed below |
+| `extended` | opt-in per brain | `vant tools enable <name>`, or `VANT_TOOL_TIER=extended` for the whole tier |
+| `admin` | explicit grant | `vant tools enable --grant <name>`; every verb `lib/guests` classifies admin is this tier too |
+
+The core tier: `brain_read`, `brain_list`, `brain_current`, `brain_stack`, `brain_load`, `brain_migration_status`, `vant_health`, `vant_boot_status`, `vant_sandbox_status`, `vant_island_status`, `vant_framework_status`, `vant_config_get`, `vant_sync_status`, `escrow_status`, `compute_status`.
+
+```bash
+vant tools                    # the effective surface: name, tier, exposed
+vant tools list --tier        # group every tool by tier
+vant tools enable brain_write # expose one extended tool (audited)
+vant tools enable --grant compute_eval
+vant tools disable compute_eval
+```
+
+An enable or disable writes `tool:tier:enable` / `tool:tier:disable` to the audit chain with the actor. The settings live in the active brain at `state/tool-tiers.json`; `VANT_TOOL_TIER=core|extended|all` overrides the tier for one process (`all` is the operator's explicit "no tiers" choice).
+
+**No oracle.** A tool outside the exposed set answers EXACTLY as an unknown tool: `{ "error": "not found", "tool": "<name>" }`, with the same HTTP status. A client cannot use the door to learn whether a hidden tool exists.
+
+**Boundary.** The MCP HTTP door (`/mcp/exec`, `/mcp/tools`, `/tools`) is tiered. In-process `mcp.execute()` stays whole for the CLI, the agent crew and the test suites. The stdio lane (`bin/mcp.js`) and the REST `/mcp/exec` route (`lib/api.js`) call `mcp.execute` directly and are not tiered yet; both are named gaps, not claimed.
 
 ## Core Tools (9)
 
