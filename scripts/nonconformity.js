@@ -29,6 +29,9 @@
  *     named one is refused (E_NC_NO_CORRECTIVE). "We closed it" with no action
  *     is the exact failure ISO 10.2 is written against.
  *   - a row cannot be verified with no evidence (E_NC_EVIDENCE).
+ *   - a CLOSE must cite a test (E_NC_TEST_REQUIRED). A page or a script says
+ *     the action was described; a test says it was checked. A row verified
+ *     with a page can be re-verified with a test, so the close is not a trap.
  *   - a closed row cannot be closed again (E_NC_CLOSED): a double close would
  *     rewrite closedAt and hide the second closure.
  *   - a transition must be a legal step (E_NC_STATE): no backwards moves, no
@@ -73,6 +76,7 @@ const CODES = {
     STATE: 'E_NC_STATE',
     NO_CORRECTIVE: 'E_NC_NO_CORRECTIVE',
     EVIDENCE: 'E_NC_EVIDENCE',
+    TEST_REQUIRED: 'E_NC_TEST_REQUIRED',
     CLOSED: 'E_NC_CLOSED',
     STORE: 'E_NC_STORE'
 };
@@ -166,6 +170,9 @@ function open(fields, opts = {}) {
         severity,
         summary: _requireText(fields.summary, 'summary'),
         owner: _requireText(fields.owner, 'owner'),
+        // Optional typed code: a seam that opens a row automatically records
+        // the refusal it answered (e.g. E_EVIDENCE_BUNDLE_STRICT).
+        code: fields.code ? _requireText(fields.code, 'code') : null,
         corrective: null,
         evidence: [],
         status: 'open',
@@ -206,12 +213,17 @@ function corrective(id, fields = {}, opts = {}) {
     return row;
 }
 
-/** Move corrective -> verified, with the evidence named. */
+/**
+ * Move corrective -> verified, with the evidence named.
+ * A row already 'verified' may be verified AGAIN with better evidence: close
+ * requires a test, so a row verified with a page must be able to replace it.
+ * The state does not move backwards; only the evidence list changes.
+ */
 function verify(id, fields = {}, opts = {}) {
     const store = loadStore(opts);
     const row = find(store.records, id);
     _assertNotClosed(row);
-    if (row.status !== 'corrective') {
+    if (row.status !== 'corrective' && row.status !== 'verified') {
         _fail(CODES.STATE, `${row.id} is '${row.status}', not 'corrective'; the next step is ${NEXT[row.status] || 'none'}`);
     }
     const evidence = fields.evidence;
@@ -225,6 +237,12 @@ function verify(id, fields = {}, opts = {}) {
     return row;
 }
 
+/** A cited artefact is a runnable test when it names a `*.test.js` file. */
+function _isTestEvidence(value) {
+    const text = String(value || '').trim();
+    return /\.test\.js$/.test(text) || /(^|\/)tests?\//.test(text) && /\.js$/.test(text);
+}
+
 /** Move verified -> closed. A row with no corrective action NEVER closes. */
 function close(id, opts = {}) {
     const store = loadStore(opts);
@@ -235,6 +253,12 @@ function close(id, opts = {}) {
     }
     if (!row.evidence || row.evidence.length === 0) {
         _fail(CODES.EVIDENCE, `${row.id} has no evidence; verify it before you close it`);
+    }
+    // The acceptance line is "Closing requires a cited test". A page records
+    // the intent; a test records that the fix was checked. Re-verify the row
+    // with a test if it was verified with a page.
+    if (!row.evidence.some(_isTestEvidence)) {
+        _fail(CODES.TEST_REQUIRED, `${row.id} cites no test (*.test.js); re-verify it with the test that proves the fix`);
     }
     if (row.status !== 'verified') {
         _fail(CODES.STATE, `${row.id} is '${row.status}', not 'verified'; the next step is ${NEXT[row.status] || 'none'}`);
@@ -276,7 +300,7 @@ function usage() {
         '',
         '  list [--json] [--open]     every record, or only the ones not closed',
         '  show <id> [--json]         one record',
-        '  open --summary S --owner O [--source P] [--clause C] [--severity minor|major|critical]',
+        '  open --summary S --owner O [--source P] [--clause C] [--code E_X] [--severity minor|major|critical]',
         '  corrective <id> --action A [--owner O]',
         '  verify <id> --evidence E   (repeat --evidence for more)',
         '  close <id>',
@@ -339,6 +363,7 @@ function main(argv) {
                 owner: flags.owner,
                 source: flags.source,
                 clause: flags.clause,
+                code: flags.code,
                 severity: flags.severity
             }, opts);
             process.stdout.write(`${row.id} ${row.status} ${row.severity} ${row.summary}\n`);

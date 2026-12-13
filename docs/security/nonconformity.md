@@ -33,6 +33,7 @@ The gate did its job and the evidence of it was gone. `labs/` held three registe
 | `severity` | `minor`, `major` or `critical` |
 | `summary` | what failed, in one sentence |
 | `owner` | who carries the fix; a row with no owner is refused |
+| `code` | optional typed refusal code (`E_EVIDENCE_BUNDLE_STRICT`), null for a manual row |
 | `corrective` | `{ action, movedAt }`, null until the corrective step |
 | `evidence` | the artefacts that show the action worked |
 | `status` | `open`, then `corrective`, then `verified`, then `closed` |
@@ -49,12 +50,13 @@ node scripts/nonconformity.js close NC-0001
 node scripts/nonconformity.js list --open
 ```
 
-A row moves forward one state at a time. The register refuses:
+A row moves forward one state at a time. A row already `verified` may be verified AGAIN with better evidence, and the new list replaces the old one; the state does not move backwards. The register refuses:
 
 | refusal | when | why it matters |
 |---|---|---|
 | `E_NC_NO_CORRECTIVE` | close a row that named no action | "we closed it" with no action is the failure 10.2 is written against |
 | `E_NC_EVIDENCE` | verify or close with no evidence | a closure with no artefact is a claim |
+| `E_NC_TEST_REQUIRED` | close cites no `*.test.js` | a page says the fix was described; a test says it was checked. Re-verify with the test, then close |
 | `E_NC_CLOSED` | close the same row twice | a second close would rewrite `closedAt` and hide it |
 | `E_NC_STATE` | skip a state, or move backwards | a row that was never corrected cannot be verified |
 | `E_NC_ID` | an unknown or empty id | a typo must not create a shadow row |
@@ -66,7 +68,7 @@ The store is `labs/nonconformities.json` by default, written atomically with mod
 ## What this is not
 
 - It is not a ticketing system. There is no mail, no assignee notification and no SLA clock; the CVE clock is `scripts/cve-clock.js`.
-- It does not open a row automatically when a gate refuses. Nothing in the tree calls it yet, so a refusal still waits for an operator to record it. Wiring the gates to open a row is the next step, and until then this register is honest about being manual.
+- It does not watch every gate. One seam is wired: `evidence-bundle verify --strict` opens a dated row with the code `E_EVIDENCE_BUNDLE_STRICT` when the bundle has an integrity finding (turn it off with `--no-auto-nc`), and fails on any row that is not closed. Other gates still wait for an operator to record them; each new automatic seam gets its own pin.
 - It does not prove the corrective action worked. It records which artefact the operator named, and a reviewer reads that artefact.
 
-The pins are in `tests/nonconformity.test.js`: 16 of them, all running against throwaway stores, so the committed register is never a test fixture.
+The pins are in `tests/nonconformity.test.js`: 18 of them, all running against throwaway stores, so the committed register is never a test fixture. N17 is the test-citation rule; N18 is the optional typed code.
