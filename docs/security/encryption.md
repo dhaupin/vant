@@ -80,8 +80,11 @@ For comparison, the old path used PBKDF2-SHA256 with 100,000 iterations,
 field 0 names the KDF and its cost:
 
 ```text
-vant-kdf-v2$scrypt$16384$8$1$<salt hex>:<iv hex>:<authTag hex>:<ciphertext hex>
+vant-kdf-v2$scrypt$16384$8$1$<salt hex>$<cipher>:<iv hex>:<authTag hex>:<ciphertext hex>
 ```
+
+A record written after vantage#595 names its cipher as the last part of field 0 (`aes-256-gcm` today). A record without that part is read as `aes-256-gcm`, so older data still opens; an unknown cipher refuses with `E_DECRYPT_ALGORITHM`. The full rule, and the older shapes, are in [crypto-agility.md](crypto-agility.md).
+
 
 A record written before this format has a bare salt in field 0 and is read with
 PBKDF2-SHA256 at 100,000 iterations forever. That is why no migration is
