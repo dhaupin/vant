@@ -133,6 +133,7 @@
     "prepublishOnly": "npm run check:battery",
     "lint:workflow-injection": "node scripts/workflow-injection-audit.js",
     "lint:workflow-permissions": "node tests/workflow-permissions.test.js",
+    "lint:cadence": "node scripts/cadence.js",
     "lint:release-cache": "node scripts/release-cache-audit.js",
     "lint:upgrade": "node tests/upgrade-paths.test.js"
   },
