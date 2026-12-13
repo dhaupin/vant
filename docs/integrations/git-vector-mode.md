@@ -71,10 +71,34 @@ The driver is not shipped upstream yet. See [mycelium #49](https://github.com/dh
 1. **Append, do not rebuild.** A rebuild with a fresh codec fit re-encodes the whole corpus. Measured on 200 docs at 64D: a rebuild after one new doc kept 0 of 200 old codes, and only the first 6 bytes of the 20,614-byte file stayed the same. The append path kept 210 of 210 codes and added 101 B.
 2. **Compaction is a deliberate step.** Compaction keeps the existing fit and appends the new codes. Run it on release, commit the new base, and delete the delta in the same commit.
 
+## The pinned reader and wire
+
+Vant does not track mycelium `main`. The Node reader is copied in at one commit:
+`lib/vendor/mycelium/` holds `mycelium-snapshot.js` and `codec-core.js`, and
+`VENDOR.json` records the commit (`fb451ee`), the upstream and local sha256 of
+every declared file, the container versions the reader was vendored for
+(`MYCS3` / `MYCD3`), and each `[vant-vendor]` patch.
+
+`tests/mycelium-pin.test.js` fails when a declared file no longer matches its
+recorded hash, and the failure names the remedy: re-vendor from the recorded
+commit and re-run the format tests.
+
+A newer container is refused by name, never parsed best-effort:
+
+| Input | Result |
+| --- | --- |
+| `MYCS1`/`MYCS2`/`MYCS3`, `MYCD1`/`MYCD2`/`MYCD3` | read |
+| `MYCS4` or `MYCD4` | `E_MYCELIUM_FORMAT_UNSUPPORTED` (re-vendor deliberately) |
+| a different sidecar `contract` | `E_MYCELIUM_CONTRACT_UNSUPPORTED` |
+
+`vant doctor` prints the pinned commit, the container versions and the wire
+contract on one line. It does not contact the sidecar (the doctor opens no
+sockets), so a live health answer comes from a vector search, not from doctor.
+
 ## Limits you should know
 
 - **Same-key writes on two branches are silent.** Last write wins. There is no marker and no counter. See [mycelium #49](https://github.com/dhaupin/mycelium/issues/49).
-- **A zero-byte `.delta` is refused** by both readers today, so do not create a placeholder file. See [mycelium #50](https://github.com/dhaupin/mycelium/issues/50).
+- **A zero-byte `.delta` is refused** by upstream mycelium. The vendored Node reader treats it as "no records" (`[vant-vendor] patch 2`) so a git checkout or a `touch` cannot make a good snapshot unreadable, but do not rely on another reader doing the same. See [mycelium #50](https://github.com/dhaupin/mycelium/issues/50).
 - **A base conflict needs canonical order.** Two branches that both compact hold the same codes in a different order, so the files differ. Sorted keys make them identical, but the flag is not shipped. See [mycelium #52](https://github.com/dhaupin/mycelium/issues/52).
 - **The writer must choose append.** A rebuild from source files refits. The lane's connector appends (`addAsync`, `addBulk`) and the adapter re-indexes a file by re-appending its stable chunk ids. See [Vant #713](https://github.com/dhaupin/vant/issues/713).
 

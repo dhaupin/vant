@@ -16,6 +16,33 @@
 const { run, SCHEMA, CHECKS } = require('../lib/doctor-security');
 const nodeSupport = require('../lib/node-support');
 
+/**
+ * (vant#710) WHICH mycelium reader and wire this binary carries.
+ *
+ * The reader is vendored bytes pinned by commit, and the sidecar wire is one
+ * contract version. Both are facts a reader can drift away from silently, so
+ * the doctor prints them beside the layout and node versions. It does not
+ * contact the sidecar: this door opens no sockets, by design.
+ */
+function myceliumPin() {
+    try {
+        const path = require('path');
+        const v = JSON.parse(require('fs').readFileSync(
+            path.join(__dirname, '..', 'lib', 'vendor', 'mycelium', 'VENDOR.json'), 'utf8'));
+        const { MyceliumConnector } = require('../lib/connectors/mycelium');
+        return {
+            commit: v.commit || null,
+            commitShort: v.commit_short || (v.commit ? String(v.commit).slice(0, 7) : null),
+            snapshot: (v.contract && v.contract.snapshot) || null,
+            delta: (v.contract && v.contract.delta) || null,
+            contract: MyceliumConnector.SUPPORTED_CONTRACT,
+            vendoredAt: v.vendored_at || null
+        };
+    } catch (e) {
+        return { error: String((e && e.message) || e).slice(0, 160) };
+    }
+}
+
 const USAGE = `Usage: vant doctor --security [--json]
 
 Grades the hardening posture of THIS install. Exit 0 = ok/warn,
@@ -80,6 +107,7 @@ function main(argv) {
         };
     }
     const exitCode = (layout.readOnly || nodeSupport.fails()) ? 1 : report.exitCode;
+    const mycelium = myceliumPin();
 
     // (vant#640) ORPHANS BEFORE THE REAPER RUNS. A dead process's escrow hold,
     // an in-flight traveler and a stale lockfile are REPORTED by this door and
@@ -102,7 +130,8 @@ function main(argv) {
             orphans: (orphans && orphans.orphans) || [],
             orphanProblems,
             layout,
-            node: nodeVerdict
+            node: nodeVerdict,
+            mycelium
         }), null, 2));
         return exitCode;
     }
@@ -119,6 +148,13 @@ function main(argv) {
     if (layout.error) console.log('  layout could not be read: ' + layout.error);
     console.log('node: v' + nodeVerdict.version + '  ' + String(nodeVerdict.status).toUpperCase()
         + ' - ' + nodeVerdict.message);
+    if (mycelium.error) {
+        console.log('mycelium: pin unreadable - ' + mycelium.error);
+    } else {
+        console.log('mycelium: pinned ' + mycelium.commitShort + '  bytes: ' + mycelium.snapshot
+            + ' / ' + mycelium.delta + '  wire: contract ' + mycelium.contract);
+        console.log('sidecar: not contacted (doctor opens no sockets) - a vector search reads its live contract');
+    }
     console.log('');
 
     for (const r of report.rows) {
