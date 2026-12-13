@@ -24,9 +24,15 @@
  * alone, which is what shipped before the override, and the audit answers
  * `read_only is not true` for both services. D3-D9 remove ONE line from the
  * real override or Dockerfile and fail on that line only. D1 is the control on
- * the real tree. No docker is needed: this grades the declarations. That the
- * image BOOTS under those flags is an operator check (the CI job is parked with
- * its reason on the docs page); this suite does not claim it.
+ * the real tree. No docker is needed: this grades the declarations.
+ *
+ * The BOOT is graded by the `verify` job in `.github/workflows/docker.yml`
+ * (vant#644), which runs the built image under these flags and asserts that
+ * `/health` answers, that `/app` refuses a write, that the models volume takes
+ * one, and that the container is still running afterwards. D12-D14 pin that
+ * job's flags and its failure annotation, because a boot check nobody can read
+ * is what parked the first two attempts. A green boot run is the evidence; this
+ * suite keeps the job from drifting away from the compose file.
  *
  * Run: node tests/docker-hardening.test.js
  */
@@ -279,9 +285,48 @@ console.log('\n\ud83d\udee1  DOCKER RUNTIME HARDENING (#644)\n');
     ok('D11 the base compose names the hardened override', /docker-compose\.hardened\.yml/.test(base),
         'an operator who reads only the base file cannot find the posture');
     const doc = readIf(ROOT, DOC);
-    ok('D12 the docs page names its own limit: the CI job is parked, docker is the operator check',
-        /CI job is parked|no docker in the build environment/i.test(doc) && /docker logs/.test(doc),
-        'the page must not claim a boot check it cannot run');
+    ok('D12 the docs page names the CI boot check, the read-only proof and the annotation',
+        /docker\.yml/.test(doc) && /read-only-proof|read-only proof/.test(doc) && /annotation/i.test(doc),
+        'the page must say what the job proves and how to read a red run');
+}
+
+// ------------------------------------------- D13-D15 the workflow boots it ---
+{
+    const wf = readIf(ROOT, '.github/workflows/docker.yml') || '';
+    const start = wf.indexOf('Boot under the hardened flags');
+    const end = wf.indexOf('\n  build:');
+    const step = start >= 0 && end > start ? wf.slice(start, end) : '';
+    ok('D13 the docker workflow has the boot step', step.length > 0,
+        'a build-only job never starts the image, so the posture stays a claim');
+
+    // The flags the step passes must be the flags the override declares: a
+    // boot under a DIFFERENT set proves nothing about the file operators run.
+    const hard = YAML.parse(readIf(ROOT, HARDENED) || '') || {};
+    const svc = service(hard, 'app') || {};
+    const wants = [];
+    if (svc.read_only === true) wants.push(['read_only', '--read-only']);
+    if (listOf(svc.cap_drop).includes('ALL')) wants.push(['cap_drop: ALL', '--cap-drop=ALL']);
+    if (listOf(svc.security_opt).some((o) => /^no-new-privileges(:true)?$/.test(o))) {
+        wants.push(['no-new-privileges', 'no-new-privileges:true']);
+    }
+    const tmp = listOf(svc.tmpfs).find((t) => t.startsWith('/tmp:'));
+    if (tmp) wants.push(['the /tmp tmpfs', tmp]);
+    const missing = wants.filter(([, flag]) => !step.includes(flag)).map(([name]) => name);
+    ok('D14 every effective flag in the compose override reaches the boot command',
+        missing.length === 0, 'not run under: ' + missing.join(', '));
+
+    const proofs = [
+        ['the /health wait', /\/health/],
+        ['the read-only refusal', /touch \/app/],
+        ['the volume write', /boot-proof/],
+        ['ReadonlyRootfs from inspect', /ReadonlyRootfs/],
+        ['the log annotation', /::error title=/],
+        ['the uid/gid owning the mount', /chown -R/],
+        ['the seed copy out of the image', /docker cp/]
+    ];
+    const absent = proofs.filter(([, re]) => !re.test(step)).map(([n]) => n);
+    ok('D15 the boot step asserts the posture and publishes its log', absent.length === 0,
+        'missing: ' + absent.join(', '));
 }
 
 console.log('\n--- RESULTS ---');
