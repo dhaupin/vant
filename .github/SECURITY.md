@@ -206,6 +206,23 @@ node scripts/scan-leaks.js --json    # full scan, machine output
 
 A private key found in a *fixture* is downgraded to `info` by the scanner; a real key block never is. If you believe a downgrade is wrong, that is a finding, not a false positive to ignore.
 
+## When an incident happens
+
+A leaked secret is one kind of incident. The general runbook is
+[docs/operations/incident-response.md](docs/operations/incident-response.md):
+the severity ladder above, who decides, and the five phases - detect, contain,
+eradicate, recover, review. Two rules in it decide the worst outcome:
+
+1. **Copy the evidence before you repair it.** The damaged ledger is still
+   readable, so the copy feels optional; it is the one step that makes the
+   repair verifiable afterwards.
+2. **Rotate before you scrub.** A credential that reached a pushed commit is
+   disclosed, even if the commit is gone a minute later.
+
+The review that ends the runbook is a dated nonconformity record, not a
+paragraph. `vant validate --check` and `vant health` are read-only, and they are
+the two commands to run before and after every change in your response.
+
 ## Safe harbor
 
 We will not pursue legal action against researchers who act in good faith under this policy. In return: do not access, modify, or exfiltrate data you do not own; do not degrade service; do not run social engineering; and give us reasonable time to fix and coordinate disclosure. We will credit you unless you prefer anonymity.
