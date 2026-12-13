@@ -51,8 +51,8 @@ function makeCert(dir, uri) {
         '-keyout', key, '-out', cert, '-days', '2',
         '-subj', '/CN=sigstore',
         '-addext', 'subjectAltName=URI:' + uri
-    ], { stdio: 'ignore' });
-    execFileSync('openssl', ['x509', '-in', cert, '-outform', 'DER', '-out', der], { stdio: 'ignore' });
+    ], { stdio: 'ignore', timeout: 60000 });
+    execFileSync('openssl', ['x509', '-in', cert, '-outform', 'DER', '-out', der], { stdio: 'ignore', timeout: 60000 });
     return fs.readFileSync(der).toString('base64');
 }
 
@@ -95,7 +95,7 @@ function fixture(dir, opts = {}) {
     return { artifact, provenance, sbom, bundle, digest };
 }
 
-const passed_with_openssl = (() => { try { execFileSync('openssl', ['version'], { stdio: 'ignore' }); return true; } catch (e) { return false; } })();
+const passed_with_openssl = (() => { try { execFileSync('openssl', ['version'], { stdio: 'ignore', timeout: 60000 }); return true; } catch (e) { return false; } })();
 
 if (!passed_with_openssl) {
     console.log('  \u2717 openssl is missing, so a real certificate cannot be made');
@@ -165,11 +165,11 @@ pin('the CLI exits 1 on a tampered tarball and 0 on a clean one', () => {
     const dir = tmpdir();
     const f = fixture(dir);
     const args = ['--provenance', f.provenance, '--sbom', f.sbom, '--bundle', f.bundle];
-    const clean = spawnSync(process.execPath, [BIN, f.artifact, ...args], { encoding: 'utf8' });
+    const clean = spawnSync(process.execPath, [BIN, f.artifact, ...args], { encoding: 'utf8', timeout: 60000 });
     assert.strictEqual(clean.status, 0, clean.stdout + clean.stderr);
     assert.ok(/VERIFIED/.test(clean.stdout));
     fs.appendFileSync(f.artifact, Buffer.from('tampered'));
-    const bad = spawnSync(process.execPath, [BIN, f.artifact, ...args], { encoding: 'utf8' });
+    const bad = spawnSync(process.execPath, [BIN, f.artifact, ...args], { encoding: 'utf8', timeout: 60000 });
     assert.strictEqual(bad.status, 1, bad.stdout + bad.stderr);
     assert.ok(/REFUSED \(E_RELEASE_VERIFY\)/.test(bad.stderr + bad.stdout));
 });
