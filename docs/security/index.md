@@ -36,6 +36,7 @@ description: The Vant security chain - VAF input validation, sandbox capabilitie
 | [Secure Defaults](/vant/security/defaults) | Every security default, its value, its code path and how to change it |
 | [Data Flow](/vant/security/data-flow) | Every outbound call site, its destination, its data class and its opt-out |
 | [Trust Boundaries](/vant/security/boundaries) | The boxes, the lines between them, and the named control on every crossing |
+| [Threat Model](/vant/security/threat-model) | The assets, the adversary classes, the assumptions and the non-goals - and the surface map from enforcement point to residual risk |
 | [Injection Corpus](/vant/security/injection-corpus) | A versioned payload set scored against the real context and terminal surfaces; a regression fails the score |
 | [Right to Erasure](/vant/security/erasure) | Erasing personal data without destroying the audit chain |
 | [Workflow Injection](/vant/security/workflow-injection) | Why PR text never reaches a `run:` block, and the safe pattern |
