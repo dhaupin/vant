@@ -29,6 +29,7 @@ description: The Vant security chain - VAF input validation, sandbox capabilitie
 | [Abuse-Case Catalog](/vant/security/abuse-cases) | Every surface against all six STRIDE letters, each cell a test that exists or an accepted gap with an issue |
 | [Known Gaps](/vant/security/known-gaps) | What Vant does NOT protect against, and what would close each gap |
 | [Advisories](/vant/security/advisories) | How a report becomes an advisory, the severity ladder and the changelog row |
+| [Red-Team Charter](/vant/security/red-team-charter) | Who may test which install, the rules of engagement, the disclosure window, and the path from report to pin |
 | [Red-team log](/vant/security/red-team-log) | The last two rounds, every finding with its fix commit and its pin |
 | [Hall of Fame](/vant/security/hall-of-fame) | Opt-in credit for external reports, with the receipt every credit carries |
 | [Secure Defaults](/vant/security/defaults) | Every security default, its value, its code path and how to change it |
