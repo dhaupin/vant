@@ -385,6 +385,8 @@
 
 - title: Meta
   items:
+  - title: Trust
+    url: /vant/about/trust
   - title: Release Posts
     url: /vant/discussions
 
