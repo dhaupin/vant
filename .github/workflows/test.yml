@@ -402,6 +402,21 @@ jobs:
           git diff --name-only "FETCH_HEAD...HEAD" -- 'lib/*.js' > changed-lib.txt
           node scripts/adversarial-row-gate.js --files-from changed-lib.txt
 
+      - name: Cadence gate (vant#553 - the branch flow is checked, not remembered)
+        # The flow in AGENTS.md was prose: a PR against main, a work PR into
+        # staging, an unprefixed commit and a lib/ change with no changelog
+        # entry all passed every lane. Pull requests only - a push has no base.
+        # No --depth on the fetch: the three-dot diff needs a merge base, and a
+        # depth-1 base branch can answer "no merge base found". This job already
+        # checks out with fetch-depth 0, so a full fetch is the cheaper answer.
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          HEAD_REF: ${{ github.head_ref }}
+        run: |
+          git fetch --no-tags origin "$BASE_REF"
+          node scripts/cadence.js --base="$BASE_REF" --head="$HEAD_REF" --git-base=FETCH_HEAD
+
   # The two frontends that are NOT web/home. CI gated exactly one app, so
   # `web/dashboard` (20 test files) and `web/relay` were never installed,
   # typechecked, tested or built here — AGENTS.md said so out loud: "CI does
