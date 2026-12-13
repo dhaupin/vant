@@ -46,6 +46,13 @@
 # repository's auto-merge setting and a required-check set this file cannot
 # verify, and it is the governance lane's call (vant#615). The group is the
 # fast lane; the merge stays a human's until that lane says otherwise.
+#
+# (vant#615) THE FAST LANE IS THE DISCLOSURE, NOT A SCHEDULE. Security updates
+# are raised when a fix is disclosed, independent of `schedule.interval`, and
+# `cooldown` is version-updates only (Dependabot options reference, read
+# 2026-12-13). A per-group schedule therefore could not make a CVE land sooner,
+# and this file does not pretend one exists: the `security-updates` group is
+# the separation, and CONTRIBUTING.md carries the queue rule that goes with it.
 
 version: 2
 updates:
