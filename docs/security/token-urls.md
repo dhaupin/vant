@@ -61,6 +61,16 @@ The refused names are `token`, `access_token`, `api_key`, `apikey`, `api-key`,
 No shipped REST route reads one of these names from `req.query`, so a working
 caller is not affected.
 
+### The refusal does not hand the URL on
+
+The refusal answers with `Referrer-Policy: no-referrer`, from one map in
+`lib/url-credential.js` that both doors ask. Measured before this line: the REST
+refusal sent `strict-origin-when-cross-origin`, which still sends the full path
+and query for a same-origin request, so the refusing page handed the leaked
+secret to the pod's own assets; the MCP refusal sent no policy at all, so the
+browser default applied. Every other answer keeps its own door policy - a
+normal page permission is not this refusal's problem.
+
 ### The MCP door answers the same way
 
 The MCP door (`lib/mcp.js`) parsed its own request and never read a key from a
@@ -111,3 +121,8 @@ whole.
 `tests/url-token-refusal.test.js` (3 pins) does the same for the MCP door. V1
 and V2 fail against the pre-fix tree, where the request answers 404 and the
 secret is never mentioned; V3 is the control and holds on both trees.
+
+`tests/url-credential-headers.test.js` (7 pins) grades the refusal headers on
+both doors. H1 (REST) and H4 (MCP) fail on the pre-fix tree with the measured
+values above; H2, H3 and H5 are controls that hold on both trees, so a blanket
+`no-referrer` on every answer would fail them.
