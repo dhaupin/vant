@@ -803,10 +803,10 @@ jobs:
           node-version: '22'
           cache: npm
 
-      # (vant#540) no lifecycle script runs in this job at all: the audit lane
-      # reads the lockfile and the registry, so it does not need to install.
+      # (vant#540) the audit lane reads the lockfile and the registry. Install
+      # normally: only the crashtest lane disables scripts (vant#679).
       - name: Install dependencies
-        run: npm ci --ignore-scripts
+        run: npm ci
 
       - name: Dev-chain census (reported)
         run: node scripts/audit-deps.js --dev
@@ -946,9 +946,9 @@ jobs:
           node-version: '22'
 
       - name: Install dependencies
-        # (vant#679) scripts disabled: this lane runs the harness that grades
-        # the repo, so no dependency gets to run install code here either.
-        run: npm ci --ignore-scripts
+        # Only the crashtest lane disables scripts (vant#679); this lane installs
+        # normally.
+        run: npm ci
 
       - name: Determinism preflight
         run: npx crashtest lint-determinism
@@ -973,8 +973,9 @@ jobs:
           node-version: '22'
 
       - name: Install dependencies
-        # (vant#679) scripts disabled: this lane runs the real harness.
-        run: npm ci --ignore-scripts
+        # Only the crashtest lane disables scripts (vant#679); this lane installs
+        # normally.
+        run: npm ci
 
       - name: Determinism preflight
         run: npx crashtest lint-determinism
