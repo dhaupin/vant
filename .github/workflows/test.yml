@@ -293,6 +293,11 @@ jobs:
         # struct:stamp -- --rows poststruct (struct:check pins it).
         run: npm run build:home && npx poststruct audit web/home/dist --json
 
+      - name: Leak-scan the built home artifact (vant#602)
+        # The home page is a public artifact too. Walk the built directory,
+        # not the tracked files, so a gitignored dist/ is actually read.
+        run: node scripts/scan-leaks.js --dir web/home/dist
+
       - name: govstruct identity gate (one-member adopter manifest, offline)
         # The governance layer lands (govstruct@1.1.0): this repo's own
         # identity/conformance manifest - one member (vant), a real member
@@ -465,6 +470,12 @@ jobs:
       - name: Build (the deploy artifact)
         run: npm --prefix web/dashboard run build
 
+      - name: Leak-scan the built artifact (vant#602)
+        # A frontend is a public artifact: whatever is in dist is published.
+        # The tracked-file scan cannot see a gitignored dist/, so this walks
+        # the bundle itself and fails on a secret-shaped string.
+        run: node scripts/scan-leaks.js --dir web/dashboard/dist
+
   web-relay:
     if: github.event_name != 'schedule' || github.event.schedule == '0 0 * * 0'
     runs-on: ubuntu-latest
@@ -490,6 +501,9 @@ jobs:
       # suite will run once it exists — add the step in the same PR.
       - name: Build (the deploy artifact)
         run: npm --prefix web/relay run build
+
+      - name: Leak-scan the built artifact (vant#602)
+        run: node scripts/scan-leaks.js --dir web/relay/dist
 
   # The suite wall, NOT a bare serial run: (pass 293) the old `for f in …`
   # chain ran 217 suites in ONE shared environment, so suite N's
