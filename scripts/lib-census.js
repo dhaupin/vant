@@ -74,9 +74,66 @@ function resolveLibId(spec) {
     return null;
 }
 
+// Comments are not code: a path named in prose is a mention, not a loader.
+// Regex literals are skipped so their quotes cannot be mistaken for strings
+// (a `/['"]/` inside a file would otherwise swallow the rest of the line).
+function stripComments(src) {
+    let out = '';
+    let i = 0;
+    let prev = '';
+    while (i < src.length) {
+        const ch = src[i];
+        const next = src[i + 1];
+        if (ch === '/' && next === '/') {
+            while (i < src.length && src[i] !== '\n') i++;
+            continue;
+        }
+        if (ch === '/' && next === '*') {
+            i += 2;
+            while (i < src.length && !(src[i] === '*' && src[i + 1] === '/')) i++;
+            i += 2;
+            continue;
+        }
+        if (ch === "'" || ch === '"' || ch === '`') {
+            const quote = ch;
+            out += ch;
+            i++;
+            while (i < src.length) {
+                if (src[i] === '\\') { out += src[i] + (src[i + 1] || ''); i += 2; continue; }
+                out += src[i];
+                if (src[i] === quote) { i++; break; }
+                i++;
+            }
+            prev = quote;
+            continue;
+        }
+        if (ch === '/' && /[=(,:[!&|?{};+\-*%<>~^]/.test(prev)) {
+            out += ch;
+            i++;
+            let inClass = false;
+            while (i < src.length) {
+                if (src[i] === '\\') { out += src[i] + (src[i + 1] || ''); i += 2; continue; }
+                if (src[i] === '[') inClass = true;
+                else if (src[i] === ']') inClass = false;
+                else if (src[i] === '/' && !inClass) { out += src[i]; i++; break; }
+                out += src[i];
+                i++;
+            }
+            prev = '/';
+            continue;
+        }
+        out += ch;
+        if (!/\s/.test(ch)) prev = ch;
+        i++;
+    }
+    return out;
+}
+
+const EDGE_CACHE = new Map();
+
 // Every edge a source file declares, resolved where possible.
 function edgesOf(file) {
-    const src = read(file);
+    const src = stripComments(read(file));
     const statics = [];
     const dynamics = [];
 
@@ -104,6 +161,50 @@ function edgesOf(file) {
     while ((m = tplRe.exec(src)) !== null) dynamics.push(path.resolve(path.dirname(file), m[1]));
     const catRe = /require\(\s*'(\.\/[^']*\/)'\s*\+/g;
     while ((m = catRe.exec(src)) !== null) dynamics.push(path.resolve(path.dirname(file), m[1]));
+
+    // Directory constants: const ADAPTER_DIR = 'lib/adapters' used inside a
+    // computed require (vector-modes builds every lane this way).
+    const dirConsts = new Map();
+    const constRe = /const\s+([A-Z][A-Z0-9_]*)\s*=\s*'(lib\/[^']+)'/g;
+    while ((m = constRe.exec(src)) !== null) dirConsts.set(m[1], m[2]);
+    // A file that both names a lib directory and performs a variable-path
+    // require is a loader factory for that directory. When the file carries a
+    // lane table (`adapter: 'mycelium'`), only the named lanes are reachable;
+    // otherwise the whole directory is.
+    if (dirConsts.size > 0) {
+        const varRequire = /require\(\s*(?:['"][^'"]*['"]\s*\+|[A-Za-z_$])/.test(src);
+        if (varRequire) {
+            const named = [];
+            const nameRe = /\b(?:connector|adapter)\s*:\s*'([a-z0-9_.-]+)'/g;
+            while ((m = nameRe.exec(src)) !== null) named.push(m[1]);
+            let resolvedAny = false;
+            for (const dir of dirConsts.values()) {
+                for (const name of named) {
+                    const target = path.join(ROOT, dir, name + '.js');
+                    if (fs.existsSync(target)) { statics.push(target); resolvedAny = true; }
+                }
+            }
+            if (!resolvedAny) {
+                for (const dir of dirConsts.values()) dynamics.push(path.resolve(ROOT, dir));
+            }
+        }
+    }
+
+    // Local lazy-require helpers: _lazyRequire('./trust').
+    const lazyRe = /\b\w*[Ll]azyRequire\(\s*(['"])(\.[^'"]+)\1\s*\)/g;
+    while ((m = lazyRe.exec(src)) !== null) {
+        const resolved = resolveSpec(file, m[2]);
+        if (resolved) statics.push(resolved);
+    }
+
+    // Registry tables: { module: './trust' } consumed by require(entry.module).
+    if (/require\(\s*[A-Za-z_$][\w$.]*\s*\)/.test(src)) {
+        const tableRe = /\b(?:module|path|file|mod)\s*:\s*'(\.[^']+)'/g;
+        while ((m = tableRe.exec(src)) !== null) {
+            const resolved = resolveSpec(file, m[1]);
+            if (resolved) statics.push(resolved);
+        }
+    }
 
     return { statics, dynamics };
 }
@@ -171,7 +272,9 @@ function main(argv) {
                     record.via.push(via);
                 }
             }
-            const { statics, dynamics } = edgesOf(file);
+            let cached = EDGE_CACHE.get(file);
+            if (!cached) { cached = edgesOf(file); EDGE_CACHE.set(file, cached); }
+            const { statics, dynamics } = cached;
             const parent = isUnder(file, LIB) ? idOf(file) : via;
             for (const next of statics) queue.push([next, edgeKind, parent]);
             for (const dir of dynamics) {
@@ -242,4 +345,4 @@ if (require.main === module) {
     process.exitCode = main(process.argv.slice(2));
 }
 
-module.exports = { main, edgesOf, resolveSpec, resolveLibId };
+module.exports = { main, edgesOf, stripComments, resolveSpec, resolveLibId };

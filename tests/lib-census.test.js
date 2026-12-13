@@ -17,6 +17,9 @@
  *   C9  --gate exits 1 exactly when an ORPHAN exists
  *   C10 the parser sees a template-literal name loader
  *   C11 the parser sees a nested path.join(ROOT, 'lib', ...) path
+ *   C12 adapters/mycelium.js is LIVE through the vector-mode lane table
+ *   C13 adapters/sidecar.js is the only ORPHAN (flips when it is wired)
+ *   C14 a module path named in a comment is a mention, not a loader
  *
  * Run: node tests/lib-census.test.js
  */
@@ -126,6 +129,31 @@ test('C11 the parser sees a nested path.join(ROOT, lib, ...) path', () => {
         const edges = census.edgesOf(consumer);
         const want = path.join(ROOT, 'lib', 'state', 'canonical.js');
         return edges.statics.includes(want) || 'statics=' + JSON.stringify(edges.statics);
+    } finally {
+        fs.rmSync(dir, { recursive: true, force: true });
+    }
+});
+
+test('C12 mycelium adapter is LIVE through the vector-mode lane table', () => {
+    return verdict('lib/adapters/mycelium.js') === 'LIVE' || 'got ' + verdict('lib/adapters/mycelium.js');
+});
+
+test('C13 sidecar adapter is the only ORPHAN', () => {
+    const orphans = report.rows.filter((r) => r.verdict === 'ORPHAN').map((r) => r.id);
+    return (orphans.length === 1 && orphans[0] === 'lib/adapters/sidecar.js') || 'orphans=' + JSON.stringify(orphans);
+});
+
+test('C14 a path named in a comment is a mention, not a loader', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vant-census-comment-'));
+    try {
+        const consumer = path.join(dir, 'consumer.js');
+        fs.writeFileSync(consumer,
+            '// const x = require(\'./adapters/mycelium\');\n' +
+            '/* const y = require(\'./connectors/mycelium\'); */\n' +
+            'const r = /[\'"]/g;\n' +
+            'module.exports = r;\n');
+        const edges = census.edgesOf(consumer);
+        return (edges.statics.length === 0 && edges.dynamics.length === 0) || JSON.stringify(edges);
     } finally {
         fs.rmSync(dir, { recursive: true, force: true });
     }
