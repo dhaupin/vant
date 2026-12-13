@@ -134,6 +134,19 @@ The project proves security with tests, not adjectives:
 
 Contributions of new crashtest rows are welcome: a row that demonstrates a refusal becomes a regression test forever.
 
+## Ongoing adversarial work
+
+A report is one event; sustained adversarial work needs scope and a clock. The
+[Red-Team Charter](https://docs.creadev.org/vant/security/red-team-charter)
+states who may test which install (a shared mesh needs every operator's
+permission, not just your own), the rules of engagement, the 90-day disclosure
+window, and the path a finding takes from report to a discriminating pin. It
+does not replace this policy: where the two differ, this page wins.
+
+The fix half of the response clock is measured rather than remembered —
+`node scripts/security-intake-clock.js` grades every open advisory against the
+fix target for its severity and exits non-zero when one is past it.
+
 ## CI and release pipeline posture
 
 The pipeline is a trust boundary in its own right: it holds the repository's write token, and on a release it holds the credentials that publish the artifact. `scripts/ci-workflow-posture.js` runs in the `ci` job and fails the build by rule name when a workflow widens one of these surfaces.
