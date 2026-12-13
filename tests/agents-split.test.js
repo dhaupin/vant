@@ -64,7 +64,11 @@ const readLib = p => fs.readFileSync(path.join(ROOT, p), 'utf8');
 // to the expected surface instead of reverting the feature.
 // (pass 88) `flush` is a DELIBERATE addition (prime #109): drains the
 // serialized agent-roster save chain so CLI flows can't race process exit.
-const PRE_SPLIT_EXPORTS = ["Agents","agentContext","approve","clearCache","completeWork","delegate","delegateAsync","emit","escalate","flush","fork","gatherState","get","getCurrentAgentId","getLayerStatus","getMaxAgents","getMetrics","getStatus","isOperationAllowed","join","kill","list","listFolders","listProtos","loadChain","loadFolder","loadProto","on","pause","pollWork","prune","reject","restoreState","resume","retry","setCurrentAgentId","setDeadline","setPriority","signOff","spawn","startMCP","terminate"];
+// (vant#586) `budget` is a DECLARED addition, not drift: the per-agent runtime
+// ceiling needs one public read/set/reset surface, and hiding it behind the
+// existing exports would make the ceiling untestable. Naming the exception here
+// keeps the "identical to the pre-split monolith" law honest.
+const PRE_SPLIT_EXPORTS = ["Agents","agentContext","approve","budget","clearCache","completeWork","delegate","delegateAsync","emit","escalate","flush","fork","gatherState","get","getCurrentAgentId","getLayerStatus","getMaxAgents","getMetrics","getStatus","isOperationAllowed","join","kill","list","listFolders","listProtos","loadChain","loadFolder","loadProto","on","pause","pollWork","prune","reject","restoreState","resume","retry","setCurrentAgentId","setDeadline","setPriority","signOff","spawn","startMCP","terminate"];
 
 // ---------- 1. Facade contract ----------
 
