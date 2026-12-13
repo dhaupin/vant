@@ -41,6 +41,16 @@ Nothing here is hidden in a database. Each row names the file or directory, what
 
 Retention is your policy, not a timer in the code. Two mechanisms exist: `vant erase` deletes named files and writes a receipt first (`docs/security/erasure.md`), and `vant subject delete` removes everything held for one subject (`docs/legal/subject-access.md`). The audit ledger is never rewritten, and the erasure policy says why.
 
+## Deletion semantics
+
+What a delete removes, and what it keeps. Each statement was measured against the tree on 2026-12-13.
+
+- **A whole brain.** There is no whole-brain delete command today. `vant brain pop <name>` removes the name from `models/state.json` and leaves `models/private/<brain>/` and `models/public/<brain>/` on disk. Removing the files is a manual `rm -rf` of those two directories, outside the pod's API. `tests/brain-delete-residue.test.js` grades this line and records the gap.
+- **Named files.** `vant erase <subject> --file <rel> --apply` deletes the named files and writes a signed erasure receipt first; no receipt, no delete. See [Erasure](/security/erasure).
+- **One subject.** `vant subject delete` removes the brain files, traveler rows and message rows that name the subject, and keeps a signed receipt that verifies offline. See [Subject access](/legal/subject-access).
+
+**What the tombstone keeps.** The audit ledger is never rewritten. A delete leaves the ledger rows that name the action, the audit anchor, and the erasure receipts under `legal/erasures/` and `legal/subject-receipts/`. That is deliberate evidence that the delete happened; it is not a second copy of the deleted content. The subject receipt carries a one-way reference, never the plaintext id.
+
 ## Credentials the pod reads
 
 A credential is data you provide. Each one below is read from the environment (or from your config), and each one goes to one place: a service you configured, or nowhere.
