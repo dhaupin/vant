@@ -124,8 +124,8 @@ four things:
 3. A write to `/app/models` succeeds and reaches the host directory.
 4. `docker inspect` reports `ReadonlyRootfs: true` and `CapDrop: [ALL]`.
 
-The job also waits 5 seconds after the probe and fails if the container has
-exited. The first brain write decays the process state, so a crash after
+The job also waits 10 seconds after the probe and fails if the container has
+exited. The runtime writes state after it starts serving, so a crash after
 `/health` is a failed boot, not a pass.
 
 Two steps make the boot work, and the earlier attempts found both the hard way:
