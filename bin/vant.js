@@ -269,6 +269,7 @@ const COMMANDS = {
     // (status/routes/call/docs) via its documented direct invocation.
     agents: 'agents.js',
     keys: 'keys.js',          // vote-signing identity: list/show/rotate (lib/agent-keys)
+    key: 'key.js',            // at-rest key escrow: split/recover (vant#629)
     error: 'error.js',
     escrow: 'escrow.js',
     // (vant#631) model provenance: pin/list/verify over lib/model-provenance
@@ -306,6 +307,8 @@ const COMMANDS = {
     qc: 'qc.js',
     // vant doctor: the hardening self-check (vant#577)
     doctor: 'doctor.js',
+    // vant verify: release provenance + SBOM + cosign identity (vant#539)
+    verify: 'verify.js',
     // vant init: the First Five Minutes wizard (issue #182)
     init: 'init.js',
     // vant tempo: the time-dilation keeper door (issue #197)
