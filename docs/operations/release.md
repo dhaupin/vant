@@ -147,3 +147,16 @@ Do not delete and re-push a tag to retry: the release object and the asset are k
 ## What a checkpoint does not include
 
 No version bump: the version in `package.json` is the owner's ruling, and the manual-first constant matches it. No changelog rewrite beyond the `[Unreleased]` to `[0.8.6]` re-label the owner ruled for on 2026-12-04: `lint:changelog` byte-compares the generated site data, so any further consolidation is its own editorial pass. No `release/*` branch: docker handles a tag directly, and a branch would only add another hardcoded ref to the workflow.
+
+## The digest manifest on the release asset
+
+The release job packs the served tarball and uploads it to the GitHub release; the verify job reads it back. A release asset is mutable (`gh release upload --clobber`), so the asset's name is not a claim about the bytes. `scripts/artifact-digest.js` closes that seam: the release job writes `vant-os-<version>.tgz.sha256` (a plain sha256sum file) from the bytes it just packed, uploads it beside the tarball, and prints it in the run summary; the verify job downloads both, re-derives the digest and refuses on a changed, missing or added file before the trust ladder touches the asset.
+
+The verify job requires the manifest on a cut by this lane. A `verify-only` re-run of a release cut before vant#676 warns instead, because that release never carried the file; the ladder's registry sha512 comparison still pins its bytes. To repair such a tag, upload both files once with `gh release upload <tag> vant-os-<version>.tgz vant-os-<version>.tgz.sha256 --clobber`.
+
+This is a digest, not an attestation: `release.yml` has no `actions/attest` step, and the npm side's provenance comes from `npm publish --provenance`. The manifest is recorded on the release and in the run summary, and a consumer can check it by hand:
+
+```bash
+sha256sum -c vant-os-0.8.6.tgz.sha256    # the format is sha256sum's
+node scripts/artifact-digest.js verify <dir> <manifest> --strict
+```

@@ -252,7 +252,27 @@ jobs:
             if [ "$i" = "60" ]; then echo "the registry never served vant-os@$BLOCK_VERSION (60 attempts)"; exit 1; fi
             echo "waiting for vant-os@$BLOCK_VERSION on the registry (attempt $i/60)"; sleep 5
           done
-          gh release upload "$BLOCK_TAG" "$RUNNER_TEMP/vant-os-$BLOCK_VERSION.tgz" --clobber
+          # (vant#676) The asset store is mutable: a clobber, a re-run, or
+          # another workflow with the same token can replace the bytes between
+          # this job and verify. Emit the digest BEFORE the upload and publish
+          # it beside the tarball, so the PAIR is the claim and a lone
+          # replacement is caught by the verifier in the verify job.
+          node scripts/artifact-digest.js manifest "$RUNNER_TEMP" \
+            --only "vant-os-$BLOCK_VERSION.tgz" \
+            --out "$RUNNER_TEMP/vant-os-$BLOCK_VERSION.tgz.sha256"
+          gh release upload "$BLOCK_TAG" \
+            "$RUNNER_TEMP/vant-os-$BLOCK_VERSION.tgz" \
+            "$RUNNER_TEMP/vant-os-$BLOCK_VERSION.tgz.sha256" \
+            --clobber
+          # Recorded where a reader of the run can see it. This is NOT an
+          # attestation: release.yml has no actions/attest step, and the npm
+          # side's provenance comes from `npm publish --provenance`.
+          {
+            echo "### release asset digest (vant#676)"
+            echo '```'
+            cat "$RUNNER_TEMP/vant-os-$BLOCK_VERSION.tgz.sha256"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
 
 
   # verify judges what the registry AND GitHub actually serve, so it must
@@ -278,6 +298,32 @@ jobs:
         with: { fetch-depth: 0 }
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version: 22 }
+      # (vant#676) The manifest is the producing job's claim about the bytes.
+      # Re-derive it from the downloaded asset and refuse on any difference
+      # BEFORE the trust ladder touches it. A cut by this lane must carry the
+      # manifest; a verify-only re-run of a release cut before it existed warns
+      # instead, because it cannot require a file that release never had - and
+      # the ladder below still pins the asset to the registry's sha512.
+      - name: the release asset must match its digest manifest
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MODE: ${{ inputs.mode }}
+        run: |
+          set -e
+          V="$(node -p "require('./package.json').version")"
+          ASSET="$RUNNER_TEMP/asset"
+          MANIFEST="$RUNNER_TEMP/manifest"
+          mkdir -p "$ASSET" "$MANIFEST"
+          gh release download "v$V" --pattern "vant-os-$V.tgz" --dir "$ASSET"
+          if gh release download "v$V" --pattern "vant-os-$V.tgz.sha256" --dir "$MANIFEST"; then
+            node scripts/artifact-digest.js verify "$ASSET" "$MANIFEST/vant-os-$V.tgz.sha256" --strict
+          elif [ "$MODE" = "verify-only" ]; then
+            echo "::warning::release v$V carries no digest manifest (cut before vant#676) - the trust ladder's registry sha512 check still pins the asset"
+          else
+            echo "::error::release v$V carries no digest manifest - the release job must publish vant-os-$V.tgz.sha256 beside the tarball (vant#676). A re-cut of this tag with the lane repairs it."
+            exit 1
+          fi
+
       - name: the post-publish trust ladder (npm + GH release)
         env:
           GH_TOKEN: ${{ github.token }}
