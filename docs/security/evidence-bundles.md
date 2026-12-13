@@ -20,16 +20,18 @@ node scripts/evidence-bundle.js build out/evidence --name release-0.8.6 \
     labs/capability-matrix.md labs/clause-registry.json --anchor
 ```
 
-The bundle directory holds two files:
+The bundle directory holds the manifests, a copy of every artefact, and the register snapshot:
 
 | File | Content |
 |---|---|
 | `manifest.sha256` | one `<sha256>  <path>` row per artefact, sorted by path, in `sha256sum` format |
 | `manifest.json` | the bundle name, the tree root, the row count, the byte total, the build time, the rows, and `manifestSha256` |
+| `artefacts/<path>` | a byte-for-byte copy of each artefact, at its tree-relative path |
+| `nonconformities.json` | the nonconformity register snapshot: counts plus every row that is not closed |
 
 `manifestSha256` is the sha256 over the manifest text, so the manifest has a single address: the name of the bundle is a digest, not a label.
 
-The artefacts are **not copied**. The manifest pins the bytes where they live, and `verify` re-reads them. A copy would be a second artefact that can drift from the first.
+`verify` reads the copy under `artefacts/` first, so copying the bundle directory to a clean machine is enough to verify it. A bundle built before copies existed has no `artefacts/` directory; `verify` then re-reads the tree it names, so old bundles keep working. The copy is authoritative when it is present: editing the source tree after the build does not change what the bundle proves.
 
 ## Anchor
 
@@ -51,6 +53,14 @@ node scripts/evidence-bundle.js verify out/evidence --anchor
 
 It answers one question: are these the bytes that were pinned, and does the chain still hold that digest?
 
+## Strict mode
+
+```bash
+node scripts/evidence-bundle.js verify out/evidence --strict
+```
+
+`--strict` also reads the LIVE nonconformity register (`labs/nonconformities.json`, or `--nc-store` / `VANT_NC_STORE`). Any row that is not closed fails the verify, and the report lists the open rows under `nonconformities`. When the bundle itself has an integrity finding, strict mode opens a dated nonconformity row with the typed code `E_EVIDENCE_BUNDLE_STRICT`, so a refused stage leaves a record. Set `VANT_NC_OWNER` to name the owner; the default is `unassigned`. `--no-auto-nc` turns the automatic row off.
+
 ## What it refuses
 
 Every refusal below is a finding (exit 1), not a crash:
@@ -70,4 +80,4 @@ An empty set exits 2: a pin over nothing verifies nothing.
 
 ## Pins
 
-`tests/evidence-bundle.test.js`, 12 pins. E1/E2 are controls (a build and a clean verify must pass). E3 to E8 and E10 to E12 each damage one input the tool claims to check: one appended byte, a deleted file, a duplicated path, a header digest, the manifest text, an empty set, a chain digest that moved, an escaping argument, and a `..` row injected by hand. E9 is the chain half. The suite header says plainly that the tool did not exist before this change, so the pins guard the shipped behaviour rather than flipping against an older one.
+`tests/evidence-bundle.test.js`, 16 pins. E1/E2 are controls (a build and a clean verify must pass). E3 to E8 and E10 to E12 each damage one input the tool claims to check: one appended byte, a deleted file, a duplicated path, a header digest, the manifest text, an empty set, a chain digest that moved, an escaping argument, and a `..` row injected by hand. E9 is the chain half. E13 proves the bundle directory alone verifies with an empty tree. E14 proves a bundle with no copies still verifies from its tree. E15 proves a strict integrity refusal opens a dated typed row. E16 proves an open row travels in the bundle and fails `--strict`. The suite header says plainly that the tool did not exist before this change, so the pins guard the shipped behaviour rather than flipping against an older one.

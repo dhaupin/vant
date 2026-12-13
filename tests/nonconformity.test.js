@@ -12,6 +12,8 @@
  * a corrective action and asserts the refusal, which is the one behaviour the
  * issue exists for. N9..N11 grade the illegal transitions. N13..N15 grade the
  * CLI's exit codes, because a register nobody can script is a text file.
+ * N17 is the second acceptance line: a close that cites only a page is refused
+ * (E_NC_TEST_REQUIRED), and a re-verify with a test lets the close through.
  * N1, N2 and N16 hold on any tree that ships the module (they grade the write
  * path, not a change), and N12 grades the file mode.
  *
@@ -239,6 +241,31 @@ pin('N16 counts reports the state mix, and --open hides closed rows', () => {
     const parsed = JSON.parse(out.stdout);
     assert.strictEqual(parsed.records.length, 1);
     assert.strictEqual(parsed.records[0].id, a.id);
+});
+
+pin('N17 a close that cites no test refuses E_NC_TEST_REQUIRED, and a re-verify with a test closes', () => {
+    const s = store();
+    const row = nc.open(base, { store: s });
+    nc.corrective(row.id, { action: 'fix the gate' }, { store: s });
+    nc.verify(row.id, { evidence: 'docs/security/nonconformity.md' }, { store: s });
+    const e = refusal(() => nc.close(row.id, { store: s }));
+    assert.strictEqual(e.code, nc.CODES.TEST_REQUIRED, 'got ' + e.code + ': ' + e.message);
+    assert.strictEqual(nc.loadStore({ store: s }).records[0].status, 'verified', 'a refused close must not move the row');
+
+    // Re-verify is allowed from 'verified' and REPLACES the doc with the test.
+    const again = nc.verify(row.id, { evidence: ['tests/nonconformity.test.js'] }, { store: s });
+    assert.deepStrictEqual(again.evidence, ['tests/nonconformity.test.js']);
+    const closed = nc.close(row.id, { store: s });
+    assert.strictEqual(closed.status, 'closed');
+});
+
+pin('N18 open records an optional typed code from a seam that opens automatically', () => {
+    const s = store();
+    const row = nc.open(Object.assign({}, base, { code: 'E_EVIDENCE_BUNDLE_STRICT' }), { store: s });
+    assert.strictEqual(row.code, 'E_EVIDENCE_BUNDLE_STRICT');
+    assert.strictEqual(nc.loadStore({ store: s }).records[0].code, 'E_EVIDENCE_BUNDLE_STRICT');
+    const plain = nc.open(base, { store: s });
+    assert.strictEqual(plain.code, null, 'a manual row must not invent a code');
 });
 
 console.log('\nRESULTS: ' + passed + ' passed, ' + failed + ' failed\n');

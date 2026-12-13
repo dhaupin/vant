@@ -14,8 +14,16 @@
  *
  * WHAT A BUNDLE IS. A manifest of `<sha256>  <path>` rows (sha256sum's format,
  * so `sha256sum -c` reads it) plus a JSON header that names the bundle, the
- * row count and the manifest's own digest. The artefacts are NOT copied: the
- * manifest pins the bytes where they live, and `verify` re-reads them.
+ * row count and the manifest's own digest. `build` also COPIES each artefact
+ * under `artefacts/<path>`, so the bundle directory alone verifies on a clean
+ * machine (vant#568). `verify` reads that copy first and falls back to the
+ * tree, so a bundle built before the copy existed still verifies. A build also
+ * writes `nonconformities.json`, the register snapshot a reviewer reads with
+ * the bundle.
+ *
+ * `verify --strict` reads the LIVE nonconformity register: any row that is not
+ * closed fails the bundle, and an integrity refusal opens a new dated row with
+ * the typed code `E_EVIDENCE_BUNDLE_STRICT` (unless `--no-auto-nc`).
  *
  * THE ANCHOR. `build --anchor` appends one `evidence:bundle` row to the audit
  * ledger through `lib/audit.log`, carrying the manifest digest, the name, the
@@ -39,8 +47,8 @@
  * pin; a signature over the anchor is a separate step.
  *
  * Usage:
- *   node scripts/evidence-bundle.js build <outDir> --name <id> <path>... [--anchor] [--json]
- *   node scripts/evidence-bundle.js verify <outDir> [--tree <dir>] [--anchor] [--json]
+ *   node scripts/evidence-bundle.js build <outDir> --name <id> <path>... [--anchor] [--nc-store <p>] [--json]
+ *   node scripts/evidence-bundle.js verify <outDir> [--tree <dir>] [--anchor] [--strict] [--nc-store <p>] [--no-auto-nc] [--json]
  *
  * Exit: 0 clean, 1 a finding, 2 cannot measure (usage / unreadable input /
  * empty set).
@@ -54,10 +62,12 @@ const hash = require(path.join(__dirname, '..', 'lib', 'hash'));
 const ROOT = path.resolve(__dirname, '..');
 const MANIFEST_TEXT = 'manifest.sha256';
 const MANIFEST_META = 'manifest.json';
+const ARTEFACTS_DIR = 'artefacts';
+const NC_SNAPSHOT = 'nonconformities.json';
 
 const USAGE = [
-    'usage: evidence-bundle build <outDir> --name <id> <path>... [--anchor] [--json]',
-    '       evidence-bundle verify <outDir> [--tree <dir>] [--anchor] [--json]'
+    'usage: evidence-bundle build <outDir> --name <id> <path>... [--anchor] [--nc-store <p>] [--json]',
+    '       evidence-bundle verify <outDir> [--tree <dir>] [--anchor] [--strict] [--nc-store <p>] [--no-auto-nc] [--json]'
 ].join('\n');
 
 function usage(message) {
@@ -116,7 +126,10 @@ function manifestDigest(rows) {
 }
 
 function parseArgs(argv) {
-    const args = { _: [], name: null, anchor: false, json: false, tree: null };
+    const args = {
+        _: [], name: null, anchor: false, json: false, tree: null,
+        strict: false, ncStore: null, noAutoNc: false
+    };
     for (let i = 0; i < argv.length; i += 1) {
         const a = argv[i];
         if (a === '--name') {
@@ -127,8 +140,16 @@ function parseArgs(argv) {
             const v = argv[++i];
             if (!v) usage('--tree needs a directory');
             args.tree = v;
+        } else if (a === '--nc-store') {
+            const v = argv[++i];
+            if (!v) usage('--nc-store needs a path');
+            args.ncStore = v;
         } else if (a === '--anchor') {
             args.anchor = true;
+        } else if (a === '--strict') {
+            args.strict = true;
+        } else if (a === '--no-auto-nc') {
+            args.noAutoNc = true;
         } else if (a === '--json') {
             args.json = true;
         } else if (a.startsWith('-')) {
@@ -151,6 +172,21 @@ function anchor(digest, meta) {
         builtAt: meta.builtAt
     });
     return digest;
+}
+
+/** The register options a verify/build uses (env and default live in the module). */
+function ncOptions(args) {
+    return args.ncStore ? { store: args.ncStore } : {};
+}
+
+/** The register snapshot: counts plus every row that is not closed. */
+function nonconformitySnapshot(args) {
+    const nc = require('./nonconformity');
+    const store = nc.loadStore(ncOptions(args));
+    return {
+        counts: nc.counts(store.records),
+        open: store.records.filter((r) => r.status !== 'closed')
+    };
 }
 
 /** Find the newest anchored digest for `name` in the ledger. */
@@ -213,6 +249,23 @@ function cmdBuild(args) {
     fs.writeFileSync(path.join(outDir, MANIFEST_TEXT), manifestText(rows));
     fs.writeFileSync(path.join(outDir, MANIFEST_META), JSON.stringify(meta, null, 2) + '\n');
 
+    // (vant#568 line 2) Copy the bytes IN, so copying this directory to a clean
+    // machine is enough to verify. The manifest still names the tree-relative
+    // path; the copy is an implementation detail of the bundle.
+    for (const rel of files) {
+        const src = path.join(tree, rel);
+        const dest = path.join(outDir, ARTEFACTS_DIR, rel);
+        fs.mkdirSync(path.dirname(dest), { recursive: true });
+        fs.copyFileSync(src, dest);
+    }
+
+    // The reviewer's copy of the register travels with the evidence.
+    try {
+        fs.writeFileSync(path.join(outDir, NC_SNAPSHOT), JSON.stringify(nonconformitySnapshot(args), null, 2) + '\n');
+    } catch (e) {
+        process.stderr.write('evidence-bundle: cannot snapshot the nonconformity register: ' + e.message + '\n');
+    }
+
     if (args.anchor) anchor(digest, meta);
 
     if (args.json) {
@@ -265,6 +318,10 @@ function cmdVerify(args) {
     }
 
     // 2. Every row must name a real file with the recorded bytes.
+    // A bundle that shipped copies must keep them: a deleted copy is a missing
+    // artefact, not a reason to reach back to the tree. A bundle built before
+    // copies existed has no `artefacts/` at all and reads its tree.
+    const hasCopies = fs.existsSync(path.join(outDir, ARTEFACTS_DIR));
     const seen = new Set();
     let bytes = 0;
     for (const row of rows) {
@@ -280,9 +337,12 @@ function cmdVerify(args) {
             continue;
         }
         seen.add(rel);
-        const full = path.join(tree, rel);
+        // Prefer the in-bundle copy (vant#568). A bundle built before copies
+        // existed has no `artefacts/` directory, so it reads the tree it names.
+        const copy = path.join(outDir, ARTEFACTS_DIR, rel);
+        const full = hasCopies ? copy : path.join(tree, rel);
         if (!fs.existsSync(full) || !fs.statSync(full).isFile()) {
-            findings.push(rel + ' is missing');
+            findings.push(rel + ' is missing' + (hasCopies ? ' from the bundle' : ''));
             continue;
         }
         const got = sha256File(full);
@@ -305,9 +365,48 @@ function cmdVerify(args) {
         }
     }
 
+    // 4. The live nonconformity register, under --strict. An open row is a
+    // finding ("a bundle over known failures is not evidence of control"), and
+    // an integrity refusal opens a dated row so the failure is not transient.
+    const integrityCount = findings.length;
+    let nc = { counts: null, open: [] };
+    let ncReadError = null;
+    try {
+        nc = nonconformitySnapshot(args);
+    } catch (e) {
+        ncReadError = e && e.message ? e.message : String(e);
+    }
+    let openedNc = null;
+    if (args.strict) {
+        if (ncReadError) findings.push('cannot read the nonconformity register: ' + ncReadError);
+        for (const row of nc.open) {
+            findings.push('open nonconformity ' + row.id + ' (' + row.status + '): ' + row.summary);
+        }
+        if (integrityCount > 0 && !ncReadError && !args.noAutoNc) {
+            try {
+                const ncModule = require('./nonconformity');
+                openedNc = ncModule.open({
+                    summary: 'evidence-bundle verify refused: ' + String(findings[0]).slice(0, 200),
+                    owner: process.env.VANT_NC_OWNER || 'unassigned',
+                    source: 'scripts/evidence-bundle.js',
+                    clause: 'A.5.15',
+                    code: 'E_EVIDENCE_BUNDLE_STRICT',
+                    severity: 'major'
+                }, ncOptions(args));
+            } catch (e) {
+                findings.push('cannot record the nonconformity: ' + (e && e.message ? e.message : String(e)));
+            }
+        }
+    }
+
     const ok = findings.length === 0;
+    const ncOut = {
+        counts: nc.counts,
+        open: nc.open.map((r) => ({ id: r.id, status: r.status, code: r.code || null, summary: r.summary })),
+        opened: openedNc ? openedNc.id : null
+    };
     if (args.json) {
-        process.stdout.write(JSON.stringify({ ok, name: meta.name, dir: outDir, files: rows.length, bytes, manifestSha256: meta.manifestSha256, anchored, findings }) + '\n');
+        process.stdout.write(JSON.stringify({ ok, name: meta.name, dir: outDir, files: rows.length, bytes, manifestSha256: meta.manifestSha256, anchored, nonconformities: ncOut, findings }) + '\n');
     } else if (ok) {
         process.stdout.write('evidence-bundle: PASS "' + meta.name + '" ' + rows.length + ' file(s) match ' + meta.manifestSha256 + (args.anchor ? ' (anchored)' : '') + '\n');
     } else {
