@@ -216,6 +216,8 @@
     url: /vant/security/threat-model
   - title: Trust Boundaries
     url: /vant/security/boundaries
+  - title: Edge Contract
+    url: /vant/security/edge-contract
   - title: Known Gaps
     url: /vant/security/known-gaps
   - title: Secure Defaults
