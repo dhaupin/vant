@@ -122,6 +122,9 @@ jobs:
           node scripts/check-claims-tests.js
           node scripts/scan-timeouts.js
           node scripts/sbom.js --check
+          # (vant#670) The SBOM is an inventory; the policy is the verdict. A
+          # copyleft package or a stale exception fails here, not in review.
+          node scripts/license-policy.js
 
       - name: npm tarball pins (vant#642)
         # What a consumer installs is a decision, not a side effect: no built
