@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { exec, ApiError } from "../../api";
+import { exec, ApiError, travelerCall, travelerLine } from "../../api";
+import type { Traveler } from "../../lib/travel";
 
 /**
  * The work_assign form (P2, prd-web.md 4 module #7): bound to the door's
@@ -51,20 +52,31 @@ export function AssignForm() {
     if (!agentId.trim() && spawnName.trim()) args.name = spawnName.trim();
     if (budget.trim() && Number.isFinite(Number(budget.trim()))) args.budget = Number(budget.trim());
     try {
-      const r = await exec("work_assign", args);
+      // (issue #463) The REAL action rides a traveler: the carrier lands on
+      // relay.travel BEFORE the assignment runs, and its content address is
+      // part of the answer the operator sees. A refused carry throws above
+      // and never reaches the door, so no work is issued without its record.
+      const { traveler, answer } = await travelerCall("work_assign", args, { title: "issue work" });
+      const r = answer;
       const okShape = (r as { ok?: boolean }).ok;
       const code = (r as { code?: string }).code;
       const errText = (r as { error?: string }).error;
+      const body = okShape === false
+        ? `refused — ${code ?? "typed"}: ${errText ?? "the door said no"}`
+        : JSON.stringify(r, null, 2);
       setOut({
         bad: okShape === false,
-        text: okShape === false
-          ? `refused — ${code ?? "typed"}: ${errText ?? "the door said no"}`
-          : JSON.stringify(r, null, 2),
+        text: `${travelerLine(traveler)}\n\n${body}`,
       });
     } catch (err) {
+      // A refusal AFTER the carry landed still names the carrier: the record
+      // exists, and the operator must be able to read it.
+      const carried = err instanceof ApiError ? (err as ApiError & { traveler?: Traveler }).traveler : undefined;
       setOut({
         bad: true,
-        text: err instanceof ApiError ? err.message : "the call did not reach the door",
+        text: `${carried ? travelerLine(carried) + "\n\n" : ""}${
+          err instanceof ApiError ? err.message : "the call did not reach the door"
+        }`,
       });
     } finally {
       setBusy(false);
