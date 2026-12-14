@@ -144,7 +144,7 @@ const LEDGER = {
     },
     'govstruct': {
         lane: 'ci',
-        note: 'the governance layer: the offline identity gate (lint && check && surface --verify && doctor) in test.yml + the compliance map this census cross-checks. The 1.2.0 hold is lifted: the cut refuses a zero-pack `check` with E_NO_PACKS, so this tree now carries the four scaffolded check-profile packs (env-shapes, floor-shapes, pin-shapes, version-shapes) under packs/public/. version-shapes is scoped to declared workspaces, because vant declares none and its web apps carry their own version (ADR 0006); the other three answer zero findings on this tree.',
+        note: 'the governance layer: the offline identity gate (lint && check && surface --verify && doctor) in test.yml + the compliance map this census cross-checks. The 1.2.0 hold is lifted: the cut refuses a zero-pack `check` with E_NO_PACKS, so this tree now carries the scaffolded check-profile packs (env-shapes, floor-shapes, pin-shapes, version-shapes) under packs/public/, plus lane-shapes (the gate flags against the real CI lanes). version-shapes is scoped to declared workspaces, because vant declares none and its web apps carry their own version (ADR 0006); every pack answers zero findings on this tree.',
     },
     'monoforge': {
         lane: 'record',
