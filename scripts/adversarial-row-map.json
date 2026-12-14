@@ -522,6 +522,10 @@
         {
           "pack": "vant-carriers",
           "attack": "traveler-content-address-law"
+        },
+        {
+          "pack": "vant-carriers",
+          "attack": "traveler-fork-quarantine"
         }
       ]
     },
