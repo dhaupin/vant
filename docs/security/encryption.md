@@ -54,9 +54,63 @@ with `ENCRYPT_NONCE_BUDGET`:
 **Rekeying means a new salt** - that is what changes the derived key, and every
 ciphertext carries its own salt, so old data still decrypts after a rekey.
 
-The counter is per process: it bounds one long-lived runtime, not a fleet. An
+That counter is per process: it bounds one long-lived runtime, not a fleet. An
 install that pins a salt should also rotate it on a schedule (a salt per
 reporting period, say), because a restart resets the count.
+
+### The counting nonce, and why it needs a durable sequence (vant#699)
+
+A **random** nonce spends budget. A **counter** nonce spends nothing - but only
+if the sequence it counts with can never repeat. A per-process Map cannot give
+that guarantee: it restarts at zero on every boot, so two runs of the same
+install would mint the same nonce under the same key. That is worse than
+random, because the collision is certain instead of unlikely.
+
+So the counter is not a Map. It lives in protocol state, one row per `keyId`
+(`sha256(key + salt)`), in `state/nonce-ledger.json`:
+
+| field | meaning |
+|---|---|
+| `issued` | the last sequence handed out |
+| `opened` | the highest sequence this install has accepted |
+
+The rules the ledger enforces:
+
+- **durable** - the sequence survives a restart. The next boot resumes after
+  the last number it issued, it never starts again at zero;
+- **single-writer** - every allocation runs under the brain's cross-process
+  lock. Two writers cannot read the same value and both mint it. A lock that
+  cannot be taken refuses with `ENCRYPT_NONCE_BUSY`; it never falls back to a
+  random nonce under a pinned salt, which is the collision it exists to stop;
+- **behind the world refuses** - a caller may pass `floor`, the highest
+  sequence it has already seen. A ledger whose `issued` is below that floor is
+  a restored backup or a cloned brain, and it refuses with
+  `ENCRYPT_NONCE_ROLLBACK` rather than replay numbers already used elsewhere;
+- **a replay refuses** - opening a record whose sequence is at or below
+  `opened` refuses with `ENCRYPT_NONCE_REPLAY`. The AEAD tag is checked FIRST,
+  so a forged record can never move the high-water mark;
+- **bounded** - one row per key, capped at 512 keys, refusing a new key past
+  the cap with `ENCRYPT_NONCE_LEDGER_FULL`. Forgetting a row would forget a
+  high-water mark, which is the one thing the ledger is for.
+
+Only the two lanes that have a real order may use it - **traveler packets**
+(steps in sequence) and **audit rows** (`seq`). Every other caller keeps the
+random nonce, because nothing else in this tree can prove a non-repeating
+order. The lane list is `Encrypt.orderedLanes()`, and any other lane refuses
+with `ENCRYPT_NONCE_LANE`:
+
+```javascript
+// Ordered lane: the sequence rides the record as `nonce-ctr-<n>` in field 0.
+const rec = await Encrypt.sealLane('audit', row, key, { salt });
+const { plaintext, seq } = await Encrypt.openLane('audit', rec, key);
+
+// Any other lane keeps the random nonce.
+const plain = Encrypt.encrypt(value, key);
+```
+
+The record is still the same four `:` fields. A record with no `nonce-ctr-<n>`
+took a random nonce, and every record written before this pass keeps opening -
+no migration script, no rewrap.
 
 ## Key derivation and its cost floor
 
