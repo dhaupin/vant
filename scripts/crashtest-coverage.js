@@ -93,7 +93,6 @@ const BASELINE_UNREACHED = [
     'lib/posture-metrics.js',
     'lib/prompt-template.js',
     'lib/restore-verify.js',
-    'lib/round-manifest.js',
     'lib/security/gates.js',
     'lib/skills.js',
     'lib/subject.js',
@@ -116,6 +115,11 @@ const BASELINE_UNREACHED = [
     // tests/compute-sandbox-ceiling.test.js) and recorded here as a known gap.
     'lib/agent-isolation.js',
     'lib/connectors/sandbox-worker.js',
+    // (round 102, 2026-12-14) the alg/kid record stamps merged from agent/crypto.
+    // No pack row names the module yet; tests/alg-agility.test.js (48 pins)
+    // grades the unknown-alg refusal, the stripped stamp, the wrong kid and the
+    // hybrid fail-closed path. A named gap, not a silent omission.
+    'lib/record-alg.js',
 ];
 
 const BASELINE_TRANSITIVE = [
@@ -158,9 +162,7 @@ const BASELINE_TRANSITIVE = [
     'lib/connectors/sidecar.js',
     'lib/connectors/wire.js',
     'lib/consciousness.js',
-    'lib/consensus.js',
     'lib/context.js',
-    'lib/crew-bus.js',
     'lib/docs.js',
     'lib/egress-filter.js',
     'lib/embed.js',
@@ -171,7 +173,6 @@ const BASELINE_TRANSITIVE = [
     'lib/event-wiring.js',
     'lib/forum.js',
     'lib/gate.js',
-    'lib/genesis.js',
     'lib/geometry/icosahedral.js',
     'lib/geometry/index.js',
     'lib/geometry/projection.js',
