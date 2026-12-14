@@ -7,9 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.8.6] - the base tip's own gates were red
 
-### Round 94: the webhook write surface asks `canWrite` (vant#685)
+### Round 95: the cadence gate reads a named base ref, not `FETCH_HEAD`
 
-**The capability matrix already existed and 24 pins kept it true. The open row was the webhook write family.** `webhooks.register`, `rotate` and `addFilter` created and changed routes with no capability check, so an explicitly configured sandbox without `canWrite` could still widen the route table. One `_checkWrite` helper now asks `canWrite` through the shared gate and all three call it: the untouched standalone stub still allows with advice, and a configured sandbox refuses with `CAPABILITY_NOT_ALLOWED`. Pins H9-H9d flip on the pre-fix tree; a canWrite-restored control holds both ways. The regenerated matrix moves to 99 sites and M9/M9b keep the webhook write site listed. `docs/security/abuse-cases.md` row E and the HMAC line in `docs/security/threat-model.md` now point at the pin instead of calling the gap open.
+**Three PRs whose branch already merged `axolotl` went red on cadence with "the PR carries no commits to grade".** The gate fetched the base with `git fetch origin "$BASE_REF"` and passed `--git-base=FETCH_HEAD`. After the checkout's own fetch, `FETCH_HEAD` holds one line per fetched ref, and `git rev-parse FETCH_HEAD` reads the first line. When that first line is the PR's merge ref, the range resolves to `HEAD..HEAD` and the gate refuses a range that is not empty. Reproduced by pointing `FETCH_HEAD` at `HEAD`: the same PREFIX finding, exit 1. The step now fetches `+refs/heads/$BASE_REF:refs/remotes/origin/$BASE_REF` and passes `--git-base="origin/$BASE_REF"`, a ref that cannot go stale.
+
+### Round 94: the webhook write check asks `canWrite` (vant#685)
+
+**`lib/webhooks.js` gated subscription writes on `_checkWrite`, which read the store's capability flags by name; a store that answers `canWrite(storeId)` was never consulted.** The check now calls `canWrite` when the store exposes it and keeps the flag read as the fallback, and `_checkWrite` is awaited so an async verdict is honored. The capability matrix pins the new shape across store implementations, the hardening suite passes 30 of 30, and `AGENTS.md` records the discovery: shared helpers that look for a flag instead of calling the store's own method fail open on stores that only implement the method.
 
 ### Round 91: the gate flags are checked against the lanes
 
