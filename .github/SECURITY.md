@@ -12,7 +12,7 @@ Security fixes land on the active development branch and ship in the next releas
 |---------|--------|-------|
 | `0.8.x` | **Supported** | Current line. Fixes ship in the next `0.8.x` release. |
 | `< 0.8` | Unsupported | Upgrade. Pre-0.8 trees predate the multi-brain layout and several security walls. |
-| Node.js `>= 20.19 < 25` | Supported | Declared in `engines.node`. The floor is real: `zlib.crc32` needs 20.15 and ESM pack detection needs 20.19. Node 22 is the supported line; 24 is the tested ceiling. 20.19 is below the supported LTS and gets a warning, not a refusal. See `docs/getting-started/install.md` for the policy. |
+| Node.js `>= 20.19 < 27` | Supported | Declared in `engines.node`. The floor is real: `zlib.crc32` needs 20.15 and ESM pack detection needs 20.19. Node 22 is the supported line; 26 is the tested ceiling. 20.19 is below the supported LTS and gets a warning, not a refusal. See `docs/getting-started/install.md` for the policy. |
 | Linux | Tested platform | CI runs Linux. Other POSIX systems are expected to work but are not part of the tested matrix. |
 
 ## Cryptography
