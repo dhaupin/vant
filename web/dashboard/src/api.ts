@@ -8,6 +8,7 @@ import { withBuildStamp } from "./lib/build";
 import {
   TRAVEL_WIRE_EVENT,
   localShape,
+  mintTraveler,
   type Traveler,
 } from "./lib/travel";
 
@@ -751,4 +752,61 @@ export async function travelerSend(traveler: Traveler): Promise<unknown> {
     );
   }
   return reply; // the ack rides verbatim: family, answer (the door record), ms
+}
+
+/**
+ * (issue #463, the emit half) travelerCall: wrap ONE REAL bridge action in a
+ * traveler and make the carrier id part of the answer.
+ *
+ * Before this helper the only emitter was the traveler module's own mint
+ * form: a demonstration of the carrier, not a product action. This puts the
+ * carrier on a door call the dashboard already makes: mint a packet whose
+ * slots name the action and its args (identity by content, the sender's hash
+ * layer), land the carry on relay.travel, then run the action through the
+ * SAME typed client every module uses. The caller gets both answers: the
+ * traveler (id + ledger) and the door's result.
+ *
+ * Order is the contract. A carry that refuses typed STOPS the call, so no
+ * action is taken without its carrier on record, and no carrier is invented
+ * after the fact. A door refusal is returned as the action's answer, so the
+ * carrier stays truthful evidence of an action that was attempted.
+ *
+ * The one-way boundary holds: the slots name a door TOOL and the args the
+ * dashboard would send anyway. No lib/ module is named or required here.
+ * Slots are state, not a vault: never put a secret in `args` — the carrier
+ * records what the action names.
+ */
+export async function travelerCall<T = unknown>(
+  tool: string,
+  args: Record<string, unknown> = {},
+  opts: { from?: string; title?: string; note?: string } = {},
+): Promise<{ traveler: Traveler; answer: T }> {
+  const name = String(tool ?? "").trim();
+  if (!name) throw new ApiError("travelerCall needs a door tool name", "shape");
+  const traveler = await mintTraveler({
+    from: String(opts.from ?? "").trim() || "bolete-browser",
+    slots: {
+      action: "bridge-call",
+      tool: name,
+      args,
+      title: opts.title ?? name,
+      ...(opts.note ? { note: opts.note } : {}),
+    },
+  });
+  await travelerSend(traveler); // the carry lands before the action runs
+  let answer: T;
+  try {
+    answer = (await exec(name, args)) as T;
+  } catch (e) {
+    // The carrier already landed. Keep its id ON the refusal, so a module can
+    // show the record of an action the door refused instead of losing it.
+    if (e instanceof ApiError) (e as ApiError & { traveler?: Traveler }).traveler = traveler;
+    throw e;
+  }
+  return { traveler, answer };
+}
+
+/** The visible line a module adds to its answer: the carrier's id, not a log. */
+export function travelerLine(t: Traveler): string {
+  return `traveler ${t.id} (seq ${t.seq}, ${t.steps.length} step${t.steps.length === 1 ? "" : "s"})`;
 }
