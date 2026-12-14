@@ -234,6 +234,10 @@
         "why": "peer registry quarantine has no attack row"
       }
     },
+    "lib/node-support.js": {
+      "class": "not-sensitive",
+      "why": "the policy grades a version string against a static table; it reads no operator data and opens no door"
+    },
     "lib/num.js": {
       "class": "parsing",
       "gap": {
