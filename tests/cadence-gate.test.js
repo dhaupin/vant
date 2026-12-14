@@ -156,6 +156,16 @@ function goodPr(over) {
         ok('C12 every prefix is graded, a WIP mark refuses, a merge subject is exempt', wrong.length === 0, wrong.join('; '));
     }
     {
+        const f = cadence.cadenceFindings(goodPr({
+            headRef: 'dependabot/npm_and_yarn/web/home/x',
+            subjects: ['Bump x from 1.0.0 to 1.0.1']
+        }));
+        const empty = cadence.cadenceFindings(goodPr({ headRef: 'dependabot/docker/x', subjects: [] }));
+        ok('C12b a dependabot branch is not graded on the bot\'s subject or its empty range',
+            !f.some((x) => x.rule === 'PREFIX') && empty.length === 0,
+            JSON.stringify({ f, empty }));
+    }
+    {
         const f = cadence.cadenceFindings(goodPr({ subjects: [] }));
         ok('C13 an empty commit range is a finding, not a pass (a stale base reads as drift)',
             rules(f) === 'PREFIX', JSON.stringify(f));
