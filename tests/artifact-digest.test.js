@@ -184,6 +184,21 @@ async function main() {
     ok('A13d the manifest is emitted BEFORE the upload',
         /artifact-digest\.js manifest[\s\S]{0,900}gh release upload/.test(attachSeg), 'the upload does not follow the digest');
 
+    // (vant#676, the upload-artifact half) The provenance files ride
+    // actions/upload-artifact, a store neither job owns. A manifest inside
+    // that same store pins nothing - a writer who replaces a file can replace
+    // the manifest too - so the manifest's digest must leave the job as an
+    // output and be compared on the consuming side.
+    ok('A14a the publish job exposes the provenance manifest digest as an output',
+        /provenanceDigest:\s*\$\{\{\s*steps\.provenance-manifest\.outputs\.sha256\s*\}\}/.test(wf),
+        'no provenanceDigest output in release.yml');
+    ok('A14b the release job compares the downloaded manifest with that output',
+        /needs\.publish\.outputs\.provenanceDigest/.test(wf) && /sha256sum "\$MAN"/.test(wf),
+        'the downloaded artifact is never compared to the publish job digest');
+    ok('A14c the provenance manifest is emitted before the artifact upload',
+        /artifact-digest\.js manifest "\$RUNNER_TEMP\/provenance"[\s\S]{0,900}upload-artifact/.test(wf),
+        'the upload does not follow the provenance digest');
+
     fs.rmSync(TMP, { recursive: true, force: true });
 
     console.log('\n--- RESULTS ---');
