@@ -40,7 +40,7 @@ No proprietary or closed algorithm appears in this table. Every row is a publish
 | Parameter | Value | Source |
 |---|---|---|
 | scrypt cost for encryption (write path) | N=16384, r=8, p=1 - one named constant, with a floor asserted by `tests/encrypt-kdf.test.js` | `lib/encrypt.js:66`, `lib/encrypt.js:75` |
-| KDF parameters on a record | field 0 of the ciphertext (`vant-kdf-v2$scrypt$N$r$p$salt`), read back on decrypt | `lib/encrypt.js:79`, `lib/encrypt.js:100` |
+| KDF parameters on a record | field 0 of the ciphertext (`vant-kdf-v2$scrypt$N$r$p$salt$cipher$aad-v1` since the field-0 binding pass), read back on decrypt | `lib/encrypt.js:79`, `lib/encrypt.js:100` |
 | PBKDF2 iterations for a legacy record | 100,000 | `lib/encrypt.js:96` |
 | PBKDF2 digest | SHA-256 (legacy read path only) | `lib/encrypt.js:96` |
 | Derived key length | 32 bytes | `lib/encrypt.js:30` |
