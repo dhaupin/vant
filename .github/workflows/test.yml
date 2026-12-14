@@ -299,13 +299,14 @@ jobs:
         run: node scripts/scan-leaks.js --dir web/home/dist
 
       - name: govstruct identity gate (one-member adopter manifest, offline)
-        # The governance layer lands (govstruct@1.1.0): this repo's own
+        # The governance layer lands (govstruct@1.2.0): this repo's own
         # identity/conformance manifest - one member (vant), a real member
         # block, and an evidence-map compliance block pointing at the CI
         # lanes that actually run (no invented statuses). Fully offline:
-        # lint (manifest grammar), check (the compliance shape packs),
-        # surface --verify (the promised-field contract), doctor (the base
-        # battery - --network stays opt-in, this call is socket-free).
+        # lint (manifest grammar), check (the four check-profile shape packs
+        # under packs/public/; 1.2.0 refuses a zero-pack check with
+        # E_NO_PACKS), surface --verify (the promised-field contract), doctor
+        # (the base battery - --network stays opt-in, this call is socket-free).
         run: npx govstruct lint && npx govstruct check && npx govstruct surface --verify && npx govstruct doctor
 
       - name: Dependency ledger census (depstruct - the never-add-deps law)

@@ -100,7 +100,18 @@ async function main() {
         // the loader scans public/ + local/ UNDER each root, so the crate's
         // default packs ride ITS packs root
         if (process.env.CRASHTEST_SWEEP_DEFAULTS === '1') loadDirs.push(path.join(CT_DIR, 'packs'));
-        const loaded = await packsMod.loadPacks(loadDirs, seen);
+        // (pack-layout, the govstruct 1.2.0 adoption) packs/public/ now carries
+        // two profiles: the scenario packs this run root grades, and the four
+        // check-profile packs govstruct's `check` loads. The SPEC declares a
+        // profile by ENTRY SHAPE, not by a manifest field, and a host loads
+        // only the profiles it declares - this host is `scenario`. Load the
+        // manifest contract only (validateProfile:false) so the other profile
+        // is importable, then split it out: a check pack is never run as an
+        // attack pack and never planned onto a shard.
+        const allLoaded = await packsMod.loadPacks(loadDirs, seen, null, { validateProfile: false });
+        const isCheckProfile = (p) => Array.isArray(p.module && p.module.checks) && !Array.isArray(p.module && p.module.attacks);
+        const checkPacks = allLoaded.filter(isCheckProfile);
+        const loaded = allLoaded.filter((p) => !isCheckProfile(p));
         const onlyPack = (process.argv.find((a) => a.startsWith('--pack=')) || '').replace('--pack=', '') || null;
         // --shard=N/M partitions the work so CI can fan the run root out across
         // runners: the packs are independent (each speaks only to the harness,
@@ -135,6 +146,7 @@ async function main() {
             console.log(JSON.stringify({
                 shard: shard ? { index: shard.index, total: shard.total } : null,
                 packs: packNames,
+                checkPacks: checkPacks.map((p) => p.manifest.name),
                 library: libNames,
                 loadMs: {
                     packs: load(packNames, PACK_COST_MS),
