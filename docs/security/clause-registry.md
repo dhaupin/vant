@@ -13,6 +13,11 @@ description: A machine-readable map from each ISO 27001 clause this tree can sat
 
 The registry is `labs/clause-registry.json`. The validator is `scripts/clause-registry.js`.
 
+The shipped form of the same map is `lib/conformance/iso27001.json`, which
+`vant conform --profile iso27001` walks and `node scripts/conformance-registry.js
+--registry lib/conformance/iso27001.json --check` validates. A pin in
+`tests/iso27001-controls.test.js` refuses a drift between the two files.
+
 ```bash
 node scripts/clause-registry.js            # validate, then print the map
 node scripts/clause-registry.js --check    # validate only, exit 1 on a problem

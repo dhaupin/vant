@@ -4,7 +4,7 @@
 /**
  * `vant conform` — build or verify a conformance evidence bundle (vant#566).
  *
- *   vant conform --profile iso9001 [--since YYYY-MM-DD] [--out evidence.zip]
+ *   vant conform --profile iso9001|iso27001 [--since YYYY-MM-DD] [--out evidence.zip]
  *   vant conform --verify evidence.zip
  *
  * Exit codes follow the CLI law: 2 for a usage refusal (bad or missing flag,
@@ -28,11 +28,11 @@ const io = {
 const USAGE = [
     'vant conform - build or verify a conformance evidence bundle',
     '',
-    '  vant conform --profile iso9001 [--since YYYY-MM-DD] [--out evidence.zip]',
+    '  vant conform --profile iso9001|iso27001 [--since YYYY-MM-DD] [--out evidence.zip]',
     '  vant conform --verify evidence.zip',
     '',
     'Options:',
-    '  --profile <name>   conformance map to walk (default: iso9001)',
+    '  --profile <name>   conformance map to walk: iso9001 or iso27001 (default: iso9001)',
     '  --since <date>     window start, YYYY-MM-DD or ISO (default: 30 days ago)',
     '  --out <file.zip>   bundle path (default: conformance-<profile>-<date>.zip)',
     '  --verify <file>    re-check a bundle instead of building one',

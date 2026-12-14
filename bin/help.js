@@ -72,8 +72,8 @@ const COMMANDS = {
         detail: 'Exit 1 on any digest or identity mismatch. See: docs/security/verify'
     },
     conform: {
-        desc: 'Build or verify a dated ISO 9001 evidence bundle',
-        usage: 'vant conform --profile iso9001 [--since YYYY-MM-DD] [--out evidence.zip] | --verify evidence.zip',
+        desc: 'Build or verify a dated ISO 9001 or ISO 27001 evidence bundle',
+        usage: 'vant conform --profile iso9001|iso27001 [--since YYYY-MM-DD] [--out evidence.zip] | --verify evidence.zip',
         detail: 'Exit 1 when a clause has no record in the window, or the bundle fails its digest or HMAC. See: docs/conformance/evidence-bundle'
     },
     changelog: {
