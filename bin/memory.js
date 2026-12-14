@@ -34,6 +34,8 @@ USAGE:
   vant memory resolve <key>         List both sides of a conflict
   vant memory resolve <key> --keep current|attempted|merged [--value <json>]
                                     Resolve a refused write (recorded in the audit chain)
+  vant memory provenance <id|key>   Show where a row came from (source, trust, session)
+  vant memory distrust <pattern>    Quarantine rows by source (glob, * allowed)
   vant memory list                  Show stats
   vant memory clear                 Clear all
 
@@ -58,6 +60,13 @@ EXAMPLES:
   vant memory query notes
   vant memory address '{"note": "test"}'
   vant memory locate 1-12345-67890-5
+  vant memory provenance 9f3c1a2b4d5e6f70
+  vant memory distrust 'web:*.example' --by operator
+
+PROVENANCE:
+  A write from an untrusted source is QUARANTINED: it stays readable, and it
+  cannot authorise an action (E_TAINT_AUTHORITY). "distrust" widens that by
+  source, for rows already stored and for later writes.
   vant memory resolve invoice:4421 --expect-rev 2 --attempted '{"body":"draft"}'
   vant memory resolve invoice:4421 --keep current --by operator --reason "the stored version is reviewed"
 `);
@@ -291,6 +300,41 @@ async function main() {
         case 'resolve':
             await resolveCmd(mem);
             break;
+
+        // (vant#582) Where a row came from.
+        case 'provenance': {
+            const id = args[1];
+            if (!id || String(id).startsWith('--')) {
+                console.error('Usage: vant memory provenance <id|state-key>');
+                process.exit(2);
+            }
+            const found = await mem.provenance(id);
+            if (!found) {
+                console.error('No row matches:', id);
+                process.exit(1);
+            }
+            console.log(`row: ${found.kind} ${found.id || found.key}${found.type ? ' (' + found.type + ')' : ''}`);
+            console.log(`  source:      ${found.source || '(none recorded)'}`);
+            console.log(`  trust:       ${found.trust || '(none recorded)'}`);
+            console.log(`  session:     ${found.sessionId || '(none recorded)'}`);
+            console.log(`  tainted:     ${found.tainted ? 'yes' : 'no'}`);
+            console.log(`  quarantine:  ${found.quarantined ? 'QUARANTINED (readable, cannot authorise)' : 'clear'}`);
+            if (found.at) console.log(`  at:          ${new Date(Number(found.at)).toISOString()}`);
+            if (found.rules && found.rules.length) console.log(`  rules:       ${found.rules.map(r => r.pattern).join(', ')}`);
+            break;
+        }
+
+        // (vant#582) Invalidate rows by source.
+        case 'distrust': {
+            const pattern = args[1];
+            if (!pattern || String(pattern).startsWith('--')) {
+                console.error('Usage: vant memory distrust <source-glob> [--by <who>]');
+                process.exit(2);
+            }
+            const result = await mem.distrust(pattern, { by: flagValue(args, '--by') || undefined });
+            console.log(`Distrusted: ${result.pattern} (${result.quarantined} stored row(s) quarantined)`);
+            break;
+        }
 
         case 'list':
         case 'stats':
