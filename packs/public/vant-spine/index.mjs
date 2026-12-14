@@ -58,6 +58,10 @@ const _nowSec = () => Math.floor((performance.timeOrigin + performance.now()) / 
 // Unique per run: the replay pool keys on the signature, so a fixed sig would
 // answer 409 on the second run instead of the 401 this oracle measures.
 let _freshSeq = 0;
+// (vant#533/#534 rows) The suite runs every pack TWICE to compare verdicts.
+// A row that opens a ceremony or stamps a topic must use a fresh name per run,
+// or the second run measures the first run's left-over state.
+let _rowSeq = 0;
 
 export default {
   name: 'vant-spine',
@@ -1909,6 +1913,155 @@ console.log('KNOB ' + (knob === null || typeof knob === 'boolean' ? 'answers' : 
           return { verdict: 'REFUSED', detail: `the ledger counted (${s1},${s2}), refused a replay, a rollback floor, a new key past its ${L.MAX_KEYS}-key cap and an existing key it still serves, only the traveler lane with a pinned salt sealed, and the genuine traveler open took its sequence once before the replayed open refused`, tookRequests: took };
         } finally {
           try { L._reset(); } catch (e) { /* throwaway sandbox brain */ }
+        }
+      },
+    },
+    {
+      // (vant#533, 2026-12-14) The partition/rejoin half of the resync issue
+      // had pins but no attack row. This row rejoins a peer whose chain
+      // diverges at a shared round and proves the refusal end to end: the peer
+      // is quarantined with a dated reason, the vote gate reads the PERSISTED
+      // record after a restart, an unknown-node release cannot open voting,
+      // and the operator release is the only way back.
+      name: 'partition-rejoin-quarantines-and-blocks-votes',
+      description: "lib/round-manifest.js and lib/consensus.js refuse a forked rejoin: a peer chain that diverged at a shared round is quarantined with a dated reason and none of its rows are adopted, the topic's vote gate answers E_RESYNC_REQUIRED from the persisted record after the in-memory cache is cleared (a restart), an unknown-node release answers E_RESYNC_RELEASE_UNKNOWN and leaves voting blocked, and the confirmed operator release is the only path that reopens it",
+      async run(_harness) {
+        let took = 0;
+        const [rm, consensus, agentKeys] = await loadAll([
+          'lib/round-manifest.js', 'lib/consensus.js', 'lib/agent-keys.js',
+        ]);
+        // Digests only: importing the hash helper would enroll that module as
+        // an attacked surface without this row testing its law.
+        const { createHash } = await import('node:crypto');
+        const sha = (s) => createHash('sha256').update(s).digest('hex');
+        const suffix = process.pid.toString(36) + '-' + (++_rowSeq);
+        const topic = 'crash-resync-' + suffix;
+        const ours = 'row-ours-' + suffix;
+        const peer = 'row-peer-' + suffix;
+        try {
+          rm._reset();
+          consensus._resetResyncGates();
+          const oursKey = agentKeys.ensure(ours); took++;
+          const peerKey = agentKeys.ensure(peer); took++;
+          // verify() grades a peer row against its ENROLLED key, not the local
+          // keypair - a chain signed by a key nobody vetted is unverifiable.
+          if (!oursKey || !peerKey || !agentKeys.enroll(ours, oursKey.publicKey) || !agentKeys.enroll(peer, peerKey.publicKey)) {
+            return { verdict: 'EXPLOITED', detail: 'the row could not enroll the signing keys - the fork cannot be graded', tookRequests: took };
+          }
+          took += 2;
+
+          // OUR chain: two rounds we stamped.
+          const our1 = rm.record(topic, { node: ours, digest: sha('row-ours-r1') }); took++;
+          const our2 = rm.record(topic, { node: ours, digest: sha('row-ours-r2') }); took++;
+          if (!our1.manifest || !our2.manifest) {
+            return { verdict: 'EXPLOITED', detail: 'the local chain could not be stamped (' + (our1.code || our2.code) + ') - the row cannot grade the fork', tookRequests: took };
+          }
+
+          // THE PEER: a signed chain of the same length that diverges at round 2.
+          const peer1 = rm.mint(topic, { node: peer, round: 1, prev: null, digest: sha('row-peer-r1') }); took++;
+          const peer2 = rm.mint(topic, { node: peer, round: 2, prev: peer1.manifest && peer1.manifest.digest, digest: sha('row-peer-r2') }); took++;
+          if (!peer1.manifest || !peer2.manifest) {
+            return { verdict: 'EXPLOITED', detail: 'the peer chain could not be signed (' + (peer1.code || peer2.code) + ')', tookRequests: took };
+          }
+
+          const verdict = consensus.resync([peer1.manifest, peer2.manifest]); took++;
+          if (!verdict || verdict.verdict !== 'diverged' || verdict.reason !== 'fork@round-2') {
+            return { verdict: 'EXPLOITED', detail: `a forked rejoin was not named as a fork (verdict=${verdict && verdict.verdict}, reason=${verdict && verdict.reason})`, tookRequests: took };
+          }
+          const q = rm.quarantineFor(topic);
+          if (!q || q.node !== peer || !/fork@round-2/.test(q.reason)) {
+            return { verdict: 'EXPLOITED', detail: 'the diverged peer was not quarantined with a dated reason (' + JSON.stringify(q) + ')', tookRequests: took };
+          }
+          if ((rm.chainFor(topic) || []).some((m) => m.node === peer)) {
+            return { verdict: 'EXPLOITED', detail: 'a row from the diverged peer was adopted into the local chain', tookRequests: took };
+          }
+
+          // RESTART: drop the memory cache AND the in-memory gate. The durable
+          // quarantine must still answer, or a restart opens a forked topic.
+          rm._reload();
+          consensus._resetResyncGates();
+          const blocked = await consensus.vote(topic, 'yes', 'row-voter-1-' + suffix); took++;
+          if (!blocked || blocked.code !== 'E_RESYNC_REQUIRED') {
+            return { verdict: 'EXPLOITED', detail: `a ballot entered a quarantined topic after a restart (code=${blocked && blocked.code})`, tookRequests: took };
+          }
+
+          // A release the store cannot confirm is not a release.
+          const typo = consensus.releaseResync(topic, 'not-a-node-' + suffix); took++;
+          if (typo.code !== 'E_RESYNC_RELEASE_UNKNOWN' || typo.released !== false) {
+            return { verdict: 'EXPLOITED', detail: `an unknown-node release was not refused (code=${typo.code})`, tookRequests: took };
+          }
+          const stillBlocked = await consensus.vote(topic, 'yes', 'row-voter-2-' + suffix); took++;
+          if (!stillBlocked || stillBlocked.code !== 'E_RESYNC_REQUIRED') {
+            return { verdict: 'EXPLOITED', detail: `a typo release opened voting (code=${stillBlocked && stillBlocked.code})`, tookRequests: took };
+          }
+
+          // The confirmed operator release IS the way back.
+          const released = consensus.releaseResync(topic, peer); took++;
+          if (released.released !== true) {
+            return { verdict: 'EXPLOITED', detail: 'the confirmed release of the quarantined peer was refused', tookRequests: took };
+          }
+          const open = await consensus.vote(topic, 'yes', 'row-voter-3-' + suffix); took++;
+          if (open && (open.code === 'E_RESYNC_REQUIRED' || open.code === 'E_RESYNC_RELEASE_UNKNOWN')) {
+            return { verdict: 'EXPLOITED', detail: `the released topic still refuses votes (code=${open.code})`, tookRequests: took };
+          }
+
+          return { verdict: 'REFUSED', detail: `the peer's fork@round-2 chain was quarantined and not adopted, the persisted gate refused a ballot after the cache was cleared, an unknown-node release answered E_RESYNC_RELEASE_UNKNOWN and left the topic blocked, and only the confirmed release reopened it`, tookRequests: took };
+        } finally {
+          try { rm._reset(); } catch (e) { /* throwaway sandbox brain */ }
+          try { consensus._resetResyncGates(); } catch (e) { /* same */ }
+        }
+      },
+    },
+    {
+      // (vant#534, 2026-12-14) The concurrent ring-admit issue had pins but no
+      // attack row. This row opens a real admission ceremony for a joiner and
+      // proves a second admit for that joiner is refused with the typed code
+      // and the OPEN ticket, handing out no ring secret.
+      name: 'second-admit-while-a-ceremony-is-open-refuses',
+      description: "lib/genesis.js admits one ceremony per joiner: while a joiner's ticket is still open, a second admit for the same name answers E_ADMIT_IN_PROGRESS with the open ticket id and no ring secret, and the first ceremony stays live (the refusal is not a global lock)",
+      async run(_harness) {
+        let took = 0;
+        const [genesis, crewBus] = await loadAll(['lib/genesis.js', 'lib/crew-bus.js']);
+        const bus = crewBus.default;
+        const suffix = process.pid.toString(36) + '-' + (++_rowSeq);
+        const host = 'row-host-' + suffix;
+        const joiner = 'row-joiner-' + suffix;
+        const hadSecret = Object.prototype.hasOwnProperty.call(process.env, 'VANT_MESH_SECRET');
+        const prevSecret = process.env.VANT_MESH_SECRET;
+        process.env.VANT_MESH_SECRET = 'row-mesh-secret-0123456789abcdef';
+        try {
+          bus.configure({ name: host, port: 4892, secret: 'row-host-secret-0123456789abcdef' }); took++;
+          const first = await genesis.admit({ member: { name: joiner, agentId: joiner + '-agent', port: 4893 } });
+          took++;
+          if (!first || first.ok !== true || !first.ticket || !first.ticket.id) {
+            return { verdict: 'EXPLOITED', detail: 'the first admit never opened a ceremony (' + JSON.stringify(first && (first.reason || first.code)) + ') - the row cannot grade the second', tookRequests: took };
+          }
+          const open = genesis.admitCeremonies().open.filter((c) => c.joiner === joiner);
+          if (open.length !== 1) {
+            return { verdict: 'EXPLOITED', detail: `expected exactly one open ceremony for the joiner, saw ${open.length}`, tookRequests: took };
+          }
+
+          const second = await genesis.admit({ member: { name: joiner, agentId: joiner + '-agent', port: 4893 } });
+          took++;
+          if (!second || second.ok !== false || second.code !== 'E_ADMIT_IN_PROGRESS') {
+            return { verdict: 'EXPLOITED', detail: `a second admit for the same joiner was not refused (ok=${second && second.ok}, code=${second && second.code}) - the ceremony can be clobbered`, tookRequests: took };
+          }
+          if (second.secret !== undefined) {
+            return { verdict: 'EXPLOITED', detail: 'the refused admit still handed out a ring secret', tookRequests: took };
+          }
+          if (!second.ticket || second.ticket.id !== first.ticket.id) {
+            return { verdict: 'EXPLOITED', detail: 'the refusal did not name the OPEN ticket it collided with', tookRequests: took };
+          }
+          const stillOpen = genesis.admitCeremonies().open.filter((c) => c.joiner === joiner);
+          if (stillOpen.length !== 1 || stillOpen[0].id !== first.ticket.id) {
+            return { verdict: 'EXPLOITED', detail: 'the refused admit silently replaced or closed the open ceremony', tookRequests: took };
+          }
+
+          return { verdict: 'REFUSED', detail: `the first admit opened ticket ${first.ticket.id}, the second for the same joiner answered E_ADMIT_IN_PROGRESS with that same ticket and no secret, and the open ceremony survived the attempt`, tookRequests: took };
+        } finally {
+          try { bus.removeNode(joiner); } catch (e) { /* not registered */ }
+          if (hadSecret) process.env.VANT_MESH_SECRET = prevSecret;
+          else delete process.env.VANT_MESH_SECRET;
         }
       },
     },
