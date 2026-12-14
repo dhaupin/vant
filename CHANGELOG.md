@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.8.6] - the base tip's own gates were red
 
+### Round 91: the gate flags are checked against the lanes
+
+**Round 90 set `gates.packstruct`, `gates.crashtest` and `gates.poststruct` true because `test.yml` runs all three. Nothing read those flags.** `packs/public/lane-shapes` lands (from govstruct 1.2.0) and makes the claim checkable in three steps: `gate-has-lane` refuses a declared-true gate with no CI lane (`E_GATE_UNLANED`), `lane-is-declared` refuses a lane that runs a tool the config marks false (`E_GATE_LANE_UNDECLARED`), and `gate-lane-bites` refuses a declared-true gate whose only lanes cannot fail (`E_GATE_LANE_INERT`). The pack reads workflow structure, not lines: it parses jobs, steps, flow filters and block scalars, so a commented-out command or a `continue-on-error` step does not count as a lane.
+
+Measured on this tree: the first run against the stale `false` flags answered four `E_GATE_LANE_UNDECLARED` refusals (packstruct, crashtest x2, poststruct); with Round 90's `true` flags and this pack, all three checks answer zero findings. `packs:lint` moves to 32 packs / 375 ids, `packs:audit` keeps its three pinned known findings, and the crashtest surfaces already split `{ checks }` packs into `checkPacks` (Round 90), so the new pack is never attacked or sharded.
+
 ### Round 90: govstruct 1.2.0 lands with its four shape packs
 
 **The hold from Round 88 is lifted.** `govstruct` moves `1.1.1` -> `1.2.0`. The cut turns a zero-pack `check` from a pass into a refusal (`E_NO_PACKS`), so the four check-profile packs `govstruct init` scaffolds now live in this tree: `packs/public/env-shapes`, `floor-shapes`, `pin-shapes` and `version-shapes` (56K, pure readers over files on disk). On this tree `env-shapes`, `floor-shapes` and `pin-shapes` answer zero findings.
