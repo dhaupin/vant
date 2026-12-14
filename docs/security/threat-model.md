@@ -77,7 +77,7 @@ residual risk is what remains true after the control runs.
 | REST door | `lib/server.js` | `lib/server.js:906` (key check) | `tests/auth.test.js` | S T R I D E | [rest-door](/vant/security/abuse-cases#rest-door) | A route the operator never keyed is reachable on loopback; the bind is the exposure control. |
 | Webhook intake | `lib/webhooks.js` | `lib/webhooks.js:538` (HMAC over the raw body) | `tests/webhook-hardening.test.js` | S T R I D E | [webhooks](/vant/security/abuse-cases#webhooks) | Route creation, rotation and filter widening ask `canWrite` (vant#685), so a configured sandbox without it refuses; an untouched stub stays allow-with-advisory, per the house gate posture. |
 | Brain write | `lib/brain.js` | `lib/brain.js:4133` (`write`) | `tests/audit-round61-braingate.test.js` | S T R I D E | [brain-write](/vant/security/abuse-cases#brain-write) | An imported brain is still untrusted input with no quarantine (vant#622). |
-| Storage paths | `lib/storage/file.js` | `lib/storage/file.js:348` (containment) | `tests/audit-round11-storage.test.js` | S T I E | none | Containment is checked per call; a symlink created between the check and the open is the classic race, and nothing pins that window. |
+| Storage paths | `lib/storage/file.js`, `lib/agent-isolation.js` | `lib/storage/file.js` (`_assertAgentScope`), `lib/agent-isolation.js` (`checkPath`) | `tests/agent-isolation.test.js` | S T I E | none | Containment is checked per call; a symlink created between the check and the open is the classic race, and nothing pins that window. Agent isolation (below) applies to crew agents only. |
 | Traveler | `lib/traveler.js` | `lib/traveler.js:318` (`contentAddress`) | `tests/traveler-transport-address.test.js` | S T R I D E | [traveler](/vant/security/abuse-cases#traveler) | Escrow approval is not yet bound to the hop and burned exactly once (vant#564). |
 | Mesh peer | `lib/crew-bus.js` | `lib/crew-bus.js:402` (envelope HMAC) | `tests/messaging-envelope.test.js` | S T R I D E | [mesh-peer](/vant/security/abuse-cases#mesh-peer) | One shared key means one compromised node can speak for the rest (vant#531). |
 | Relay | `lib/api.js` | `lib/api.js:1262` (sealed send) | `tests/relay.test.js` | S T I D E | none | The edge queues without a bound (vant#605); the channel key is the operator's to keep. |
@@ -85,7 +85,7 @@ residual risk is what remains true after the control runs.
 | Crypto | `lib/encrypt.js` | `lib/encrypt.js:253` (`verifyToken`) | `tests/encrypt.test.js` | S T R I D E | [crypto](/vant/security/abuse-cases#crypto) | Records carry no algorithm id, so a migration is still a big bang (vant#595). |
 | Horcrux | `lib/transform.js` | `lib/transform.js:2392` (`restore`) | `tests/audit-round57-horcruxpath.test.js` | S T R I D E | [horcrux](/vant/security/abuse-cases#horcrux) | Shards carry no quorum check (vant#592); a restore can land on a live brain (vant#716). |
 | Search context | `lib/search.js` | `lib/search.js:647` (`queryBrain`) | `tests/audit-round54-querybrain.test.js` | S T R I D E | [search-context](/vant/security/abuse-cases#search-context) | Retrieved text is not yet weighted as evidence rather than instruction (vant#582, vant#624). |
-| Agent exec | `lib/connectors/node.js` | `lib/connectors/node.js:50` (`_runIsolated`) | `tests/audit-round4.test.js` | S T R I D E | [agent-exec](/vant/security/abuse-cases#agent-exec) | No resource ceiling and no per-run audit row (vant#588). |
+| Agent exec | `lib/connectors/node.js` | `lib/connectors/node.js` (`_runBounded`), `lib/connectors/sandbox-worker.js` | `tests/audit-round4.test.js`, `tests/compute-sandbox-ceiling.test.js` | S T R I D E | [agent-exec](/vant/security/abuse-cases#agent-exec) | A thread is a resource boundary, not a jail: code that reaches native objects can still use the process's privilege. Memory and wall clock are bounded and every run leaves an audit row. |
 | Escrow and authority | `lib/escrow.js` | `lib/pipeline.js:647` (escrow consult) | `tests/escrow.test.js` | S T R I D E | [escrow-authority](/vant/security/abuse-cases#escrow-authority) | One identity can still read another's spend row (vant#587). |
 | Islands | `lib/islands.js` | `lib/islands.js:335` (frozen tables) | `tests/island-source-allowlist.test.js` | S T R I D E | [islands](/vant/security/abuse-cases#islands) | The manifest is still a hand-editable file; import reports island definitions but does not quarantine them. |
 | Secrets and config | `lib/config.js` | `lib/config.js:935` (`tokenSecret`) | `tests/init-token-secret.test.js` | S T R I D E | [secrets-config](/vant/security/abuse-cases#secrets-config) | A token secret generated per process makes every old receipt unverifiable; the loss runbook names the trade. |
@@ -116,12 +116,39 @@ control or a finding id (`F1`-`F4`) defined under [Open findings](#open-findings
 
 | STRIDE | Threat | Answer |
 |---|---|---|
-| S | A caller reaches another brain's root under this brain's identity. | Per-brain roots plus containment (`lib/storage/file.js:348`). |
+| S | A caller reaches another brain's root under this brain's identity. | Per-brain roots plus containment. **Agent isolation** (vant#587): a caller that names another agent's brain is refused `E_AGENT_ISOLATED` and audited, unless an explicit, dated `agents.share` grant authorises it (`lib/agent-isolation.js`). The operator seat (no `VANT_AGENT_ID`) owns every brain. |
 | T | A path suffix walks out of its root with `..` or an absolute path. | `checkPathTraversal` refuses before the open (`lib/vaf.js:430`). |
 | R | A write lands with no trail. | The brain write path anchors every append (catalog: brain-write). |
-| I | A read returns a file outside the requested category. | Containment is per call; the RLS layer narrows it further when configured. |
+| I | A read returns a file outside the requested category. | Containment is per call; agent isolation refuses another agent's private brain; the RLS layer narrows it further when configured. |
 | D | A directory read walks an unbounded tree. | The listing takes a cap; a tree larger than the census is a known gap (F2). |
 | E | A write creates a file with an elevated mode. | Writes go through `atomicWriteFile` with an explicit mode; `tests/atomic-writes.test.js` refuses a raw writer. |
+
+### Agent isolation - the limit, stated
+
+The rule is a storage-seam control, not a sandbox: a process that can set
+`VANT_AGENT_ID` to another principal, or that calls `fs` directly, is outside
+it. What it stops is the NAMED hole - a tool that reads
+`models/private/<other>/` through `lib/storage` - and it stops it with a typed
+refusal and an audit row. Three limits are deliberate and named here:
+
+- The install's **active brain** is shared by every agent on that install
+  (a crew boots on it). Isolation is between per-agent brains.
+- The **operator seat** (no agent id) owns every brain. A crew member must
+  carry `VANT_AGENT_ID` to be treated as a member.
+- A share is a **grant, not a capability**: it is checked at read/write/delete
+  time, audited on grant and revoke, and expires when it carries a TTL.
+
+### Agent exec - why a worker is not a jail
+
+The compute connector runs untrusted snippets in a worker thread with
+`resourceLimits` and a deadline, inside the same null-prototype `vm` context
+as round 4. Two things are bounded (memory, wall clock) and one thing is
+recorded (a `{codeHash, principal, durationMs, exit}` audit row, never the
+source). What is NOT bounded is privilege: the thread shares the process's
+filesystem and network identity, so `vm` remains defence in depth against
+honest mistakes and confused-deputy code, not a prison for a determined
+attacker. The worker also refuses an `execArgv` inherited from the parent, so
+a debugger or a test flag cannot ride in.
 
 ### Relay (`lib/api.js`)
 

@@ -109,6 +109,12 @@ const BASELINE_UNREACHED = [
     'lib/shamir.js',
     'lib/conformance.js',
     'lib/zip-store.js',
+    // (vant#587, #588) the agent-isolation policy and the compute worker entry:
+    // no shipped pack can address a storage policy or a thread entry point. Each
+    // is pinned by its own suite (tests/agent-isolation.test.js,
+    // tests/compute-sandbox-ceiling.test.js) and recorded here as a known gap.
+    'lib/agent-isolation.js',
+    'lib/connectors/sandbox-worker.js',
 ];
 
 const BASELINE_TRANSITIVE = [
