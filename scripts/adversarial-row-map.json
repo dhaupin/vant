@@ -52,9 +52,17 @@
         "why": "no shipped pack attacks algorithm substitution yet; an unknown alg, a stripped stamp, a wrong kid, the legacy window and a missing or forged hybrid half are pinned by tests/alg-agility.test.js (48 pins), including the three producers that now stamp. A vant-mesh row for an alg-swapped signed envelope is the named follow-up"
       }
     },
+    "lib/genesis.js": {
+      "class": "transport",
+      "noRow": {
+        "reviewedBy": "agent-mesh",
+        "at": "2026-12-14",
+        "why": "no shipped pack names lib/genesis.js: every pack drives run-root routes and none arms a ring admission, so a vant-mesh pack is the named follow-up. The clobberable-slot defect IS pinned discriminatingly by tests/mesh-admission-verdicts.test.js - measured on the pre-fix module, the anti-clobber pin reports 'A must be acked exactly once, got []' and the duplicate-hello pin reports two acks from one slot. lib/crew-bus.js carries the same named gap"
+      }
+    },
     "lib/mesh-status.js": {
       "class": "not-sensitive",
-      "why": "read-only status renderer: it prints the peer, signature-mode and revocation facts the registry already decided, and grants or refuses nothing"
+      "why": "read-only status renderer: it prints the peer, signature-mode, revocation and admission facts the registry already decided, and grants or refuses nothing"
     },
     "lib/backup.js": {
       "class": "storage",
