@@ -46,7 +46,7 @@ const args = process.argv.slice(2);
 // The supported Node line is the published engines floor, read from
 // package.json, never a hand-kept list: the old literal (['18','20','22'])
 // went stale the moment the floor moved to >=20.19 and again when the image
-// moved to node:24-alpine, and a stale list makes this gate red on a runtime
+// moved to node:26-alpine, and a stale list makes this gate red on a runtime
 // the code actually supports (measured 2026-12-02 on Node 24.22.2: 529 passed,
 // 0 failed, 1 warning, exit 2).
 const PKG = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));

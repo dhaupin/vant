@@ -3294,3 +3294,18 @@ The structural check is `node scripts/model-authority-scan.js` (0 findings on
 this tree, 2 named gaps) and its pins are `tests/model-output-law.test.js`. The
 page is `/vant/security/model-output-law`. A new raw sink fails the scan: fix
 the sink, do not add a blessing row without a reason.
+
+## Law: a supported line is a tested line (vant#645, 2026-12-14)
+
+The container moved to `node:26-alpine`, and the published range moved with it:
+`engines.node` is `>=20.19.0 <27.0.0`, `POLICY.tested` is 22, 24 and 26, the
+`ceiling` and `ceiling-wall` jobs run 26, and 27 is the exclusive ceiling.
+
+- **Measure the new line before you claim it.** The wall answered 754/754 on
+  Node 26.15.0 in 740.8s (24.22.1: 754/754 in 728.8s); `npm ci --omit=dev` and
+  `vant --version` ran clean on 26. The digest resolved to the multi-arch index
+  with amd64 and arm64, and its config said `NODE_VERSION=26.15.0`.
+- **A new image line without the policy change ships an untested runtime.**
+  `vant doctor` prints the warning, and npm prints `EBADENGINE` for the range;
+  both are receipts, not noise. Move the range, the policy, the docs and the CI
+  lane in one change.
