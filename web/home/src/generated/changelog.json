@@ -10,7 +10,7 @@
       "title": "the base tip's own gates were red",
       "sections": [
         {
-          "name": "Round 95: the cadence gate reads a named base ref, not `FETCH_HEAD`",
+          "name": "Round 95: the cadence gate refuses a shallow base",
           "items": []
         },
         {
