@@ -63,7 +63,16 @@ const OPTIONAL_ROW = ['note'];
 const REQUIRED_GAP = ['clause', 'title', 'why'];
 
 const CLAUSE_RE = /^[0-9]{1,2}(\.[0-9]{1,2}){1,2}(\s*\/\s*[0-9]{1,2}(\.[0-9]{1,2}){1,2})?(\s+[a-z][a-z ]*)?$/;
+// ISO/IEC 27001:2022 Annex A ids are `A.<n>.<n>`. The registry declares the
+// prefix, so one validator serves both profiles and an id shape is data, not a
+// second code path that can drift.
+const ANNEX_A_RE = /^A\.[0-9]{1,2}\.[0-9]{1,2}(\s+[a-z][a-z ]*)?$/;
 const TEST_PATH_RE = /^tests\/[a-z0-9-]+\.test\.js$/;
+
+/** The id pattern a registry declares, or the ISO 9001 shape by default. */
+function clauseReFor(registry) {
+    return registry && registry.idPrefix === 'A.' ? ANNEX_A_RE : CLAUSE_RE;
+}
 
 const CODES = {
     VERSION: 'E_SCHEMA_VERSION',
@@ -136,10 +145,12 @@ function resolveRef(ref, where, problems, root) {
  */
 function validate(registry, options = {}) {
     const root = options.root || ROOT;
+    const clauseRe = options.clauseRe || clauseReFor(registry);
     const problems = [];
     const clauses = [];
     const gaps = [];
     const counts = { clauses: 0, gaps: 0, bound: 0, unwalked: 0 };
+    const standard = registry && typeof registry.standard === 'string' ? registry.standard : '';
 
     if (!registry || typeof registry !== 'object' || Array.isArray(registry)) {
         return {
@@ -174,8 +185,10 @@ function validate(registry, options = {}) {
         for (const key of REQUIRED_ROW) {
             if (!(key in row)) problems.push(problem(CODES.KEY, label, `the row has no '${key}'`));
         }
-        if (typeof row.clause !== 'string' || !CLAUSE_RE.test(row.clause)) {
-            problems.push(problem(CODES.ID, label, 'the id must look like 8.5.2, 4.4 / 8.5.1 or 8.5.2 retention'));
+        if (typeof row.clause !== 'string' || !clauseRe.test(row.clause)) {
+            problems.push(problem(CODES.ID, label, clauseRe === ANNEX_A_RE
+                ? 'the id must look like A.5.15'
+                : 'the id must look like 8.5.2, 4.4 / 8.5.1 or 8.5.2 retention'));
             continue;
         }
         if (seen.has(row.clause)) {
@@ -248,8 +261,8 @@ function validate(registry, options = {}) {
         for (const key of Object.keys(gap)) {
             if (!allowedGap.has(key)) problems.push(problem(CODES.KEY, label, `'${key}' is not in the schema's gap`));
         }
-        if (typeof gap.clause !== 'string' || !CLAUSE_RE.test(gap.clause)) {
-            problems.push(problem(CODES.ID, label, 'the id must look like 9.2'));
+        if (typeof gap.clause !== 'string' || !clauseRe.test(gap.clause)) {
+            problems.push(problem(CODES.ID, label, clauseRe === ANNEX_A_RE ? 'the id must look like A.5.29' : 'the id must look like 9.2'));
             continue;
         }
         if (seen.has(gap.clause)) {
@@ -275,7 +288,7 @@ function validate(registry, options = {}) {
     counts.clauses = clauses.length;
     counts.gaps = gaps.length;
 
-    return { ok: problems.length === 0, problems, clauses, gaps, counts };
+    return { ok: problems.length === 0, problems, clauses, gaps, counts, standard };
 }
 
 function loadRegistry(file) {
@@ -284,7 +297,7 @@ function loadRegistry(file) {
 
 function render(result) {
     const lines = [];
-    lines.push('# ISO 9001 conformance registry');
+    lines.push('# ' + (result.standard || 'ISO 9001') + ' conformance registry');
     lines.push('');
     lines.push('| clause | title | mechanism | record | test |');
     lines.push('|---|---|---|---|---|');
@@ -347,8 +360,8 @@ function main(argv) {
 }
 
 module.exports = {
-    validate, loadRegistry, declaredClauses, render, main,
-    CODES, REQUIRED_ROW, OPTIONAL_ROW, REQUIRED_GAP, CLAUSE_RE, TEST_PATH_RE,
+    validate, loadRegistry, declaredClauses, render, main, clauseReFor,
+    CODES, REQUIRED_ROW, OPTIONAL_ROW, REQUIRED_GAP, CLAUSE_RE, ANNEX_A_RE, TEST_PATH_RE,
     REGISTRY_REL, SCHEMA_REL
 };
 
