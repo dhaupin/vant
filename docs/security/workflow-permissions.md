@@ -3,7 +3,7 @@ version: 0.8.6
 permalink: /security/workflow-permissions
 layout: default
 title: Workflow token permissions
-description: Every workflow declares its token scope, and a write scope is allowed only where a named job needs it. This page states the rule, the six workflows and the allowance list.
+description: Every workflow declares its token scope, and a write scope is allowed only where a named job needs it. This page states the rule, the seven workflows and the allowance list.
 nav_order: 126
 ---
 
@@ -34,6 +34,7 @@ only `release` writes contents and only `publish` needs the token.
 | `release.yml` | workflow level | contents and id-token on every job | per job, see below |
 | `docs.yml` | workflow level | pages and id-token | unchanged, see the allowance list |
 | `staging-ff-sync.yml` | workflow level | contents | unchanged, see the allowance list |
+| `dependabot-automerge.yml` | none (new lane, vant#615) | none | `contents: read`; the `gate` job adds `pull-requests: write` |
 
 ## The release ladder
 
@@ -77,6 +78,7 @@ jobs that may hold it and the reason.
 | `docs.yml` | `pages` | `docs` | the Pages deploy runs inside the reusable docs lane |
 | `docs.yml` | `id-token` | `docs` | the Pages deploy exchanges an OIDC token in that same lane |
 | `staging-ff-sync.yml` | `contents` | `ff-sync` | the sync job pushes the staging ref |
+| `dependabot-automerge.yml` | `pull-requests` | `gate` | enables auto-merge on an eligible Dependabot security PR; GitHub merges only after the required checks pass, so the scope cannot merge a red tree |
 
 The docs lane keeps its write at the workflow level because the deploy lives in
 the reusable workflow it calls, and the lane gates that deploy to `main` inside

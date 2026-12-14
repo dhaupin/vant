@@ -136,7 +136,9 @@
     "lint:workflow-permissions": "node tests/workflow-permissions.test.js",
     "lint:cadence": "node scripts/cadence.js",
     "lint:release-cache": "node scripts/release-cache-audit.js",
-    "lint:upgrade": "node tests/upgrade-paths.test.js"
+    "lint:upgrade": "node tests/upgrade-paths.test.js",
+    "repro:build": "node scripts/repro-build.js",
+    "security:gate": "node scripts/security-update-gate.js"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
