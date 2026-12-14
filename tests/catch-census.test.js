@@ -147,7 +147,11 @@ const ALLOW = [
 // lib/escrow.js (an untrusted clock refuses the window, it does not open a new
 // day), and the layout-marker read in lib/migrations.js. C1 still passes at
 // zero undocumented awaited-write swallows, and UNDOCUMENTED_MAX stays 0.
-const CENSUS_TOTAL = 690;          // swallow-shaped catches measured 2026-12-14 (round 100)
+// 2026-12-14 re-baseline, to the measurement: 691, not to the 5% slack. The
+// new row is the durable-truth read in lib/encrypt.js `nonceUsage()` (a store
+// that cannot be read answers `durable:null`, it does not claim "no sequences
+// issued"). Round 100 left the constant at 690, so the band hid one site.
+const CENSUS_TOTAL = 691;          // swallow-shaped catches measured 2026-12-14 (round 101)
 // Wave 3 documented the last 32 in place (each catch body now says why the
 // swallow is safe), so the budget is ZERO: a new bare `catch {}` fails C2 and
 // has to either explain itself or be added here with a reason.
