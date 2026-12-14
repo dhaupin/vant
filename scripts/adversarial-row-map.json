@@ -584,6 +584,54 @@
         "at": "2026-12-14",
         "why": "no attack row yet: the zip reader parses untrusted archive bytes (names, sizes, CRC); absolute names, .. segments, duplicate names and a bad CRC or length are refused, pinned by tests/conform-bundle.test.js, and a vant-conform pack row is the follow-up"
       }
+    },
+    "lib/agent-isolation.js": {
+      "class": "authz",
+      "noRow": {
+        "reviewedBy": "agent-safety",
+        "at": "2026-12-14",
+        "why": "new module (#587): no shipped pack attacks cross-agent brain reads - tests/agent-isolation.test.js pins refusal (read/write/delete), typed E_AGENT_ISOLATED, audited agents:isolated, an audited share that opens one brain, revoke, TTL expiry and the BrainStorage half"
+      }
+    },
+    "lib/storage/file.js": {
+      "class": "storage",
+      "noRow": {
+        "reviewedBy": "agent-safety",
+        "at": "2026-12-14",
+        "why": "storage seam: no shipped pack names this file. #587 added _assertAgentScope on read/write/delete; tests/agent-isolation.test.js P2/P6 pin the refusal and that the owner bytes are untouched, and tests/audit-round11-storage.test.js grades containment unchanged"
+      }
+    },
+    "lib/storage/brain.js": {
+      "class": "storage",
+      "noRow": {
+        "reviewedBy": "agent-safety",
+        "at": "2026-12-14",
+        "why": "BrainStorage half of #587: no shipped pack names this file. tests/agent-isolation.test.js P7 pins that a BrainStorage rooted at another brain refuses E_AGENT_ISOLATED"
+      }
+    },
+    "lib/agents.js": {
+      "class": "authz",
+      "noRow": {
+        "reviewedBy": "agent-safety",
+        "at": "2026-12-14",
+        "why": "facade only (#587): share/unshare/shares delegate to lib/agent-isolation.js. vant-crew names this module but attacks the registry/teams surface, not cross-agent storage; tests/agent-isolation.test.js P3/P9 pin the facade and the audited grant"
+      }
+    },
+    "lib/connectors/node.js": {
+      "class": "parsing",
+      "noRow": {
+        "reviewedBy": "agent-safety",
+        "at": "2026-12-14",
+        "why": "compute sandbox (#588): vant-spine and audit-round4 grade the vm posture but no shipped pack attacks resource exhaustion or the audit row. tests/compute-sandbox-ceiling.test.js pins the memory ceiling kill in a child, the deadline kill, the code-hash audit row, and the round-4 escape on the bounded path"
+      }
+    },
+    "lib/connectors/sandbox-worker.js": {
+      "class": "parsing",
+      "noRow": {
+        "reviewedBy": "agent-safety",
+        "at": "2026-12-14",
+        "why": "new worker entry (#588): runs inside the same hardened vm context the parent pins; no shipped pack can address a thread entry point. tests/compute-sandbox-ceiling.test.js P1/P2/P4 exercise it end to end"
+      }
     }
   }
 }
