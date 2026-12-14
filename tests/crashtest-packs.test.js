@@ -1919,6 +1919,11 @@ const EXPECTED = {
         // the span relation + the 512KiB state ceiling now enforced in the
         // working lib (kit parity; typed E_TRAVELER_SHAPE at persist).
         'travelers-status-span-ceiling-census': 'REFUSED',
+        // (slice 10, ARMED 2026-12-14, vant#563) the FORK wall: a partition
+        // + dual advance is a fork, both branches stay as evidence, the head
+        // and its descendants refuse advance/persist, and only resolveFork()
+        // reopens the chosen branch.
+        'traveler-fork-quarantine': 'REFUSED',
         // (slice 4) plates family
         'carriers-plate-persist-roster': 'skip',
         'carriers-plate-framed-walls': 'skip',
