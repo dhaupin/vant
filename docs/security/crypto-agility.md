@@ -22,7 +22,7 @@ A record from a build that used a different AEAD was therefore undecidable from 
 Field 0 of the ciphertext names the key derivation function, its cost, and now the cipher:
 
 ```text
-vant-kdf-v2$scrypt$16384$8$1$<salt hex>$aes-256-gcm:<iv hex>:<authTag hex>:<ciphertext hex>
+vant-kdf-v2$scrypt$16384$8$1$<salt hex>$aes-256-gcm$aad-v1:<iv hex>:<authTag hex>:<ciphertext hex>
 ```
 
 The record is still four colon-separated fields. Only field 0 grew.
@@ -32,6 +32,7 @@ The record is still four colon-separated fields. Only field 0 grew.
 | Before `vant#598` | `<salt hex>` | PBKDF2-SHA256, 100,000 iterations, the legacy read path |
 | `vant#598` to this change | `vant-kdf-v2$scrypt$N$r$p$<salt>` | scrypt with the recorded cost, AEAD unnamed, read as the default |
 | This change and later | `vant-kdf-v2$scrypt$N$r$p$<salt>$<cipher>` | scrypt with the recorded cost, and the named AEAD |
+| The field-0 binding pass and later | `vant-kdf-v2$scrypt$N$r$p$<salt>$<cipher>$aad-v1` | as above, and the tag authenticates field 0 itself |
 
 The relay seal still writes the frozen `r/2` wire shape (`opts.envelope: 'legacy'`). That is a wire contract with other systems, not a store, and it is out of scope here.
 
@@ -41,7 +42,7 @@ The relay seal still writes the frozen `r/2` wire shape (`opts.envelope: 'legacy
 2. A record whose field 0 names a cipher in that list opens with it.
 3. A record with six header fields has no cipher. It opens with the default AEAD, which is the only one this module ever wrote, so the assumption is checked rather than guessed.
 4. A record whose field 0 names anything else is refused with `E_DECRYPT_ALGORITHM`, and the refusal names what this build can open. The name is compared exactly. A case variant does not match.
-5. A field count other than six or seven is `E_DECRYPT_FORMAT`. An empty trailing field is therefore a format refusal, not a fallback.
+5. A field count other than six or seven - before the optional `nonce-ctr-<n>` and `aad-v1` parts are stripped - is `E_DECRYPT_FORMAT`. An empty trailing field is therefore a format refusal, not a fallback. An unknown `aad-*` marker or an unknown `vant-kdf-v<N>` header is the same typed refusal, never a fallback to no AAD.
 6. A wrong key is still `E_DECRYPT_FAILED`. A tampered cipher name is never reported as a wrong key.
 
 ## Signed records
