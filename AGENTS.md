@@ -3309,3 +3309,14 @@ The container moved to `node:26-alpine`, and the published range moved with it:
   `vant doctor` prints the warning, and npm prints `EBADENGINE` for the range;
   both are receipts, not noise. Move the range, the policy, the docs and the CI
   lane in one change.
+
+## Law: a delete is planned, then proven (vant#579, 2026-12-14)
+
+A destructive verb plans first and deletes only with `--yes`. It refuses the
+live target by name (`E_BRAIN_ACTIVE`), refuses a path segment that is not a
+plain name, re-checks afterwards and prints the residue.
+
+- **A `rm -rf` in a doc is a hole, not an escape hatch.** The operator gets no
+  plan, no refusal and no proof that the tree is gone.
+- **The plan is also the audit line.** Paths, file count and bytes print before
+  the delete; `residue: none` prints after it.
