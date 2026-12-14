@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { actions, useApp, useAppRaw } from "../../state";
 import { Help } from "../../frame/Tooltip";
 import { ConfirmationModal } from "./confirm";
+import { readRelayPosture } from "./relay-posture";
 import { relayCaps, E2E_LAW, ApiError, type RelayCaps as ApiRelayCaps } from "../../api";
 import { exportProfile, importProfile, PROFILE_FILENAME } from "../../lib/profile";
 
@@ -697,17 +698,14 @@ function RelayPosture() {
 
   // the read is cheap and PUBLIC (no pod token involved); a recheck button
   // exists because operators flip the env mid-session - the card must not
-  // stale-cache its own conclusion
+  // stale-cache its own conclusion. Every answer SETTLES (relay-posture.ts):
+  // a 200 that is not a caps page reads as down, never as a stuck "reading"
+  // (vite dev and static-only hosts answer /api/r/capabilities with HTML).
   const read = () => {
     setState({ kind: "loading" });
     let alive = true;
-    fetch("/api/r/capabilities")
-      .then((r) => {
-        if (!alive) return;
-        if (r.status === 404) setState({ kind: "off" });
-        else if (r.ok) r.json().then((c: Caps) => { if (alive) setState({ kind: "on", caps: c }); });
-        else setState({ kind: "down" });
-      })
+    readRelayPosture<Caps>()
+      .then((verdict) => { if (alive) setState(verdict); })
       .catch(() => { if (alive) setState({ kind: "down" }); });
     return () => { alive = false; };
   };
