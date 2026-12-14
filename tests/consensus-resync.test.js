@@ -26,6 +26,15 @@
  *   the chain-link check) is removed. R2 is the opposite direction (our gate
  *   stays open when the PEER is behind), and R6 is a shape guard on the
  *   persisted record.
+ *   R7 R8 R9 grade DURABILITY, not the happy path: R7 restarts the process and
+ *   proves the vote gate answers from the persisted quarantine, R8 runs two
+ *   writer processes through a shared barrier and proves the round stamp is
+ *   serialized (two distinct rounds, linked), and R9 proves a release the
+ *   store did not confirm cannot open voting. Measured against the pre-fix
+ *   tree, the BEHAVIOURAL pins are R7c (a fresh process let the ballot in),
+ *   R8b/R8c (both writers minted round 1; the store held no chain) and
+ *   R9a/R9c (an unknown-node release answered `released:false` but opened
+ *   voting). R7a/R7b, R8a, R9b and R9d are controls that hold both ways.
  *
  * Discrimination: run against the pre-fix tree (no lib/round-manifest.js,
  * no consensus.resync) and R1..R6 fail at the first call — the module had no
@@ -218,6 +227,116 @@ async function testPersistedShape() {
         JSON.stringify(all));
 }
 
+async function testRestartGate() {
+    console.log('\nR7 — a restart cannot open a quarantined topic');
+    const topic = 'resync-restart';
+    await createTopic(topic);
+    consensus.recordRound(topic, NODE_B);
+    const fork = remoteRound(topic, NODE_A, 1, null, { other: 'restart' });
+    const out = consensus.resync([fork]);
+    ok('R7a the fork blocks voting in this process',
+        out.verdict === 'diverged' && (consensus.resyncStatus(topic) || {}).status === 'blocked',
+        JSON.stringify(out));
+
+    // Simulate a restart in-process: empty the gate cache and drop the
+    // manifest module's in-memory copy. The vote gate must still answer
+    // BLOCKED, because its source is the dated row on disk.
+    // Both seams are post-fix only: guard them so a pre-fix run reaches the
+    // assertion below (a clean red) instead of dying on a missing function.
+    if (typeof consensus._resetResyncGates === 'function') consensus._resetResyncGates();
+    if (typeof manifests._reload === 'function') manifests._reload();
+    ok('R7b the gate is answered by the durable record, not the cache',
+        (consensus.resyncStatus(topic) || {}).reason === 'fork@round-1',
+        JSON.stringify(consensus.resyncStatus(topic)));
+
+    // The strongest form: a fresh process that never saw the fork.
+    const { runNode } = require('./_child');
+    const script = `
+      const C = require(${JSON.stringify(path.join(ROOT, 'lib', 'consensus.js'))});
+      C.vote(${JSON.stringify(topic)}, 'yes', 'agent-restart')
+        .then((v) => console.log('VERDICT:' + JSON.stringify({ code: v && v.code })))
+        .catch((e) => console.log('VERDICT:THROW:' + (e && e.message)));
+    `;
+    const childOut = await runNode(script, { cwd: ROOT, timeoutMs: 30000, label: 'resync-restart' });
+    ok('R7c a fresh process still refuses the ballot with E_RESYNC_REQUIRED',
+        /VERDICT:.*E_RESYNC_REQUIRED/.test(childOut), childOut.trim());
+}
+
+async function testConcurrentRecord() {
+    console.log('\nR8 — two writer processes cannot mint the same round');
+    const topic = 'resync-concurrent';
+    await createTopic(topic);
+
+    // The barrier is a pair of files, not a delay: each child hydrates and
+    // announces it, then waits for the peer. Both are then past their stale
+    // read at the same moment — the window the lock must close.
+    const fs = require('fs');
+    const os = require('os');
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vant-resync-'));
+    const readyA = path.join(dir, 'a.ready');
+    const readyB = path.join(dir, 'b.ready');
+    const { runNode } = require('./_child');
+    const child = (me, other, node) => `
+      const fs = require('fs');
+      const C = require(${JSON.stringify(path.join(ROOT, 'lib', 'consensus.js'))});
+      C.get(${JSON.stringify(topic)});            // hydrate the ledger + manifests
+      fs.writeFileSync(${JSON.stringify(me)}, '1');
+      const until = Date.now() + 20000;
+      while (!fs.existsSync(${JSON.stringify(other)})) {
+          if (Date.now() > until) { console.log('BARRIER_TIMEOUT'); process.exit(3); }
+          Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 10);
+      }
+      const out = C.recordRound(${JSON.stringify(topic)}, ${JSON.stringify(node)});
+      console.log('ROUND:' + JSON.stringify(out.error ? out : { round: out.manifest.round }));
+    `;
+    let outA;
+    let outB;
+    try {
+        [outA, outB] = await Promise.all([
+            runNode(child(readyA, readyB, NODE_A), { cwd: ROOT, timeoutMs: 30000, label: 'resync-writer-a' }),
+            runNode(child(readyB, readyA, NODE_B), { cwd: ROOT, timeoutMs: 30000, label: 'resync-writer-b' })
+        ]);
+    } finally {
+        fs.rmSync(dir, { recursive: true, force: true });
+    }
+    ok('R8a both writers reported a round',
+        /ROUND:\{"round":/.test(outA) && /ROUND:\{"round":/.test(outB),
+        outA.trim() + ' / ' + outB.trim());
+    ok('R8b the two writers minted different rounds',
+        /"round":1\}/.test(outA + outB) && /"round":2\}/.test(outA + outB),
+        outA.trim() + ' / ' + outB.trim());
+
+    if (typeof manifests._reload === 'function') manifests._reload();
+    const chain = manifests.chainFor(topic);
+    ok('R8c the store holds two linked rounds, not two round ones',
+        chain.length === 2 && chain[0].round === 1 && chain[1].round === 2 && chain[1].prev === chain[0].digest,
+        JSON.stringify(chain.map((m) => ({ round: m.round, prev: (m.prev || '').slice(0, 8) }))));
+}
+
+async function testReleaseUnknown() {
+    console.log('\nR9 — a release the store did not confirm cannot open voting');
+    const topic = 'resync-release-typo';
+    await createTopic(topic);
+    consensus.recordRound(topic, NODE_B);
+    const fork = remoteRound(topic, NODE_A, 1, null, { other: 'typo' });
+    consensus.resync([fork]);
+
+    const bad = consensus.releaseResync(topic, 'node-typo');
+    ok('R9a an unknown node is refused with a typed code',
+        bad.released === false && bad.code === 'E_RESYNC_RELEASE_UNKNOWN', JSON.stringify(bad));
+    ok('R9b the quarantine record still stands after the refusal',
+        (manifests.quarantined(topic, NODE_A) || {}).reason === 'fork@round-1',
+        JSON.stringify(manifests.quarantined(topic, NODE_A)));
+    const vote = await consensus.vote(topic, 'yes', 'agent-typo');
+    ok('R9c voting stays blocked after a refused release',
+        vote && vote.code === 'E_RESYNC_REQUIRED', JSON.stringify(vote));
+
+    const good = consensus.releaseResync(topic, NODE_A);
+    ok('R9d the real release lifts the quarantine and opens the topic',
+        good.released === true && manifests.quarantined(topic, NODE_A) === null &&
+            consensus.resyncStatus(topic) === null, JSON.stringify(good));
+}
+
 async function main() {
     console.log('\n\u26a1 CONSENSUS RESYNC (round manifests) TESTS\n');
     await testCatchUp();
@@ -226,6 +345,9 @@ async function main() {
     await testBadSignature();
     await testBrokenChain();
     await testPersistedShape();
+    await testRestartGate();
+    await testConcurrentRecord();
+    await testReleaseUnknown();
     console.log('');
     console.log(failed === 0 ? 'ALL PASS (' + passed + ' pins)' : failed + ' FAILED');
     process.exit(failed === 0 ? 0 : 1);
