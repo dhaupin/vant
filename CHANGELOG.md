@@ -7,13 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.8.6] - the base tip's own gates were red
 
-### Round 98: a brain can be deleted on purpose (vant#579)
+### Round 96: the CVE fix-target clock runs in CI (vant#546)
 
-**The data-minimization page said the only whole-brain erasure was a manual `rm -rf`.** `vant brain delete <name>` now plans by default (paths, file count, bytes) and removes `models/private/<name>` and `models/public/<name>` with `--yes`, pops the persisted stack, re-checks and prints `residue: none`. It refuses a non-segment name, the active brain (`E_BRAIN_ACTIVE`) and a missing brain (`BRAIN_NOT_FOUND`), with a containment check per root. 17 pins in `tests/brain-delete.test.js` cover plan-deletes-nothing, both trees and the stack repair, a second delete, the active refusal, five traversal names and a stack-only brain. `docs/about/data-minimization.md` and `docs/security/erasure.md` state the command; git history stays the record.
+**`scripts/cve-clock.js` could grade a disclosure against the response targets, but nothing called it and the ledger it reads did not exist.** `labs/security-advisories.json` is now a committed ledger (`{version: 1, advisories: []}`; no published advisory yet, so the clock prints "nothing to clock"). `npm run cve:clock` runs it, the `ci` job runs that script on every pull request, and the existing weekly cron re-runs the lane so an overdue row fails between commits. Three pins join `tests/cve-clock.test.js` (T19 committed ledger passes, T20 the script and step exist with the weekly cron, T21 an overdue synthetic advisory exits 1 with `OPEN-OVERDUE`). `.github/SECURITY.md` and `docs/security/advisories.md` state the wiring; the GHSA-to-ledger sync stays a named follow-up.
 
 ### Round 95: the cadence gate refuses a shallow base
 
 **Three PRs went red on the cadence step with 1646 "no round prefix" findings on branches that were clean.** The job log showed the range: a step earlier in the `ci` job ran `git fetch --depth=1 origin "$BASE_REF"` in the shared checkout. That marks the base commit as a shallow boundary, so every commit older than the base looks reachable only from the head, and `base..HEAD` returns the whole history. The adversarial row gate no longer fetches with `--depth`; it fetches `+refs/heads/$BASE_REF:refs/remotes/origin/$BASE_REF` and diffs against that named ref. Cadence now refuses a shallow checkout with `CANNOT MEASURE` and the fix in the message, instead of grading a range it cannot trust (pin C21). The cadence step also reads `--git-base=origin/$BASE_REF`: `FETCH_HEAD` is a shared file with one line per fetched ref, so the first line is not the base.
+
+### Round 94: the webhook write check asks `canWrite` (vant#685)
+
+**`lib/webhooks.js` gated subscription writes on `_checkWrite`, which read the store's capability flags by name; a store that answers `canWrite(storeId)` was never consulted.** The check now calls `canWrite` when the store exposes it and keeps the flag read as the fallback, and `_checkWrite` is awaited so an async verdict is honored. The capability matrix pins the new shape across store implementations, the hardening suite passes 30 of 30, and `AGENTS.md` records the discovery: shared helpers that look for a flag instead of calling the store's own method fail open on stores that only implement the method.
+
+### Round 92: the fs census becomes a ratchet (vant#548)
+
+**The structural scan already held six request/process modules to a 26-row ledger. Its `fs` census was the hole: a new module calling `fs.readFileSync` was printed in a count and never failed the scan.** The census is now a ratchet. `scripts/runtime-fs-baseline.json` records 98 files / 681 call sites at this cut; growth fails with `E_FS_CENSUS_GROWTH` and names the file, a shrink passes and prints the headroom, `--stamp-fs` lowers the ceiling and refuses to raise it, and a missing baseline fails the run. `npm run lint` runs the scan, so the gate rides the lint door. Five pins join the suite (P16-P20, 20 total, all passing); `docs/security/structural-scans.md` states the ratchet and the real numbers.
+
+### Round 98: a brain can be deleted on purpose (vant#579)
+
+**The data-minimization page said the only whole-brain erasure was a manual `rm -rf`.** `vant brain delete <name>` now plans by default (paths, file count, bytes) and removes `models/private/<name>` and `models/public/<name>` with `--yes`, pops the persisted stack, re-checks and prints `residue: none`. It refuses a non-segment name, the active brain (`E_BRAIN_ACTIVE`) and a missing brain (`BRAIN_NOT_FOUND`), with a containment check per root. 17 pins in `tests/brain-delete.test.js` cover plan-deletes-nothing, both trees and the stack repair, a second delete, the active refusal, five traversal names and a stack-only brain. `docs/about/data-minimization.md` and `docs/security/erasure.md` state the command; git history stays the record.
 
 ### Round 91: the gate flags are checked against the lanes
 

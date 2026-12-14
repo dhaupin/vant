@@ -10,11 +10,23 @@
       "title": "the base tip's own gates were red",
       "sections": [
         {
-          "name": "Round 98: a brain can be deleted on purpose (vant#579)",
+          "name": "Round 96: the CVE fix-target clock runs in CI (vant#546)",
           "items": []
         },
         {
           "name": "Round 95: the cadence gate refuses a shallow base",
+          "items": []
+        },
+        {
+          "name": "Round 94: the webhook write check asks `canWrite` (vant#685)",
+          "items": []
+        },
+        {
+          "name": "Round 92: the fs census becomes a ratchet (vant#548)",
+          "items": []
+        },
+        {
+          "name": "Round 98: a brain can be deleted on purpose (vant#579)",
           "items": []
         },
         {

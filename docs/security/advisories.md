@@ -167,6 +167,13 @@ node scripts/cve-clock.js --now 2026-12-31   # freeze the clock for a review
 | 1 | A row is past its target, a fix shipped late, or a row cannot be graded |
 | 2 | Nothing was measured: a missing or unreadable ledger, or an incomplete policy table - never reported as a pass |
 
+The clock runs in CI, so the ledger cannot go quietly stale. The `ci` lane in
+`.github/workflows/test.yml` runs `npm run cve:clock` on every pull request,
+and the weekly Sunday cron re-runs that lane, so an advisory that crosses its
+target between commits still fails a job. The ledger is
+`labs/security-advisories.json`, and an empty ledger is the honest state
+today: nothing has been published as a GitHub security advisory yet.
+
 ### Two clocks, two halves
 
 They measure the same policy from opposite ends, and the difference is real:
@@ -184,7 +191,8 @@ difference instead of hiding it.
 ### What the ledger clock does not claim
 
 - **Nothing writes the ledger yet.** A maintainer adds the row when an advisory
-  is published. A job that copies GHSAs into it is the follow-up (vant#546).
+  is published, and the clock grades it from then on. A job that copies GHSAs
+  into the ledger is the follow-up; the grading half already fails CI.
 - **It grades the record, not the report.** The acknowledgement half stays a
   human habit, as above.
 - **An empty ledger is green and quiet.** It prints "nothing to clock"; a

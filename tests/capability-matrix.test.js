@@ -200,6 +200,22 @@ console.log('\n\ud83e\udded  CAPABILITY MATRIX (#685)\n');
         'the gap must be written down, not only printed');
 }
 
+// ------------------- M9 the write surface the abuse case named is covered ---
+{
+    // (abuse case E, vant#685) A webhook route could be created or widened by a
+    // principal with no capability. lib/webhooks.js now asks canWrite through
+    // one helper; this pin is the matrix half (the behavioural half is H9 in
+    // tests/webhook-hardening.test.js). Removing the helper drops the site and
+    // this fails by name.
+    const hooks = a.byCapability.canWrite || [];
+    ok('M9 the webhook write surface appears under canWrite',
+        hooks.some((s) => s.file === 'lib/webhooks.js'),
+        hooks.map((s) => s.file + ':' + s.line).join(', '));
+    ok('M9b the committed matrix names the webhook site',
+        /\| `canWrite` \|[^\n]*`lib\/webhooks\.js:\d+`/.test(committed),
+        'the doc must show where the write gate lives');
+}
+
 console.log('\n--- RESULTS ---');
 console.log('  Passed:  ' + pass);
 console.log('  Failed:  ' + fail);

@@ -11,7 +11,8 @@
  *      `node:` prefix and ESM `from`
  *   2. a mention in a comment is not a require
  *   3. a new module fails the CLI (exit 1) and this tree passes (exit 0)
- *   4. `fs` is measured and PRINTED, not gated - the split is stated, not implied
+ *   4. `fs` is a RATCHET: the census is printed and recorded, growth fails,
+ *      a shrink passes, and a missing baseline disarms nothing
  *   5. vendored code is skipped (a copied body is pinned by hash elsewhere)
  *   6. every ledger row still matches a live require (a stale blessing fails)
  *   7. the one known gap is pinned by name, and it names the fix
@@ -24,7 +25,7 @@ const { spawnSync } = require('child_process');
 
 const ROOT = path.resolve(__dirname, '..');
 const SCANNER = path.join(ROOT, 'scripts', 'audit-runtime.js');
-const { scan, scanText, staleRows, ALLOW } = require(SCANNER);
+const { scan, scanText, staleRows, fsRatchet, ALLOW, FS_BASELINE_PATH } = require(SCANNER);
 
 let passed = 0, failed = 0;
 function test(name, fn) {
@@ -83,11 +84,12 @@ test('P6 the line number points at the require, not the file top', () => {
 });
 
 // ---- the fs split is stated, not implied -----------------------------------
-test('P7 fs is measured in the census and is NOT a finding (the split is printed)', () => {
-    const { findings, fsCensus } = scan(tree({ 'lib/g.js': "const fs = require('fs');\nfs.readFileSync('x');\n" }));
-    assert.strictEqual(findings.length, 0, 'fs must not gate - a red gate for 80 files gets switched off');
+test('P7 fs is measured in the census, not a per-file finding (a tree with no baseline keeps passing)', () => {
+    const { findings, fsCensus, fsRatchet: ratchet } = scan(tree({ 'lib/g.js': "const fs = require('fs');\nfs.readFileSync('x');\n" }));
+    assert.strictEqual(findings.length, 0, 'the present 98 files must keep passing');
     assert.strictEqual(fsCensus.files, 1);
     assert.ok(fsCensus.calls >= 1);
+    assert.strictEqual(ratchet.baseline, null, 'a --target fixture without a baseline is not ratcheted');
 });
 test('P8 vendored code is skipped: lib/vendor/*.js is not ours to change', () => {
     const { findings } = scan(tree({ 'lib/vendor/x.js': "const net = require('net');\n" }));
@@ -124,7 +126,7 @@ test('P12 the ledger is not silently permissive: 3 site classes are named', () =
     assert.strictEqual(gap[0].file, 'lib/context.js');
     assert.ok(/execFile/.test(gap[0].why), 'a gap row names the fix');
 });
-test('P13 the fs census is measured on this tree and printed (81 files, >400 call sites)', () => {
+test('P13 the fs census is measured on this tree and printed', () => {
     const { fsCensus } = scan(ROOT);
     assert.ok(fsCensus.files >= 70, 'measured ' + fsCensus.files);
     assert.ok(fsCensus.calls >= 400, 'measured ' + fsCensus.calls + ' call sites');
@@ -140,6 +142,58 @@ test('P14 staleRows is pure: a ledger row with no live require is stale', () => 
 test('P15 scanText is pure text -> records (no fs, usable on a string)', () => {
     const rec = scanText("const a = require('https');\n");
     assert.deepStrictEqual(rec.mods, [{ mod: 'https', line: 1 }]);
+});
+
+// ---- the fs ratchet --------------------------------------------------------
+test('P16 a NEW file requiring fs fails the scan against a baseline of 0', () => {
+    const dir = tree({ 'lib/growth.js': "const fs = require('fs');\nfs.readFileSync('x');\n" });
+    const baseline = path.join(dir, 'baseline.json');
+    fs.writeFileSync(baseline, JSON.stringify({ files: 0, calls: 0 }));
+    try {
+        const { fsRatchet: ratchet } = scan(dir, { baselinePath: baseline });
+        assert.deepStrictEqual(ratchet.growth.map((g) => g.kind), ['files', 'calls']);
+        const out = spawnSync(process.execPath, [SCANNER, '--json', '--target', dir, '--fs-baseline', baseline], { encoding: 'utf8', timeout: 30000 });
+        assert.strictEqual(out.status, 1, 'a 99th fs file must fail: ' + out.stderr);
+        assert.strictEqual(JSON.parse(out.stdout).fsRatchet.growth.length, 2);
+    } finally { rm(dir); }
+});
+test('P17 this tree sits at or under its committed baseline (the ratchet is armed)', () => {
+    const { fsCensus, fsRatchet: ratchet } = scan(ROOT);
+    assert.ok(fsCensus.files >= 1);
+    assert.strictEqual(ratchet.missing, false, 'the baseline file must be readable');
+    assert.deepStrictEqual(ratchet.growth, [], 'the tree is above its own ceiling');
+    assert.ok(fsRatchet(fsCensus, { files: fsCensus.files, calls: fsCensus.calls }).growth.length === 0);
+});
+test('P18 a shrink PASSES and a missing baseline is a refusal (not a silent pass)', () => {
+    const census = { files: 3, calls: 9, sample: [] };
+    assert.deepStrictEqual(fsRatchet(census, { files: 5, calls: 20 }).growth, []);
+    assert.strictEqual(fsRatchet(census, { files: 5, calls: 20 }).missing, false);
+    assert.strictEqual(fsRatchet(census, null).missing, true, 'a deleted baseline must fail the repo run');
+    const out = spawnSync(process.execPath, [SCANNER, '--json', '--target', ROOT, '--fs-baseline', path.join(os.tmpdir(), 'no-such-baseline-548.json')], { encoding: 'utf8', timeout: 60000 });
+    assert.strictEqual(out.status, 1, 'an unreadable baseline must exit 1');
+    assert.strictEqual(JSON.parse(out.stdout).fsRatchet.missing, true);
+});
+test('P19 --stamp-fs refuses to raise the ceiling and writes a lower one', () => {
+    const dir = tree({ 'lib/one.js': "const fs = require('fs');\nfs.readFileSync('x');\n" });
+    const baseline = path.join(dir, 'baseline.json');
+    try {
+        fs.writeFileSync(baseline, JSON.stringify({ files: 0, calls: 0 }));
+        const grew = spawnSync(process.execPath, [SCANNER, '--target', dir, '--fs-baseline', baseline, '--stamp-fs'], { encoding: 'utf8', timeout: 30000 });
+        assert.strictEqual(grew.status, 1, 'stamp must refuse growth: ' + grew.stdout);
+        assert.strictEqual(JSON.parse(fs.readFileSync(baseline, 'utf8')).files, 0, 'the refused stamp left the file alone');
+        fs.writeFileSync(baseline, JSON.stringify({ files: 4, calls: 12 }));
+        const shrank = spawnSync(process.execPath, [SCANNER, '--target', dir, '--fs-baseline', baseline, '--stamp-fs'], { encoding: 'utf8', timeout: 30000 });
+        assert.strictEqual(shrank.status, 0, 'stamp must accept a lowering: ' + shrank.stdout);
+        const next = JSON.parse(fs.readFileSync(baseline, 'utf8'));
+        assert.strictEqual(next.files, 1);
+        assert.ok(next.calls >= 1);
+    } finally { rm(dir); }
+});
+test('P20 the committed baseline names the real census, not a stale number', () => {
+    const { fsCensus } = scan(ROOT);
+    const onDisk = JSON.parse(fs.readFileSync(FS_BASELINE_PATH, 'utf8'));
+    assert.strictEqual(onDisk.files, fsCensus.files, 'baseline files drifted from the tree');
+    assert.strictEqual(onDisk.calls, fsCensus.calls, 'baseline calls drifted from the tree (stamp a migration in its own commit)');
 });
 
 console.log(`\n=== audit-runtime pins: ${passed} passed, ${failed} failed ===\n`);

@@ -3310,6 +3310,13 @@ The container moved to `node:26-alpine`, and the published range moved with it:
   both are receipts, not noise. Move the range, the policy, the docs and the CI
   lane in one change.
 
+## Discovery: 2026-12-14 - the webhook write surface was the last open capability row (vant#685)
+
+- **The matrix already existed; the gap was one operation family.** `scripts/capability-matrix.js` generates `labs/capability-matrix.md` and 24 pins kept it true, but `webhooks.register`, `rotate` and `addFilter` wrote routes with no capability check. Abuse case E named exactly that.
+- **One helper, three call sites.** `_checkWrite` in `lib/webhooks.js` asks `canWrite` through the shared gate: the untouched standalone stub still allows with advice, and an explicitly configured sandbox refuses with `CAPABILITY_NOT_ALLOWED`. Pins H9-H9d flip pre-fix; a canWrite-restored control holds both ways.
+- **Regenerate the matrix in the same commit as the call site.** The generator is the pin; a hand edit drifts. `tests/capability-matrix.test.js` M9/M9b fail if the webhook write site leaves the table.
+- **A doc that calls a fixed gap open is a false claim.** `docs/security/abuse-cases.md` row E and the HMAC line in `docs/security/threat-model.md` now name the pin and the real line number.
+
 ## Law: a delete is planned, then proven (vant#579, 2026-12-14)
 
 A destructive verb plans first and deletes only with `--yes`. It refuses the
