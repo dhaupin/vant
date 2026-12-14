@@ -85,6 +85,7 @@
     "ledger:gate": "node scripts/open-items-gate.js",
     "adversarial:gate": "node scripts/adversarial-row-gate.js",
     "security:clock": "node scripts/security-intake-clock.js",
+    "cve:clock": "node scripts/cve-clock.js",
     "sweep": "node tests/run-all.js",
     "queue": "node scripts/pr-queue.js",
     "setup": "node bin/setup.js",
