@@ -194,6 +194,14 @@
         "why": "purpose-key separation has no attack row"
       }
     },
+    "lib/ledger.js": {
+      "class": "storage",
+      "noRow": {
+        "reviewedBy": "agent-ledger",
+        "at": "2026-12-14",
+        "why": "no shipped pack attacks the credit ledger: the row chain (seq/prevHash/hash), the torn-snapshot refusal and verify() are graded by tests/ledger-chain.test.js, which copies a real peer store between two brains - a pack row would have to drive two installs and a torn file, so the census records the gap instead of crediting a pack that never names lib/ledger.js"
+      }
+    },
     "lib/leisure.js": {
       "class": "storage",
       "rows": [
