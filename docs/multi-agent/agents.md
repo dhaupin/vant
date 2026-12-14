@@ -129,6 +129,39 @@ git push origin agent-yourname
 
 ---
 
+## Runtime budget per agent
+
+An agent can loop on cheap calls forever. Spend budgets, process throttles
+and the recursion wall do not stop that: none of them counts one agent's
+steps. Every dispatch to an agent is now charged against that agent's budget
+before the work runs, and the refusal is returned with the numbers:
+
+| Ceiling | Default | What it stops |
+|---------|---------|---------------|
+| `agents.maxSteps` | 1000 | a loop, however cheap each call is |
+| `agents.maxWallMs` | 1800000 (30 min) | an agent that keeps working past its time |
+| `agents.maxToolCallsPerMin` | 0 (off) | a burst; bursts are often legitimate |
+
+A ceiling of `0` is off. A per-agent limit may only **narrow** the installed
+one, never widen it, and a wider request is refused with
+`E_AGENT_BUDGET_WIDEN`. The refusal itself is `E_AGENT_BUDGET`: it names the
+limit, the used count and the ceiling, it returns a partial result instead of
+throwing, and it writes an `agent:budget:refused` row to the audit ledger, so
+an exhausted agent never looks merely idle.
+
+```javascript
+const agents = vant.agents();
+agents.budget.set(id, { maxSteps: 50 });   // narrow only
+agents.budget.get(id);                     // steps, elapsedMs, remainingSteps
+agents.budget.reset(id);                   // a new round of work
+```
+
+What this does not cover: a tool called directly on the agent's MCP surface
+(not through `delegate`/`delegateAsync`) is not charged, and `vant agents` does
+not print the remaining budget yet.
+
+---
+
 ## Related
 
 - [Coordination](/vant/multi-agent/coordination) - Locks in practice

@@ -159,6 +159,14 @@ if (mode === 'stdio') {
                 return;
             }
 
+            // (vant#684) The stdio lane is an external face, so it answers the
+            // exposed surface only. A hidden tool gets EXACTLY the unknown
+            // answer - no forbidden/unknown split (no existence oracle).
+            if (typeof mcp.isToolExposed === 'function' && !mcp.isToolExposed(method)) {
+                console.log(JSON.stringify({ jsonrpc: '2.0', result: { error: 'not found', tool: method }, id }));
+                return;
+            }
+
             // Dispatch through the ONE validated executor (rules gate ->
             // declared inputSchema -> security chain -> handler), exactly
             // like the HTTP door. Calling tool.handler(params) directly

@@ -62,12 +62,22 @@
  * repository, straight from the registry packument. Informational — it never
  * changes the exit code; a registry that cannot answer says so instead.
  *
- * Usage: node scripts/audit-deps.js [--json] [--probe <name>]
+ * DEP ADMISSION (vant#541). The ledger records the decision AFTER it was
+ * made. `--require-new` makes a NEW dependency prove itself BEFORE it lands:
+ * every dep outside the frozen 17-row baseline must carry `lane`, `license`,
+ * `why`, `size` and `alternatives`, and its declared size must fit the lane
+ * budget. The baseline rows are grandfathered, so the existing fleet passes
+ * unchanged. `--manifest <package.json>` grades a candidate manifest (the
+ * test seam and a PR's merge result) without touching the live tree.
+ *
+ * Usage: node scripts/audit-deps.js [--json] [--probe <name>] [--require-new]
+ *        node scripts/audit-deps.js --require-new --manifest <package.json> [--json]
  *        node scripts/audit-deps.js --dev [--audit-file <npm-audit.json>] [--strict] [--json]
  *        node scripts/audit-deps.js --provenance <name[@version]>
  *        node scripts/audit-deps.js --provenance-from <previous-package.json>
  *   (no flags: the full census; --json: the stamp emit; --probe: the
- *   pickup handler, one dep graded through the same verdict math)
+ *   pickup handler, one dep graded through the same verdict math;
+ *   --require-new: the admission gate over new deps only)
  */
 
 'use strict';
@@ -80,6 +90,7 @@ const ROOT = path.resolve(__dirname, '..');
 const asJson = process.argv.includes('--json');
 const devMode = process.argv.includes('--dev');
 const strict = process.argv.includes('--strict');
+const requireNew = process.argv.includes('--require-new');
 // Registry seam: the default is the public packument API; a test points it
 // at a local server so the provenance lane grades offline.
 const REGISTRY = (process.env.VANT_DEPSTRUCT_REGISTRY || 'https://registry.npmjs.org').replace(/\/+$/, '');
@@ -161,6 +172,89 @@ const LEDGER = {
     },
 };
 
+// ---- dependency admission (vant#541) ----
+// The 17 rows that existed when the gate landed. Grandfathered: the admission
+// template is enforced for anything added AFTER this set, so the fleet passes
+// unchanged and a new dep cannot ride an old-style two-field row.
+const LEDGER_BASELINE = Object.freeze(new Set([
+    'jsqr', 'qrcode-generator', 'yaml',
+    '@typescript-eslint/eslint-plugin', '@typescript-eslint/parser',
+    'crashtest', 'eslint', '@eslint/js', 'eslint-plugin-react-hooks',
+    'eyestruct', 'govstruct', 'monoforge', 'gamestruct', 'memstruct',
+    'packstruct', 'poststruct', 'typescript',
+]));
+
+// Every NEW dependency names these. `alternatives` is deliberately prose: the
+// reviewer's question is "what did you rule out, and why", not a schema field.
+const NEW_DEP_FIELDS = Object.freeze(['lane', 'license', 'why', 'size', 'alternatives']);
+
+// A lane's size budget, in bytes. A dep that ships in the artifact gets the
+// tightest leash; a CI-only tool may be larger because it never ships.
+const SIZE_BUDGET_BYTES = Object.freeze({
+    code: 1024 * 1024,        // 1 MiB: ships in the pod
+    ci: 4 * 1024 * 1024,      // 4 MiB: build/gate tool, never in the artifact
+    config: 1024 * 1024,      // 1 MiB: root toolchain config
+    peer: 512 * 1024,         // 512 KiB: peer support only
+    record: 512 * 1024,       // 512 KiB: a ledger record, no runtime lane
+});
+
+/** Parse `size`: a byte number, or a human string like "180 KB" / "2 MB". */
+function parseSize(value) {
+    if (typeof value === 'number' && Number.isFinite(value) && value >= 0) return Math.round(value);
+    const m = /^\s*(\d+(?:\.\d+)?)\s*(b|kb|kib|mb|mib|gb|gib)?\s*$/i.exec(String(value == null ? '' : value));
+    if (!m) return null;
+    const unit = (m[2] || 'b').toLowerCase();
+    const mult = unit === 'b' ? 1
+        : (unit === 'kb' || unit === 'kib') ? 1024
+        : (unit === 'mb' || unit === 'mib') ? 1024 * 1024
+        : 1024 * 1024 * 1024;
+    return Math.round(Number(m[1]) * mult);
+}
+
+function fmtBytes(n) {
+    if (n >= 1024 * 1024) return (n / (1024 * 1024)).toFixed(1) + ' MB';
+    if (n >= 1024) return (n / 1024).toFixed(1) + ' KB';
+    return n + ' B';
+}
+
+/**
+ * Grade one candidate dependency. Pure: no I/O, no globals mutated.
+ * A missing row, a missing template field, an unknown lane or an oversize
+ * `size` is a named problem. An empty row is never a pass.
+ */
+function checkNewDep(name, row, opts = {}) {
+    const problems = [];
+    const declared = opts.declared ? ` (declared ${opts.declared})` : '';
+    if (!row) {
+        return {
+            ok: false,
+            problems: [`"${name}"${declared} is a new dependency with no ledger row — add one with lane, license, why, size, alternatives`],
+        };
+    }
+    const missing = NEW_DEP_FIELDS.filter((field) => {
+        const v = row[field];
+        return v == null || (typeof v === 'string' && !v.trim());
+    });
+    if (missing.length) {
+        problems.push(`"${name}"${declared} ledger row is missing ${missing.join(', ')} — every new dependency names lane, license, why, size, alternatives`);
+    }
+    if (row.lane && !(row.lane in SIZE_BUDGET_BYTES)) {
+        problems.push(`"${name}" names lane "${row.lane}" — a lane must be one of ${Object.keys(SIZE_BUDGET_BYTES).join(', ')}`);
+    }
+    if (row.size != null && String(row.size).trim()) {
+        const bytes = parseSize(row.size);
+        if (bytes === null) {
+            problems.push(`"${name}" size "${row.size}" is not a byte count or a KB/MB value`);
+        } else {
+            const budget = SIZE_BUDGET_BYTES[row.lane];
+            if (budget != null && bytes > budget) {
+                problems.push(`"${name}" is ${fmtBytes(bytes)} but the "${row.lane}" lane budget is ${fmtBytes(budget)} — a 2 MB dep for a small helper must justify itself, not ship`);
+            }
+        }
+    }
+    return { ok: problems.length === 0, problems };
+}
+
 // The family pins the compliance map records: the tree rides the CURRENT cut,
 // so the declared line and the pin must agree on major AND minor (a patch may
 // differ — the caret legitimately resolves newer patches).
@@ -168,7 +262,7 @@ const FAMILY_PINS = {
     'crashtest': '1.4.0',
     'eyestruct': '1.5.0',
     'packstruct': '1.1.4',
-    'poststruct': '1.3.1',
+    'poststruct': '1.5.0',
     'govstruct': '1.1.1',
     'monoforge': '1.2.0',
 };
@@ -343,6 +437,16 @@ function census() {
         if (!(name in deps)) {
             fail('ledger:coverage', 'scripts/audit-deps.js',
                 `the ledger carries "${name}" but package.json does not declare it — retire the ledger row in the same change that drops the dep`);
+        }
+    }
+
+    // 1b. admission — a dep added after the frozen baseline must prove
+    // itself before it lands (vant#541). The 17 baseline rows are skipped.
+    if (requireNew) {
+        for (const name of declared) {
+            if (LEDGER_BASELINE.has(name)) continue;
+            const verdict = checkNewDep(name, LEDGER[name], { declared: deps[name] });
+            for (const problem of verdict.problems) fail('admission:new-dep', 'package.json', problem);
         }
     }
 
@@ -851,6 +955,56 @@ async function provenanceDiff(prevFile) {
     console.log('\n  lane: informational — a new dep prints where it comes from before a reviewer trusts it.\n');
 }
 
+// ---- admission over a candidate manifest (vant#541) ----
+// `--require-new --manifest <package.json>` grades the merge result without
+// touching the live tree. Only deps outside the baseline are judged, so the
+// existing 17 rows pass unchanged by construction.
+function admission(manifestRel) {
+    let pkg;
+    try {
+        pkg = JSON.parse(fs.readFileSync(path.resolve(ROOT, manifestRel), 'utf8'));
+    } catch (e) {
+        console.error(`✗ depstruct --require-new: ${manifestRel} is not readable JSON (${String(e.message).slice(0, 120)})`);
+        process.exitCode = 2;
+        return null;
+    }
+    const deps = { ...(pkg.dependencies || {}), ...(pkg.devDependencies || {}) };
+    const declared = Object.keys(deps);
+    const added = declared.filter((name) => !LEDGER_BASELINE.has(name)).sort();
+    let failed = 0;
+    for (const name of added) {
+        const verdict = checkNewDep(name, LEDGER[name], { declared: deps[name] });
+        if (verdict.ok) {
+            row('admission:pass', manifestRel, 'info', `"${name}" is a new dependency with a complete ledger row (lane ${LEDGER[name].lane}, ${LEDGER[name].size})`);
+        } else {
+            failed += 1;
+            for (const problem of verdict.problems) fail('admission:new-dep', manifestRel, problem);
+        }
+    }
+    return { manifestRel, declared, deps, added, failed };
+}
+
+function summarizeAdmission(actx) {
+    console.log('\n🔐 DEP ADMISSION (depstruct)\n');
+    console.log(`  manifest: ${actx.manifestRel}`);
+    console.log(`  baseline: ${LEDGER_BASELINE.size} ledger rows unchanged`);
+    console.log(`  new deps: ${actx.added.length}`);
+    for (const name of actx.added) {
+        const good = !findings.some((f) => f.level === 'fail' && f.message.includes(`"${name}"`));
+        console.log(`  ${good ? '✓' : '✗'} ${name}: ${actx.deps[name]}`);
+    }
+    console.log('');
+    const fails = findings.filter((f) => f.level === 'fail');
+    if (fails.length) {
+        console.log('✗ DEP ADMISSION FAILED:');
+        for (const f of fails) console.log(`  - ${f.id} [${f.page}] ${f.message}`);
+        console.log('\n  a new dependency needs lane, license, why, size and alternatives — and its size must fit the lane budget.');
+        process.exitCode = 1;
+    } else {
+        console.log(`✓ DEP ADMISSION PASS — ${actx.added.length} new dep${actx.added.length === 1 ? '' : 's'}, baseline ${LEDGER_BASELINE.size} unchanged.`);
+    }
+}
+
 function summarize({ pkg, declared, ledgerNames }) {
     // the human census table + verdict
     const counts = {
@@ -917,6 +1071,8 @@ const probeIdx = process.argv.indexOf('--probe');
 const probeName = probeIdx !== -1 ? (process.argv[probeIdx + 1] || '').trim() : null;
 const auditFileIdx = process.argv.indexOf('--audit-file');
 const auditFile = auditFileIdx !== -1 ? (process.argv[auditFileIdx + 1] || '').trim() : null;
+const manifestIdx = process.argv.indexOf('--manifest');
+const manifestPath = manifestIdx !== -1 ? (process.argv[manifestIdx + 1] || '').trim() : null;
 const provIdx = process.argv.indexOf('--provenance');
 const provSpec = provIdx !== -1 ? (process.argv[provIdx + 1] || '').trim() : null;
 const provFromIdx = process.argv.indexOf('--provenance-from');
@@ -929,21 +1085,43 @@ function usage(msg) {
 
 if (probeIdx !== -1 && !probeName) usage('node scripts/audit-deps.js [--json] [--probe <dep-name>] — --probe needs the name of a declared dep or adjacent record');
 if (auditFileIdx !== -1 && !auditFile) usage('--audit-file needs the path of an `npm audit --json` report');
+if (manifestIdx !== -1 && !manifestPath) usage('--manifest needs the path of a candidate package.json');
+if (manifestPath && (devMode || provSpec || provFrom)) usage('--manifest is the admission lane — run it alone, with --require-new');
+if (requireNew && !manifestPath && (devMode || provSpec || provFrom)) usage('--require-new is the admission lane — run it alone or with --manifest');
 if (provIdx !== -1 && !provSpec) usage('--provenance needs a dep name, optionally name@version');
 if (provFromIdx !== -1 && !provFrom) usage('--provenance-from needs the path of a previous package.json');
 if (devMode && probeName) usage('--dev and --probe are separate lanes — run them one at a time');
 if (devMode && (provSpec || provFrom)) usage('--dev and --provenance are separate lanes — run them one at a time');
 if (provSpec && provFrom) usage('--provenance and --provenance-from are separate lanes — run them one at a time');
 
-if (devMode) {
-    devChain({ auditFile, json: asJson });
-} else if (provSpec) {
-    provenanceOne(provSpec).catch((e) => { console.error(`✗ depstruct --provenance: ${e.message}`); process.exitCode = 2; });
-} else if (provFrom) {
-    provenanceDiff(provFrom).catch((e) => { console.error(`✗ depstruct --provenance-from: ${e.message}`); process.exitCode = 2; });
-} else {
-    const ctx = census();
-    if (probeName) probe(probeName);
-    else if (asJson) emit(ctx);
-    else summarize(ctx);
+if (require.main === module) {
+    if (requireNew && manifestPath) {
+        const actx = admission(manifestPath);
+        if (actx) {
+            if (asJson) emit({ declared: actx.declared, ledgerNames: Object.keys(LEDGER) });
+            else summarizeAdmission(actx);
+        }
+    } else if (devMode) {
+        devChain({ auditFile, json: asJson });
+    } else if (provSpec) {
+        provenanceOne(provSpec).catch((e) => { console.error(`✗ depstruct --provenance: ${e.message}`); process.exitCode = 2; });
+    } else if (provFrom) {
+        provenanceDiff(provFrom).catch((e) => { console.error(`✗ depstruct --provenance-from: ${e.message}`); process.exitCode = 2; });
+    } else {
+        const ctx = census();
+        if (probeName) probe(probeName);
+        else if (asJson) emit(ctx);
+        else summarize(ctx);
+    }
 }
+
+// The test seam: the admission math is pure, so a pin can grade a candidate
+// row without editing the live ledger.
+module.exports = {
+    LEDGER,
+    LEDGER_BASELINE,
+    NEW_DEP_FIELDS,
+    SIZE_BUDGET_BYTES,
+    parseSize,
+    checkNewDep,
+};

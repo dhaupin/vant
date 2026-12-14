@@ -26,6 +26,8 @@ function ok(name, cond, extra) {
 }
 
 const ROOT = path.resolve(__dirname, '..');
+// (vant#684) the pod door check expects the full tool surface; core is the default.
+process.env.VANT_TOOL_TIER = 'all';
 
 // ---------------------------------------------------------------- helpers
 

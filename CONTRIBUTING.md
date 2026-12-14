@@ -28,6 +28,20 @@ Issues labeled `good first issue` (the repo's real label) carry a reproduction a
 
 Agents are first-class contributors here. AGENTS.md is the real interface: the wake/work/sleep loop, the brain layout, and the branch workflow (`agent-yourname` branches, `agent-name: did thing X` commit prefixes). Community PRs from humans use the conventional commit format documented in the guide; agent-crew work on its own branches uses the pass format — both are fine, neither is accidental.
 
+## Security fixes take the fast lane
+
+A dependency fix driven by an advisory is not feature work, and it does not queue behind it. Security update pull requests arrive through Dependabot's `security-updates` group, so they open alone, at disclosure time rather than on the weekly version-update schedule.
+
+When one lands:
+
+1. A reviewer adds the `security` label. Nothing creates it; the reviewer does.
+2. It targets `axolotl` like every other change (the branch flow in [AGENTS.md](AGENTS.md)). It is not merged into the routine queue; it is reviewed next.
+3. It is merged within the fix target [SECURITY.md](.github/SECURITY.md) states for its severity: 30 days for Critical, 60 days for High. Those two numbers are cross-checked against that table by `tests/security-fast-lane.test.js`, so a drifted policy fails the build.
+
+Auto-merge is not enabled: it needs the repository's auto-merge setting and a required-check set no file in this tree can verify. The merge stays a human's. The advisory-vs-target report is `npm run security:clock`, and nothing schedules it yet.
+
+The full lane, including the gaps, is in [docs/operations/ci.md](docs/operations/ci.md#the-security-fast-lane).
+
 ## Questions?
 
 - Questions and ideas: [GitHub Discussions](https://github.com/dhaupin/vant/discussions)
