@@ -10,6 +10,10 @@
       "title": "the base tip's own gates were red",
       "sections": [
         {
+          "name": "Round 106: every home page has one h1, and every description fits",
+          "items": []
+        },
+        {
           "name": "Round 105: a bound session is an identity, found by running every module against a real pod",
           "items": []
         },

@@ -48,7 +48,7 @@ export default function StructAudit() {
     return (
         <section>
             <div className="container">
-                <div className="sec-head"><span className="sec-idx">07</span><h2>Struct audit</h2></div>
+                <div className="sec-head"><span className="sec-idx">07</span><h1>Struct audit</h1></div>
                 <p className="sub">
                     The five STRUCT families' findings, combined on one page:
                     the pack conformance gate, the crashtest packs floor, the
