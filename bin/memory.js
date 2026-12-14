@@ -15,7 +15,6 @@
  *   vant memory clear                 # Clear all
  */
 
-const path = require('path');
 const args = process.argv.slice(2);
 const action = args[0];
 
@@ -72,8 +71,6 @@ PROVENANCE:
 `);
     process.exit(0);
 }
-
-const ROOT = path.resolve(__dirname, '..');
 
 // Lazy-load memory module
 let _memory = null;
