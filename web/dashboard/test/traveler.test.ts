@@ -165,10 +165,10 @@ describe("traveler — the browser emitter (tr/1)", () => {
     });
     expect(calls[1].url).toContain("/api/mcp/exec");
     expect(calls[1].body).toEqual({ tool: "work_assign", args: { task: "ship the pin" } });
-    expect(traveler.id).toMatch(/^[0-9a-f]{64}$/); // the id the UI shows
+    expect(traveler && traveler.id).toMatch(/^[0-9a-f]{64}$/); // the id the UI shows
     expect(answer).toEqual({ ok: true, agentId: "agent-9" });
-    expect(travelerLine(traveler)).toContain(traveler.id);
-    expect(travelerLine(traveler)).toContain("seq 1");
+    expect(travelerLine(traveler as NonNullable<typeof traveler>)).toContain(traveler!.id);
+    expect(travelerLine(traveler as NonNullable<typeof traveler>)).toContain("seq 1");
   });
 
   it("E2: a refused carry STOPS the action (typed code surfaces, no door call)", async () => {
@@ -190,6 +190,26 @@ describe("traveler — the browser emitter (tr/1)", () => {
     expect(err).toBeInstanceOf(ApiError);
     expect((err as ApiError).message).toContain("E_TRAVELER_STEP");
     expect(calls).toHaveLength(1); // the action never reached the door
+  });
+
+  it("E5: a deploy with no relay route (404) still runs the action and says the carrier is unavailable", async () => {
+    const calls: string[] = [];
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input: any) => {
+      const url = String(input);
+      calls.push(url);
+      if (url.includes("/api/r/relay")) {
+        // functions/api/r/relay.ts answers 404 when the relay is not mounted.
+        return new Response("not found", { status: 404 });
+      }
+      return new Response(JSON.stringify({ result: { ok: true, agentId: "agent-7" } }), { status: 200 });
+    });
+    const out = await travelerCall("work_assign", { task: "pod-only" });
+    expect(out.carrier).toBe("unavailable");
+    expect(out.traveler).toBeNull();
+    expect(out.answer).toEqual({ ok: true, agentId: "agent-7" });
+    expect(calls).toHaveLength(2);
+    expect(calls[0]).toContain("/api/r/relay");
+    expect(calls[1]).toContain("/api/mcp/exec"); // the action ran anyway
   });
 
   it("E3: a blank tool name refuses before any wire", async () => {
