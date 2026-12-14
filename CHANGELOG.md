@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.8.6] - the base tip's own gates were red
 
+### Round 93: the provenance handoff is digest-pinned (vant#676)
+
+**The `publish` -> `release` handoff moved the provenance files through the artifact store, and nothing checked those bytes.** `publish` now writes `provenance.sha256` and passes the manifest's own sha256 to `release` as a job output, a channel the artifact store cannot rewrite. `release` re-hashes the downloaded manifest and refuses on any difference, then runs `artifact-digest.js verify --strict`. The step is skipped when the output is empty (manual-first or already-served cuts, where `publish` uploads no provenance). Three pins join `tests/artifact-digest.test.js` (A14a-c, 26 passing), and `docs/operations/release.md` states the handoff next to the existing digest section. The attestation is not widened to the manifest: the SLSA subject digest still covers the tarball.
+
 ### Round 91: the gate flags are checked against the lanes
 
 **Round 90 set `gates.packstruct`, `gates.crashtest` and `gates.poststruct` true because `test.yml` runs all three. Nothing read those flags.** `packs/public/lane-shapes` lands (from govstruct 1.2.0) and makes the claim checkable in three steps: `gate-has-lane` refuses a declared-true gate with no CI lane (`E_GATE_UNLANED`), `lane-is-declared` refuses a lane that runs a tool the config marks false (`E_GATE_LANE_UNDECLARED`), and `gate-lane-bites` refuses a declared-true gate whose only lanes cannot fail (`E_GATE_LANE_INERT`). The pack reads workflow structure, not lines: it parses jobs, steps, flow filters and block scalars, so a commented-out command or a `continue-on-error` step does not count as a lane.
