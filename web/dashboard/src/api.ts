@@ -771,6 +771,14 @@ export async function travelerSend(traveler: Traveler): Promise<unknown> {
  * after the fact. A door refusal is returned as the action's answer, so the
  * carrier stays truthful evidence of an action that was attempted.
  *
+ * ONE EXCEPTION, NAMED: a deploy with no edge relay mounts no `/api/r/relay`
+ * (404), and a host that serves no functions answers 501. That is "this
+ * deploy has no carrier", not "the carrier refused". Blocking the action on
+ * an optional lane made the primary Work action dead on a pod-only install.
+ * In that case the action still runs, `traveler` is null, and `carrier` says
+ * `unavailable` so the UI can say so. A real refusal (typed E_TRAVELER_*,
+ * 401, 5xx) still stops the action.
+ *
  * The one-way boundary holds: the slots name a door TOOL and the args the
  * dashboard would send anyway. No lib/ module is named or required here.
  * Slots are state, not a vault: never put a secret in `args` — the carrier
@@ -780,30 +788,40 @@ export async function travelerCall<T = unknown>(
   tool: string,
   args: Record<string, unknown> = {},
   opts: { from?: string; title?: string; note?: string } = {},
-): Promise<{ traveler: Traveler; answer: T }> {
+): Promise<{ traveler: Traveler | null; answer: T; carrier: "landed" | "unavailable" }> {
   const name = String(tool ?? "").trim();
   if (!name) throw new ApiError("travelerCall needs a door tool name", "shape");
-  const traveler = await mintTraveler({
-    from: String(opts.from ?? "").trim() || "bolete-browser",
-    slots: {
-      action: "bridge-call",
-      tool: name,
-      args,
-      title: opts.title ?? name,
-      ...(opts.note ? { note: opts.note } : {}),
-    },
-  });
-  await travelerSend(traveler); // the carry lands before the action runs
+  let traveler: Traveler | null = null;
+  let carrier: "landed" | "unavailable" = "unavailable";
+  try {
+    traveler = await mintTraveler({
+      from: String(opts.from ?? "").trim() || "bolete-browser",
+      slots: {
+        action: "bridge-call",
+        tool: name,
+        args,
+        title: opts.title ?? name,
+        ...(opts.note ? { note: opts.note } : {}),
+      },
+    });
+    await travelerSend(traveler); // the carry lands before the action runs
+    carrier = "landed";
+  } catch (e) {
+    // No relay route (404) or no functions layer (501): the deploy has no
+    // carrier. Run the action and say so. Anything else stops the call.
+    if (!(e instanceof ApiError && (e.status === 404 || e.status === 501))) throw e;
+    traveler = null;
+  }
   let answer: T;
   try {
     answer = (await exec(name, args)) as T;
   } catch (e) {
     // The carrier already landed. Keep its id ON the refusal, so a module can
     // show the record of an action the door refused instead of losing it.
-    if (e instanceof ApiError) (e as ApiError & { traveler?: Traveler }).traveler = traveler;
+    if (e instanceof ApiError && traveler) (e as ApiError & { traveler?: Traveler }).traveler = traveler;
     throw e;
   }
-  return { traveler, answer };
+  return { traveler, answer, carrier };
 }
 
 /** The visible line a module adds to its answer: the carrier's id, not a log. */
