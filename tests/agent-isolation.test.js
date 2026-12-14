@@ -21,6 +21,11 @@
  *   P8  behavioural - an expired grant does not authorise
  *   P9  shape guard - the facade exposes share/unshare/shares
  *   P10 docs       - the threat model names the rule and the module
+ *   P11 behavioural - the active brain is a FALLBACK, not an extra grant: a
+ *                     registered agent whose row names another brain cannot
+ *                     read the active brain without a share (the bypass)
+ *   P12 behavioural - a path-scoped share grants files UNDER it, refuses a
+ *                     sibling, is revoked by path, and expires
  *
  * Run: node tests/agent-isolation.test.js
  */
@@ -169,6 +174,61 @@ console.log('\n🔒 AGENT ISOLATION (vant#587)\n');
     const doc = fs.readFileSync(path.join(ROOT, 'docs', 'security', 'threat-model.md'), 'utf8');
     check('P10 the threat model names the rule and the module',
         /agent isolation/i.test(doc) && doc.includes('lib/agent-isolation.js'));
+}
+
+// ---- P11: the active brain is a fallback, not an extra grant --------------
+{
+    const brain = require(path.join(ROOT, 'lib', 'brain'));
+    const realActive = brain.getCurrentBrain;
+    const realGet = agents.get;
+    // Force the shape the defect needs: the ACTIVE brain is the owner's, and
+    // the caller's registry row names a DIFFERENT brain. A real spawn binds an
+    // agent to the brain it booted on, so such a row exists in production; the
+    // two patches replace process lookups this suite cannot set without
+    // minting a real brain directory in the repo.
+    brain.getCurrentBrain = () => OWNER;
+    agents.get = (id) => (id === CALLER ? { id: CALLER, brain: CALLER + '-own' } : realGet(id));
+    try {
+        const blocked = throwsCode(() => iso.checkPath(ownerRel, { principal: CALLER }), 'E_AGENT_ISOLATED');
+        check('P11 a registered agent cannot read the ACTIVE brain without a share',
+            blocked.code === 'E_AGENT_ISOLATED', JSON.stringify(blocked));
+        const own = iso.checkPath(ownRel, { principal: CALLER });
+        check('P11 the caller still reads its OWN brain', own.allowed === true, JSON.stringify(own));
+        // Control: a principal with NO registry row keeps the documented
+        // active-brain fallback - that is what the fallback is for.
+        const fallback = iso.checkPath(ownerRel, { principal: 'agent-unregistered' });
+        check('P11 an unregistered principal still gets the active-brain fallback',
+            fallback.allowed === true, JSON.stringify(fallback));
+    } finally {
+        brain.getCurrentBrain = realActive;
+        agents.get = realGet;
+    }
+}
+
+// ---- P12: a path-scoped share matches files under the scope --------------//
+{
+    const notesDir = path.join(MODELS, 'private', OWNER, 'notes');
+    fs.mkdirSync(notesDir, { recursive: true });
+    fs.writeFileSync(path.join(notesDir, 'a.md'), 'SCOPED');
+    fs.writeFileSync(path.join(MODELS, 'private', OWNER, 'sibling.md'), 'OUTSIDE');
+    const g = agents.share(OWNER, CALLER, { path: 'notes', reason: 'path pin' });
+    check('P12 a path share is stored brain-relative', g && g.scope === 'path' && g.path === 'notes', JSON.stringify(g));
+    let inside = null;
+    try { inside = asCaller(() => store.read(`models/private/${OWNER}/notes/a.md`)); }
+    catch (e) { inside = e.code || e.message; }
+    check('P12 a path-scoped share grants a file under it', inside === 'SCOPED', String(inside));
+    const outside = asCaller(() => throwsCode(() => store.read(`models/private/${OWNER}/sibling.md`), 'E_AGENT_ISOLATED'));
+    check('P12 ... and refuses a sibling outside the scope', outside.code === 'E_AGENT_ISOLATED', JSON.stringify(outside));
+    const rv = agents.unshare(OWNER, CALLER, { path: 'notes' });
+    check('P12 revoke by path removes exactly that share', rv && rv.removed === 1, JSON.stringify(rv));
+    const after = asCaller(() => throwsCode(() => store.read(`models/private/${OWNER}/notes/a.md`), 'E_AGENT_ISOLATED'));
+    check('P12 the scoped read is refused again after revoke', after.code === 'E_AGENT_ISOLATED', JSON.stringify(after));
+    agents.share(OWNER, CALLER, { path: 'notes', ttlMs: 1 });
+    const wait = Date.now() + 5;
+    while (Date.now() < wait) { /* 5 ms */ }
+    const expired = asCaller(() => throwsCode(() => store.read(`models/private/${OWNER}/notes/a.md`), 'E_AGENT_ISOLATED'));
+    check('P12 an expired path share does not authorise', expired.code === 'E_AGENT_ISOLATED', JSON.stringify(expired));
+    iso.revoke(OWNER, CALLER);
 }
 
 fs.rmSync(TMP, { recursive: true, force: true });
