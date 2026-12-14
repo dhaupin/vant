@@ -132,6 +132,12 @@ jobs:
           # copyleft package or a stale exception fails here, not in review.
           node scripts/license-policy.js
 
+      - name: Trust page is generated, not hand-edited (vant#573)
+        # The trust program publishes claims that must stay true. `--check`
+        # rebuilds docs/security/trust.md from scripts/trust-claims.json and
+        # fails when a claim moved, so a stale page cannot ship. ~1s.
+        run: node scripts/gen-trust.js --check
+
       - name: npm tarball pins (vant#642)
         # What a consumer installs is a decision, not a side effect: no built
         # dist, no tests, the `files` field and the tarball agree, and a size
@@ -976,6 +982,15 @@ jobs:
       - name: Crashtest contract table (phase A, whole)
         run: node tests/ci-crashtest-gate.js --phase=a
 
+      # (vant#574) The nightly lane is the clock for sweeps that have no PR
+      # home. The wall runs the small-corpus `tests/fuzz-parsers.test.js`; this
+      # is the full `--check` sweep, and its report names which of the six
+      # parsers it reached. It shares the nightly entry job rather than adding
+      # a cron: P11 allows exactly one daily cron, and a second job would need
+      # the workflow-count pins restamped for one step.
+      - name: Fuzz the six named parsers and report the coverage (vant#574)
+        run: npm run fuzz
+
   crashtest-nightly:
     if: github.event_name == 'schedule' && github.event.schedule == '15 3 * * *'
     strategy:
@@ -1033,3 +1048,9 @@ jobs:
         with: { fetch-depth: 1 }
       - name: Weekly advisory report - open advisories against the published targets (vant#615)
         run: node scripts/cve-clock.js
+
+      - name: Weekly disclosure-intake report - acknowledgements against the published window (vant#696)
+        # A REPORT, not a gate: the fix clock above fails; this one prints how
+        # old an unanswered intake is. It is the weekly half the disclosure
+        # policy states, so it runs on the same cron rather than in review.
+        run: npm run security:clock
