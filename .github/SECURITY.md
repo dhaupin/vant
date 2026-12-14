@@ -58,7 +58,7 @@ These are targets for a small maintainer team, not a commercial SLA:
 | Medium (low-cost denial of service, disclosure of non-secret state) | 5 business days | 15 days | 90 days |
 | Low (hardening, defense-in-depth, documentation mismatch) | 10 business days | Best effort | Next minor |
 
-The fix targets are checked by `scripts/cve-clock.js` against the advisory ledger in `labs/security-advisories.json` (it parses this table, so a loosened number loosens nothing silently). It exits 2, not 0, when there is no ledger to grade.
+The fix targets are checked by `scripts/cve-clock.js` against the advisory ledger in `labs/security-advisories.json` (it parses this table, so a loosened number loosens nothing silently). It exits 2, not 0, when there is no ledger to grade. CI runs it on every pull request and the weekly cron re-runs that lane, so an overdue advisory fails a job; [Security Advisories](https://docs.creadev.org/vant/security/advisories) states the verdicts and the two clocks.
 
 Every fix follows the project's law: **a reproduction first, the fix second, a pinned test third.** The pin must fail without the fix; a security change that cannot demonstrate that is not finished.
 
