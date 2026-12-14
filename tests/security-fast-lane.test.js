@@ -14,7 +14,9 @@
  *   - `.github/dependabot.yml`: every entry targets `axolotl` and carries a
  *     `security-updates` group (docker has no routine group by design).
  *   - `CONTRIBUTING.md`: the fast-lane section, the `security` label sentence,
- *     the base, the clock command, and no auto-merge claim.
+ *     the base, the clock command, and the auto-merge lane it now names
+ *     (vant#615 landed after this suite was written: the rule flipped from
+ *     "say auto-merge is off" to "name the lane and its fallback").
  *   - `docs/operations/ci.md`: the lane section, the group name, the command.
  *   - `.github/SECURITY.md`: the fix targets the other two quote.
  *
@@ -110,8 +112,20 @@ function audit(files) {
     if (!/axolotl/.test(contrib)) {
         f.push('CONTRIBUTING.md: does not name the base the update targets');
     }
-    if (!/Auto-merge is not enabled/i.test(contrib)) {
-        f.push('CONTRIBUTING.md: does not say auto-merge is off (a claim it cannot keep)');
+    // (vant#615 follow-on) The lane now ENABLES auto-merge, so the rule is no
+    // longer "say it is off": it is "name the lane, the gate script and the
+    // fallback". A claim that auto-merge is off is now the drift.
+    if (!/dependabot-automerge\.yml/.test(contrib)) {
+        f.push('CONTRIBUTING.md: does not name the auto-merge lane workflow');
+    }
+    if (!/security-update-gate\.js/.test(contrib)) {
+        f.push('CONTRIBUTING.md: does not name the gate script that decides eligibility');
+    }
+    if (!/AUTO-MERGE-UNAVAILABLE/.test(contrib)) {
+        f.push('CONTRIBUTING.md: does not name the fallback when auto-merge is not available');
+    }
+    if (/Auto-merge is not enabled/i.test(contrib)) {
+        f.push('CONTRIBUTING.md: still claims auto-merge is off, which this lane contradicts');
     }
     if (!/npm run security:clock/.test(contrib)) {
         f.push('CONTRIBUTING.md: does not name the advisory clock command');
@@ -203,10 +217,16 @@ console.log('\n\u26a1 THE SECURITY FAST LANE (#615)\n');
         noLabel.some((x) => /does not name the `security` label/.test(x)), noLabel.join(' | '));
 
     const claim = audit(Object.assign({}, FILES, {
-        contributing: FILES.contributing.replace('Auto-merge is not enabled', 'Auto-merge is enabled')
+        contributing: FILES.contributing.replace('`scripts/security-update-gate.js` decides eligibility', 'a reviewer decides')
     }));
-    ok('F7 claiming auto-merge is a finding',
-        claim.some((x) => /auto-merge is off/.test(x)), claim.join(' | '));
+    ok('F7 a CONTRIBUTING that drops the gate script is a finding',
+        claim.some((x) => /does not name the gate script/.test(x)), claim.join(' | '));
+
+    const offClaim = audit(Object.assign({}, FILES, {
+        contributing: FILES.contributing.replace('Auto-merge is on for the advisory PR alone', 'Auto-merge is not enabled')
+    }));
+    ok('F10 a CONTRIBUTING that claims auto-merge is off is a finding',
+        offClaim.some((x) => /still claims auto-merge is off/.test(x)), offClaim.join(' | '));
 
     const noClock = audit(Object.assign({}, FILES, {
         ci: FILES.ci.replace(/npm run security:clock/g, 'node scripts/gone.js')
