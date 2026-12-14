@@ -3316,3 +3316,14 @@ The container moved to `node:26-alpine`, and the published range moved with it:
 - **One helper, three call sites.** `_checkWrite` in `lib/webhooks.js` asks `canWrite` through the shared gate: the untouched standalone stub still allows with advice, and an explicitly configured sandbox refuses with `CAPABILITY_NOT_ALLOWED`. Pins H9-H9d flip pre-fix; a canWrite-restored control holds both ways.
 - **Regenerate the matrix in the same commit as the call site.** The generator is the pin; a hand edit drifts. `tests/capability-matrix.test.js` M9/M9b fail if the webhook write site leaves the table.
 - **A doc that calls a fixed gap open is a false claim.** `docs/security/abuse-cases.md` row E and the HMAC line in `docs/security/threat-model.md` now name the pin and the real line number.
+
+## Law: a delete is planned, then proven (vant#579, 2026-12-14)
+
+A destructive verb plans first and deletes only with `--yes`. It refuses the
+live target by name (`E_BRAIN_ACTIVE`), refuses a path segment that is not a
+plain name, re-checks afterwards and prints the residue.
+
+- **A `rm -rf` in a doc is a hole, not an escape hatch.** The operator gets no
+  plan, no refusal and no proof that the tree is gone.
+- **The plan is also the audit line.** Paths, file count and bytes print before
+  the delete; `residue: none` prints after it.

@@ -39,13 +39,13 @@ Nothing here is hidden in a database. Each row names the file or directory, what
 | `.circuit-auth.json` | Circuit-breaker state for the token and auth path | `lib/auth.js` | `.circuit-auth.json` |
 | `.env` | Your tokens, if you keep them there instead of the environment. Read at boot, never written by the pod | `bin/boot.js` | `.env` |
 
-Retention is your policy, not a timer in the code. Two mechanisms exist: `vant erase` deletes named files and writes a receipt first (`docs/security/erasure.md`), and `vant subject delete` removes everything held for one subject (`docs/legal/subject-access.md`). The audit ledger is never rewritten, and the erasure policy says why.
+Retention is your policy, not a timer in the code. Three mechanisms exist: `vant erase` deletes named files and writes a receipt first (`docs/security/erasure.md`), `vant subject delete` removes everything held for one subject (`docs/legal/subject-access.md`), and `vant brain delete` removes a whole brain (below). The audit ledger is never rewritten, and the erasure policy says why.
 
 ## Deletion semantics
 
 What a delete removes, and what it keeps. Each statement was measured against the tree on 2026-12-13.
 
-- **A whole brain.** There is no whole-brain delete command today. `vant brain pop <name>` removes the name from `models/state.json` and leaves `models/private/<brain>/` and `models/public/<brain>/` on disk. Removing the files is a manual `rm -rf` of those two directories, outside the pod's API. The missing command is recorded as a gap (vant#579).
+- **A whole brain.** `vant brain delete <name>` is a plan by default: it names both directories (`models/private/<brain>/`, `models/public/<brain>/`), the file count and the byte count, and deletes nothing. `vant brain delete <name> --yes` removes both directories, pops the name from `models/state.json`, and prints `residue: none` only after checking that neither directory survives. It refuses a name that is not one safe segment, the active brain (`E_BRAIN_ACTIVE`: switch first, because the pointer must not name a directory that is gone), and a brain with no directory (`BRAIN_NOT_FOUND`). No receipt is written: the audit ledger lives inside the brain, so it goes with it, and the record of the delete is your git history. `tests/brain-delete.test.js` pins the plan, the delete, the stack repair, the three refusals and the residue probe.
 - **Named files.** `vant erase <subject> --file <rel> --apply` deletes the named files and writes a signed erasure receipt first; no receipt, no delete. See [Erasure](/security/erasure).
 - **One subject.** `vant subject delete` removes the brain files, traveler rows and message rows that name the subject, and keeps a signed receipt that verifies offline. See [Subject access](/legal/subject-access).
 
