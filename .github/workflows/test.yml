@@ -408,6 +408,14 @@ jobs:
           git diff --name-only "FETCH_HEAD...HEAD" -- 'lib/*.js' > changed-lib.txt
           node scripts/adversarial-row-gate.js --files-from changed-lib.txt
 
+      - name: CVE fix-target clock (vant#546 - the ledger is graded against the policy)
+        # Every row in labs/security-advisories.json is graded against the fix
+        # target the policy table in SECURITY.md states, in that cell's own
+        # unit. The weekly Sunday cron re-runs this lane, so an advisory that
+        # goes overdue between commits still fails a job. An unmeasured clock
+        # exits 2: a missing ledger or an unreadable policy is never a pass.
+        run: npm run cve:clock
+
       - name: Cadence gate (vant#553 - the branch flow is checked, not remembered)
         # The flow in AGENTS.md was prose: a PR against main, a work PR into
         # staging, an unprefixed commit and a lib/ change with no changelog
