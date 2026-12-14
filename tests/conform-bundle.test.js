@@ -37,6 +37,13 @@ const zip = require(path.join(ROOT, 'lib', 'zip-store'));
 const BIN = path.join(ROOT, 'bin', 'vant.js');
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'vant-conform-'));
 
+// lib/conformance.js is pure over an io adapter (the fs call sites live in
+// bin/conform.js so the lib census does not grow); the test supplies its own.
+const IO = {
+    readFile: (file) => fs.readFileSync(file, 'utf8'),
+    readdir: (dir) => fs.readdirSync(dir)
+};
+
 let passed = 0;
 let failed = 0;
 
@@ -171,7 +178,7 @@ function readZip(file) {
         const entries = readZip(evidenceBundle);
         const manifest = JSON.parse(entries.get('manifest.json').toString('utf8'));
         const matrix = JSON.parse(entries.get('matrix.json').toString('utf8'));
-        const profile = conformance.matrix('iso9001');
+        const profile = conformance.matrix('iso9001', { io: IO });
         assert.strictEqual(manifest.clauses.length, profile.clauses.length);
         assert.deepStrictEqual(manifest.clauses.map((c) => c.clause).sort(), profile.clauses.map((c) => c.clause).sort());
         for (const clause of profile.clauses) {

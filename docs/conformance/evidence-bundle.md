@@ -9,7 +9,7 @@ nav_order: 93
 
 # Conformance evidence bundle
 
-`vant conform` turns the clause map in `labs/conformance/iso9001.json` into an
+`vant conform` turns the clause map in `lib/conformance/iso9001.json` into an
 artefact an auditor can hold: one dated record list per clause, a clause matrix,
 and a manifest that hashes every file. The map says which mechanism does the
 work; the bundle says what this brain actually did in a window.
