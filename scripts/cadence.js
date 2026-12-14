@@ -252,6 +252,12 @@ function measure(opts, cwd) {
     } catch (e) {
         throw new Error('base `' + base + '` does not resolve in this checkout: fetch it first (`git fetch origin <base>`) or pass --git-base');
     }
+    // A shallow base cuts history at the base commit, so every commit older
+    // than the base looks like it is only on the head: one shallow fetch in
+    // the job produced 1646 "no round prefix" findings against a clean PR.
+    if (git(['rev-parse', '--is-shallow-repository'], cwd).trim() === 'true') {
+        throw new Error('this checkout is shallow, so `' + base + '..HEAD` cannot be trusted: fetch the base without `--depth` into a named ref (`git fetch origin +refs/heads/<base>:refs/remotes/origin/<base>`)');
+    }
     return {
         files: git(['diff', '--name-only', base + '...HEAD'], cwd).split('\n').map((s) => s.trim()).filter(Boolean),
         subjects: git(['log', '--no-merges', '--format=%s', base + '..HEAD'], cwd).split('\n').map((s) => s.trim()).filter(Boolean),

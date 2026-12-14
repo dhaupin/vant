@@ -7,9 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.8.6] - the base tip's own gates were red
 
-### Round 95: the cadence gate reads a named base ref, not `FETCH_HEAD`
+### Round 95: the cadence gate refuses a shallow base
 
-**Three PRs whose branch already merged `axolotl` went red on cadence with "the PR carries no commits to grade".** The gate fetched the base with `git fetch origin "$BASE_REF"` and passed `--git-base=FETCH_HEAD`. After the checkout's own fetch, `FETCH_HEAD` holds one line per fetched ref, and `git rev-parse FETCH_HEAD` reads the first line. When that first line is the PR's merge ref, the range resolves to `HEAD..HEAD` and the gate refuses a range that is not empty. Reproduced by pointing `FETCH_HEAD` at `HEAD`: the same PREFIX finding, exit 1. The step now fetches `+refs/heads/$BASE_REF:refs/remotes/origin/$BASE_REF` and passes `--git-base="origin/$BASE_REF"`, a ref that cannot go stale.
+**Three PRs went red on the cadence step with 1646 "no round prefix" findings on branches that were clean.** The job log showed the range: a step earlier in the `ci` job ran `git fetch --depth=1 origin "$BASE_REF"` in the shared checkout. That marks the base commit as a shallow boundary, so every commit older than the base looks reachable only from the head, and `base..HEAD` returns the whole history. The adversarial row gate no longer fetches with `--depth`; it fetches `+refs/heads/$BASE_REF:refs/remotes/origin/$BASE_REF` and diffs against that named ref. Cadence now refuses a shallow checkout with `CANNOT MEASURE` and the fix in the message, instead of grading a range it cannot trust (pin C21). The cadence step also reads `--git-base=origin/$BASE_REF`: `FETCH_HEAD` is a shared file with one line per fetched ref, so the first line is not the base.
 
 ### Round 93: the provenance handoff is digest-pinned (vant#676)
 
