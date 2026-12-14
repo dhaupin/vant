@@ -29,7 +29,7 @@ only `release` writes contents and only `publish` needs the token.
 | Workflow | Block before | Write before | Block after |
 |---|---|---|---|
 | `test.yml` | none | inherited, unstated | `contents: read` |
-| `docker.yml` | none | inherited, unstated | `contents: read` |
+| `docker.yml` | none | inherited, unstated | `contents: read`; the `build` job adds `id-token` and `attestations` |
 | `eyes-spot.yml` | none | inherited, unstated | `contents: read` |
 | `release.yml` | workflow level | contents and id-token on every job | per job, see below |
 | `docs.yml` | workflow level | pages and id-token | unchanged, see the allowance list |
@@ -64,7 +64,7 @@ change both held the widest scope in the workflow.
 
 ## The allowance list
 
-Six write scopes exist in this tree. Each one is a row in the census with the
+Eight write scopes exist in this tree. Each one is a row in the census with the
 jobs that may hold it and the reason.
 
 | Workflow | Scope | Jobs | Why |
@@ -72,6 +72,8 @@ jobs that may hold it and the reason.
 | `release.yml` | `contents` | `release` | creates the GitHub release object and uploads the served tarball |
 | `release.yml` | `id-token` | `publish` | npm trusted publishing mints the OIDC token |
 | `release.yml` | `attestations` | `publish` | `actions/attest-build-provenance` writes the SLSA attestation for the packed tarball |
+| `docker.yml` | `id-token` | `build` | keyless cosign signs and attests the pushed image digest (vant#539) |
+| `docker.yml` | `attestations` | `build` | `actions/attest-build-provenance` writes the image SLSA attestation (vant#539) |
 | `docs.yml` | `pages` | `docs` | the Pages deploy runs inside the reusable docs lane |
 | `docs.yml` | `id-token` | `docs` | the Pages deploy exchanges an OIDC token in that same lane |
 | `staging-ff-sync.yml` | `contents` | `ff-sync` | the sync job pushes the staging ref |
