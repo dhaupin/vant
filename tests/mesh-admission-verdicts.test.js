@@ -13,6 +13,8 @@
  *   1. two admits for DIFFERENT joiners both open, with distinct tickets
  *   2. a second admit for the SAME joiner is refused E_ADMIT_IN_PROGRESS and
  *      the first ticket is NOT overwritten
+ *   2b. two admits for the SAME joiner issued in the SAME TICK: exactly one
+ *      opens, the other refuses (the slot is claimed before the first await)
  *   3. an abandoned ceremony expires on its TTL and frees the joiner name
  *   4. THE ANTI-CLOBBER PIN: with A and B both open, A's hello is still acked
  *      (pre-fix, B's admit had already replaced A's slot and A never acked)
@@ -65,6 +67,8 @@ const crewBusMod = require(path.join(ROOT, 'lib', 'crew-bus'));
 const registry = require(path.join(ROOT, 'lib', 'node-registry'));
 const agentKeys = require(path.join(ROOT, 'lib', 'agent-keys'));
 const meshStatus = require(path.join(ROOT, 'lib', 'mesh-status'));
+const stateStore = require(path.join(ROOT, 'lib', 'state-store'));
+const secretStore = require(path.join(ROOT, 'lib', 'secret'));
 
 const defaultBus = crewBusMod.default;
 const BASE_PORT = 21000 + (process.pid % 20000);
@@ -117,6 +121,40 @@ async function main() {
             'refusal must name the OPEN ticket, not replace it: ' + JSON.stringify([again.ticket, first]));
         const open = genesis.admitCeremonies().open.filter((c) => c.joiner === 'joiner-a');
         assert(open.length === 1 && open[0].id === first.id, 'the open ceremony was replaced: ' + JSON.stringify(open));
+    });
+
+    await test('#534 two admits for the SAME joiner in one tick: one opens, one refuses', async () => {
+        // Force the SLOW path on purpose. With the ring secret in env, admit()
+        // reached its `set()` before any await and a same-tick pair already
+        // refused. With the secret in the store it must await the lookup - and
+        // the ceremony used to be created only AFTER that await, so both calls
+        // passed the guard and the second overwrote the first. The topology
+        // below gives prevSecretTypes() a pair type to look up.
+        stateStore.persist({
+            moduleName: 'genesis',
+            stateFile: 'state/genesis.json',
+            data: { role: 'host', self: { name: 'admit-host', agentId: 'admit-host-a' }, peers: [{ name: 'pre-host' }] }
+        });
+        const prevSecret = process.env.VANT_MESH_SECRET;
+        assert(typeof prevSecret === 'string' && prevSecret.length >= 16, 'the suite needs its ring secret in env first');
+        await secretStore.set('mesh-admit-host-pre-host', prevSecret);
+        delete process.env.VANT_MESH_SECRET;
+        try {
+            const member = { name: 'joiner-sametick', agentId: 'joiner-sametick-a', port: BASE_PORT + 6 };
+            const [a, b] = await Promise.all([genesis.admit({ member }), genesis.admit({ member })]);
+            const opened = [a, b].filter((r) => r && r.ok === true);
+            const refused = [a, b].filter((r) => r && r.ok === false);
+            assert(opened.length === 1,
+                'exactly one same-tick admit must open, got ' + JSON.stringify([a.ok, b.ok, a.reason, b.reason]));
+            assert(refused.length === 1 && refused[0].code === 'E_ADMIT_IN_PROGRESS',
+                'the other must refuse E_ADMIT_IN_PROGRESS, got ' + JSON.stringify(refused[0] && refused[0].code));
+            const open = genesis.admitCeremonies().open.filter((c) => c.joiner === 'joiner-sametick');
+            assert(open.length === 1 && open[0].id === opened[0].ticket.id,
+                'the open ceremony must be the winner, not a second one: ' + JSON.stringify(open));
+        } finally {
+            if (prevSecret === undefined) delete process.env.VANT_MESH_SECRET;
+            else process.env.VANT_MESH_SECRET = prevSecret;
+        }
     });
 
     await test('#534 ANTI-CLOBBER: hello for A still acks after B was admitted', async () => {

@@ -230,7 +230,6 @@ console.log('\n\u{1F511} RECORD ALGORITHM AGILITY\n');
     const PENDING = {
         'lib/consensus.js': 'ballot signing is owned by the resync lane this round (#533); the alg stamp lands with its visit',
         'lib/agora-sync.js': 'agora vote signing is owned by the resync lane this round (#533); the alg stamp lands with its visit'
-        ,'lib/round-manifest.js': 'round manifests are signed by lib/agent-keys directly; the module landed with Round 100 (#533) after this crypto branch was cut, and its alg stamp is the follow-up owned by the resync lane'
     };
     const direct = /require\('\.\/agent-keys'\)\.(?:sign|verify)\(|agentKeys\.(?:sign|verify)\(/;
     const found = [];
@@ -248,9 +247,53 @@ console.log('\n\u{1F511} RECORD ALGORITHM AGILITY\n');
         unexpected.length === 0, JSON.stringify(unexpected));
     ok('A9b no pending entry is stale (a converted module leaves the list)',
         stale.length === 0, JSON.stringify(stale));
-    const routed = ['lib/crew-bus.js', 'lib/traveler.js', 'lib/team-snapshot.js'].filter((rel) =>
+    const routed = ['lib/crew-bus.js', 'lib/traveler.js', 'lib/team-snapshot.js', 'lib/round-manifest.js'].filter((rel) =>
         fs.readFileSync(path.join(ROOT, rel), 'utf8').includes("require('./record-alg')"));
-    ok('A9c the three converted producers actually reference record-alg', routed.length === 3, JSON.stringify(routed));
+    ok('A9c the four converted producers actually reference record-alg', routed.length === 4, JSON.stringify(routed));
+}
+
+// --------------------------------------------------------------- A12 ---
+// Round manifests (vant#533) take the same stamp. Before this block the rows
+// were signed by lib/agent-keys directly, so the last named pending sat here.
+{
+    const manifests = require(path.join(ROOT, 'lib', 'round-manifest'));
+    const topic = 'alg-manifest-' + Date.now().toString(36);
+    agentKeys.ensure('alg-a');
+    agentKeys.enroll('alg-a', agentKeys.publicKeyFor('alg-a'));
+
+    const out = manifests.mint(topic, {
+        node: 'alg-a', round: 1, prev: null, digest: manifests.digestOf({ topic, round: 1 })
+    });
+    ok('A12 a round manifest carries alg + kid',
+        !out.error && out.manifest.alg === 'ed25519' && /^sha256:[0-9a-f]{16}$/.test(out.manifest.kid),
+        JSON.stringify(out.error || { alg: out.manifest && out.manifest.alg, kid: out.manifest && out.manifest.kid }));
+    ok('A12b the stamped manifest verifies', manifests.verify(out.manifest) === 'valid', manifests.verify(out.manifest));
+
+    const stripped = Object.assign({}, out.manifest, { alg: undefined, kid: undefined });
+    ok('A12c a manifest whose stamp was stripped after signing is refused as a tamper',
+        manifests.verify(stripped) === 'invalid', manifests.verify(stripped));
+    const downgraded = Object.assign({}, out.manifest, { alg: 'rsa-2048-sha256' });
+    ok('A12d a manifest naming an unknown algorithm is refused, never checked as ed25519',
+        manifests.verify(downgraded) === 'invalid', manifests.verify(downgraded));
+    const swappedKid = Object.assign({}, out.manifest, { kid: 'sha256:0000000000000000' });
+    ok('A12e a manifest with a swapped kid is refused',
+        manifests.verify(swappedKid) === 'invalid', manifests.verify(swappedKid));
+
+    // A row written before the stamp existed: the signature is over the body
+    // with no alg/kid, exactly what lib/agent-keys signed.
+    const legacyBody = {
+        kind: manifests.KIND, topic, round: 2, prev: out.manifest.digest,
+        digest: manifests.digestOf({ topic, round: 2 }), ts: Date.now(), node: 'alg-a'
+    };
+    const legacy = Object.assign({}, legacyBody, { signature: agentKeys.sign('alg-a', legacyBody) });
+    withEnv('VANT_ALG_LEGACY_UNTIL', FUTURE, () => {
+        ok('A12f an unstamped manifest still verifies inside the legacy window',
+            manifests.verify(legacy) === 'valid', manifests.verify(legacy));
+    });
+    withEnv('VANT_ALG_LEGACY_UNTIL', PAST, () => {
+        ok('A12g once the window closes the unstamped manifest is refused',
+            manifests.verify(legacy) === 'invalid', manifests.verify(legacy));
+    });
 }
 
 // ---------------------------------------------------------------- A10 ---
