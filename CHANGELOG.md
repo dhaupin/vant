@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.8.6] - the base tip's own gates were red
 
+### Round 90: govstruct 1.2.0 lands with its four shape packs
+
+**The hold from Round 88 is lifted.** `govstruct` moves `1.1.1` -> `1.2.0`. The cut turns a zero-pack `check` from a pass into a refusal (`E_NO_PACKS`), so the four check-profile packs `govstruct init` scaffolds now live in this tree: `packs/public/env-shapes`, `floor-shapes`, `pin-shapes` and `version-shapes` (56K, pure readers over files on disk). On this tree `env-shapes`, `floor-shapes` and `pin-shapes` answer zero findings.
+
+**The three `version-truth` findings are lawful surfaces, so the check learned the layout.** It refused `web/home` (`1.0.0`) and `web/dashboard` + `web/relay` (`0.1.0-alpha.1`) against the root `0.8.6`. Those are independent deliverables, not workspace members: the root declares no `workspaces`, and ADR 0006 plus the one-way boundary say the web apps carry their own version. The vendored `version-shapes` pack now compares only package.json files the root actually declares as workspaces, so a root with none cannot refuse a lawful app version. `govstruct.config.json` now declares `packstruct`, `crashtest` and `poststruct` true: `test.yml` runs all three lanes, and the old `false` flags were the exact drift the 1.2.0 notes name. `scripts/audit-deps.js` (the pinned HOLD note and `FAMILY_PINS`), `govstruct/compliance/vant.json`, `packs/README.md` and the `test.yml` step comment move with the cut, and `NOTICE.md` plus `.github/sbom/vant-os.cdx.json` are regenerated from the final lock.
+
 ### Round 89: the container ships Node 26, and the ceiling moves with it
 
 **The image and the published range now agree.** `Dockerfile` moves to `node:26-alpine@sha256:86e5f875...` - the multi-arch index, so amd64 and arm64 both resolve, and its config says Node 26.15.0. The one-line bump was not enough on its own: the manifest capped the tree below 25 and `vant doctor` called 26 untested. `engines.node` now opens to `>=20.19.0 <27.0.0`, `lib/node-support.js` adds 26 to `POLICY.tested` and moves the exclusive ceiling to 27, the `ceiling` and `ceiling-wall` jobs run Node 26, and `docs/getting-started/install.md` plus `.github/SECURITY.md` name 26 as the tested ceiling. Measured before this change: the full wall on Node 26.15.0 answered 754/754 in 740.8s (Node 24.22.1: 754/754 in 728.8s), `npm ci --omit=dev` installed clean, and `vant --version` printed 0.8.6. `vant doctor` no longer warns on 26; 27 is odd and still warns.
