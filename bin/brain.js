@@ -65,7 +65,7 @@ function _brainDelete() {
     const yes = args.includes('--yes') || args.includes('-y');
     if (!name) {
         console.error('usage: vant brain delete <name> [--yes]');
-        process.exit(1);
+        process.exit(2);
     }
     if (!brain.isValidBrainSegment(name)) {
         console.error('brain delete: refused (E_BRAIN_NAME): not one safe path segment');
