@@ -38,6 +38,11 @@ WHAT IT ANSWERS:
   what's pending on the wire — from THIS node's point of view
   (scope stays owner-side).
 
+PEER VERDICTS (--json: peerVerdicts):
+  Per peer: fingerprint, fingerprintAge, revocation + epoch, lastSeenMs
+  and trust = verified | stale | revoked, plus the worst verdict.
+  EXIT CODE: 2 when any peer is 'revoked' (act on it), 0 otherwise.
+
 POSTURE:
   Read-only. No secrets. Degraded sections print their error —
   the mesh is observable even when a leg is down.
@@ -77,13 +82,18 @@ async function main() {
 
     const { report, text } = meshStatus.status();
 
+    // (vant#537) The exit code IS the operator contract: a revoked peer is an
+    // actionable state, so any `revoked` verdict exits 2 (stale is normal).
+    const verdicts = report.peerVerdicts || {};
+    const code = Number.isInteger(verdicts.exitCode) ? verdicts.exitCode : 0;
+
     if (args.includes('--json')) {
         console.log(JSON.stringify(report, null, 2));
-        process.exit(0);
+        process.exit(code);
     }
 
     console.log(text);
-    process.exit(0);
+    process.exit(code);
 }
 
 main().catch((e) => {
