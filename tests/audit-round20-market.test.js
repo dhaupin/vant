@@ -17,7 +17,8 @@ require('./scratch-brain').scratchBrain('rb-audit-r20-market');
  *            own listing (a wash trade that manufactures settled sales)
  *   R20-M2   one escrow approval authorized TWO consumptions (read/delete in
  *            memory, write afterwards = two lock sections; two hydrated
- *            holders each burned the same row)
+ *            holders each burned the same row). The fix records the burn, so
+ *            a reuse now answers the typed `spent` refusal (vant#564).
  *   R20-M3   the spend ledger recorded `spent > limit` (no affordability check
  *            at the debit moment; settleSkill('confirm') debited after the
  *            fact)
@@ -132,12 +133,16 @@ async function main() {
         assert(first && first.approved === true, 'the first consumption was refused: ' + JSON.stringify(first));
         assert(second && second.approved === false,
             'ONE approval authorized TWO consumptions: ' + JSON.stringify(second));
-        assert(second.reason === 'not_found', 'the second consumption did not answer not_found: ' + JSON.stringify(second));
+        // (vant#564) The refusal is typed: a burned id answers `spent` with
+        // E_APPROVAL_SPENT (the burn is now recorded, so the why is named), not
+        // the older bare `not_found`. The single-use law is the refusal itself.
+        assert(second.reason === 'spent' && second.code === 'E_APPROVAL_SPENT',
+            'the second consumption did not answer the typed spent refusal: ' + JSON.stringify(second));
 
         // CONTROL half: a third, freshly hydrated holder is refused too.
         const c = escrowInstance({ approvalRequired: ['escrow-release:*'] });
         const third = c.consumeApproval(req.approvalId, 'escrow-release:r20-pin');
-        assert(third && third.approved === false && third.reason === 'not_found',
+        assert(third && third.approved === false && (third.reason === 'spent' || third.reason === 'not_found'),
             'the burned approval resurrected from disk: ' + JSON.stringify(third));
     });
 
