@@ -96,10 +96,15 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Security checks (tokens + npm audit)
+      - name: Secret scan (no planted GitHub token in the tree)
+        # Split from the audit below on purpose: one annotation, one cause. A
+        # combined `run:` block reports the block's first line for either
+        # failure, which cost a round of bisection to read.
         run: |
           ! grep -rE "ghp_[a-zA-Z0-9]{36}" . --include="*.js"
-          # --omit=dev: eyestruct (dev-only, the visual gate) rides the
+
+      - name: Dependency audit (npm audit, prod tree only)
+        # --omit=dev: eyestruct (dev-only, the visual gate) rides the
           # puppeteer chrome-installer chain, whose extract-zip dep carries
           # an upstream high advisory with NO fix - the chain exists only
           # for LAN-local capture verbs (look/diff/walk), which vant's CI
