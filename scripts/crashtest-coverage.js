@@ -222,7 +222,10 @@ const BASELINE_TRANSITIVE = [
     'lib/shell.js',
     'lib/sidecar.js',
     'lib/single-flight.js',
-    'lib/state-store.js',
+    // (vant#699, 2026-12-14) lib/state-store.js left this list by gaining a
+    // direct row: the nonce-ledger row in vant-spine hands the ledger a FULL
+    // key table through getStore().write, which is an attack on the store seam
+    // itself (a full ledger must refuse, never forget a mark to make space).
     'lib/state/genesis-snapshot.js',
     'lib/stego.js',
     'lib/storage.js',

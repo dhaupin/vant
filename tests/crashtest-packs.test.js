@@ -2022,6 +2022,11 @@ const EXPECTED = {
     },
     'vant-spine': {
         'canonical-bytes-law': 'REFUSED',
+        // (stability #699, 2026-12-14) the durable counter ledger forces its
+        // own attacks through the library rows: a restored floor, a replay at
+        // or below the high-water mark, and a full key table must each refuse
+        // before any lane is allowed to take a deterministic nonce.
+        'nonce-ledger-refuses-replay-rollback-and-forgetting': 'REFUSED',
         // (stability #547, 2026-12-11) the chain witness must grade a returned
         // zero-delta dispatch as fail. The round-3 shape (chain dead code) is
         // invisible without it: tools worked and nothing errored.
