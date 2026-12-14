@@ -19,7 +19,14 @@ require('./scratch-brain').scratchBrain('rb-699-counter-nonce');
  *   D. two concurrent writers cannot mint the same nonce;
  *   E. a counter nonce is allowed only on the two ordered lanes (traveler,
  *      audit) and only with a pinned salt;
- *   F. a sequence already opened is a replay and refuses.
+ *   F. a sequence already opened is a replay and refuses;
+ *   G. a record with no order is refused, and a forged ciphertext never moves
+ *      the high-water mark;
+ *   H. a rewritten sequence text refuses (digits only, safe integer) and leaves
+ *      the mark alone;
+ *   I. a present but corrupt ledger refuses while a missing one is fresh;
+ *   J. the ledger refuses at the safe-integer ceiling instead of minting an
+ *      imprecise number.
  *
  * Self-reporting suite: exit 1 on fail.
  */
@@ -223,6 +230,76 @@ function childAllocateAsync(n, saltHex) {
         assert(tampered, 'a tampered record was accepted');
         assert(ledger.peek(keyId).opened === before,
             'a forged record moved the high-water (' + before + ' -> ' + ledger.peek(keyId).opened + ')');
+        return true;
+    });
+
+    // (vant#699 hardening) The sequence text is not covered by the AEAD tag, so
+    // a rewritten header must at least be a number this build could have
+    // written: digits only, safe integer. A 20-digit value used to parse, move
+    // `observe()` to 1e21, and make the writer unable to mint above its own
+    // high-water (Math.max loses precision). Refuse it, and leave the mark.
+    await test('H a rewritten sequence refuses and never moves the high-water', async () => {
+        const keyId = require(path.join(ROOT, 'lib', 'hash')).sha256(KEY + '\u0000' + SALT_B).slice(0, 32);
+        const good = await Encrypt.sealLane('audit', 'header-tamper', KEY, { salt: SALT_B });
+        const parts = good.split(':');
+        assert(/nonce-ctr-\d+$/.test(parts[0]), 'the record has no sequence to rewrite: ' + parts[0].slice(0, 80));
+        const before = ledger.peek(keyId).opened;
+        const huge = parts[0].replace(/nonce-ctr-\d+$/, 'nonce-ctr-99999999999999999999') + ':' + parts.slice(1).join(':');
+        let refused = null;
+        try { await Encrypt.openLane('audit', huge, KEY); } catch (e) { refused = e; }
+        assert(refused, 'a rewritten 20-digit sequence was accepted');
+        assert(['ENCRYPT_NONCE_LANE', 'E_DECRYPT_FORMAT'].includes(codeOf(refused)), 'unexpected code: ' + codeOf(refused));
+        assert(ledger.peek(keyId).opened === before, 'a refused rewrite moved the high-water');
+        // decrypt() alone refuses the same header typed, never a raw crash.
+        let dec = null;
+        try { Encrypt.decrypt(huge, KEY); } catch (e) { dec = e; }
+        assert(dec && codeOf(dec) === 'E_DECRYPT_FORMAT', 'decrypt did not refuse the rewritten header typed: ' + codeOf(dec));
+        // Control: a genuine record on the same key still opens.
+        const good2 = await Encrypt.sealLane('audit', 'still-open', KEY, { salt: SALT_B });
+        const opened = await Encrypt.openLane('audit', good2, KEY);
+        assert(opened.plaintext === 'still-open', 'the lane stopped opening after a refused rewrite');
+        return true;
+    });
+
+    // (vant#699 hardening) A missing ledger is fresh; a present but damaged one
+    // is NOT empty. Returning a fresh record for it silently dropped every
+    // high-water mark and restarted the counter at 1.
+    await test('I a present but corrupt ledger REFUSES; a missing one is fresh', async () => {
+        const keyId = require(path.join(ROOT, 'lib', 'hash')).sha256(KEY + '\u0000' + SALT).slice(0, 32);
+        ledger._reset();
+        assert(ledger.peek(keyId).issued === 0, 'a missing ledger is not fresh');
+        const { store, file } = require(path.join(ROOT, 'lib', 'state-store')).getStore(ledger.STATE_FILE);
+        store.write(file, '{"schema":1,"keys":');
+        let refused = null;
+        try { ledger.peek(keyId); } catch (e) { refused = e; }
+        assert(refused, 'a corrupt ledger was read as empty');
+        assert(codeOf(refused) === 'ENCRYPT_NONCE_LEDGER_CORRUPT', 'wrong code: ' + codeOf(refused));
+        assert(String(refused.message).includes(String(file)), 'the refusal does not name the ledger file: ' + refused.message);
+        // allocate must refuse too: never mint over a ledger it cannot read.
+        let alloc = null;
+        try { await ledger.allocate(keyId); } catch (e) { alloc = e; }
+        assert(alloc && codeOf(alloc) === 'ENCRYPT_NONCE_LEDGER_CORRUPT', 'allocate minted over a corrupt ledger (' + codeOf(alloc) + ')');
+        ledger._reset();
+        assert(ledger.peek(keyId).issued === 0, 'the reset did not restore a fresh ledger');
+        return true;
+    });
+
+    // (vant#699 hardening) At the safe-integer ceiling `+1` stops being exact:
+    // two allocations would return one number, and the writer could never mint
+    // above its own mark. Refuse instead of returning an imprecise sequence.
+    await test('J the ledger refuses at the safe-integer ceiling instead of returning an imprecise number', async () => {
+        const keyId = require(path.join(ROOT, 'lib', 'hash')).sha256(KEY + '\u0000' + SALT_B).slice(0, 32);
+        ledger._reset();
+        const { store, file } = require(path.join(ROOT, 'lib', 'state-store')).getStore(ledger.STATE_FILE);
+        store.write(file, JSON.stringify({
+            schema: 1,
+            keys: { [keyId]: { issued: Number.MAX_SAFE_INTEGER, opened: 0, at: new Date().toISOString() } }
+        }));
+        let refused = null;
+        try { await ledger.allocate(keyId); } catch (e) { refused = e; }
+        assert(refused && codeOf(refused) === 'ENCRYPT_NONCE_EXHAUSTED', 'the ceiling did not refuse: ' + codeOf(refused));
+        assert(ledger.peek(keyId).issued === Number.MAX_SAFE_INTEGER, 'the refused allocation moved the row');
+        ledger._reset();
         return true;
     });
 
