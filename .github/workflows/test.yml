@@ -415,13 +415,21 @@ jobs:
         # No --depth on the fetch: the three-dot diff needs a merge base, and a
         # depth-1 base branch can answer "no merge base found". This job already
         # checks out with fetch-depth 0, so a full fetch is the cheaper answer.
+        #
+        # Fetch into a NAMED remote-tracking ref, never FETCH_HEAD. The
+        # checkout's own fetch leaves FETCH_HEAD multi-line (one line per
+        # fetched ref), and `git rev-parse FETCH_HEAD` reads the FIRST line.
+        # The merge ref comes first on a PR whose head already contains the
+        # base, so the range resolved to HEAD..HEAD and cadence refused with
+        # "the PR carries no commits to grade" - a stale-basis red, not a
+        # finding. origin/<base> cannot go stale that way.
         if: github.event_name == 'pull_request'
         env:
           BASE_REF: ${{ github.base_ref }}
           HEAD_REF: ${{ github.head_ref }}
         run: |
-          git fetch --no-tags origin "$BASE_REF"
-          node scripts/cadence.js --base="$BASE_REF" --head="$HEAD_REF" --git-base=FETCH_HEAD
+          git fetch --no-tags origin "+refs/heads/$BASE_REF:refs/remotes/origin/$BASE_REF"
+          node scripts/cadence.js --base="$BASE_REF" --head="$HEAD_REF" --git-base="origin/$BASE_REF"
 
   # The two frontends that are NOT web/home. CI gated exactly one app, so
   # `web/dashboard` (20 test files) and `web/relay` were never installed,

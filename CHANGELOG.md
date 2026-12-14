@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.8.6] - the base tip's own gates were red
 
+### Round 95: the cadence gate reads a named base ref, not `FETCH_HEAD`
+
+**Three PRs whose branch already merged `axolotl` went red on cadence with "the PR carries no commits to grade".** The gate fetched the base with `git fetch origin "$BASE_REF"` and passed `--git-base=FETCH_HEAD`. After the checkout's own fetch, `FETCH_HEAD` holds one line per fetched ref, and `git rev-parse FETCH_HEAD` reads the first line. When that first line is the PR's merge ref, the range resolves to `HEAD..HEAD` and the gate refuses a range that is not empty. Reproduced by pointing `FETCH_HEAD` at `HEAD`: the same PREFIX finding, exit 1. The step now fetches `+refs/heads/$BASE_REF:refs/remotes/origin/$BASE_REF` and passes `--git-base="origin/$BASE_REF"`, a ref that cannot go stale.
+
 ### Round 92: the fs census becomes a ratchet (vant#548)
 
 **The structural scan already held six request/process modules to a 26-row ledger. Its `fs` census was the hole: a new module calling `fs.readFileSync` was printed in a count and never failed the scan.** The census is now a ratchet. `scripts/runtime-fs-baseline.json` records 98 files / 681 call sites at this cut; growth fails with `E_FS_CENSUS_GROWTH` and names the file, a shrink passes and prints the headroom, `--stamp-fs` lowers the ceiling and refuses to raise it, and a missing baseline fails the run. `npm run lint` runs the scan, so the gate rides the lint door. Five pins join the suite (P16-P20, 20 total, all passing); `docs/security/structural-scans.md` states the ratchet and the real numbers.
