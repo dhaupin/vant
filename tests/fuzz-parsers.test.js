@@ -17,8 +17,13 @@
  *   F9  every parser accepts at least one valid corpus case (a parser that
  *       refused everything would otherwise look perfect)
  *   F10 the CLI exits 0 on the tree, 2 on usage, 2 on an unknown parser
+ *   F11 a Node SYSTEM error (RangeError + ERR_OUT_OF_RANGE) is `untyped`, not
+ *       a refusal - the grader called it typed until the PNG sweep exposed it
+ *   F12 the committed regression: a truncated IHDR answers a VantError, and
+ *       the sweep case that found it is typed on this tree
+ *   F13 the six parsers #574 names beyond the original ten are in the registry
  *
- * F4/F5/F8 build their parser in memory; the rest grade the shipped registry.
+ * F4/F5/F8/F11 build their parser in memory; the rest grade the shipped registry.
  * Nothing here writes a file or spawns a child without a timeout.
  *
  * Run: node tests/fuzz-parsers.test.js
@@ -52,7 +57,7 @@ async function main() {
     const open = fuzz.unreviewed(base);
     ok('F1 real sweep has 0 unreviewed findings', open.length === 0,
         'unreviewed: ' + open.map((f) => f.parser + '|' + f.detail).join(', '));
-    ok('F1b real sweep graded all 10 parsers', Object.keys(base.per).length === 10,
+    ok('F1b real sweep graded all 16 parsers', Object.keys(base.per).length === 16,
         'got ' + Object.keys(base.per).length);
 
     // F2 - determinism: the same seed and budget produce the same numbers.
@@ -114,6 +119,40 @@ async function main() {
     const noOk = Object.entries(base.per).filter(([, row]) => row.ok === 0).map(([n]) => n);
     ok('F9 every parser accepts at least one valid case', noOk.length === 0,
         'refusing everything: ' + noOk.join(', '));
+
+    // F11 - the grader defect the PNG sweep exposed. A RangeError carries the
+    // Node code ERR_OUT_OF_RANGE, and the old check accepted ANY string code,
+    // so a raw crash out of the decoder scored as a typed refusal.
+    const nodeParser = {
+        name: 'fixture-node-code',
+        run: () => { const e = new RangeError('offset out of range'); e.code = 'ERR_OUT_OF_RANGE'; throw e; },
+    };
+    const nodeErr = fuzz.classify(nodeParser, 'anything');
+    ok('F11 a Node system code is `untyped`', nodeErr.cls === 'untyped', 'got ' + nodeErr.cls);
+
+    // F12 - the regression case this sweep found: a PNG truncated inside the
+    // IHDR body threw a raw RangeError out of decode()'s parser. It is a typed
+    // refusal now, and the same seed and case the sweep reported is clean.
+    const stego = require(path.join(ROOT, 'lib', 'stego'));
+    const truncated = Buffer.concat([
+        Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+        Buffer.from([0, 0, 0, 13]),
+        Buffer.from('IHDR', 'latin1')
+    ]);
+    let pngErr = null;
+    try { stego._pngScan(truncated); } catch (e) { pngErr = e; }
+    ok('F12 a truncated IHDR is a typed VantError',
+        !!pngErr && pngErr.name === 'VantError' && pngErr.code === 'STORAGE_FORMAT_INVALID',
+        pngErr ? pngErr.name + '/' + pngErr.code : 'no throw');
+    const pngParser = fuzz.makeParsers().find((p) => p.name === 'stego-png');
+    ok('F12b the sweep case that found it is typed now',
+        fuzz.classify(pngParser, truncated.toString('latin1')).cls === 'typed');
+
+    // F13 - the six named parsers are graded, not just described in the doc.
+    const names = new Set(fuzz.makeParsers().map((p) => p.name));
+    const wanted = ['stego-png', 'stego-svg', 'stone-frame', 'stone-resealed', 'traveler-packet', 'webhook-signature'];
+    const missing = wanted.filter((n) => !names.has(n));
+    ok('F13 every parser #574 names is in the registry', missing.length === 0, 'missing: ' + missing.join(', '));
 
     // F10 - the CLI contract.
     await runBin(SCRIPT, ['--check', '--cases', '30'], { cwd: ROOT, label: 'fuzz-parsers --check' });

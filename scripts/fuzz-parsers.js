@@ -54,6 +54,27 @@ function makeParsers() {
     const fold = require('../lib/geometry/fold');
     const canonical = require('../lib/state/canonical');
     const nodeSupport = require('../lib/node-support');
+    const stego = require('../lib/stego');
+    const carriers = require('../lib/carriers');
+    const traveler = require('../lib/traveler');
+    const webhooks = require('../lib/webhooks');
+    const hash = require('../lib/hash');
+
+    // (vant#574, second sweep) the parsers the issue names that this registry
+    // did not reach: the image, the SVG stone, the stone envelope, the traveler
+    // packet on the wire, the webhook signature and the config file.
+    const PNG_SIG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGPgEpH7DwABpAE8k4sOtwAAAABJRU5ErkJggg==', 'base64');
+    const latin1 = (buf) => buf.toString('latin1');
+    // A packet the tree itself mints: the stone grammar requires a real content
+    // address, so a hand-written stub corpus would be refused at every door and
+    // F9 ("a parser accepts at least one valid case") could never hold.
+    const stoneBody = JSON.stringify(traveler.mint({ from: 'fuzz-station', slots: { title: 'seed' }, now: 1765000000000 }));
+    const stoneCtext = Buffer.from(stoneBody, 'utf8').toString('base64');
+    const stoneFrame = 'VSTN:1:' + hash.sha256('stone|' + stoneCtext, 'utf8') + ':' + stoneCtext;
+    const svgStone = '<svg xmlns:brn="http://steganography.dev/brn" xmlns="http://www.w3.org/2000/svg"><metadata><brn:secret>QlJOOg==</brn:secret></metadata></svg>';
+    const packetJson = JSON.stringify({ tr: 'tr/1', id: 'seed', seq: 1, steps: [] });
+    const asJson = (s) => { try { const v = JSON.parse(s); return v && typeof v === 'object' ? v : {}; } catch (_) { return {}; } };
 
     const notNaN = (r) => {
         if (r === null || typeof r !== 'object') return true;
@@ -132,6 +153,59 @@ function makeParsers() {
             run: (s) => fold.unpackAddress(s),
             corpus: [0, 1, 1000],
             sane: notNaN,
+        },
+        {
+            name: 'stego-png',
+            about: 'stego._pngScan(buf) - the PNG decode() reads, from a stranger',
+            run: (s) => stego._pngScan(Buffer.from(s, 'latin1')),
+            corpus: [latin1(png), latin1(png.subarray(0, 16)), latin1(png.subarray(0, 30)),
+                latin1(Buffer.concat([PNG_SIG, Buffer.from([0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52])]))],
+            sane: (r) => !!r && Number.isFinite(r.width) && Number.isFinite(r.height),
+        },
+        {
+            name: 'stego-svg',
+            about: 'stego.decodeSvg(text) - an SVG stone document',
+            run: (s) => stego.decodeSvg(s, 'fuzz-password'),
+            corpus: [svgStone, '<svg></svg>', '<svg xmlns:brn="urn:vant"></svg>'],
+        },
+        {
+            name: 'stone-frame',
+            about: "carriers.decode('stone') - the boot stone envelope, verbatim",
+            run: (s) => carriers.decode('stone', s),
+            corpus: [stoneFrame, 'VSTN:1::', stoneFrame.replace('VSTN:1:', 'VSTN:2:')],
+        },
+        {
+            // The seal is not a secret: an attacker recomputes it over any body.
+            // Without this parser the lane only ever refuses at the seal, and the
+            // packet grammar behind it is never reached.
+            name: 'stone-resealed',
+            about: "carriers.decode('stone') with a CORRECT seal over a hostile body",
+            run: (s) => {
+                const ctext = Buffer.from(s, 'utf8').toString('base64');
+                return carriers.decode('stone', 'VSTN:1:' + hash.sha256('stone|' + ctext, 'utf8') + ':' + ctext);
+            },
+            corpus: [stoneBody, JSON.stringify({ tr: 'tr/1', id: 123 }), 'null', '[]'],
+            // the first entry is legal on purpose: a lane that refused
+            // everything would score perfectly typed and prove nothing
+        },
+        {
+            name: 'traveler-packet',
+            about: 'traveler verify + schemaRize - a packet decoded from the wire',
+            run: (o) => {
+                const verdict = traveler.verify(o);
+                if (verdict.ok === true) return verdict;
+                traveler.schemaRize(o);
+                return verdict;
+            },
+            corpus: [packetJson, JSON.stringify({ tr: 'tr/2', av: 2, id: 'seed', seq: 1 }), '{}'],
+            prepare: asJson,
+            sane: (r) => !!r && (r.ok === true || typeof r.code === 'string'),
+        },
+        {
+            name: 'webhook-signature',
+            about: 'webhooks.verifySignature - a sender-controlled signature header',
+            run: (s) => webhooks.verifySignature(s, 'a'.repeat(64), 'seed-secret'),
+            corpus: ['{"a":1}', '', 'x'],
         },
     ];
 }
@@ -236,7 +310,11 @@ function classify(parser, input) {
     const ms = Number(process.hrtime.bigint() - started) / 1e6;
 
     if (threw) {
-        const typed = threw && typeof threw.code === 'string' && threw.code.length > 0;
+        // (vant#574) A Node SYSTEM code is not a product refusal: RangeError
+        // carries ERR_OUT_OF_RANGE and a truncated PNG threw it out of the
+        // decoder, but this check called that `typed` and the sweep stayed
+        // green over a raw crash. The contract is a code this tree chose.
+        const typed = threw && typeof threw.code === 'string' && threw.code.length > 0 && !/^ERR_/.test(threw.code);
         if (!typed) {
             const msg = String((threw && threw.message) || threw).split('\n')[0].slice(0, 80);
             return { cls: 'untyped', detail: msg || 'non-Error throw', ms };
