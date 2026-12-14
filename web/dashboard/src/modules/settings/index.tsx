@@ -3,6 +3,7 @@ import { actions, useApp, useAppRaw } from "../../state";
 import { Help } from "../../frame/Tooltip";
 import { ConfirmationModal } from "./confirm";
 import { readRelayPosture } from "./relay-posture";
+import { DOOR_DENIED_COPY, DOOR_DOWN_COPY, classifyDoorFailure } from "./door-probe";
 import { relayCaps, E2E_LAW, ApiError, type RelayCaps as ApiRelayCaps } from "../../api";
 import { exportProfile, importProfile, PROFILE_FILENAME } from "../../lib/profile";
 
@@ -84,6 +85,9 @@ type RelayCaps = {
  * verify; clear = empty, and every reach returns to the edge bridge.
  */
 function PodEndpointCard() {
+  // (2026-12-14) a CORS refusal and an outage both read as "Failed to fetch";
+  // the classifier names the real one before the card does.
+
   const saved = useApp((s) => s.podEndpoint);
   const [draft, setDraft] = useState(saved);
   const [state, setState] = useState<
@@ -130,8 +134,11 @@ function PodEndpointCard() {
           setState({ kind: "bad", why: "/health answered but /mcp/tools did not - the door surface is not reachable from this browser." });
         }
       })
-      .catch(() => {
-        setState({ kind: "bad", why: "Unreachable from THIS browser (down, wrong origin, or mixed-content blocked - a https page may only reach http://localhost, never http://other-LAN hosts)." });
+      .catch(async () => {
+        // One bare "Failed to fetch" covers two different causes. Ask which
+        // one this is before naming it (door refused the origin vs no answer).
+        const failure = await classifyDoorFailure(origin);
+        setState({ kind: "bad", why: failure === "denied" ? DOOR_DENIED_COPY : DOOR_DOWN_COPY });
       });
   };
 
