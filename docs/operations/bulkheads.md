@@ -4,7 +4,7 @@ permalink: /operations/bulkheads
 layout: default
 title: Bulkheads
 nav_order: 72
-description: The four named bulkheads, the caps and their reasons, the shed policy, and the measured call sites that do not use one yet.
+description: The four named bulkheads, the caps and their reasons, the shed policy, the wired surface, and the measured call sites still to wire.
 ---
 
 # Bulkheads
@@ -97,10 +97,19 @@ look too, because it can mean the surface stopped being used at all.
 - **P10** - the label set is fixed. Anything free-form in a row would be an
   unbounded label.
 
+## Wired (2026-12-13)
+
+**webhooks** - `lib/webhooks.js` `send()` and `sendWebhook()` both run their
+outbound fetch through `bulkheads.run('webhooks', ...)`. A saturated surface
+refuses with `E_SHED` before a socket opens. `send()` rethrows the shed (a
+saturation is not a delivery failure) and `sendWebhook()` reports it as
+`{ ok: false, code: 'E_SHED' }`. Pins: `tests/bulkhead-wiring.test.js` W1-W4,
+and all four fail if the wrap is removed.
+
 ## Not wired yet (measured, 2026-12-11)
 
-The registry exists; **no call site goes through it**. These are the sites that
-should, by surface, found by searching `lib/` for the outbound and write paths:
+The remaining sites, found by searching `lib/` for the outbound and write
+paths. Every line below still bypasses the registry:
 
 **provider** (7 sites, 3 packages + 1 inline fetch)
 - `lib/remote.js:177` - the provider API request (timeout and size caps live here)
@@ -120,13 +129,12 @@ should, by surface, found by searching `lib/` for the outbound and write paths:
   `lib/storage/` - a write path that is already awaited, so wrapping it is a
   call-site change, not a redesign
 
-**webhooks**
-- `lib/webhooks.js:959` (`send`), `:997` (`sendWebhook`) - both funnel through
-  `network.fetch`, so one wrapper at that seam covers the surface
+**webhooks** - wired (see above).
 
-Wiring these is a call-site change in files this module does not own. Until
-then, the counts read zero and the caps bind nothing: this page is the map, and
-`tests/bulkhead.test.js` proves the machinery, not the deployment.
+Wiring the rest is a call-site change in files this module does not own. Until
+then, their counts read zero and their caps bind nothing: this page is the map,
+`tests/bulkhead.test.js` proves the machinery, and
+`tests/bulkhead-wiring.test.js` proves the one surface that is deployed.
 
 ## Also not covered
 

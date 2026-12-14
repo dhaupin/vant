@@ -48,7 +48,7 @@
   "author": "vant Project <vant@example.com>",
   "license": "MIT",
   "dependencies": {
-    "gamestruct": "^1.6.0",
+    "gamestruct": "^1.7.1",
     "jsqr": "^1.4.0",
     "qrcode-generator": "^2.0.4",
     "yaml": "^2.9.1"
@@ -84,6 +84,7 @@
     "ledger:snapshot": "node -e \"const l=require('./lib/pass-ledger.js'),fs=require('fs');const vis=l.ledgersReadable();if(!vis.tasks||!vis.mem){console.error('ledger docs unreadable at run root - refusing to stamp a snapshot from invisible bytes');process.exit(1)}const items=l.openItems();const s={schema:1,note:'Machine-visible open-item baseline for labs/TASKS.md + labs/MEM.md (pass-ledger lib/pass-ledger.js). ANY change to the census must update this file in the SAME commit as the ledger edit - a conscious act, never silent drift. Regenerate: npm run ledger:snapshot',stamped:new Date().toISOString().slice(0,10),count:items.length,items:items.map((i)=>({id:i.id,marker:i.marker,source:i.source,at:i.at}))};fs.writeFileSync('labs/open-items.snapshot.json',JSON.stringify(s,null,2)+'\\n');console.log('snapshot stamped:',s.count,'open items')\"",
     "ledger:gate": "node scripts/open-items-gate.js",
     "adversarial:gate": "node scripts/adversarial-row-gate.js",
+    "security:clock": "node scripts/security-intake-clock.js",
     "sweep": "node tests/run-all.js",
     "queue": "node scripts/pr-queue.js",
     "setup": "node bin/setup.js",
@@ -132,23 +133,24 @@
     "prepublishOnly": "npm run check:battery",
     "lint:workflow-injection": "node scripts/workflow-injection-audit.js",
     "lint:workflow-permissions": "node tests/workflow-permissions.test.js",
+    "lint:cadence": "node scripts/cadence.js",
     "lint:release-cache": "node scripts/release-cache-audit.js",
     "lint:upgrade": "node tests/upgrade-paths.test.js"
   },
   "devDependencies": {
-    "@typescript-eslint/eslint-plugin": "8.74.0",
-    "@typescript-eslint/parser": "8.74.0",
-    "crashtest": "^1.4.0",
+    "@eslint/js": "^10.0.1",
+    "@typescript-eslint/eslint-plugin": "8.75.0",
+    "@typescript-eslint/parser": "8.75.0",
+    "crashtest": "1.4.0",
     "eslint": "^10.16.0",
     "eslint-plugin-react-hooks": "7.1.1",
     "eyestruct": "^1.5.0",
-    "govstruct": "^1.1.1",
+    "govstruct": "1.1.1",
     "memstruct": "^1.0.0",
-    "monoforge": "^1.2.0",
-    "packstruct": "^1.1.4",
-    "poststruct": "^1.3.1",
-    "typescript": "5.8.3",
-    "@eslint/js": "^10.0.1"
+    "monoforge": "^1.2.1",
+    "packstruct": "^1.1.5",
+    "poststruct": "^1.5.0",
+    "typescript": "5.8.3"
   },
   "main": "index.js",
   "directories": {

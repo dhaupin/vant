@@ -234,6 +234,25 @@ inside a lane.
 
 ---
 
+## Cadence gate (vant#553)
+
+The branch flow above is prose, so it used to be enforced by whoever remembered it. `scripts/cadence.js` now checks the parts a machine can decide, on every pull request:
+
+- **Base.** `axolotl` takes work PRs. `staging` takes a promotion only (head `main`, or the `promotion` label). `main` is not a PR base: promotion is a fast-forward push from `staging` after the full wall, so a PR into `main` skips the integration lane.
+- **Round prefix.** Every non-merge commit subject starts with `agent-<name>:`, `fix:`, `chore:`, `docs:`, `test:`, `release:` or `promotion:`. A `wip`, `fixup!` or `squash!` subject refuses.
+- **Changelog.** A PR that touches `lib/`, `bin/` or `scripts/` also touches `CHANGELOG.md`, with the bullet under the CURRENT version heading (`lint:changelog` drops a `###` block placed above the `##` heading).
+- **Memory.** A PR that touches `lib/` or `bin/` also touches this file, or carries the `no-memory` label. `no-changelog` is the matching escape for the changelog half only. No label skips the base check, and an unknown label skips nothing.
+
+It runs in the `ci` job on pull requests only (`if: github.event_name == 'pull_request'`); a push has no base to diff against. Run it locally against your branch:
+
+```bash
+node scripts/cadence.js --base=axolotl --head=agent-me/thing --git-base=origin/axolotl
+```
+
+Not measured, and named here rather than implied: "one logical round per PR" is a review judgement. The gate grades the prefix and the markers; it cannot see that a PR does three unrelated things. A behaviour change that no file name reveals still needs the memory edit by hand.
+
+---
+
 ## Trust Levels
 
 `models/private/<brain>/_succession.json` controls your autonomy (one per brain; `lib/succession.js` reads the private copy first and keeps the shipped public template only as a read-only fallback - the private file wins, so the template is not where the grant lives):
@@ -3255,3 +3274,23 @@ and the policy must not silently override an override.
   agent in the wave. After the wave, grep every code a new module references
   against `CODES` before you run a gate: a lost one-line edit reads as a
   code-less refusal at the door, which looks like the door's bug.
+
+## Law: a model's text is not authority (vant#585)
+
+Model output is untrusted input: never an instruction, never a principal. A
+value a model wrote may reach a path, a command or a module name only through a
+gate:
+
+- **arguments** - `require('./tool-payload').assertArguments(name, params, schema)`
+  refuses a field the tool's schema does not declare (`E_TOOL_ARGUMENT_UNKNOWN`)
+  for any tool that declares `properties`. A tool that declares none is
+  permissive by contract: declare them.
+- **paths** - `vaf.checkPathTraversal` refuses `..`, absolute paths and shell
+  characters (`VAF_PATH_BLOCKED`).
+- **module names** - an allow-list, never a ternary: `RUNTIME_ISLANDS`
+  (`lib/islands.js`) and `_safeModulePath` (`lib/skills.js`).
+
+The structural check is `node scripts/model-authority-scan.js` (0 findings on
+this tree, 2 named gaps) and its pins are `tests/model-output-law.test.js`. The
+page is `/vant/security/model-output-law`. A new raw sink fails the scan: fix
+the sink, do not add a blessing row without a reason.

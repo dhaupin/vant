@@ -17,6 +17,8 @@ const path = require('path');
 const { spawnSync } = require('child_process');
 
 const ROOT = path.resolve(__dirname, '..');
+// (vant#684) the stdio pin runs cron_run; the default door is core only.
+process.env.VANT_TOOL_TIER = 'all';
 const results = { passed: 0, failed: 0 };
 const pending = [];
 

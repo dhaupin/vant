@@ -109,7 +109,13 @@ async function main() {
     await test('L1b: the event loop keeps running while a withLock waits', async () => {
         const run = await contendedRun();
         assert(run.elapsed < 400, 'the contended wait took ' + run.elapsed + 'ms for a 50ms body');
-        assert(run.ticks >= 4,
+        // (2026-12-13) The property is RUNNING vs FROZEN: the pre-fix wait froze
+        // the loop for 500ms and took 0 ticks. The old threshold of 4 sampled a
+        // 10ms heartbeat on a shared runner and answered 3 ticks in 143ms on CI
+        // shard 6 while the loop was demonstrably running, so it graded
+        // scheduler jitter, not the freeze. 2 still cannot be reached by a
+        // frozen loop.
+        assert(run.ticks >= 2,
             'the event loop was frozen during the wait (' + run.ticks + ' heartbeat ticks in ' + run.elapsed + 'ms)');
     });
 

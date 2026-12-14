@@ -55,6 +55,8 @@ function healthyFacts() {
         audit: { valid: true, hashed: 120, unverified: 0, tampered: false, brokenTotal: 0 },
         anchor: { present: true, seq: 120, verified: true },
         sandbox: { source: 'config', enforcing: true, capabilities: { canWrite: true } },
+        // (vant#591) encryption on, key present, a sampled file sealed
+        brainEncryption: { enabled: true, keyPresent: true, sealed: true, sampled: 'models/private/vant/identity.md' },
         uncapped: {},
         knownGaps: { present: true, rows: 12 }
     };
@@ -72,8 +74,8 @@ console.log('\n\ud83e\ude7a DOCTOR --SECURITY PINS\n');
 
 // ------------------------------------------------------------ the catalogue ---
 
-pin('D1 the catalogue is 10 checks, each with a unique id, a severity and what it reads', () => {
-    assert.strictEqual(doctor.CHECKS.length, 10, 'CHECKS.length: ' + doctor.CHECKS.length);
+pin('D1 the catalogue is 11 checks, each with a unique id, a severity and what it reads', () => {
+    assert.strictEqual(doctor.CHECKS.length, 11, 'CHECKS.length: ' + doctor.CHECKS.length);
     const ids = doctor.CHECKS.map((c) => c.id);
     assert.deepStrictEqual([...new Set(ids)], ids, 'duplicate check id');
     for (const c of doctor.CHECKS) {
@@ -303,7 +305,7 @@ pin('D20 a path that is a directory is not a secret file (statSync says so)', ()
 pin('D21 run() on THIS tree answers the documented shape and a real verdict', () => {
     const report = doctor.run();
     assert.strictEqual(report.schema, 'vant.doctor-security/1');
-    assert.strictEqual(report.total, 10);
+    assert.strictEqual(report.total, 11);
     assert.ok(['ok', 'warn', 'unknown', 'fail'].includes(report.status));
     assert.strictEqual(report.exitCode,
         report.status === 'fail' ? 1 : (report.status === 'unknown' ? 2 : 0),
