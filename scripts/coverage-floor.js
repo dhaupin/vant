@@ -101,8 +101,16 @@ const MODULES = [
         // (vant#627) memory-conflict and memory-rev drive the merge, the CAS
         // and the resolver - without them the row measures a thinner module
         // than the one that ships (the TLS-row lesson).
+        // (vant#582) The provenance work added the quarantine, distrust and
+        // export/import paths, and the suite that OWNS them drives them now.
+        // Measured 101/102 (99.0%) on Node 24.22.1 with this driver, which is
+        // 13 points over the row; the floor and `measured` stay at the last
+        // CI-graded numbers for the same reason the network row does - the
+        // ratchet moves on a measurement the gate itself took. The one
+        // uncovered function is `_getSandbox`, a helper no path calls.
         drivers: ['tests/memory.test.js', 'tests/clock-callers-wave2.test.js',
-            'tests/memory-conflict.test.js', 'tests/memory-rev.test.js']
+            'tests/memory-conflict.test.js', 'tests/memory-rev.test.js',
+            'tests/memory-provenance.test.js']
     },
     {
         file: 'lib/escrow.js',
