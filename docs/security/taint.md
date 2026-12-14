@@ -68,7 +68,7 @@ carries untrusted provenance lands `quarantined: true` on the row. The content
 is still readable, and it cannot authorise: the record re-attaches on every
 read, so `taint.assertAuthority` refuses it.
 
-```
+```bash
 vant memory provenance <id|key>   # source, trust, session, quarantine verdict
 vant memory distrust <pattern>    # quarantine rows by source (glob, * allowed)
 ```
