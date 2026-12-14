@@ -271,7 +271,7 @@ async function cli(args) {
         assert.strictEqual(typeof branchProtection.auditProtection, 'function',
             'protection is asserted, not assumed');
         const workflow = fs.readFileSync(path.join(ROOT, '.github', 'workflows', 'test.yml'), 'utf8');
-        assert.ok(/^  ci:/m.test(workflow), 'the wall defines the ci job the checks name');
+        assert.ok(/^ {2}ci:/m.test(workflow), 'the wall defines the ci job the checks name');
         return 'branch-protection names the required checks and the wall defines them';
     });
 
