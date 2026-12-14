@@ -105,6 +105,10 @@ jobs:
       version: ${{ steps.gate.outputs.version }}
       tag: ${{ steps.gate.outputs.tag }}
       served: ${{ steps.served.outputs.served }}
+      # (vant#676) The digest of the provenance MANIFEST, carried as a job
+      # output because that is the one channel the mutable artifact store
+      # cannot rewrite. The files ride upload-artifact; this value pins them.
+      provenanceDigest: ${{ steps.provenance-manifest.outputs.sha256 }}
     steps:
       # fetch-depth: 0 - prepublishOnly's battery and the verify ladder's
       # git archive need the release commit reachable.
@@ -253,6 +257,23 @@ jobs:
           fi
           echo "provenance gate: $URL"
 
+      # (vant#676) The provenance files travel through upload-artifact, whose
+      # store neither job owns. A manifest stored beside them pins nothing (a
+      # writer who replaces a file can replace the manifest too), so the
+      # manifest's OWN digest leaves this job as an output the next job
+      # receives through `needs`, not through the store.
+      - id: provenance-manifest
+        name: digest the provenance artifact for the handoff
+        if: steps.gate.outputs.publishable == 'true' && steps.served.outputs.served == 'false'
+        run: |
+          set -e
+          # The JSON record stays OUTSIDE the directory: --strict on the
+          # consuming side would otherwise name it as an unlisted file.
+          node scripts/artifact-digest.js manifest "$RUNNER_TEMP/provenance" \
+            --out "$RUNNER_TEMP/provenance/provenance.sha256" \
+            --json > "$RUNNER_TEMP/provenance-manifest.json"
+          node -e "const fs=require('fs');const j=JSON.parse(fs.readFileSync(process.argv[1],'utf8'));if(!/^[0-9a-f]{64}$/.test(j.manifestSha256)){console.error('no manifest digest');process.exit(1)};fs.appendFileSync(process.env.GITHUB_OUTPUT,'sha256='+j.manifestSha256+'\n')" "$RUNNER_TEMP/provenance-manifest.json"
+
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: steps.gate.outputs.publishable == 'true' && steps.served.outputs.served == 'false'
         with:
@@ -353,6 +374,29 @@ jobs:
         with:
           name: release-provenance
           path: ${{ runner.temp }}/provenance
+
+      # (vant#676) The artifact store is mutable; the job output is not. If
+      # the downloaded manifest does not hash to the value the publish job
+      # recorded, the bytes changed in transit and nothing here is trustable.
+      - name: the provenance artifact must match the publish job's digest
+        if: needs.publish.outputs.provenanceDigest != ''
+        env:
+          EXPECT: ${{ needs.publish.outputs.provenanceDigest }}
+        run: |
+          set -e
+          DIR="$RUNNER_TEMP/provenance"
+          MAN="$DIR/provenance.sha256"
+          if [ ! -f "$MAN" ]; then
+            echo "::error::the release-provenance artifact carries no digest manifest - the publish job must emit provenance.sha256 (vant#676)"
+            exit 1
+          fi
+          GOT="$(sha256sum "$MAN" | cut -d' ' -f1)"
+          if [ "$GOT" != "$EXPECT" ]; then
+            echo "::error::the release-provenance artifact changed in transit: the publish job recorded $EXPECT, the downloaded manifest hashes to $GOT (vant#676)"
+            exit 1
+          fi
+          node scripts/artifact-digest.js verify "$DIR" "$MAN" --strict
+          echo "provenance artifact: $GOT matches the publish job's digest (vant#676)"
 
       - name: attach provenance, SBOM and cosign bundle to the release
         env:
