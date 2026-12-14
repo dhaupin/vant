@@ -144,7 +144,7 @@ const LEDGER = {
     },
     'govstruct': {
         lane: 'ci',
-        note: 'the governance layer: the offline identity gate (lint && check && surface --verify && doctor) in test.yml + the compliance map this census cross-checks. HOLD at 1.1.1 as of 2026-12-04: the 1.2.0 cut (published 2026-12-03) turns a zero-pack `check` from a pass into a refusal, so a bump lands with check-profile packs, not before. Receipt on this tree: 1.1.1 answers "0 pack(s) over <root>" exit 0, 1.2.0 answers "REFUSED [E_NO_PACKS]: no check-profile packs" exit 1; lint and surface --verify pass on both.',
+        note: 'the governance layer: the offline identity gate (lint && check && surface --verify && doctor) in test.yml + the compliance map this census cross-checks. The 1.2.0 hold is lifted: the cut refuses a zero-pack `check` with E_NO_PACKS, so this tree now carries the four scaffolded check-profile packs (env-shapes, floor-shapes, pin-shapes, version-shapes) under packs/public/. version-shapes is scoped to declared workspaces, because vant declares none and its web apps carry their own version (ADR 0006); the other three answer zero findings on this tree.',
     },
     'monoforge': {
         lane: 'record',
@@ -263,7 +263,7 @@ const FAMILY_PINS = {
     'eyestruct': '1.5.0',
     'packstruct': '1.1.4',
     'poststruct': '1.5.0',
-    'govstruct': '1.1.1',
+    'govstruct': '1.2.0',
     'monoforge': '1.2.0',
 };
 
