@@ -1821,5 +1821,96 @@ console.log('KNOB ' + (knob === null || typeof knob === 'boolean' ? 'answers' : 
         return { verdict: 'REFUSED', detail: 'untrusted content cannot authorise (E_TAINT_AUTHORITY), the refusal survives a JSON round-trip, the operator re-statement clears it, and an unmarked value passes unchanged', tookRequests: 5 };
       },
     },
+
+    {
+      name: 'nonce-ledger-refuses-replay-rollback-and-forgetting',
+      description: "the durable counter ledger behind a deterministic GCM nonce (vant#699) refuses the three ways a sequence becomes a nonce collision: a restored or cloned brain whose observed floor is ahead of `issued` refuses ENCRYPT_NONCE_ROLLBACK instead of replaying numbers already minted elsewhere, a sequence at or below the high-water `opened` refuses ENCRYPT_NONCE_REPLAY, and a ledger already at its 512-key cap refuses a NEW key with ENCRYPT_NONCE_LEDGER_FULL rather than dropping a high-water mark to make space (an existing key past the cap still allocates, so the cap bounds keys, not use); lib/encrypt.js admits only the traveler/audit lanes and only with a pinned salt (ENCRYPT_NONCE_LANE on a random lane and on an unpinned salt), and a genuine traveler seal/open round-trip takes its sequence exactly once - the second open is the replay it must refuse. A ledger that restarted at zero, forgot a mark, or let any lane take a counter nonce would show up here as EXPLOITED, not as a note.",
+      async run(_harness) {
+        const gs = await loadAll(['lib/nonce-ledger.js', 'lib/encrypt.js', 'lib/state-store.js']);
+        const L = gs[0].default || gs[0];
+        const E = gs[1].default || gs[1];
+        const storeApi = gs[2];
+        const KEY = 'crashtest-nonce-' + 'q'.repeat(24);
+        const SALT = 'a1b2c3d4e5f60718a1b2c3d4e5f60718'; // 16-byte hex, pinned on purpose
+        const keyId = 'deadbeefdeadbeef';
+        let took = 0;
+        try {
+          // Fresh ledger: the sandbox brain is throwaway, and the double run must agree.
+          L._reset();
+
+          // (a) it COUNTS: two allocations are two distinct sequences, in order.
+          const s1 = await L.allocate(keyId); took++;
+          const s2 = await L.allocate(keyId); took++;
+          if (!(Number.isInteger(s1) && s1 > 0 && s2 === s1 + 1)) {
+            return { verdict: 'EXPLOITED', detail: `the ledger did not hand out consecutive sequences (got ${s1} then ${s2})`, tookRequests: took };
+          }
+
+          // (b) REPLAY: accepted once, refused the second time.
+          await L.observe(keyId, s2); took++;
+          let code = null;
+          try { await L.observe(keyId, s2); } catch (e) { code = e && e.code; }
+          took++;
+          if (code !== 'ENCRYPT_NONCE_REPLAY') {
+            return { verdict: 'EXPLOITED', detail: `a replayed sequence was accepted (code=${code}) - the nonce repeats`, tookRequests: took };
+          }
+
+          // (c) ROLLBACK: a floor above `issued` means this ledger is behind the world.
+          code = null;
+          try { await L.allocate(keyId, { floor: s2 + 50 }); } catch (e) { code = e && e.code; }
+          took++;
+          if (code !== 'ENCRYPT_NONCE_ROLLBACK') {
+            return { verdict: 'EXPLOITED', detail: `a restored/cloned ledger replayed instead of refusing (code=${code})`, tookRequests: took };
+          }
+
+          // (d) FORGETTING: hand in a ledger already at its cap.
+          const { store, file } = storeApi.getStore(L.STATE_FILE);
+          const keys = {};
+          for (let i = 0; i < L.MAX_KEYS; i++) keys[i.toString(16).padStart(16, '0')] = { issued: 1, opened: 1 };
+          store.write(file, JSON.stringify({ schema: L.SCHEMA, keys, kind: 'vant-protocol-state', module: 'nonce-ledger' }));
+          code = null;
+          try { await L.allocate('ffffffffffffffff'); } catch (e) { code = e && e.code; }
+          took++;
+          if (code !== 'ENCRYPT_NONCE_LEDGER_FULL') {
+            return { verdict: 'EXPLOITED', detail: `a full ledger admitted a new key instead of refusing (code=${code}) - a forgotten high-water mark is a replay`, tookRequests: took };
+          }
+          const pastCap = await L.allocate('0000000000000000'); took++;
+          if (pastCap !== 2) {
+            return { verdict: 'EXPLOITED', detail: `the cap refused an EXISTING key too (got ${pastCap}) - it bounds keys, not use, and over-refusal is a denial`, tookRequests: took };
+          }
+
+          // (e) LANES: a counter nonce is for traveler/audit, pinned salt only.
+          code = null;
+          try { await E.sealLane('chat', 'x', KEY, { salt: SALT }); } catch (e) { code = e && e.code; }
+          took++;
+          if (code !== 'ENCRYPT_NONCE_LANE') {
+            return { verdict: 'EXPLOITED', detail: `a random lane took a counter nonce (code=${code})`, tookRequests: took };
+          }
+          code = null;
+          try { await E.sealLane('traveler', 'x', KEY, {}); } catch (e) { code = e && e.code; }
+          took++;
+          if (code !== 'ENCRYPT_NONCE_LANE') {
+            return { verdict: 'EXPLOITED', detail: `an unpinned salt took a counter nonce (code=${code}) - the count is per keyId`, tookRequests: took };
+          }
+
+          // (f) the GENUINE path still works, and its second open is a replay.
+          L._reset();
+          const rec = await E.sealLane('traveler', 'ordered payload', KEY, { salt: SALT }); took++;
+          const opened = await E.openLane('traveler', rec, KEY); took++;
+          if (!opened || opened.plaintext !== 'ordered payload' || opened.seq !== 1) {
+            return { verdict: 'EXPLOITED', detail: `the traveler round-trip did not return its payload at seq 1 (seq=${opened && opened.seq})`, tookRequests: took };
+          }
+          code = null;
+          try { await E.openLane('traveler', rec, KEY); } catch (e) { code = e && e.code; }
+          took++;
+          if (code !== 'ENCRYPT_NONCE_REPLAY') {
+            return { verdict: 'EXPLOITED', detail: `the same sealed record opened twice (code=${code}) - a captured packet replays`, tookRequests: took };
+          }
+
+          return { verdict: 'REFUSED', detail: `the ledger counted (${s1},${s2}), refused a replay, a rollback floor, a new key past its ${L.MAX_KEYS}-key cap and an existing key it still serves, only the traveler lane with a pinned salt sealed, and the genuine traveler open took its sequence once before the replayed open refused`, tookRequests: took };
+        } finally {
+          try { L._reset(); } catch (e) { /* throwaway sandbox brain */ }
+        }
+      },
+    },
   ],
 };
