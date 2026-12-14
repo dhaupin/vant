@@ -996,3 +996,34 @@ jobs:
 
       - name: Crashtest fleet (real harness, shard ${{ matrix.shard }}/4)
         run: node tests/ci-crashtest-gate.js --phase=b --shard=${{ matrix.shard }}/4
+
+  # (vant#542) Reproducibility is a property of the tree, not of a person's
+  # machine: two clean packs of THIS commit must hash to the same SHA-256. It
+  # runs beside the wall (not inside it) because it packs the tarball twice and
+  # nothing else in CI does. The Docker image is NOT covered here - see the
+  # script's header for why that is a separate recipe.
+  repro:
+    if: github.event_name != 'schedule' || github.event.schedule == '0 0 * * 0'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { fetch-depth: 1 }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 22 }
+      - name: Two clean builds of this commit must be identical (vant#542)
+        run: node scripts/repro-build.js
+
+  # (vant#615) The weekly half of the fast lane: every open advisory is graded
+  # against the fix target the policy states, so "we fix criticals in 72h" is
+  # measured every week instead of remembered. The gate itself is cve-clock
+  # (vant#546), which refuses a row it cannot grade rather than passing it.
+  sla-report:
+    if: github.event_name == 'schedule' && github.event.schedule == '0 0 * * 0'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { fetch-depth: 1 }
+      - name: Weekly advisory report - open advisories against the published targets (vant#615)
+        run: node scripts/cve-clock.js

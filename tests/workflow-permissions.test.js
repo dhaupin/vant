@@ -107,6 +107,12 @@ const ALLOWED_WRITE = [
         scope: 'contents',
         jobs: ['ff-sync'],
         why: 'the sync job pushes the staging ref, which is the whole point of the lane'
+    },
+    {
+        workflow: 'dependabot-automerge.yml',
+        scope: 'pull-requests',
+        jobs: ['gate'],
+        why: 'the gate ENABLES auto-merge on an eligible Dependabot security PR (vant#615); GitHub performs the merge after the required checks pass, so this scope cannot merge a red tree'
     }
 ];
 
