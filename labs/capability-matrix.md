@@ -16,7 +16,7 @@ could not be seen because the checks were never listed.
 |---|---|
 | capabilities declared in `lib/sandbox.js` | 20 |
 | capabilities asked by name in `lib/` + `bin/` | 7 |
-| enforcement sites (scanned) | 98 |
+| enforcement sites (scanned) | 99 |
 | mechanisms (declared functions) | 5 |
 | declared capabilities no check reads | 10 |
 | capabilities asked but not declared | 1 |
@@ -50,7 +50,7 @@ work types whose static capability check reaches it through a variable;
 | `canRead` | allow | 41 | `read` | `read` | gated at 41 site(s) |
 | `canSpawn` | **deny** | 1 | `spawn` | `spawn` | gated at 1 site(s) |
 | `canTrade` | **deny** | 1 | - | - | gated at 1 site(s) |
-| `canWrite` | **deny** | 45 | `write` | `write` | gated at 45 site(s) |
+| `canWrite` | **deny** | 46 | `write` | `write` | gated at 46 site(s) |
 | `exists` | allow | 0 | - | - | **declared only** - no check reads it |
 | `goals` | allow | 0 | - | - | **declared only** - no check reads it |
 | `identity` | allow | 0 | - | - | **declared only** - no check reads it |
@@ -187,6 +187,7 @@ trimmed source line, so a renamed function or a dropped check is visible.
 | `canRead` | gate.check | `lib/vaf.js:53` | `const verdict = require('./gate').checkCapability('canRead', { scope: 'vaf' });` |
 | `canWrite` | gate.check | `lib/vaf.js:60` | `const verdict = require('./gate').checkCapability('canWrite', { scope: 'vaf' });` |
 | `canNetwork` | gate.check | `lib/webhooks.js:55` | `const verdict = require('./gate').checkCapability('canNetwork', { scope: 'webhooks' });` |
+| `canWrite` | gate.check | `lib/webhooks.js:68` | `const verdict = require('./gate').checkCapability('canWrite', { scope: 'webhooks' });` |
 
 ## What this table does not cover
 
