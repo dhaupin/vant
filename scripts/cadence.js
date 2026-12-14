@@ -121,13 +121,17 @@ function cadenceFindings(input) {
     }
 
     // -------------------------------------------------------------- PREFIX ---
-    if (!subjects.length) {
+    // A bot writes its own subjects, and it also merges the base into its
+    // branch, so the range can carry base commits the PR did not author. The
+    // human controls the bump, not the message; grade the other halves.
+    const botBranch = /^dependabot\//i.test(head);
+    if (!subjects.length && !botBranch) {
         findings.push({
             rule: 'PREFIX',
             message: 'the PR carries no commits to grade: an empty range usually means the head is already merged or the base fetch is stale (`git fetch origin <base>`)'
         });
     }
-    for (const raw of subjects) {
+    for (const raw of botBranch ? [] : subjects) {
         const subject = String(raw || '').trim();
         if (!subject) {
             findings.push({ rule: 'PREFIX', message: 'an empty commit subject cannot say which round it belongs to' });
@@ -250,10 +254,7 @@ function measure(opts, cwd) {
     }
     return {
         files: git(['diff', '--name-only', base + '...HEAD'], cwd).split('\n').map((s) => s.trim()).filter(Boolean),
-        // --first-parent: a bot that merges the base into its own branch must
-        // not be graded on the base's commits (they are already on the base).
-        // The branch's own line is what the PR adds; merges are exempt anyway.
-        subjects: git(['log', '--no-merges', '--first-parent', '--format=%s', base + '..HEAD'], cwd).split('\n').map((s) => s.trim()).filter(Boolean),
+        subjects: git(['log', '--no-merges', '--format=%s', base + '..HEAD'], cwd).split('\n').map((s) => s.trim()).filter(Boolean),
         source: 'git ' + base + '...HEAD'
     };
 }
