@@ -16,6 +16,7 @@
  *   vant nodes ping <node>       # Heartbeat-check a node's liveness
  *   vant nodes info <node>       # One node's full entry
  *   vant nodes register          # Register this node
+ *   vant nodes revoke <id>       # Revoke a peer's pinned key (signed record)
  *   vant nodes status            # Node stats (total/alive/joining/dead)
  *   vant nodes metrics           # Same stats, metric labels
  */
@@ -33,6 +34,7 @@ Usage:
   vant nodes ping <node>       Liveness check (heartbeat a known node)
   vant nodes info <node>       Node entry (JSON)
   vant nodes register          Register this node (--id/--name/--host/--port)
+  vant nodes revoke <id>       Revoke a peer's pinned key (--by <principal>)
   vant nodes status            Node stats: total/alive/joining/dead
   vant nodes metrics           The same stats, metric style
 
@@ -103,6 +105,32 @@ async function run() {
             process.exit(1);
         }
         console.log('✅ Node registered: ' + entry.id + '  ' + entry.host + ':' + entry.port + '  ' + entry.status);
+    } else if (subcmd === 'revoke') {
+        // (vant#532) A revocation is a signed record with a monotonic epoch,
+        // applied by every peer that pinned the revoked key. The issuer must
+        // hold a local key; the revoked principal must already be pinned.
+        const node = args[1];
+        if (!node || node.startsWith('-')) {
+            console.error('Usage: vant nodes revoke <id> --by <principal>');
+            process.exit(2);
+        }
+        const by = opt('--by') || process.env.VANT_NODE_NAME;
+        if (!by) {
+            console.error('Usage: vant nodes revoke <id> --by <principal>  (the issuing principal)');
+            process.exit(2);
+        }
+        const keys = require('../lib/agent-keys');
+        if (!keys.ensure(by)) {
+            console.error('✗ Cannot use a signing key for: ' + by);
+            process.exit(1);
+        }
+        const record = keys.revoke(node, { by });
+        if (!record) {
+            console.error('✗ No pinned key for ' + node + ' — enroll it first (genesis / ring intro / nodes register --public-key)');
+            process.exit(1);
+        }
+        console.log('✅ Revoked ' + node + ' at epoch ' + record.epoch + ' (by ' + record.by + ')');
+        console.log(JSON.stringify(record, null, 2));
     } else if (subcmd === 'status' || subcmd === 'stats') {
         registry.refresh();
         printStats('Node status:');
@@ -111,7 +139,7 @@ async function run() {
         printStats('Node metrics:');
     } else {
         console.log('Usage: vant nodes <command>');
-        console.log('Commands: list | discover | ping <id> | info <id> | register | status | metrics');
+        console.log('Commands: list | discover | ping <id> | info <id> | register | revoke <id> --by <p> | status | metrics');
         process.exit(2);
     }
 }
