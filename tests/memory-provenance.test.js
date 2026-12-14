@@ -27,6 +27,18 @@
  *   P8  behavioural — sessionId rides the record (explicit, and VANT_SESSION_ID)
  *   P9  shape guard — getStats()/stateRevision expose the row verdict, and a
  *                     row written before this field existed reads clear
+ *   P10 behavioural — the MODULE facade (what a consumer calls) delegates:
+ *                     stateKey() builds the workspace key, importRows() is
+ *                     idempotent, learnRev() reports the revision, and
+ *                     geoStore()/locate() round-trip the value; a bad store
+ *                     is refused with MEMORY_INPUT_INVALID
+ *   P11 behavioural — a workspace name is validated before it becomes part of
+ *                     a filename: `../evil` refuses with VAF_INPUT_INVALID, a
+ *                     valid name lands under the `ws<N>.<name>.` namespace
+ *   P12 behavioural — clearType('state') drops the CACHE but keeps the row on
+ *                     disk, clearType('semantic') empties the rows, and
+ *                     clear() empties them for the next reader too (measured
+ *                     on a dedicated brain, then the singleton last)
  *
  * Run: node tests/memory-provenance.test.js
  */
@@ -48,6 +60,8 @@ require(path.join(ROOT, 'lib', 'sandbox')).defaultSandbox.setCapabilities({ canR
 
 const SECOND_BRAIN = scratch + '-rt';
 const SECOND_ROOT = path.join(ROOT, 'models', 'private', SECOND_BRAIN);
+const THIRD_BRAIN = scratch + '-clear';
+const THIRD_ROOT = path.join(ROOT, 'models', 'private', THIRD_BRAIN);
 
 let passed = 0;
 let failed = 0;
@@ -57,6 +71,9 @@ function check(name, ok, err) {
 }
 function codeOf(fn) {
     try { fn(); return null; } catch (e) { return e && e.code; }
+}
+async function codeOfAsync(fn) {
+    try { await fn(); return null; } catch (e) { return e && e.code; }
 }
 /** The rule list the call reports carries the pattern it was asked to add. */
 function distressRulesNamed(result) {
@@ -210,11 +227,82 @@ const tag = Date.now().toString(36);
         oldRev.quarantined === false && oldRev.taint === null,
         JSON.stringify({ quarantined: oldRev.quarantined, taint: oldRev.taint }));
 
+    // ----------------------------------------------------------------- P10 ---
+    // The module object is the surface a consumer imports. Its arrows are not
+    // graded by an instance call, so this pin calls the facade itself and
+    // asserts each one's contract.
+    const scopedKey = memory.stateKey('ops', 'k-' + tag);
+    const facadeImported = await memory.importRows(store);
+    const doubled = memory.memory.experiences.filter((e) => e && e.type === rememberType).length;
+    const badStore = await codeOfAsync(() => memory.importRows({ records: [] }));
+    await memory.learn('notes/' + tag, '# note\n\nfirst body');
+    const plainRev = await memory.learnRev('notes/' + tag);
+    let casRev = null;
+    if (plainRev && typeof plainRev.rev === 'number') {
+        await memory.learn('notes/' + tag, '# note\n\nsecond body', { expectRev: plainRev.rev });
+        casRev = await memory.learnRev('notes/' + tag);
+    }
+    const barcode = await memory.address({ probe: tag });
+    const geo = await memory.geoStore(barcode, { probe: tag });
+    const located = await memory.locate(barcode);
+    check('P10 the facade delegates: stateKey names the namespace, import is idempotent, learnRev moves on a CAS write, geo round-trips',
+        scopedKey === 'ws3.ops.k-' + tag
+            && typeof facadeImported.imported === 'number' && facadeImported.skipped >= 1
+            && doubled === 1 && badStore === 'MEMORY_INPUT_INVALID'
+            && plainRev && typeof plainRev.rev === 'number' && plainRev.legacy === true
+            && casRev && casRev.rev === plainRev.rev + 1
+            && geo.stored === true && geo.barcode === barcode
+            && located && located.data && located.data.probe === tag,
+        JSON.stringify({ scopedKey, imported: facadeImported, doubled, badStore, plainRev, casRev, geo, located }));
+
+    // ----------------------------------------------------------------- P11 ---
+    // A workspace name becomes part of a filename, so the validator is the
+    // gate in front of the namespace, not a formatting nicety.
+    const badWs = await codeOfAsync(() => memory.state('anything', { v: 1 }, { workspace: '../evil' }));
+    const okKey = 'ws-ok-' + tag;
+    await memory.state(okKey, { v: 2 }, { workspace: 'ops' });
+    const scopedBack = await memory.recall(okKey, { workspace: 'ops' });
+    const flatBack = await memory.recall(okKey, { fresh: true });
+    check('P11 a bad workspace name refuses before it reaches a path; a valid one namespaces the row',
+        badWs === 'VAF_INPUT_INVALID'
+            && scopedBack && scopedBack.v === 2
+            && memory.stateKey('ops', okKey) === 'ws3.ops.' + okKey
+            && (flatBack === null || flatBack === undefined),
+        JSON.stringify({ badWs, scopedBack, flatBack }));
+
+    // ----------------------------------------------------------------- P12 ---
+    // Measured on a brain of its own so the singleton's rows above stay readable
+    // until the very last assertion, which clears it deliberately.
+    const third = new Memory({ brain: THIRD_BRAIN });
+    await third.remember('sem-' + tag, { fact: 'a semantic row' });
+    await third.state('st-' + tag, { fact: 'a state row' });
+    const stateCleared = await third.clearType('state');
+    const stateStillThere = await third.recall('st-' + tag);
+    const semanticCleared = await third.clearType('semantic');
+    const semanticGone = new Memory({ brain: THIRD_BRAIN });
+    await semanticGone._ready;
+    const wiped = await third.clear();
+    const afterWipe = new Memory({ brain: THIRD_BRAIN });
+    await afterWipe._ready;
+    check('P12 clearType drops the cache or the rows it names, and clear() empties them durably',
+        stateCleared.cleared === 'state'
+            && stateStillThere && stateStillThere.fact === 'a state row'
+            && semanticCleared.cleared === 'semantic' && semanticGone.experiences.length === 0
+            && wiped.cleared === true && afterWipe.experiences.length === 0,
+        JSON.stringify({ stateCleared, stateStillThere, semanticCleared, gone: semanticGone.experiences.length, wiped, afterWipe: afterWipe.experiences.length }));
+
+    const singletonCleared = await memory.clear();
+    check('P12b the module facade clear() delegates and reports persisted',
+        singletonCleared.cleared === true && memory.memory.experiences.length === 0,
+        JSON.stringify(singletonCleared));
+
     fs.rmSync(SECOND_ROOT, { recursive: true, force: true });
+    fs.rmSync(THIRD_ROOT, { recursive: true, force: true });
     console.log(`\n=== ${passed} passed, ${failed} failed ===`);
     process.exit(failed > 0 ? 1 : 0);
 })().catch((e) => {
     try { fs.rmSync(SECOND_ROOT, { recursive: true, force: true }); } catch (x) { /* best effort */ }
+    try { fs.rmSync(THIRD_ROOT, { recursive: true, force: true }); } catch (x) { /* best effort */ }
     console.error('memory-provenance harness error:', e && e.stack ? e.stack : e);
     process.exit(1);
 });
