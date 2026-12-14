@@ -367,6 +367,15 @@
         "why": "schema validation has no attack row"
       }
     },
+    "lib/scope.js": {
+      "class": "authz",
+      "rows": [
+        {
+          "pack": "vant-carriers",
+          "attack": "traveler-scope-escrow-durability"
+        }
+      ]
+    },
     "lib/secret.js": {
       "class": "crypto",
       "gap": {
@@ -440,6 +449,14 @@
           "attack": "taint-authority"
         }
       ]
+    },
+    "lib/team-snapshot.js": {
+      "class": "authz",
+      "noRow": {
+        "reviewedBy": "agent-teams",
+        "at": "2026-12-14",
+        "why": "the member-side roster adoption is pinned by tests/mesh-team-snapshot-wire.test.js against a real two-brain pair (signer, JV and generation refusals), but no shipped pack attacks a forged or relayed roster yet"
+      }
     },
     "lib/teams.js": {
       "class": "authz",
