@@ -30,7 +30,7 @@
             "banner": "poststruct shipped audit over the baked home dist",
             "runs": ["npm run build:home", "npx poststruct audit web/home/dist --json"],
             "where": "test.yml ci job - Poststruct audit",
-            "pin": "poststruct@1.3.1"
+            "pin": "poststruct@1.5.0"
         },
         {
             "banner": "docs + home + claims truth gates",

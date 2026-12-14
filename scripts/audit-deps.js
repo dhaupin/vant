@@ -262,7 +262,7 @@ const FAMILY_PINS = {
     'crashtest': '1.4.0',
     'eyestruct': '1.5.0',
     'packstruct': '1.1.4',
-    'poststruct': '1.3.1',
+    'poststruct': '1.5.0',
     'govstruct': '1.1.1',
     'monoforge': '1.2.0',
 };
