@@ -85,7 +85,9 @@ Gate: `prepublishOnly` runs the battery (`test`, `test:crashtest`, `lint:claims`
 
 ### 4. Register the trusted publisher
 
-On npmjs.com, in the package's Settings under Trusted Publishing, add a GitHub Actions publisher: repository `dhaupin/vant`, workflow file `release.yml`, environment empty. There is nothing in the repo to run; the setting is the gate, and it is what lets later cuts mint through OIDC with no `NPM_TOKEN` secret.
+On npmjs.com, in the package's Settings under Trusted Publishing, add a GitHub Actions publisher: repository `dhaupin/vant`, workflow file `release.yml`, environment `npm-release`. There is nothing in the repo to run; the setting is the gate, and it is what lets later cuts mint through OIDC with no `NPM_TOKEN` secret. The environment must match the one the `publish` job declares, or the OIDC mint is refused by name.
+
+Then create the environment with **required reviewers** (Settings, Environments, `npm-release`). The `publish` job declares it, so a cut waits for that approval before it can reach the registry. There is no token to rotate: the credential is an OIDC token minted per run and valid for minutes, scoped to this repository, this workflow file and this job.
 
 ### 5. The release notes
 
@@ -112,6 +114,21 @@ Gate: `release.yml` refuses a pushed tag that is not `v` plus the packaged versi
 `publish` proves the tag and, for the manual-first version, loudly skips the npm push. Before the push it also refuses a cut whose package name is still absent from the registry, with the two-step remedy in the message: npm's OIDC lane cannot create a brand-new name (`npm/cli#8544`) and a trusted publisher cannot be registered for one, so that failure is named here instead of surfacing as an opaque 404 from `npm publish`. All three jobs carry a `timeout-minutes` ceiling. `release` extracts the notes, creates the GitHub release from the tag, and attaches the exact served tarball (it polls `npm pack` for up to 300 seconds, because the registry read replica lags a publish). `verify` runs the post-publish ladder: registry latest equals the tree version, the served tarball's sha512 equals the registry integrity, provenance attestations exist, the served file set matches `npm pack` of this tree with `--allowed web/` and `--forbidden models/,tmp/,labs/,tests/,packs/`, and the GitHub source tarball is byte-identical to `git archive` of the release commit.
 
 Gate: all three green, with the release carrying the same bytes the registry serves.
+
+## Reproducible builds
+
+Provenance proves who built a tarball; reproducibility proves what was built. Both are checked, and neither is a promise.
+
+```bash
+node scripts/repro-build.js          # two clean packs of HEAD, digests compared
+node scripts/repro-build.js --json   # one machine row (digest pair, node, npm)
+```
+
+The script exports the commit into two fresh directories and runs `npm pack` in each, exactly as a release does. The two SHA-256 values must agree; a mismatch exits 1 and prints both. Measured on this tree (2026-12-14, node 22, npm 11): two packs of `7eef2e24` both hashed `328b9227b66b28ebdedf9f4e0902dd456eb9b1f89549b4ce6aa857829c08af9f`.
+
+The CI `repro` job runs it on every PR. The release job runs it again on the release commit, appends the digest to the release notes, and uploads `vant-os-<version>.tgz.repro.sha256` beside the tarball - so a consumer can run the script on the tag and compare, after the CI logs are gone.
+
+The **Docker image is not covered**. Its base digest and layer ordering are a separate recipe and the next step for this lane; the script says so in its own header rather than implying coverage it does not have.
 
 ## Custody and rotation
 

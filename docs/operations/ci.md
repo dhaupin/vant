@@ -244,12 +244,26 @@ The queue rule is what makes it a lane rather than a label:
 | the two groups per entry | `.github/dependabot.yml` | `DEP-SECURITY-GROUP` in `scripts/ci-workflow-posture.js`, and `tests/dependabot-lane.test.js` |
 | the queue rule and the two numbers | `CONTRIBUTING.md`, this page | `tests/security-fast-lane.test.js` (cross-file: a drift from `.github/SECURITY.md` fails) |
 | the advisory clock | `npm run security:clock` | `tests/security-intake-clock.test.js` |
+| the auto-merge lane and the eligibility rules | `.github/workflows/dependabot-automerge.yml`, `scripts/security-update-gate.js` | `tests/security-automerge.test.js` |
+| the weekly advisory report | the `sla-report` job in `test.yml` | `scripts/cve-clock.js` |
 
-**Named gaps.** Nothing enables auto-merge: it needs the repository's
-auto-merge setting and a required-check set no file here can verify. Nothing
-runs the clock on a schedule: reading advisories needs a token with
-security-advisory access, so `npm run security:clock` is an operator step, and
-it exits 2 rather than 0 when it cannot measure.
+**The merge itself.** `.github/workflows/dependabot-automerge.yml` runs after a
+green `VANT CI` run and ENABLES auto-merge on an eligible advisory PR; GitHub
+does the merge once the required checks pass, so the lane can never merge a red
+tree. `scripts/security-update-gate.js` decides eligibility and refuses by name:
+not Dependabot, not on `axolotl`, not `security`-labelled (and no OPEN advisory
+state), a draft or a conflict, or a diff outside a manifest and its lockfile.
+It uses `workflow_run` because a `pull_request` run from Dependabot gets a
+read-only token, and it never checks out PR code.
+
+**Named gaps.** Two settings are owner-side and no file here can verify them:
+"Allow auto-merge" on the repository and a required-check set naming the wall
+jobs. The workflow must also exist on the default branch, because `workflow_run`
+runs that copy, so the lane goes live on promotion. Until then the gate reports
+`AUTO-MERGE-UNAVAILABLE` and a maintainer merges - the documented manual step.
+The weekly clock rides the `sla-report` job in `test.yml` (the weekly cron); it
+grades the committed advisory ledger, and a row it cannot grade is a refusal,
+not a pass.
 
 ---
 
