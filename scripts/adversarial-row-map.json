@@ -217,6 +217,14 @@
         "why": "listing lifecycle has no attack row in a shipped pack"
       }
     },
+    "lib/memory.js": {
+      "class": "storage",
+      "noRow": {
+        "reviewedBy": "agent-memory",
+        "at": "2026-12-14",
+        "why": "vant-discipline drives the note store through route shims and never names lib/memory.js, so no shipped row can be credited; provenance quarantine, distrust and the export/import round-trip are pinned by tests/memory-provenance.test.js"
+      }
+    },
     "lib/mcp.js": {
       "class": "authz",
       "rows": [
