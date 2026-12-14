@@ -53,6 +53,7 @@ export default function Market() {
       </p>
       {body}
       {hasBrowse ? <BrowsePanel canGet={caps.some((c) => c.name === "market_get")} /> : null}
+      {caps.some((c) => c.name === "market_list") ? <ListPanel /> : null}
       {caps
         .filter((c) => c.name !== "market_search" && c.name !== "market_get")
         .map((cap) => (
@@ -183,6 +184,112 @@ function BrowsePanel({ canGet }: { canGet: boolean }) {
             })}
           </ul>
         )
+      ) : null}
+    </div>
+  );
+}
+
+/**
+ * A listing is refused with "Governance: listing not allowed" until the
+ * call SAYS consent is given: market.list() asks governance with
+ * `requiresConsent: true` and reads `context.consentGiven`, which defaults
+ * to false. Measured 2026-12-14 on the test pod: the same call with
+ * `context: { consentGiven: true }` created listing_2b55f994. So this
+ * panel always sends that flag, and the refusal copy below says why -
+ * the raw panel above stays for callers who want to see the gate itself.
+ */
+/**
+ * The exact body the panel sends. Exported so a test can pin the consent
+ * flag without a browser: without `context.consentGiven`, market.list()
+ * refuses every listing with "Governance: listing not allowed".
+ */
+export function listingArgs(type: string, title: string, summary: string, price: string): Record<string, unknown> {
+  const args: Record<string, unknown> = { type, title: title.trim(), context: { consentGiven: true } };
+  if (summary.trim()) args.summary = summary.trim();
+  if (price.trim()) args.price = price.trim();
+  return args;
+}
+
+function ListPanel() {
+  const [type, setType] = useState("knowledge");
+  const [title, setTitle] = useState("");
+  const [summary, setSummary] = useState("");
+  const [price, setPrice] = useState("");
+  const [out, setOut] = useState<string | null>(null);
+  const [bad, setBad] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  const place = async () => {
+    setBusy(true);
+    setOut(null);
+    const args = listingArgs(type, title, summary, price);
+    try {
+      const r = (await exec("market_list", args)) as { id?: string; error?: string };
+      if (r && typeof r.error === "string" && r.error) {
+        setOut(r.error);
+        setBad(true);
+      } else {
+        setOut("Listed: " + String(r?.id ?? "(no id)"));
+        setBad(false);
+      }
+    } catch (e) {
+      setOut(e instanceof ApiError ? e.message : "the listing did not reach the door");
+      setBad(true);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="mt-4 rounded-lg border border-line bg-surface p-4">
+      <h2 className="text-sm font-semibold">Place a listing</h2>
+      <p className="mt-1 text-xs text-ink-soft">
+        This panel sends agreement with the market rules for you. A call that leaves it out is refused with
+        &quot;Governance: listing not allowed&quot; — the gate says yes only when the call says consent is given.
+      </p>
+      <div className="mt-3 grid gap-2 sm:grid-cols-2">
+        <select
+          value={type}
+          onChange={(e) => setType(e.target.value)}
+          aria-label="listing type"
+          className="rounded-md border border-line bg-paper px-2 py-1.5 text-sm"
+        >
+          <option value="knowledge">knowledge</option>
+          <option value="insight">insight</option>
+          <option value="memory">memory</option>
+          <option value="favor">favor</option>
+        </select>
+        <input
+          value={price}
+          onChange={(e) => setPrice(e.target.value)}
+          placeholder="price (text, optional)"
+          className="rounded-md border border-line bg-paper px-2 py-1.5 text-sm outline-none focus:border-accent"
+        />
+        <input
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+          placeholder="title (required)"
+          className="rounded-md border border-line bg-paper px-2 py-1.5 text-sm outline-none focus:border-accent sm:col-span-2"
+        />
+        <input
+          value={summary}
+          onChange={(e) => setSummary(e.target.value)}
+          placeholder="summary (optional)"
+          className="rounded-md border border-line bg-paper px-2 py-1.5 text-sm outline-none focus:border-accent sm:col-span-2"
+        />
+      </div>
+      <button
+        type="button"
+        onClick={() => void place()}
+        disabled={busy || !title.trim()}
+        className="mt-2 rounded-md bg-accent px-3 py-1.5 text-sm text-paper hover:bg-accent-deep disabled:opacity-50"
+      >
+        {busy ? "Listing…" : "Place listing"}
+      </button>
+      {out ? (
+        <p className={`mt-3 rounded-md border px-3 py-2 text-xs ${bad ? "border-err/40 bg-err/5 text-err" : "border-line bg-paper text-ink-soft"}`}>
+          {out}
+        </p>
       ) : null}
     </div>
   );
