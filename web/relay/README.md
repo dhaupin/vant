@@ -27,21 +27,21 @@ Off = no `/api/r` surface at all (404, parity with the pod). On without a key = 
 
 | Route | Gate | What |
 |-------|------|------|
-| `GET /api/r/capabilities` | public, cross-origin readable | the posture proof: flavor `solo-relay`, caps `r/1`, what the relay does NOT have |
-| `POST /api/r/exec` | `x-relay-gate` + AES-256-GCM envelope | the encrypted hop, five-guard ladder, byte-verbatim forward |
-| `GET /api/r/events?origin=…&path=…` | `x-relay-gate` + origin/path query | R1 SSE stream-through: gated, blind, bytes ride untouched |
+| `GET /api/r/capabilities` | public, cross-origin readable | the posture proof: flavor `solo-relay`, caps `r/2`, what the relay does NOT have |
+| `POST /api/r/relay` | `X-Signature-256` + AES-256-GCM envelope | the hop intake: posture and key gates, HMAC over the raw body bytes, freshness window, origin/path guards, ciphertext only, bounded fan-out; forwards `{ ct }` byte-verbatim |
+| `GET /api/r/events?origin=…&path=…&ts=…` | `X-Signature-256` over the query-string declaration | SSE stream-through: gated, blind, bytes ride untouched |
 
 ## The fallback arm (pass 234)
 
-Why this small app matters: when any primary relay goes dark (a shared host, an edge outage), ANY other `web/relay` deploy speaking r/1 can take the slot — **the client owns the chain and its order**, never the relay. And a takeover costs nothing because there is nothing to carry over:
+Why this small app matters: when any primary relay goes dark (a shared host, an edge outage), ANY other `web/relay` deploy speaking r/2 can take the slot — **the client owns the chain and its order**, never the relay. And a takeover costs nothing because there is nothing to carry over:
 
-- the functions/lib holds ONLY the checksummed kit contract (no account store, no KV, no ledger — source-pinned);
-- zero credential identifiers (`session`/`cookie`/`Bearer`/ `channelKey`/`apiKey`) exist anywhere in the relay's runtime path — pinned (parity block 12b): the relay cannot learn logins even if compromised;
-- no module-scope caches, no store bindings (12c): stateless hop to hop;
-- every hop body arrives as an AES-256-GCM envelope, encrypted by the client BEFORE it touches this host — the relay forwards byte-verbatim and holds no key (12d's law, stated on the page);
-- every route answers `x-content-type-options: nosniff` + `referrer-policy: no-referrer` (12e).
+- the functions/lib holds the checksummed kit contract plus the small flow-control module (no account store, no KV, no ledger — source-pinned);
+- zero credential identifiers (`session`/`cookie`/`Bearer`/`channelKey`/`apiKey`) exist anywhere in the relay's request handlers — measured by `test/readme-truth.test.ts`, so the relay cannot learn logins even if compromised;
+- no data cache and no store binding: the only module-scope state is the forward counter in `functions/lib/edge-control.cjs`, which holds no request data — stateless hop to hop;
+- every hop body arrives as an AES-256-GCM envelope, encrypted by the client BEFORE it touches this host — the relay forwards byte-verbatim and holds no key (the posture page states the same law);
+- every route answers `x-content-type-options: nosniff` + `referrer-policy: no-referrer`.
 
-Pins: `tests/relay-parity.test.js` block 12 (12a–12e).
+Pins: `tests/relay-parity.test.js` (the kit/face parity block, 19 pins), `web/relay/test/readme-truth.test.ts` (this deploy face), and the `vant-relay` crashtest pack.
 
 ## The contract
 
@@ -50,9 +50,10 @@ The kit contract lives ONCE (`web/kit/contracts/relay-contract.js`); this app ve
 ## Verify
 
 ```bash
-node tests/relay-parity.test.js        # the R1 block + both vendored flavors
+node tests/relay-parity.test.js        # the kit/face parity block + both vendored flavors
 node scripts/vendor-relay-kit.js --check
-cd web/relay && bun x tsc -b --noEmit # the app + functions typecheck
+cd web/relay && npm test              # the app's suites (posture, caps, deploy-face truth)
+cd web/relay && npx tsc -b --noEmit   # the app + functions typecheck
 ```
 
 ## Linting
