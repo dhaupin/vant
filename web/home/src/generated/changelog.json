@@ -22,6 +22,10 @@
           "items": []
         },
         {
+          "name": "Round 93: the provenance handoff is digest-pinned (vant#676)",
+          "items": []
+        },
+        {
           "name": "Round 92: the fs census becomes a ratchet (vant#548)",
           "items": []
         },
