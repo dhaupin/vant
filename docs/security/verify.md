@@ -74,3 +74,49 @@ vant verify tampered.tgz \
 ```
 
 The command prints `REFUSED (E_RELEASE_VERIFY)` and exits 1. `tests/release-provenance.test.js` pins that result with real files and a real X.509 certificate.
+
+## Verify the container image
+
+An image cannot be hashed offline like a tarball, so the image lane signs the
+**digest** and you verify that digest. The identity is this repository's docker
+workflow:
+
+```text
+https://github.com/dhaupin/vant/.github/workflows/docker.yml
+```
+
+Pull the tag, resolve its digest, and check the signature, the cosign SLSA
+attestation and the GitHub attestation:
+
+```sh
+DIGEST=$(docker image inspect --format '{{index .RepoDigests 0}}' dhaupin/vant:latest)
+
+cosign verify "$DIGEST" \
+  --certificate-identity-regexp 'https://github.com/dhaupin/vant/.github/workflows/docker.yml@.*' \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+
+cosign verify-attestation "$DIGEST" --type slsaprovenance \
+  --certificate-identity-regexp 'https://github.com/dhaupin/vant/.github/workflows/docker.yml@.*' \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+
+gh attestation verify "oci://$DIGEST" --repo dhaupin/vant
+```
+
+All three must pass. `cosign verify` returns the signing certificate and the
+Rekor entry; `verify-attestation` returns the SLSA predicate that names this
+workflow and commit; `gh attestation verify` checks GitHub's own copy.
+
+The docker workflow signs after the push and then **verifies its own
+signature** before the job can end. A push whose signature does not resolve is
+a red job, not a silent unsigned release.
+
+## Pinning a digest in your own deployment
+
+A tag moves; a digest does not. After the checks above, deploy the digest, not
+the tag:
+
+```sh
+docker pull "$DIGEST"
+```
+
+If the digest and the verified digest differ, stop.
