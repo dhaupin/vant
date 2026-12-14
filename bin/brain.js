@@ -45,6 +45,99 @@ function _mib(bytes) {
     return (Number(bytes) / (1024 * 1024)).toFixed(1) + ' MiB';
 }
 
+/**
+ * `vant brain delete <name>` (vant#579): remove a whole brain from disk.
+ *
+ * `vant brain pop` only leaves the stack; until now the documented way to
+ * remove a brain's files was a manual `rm -rf` of `models/private/<name>` and
+ * `models/public/<name>`, with no name check, no containment check and no
+ * stack repair. This is that command, as a plan unless `--yes` is passed.
+ *
+ * Refusals: a name that is not one safe path segment, the ACTIVE brain (switch
+ * first - the pointer would name a directory that is gone), and nothing found.
+ *
+ * No receipt is written. A whole-brain delete removes the audit ledger with
+ * the brain, so the record of it is the operator's git history. Named-file and
+ * subject erasure keep their receipts (lib/erasure.js, bin/subject.js).
+ */
+function _brainDelete() {
+    const name = args[1];
+    const yes = args.includes('--yes') || args.includes('-y');
+    if (!name) {
+        console.error('usage: vant brain delete <name> [--yes]');
+        process.exit(2);
+    }
+    if (!brain.isValidBrainSegment(name)) {
+        console.error('brain delete: refused (E_BRAIN_NAME): not one safe path segment');
+        process.exit(1);
+    }
+    if (name === brain.currentBrain()) {
+        console.error('brain delete: refused (E_BRAIN_ACTIVE): ' + name + ' is the active brain; switch to another brain first');
+        process.exit(1);
+    }
+    const roots = [path.resolve('models', 'private'), path.resolve('models', 'public')];
+    const targets = [];
+    for (const root of roots) {
+        const dir = path.resolve(root, name);
+        // The segment check already refuses `..` and separators; this is the
+        // belt for a name that survives it (case folding, encoded input).
+        if (dir !== path.join(root, name) || !dir.startsWith(root + path.sep)) {
+            console.error('brain delete: refused (E_BRAIN_ROOT): ' + name + ' resolves outside ' + root);
+            process.exit(1);
+        }
+        if (fs.existsSync(dir)) targets.push({ root, dir });
+    }
+    if (!targets.length) {
+        console.error('brain delete: refused (BRAIN_NOT_FOUND): no models/private/' + name + ' or models/public/' + name);
+        process.exit(1);
+    }
+
+    let files = 0;
+    let bytes = 0;
+    for (const t of targets) {
+        for (const entry of fs.readdirSync(t.dir, { recursive: true, withFileTypes: true })) {
+            if (!entry.isFile()) continue;
+            files++;
+            try { bytes += fs.statSync(path.join(entry.parentPath || entry.path, entry.name)).size; } catch (e) { /* a racing delete is not a plan fault */ }
+        }
+    }
+
+    const shown = targets.map((t) => path.relative(process.cwd(), t.dir)).join(', ');
+    if (!yes) {
+        console.log('\nbrain delete: PLAN for ' + name + ' - nothing was deleted');
+        console.log('  paths:  ' + shown);
+        console.log('  files:  ' + files + ', ' + bytes + ' B');
+        console.log('  stack:  ' + (brain.getStack().includes(name) ? 'popped after the delete' : 'not on the stack'));
+        console.log('\n  re-run with --yes to delete these files.');
+        return;
+    }
+
+    const removed = [];
+    const failed = [];
+    for (const t of targets) {
+        try { fs.rmSync(t.dir, { recursive: true, force: false }); removed.push(t.dir); }
+        catch (e) { failed.push({ dir: t.dir, error: e.code || e.message }); }
+    }
+    // Only a brain whose directories are gone leaves the stack: a half-removed
+    // brain stays listed, so the next boot does not point at a broken tree.
+    const stackPeek = brain.getStack();
+    let stack = stackPeek;
+    if (stackPeek.includes(name) && !failed.length) stack = brain.removeBrain(name);
+    const residue = targets.filter((t) => fs.existsSync(t.dir)).map((t) => t.dir);
+
+    console.log('\nbrain delete: ' + (failed.length ? 'PARTIAL' : 'deleted') + ' ' + name);
+    for (const d of removed) console.log('  removed: ' + path.relative(process.cwd(), d));
+    for (const f of failed) console.log('  FAILED:  ' + path.relative(process.cwd(), f.dir) + ' (' + f.error + ')');
+    console.log('  files:   ' + files + ', ' + bytes + ' B');
+    console.log('  stack:   [' + stack.join(', ') + ']' + (stackPeek.includes(name) && !failed.length ? ' (popped)' : ''));
+    if (residue.length) {
+        console.error('  residue: ' + residue.map((d) => path.relative(process.cwd(), d)).join(', ') + ' still exists');
+        process.exit(1);
+    }
+    if (failed.length) process.exit(1);
+    console.log('  residue: none');
+}
+
 function _levelNote(level) {
     if (level === 'hard') return 'OVER the hard ceiling - writes refuse with E_BRAIN_QUOTA. Run: vant brain compact';
     if (level === 'soft') return 'over the soft ceiling - writes continue. Run: vant brain compact';
@@ -90,6 +183,7 @@ Usage:
   vant brain import <src>     Stage a foreign brain in quarantine (--name x)
   vant brain imports [name]   List staged imports, or report one
   vant brain adopt <name>     Promote a staged import (--to x, --yes)
+  vant brain delete <name>    Delete a brain's directories (plan, then --yes)
 
 Modes:
   dual    - Private overrides public (default)
@@ -131,6 +225,8 @@ async function runMultiBrain() {
     } else if (subcmd === 'pop' && args[1]) {
         const result = brain.removeBrain(args[1]);
         console.log('\nPopped from stack:', result);
+    } else if (subcmd === 'delete' || subcmd === 'rm') {
+        _brainDelete();
     } else if (subcmd === 'switch' && args[1]) {
         const result = brain.switchBrain(args[1], args[2] || 'private');
         console.log('\nSwitched to:', result);
@@ -187,7 +283,7 @@ async function runMultiBrain() {
 
 async function run() {
     // Check for multi-brain commands
-const multiBrainCmds = ['list', 'ls', 'stack', 'push', 'pop', 'switch', 'load', 'merge', 'geo', 'geometry'];
+const multiBrainCmds = ['list', 'ls', 'stack', 'push', 'pop', 'delete', 'rm', 'switch', 'load', 'merge', 'geo', 'geometry'];
 if (multiBrainCmds.includes(subcmd)) {
     runMultiBrain().catch(e => {
         console.error('Error:', e.message);
