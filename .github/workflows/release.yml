@@ -92,6 +92,13 @@ jobs:
   publish:
     if: github.event_name == 'push' || inputs.mode != 'verify-only'
     runs-on: ubuntu-latest
+    # (vant#678) The publishing job is the one that can put bytes on the public
+    # registry, so it sits behind an environment. The approval wait is the
+    # environment's protection rule (Settings -> Environments -> `npm-release`,
+    # required reviewers) - a repository setting this file cannot create. No
+    # npm token exists to scope: the job mints an OIDC token per run, which is
+    # strictly narrower than a granular token and expires in minutes.
+    environment: npm-release
     permissions:
       contents: read
       id-token: write   # npm trusted publishing + keyless cosign (OIDC)
@@ -302,6 +309,31 @@ jobs:
         env:
           BLOCK_VERSION: ${{ needs.publish.outputs.version }}
         run: node scripts/release-notes.js "$BLOCK_VERSION" > "$RUNNER_TEMP/notes.md"
+
+      # (vant#542) The expected digest is published with the release, because a
+      # digest nobody can reproduce is a claim and not evidence. Two clean
+      # builds of this commit must agree; a mismatch refuses the cut HERE,
+      # before the release object is minted, and prints both digests.
+      - name: two clean builds of this commit must be identical (vant#542)
+        env:
+          BLOCK_VERSION: ${{ needs.publish.outputs.version }}
+        run: |
+          set -e
+          node scripts/repro-build.js --json > "$RUNNER_TEMP/repro.json"
+          DIGEST="$(node -e "const fs=require('fs');const j=JSON.parse(fs.readFileSync(process.argv[1],'utf8'));if(!j.ok){console.error('not reproducible');process.exit(1)};process.stdout.write(j.digests[0])" "$RUNNER_TEMP/repro.json")"
+          NPM="$(node -e "process.stdout.write(require('$RUNNER_TEMP/repro.json').npm||'?')" 2>/dev/null || echo '?')"
+          NODE="$(node -e "process.stdout.write(require('$RUNNER_TEMP/repro.json').node||'?')" 2>/dev/null || echo '?')"
+          echo "reproducible build: $DIGEST (node $NODE, npm $NPM)"
+          printf '%s  %s\n' "$DIGEST" "vant-os-$BLOCK_VERSION.tgz" > "$RUNNER_TEMP/vant-os-$BLOCK_VERSION.tgz.repro.sha256"
+          {
+            echo ''
+            echo '### Reproducible build (vant#542)'
+            echo '```'
+            cat "$RUNNER_TEMP/vant-os-$BLOCK_VERSION.tgz.repro.sha256"
+            echo "node $NODE / npm $NPM, two clean packs of the release commit"
+            echo 'verify: node scripts/repro-build.js --ref <release commit>, then sha256sum the served tarball'
+            echo '```'
+          } >> "$RUNNER_TEMP/notes.md"
       - name: cut the GH release from the tag (idempotent)
         env:
           GH_TOKEN: ${{ github.token }}
@@ -351,6 +383,7 @@ jobs:
           gh release upload "$BLOCK_TAG" \
             "$RUNNER_TEMP/vant-os-$BLOCK_VERSION.tgz" \
             "$RUNNER_TEMP/vant-os-$BLOCK_VERSION.tgz.sha256" \
+            "$RUNNER_TEMP/vant-os-$BLOCK_VERSION.tgz.repro.sha256" \
             --clobber
           # Recorded where a reader of the run can see it. This is NOT an
           # attestation: release.yml has no actions/attest step, and the npm
