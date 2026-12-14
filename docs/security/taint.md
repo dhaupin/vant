@@ -60,6 +60,30 @@ bites only where provenance is known.
   row. The stored value is a sanitized copy, so the record is the durable half
   of the pair.
 
+## Quarantine at rest (vant#582)
+
+A row records `source`, `trust` and `sessionId` beside the value, so a later
+session can ask where a memory came from and who wrote it. A write whose value
+carries untrusted provenance lands `quarantined: true` on the row. The content
+is still readable, and it cannot authorise: the record re-attaches on every
+read, so `taint.assertAuthority` refuses it.
+
+```
+vant memory provenance <id|key>   # source, trust, session, quarantine verdict
+vant memory distrust <pattern>    # quarantine rows by source (glob, * allowed)
+```
+
+A distrust rule is durable and applies in both directions: rows already stored
+are re-marked and saved, and a later write from a matching source lands
+quarantined. A rule also covers an operator-verified row, so trust in one value
+does not outvote the source. The rule list is an install-wide durable state row
+(`taint-distrust-rules`).
+
+Provenance survives the memstruct round trip. `memory.exportRows()` writes the
+semantic rows as a `memstruct@1` store with the record body carrying the row,
+and `memory.importRows()` keeps `taint` and `quarantined` on the way in. A
+quarantined row cannot be laundered into a trusted one by exporting it.
+
 ## Not marked, and named so the gap is visible
 
 - `lib/webhooks.js` payload dispatch
@@ -73,8 +97,12 @@ bites only where provenance is known.
 
 ## Pins
 
-`tests/taint-authority.test.js` (14 pins). Replacing only the
-`assertAuthority` early return turns six refusal pins red and leaves the four
-controls green. T10 and T11 grade the memory row round trip, and T12 grades the
+`tests/taint-authority.test.js` (15 pins) grades the value-level law, and
+`tests/memory-provenance.test.js` (9 pins) grades the row-level half: the
+quarantine flag at rest, `provenance`, `distrust`, the CLI exit codes and the
+memstruct round trip. Removing the `quarantined` write in `remember()` flips
+P1; removing the rule check in `_isQuarantined` flips P4 and P6. Replacing only
+the `assertAuthority` early return turns six refusal pins red and leaves the
+four controls green. T10 and T11 grade the memory row round trip, and T12 grades the
 MCP carrier at four levels of nesting. The crashtest row `taint-authority`
 grades the refusal, the JSON survival and the operator re-statement.
