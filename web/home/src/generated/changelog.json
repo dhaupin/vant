@@ -10,7 +10,11 @@
       "title": "the base tip's own gates were red",
       "sections": [
         {
-          "name": "Round 94: the webhook write surface asks `canWrite` (vant#685)",
+          "name": "Round 95: the cadence gate reads a named base ref, not `FETCH_HEAD`",
+          "items": []
+        },
+        {
+          "name": "Round 94: the webhook write check asks `canWrite` (vant#685)",
           "items": []
         },
         {
