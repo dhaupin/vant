@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.8.6] - the base tip's own gates were red
 
+### Round 88: the npm group bump rides six tool cuts, and govstruct waits at 1.1.1
+
+**The npm-minor-patch group lands its six clean updates.** `gamestruct` 1.7.1, `packstruct` 1.1.5, `poststruct` 1.5.0, `monoforge` 1.2.1 and the two `@typescript-eslint` 8.75.0 packages pass every gate on this tree, and `NOTICE.md` plus `.github/sbom/vant-os.cdx.json` are regenerated from the final lock. `govstruct` stays at 1.1.1: 1.2.0 refuses this repo's crashtest packs with `E_NO_PACKS` because it now expects check-profile packs, so that cut needs its own PR and a pack-layout decision. `poststruct` 1.5.0 is the family cut, so `scripts/audit-deps.js` and `govstruct/compliance/vant.json` move their pin with it.
+
 ### Round 87: a DSAR export, a delete with a receipt, and a receipt that checks offline
 
 **Data subject access (vant#668).** No command found what a brain holds about one person, exported it, or proved a delete. `lib/subject.js` + `vant subject` now name four categories with a count each - brain files (path or text names the subject), live audit rows, `state/traveler-ledger.json` rows and `state/msg-conversations.json` rows - and report an absent store as an empty category WITH its reason instead of dropping it. `delete --apply` hands the brain files to `lib/erasure.js` (receipt first, `legal:erase` tombstone last) and signs a receipt under `<brain>/legal/subject-receipts/`; `verify --receipt` recomputes the HMAC offline from the canonical bytes. A delete without a key is refused before the first file leaves. 10 pins in `tests/subject-access.test.js`; X3 is the discriminating one (a sibling subject's file and rows must stay out), measured by making the matcher always answer true. Named gaps: the export is JSON, not a zip (no archive dependency), the receipt is keyed HMAC and not a public signature, and `lib/subject.js` carries an audited no-row annotation in `scripts/adversarial-row-map.json` rather than a pack row.
