@@ -159,10 +159,34 @@ For comparison, the old path used PBKDF2-SHA256 with 100,000 iterations,
 field 0 names the KDF and its cost:
 
 ```text
-vant-kdf-v2$scrypt$16384$8$1$<salt hex>$<cipher>:<iv hex>:<authTag hex>:<ciphertext hex>
+vant-kdf-v2$scrypt$16384$8$1$<salt hex>$<cipher>$aad-v1:<iv hex>:<authTag hex>:<ciphertext hex>
 ```
 
-A record written after vantage#595 names its cipher as the last part of field 0 (`aes-256-gcm` today). A record without that part is read as `aes-256-gcm`, so older data still opens; an unknown cipher refuses with `E_DECRYPT_ALGORITHM`. The full rule, and the older shapes, are in [crypto-agility.md](crypto-agility.md).
+A record written after vantage#595 names its cipher in field 0 (`aes-256-gcm` today). A record without that part is read as `aes-256-gcm`, so older data still opens; an unknown cipher refuses with `E_DECRYPT_ALGORITHM`. The full rule, and the older shapes, are in [crypto-agility.md](crypto-agility.md).
+
+### Field 0 is authenticated
+
+The AEAD tag covers the plaintext. It did not cover field 0, and field 0 carries
+the counter sequence (`nonce-ctr-<n>`) that `openLane()` uses to move the durable
+high-water mark. A holder of a ciphertext could rewrite that number under a valid
+tag, and one edited field would then deny every later genuine row on the lane.
+
+Every at-rest record now ends field 0 with `aad-v1`, and the tag is computed over
+`vant-field0-v1 NUL <field 0 as written>` (`cipher.setAAD` on write,
+`decipher.setAAD` on read). The marker lives inside field 0, so the record keeps
+its four colon-separated fields.
+
+| Record | Field 0 ends with | How it reads |
+|--------|-------------------|--------------|
+| At rest, this pass and later | `...$<cipher>$aad-v1` | field 0 authenticated, then the tag check |
+| At rest, before this pass | `...$<cipher>`, or six fields | no AAD, exactly as written, forever |
+| Relay wire (`envelope: 'legacy'`) | `<salt hex>` | no AAD, the frozen wire shape |
+
+The only fallback keys on the ABSENCE of a marker. An unknown marker (`aad-v2`)
+or an unknown `vant-kdf-v<N>` header refuses with `E_DECRYPT_FORMAT`; it never
+falls back to "no AAD". Removing the marker from a marked record fails the tag -
+it does not downgrade the record. `tests/encrypt-field0-aad.test.js` holds both
+directions, and its tamper pins fail on the pre-fix tree.
 
 
 A record written before this format has a bare salt in field 0 and is read with

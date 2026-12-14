@@ -14,8 +14,11 @@
  *     gives. Two different faults, one message.
  *
  * THE FIX this suite grades:
- *   - a new record appends the cipher id as the LAST field of field 0:
- *     `vant-kdf-v2$scrypt$N$r$p$<salthex>$aes-256-gcm`;
+ *   - a new record appends the cipher id after the salt, then the field-0
+ *     authentication marker: `vant-kdf-v2$scrypt$N$r$p$<salthex>$aes-256-gcm$aad-v1`.
+ *     The marker belongs to the field-0 binding pass (the tag covers field 0);
+ *     the fixtures below rewrite the CIPHER and keep the marker, and A4 drops
+ *     both to reproduce a pre-#595 six-field record;
  *   - a SIX-field header (every record written before this pass) still reads,
  *     as the only cipher this module ever wrote;
  *   - the record shape stays four `:` fields, so a reader that splits on `:`
@@ -35,6 +38,7 @@
 'use strict';
 
 const path = require('path');
+const crypto = require('crypto');
 const assert = require('assert');
 
 const ROOT = path.resolve(__dirname, '..');
@@ -81,8 +85,9 @@ pin('A1 a new record names its cipher in field 0', () => {
     const field0 = rec.split(':')[0];
     assert.ok(field0.startsWith('vant-kdf-v2$'), 'field 0 lost the v2 KDF header: ' + field0);
     const head = field0.split('$');
-    assert.strictEqual(head.length, 7, 'header is not 7 fields (v2 + cipher): ' + field0);
+    assert.strictEqual(head.length, 8, 'header is not 8 fields (v2 + cipher + aad marker): ' + field0);
     assert.strictEqual(head[6], 'aes-256-gcm', 'the header does not name the default cipher');
+    assert.strictEqual(head[7], 'aad-v1', 'the header lost the field-0 authentication marker');
     assert.strictEqual(Encrypt.decrypt(rec, KEY), PLAIN, 'a named record did not round-trip');
 });
 
@@ -101,8 +106,20 @@ pin('A3 the cipher list is published and frozen', () => {
 
 // ------------------------------------------------------- backward read paths
 pin('A4 a six-field record (no cipher) still opens', () => {
-    const tagged = Encrypt.encrypt(PLAIN, KEY);
-    const untagged = rewriteHeader(tagged, (h) => h.replace(/\$aes-256-gcm$/, ''));
+    // A GENUINE pre-#595 record: six fields, no cipher, and (before the
+    // field-0 binding pass) no marker, so it was written with no AAD. It is
+    // hand-built, not a marked record with its marker removed - removing the
+    // marker from a marked record is a TAMPER (tests/encrypt-field0-aad A3).
+    const salt = crypto.randomBytes(16);
+    const iv = crypto.randomBytes(12);
+    const derived = crypto.scryptSync(KEY, salt, 32, {
+        N: 16384, r: 8, p: 1, maxmem: 64 * 1024 * 1024
+    });
+    const c = crypto.createCipheriv('aes-256-gcm', derived, iv);
+    let ct = c.update(PLAIN, 'utf8', 'hex');
+    ct += c.final('hex');
+    const header = ['vant-kdf-v2', 'scrypt', 16384, 8, 1, salt.toString('hex')].join('$');
+    const untagged = header + ':' + iv.toString('hex') + ':' + c.getAuthTag().toString('hex') + ':' + ct;
     assert.strictEqual(untagged.split(':')[0].split('$').length, 6, 'the fixture is not six fields');
     assert.strictEqual(Encrypt.decrypt(untagged, KEY), PLAIN, 'a pre-#595 record stopped opening');
 });
@@ -117,7 +134,7 @@ pin('A5 a legacy bare-salt record still opens', () => {
 // ------------------------------------------------------------- refusal side
 pin('A6 an unknown cipher refuses with E_DECRYPT_ALGORITHM', () => {
     const rec = Encrypt.encrypt(PLAIN, KEY);
-    const bad = rewriteHeader(rec, (h) => h.replace(/\$aes-256-gcm$/, '$aes-128-gcm'));
+    const bad = rewriteHeader(rec, (h) => h.replace(/\$aes-256-gcm\$aad-v1$/, '$aes-128-gcm$aad-v1'));
     const e = refusal(() => Encrypt.decrypt(bad, KEY));
     assert.strictEqual(e.code, 'E_DECRYPT_ALGORITHM', 'unknown cipher answered ' + e.code + ': ' + e.message);
     assert.ok(/aes-256-gcm/.test(e.message), 'the refusal does not name what this build opens: ' + e.message);
@@ -125,7 +142,7 @@ pin('A6 an unknown cipher refuses with E_DECRYPT_ALGORITHM', () => {
 
 pin('A7 the cipher id is matched exactly, not case-folded', () => {
     const rec = Encrypt.encrypt(PLAIN, KEY);
-    const bad = rewriteHeader(rec, (h) => h.replace(/\$aes-256-gcm$/, '$AES-256-GCM'));
+    const bad = rewriteHeader(rec, (h) => h.replace(/\$aes-256-gcm\$aad-v1$/, '$AES-256-GCM$aad-v1'));
     const e = refusal(() => Encrypt.decrypt(bad, KEY));
     assert.strictEqual(e.code, 'E_DECRYPT_ALGORITHM', 'a case variant was accepted as the default');
 });
@@ -133,7 +150,7 @@ pin('A7 the cipher id is matched exactly, not case-folded', () => {
 pin('A8 an empty trailing field is a format refusal, not a default', () => {
     const rec = Encrypt.encrypt(PLAIN, KEY);
     const bad = rewriteHeader(rec, (h) => h + '$');
-    assert.strictEqual(bad.split(':')[0].split('$').length, 8, 'the fixture is not an 8-field header');
+    assert.strictEqual(bad.split(':')[0].split('$').length, 9, 'the fixture is not a 9-field header');
     const e = refusal(() => Encrypt.decrypt(bad, KEY));
     // Field count is checked BEFORE the cipher id, so this answers the format
     // refusal. The law the pin enforces is "a missing name never falls back
@@ -156,7 +173,7 @@ pin('A10 the record is not a downgrade oracle: a wrong key still fails closed', 
 
 pin('A11 tampering with the cipher field does not open with the default', () => {
     const rec = Encrypt.encrypt(PLAIN, KEY);
-    const bad = rewriteHeader(rec, (h) => h.replace(/\$aes-256-gcm$/, '$none'));
+    const bad = rewriteHeader(rec, (h) => h.replace(/\$aes-256-gcm\$aad-v1$/, '$none$aad-v1'));
     const e = refusal(() => Encrypt.decrypt(bad, KEY));
     assert.strictEqual(e.code, 'E_DECRYPT_ALGORITHM', 'a tampered cipher opened or answered ' + e.code);
     assert.notStrictEqual(e.code, 'E_DECRYPT_FAILED', 'a tampered cipher was reported as a wrong key');
