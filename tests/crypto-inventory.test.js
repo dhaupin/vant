@@ -198,8 +198,13 @@ report('C15 the password-hash docstring and the code now agree (PBKDF2-SHA256, 1
     'docstring');
 
 // ---------------------------------------------------------------- C16 ---
+// (vant#699) Field 0 now carries an OPTIONAL trailing `nonce-ctr-<n>` for the
+// ordered lanes; the record is still four `:` fields, and the legacy relay
+// wire still asks for the bare-salt shape by name. The pin reads the shape,
+// not one line of it.
 report('C16 the ciphertext record keeps four fields and field 0 names the KDF and its cost',
-    encrypt.includes("const field0 = wireEnvelope ? salt.toString('hex') : _kdfHeader(salt);")
+    /const field0 = wireEnvelope\s*\?\s*salt\.toString\('hex'\)\s*:/.test(encrypt)
+        && encrypt.includes('_kdfHeader(salt)')
         && encrypt.includes("const result = field0 + ':' + iv.toString('hex') + ':' + authTag + ':' + encrypted")
         && encrypt.includes("const KDF_HEADER = 'vant-kdf-v2';")
         && doc.includes('four fields'),
