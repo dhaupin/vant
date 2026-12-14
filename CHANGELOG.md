@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.8.6] - the base tip's own gates were red
 
+### Round 92: the fs census becomes a ratchet (vant#548)
+
+**The structural scan already held six request/process modules to a 26-row ledger. Its `fs` census was the hole: a new module calling `fs.readFileSync` was printed in a count and never failed the scan.** The census is now a ratchet. `scripts/runtime-fs-baseline.json` records 98 files / 681 call sites at this cut; growth fails with `E_FS_CENSUS_GROWTH` and names the file, a shrink passes and prints the headroom, `--stamp-fs` lowers the ceiling and refuses to raise it, and a missing baseline fails the run. `npm run lint` runs the scan, so the gate rides the lint door. Five pins join the suite (P16-P20, 20 total, all passing); `docs/security/structural-scans.md` states the ratchet and the real numbers.
+
 ### Round 91: the gate flags are checked against the lanes
 
 **Round 90 set `gates.packstruct`, `gates.crashtest` and `gates.poststruct` true because `test.yml` runs all three. Nothing read those flags.** `packs/public/lane-shapes` lands (from govstruct 1.2.0) and makes the claim checkable in three steps: `gate-has-lane` refuses a declared-true gate with no CI lane (`E_GATE_UNLANED`), `lane-is-declared` refuses a lane that runs a tool the config marks false (`E_GATE_LANE_UNDECLARED`), and `gate-lane-bites` refuses a declared-true gate whose only lanes cannot fail (`E_GATE_LANE_INERT`). The pack reads workflow structure, not lines: it parses jobs, steps, flow filters and block scalars, so a commented-out command or a `continue-on-error` step does not count as a lane.
