@@ -165,6 +165,15 @@ jobs:
 
   build:
     runs-on: ubuntu-latest
+    # (vant#539) The image is signed and attested as bytes, not as a tag: a tag
+    # is a movable label, a digest is not. Keyless cosign mints the signing
+    # certificate from the job's OIDC token, and the GitHub attestation is
+    # written to the repository's attestation store. Both writes are named in
+    # the allowance list of tests/workflow-permissions.test.js.
+    permissions:
+      contents: read
+      id-token: write      # keyless cosign sign/attest and the GitHub attestation
+      attestations: write  # actions/attest-build-provenance writes the image SLSA attestation
     # (vant#682) The only job in this repository that reads a stored publish
     # secret (DOCKERHUB_*), so it is the only one behind an approval gate. The
     # environment's REQUIRED REVIEWERS setting is owner-side (Settings ->
@@ -243,6 +252,7 @@ jobs:
           fi
 
       - name: Push to Hub
+        id: push
         if: github.event_name == 'push'
         env:
           REF: ${{ github.ref }}
@@ -265,3 +275,103 @@ jobs:
             echo "::error title=No docker push arm for $REF::the build ran for a ref this chain does not push - a green job that ships nothing is the checkpoint-* no-op again."
             exit 1
           fi
+
+          # (vant#539) Sign the DIGEST, never the tag: the tag can be repointed
+          # after signing and the signature would still "pass". One pushed tag
+          # per ref is resolved here, from the registry's own record, and a
+          # missing digest refuses the job by name - an unsigned push is not a
+          # release.
+          case "$REF" in
+            refs/heads/main) NAME=dhaupin/vant:latest ;;
+            refs/heads/release/v0.8.4) NAME=dhaupin/vant:v0.8.4 ;;
+            refs/heads/release/v0.8.2) NAME=dhaupin/vant:v0.8.2 ;;
+            refs/tags/checkpoint-*) NAME="dhaupin/vant:checkpoint-${REF#refs/tags/checkpoint-}" ;;
+            refs/tags/v*) NAME="dhaupin/vant:${REF#refs/tags/v}" ;;
+            *) echo "::error title=No image name for $REF::the push chain above has no matching name arm, so there is nothing to sign"; exit 1 ;;
+          esac
+          DIGEST=$(docker inspect --format '{{index .RepoDigests 0}}' "$NAME" | sed 's/.*@//')
+          if [[ ! "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+            echo "::error title=No registry digest::the pushed image $NAME has no sha256 digest, so nothing can be signed (vant#539)"
+            exit 1
+          fi
+          echo "digest=$DIGEST" >> "$GITHUB_OUTPUT"
+          echo "signing subject dhaupin/vant@$DIGEST"
+
+      - name: Install cosign (keyless)
+        if: github.event_name == 'push'
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+
+      - name: SLSA predicate for the image
+        if: github.event_name == 'push'
+        env:
+          REPO: ${{ github.repository }}
+          WORKFLOW_REF: ${{ github.workflow_ref }}
+          COMMIT: ${{ github.sha }}
+          RUN_ID: ${{ github.run_id }}
+          IMAGE_REF: dhaupin/vant@${{ steps.push.outputs.digest }}
+          PREDICATE: ${{ runner.temp }}/image-provenance.json
+        run: |
+          set -euo pipefail
+          # The subject is the digest the registry assigned. The builder is this
+          # workflow at this commit, so a consumer can read who built the image
+          # and from which tree without trusting the Docker Hub account.
+          node -e '
+            const fs = require("fs");
+            const wf = process.env.WORKFLOW_REF.split("@")[0];
+            const statement = {
+              buildDefinition: {
+                buildType: "https://github.com/" + process.env.REPO + "/.github/workflows/docker.yml",
+                externalParameters: { workflow: wf, ref: process.env.WORKFLOW_REF, image: process.env.IMAGE_REF },
+                internalParameters: { github: { event_name: "push", runner_environment: "github-hosted" } },
+                resolvedDependencies: [{ uri: "git+https://github.com/" + process.env.REPO + "@" + process.env.COMMIT, digest: { gitCommit: process.env.COMMIT } }]
+              },
+              runDetails: {
+                builder: { id: "https://github.com/" + process.env.REPO + "/actions/runs/" + process.env.RUN_ID },
+                metadata: { invocationId: "https://github.com/" + process.env.REPO + "/actions/runs/" + process.env.RUN_ID }
+              }
+            };
+            fs.writeFileSync(process.env.PREDICATE, JSON.stringify(statement, null, 2));
+          '
+          test -s "$PREDICATE"
+
+      - name: cosign sign + attest the image digest
+        if: github.event_name == 'push'
+        env:
+          IMAGE_REF: dhaupin/vant@${{ steps.push.outputs.digest }}
+          PREDICATE: ${{ runner.temp }}/image-provenance.json
+        run: |
+          set -euo pipefail
+          # Keyless: the certificate identity is this workflow, recorded in Rekor.
+          cosign sign --yes "$IMAGE_REF"
+          cosign attest --yes --predicate "$PREDICATE" --type slsaprovenance "$IMAGE_REF"
+
+      - name: SLSA build provenance (GitHub attestations)
+        if: github.event_name == 'push'
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: dhaupin/vant
+          subject-digest: ${{ steps.push.outputs.digest }}
+
+      - name: the signature must resolve (an unsigned push refuses the job)
+        if: github.event_name == 'push'
+        env:
+          REPO: ${{ github.repository }}
+          IMAGE_REF: dhaupin/vant@${{ steps.push.outputs.digest }}
+        run: |
+          set -uo pipefail
+          IDENTITY="https://github.com/$REPO/.github/workflows/docker.yml@"
+          # Rekor is eventually consistent, so a fresh signature can need a few
+          # seconds to be findable. The budget is bounded; past it the job is red.
+          for i in $(seq 1 12); do
+            if cosign verify "$IMAGE_REF" \
+              --certificate-identity-regexp "^$IDENTITY" \
+              --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+              >/dev/null 2>&1; then
+              echo "ok: cosign signature verifies against $IDENTITY"
+              exit 0
+            fi
+            echo "attempt $i/12: signature not verifiable yet"
+            sleep 5
+          done
+          echo "::error title=Unsigned image::the pushed image has no cosign signature this workflow can verify (vant#539)"
+          exit 1
