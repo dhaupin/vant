@@ -135,8 +135,9 @@ function main(argv) {
             return 1;
         }
         process.stdout.write('subject delete: PLAN for ' + result.subjectRef + ' (no --apply, so nothing was deleted)\n');
-        process.stdout.write('  targets: ' + result.targets.length + ' brain file(s)\n');
+        process.stdout.write('  targets: ' + result.targets.length + ' file(s)\n');
         for (const t of result.targets) process.stdout.write('  - ' + t + '\n');
+        process.stdout.write('  message rows: ' + result.counts.messages + ' (rewritten in place, other parties kept)\n');
         process.stdout.write('  residual: ' + subject.RESIDUAL + '\n');
         return 0;
     }
@@ -146,6 +147,8 @@ function main(argv) {
         fs.writeFileSync(path.resolve(args.receipt), JSON.stringify(result.receipt, null, 2) + '\n');
     }
     process.stdout.write('subject delete: ' + result.erased + ' file(s) erased for ' + result.subjectRef + '\n');
+    process.stdout.write('  message rows erased: ' + (result.messagesErased || 0) + '\n');
+    if (result.messageError) process.stdout.write('  WARNING: the message store was not rewritten: ' + result.messageError + '\n');
     if (result.receiptRel) process.stdout.write('  receipt: ' + result.receiptRel + '\n');
     if (args.receipt) process.stdout.write('  copy:    ' + path.resolve(args.receipt) + '\n');
     if (result.receipt.tombstone) {
