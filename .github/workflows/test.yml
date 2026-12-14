@@ -404,8 +404,8 @@ jobs:
         env:
           BASE_REF: ${{ github.base_ref }}
         run: |
-          git fetch --no-tags --depth=1 origin "$BASE_REF"
-          git diff --name-only "FETCH_HEAD...HEAD" -- 'lib/*.js' > changed-lib.txt
+          git fetch --no-tags origin "+refs/heads/$BASE_REF:refs/remotes/origin/$BASE_REF"
+          git diff --name-only "origin/$BASE_REF...HEAD" -- 'lib/*.js' > changed-lib.txt
           node scripts/adversarial-row-gate.js --files-from changed-lib.txt
 
       - name: CVE fix-target clock (vant#546 - the ledger is graded against the policy)
@@ -424,13 +424,10 @@ jobs:
         # depth-1 base branch can answer "no merge base found". This job already
         # checks out with fetch-depth 0, so a full fetch is the cheaper answer.
         #
-        # Fetch into a NAMED remote-tracking ref, never FETCH_HEAD. The
-        # checkout's own fetch leaves FETCH_HEAD multi-line (one line per
-        # fetched ref), and `git rev-parse FETCH_HEAD` reads the FIRST line.
-        # The merge ref comes first on a PR whose head already contains the
-        # base, so the range resolved to HEAD..HEAD and cadence refused with
-        # "the PR carries no commits to grade" - a stale-basis red, not a
-        # finding. origin/<base> cannot go stale that way.
+        # Fetch into a NAMED remote-tracking ref, never FETCH_HEAD. `FETCH_HEAD`
+        # is a shared file: the checkout writes one line per fetched ref, and
+        # `git rev-parse FETCH_HEAD` reads the first line, which is not the base.
+        # origin/<base> cannot go stale that way.
         if: github.event_name == 'pull_request'
         env:
           BASE_REF: ${{ github.base_ref }}
