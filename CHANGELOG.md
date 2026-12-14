@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.8.6] - the base tip's own gates were red
 
+### Round 97: the ISO 9001 map is data, and a gate reads it (vant#567)
+
+**`tests/iso9001-carriers.test.js` hardcoded its ten clauses: nothing tied a clause to a mechanism, a record or the test that walks it.** `labs/conformance/iso9001.json` now holds 10 clause rows (`clause`, `title`, `mechanism {path, contains}`, `record`, `test`, `note`) plus 3 named gaps (6.1 risks, 7.2 competence, 9.2 internal audit), with `labs/conformance/iso9001.schema.json` next to it and no new dependency. `scripts/conformance-registry.js` refuses a row whose mechanism path or symbol is gone, a missing record, a test that never walks the clause, an orphan clause, a duplicate, a bad gap and an unknown key; `--check`, `--json` and `--render` ship with it. 14 pins in `tests/conformance-registry.test.js` (D1-D14) cover the refusals and the exit codes, and the carrier test now loads the registry, so the walked set and the listed set cannot drift. A mapping is not a certificate.
+
 ### Round 95: the cadence gate refuses a shallow base
 
 **Three PRs went red on the cadence step with 1646 "no round prefix" findings on branches that were clean.** The job log showed the range: a step earlier in the `ci` job ran `git fetch --depth=1 origin "$BASE_REF"` in the shared checkout. That marks the base commit as a shallow boundary, so every commit older than the base looks reachable only from the head, and `base..HEAD` returns the whole history. The adversarial row gate no longer fetches with `--depth`; it fetches `+refs/heads/$BASE_REF:refs/remotes/origin/$BASE_REF` and diffs against that named ref. Cadence now refuses a shallow checkout with `CANNOT MEASURE` and the fix in the message, instead of grading a range it cannot trust (pin C21). The cadence step also reads `--git-base=origin/$BASE_REF`: `FETCH_HEAD` is a shared file with one line per fetched ref, so the first line is not the base.
