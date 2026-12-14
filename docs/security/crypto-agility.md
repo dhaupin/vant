@@ -4,7 +4,7 @@ permalink: /security/crypto-agility
 layout: default
 title: Cipher Agility
 nav_order: 137
-description: How a Vant encrypted record names the algorithm that opens it, which records still read without a name, and what an unknown name refuses.
+description: How a Vant encrypted or signed record names its algorithm, which records still read without a name, and what an unknown or absent name refuses.
 ---
 
 # Cipher agility
@@ -44,6 +44,38 @@ The relay seal still writes the frozen `r/2` wire shape (`opts.envelope: 'legacy
 5. A field count other than six or seven is `E_DECRYPT_FORMAT`. An empty trailing field is therefore a format refusal, not a fallback.
 6. A wrong key is still `E_DECRYPT_FAILED`. A tampered cipher name is never reported as a wrong key.
 
+## Signed records
+
+The same law applies to a record that carries a signature. A signed record names its algorithm (`alg`) and its key (`kid`, a digest of the pinned public key), and the signature covers both fields. Edit or strip either one and verification fails.
+
+| Record | Where it is written | Refusal on an unknown name |
+|---|---|---|
+| Crew envelope | `lib/crew-bus.js` | `unknown-alg` (the envelope is not dispatched) |
+| Traveler landing row | `lib/traveler.js` | the row is counted `badSignature` |
+| Team roster | `lib/team-snapshot.js` | `unknown-alg` (the roster is not adopted) |
+
+`lib/record-alg.js` owns the registry and the dispatch. `seal(principal, body)` returns `{ alg, kid, sig }`, and `verifySealed({ record, body, pem })` answers on the record's own `alg`:
+
+1. An unknown name is `E_ALG_UNKNOWN`. Nothing is verified - an unknown algorithm is never checked as ed25519.
+2. A known name with no implementation in this build is `E_ALG_UNAVAILABLE`. `ml-dsa-65` is in this class today: the id exists, the primitive does not, and a record that claims it is refused rather than trusted.
+3. A deprecated name verifies only inside the transition window. Outside it, `E_ALG_DEPRECATED`, and the name is never minted again.
+4. A `kid` that does not answer the pinned key is `E_ALG_KID_MISMATCH`, refused before any signature check.
+5. A record with **no** `alg` is a record written before this change. It verifies only inside the documented legacy window, and refuses `E_ALG_REQUIRED` after it. The window ends `2027-06-30` and is set by `VANT_ALG_LEGACY_UNTIL`. An unparseable date **closes** the window: a typo cannot reopen the past. A caller that must not accept a pre-stamp record passes `allowLegacy: false`.
+
+### Hybrid records (post-quantum readiness)
+
+The id `ed25519+ml-dsa-65` carries both signatures: `{ ed25519, 'ml-dsa-65' }`. Verification requires **both** halves. A missing half is refused (`E_ALG_UNAVAILABLE`), and a forged second half fails even when the first is genuine. Minting a hybrid needs `VANT_ALG_HYBRID=1` and a registered provider for the ML-DSA-65 half; without the flag the seal refuses `E_ALG_DISABLED`, so a hybrid record is never produced by accident. `registerAlgorithm('ml-dsa-65', { sign, verify })` is the seam a real implementation plugs into.
+
+### The migration, stated
+
+Single-algorithm records are not deprecated today. When one is, `deprecate(id)` moves it into rule 3: it keeps verifying inside the window, is never minted after it, and the window is the same documented date. Evidence therefore survives an algorithm change instead of being invalidated by it. The next review of this page is 2027-06-30, the legacy window's end.
+
+### What this does not do (signed records)
+
+- It does not ship a post-quantum primitive. It ships the id, the fail-closed refusal and the dual-verify path, so the primitive drops in without a format change.
+- It does not convert consensus ballots or agora votes. Those two call sites are named in the test's pending ledger, with the reason, and the ledger fails if a **new** direct signing site appears. Their stamp lands with the lane that owns those files (`#533`).
+- It does not sign encrypted records. Their tag already covers the ciphertext, and `lib/encrypt.js` names its AEAD in the header (above).
+
 ## What this does not do
 
 - It does not add a second cipher. This build writes and reads one AEAD. The point is that a record can now say which one, and that an unknown name refuses instead of being assumed.
@@ -61,3 +93,13 @@ The relay seal still writes the frozen `r/2` wire shape (`opts.envelope: 'legacy
 - a wrong key fails closed (A10) and a tampered cipher name is not reported as a wrong key (A11).
 
 The discrimination limit, stated plainly: the tagged-write pins fail on the tree before this change only because the header has six fields there. They guard the shipped shape. The pins that carry the law are the refusal pins, and they are graded against a hand-built field 0, which the earlier tree could not express at all.
+
+`tests/alg-agility.test.js` holds 48 pins for signed records (G1-G11 below, printed as A1-A11):
+
+- the registry names each algorithm and its kind (G1), a seal carries `alg` + `kid` and both are covered by the signature (G2), a wrong pinned key is `E_ALG_KID_MISMATCH` (G3);
+- an unknown name refuses and is never checked as ed25519 (G4), the legacy window opens and closes on its date and refuses an unparseable one (G5), a deprecated name verifies only inside the window and is never minted after it (G6);
+- a team roster and a traveler landing row carry the stamp, and an unknown name is refused on both (G7, G8);
+- every direct signing site routes through `lib/record-alg.js`, or is named in the pending ledger with its reason, and a stale entry fails (G9);
+- `ml-dsa-65` refuses as unavailable (G10), and a hybrid record verifies only when both halves verify - a missing or forged second half is refused (G11).
+
+Discrimination, measured: on the tree before this change the suite cannot load `lib/record-alg.js` at all, and every producer pin (G7, G8) fails because the row carries no `alg`. The stamp-stripping pins (G2, G4) are the ones that grade an attack the earlier tree could not express: it had no field to downgrade.
