@@ -356,8 +356,15 @@ async function main() {
                 event: wireEnv.event, from: wireEnv.from, type: wireEnv.type, payload: wireEnv.payload,
                 ts: wireEnv.ts, nonce: wireEnv.nonce, v: wireEnv.v, keyEpoch: wireEnv.keyEpoch
             };
-            const signedOk = typeof wireEnv.sig === 'string' &&
-                agentKeys.verify(agentKeys.publicKeyFor('alpha'), unsigned, wireEnv.sig);
+            // (vant#595) The sender signs the body WITH `alg` and `kid` bound
+            // in, so the stamp itself is covered: the check below re-binds the
+            // fields the receiver reconstructs and asserts the wire carries
+            // both. A stripped or edited stamp therefore fails here too.
+            const recordAlg = require(path.join(ROOT, 'lib', 'record-alg.js'));
+            const bound = recordAlg.bindBody(unsigned, wireEnv.alg, wireEnv.kid);
+            const signedOk = typeof wireEnv.sig === 'string'
+                && wireEnv.alg === 'ed25519' && /^sha256:[0-9a-f]{16}$/.test(String(wireEnv.kid))
+                && agentKeys.verify(agentKeys.publicKeyFor('alpha'), bound, wireEnv.sig);
 
             const legacy = crewBus.createBus({ name: 'alpha', port: ++ports, secret: SECRET, identity: 'alpha', signatures: 'legacy' });
             legacy._state.nodes.set('beta', { name: 'beta', url: 'http://127.0.0.1:9', secret: SECRET, pinned: false });
