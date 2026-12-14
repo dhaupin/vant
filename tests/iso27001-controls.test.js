@@ -245,8 +245,19 @@ async function cli(args) {
     });
 
     await clause('A.8.16', 'Monitoring activities', () => {
-        const out = require('child_process').execFileSync(process.execPath,
-            [path.join(ROOT, 'scripts', 'doctor-security.js'), '--json'], { cwd: ROOT, encoding: 'utf8', maxBuffer: 8 << 20 });
+        // The doctor exits 1 when the install has a failing row, and that is a
+        // report too: the clause is "monitoring exists", not "this host is
+        // clean". A crash (any other code, or no JSON) still fails the cell.
+        let out = '';
+        let code = 0;
+        try {
+            out = require('child_process').execFileSync(process.execPath,
+                [path.join(ROOT, 'scripts', 'doctor-security.js'), '--json'], { cwd: ROOT, encoding: 'utf8', maxBuffer: 8 << 20 });
+        } catch (e) {
+            out = String((e && e.stdout) || '');
+            code = (e && typeof e.status === 'number') ? e.status : 2;
+        }
+        assert.ok(code === 0 || code === 1, 'the doctor graded the install instead of crashing (exit ' + code + ')');
         const body = out.slice(out.indexOf('{'));
         const report = JSON.parse(body.slice(0, body.lastIndexOf('}') + 1));
         assert.ok(report && typeof report === 'object', 'the doctor printed a report');

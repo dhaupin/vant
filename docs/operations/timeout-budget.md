@@ -65,7 +65,7 @@ reason.
 
 | number | value |
 | --- | --- |
-| numeric timeout sites in `lib/` | **100** |
+| numeric timeout sites in `lib/` | **109** |
 | of those, nested under an envelope | **1** |
 | bounded | 0 |
 | violations | 0 |
