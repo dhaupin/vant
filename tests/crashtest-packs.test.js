@@ -2027,6 +2027,12 @@ const EXPECTED = {
         // or below the high-water mark, and a full key table must each refuse
         // before any lane is allowed to take a deterministic nonce.
         'nonce-ledger-refuses-replay-rollback-and-forgetting': 'REFUSED',
+        // (vant#533/#534, 2026-12-14) the resync and ring-admit acceptance
+        // boxes had library pins but no attack row. The rows rejoin a forked
+        // chain (quarantine + persisted vote gate + release law) and re-open an
+        // admission ceremony (E_ADMIT_IN_PROGRESS with the live ticket).
+        'partition-rejoin-quarantines-and-blocks-votes': 'REFUSED',
+        'second-admit-while-a-ceremony-is-open-refuses': 'REFUSED',
         // (stability #547, 2026-12-11) the chain witness must grade a returned
         // zero-delta dispatch as fail. The round-3 shape (chain dead code) is
         // invisible without it: tools worked and nothing errored.

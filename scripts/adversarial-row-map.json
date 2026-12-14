@@ -41,16 +41,17 @@
       "noRow": {
         "reviewedBy": "agent-mesh-keys",
         "at": "2026-12-14",
-        "why": "no shipped pack names lib/crew-bus.js yet; envelope forging, a revoked signer and legacy HMAC mode are pinned by tests/crew-bus-identity.test.js, and the vant-mesh-forge crashtest row remains a named follow-up"
+        "why": "vant-spine names lib/crew-bus.js only as the transport an admission row drives (configure/registerNode/removeNode); envelope forging, a revoked signer and legacy HMAC mode stay pinned by tests/crew-bus-identity.test.js, and a vant-mesh-forge crashtest row remains the named follow-up"
       }
     },
     "lib/genesis.js": {
       "class": "transport",
-      "noRow": {
-        "reviewedBy": "agent-mesh",
-        "at": "2026-12-14",
-        "why": "no shipped pack names lib/genesis.js: every pack drives run-root routes and none arms a ring admission, so a vant-mesh pack is the named follow-up. The clobberable-slot defect IS pinned discriminatingly by tests/mesh-admission-verdicts.test.js - measured on the pre-fix module, the anti-clobber pin reports 'A must be acked exactly once, got []' and the duplicate-hello pin reports two acks from one slot. lib/crew-bus.js carries the same named gap"
-      }
+      "rows": [
+        {
+          "pack": "vant-spine",
+          "attack": "second-admit-while-a-ceremony-is-open-refuses"
+        }
+      ]
     },
     "lib/record-alg.js": {
       "class": "crypto",
@@ -122,9 +123,12 @@
     },
     "lib/consensus.js": {
       "class": "authz",
-      "gap": {
-        "why": "vote verification has no attack row in a shipped pack"
-      }
+      "rows": [
+        {
+          "pack": "vant-spine",
+          "attack": "partition-rejoin-quarantines-and-blocks-votes"
+        }
+      ]
     },
     "lib/delegation.js": {
       "class": "authz",
@@ -373,11 +377,12 @@
     },
     "lib/round-manifest.js": {
       "class": "transport",
-      "noRow": {
-        "reviewedBy": "agent-resync",
-        "at": "2026-12-14",
-        "why": "no shipped pack names lib/round-manifest.js: it is an in-process reconciliation seam, not a wire surface, so a pack row would need a new route that arms a forged manifest chain. tests/consensus-resync.test.js pins the fork refusal, the forged-signature refusal, the broken-chain refusal and the caught-up adoption, each with its enforcement seam removed and measured failing"
-      }
+      "rows": [
+        {
+          "pack": "vant-spine",
+          "attack": "partition-rejoin-quarantines-and-blocks-votes"
+        }
+      ]
     },
     "lib/restore-verify.js": {
       "class": "storage",
