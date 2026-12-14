@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.8.6] - the base tip's own gates were red
 
+### Round 94: the webhook write surface asks `canWrite` (vant#685)
+
+**The capability matrix already existed and 24 pins kept it true. The open row was the webhook write family.** `webhooks.register`, `rotate` and `addFilter` created and changed routes with no capability check, so an explicitly configured sandbox without `canWrite` could still widen the route table. One `_checkWrite` helper now asks `canWrite` through the shared gate and all three call it: the untouched standalone stub still allows with advice, and a configured sandbox refuses with `CAPABILITY_NOT_ALLOWED`. Pins H9-H9d flip on the pre-fix tree; a canWrite-restored control holds both ways. The regenerated matrix moves to 99 sites and M9/M9b keep the webhook write site listed. `docs/security/abuse-cases.md` row E and the HMAC line in `docs/security/threat-model.md` now point at the pin instead of calling the gap open.
+
 ### Round 91: the gate flags are checked against the lanes
 
 **Round 90 set `gates.packstruct`, `gates.crashtest` and `gates.poststruct` true because `test.yml` runs all three. Nothing read those flags.** `packs/public/lane-shapes` lands (from govstruct 1.2.0) and makes the claim checkable in three steps: `gate-has-lane` refuses a declared-true gate with no CI lane (`E_GATE_UNLANED`), `lane-is-declared` refuses a lane that runs a tool the config marks false (`E_GATE_LANE_UNDECLARED`), and `gate-lane-bites` refuses a declared-true gate whose only lanes cannot fail (`E_GATE_LANE_INERT`). The pack reads workflow structure, not lines: it parses jobs, steps, flow filters and block scalars, so a commented-out command or a `continue-on-error` step does not count as a lane.
