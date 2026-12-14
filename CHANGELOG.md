@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.8.6] - the base tip's own gates were red
 
+### Round 96: the CVE fix-target clock runs in CI (vant#546)
+
+**`scripts/cve-clock.js` could grade a disclosure against the response targets, but nothing called it and the ledger it reads did not exist.** `labs/security-advisories.json` is now a committed ledger (`{version: 1, advisories: []}`; no published advisory yet, so the clock prints "nothing to clock"). `npm run cve:clock` runs it, the `ci` job runs that script on every pull request, and the existing weekly cron re-runs the lane so an overdue row fails between commits. Three pins join `tests/cve-clock.test.js` (T19 committed ledger passes, T20 the script and step exist with the weekly cron, T21 an overdue synthetic advisory exits 1 with `OPEN-OVERDUE`). `.github/SECURITY.md` and `docs/security/advisories.md` state the wiring; the GHSA-to-ledger sync stays a named follow-up.
+
 ### Round 95: the cadence gate refuses a shallow base
 
 **Three PRs went red on the cadence step with 1646 "no round prefix" findings on branches that were clean.** The job log showed the range: a step earlier in the `ci` job ran `git fetch --depth=1 origin "$BASE_REF"` in the shared checkout. That marks the base commit as a shallow boundary, so every commit older than the base looks reachable only from the head, and `base..HEAD` returns the whole history. The adversarial row gate no longer fetches with `--depth`; it fetches `+refs/heads/$BASE_REF:refs/remotes/origin/$BASE_REF` and diffs against that named ref. Cadence now refuses a shallow checkout with `CANNOT MEASURE` and the fix in the message, instead of grading a range it cannot trust (pin C21). The cadence step also reads `--git-base=origin/$BASE_REF`: `FETCH_HEAD` is a shared file with one line per fetched ref, so the first line is not the base.
