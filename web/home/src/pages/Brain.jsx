@@ -15,7 +15,7 @@ export default function Brain() {
     return (
         <section>
             <div className="container">
-                <div className="sec-head fx-reveal"><span className="sec-idx">01</span><h2>Brain</h2></div>
+                <div className="sec-head fx-reveal"><span className="sec-idx">01</span><h1>Brain</h1></div>
                 <p className="sub fx-reveal">
                     Vant is the memory; the Brain is the dashboard side of it: a browser window
                     into a running install, watching sessions, agents, and the memory moving

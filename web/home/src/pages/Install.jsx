@@ -20,7 +20,7 @@ export default function Install() {
     return (
         <section>
             <div className="container">
-                <div className="sec-head"><span className="sec-idx">01</span><h2>Install</h2></div>
+                <div className="sec-head"><span className="sec-idx">01</span><h1>Install</h1></div>
                 <p className="sub">Two ways in, one cliff edge fewer than you expect. The full guide with troubleshooting lives in the docs; everything on this page is the canon commands.</p>
 
                 <div className="dual-cta" style={{ maxWidth: 'none' }}>

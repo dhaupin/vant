@@ -12,7 +12,7 @@ export default function Privacy() {
     return (
         <section className="legal">
             <div className="container">
-                <div className="sec-head"><span className="sec-idx">01</span><h2>Privacy</h2></div>
+                <div className="sec-head"><span className="sec-idx">01</span><h1>Privacy</h1></div>
                 <p className="sub">The canonical policy lives in the repository: <a href="https://github.com/dhaupin/vant/blob/main/docs/security/privacy.md">docs/security/privacy.md</a> and <a href="https://github.com/dhaupin/vant/blob/main/LEGAL.md">LEGAL.md</a>. This page is the human-readable summary.</p>
 
                 <h2>Your brain is your repo</h2>

@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.8.6] - the base tip's own gates were red
 
+### Round 106: every home page has one h1, and every description fits
+
+**Eleven of twelve home pages had no `<h1>`.** Only the lander did; every other page's first heading was an `<h2>`, so a screen reader and a crawler got no page title. Each page's section heading is now its `<h1>` (`.sec-head h1` keeps the design's scale, not the hero's), and the maintenance stage - which is what `/status` prerenders while its live board is gated off - carries one too. The build's own audit went from "no non-empty h1" on `/status` to none, and all 12 baked pages now carry exactly one.
+
+**Two descriptions were outside the 70-165 band** (`/` at 249, `/audit` at 234), so search results truncated them. Both are rewritten (153 and 165). Four more pages had a client meta description that differed from the prerender's - the same page describing itself two ways - and those are synced.
+
+`web/home/test/page-headings.test.mjs` pins it: H1 (one `<h1>` per page component), H2 (the maintenance stage), D1 (70-165 characters), D2 (client meta equals prerender). H1, D1 and D2 all fail on the tree before this round; the suite is 114 tests green after it.
+
 ### Round 105: a bound session is an identity, found by running every module against a real pod
 
 **Four modules said "Not connected" to a signed-in, bound session.** Running the dashboard against a live test pod (Pages functions under `wrangler pages dev`, a local KV, a local mail webhook, and `vant headless` with `VANT_TOOL_TIER=all`) showed /work, /brain, /budgets and /config refusing with "No identity is active yet" while /agents, /chat, /forum and /market were live. Cause: the four gated on the PASTED token only, and the server-bound lane (prd-web.md 3.5) keeps no browser copy. `useDoorOpen()` in `frame/conn.tsx` is now the one rule - pasted token OR a live account session bound for this property - and the four modules use it. `test/door-open.test.tsx` pins it: D1 fails on the pre-fix gate, D2 (anonymous still refuses) and D3 (a pasted token still opens) are the controls.
