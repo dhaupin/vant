@@ -138,7 +138,9 @@ test('this tree passes with zero unreviewed findings and no stale allow entry', 
 test('the deferred list is pinned (a new offender cannot join it silently)', () => {
     const { allowed } = scan(ROOT, ['lib', 'bin']);
     const deferred = allowed.filter((r) => r.decision === 'deferred');
-    assert.strictEqual(deferred.length, 37,
+    // 37 -> 36 (vant#588): lib/connectors/node.js stopped reading `timeout ||`
+    // - the ceilings are parsed by _positiveInt, so the deferred entry retired.
+    assert.strictEqual(deferred.length, 36,
         'deferred offenders changed: ' + deferred.length + ' (retire one with `??`, or review a new one)');
     for (const d of deferred) assert.ok(d.why && d.why.length > 10, 'a deferred entry explains itself: ' + d.file);
 });
