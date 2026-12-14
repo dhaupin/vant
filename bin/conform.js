@@ -13,8 +13,17 @@
  * evidenced and the bundle verifies.
  */
 
+const fs = require('fs');
 const path = require('path');
 const conformance = require('../lib/conformance');
+
+// lib/conformance.js is pure over this adapter: the fs call sites live in the
+// bin, so the lib/ census (scripts/audit-runtime.js) does not grow for a
+// feature that only reads a ledger and writes one file.
+const io = {
+    readFile: (file) => fs.readFileSync(file, 'utf8'),
+    readdir: (dir) => fs.readdirSync(dir)
+};
 
 const USAGE = [
     'vant conform - build or verify a conformance evidence bundle',
@@ -60,7 +69,13 @@ function main(argv) {
         console.log(USAGE);
         return 0;
     }
-    if (!args.length) return fail(2, 'no options\n\n' + USAGE);
+    // Bare invocation prints the usage screen on STDOUT and exits 2 (the
+    // house shape: bin/trust.js does the same). tests/ci.js's smoke judge reads
+    // a nonzero exit as "runs" only when stdout carries the usage screen.
+    if (!args.length) {
+        console.log(USAGE);
+        return 2;
+    }
 
     const options = { profile: 'iso9001', case: 'build' };
     const valueOf = (flag) => {
@@ -103,7 +118,7 @@ function main(argv) {
         const file = verifyArg.value;
         let result;
         try {
-            result = conformance.verify(file);
+            result = conformance.verify(fs.readFileSync(file));
         } catch (e) {
             return fail(1, (e.code ? e.code + ': ' : '') + e.message);
         }
@@ -136,12 +151,19 @@ function main(argv) {
 
     let result;
     try {
-        result = conformance.build(options);
+        result = conformance.build(Object.assign({ io }, options));
+        fs.mkdirSync(path.dirname(path.resolve(result.out)), { recursive: true });
+        fs.writeFileSync(result.out, result.archive);
     } catch (e) {
         return fail(1, (e.code ? e.code + ': ' : '') + e.message);
     }
-    if (asJson) console.log(JSON.stringify(result, null, 2));
-    else summary(result, options.profile);
+    if (asJson) {
+        const printable = Object.assign({}, result);
+        delete printable.archive;
+        console.log(JSON.stringify(printable, null, 2));
+    } else {
+        summary(result, options.profile);
+    }
     return result.ok ? 0 : 1;
 }
 

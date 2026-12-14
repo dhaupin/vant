@@ -26,7 +26,7 @@ require(path.join(ROOT, 'lib', 'sandbox')).defaultSandbox.setCapabilities({
 });
 // The map a reviewer reads. scripts/conformance-registry.js checks the other
 // direction, and this suite refuses to run a clause the registry does not list.
-const registry = JSON.parse(fs.readFileSync(path.join(ROOT, 'labs', 'conformance', 'iso9001.json'), 'utf8'));
+const registry = JSON.parse(fs.readFileSync(path.join(ROOT, 'lib', 'conformance', 'iso9001.json'), 'utf8'));
 const travel = require(path.join(ROOT, 'lib', 'traveler'));
 const carriers = require(path.join(ROOT, 'lib', 'carriers'));
 
@@ -209,7 +209,7 @@ const mint = (lot) => travel.mint({ from: 'origin_vant', slots: { lot }, now: 17
     });
 
     console.log('\n  clause            verdict     evidence');
-    // The clause list lives in labs/conformance/iso9001.json, not in this file:
+    // The clause list lives in lib/conformance/iso9001.json, not in this file:
     // the registry is the map a reviewer reads, and this suite must walk every
     // row it lists (and no row it does not). A row with no walk, or a walk with
     // no row, fails here instead of drifting silently.
@@ -218,10 +218,10 @@ const mint = (lot) => travel.mint({ from: 'origin_vant', slots: { lot }, now: 17
     const drift = walked.filter((id) => !listed.includes(id)).concat(listed.filter((id) => !walked.includes(id)));
     if (drift.length) {
         failed++;
-        console.log('  \u2717 the walked clauses and labs/conformance/iso9001.json disagree: ' + drift.join(', '));
+        console.log('  \u2717 the walked clauses and lib/conformance/iso9001.json disagree: ' + drift.join(', '));
     } else {
         passed++;
-        console.log('  \u2713 ' + walked.length + ' walked clauses match labs/conformance/iso9001.json');
+        console.log('  \u2713 ' + walked.length + ' walked clauses match lib/conformance/iso9001.json');
     }
     console.log('  ' + '-'.repeat(96));
     for (const r of matrix) {
