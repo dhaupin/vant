@@ -82,6 +82,14 @@
         }
       ]
     },
+    "lib/conformance.js": {
+      "class": "storage",
+      "noRow": {
+        "reviewedBy": "agent-conform",
+        "at": "2026-12-14",
+        "why": "no attack row yet: the bundle reads the traveler pin ledger and the audit ledger and writes an evidence zip; a forged record, an unlisted entry and a bad manifest HMAC are refused by tests/conform-bundle.test.js, and a vant-conform pack row is the follow-up"
+      }
+    },
     "lib/consensus.js": {
       "class": "authz",
       "gap": {
@@ -521,6 +529,14 @@
           "attack": "dropped-observe-is-a-reconnect-not-an-end"
         }
       ]
+    },
+    "lib/zip-store.js": {
+      "class": "parsing",
+      "noRow": {
+        "reviewedBy": "agent-conform",
+        "at": "2026-12-14",
+        "why": "no attack row yet: the zip reader parses untrusted archive bytes (names, sizes, CRC); absolute names, .. segments, duplicate names and a bad CRC or length are refused, pinned by tests/conform-bundle.test.js, and a vant-conform pack row is the follow-up"
+      }
     }
   }
 }
