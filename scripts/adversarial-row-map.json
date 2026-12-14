@@ -445,9 +445,9 @@
     "lib/subject.js": {
       "class": "storage",
       "noRow": {
-        "reviewedBy": "agent-axolotl",
-        "at": "2026-12-13",
-        "why": "no attack row yet: a sibling subject row leaking into an export, and a receipt re-signed under a rotated key, are both uncovered by a pack row"
+        "reviewedBy": "agent-dsar",
+        "at": "2026-12-14",
+        "why": "no shipped pack attacks a DSAR export yet. The sibling-row leak is now pinned by tests/subject-access.test.js X11 (real store shapes: one row per message and per traveler body), and a receipt re-signed under a rotated key stays a named gap with no pack row"
       }
     },
     "lib/sudo.js": {
