@@ -147,7 +147,7 @@ pin('W3 every action is pinned by commit SHA', () => {
 });
 
 pin('W4 the workflow and the job both declare permissions, and the write is the PR one', () => {
-    assert.ok(/^permissions:\n  contents: read/m.test(WF), 'no workflow-level permissions block');
+    assert.ok(/^permissions:\n {2}contents: read/m.test(WF), 'no workflow-level permissions block');
     const job = WF.slice(WF.indexOf('  gate:'));
     assert.ok(/pull-requests: write/.test(job), 'the job must declare pull-requests: write');
     assert.ok(!/write-all/.test(WF), 'write-all is never allowed');
