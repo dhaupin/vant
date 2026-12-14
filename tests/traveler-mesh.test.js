@@ -40,8 +40,7 @@ process.env.VANT_BRAIN = HOST_BRAIN;
 
 const READY_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'vant-traveler-mesh-'));
 const HOST_READY = path.join(READY_DIR, 'host.ready');
-const MEMBER_READY = path.join(READY_DIR, 'member.ready');
-const DONE = path.join(READY_DIR, 'done');
+// The child scripts name member.ready and done themselves, from READY_DIR.
 
 const results = { passed: 0, failed: 0 };
 function test(name, fn) {

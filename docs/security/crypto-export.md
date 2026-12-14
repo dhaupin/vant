@@ -25,7 +25,7 @@ Every parameter below was read from the code on this pass. Line numbers can move
 | Key derivation from a password | scrypt (N=16384, r=8, p=1) for new records; PBKDF2-HMAC-SHA-256, 100,000 for pre-v2 records | `lib/encrypt.js:66`, `lib/encrypt.js:96` |
 | Password hashing | PBKDF2-HMAC-SHA-256, 64-byte output | `lib/encrypt.js:377`, `lib/encrypt.js:403` |
 | Auth token signing | HMAC-SHA-256 | `lib/encrypt.js:130`, `lib/encrypt.js:163` |
-| Crew envelope signing | HMAC-SHA-256 | `lib/crew-bus.js:402` |
+| Crew envelope signing | HMAC-SHA-256 | `lib/crew-bus.js:594` |
 | Webhook signature check | HMAC-SHA-256, timing safe | `lib/webhooks.js:513` |
 | Audit head MAC | HMAC-SHA-256 | `lib/audit.js:630` |
 | Ballot and key rotation signatures | Ed25519 | `lib/agent-keys.js:163`, `lib/agent-keys.js:223` |
