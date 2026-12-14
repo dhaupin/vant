@@ -135,17 +135,19 @@ console.log('\n\ud83e\uddf7 TRAVELER ROUTE + BINDING SUITE (vant#564, vant#561)\
 }
 
 // ---------------------------------------------------------------- B5 ---
-// The advanced lane's reuse refusal carries E_APPROVAL_SPENT.
+// The advanced lane's reuse refusal stays in the traveler family and names the
+// spent approval in its details (the base attack row grades the family code).
 {
     const packet = travel.mint({ from: 'qa-origin', slots: { lot: 'B5' }, now: FIXED });
     const id = mintApproval({ travelerId: packet.id, station: 'weigh_team' });
     travel.advance(packet, { op: 'carry', by: 'weigh_team', privileged: true, approvalId: id });
     const reuse = errOf(() => travel.advance(packet, { op: 'carry', by: 'weigh_team', privileged: true, approvalId: id }));
-    ok('B5 a second privileged hop with the spent approval refuses E_APPROVAL_SPENT',
-        reuse && reuse.code === 'E_APPROVAL_SPENT', reuse && reuse.code);
-    ok('B5b the refusal names the original traveler',
-        !!reuse && String(reuse.message).includes(String(packet.id).slice(0, 12)),
-        reuse && reuse.message);
+    ok('B5 a second privileged hop with the spent approval refuses E_TRAVELER_STEP',
+        reuse && reuse.code === 'E_TRAVELER_STEP', reuse && reuse.code);
+    ok('B5b the refusal names the spent escrow approval and the traveler it was spent by',
+        !!reuse && !!reuse.details && reuse.details.approvalCode === 'E_APPROVAL_SPENT'
+            && reuse.details.spentBy === packet.id,
+        reuse && JSON.stringify(reuse.details));
 }
 
 // ---------------------------------------------------------------- B6 ---
