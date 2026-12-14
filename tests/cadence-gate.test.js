@@ -237,6 +237,30 @@ function goodPr(over) {
         ok('C19 an unresolvable base exits 2 and says how to fix it (never a silent pass)',
             unmeasurable.code === 2 && /CANNOT MEASURE/.test(unmeasurable.out) && /git fetch/.test(unmeasurable.out),
             unmeasurable.code + ' ' + unmeasurable.out.slice(0, 300));
+
+        // A shallow checkout cuts history at the base, so every older commit
+        // reads as head-only: one shallow fetch in CI produced 1646 PREFIX
+        // findings against a clean PR. Refuse to measure instead.
+        const shallowDir = fs.mkdtempSync(path.join(os.tmpdir(), 'vant-cadence-shallow-'));
+        try {
+            await spawnCollect('git', ['clone', '-q', '--depth=1', 'file://' + dir, shallowDir], {
+                cwd: os.tmpdir(), timeoutMs: 20000, label: 'git clone --depth=1'
+            });
+            let shallow;
+            try {
+                const r = await spawnCollect(process.execPath,
+                    [SCRIPT, '--event=pull_request', '--base=axolotl', '--head=agent-fixture/x', '--git-base=HEAD', '--labels='],
+                    { cwd: shallowDir, timeoutMs: 20000, label: 'cadence shallow' });
+                shallow = { code: 0, out: r.stdout + r.stderr };
+            } catch (e) {
+                shallow = { code: e.code, out: String(e.stdout || '') + String(e.stderr || '') };
+            }
+            ok('C21 a shallow checkout is unmeasurable, not thousands of false findings',
+                shallow.code === 2 && /CANNOT MEASURE/.test(shallow.out) && /shallow/.test(shallow.out),
+                shallow.code + ' ' + shallow.out.slice(0, 300));
+        } finally {
+            fs.rmSync(shallowDir, { recursive: true, force: true });
+        }
     } finally {
         fs.rmSync(dir, { recursive: true, force: true });
     }
