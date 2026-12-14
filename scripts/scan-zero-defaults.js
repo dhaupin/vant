@@ -94,7 +94,6 @@ const ALLOW = [
     { file: 'bin/qc.js', key: 'timeoutMs', decision: 'deferred', why: '0 would mean "no deadline"; `??` keeps it' },
     { file: 'lib/compute.js', key: 'timeout', decision: 'deferred', why: '0 would mean "no deadline"; `??` keeps it' },
     { file: 'lib/connectors/base.js', key: 'timeout', decision: 'deferred', why: '0 would mean "no deadline"; `??` keeps it' },
-    { file: 'lib/connectors/node.js', key: 'timeout', decision: 'deferred', why: '0 would mean "no deadline"; `??` keeps it' },
     { file: 'lib/connectors/rust.js', key: 'timeout', decision: 'deferred', why: '0 would mean "no deadline"; `??` keeps it' },
     { file: 'lib/connectors/sidecar.js', key: 'timeout', decision: 'deferred', why: '0 would mean "no deadline"; `??` keeps it' },
     { file: 'lib/consensus.js', key: 'threshold', decision: 'deferred', why: 'a 0 acceptance threshold is "any vote passes"; `?? 0.51` keeps it' },

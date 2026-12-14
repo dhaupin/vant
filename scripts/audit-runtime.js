@@ -86,6 +86,7 @@ const ALLOW = [
     { file: 'lib/connectors/gitea.js', mods: 'child_process', decision: 'ok', why: 'one FIXED command: execSync(\'git remote get-url origin\'), no caller data' },
     { file: 'lib/connectors/selfhosted.js', mods: 'child_process', decision: 'ok', why: 'one FIXED command: execSync(\'git remote get-url origin\'), no caller data' },
     { file: 'lib/connectors/node.js', mods: 'vm', decision: 'ok', why: 'runs connector code in a vm context with an explicit timeout on every runInContext' },
+    { file: 'lib/connectors/sandbox-worker.js', mods: 'vm', decision: 'ok', why: 'the worker entry (#588) runs ONE snippet in a null-prototype vm context with codeGeneration off and a timeout, inside the parent thread resource limits' },
     { file: 'lib/config.js', mods: 'vm', decision: 'ok', why: 'evaluates a config module in a vm with codeGeneration off (the round-4 escape is pinned in tests/audit-round4.test.js)' },
     { file: 'lib/config.js', mods: 'child_process', decision: 'ok', why: 'the OPTIONAL OS keychain read (vant#599): execFileSync on the platform tool (security / secret-tool) with fixed argv, no shell, stdin ignored and a 1500ms timeout; an absent tool answers null' },
     { file: 'lib/storage/config.js', mods: 'vm', decision: 'ok', why: 'same shape as lib/config.js: vm with codeGeneration off (tests/audit-round4.test.js)' },
