@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.8.6] - the base tip's own gates were red
 
+### Round 95: the cadence gate reads a named base ref, not `FETCH_HEAD`
+
+**Three PRs whose branch already merged `axolotl` went red on cadence with "the PR carries no commits to grade".** The gate fetched the base with `git fetch origin "$BASE_REF"` and passed `--git-base=FETCH_HEAD`. After the checkout's own fetch, `FETCH_HEAD` holds one line per fetched ref, and `git rev-parse FETCH_HEAD` reads the first line. When that first line is the PR's merge ref, the range resolves to `HEAD..HEAD` and the gate refuses a range that is not empty. Reproduced by pointing `FETCH_HEAD` at `HEAD`: the same PREFIX finding, exit 1. The step now fetches `+refs/heads/$BASE_REF:refs/remotes/origin/$BASE_REF` and passes `--git-base="origin/$BASE_REF"`, a ref that cannot go stale.
+
 ### Round 91: the gate flags are checked against the lanes
 
 **Round 90 set `gates.packstruct`, `gates.crashtest` and `gates.poststruct` true because `test.yml` runs all three. Nothing read those flags.** `packs/public/lane-shapes` lands (from govstruct 1.2.0) and makes the claim checkable in three steps: `gate-has-lane` refuses a declared-true gate with no CI lane (`E_GATE_UNLANED`), `lane-is-declared` refuses a lane that runs a tool the config marks false (`E_GATE_LANE_UNDECLARED`), and `gate-lane-bites` refuses a declared-true gate whose only lanes cannot fail (`E_GATE_LANE_INERT`). The pack reads workflow structure, not lines: it parses jobs, steps, flow filters and block scalars, so a commented-out command or a `continue-on-error` step does not count as a lane.
