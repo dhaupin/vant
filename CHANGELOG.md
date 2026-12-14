@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.8.6] - the base tip's own gates were red
 
+### Round 95: the cadence gate reads a named base ref, not `FETCH_HEAD`
+
+**Three PRs whose branch already merged `axolotl` went red on cadence with "the PR carries no commits to grade".** The gate fetched the base with `git fetch origin "$BASE_REF"` and passed `--git-base=FETCH_HEAD`. After the checkout's own fetch, `FETCH_HEAD` holds one line per fetched ref, and `git rev-parse FETCH_HEAD` reads the first line. When that first line is the PR's merge ref, the range resolves to `HEAD..HEAD` and the gate refuses a range that is not empty. Reproduced by pointing `FETCH_HEAD` at `HEAD`: the same PREFIX finding, exit 1. The step now fetches `+refs/heads/$BASE_REF:refs/remotes/origin/$BASE_REF` and passes `--git-base="origin/$BASE_REF"`, a ref that cannot go stale.
+
 ### Round 93: the provenance handoff is digest-pinned (vant#676)
 
 **The `publish` -> `release` handoff moved the provenance files through the artifact store, and nothing checked those bytes.** `publish` now writes `provenance.sha256` and passes the manifest's own sha256 to `release` as a job output, a channel the artifact store cannot rewrite. `release` re-hashes the downloaded manifest and refuses on any difference, then runs `artifact-digest.js verify --strict`. The step is skipped when the output is empty (manual-first or already-served cuts, where `publish` uploads no provenance). Three pins join `tests/artifact-digest.test.js` (A14a-c, 26 passing), and `docs/operations/release.md` states the handoff next to the existing digest section. The attestation is not widened to the manifest: the SLSA subject digest still covers the tarball.
