@@ -3337,3 +3337,17 @@ plain name, re-checks afterwards and prints the residue.
 - **A duplicate `mkdir` before an atomic write is a census regression.** Adding `fs.mkdirSync` beside `atomicWriteFile` (which creates the parent) moved the fs census 681 to 682 and failed the structural scan and its pin in two different jobs. Two failures, one cause: check whether the census pin and the CI step are grading the same file.
 - **A new env read is an unknown knob until it is registered.** `VANT_CREW_SIGNATURES` and `VANT_SESSION_ID` were both read by their owning module and absent from `PER_DOMAIN_ENV`, so setting one correctly answered "typo". Register the knob in the same commit that reads it.
 - **A new module that parses bytes is a parser, and the map should say so.** `lib/zip-store.js` is classified `parsing`, not `storage`: the class is the thing a reviewer reads before the row.
+
+## Discovery: 2026-12-14 - Round 100 (nine lanes, and the three facts that cost the most time)
+
+### The cadence gate owns the commit prefix, not the author
+`scripts/cadence.js` grades every non-merge commit subject against one regex: `^(agent-<name>|fix|chore|deps|docs|test|release|promotion|revert)(\(scope\))?:`. A branch whose only commit is `mesh: ...`, `crypto: ...` or `subject: ...` therefore fails the PR's `ci` job with a single PREFIX finding, however green the code is. Name the commit after the kind (`fix:`) or the lane as `agent-crypto:`. Merge commits are exempt. Measured: nine branches, seven red on this rule alone.
+
+### A PR's stats are true only for its own tree
+`web/home/src/generated/stats.json` counts the checkout. A branch based on `7eef2e24` and merged with `axolotl` at `e4743803` has one more suite than either side knew, so `lint:home`'s stat truth fails on the PR even though the branch restamped before it opened. Rebase or merge the base first, then restamp in the same branch. Nine branches produced nine different counts; the merged tree is the only true one (lib 256, tests 772, docs 225).
+
+### `cloud_git push` maps HEAD to the branch you name, both directions
+Measured twice. With `axolotl` checked out and `branch: "agent/mesh"` passed, the tool pushed axolotl's commit to `agent/mesh`. With `agent/mesh` checked out and no branch named, it pushed that commit to `axolotl`. So: check out the branch in the main tree, then pass its own name. A worktree-held branch cannot be pushed this way; remove the worktree first.
+
+### A grader that accepts any string `code` hides the crashes it grades
+`scripts/fuzz-parsers.js` classified a thrown error as a typed refusal if it carried any `code`. Node's own `ERR_OUT_OF_RANGE` satisfies that, so a truncated-PNG `RangeError` out of `lib/stego.js` scored as a clean refusal and the sweep stayed green over it. A Node `ERR_*` code is now `untyped`. Feed the grader a known-bad case before trusting a green run.
