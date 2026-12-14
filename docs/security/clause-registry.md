@@ -63,6 +63,21 @@ A clause this tree does not satisfy lives under `gaps`, never under `clauses`. A
 - A.7.4 Physical security monitoring: physical access is outside what a software tree can show. The hosting provider holds this control.
 - A.8.14 Redundancy of processing facilities: the shipped posture is one node. The mesh can hold peers, but no pin proves redundancy or a failover.
 
+## The ISO 9001 companion
+
+The quality clauses have their own registry: `labs/conformance/iso9001.json`, documented by `labs/conformance/iso9001.schema.json` and validated by `scripts/conformance-registry.js`. A row names a clause, the mechanism that does the work, the record a reviewer reads, and the test that walks the clause:
+
+```json
+{ "clause": "8.7", "title": "Nonconformity is contained and recorded",
+  "mechanism": { "path": "lib/carriers.js", "contains": "receiptRef: routeRootId" },
+  "record": "a records[] row { stage, verdict, receiptRef, at } whose verdict IS the typed refusal",
+  "test": "tests/iso9001-carriers.test.js" }
+```
+
+The binding runs both ways. Every row's test must declare `clause('<id>'`, and every clause the test walks must have a row, so an assertion without a row fails and a row without an assertion fails. `tests/iso9001-carriers.test.js` also reads the registry and refuses a clause the registry does not list. The registry names three clauses this tree cannot evidence (6.1 risks, 7.2 competence, 9.2 internal audit) under `gaps`, because a map that only holds green rows says nothing about the clauses nobody wrote.
+
+The pins are `tests/conformance-registry.test.js` (D1, D3). D4 to D10 build a broken registry and assert the named refusal, and D12 to D14 grade the CLI exit codes: 0 on a clean file, 1 on a dangling row, and 2 when the file cannot be read, because unmeasurable is not all clear. The schema ships as JSON Schema for other tools, and the validator enforces the same rules without a new dependency; D3 pins the two required-key lists to each other so they cannot drift.
+
 ## What this is not
 
 This is a mapping, not a certificate. ISO 27001 certifies an organisation against an audited management system; no file in a repository can do that. The validator proves that a path exists and, when a string is named, that the string is in the file. It does not prove the artefact satisfies the clause: that is the reviewer's decision, and each row's `note` records the reason it was taken.
