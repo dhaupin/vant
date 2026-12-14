@@ -196,6 +196,10 @@ const COMMANDS = {
     // See docs/legal/subject-access.md.
     subject: 'subject.js',
     clean: 'clean.js',
+
+    // Conformance evidence bundles (vant#566): build a dated, hashed bundle
+    // from what this brain recorded, or re-check one (`--verify`).
+    conform: 'conform.js',
     
     // Branch management
     branch: 'branch-manager.js',
