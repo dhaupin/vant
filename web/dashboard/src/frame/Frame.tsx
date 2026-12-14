@@ -8,6 +8,7 @@ import { Footer } from "./Footer";
 import { ErrorBoundary } from "./ErrorBoundary";
 import { PanelSkeleton } from "./ui";
 import { AuthGate } from "./AuthGate";
+import { isPublicPage } from "./public-pages";
 import { useRouter } from "@tanstack/react-router";
 import { actions, getState, useApp } from "../state";
 import { Help } from "./Tooltip";
@@ -25,6 +26,7 @@ import { usePropertyList } from "./Properties";
 export function Frame({ children }: { children?: React.ReactNode }) {
   const theme = useApp((s) => s.theme);
   const property = useApp((s) => s.property);
+  const location = useLocation();
   // (3.3-5c) the nav hierarchy: null = the root (category) sidebar. The
   // last open category is remembered per property (10, ui-state memory).
   const [category, setCategory] = useState<NavCategoryId | null>(() => loadUiState(property).category);
@@ -54,6 +56,31 @@ export function Frame({ children }: { children?: React.ReactNode }) {
     setCategory(id);
     setUiCategory(property, id);
   };
+
+  // A legal page is readable signed out: the gate would answer it with the
+  // lander, which is the one moment a person needs the page's own text.
+  if (isPublicPage(location.pathname)) {
+    return (
+      <div className="flex min-h-screen flex-col">
+        <header className="border-b border-line bg-surface">
+          <div className="mx-auto flex max-w-3xl items-center gap-3 px-4 py-3">
+            <Link to="/" className="flex items-center gap-2 font-semibold tracking-tight">
+              <img alt="" className="size-6 rounded-md" src="/vant-bolete-logo-sm.png" />
+              Bolete
+            </Link>
+          </div>
+        </header>
+        <main id="main" className="mx-auto w-full max-w-3xl flex-1 px-4 py-8">
+          <ErrorBoundary>
+            <Suspense fallback={<PanelSkeleton />}>
+              {children}
+            </Suspense>
+          </ErrorBoundary>
+        </main>
+        <Footer />
+      </div>
+    );
+  }
 
   return (
     <AuthGate>

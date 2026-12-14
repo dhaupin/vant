@@ -83,9 +83,10 @@ The rules the ledger enforces:
   cannot be taken refuses with `ENCRYPT_NONCE_BUSY`; it never falls back to a
   random nonce under a pinned salt, which is the collision it exists to stop;
 - **behind the world refuses** - a caller may pass `floor`, the highest
-  sequence it has already seen. A ledger whose `issued` is below that floor is
-  a restored backup or a cloned brain, and it refuses with
-  `ENCRYPT_NONCE_ROLLBACK` rather than replay numbers already used elsewhere;
+  sequence it has already seen, and the lane adds the PEER's mark on its own
+  (see below). A ledger whose `issued` is below that floor is a restored
+  backup or a cloned brain, and it refuses with `ENCRYPT_NONCE_ROLLBACK`
+  rather than replay numbers already used elsewhere;
 - **a replay refuses** - opening a record whose sequence is at or below
   `opened` refuses with `ENCRYPT_NONCE_REPLAY`. The AEAD tag is checked FIRST,
   so a forged record can never move the high-water mark;
@@ -127,15 +128,33 @@ slice.
 The lane must be a message consumed once. Do not seal an at-rest store this
 way: a reader that opens the same file twice would refuse its own second read.
 
-Two limits are stated rather than implied. **Field 0 is not inside the AEAD
-tag.** The sequence rides the header, and the tag covers only the ciphertext, so
-a caller must authenticate the record it opens - the crew bus does, with the
-envelope HMAC that covers the whole payload - and the sequence text is bounded
-(digits only, a safe integer) so a rewritten number cannot move the high-water
-mark. **A damaged ledger refuses.** A missing `state/nonce-ledger.json` is a
-fresh install; a present file that does not parse refuses with
-`ENCRYPT_NONCE_LEDGER_CORRUPT` instead of resetting the marks, for the same
-reason the audit ledger never reads a torn file as empty.
+### The floor comes from the peer (offsite high-water)
+
+`issued` is what THIS install handed out. It cannot know what a peer has
+already accepted, so a brain restored from an older backup reads a low `issued`
+and would mint numbers the peer has consumed. The peer refuses them, but only
+after the sender has shipped a doomed record - and the sender learns nothing.
+
+So the landing ACK for a sealed traveler carries `lane: { keyId, opened }`: the
+highest sequence that peer opened for the lane. It rides a success AND a
+replay refusal, because a refusal is exactly when the sender needs to learn it
+is behind. `sendTraveler` persists the mark in `state/nonce-offsite.json` -
+its own file, so restoring the ledger alone does not restore the mark - and
+`allocate()` reads it for the keyId it is about to mint. A ledger below the
+mark refuses `ENCRYPT_NONCE_ROLLBACK` locally, before the wire. The caller
+cannot forget the floor because it is not the caller's argument.
+
+The offsite store follows the ledger's own law: the mark is monotonic (a lower
+report never lowers it), it takes the same cross-process lock, and a present
+file that does not parse refuses with `ENCRYPT_NONCE_LEDGER_CORRUPT` instead of
+reading as zero. A missing file means "no peer has reported a mark yet".
+
+Two more limits are stated rather than implied. **A damaged ledger refuses.** A
+missing `state/nonce-ledger.json` is a fresh install; a present file that does
+not parse refuses with `ENCRYPT_NONCE_LEDGER_CORRUPT` instead of resetting the
+marks, for the same reason the audit ledger never reads a torn file as empty.
+**Field 0 is authenticated** for every at-rest record this build writes; the
+section below names the marker and the compatibility rule.
 
 ## Key derivation and its cost floor
 

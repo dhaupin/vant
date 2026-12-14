@@ -56,7 +56,7 @@ export function AssignForm() {
       // relay.travel BEFORE the assignment runs, and its content address is
       // part of the answer the operator sees. A refused carry throws above
       // and never reaches the door, so no work is issued without its record.
-      const { traveler, answer } = await travelerCall("work_assign", args, { title: "issue work" });
+      const { traveler, answer, carrier } = await travelerCall("work_assign", args, { title: "issue work" });
       const r = answer;
       const okShape = (r as { ok?: boolean }).ok;
       const code = (r as { code?: string }).code;
@@ -64,9 +64,14 @@ export function AssignForm() {
       const body = okShape === false
         ? `refused — ${code ?? "typed"}: ${errText ?? "the door said no"}`
         : JSON.stringify(r, null, 2);
+      // No carrier on this deploy (no relay route): say so, never pretend the
+      // action has a record it does not have.
+      const carrierLine = traveler
+        ? travelerLine(traveler)
+        : (carrier === "unavailable" ? "no traveler — this deploy has no relay route (the work action still ran)" : "");
       setOut({
         bad: okShape === false,
-        text: `${travelerLine(traveler)}\n\n${body}`,
+        text: `${carrierLine}\n\n${body}`,
       });
     } catch (err) {
       // A refusal AFTER the carry landed still names the carrier: the record
