@@ -8,6 +8,23 @@ import { useApp } from "../state";
  * these; nobody invents list-shaped filler while a bridge is down.
  */
 
+/**
+ * The ONE "may I call the door" verdict: a pasted token OR a live account
+ * session whose pod token is bound SERVER-SIDE (prd-web.md 3.5 - the
+ * HttpOnly cookie carries it, the browser holds no copy). `useToolsQuery`
+ * already honours both lanes, so a module that gates on the PASTED token
+ * alone says "Not connected" to a server-bound session while the rest of
+ * the dashboard works. Measured 2026-12-14 on a local pod: /work, /brain,
+ * /budgets and /config refused; /agents, /chat, /forum and /market were
+ * live. Four copies of the wrong gate, one rule.
+ */
+export function useDoorOpen(): boolean {
+  const token = useApp((s) => s.tokens[s.property] ?? null);
+  const account = useApp((s) => s.account);
+  const bound = useApp((s) => s.boundFor.includes(s.property));
+  return !!token || (!!account && bound);
+}
+
 export function useToolsQuery() {
   const property = useApp((s) => s.property);
   const token = useApp((s) => s.tokens[s.property] ?? null);
