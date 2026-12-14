@@ -3351,3 +3351,23 @@ Measured twice. With `axolotl` checked out and `branch: "agent/mesh"` passed, th
 
 ### A grader that accepts any string `code` hides the crashes it grades
 `scripts/fuzz-parsers.js` classified a thrown error as a typed refusal if it carried any `code`. Node's own `ERR_OUT_OF_RANGE` satisfies that, so a truncated-PNG `RangeError` out of `lib/stego.js` scored as a clean refusal and the sweep stayed green over it. A Node `ERR_*` code is now `untyped`. Feed the grader a known-bad case before trusting a green run.
+
+## Discovery: 2026-12-14 - Round 101 (the counter nonce gets a durable sequence, then one real lane)
+
+### A counter nonce needs the sequence BEFORE the call site
+`lib/encrypt.js` counted nonce use in a process-local `Map` (#596), so a counter built on it would restart at zero on every boot and mint the same nonce twice under a pinned-salt key - the exact failure it exists to prevent, made deterministic. `lib/nonce-ledger.js` now keeps one row per `keyId` (`sha256(key + salt)`) in `state/nonce-ledger.json` through the state store: `issued` is the last number handed out, `opened` is the highest accepted. Every allocation runs under the brain's cross-process lock and refuses `ENCRYPT_NONCE_BUSY` rather than fall back to a random nonce. A floor above `issued` is a restored or cloned brain (`ENCRYPT_NONCE_ROLLBACK`); a sequence at or below `opened` is a replay (`ENCRYPT_NONCE_REPLAY`), and the AEAD tag is verified before the mark moves so a forged record cannot advance it. `sealLane` / `openLane` / `orderedLanes` carry the sequence as an optional `nonce-ctr-<n>` in field 0, so every v1 record still opens with no rewrap.
+
+**Law: fix the guarantee the issue asks for, not only the flag it names.** The first slice could not ship a caller, because nothing in the tree had both a pinned key and a message consumed once. Shipping the counter without that would have been a regression with a good story.
+
+### The first real lane: the traveler wire, not the traveler store
+`lib/crew-bus.js` adds `laneSeal` / `laneOpen` and `sendTraveler` uses them by default. The lane key is DERIVED - `sha256(domain, lane, sender, secret)` - so the route HMAC secret never leaves the transport, and the sender's name in the derivation keeps two nodes from counting into one sequence (the mesh shares one route key, so a name-free key would collide across nodes). The salt is a fixed public constant: a salt is not a secret, and a stable salt is what keeps the ledger row stable across restarts; a new salt is a rekey with a new sequence.
+
+- **A replay-refusing lane must be a message consumed once, never at-rest storage.** A storage reader that opens the same file twice would refuse its own second read, and every load would spend a sequence. At-rest sealing needs a different design, so the counter landed on the wire only.
+- **A retry is a fresh seal, not the same bytes.** `sendTraveler` seals per send, so the re-landing pin still passes; only a byte-identical wire record refuses. If a retry reused the record, a legitimate timeout and resend would refuse as an attack.
+- **A plaintext wire stays readable in one direction.** The receiver still accepts `{packet}` (a pre-seal sender) because that is the direction that keeps a mixed fleet alive; the sender's new `{v:2, sealed}` is what refuses on an old receiver. `{seal:false}` is the named opt-out.
+- **An async landing handler needs its own catch.** The bus dispatcher calls the handler synchronously and never awaits it, so the landing is a task with a `.catch` that emits `traveler:refused` - otherwise a refused open becomes an unhandled rejection with no row.
+
+### Pins and what they prove
+`tests/encrypt-counter-nonce.test.js` holds nine pins (restart, rollback, v1, two concurrent writers, lane refusal, replay, and the forged-record high-water case). `tests/traveler-mesh.test.js` now proves the lane end to end over two real processes: `SEALED:true` (the record carries `nonce-ctr-<n>`) and a byte-identical replay refused with `ENCRYPT_NONCE_REPLAY`, while the ordinary re-landing still answers `already:true`.
+
+**Law: a ledger's cap is a correctness rule, not a tuning knob.** Dropping an old row to make space would forget a high-water mark, so past 512 keys a new one refuses (`ENCRYPT_NONCE_LEDGER_FULL`) instead.

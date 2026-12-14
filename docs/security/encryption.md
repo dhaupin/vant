@@ -112,6 +112,21 @@ The record is still the same four `:` fields. A record with no `nonce-ctr-<n>`
 took a random nonce, and every record written before this pass keeps opening -
 no migration script, no rewrap.
 
+The first real caller is the traveler wire. `lib/crew-bus.js` seals a packet
+with `laneSeal` and opens it on landing with `laneOpen`, both on the `traveler`
+lane. The bus derives the key from the route's shared secret and the SENDER's
+name (`sha256(domain, lane, sender, secret)`), so the HMAC secret never leaves
+the transport and two nodes never count into one sequence. The salt is a fixed
+public constant: a salt is not a secret, and a stable salt is what keeps the
+ledger row stable across restarts (a new salt is a rekey, with a new sequence).
+A retry is a fresh seal (a new number) and still lands; a byte-identical wire
+record refuses with `ENCRYPT_NONCE_REPLAY`. The audit lane stays available and
+unclaimed - audit rows are HMAC-chained, and a sealed row store is its own
+slice.
+
+The lane must be a message consumed once. Do not seal an at-rest store this
+way: a reader that opens the same file twice would refuse its own second read.
+
 ## Key derivation and its cost floor
 
 A passphrase is not a key. `Encrypt.encrypt(data, passphrase)` derives one with

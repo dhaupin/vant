@@ -75,6 +75,15 @@ try { network.setAllowedDomains(['127.0.0.1']); } catch (e) {}
   try { await T.sendTraveler(crewBus, 'm-node', bent, { timeoutMs: 2000 }); } catch (e) { localRefusal = e.code || e.message; }
   console.log('LOCAL_REFUSAL:' + localRefusal);
 
+  // (vant#699) The wire is sealed on the ordered traveler lane: the record
+  // names its durable sequence in field 0.
+  const rec = await crewBus.laneSeal('traveler', JSON.stringify(packet), { peer: 'm-node' });
+  console.log('SEALED:' + (/^[^:]+\\$nonce-ctr-\\d+$/.test(rec.split(':')[0]) ? 'true' : 'false'));
+  // The SAME record twice: the first is consumed, the second refuses. Every
+  // retry above still lands because sendTraveler seals it fresh (a new number).
+  await crewBus.send('m-node', 'traveler.land', { v: 2, sealed: rec, reqId: 'dup-1' }).catch(() => {});
+  await crewBus.send('m-node', 'traveler.land', { v: 2, sealed: rec, reqId: 'dup-2' }).catch(() => {});
+
   // ...and if a hostile sender bypasses the helper, the RECEIVER refuses.
   await crewBus.send('m-node', 'traveler.land', { packet: bent, reqId: 'raw-bent' }).catch(() => {});
   await new Promise((r) => setTimeout(r, 1500));
@@ -97,6 +106,10 @@ try { network.setAllowedDomains(['127.0.0.1']); } catch (e) {}
   const crewBus = require('${ROOT}/lib/crew-bus');
   const T = require('${ROOT}/lib/traveler');
   T.install(crewBus);
+  // (vant#699) What this node REFUSED, by code: a replay of a wire record must
+  // appear here, and a legitimate retry must not.
+  const refused = [];
+  require('${ROOT}/lib/event').on('traveler:refused', (r) => { if (r && r.code) refused.push(r.code); });
   console.log('MEMBER_READY:true');
   await new Promise((r) => setTimeout(r, 12000));
   const fs = require('fs');
@@ -106,6 +119,7 @@ try { network.setAllowedDomains(['127.0.0.1']); } catch (e) {}
   const bodies = fs.existsSync(require('path').join(require('path').dirname(T._ledgerPath()), 'travelers'))
     ? fs.readdirSync(require('path').join(require('path').dirname(T._ledgerPath()), 'travelers')).length : 0;
   console.log('BODIES:' + bodies);
+  console.log('REFUSED:' + JSON.stringify(refused));
   await new Promise((r) => setTimeout(r, 150));
   process.exit(0);
 })().catch((e) => { console.error('CHILD_FAIL:' + e.message); process.exit(1); });
@@ -142,6 +156,11 @@ try { network.setAllowedDomains(['127.0.0.1']); } catch (e) {}
         const r = JSON.parse(m[1]);
         assert(r.landed === true && r.already === true, 're-landing was not idempotent: ' + JSON.stringify(r));
         assert(/BODIES:1/.test(memberOut), 'the append-only store grew on a re-landing: ' + memberOut.slice(-300));
+    });
+
+    await test('the wire is sealed on the ordered traveler lane, and a replayed record refuses', async () => {
+        assert(/SEALED:true/.test(hostOut), 'laneSeal did not return a counter record: ' + hostOut.slice(-300));
+        assert(/ENCRYPT_NONCE_REPLAY/.test(memberOut), 'a byte-identical wire record landed twice: ' + memberOut.slice(-500));
     });
 
     await test('a packet that does not answer to its address never ships and never lands', async () => {
