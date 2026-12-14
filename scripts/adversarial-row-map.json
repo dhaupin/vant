@@ -109,7 +109,7 @@
       "noRow": {
         "reviewedBy": "agent-conform",
         "at": "2026-12-14",
-        "why": "no attack row yet: the bundle reads the traveler pin ledger and the audit ledger and writes an evidence zip; a forged record, an unlisted entry and a bad manifest HMAC are refused by tests/conform-bundle.test.js, and a vant-conform pack row is the follow-up"
+        "why": "no attack row yet: the bundle reads the traveler pin ledger and the audit ledger and writes an evidence zip; a forged record, an unlisted entry and a bad manifest HMAC are refused by tests/conform-bundle.test.js, the ISO 27001 profile binds every control to a walking test and refuses a gap with a mechanism (tests/iso27001-controls.test.js S1-S6), and a vant-conform pack row is the follow-up"
       }
     },
     "lib/consensus.js": {

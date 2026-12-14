@@ -50,6 +50,26 @@ satisfied; that decision stays with a reviewer, as the map's notes say. A
 clause with no matching row in the window is reported `unevidenced` and the
 command exits 1.
 
+## The ISO 27001 profile
+
+A second profile walks the same machinery over `lib/conformance/iso27001.json`: the
+ISO/IEC 27001:2022 Annex A controls this tree can evidence. The clause ids are
+`A.<n>.<n>`, and the map declares that prefix, so one validator serves both profiles.
+
+```bash
+vant conform --profile iso27001 --out iso27001.zip
+```
+
+Every row names the mechanism, the record a reviewer reads, and the test that walks
+it: `tests/iso27001-controls.test.js`. A control the test walks with no row fails the
+registry gate, and a row whose test never walks it fails too. Controls this tree
+cannot evidence are listed under `gaps` in the map, copied into `matrix.json`, and
+counted in the manifest (`counts.gaps`) - a bundle that hides its gaps is not a
+conformance artefact.
+
+The map mirrors `labs/clause-registry.json` one for one, and a pin in the suite
+refuses a drift between the two.
+
 ## Verify
 
 ```bash
