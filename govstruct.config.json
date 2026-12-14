@@ -17,9 +17,9 @@
         "registry": "govstruct/registry.json"
     },
     "gates": {
-        "packstruct": false,
-        "crashtest": false,
-        "poststruct": false
+        "packstruct": true,
+        "crashtest": true,
+        "poststruct": true
     },
     "names": {
         "reserved": []

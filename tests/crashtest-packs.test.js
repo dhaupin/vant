@@ -2234,6 +2234,16 @@ function checkVerdictRows(packName, verdicts) {
         let mod;
         try {
             mod = (await import(String(require('url').pathToFileURL(entryPath)))).default;
+            // (pack-layout, the govstruct 1.2.0 adoption) packs/public/ carries
+            // two profiles now. SPEC v1 section 3 declares a profile by ENTRY
+            // SHAPE, not by a manifest field: a check-profile pack default-exports
+            // `{ checks }`, not `{ name, description, attacks }`. It is discovered
+            // and manifest-validated here, then handed to its own host (govstruct's
+            // `check`), never graded as a scenario and never given an EXPECTED row.
+            if (mod && Array.isArray(mod.checks) && !Array.isArray(mod.attacks)) {
+                check(`${dir}/${entry} is a check-profile pack (govstruct's host, not a scenario)`, true, null);
+                continue;
+            }
             validateScenario(mod, `${dir}/${entry}`);
             check(`${dir}/${entry} scenario contract (kebab, ${mod.attacks.length} attacks, run() present)`, true, null);
         } catch (e) {

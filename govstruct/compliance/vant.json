@@ -46,7 +46,7 @@
             "banner": "this family's own identity + conformance (the manifest you are reading's gate)",
             "runs": ["npx govstruct lint", "npx govstruct check", "npx govstruct surface --verify", "npx govstruct doctor"],
             "where": "test.yml ci job - govstruct identity gate",
-            "pin": "govstruct@1.1.1"
+            "pin": "govstruct@1.2.0"
         }
     ]
 }
