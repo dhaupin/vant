@@ -99,11 +99,11 @@ try {
     {
         const r = run(path.join(ROOT, '.github', 'workflows'));
         const c = r.json && r.json.counts;
-        report('P1 the real tree has 51 refs across 6 workflows, all SHA-pinned',
+        report('P1 the real tree has 55 refs across 7 workflows, all SHA-pinned',
             r.status === 0 && r.json && r.json.ok === true
-                && r.json.workflows === 6 && r.json.refs.length === 51
-                && c && c.sha === 51 && c.tag === 0 && c.local === 0 && c.docker === 0
-                && c.pinned === 51 && c.floating === 0,
+                && r.json.workflows === 7 && r.json.refs.length === 55
+                && c && c.sha === 55 && c.tag === 0 && c.local === 0 && c.docker === 0
+                && c.pinned === 55 && c.floating === 0,
             JSON.stringify({ status: r.status, workflows: r.json && r.json.workflows,
                 refs: r.json && r.json.refs.length, counts: c, problems: r.json && r.json.problems }));
     }
