@@ -290,10 +290,13 @@ function asV1(t, opts) {
     // A real v1 packet signed over ITS OWN address. Re-stamp and re-sign, or
     // the fixture would carry a claim naming the v2 id it never had.
     if (!o.unsigned) {
+        const recordAlg = require(path.join(ROOT, 'lib', 'record-alg'));
         for (const row of out.steps) {
             if (!row.signer) continue;
             row.landedId = out.id;
-            row.sig = agentKeys.sign(row.signer, T.landingClaim(row));
+            // (vant#595) A landing row's bytes now bind its `alg`/`kid` stamp,
+            // so a re-signed fixture must bind them too.
+            row.sig = agentKeys.sign(row.signer, recordAlg.bindBody(T.landingClaim(row), row.alg, row.kid));
         }
     }
     return out;
