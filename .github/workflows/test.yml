@@ -105,11 +105,12 @@ jobs:
 
       - name: Dependency audit (npm audit, prod tree only)
         # --omit=dev: eyestruct (dev-only, the visual gate) rides the
-          # puppeteer chrome-installer chain, whose extract-zip dep carries
-          # an upstream high advisory with NO fix - the chain exists only
-          # for LAN-local capture verbs (look/diff/walk), which vant's CI
-          # never runs (the gate lane is browserless by design). The prod
-          # tree stays clean-0-high, and that is the surface CI promises.
+        # puppeteer chrome-installer chain, whose extract-zip dep carries
+        # an upstream high advisory with NO fix - the chain exists only
+        # for LAN-local capture verbs (look/diff/walk), which vant's CI
+        # never runs (the gate lane is browserless by design). The prod
+        # tree stays clean-0-high, and that is the surface CI promises.
+        run: |
           npm audit --omit=dev --audit-level=high
 
       - name: Structural scans (dev chain, config knobs, zero defaults)
