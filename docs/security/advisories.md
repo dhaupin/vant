@@ -117,6 +117,47 @@ maintainer triages it, not when the report arrived, so this measures the fix
 half of the clock. The acknowledgement half is a human habit, recorded in the
 advisory body.
 
+## The acknowledgement clock reads the intake ledger
+
+The targets are graded on both halves. `scripts/ack-clock.js` reads
+`labs/security-intake.json` - one row per report (`id`, `severity`, `reported`,
+`acknowledged`) - and grades how long the first reply took, in the business days
+the policy is written in:
+
+```sh
+node scripts/ack-clock.js          # the committed ledger
+node scripts/ack-clock.js --week   # the weekly report, with counts
+node scripts/ack-clock.js --json   # one machine row
+```
+
+| Verdict | Meaning |
+|---------|---------|
+| `ACKED` | A reply landed inside the target |
+| `ACKED-LATE` | A reply landed, but after the target. Late is still late |
+| `ACK-PENDING` | Open, inside the target, with the business days remaining |
+| `ACK-OVERDUE` | Open, past the target |
+| `UNSTATED-SEVERITY` | A severity the policy does not define. Refused, never defaulted |
+| `UNREADABLE-DATE` | A date that cannot be read. Refused, never treated as today |
+| `BAD-ROW` | A row with no report date, or a severity the policy table has no target for |
+
+| Exit | Meaning |
+|------|---------|
+| 0 | Every recorded report is inside its target |
+| 1 | A late reply, an overdue open report, or a row that cannot be graded |
+| 2 | Nothing was measured: a missing ledger or policy. Never reported as a pass |
+
+The ledger is empty today, because no report has been recorded. An empty
+ledger prints "nothing to clock" and is not a claim about responsiveness.
+
+The tracking id is the handle every row carries: `VANT-SEC-<year>-<nnn>`, with
+the `GHSA-...` id added when an advisory is published. Writing the row is part
+of the acknowledgement, because a report with no row is invisible to every
+clock on this page.
+
+What this clock cannot see: a report that never got a row, and a reply that
+happened outside the repository. That is why acknowledgement stays a human
+habit with a machine grade attached, not a promise a file can make on its own.
+
 ## The CVE clock reads a ledger
 
 The clock above asks GitHub. A release user also needs a record that a diff can
