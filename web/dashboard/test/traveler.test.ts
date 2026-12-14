@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { mintTraveler, advanceTraveler, localShape } from "../src/lib/travel";
 import { wireTraveler, travelerShape } from "../functions/lib/traveler-contract.cjs";
-import { travelerSend } from "../src/api";
+import { ApiError, travelerCall, travelerLine, travelerSend } from "../src/api";
 
 /**
  * The browser EMITTER lane, pinned (pass 254/256 frontend lane, the
@@ -18,6 +18,10 @@ import { travelerSend } from "../src/api";
  *        'relay.travel' + the packet as payload (the browser holds no
  *        gate secret); ok replies surface verbatim, typed refusals ride
  *        ApiError verbatim.
+ *   E1..E4 — (issue #463, the emit half) travelerCall puts the carrier on a
+ *        REAL door action: the carry lands FIRST, the action runs through the
+ *        same typed client, the traveler id is returned for the UI, a refused
+ *        carry stops the action, and a door refusal keeps the id.
  */
 afterEach(() => {
   vi.restoreAllMocks();
@@ -124,6 +128,92 @@ describe("traveler — the browser emitter (tr/1)", () => {
     expect(localShape(pkt)).toBeNull();
     const bent = wireTraveler({ id: "zz", from: "bolete-client", slots: {} });
     expect(localShape(bent)?.code).toBe("E_TRAVELER_ADDRESS");
+  });
+
+  it("E1: travelerCall lands the carry FIRST, runs the door action, and returns both answers", async () => {
+    const calls: Array<{ url: string; body: any }> = [];
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input: any, init?: any) => {
+      const url = String(input);
+      const body = init?.body ? JSON.parse(String(init.body)) : null;
+      calls.push({ url, body });
+      if (url.includes("/api/r/relay")) {
+        return new Response(
+          JSON.stringify({ received: true, event: "relay.travel", handlers: 0, dispatched: 1, reply: { ok: true, family: "relay.travel", answer: { ok: true }, ms: 2 } }),
+          { status: 200 },
+        );
+      }
+      return new Response(JSON.stringify({ result: { ok: true, agentId: "agent-9" } }), { status: 200 });
+    });
+
+    const { traveler, answer } = await travelerCall(
+      "work_assign",
+      { task: "ship the pin" },
+      { from: "ops-desk", title: "issue work" },
+    );
+
+    expect(calls).toHaveLength(2);
+    // the carry goes first: no action is taken without its record
+    expect(calls[0].url).toContain("/api/r/relay");
+    expect(calls[0].body.event).toBe("relay.travel");
+    expect(calls[0].body.payload.id).toBe(traveler.id);
+    expect(calls[0].body.payload.from).toBe("ops-desk");
+    expect(calls[0].body.payload.slots).toMatchObject({
+      action: "bridge-call",
+      tool: "work_assign",
+      args: { task: "ship the pin" },
+      title: "issue work",
+    });
+    expect(calls[1].url).toContain("/api/mcp/exec");
+    expect(calls[1].body).toEqual({ tool: "work_assign", args: { task: "ship the pin" } });
+    expect(traveler.id).toMatch(/^[0-9a-f]{64}$/); // the id the UI shows
+    expect(answer).toEqual({ ok: true, agentId: "agent-9" });
+    expect(travelerLine(traveler)).toContain(traveler.id);
+    expect(travelerLine(traveler)).toContain("seq 1");
+  });
+
+  it("E2: a refused carry STOPS the action (typed code surfaces, no door call)", async () => {
+    const calls: string[] = [];
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input: any) => {
+      calls.push(String(input));
+      return new Response(
+        JSON.stringify({
+          received: true,
+          event: "relay.travel",
+          handlers: 0,
+          dispatched: 0,
+          reply: { ok: false, code: "E_TRAVELER_STEP", error: "ledger law violation at seq 2" },
+        }),
+        { status: 200 },
+      );
+    });
+    const err = await travelerCall("work_assign", { task: "x" }).then(() => null, (e: unknown) => e);
+    expect(err).toBeInstanceOf(ApiError);
+    expect((err as ApiError).message).toContain("E_TRAVELER_STEP");
+    expect(calls).toHaveLength(1); // the action never reached the door
+  });
+
+  it("E3: a blank tool name refuses before any wire", async () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch");
+    await expect(travelerCall("   ", {})).rejects.toThrow(/door tool name/);
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it("E4: a door refusal after the carry keeps the carrier id on the error", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input: any) => {
+      if (String(input).includes("/api/r/relay")) {
+        return new Response(
+          JSON.stringify({ received: true, event: "relay.travel", handlers: 0, dispatched: 1, reply: { ok: true, family: "relay.travel", answer: { ok: true } } }),
+          { status: 200 },
+        );
+      }
+      return new Response(JSON.stringify({ error: { code: "E_FORBIDDEN", message: "not your lane" } }), { status: 200 });
+    });
+    const err = (await travelerCall("work_assign", { task: "x" }).then(() => null, (e: unknown) => e)) as
+      | (ApiError & { traveler?: { id?: string } })
+      | null;
+    expect(err).toBeInstanceOf(ApiError);
+    expect(err?.message).toContain("not your lane");
+    expect(err?.traveler && err.traveler.id).toMatch(/^[0-9a-f]{64}$/);
   });
 
   it("M4: a minted packet carries the v2 address generation, so the pod can advance it (vant#559)", async () => {
