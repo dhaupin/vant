@@ -142,7 +142,7 @@ the test wall, and their obligations apply to this repository, not to the consum
 | get-caller-file | 2.0.5 | ISC |
 | get-east-asian-width | 1.7.0 | MIT |
 | glob-parent | 6.0.2 | ISC |
-| govstruct | 1.1.1 | MIT |
+| govstruct | 1.2.0 | MIT |
 | hashery | 1.5.1 | MIT |
 | hermes-estree | 0.25.1 | MIT |
 | hermes-parser | 0.25.1 | MIT |

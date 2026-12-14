@@ -1,7 +1,7 @@
 {
   "bomFormat": "CycloneDX",
   "specVersion": "1.5",
-  "serialNumber": "urn:uuid:e4b38637-eba4-53c7-8aa8-eb9297289c45",
+  "serialNumber": "urn:uuid:0b341aad-f789-5be0-ba8d-65bb29a8eb22",
   "version": 1,
   "metadata": {
     "tools": [
@@ -2946,10 +2946,10 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:npm/govstruct@1.1.1",
+      "bom-ref": "pkg:npm/govstruct@1.2.0",
       "name": "govstruct",
-      "version": "1.1.1",
-      "purl": "pkg:npm/govstruct@1.1.1",
+      "version": "1.2.0",
+      "purl": "pkg:npm/govstruct@1.2.0",
       "scope": "excluded",
       "licenses": [
         {
@@ -5425,7 +5425,7 @@
       ]
     },
     {
-      "ref": "pkg:npm/govstruct@1.1.1",
+      "ref": "pkg:npm/govstruct@1.2.0",
       "dependsOn": []
     },
     {
