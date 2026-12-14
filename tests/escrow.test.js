@@ -228,7 +228,11 @@ test('#204 single-use: consumeApproval burns the row — reuse denied', () => {
     e.approve(req.approvalId, 'owner');
     const first = e.consumeApproval(req.approvalId, 'destructive:wipe');
     const second = e.consumeApproval(req.approvalId, 'destructive:wipe');
-    return { success: first.approved === true && second.approved === false && second.reason === 'not_found' };
+    // (vant#564) A reuse is named as a SPEND (E_APPROVAL_SPENT), not as an id
+    // that never existed: the burn records what it authorized. The single-use
+    // law is unchanged - the second answer is still a refusal.
+    return { success: first.approved === true && second.approved === false
+        && second.reason === 'spent' && second.code === 'E_APPROVAL_SPENT' };
 });
 
 test('#204 approval bind: an approval for one op cannot be spent on another', () => {
@@ -330,8 +334,12 @@ test('#204/#257 disk-coherent burn: consumed approval never resurrects from disk
         // 3) a THIRD instance hydrated from that disk must refuse to re-spend
         const e3 = new escrow.Escrow({ approvalRequired: ['delete'] });
         const reSpend = e3.consumeApproval(req.approvalId, 'delete');
+        // (vant#564) the third instance reads the burn record from disk and
+        // answers SPENT, so a restart cannot launder a reused approval into
+        // `not_found`.
         return { success: spent.approved === true
-            && reSpend.approved === false && reSpend.reason === 'not_found' };
+            && reSpend.approved === false && reSpend.reason === 'spent'
+            && reSpend.code === 'E_APPROVAL_SPENT' };
     } finally {
         process.chdir(ROOT);
         fs.rmSync(tmp, { recursive: true, force: true });
