@@ -154,7 +154,7 @@ export default {
                 title: 'Struct audit - Vant',
                 crumbName: 'Struct audit',
                 description:
-                    'The four STRUCT families combined on one page: packstruct conformance, the crashtest packs floor, the eyestruct vision battery, and the poststruct shipped audit. All four cards ride live stamped emits.',
+                    'The five STRUCT families combined on one page: packstruct conformance, the crashtest packs floor, the eyestruct vision battery, the poststruct shipped audit, and the depstruct dependency ledger. All five cards ride live stamped emits.',
             },
         },{
 path: '/contact',
