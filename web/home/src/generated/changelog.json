@@ -10,6 +10,10 @@
       "title": "the base tip's own gates were red",
       "sections": [
         {
+          "name": "Round 96: the CVE fix-target clock runs in CI (vant#546)",
+          "items": []
+        },
+        {
           "name": "Round 95: the cadence gate refuses a shallow base",
           "items": []
         },
