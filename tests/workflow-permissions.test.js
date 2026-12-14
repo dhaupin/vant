@@ -2,6 +2,11 @@
 /**
  * Workflow token permissions (vant#674, lane ci-cd)
  *
+ * The docker `build` job joined the write list with vant#539: it signs the
+ * pushed image digest with keyless cosign (id-token) and writes a SLSA
+ * attestation for the image (attestations). Both scopes live on that one job;
+ * the build-only `verify` job still reads contents and nothing else.
+ *
  * THE GAP: `GITHUB_TOKEN` defaults are set at the repository, not in the tree.
  * A workflow that declares no `permissions:` block inherits whatever that
  * default is - often `contents: write` - and so does every step and every
@@ -72,6 +77,18 @@ const ALLOWED_WRITE = [
         scope: 'attestations',
         jobs: ['publish'],
         why: 'actions/attest-build-provenance writes the SLSA attestation for the packed tarball in the publish job'
+    },
+    {
+        workflow: 'docker.yml',
+        scope: 'id-token',
+        jobs: ['build'],
+        why: 'keyless cosign signs and attests the pushed image digest (vant#539)'
+    },
+    {
+        workflow: 'docker.yml',
+        scope: 'attestations',
+        jobs: ['build'],
+        why: 'actions/attest-build-provenance writes the image SLSA attestation (vant#539)'
     },
     {
         workflow: 'docs.yml',
