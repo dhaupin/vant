@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.8.6] - the base tip's own gates were red
 
+### Round 89: the container ships Node 26, and the ceiling moves with it
+
+**The image and the published range now agree.** `Dockerfile` moves to `node:26-alpine@sha256:86e5f875...` - the multi-arch index, so amd64 and arm64 both resolve, and its config says Node 26.15.0. The one-line bump was not enough on its own: the manifest capped the tree below 25 and `vant doctor` called 26 untested. `engines.node` now opens to `>=20.19.0 <27.0.0`, `lib/node-support.js` adds 26 to `POLICY.tested` and moves the exclusive ceiling to 27, the `ceiling` and `ceiling-wall` jobs run Node 26, and `docs/getting-started/install.md` plus `.github/SECURITY.md` name 26 as the tested ceiling. Measured before this change: the full wall on Node 26.15.0 answered 754/754 in 740.8s (Node 24.22.1: 754/754 in 728.8s), `npm ci --omit=dev` installed clean, and `vant --version` printed 0.8.6. `vant doctor` no longer warns on 26; 27 is odd and still warns.
+
 ### Round 88: the npm group bump rides six tool cuts, and govstruct waits at 1.1.1
 
 **The npm-minor-patch group lands its six clean updates.** `gamestruct` 1.7.1, `packstruct` 1.1.5, `poststruct` 1.5.0, `monoforge` 1.2.1 and the two `@typescript-eslint` 8.75.0 packages pass every gate on this tree, and `NOTICE.md` plus `.github/sbom/vant-os.cdx.json` are regenerated from the final lock. `govstruct` stays at 1.1.1: 1.2.0 refuses this repo's crashtest packs with `E_NO_PACKS` because it now expects check-profile packs, so that cut needs its own PR and a pack-layout decision. `poststruct` 1.5.0 is the family cut, so `scripts/audit-deps.js` and `govstruct/compliance/vant.json` move their pin with it.
