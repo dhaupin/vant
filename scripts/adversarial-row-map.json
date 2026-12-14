@@ -44,6 +44,14 @@
         "why": "no shipped pack names lib/crew-bus.js yet; envelope forging, a revoked signer and legacy HMAC mode are pinned by tests/crew-bus-identity.test.js, and the vant-mesh-forge crashtest row remains a named follow-up"
       }
     },
+    "lib/record-alg.js": {
+      "class": "crypto",
+      "noRow": {
+        "reviewedBy": "agent-crypto",
+        "at": "2026-12-14",
+        "why": "no shipped pack attacks algorithm substitution yet; an unknown alg, a stripped stamp, a wrong kid, the legacy window and a missing or forged hybrid half are pinned by tests/alg-agility.test.js (48 pins), including the three producers that now stamp. A vant-mesh row for an alg-swapped signed envelope is the named follow-up"
+      }
+    },
     "lib/mesh-status.js": {
       "class": "not-sensitive",
       "why": "read-only status renderer: it prints the peer, signature-mode and revocation facts the registry already decided, and grants or refuses nothing"
