@@ -91,7 +91,7 @@
     "setup": "node bin/setup.js",
     "start": "node bin/start.js",
     "health": "node bin/health.js",
-    "lint": "eslint lib/ tests/",
+    "lint": "eslint lib/ tests/ && node scripts/audit-runtime.js",
     "lint:fix": "eslint lib/ tests/ --fix",
     "lint:web": "eslint web/dashboard/src web/dashboard/test web/dashboard/functions web/relay/src web/relay/functions",
     "lint:docs": "node scripts/check-docs-style.js && node scripts/check-docs-links.js && node scripts/check-docs-frontmatter.js && node scripts/check-language.js && node scripts/check-docs-truthfulness.js",
