@@ -3432,6 +3432,12 @@ A hosted dashboard binds the pod token SERVER-SIDE (prd-web.md 3.5) - the sessio
 
 Measured behaviour, not defects: `agent_list` filters by tenant, so a guest with no workspace sees an empty roster even after `agent_spawn`; the live board's SSE tap says "Connected, no events yet" until the pod does something.
 
+### A gate that names the wrong layer costs an hour
+`market_list` refused with "Governance: listing not allowed". Governance was not the problem: `market.list()` asks it with `requiresConsent: true` and reads `context.consentGiven`, which defaults to false. The refusal names the module, not the missing field. The same call with `context: { consentGiven: true }` lists fine (measured: `listing_2b55f994`). When a refusal names a subsystem, check the FLAGS the caller passed before you read that subsystem's policy, and make the page that hits it say which flag is missing.
+
+### The guest seat, measured (2026-12-14)
+356 tools, 159 callable with no args: 116 ok, 12 refused, 31 business errors, 197 need args. Refused by seat: `guest_list`, `vant_sudo_*` (admin-only), `vant_shell_*` (canExec), `vant_sync_pushAll/pullAny` (egress), `vant_compute_eval`, `brain_corpus` (256 KB guest cap). Writes are allowed until a budget of ~20 per token is spent ("write budget exhausted for this guest"). The Pages bridge caps 120 calls/min per session (`functions/lib/bridge.ts`), so bulk probes go straight at the pod on the same token. Full record: `artifacts/dashboard-walk.md`.
+
 ### A page title is a tag, not a style
 Eleven of twelve home pages opened with an `<h2>`; only the lander had an `<h1>`. The fix is the tag plus one scoped rule (`.sec-head h1` keeps the section-head size), not a redesign. The page that hid it was `/status`: its live board is gated off, so the prerender ships the MAINTENANCE stage - a different component - and that stage had the `<h2>`. When a route can render two components, the heading pin must cover both. `web/home/test/page-headings.test.mjs` pins H1/H2/D1/D2; H1, D1 and D2 failed before the fix.
 

@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.8.6] - the base tip's own gates were red
 
+### Round 107: every page walked as a guest, and the market gate says what it wants
+
+**The market refusal had a name.** `market_list` answered "Governance: listing not allowed" on the test pod. The cause is one missing flag: `lib/market.js` asks governance with `requiresConsent: true` and reads `context.consentGiven`, which defaults to false, so `lib/governance.js` refuses with "Consent required" while the copy blames governance. The same call with `context: { consentGiven: true }` created `listing_2b55f994`. `/market` now has a **Place a listing** panel that sends the flag and says in plain words why the refusal happens; a listing placed through the page created `listing_c4d59167`. Pinned by `web/dashboard/test/market-consent.test.tsx` (M1 the args, M2 the copy).
+
+**Every dashboard page was walked on a guest seat** against the local pod, photographed, and the tool verdicts recorded in `artifacts/dashboard-walk.md`: 356 tools, 159 callable without args, 116 ok, 12 refused by the seat (admin-only guest management, exec-class verbs, network egress, compute, the guest response cap), 31 business errors, 197 needing args. Two findings beyond the market one: the Pages bridge caps 120 calls a minute per session (`E_EDGE_THROTTLED`) and a guest token carries a write budget of about 20 writes before it answers "write budget exhausted". `security_pipeline_report` and `pairing_voucher_generate` answer a bare `Internal error` over MCP while the voucher path works from the CLI.
+
 ### Round 106: every home page has one h1, and every description fits
 
 **Eleven of twelve home pages had no `<h1>`.** Only the lander did; every other page's first heading was an `<h2>`, so a screen reader and a crawler got no page title. Each page's section heading is now its `<h1>` (`.sec-head h1` keeps the design's scale, not the hero's), and the maintenance stage - which is what `/status` prerenders while its live board is gated off - carries one too. The build's own audit went from "no non-empty h1" on `/status` to none, and all 12 baked pages now carry exactly one.
