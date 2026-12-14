@@ -41,6 +41,8 @@ description: The Vant security chain - VAF input validation, sandbox capabilitie
 | [Right to Erasure](/vant/security/erasure) | Erasing personal data without destroying the audit chain |
 | [Workflow Injection](/vant/security/workflow-injection) | Why PR text never reaches a `run:` block, and the safe pattern |
 | [Workflow Permissions](/vant/security/workflow-permissions) | Every workflow names its token scope; only the release lane writes |
+| [Trust page](/vant/security/trust) | Every claim with the mechanism, the test, the gate and the record that proves it |
+| [Adversarial rounds](/vant/security/rounds) | The quarterly round, its schedule, and the receipt template |
 
 ## The terminal is a trust boundary
 

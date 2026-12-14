@@ -1,0 +1,82 @@
+{
+  "version": 1,
+  "page": "docs/security/trust.md",
+  "permalink": "/security/trust",
+  "title": "Trust page",
+  "description": "Every trust claim with the mechanism that enforces it, the test that grades it, the gate that runs that test, and the record that proves it.",
+  "nav_order": 132,
+  "rows": [
+    {
+      "id": "T1",
+      "claim": "A documentation sentence that binds a pin to a test file is graded, so a renamed pin fails the build.",
+      "mechanism": "scripts/check-claims-tests.js",
+      "test": "tests/claims-tests.test.js",
+      "pins": ["G1", "G2"],
+      "gate": "npm run lint:claimtests",
+      "proof": { "page": "/security/claims" }
+    },
+    {
+      "id": "T2",
+      "claim": "A sandbox that is explicitly configured to deny a capability is enforced, and the refusal is not swallowed by an empty catch.",
+      "mechanism": "lib/gate.js",
+      "test": "tests/audit-round10.test.js",
+      "pins": ["R10-1", "R10-2"],
+      "gate": "npm run lint:swallow",
+      "proof": { "page": "/security/sandbox" }
+    },
+    {
+      "id": "T3",
+      "claim": "Every workflow names its token scope, and only the release lane writes.",
+      "mechanism": ".github/workflows/test.yml",
+      "test": "tests/workflow-permissions.test.js",
+      "pins": ["F1", "F2"],
+      "gate": "npm run lint:workflow-permissions",
+      "proof": { "url": "https://github.com/dhaupin/vant/actions/workflows/test.yml" }
+    },
+    {
+      "id": "T4",
+      "claim": "A torn ledger snapshot is refused by merge and named by verify, rather than adopted.",
+      "mechanism": "lib/ledger.js",
+      "test": "tests/ledger-chain.test.js",
+      "pins": ["C1", "C2"],
+      "gate": "node tests/ledger-chain.test.js",
+      "proof": { "page": "/security/events" }
+    },
+    {
+      "id": "T5",
+      "claim": "A memory write carries its source and trust, and a tainted write is quarantined instead of authorising.",
+      "mechanism": "lib/memory.js",
+      "test": "tests/memory-provenance.test.js",
+      "pins": ["P1", "P2"],
+      "gate": "node tests/memory-provenance.test.js",
+      "proof": { "page": "/security/taint" }
+    },
+    {
+      "id": "T6",
+      "claim": "A conformance evidence bundle is built from the real tree and verifies offline from its manifest hashes.",
+      "mechanism": "lib/conformance.js",
+      "test": "tests/conform-bundle.test.js",
+      "pins": ["C1", "C2"],
+      "gate": "node tests/conform-bundle.test.js",
+      "proof": { "page": "/security/evidence-bundles" }
+    },
+    {
+      "id": "T7",
+      "claim": "Every crew envelope is signed by the node that sends it, so one compromised node cannot forge a peer.",
+      "mechanism": "lib/crew-bus.js",
+      "test": "tests/crew-bus-identity.test.js",
+      "pins": ["M1", "M2"],
+      "gate": "node tests/crew-bus-identity.test.js",
+      "proof": { "page": "/security/boundaries" }
+    },
+    {
+      "id": "T8",
+      "claim": "A team roster is signed by the host, so a member acts on a roster the host issued.",
+      "mechanism": "lib/team-snapshot.js",
+      "test": "tests/mesh-team-snapshot.test.js",
+      "pins": ["S1", "S2"],
+      "gate": "node tests/mesh-team-snapshot.test.js",
+      "proof": { "page": "/security/boundaries" }
+    }
+  ]
+}
