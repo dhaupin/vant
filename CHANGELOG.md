@@ -19,9 +19,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 **`lib/webhooks.js` gated subscription writes on `_checkWrite`, which read the store's capability flags by name; a store that answers `canWrite(storeId)` was never consulted.** The check now calls `canWrite` when the store exposes it and keeps the flag read as the fallback, and `_checkWrite` is awaited so an async verdict is honored. The capability matrix pins the new shape across store implementations, the hardening suite passes 30 of 30, and `AGENTS.md` records the discovery: shared helpers that look for a flag instead of calling the store's own method fail open on stores that only implement the method.
 
+<<<<<<< HEAD
 ### Round 93: the provenance handoff is digest-pinned (vant#676)
 
 **The `publish` -> `release` handoff moved the provenance files through the artifact store, and nothing checked those bytes.** `publish` now writes `provenance.sha256` and passes the manifest's own sha256 to `release` as a job output, a channel the artifact store cannot rewrite. `release` re-hashes the downloaded manifest and refuses on any difference, then runs `artifact-digest.js verify --strict`. The step is skipped when the output is empty (manual-first or already-served cuts, where `publish` uploads no provenance). Three pins join `tests/artifact-digest.test.js` (26 passing), and `docs/operations/release.md` states the handoff next to the existing digest section. The attestation is not widened to the manifest: the SLSA subject digest still covers the tarball.
+=======
+### Round 92: the fs census becomes a ratchet (vant#548)
+
+**The structural scan already held six request/process modules to a 26-row ledger. Its `fs` census was the hole: a new module calling `fs.readFileSync` was printed in a count and never failed the scan.** The census is now a ratchet. `scripts/runtime-fs-baseline.json` records 98 files / 681 call sites at this cut; growth fails with `E_FS_CENSUS_GROWTH` and names the file, a shrink passes and prints the headroom, `--stamp-fs` lowers the ceiling and refuses to raise it, and a missing baseline fails the run. `npm run lint` runs the scan, so the gate rides the lint door. Five pins join the suite (P16-P20, 20 total, all passing); `docs/security/structural-scans.md` states the ratchet and the real numbers.
+>>>>>>> origin/axolotl
 
 ### Round 91: the gate flags are checked against the lanes
 
