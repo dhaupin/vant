@@ -445,6 +445,7 @@ vant telegram
 | `vant escrow` | Escrow service for operations ([reference](/vant/reference/escrow)) |
 | `vant audit` | Generate an audit report |
 | `vant audit-ledger` | Inspect rotated audit-ledger archives in models/audit-rotate/ (pass 118) |
+| `vant conform` | Build a dated, hashed conformance evidence bundle from what this brain recorded (`--profile iso9001 --since <date> --out <file.zip>`), or re-check one (`--verify <file.zip>`); every clause with no record in the window is reported `unevidenced` and exits 1 ([reference](/vant/conformance/evidence-bundle)) |
 | `vant erase` | Erase a subject's brain files and keep the proof: a dry run unless `--apply`, one `legal:erase` tombstone, a receipt in `<brain>/legal/erasures/` ([reference](/vant/security/erasure)) |
 | `vant subject` | Data subject access: `export --id <subject> --out <file>` writes every category (brain, audit, travelers, messages); `delete --id <subject> --apply` erases through `vant erase` and signs a receipt; `verify --receipt <file>` checks it offline ([reference](/vant/legal/subject-access)) |
 | `vant traveler` | The Traveler pin + certified letter (passes 255-261): open/hop/attach/carry/replay/status/audit/verify/finger the content-addressed job packet (prd-web §11, ISO 8.5.2) |
@@ -495,6 +496,9 @@ vant audit-ledger                          # list rotated ledger archives
 vant audit-ledger --all                    # dump every archived entry (JSON)
 vant audit-ledger audit-1770000000000.json # dump one archive
 vant audit-ledger --all --action fatal --limit 20  # filter + newest N
+
+vant conform --profile iso9001 --since 2026-11-01 --out evidence.zip
+vant conform --verify evidence.zip
 ```
 
 ## Operations
