@@ -3392,3 +3392,17 @@ Round 100's entry claimed `lib/record-alg.js` shipped; only `agent/crypto` had i
 
 ### Process law for an audit round
 Read the CLOSED issues, not only the code: an acceptance box can be unmet while every test is green. Check the workflow files, not only the scripts: a gate no job runs is a gate that does not exist (`gen-trust`, the fuzz job and the intake clock were all unwired at the time of this audit).
+
+## Discovery: 2026-12-14 - Round 103 (a reservation is a claim, the pending list closes, field 0 joins the tag)
+
+### A guard that only reads a map is not mutual exclusion
+`genesis.admit()` checked the ceremony map, then awaited the ring-secret lookup, then wrote its ceremony. Two calls for the same joiner in ONE tick both passed the read and the second `set()` overwrote the first - the exact #534 clobber, still open for calls that start together. The fix is not a longer check: the slot is RESERVED synchronously before the first `await` (stage `reserving`), and every refusal path releases only its own reservation. The pin forces the slow path (secret in the store, not env) and starts both calls in one tick: pre-fix both answered `ok:true`, post-fix one opens and one answers `E_ADMIT_IN_PROGRESS`. Law: find the first `await` in the function and ask what a second caller sees before it.
+
+### A dated pending list is a backlog item, and closing it must flip the counter
+`tests/alg-agility.test.js` A9 lists every lib module that still signs through `agent-keys` directly, and fails on a new one AND on a stale entry. `lib/round-manifest.js` was the last entry: `mint()` now seals through `lib/record-alg`, `verify()` dispatches on the row's own `alg`, and a stripped stamp fails as a tamper. The legacy window is the compatibility contract (2027-06-30, then `E_ALG_REQUIRED`), not a break: A12f/A12g hold both sides. Verify discrimination honestly - A12b (a genuine row verifies) and A12f (an unstamped row in the window) PASS on the pre-fix tree by design, so say they are controls.
+
+### Authenticate the header, and key the fallback on ABSENCE
+Field 0 named the KDF, salt, cipher and counter sequence but sat outside the AEAD tag, so a ciphertext holder could rewrite `nonce-ctr-<n>` under a valid tag and move the durable high-water mark (denial of service on later genuine rows). At-rest records now carry `aad-v1` in field 0 and the tag covers `vant-field0-v1 NUL <field 0 as written>`. The only fallback is the ABSENCE of a marker (pre-pass records read with no AAD forever); an unknown `aad-*` marker or an unknown `vant-kdf-v<N>` header refuses typed. A fallback keyed on "not recognised" is a downgrade path.
+
+### What the round did not settle
+`#580` (program index) is bookkeeping with no code acceptance; `#575` (a dated adversarial round with an owner), `#576` (external review) and `#543` (history scrub) need a maintainer decision. The traveler lane still passes no `floor`, so a cloned brain's counter rollback is unprovable without an offsite high-water mark; that is a design decision, not a fix.
