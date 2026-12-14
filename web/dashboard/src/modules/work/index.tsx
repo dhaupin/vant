@@ -1,9 +1,8 @@
 import { ApiError } from "../../api";
 import { Refusal } from "../../frame/Refusal";
-import { NotConnected, useToolsQuery, toolsByPrefix } from "../../frame/conn";
+import { NotConnected, useDoorOpen, useToolsQuery, toolsByPrefix } from "../../frame/conn";
 import { ToolCall } from "../../frame/ToolCall";
 import { AssignForm } from "./assign-form";
-import { useApp } from "../../state";
 
 /**
  * Module: work (catalog #7). The console discovers the pod's REAL work_
@@ -11,10 +10,10 @@ import { useApp } from "../../state";
  * invented fields. While disconnected: one plain "Not connected".
  */
 export default function Work() {
-  const token = useApp((s) => s.tokens[s.property] ?? null);
+  const open = useDoorOpen();
   const toolsQ = useToolsQuery();
 
-  if (!token) {
+  if (!open) {
     return <NotConnected why="No identity is active yet. Nothing is filled in until the door answers." />;
   }
   if (toolsQ.isError) {
