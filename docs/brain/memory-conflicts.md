@@ -83,9 +83,9 @@ Covered:
 - `memory.resolveConflict()` and `vant memory resolve` apply a refused write's resolution and record it (see "Resolution")
 
 Write doors that can adopt `expectRev` today, one line each. They do NOT pass it yet, so they stay last-wins until a caller asks:
-`lib/api.js:426`, `lib/habitat.js:1270`, `lib/nature.js:296`,
-`lib/mcp.js:5808` (`vant_memory_state`), `bin/vant.js:514`,
-`bin/boot.js:383`, `bin/memory.js:82`. That is 7 doors, and a census of
+`lib/api.js:429`, `lib/habitat.js:1333`, `lib/nature.js:296`,
+`lib/mcp.js:6055` (`vant_memory_state`), `bin/vant.js:536`,
+`bin/boot.js:383`, `bin/memory.js:233`. That is 7 doors, and a census of
 `.state(` call sites outside `lib/memory.js` finds 12 matches in total (the rest
 are reads or comments).
 

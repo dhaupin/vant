@@ -112,17 +112,17 @@ The remaining sites, found by searching `lib/` for the outbound and write
 paths. Every line below still bypasses the registry:
 
 **provider** (7 sites, 3 packages + 1 inline fetch)
-- `lib/remote.js:177` - the provider API request (timeout and size caps live here)
+- `lib/remote.js:200` - the provider API request (timeout and size caps live here)
 - `lib/embedders/openai.js:39`, `:70` - embed requests
 - `lib/connectors/mycelium.js:74` - connector request
 - `lib/connectors/pinecone.js:149` - vector upsert/query
 - `lib/connectors/s3.js:250`, `:367` - signed S3 requests
-- `lib/brain.js:2209` - inline `fetch` with no deadline (tracked separately)
+- `lib/brain.js:2250` - inline `fetch` with no deadline (tracked separately)
 
 **mesh**
-- `lib/crew-bus.js:404` - the crew bus send
-- `lib/api.js:1286`, `:1688` - relay and remote calls
-- `lib/mcp.js:5212` - the MCP outbound fetch
+- `lib/crew-bus.js:573` - the crew bus send
+- `lib/api.js:1367`, `:1782` - relay and remote calls
+- `lib/mcp.js:5459` - the MCP outbound fetch
 
 **storage**
 - `lib/storage/shared.js:496` (`writeJson`) and the storage writes beneath
@@ -144,7 +144,7 @@ then, their counts read zero and their caps bind nothing: this page is the map,
   unbounded label - it needs a bounded actor registry first.
 - **Timeouts.** A slot is held for as long as the wrapped call runs. The
   bulkhead does not impose a deadline; the transport's own timeout does.
-  `lib/remote.js:186` already has one; the inline `lib/brain.js:2209` fetch
+  `lib/remote.js:200` already has one; the inline `lib/brain.js:2250` fetch
   does not.
 - **Priority.** The queue is FIFO. A metadata write and a brain write wait in
   the same line.
