@@ -363,6 +363,14 @@
         }
       ]
     },
+    "lib/round-manifest.js": {
+      "class": "transport",
+      "noRow": {
+        "reviewedBy": "agent-resync",
+        "at": "2026-12-14",
+        "why": "no shipped pack names lib/round-manifest.js: it is an in-process reconciliation seam, not a wire surface, so a pack row would need a new route that arms a forged manifest chain. tests/consensus-resync.test.js pins the fork refusal, the forged-signature refusal, the broken-chain refusal and the caught-up adoption, each with its enforcement seam removed and measured failing"
+      }
+    },
     "lib/restore-verify.js": {
       "class": "storage",
       "gap": {

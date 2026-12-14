@@ -93,6 +93,7 @@ const BASELINE_UNREACHED = [
     'lib/posture-metrics.js',
     'lib/prompt-template.js',
     'lib/restore-verify.js',
+    'lib/round-manifest.js',
     'lib/security/gates.js',
     'lib/skills.js',
     'lib/subject.js',
