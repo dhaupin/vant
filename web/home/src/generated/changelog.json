@@ -10,6 +10,10 @@
       "title": "the base tip's own gates were red",
       "sections": [
         {
+          "name": "Round 102: the audit after the batch (five lane fixes, the missing crypto module, and a mesh handshake)",
+          "items": []
+        },
+        {
           "name": "Round 101: the counter nonce gets a durable sequence first, and the fleet boundary is written down (#526, #699)",
           "items": []
         },

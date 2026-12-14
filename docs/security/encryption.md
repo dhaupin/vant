@@ -127,6 +127,16 @@ slice.
 The lane must be a message consumed once. Do not seal an at-rest store this
 way: a reader that opens the same file twice would refuse its own second read.
 
+Two limits are stated rather than implied. **Field 0 is not inside the AEAD
+tag.** The sequence rides the header, and the tag covers only the ciphertext, so
+a caller must authenticate the record it opens - the crew bus does, with the
+envelope HMAC that covers the whole payload - and the sequence text is bounded
+(digits only, a safe integer) so a rewritten number cannot move the high-water
+mark. **A damaged ledger refuses.** A missing `state/nonce-ledger.json` is a
+fresh install; a present file that does not parse refuses with
+`ENCRYPT_NONCE_LEDGER_CORRUPT` instead of resetting the marks, for the same
+reason the audit ledger never reads a torn file as empty.
+
 ## Key derivation and its cost floor
 
 A passphrase is not a key. `Encrypt.encrypt(data, passphrase)` derives one with
