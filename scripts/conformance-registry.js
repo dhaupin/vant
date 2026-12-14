@@ -12,7 +12,7 @@
  * Why this exists
  *   The clause table lived in a test's comments and in AGENTS.md prose. Adding a
  *   clause meant editing the test; changing a mechanism meant hunting the map by
- *   hand. Here the map is data: labs/conformance/iso9001.json, with the JSON
+ *   hand. Here the map is data: lib/conformance/iso9001.json, with the JSON
  *   Schema that documents the contract beside it. This script reads the tree, so
  *   a dangling row is a red gate and not a footnote.
  *
@@ -53,8 +53,8 @@ const fs = require('fs');
 const path = require('path');
 
 const ROOT = path.resolve(__dirname, '..');
-const REGISTRY_REL = 'labs/conformance/iso9001.json';
-const SCHEMA_REL = 'labs/conformance/iso9001.schema.json';
+const REGISTRY_REL = 'lib/conformance/iso9001.json';
+const SCHEMA_REL = 'lib/conformance/iso9001.schema.json';
 
 // The schema's `required` list for one clause row. tests/conformance-registry.test.js
 // reads the schema file and compares, so this list cannot drift from the contract.

@@ -101,11 +101,14 @@ const BASELINE_UNREACHED = [
     'lib/theme.js',
     'lib/update.js',
     // (vant#629, #539) new modules with no pack row yet; (vant#592) shamir is
-    // the shared field math that horcrux now uses. Each is a known gap, not a
-    // silent omission.
+    // the shared field math that horcrux now uses; (vant#566) the conform
+    // bundle and its zip codec, pinned by tests/conform-bundle.test.js. Each is
+    // a known gap, not a silent omission.
     'lib/key-escrow.js',
     'lib/release-verify.js',
     'lib/shamir.js',
+    'lib/conformance.js',
+    'lib/zip-store.js',
 ];
 
 const BASELINE_TRANSITIVE = [
