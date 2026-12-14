@@ -3,8 +3,10 @@
   "modules": {
     "lib/agent-keys.js": {
       "class": "crypto",
-      "gap": {
-        "why": "signer roster and enrollment have no attack row; vant-spine names the module but no attack targets key enrollment"
+      "noRow": {
+        "reviewedBy": "agent-mesh-keys",
+        "at": "2026-12-14",
+        "why": "no shipped pack attacks key enrollment, revocation or re-enrollment; vant-spine's traveler-forged-landing grades the signature half only. tests/crew-bus-identity.test.js pins forging, revoked-key refusal and re-enrollment, and a vant-mesh pack row is the named follow-up"
       }
     },
     "lib/api.js": {
@@ -33,6 +35,18 @@
           "attack": "auth-create-mints-credential-not-instance"
         }
       ]
+    },
+    "lib/crew-bus.js": {
+      "class": "transport",
+      "noRow": {
+        "reviewedBy": "agent-mesh-keys",
+        "at": "2026-12-14",
+        "why": "no shipped pack names lib/crew-bus.js yet; envelope forging, a revoked signer and legacy HMAC mode are pinned by tests/crew-bus-identity.test.js, and the vant-mesh-forge crashtest row remains a named follow-up"
+      }
+    },
+    "lib/mesh-status.js": {
+      "class": "not-sensitive",
+      "why": "read-only status renderer: it prints the peer, signature-mode and revocation facts the registry already decided, and grants or refuses nothing"
     },
     "lib/backup.js": {
       "class": "storage",
