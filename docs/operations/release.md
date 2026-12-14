@@ -160,3 +160,7 @@ This is a digest, not an attestation: `release.yml` has no `actions/attest` step
 sha256sum -c vant-os-0.8.6.tgz.sha256    # the format is sha256sum's
 node scripts/artifact-digest.js verify <dir> <manifest> --strict
 ```
+
+## The provenance artifact handoff
+
+The three provenance files (SLSA bundle, SBOM, cosign bundle) move from the `publish` job to the `release` job through `actions/upload-artifact`. That store is mutable inside a run, so a manifest stored beside those files would pin nothing: a writer who replaces a file can replace the manifest too. The `publish` job therefore digests the provenance directory and passes the manifest's own sha256 to the next job as a **job output** (`needs.publish.outputs.provenanceDigest`), which does not travel through the artifact store. The `release` job re-hashes the downloaded `provenance.sha256`, refuses on any difference, and then verifies every file against that manifest with `--strict` before attaching anything. A cut with no digest output (manual-first or already-served) skips the check and says so, because `publish` uploaded no provenance for it.
