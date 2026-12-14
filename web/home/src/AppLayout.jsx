@@ -53,7 +53,16 @@ const META = {
     '/contact': { title: 'Contact - Vant', description: 'Reach the Vant project: compose a GitHub issue from the browser.' },
     '/ailments':{ title: 'Ailment checker - Vant', description: 'Paste vant CLI output, get the known-issue rows back: what it means, how bad it is, where it is tracked. Client-side matcher, nothing leaves the paste box.' },
     '/changelog': { title: 'Changelog - Vant', description: 'The Vant changelog, rendered straight from the canonical CHANGELOG.md at build time and byte-gated against it.' },
+    // (2026-12-14) /audit was MISSING here while ssr.config.js baked its title,
+    // so hydration rewrote "Struct audit - Vant" to the 404 fallback on a
+    // direct visit. Every prerendered route needs an entry; the pin in
+    // test/page-meta.test.mjs fails on a new route that forgets one.
+    '/audit':   { title: 'Struct audit - Vant', description: 'The five STRUCT families combined on one page: packstruct conformance, the crashtest packs floor, the eyestruct vision battery, the poststruct shipped audit, and the depstruct dependency ledger. All five cards ride live stamped emits.' },
 }
+
+// Exported for the parity pin: the client map and the prerendered routes are
+// two copies of the same truth, and a missing key is a 404 title at runtime.
+export const PAGE_META = META;
 
 function SyncPageMeta({ pathname }) {
     useEffect(() => {
