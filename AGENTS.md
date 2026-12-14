@@ -3371,3 +3371,24 @@ Measured twice. With `axolotl` checked out and `branch: "agent/mesh"` passed, th
 `tests/encrypt-counter-nonce.test.js` holds nine pins (restart, rollback, v1, two concurrent writers, lane refusal, replay, and the forged-record high-water case). `tests/traveler-mesh.test.js` now proves the lane end to end over two real processes: `SEALED:true` (the record carries `nonce-ctr-<n>`) and a byte-identical replay refused with `ENCRYPT_NONCE_REPLAY`, while the ordinary re-landing still answers `already:true`.
 
 **Law: a ledger's cap is a correctness rule, not a tuning knob.** Dropping an old row to make space would forget a high-water mark, so past 512 keys a new one refuses (`ENCRYPT_NONCE_LEDGER_FULL`) instead.
+
+## Discovery: 2026-12-14 - Round 102 (the audit after the batch: five real defects beside a green wall)
+
+### A green wall is a floor, not a ceiling
+CI was green on `2680d99d` and four audit passes still found five defects with no failing test. Every fix below got a pin that fails on the old code; none of the old suites failed without it.
+
+- **The active brain is a fallback, not an extra grant.** `agent-isolation.brainsFor()` added `brain.getCurrentBrain()` for every caller, so a caller with no share could read the active brain's `identity.md` on a shared install. A fallback belongs behind "the registry names none"; a default that also ADDS is a privilege, not a default.
+- **Normalise both sides of a scope, or the scope never matches.** A share stored `path: 'notes'` was compared with a full file path, so the advertised path share refused every file under it. One brain-relative POSIX form on both sides, and `grant` refuses `..`/absolute values.
+- **A durable quarantine with an in-memory gate is half a quarantine.** `consensus` kept the resync vote block in a Map while `round-manifest` persisted the quarantine, so a restart accepted votes while the dated record stood. The gate now reads the store on every vote; the pin clears module state and re-checks in a child process.
+- **A read-modify-write that mints an identity needs the lock that identity law uses.** `round-manifest.record()` read the head, appended and persisted unlocked; two processes could mint the same round with different digests, which later reads as a real fork. It takes the brain lock and re-reads inside it.
+- **A present-but-corrupt ledger is not an empty one.** `nonce-ledger._load()` reset on a parse failure, dropping every high-water mark; it now refuses `ENCRYPT_NONCE_LEDGER_CORRUPT` and names the file. Missing stays fresh.
+- **Field 0 is not in the AEAD tag.** `nonce-ctr-<n>` rides the header, which the tag does not cover, so the lane record must be authenticated by its caller (the crew-bus HMAC does) and the sequence text must be bounded: digits only, `Number.isSafeInteger`, typed refusal. A huge value otherwise moves the mark past the point where `+1` is precise.
+
+### The test that lost the clock race
+`traveler-mesh` started the member 2500ms after the host and slept 6000/12000ms; one loaded run answered `ECONNREFUSED` and read as "member not ready". The law already exists (#510): wait on the event, not on the clock. Two processes hand-shake through ready/done marker files in a temp dir, the ports come from the OS, and the member prints only after its own durable facts exist. A sleep cannot be tuned into a guarantee.
+
+### A CHANGELOG can be the only evidence of a missing merge
+Round 100's entry claimed `lib/record-alg.js` shipped; only `agent/crypto` had it, and #595/#578 were closed as completed. The fix was to merge `b503bdb5` with the ordered-lane seal kept beside it, not to soften the claim. One named pending remains (`lib/round-manifest.js` signs through `agent-keys` directly) and the alg suite's dated pending list names it, so the gap is visible instead of implied.
+
+### Process law for an audit round
+Read the CLOSED issues, not only the code: an acceptance box can be unmet while every test is green. Check the workflow files, not only the scripts: a gate no job runs is a gate that does not exist (`gen-trust`, the fuzz job and the intake clock were all unwired at the time of this audit).
