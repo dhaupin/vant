@@ -229,6 +229,10 @@ const BASELINE_TRANSITIVE = [
     'lib/succession.js',
     'lib/sudo.js',
     'lib/sync.js',
+    // (vant#535) the member-side roster snapshot: reached from a pack only
+    // through lib/scope.js's local-miss fallback, and no pack attacks a forged
+    // roster yet - a known gap with a row of its own in the adversarial map.
+    'lib/team-snapshot.js',
     'lib/teams.js',
     'lib/tmp.js',
     'lib/tool-payload.js',
