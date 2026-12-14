@@ -3432,6 +3432,9 @@ A hosted dashboard binds the pod token SERVER-SIDE (prd-web.md 3.5) - the sessio
 
 Measured behaviour, not defects: `agent_list` filters by tenant, so a guest with no workspace sees an empty roster even after `agent_spawn`; the live board's SSE tap says "Connected, no events yet" until the pod does something.
 
+### A page title is a tag, not a style
+Eleven of twelve home pages opened with an `<h2>`; only the lander had an `<h1>`. The fix is the tag plus one scoped rule (`.sec-head h1` keeps the section-head size), not a redesign. The page that hid it was `/status`: its live board is gated off, so the prerender ships the MAINTENANCE stage - a different component - and that stage had the `<h2>`. When a route can render two components, the heading pin must cover both. `web/home/test/page-headings.test.mjs` pins H1/H2/D1/D2; H1, D1 and D2 failed before the fix.
+
 ### Two kinds of "failed to fetch" are not one message
 A door that refuses this origin (no `Access-Control-Allow-Origin`) and a host that is down both reach JS as one bare `TypeError: Failed to fetch`. The Settings endpoint card said "unreachable" for both, so a pod that answered in curl read as dead. `settings/door-probe.ts` resolves it with an opaque `mode: "no-cors"` probe: a resolve proves the host answered, so the copy names the door's refusal; a reject keeps "unreachable". Mixed content probes as "down" and the copy says so. Law: when the platform folds two causes into one error, probe for the discriminator before you write the sentence.
 

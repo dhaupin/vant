@@ -20,7 +20,10 @@ export default function Maintenance({ section = '01', title = 'Maintenance' }) {
     return (
         <section>
             <div className="container">
-                <div className="sec-head"><span className="sec-idx">{section}</span><h2>{title}</h2></div>
+                {/* the gate's page is still a PAGE: one h1, same as its live
+                    sibling (home audit, 2026-12-14 - /status prerendered the
+                    maintenance stage and shipped no h1 at all) */}
+                <div className="sec-head"><span className="sec-idx">{section}</span><h1>{title}</h1></div>
                 <p className="sub">Vant is under maintenance, please check back soon.</p>
             </div>
         </section>

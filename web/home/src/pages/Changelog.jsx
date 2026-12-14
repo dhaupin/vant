@@ -18,7 +18,7 @@ export default function Changelog() {
     return (
         <section className="legal">
             <div className="container">
-                <div className="sec-head"><span className="sec-idx">01</span><h2>Changelog</h2></div>
+                <div className="sec-head"><span className="sec-idx">01</span><h1>Changelog</h1></div>
                 <p className="sub">
                     Rendered at build time from the repository's canonical{' '}
                     <a href="https://github.com/dhaupin/vant/blob/main/CHANGELOG.md">CHANGELOG.md</a>: the parser copies it

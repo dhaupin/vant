@@ -36,7 +36,7 @@ const layers = registry.severityOrder.map((sev) => registry.severities[sev])
 return (
 <section>
 <div className="container">
-<div className="sec-head"><span className="sec-idx">01</span><h2>Ailment checker</h2></div>
+<div className="sec-head"><span className="sec-idx">01</span><h1>Ailment checker</h1></div>
 <p className="sub">Paste the output of any vant CLI command and get back the known-issue rows it matches: what it is, how bad it is, where it is tracked. The paste never leaves your browser: the check runs client-side against a static registry, no daemon, no network.</p>
 
 <div className="cta-card" style={{ maxWidth: 'none' }}>
