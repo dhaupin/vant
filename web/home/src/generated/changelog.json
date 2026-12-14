@@ -10,6 +10,10 @@
       "title": "the base tip's own gates were red",
       "sections": [
         {
+          "name": "Round 101: the counter nonce gets a durable sequence first, and the fleet boundary is written down (#526, #699)",
+          "items": []
+        },
+        {
           "name": "Round 100: nine lanes, seventeen issues, and a cadence gate that decides what a commit may be called (#533, #534, #537, #542, #563, #570, #573, #574, #575, #578, #587, #588, #595, #615, #668, #678, #696)",
           "items": []
         },
