@@ -1,18 +1,17 @@
 import { ApiError } from "../../api";
 import { Refusal } from "../../frame/Refusal";
-import { NotConnected, useToolsQuery, toolsByPrefix } from "../../frame/conn";
+import { NotConnected, useDoorOpen, useToolsQuery, toolsByPrefix } from "../../frame/conn";
 import { ToolCall } from "../../frame/ToolCall";
-import { useApp } from "../../state";
 
 /**
  * Module: budgets (catalog #15, Tier S). Real escrow_/budget_ tools get
  * call panels; budgets the door keeps to itself are stated as such.
  */
 export default function Budgets() {
-  const token = useApp((s) => s.tokens[s.property] ?? null);
+  const open = useDoorOpen();
   const toolsQ = useToolsQuery();
 
-  if (!token) {
+  if (!open) {
     return <NotConnected why="No identity is active yet." />;
   }
   if (toolsQ.isError) {

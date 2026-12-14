@@ -1,8 +1,7 @@
 import { ApiError } from "../../api";
 import { Refusal } from "../../frame/Refusal";
-import { NotConnected, useToolsQuery } from "../../frame/conn";
+import { NotConnected, useDoorOpen, useToolsQuery } from "../../frame/conn";
 import { ToolCall } from "../../frame/ToolCall";
-import { useApp } from "../../state";
 
 /**
  * Module: config (catalog #16, Tier S). Real config-related tools get
@@ -10,10 +9,10 @@ import { useApp } from "../../state";
  * brain-scoped resolver the CLI uses.
  */
 export default function Config() {
-  const token = useApp((s) => s.tokens[s.property] ?? null);
+  const open = useDoorOpen();
   const toolsQ = useToolsQuery();
 
-  if (!token) {
+  if (!open) {
     return <NotConnected why="No identity is active yet." />;
   }
   if (toolsQ.isError) {

@@ -1,11 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { exec, ApiError } from "../../api";
 import { Refusal } from "../../frame/Refusal";
-import { NotConnected, useToolsQuery, toolsByPrefix, ToolCap } from "../../frame/conn";
+import { NotConnected, useDoorOpen, useToolsQuery, toolsByPrefix, ToolCap } from "../../frame/conn";
 import { ToolCall } from "../../frame/ToolCall";
 import { Help } from "../../frame/Tooltip";
 import { mapProjection } from "./projection";
-import { useApp } from "../../state";
 
 /**
  * Module: brains (catalog #18 at /brain). Three honest surfaces:
@@ -32,11 +31,11 @@ interface Row {
 }
 
 export default function Brains() {
-  const token = useApp((s) => s.tokens[s.property] ?? null);
+  const open = useDoorOpen();
   const toolsQ = useToolsQuery();
   const [tab, setTab] = useState<Tab>("corpus");
 
-  if (!token) {
+  if (!open) {
     return <NotConnected why="No identity is active yet. Nothing is filled in until the door answers." />;
   }
   if (toolsQ.isError) {

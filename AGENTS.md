@@ -3418,5 +3418,19 @@ Field 0 named the KDF, salt, cipher and counter sequence but sat outside the AEA
 ### A gate around every route hides the one page that must be public
 `Frame` wrapped every route in `AuthGate`, so `/terms` and `/privacy` answered the sign-in lander instead of their text. Legal pages now render in a public shell (`src/frame/public-pages.ts`), pinned by P3 as a shape guard: the public branch must sit before the `<AuthGate>` mount.
 
+## Discovery: 2026-12-14 - Round 105 (running every module found four dead ones)
+
+### A bound session is an identity; four modules did not know it
+A hosted dashboard binds the pod token SERVER-SIDE (prd-web.md 3.5) - the session cookie carries it and the browser holds no copy. `useToolsQuery` already honoured that lane, but /work, /brain, /budgets and /config gated on the PASTED token first, so a signed-in, bound session read "No identity is active yet" while /agents, /chat, /forum and /market worked. `useDoorOpen()` (frame/conn.tsx) is the one rule now: pasted token OR (account session AND bound for this property). `test/door-open.test.tsx` D1 fails on the old gate; D2/D3 are controls. Law: a client-side "am I connected" gate must ask the same question the query layer asks, or the two lanes drift.
+
+### How to run the whole thing locally (the recipe this round used)
+1. `VANT_TOOL_TIER=all VANT_MCP_REQUIRE_KEY=true VANT_MCP_BIND=0.0.0.0 node bin/vant.js headless` - a fresh pod exposes the CORE tier only (15 tools); `VANT_TOOL_TIER=all` gives 356.
+2. `node bin/vant.js guest issue --name <n> --role human` - the token to paste in Settings.
+3. `wrangler pages dev dist --port 3001 --ip 0.0.0.0 --kv BOLETE_KV --binding VANT_PROPERTY_LOCAL_ORIGIN=http://127.0.0.1:3457 --binding EMAIL_WEBHOOK_URL=http://127.0.0.1:3998/hook --binding VANT_EMAIL_SALT=local-salt --compatibility-date=2026-01-01` (wrangler installed outside the repo). The functions ARE the bridge: no CORS, no Origin gate, no tunnel.
+4. A local webhook on `EMAIL_WEBHOOK_URL` receives the OTP in its request body - the whole sign-in flow works offline.
+5. Paste the guest token under Settings > Connect your pod.
+
+Measured behaviour, not defects: `agent_list` filters by tenant, so a guest with no workspace sees an empty roster even after `agent_spawn`; the live board's SSE tap says "Connected, no events yet" until the pod does something.
+
 ### Public-surface once-over (dashboard, relay, home)
 Three parallel audits ran the apps' own tests, typecheck and build, then read every route. Fixed and merged: the relay-posture card no longer stays on "loading" when `/api/r/capabilities` answers 200 HTML; a 404/501 from the relay route is now "this deploy has no carrier" so the Work action still runs and says no traveler exists (a typed refusal or a 5xx still stops it); the relay README's retired r/1 generation and invented parity block are corrected with five truth pins; the home `/audit` page got the client meta entry it was missing (it hydrated to a 404 title while serving 200). Reported, NOT fixed: 11 of 12 home pages have no `<h1>` and two meta descriptions are out of range; the relay `events` success path and fan-out 503 have no pin; the solo caps answer advertises `POST /relay` while the deploy mounts `/api/r/relay` - a one-sided fix turns CI red, so it needs a coordinated change across both apps and the crashtest row.
