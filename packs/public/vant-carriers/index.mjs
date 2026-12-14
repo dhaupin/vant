@@ -1150,7 +1150,11 @@ export default {
           }
           const reused = throwsTraveler(
             () => T.advance(tH, { op: 'deploy', by: 'op-station', privileged: true, approvalId: req.approvalId }),
-            (e) => e.code === 'E_TRAVELER_STEP' && /privileged/.test(e.message)
+            // (vant#564) the burn now answers typed E_APPROVAL_SPENT and names
+            // the traveler it was spent by; the legacy E_TRAVELER_STEP refusal
+            // is still accepted so the single-use law never depends on a code.
+            (e) => (e.code === 'E_APPROVAL_SPENT' && /already spent/.test(e.message))
+              || (e.code === 'E_TRAVELER_STEP' && /privileged/.test(e.message))
           );
           if (!reused) {
             return { verdict: 'EXPLOITED', detail: 'the SAME approval id authorized a second hop (single-use broken, #204)', tookRequests: 6 };

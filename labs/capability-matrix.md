@@ -180,10 +180,10 @@ trimmed source line, so a renamed function or a dropped check is visible.
 | `canWrite` | module.gate | `lib/teams.js:1188` | `if (!_checkCapability('canWrite')) {` |
 | `canWrite` | module.gate | `lib/teams.js:1313` | `if (!_checkCapability('canWrite')) {` |
 | `canRead` | gate.check | `lib/transform.js:219` | `const verdict = require('./gate').checkCapability('canRead', { scope: 'transform' });` |
-| `canRead` | traveler._can | `lib/traveler.js:957` | `if (!_can('read')) throw coded(CODES.STEP, 'sandbox read capability required to check the traveler ledger.');` |
-| `canWrite` | traveler._can | `lib/traveler.js:1516` | `if (!_can('write')) {` |
-| `canRead` | traveler._can | `lib/traveler.js:1582` | `if (!_can('read')) throw coded(CODES.STEP, 'sandbox read capability required to status a traveler.');` |
-| `canRead` | traveler._can | `lib/traveler.js:1640` | `if (!_can('read')) throw coded(CODES.STEP, 'sandbox read capability required to read the traveler ledger.');` |
+| `canRead` | traveler._can | `lib/traveler.js:1127` | `if (!_can('read')) throw coded(CODES.STEP, 'sandbox read capability required to check the traveler ledger.');` |
+| `canWrite` | traveler._can | `lib/traveler.js:1713` | `if (!_can('write')) {` |
+| `canRead` | traveler._can | `lib/traveler.js:1779` | `if (!_can('read')) throw coded(CODES.STEP, 'sandbox read capability required to status a traveler.');` |
+| `canRead` | traveler._can | `lib/traveler.js:1837` | `if (!_can('read')) throw coded(CODES.STEP, 'sandbox read capability required to read the traveler ledger.');` |
 | `canRead` | gate.check | `lib/vaf.js:53` | `const verdict = require('./gate').checkCapability('canRead', { scope: 'vaf' });` |
 | `canWrite` | gate.check | `lib/vaf.js:60` | `const verdict = require('./gate').checkCapability('canWrite', { scope: 'vaf' });` |
 | `canNetwork` | gate.check | `lib/webhooks.js:55` | `const verdict = require('./gate').checkCapability('canNetwork', { scope: 'webhooks' });` |
