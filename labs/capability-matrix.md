@@ -16,7 +16,7 @@ could not be seen because the checks were never listed.
 |---|---|
 | capabilities declared in `lib/sandbox.js` | 20 |
 | capabilities asked by name in `lib/` + `bin/` | 7 |
-| enforcement sites (scanned) | 99 |
+| enforcement sites (scanned) | 101 |
 | mechanisms (declared functions) | 5 |
 | declared capabilities no check reads | 10 |
 | capabilities asked but not declared | 1 |
@@ -50,7 +50,7 @@ work types whose static capability check reaches it through a variable;
 | `canRead` | allow | 41 | `read` | `read` | gated at 41 site(s) |
 | `canSpawn` | **deny** | 1 | `spawn` | `spawn` | gated at 1 site(s) |
 | `canTrade` | **deny** | 1 | - | - | gated at 1 site(s) |
-| `canWrite` | **deny** | 46 | `write` | `write` | gated at 46 site(s) |
+| `canWrite` | **deny** | 48 | `write` | `write` | gated at 48 site(s) |
 | `exists` | allow | 0 | - | - | **declared only** - no check reads it |
 | `goals` | allow | 0 | - | - | **declared only** - no check reads it |
 | `identity` | allow | 0 | - | - | **declared only** - no check reads it |
@@ -164,7 +164,7 @@ trimmed source line, so a renamed function or a dropped check is visible.
 | `canRead` | gate.check | `lib/stego.js:38` | `const verdict = require('./gate').checkCapability('canRead', { scope: 'stego' });` |
 | `canWrite` | gate.check | `lib/stego.js:51` | `const verdict = require('./gate').checkCapability('canWrite', { scope: 'stego' });` |
 | `canRead` | gate.check | `lib/storage/brain.js:60` | `const _verdict = _gate.checkCapability('canRead', { sandbox: sb });` |
-| `canWrite` | gate.check | `lib/storage/brain.js:98` | `const _verdict = _gate.checkCapability('canWrite', { sandbox: sb });` |
+| `canWrite` | gate.check | `lib/storage/brain.js:101` | `const _verdict = _gate.checkCapability('canWrite', { sandbox: sb });` |
 | `canRead` | gate.check | `lib/storage/shared.js:252` | `const verdict = require('../gate').checkCapability('canRead', { scope: 'storage' });` |
 | `canWrite` | gate.check | `lib/storage/shared.js:279` | `const verdict = require('../gate').checkCapability('canWrite', { scope: 'storage' });` |
 | `canRead` | gate.check | `lib/storage/shared.js:302` | `const check = gate.checkCapability('canRead', { scope: 'storage' });` |
@@ -180,10 +180,12 @@ trimmed source line, so a renamed function or a dropped check is visible.
 | `canWrite` | module.gate | `lib/teams.js:1188` | `if (!_checkCapability('canWrite')) {` |
 | `canWrite` | module.gate | `lib/teams.js:1313` | `if (!_checkCapability('canWrite')) {` |
 | `canRead` | gate.check | `lib/transform.js:219` | `const verdict = require('./gate').checkCapability('canRead', { scope: 'transform' });` |
-| `canRead` | traveler._can | `lib/traveler.js:1130` | `if (!_can('read')) throw coded(CODES.STEP, 'sandbox read capability required to check the traveler ledger.');` |
-| `canWrite` | traveler._can | `lib/traveler.js:1716` | `if (!_can('write')) {` |
-| `canRead` | traveler._can | `lib/traveler.js:1782` | `if (!_can('read')) throw coded(CODES.STEP, 'sandbox read capability required to status a traveler.');` |
-| `canRead` | traveler._can | `lib/traveler.js:1840` | `if (!_can('read')) throw coded(CODES.STEP, 'sandbox read capability required to read the traveler ledger.');` |
+| `canWrite` | traveler._can | `lib/traveler.js:1175` | `if (!_can('write')) {` |
+| `canWrite` | traveler._can | `lib/traveler.js:1293` | `if (!_can('write')) throw coded(CODES.STEP, 'sandbox write capability required to resolve a fork.');` |
+| `canRead` | traveler._can | `lib/traveler.js:1487` | `if (!_can('read')) throw coded(CODES.STEP, 'sandbox read capability required to check the traveler ledger.');` |
+| `canWrite` | traveler._can | `lib/traveler.js:2077` | `if (!_can('write')) {` |
+| `canRead` | traveler._can | `lib/traveler.js:2146` | `if (!_can('read')) throw coded(CODES.STEP, 'sandbox read capability required to status a traveler.');` |
+| `canRead` | traveler._can | `lib/traveler.js:2204` | `if (!_can('read')) throw coded(CODES.STEP, 'sandbox read capability required to read the traveler ledger.');` |
 | `canRead` | gate.check | `lib/vaf.js:53` | `const verdict = require('./gate').checkCapability('canRead', { scope: 'vaf' });` |
 | `canWrite` | gate.check | `lib/vaf.js:60` | `const verdict = require('./gate').checkCapability('canWrite', { scope: 'vaf' });` |
 | `canNetwork` | gate.check | `lib/webhooks.js:55` | `const verdict = require('./gate').checkCapability('canNetwork', { scope: 'webhooks' });` |
