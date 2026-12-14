@@ -6,6 +6,12 @@
  * test with a URI SAN, so the identity check parses DER bytes instead of
  * trusting a string the bundle claims.
  *
+ * The docker-image half of vant#539 rides here too. Those pins are SHAPE
+ * guards, stated honestly: they read .github/workflows/docker.yml and fail if
+ * the signing lane disappears, but no pin can mint a real Sigstore signature
+ * offline. The behavioural proof for them is the workflow's own final step,
+ * which verifies its signature against Rekor and refuses the job otherwise.
+ *
  * Run from the repo root:
  *   node tests/release-provenance.test.js
  */
@@ -172,6 +178,66 @@ pin('the CLI exits 1 on a tampered tarball and 0 on a clean one', () => {
     const bad = spawnSync(process.execPath, [BIN, f.artifact, ...args], { encoding: 'utf8', timeout: 60000 });
     assert.strictEqual(bad.status, 1, bad.stdout + bad.stderr);
     assert.ok(/REFUSED \(E_RELEASE_VERIFY\)/.test(bad.stderr + bad.stdout));
+});
+
+// --- the container image lane (vant#539) ---------------------------------
+
+const DOCKER_WF = path.join(ROOT, '.github', 'workflows', 'docker.yml');
+const dockerWf = fs.readFileSync(DOCKER_WF, 'utf8');
+
+function dockerStep(name) {
+    const start = dockerWf.indexOf('- name: ' + name);
+    assert.notStrictEqual(start, -1, 'docker.yml has no "' + name + '" step');
+    const next = dockerWf.indexOf('\n      - name:', start + 10);
+    return dockerWf.slice(start, next > -1 ? next : undefined);
+}
+
+pin('the build job may mint an OIDC token and write an attestation', () => {
+    const job = dockerWf.slice(dockerWf.indexOf('\n  build:'));
+    const perms = job.slice(0, job.indexOf('steps:'));
+    assert.ok(/id-token: write/.test(perms), 'the build job needs id-token: write for keyless cosign');
+    assert.ok(/attestations: write/.test(perms), 'the build job needs attestations: write for the GitHub SLSA attestation');
+});
+
+pin('the pushed image digest is resolved from the registry, not from a tag', () => {
+    const step = dockerStep('Push to Hub');
+    assert.ok(/RepoDigests/.test(step), 'the push step must read the registry digest (RepoDigests)');
+    assert.ok(/\^sha256:\[0-9a-f\]\{64\}\$/.test(step), 'a tag without a sha256 digest must refuse the job');
+    assert.ok(/echo "digest=\$DIGEST" >> "\$GITHUB_OUTPUT"/.test(step), 'the digest must leave the step as an output');
+});
+
+pin('cosign signs and attests the digest with an SLSA predicate', () => {
+    const step = dockerStep('cosign sign + attest the image digest');
+    assert.ok(/cosign sign --yes "\$IMAGE_REF"/.test(step), 'cosign sign must run on the digest ref');
+    assert.ok(/cosign attest --yes --predicate "\$PREDICATE" --type slsaprovenance "\$IMAGE_REF"/.test(step),
+        'cosign attest must carry the SLSA predicate over the digest');
+    assert.ok(/IMAGE_REF: dhaupin\/vant@\$\{\{ steps\.push\.outputs\.digest \}\}/.test(step),
+        'the signed subject must be dhaupin/vant@<digest> from the push step output');
+});
+
+pin('the GitHub SLSA attestation names the image digest', () => {
+    const step = dockerStep('SLSA build provenance (GitHub attestations)');
+    assert.ok(/actions\/attest-build-provenance@[0-9a-f]{40}/.test(step), 'the attestation action must stay commit-pinned');
+    assert.ok(/subject-name: dhaupin\/vant/.test(step), 'the attestation subject must be the image name');
+    assert.ok(/subject-digest: \$\{\{ steps\.push\.outputs\.digest \}\}/.test(step), 'the attestation subject must be the pushed digest');
+});
+
+pin('an unsigned or unverifiable push refuses the job', () => {
+    const step = dockerStep('the signature must resolve (an unsigned push refuses the job)');
+    assert.ok(/cosign verify "\$IMAGE_REF"/.test(step), 'the job must verify its own signature');
+    assert.ok(/--certificate-identity-regexp "\^\$IDENTITY"/.test(step), 'the identity must be the docker workflow, anchored');
+    assert.ok(/token\.actions\.githubusercontent\.com/.test(step), 'the OIDC issuer must be the Actions issuer');
+    assert.ok(/seq 1 12/.test(step), 'the Rekor lag poll must be bounded');
+    assert.ok(/::error title=Unsigned image::/.test(step) && /exit 1/.test(step), 'past the budget the job must fail by name');
+});
+
+pin('no run block interpolates a GitHub expression (injection rule)', () => {
+    const bad = [];
+    for (const block of dockerWf.split(/\n\s+(?:-\s+)?run:\s*/).slice(1)) {
+        const body = block.split(/\n\s+- name:/)[0];
+        if (/\$\{\{/.test(body)) bad.push(body.slice(0, 40));
+    }
+    assert.deepStrictEqual(bad, [], 'context values must reach shell through env: ' + bad.join(' | '));
 });
 
 console.log('=== release provenance: ' + passed + ' passed, ' + failed + ' failed ===');
