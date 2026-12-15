@@ -10,6 +10,10 @@
       "title": "the base tip's own gates were red",
       "sections": [
         {
+          "name": "Round 120: returned refusals get their code; degraded successes stay bare",
+          "items": []
+        },
+        {
           "name": "Round 119: the error object, both MCP lanes, the CLI census and the doc agree with the table",
           "items": []
         },
