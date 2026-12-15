@@ -114,8 +114,8 @@ function StampCard({ id }: { id: string }) {
       if (r.found === false) {
         return (
           <p className="text-xs text-ink-soft">
-            Not found. This node does not hold the packet body, so there is no
-            stamp to show.
+            No stamp available. This node does not hold the packet, so it
+            cannot draw the stamp.
           </p>
         );
       }
@@ -141,6 +141,7 @@ function StampCard({ id }: { id: string }) {
       <div className="flex items-center justify-between gap-2">
         <code className="text-[11px]">{id.slice(0, 12)}…</code>
         <button
+          type="button"
           onClick={() => {
             setSt({ s: "stub" });
             travelerStamp(id)
@@ -149,10 +150,10 @@ function StampCard({ id }: { id: string }) {
           }}
           className="rounded border border-line px-2 py-0.5 text-xs hover:bg-ink/5"
         >
-          Get stamp
+          Show stamp
         </button>
       </div>
-      {st.s === "stub" ? <p className="mt-1 text-xs text-ink-soft">Getting stamp…</p> : null}
+      {st.s === "stub" ? <p className="mt-1 text-xs text-ink-soft">Loading stamp…</p> : null}
       {st.s === "refused" ? <Refusal error={{ message: st.why }} /> : null}
       {st.s === "stamp" ? encodeStamp(st.r) : null}
     </div>
@@ -190,6 +191,7 @@ function Letter({ id }: { id: string }) {
         <span className="flex gap-2">
           {st.s === "closed" ? (
             <button
+              type="button"
               onClick={open}
               className="rounded border border-line px-2 py-0.5 text-xs hover:bg-ink/5"
             >
@@ -197,10 +199,11 @@ function Letter({ id }: { id: string }) {
             </button>
           ) : (
             <button
+              type="button"
               onClick={audit}
               className="rounded border border-line px-2 py-0.5 text-xs hover:bg-ink/5"
             >
-              View audit
+              View audit record
             </button>
           )}
         </span>
@@ -211,7 +214,7 @@ function Letter({ id }: { id: string }) {
         <div className="mt-1">
           <p className="text-xs text-ink-soft">
             Step {st.status.seq ?? "?"} · {st.status.seen ?? 0} stops ·{" "}
-            {st.status.ledgerRows ?? 0} ledger rows
+            {st.status.ledgerRows ?? 0} history rows
           </p>
           {(st.status.stations ?? []).length === 0 ? (
             <p className="mt-1 text-xs text-ink-soft">No stops recorded yet.</p>
@@ -264,7 +267,7 @@ function SharePanel({ roster, ids }: { roster: Roster | null; ids: string[] }) {
     <div className="rounded-lg border border-line bg-surface p-3 text-sm">
       <div className="flex flex-wrap items-center gap-2">
         <label className="text-xs text-ink-soft" htmlFor="share-lane">
-          Lane (your choice)
+          Lane
         </label>
         <select
           id="share-lane"
@@ -286,22 +289,28 @@ function SharePanel({ roster, ids }: { roster: Roster | null; ids: string[] }) {
           <input
             value={addr}
             onChange={(e) => setAddr(e.target.value)}
-            placeholder="64-character hex address"
+            placeholder="64-character packet address"
             aria-label="Packet content address"
             spellCheck={false}
             className="w-72 rounded border border-line bg-surface px-2 py-0.5 font-mono text-xs"
           />
         <button
+          type="button"
           onClick={enc}
           disabled={!lane || !ADDRESS_RE.test(addr)}
           className="rounded border border-line px-2 py-0.5 text-xs hover:bg-ink/5 disabled:opacity-40"
         >
-          Create share preview
+          Build share preview
         </button>
       </div>
       {ids.length === 0 ? (
         <p className="mt-1 text-ink-soft">
-          No packet IDs in the ledger yet. You can still paste an address.
+          No packets in the history yet. You can still paste a packet address.
+        </p>
+      ) : null}
+      {addr.trim() && !ADDRESS_RE.test(addr.trim()) ? (
+        <p className="mt-1 text-xs text-ink-soft">
+          Enter a 64-character address using only 0–9 and a–f.
         </p>
       ) : null}
       {st.s === "stub" ? <p className="mt-1 text-ink-soft">Building preview…</p> : null}
@@ -349,19 +358,22 @@ export default function Carriers() {
       <h1 className="text-lg font-semibold">Carriers</h1>
       <p className="mt-1 text-sm text-ink-soft">
         Share a packet on a lane you choose. The lanes, custom plates, packet
-        ledger, stamps, and share preview all come from this pod.
+        history, stamps, and share preview all come from this pod.
       </p>
 
       <Section
-        title="Carrier lanes"
-        hint="Lanes this pod offers. If a lane is not listed here, this pod does not offer it."
+        title="Lanes this pod offers"
+        hint="If a lane is not listed here, this pod does not offer it."
       >
-        {roster.s === "stub" ? <p className="text-sm text-ink-soft">Loading carrier lanes…</p> : null}
+        {roster.s === "stub" ? <p className="text-sm text-ink-soft">Loading lanes…</p> : null}
         {roster.s === "refused" ? (
           <Refusal
             error={{ message: roster.why }}
             detail={roster.kind === "network" ? "The pod cannot be reached right now." : undefined}
           />
+        ) : null}
+        {roster.s === "up" && roster.r.lanes.length === 0 ? (
+          <p className="text-sm text-ink-soft">This pod offers no lanes right now.</p>
         ) : null}
         {roster.s === "up"
           ? roster.r.lanes.map((l) => <LaneRow key={l.id} lane={l} />)
@@ -369,10 +381,10 @@ export default function Carriers() {
       </Section>
 
       <Section
-        title="Packet ledger"
-        hint="Packet IDs from this brain's pin ledger. Open one to check where it has been."
+        title="Packet history"
+        hint="Packets this brain has recorded. Open one to see where it has been."
       >
-        {ledger.s === "stub" ? <p className="text-sm text-ink-soft">Loading packet ledger…</p> : null}
+        {ledger.s === "stub" ? <p className="text-sm text-ink-soft">Loading packet history…</p> : null}
         {ledger.s === "refused" ? (
           <Refusal
             error={{ message: ledger.why }}
@@ -391,8 +403,13 @@ export default function Carriers() {
 
       <Section
         title="Stamps"
-        hint="Get a stamp for a packet. If this node does not hold the packet, it says so instead of drawing a stamp."
+        hint="Show a stamp for a packet. If this node does not hold the packet, it says so instead of drawing a stamp."
       >
+        {ledger.s === "up" && ledger.r.ids.length === 0 ? (
+          <p className="text-sm text-ink-soft">
+            No packets yet. Stamps appear after a packet lands here.
+          </p>
+        ) : null}
         {ledger.s === "up" && ledger.r.ids.length > 0
           ? ledger.r.ids.slice(0, 24).map((id) => <StampCard key={id} id={id} />)
           : null}
@@ -400,7 +417,7 @@ export default function Carriers() {
 
       <Section
         title="Share a packet"
-        hint="Choose a lane and paste a 64-character address. The preview shows what the recipient needs."
+        hint="Pick a lane and paste a 64-character packet address. The preview shows what the recipient needs."
       >
         <SharePanel roster={roster.s === "up" ? roster.r : null} ids={ledger.s === "up" ? ledger.r.ids : []} />
       </Section>

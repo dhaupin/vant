@@ -328,7 +328,7 @@ describe("era section rendering", () => {
     expect(html).toContain("Eras");
     expect(html).toContain("Refresh");
     expect(html).toContain("data-skeleton");
-    expect(html).toContain("See what each wake set out to do");
+    expect(html).toContain("Follow each wake");
 
     mock.tools = [];
     const noTools = renderToString(<Era />);

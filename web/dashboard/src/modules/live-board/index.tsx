@@ -81,8 +81,8 @@ export default function LiveBoard() {
         </span>
       </div>
       <p className="mt-1 text-sm text-ink-soft">
-        Live pod events for <span className="font-mono">{property}</span>, on one
-        shared stream. New events appear at the top.
+        Watch live events for <span className="font-mono">{property}</span> in one
+        place. New events appear at the top.
       </p>
 
       <div className="mt-4 flex flex-wrap gap-2">
@@ -95,7 +95,7 @@ export default function LiveBoard() {
         ))}
       </div>
 
-      <div className="mt-6">
+      <div className="mt-6" aria-live="polite">
         {bridge.kind === "down" ? (
           <Refusal error={bridge.err} onRetry={() => setAttempt((n) => n + 1)} />
         ) : null}
@@ -117,8 +117,8 @@ export default function LiveBoard() {
                 {fan.status === "down"
                   ? "The event stream stopped. Open Status to check the connection."
                   : fan.status === "connecting"
-                    ? "Opening the live stream..."
-                    : "Sign in or bind a pod seat in Settings to start the event stream."}
+                    ? "Connecting to the live stream…"
+                    : "Sign in or connect a pod seat in Settings to start the live stream."}
               </p>
             }
           />

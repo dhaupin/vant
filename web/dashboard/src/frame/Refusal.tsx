@@ -48,23 +48,23 @@ export function Refusal({
   const configMissing = msg.includes("is not configured");
   const bridgeDown = msg.includes("unreachable") || msg.includes("e_bridge") || kind === "network";
 
-  let title = "Refused";
-  let hint = "The pod door refused this request.";
+  let title = "This action did not go through";
+  let hint = "The pod said no to this request. The message below has the details.";
   if (breakerOpen) {
     title = "The pod keeps refusing — give it a moment";
-    hint = "Several calls in a row just failed, so the dashboard paused new attempts to the pod for about 15 seconds (a circuit breaker). Underneath, the last real failure is what to look at — usually an unreachable pod or a rejected token. Retry once the pause lifts.";
+    hint = "Several calls failed in a row, so the dashboard paused new attempts for about 15 seconds. Usually the pod is unreachable or the access token was rejected. Look at the last error below, then try again when the pause ends.";
   } else if (configMissing) {
     title = "This property is not attached yet";
-    hint = 'The dashboard has no VANT_PROPERTY_<ID>_ORIGIN entry for this pod. Add the pair in the Pages project\'s environment settings, then reload.';
+    hint = 'The dashboard has no address set for this pod. Add the VANT_PROPERTY_<ID>_ORIGIN entry in the hosting project settings, then reload the page.';
   } else if (bridgeDown) {
     title = "The pod is not reachable right now";
-    hint = "The dashboard could not connect to the pod's door. If you run the pod, check it is up and the tunnel/host address in settings matches. Retrying after a short wait usually clears a cooling-down breaker.";
+    hint = "The dashboard could not reach the pod. If you run the pod, check that it is running and that the address in Settings matches. Wait a short time, then try again.";
   } else if (tokenDead) {
     title = "Your access token was rejected";
-    hint = "This seat's token is missing, revoked, or was minted for a different pod. Paste a fresh token from the host (vant guest issue) or ask the pod owner for one.";
+    hint = "Your sign-in has no valid pod token, or the token was revoked or made for another pod. Paste a fresh token from the pod host (vant guest issue), or ask the pod owner for one.";
   } else if (permissionDenied) {
     title = "This identity is not allowed to do that";
-    hint = "The pod answered, and this action is refused for your identity or role. The token still works for the surfaces this seat may use; ask the pod owner for a seat with the needed role, or use the pod's own CLI.";
+    hint = "The pod answered, but this account does not have permission for this action. Your token still works for other pages. Ask the pod owner for a role with this permission, or use the pod command line.";
   } else if (throttled) {
     title = "Too many requests just now";
     if (wait !== null) {
@@ -72,21 +72,28 @@ export function Refusal({
         ? `Wait ${wait} seconds (about ${Math.round(wait / 60)} minute${Math.round(wait / 60) === 1 ? "" : "s"}), then retry.`
         : `Wait ${wait} second${wait === 1 ? "" : "s"}, then retry.`;
     } else {
-      hint = "The per-session edge budget is spent. Wait about a minute, then retry.";
+      hint = "You have sent too many requests for now. Wait about a minute, then retry.";
     }
   } else if (error.status && error.status >= 500) {
-    title = "The pod error is the message";
-    hint = "The pod answered, but with a 5xx for this call. The raw line below is the pod's own; show it to whoever runs the pod.";
+    title = "The pod hit an error";
+    hint = "The pod answered with a server error. The line below is the pod's own message. Share it with whoever runs the pod.";
   }
   return (
-    <div className="rounded-lg border border-err/40 bg-err/5 p-4 text-sm">
+    <div role="alert" className="rounded-lg border border-err/40 bg-err/5 p-4 text-sm">
       <p className="font-medium text-err">{title}</p>
       <p className="mt-1 text-ink-soft">{hint}</p>
       {detail ? <p className="mt-2 font-mono text-xs text-ink-soft">{detail}</p> : null}
-      <p className="mt-2 text-xs text-ink-soft">{error.message}</p>
+      <p className="mt-2 text-xs text-ink-soft">
+        <span className="font-medium">Message from the pod: </span>
+        {error.message}
+      </p>
       {onRetry ? (
-        <button onClick={onRetry} className="mt-3 rounded border border-line px-2 py-1 hover:bg-ink/5">
-          Retry
+        <button
+          type="button"
+          onClick={onRetry}
+          className="mt-3 rounded border border-line px-2 py-1 hover:bg-ink/5"
+        >
+          Try again
         </button>
       ) : null}
     </div>

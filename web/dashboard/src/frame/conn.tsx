@@ -63,9 +63,8 @@ export function NotConnected({ why }: { why: string }) {
       <p className="font-medium">Not connected</p>
       <p className="mt-1 text-ink-soft">{why}</p>
       <p className="mt-2 text-xs text-ink-soft">
-        Recoveries: check the status page (bridge healths), re-paste a
-        valid token via settings, or deploy the Worker functions with the
-        pod origin set in Pages settings.
+        What to do next: open Status to check the connection, paste a valid
+        token in Settings, or set the pod address in your hosting settings.
       </p>
     </div>
   );

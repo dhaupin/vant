@@ -14,21 +14,21 @@ export default function Work() {
   const toolsQ = useToolsQuery();
 
   if (!open) {
-    return <NotConnected why="No identity is active yet. Bind a pod seat in Settings to start work." />;
+    return <NotConnected why="No identity is active yet. Sign in or connect a seat in Settings to start work." />;
   }
   if (toolsQ.isError) {
     const e = toolsQ.error as ApiError;
-    if (e.kind === "network") return <NotConnected why="The bridge is unreachable, so the work actions cannot be loaded." />;
+    if (e.kind === "network") return <NotConnected why="The pod cannot be reached right now, so work actions cannot load." />;
     return <Refusal error={e} onRetry={() => toolsQ.refetch()} />;
   }
   if (toolsQ.isPending) {
-    return <p className="text-sm text-ink-soft">Loading work actions...</p>;
+    return <p className="text-sm text-ink-soft">Checking what work this pod offers…</p>;
   }
 
   const caps = toolsByPrefix(toolsQ.data, "work_");
   if (caps.length === 0) {
     return (
-      <NotConnected why="This pod offers no work actions for this account. Connect a pod that accepts work to assign tasks." />
+      <NotConnected why="This account cannot use work actions on this pod. Connect a pod that accepts work, or ask the pod owner for access." />
     );
   }
 
@@ -39,7 +39,7 @@ export default function Work() {
     <div>
       <h1 className="text-lg font-semibold">Work</h1>
       <p className="mt-1 text-sm text-ink-soft">
-        Give a task to an agent. Choose an agent to reuse, or start a new one.
+        Give a task to an agent. Pick an agent to reuse, or start a new one.
         The pod checks each request and shows its answer.
       </p>
       {canAssign ? (
@@ -49,10 +49,10 @@ export default function Work() {
       ) : null}
       {otherCaps.length > 0 ? (
         <section className="mt-8" data-testid="work-other-actions">
-          <h2 className="text-sm font-semibold">Other actions this pod offers</h2>
+          <h2 className="text-sm font-semibold">More actions</h2>
           <p className="mt-1 text-xs text-ink-soft">
-            These actions are optional. Open one to see what it needs, then run
-            it. The pod returns the result or refusal for each action.
+            Open an action to see what it needs, then run it. The pod returns
+            the result, or its reason for saying no.
           </p>
           {otherCaps.map((cap) => (
             <ToolCall key={cap.name} name={cap.name} description={cap.description} />

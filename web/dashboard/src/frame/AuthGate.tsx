@@ -151,7 +151,7 @@ export function SignInPanel() {
   const request = async () => {
     const clean = email.trim();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean)) {
-      setErr("That is not an email address shape.");
+      setErr("Enter a valid email address.");
       return;
     }
     setErr(null);
@@ -165,15 +165,15 @@ export function SignInPanel() {
       if (res.ok) {
         setStep({ s: "sent", email: clean, resendIn: 60 });
       } else if (data.error === "E_EMAIL_UNCONFIGURED" || data.error === "E_STORE_UNCONFIGURED") {
-        setErr("Email sign-in is not configured on this deployment yet - use the paste-token fallback.");
+        setErr("Email sign-in is not set up on this site yet. Use the pod token option below.");
         setMode("token");
       } else if (data.error === "E_OTP_COOLDOWN") {
-        setErr("A code was requested for that address recently. Wait a minute.");
+        setErr("A code was sent to that address recently. Wait a minute, then try again.");
       } else {
-        setErr(data.detail ?? "the request was refused");
+        setErr(data.detail ?? "The sign-in service did not accept this request.");
       }
     } catch {
-      setErr("Functions not reachable (undeployed or offline).");
+      setErr("Could not reach the sign-in service. It may be offline or not set up yet.");
     }
   };
 
@@ -199,16 +199,16 @@ export function SignInPanel() {
       }
       const shaped =
         data.error === "E_OTP_MISMATCH"
-          ? "That code is not right. Attempts are budgeted."
+          ? "That code is not correct. You have a limited number of tries."
           : data.error === "E_OTP_BURNED"
             ? "Too many wrong attempts; the code was burned. Request a fresh one."
             : data.error === "E_OTP_EXPIRED"
-              ? "No live code for that address. Request one."
-              : (data.detail ?? "the door said no");
+              ? "No active code for that address. Request a new one."
+              : (data.detail ?? "The sign-in service said no. Check the message from the pod.");
       setErr(shaped);
       if (data.error === "E_OTP_BURNED" || data.error === "E_OTP_EXPIRED") setStep({ s: "email" });
     } catch {
-      setErr("Functions not reachable (undeployed or offline).");
+      setErr("Could not reach the sign-in service. It may be offline or not set up yet.");
     }
   };
 
@@ -290,8 +290,8 @@ function EmailMode({
         {!sent ? (
           <>
             <p className="mt-1 text-xs text-ink-soft">
-              Enter your dashboard email; a single-use code arrives by
-              mail. The email is stored hashed server-side.
+              Enter your dashboard email and we will send a single-use code.
+              The server stores only a hash of your email.
             </p>
             <form
               onSubmit={(e) => {
@@ -302,6 +302,7 @@ function EmailMode({
             >
               <input
                 type="email"
+                aria-label="Email address"
                 autoComplete="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
@@ -331,6 +332,7 @@ function EmailMode({
             >
               <input
                 type="text"
+                aria-label="One-time code"
                 inputMode="numeric"
                 autoComplete="one-time-code"
                 maxLength={8}
@@ -352,14 +354,14 @@ function EmailMode({
                   onClick={() => void request()}
                   className="text-ink-soft hover:text-ink disabled:opacity-50"
                 >
-                  Resend{step.resendIn > 0 ? ` (wait ${step.resendIn}s)` : ""}
+                  Send a new code{step.resendIn > 0 ? ` (wait ${step.resendIn}s)` : ""}
                 </button>
                 <button
                   type="button"
                   onClick={onResetEmail}
                   className="text-ink-soft hover:text-ink"
                 >
-                  use another email
+                  Use another email
                 </button>
               </div>
             </form>
@@ -367,8 +369,8 @@ function EmailMode({
         )}
         {err ? <SupportErr err={err} /> : null}
         <p className="mt-4 text-xs text-ink-soft">
-          Inside the dashboard you add your pod identity on the
-          Settings page (Connect your pod).
+          After sign-in, add your pod token on the Settings page under
+          Connect your pod.
         </p>
       </div>
     );
@@ -403,13 +405,13 @@ function TokenMode({ err, setErr }: { err: string | null; setErr: (value: string
           const data = (await res.json().catch(() => ({}))) as { bound?: boolean };
           if (res.ok && data.bound) {
             actions.markBound(property);
-            setNote("Bound server-side to this session.");
+            setNote("Saved to this session on the server.");
             setValue("");
             return;
           }
-          setNote("Functions refused the bind - falling back to memory.");
+          setNote("The server did not save the token, so it stays only in this tab.");
         } catch {
-          setNote("Functions not reachable - keeping the token memory-only.");
+          setNote("Could not reach the server, so the token stays only in this tab.");
         }
       }
       actions.setToken(property, pasted);
@@ -417,16 +419,17 @@ function TokenMode({ err, setErr }: { err: string | null; setErr: (value: string
 
     return (
       <div className="mt-6 rounded-lg border border-line bg-surface p-4">
-        <p className="text-sm font-medium">Show your identity (email sign-in is not configured here)</p>
+        <p className="text-sm font-medium">Use a pod token</p>
         <p className="mt-1 text-xs text-ink-soft">
-          This deploy offers no email gate, so identity rides a pasted
-          guest token. With a live account session it binds SERVER-SIDE;
-          without one it stays in memory for this load, never stored and
-          never logged.
+          Email sign-in is not set up here, so this site uses a pasted guest
+          token. With an account session, the server saves it for this
+          session. Without one, it stays in memory for this load only and is
+          never stored or logged.
         </p>
         <form onSubmit={submit} className="mt-4 space-y-3">
           <input
             type="password"
+            aria-label="Pod guest token"
             autoComplete="off"
             spellCheck={false}
             value={value}
@@ -438,10 +441,10 @@ function TokenMode({ err, setErr }: { err: string | null; setErr: (value: string
             type="submit"
             className="w-full rounded-md bg-accent px-3 py-2 text-sm font-medium text-paper hover:bg-accent-deep"
           >
-            Enter
+            Use token
           </button>
         </form>
-        <Help text="Tokens are issued with `vant guest issue` on the pod. Roles ride the sandbox capability vocabulary.">
+        <Help text="Make a token on the pod host with `vant guest issue`. The guest role decides what the token can do.">
           <span className="mt-2 inline-block text-xs text-ink-soft">Where do tokens come from?</span>
         </Help>
         {note ? <p className="mt-3 text-xs text-ink-soft">{note}</p> : null}

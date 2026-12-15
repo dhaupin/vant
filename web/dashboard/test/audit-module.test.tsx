@@ -242,7 +242,7 @@ describe("PodAuditLedgerPanel — honest states", () => {
         }}
       />,
     );
-    expect(refused).toContain("Refused");
+    expect(refused).toContain('role="alert"');
     expect(refused).toContain("door: guest authority denied");
   });
 

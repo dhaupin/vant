@@ -159,7 +159,7 @@ describe("Agents module", () => {
     const html = renderToString(<Agents />);
     expect(html).toContain("Agents");
     expect(html).toContain("Refresh");
-    expect(html).toContain("See the agents on this pod, what they do, and whether they are working.");
+    expect(html).toContain("See which agents are on this pod, what they do, and whether they are working.");
     expect(html).toContain("state filters only narrow the list you see.");
     expect(html).toContain("data-skeleton");
   });

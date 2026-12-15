@@ -291,16 +291,16 @@ export default function Audit() {
     <div>
       <h1 className="text-lg font-semibold">Audit</h1>
       <p className="mt-1 text-sm text-ink-soft">
-        See events this app recorded, the pod's own event history, and
-        connection breakers. Each section shows the pod's answer, and an empty
-        list stays empty.
+        See what this app recorded, the pod's event history, and connection
+        breakers. Each section shows the pod's own answer. An empty list stays
+        empty.
       </p>
 
       <Inbox account={account} />
 
       <BreakerCard />
 
-      <h2 className="mt-8 text-sm font-semibold">Pod history</h2>
+      <h2 className="mt-8 text-sm font-semibold">Pod event history</h2>
       {toolsQ.isError ? (
         (toolsQ.error as ApiError).kind === "network" ? (
           <div className="mt-3" data-testid="pod-audit-tools-error">
@@ -313,7 +313,7 @@ export default function Audit() {
         )
       ) : toolsQ.isPending ? (
         <p className="mt-3 text-sm text-ink-soft" data-testid="pod-audit-tools-loading">
-          Checking which history actions this pod offers...
+          Checking what history this pod offers…
         </p>
       ) : !hasLedgerTool ? (
         <div className="mt-3" data-testid="pod-audit-no-tools">
@@ -334,6 +334,9 @@ export default function Audit() {
       {toolsQ.isSuccess && other.length > 0 ? (
         <>
           <h2 className="mt-6 text-sm font-semibold">More audit actions</h2>
+          <p className="mt-1 text-xs text-ink-soft">
+            Other audit actions this pod offers. Open one to see what it needs.
+          </p>
           {other.map((cap) => (
             <ToolCall key={cap.name} name={cap.name} description={cap.description} />
           ))}
@@ -381,19 +384,19 @@ export function PodAuditLedgerPanel({
     >
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
-          <Help text="Shows the active pod's event history. The pod returns the newest entries up to the limit you choose, and the total comes from the same answer. An empty list stays empty; no sample rows are shown.">
+          <Help text="Shows the active pod's event history. The pod returns the newest entries up to the number you choose, and the total comes from the same answer. An empty list stays empty; no sample rows are shown.">
             <h3 className="text-xs font-semibold uppercase tracking-wider text-ink-soft">
               Pod audit ledger
             </h3>
           </Help>
           <p className="mt-1 text-xs text-ink-soft">
-            The active pod's own event history, newest first. Counts come from
+            The active pod's own event history, newest first. The counts match
             the pod's answer.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <label className="flex items-center gap-1 text-xs text-ink-soft">
-            Limit
+            Show
             <select
               aria-label="Pod audit entry limit"
               value={limit}
@@ -419,7 +422,7 @@ export function PodAuditLedgerPanel({
       </div>
 
       {state.s === "loading" ? (
-        <p className="mt-3 text-sm text-ink-soft" data-testid="pod-audit-loading">
+        <p className="mt-3 text-sm text-ink-soft" data-testid="pod-audit-loading" aria-live="polite">
           Reading pod history...
         </p>
       ) : null}
@@ -647,6 +650,7 @@ function Inbox({ account }: { account: { role: "admin" | "viewer" } | null }) {
         )
       ) : null}
       <button
+        type="button"
         onClick={() => setAttempt((a) => a + 1)}
         disabled={state.s === "loading"}
         className="mt-3 rounded border border-line px-2 py-1 text-xs hover:bg-ink/5 disabled:opacity-50"
