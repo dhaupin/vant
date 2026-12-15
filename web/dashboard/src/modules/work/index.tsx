@@ -14,21 +14,21 @@ export default function Work() {
   const toolsQ = useToolsQuery();
 
   if (!open) {
-    return <NotConnected why="No identity is active yet. Nothing is filled in until the door answers." />;
+    return <NotConnected why="No identity is active yet. Bind a pod seat in Settings to start work." />;
   }
   if (toolsQ.isError) {
     const e = toolsQ.error as ApiError;
-    if (e.kind === "network") return <NotConnected why="The bridge is unreachable, so the tool surface cannot be read." />;
+    if (e.kind === "network") return <NotConnected why="The bridge is unreachable, so the work actions cannot be loaded." />;
     return <Refusal error={e} onRetry={() => toolsQ.refetch()} />;
   }
   if (toolsQ.isPending) {
-    return <p className="text-sm text-ink-soft">Asking the door for its tool list...</p>;
+    return <p className="text-sm text-ink-soft">Loading the work actions this pod offers...</p>;
   }
 
   const caps = toolsByPrefix(toolsQ.data, "work_");
   if (caps.length === 0) {
     return (
-      <NotConnected why="The door answered, and it exposes no work_ tools. If this pod should accept work, check the pod's tool registry; this page will not pretend otherwise." />
+      <NotConnected why="This pod offers no work actions. Check the pod's tool list, or connect a pod that accepts work." />
     );
   }
 
@@ -36,8 +36,8 @@ export default function Work() {
     <div>
       <h1 className="text-lg font-semibold">Work</h1>
       <p className="mt-1 text-sm text-ink-soft">
-        Real tools the door reports ({caps.length}). Calls go out exactly
-        as typed, and refusals come back typed.
+        Assign work and run the actions this pod offers ({caps.length}). Each
+        call sends the exact values you type. Refusals appear as received.
       </p>
       {caps.some((c) => c.name === "work_assign") ? <div className="mt-4"><AssignForm /></div> : null}
       {caps.map((cap) => (

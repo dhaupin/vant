@@ -146,7 +146,7 @@ describe("RosterView rendering", () => {
 
   it("renders an honest empty roster with zero stats and no fake rows", () => {
     const html = renderToString(<RosterView items={[]} query="" stateFilter="all" />);
-    expect(html).toContain("An honest empty roster");
+    expect(html).toContain("No agents yet");
     expect(html).toContain("Total");
     expect(html).toContain(">0<");
     expect(html).not.toContain("Showing ");
@@ -159,8 +159,8 @@ describe("Agents module", () => {
     const html = renderToString(<Agents />);
     expect(html).toContain("Agents");
     expect(html).toContain("Refresh");
-    expect(html).toContain("filtered by the door before it reaches this page");
-    expect(html).toContain("narrow only the returned list");
+    expect(html).toContain("The pod filters this roster before it reaches the page.");
+    expect(html).toContain("state filters only narrow the list you see.");
     expect(html).toContain("data-skeleton");
   });
 });

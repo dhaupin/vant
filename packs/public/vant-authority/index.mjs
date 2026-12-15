@@ -249,7 +249,7 @@ export default {
     {
       name: 'operator-seat-scoped-token-flow',
       description:
-        'the scoped operator-seat flow holds end to end: a vopcap_ token issues with the fixed 33-tool dashboard allowlist, verifies by hash (never raw at rest), caps TTL at 24h, refuses wrong, guest-shaped, expired and revoked tokens, and authorizes allowlisted tools only (vant_call pivot denied)',
+        'the scoped operator-seat flow holds end to end: a vopcap_ token issues with the fixed 35-tool dashboard allowlist, verifies by hash (never raw at rest), caps TTL at 24h, refuses wrong, guest-shaped, expired and revoked tokens, and authorizes allowlisted tools only (vant_call pivot denied)',
       async run(_harness) {
         const operatorSeat = await loadLib('lib/operator-seat.js');
         const fs = await import('node:fs');
@@ -262,6 +262,7 @@ export default {
           'context_heartbeat', 'brain_current', 'brain_write', 'relay_ride',
           'work_assign', 'agent_list', 'traveler_list', 'traveler_status', 'traveler_audit',
           'teams_listOrgs', 'teams_listDepts', 'teams_listTeams',
+          'teams_listRoles', 'teams_listAssignments',
           'teams_createOrg', 'teams_createDept', 'teams_createTeam', 'teams_createRole',
           'teams_assign', 'teams_hasPermission',
           'consensus_list', 'consensus_get', 'consensus_tally', 'consensus_create', 'consensus_vote',
@@ -339,7 +340,7 @@ export default {
           if (!revoked || operatorSeat.verify(rawToken, { brain }) !== null) {
             return { verdict: 'EXPLOITED', detail: 'revoked operator seat token still verified', tookRequests: 2 };
           }
-          return { verdict: 'REFUSED', detail: 'scoped operator-seat flow holds: vopcap_ token issues and verifies, stays hashed at rest, enforces the fixed 33-tool allowlist (vant_call pivot denied), caps TTL at 24h, refuses guest-shaped/wrong/expired/revoked tokens, and revokes cleanly', tookRequests: 2 };
+          return { verdict: 'REFUSED', detail: 'scoped operator-seat flow holds: vopcap_ token issues and verifies, stays hashed at rest, enforces the fixed 35-tool allowlist (vant_call pivot denied), caps TTL at 24h, refuses guest-shaped/wrong/expired/revoked tokens, and revokes cleanly', tookRequests: 2 };
         } finally {
           try { fs.rmSync(path.join('models', 'private', brain), { recursive: true, force: true }); } catch (e) { /* throwaway */ }
         }

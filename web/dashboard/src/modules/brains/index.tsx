@@ -36,15 +36,15 @@ export default function Brains() {
   const [tab, setTab] = useState<Tab>("corpus");
 
   if (!open) {
-    return <NotConnected why="No identity is active yet. Nothing is filled in until the door answers." />;
+    return <NotConnected why="No identity is active yet. Sign in or bind a seat to read the corpus." />;
   }
   if (toolsQ.isError) {
     const e = toolsQ.error as ApiError;
-    if (e.kind === "network") return <NotConnected why="The bridge is unreachable, so the corpus cannot be listed." />;
+    if (e.kind === "network") return <NotConnected why="The bridge is unreachable, so the corpus cannot load." />;
     return <Refusal error={e} onRetry={() => toolsQ.refetch()} />;
   }
   if (toolsQ.isPending) {
-    return <p className="text-sm text-ink-soft">Asking the door for its tool list...</p>;
+    return <p className="text-sm text-ink-soft">Checking available brain actions...</p>;
   }
 
   const corpusCaps = [...toolsByPrefix(toolsQ.data, "brain_"), ...toolsByPrefix(toolsQ.data, "corpus_")];
@@ -62,18 +62,17 @@ export default function Brains() {
   );
 
   const tabs: Array<{ id: Tab; label: string; ok: boolean }> = [
-    { id: "corpus", label: "corpus", ok: corpusCaps.length > 0 },
-    { id: "search", label: "search + map", ok: searchCaps.length > 0 },
-    { id: "ids", label: "IDs / NSC9", ok: idCaps.length > 0 },
+    { id: "corpus", label: "Corpus", ok: corpusCaps.length > 0 },
+    { id: "search", label: "Search + map", ok: searchCaps.length > 0 },
+    { id: "ids", label: "Addresses / NSC9", ok: idCaps.length > 0 },
   ];
 
   return (
     <div>
       <h1 className="text-lg font-semibold">Brains</h1>
       <p className="mt-1 text-sm text-ink-soft">
-        The corpus this pod really serves. Every view plots real data from
-        real responses; anything the door does not expose yet is one
-        sentence away, not half-invented. Read-only by design.
+        Read the corpus this pod serves. The search and map views use real
+        results only. This page is read-only.
       </p>
       <div className="mt-4 flex flex-wrap gap-2">
         {tabs.map((t) => (
@@ -85,7 +84,7 @@ export default function Brains() {
             }`}
           >
             {t.label}
-            {!t.ok ? <span className="ml-1 text-ink-soft">(no tools yet)</span> : null}
+            {!t.ok ? <span className="ml-1 text-ink-soft">(not available)</span> : null}
           </button>
         ))}
       </div>
@@ -185,12 +184,12 @@ function Corpus({ caps }: { caps: ToolCap[] }) {
 
   if (!listTool || !listTool.name) {
     return (
-      <NotConnected why="The door answered but registers no corpus list tool; the browser renders when this pod exposes one." />
+      <NotConnected why="This pod has no corpus list action for this identity." />
     );
   }
   return (
     <div>
-      {type === "loading" ? <p className="text-sm text-ink-soft">Reading the corpus from the door...</p> : null}
+      {type === "loading" ? <p className="text-sm text-ink-soft">Reading the corpus...</p> : null}
       {type === "ok" && rows.length > 0 ? (
         <ul className="space-y-1.5">
           {rows.map((row, i) => (
@@ -202,7 +201,7 @@ function Corpus({ caps }: { caps: ToolCap[] }) {
         </ul>
       ) : null}
       {type === "ok" && rows.length === 0 ? (
-        <p className="text-sm text-ink-soft">The door returned a corpus read this identity can see as empty, or a shape this parser does not know. The raw response is shown, not guessed at:</p>
+        <p className="text-sm text-ink-soft">The pod returned no visible entries, or a format this page does not recognize. The raw answer is shown below.</p>
       ) : null}
       {type === "ok" && opaque && rows.length === 0 ? (
         <pre className="mt-2 overflow-auto rounded border border-line bg-surface p-3 font-mono text-xs">{opaque}</pre>
@@ -215,9 +214,9 @@ function Corpus({ caps }: { caps: ToolCap[] }) {
         className="mt-3 rounded border border-line px-2 py-1 text-xs hover:bg-ink/5 disabled:opacity-50"
         disabled={type === "loading"}
       >
-        Re-read
+        Reload
       </button>
-      {type !== "refused" ? <p className="mt-1 text-[11px] text-ink-soft">via {listTool.name}</p> : null}
+      {type !== "refused" ? <p className="mt-1 text-[11px] text-ink-soft">Action: {listTool.name}</p> : null}
     </div>
   );
 }
@@ -242,7 +241,7 @@ function Search({ caps }: { caps: ToolCap[] }) {
       const parsed = parseResults(result);
       setRows(parsed.rows);
       setProj((result as { projection?: unknown } | null)?.projection ?? null);
-      setMsg(parsed.rows.length === 0 ? "The search returned an empty set for that query - shown as received." : "");
+      setMsg(parsed.rows.length === 0 ? "No results for that query." : "");
       setType("ok");
     } catch (err) {
       setRows([]);
@@ -254,7 +253,7 @@ function Search({ caps }: { caps: ToolCap[] }) {
 
   if (!searchTool || !searchTool.name) {
     return (
-      <NotConnected why="The door answered but registers no search tool; retrieval and its map render when this pod exposes one." />
+      <NotConnected why="This pod has no search action for this identity." />
     );
   }
 
@@ -267,14 +266,14 @@ function Search({ caps }: { caps: ToolCap[] }) {
           onKeyDown={(e) => {
             if (e.key === "Enter") void run();
           }}
-          placeholder="query the corpus"
+          placeholder="Search the corpus"
           className="flex-1 rounded border border-line bg-surface px-3 py-1.5 text-sm outline-none focus:border-accent"
         />
         <button onClick={() => void run()} disabled={type === "loading"} className="rounded bg-accent px-3 py-1.5 text-sm text-paper hover:bg-accent-deep disabled:opacity-50">
-          {type === "loading" ? "searching..." : "Search"}
+          {type === "loading" ? "Searching..." : "Search"}
         </button>
       </div>
-      <p className="mt-1 text-[11px] text-ink-soft">via {searchTool.name}</p>
+      <p className="mt-1 text-[11px] text-ink-soft">Action: {searchTool.name}</p>
       {type === "refused" ? (
         <p className="mt-3 rounded border border-err/40 bg-err/5 p-3 text-xs text-err">{msg}</p>
       ) : null}
@@ -331,7 +330,7 @@ function MapAndList({ rows, projection }: { rows: Row[]; projection: unknown }) 
       }
       ctx.font = "10px monospace";
       ctx.fillStyle = "#6d6152";
-      ctx.fillText("real embedding projection (seeded JL, per pod contract)", 24, 10);
+      ctx.fillText("embedding map (pod projection)", 24, 10);
     } else {
       const n = rows.length;
       for (let i = 0; i < n; i++) {
@@ -347,8 +346,8 @@ function MapAndList({ rows, projection }: { rows: Row[]; projection: unknown }) 
       }
       ctx.font = "10px monospace";
       ctx.fillStyle = "#6d6152";
-      ctx.fillText("rank ->  (door's real ordering)", 24, H - 2);
-      ctx.fillText("score (^, real per result)", 24, 10);
+      ctx.fillText("rank -> (pod order)", 24, H - 2);
+      ctx.fillText("score (^, pod score)", 24, 10);
     }
   }, [rows, mapped]);
 
@@ -357,21 +356,21 @@ function MapAndList({ rows, projection }: { rows: Row[]; projection: unknown }) 
     <div>
       <Help
         text={mapped
-          ? "Every dot IS a real embedding: the pod projected its own vectors to 2D (deterministic seeded projection, seed 9) with the query as the ringed anchor. Nearby dots are near each other in embedding space; spokes show query-to-hit geometry. The list below is the pod's ranking of the same results."
-          : "Every dot is a REAL search result: x is its rank in the door's ordering, y is the score the pod returned for it. This pod did not answer the vector projection for that call (or it failed contract checks) - the map shows the honest rank view instead of pretending."
+          ? "Each dot is a real search hit drawn from the pod's 2D vector map. The ring is the query. Lines connect the query to each hit. Nearby dots are close in meaning."
+          : "Each dot is a real search hit. The x-axis is its rank in the pod's order. The y-axis is the score the pod returned. This pod did not return a vector map for this call."
         }
       >
         <p className="text-xs text-ink-soft">
           {mapped
-            ? "embedding-space map - REAL pod vectors, deterministic projection"
-            : "rank vs score - real door data, no vector projection answered"}
+            ? "embedding map — real pod vectors"
+            : "rank vs score — real pod data, no vector map returned"}
         </p>
       </Help>
       <canvas ref={canvasRef} width={640} height={220} className="mt-2 w-full max-w-2xl rounded-lg border border-line bg-surface" />
       <p className="mt-1 text-[11px] text-ink-soft">
-        dots <span className="text-accent">amber</span> = key parses as an NSC9-style address
-        {anyNsc ? "" : " (none in this result set)"}
-        {" | "}gray with no score label = pod returned no score for that hit (rank still real)
+        Amber dot = key matches an NSC9-style address
+        {anyNsc ? "" : " (none in this result)"}
+        {" | "}No score label = the pod returned no score for that hit
       </p>
       <ul className="mt-3 space-y-1">
         {rows.map((r, i) => (
@@ -398,23 +397,23 @@ function Ids({ caps }: { caps: ToolCap[] }) {
   return (
     <div>
       <Help
-        text="NSC-9 automation barcodes (9-facility-sequence-check, docs/advanced/nsc9-spec) are how the memory store addresses entries without a lookup index - deterministic and self-authenticating from the content itself. Keys the pod answers with that parse in that shape show in the map's amber color; this tab lists the addressing-side tools the door actually registers."
+        text="An NSC-9 address (9-facility-sequence-check; see docs/advanced/nsc9-spec) names a memory entry from its content, with no lookup index. Keys in that shape appear amber in the map. This tab lists the addressing actions available to this identity."
       >
-        <p className="text-xs text-ink-soft">NSC9 addressing tools + shape detection on what the pod returns.</p>
+        <p className="text-xs text-ink-soft">NSC9 addressing actions and address-shape detection.</p>
       </Help>
       {caps.length === 0 ? (
         <p className="mt-3 text-sm text-ink-soft">
-          No addressing-related tools are registered for this identity yet (geometry / memory store /
-          addressing metadata). Nothing gets drawn that the pod did not hand over.
+          This pod has no addressing actions for this identity (geometry, memory
+          store, or addressing metadata). Nothing is drawn that the pod did not
+          return.
         </p>
       ) : (
         caps.map((cap) => <ToolCall key={cap.name} name={cap.name} description={cap.description} />)
       )}
       <p className="mt-4 text-xs text-ink-soft">
-        Keys parsing as 9-NNNNN-NNNNN-N appear amber in the map above (detection on what the pod
-        actually returned - no invented coordinates are ever plotted). When a pod starts serving
-        real addressing metadata through a registered tool, this tab renders it through the shared
-        tool panels below.
+        Keys shaped as 9-NNNNN-NNNNN-N appear amber in the map above. The map
+        only uses values the pod returned. When the pod offers real addressing
+        metadata, this tab shows it below.
       </p>
     </div>
   );

@@ -76,30 +76,30 @@ export default function Pairing() {
   }, []);
 
   if (toolsQ.isPending) {
-    return <p className="text-sm text-ink-soft">Asking the door for its tool list...</p>;
+    return <p className="text-sm text-ink-soft">Loading pairing controls...</p>;
   }
 
   return (
     <div>
       <h1 className="text-lg font-semibold">Pairing</h1>
       <p className="mt-1 text-sm text-ink-soft">
-        Pairing vouchers, end to end — mint (admin), scan-or-click redeem.
-        The code is shown ONCE; the ledger keeps only its hash; redemption
-        is single-use and 24-hour-limited into the default human guest.
+        Create a pairing voucher and redeem it to add a guest. A voucher works
+        once and expires after 24 hours. The code is shown once; only its hash
+        is stored.
       </p>
 
       {toolsQ.isError ? (
         (() => {
           const e = toolsQ.error as ApiError;
           return e.kind === "network"
-            ? <NotConnected why="The bridge is unreachable, so the pairing surface cannot load." />
+            ? <NotConnected why="The bridge is unreachable, so pairing cannot load." />
             : <p className="mt-4 text-sm text-err">{e.message}</p>;
         })()
       ) : null}
 
       {toolsQ.isSuccess && caps.length === 0 ? (
         <NotConnected
-          why="The door answered but carries no pairing_voucher_ tools — this pod predates the pairing-on-door rung. The CLI flow (vant guest pair --code) still works and remains stated as what it is."
+          why="This pod does not offer pairing vouchers. You can still pair from the pod CLI with vant guest pair --code."
         />
       ) : null}
 
@@ -125,9 +125,9 @@ function IssuePanel() {
       // The door wraps tool payloads in { result }.
       const v = (r && typeof r === "object" && "result" in r ? (r as { result: RedeemResult }).result : r);
       if (v?.ok && typeof v.code === "string") setCode(v.code);
-      else setRefusal(v?.error ?? v?.reason ?? "the mint did not answer");
+      else setRefusal(v?.error ?? v?.reason ?? "The pod did not answer.");
     } catch (err) {
-      setRefusal(err instanceof ApiError ? err.message : "the door did not answer");
+      setRefusal(err instanceof ApiError ? err.message : "The pod did not answer.");
     } finally {
       setBusy(false);
     }
@@ -135,18 +135,18 @@ function IssuePanel() {
 
   return (
     <div className="mt-4 rounded-lg border border-line bg-surface p-3">
-      <p className="text-xs font-semibold uppercase tracking-wider text-ink-soft">mint voucher (admin)</p>
+      <p className="text-xs font-semibold uppercase tracking-wider text-ink-soft">Create voucher (admin)</p>
       <button
         type="button"
         onClick={mint}
         disabled={busy}
         className="mt-2 rounded bg-accent px-3 py-1 text-sm text-paper hover:bg-accent-deep disabled:opacity-50"
       >
-        {busy ? "minting…" : "Mint pairing voucher"}
+        {busy ? "Creating…" : "Create pairing voucher"}
       </button>
       <p className="mt-2 text-xs text-ink-soft">
-        Heads-up: minting is admin-only at the door — a guest seat reading
-        the typed refusal here is the honest answer, not a bug.
+        Only an admin pod seat can create a voucher. A guest seat sees the
+        refusal here.
       </p>
       {refusal ? (
         <p className="mt-2 rounded-md border border-err/40 bg-err/5 px-3 py-2 text-xs text-err">{refusal}</p>
@@ -154,8 +154,8 @@ function IssuePanel() {
       {code ? (
         <div className="mt-3 rounded-md border border-accent/40 bg-accent/5 p-3">
           <p className="text-xs font-medium text-accent">
-            Voucher — SHOWN ONCE. The ledger keeps only its SHA-256 hash.
-            Copy or scan now; it dies after first redemption or 24h.
+            Voucher code — shown once. Copy or scan it now. It expires after
+            first use or 24 hours; only its hash is stored.
           </p>
           <pre className="mt-1 overflow-x-auto whitespace-pre-wrap rounded border border-line bg-paper p-2 font-mono text-xs">
             {code}
@@ -172,7 +172,7 @@ function IssuePanel() {
               href={deepLink(code)}
               className="rounded border border-line px-2 py-1 text-xs hover:bg-ink/5"
             >
-              Open redeem deep link
+              Open redeem page
             </a>
             <PairingQR link={deepLink(code)} />
             <button
@@ -180,15 +180,13 @@ function IssuePanel() {
               onClick={() => setCode(null)}
               className="rounded border border-line px-2 py-1 text-xs hover:bg-ink/5"
             >
-              I saved it — hide forever
+              Hide code
             </button>
           </div>
           <p className="mt-2 text-[10px] text-ink-soft">
-            Scanning this QR on another device opens this property's
-            <span className="font-mono"> /pairing </span>page with the code
-            pre-filled. The QR encoder (qrcode.react 4.2.0) is exact-pinned
-            with a lockfile integrity hash — see the manifest's
-            supply-chain policy.
+            Scan this QR on another device to open the
+            <span className="font-mono"> /pairing </span>page for this pod with
+            the code filled in.
           </p>
         </div>
       ) : null}
@@ -224,7 +222,7 @@ function RedeemPanel({ prefill }: { prefill: string }) {
         stateActions.bindChannelKey(property, v.channelKey);
       }
     } catch (err) {
-      setRefusal(err instanceof ApiError ? err.message : "the door did not answer");
+      setRefusal(err instanceof ApiError ? err.message : "The pod did not answer.");
     } finally {
       setBusy(false);
     }
@@ -232,10 +230,10 @@ function RedeemPanel({ prefill }: { prefill: string }) {
 
   return (
     <div className="mt-4 rounded-lg border border-line bg-surface p-3">
-      <p className="text-xs font-semibold uppercase tracking-wider text-ink-soft">redeem voucher</p>
+      <p className="text-xs font-semibold uppercase tracking-wider text-ink-soft">Redeem voucher</p>
       <p className="mt-1 text-xs text-ink-soft">
-        Paste or scan — the code itself is the credential. A redeeming phone
-        lands here from the deep link <span className="font-mono">/pairing?code=…</span>
+        Paste the voucher code here, or open the pairing link on your phone.
+        The code is the credential.
       </p>
       <div className="mt-2 flex flex-wrap gap-2">
         <input
@@ -252,7 +250,7 @@ function RedeemPanel({ prefill }: { prefill: string }) {
           disabled={busy || !code.trim()}
           className="rounded bg-accent px-3 py-1 text-sm text-paper hover:bg-accent-deep disabled:opacity-50"
         >
-          {busy ? "redeeming…" : "Redeem"}
+          {busy ? "Redeeming…" : "Redeem"}
         </button>
       </div>
       {refusal ? (
@@ -262,8 +260,8 @@ function RedeemPanel({ prefill }: { prefill: string }) {
         result.ok && result.token ? (
           <div className="mt-3 rounded-md border border-moss/40 bg-moss/10 p-3">
             <p className="text-xs font-medium text-moss">
-              Redeemed — token SHOWN ONCE. Adopt it below (or paste it into
-              settings) for this property to become the human guest it just minted.
+              Redeemed. Your new guest token is shown once. Copy it now, or
+              use it on this pod below.
             </p>
             <pre className="mt-1 overflow-x-auto whitespace-pre-wrap rounded border border-line bg-paper p-2 font-mono text-xs">
               {result.token}
@@ -271,13 +269,13 @@ function RedeemPanel({ prefill }: { prefill: string }) {
             <p className="mt-1 text-xs text-ink-soft">
               guest id: <span className="font-mono">{result.guest?.id ?? "?"}</span>
               {result.guest?.role ? ` · role ${result.guest.role}` : ""}
-              {" · single-use: this code can never redeem again"}
+              {" · single use: this code cannot be redeemed again"}
             </p>
             {result.channelKey ? (
               <p className="mt-2 rounded-md border border-moss/40 bg-moss/10 px-2 py-1.5 text-xs text-moss">
-                e2e channel bound — the pairing key rides THIS one-time reply
-                only; it is now held in this profile and this tab (cleared on
-                sign-out), never again handed out by any door or caps surface.
+                E2E channel bound. The pairing key was sent in this one-time
+                reply only. It is now stored in this profile and this tab
+                (cleared on sign-out) and will not be shown again.
               </p>
             ) : null}
             {result.token ? (
@@ -287,26 +285,26 @@ function RedeemPanel({ prefill }: { prefill: string }) {
                   disabled={!result.token}
                   className="rounded border border-accent/50 px-2 py-1 text-xs text-accent hover:bg-accent/10 disabled:opacity-50"
                 >
-                  adopt this identity for this property
+                  Use this guest on this pod
                 </button>
                 <p className="mt-1 text-[10px] text-ink-soft">
                   {stateTokens[property]
-                    ? "this tab already holds an identity for this property — adopt only if you intend to replace it (clears the earlier seat)"
-                    : "drops the redeemed guest straight into THIS tab's sovereign profile (the paste step, done) — the seat clears on sign-out"}
+                    ? "This tab already has a guest for this pod. Using this one replaces it."
+                    : "Adds the guest to this tab. Signing out clears it."}
                 </p>
               </div>
             ) : null}
             {result.e2e === "unbound" ? (
               <p className="mt-2 rounded-md border border-line bg-surface px-2 py-1.5 text-xs text-ink-soft">
-                e2e honestly unbound: this pod's ride face is not armed
-                (relay.enabled + relay.channelKey) — no e2e key was
-                delivered; the ride corridor refuses until it is.
+                E2E channel not bound: relay is not enabled on this pod
+                (relay.enabled + relay.channelKey), so no key was sent.
+                Sealed calls will fail until it is set.
               </p>
             ) : null}
           </div>
         ) : (
           <p className="mt-3 rounded-md border border-err/40 bg-err/5 px-3 py-2 text-xs text-err">
-            {result.reason ?? "the redeem was refused"}
+            {result.reason ?? "The voucher could not be redeemed."}
           </p>
         )
       ) : null}
