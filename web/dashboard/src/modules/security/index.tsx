@@ -654,9 +654,16 @@ export function PipelineCard({
             <p className="mt-2 text-xs text-ink-soft">The pod found no modules to check.</p>
           ) : null}
           {state.data.unwired.length > 0 ? (
-            <p className="mt-2 text-xs text-ink-soft">
-              Modules without checks: {state.data.unwired.join(", ")}.
-            </p>
+            <details className="mt-2 text-xs text-ink-soft" data-testid="security-pipeline-unwired">
+              <summary className="cursor-pointer font-medium text-ink">
+                Show {state.data.unwired.length} module
+                {state.data.unwired.length === 1 ? "" : "s"} without safety checks
+              </summary>
+              <p className="mt-1.5 break-words">{state.data.unwired.join(", ")}.</p>
+              <p className="mt-1">
+                These modules do not import the safety middleware chain yet.
+              </p>
+            </details>
           ) : state.data.scanned > 0 ? (
             <p className="mt-2 text-xs text-ink-soft">
               Every module has checks wired.

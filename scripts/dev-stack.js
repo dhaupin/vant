@@ -88,12 +88,27 @@ function log(...a) { console.log('[dev-stack]', ...a); }
 /** Scratch install: its own cwd so the state-stack brain resolves to
  *  devstage every process (door, CLI, boots) — the real repo state.json
  *  stack (the operator's brains) is NEVER touched. */
+function ensureSeedNotes() {
+    const dir = path.join(DEV_CWD, 'models', 'private', BRAIN);
+    fs.mkdirSync(dir, { recursive: true });
+    const notes = {
+        'welcome.md': '# Welcome to the preview brain\n\nThis is a sample note in the throwaway preview brain. It exists so the Brains page has something to show and search while you test the preview.\n\n- Notes are plain markdown files in this pod\'s brain.\n- JSON state files stay out of the Notes tab.\n- You can edit these notes in .agent_tmp/devpod/models/private/devstage.\n',
+        'preview-goals.md': '# Preview goals\n\n1. Read notes on the Brains page.\n2. Search notes and check the map.\n3. Inspect carrier lanes and the security pipeline report.\n4. Confirm the Config page shows only safe settings.\n',
+        'preview-lessons.md': '# Sample lessons\n\n- Secrets stay on the pod host and never appear in config reads.\n- Declared carrier lanes name their own gaps instead of pretending.\n- Security checks are wired module by module, and the report lists every gap honestly.\n',
+    };
+    for (const [name, body] of Object.entries(notes)) {
+        const file = path.join(dir, name);
+        if (!fs.existsSync(file)) fs.writeFileSync(file, body);
+    }
+}
+
 function ensureScratchCwd() {
     fs.mkdirSync(path.join(DEV_CWD, 'models', 'private'), { recursive: true });
     const stateFile = path.join(DEV_CWD, 'models', 'state.json');
     if (!fs.existsSync(stateFile)) {
         fs.writeFileSync(stateFile, JSON.stringify({ stack: [BRAIN] }, null, 2) + '\n');
     }
+    ensureSeedNotes();
     return DEV_CWD;
 }
 
