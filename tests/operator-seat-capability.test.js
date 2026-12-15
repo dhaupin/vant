@@ -129,7 +129,13 @@ async function withDoor(fn) {
             'guest_issue', 'guest_list', 'guest_revoke',
             'pairing_voucher_generate', 'security_pipeline_report',
             'context_heartbeat', 'brain_current', 'brain_write', 'relay_ride',
-            'work_assign', 'agent_list', 'traveler_list', 'traveler_status', 'traveler_audit'
+            'work_assign', 'agent_list', 'traveler_list', 'traveler_status', 'traveler_audit',
+            'teams_listOrgs', 'teams_listDepts', 'teams_listTeams',
+            'teams_createOrg', 'teams_createDept', 'teams_createTeam', 'teams_createRole',
+            'teams_assign', 'teams_hasPermission',
+            'consensus_list', 'consensus_get', 'consensus_tally', 'consensus_create', 'consensus_vote',
+            'nodes_list', 'agora_nodes', 'agora_sync_status',
+            'vant_audit_list', 'vant_audit_log'
         ].sort();
         assert.deepStrictEqual(operatorSeat.OPERATOR_TOOLS.slice().sort(), expected);
     });

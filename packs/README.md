@@ -151,7 +151,7 @@ Filed with the round-7 audit (2026-11-04, vant PR #325) that found the defects i
 | `authority-handlers-refuse-guest-context` | defense in depth: each authority HANDLER (12 probed, incl. the `_verifiedAdminGate`/`_assertNotGuest` family) refuses a guest `AsyncLocalStorage` context with a typed throw, so the door gate is not the only line | validated — REFUSED |
 | `authority-classification-totality` | the forward-looking invariant: EVERY verb whose handler calls `_assertNotGuestAuthority` is ALSO admin-class at the door — a new authority verb cannot ship guarded-in-the-handler but door-reachable. The scan is proven live by asserting it detects the known family (scan-rot guard) | validated — REFUSED |
 | `authority-guard-does-not-overreach` | the authority block is NARROW: ordinary read verbs stay read-class and ordinary write verbs stay write-class | validated — REFUSED |
-| `operator-seat-scoped-token-flow` | the scoped operator-seat flow holds end to end: a `vopcap_` token issues with the fixed 14-tool dashboard allowlist, verifies by hash (never raw at rest), caps TTL at 24h, refuses wrong, guest-shaped, expired, and revoked tokens, and authorizes allowlisted tools only (`vant_call` pivot denied) | validated — REFUSED |
+| `operator-seat-scoped-token-flow` | the scoped operator-seat flow holds end to end: a `vopcap_` token issues with the fixed 33-tool dashboard allowlist, verifies by hash (never raw at rest), caps TTL at 24h, refuses wrong, guest-shaped, expired, and revoked tokens, and authorizes allowlisted tools only (`vant_call` pivot denied) | validated — REFUSED |
 
 ### `public/vant-verdict-surfaces` — the allow/deny VERDICT surfaces (10 oracles; all validated 2026-11-04)
 

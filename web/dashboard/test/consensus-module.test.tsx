@@ -1,0 +1,233 @@
+import { renderToString } from "react-dom/server";
+import { describe, expect, it } from "vitest";
+import Consensus, {
+  ballotError,
+  consensusCreateArgs,
+  extractTopicSummaries,
+  filterTopics,
+  formatConsensusTime,
+  formatDeadlineRelative,
+  formatPct,
+  ledgerVoters,
+  parseBallot,
+  refusalOf,
+  statusBadgeClass,
+  statusLabel,
+  tallyRows,
+  voteArgs,
+  type ConsensusLedger,
+  type TallyResult,
+  type TopicSummary,
+} from "../src/modules/consensus";
+
+describe("consensus pure helpers", () => {
+  it("parseBallot trims, drops empties and de-duplicates choices", () => {
+    expect(parseBallot(" yes, no ,yes,, rev ")).toEqual(["yes", "no", "rev"]);
+    expect(parseBallot("")).toEqual([]);
+    expect(parseBallot("only-one")).toEqual(["only-one"]);
+  });
+
+  it("ballotError gives a hint only when a non-empty ballot has fewer than 2 choices", () => {
+    expect(ballotError("")).toBe("");
+    expect(ballotError("yes")).toContain("at least 2 distinct ballot choices");
+    expect(ballotError("yes, yes")).toContain("at least 2 distinct");
+    expect(ballotError("yes, no")).toBe("");
+  });
+
+  it("refusalOf detects returned door refusals and ignores success shapes", () => {
+    expect(refusalOf({ error: "Scope denied", code: "E_SCOPE" })).toEqual({
+      message: "Scope denied",
+      code: "E_SCOPE",
+    });
+    expect(refusalOf({ valid: false, error: "Invalid topic", code: "E_VAF_CHARS" })).toEqual({
+      message: "Invalid topic",
+      code: "E_VAF_CHARS",
+    });
+    expect(refusalOf({ valid: false })).toEqual({ message: "the door refused this call", code: undefined });
+    expect(refusalOf([{ topic: "a" }])).toBeNull();
+    expect(refusalOf({ topic: "a", status: "open" })).toBeNull();
+    expect(refusalOf(null)).toBeNull();
+  });
+
+  it("consensusCreateArgs builds scope, deadline, quorum and trust options deterministically", () => {
+    const now = Date.UTC(2026, 11, 15, 12, 0, 0);
+    expect(
+      consensusCreateArgs(
+        {
+          topic: "  release-plan-v1  ",
+          ballot: "yes, no, yes",
+          minQuorum: "3",
+          deadlineHours: "2",
+          scopeOwner: " team:core ",
+          scopeVisibility: "public",
+          useTrustWeight: false,
+        },
+        now,
+      ),
+    ).toEqual({
+      topic: "release-plan-v1",
+      ballot: ["yes", "no"],
+      minQuorum: 3,
+      deadline: now + 2 * 3_600_000,
+      scope: { owner: "team:core", visibility: "public" },
+      useTrustWeight: false,
+    });
+
+    expect(
+      consensusCreateArgs(
+        { topic: "plain-vote", ballot: ["a", "b"], minQuorum: "", deadlineHours: "", scopeOwner: "  " },
+        now,
+      ),
+    ).toEqual({ topic: "plain-vote", ballot: ["a", "b"] });
+
+    expect(
+      consensusCreateArgs(
+        { topic: "scoped", ballot: ["a", "b"], scopeOwner: "org:main", scopeVisibility: "bogus" },
+        now,
+      ).scope,
+    ).toEqual({ owner: "org:main", visibility: "scope" });
+  });
+
+  it("voteArgs trims topic, outcome and agentId", () => {
+    expect(voteArgs(" topic-a ", " yes ", " ada ")).toEqual({
+      topic: "topic-a",
+      outcome: "yes",
+      agentId: "ada",
+    });
+  });
+
+  it("filterTopics filters by status (with optional status resolver) and topic query", () => {
+    const topics: TopicSummary[] = [
+      { topic: "release-plan", status: "open" },
+      { topic: "budget-cut", status: "passed" },
+      { topic: "team-event", status: "rejected" },
+    ];
+    expect(filterTopics(topics, "all", "").map((t) => t.topic)).toEqual([
+      "release-plan",
+      "budget-cut",
+      "team-event",
+    ]);
+    expect(filterTopics(topics, "passed", "").map((t) => t.topic)).toEqual(["budget-cut"]);
+    expect(filterTopics(topics, "all", "TEAM").map((t) => t.topic)).toEqual(["team-event"]);
+    expect(filterTopics(topics, "open", "budget")).toEqual([]);
+    expect(
+      filterTopics(
+        [{ topic: "a", status: "open", ledger: { status: "passed" } }],
+        "passed",
+        "",
+        (t) => t.ledger?.status ?? t.status ?? "unknown",
+      ),
+    ).toHaveLength(1);
+  });
+
+  it("extractTopicSummaries keeps real records and skips malformed entries", () => {
+    const summaries = extractTopicSummaries([
+      { topic: "alpha", status: "open", votes: 2, deadline: 100, scoped: true },
+      { topic: "", status: "passed" },
+      null,
+      { id: "not-a-topic" },
+    ]);
+    expect(summaries).toEqual([
+      {
+        topic: "alpha",
+        status: "open",
+        votes: 2,
+        deadline: 100,
+        syncedFrom: null,
+        localOrigin: undefined,
+        scoped: true,
+        ledger: null,
+      },
+    ]);
+    expect(extractTopicSummaries({ topics: [{ topic: "wrapped", status: "quorum" }] })).toHaveLength(1);
+    expect(extractTopicSummaries({ error: "Nope", code: "E_X" })).toEqual([]);
+  });
+
+  it("status labels and badge tones map real ledger statuses", () => {
+    expect(statusLabel("open")).toBe("Open");
+    expect(statusLabel("quorum")).toBe("Waiting for quorum");
+    expect(statusLabel("passed")).toBe("Passed");
+    expect(statusLabel("rejected")).toBe("Rejected");
+    expect(statusLabel("expired")).toBe("Expired");
+    expect(statusLabel(undefined)).toBe("Unknown");
+    expect(statusBadgeClass("passed")).toContain("text-moss");
+    expect(statusBadgeClass("rejected")).toContain("text-err");
+    expect(statusBadgeClass("quorum")).toContain("text-accent");
+  });
+
+  it("formats times, relative deadlines and percentages deterministically", () => {
+    expect(formatConsensusTime(Date.UTC(2026, 11, 15, 12, 34))).toBe("2026-12-15 12:34 UTC");
+    expect(formatConsensusTime(undefined)).toBe("—");
+
+    const now = Date.UTC(2026, 11, 15, 12, 0, 0);
+    expect(formatDeadlineRelative(now + 30 * 60_000, now)).toBe("in 30m");
+    expect(formatDeadlineRelative(now + 3 * 3_600_000, now)).toBe("in 3h");
+    expect(formatDeadlineRelative(now - 2 * 3_600_000, now)).toBe("ended 2h ago");
+    expect(formatDeadlineRelative(now + 20_000, now)).toBe("in <1m");
+    expect(formatDeadlineRelative(undefined, now)).toBe("no deadline");
+
+    expect(formatPct(0.51)).toBe("51%");
+    expect(formatPct(0.666)).toBe("66.6%");
+    expect(formatPct(null)).toBe("—");
+    expect(formatPct(2)).toBe("100%");
+  });
+
+  it("tallyRows follows ballot order, merges counts, and marks void outcomes", () => {
+    const ledger: ConsensusLedger = {
+      ballot: ["yes", "no", "abstain"],
+      outcomes: { maybe: 1 },
+    };
+    const tally: TallyResult = {
+      counts: { yes: 2, no: 1, maybe: 1 },
+      headCounts: { yes: 2, no: 1, maybe: 1 },
+      percentages: { yes: 0.5, no: 0.25, maybe: 0.25 },
+      weightedPercentages: { yes: 0.6, no: 0.3, maybe: 0.1 },
+      voidOutcomes: ["abstain", "maybe"],
+      totalVotes: 4,
+    };
+    expect(tallyRows(ledger, tally)).toEqual([
+      { outcome: "yes", count: 2, heads: 2, pct: 0.5, weightedPct: 0.6, isVoid: false },
+      { outcome: "no", count: 1, heads: 1, pct: 0.25, weightedPct: 0.3, isVoid: false },
+      { outcome: "abstain", count: 0, heads: 0, pct: null, weightedPct: null, isVoid: true },
+      { outcome: "maybe", count: 1, heads: 1, pct: 0.25, weightedPct: 0.1, isVoid: true },
+    ]);
+    expect(tallyRows(ledger, null)).toEqual([]);
+    expect(tallyRows(null, { counts: {} })).toEqual([]);
+  });
+
+  it("ledgerVoters handles object and legacy string votes", () => {
+    const ledger: ConsensusLedger = {
+      votes: {
+        ada: { outcome: "yes", verified: true, ts: 100, signature: "sig-ada" },
+        bob: "no",
+        broken: { verified: true },
+      },
+    };
+    expect(ledgerVoters(ledger)).toEqual([
+      { agentId: "ada", outcome: "yes", verified: true, ts: 100, signature: "sig-ada" },
+      { agentId: "bob", outcome: "no", verified: null, ts: null, signature: null },
+    ]);
+    expect(ledgerVoters(null)).toEqual([]);
+  });
+});
+
+describe("consensus module rendering", () => {
+  it("renders header, viewer control, loading skeleton, detail prompt and create form", () => {
+    const html = renderToString(<Consensus />);
+    expect(html).toContain("Consensus");
+    expect(html).toContain("pod door owns scope, quorum, deadlines and vote identity rules");
+    expect(html).toContain('data-testid="consensus-refresh"');
+    expect(html).toContain('data-testid="consensus-viewer-input"');
+    expect(html).toContain("Anonymous view omits scoped topics");
+    expect(html).toContain("data-skeleton");
+    expect(html).toContain('data-testid="consensus-detail"');
+    expect(html).toContain("No topic selected");
+    expect(html).toContain('data-testid="consensus-create-form"');
+    expect(html).toContain("Create topic");
+    expect(html).toContain('placeholder="release-plan-v1"');
+    expect(html).toContain('name="ballot"');
+    expect(html).toContain("Topic charset");
+    expect(html).toContain("Scope owner format");
+    expect(html).toContain("Trust-weighted tally");
+  });
+});
