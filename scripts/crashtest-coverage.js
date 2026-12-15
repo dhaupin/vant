@@ -209,6 +209,11 @@ const BASELINE_TRANSITIVE = [
     'lib/node-registry.js',
     'lib/num.js',
     'lib/org-sync.js',
+    // (round 128, 2026-12-15) new operator-seat capability ledger: reached
+    // through lib/mcp.js; tests/operator-seat-capability.test.js (11 pins)
+    // grades allowlist, TTL, revocation and door denial. A named gap, not a
+    // silent omission - a direct pack row can move it out of the baseline.
+    'lib/operator-seat.js',
     'lib/pipeline.js',
     'lib/primitives.js',
     'lib/redact.js',
