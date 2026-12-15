@@ -10,6 +10,10 @@
       "title": "the base tip's own gates were red",
       "sections": [
         {
+          "name": "Round 128: scoped operator-seat tokens, seat lifecycle, local OTP mailbox, and repeatable keyed walk",
+          "items": []
+        },
+        {
           "name": "Round 127: admin operator-seat binding closes the admin-guest gap",
           "items": []
         },

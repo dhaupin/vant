@@ -68,6 +68,11 @@ function keepsOrigin(path: string, target: URL): boolean {
     }
 }
 
+/** Browser-lane seat credentials: guest tokens or scoped operator-seat tokens. */
+function isBrowserSeatToken(token: string): boolean {
+    return token.startsWith("vguest_") || token.startsWith("vopcap_");
+}
+
 interface RelayAck {
     received: boolean;
     event: string;
@@ -224,7 +229,9 @@ export const onRequestPost: Handler = async (context) => {
     //     ever carries a credential.
     //     A bound account session carries its pod token server-side (HttpOnly
     //     cookie, no Authorization header) — resolve it through the SAME
-    //     bridge helper the door forward uses, and require a vguest_ token.
+    //     bridge helper the door forward uses, and accept a guest token or
+    //     a scoped operator-seat token (vopcap_). podTokenFor already prefers
+    //     a live admin operator seat over an old tab's carried guest token.
     const rawAuth = context.request.headers.get("Authorization") ?? "";
     const bearer = rawAuth.replace(/^Bearer /i, "").trim();
     const noSignature = context.request.headers.get(SIGNATURE_HEADER) === null;
@@ -234,12 +241,10 @@ export const onRequestPost: Handler = async (context) => {
     const relayToken = noSignature
         ? await podTokenFor(context, context.request, relayProperty)
         : null;
-    const resolvedToken = relayToken && relayToken.startsWith("vguest_") ? relayToken : "";
-    const browserToken = noSignature
-        ? (bearer.startsWith("vguest_") ? bearer : resolvedToken)
-        : "";
+    const resolvedToken = relayToken && isBrowserSeatToken(relayToken) ? relayToken : "";
+    const browserToken = noSignature ? resolvedToken : "";
     const browserLane = noSignature
-        && (bearer.startsWith("vguest_") || browserToken.length > 0);
+        && (isBrowserSeatToken(bearer) || browserToken.length > 0);
 
     // 2b. key gate for the RELAY LANE (external webhook senders):
     // fail-closed (no secret = nothing to verify against).

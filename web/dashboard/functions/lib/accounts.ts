@@ -31,6 +31,10 @@ export const OTP_MAX_ATTEMPTS = 5;
 export const REQUEST_COOLDOWN_SECONDS = 60;
 export const SESSION_TTL_SECONDS = 604_800; // 7 days
 export const OTP_DIGITS = 6;
+/** Operator-seat tunables: scoped pod seat tokens are short-lived and idle out. */
+export const OPERATOR_SEAT_TTL_SECONDS = 3_600; // 1 hour absolute cap
+export const OPERATOR_SEAT_IDLE_SECONDS = 1_800; // 30 minutes without use
+export const OPERATOR_SEAT_TOUCH_MS = 60_000; // refresh last-used at most once per minute
 
 export type DashRole = "admin" | "viewer";
 
@@ -64,6 +68,10 @@ export interface SessionRecord {
   tokens: Record<string, string>;
   /** which seat kind the active token per property is; missing = guest */
   seatKinds?: Record<string, SeatKind>;
+  /** absolute operator-seat expiry per property (ms); guest seats have none */
+  seatExpiresAt?: Record<string, number>;
+  /** last operator-seat use per property (ms), for the idle timeout */
+  seatLastUsedAt?: Record<string, number>;
 }
 
 function subtleAvailable(): SubtleCrypto {
@@ -164,9 +172,26 @@ export interface AccountsApi {
     | { verdict: "mismatch" | "expired" | "burned" | "invalid" | "disabled" }
   >;
   sessionFor(sessionId: string): Promise<SessionRecord | null>;
-  bindToken(sessionId: string, property: string, token: string, seat?: SeatKind): Promise<boolean>;
+  bindToken(
+    sessionId: string,
+    property: string,
+    token: string,
+    seat?: SeatKind,
+    ttlSeconds?: number,
+  ): Promise<boolean>;
+  /** Remove the bound token for one property server-side; returns its kind. */
+  releaseToken(sessionId: string, property: string): Promise<SeatKind | null>;
+  /** The active bound seat for a property, honoring operator expiry/idle/role. */
+  seatFor(
+    sessionId: string,
+    property: string,
+    opts?: { idleSeconds?: number; touch?: boolean },
+  ): Promise<{ token: string; kind: SeatKind } | null>;
   destroySession(sessionId: string): Promise<boolean>;
+  /** Current account-row role (source of truth), falling back to the session. */
   accountFor(sessionId: string): Promise<{ emailHash: string; role: DashRole } | null>;
+  /** Remove every operator seat belonging to an account; returns count cleared. */
+  clearOperatorSeats(emailHash: string): Promise<number>;
   /** TRUE when the session is live AND its account row is active.
    *  Disabled accounts die at every gate through this one check. */
   accountActive(sessionId: string): Promise<boolean>;
@@ -298,19 +323,92 @@ export function makeAccounts(
       return rec;
     },
 
-    async bindToken(sessionId, property, token, seat: SeatKind = "guest") {
+    async bindToken(sessionId, property, token, seat: SeatKind = "guest", ttlSeconds) {
       const rec = await api.sessionFor(sessionId);
       if (!rec) return false;
       rec.tokens[property] = token;
       const seatKinds = { ...(rec.seatKinds ?? {}) };
-      if (seat === "operator") seatKinds[property] = "operator";
-      else delete seatKinds[property];
+      const seatExpiresAt = { ...(rec.seatExpiresAt ?? {}) };
+      const seatLastUsedAt = { ...(rec.seatLastUsedAt ?? {}) };
+      if (seat === "operator") {
+        seatKinds[property] = "operator";
+        const ttl = typeof ttlSeconds === "number" && ttlSeconds > 0
+          ? ttlSeconds
+          : OPERATOR_SEAT_TTL_SECONDS;
+        seatExpiresAt[property] = now() + ttl * 1000;
+        seatLastUsedAt[property] = now();
+      } else {
+        delete seatKinds[property];
+        delete seatExpiresAt[property];
+        delete seatLastUsedAt[property];
+      }
       if (Object.keys(seatKinds).length > 0) rec.seatKinds = seatKinds;
       else delete rec.seatKinds;
+      if (Object.keys(seatExpiresAt).length > 0) rec.seatExpiresAt = seatExpiresAt;
+      else delete rec.seatExpiresAt;
+      if (Object.keys(seatLastUsedAt).length > 0) rec.seatLastUsedAt = seatLastUsedAt;
+      else delete rec.seatLastUsedAt;
       await store.put(keys.session(sessionId), JSON.stringify(rec), {
         expirationTtl: SESSION_TTL_SECONDS,
       });
       return true;
+    },
+
+    async releaseToken(sessionId, property) {
+      const rec = await api.sessionFor(sessionId);
+      if (!rec) return null;
+      const bound = rec.tokens[property];
+      if (typeof bound !== "string" || bound.length === 0) return null;
+      const kind: SeatKind = rec.seatKinds?.[property] === "operator" ? "operator" : "guest";
+      delete rec.tokens[property];
+      const seatKinds = { ...(rec.seatKinds ?? {}) };
+      const seatExpiresAt = { ...(rec.seatExpiresAt ?? {}) };
+      const seatLastUsedAt = { ...(rec.seatLastUsedAt ?? {}) };
+      delete seatKinds[property];
+      delete seatExpiresAt[property];
+      delete seatLastUsedAt[property];
+      if (Object.keys(seatKinds).length > 0) rec.seatKinds = seatKinds;
+      else delete rec.seatKinds;
+      if (Object.keys(seatExpiresAt).length > 0) rec.seatExpiresAt = seatExpiresAt;
+      else delete rec.seatExpiresAt;
+      if (Object.keys(seatLastUsedAt).length > 0) rec.seatLastUsedAt = seatLastUsedAt;
+      else delete rec.seatLastUsedAt;
+      await store.put(keys.session(sessionId), JSON.stringify(rec), {
+        expirationTtl: SESSION_TTL_SECONDS,
+      });
+      return kind;
+    },
+
+    async seatFor(sessionId, property, opts = {}) {
+      const rec = await api.sessionFor(sessionId);
+      if (!rec) return null;
+      const token = rec.tokens[property];
+      if (typeof token !== "string" || token.length === 0) return null;
+      const kind: SeatKind = rec.seatKinds?.[property] === "operator" ? "operator" : "guest";
+      if (kind !== "operator") return { token, kind };
+      const account = await readJson<AccountRecord>(keys.account(rec.emailHash));
+      const role = account ? account.role : rec.role;
+      if (role !== "admin") {
+        await api.releaseToken(sessionId, property);
+        return null;
+      }
+      const n = now();
+      const expiresAt = rec.seatExpiresAt?.[property];
+      const idleSeconds = typeof opts.idleSeconds === "number" && opts.idleSeconds > 0
+        ? opts.idleSeconds
+        : OPERATOR_SEAT_IDLE_SECONDS;
+      const last = rec.seatLastUsedAt?.[property] ?? rec.created ?? n;
+      if (typeof expiresAt !== "number" || expiresAt <= n || n - last > idleSeconds * 1000) {
+        await api.releaseToken(sessionId, property);
+        return null;
+      }
+      if (opts.touch !== false && n - last > OPERATOR_SEAT_TOUCH_MS) {
+        rec.seatLastUsedAt = { ...(rec.seatLastUsedAt ?? {}), [property]: n };
+        await store.put(keys.session(sessionId), JSON.stringify(rec), {
+          expirationTtl: SESSION_TTL_SECONDS,
+        });
+      }
+      return { token, kind };
     },
 
     async destroySession(sessionId) {
@@ -327,7 +425,53 @@ export function makeAccounts(
 
     async accountFor(sessionId) {
       const rec = await api.sessionFor(sessionId);
-      return rec ? { emailHash: rec.emailHash, role: rec.role } : null;
+      if (!rec) return null;
+      const account = await readJson<AccountRecord>(keys.account(rec.emailHash));
+      // The account row is the live role source; the session copy is only
+      // the fallback for deployments whose rows predate the role field.
+      return { emailHash: rec.emailHash, role: account ? account.role : rec.role };
+    },
+
+    async clearOperatorSeats(emailHash) {
+      if (!/^[0-9a-f]{32}$/.test(emailHash)) return 0;
+      let names: string[] = [];
+      try {
+        names = (await store.list("sess:")).map((r) => r.name).filter((n) => n.startsWith("sess:bsess_"));
+      } catch {
+        return 0;
+      }
+      let cleared = 0;
+      for (const name of names.slice(0, 500)) {
+        const raw = await store.get(name);
+        if (raw === null) continue;
+        let rec: SessionRecord;
+        try {
+          rec = JSON.parse(raw) as SessionRecord;
+        } catch {
+          continue;
+        }
+        if (!rec || rec.emailHash !== emailHash) continue;
+        const seatKinds = { ...(rec.seatKinds ?? {}) };
+        let changed = false;
+        for (const [property, kind] of Object.entries(seatKinds)) {
+          if (kind !== "operator") continue;
+          delete rec.tokens[property];
+          delete seatKinds[property];
+          if (rec.seatExpiresAt) delete rec.seatExpiresAt[property];
+          if (rec.seatLastUsedAt) delete rec.seatLastUsedAt[property];
+          cleared += 1;
+          changed = true;
+        }
+        if (!changed) continue;
+        const remaining = Math.ceil((rec.created + SESSION_TTL_SECONDS * 1000 - now()) / 1000);
+        if (remaining <= 0) continue;
+        if (Object.keys(seatKinds).length > 0) rec.seatKinds = seatKinds;
+        else delete rec.seatKinds;
+        if (rec.seatExpiresAt && Object.keys(rec.seatExpiresAt).length === 0) delete rec.seatExpiresAt;
+        if (rec.seatLastUsedAt && Object.keys(rec.seatLastUsedAt).length === 0) delete rec.seatLastUsedAt;
+        await store.put(name, JSON.stringify(rec), { expirationTtl: Math.max(60, remaining) });
+      }
+      return cleared;
     },
 
     async accountActive(sessionId) {
@@ -360,6 +504,7 @@ export function makeAccounts(
       if (!account) return false;
       account.status = status;
       await store.put(keys.account(emailHash), JSON.stringify(account));
+      if (status === "disabled") await api.clearOperatorSeats(emailHash);
       return true;
     },
   };

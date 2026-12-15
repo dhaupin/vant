@@ -57,13 +57,20 @@ function memoryStore(): KVStore {
   };
 }
 
-async function boundSession(store: KVStore, property: string, token: string): Promise<string> {
+const OPERATOR_TOKEN = "vopcap_aaaaaaaaaaaaaaaaaa_" + "b".repeat(64);
+
+async function boundSession(
+  store: KVStore,
+  property: string,
+  token: string,
+  seat: "guest" | "operator" = "guest",
+): Promise<string> {
   const accounts = makeAccounts(store, "salt");
   const sent = await accounts.requestOtp("admin@x.dev");
   if (sent.verdict !== "send") throw new Error("expected send");
   const made = await accounts.verifyOtp("admin@x.dev", sent.code);
   if (made.verdict !== "ok") throw new Error("expected ok");
-  await accounts.bindToken(made.sessionId, property, token);
+  await accounts.bindToken(made.sessionId, property, token, seat);
   return made.sessionId;
 }
 
@@ -179,6 +186,91 @@ describe("relay door-call credential forwarding", () => {
     expect(res.status).toBe(200);
     expect(seenUrl.length).toBeGreaterThan(0);
     expect(seenUrl.every((u) => u === "https://staging.example.com/mcp/exec")).toBe(true);
+  });
+
+  it("forwards a scoped operator-seat token from a server-bound session", async () => {
+    const store = memoryStore();
+    const sid = await boundSession(store, "local", OPERATOR_TOKEN, "operator");
+    const seenAuth: Array<string | null> = [];
+    vi.stubGlobal("fetch", async (_url: string, init: RequestInit) => {
+      seenAuth.push(new Headers(init.headers).get("Authorization"));
+      return new Response(JSON.stringify({ ok: true }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      });
+    });
+
+    const res = await onRequestPost({
+      request: new Request("https://dash.example/api/r/relay?p=local", {
+        method: "POST",
+        headers: { "content-type": "application/json", Cookie: `bdash_session=${sid}` },
+        body: JSON.stringify(relayCall()),
+      }),
+      env: {
+        VANT_RELAY_ENABLED: "1",
+        VANT_PROPERTY_LOCAL_ORIGIN: "https://pod.example.com",
+        [KV_BINDING]: store,
+        VANT_EMAIL_SALT: "salt",
+      },
+      params: {},
+    } as unknown as PagesContext);
+
+    expect(res.status).toBe(200);
+    expect(seenAuth.length).toBeGreaterThan(0);
+    expect(seenAuth.every((h) => h === `Bearer ${OPERATOR_TOKEN}`)).toBe(true);
+  });
+
+  it("prefers a bound operator seat over an old tab's carried guest bearer", async () => {
+    const store = memoryStore();
+    const sid = await boundSession(store, "local", OPERATOR_TOKEN, "operator");
+    const seenAuth: Array<string | null> = [];
+    vi.stubGlobal("fetch", async (_url: string, init: RequestInit) => {
+      seenAuth.push(new Headers(init.headers).get("Authorization"));
+      return new Response(JSON.stringify({ ok: true }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      });
+    });
+
+    const res = await onRequestPost({
+      request: new Request("https://dash.example/api/r/relay?p=local", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          Cookie: `bdash_session=${sid}`,
+          Authorization: "Bearer vguest_old_tab_token",
+        },
+        body: JSON.stringify(relayCall()),
+      }),
+      env: {
+        VANT_RELAY_ENABLED: "1",
+        VANT_PROPERTY_LOCAL_ORIGIN: "https://pod.example.com",
+        [KV_BINDING]: store,
+        VANT_EMAIL_SALT: "salt",
+      },
+      params: {},
+    } as unknown as PagesContext);
+
+    expect(res.status).toBe(200);
+    expect(seenAuth.length).toBeGreaterThan(0);
+    expect(seenAuth.every((h) => h === `Bearer ${OPERATOR_TOKEN}`)).toBe(true);
+  });
+
+  it("accepts a direct vopcap_ bearer on the browser lane", async () => {
+    const seen: Array<string | null> = [];
+    vi.stubGlobal("fetch", async (_url: string, init: RequestInit) => {
+      seen.push(new Headers(init.headers).get("Authorization"));
+      return new Response(JSON.stringify({ ok: true }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      });
+    });
+    const res = await onRequestPost(
+      ctx({ Authorization: `Bearer ${OPERATOR_TOKEN}` }, relayCall()),
+    );
+    expect(res.status).toBe(200);
+    expect(seen.length).toBeGreaterThan(0);
+    expect(seen.every((h) => h === `Bearer ${OPERATOR_TOKEN}`)).toBe(true);
   });
 
   it("GET answers 405 instead of falling through to the SPA", async () => {

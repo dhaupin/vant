@@ -66,6 +66,12 @@ const REST_PORT = (() => {
 })();
 const PROPERTY = 'local';                 // DEPLOY.md §12 canonical local property id
 const ORIGIN = `http://${POD_HOST}:${POD_PORT}`;
+// Local OTP mailbox (dev only): the edge's EMAIL_WEBHOOK_URL points here so
+// sign-in works on the preview stack without a real email provider.
+const MAIL_HOST = '127.0.0.2';
+const MAIL_PORT = Number(process.env.VANT_DEV_MAIL_PORT || 5468);
+const MAIL_ORIGIN = `http://${MAIL_HOST}:${MAIL_PORT}`;
+const { startMailSink } = require('./dev-mail-sink');
 
 const wantProbe = process.argv.includes('--probe');
 
@@ -291,6 +297,7 @@ async function probe() {
 
 let wrangler = null;
 let wranglerGone = false;
+let mailSink = null;
 
 function bootWrangler() {
     const args = [
@@ -302,6 +309,10 @@ function bootWrangler() {
         '-k', 'BOLETE_KV',
         '-b', `VANT_PROPERTY_${PROPERTY.toUpperCase()}_ORIGIN=${ORIGIN}`,
         '-b', `VANT_PROPERTY_${PROPERTY.toUpperCase()}_NAME=Devstage pod (test)`,
+        // local dev OTP delivery: the email sender's webhook contract posts
+        // to the loopback sink started in run(); dev-only, never a real key.
+        '-b', `EMAIL_WEBHOOK_URL=${MAIL_ORIGIN}/otp`,
+        '-b', 'EMAIL_FROM=dev@local.test',
         // test-scope posture opt-in: rides the same EDGE_ENV_KEYS.enabled
         // contract the kit vendors. In production this stays OFF until the
         // operator opts in via Pages settings — this is preview-only.
@@ -334,6 +345,10 @@ function shutdown() {
             try { child.kill('SIGTERM'); } catch (e) { /* best effort */ }
         }
     }
+    if (mailSink) {
+        try { void mailSink.close(); } catch (e) { /* best effort */ }
+        mailSink = null;
+    }
 }
 
 let shuttingDown = false;
@@ -349,6 +364,10 @@ process.on('SIGTERM', onSignal);
 process.on('exit', shutdown);
 
 async function run() {
+    // Start the loopback OTP mailbox before wrangler so request-otp can mail
+    // its code on the preview stack. --probe never takes this branch.
+    mailSink = await startMailSink({ host: MAIL_HOST, port: MAIL_PORT });
+    log(`local email sink ready on ${mailSink.url} (POST /otp, GET /latest)`);
     bootWrangler();
     await waitEdgeReady(60000);
     // The managed preview publishes the port of the FIRST `http://localhost:<port>`

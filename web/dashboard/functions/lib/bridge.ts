@@ -1,5 +1,10 @@
 import type { Handler, PagesContext } from "../types";
-import { makeAccounts, SESSION_COOKIE } from "./accounts";
+import {
+  OPERATOR_SEAT_IDLE_SECONDS,
+  OPERATOR_SEAT_TTL_SECONDS,
+  SESSION_COOKIE,
+  makeAccounts,
+} from "./accounts";
 import { storeFor } from "./kv";
 import { makeLedger } from "./ledger";
 
@@ -11,6 +16,21 @@ import { makeLedger } from "./ledger";
  */
 
 const ROUTE_RE = /^[a-z0-9-]{1,40}$/;
+const OPERATOR_TOKEN_RE = /^vopcap_[a-f0-9]{6,32}_[a-f0-9]{24,128}$/;
+
+function positiveSeconds(raw: unknown, fallback: number): number {
+  if (typeof raw !== "string" || !/^\d+$/.test(raw.trim())) return fallback;
+  const n = Number(raw.trim());
+  return Number.isSafeInteger(n) && n > 0 ? n : fallback;
+}
+
+function operatorSeatTtlSeconds(env: PagesContext["env"]): number {
+  return positiveSeconds(env["VANT_OPERATOR_SEAT_TTL_SECONDS"], OPERATOR_SEAT_TTL_SECONDS);
+}
+
+function operatorSeatIdleSeconds(env: PagesContext["env"]): number {
+  return positiveSeconds(env["VANT_OPERATOR_SEAT_IDLE_SECONDS"], OPERATOR_SEAT_IDLE_SECONDS);
+}
 
 // ---- property resolution (Pages settings env, never code strings) ----
 
@@ -70,11 +90,13 @@ export function dashSessionId(request: Request): string | null {
   return typeof sessionId === "string" && sessionId.length > 0 ? sessionId : null;
 }
 
-/** Access token resolution order: explicit Authorization header, then
- *  the SERVER-SIDE bound session token (P2 session binding, prd-web.md
- *  3.5), then the MVP raw-token cookie (unbound fallback, e.g. local
- *  installs with no account store). The token value never leaves this
- *  process except as the upstream Authorization header.
+/** Access token resolution: explicit non-guest Authorization header, then
+ *  a live SERVER-SIDE bound operator seat, then a carried guest header,
+ *  then a bound guest seat, then the MVP raw-token cookie fallback. An
+ *  active admin operator seat wins over an old tab's saved guest token;
+ *  guest-only accounts and installs without an account store keep the old
+ *  order. The token value never leaves this process except as the upstream
+ *  Authorization header.
  *
  *  (audit TC-scan) A cookie value with a malformed escape (`vg_session_local=a%`)
  *  used to throw URIError INSIDE podTokenFor — every bridged route calls this
@@ -86,22 +108,36 @@ export async function podTokenFor(
   property: string,
 ): Promise<string | null> {
   const auth = request.headers.get("Authorization");
-  if (auth && auth.startsWith("Bearer ")) return auth.slice(7);
+  const bearer = auth && auth.startsWith("Bearer ") ? auth.slice(7) : "";
   const cookies = parseCookies(request);
   const sessionId = cookies[SESSION_COOKIE];
   if (sessionId && sessionId.startsWith("bsess_")) {
     try {
       const accounts = makeAccounts(storeFor(context), emailSalt(context));
-      // accountActive() is false for a session that is GONE as well as for
-      // a disabled account; only the live-session case refuses here - a
-      // dead cookie falls through to the raw-token step like no cookie
+      // a dead session (expired, store re-bound) falls through to the legacy
+      // paths; a LIVE disabled session refuses all pod tokens.
       const session = await accounts.sessionFor(sessionId);
       if (session && !(await accounts.accountActive(sessionId))) return null;
-      const bound = session ? session.tokens[property] : undefined;
-      if (typeof bound === "string" && bound.length > 0) return bound;
+      if (session) {
+        const seat = await accounts.seatFor(sessionId, property, {
+          idleSeconds: operatorSeatIdleSeconds(context.env),
+        });
+        if (seat?.kind === "operator") {
+          // Explicit non-guest credentials still win; a carried vguest_ from
+          // another tab must never shadow the active operator seat.
+          if (bearer && !bearer.startsWith("vguest_")) return bearer;
+          return seat.token;
+        }
+        if (bearer) return bearer;
+        if (seat?.token) return seat.token;
+      } else if (bearer) {
+        return bearer;
+      }
     } catch {
-      // no account store configured: fall through to the raw cookie
+      if (bearer) return bearer;
     }
+  } else if (bearer) {
+    return bearer;
   }
   if (!ROUTE_RE.test(property)) return null;
   const raw = cookies[cookieFor(property)];
@@ -113,15 +149,63 @@ function emailSalt(context: PagesContext): string {
   return typeof salt === "string" ? salt : "";
 }
 
+/** Best-effort seat audit write: no token values, no PII, never breaks the route. */
+async function auditSeat(
+  context: PagesContext,
+  kind: Parameters<ReturnType<typeof makeLedger>["append"]>[0],
+  detail: Record<string, string | number>,
+): Promise<void> {
+  try {
+    await makeLedger(storeFor(context)).append(kind, detail);
+  } catch {
+    // store unavailable: the typed response is the record
+  }
+}
+
+/** Verify an operator-seat token against the pod with a safe read call. */
+async function verifyOperatorToken(
+  origin: string,
+  token: string,
+): Promise<{ ok: true } | { ok: false; kind: "refused" | "unreachable" }> {
+  try {
+    const res = await fetch(`${origin}/mcp/exec`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ tool: "guest_list", args: {} }),
+      signal: AbortSignal.timeout(5_000),
+    });
+    let body: unknown = null;
+    try {
+      body = await res.json();
+    } catch {
+      body = null;
+    }
+    if (!res.ok || !body || typeof body !== "object" || Array.isArray(body)) {
+      return { ok: false, kind: "refused" };
+    }
+    const rec = body as { error?: unknown; result?: unknown };
+    if (rec.error !== undefined || !("result" in rec)) {
+      return { ok: false, kind: "refused" };
+    }
+    return { ok: true };
+  } catch {
+    return { ok: false, kind: "unreachable" };
+  }
+}
+
 /** Token intake: ACCOUNT-bound sessions store the pasted token
  *  SERVER-SIDE (prd-web.md 3.5 session binding); the raw-token cookie
  *  path remains the unbound MVP fallback for installs without an
  *  account store.
  *
- *  `seat: "operator"` binds the pod's shared operator key to an ACTIVE
- *  ADMIN dashboard session only. Ordinary guest tokens (and guest binds)
- *  can never carry that seat, and operator binds never use the raw-cookie
- *  fallback: no account session means no operator seat. */
+ *  `seat: "operator"` binds a short-lived scoped operator seat token
+ *  (`vopcap_*`, minted by `vant guest seat`) to an ACTIVE ADMIN dashboard
+ *  session only. The token is verified against the pod before storage,
+ *  ordinary guest tokens (and guest binds) can never carry that seat, and
+ *  operator binds never use the raw-cookie fallback. */
 export async function establishSession(
   request: Request,
   env: PagesContext["env"],
@@ -145,18 +229,22 @@ export async function establishSession(
 
   const cookies = parseCookies(request);
   const sessionId = cookies[SESSION_COOKIE];
+  const ctx = { request, env, params: {} } as unknown as PagesContext;
 
   if (seat === "operator") {
-    if (token.length === 0 || token.length > 512 || token.startsWith("vguest_")) {
+    if (token.length === 0 || token.length > 512 || !OPERATOR_TOKEN_RE.test(token)) {
+      await auditSeat(ctx, "auth.seat.operator.refused", { property, reason: "invalid_token" });
       return json(
         {
           error: "E_OPERATOR_TOKEN_INVALID",
-          detail: "operator seat requires the pod's shared key (not a vguest_ guest token, max 512 chars)",
+          detail:
+            "operator seat requires a short-lived vopcap_ token minted with `vant guest seat` (not a vguest_ guest token or the pod master key)",
         },
         400,
       );
     }
     if (!sessionId || !sessionId.startsWith("bsess_")) {
+      await auditSeat(ctx, "auth.seat.operator.refused", { property, reason: "no_session" });
       return json(
         {
           error: "E_NO_SESSION",
@@ -167,25 +255,69 @@ export async function establishSession(
     }
     let accounts;
     try {
-      const ctx = { request, env, params: {} } as unknown as PagesContext;
       accounts = makeAccounts(storeFor(ctx), emailSalt(ctx));
     } catch {
       return json({ error: "E_STORE_UNCONFIGURED", detail: "account store unavailable" }, 503);
     }
     const session = await accounts.sessionFor(sessionId);
     if (!session) {
+      await auditSeat(ctx, "auth.seat.operator.refused", { property, reason: "no_session" });
       return json({ error: "E_NO_SESSION", detail: "dashboard session expired; sign in again" }, 401);
     }
     if (!(await accounts.accountActive(sessionId))) {
+      await auditSeat(ctx, "auth.seat.operator.refused", { property, reason: "disabled" });
       return json({ error: "E_ACCOUNT_DISABLED", detail: "this account is disabled" }, 403);
     }
-    if (session.role !== "admin") {
+    const who = await accounts.accountFor(sessionId);
+    if (!who || who.role !== "admin") {
+      await auditSeat(ctx, "auth.seat.operator.refused", { property, reason: "viewer" });
       return json(
         { error: "E_FORBIDDEN", detail: "operator seat binding is admin-only" },
         403,
       );
     }
-    await accounts.bindToken(sessionId, property, token, "operator");
+    const origin = podOriginFor(ctx, property);
+    if (!origin) {
+      await auditSeat(ctx, "auth.seat.operator.refused", { property, reason: "origin_missing" });
+      return json(
+        {
+          error: "E_OPERATOR_VERIFY_FAILED",
+          detail: `${originKeyFor(property)} is not configured, so the operator seat token cannot be verified`,
+        },
+        503,
+      );
+    }
+    const verify = await verifyOperatorToken(origin, token);
+    if (!verify.ok) {
+      await auditSeat(ctx, "auth.seat.operator.refused", {
+        property,
+        reason: verify.kind === "refused" ? "pod_refused" : "pod_unreachable",
+      });
+      if (verify.kind === "refused") {
+        return json(
+          {
+            error: "E_OPERATOR_REFUSED",
+            detail: "the pod refused this operator seat token; mint a fresh one with `vant guest seat`",
+          },
+          400,
+        );
+      }
+      return json(
+        {
+          error: "E_OPERATOR_VERIFY_FAILED",
+          detail: "the pod did not answer the operator seat check; try again when the bridge is reachable",
+        },
+        503,
+      );
+    }
+    await accounts.bindToken(
+      sessionId,
+      property,
+      token,
+      "operator",
+      operatorSeatTtlSeconds(env),
+    );
+    await auditSeat(ctx, "auth.seat.operator.bound", { property });
     return json({ ok: true, bound: true, operator: true });
   }
 
@@ -195,7 +327,6 @@ export async function establishSession(
 
   if (sessionId && sessionId.startsWith("bsess_")) {
     try {
-      const ctx = { request, env, params: {} } as unknown as PagesContext;
       const accounts = makeAccounts(storeFor(ctx), emailSalt(ctx));
       // a dead session (expired, store re-bound) is no account session:
       // the legacy path below, never "this account is disabled"
@@ -204,9 +335,16 @@ export async function establishSession(
         return json({ error: "E_ACCOUNT_DISABLED", detail: "this account is disabled" }, 403);
       }
       if (session) {
+        const hadOperator = session.seatKinds?.[property] === "operator";
         // guest bind replaces any previous seat kind (an operator key is
         // never kept behind a guest token's seat label)
         await accounts.bindToken(sessionId, property, token);
+        if (hadOperator) {
+          await auditSeat(ctx, "auth.seat.operator.released", {
+            property,
+            reason: "guest_bind",
+          });
+        }
         return json({ ok: true, bound: true });
       }
     } catch {
@@ -224,8 +362,32 @@ export async function establishSession(
   });
 }
 
-export function clearSession(property: string): Response {
-  return new Response(JSON.stringify({ ok: true }), {
+export async function clearSession(
+  request: Request,
+  env: PagesContext["env"],
+  property: string,
+): Promise<Response> {
+  if (!ROUTE_RE.test(property)) {
+    return json({ error: "bad property id" }, 400);
+  }
+  const ctx = { request, env, params: {} } as unknown as PagesContext;
+  let released: "guest" | "operator" | null = null;
+  const sessionId = dashSessionId(request);
+  if (sessionId && sessionId.startsWith("bsess_")) {
+    try {
+      const accounts = makeAccounts(storeFor(ctx), emailSalt(ctx));
+      released = await accounts.releaseToken(sessionId, property);
+      if (released === "operator") {
+        await auditSeat(ctx, "auth.seat.operator.released", {
+          property,
+          reason: "user_release",
+        });
+      }
+    } catch {
+      // store missing: the raw cookie is cleared regardless
+    }
+  }
+  return new Response(JSON.stringify({ ok: true, released }), {
     status: 200,
     headers: {
       "Content-Type": "application/json",

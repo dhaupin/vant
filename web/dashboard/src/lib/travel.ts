@@ -19,17 +19,31 @@ import {
  * law (no crypto in the kit).
  */
 
-/** Stable canonical serialization: sorted keys, no whitespace. */
-function canonicalJson(v: unknown): string {
-  if (v === null || typeof v !== "object" || Array.isArray(v)) {
-    return v === undefined ? "null" : JSON.stringify(v);
+/** Stable canonical serialization: sorted keys at EVERY level, arrays in
+ *  order, no whitespace. Mirrors lib/state/canonical.js encodeJson so the
+ *  pod re-derives the same address from a minted traveler. */
+function canonicalJson(v: unknown, seen: Set<object> = new Set()): string {
+  if (v === null) return "null";
+  const t = typeof v;
+  if (t === "boolean") return v ? "true" : "false";
+  if (t === "number") {
+    if (!Number.isFinite(v as number)) throw new Error("canonical: non-finite number");
+    return JSON.stringify(v);
   }
-  const keys = Object.keys(v).sort();
-  let out = "{";
-  for (let i = 0; i < keys.length; i++) {
-    out += (i === 0 ? "" : ",") + JSON.stringify(keys[i]) + ":" + canonicalJson((v as Record<string, unknown>)[keys[i]]);
+  if (t === "string") return JSON.stringify(v);
+  if (t !== "object") throw new Error(`canonical: unsupported ${t} value`);
+  const obj = v as object;
+  if (seen.has(obj)) throw new Error("canonical: circular reference");
+  seen.add(obj);
+  try {
+    if (Array.isArray(v)) {
+      return "[" + v.map((item) => canonicalJson(item, seen)).join(",") + "]";
+    }
+    const keys = Object.keys(v as Record<string, unknown>).sort();
+    return "{" + keys.map((k) => JSON.stringify(k) + ":" + canonicalJson((v as Record<string, unknown>)[k], seen)).join(",") + "}";
+  } finally {
+    seen.delete(obj);
   }
-  return out + "}";
 }
 
 /** The sender's hash layer: sha-256 hex over the canonical packet body. */
