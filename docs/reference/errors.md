@@ -46,7 +46,7 @@ The shapes are not one shape. `{ ok: false }` is a refusal, but `{ query, result
 
 The code is classed by `errors.httpStatusFor()`, so a client that wants a status can map it. A refusal the door RAISES is different: it answers the mapped status (400, 401, 403, 404, 409, 413, 429), and a 5xx answers `Internal error`.
 
-The MCP door also sets `isError: true` on the result object when the returned result is a refusal, so a client that reads the MCP result shape sees the failure without parsing the message. The HTTP status stays 200. A degraded answer with data beside the error (`{ query, results: [], error }`) and a batch are not marked; `tests/mcp-returned-iserror.test.js` pins the shape rule.
+The MCP door also sets `isError: true` on the result object when the returned result is a refusal, so a client that reads the MCP result shape sees the failure without parsing the message. The HTTP status stays 200. A degraded answer with data beside the error (`{ query, results: [], error }`) and a batch are not marked. The stdio lane (`bin/mcp.js --stdio`) also sets `isError: true` on the two answers it writes outside the executor: an unknown method (`error` with JSON-RPC `-32601`) and a hidden tool (the `not found` result). `tests/mcp-returned-iserror.test.js` pins the shape rule.
 
 <!-- BEGIN generated: status-by-code (regenerate: node scripts/gen-error-status.js) -->
 ## Status by Code
