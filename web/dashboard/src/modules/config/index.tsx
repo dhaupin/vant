@@ -24,8 +24,6 @@ export const SAFE_SETTINGS = [
   { key: "escrow.defaultBudget", label: "Default task budget" },
 ] as const;
 
-export type SafeSetting = (typeof SAFE_SETTINGS)[number];
-
 export function formatConfigValue(value: unknown): string {
   if (value === null || value === undefined || value === "") return "Not set";
   if (typeof value === "boolean") return value ? "On" : "Off";
