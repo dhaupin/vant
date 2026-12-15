@@ -102,25 +102,32 @@ describe("security parsing helpers", () => {
       result: {
         v: 1,
         generatedAt: "2026-12-15T10:00:00.000Z",
-        scanned: 5,
+        scanned: 6,
         modules: [
-          { name: "a", wired: ["sandbox", "vaf"], readable: true },
-          { name: "b", wired: [], readable: true },
-          { name: "c", wired: ["qos"], readable: false },
+          { name: "mcp", role: "entry", wired: ["sandbox", "vaf", "gate"], readable: true },
+          { name: "a", role: "helper", wired: ["sandbox", "vaf"], readable: true },
+          { name: "b", role: "helper", wired: [], readable: true },
+          { name: "c", role: "helper", wired: ["qos"], readable: false },
           { bad: true },
         ],
+        entryPoints: { scanned: 1, gated: 1, unwired: [] },
+        helpers: { scanned: 3, gated: 2, unwired: ["b"] },
         unwired: ["b"],
         exempt: ["b.test"],
       },
     });
     expect(read.ok).toBe(true);
     if (!read.ok) return;
-    expect(read.report.scanned).toBe(5);
-    expect(read.report.wiredCount).toBe(2);
+    expect(read.report.scanned).toBe(6);
+    expect(read.report.wiredCount).toBe(3);
+    expect(read.report.entryPoints).toEqual({ scanned: 1, gated: 1, unwired: [] });
+    expect(read.report.helpers).toEqual({ scanned: 3, gated: 2, unwired: ["b"] });
     expect(read.report.unwired).toEqual(["b"]);
     expect(read.report.exempt).toEqual(["b.test"]);
     expect(read.report.generatedAt).toBe("2026-12-15T10:00:00.000Z");
-    expect(read.report.modules.map((m) => m.name)).toEqual(["a", "b", "c"]);
+    expect(read.report.modules.map((m) => m.name)).toEqual(["mcp", "a", "b", "c"]);
+    expect(read.report.modules[0].role).toBe("entry");
+    expect(read.report.modules[1].role).toBe("helper");
 
     const derived = readPipelineReport({
       scanned: 3,
@@ -132,6 +139,8 @@ describe("security parsing helpers", () => {
       expect(derived.report.wiredCount).toBe(1);
       expect(derived.report.unwired).toEqual(["b"]);
       expect(derived.report.scanned).toBe(3);
+      expect(derived.report.entryPoints).toEqual({ scanned: 0, gated: 0, unwired: [] });
+      expect(derived.report.helpers).toEqual({ scanned: 2, gated: 1, unwired: ["b"] });
     }
 
     const fallbackScan = readPipelineReport({
@@ -365,27 +374,35 @@ describe("security cards rendering", () => {
           data: {
             scanned: 5,
             wiredCount: 2,
-            unwired: ["b", "c"],
+            entryPoints: { scanned: 2, gated: 1, unwired: ["crew-bus"] },
+            helpers: { scanned: 2, gated: 1, unwired: ["b"] },
+            unwired: ["crew-bus", "b"],
             exempt: ["b.test"],
             generatedAt: null,
             modules: [
-              { name: "a", wired: ["sandbox"], readable: true },
-              { name: "b", wired: [], readable: true },
+              { name: "mcp", role: "entry", wired: ["sandbox"], readable: true },
+              { name: "crew-bus", role: "entry", wired: [], readable: true },
+              { name: "a", role: "helper", wired: ["gate"], readable: true },
+              { name: "b", role: "helper", wired: [], readable: true },
             ],
           },
         }}
       />,
     );
     expect(html).toContain("Pipeline checks");
-    expect(html).toContain("Modules scanned");
-    expect(html).toContain(">5<");
-    expect(html).toContain('data-testid="security-pipeline-unwired"');
-    expect(html).toContain('<details class="mt-2 text-xs text-ink-soft"');
-    expect(html).toMatch(/Show (?:<!-- -->)?2(?:<!-- -->)? module(?:<!-- -->)?s(?:<!-- -->)? without safety checks/);
-    expect(html).toMatch(/b, c(?:<!-- -->)?\.<\/p>/);
-    expect(html).toContain("The scan looks for direct imports of sandbox, vaf, qos, or escrow.");
-    expect(html).toContain("pod doors run the");
-    expect(html).not.toContain("Modules without checks: b, c.");
+    expect(html).toContain("Entry points checked");
+    expect(html).toContain("Helpers checked");
+    expect(html).toMatch(/>1\/2</);
+    expect(html).toContain('data-testid="security-pipeline-entry-unwired"');
+    expect(html).toContain('data-testid="security-pipeline-helper-unwired"');
+    expect(html).toMatch(/Show (?:<!-- -->)?1(?:<!-- -->)? entry point(?:<!-- -->)? without safety checks/);
+    expect(html).toMatch(/crew-bus(?:<!-- -->)?\.<\/p>/);
+    expect(html).toMatch(/Show (?:<!-- -->)?1(?:<!-- -->)? helper(?:<!-- -->)? without safety checks/);
+    expect(html).toMatch(/>b(?:<!-- -->)?\.<\/p>/);
+    expect(html).toContain("The scan looks for direct imports of sandbox, vaf, qos, or escrow, and");
+    expect(html).toContain("calls to the shared gate helper.");
+    expect(html).toContain("helpers run behind pod doors.");
+    expect(html).not.toContain("Modules without checks: crew-bus, b.");
     expect(html).toMatch(/Exempt by choice: (?:<!-- -->)?b\.test(?:<!-- -->)?\./);
     expect(html).toContain("security_pipeline_report");
 
@@ -394,17 +411,23 @@ describe("security cards rendering", () => {
         state={{
           s: "ok",
           data: {
-            scanned: 1,
-            wiredCount: 1,
+            scanned: 3,
+            wiredCount: 3,
+            entryPoints: { scanned: 1, gated: 1, unwired: [] },
+            helpers: { scanned: 2, gated: 2, unwired: [] },
             unwired: [],
             exempt: [],
             generatedAt: null,
-            modules: [{ name: "a", wired: ["sandbox"], readable: true }],
+            modules: [
+              { name: "mcp", role: "entry", wired: ["sandbox"], readable: true },
+              { name: "a", role: "helper", wired: ["gate"], readable: true },
+              { name: "b", role: "helper", wired: ["vaf"], readable: true },
+            ],
           },
         }}
       />,
     );
-    expect(clean).toContain("Every module has checks wired.");
+    expect(clean).toContain("Every checked module has checks.");
   });
 
   it("renders guests with status, role counts, and capability truth", () => {

@@ -123,14 +123,23 @@ function problemFromRead(read: { error: string; code?: string }): CardProblem {
 
 export interface PipelineModule {
   name: string;
+  role: "entry" | "helper";
   wired: string[];
   readable: boolean;
+}
+
+export interface PipelineGroup {
+  scanned: number;
+  gated: number;
+  unwired: string[];
 }
 
 export interface PipelineReport {
   scanned: number;
   modules: PipelineModule[];
   wiredCount: number;
+  entryPoints: PipelineGroup;
+  helpers: PipelineGroup;
   unwired: string[];
   exempt: string[];
   generatedAt: string | null;
@@ -139,6 +148,22 @@ export interface PipelineReport {
 export type PipelineRead =
   | { ok: true; report: PipelineReport }
   | { ok: false; error: string; code?: string };
+
+function summarizePipelineGroup(modules: PipelineModule[]): PipelineGroup {
+  const unwired = modules.filter((m) => m.wired.length === 0).map((m) => m.name);
+  return { scanned: modules.length, gated: modules.length - unwired.length, unwired };
+}
+
+function readPipelineGroup(value: unknown, fallback: PipelineGroup): PipelineGroup {
+  if (!isRecord(value)) return fallback;
+  const count = (n: unknown, base: number) =>
+    typeof n === "number" && Number.isFinite(n) ? Math.max(0, Math.floor(n)) : base;
+  return {
+    scanned: count(value.scanned, fallback.scanned),
+    gated: count(value.gated, fallback.gated),
+    unwired: Array.isArray(value.unwired) ? stringList(value.unwired) : fallback.unwired,
+  };
+}
 
 export function readPipelineReport(raw: unknown): PipelineRead {
   const value = unwrapResult(raw);
@@ -160,12 +185,21 @@ export function readPipelineReport(raw: unknown): PipelineRead {
       if (!name) continue;
       modules.push({
         name,
+        role: item.role === "entry" ? "entry" : "helper",
         wired: stringList(item.wired),
         readable: item.readable !== false,
       });
     }
   }
   const wiredCount = modules.filter((m) => m.wired.length > 0).length;
+  const entryPoints = readPipelineGroup(
+    value.entryPoints,
+    summarizePipelineGroup(modules.filter((m) => m.role === "entry")),
+  );
+  const helpers = readPipelineGroup(
+    value.helpers,
+    summarizePipelineGroup(modules.filter((m) => m.role === "helper")),
+  );
   const unwired =
     "unwired" in value
       ? stringList(value.unwired)
@@ -181,6 +215,8 @@ export function readPipelineReport(raw: unknown): PipelineRead {
       scanned,
       modules,
       wiredCount,
+      entryPoints,
+      helpers,
       unwired,
       exempt,
       generatedAt: strOrNull(value.generatedAt),
@@ -630,7 +666,7 @@ export function PipelineCard({
     <CardShell
       testId="security-pipeline"
       title="Pipeline checks"
-      description="See which pod modules import the safety middleware chain directly."
+      description="See safety checks on outward entry points and helpers behind pod doors."
       source={TOOLS.pipeline}
     >
       {state.s === "loading" ? <PanelSkeleton rows={2} /> : null}
@@ -645,31 +681,46 @@ export function PipelineCard({
       {state.s === "ok" ? (
         <div data-testid="security-pipeline-counts">
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-            <CountTile label="Modules scanned" value={state.data.scanned} />
-            <CountTile label="With checks" value={state.data.wiredCount} />
+            <CountTile
+              label="Entry points checked"
+              value={`${state.data.entryPoints.gated}/${state.data.entryPoints.scanned}`}
+            />
+            <CountTile
+              label="Helpers checked"
+              value={`${state.data.helpers.gated}/${state.data.helpers.scanned}`}
+            />
             <CountTile label="Without checks" value={state.data.unwired.length} />
             <CountTile label="Exempt by choice" value={state.data.exempt.length} />
           </div>
           {state.data.scanned === 0 && state.data.modules.length === 0 ? (
             <p className="mt-2 text-xs text-ink-soft">The pod found no modules to check.</p>
           ) : null}
-          {state.data.unwired.length > 0 ? (
-            <details className="mt-2 text-xs text-ink-soft" data-testid="security-pipeline-unwired">
+          {state.data.entryPoints.unwired.length > 0 ? (
+            <details className="mt-2 text-xs text-ink-soft" data-testid="security-pipeline-entry-unwired">
               <summary className="cursor-pointer font-medium text-ink">
-                Show {state.data.unwired.length} module
-                {state.data.unwired.length === 1 ? "" : "s"} without safety checks
+                Show {state.data.entryPoints.unwired.length} entry point
+                {state.data.entryPoints.unwired.length === 1 ? "" : "s"} without safety checks
               </summary>
-              <p className="mt-1.5 break-words">{state.data.unwired.join(", ")}.</p>
-              <p className="mt-1">
-                The scan looks for direct imports of sandbox, vaf, qos, or escrow.
-                Many helpers never handle a request themselves; pod doors run the
-                chain around tool calls.
-              </p>
+              <p className="mt-1.5 break-words">{state.data.entryPoints.unwired.join(", ")}.</p>
             </details>
-          ) : state.data.scanned > 0 ? (
-            <p className="mt-2 text-xs text-ink-soft">
-              Every module has checks wired.
+          ) : null}
+          {state.data.helpers.unwired.length > 0 ? (
+            <details className="mt-2 text-xs text-ink-soft" data-testid="security-pipeline-helper-unwired">
+              <summary className="cursor-pointer font-medium text-ink">
+                Show {state.data.helpers.unwired.length} helper
+                {state.data.helpers.unwired.length === 1 ? "" : "s"} without safety checks
+              </summary>
+              <p className="mt-1.5 break-words">{state.data.helpers.unwired.join(", ")}.</p>
+            </details>
+          ) : null}
+          {state.data.unwired.length > 0 ? (
+            <p className="mt-1.5 text-xs text-ink-soft">
+              The scan looks for direct imports of sandbox, vaf, qos, or escrow, and
+              calls to the shared gate helper. Entry points are outward doors;
+              helpers run behind pod doors.
             </p>
+          ) : state.data.scanned > 0 ? (
+            <p className="mt-2 text-xs text-ink-soft">Every checked module has checks.</p>
           ) : null}
           {state.data.exempt.length > 0 ? (
             <p className="mt-1 text-xs text-ink-soft">

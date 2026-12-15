@@ -96,13 +96,40 @@ function Card({
  * wiring and reports the result. This page shows that report only. The
  * action is admin-only, so a guest identity sees its typed refusal here.
  */
+type PipelineGroup = { scanned: number; gated: number; unwired: string[] };
+
 type PipelineReport = {
   v: number;
   scanned: number;
-  modules: Array<{ name: string; wired: string[] }>;
+  modules: Array<{ name: string; wired: string[]; role?: string }>;
+  entryPoints?: Partial<PipelineGroup>;
+  helpers?: Partial<PipelineGroup>;
   unwired: string[];
   exempt: string[];
 };
+
+function readStatusGroup(raw: Partial<PipelineGroup> | undefined, fallback: PipelineGroup): PipelineGroup {
+  if (!raw) return fallback;
+  return {
+    scanned: typeof raw.scanned === "number" ? raw.scanned : fallback.scanned,
+    gated: typeof raw.gated === "number" ? raw.gated : fallback.gated,
+    unwired: Array.isArray(raw.unwired) ? raw.unwired : fallback.unwired,
+  };
+}
+
+function pipelineGroups(r: PipelineReport): { entryPoints: PipelineGroup; helpers: PipelineGroup } {
+  const summarize = (role: "entry" | "helper"): PipelineGroup => {
+    const rows = (Array.isArray(r.modules) ? r.modules : []).filter((m) =>
+      (m.role === "entry" ? "entry" : "helper") === role,
+    );
+    const unwired = rows.filter((m) => !Array.isArray(m.wired) || m.wired.length === 0).map((m) => m.name);
+    return { scanned: rows.length, gated: rows.length - unwired.length, unwired };
+  };
+  return {
+    entryPoints: readStatusGroup(r.entryPoints, summarize("entry")),
+    helpers: readStatusGroup(r.helpers, summarize("helper")),
+  };
+}
 
 function usePipeline():
   | { s: "checking" }
@@ -138,15 +165,22 @@ function usePipeline():
 function PipelineScanCard() {
   const state = usePipeline();
   if (state.s === "checking") return null;
-  const wiredCount = state.s === "up" ? state.r.modules.filter((m) => m.wired.length > 0).length : 0;
+  const groups = state.s === "up" ? pipelineGroups(state.r) : null;
+  const entry = groups?.entryPoints;
+  const helpers = groups?.helpers;
   return (
     <div className="rounded-lg border border-line bg-surface px-3 py-3 text-sm">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="font-medium">Safety check</span>
-        {state.s === "up" ? (
+        {state.s === "up" && groups && entry && helpers ? (
           <div className="flex flex-wrap gap-1.5 text-xs">
+            {entry.scanned > 0 ? (
+              <span className="rounded-full border border-moss/40 bg-moss/10 px-2 py-0.5 text-moss">
+                Entry points {entry.gated}/{entry.scanned} checked
+              </span>
+            ) : null}
             <span className="rounded-full border border-moss/40 bg-moss/10 px-2 py-0.5 text-moss">
-              {wiredCount} of {state.r.scanned} have checks
+              Helpers {helpers.gated}/{helpers.scanned} checked
             </span>
             <span className="rounded-full border border-line bg-paper px-2 py-0.5 text-ink-soft">
               {state.r.unwired.length} without
@@ -157,23 +191,38 @@ function PipelineScanCard() {
           </div>
         ) : state.s === "offline" ? (
           <span className="max-w-full break-words rounded-full border border-err/40 bg-err/10 px-2 py-0.5 text-xs text-err">Cannot reach the pod</span>
-        ) : (
+        ) : state.s === "refused" ? (
           <span className="max-w-full break-words rounded-full border border-err/40 bg-err/10 px-2 py-0.5 text-xs text-err">Not allowed - {state.why}</span>
-        )}
+        ) : null}
       </div>
-      {state.s === "up" && state.r.unwired.length > 0 ? (
-        <details className="mt-2 text-xs text-ink-soft">
-          <summary className="cursor-pointer font-medium text-ink">
-            Show {state.r.unwired.length} module{state.r.unwired.length === 1 ? "" : "s"} without safety checks
-          </summary>
-          <p className="mt-1.5 break-words">{state.r.unwired.join(", ")}</p>
-          <p className="mt-1">
-            The pod supplied these names. Exempt modules are allowed exceptions.
-          </p>
-        </details>
-      ) : null}
-      {state.s === "up" && state.r.unwired.length === 0 ? (
-        <p className="mt-2 text-xs text-ink-soft">Every checked module has its safety checks.</p>
+      {state.s === "up" && entry && helpers ? (
+        <>
+          {entry.unwired.length > 0 ? (
+            <details className="mt-2 text-xs text-ink-soft">
+              <summary className="cursor-pointer font-medium text-ink">
+                Show {entry.unwired.length} entry point{entry.unwired.length === 1 ? "" : "s"} without safety checks
+              </summary>
+              <p className="mt-1.5 break-words">{entry.unwired.join(", ")}</p>
+            </details>
+          ) : null}
+          {helpers.unwired.length > 0 ? (
+            <details className="mt-2 text-xs text-ink-soft">
+              <summary className="cursor-pointer font-medium text-ink">
+                Show {helpers.unwired.length} helper{helpers.unwired.length === 1 ? "" : "s"} without safety checks
+              </summary>
+              <p className="mt-1.5 break-words">{helpers.unwired.join(", ")}</p>
+            </details>
+          ) : null}
+          {state.r.unwired.length > 0 ? (
+            <p className="mt-1.5 text-xs text-ink-soft">
+              The scan checks direct imports of sandbox, vaf, qos, or escrow, and
+              calls to the shared gate helper. Entry points are outward doors;
+              helpers run behind pod doors.
+            </p>
+          ) : (
+            <p className="mt-2 text-xs text-ink-soft">Every checked module has its safety checks.</p>
+          )}
+        </>
       ) : null}
     </div>
   );
