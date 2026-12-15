@@ -448,11 +448,16 @@ async function asyncTest(name, fn) {
         const r = await mcp.execute('carrier_lane_list', {});
         const ids = (r.lanes || []).map((l) => l.id);
         const png = (r.lanes || []).find((l) => l.id === 'png');
+        const gd = (r.lanes || []).find((l) => l.id === 'gdscript');
+        const bin = (r.lanes || []).find((l) => l.id === 'binary');
         const hasPlates = Array.isArray(r.plates);
+        const blockers = gd && bin && gd.available === false && bin.available === false
+            && /runner/i.test(gd.blocker || '') && /runner/i.test(bin.blocker || '') && /stego/i.test(png.blocker || '');
         const ok = ['json', 'nsc9', 'qr', 'stone', 'svg'].every((lane) => ids.includes(lane))
             && png && png.available === false  // the declared-absent lane NEVER turns green
+            && blockers
             && hasPlates;
-        return { success: ok, error: JSON.stringify({ lanes: ids, plates: (r.plates || []).length }).slice(0, 140) };
+        return { success: ok, error: JSON.stringify({ lanes: ids, blockers, plates: (r.plates || []).length }).slice(0, 180) };
     });
 
     await asyncTest('carrier_encode: an absent re-verify refuses typed STORAGE_NOT_FOUND (encode carries what exists)', async () => {
