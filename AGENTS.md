@@ -3493,3 +3493,14 @@ The table maps a CODE, and one code used for both a caller's mistake and a genui
 
 ### A literal code can be the right name, and the table can still match it
 `NETWORK_BLOCKED` and `HEALTH_PORT_INVALID` are thrown as strings, not through `CODES`; eight suites and the docs read `NETWORK_BLOCKED` by name, and `CODES` already has `NETWORK_DENIED` for the same class. Adding a `CODES` entry would have created a second name for one thing. The status table matches the literal as a string instead. **Law: a status table keyed by code string can grade a literal; a catalogue keyed by `CODES` value (`DOOR_MESSAGES`, pinned total by E2) cannot, so a literal falls back to its status sentence - choose which one you want before you edit.**
+
+## Discovery: 2026-12-15 - Round 112 (literal codes, and names that lie about their class)
+
+### A literal code is still a code, and the name can lie about its class
+The `E_` prefix is not a class. `E_GRANTS_DENIED` is thrown when the grants ledger cannot be read (a fault); `E_BACKUP_EMPTY` is a backup that landed empty (a fault); `E_BRAIN_SCRATCH` is a refusal to run a service on a throwaway brain (a 409 precondition); `E_TRAVELER_RATE` is a rate limiter (429). Read the throw site and its message, never the name. A census that groups by name prefix would have called `E_GRANTS_DENIED` a 403 and told the caller it was not permitted while the disk was broken. **Law: classify a code by the SITE and the MESSAGE; the identifier is only a label.**
+
+### Three literal throws were already right, and the census must skip them
+`E_RELAY_GATE_REQUIRED`, `E_CREW_KEY_REFUSED` and `E_SIDECAR_QUEUE_FULL` carry `statusCode: 4xx` on the error. `httpStatusFor` honours an explicit 4xx before the code table, so they were already 400/400/429. A census that reads only the `code:` line counts them as 500 and sends you to map codes that need no row. The round-112 script excludes any throw block with `statusCode: 4[0-9][0-9]`. **Law: the same one as round 110 - read the whole throw before you call it a 500.**
+
+### A string table can match a literal; a CODES-keyed catalogue cannot
+The 63 literal codes are not in `CODES` (adding them would duplicate names like `NETWORK_BLOCKED` vs `NETWORK_DENIED`, and `DOOR_MESSAGES` is pinned total over `CODES` values by E2). So the status lives in one `LITERAL_HTTP_STATUS` map matched by string, and a literal's sentence is the status class fallback. That means a 400 literal says "The request is not valid." - less precise than a per-code line but never wrong. If a literal ever needs its own sentence and its own status, the honest move is to add it to `CODES` and `DOOR_MESSAGES` together, not to fork the catalogue.
