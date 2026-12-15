@@ -139,7 +139,7 @@ trimmed source line, so a renamed function or a dropped check is visible.
 | `canRead` | gate.check | `lib/islands.js:71` | `if (!gate.checkCapability('canRead', { scope: 'islands' }).allowed) {` |
 | `canWrite` | gate.check | `lib/lineage.js:34` | `if (!gate.checkCapability('canWrite', { scope: 'lineage' }).allowed) {` |
 | `canRead` | gate.check | `lib/lineage.js:72` | `if (!gate.checkCapability('canRead', { scope: 'lineage' }).allowed) {` |
-| `canTrade` | module.gate | `lib/market.js:871` | `const capability = _checkCapability('canTrade');` |
+| `canTrade` | module.gate | `lib/market.js:887` | `const capability = _checkCapability('canTrade');` |
 | `canWrite (write tools)` | mcp.classifier | `lib/mcp.js:6905` | `const isWrite = _isMcpWriteMethod(name);` |
 | `canWrite` | gate.check | `lib/memory.js:166` | `gate.requireCapability('canWrite', { scope: 'memory', operation: 'write' });` |
 | `canRead` | gate.check | `lib/memory.js:170` | `gate.requireCapability('canRead', { scope: 'memory', operation: 'read' });` |
