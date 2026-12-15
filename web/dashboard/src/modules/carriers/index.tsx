@@ -51,6 +51,7 @@ type ShareOut = {
   artifact?: string;
   png?: string;
   moduleCount?: number;
+  stonePassword?: string;
 };
 
 type StatusOut = {
@@ -127,10 +128,12 @@ function StampCard({ id }: { id: string }) {
               src={`data:image/png;base64,${r.png}`}
               alt={`pointer stamp ${r.moduleCount ?? "?"} modules`}
               width={120}
-              className="rounded border border-line bg-white"
+              className="shrink-0 rounded border border-line bg-white"
             />
           ) : null}
-          <code className="text-[11px] text-ink-soft">VANT:1:{r.id ?? id}</code>
+          <code className="min-w-0 break-all font-mono text-[11px] text-ink-soft">
+            VANT:1:{r.id ?? id}
+          </code>
         </div>
       );
     },
@@ -334,9 +337,30 @@ function SharePanel({ roster, ids }: { roster: Roster | null; ids: string[] }) {
             png={st.r.png}
             moduleCount={st.r.moduleCount}
             address={st.r.address}
-            note={lane === "qr" ? "Full-object QR code. No pointer." : undefined}
+            note={
+              lane === "qr"
+                ? "Full-object QR code. No pointer."
+                : lane === "svg" && st.r.stonePassword
+                  ? "Encrypted SVG. Pair password below."
+                  : undefined
+            }
             plate={plate?.frame}
           />
+          {st.r.stonePassword ? (
+            <div
+              className="mt-2 rounded border border-line bg-paper p-2 text-xs"
+              data-testid="share-password"
+            >
+              <p className="font-medium">Pair password, shown once</p>
+              <code className="mt-1 block break-all font-mono text-[11px]">
+                {st.r.stonePassword}
+              </code>
+              <p className="mt-1 text-ink-soft">
+                Save this with the SVG. The recipient needs it to decode the
+                SVG. The pod will not show it again.
+              </p>
+            </div>
+          ) : null}
         </div>
       ) : null}
     </div>

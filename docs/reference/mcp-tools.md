@@ -1761,7 +1761,7 @@ Encode an EXISTING packet on a NAMED lane (prd-carrier-share.md §2): the packet
 | lane | string | Required; the carrier lane id (`qr`, `stone`, `svg`, `json`, `nsc9`, or a plate id) |
 | opts | object | Optional; lib encode opts (e.g. `{ pointer: true }`) |
 
-**Returns:** `{ "carrier": "qr", "address": "<64-hex>", "artifact": { "frame": "..." }, "png": "<base64>", "moduleCount": 29 }` (png/moduleCount ride only when the lane produces a raster)
+**Returns:** `{ "carrier": "qr", "address": "<64-hex>", "artifact": "VANT:1:<64-hex>", "png": "<base64>", "moduleCount": 29 }` - `artifact` is a string for every lane: the frame for `nsc9`, plates, and pointer `qr`; the stone envelope for `stone` and full-object `qr`; the JSON text for `json`; and the SVG text for `svg`. `png`/`moduleCount` ride only when the lane produces a raster. The `svg` lane also returns `stonePassword` when it minted the pair password (shown once; keep it out-of-band from the SVG).
 
 ---
 

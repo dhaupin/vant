@@ -178,7 +178,7 @@ export default function CarrierShare(p: CarrierShareProps): React.ReactElement {
       ) : null}
 
       {addr ? (
-        <p className="mt-2 font-mono text-[11px] text-ink-soft">
+        <p className="mt-2 break-all font-mono text-[11px] text-ink-soft">
           {p.pointer ? p.pointer : `Packet address: ${addr}`}
         </p>
       ) : null}
