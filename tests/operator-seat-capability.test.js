@@ -136,7 +136,9 @@ async function withDoor(fn) {
             'teams_assign', 'teams_hasPermission',
             'consensus_list', 'consensus_get', 'consensus_tally', 'consensus_create', 'consensus_vote',
             'nodes_list', 'agora_nodes', 'agora_sync_status',
-            'vant_audit_list', 'vant_audit_log'
+            'vant_audit_list', 'vant_audit_log',
+            'era_current', 'era_list', 'era_trace', 'era_start', 'era_close',
+            'vant_succession_info'
         ].sort();
         assert.deepStrictEqual(operatorSeat.OPERATOR_TOOLS.slice().sort(), expected);
     });
