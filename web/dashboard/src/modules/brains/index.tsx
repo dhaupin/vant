@@ -24,11 +24,36 @@ interface Row {
   format?: string;
 }
 
-/** Notes are markdown/text brain files; JSON state files stay out of the Notes tab. */
+/** Notes are markdown/text brain files; JSON state files and stream notes stay out. */
 export function isNoteRow(row: Row): boolean {
   if (row.format === "json") return false;
   if (row.key.startsWith("stream/") || row.text.startsWith("stream/")) return false;
   return true;
+}
+
+/** Keep search hits and map points aligned after the note filter removes state rows. */
+export function filterNoteResults(
+  rows: Row[],
+  projection: unknown,
+): { rows: Row[]; projection: unknown } {
+  const keep = rows.map(isNoteRow);
+  const visible = rows.filter((_, i) => keep[i]);
+  if (visible.length === rows.length) return { rows: visible, projection };
+  if (!projection || typeof projection !== "object") return { rows: visible, projection };
+  const p = projection as Record<string, unknown>;
+  const sourcePoints = Array.isArray(p.points) ? p.points : null;
+  if (!sourcePoints || sourcePoints.length !== rows.length + 1) {
+    return { rows: visible, projection };
+  }
+  const points = [sourcePoints[0], ...sourcePoints.slice(1).filter((_, i) => keep[i])];
+  return { rows: visible, projection: { ...p, points } };
+}
+
+/** Some door search tools return { error } inside a 200; the page shows it as a refusal. */
+export function searchError(result: unknown): string {
+  if (!result || typeof result !== "object") return "";
+  const error = (result as Record<string, unknown>).error;
+  return typeof error === "string" ? error.trim() : "";
 }
 
 /** The notes list tool: corpus returns real note rows; brain_list names brains. */
@@ -293,10 +318,22 @@ function Search({ caps }: { caps: ToolCap[] }) {
       const args: Record<string, unknown> = { query: query.trim() };
       if (/semantic/i.test(searchTool.name)) args.withProjection = true;
       const result = await exec(searchTool.name, args);
+      const failure = searchError(result);
+      if (failure) {
+        setRows([]);
+        setProj(null);
+        setMsg(failure);
+        setType("refused");
+        return;
+      }
       const parsed = parseResults(result);
-      setRows(parsed.rows);
-      setProj((result as { projection?: unknown } | null)?.projection ?? null);
-      setMsg(parsed.rows.length === 0 ? "No notes match that search." : "");
+      const filtered = filterNoteResults(
+        parsed.rows,
+        (result as { projection?: unknown } | null)?.projection ?? null,
+      );
+      setRows(filtered.rows);
+      setProj(filtered.projection);
+      setMsg(filtered.rows.length === 0 ? "No notes match that search." : "");
       setType("ok");
     } catch (err) {
       setRows([]);
