@@ -205,6 +205,25 @@ async function asyncTest(name, fn) {
         return { success: ok, error: JSON.stringify(r).slice(0, 140) + ' roster ' + before + '→' + after };
     });
 
+    await asyncTest('H4: explicit existing agent is reused and recorded in audit', async () => {
+        _sb.setCapabilities({ canRead: true, canWrite: true, canSpawn: true });
+        const mcp = require(path.join(ROOT, 'lib', 'mcp'));
+        const agents = require(path.join(ROOT, 'lib', 'agents'));
+        const audit = require(path.join(ROOT, 'lib', 'audit'));
+        const spawned = agents.spawn({ name: 'ReusePin', role: 'Tester' });
+        try {
+            const r = await mcp.execute('work_assign', { task: 'H4 pin: reuse me', agentId: spawned.id });
+            const ledger = audit.getLedger() || {};
+            const entries = Array.isArray(ledger.entries) ? ledger.entries : [];
+            const row = entries.slice().reverse().find(e => e.action === 'work:assigned');
+            const ok = r && r.ok === true && r.agentId === spawned.id && r.delegated === true
+                && row && row.data && row.data.workId === r.workId && row.data.agentId === spawned.id;
+            return { success: ok, error: JSON.stringify({ r, row }).slice(0, 280) };
+        } finally {
+            try { if (spawned && spawned.id) agents.terminate(spawned.id); } catch (e) { /* already gone */ }
+        }
+    });
+
     await asyncTest('H4: sandbox-denied spawn surfaces verbatim as E_SPAWN_REFUSED', async () => {
         _sb.setCapabilities({ canRead: true, canWrite: true, canSpawn: false });
         const mcp = require(path.join(ROOT, 'lib', 'mcp'));

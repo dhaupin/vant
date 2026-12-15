@@ -128,8 +128,20 @@ async function withDoor(fn) {
         const expected = [
             'guest_issue', 'guest_list', 'guest_revoke',
             'pairing_voucher_generate', 'security_pipeline_report',
-            'context_heartbeat', 'brain_current', 'brain_write', 'relay_ride',
-            'work_assign', 'agent_list', 'traveler_list', 'traveler_status', 'traveler_audit',
+            'context_heartbeat', 'brain_current', 'brain_write', 'brain_corpus',
+            'vant_search_semantic', 'vant_geometry_recall', 'vant_geometry_knows', 'vant_memory_locate',
+            'relay_ride', 'work_assign', 'agent_list',
+            'msg_send', 'msg_list',
+            'forum_status', 'forum_list', 'forum_publish',
+            'carrier_lane_list', 'carrier_encode',
+            'traveler_list', 'traveler_status', 'traveler_audit', 'traveler_stamp',
+            'market_list', 'market_bid', 'market_search', 'market_trade', 'market_stats',
+            'market_get', 'market_getTrade', 'market_getBids', 'market_cancelTrade',
+            'market_skill_list', 'market_skill_buy', 'market_skill_deliver',
+            'market_skill_settle', 'market_skill_status', 'market_skill_sweep', 'market_skill_gate',
+            'escrow_create', 'escrow_canSpend', 'escrow_hold', 'escrow_release', 'escrow_status',
+            'escrow_setWorkspaceBudget', 'escrow_getWorkspacePool', 'escrow_listWorkspacePools',
+            'escrow_setWorkspaceMemberLimit', 'escrow_workspaceCanSpend', 'escrow_workspaceRecordSpend',
             'teams_listOrgs', 'teams_listDepts', 'teams_listTeams',
             'teams_listRoles', 'teams_listAssignments',
             'teams_createOrg', 'teams_createDept', 'teams_createTeam', 'teams_createRole',
@@ -137,6 +149,7 @@ async function withDoor(fn) {
             'consensus_list', 'consensus_get', 'consensus_tally', 'consensus_create', 'consensus_vote',
             'nodes_list', 'agora_nodes', 'agora_sync_status',
             'vant_audit_list', 'vant_audit_log',
+            'governance_stats', 'governance_history',
             'era_current', 'era_list', 'era_trace', 'era_start', 'era_close',
             'vant_succession_info'
         ].sort();
@@ -219,6 +232,23 @@ async function withDoor(fn) {
         await check('D3 operator seat can call relay bridge tool brain_current', async () => {
             const r = await call(tokens.seat, 'brain_current', {});
             assert.strictEqual(r.status, 200, 'brain_current status ' + r.status + ': ' + r.body.slice(0, 200));
+        });
+
+        await check('D3b operator seat can call dashboard module tools (chat, forum, carriers, budgets)', async () => {
+            for (const [tool, args] of [
+                ['msg_list', { channel: 'seat-smoke', limit: 1 }],
+                ['forum_status', {}],
+                ['forum_list', {}],
+                ['carrier_lane_list', {}],
+                ['escrow_status', {}],
+                ['governance_stats', {}],
+            ]) {
+                const r = await call(tokens.seat, tool, args);
+                assert.strictEqual(r.status, 200, tool + ' status ' + r.status + ': ' + r.body.slice(0, 200));
+                const body = JSON.parse(r.body || '{}');
+                assert.ok(!/E_OPERATOR_TOOL_DENIED/.test(r.body), tool + ' was denied: ' + r.body.slice(0, 200));
+                assert.ok(body && typeof body === 'object', tool + ' returned no object');
+            }
         });
 
         await check('D4 non-allowlisted tools and vant_call pivot are refused 403', async () => {

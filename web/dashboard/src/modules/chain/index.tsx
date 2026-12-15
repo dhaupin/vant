@@ -11,6 +11,7 @@ import {
 } from "../../api";
 import { actions, useApp } from "../../state";
 import { Refusal } from "../../frame/Refusal";
+import { AppLink } from "../../frame/AppLink";
 
 /**
  * Module: chain (#20, prd-carrier-share.md 3.2 P5b, from prd-relay.md 3.3
@@ -273,8 +274,9 @@ export default function Chain() {
       <h1 className="text-lg font-semibold">Chain</h1>
       <p className="mt-1 text-sm text-ink-soft">
         See how calls travel from this dashboard to your pod: the route in use,
-        which hop is active, and what each hop supports. Change the route in
-        Settings. This page only shows the route and runs checks.
+        which hop is active, and what each hop supports. Change the route in{" "}
+        <AppLink to="/settings">Settings</AppLink>. This page only shows the
+        route and runs checks.
       </p>
 
       <section className="mt-6">
@@ -295,7 +297,9 @@ export default function Chain() {
           Secure channel: {boundKey ? (
             <span className="text-moss">a channel key is bound to this profile. Pod calls are sealed.</span>
           ) :(
-            <span>no key bound yet — pair once on the Pairing page; the key appears once</span>
+            <span>
+              no key bound yet — pair once on the <AppLink to="/pairing">Pairing page</AppLink>; the key appears once
+            </span>
           )}
         </p>
         <p className="mt-1 text-xs text-ink-soft">{E2E_LANE}</p>
@@ -310,8 +314,9 @@ export default function Chain() {
         <h2 className="text-base font-semibold">Saved hops ({chain.length})</h2>
         {chain.length === 0 ? (
           <p className="mt-1 text-xs text-ink-soft">
-            No saved hops yet. Add an https address in Settings → Relay route.
-            This page checks each hop against what it supports.
+            No saved hops yet. Add an https address in{" "}
+            <AppLink to="/settings">Settings</AppLink> → Relay route. This page
+            checks each hop against what it supports.
           </p>
         ) : (
           <div className="mt-2 space-y-2">

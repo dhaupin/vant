@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { exec, ApiError } from "../../api";
 import { Refusal } from "../../frame/Refusal";
 import { NotConnected, useToolsQuery, toolsByPrefix } from "../../frame/conn";
@@ -191,7 +191,9 @@ function Roster({ version }: { version: number }) {
               {g.lastSeenAt ? (
                 <span className="text-[10px] text-ink-soft">Last seen {new Date(g.lastSeenAt).toLocaleString()}</span>
               ) : null}
-              <span className="font-mono text-[10px] text-ink-soft">{g.id}</span>
+              <span className="text-[10px] text-ink-soft" title={g.id}>
+                ID <span className="break-all font-mono">{g.id}</span>
+              </span>
               {!g.revokedAt ? (
                 <button
                   type="button"
@@ -222,6 +224,27 @@ function IssueForm({ onIssued }: { onIssued?: () => void }) {
   const [shownGuest, setShownGuest] = useState<string>("");
   const [refusal, setRefusal] = useState("");
   const [copyState, setCopyState] = useState<"idle" | "ok" | "fail">("idle");
+  const tokenRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!shownToken) return;
+    const reveal = (takeFocus: boolean) => {
+      const el = tokenRef.current;
+      if (!el) return;
+      if (typeof el.scrollIntoView === "function") el.scrollIntoView({ block: "center" });
+      if (!takeFocus) return;
+      try {
+        el.focus({ preventScroll: true });
+      } catch {
+        el.focus();
+      }
+    };
+    reveal(true);
+    // The guest list refreshes for the new row after this render; reveal
+    // the one-time token again once that layout shift has settled.
+    const timer = window.setTimeout(() => reveal(false), 250);
+    return () => window.clearTimeout(timer);
+  }, [shownToken]);
 
   const copyToken = async () => {
     if (!shownToken) return;
@@ -324,12 +347,18 @@ function IssueForm({ onIssued }: { onIssued?: () => void }) {
         </p>
       ) : null}
       {shownToken ? (
-        <div className="mt-3 rounded-md border border-accent/40 bg-accent/5 p-3">
+        <div
+          ref={tokenRef}
+          tabIndex={-1}
+          role="region"
+          aria-label="New guest token"
+          className="mt-3 rounded-md border border-accent/40 bg-accent/5 p-3 outline-none"
+        >
           <p className="text-xs font-medium text-accent">
             Copy the token for {shownGuest} now. It is shown once and cannot be
             recovered after you reload or hide it. The pod stores only a hash.
           </p>
-          <pre className="mt-1 overflow-x-auto whitespace-pre-wrap rounded border border-line bg-paper p-2 font-mono text-xs">
+          <pre className="mt-1 overflow-x-auto whitespace-pre-wrap break-all rounded border border-line bg-paper p-2 font-mono text-xs">
             {shownToken}
           </pre>
           <div className="mt-2 flex flex-wrap items-center gap-2">

@@ -335,11 +335,18 @@ function ListPanel() {
     <div className="mt-4 rounded-lg border border-line bg-surface p-4">
       <h2 className="text-sm font-semibold">Place a listing</h2>
       <p className="mt-1 text-xs text-ink-soft">
-        Placing a listing means you accept the market rules. This page sends
-        your consent as context.consentGiven: true with the listing. If that
-        flag is missing, the pod refuses with &quot;consent flag missing:
-        market_list needs context.consentGiven: true&quot;.
+        By placing a listing, you agree to the market rules. The pod records
+        your consent with the listing. If consent is missing, the pod refuses
+        the listing and names the missing consent flag.
       </p>
+      <details className="mt-1">
+        <summary className="cursor-pointer text-[11px] text-ink-soft">Technical detail</summary>
+        <p className="mt-1 text-[11px] text-ink-soft">
+          The page sends <code>context.consentGiven: true</code> with the
+          listing. If the flag is missing, the pod answers &quot;consent flag
+          missing: market_list needs context.consentGiven: true&quot;.
+        </p>
+      </details>
       <div className="mt-3 grid gap-2 sm:grid-cols-2">
         <select
           value={type}
