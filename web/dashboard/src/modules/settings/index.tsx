@@ -791,6 +791,14 @@ export default function Settings() {
         <PodTokenCard />
       </Section>
 
+      {app.account?.role === "admin" ? (
+        <Section title="Operator seat (pod admin tools)">
+          <Help text="Admin-only: bind the pod's shared operator key server-side to this dashboard session so admin pod tools (guest roster, pairing vouchers, security report) work without weakening the guest rule. Ordinary guest tokens stay guest-only.">
+            <OperatorSeatCard />
+          </Help>
+        </Section>
+      ) : null}
+
       <Section title="Pod endpoint (browser-direct lane)">
         <Help text="wave 19.25: enter your own vant door origin and the dashboard connects BROWSER-DIRECT — exec and the board stream ride the pod door's own posture instead of this deploy's edge bridge">
           <PodEndpointCard />
@@ -892,6 +900,97 @@ export default function Settings() {
  * holds it, prd-web.md 3.5); with no session it stays memory-only for
  * this tab, wiped on close, never stored and never logged.
  */
+function OperatorSeatCard() {
+  const property = useApp((s) => s.property);
+  const operatorFor = useApp((s) => s.operatorFor);
+  const carried = useApp((s) => s.tokens[property] ?? null);
+  const [value, setValue] = useState("");
+  const [note, setNote] = useState<string | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+
+  const active = operatorFor.includes(property);
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const pasted = value.trim();
+    if (!pasted || pasted.length > 512 || pasted.startsWith("vguest_")) {
+      setErr("That is not an operator key. Paste the pod's shared key (VANT_AUTH_KEY / VANT_MCP_API_KEY), not a vguest_ guest token.");
+      return;
+    }
+    setErr(null);
+    setNote(null);
+    try {
+      const res = await fetch(`/api/session?p=${encodeURIComponent(property)}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token: pasted, seat: "operator" }),
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        bound?: boolean;
+        operator?: boolean;
+        error?: string;
+        detail?: string;
+      };
+      if (res.ok && data.bound && data.operator) {
+        actions.setToken(property, null);
+        actions.markBound(property, true);
+        setNote("Operator seat bound server-side to this admin session - the browser holds no copy.");
+        setValue("");
+        return;
+      }
+      setErr(data.detail ?? data.error ?? "The server refused the operator-seat bind.");
+    } catch {
+      setErr("Functions not reachable - operator seat not bound.");
+    }
+  };
+
+  return (
+    <div className="text-sm">
+      <p className="text-ink-soft">
+        {active ? (
+          <>
+            Operator seat active for pod{" "}
+            <span className="font-mono text-ink">{property}</span> - bound
+            server-side to this admin session. Admin pod tools ride this key.{" "}
+            {carried
+              ? "A pasted guest token in this tab overrides it until cleared or replaced. "
+              : ""}
+            Paste again to replace it.
+          </>
+        ) : (
+          <>
+            No operator seat bound for pod{" "}
+            <span className="font-mono text-ink">{property}</span>. Paste the
+            pod's shared operator key below to call admin pod tools (guests
+            roster, pairing vouchers, security report). Ordinary guest tokens
+            stay guest-only; pasting a guest token in Connect your pod switches
+            the seat back to guest.
+          </>
+        )}
+      </p>
+      <form onSubmit={submit} className="mt-3 flex flex-wrap items-end gap-2">
+        <input
+          type="password"
+          autoComplete="off"
+          spellCheck={false}
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+          placeholder="operator key (not vguest_...)"
+          className="block w-64 rounded-md border border-line bg-paper px-2 py-1 font-mono text-xs outline-none focus:border-accent"
+        />
+        <button
+          type="submit"
+          className="rounded-md bg-accent px-3 py-1.5 text-xs font-medium text-paper hover:bg-accent-deep"
+        >
+          Bind operator seat
+        </button>
+      </form>
+      {note ? <p className="mt-2 text-xs text-ink-soft">{note}</p> : null}
+      {err ? <p className="mt-2 text-xs text-err">{err}</p> : null}
+    </div>
+  );
+}
+
 function PodTokenCard() {
   const property = useApp((s) => s.property);
   const account = useApp((s) => s.account);

@@ -23,6 +23,8 @@ export interface AppState {
   account: { role: DashRole } | null;
   /** properties with a SERVER-BOUND pod token for this session */
   boundFor: string[];
+  /** properties whose server-bound token is an ADMIN operator seat */
+  operatorFor: string[];
   /** URL ride-along property id (prd-web.md 3.4); default single property */
   property: string;
   theme: "light" | "dark" | "system";
@@ -85,6 +87,7 @@ let state: AppState = {
   tokens: {},
   account: null,
   boundFor: [],
+  operatorFor: [],
   property: readPropertyFromUrl(),
   theme: (readRawPref("bolete-theme") as AppState["theme"] | null) ?? "system",
   help: readRawPref("bolete-help") !== "0",
@@ -440,20 +443,27 @@ export const actions = {
     if (fromUrl !== state.property) set({ property: fromUrl });
   },
   /** account session probed/verified (P2; the server owns the truth) */
-  setAccount(account: { role: DashRole }, boundFor: string[]) {
-    set({ account, boundFor });
+  setAccount(account: { role: DashRole }, boundFor: string[], operatorFor: string[] = []) {
+    set({ account, boundFor, operatorFor });
   },
-  markBound(property: string) {
-    if (state.account && !state.boundFor.includes(property)) {
-      set({ boundFor: [...state.boundFor, property] });
-    }
+  markBound(property: string, operator = false) {
+    if (!state.account) return;
+    const boundFor = state.boundFor.includes(property)
+      ? state.boundFor
+      : [...state.boundFor, property];
+    const operatorFor = operator
+      ? state.operatorFor.includes(property)
+        ? state.operatorFor
+        : [...state.operatorFor, property]
+      : state.operatorFor.filter((p) => p !== property);
+    set({ boundFor, operatorFor });
   },
   /** sign out: clear the account session AND pasted tokens (memory
     *  AND the sessionStorage copies — a stale saved token must never
     *  resurrect a signed-out tab: the rehydrate would beat the empty
     *  probe). Keys are wiped by suffix so every property clears. */
   clearAccount() {
-    set({ account: null, boundFor: [], tokens: {}, channelKeys: {} });
+    set({ account: null, boundFor: [], operatorFor: [], tokens: {}, channelKeys: {} });
     try {
       const kill: string[] = [];
       for (let i = 0; i < sessionStorage.length; i++) {

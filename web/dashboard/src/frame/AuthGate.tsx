@@ -56,9 +56,14 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
       .then(async (res) => {
         if (!alive) return;
         if (res.ok) {
-          const data = (await res.json()) as { role?: string; bound?: boolean };
+          const data = (await res.json()) as { role?: string; bound?: boolean; operator?: boolean };
           const role: DashRole = data.role === "admin" ? "admin" : "viewer";
-          actions.setAccount({ role }, data.bound ? [getProperty()] : []);
+          const loaded = getProperty();
+          actions.setAccount(
+            { role },
+            data.bound ? [loaded] : [],
+            data.bound && data.operator ? [loaded] : [],
+          );
         }
       })
       .catch(() => undefined) // undeployed functions: the login screen is honest
@@ -81,8 +86,8 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
     fetch(`/api/auth/session?p=${encodeURIComponent(property)}`)
       .then(async (res) => {
         if (!alive || !res.ok) return;
-        const data = (await res.json()) as { bound?: boolean };
-        if (alive && data.bound) actions.markBound(property);
+        const data = (await res.json()) as { bound?: boolean; operator?: boolean };
+        if (alive && data.bound) actions.markBound(property, !!data.operator);
       })
       .catch(() => undefined);
     return () => {

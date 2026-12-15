@@ -116,7 +116,12 @@ function emailSalt(context: PagesContext): string {
 /** Token intake: ACCOUNT-bound sessions store the pasted token
  *  SERVER-SIDE (prd-web.md 3.5 session binding); the raw-token cookie
  *  path remains the unbound MVP fallback for installs without an
- *  account store. */
+ *  account store.
+ *
+ *  `seat: "operator"` binds the pod's shared operator key to an ACTIVE
+ *  ADMIN dashboard session only. Ordinary guest tokens (and guest binds)
+ *  can never carry that seat, and operator binds never use the raw-cookie
+ *  fallback: no account session means no operator seat. */
 export async function establishSession(
   request: Request,
   env: PagesContext["env"],
@@ -126,18 +131,68 @@ export async function establishSession(
     return json({ error: "bad property id" }, 400);
   }
   let token = "";
+  let seat: "guest" | "operator" = "guest";
   try {
-    const body = (await request.json()) as { token?: unknown };
+    const body = (await request.json()) as { token?: unknown; seat?: unknown };
     if (typeof body.token === "string") token = body.token.trim();
+    if (body.seat !== undefined && body.seat !== "guest" && body.seat !== "operator") {
+      return json({ error: "E_BAD_BODY", detail: "seat must be guest or operator" }, 400);
+    }
+    if (body.seat === "operator") seat = "operator";
   } catch {
     return json({ error: "bad body" }, 400);
-  }
-  if (!token.startsWith("vguest_") || token.length > 512) {
-    return json({ error: "not a guest token" }, 400);
   }
 
   const cookies = parseCookies(request);
   const sessionId = cookies[SESSION_COOKIE];
+
+  if (seat === "operator") {
+    if (token.length === 0 || token.length > 512 || token.startsWith("vguest_")) {
+      return json(
+        {
+          error: "E_OPERATOR_TOKEN_INVALID",
+          detail: "operator seat requires the pod's shared key (not a vguest_ guest token, max 512 chars)",
+        },
+        400,
+      );
+    }
+    if (!sessionId || !sessionId.startsWith("bsess_")) {
+      return json(
+        {
+          error: "E_NO_SESSION",
+          detail: "operator seat binding requires a live admin dashboard session; sign in first",
+        },
+        401,
+      );
+    }
+    let accounts;
+    try {
+      const ctx = { request, env, params: {} } as unknown as PagesContext;
+      accounts = makeAccounts(storeFor(ctx), emailSalt(ctx));
+    } catch {
+      return json({ error: "E_STORE_UNCONFIGURED", detail: "account store unavailable" }, 503);
+    }
+    const session = await accounts.sessionFor(sessionId);
+    if (!session) {
+      return json({ error: "E_NO_SESSION", detail: "dashboard session expired; sign in again" }, 401);
+    }
+    if (!(await accounts.accountActive(sessionId))) {
+      return json({ error: "E_ACCOUNT_DISABLED", detail: "this account is disabled" }, 403);
+    }
+    if (session.role !== "admin") {
+      return json(
+        { error: "E_FORBIDDEN", detail: "operator seat binding is admin-only" },
+        403,
+      );
+    }
+    await accounts.bindToken(sessionId, property, token, "operator");
+    return json({ ok: true, bound: true, operator: true });
+  }
+
+  if (!token.startsWith("vguest_") || token.length > 512) {
+    return json({ error: "not a guest token" }, 400);
+  }
+
   if (sessionId && sessionId.startsWith("bsess_")) {
     try {
       const ctx = { request, env, params: {} } as unknown as PagesContext;
@@ -149,6 +204,8 @@ export async function establishSession(
         return json({ error: "E_ACCOUNT_DISABLED", detail: "this account is disabled" }, 403);
       }
       if (session) {
+        // guest bind replaces any previous seat kind (an operator key is
+        // never kept behind a guest token's seat label)
         await accounts.bindToken(sessionId, property, token);
         return json({ ok: true, bound: true });
       }

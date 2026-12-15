@@ -21,11 +21,17 @@ POST   /api/auth/verify-otp   {email, code} -> single-use verify;
        5 attempts then the code burns; success sets an HttpOnly
        `bdash_session` cookie and creates the account (FIRST account
        on a deployment bootstraps admin, later ones viewer)
-GET    /api/auth/session          -> {role, bound} or 401 E_NO_SESSION
+GET    /api/auth/session          -> {role, bound, operator} or 401 E_NO_SESSION
 DELETE /api/auth/session          -> destroy the session server-side
 POST   /api/session?p=<id>        (existing paste intake) binds the
        vguest_ token SERVER-SIDE when a live account session exists;
-       without one it stays the MVP raw-token cookie fallback
+       without one it stays the MVP raw-token cookie fallback. With
+       {token, seat: "operator"} an active ADMIN account session binds
+       the pod's shared operator key server-side instead (non-vguest,
+       <=512 chars); viewer/no-session/stale/disabled accounts refuse
+       typed (E_FORBIDDEN / E_NO_SESSION / E_ACCOUNT_DISABLED), and a
+       later guest bind clears the operator seat. Guest tokens stay
+       guest-only at the pod door.
 GET    /api/audit?limit=50        -> the frontend's OWN ledger (module
        #11): auth outcomes, refusals, session lifecycles; ADMIN-ONLY
        (typed 401/403/503 for unauthenticated/viewer/no-binding)
