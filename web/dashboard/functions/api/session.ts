@@ -8,7 +8,7 @@ export const onRequestPost: Handler = async (context: PagesContext) => {
 
 export const onRequestDelete: Handler = async (context: PagesContext) => {
   const property = new URL(context.request.url).searchParams.get("p") ?? "local";
-  return clearSession(property);
+  return clearSession(context.request, context.env, property);
 };
 
 /** Without this, a GET falls through to the SPA asset and answers 200 HTML,

@@ -27,6 +27,9 @@ export type LedgerKind =
   | "auth.session.destroyed"
   | "auth.account.disabled"
   | "auth.account.activated"
+  | "auth.seat.operator.bound"
+  | "auth.seat.operator.refused"
+  | "auth.seat.operator.released"
   | "bridge.refused"
   | "bridge.unreachable";
 

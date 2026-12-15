@@ -784,20 +784,11 @@ export default function Settings() {
         settings plumbing.
       </p>
 
-      {/* (wave 19.25, owner) CONNECT FIRST: the vguest identity card moved
-          to the top of Settings — binding a pod identity is the most
-          common action here, so it no longer sits below the relay cards. */}
-      <Section title="Connect your pod (your identity)">
-        <PodTokenCard />
+      {/* One clear Pod seat card: active seat kind, property, release and
+          the admin-only short-lived operator seat live in ONE place. */}
+      <Section title="Pod seat (your identity)">
+        <PodSeatCard />
       </Section>
-
-      {app.account?.role === "admin" ? (
-        <Section title="Operator seat (pod admin tools)">
-          <Help text="Admin-only: bind the pod's shared operator key server-side to this dashboard session so admin pod tools (guest roster, pairing vouchers, security report) work without weakening the guest rule. Ordinary guest tokens stay guest-only.">
-            <OperatorSeatCard />
-          </Help>
-        </Section>
-      ) : null}
 
       <Section title="Pod endpoint (browser-direct lane)">
         <Help text="wave 19.25: enter your own vant door origin and the dashboard connects BROWSER-DIRECT — exec and the board stream ride the pod door's own posture instead of this deploy's edge bridge">
@@ -891,34 +882,83 @@ export default function Settings() {
 }
 
 /**
- * Wave 19.17 (owner): the pod-identity paste lives INSIDE the dashboard
- * now - email+code is the entry (prd-web.md 3.5 primary flow), and the
- * vguest_ token is added here, from Settings, once that identity is
- * verified. The login gate keeps a paste only for deploys with no
- * email/store config. Same bind contract as the old gate card: with a
- * live account session the token binds SERVER-SIDE (the browser never
- * holds it, prd-web.md 3.5); with no session it stays memory-only for
- * this tab, wiped on close, never stored and never logged.
+ * One clear Pod seat card (admin-aware): shows the active seat kind for the
+ * current property, whether it is server-bound or a memory-only tab token,
+ * how to leave it, and the admin-only short-lived operator seat. Viewer
+ * accounts never see operator bind controls (the server enforces it too).
  */
-function OperatorSeatCard() {
+function PodSeatCard() {
   const property = useApp((s) => s.property);
+  const account = useApp((s) => s.account);
+  const boundFor = useApp((s) => s.boundFor);
   const operatorFor = useApp((s) => s.operatorFor);
   const carried = useApp((s) => s.tokens[property] ?? null);
-  const [value, setValue] = useState("");
+  const [guestValue, setGuestValue] = useState("");
+  const [operatorValue, setOperatorValue] = useState("");
+  const [busy, setBusy] = useState<"guest" | "operator" | "release" | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
 
-  const active = operatorFor.includes(property);
+  const bound = boundFor.includes(property);
+  const operatorActive = bound && operatorFor.includes(property);
+  const guestBound = bound && !operatorActive;
+  const isAdmin = account?.role === "admin";
 
-  const submit = async (e: React.FormEvent) => {
+  const bindGuest = async (e: React.FormEvent) => {
     e.preventDefault();
-    const pasted = value.trim();
-    if (!pasted || pasted.length > 512 || pasted.startsWith("vguest_")) {
-      setErr("That is not an operator key. Paste the pod's shared key (VANT_AUTH_KEY / VANT_MCP_API_KEY), not a vguest_ guest token.");
+    const pasted = guestValue.trim();
+    if (!pasted.startsWith("vguest_") || pasted.length > 512) {
+      setErr("That is not a guest token. It starts with vguest_.");
       return;
     }
     setErr(null);
     setNote(null);
+    setBusy("guest");
+    try {
+      if (account) {
+        const res = await fetch(`/api/session?p=${encodeURIComponent(property)}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ token: pasted }),
+        });
+        const data = (await res.json().catch(() => ({}))) as {
+          bound?: boolean;
+          error?: string;
+          detail?: string;
+        };
+        if (res.ok && data.bound) {
+          actions.setToken(property, null);
+          actions.markBound(property);
+          setNote("Guest seat bound server-side to your session - the browser holds no copy.");
+          setGuestValue("");
+          return;
+        }
+        const why = data.detail ?? data.error;
+        setNote(
+          `Functions refused the bind${why ? ` (${why})` : ""} - carrying it memory-only for this tab.`,
+        );
+      } else {
+        setNote("No email session on this tab - kept memory-only, never stored or logged.");
+      }
+      actions.setToken(property, pasted);
+    } catch {
+      setNote("Functions not reachable - keeping the token memory-only for this tab.");
+      actions.setToken(property, pasted);
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const bindOperator = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const pasted = operatorValue.trim();
+    if (!pasted.startsWith("vopcap_") || pasted.length > 512) {
+      setErr("That is not an operator seat token. Mint one with `vant guest seat --name dashboard`; it starts with vopcap_.");
+      return;
+    }
+    setErr(null);
+    setNote(null);
+    setBusy("operator");
     try {
       const res = await fetch(`/api/session?p=${encodeURIComponent(property)}`, {
         method: "POST",
@@ -934,148 +974,192 @@ function OperatorSeatCard() {
       if (res.ok && data.bound && data.operator) {
         actions.setToken(property, null);
         actions.markBound(property, true);
-        setNote("Operator seat bound server-side to this admin session - the browser holds no copy.");
-        setValue("");
+        setNote(
+          "Operator seat bound server-side to this admin session - the browser holds no copy. It is short-lived and can be released below.",
+        );
+        setOperatorValue("");
         return;
       }
-      setErr(data.detail ?? data.error ?? "The server refused the operator-seat bind.");
+      setErr(data.detail ?? data.error ?? "The server refused the operator seat bind.");
     } catch {
       setErr("Functions not reachable - operator seat not bound.");
+    } finally {
+      setBusy(null);
     }
   };
 
-  return (
-    <div className="text-sm">
-      <p className="text-ink-soft">
-        {active ? (
-          <>
-            Operator seat active for pod{" "}
-            <span className="font-mono text-ink">{property}</span> - bound
-            server-side to this admin session. Admin pod tools ride this key.{" "}
-            {carried
-              ? "A pasted guest token in this tab overrides it until cleared or replaced. "
-              : ""}
-            Paste again to replace it.
-          </>
-        ) : (
-          <>
-            No operator seat bound for pod{" "}
-            <span className="font-mono text-ink">{property}</span>. Paste the
-            pod's shared operator key below to call admin pod tools (guests
-            roster, pairing vouchers, security report). Ordinary guest tokens
-            stay guest-only; pasting a guest token in Connect your pod switches
-            the seat back to guest.
-          </>
-        )}
-      </p>
-      <form onSubmit={submit} className="mt-3 flex flex-wrap items-end gap-2">
-        <input
-          type="password"
-          autoComplete="off"
-          spellCheck={false}
-          value={value}
-          onChange={(e) => setValue(e.target.value)}
-          placeholder="operator key (not vguest_...)"
-          className="block w-64 rounded-md border border-line bg-paper px-2 py-1 font-mono text-xs outline-none focus:border-accent"
-        />
-        <button
-          type="submit"
-          className="rounded-md bg-accent px-3 py-1.5 text-xs font-medium text-paper hover:bg-accent-deep"
-        >
-          Bind operator seat
-        </button>
-      </form>
-      {note ? <p className="mt-2 text-xs text-ink-soft">{note}</p> : null}
-      {err ? <p className="mt-2 text-xs text-err">{err}</p> : null}
-    </div>
-  );
-}
-
-function PodTokenCard() {
-  const property = useApp((s) => s.property);
-  const account = useApp((s) => s.account);
-  const boundFor = useApp((s) => s.boundFor);
-  const carried = useApp((s) => s.tokens[property] ?? null);
-  const [value, setValue] = useState("");
-  const [note, setNote] = useState<string | null>(null);
-  const [err, setErr] = useState<string | null>(null);
-
-  const bound = boundFor.includes(property);
-
-  const submit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const pasted = value.trim();
-    if (!pasted.startsWith("vguest_")) {
-      setErr("That is not a guest token. It starts with vguest_.");
-      return;
-    }
+  const releaseSeat = async () => {
     setErr(null);
-    if (account) {
-      // live account session: bind the pod token SERVER-SIDE; the
-      // browser never holds it (prd-web.md 3.5 session binding)
-      try {
-        const res = await fetch(`/api/session?p=${encodeURIComponent(property)}`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ token: pasted }),
-        });
-        const data = (await res.json().catch(() => ({}))) as { bound?: boolean };
-        if (res.ok && data.bound) {
-          actions.markBound(property);
-          setNote("Bound server-side to your session - the browser holds no copy.");
-          setValue("");
-          return;
-        }
-        setNote("Functions refused the bind - carrying it memory-only for this tab.");
-      } catch {
-        setNote("Functions not reachable - keeping the token memory-only for this tab.");
+    setNote(null);
+    setBusy("release");
+    try {
+      const res = await fetch(`/api/session?p=${encodeURIComponent(property)}`, { method: "DELETE" });
+      const data = (await res.json().catch(() => ({}))) as { error?: string; detail?: string };
+      if (res.ok) {
+        actions.clearSeat(property);
+        setNote("Pod seat released. This tab and the server session no longer hold it.");
+      } else {
+        setErr(data.detail ?? data.error ?? "The server refused the seat release.");
       }
-    } else {
-      setNote("No email session on this tab - kept memory-only, never stored or logged.");
+    } catch {
+      setErr("Functions not reachable - the seat was not released.");
+    } finally {
+      setBusy(null);
     }
-    actions.setToken(property, pasted);
+  };
+
+  const clearCarried = () => {
+    actions.setToken(property, null);
+    setNote(
+      bound
+        ? "Saved tab token cleared. The server-bound seat stays active."
+        : "Saved tab token cleared.",
+    );
   };
 
   return (
-    <div className="text-sm">
-      <p className="text-ink-soft">
-        {carried || bound ? (
+    <div className="text-sm" data-testid="pod-seat-card">
+      <p className="text-ink-soft" data-testid="pod-seat-status">
+        {operatorActive ? (
           <>
-            This tab already carries an identity for pod{" "}
-            <span className="font-mono text-ink">{property}</span> -{" "}
-            {carried
-              ? "memory-only: this tab's scope, wiped on close."
-              : "bound server-side to your session."}{" "}
-            Paste again to replace it.
+            <span className="font-medium text-ink">Active seat: operator</span> for pod{" "}
+            <span className="font-mono text-ink">{property}</span> - server-bound to
+            this admin session. Admin pod tools ride this short-lived seat; it can
+            be released below.
+          </>
+        ) : guestBound ? (
+          <>
+            <span className="font-medium text-ink">Active seat: guest</span> for pod{" "}
+            <span className="font-mono text-ink">{property}</span> - server-bound to
+            this session. Ordinary guest rules apply; admin pod tools stay refused.
+          </>
+        ) : carried ? (
+          <>
+            <span className="font-medium text-ink">Memory-only guest token</span> in this
+            tab for pod <span className="font-mono text-ink">{property}</span> - wiped on
+            tab close, not stored server-side.
           </>
         ) : (
           <>
-            No identity carried yet for pod{" "}
-            <span className="font-mono text-ink">{property}</span>. Paste the
-            guest token for this pod below - issued with{" "}
-            <span className="font-mono">vant guest issue</span> on the pod.
+            <span className="font-medium text-ink">No pod seat bound</span> for pod{" "}
+            <span className="font-mono text-ink">{property}</span>.
           </>
         )}
       </p>
-      <form onSubmit={submit} className="mt-3 flex flex-wrap items-end gap-2">
-        <input
-          type="password"
-          autoComplete="off"
-          spellCheck={false}
-          value={value}
-          onChange={(e) => setValue(e.target.value)}
-          placeholder="vguest_..."
-          className="block w-56 rounded-md border border-line bg-paper px-2 py-1 font-mono text-xs outline-none focus:border-accent"
-        />
+
+      {carried && (bound || operatorActive) ? (
+        <div className="mt-3 rounded-md border border-line bg-paper p-3 text-xs text-ink-soft">
+          <p>
+            This tab also carries a saved guest token. Clear it so the session uses the
+            server-bound seat without a stale tab token.
+          </p>
+          <button
+            type="button"
+            data-testid="clear-tab-token-button"
+            onClick={clearCarried}
+            className="mt-2 rounded border border-line px-2 py-1 text-xs hover:bg-ink/5"
+          >
+            Clear saved tab token
+          </button>
+        </div>
+      ) : carried ? (
+        <div className="mt-3">
+          <button
+            type="button"
+            data-testid="clear-tab-token-button"
+            onClick={clearCarried}
+            className="rounded border border-line px-2 py-1 text-xs hover:bg-ink/5"
+          >
+            Clear saved tab token
+          </button>
+        </div>
+      ) : null}
+
+      {bound || carried ? (
+        <div className="mt-3">
+          <button
+            type="button"
+            data-testid="seat-release-button"
+            disabled={busy !== null}
+            onClick={() => void releaseSeat()}
+            className="rounded-md border border-line px-3 py-1.5 text-xs text-ink-soft hover:bg-ink/5 disabled:opacity-50"
+          >
+            {busy === "release" ? "releasing…" : "Release seat"}
+          </button>
+        </div>
+      ) : null}
+
+      <form onSubmit={bindGuest} className="mt-4 flex flex-wrap items-end gap-2">
+        <div className="min-w-0 flex-1">
+          <label htmlFor="pod-seat-guest-token" className="text-xs font-medium text-ink-soft">
+            Guest seat
+          </label>
+          <input
+            id="pod-seat-guest-token"
+            data-testid="guest-token-input"
+            type="password"
+            autoComplete="off"
+            spellCheck={false}
+            value={guestValue}
+            onChange={(e) => setGuestValue(e.target.value)}
+            placeholder="vguest_..."
+            className="mt-1 block w-64 max-w-full rounded-md border border-line bg-paper px-2 py-1 font-mono text-xs outline-none focus:border-accent"
+          />
+        </div>
         <button
           type="submit"
-          className="rounded-md bg-accent px-3 py-1.5 text-xs font-medium text-paper hover:bg-accent-deep"
+          data-testid="guest-bind-button"
+          disabled={busy !== null}
+          className="rounded-md bg-accent px-3 py-1.5 text-xs font-medium text-paper hover:bg-accent-deep disabled:opacity-50"
         >
-          Bind identity
+          {busy === "guest" ? "binding…" : "Bind guest seat"}
         </button>
       </form>
-      {note ? <p className="mt-2 text-xs text-ink-soft">{note}</p> : null}
-      {err ? <p className="mt-2 text-xs text-err">{err}</p> : null}
+      <p className="mt-2 text-xs text-ink-soft">
+        Issue a guest token on the pod with <span className="font-mono">vant guest issue</span>.
+        Ordinary guest tokens stay guest-only; binding one replaces any operator seat.
+      </p>
+
+      {isAdmin ? (
+        <div className="mt-5 border-t border-line pt-4">
+          <p className="text-xs font-semibold uppercase tracking-wider text-ink-soft">
+            Operator seat (admin pod tools)
+          </p>
+          <div className="mt-2 rounded-md border border-err/40 bg-err/5 p-3 text-xs text-ink">
+            <span className="font-medium text-err">Warning:</span> binding the operator
+            seat gives this admin dashboard session the pod admin tools (guest roster,
+            pairing vouchers, security report) for pod{" "}
+            <span className="font-mono">{property}</span>. It is a short-lived,
+            limited token minted on the pod with{" "}
+            <span className="font-mono">vant guest seat --name dashboard</span>. The
+            server stores it; the browser holds no copy. Release the seat below at any
+            time.
+          </div>
+          <form onSubmit={bindOperator} className="mt-3 flex flex-wrap items-end gap-2">
+            <input
+              data-testid="operator-token-input"
+              type="password"
+              autoComplete="off"
+              spellCheck={false}
+              value={operatorValue}
+              onChange={(e) => setOperatorValue(e.target.value)}
+              placeholder="vopcap_..."
+              className="block w-64 max-w-full rounded-md border border-line bg-paper px-2 py-1 font-mono text-xs outline-none focus:border-accent"
+            />
+            <button
+              type="submit"
+              data-testid="operator-bind-button"
+              disabled={busy !== null}
+              className="rounded-md bg-accent px-3 py-1.5 text-xs font-medium text-paper hover:bg-accent-deep disabled:opacity-50"
+            >
+              {busy === "operator" ? "binding…" : "Bind operator seat"}
+            </button>
+          </form>
+        </div>
+      ) : null}
+
+      {note ? <p className="mt-3 text-xs text-moss">{note}</p> : null}
+      {err ? <p className="mt-3 text-xs text-err">{err}</p> : null}
     </div>
   );
 }
