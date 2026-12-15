@@ -27,6 +27,12 @@
  *       text for its errors.RETRY_AFTER_RULES value
  *   T10 the retry table contains no code that does not map to 429 (set
  *       equality: the status table and the retry table cannot drift)
+ *   T11 docs/reference/errors.json is current and equals `buildCatalogue`
+ *       (fails when the JSON catalogue is stale or missing)
+ *   T12 the catalogue lists every CODES value and every literal key once, with
+ *       the table status, an integer 400-599, and `retryAfter` ONLY on 429
+ *       codes (equal to errors.RETRY_AFTER_RULES[code]); no extra top-level
+ *       fields (set equality: the JSON catalogue and the table cannot drift)
  *
  * Run: node tests/error-status-table.test.js
  */
@@ -42,10 +48,13 @@ const errors = require(path.join(ROOT, 'lib', 'error'));
 const literals = require(path.join(ROOT, 'lib', 'status-literals'));
 const gen = require(path.join(ROOT, 'scripts', 'gen-error-status'));
 const DOC = path.join(ROOT, 'docs', 'reference', 'errors.md');
+const JSON_DOC = gen.JSON_DOC || path.join(ROOT, 'docs', 'reference', 'errors.json');
 
 const CODES = errors.CODES;
 const DOC_TEXT = fs.readFileSync(DOC, 'utf8');
 const BLOCK = gen.buildBlock(errors, literals);
+const CATALOGUE = gen.buildCatalogue(errors, literals);
+const JSON_TEXT = fs.existsSync(JSON_DOC) ? fs.readFileSync(JSON_DOC, 'utf8') : null;
 
 let passed = 0, failed = 0;
 const failures = [];
@@ -283,6 +292,52 @@ pin('T10: the retry table lists no code that does not map to 429 (status table a
     for (const code of Object.values(CODES)) {
         const st = errors.httpStatusFor(new errors.VantError('pin', { code }));
         assert.strictEqual(table.has(code), st === 429, code + ' (status ' + st + ') retry table membership disagrees');
+    }
+});
+
+pin('T11: docs/reference/errors.json is current and equals buildCatalogue', () => {
+    assert.ok(JSON_TEXT !== null, 'docs/reference/errors.json is missing: run "node scripts/gen-error-status.js"');
+    assert.strictEqual(JSON_TEXT, JSON.stringify(CATALOGUE, null, 2) + '\n',
+        'docs/reference/errors.json is stale: run "node scripts/gen-error-status.js"');
+    let parsed;
+    assert.doesNotThrow(() => { parsed = JSON.parse(JSON_TEXT); }, 'docs/reference/errors.json is not valid JSON');
+    assert.ok(parsed && parsed.codes && typeof parsed.codes === 'object' && !Array.isArray(parsed.codes),
+        'docs/reference/errors.json has no codes map');
+});
+
+pin('T12: the catalogue lists every code with its table status and exact retry rule', () => {
+    assert.ok(JSON_TEXT !== null, 'docs/reference/errors.json is missing');
+    const parsed = JSON.parse(JSON_TEXT);
+    const codes = parsed.codes || {};
+    const expected = new Set([...Object.values(CODES), ...Object.keys(literals)]);
+    assert.deepStrictEqual(Object.keys(codes).sort(), [...expected].sort(),
+        'catalogue keys differ from CODES union literals');
+    assert.deepStrictEqual(Object.keys(parsed).sort(), ['codes', 'source'],
+        'catalogue has unexpected top-level fields');
+    assert.strictEqual(parsed.source, 'lib/error.js');
+    assert.deepStrictEqual(Object.keys(codes), [...Object.keys(codes)].sort(),
+        'catalogue keys must be sorted alphabetically');
+    for (const code of expected) {
+        const row = codes[code];
+        assert.ok(row && typeof row === 'object' && !Array.isArray(row), code + ' has no catalogue row');
+        const want = errors.httpStatusFor(new errors.VantError('pin', { code }));
+        assert.strictEqual(row.status, want, code + ' catalogue says ' + row.status + ', table says ' + want);
+        assert.ok(Number.isInteger(row.status) && row.status >= 400 && row.status <= 599,
+            code + ' catalogue status is not an integer 400-599: ' + row.status);
+        const hasRule = Object.prototype.hasOwnProperty.call(row, 'retryAfter');
+        assert.strictEqual(hasRule, want === 429,
+            code + ' (status ' + want + ') retryAfter presence disagrees');
+        if (want === 429) {
+            assert.deepStrictEqual(row.retryAfter, errors.RETRY_AFTER_RULES[code],
+                code + ' catalogue retryAfter differs from errors.RETRY_AFTER_RULES');
+        }
+        const allowedKeys = want === 429 ? ['retryAfter', 'status'] : ['status'];
+        assert.deepStrictEqual(Object.keys(row).sort(), allowedKeys, code + ' catalogue row has extra fields');
+    }
+    for (const code of Object.keys(errors.RETRY_AFTER_RULES || {})) {
+        assert.ok(codes[code], 'RETRY_AFTER_RULES names a code missing from the catalogue: ' + code);
+        assert.deepStrictEqual(codes[code].retryAfter, errors.RETRY_AFTER_RULES[code],
+            'RETRY_AFTER_RULES rule missing from the catalogue for ' + code);
     }
 });
 

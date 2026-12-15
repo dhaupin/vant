@@ -22,6 +22,7 @@ const META_KEYS = new Set([
   "error", "code", "reason", "hint", "tool", "problems", "ok", "cast",
   "success", "refused", "details", "status", "message", "retryable",
   "gate", "workId", "holdReleased", "agentId", "retryAfterSeconds",
+  "isError",
 ]);
 
 const CODE_RE = /^[A-Z][A-Z0-9_]{1,63}$/;
@@ -43,7 +44,8 @@ export function refusalOf(result: unknown): ReturnedRefusal {
     ? errStr
     : (typeof r.reason === "string" && r.reason ? r.reason : null);
 
-  const flagged = r.ok === false || r.cast === false || r.success === false || r.refused === true;
+  const flagged = r.ok === false || r.cast === false || r.success === false || r.refused === true
+    || r.isError === true;
   const hasData = Object.keys(r).some((k) => !META_KEYS.has(k));
   const hintRaw = r.retryAfterSeconds;
   const retryAfterSeconds = typeof hintRaw === "number" && Number.isFinite(hintRaw) && hintRaw >= 1

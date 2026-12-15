@@ -30,6 +30,8 @@
  *   S16 a success with a hint          -> NOT a refusal, hint null
  *   S17 a degraded success with a hint -> NOT a refusal, hint null
  *   S18 { error, retryAfterSeconds } with no code and no data keys -> refusal
+ *   S19 (round 122) { error, tool, available, isError:true } -> refusal (isError wins)
+ *   S20 (round 122) the same shape without isError -> degraded success, not a refusal
  *       with code null, 500 fallback, hint 5 (retryAfterSeconds is a META key)
  *
  * Run: node tests/status-result.test.js
@@ -103,7 +105,11 @@ const SHAPES = [
     ['S17', { query: 'x', results: [], error: 'embed failed', retryAfterSeconds: 3 },
         { refusal: false, code: null, status: 200, message: null, detail: null, retryAfterSeconds: null }],
     ['S18', { error: 'x', retryAfterSeconds: 5 },
-        { refusal: true, code: null, status: 500, message: 'Internal error', detail: 'x', retryAfterSeconds: 5 }]
+        { refusal: true, code: null, status: 500, message: 'Internal error', detail: 'x', retryAfterSeconds: 5 }],
+    ['S19', { error: 'not found', tool: 'nope', available: ['a'], isError: true },
+        { refusal: true, code: null, status: 500, message: 'Internal error', detail: 'not found', retryAfterSeconds: null }],
+    ['S20', { error: 'not found', tool: 'nope', available: ['a'] },
+        { refusal: false, code: null, status: 200, message: null, detail: null, retryAfterSeconds: null }]
 ];
 
 for (const [id, input, want] of SHAPES) {

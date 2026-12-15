@@ -54,8 +54,22 @@ These are not refusals of a whole call, so they got no code:
 
 The generated status table (`docs/reference/errors.md`) is regenerated; the retry table is unchanged because neither new row is 429.
 
+## Round 122: follow-ups after the open refusals closed
+
+| Area | Change | Pins |
+|------|--------|------|
+| Returned-refusal ratchet | New `scripts/returned-refusal-census.js` walks `lib/` (masks comments/strings/templates/regex, top-level keys only, shorthand `code` counts as coded) and freezes the remaining per-file baseline in `labs/returned-refusal-baseline.json` (180 candidates, 42 files); `labs/returned-refusal-census.md` records method, limits and the ratchet rule | `tests/returned-refusal-census.test.js` R1-R5 |
+| Door 429 wait | `errors.doorErrorBody` accepts `retryAfterSeconds` and adds it to a thrown 429 body when the door sends `Retry-After` (hard caps keep neither); REST and MCP HTTP doors pass the computed wait; REST CORS echoes `Access-Control-Expose-Headers: Retry-After, X-Request-Id, X-RateLimit-Limit, X-RateLimit-Remaining` | `tests/door-429-hint.test.js` H1-H7 |
+| Dashboard client | `ApiError` carries `code`, `requestId`, `retryAfterSeconds` (body first, `Retry-After` header fallback); `shortRefusal` keeps non-`E_` codes; `Refusal.tsx` and `ToolCall.tsx` show the real wait | `web/dashboard/test/refusal-contract.test.tsx` C1-C6 |
+| CLI contract | `formatRefusal` helper; `bin/trust.js`, `bin/market.js`, `bin/api.js` print `[CODE STATUS]` + wait and exit 1 on returned refusals and thrown errors | `tests/cli-refusal-status.test.js` X1-X5 |
+| VAF blocked IP | 403 blocked branch carries `code: 'BLOCKED_IP'` (new row `BLOCKED_IP: 403`), `Retry-After` until `block.until`, and `retryAfterSeconds` when finite | `tests/vaf-blocked-contract.test.js` B1-B6 |
+| Named decrypt fault | `E_DECRYPT_FAILED` is a named 500 fault in `errors.CODES`, allowlisted in `scripts/status-census.js`, census-visible via a per-file constant in `lib/encrypt.js` | B5; `tests/round122-integration.test.js` I1 |
+| Catalogue JSON | `scripts/gen-error-status.js` builds/checks `docs/reference/errors.json` beside `errors.md`; `--check` fails when either is stale | `tests/error-status-table.test.js` T11-T12 |
+| Returned-helper gaps | `statusForResult` + browser mirror treat `isError: true` as a refusal flag; `market_get`/`market_getTrade` misses carry `NOT_FOUND` (404) | `tests/status-result.test.js` S19-S20; `tests/round122-integration.test.js` I2-I3 |
+
 ## Still open
 
-- `E_DECRYPT_FAILED` (carried from `lib/encrypt.js` on a wrong key) has no row in `lib/status-literals.js`; it reaches the 500 fallback. `DECRYPT_FAIL` is the named 500 code. Add a row only if the encrypt family should be first-class.
-- The remaining candidates are degraded catches, dashboard gatherers, probes and validity answers (see the Round 120 lists). The walk also counts shorthand `code,` fields and nested objects as uncoded, so the raw count is an upper bound.
+- `E_DECRYPT_FAILED` is now a named 500 fault code in `errors.CODES` (Round 122), with an allowlist reason in `scripts/status-census.js`; it is not a literal row because literal rows must map below 500 (`tests/status-census-gate.test.js` G3).
+- The remaining candidates are degraded catches, dashboard gatherers, probes and validity answers (see the Round 120 lists and `labs/returned-refusal-census.md` for the exact Round 122 baseline and parser limits).
 - `E_ESCROW_PENDING` has no header behavior on purpose: an approval is a human action, so no Retry-After is sent.
+- Not built in Round 122: MCP door limiter 429 context parity (no singleton limiter), returned-refusal wire text hygiene, batch/array row classifier, outbound HTTP 429 Retry-After handling in `lib/network.js`, and `bin/market.js list` sends `seller` which `market_list` does not declare.

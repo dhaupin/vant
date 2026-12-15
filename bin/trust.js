@@ -25,7 +25,8 @@
  */
 
 const mcp = require('../lib/mcp');
-const { statusForResult } = require('../lib/status-result');
+const errors = require('../lib/error');
+const { statusForResult, formatRefusal } = require('../lib/status-result');
 
 const args = process.argv.slice(2);
 const action = args[0];
@@ -67,8 +68,7 @@ async function call(tool, params) {
             ? ' (' + r.problems.join('; ') + ')'
             : '';
         const detail = verdict.detail || verdict.message || 'refused';
-        const cls = verdict.code ? ' [' + verdict.code + ' ' + verdict.status + ']' : ' [no code]';
-        fail(tool + ': ' + detail + cls + problems);
+        fail(tool + ': ' + detail + ' ' + formatRefusal(verdict) + problems);
     }
     return r;
 }
@@ -159,4 +159,11 @@ async function call(tool, params) {
         default:
             usage('Unknown trust command: ' + action);
     }
-})().catch(err => fail('trust: ' + (err && err.message ? err.message : String(err))));
+})().catch(err => {
+    // (round 122) a THROWN refusal carries its own mapped class too.
+    const code = err && typeof err.code === 'string' && err.code ? err.code : null;
+    const status = errors.httpStatusFor(err);
+    const retryAfterSeconds = status === 429 ? errors.retryAfterFor(err, {}) : null;
+    fail('trust: ' + (err && err.message ? err.message : String(err)) + ' ' +
+        formatRefusal({ code, status, retryAfterSeconds }));
+});
