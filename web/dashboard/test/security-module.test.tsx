@@ -119,7 +119,6 @@ describe("security parsing helpers", () => {
     expect(read.ok).toBe(true);
     if (!read.ok) return;
     expect(read.report.scanned).toBe(6);
-    expect(read.report.wiredCount).toBe(3);
     expect(read.report.entryPoints).toEqual({ scanned: 1, gated: 1, unwired: [] });
     expect(read.report.helpers).toEqual({ scanned: 3, gated: 2, unwired: ["b"] });
     expect(read.report.unwired).toEqual(["b"]);
@@ -136,7 +135,6 @@ describe("security parsing helpers", () => {
     });
     expect(derived.ok).toBe(true);
     if (derived.ok) {
-      expect(derived.report.wiredCount).toBe(1);
       expect(derived.report.unwired).toEqual(["b"]);
       expect(derived.report.scanned).toBe(3);
       expect(derived.report.entryPoints).toEqual({ scanned: 0, gated: 0, unwired: [] });
@@ -373,15 +371,14 @@ describe("security cards rendering", () => {
           s: "ok",
           data: {
             scanned: 5,
-            wiredCount: 2,
-            entryPoints: { scanned: 2, gated: 1, unwired: ["crew-bus"] },
+            entryPoints: { scanned: 2, gated: 1, unwired: ["custom-door"] },
             helpers: { scanned: 2, gated: 1, unwired: ["b"] },
-            unwired: ["crew-bus", "b"],
+            unwired: ["custom-door", "b"],
             exempt: ["b.test"],
             generatedAt: null,
             modules: [
               { name: "mcp", role: "entry", wired: ["sandbox"], readable: true },
-              { name: "crew-bus", role: "entry", wired: [], readable: true },
+              { name: "custom-door", role: "entry", wired: [], readable: true },
               { name: "a", role: "helper", wired: ["gate"], readable: true },
               { name: "b", role: "helper", wired: [], readable: true },
             ],
@@ -396,13 +393,13 @@ describe("security cards rendering", () => {
     expect(html).toContain('data-testid="security-pipeline-entry-unwired"');
     expect(html).toContain('data-testid="security-pipeline-helper-unwired"');
     expect(html).toMatch(/Show (?:<!-- -->)?1(?:<!-- -->)? entry point(?:<!-- -->)? without safety checks/);
-    expect(html).toMatch(/crew-bus(?:<!-- -->)?\.<\/p>/);
+    expect(html).toMatch(/custom-door(?:<!-- -->)?\.<\/p>/);
     expect(html).toMatch(/Show (?:<!-- -->)?1(?:<!-- -->)? helper(?:<!-- -->)? without safety checks/);
     expect(html).toMatch(/>b(?:<!-- -->)?\.<\/p>/);
     expect(html).toContain("The scan looks for direct imports of sandbox, vaf, qos, or escrow, and");
     expect(html).toContain("calls to the shared gate helper.");
     expect(html).toContain("helpers run behind pod doors.");
-    expect(html).not.toContain("Modules without checks: crew-bus, b.");
+    expect(html).not.toContain("Modules without checks: custom-door, b.");
     expect(html).toMatch(/Exempt by choice: (?:<!-- -->)?b\.test(?:<!-- -->)?\./);
     expect(html).toContain("security_pipeline_report");
 
@@ -412,7 +409,6 @@ describe("security cards rendering", () => {
           s: "ok",
           data: {
             scanned: 3,
-            wiredCount: 3,
             entryPoints: { scanned: 1, gated: 1, unwired: [] },
             helpers: { scanned: 2, gated: 2, unwired: [] },
             unwired: [],

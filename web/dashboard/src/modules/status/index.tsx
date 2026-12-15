@@ -166,24 +166,22 @@ function PipelineScanCard() {
   const state = usePipeline();
   if (state.s === "checking") return null;
   const groups = state.s === "up" ? pipelineGroups(state.r) : null;
-  const entry = groups?.entryPoints;
-  const helpers = groups?.helpers;
   return (
     <div className="rounded-lg border border-line bg-surface px-3 py-3 text-sm">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="font-medium">Safety check</span>
-        {state.s === "up" && groups && entry && helpers ? (
+        {state.s === "up" && groups ? (
           <div className="flex flex-wrap gap-1.5 text-xs">
-            {entry.scanned > 0 ? (
+            {groups.entryPoints.scanned > 0 ? (
               <span className="rounded-full border border-moss/40 bg-moss/10 px-2 py-0.5 text-moss">
-                Entry points {entry.gated}/{entry.scanned} checked
+                Entry points {groups.entryPoints.gated}/{groups.entryPoints.scanned} checked
               </span>
             ) : null}
             <span className="rounded-full border border-moss/40 bg-moss/10 px-2 py-0.5 text-moss">
-              Helpers {helpers.gated}/{helpers.scanned} checked
+              Helpers {groups.helpers.gated}/{groups.helpers.scanned} checked
             </span>
             <span className="rounded-full border border-line bg-paper px-2 py-0.5 text-ink-soft">
-              {state.r.unwired.length} without
+              {groups.helpers.unwired.length + groups.entryPoints.unwired.length} without
             </span>
             <span className="rounded-full border border-line bg-paper px-2 py-0.5 text-ink-soft">
               {state.r.exempt.length} exempt
@@ -195,25 +193,25 @@ function PipelineScanCard() {
           <span className="max-w-full break-words rounded-full border border-err/40 bg-err/10 px-2 py-0.5 text-xs text-err">Not allowed - {state.why}</span>
         ) : null}
       </div>
-      {state.s === "up" && entry && helpers ? (
+      {state.s === "up" && groups ? (
         <>
-          {entry.unwired.length > 0 ? (
+          {groups.entryPoints.unwired.length > 0 ? (
             <details className="mt-2 text-xs text-ink-soft">
               <summary className="cursor-pointer font-medium text-ink">
-                Show {entry.unwired.length} entry point{entry.unwired.length === 1 ? "" : "s"} without safety checks
+                Show {groups.entryPoints.unwired.length} entry point{groups.entryPoints.unwired.length === 1 ? "" : "s"} without safety checks
               </summary>
-              <p className="mt-1.5 break-words">{entry.unwired.join(", ")}</p>
+              <p className="mt-1.5 break-words">{groups.entryPoints.unwired.join(", ")}</p>
             </details>
           ) : null}
-          {helpers.unwired.length > 0 ? (
+          {groups.helpers.unwired.length > 0 ? (
             <details className="mt-2 text-xs text-ink-soft">
               <summary className="cursor-pointer font-medium text-ink">
-                Show {helpers.unwired.length} helper{helpers.unwired.length === 1 ? "" : "s"} without safety checks
+                Show {groups.helpers.unwired.length} helper{groups.helpers.unwired.length === 1 ? "" : "s"} without safety checks
               </summary>
-              <p className="mt-1.5 break-words">{helpers.unwired.join(", ")}</p>
+              <p className="mt-1.5 break-words">{groups.helpers.unwired.join(", ")}</p>
             </details>
           ) : null}
-          {state.r.unwired.length > 0 ? (
+          {groups.helpers.unwired.length + groups.entryPoints.unwired.length > 0 ? (
             <p className="mt-1.5 text-xs text-ink-soft">
               The scan checks direct imports of sandbox, vaf, qos, or escrow, and
               calls to the shared gate helper. Entry points are outward doors;

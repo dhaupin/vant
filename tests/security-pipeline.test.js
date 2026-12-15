@@ -202,7 +202,14 @@ test('miscount pin: real gate-helper callers are gated, not in unwired', () => {
     for (const name of pipeline.ENTRY_POINT_MODULES) {
         if (!entryNames.includes(name)) return { error: `live scan lost entry point ${name}` };
     }
+    const crewBus = r.modules.find((m) => m.name === 'crew-bus');
+    if (!crewBus || crewBus.role !== 'helper') {
+        return { error: 'crew-bus owns no listener: it must be a helper behind webhooks' };
+    }
     if (entryNames.includes('theme')) return { error: 'theme is a helper, not an entry point' };
+    if (r.entryPoints.unwired.length !== 0) {
+        return { error: `live outward entry points without checks: ${r.entryPoints.unwired.join(', ')}` };
+    }
     if (r.entryPoints.scanned + r.helpers.scanned !== r.modules.length) {
         return { error: 'live group counts do not sum to modules' };
     }

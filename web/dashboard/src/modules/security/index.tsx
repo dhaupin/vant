@@ -137,7 +137,6 @@ export interface PipelineGroup {
 export interface PipelineReport {
   scanned: number;
   modules: PipelineModule[];
-  wiredCount: number;
   entryPoints: PipelineGroup;
   helpers: PipelineGroup;
   unwired: string[];
@@ -191,7 +190,6 @@ export function readPipelineReport(raw: unknown): PipelineRead {
       });
     }
   }
-  const wiredCount = modules.filter((m) => m.wired.length > 0).length;
   const entryPoints = readPipelineGroup(
     value.entryPoints,
     summarizePipelineGroup(modules.filter((m) => m.role === "entry")),
@@ -214,7 +212,6 @@ export function readPipelineReport(raw: unknown): PipelineRead {
     report: {
       scanned,
       modules,
-      wiredCount,
       entryPoints,
       helpers,
       unwired,
