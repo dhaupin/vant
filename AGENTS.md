@@ -3471,3 +3471,14 @@ Round 107 fixed the market consent refusal on the `/market` page. The flag belon
 
 ### Not every 500 is a mistake to fix
 `INTERNAL_ERROR` (the retry-demo failure) and `CHAIN_WITNESS_FAILED` (a dispatch bypassed `pipeline.run`) keep their 500. A fix that maps every code below 500 would hide the one surface that says "the pod is wrong". The allowlist in S1 is two entries with a reason each, so a third must be argued for in review.
+
+## Discovery: 2026-12-15 - Round 110 (the other door has the same table, and the finding is one layer down)
+
+### `lib/server.js` was clean; the route layer it mounts was not
+A census of `lib/server.js` finds ten throws, all with mapped codes; the single code that maps to 500 (`CONFIG_MISSING`) is the TLS bind refusal, so the server never starts and no request gets a body. **A boot refusal is not a wire status**: it belongs on the allowlist with that reason, not in the table. The refusals a REST caller actually hits are thrown one layer down, in `lib/api.js` and the chain modules, so an audit that stops at the file in the task description misses them. `api.execute` throws `INPUT_VALIDATION_FAILED`, the vaf gate throws it for blocked input, the crew bus and regex safety throw it for bad values - none had a table row, so all answered 500. Auditing a door means auditing every module its catch can see. `RATE_LIMITED` (the pipeline QoS path) was also unmapped -> 429 now.
+
+### Read the whole error for a status, not just the code
+`E_RELAY_GATE_REQUIRED` is a literal string, not in `CODES`, so a census that reads `code:` calls it a 500 by construction. It carries `statusCode: 400` and `httpStatusFor` honours an explicit 4xx, so it was already right. **Law: before you "fix" a 500, check whether the throw states its own status.** The same trap runs the other way: `INPUT_VALIDATION_FAILED` is used for coarse wiring checks too ("bus required"), which are arguably operator faults - the dominant meaning is caller input, so 400 is the right row, but that judgement is why this is a table change and not a code rename.
+
+### A rate limiter answers 429 from the pipeline, not only from the door
+`lib/pipeline.js` throws `RATE_LIMITED` (not `RATE_LIMIT_EXCEEDED`) on the QoS class path. The table knew only the second, so a rate-limited `POST /call` graded as a fault; and `lib/server.js`'s `Retry-After` branch keyed on `RATE_LIMIT_EXCEEDED` alone, so the new 429 would have lost its limiter TTL. When you add a status row for a limiter, add it to the `Retry-After` branch in the same pass. `tests/rest-door-status.test.js` R1-R6 pins the lot (R3/R4 red before the fix); a wider census over `lib/` still finds 36 codes that map to 500, reported in the CHANGELOG, each a separate judgement.
