@@ -10,6 +10,10 @@
       "title": "the base tip's own gates were red",
       "sections": [
         {
+          "name": "Round 127: admin operator-seat binding closes the admin-guest gap",
+          "items": []
+        },
+        {
           "name": "Round 126: admin-seat walk - guest roster, session restore, and honest seat labels",
           "items": []
         },
