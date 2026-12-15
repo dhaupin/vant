@@ -3,6 +3,7 @@ import {
   Activity,
   Brain,
   Briefcase,
+  Building2,
   DoorOpen,
   FileClock,
   ListChecks,
@@ -21,6 +22,7 @@ import {
   UsersRound,
   Wallet,
   Map,
+  Vote,
 } from "lucide-react";
 import type { Tier } from "../state";
 
@@ -118,6 +120,28 @@ export const MODULES = [
     families: ["msg"],
     icon: MessagesSquare,
     load: () => import("../modules/chat"),
+  },
+  {
+    id: "organizations",
+    title: "Organizations",
+    blurb: "Organizations, departments, teams, roles and assignments.",
+    route: "/organizations",
+    tiers: ["O", "H", "A", "S"],
+    section: "work",
+    families: [],
+    icon: Building2,
+    load: () => import("../modules/organizations"),
+  },
+  {
+    id: "consensus",
+    title: "Consensus",
+    blurb: "Topics, ballots, tallies and vote ledgers.",
+    route: "/consensus",
+    tiers: ["O", "H", "A", "S"],
+    section: "work",
+    families: [],
+    icon: Vote,
+    load: () => import("../modules/consensus"),
   },
   {
     id: "forum",
