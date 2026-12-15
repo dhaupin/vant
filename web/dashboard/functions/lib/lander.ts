@@ -318,19 +318,19 @@ export function sanitizeOwnedHtml(dirty: string): string {
 /** The write-side field law: html optional, md optional, both capped. */
 export function shapeLander(body: unknown): { ok: true; content: LanderContent } | { ok: false; error: string } {
   if (typeof body !== "object" || body === null) {
-    return { ok: false, error: "E_LANDER_SHAPE: the save body is not an object" };
+    return { ok: false, error: "E_LANDER_SHAPE: the save body must be a JSON object like { html, md }" };
   }
   const raw = body as { html?: unknown; md?: unknown };
   const html = typeof raw.html === "string" ? raw.html.trim() : "";
   const md = typeof raw.md === "string" ? raw.md.trim() : "";
   if (!html && !md) {
-    return { ok: false, error: "E_LANDER_EMPTY: give at least one of html / md (or send a DELETE to reset)" };
+    return { ok: false, error: "E_LANDER_EMPTY: add html or md, or send DELETE to reset the page to its default" };
   }
   if (html.length > LANDER_FIELD_MAX) {
-    return { ok: false, error: `E_LANDER_TOO_LARGE: html is ${html.length} chars (max ${LANDER_FIELD_MAX})` };
+    return { ok: false, error: `E_LANDER_TOO_LARGE: html is ${html.length} characters; the limit is ${LANDER_FIELD_MAX}` };
   }
   if (md.length > LANDER_FIELD_MAX) {
-    return { ok: false, error: `E_LANDER_TOO_LARGE: md is ${md.length} chars (max ${LANDER_FIELD_MAX})` };
+    return { ok: false, error: `E_LANDER_TOO_LARGE: md is ${md.length} characters; the limit is ${LANDER_FIELD_MAX}` };
   }
   return { ok: true, content: { html: sanitizeOwnedHtml(html), md } };
 }

@@ -27,13 +27,13 @@ function canonicalJson(v: unknown, seen: Set<object> = new Set()): string {
   const t = typeof v;
   if (t === "boolean") return v ? "true" : "false";
   if (t === "number") {
-    if (!Number.isFinite(v as number)) throw new Error("canonical: non-finite number");
+    if (!Number.isFinite(v as number)) throw new Error("Cannot sort this data: it contains a non-finite number.");
     return JSON.stringify(v);
   }
   if (t === "string") return JSON.stringify(v);
-  if (t !== "object") throw new Error(`canonical: unsupported ${t} value`);
+  if (t !== "object") throw new Error(`Cannot sort this data: ${t} values are not supported.`);
   const obj = v as object;
-  if (seen.has(obj)) throw new Error("canonical: circular reference");
+  if (seen.has(obj)) throw new Error("Cannot sort this data: it refers to itself.");
   seen.add(obj);
   try {
     if (Array.isArray(v)) {
@@ -91,10 +91,10 @@ export interface TravelerMint {
 export async function mintTraveler(p: TravelerMint): Promise<Traveler> {
   const from = String(p?.from ?? "").trim();
   if (!from || from.length > MAX_STRING) {
-    throw new Error("traveler mint needs a `from` sender label (1.." + MAX_STRING + ")");
+    throw new Error("A traveler needs a sender label (1 to " + MAX_STRING + " characters).");
   }
   if (!p?.slots || typeof p.slots !== "object" || Array.isArray(p.slots)) {
-    throw new Error("traveler mint needs `slots` as an object (the state payload)");
+    throw new Error("A traveler needs slots as an object.");
   }
   const steps: TravelerStep[] = [{ seq: 1, op: "open", by: from, ts: Date.now() }];
   const signers = Array.isArray(p.signers) ? [...new Set(p.signers)].sort() : undefined;
@@ -122,10 +122,10 @@ export async function advanceTraveler(
   step: { op: string; by?: string; detail?: Record<string, unknown> },
 ): Promise<Traveler> {
   if (!t || typeof t !== "object" || !Array.isArray(t.steps) || t.steps.length === 0) {
-    throw new Error("advance needs a traveler packet with a non-empty ledger");
+    throw new Error("A packet needs at least one recorded step to advance.");
   }
   const op = String(step?.op ?? "").trim();
-  if (!op) throw new Error("advance needs an `op` station name");
+  if (!op) throw new Error("Advance needs a station name.");
   const landing: TravelerStep = { seq: t.steps.length + 1, op, by: String(step.by ?? t.from), ts: Date.now() };
   if (step.detail && step.detail !== null) landing.detail = step.detail;
   const next: TravelerStep[] = t.steps.concat([landing]);

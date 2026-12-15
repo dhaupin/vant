@@ -58,7 +58,7 @@ export async function ensureAdmin(context: PagesContext): Promise<AdminGate> {
       response: typed(
         {
           error: "E_NO_SESSION",
-          detail: "no live dashboard session - sign in with the email-code gate on the front page, then come back to this surface",
+          detail: "You are signed out. Sign in with the email code on the front page, then try again here.",
           support,
         },
         401,
@@ -71,7 +71,7 @@ export async function ensureAdmin(context: PagesContext): Promise<AdminGate> {
       response: typed(
         {
           error: "E_NO_SESSION",
-          detail: "your session expired - sign in again with the email-code gate; sessions live 7 days",
+          detail: "Your session has ended. Sign in again with the email code. Sessions last 7 days.",
           support,
         },
         401,
@@ -83,7 +83,7 @@ export async function ensureAdmin(context: PagesContext): Promise<AdminGate> {
       response: typed(
         {
           error: "E_ACCOUNT_DISABLED",
-          detail: "this account is disabled; only an admin can re-enable it - if you believe that is a mistake, reach the operator",
+          detail: "This account is disabled. An admin must turn it back on. If this is a mistake, contact the operator.",
           support,
         },
         401,
@@ -97,7 +97,7 @@ export async function ensureAdmin(context: PagesContext): Promise<AdminGate> {
         {
           error: "E_FORBIDDEN",
           detail:
-            "this surface is admin-only: your account is signed in and active, but it is not the operator's admin role - if it should be, the operator can pin it via BOLETE_ADMIN_ACCOUNT or promote it on the users roster",
+            "This page is for admins only. You are signed in, but your account is not an admin. Ask the operator to make you an admin on the users page.",
           support,
         },
         403,

@@ -34,24 +34,24 @@ export const onRequestPost: Handler = async (context: PagesContext) => {
     if (typeof body.emailHash === "string") emailHash = body.emailHash.trim().toLowerCase();
     if (typeof body.status === "string") status = body.status;
   } catch {
-    return json({ error: "E_BAD_BODY", detail: "JSON body with emailHash and status required" }, 400);
+    return json({ error: "E_BAD_BODY", detail: "Send a JSON body with emailHash and status." }, 400);
   }
   if (status !== "active" && status !== "disabled") {
-    return json({ error: "E_BAD_STATUS", detail: "status must be active or disabled" }, 400);
+    return json({ error: "E_BAD_STATUS", detail: "Status must be active or disabled." }, 400);
   }
   if (status === "disabled" && gate.protectedHash && emailHash === gate.protectedHash) {
     return json(
       {
         error: "E_ADMIN_PROTECTED",
         detail:
-          "this hash is the BOLETE_ADMIN_ACCOUNT operator pin - it cannot be disabled (re-point the env at another address first if you truly intend to retire it)",
+          "This account is the main admin set by BOLETE_ADMIN_ACCOUNT, so it cannot be disabled. To retire it, point BOLETE_ADMIN_ACCOUNT at another address first.",
       },
       409,
     );
   }
   if (emailHash === gate.emailHash && status === "disabled") {
     return json(
-      { error: "E_SELF_DISABLE", detail: "you cannot disable your own account (typed lockout guard)" },
+      { error: "E_SELF_DISABLE", detail: "You cannot disable your own account. Ask another admin to do it." },
       400,
     );
   }
@@ -60,7 +60,7 @@ export const onRequestPost: Handler = async (context: PagesContext) => {
     clearedOperatorSeats = await gate.api.clearOperatorSeats(emailHash);
   }
   const ok = await gate.api.setAccountStatus(emailHash, status);
-  if (!ok) return json({ error: "E_NO_ACCOUNT", detail: "no account with that hash" }, 404);
+  if (!ok) return json({ error: "E_NO_ACCOUNT", detail: "No account matches that user. Refresh the list and try again." }, 404);
 
   const ledger = makeLedger(storeFor(context));
   await ledger.append(
