@@ -97,7 +97,9 @@ test('list blocked without consent (governance works)', async () => {
         summary: 'Test',
         seller: 'test'
     }, ctxNoConsent);
-    return { success: result && result.error && result.error.includes('Governance') };
+    // (round 108) The gate still refuses; the refusal NAMES the missing flag
+    // (E_MARKET_CONSENT) instead of blaming governance for a caller omission.
+    return { success: result && result.code === 'E_MARKET_CONSENT' && /consent/i.test(result.error || '') };
 });
 
 test('list creates a listing with consent', async () => {
