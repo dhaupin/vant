@@ -328,17 +328,17 @@ describe("era section rendering", () => {
     expect(html).toContain("Eras");
     expect(html).toContain("Refresh");
     expect(html).toContain("data-skeleton");
-    expect(html).toContain("See each wake");
+    expect(html).toContain("See what each wake set out to do");
 
     mock.tools = [];
     const noTools = renderToString(<Era />);
     expect(noTools).toContain("Not connected");
-    expect(noTools).toContain("no era actions");
+    expect(noTools).toContain("cannot use the era pages");
 
     mock.doorOpen = false;
     const closed = renderToString(<Era />);
     expect(closed).toContain("Not connected");
-    expect(closed).toContain("No identity is active yet");
+    expect(closed).toContain("No account is signed in yet");
   });
 
   it("renders the current era card, absence, refusal, and missing action note", () => {
@@ -346,15 +346,15 @@ describe("era section rendering", () => {
     expect(openHtml).toContain("Current era");
     expect(openHtml).toContain("Ship the era page");
     expect(openHtml).toContain("era-open");
-    expect(openHtml).toContain("Integrity verified");
+    expect(openHtml).toContain("Checksum matches");
     expect(openHtml).toContain("Work threads");
-    expect(cleanHtml(openHtml)).toContain("1 line item");
+    expect(cleanHtml(openHtml)).toContain("1 item recorded in this era");
     expect(openHtml).toContain("1970-01-01 00:00:00 UTC");
 
     const noneHtml = renderToString(
       <EraCurrentSection current={{ kind: "none" }} canRead={true} />,
     );
-    expect(noneHtml).toContain("No era is open");
+    expect(noneHtml).toContain("No open era");
 
     const refusedHtml = renderToString(
       <EraCurrentSection
@@ -362,7 +362,7 @@ describe("era section rendering", () => {
         canRead={true}
       />,
     );
-    expect(refusedHtml).toContain("Current era could not be read");
+    expect(refusedHtml).toContain("Could not read the current era.");
     expect(refusedHtml).toContain("E_STATE_CORRUPT: corrupt");
 
     const missingHtml = renderToString(
@@ -391,19 +391,19 @@ describe("era section rendering", () => {
     expect(html).toContain("Past eras");
     expect(cleanHtml(html)).toContain("2 archived eras");
     expect(html).toContain("Check the market suite first");
-    expect(html).toContain("No next sentence was left.");
-    expect(html).toContain("Integrity mismatch");
+    expect(html).toContain("No note was left for the next wake.");
+    expect(html).toContain("Checksum differs");
     expect(html).toContain("Second wake");
 
     const emptyHtml = renderToString(
       <EraHistorySection eras={[]} canRead={true} failure={null} />,
     );
-    expect(emptyHtml).toContain("No archived eras yet.");
+    expect(emptyHtml).toContain("No past eras yet.");
 
     const refusedHtml = renderToString(
       <EraHistorySection eras={[]} canRead={true} failure="E_X: no list" />,
     );
-    expect(cleanHtml(refusedHtml)).toContain("Past eras could not be read: E_X: no list");
+    expect(cleanHtml(refusedHtml)).toContain("Could not read past eras. E_X: no list");
 
     const missingHtml = renderToString(
       <EraHistorySection eras={[]} canRead={false} failure={null} />,
@@ -432,23 +432,23 @@ describe("era section rendering", () => {
     const html = renderToString(
       <EraTraceSection trace={trace} canRead={true} failure={null} />,
     );
-    expect(html).toContain("Execution trace");
+    expect(html).toContain("Activity trace");
     expect(html).toContain("learn · 37 ms");
     expect(cleanHtml(html)).toContain("hold (escrow) — E_QUOTA");
-    expect(cleanHtml(html)).toContain("Recent spans");
+    expect(cleanHtml(html)).toContain("Recent steps");
     expect(cleanHtml(html)).toContain("failed: E_QUOTA");
     expect(html).toContain("era-open");
 
     const emptyHtml = renderToString(
       <EraTraceSection trace={normalizeTrace(null)} canRead={true} failure={null} />,
     );
-    expect(emptyHtml).toContain("No execution spans recorded for this wake yet.");
+    expect(emptyHtml).toContain("No activity has been recorded for this wake yet.");
 
     const refusedHtml = renderToString(
       <EraTraceSection trace={null} canRead={true} failure="E_TRACE: down" />,
     );
     expect(cleanHtml(refusedHtml)).toContain(
-      "Execution trace could not be read: E_TRACE: down",
+      "Could not read the activity trace. E_TRACE: down",
     );
 
     const missingHtml = renderToString(
@@ -483,13 +483,13 @@ describe("era section rendering", () => {
     const emptyHtml = renderToString(
       <EraSuccessionSection info={null} canRead={true} failure={null} />,
     );
-    expect(emptyHtml).toContain("did not return any succession details");
+    expect(emptyHtml).toContain("No succession details are available yet.");
 
     const refusedHtml = renderToString(
       <EraSuccessionSection info={null} canRead={true} failure="E_SUCCESSION: bad" />,
     );
     expect(cleanHtml(refusedHtml)).toContain(
-      "Succession details could not be read: E_SUCCESSION: bad",
+      "Could not read succession details. E_SUCCESSION: bad",
     );
 
     const missingHtml = renderToString(
@@ -523,9 +523,11 @@ describe("era section rendering", () => {
       />,
     );
     expect(closeHtml).toContain("Close the open era");
-    expect(closeHtml).toContain("I understand this closes and archives the open era.");
-    expect(closeHtml).toContain("Next sentence (optional)");
-    expect(closeHtml).toContain("Close this era before you start another one.");
+    expect(closeHtml).toContain(
+      "I understand this closes the open era and saves it to Past eras.",
+    );
+    expect(closeHtml).toContain("Note for the next wake (optional)");
+    expect(closeHtml).toContain("Only one era can be open at a time.");
 
     const noClose = renderToString(
       <EraActions caps={["era_start"]} current={openView} onChanged={() => undefined} />,
@@ -539,6 +541,6 @@ describe("era section rendering", () => {
         onChanged={() => undefined}
       />,
     );
-    expect(unknownHtml).toContain("Actions wait until the current era can be read.");
+    expect(unknownHtml).toContain("Actions will appear after the current era loads.");
   });
 });

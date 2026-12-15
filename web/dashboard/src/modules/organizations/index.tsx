@@ -220,7 +220,7 @@ export function toolRefusalText(result: unknown): string | null {
 
 export function permissionResultText(result: unknown): { allowed: boolean | null; text: string } {
   const refusal = toolRefusalText(result);
-  if (refusal) return { allowed: null, text: `refused: ${refusal}` };
+  if (refusal) return { allowed: null, text: `Not checked: ${refusal}` };
   const obj = unwrapEnvelope(result);
   if (obj && typeof obj === "object" && !Array.isArray(obj)) {
     const r = obj as {
@@ -247,7 +247,7 @@ export function permissionResultText(result: unknown): { allowed: boolean | null
       return { allowed: false, text: `Not allowed: ${agent} lacks ${permission}${reason}.` };
     }
   }
-  return { allowed: null, text: "The door did not return a permission verdict." };
+  return { allowed: null, text: "The pod did not return a permission result." };
 }
 
 /** Build the org -> dept -> team tree, keeping records with missing parents visible. */
@@ -418,10 +418,10 @@ export function HierarchyCards({ hierarchy }: { hierarchy: Hierarchy }) {
 
       {hierarchy.orphanDepts.length > 0 || hierarchy.orphanTeams.length > 0 ? (
         <section className="rounded-lg border border-line bg-surface p-4" data-testid="unlinked-records">
-          <h3 className="text-sm font-semibold">Unlinked records</h3>
+          <h3 className="text-sm font-semibold">Items without a visible parent</h3>
           <p className="mt-1 text-xs text-ink-soft">
-            These records point to a parent that was not returned. They stay
-            visible so nothing is hidden.
+            These items belong to a parent that did not come back with the list.
+            They stay here so nothing is hidden.
           </p>
           {hierarchy.orphanDepts.length > 0 ? (
             <div className="mt-3 space-y-2">
@@ -502,12 +502,12 @@ export function RolesSection({
       </div>
       {!canList ? (
         <p className="mt-2 text-xs text-ink-soft">
-          This identity cannot use <span className="font-mono">teams_listRoles</span> on this
-          door.
+          This account cannot list roles here. Ask an admin for access to{" "}
+          <span className="font-mono">teams_listRoles</span>.
         </p>
       ) : failure ? (
         <p role="alert" className="mt-2 rounded-md border border-err/40 bg-err/5 px-3 py-2 text-xs text-err">
-          Roles could not be read: {failure}
+          Could not load roles: {failure}
         </p>
       ) : roles.length === 0 ? (
         <p className="mt-2 text-xs text-ink-soft">No roles yet.</p>
@@ -593,12 +593,12 @@ export function AssignmentsSection({
       </div>
       {!canList ? (
         <p className="mt-2 text-xs text-ink-soft">
-          This identity cannot use <span className="font-mono">teams_listAssignments</span> on
-          this door.
+          This account cannot list assignments here. Ask an admin for access to{" "}
+          <span className="font-mono">teams_listAssignments</span>.
         </p>
       ) : failure ? (
         <p role="alert" className="mt-2 rounded-md border border-err/40 bg-err/5 px-3 py-2 text-xs text-err">
-          Assignments could not be read: {failure}
+          Could not load assignments: {failure}
         </p>
       ) : assignments.length === 0 ? (
         <p className="mt-2 text-xs text-ink-soft">
@@ -678,7 +678,7 @@ type Failure = ApiError | { message: string; status?: number };
 function asFailure(err: unknown): Failure {
   if (err instanceof ApiError) return err;
   if (err instanceof Error) return { message: err.message };
-  return { message: "the door did not answer" };
+  return { message: "The pod did not answer." };
 }
 
 function isNetworkFailure(failure: Failure): boolean {
@@ -724,7 +724,7 @@ export default function Organizations() {
         <p className="mt-1 mb-4 text-sm text-ink-soft">
           Your pod's organizations, teams, roles and assignments.
         </p>
-        <NotConnected why="No identity is active yet. Sign in to see organizations, roles and assignments." />
+        <NotConnected why="You are not signed in yet. Sign in to see organizations, roles, and assignments." />
       </div>
     );
   }
@@ -766,7 +766,7 @@ export default function Organizations() {
         <p className="mt-1 mb-4 text-sm text-ink-soft">
           Your pod's organizations, teams, roles and assignments.
         </p>
-        <NotConnected why="This identity has no teams_ tools on this door, so there is nothing to show yet." />
+        <NotConnected why="This account cannot use the teams actions on this pod, so there is nothing to show yet." />
       </div>
     );
   }
@@ -819,7 +819,7 @@ function OrganizationsBody({ caps }: { caps: string[] }) {
         setRoles([]);
         setAssignments([]);
         setLoaded(false);
-        setFailure({ message: `teams_list refused: ${refusal}` });
+        setFailure({ message: `The pod refused the list request: ${refusal}` });
         return;
       }
       setOrgs(extractList<OrgRecord>(orgsRaw, "orgs"));
@@ -885,8 +885,9 @@ function OrganizationsBody({ caps }: { caps: string[] }) {
         <div>
           <h1 className="text-lg font-semibold">Organizations</h1>
           <p className="mt-1 text-sm text-ink-soft">
-            Organizations, departments, teams, roles and assignments from your pod.
-            Lists and changes come from the pod, and refusals are shown as received.
+            See the organizations, teams, roles, and assignments on your pod.
+            Changes go straight to the pod. If the pod says no, its message
+            appears here.
           </p>
         </div>
         <button
@@ -1131,7 +1132,7 @@ function ActionPanel({
       const raw = await exec(tool, args);
       const refusal = toolRefusalText(raw);
       if (refusal) {
-        setBanner({ kind: "err", text: `${tool} refused: ${refusal}` });
+        setBanner({ kind: "err", text: `The pod refused this change: ${refusal}` });
         return;
       }
       setBanner({ kind: "ok", text: typeof success === "function" ? success(raw) : success });
@@ -1143,8 +1144,8 @@ function ActionPanel({
           ? err.message
           : err instanceof Error
             ? err.message
-            : "the door did not answer";
-      setBanner({ kind: "err", text: `${tool} failed: ${msg}` });
+            : "The pod did not answer.";
+      setBanner({ kind: "err", text: `Could not complete the change: ${msg}` });
     } finally {
       setBusy(null);
     }
@@ -1252,7 +1253,7 @@ function ActionPanel({
     if (!can("teams_hasPermission")) {
       setPermResult({
         allowed: null,
-        text: "This door does not expose teams_hasPermission to this identity.",
+        text: "This account cannot check permissions on this pod.",
       });
       return;
     }
@@ -1262,7 +1263,7 @@ function ActionPanel({
       const raw = await exec("teams_hasPermission", { agentId, permission });
       const refusal = toolRefusalText(raw);
       if (refusal) {
-        setPermResult({ allowed: null, text: `refused: ${refusal}` });
+        setPermResult({ allowed: null, text: `Not checked: ${refusal}` });
         return;
       }
       const data = unwrapEnvelope(raw);
@@ -1283,8 +1284,8 @@ function ActionPanel({
           ? err.message
           : err instanceof Error
             ? err.message
-            : "the door did not answer";
-      setPermResult({ allowed: null, text: `teams_hasPermission failed: ${msg}` });
+            : "The pod did not answer.";
+      setPermResult({ allowed: null, text: `Could not check this permission: ${msg}` });
     } finally {
       setPermBusy(false);
     }
@@ -1293,7 +1294,8 @@ function ActionPanel({
   const missingNote = (tool: string) =>
     can(tool) ? null : (
       <p className="mt-2 text-xs text-ink-soft">
-        This identity cannot use <span className="font-mono">{tool}</span> on this door.
+        This account cannot use <span className="font-mono">{tool}</span> on this
+        pod. Ask an admin for access.
       </p>
     );
 
@@ -1306,7 +1308,7 @@ function ActionPanel({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-sm font-semibold">Add or change</h2>
         <span className="text-[10px] text-ink-soft">
-          Changes go through the pod. Refusals are shown as received.
+          Changes go to the pod. If the pod says no, its message appears below.
         </span>
       </div>
 
@@ -1573,7 +1575,7 @@ function ActionPanel({
                 </select>
               </label>
               <label className={labelClass}>
-                Permissions (comma-separated)
+                Permissions (separate with commas)
                 <input
                   value={rolePermissions}
                   onChange={(e) => setRolePermissions(e.target.value)}
@@ -1606,7 +1608,7 @@ function ActionPanel({
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="text-sm font-medium">
-                {editing ? `Edit assignment for ${editing.agentId}` : "Assign agent"}
+                {editing ? `Edit assignment for ${editing.agentId}` : "Assign an agent"}
               </h3>
               {editing ? (
                 <button
@@ -1712,8 +1714,8 @@ function ActionPanel({
             </div>
             <p className="mt-2 text-xs text-ink-soft">
               {editing
-                ? "Empty fields are cleared when you save."
-                : "Empty optional fields are left alone, so they do not overwrite unrelated scope."}
+                ? "Clear a field and save to remove it from this assignment."
+                : "Leave an optional field blank to keep the current value."}
             </p>
             {missingNote("teams_assign")}
             <button
@@ -1737,7 +1739,7 @@ function ActionPanel({
               void submitCheck();
             }}
           >
-            <h3 className="text-sm font-medium">Check a role permission</h3>
+            <h3 className="text-sm font-medium">Check a permission</h3>
             <div className="mt-2 grid gap-3 sm:grid-cols-2">
               <label className={labelClass}>
                 Agent ID

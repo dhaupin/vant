@@ -63,28 +63,29 @@ export default function Users() {
     <div>
       <h1 className="text-lg font-semibold">Users</h1>
       <p className="mt-1 text-sm text-ink-soft">
-        Accounts for this dashboard, separate from pod guests. People sign in
-        with an email code. The address stays hidden; only its hash is shown.
-        The first verified account becomes admin.
+        Manage accounts for this dashboard. These are separate from pod guests.
+        People sign in with an email code. We show only a short hash of each
+        email address, never the address itself. The first account to sign in
+        becomes an admin.
       </p>
 
       <div className="mt-6 rounded-lg border border-line bg-surface p-4">
-        <Help text="Loads accounts from GET /api/users. Only admins can see this list. A viewer gets a 403 error, never an empty list. Disabling an account blocks its sign-in and all its sessions until an admin enables it again.">
-          <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-ink-soft">Accounts</p>
+        <Help text="This list comes from the dashboard's own account store. Only admins can see it; other accounts get an error, not an empty list. Disabling an account blocks sign-in and ends its sessions until an admin enables it again.">
+          <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-ink-soft">Dashboard accounts</p>
         </Help>
 
-        {state.s === "loading" ? <p className="text-sm text-ink-soft">Loading accounts...</p> : null}
+        {state.s === "loading" ? <p className="text-sm text-ink-soft">Loading accounts…</p> : null}
         {state.s === "down" ? (
           <p className="text-sm text-ink-soft">
             {state.msg.includes("E_FORBIDDEN")
-              ? "This page is for admins only. You are signed in, but your account is not an admin. Ask the operator to add you with BOLETE_ADMIN_ACCOUNT, or sign in again after they promote you."
+              ? "Only dashboard admins can see accounts. Your account is signed in but is not an admin. Ask an operator to make it an admin, then sign in again."
               : state.msg.includes("E_NO_SESSION")
-                ? "You are signed out or your session expired. Sign in with the email code on the front page first. This page is for admins only."
+                ? "You are signed out or your session expired. Sign in with your email code first. Only admins can see this page."
                 : state.msg}
           </p>
         ) : null}
         {state.s === "ok" && state.rows.length === 0 ? (
-          <p className="text-sm text-ink-soft">No accounts yet. The first email sign-in creates one.</p>
+          <p className="text-sm text-ink-soft">No accounts yet. The first email sign-in creates the admin account.</p>
         ) : null}
         {state.s === "ok" && state.rows.length > 0 ? (
           <ul className="space-y-1.5">
@@ -102,23 +103,23 @@ export default function Users() {
                       : "border-err/50 bg-err/5 text-err"
                   }`}
                 >
-                  {row.status}
+                  {row.status === "active" ? "Active" : "Disabled"}
                 </span>
                 <span className="ml-auto font-mono text-[10px] text-ink-soft">
-                  {new Date(row.created).toISOString().slice(0, 10)}
+                  Created {new Date(row.created).toISOString().slice(0, 10)}
                 </span>
                 <button
                   onClick={() => setConfirm({ row, next: row.status === "active" ? "disabled" : "active" })}
                   className="rounded border border-line px-2 py-0.5 hover:bg-ink/5"
                 >
-                  {row.status === "active" ? "Disable" : "Enable"}
+                  {row.status === "active" ? "Disable account" : "Enable account"}
                 </button>
               </li>
             ))}
           </ul>
         ) : null}
 
-        {notice ? <p className="mt-3 text-xs text-err">{notice}</p> : null}
+        {notice ? <p className="mt-3 text-xs text-err">Could not update this account: {notice}</p> : null}
         <button
           onClick={load}
           disabled={state.s === "loading"}
@@ -134,13 +135,13 @@ export default function Users() {
         onClose={() => setConfirm(null)}
         detail={
           confirm?.next === "disabled"
-            ? "Every sign-in and session is refused until an admin enables this account again."
-            : "This account can sign in again immediately."
+            ? "All sign-ins and sessions stop until an admin enables this account again."
+            : "This account can sign in again right away."
         }
       >
         <p className="text-sm text-ink-soft">
-          Account <span className="font-mono">{confirm?.row.emailHash.slice(0, 12)}...</span> goes{" "}
-          <span className="font-mono">{confirm?.next}</span>.
+          Account <span className="font-mono">{confirm?.row.emailHash.slice(0, 12)}...</span> will be{" "}
+          {confirm?.next === "disabled" ? "disabled" : "enabled"}.
         </p>
         <div className="mt-4 flex justify-end gap-2">
           <button
@@ -156,7 +157,7 @@ export default function Users() {
               confirm?.next === "disabled" ? "bg-err hover:opacity-90" : "bg-accent hover:bg-accent-deep"
             }`}
           >
-            {busy ? "Saving..." : confirm?.next === "disabled" ? "Disable" : "Enable"}
+            {busy ? "Saving…" : confirm?.next === "disabled" ? "Disable account" : "Enable account"}
           </button>
         </div>
       </Modal>
@@ -171,7 +172,7 @@ function RoleChip({ role }: { role: "admin" | "viewer" }) {
         role === "admin" ? "border-accent/50 bg-accent/5 text-accent" : "border-line text-ink-soft"
       }`}
     >
-      {role}
+      {role === "admin" ? "Admin" : "Viewer"}
     </span>
   );
 }

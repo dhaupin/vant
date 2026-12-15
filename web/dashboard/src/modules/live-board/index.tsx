@@ -15,6 +15,20 @@ import { useDoorOpen } from "../../frame/conn";
  */
 const manifest = MODULES.find((m) => m.id === "live-board")!;
 
+const FAMILY_LABELS: Record<string, string> = {
+  era: "eras",
+  agent: "agents",
+  task: "work",
+  escrow: "budget holds and spending",
+  market: "market",
+  forum: "forum",
+  msg: "messages",
+};
+
+function familyLabel(family: string): string {
+  return FAMILY_LABELS[family] ?? family;
+}
+
 export default function LiveBoard() {
   const fan = useEvents();
   const property = useApp((s) => s.property);
@@ -51,12 +65,12 @@ export default function LiveBoard() {
 
   const statusChip =
     fan.status === "live"
-      ? { cls: "border-moss/40 bg-moss/10 text-moss", txt: "live" }
+      ? { cls: "border-moss/40 bg-moss/10 text-moss", txt: "Live" }
       : fan.status === "connecting"
-        ? { cls: "border-accent/40 bg-accent/10 text-accent", txt: "connecting" }
+        ? { cls: "border-accent/40 bg-accent/10 text-accent", txt: "Connecting" }
         : fan.status === "down"
-          ? { cls: "border-err/40 bg-err/10 text-err", txt: "stream down" }
-          : { cls: "border-line text-ink-soft", txt: "idle" };
+          ? { cls: "border-err/40 bg-err/10 text-err", txt: "Stream stopped" }
+          : { cls: "border-line text-ink-soft", txt: "Not connected" };
 
   return (
     <div>
@@ -68,14 +82,14 @@ export default function LiveBoard() {
       </div>
       <p className="mt-1 text-sm text-ink-soft">
         Live pod events for <span className="font-mono">{property}</span>, on one
-        shared stream.
+        shared stream. New events appear at the top.
       </p>
 
       <div className="mt-4 flex flex-wrap gap-2">
         {manifest.families.map((f) => (
-          <Help key={f} text={`Events from the ${f} family appear here.`}>
+          <Help key={f} text={`Events about ${familyLabel(f)} appear here.`}>
             <span className="rounded-full border border-line px-2.5 py-0.5 text-xs text-ink-soft">
-              {f}
+              {familyLabel(f)}
             </span>
           </Help>
         ))}
@@ -90,22 +104,21 @@ export default function LiveBoard() {
             title="Connected. No events yet"
             detail={
               <p className="mt-1 text-ink-soft">
-                The stream is open ({bridge.kind === "ok" ? `${bridge.count} tools available` : "bridge reachable"}).
-                New events appear here as the pod works.
+                The stream is open. New events appear here as the pod works.
               </p>
             }
           />
         ) : null}
         {fan.status !== "live" && bridge.kind !== "down" ? (
           <EmptyState
-            title={fan.status === "down" ? "Stream down" : fan.status === "connecting" ? "Connecting" : "Not connected"}
+            title={fan.status === "down" ? "Stream stopped" : fan.status === "connecting" ? "Connecting" : "Not connected"}
             detail={
               <p className="mt-1 text-ink-soft">
                 {fan.status === "down"
-                  ? "The event stream stopped. Open Status to see whether the bridge is cooling down."
+                  ? "The event stream stopped. Open Status to check the connection."
                   : fan.status === "connecting"
-                    ? "Opening the event stream..."
-                    : "Bind a pod seat in Settings to start the event stream."}
+                    ? "Opening the live stream..."
+                    : "Sign in or bind a pod seat in Settings to start the event stream."}
               </p>
             }
           />
@@ -117,7 +130,7 @@ export default function LiveBoard() {
                 key={`${e.at}-${i}`}
                 className="flex items-baseline gap-2 rounded-md border border-line bg-surface px-3 py-1.5 text-xs"
               >
-                <span className="font-mono text-accent">{e.family}</span>
+                <span className="font-mono text-accent">{familyLabel(e.family)}</span>
                 <span className="min-w-0 flex-1 truncate text-ink-soft">
                   {summarize(e.raw)}
                 </span>
@@ -140,7 +153,11 @@ function summarize(raw: unknown): string {
     const text = typeof r.text === "string" ? r.text : undefined;
     const parts = [agent, text].filter(Boolean);
     if (parts.length > 0) return parts.join(": ");
-    return Object.keys(r).slice(0, 3).join(" / ") || "event";
+    const extra = ["summary", "title", "kind", "type", "message"]
+      .map((key) => (typeof r[key] === "string" ? (r[key] as string).trim() : ""))
+      .filter(Boolean);
+    if (extra.length > 0) return extra.join(": ").slice(0, 140);
+    return "New event";
   }
-  return String(raw ?? "event");
+  return String(raw ?? "New event");
 }

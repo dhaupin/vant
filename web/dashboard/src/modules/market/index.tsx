@@ -37,7 +37,7 @@ export default function Market() {
     const e = toolsQ.error as ApiError;
     body =
       e.kind === "network" ? (
-        <NotConnected why="The bridge is unreachable, so the market cannot load." />
+        <NotConnected why="The dashboard cannot reach the pod, so the market cannot load." />
       ) : (
         <Refusal error={e} onRetry={() => toolsQ.refetch()} />
       );
@@ -47,46 +47,62 @@ export default function Market() {
     <div>
       <h1 className="text-lg font-semibold">Market</h1>
       <p className="mt-1 text-sm text-ink-soft">
-        Browse listings and place your own. The pod checks each trade and
-        returns its answer here.
+        Browse listings and offer your own. The pod checks every trade and
+        shows its answer here.
       </p>
-      {toolsQ.isPending ? <p className="mt-4 text-sm text-ink-soft">Checking available market actions...</p> : null}
+      {toolsQ.isPending ? <p className="mt-4 text-sm text-ink-soft">Loading the market...</p> : null}
       {body}
       {toolsQ.isSuccess && caps.length === 0 ? (
-        <NotConnected why="This pod has no market actions for this identity." />
+        <NotConnected why="This account cannot use market actions on this pod." />
       ) : null}
       {hasBrowse ? <BrowsePanel canGet={caps.some((c) => c.name === "market_get")} /> : null}
       {caps.some((c) => c.name === "market_list") ? <ListPanel /> : null}
-      {caps
-        .filter((c) => c.name !== "market_search" && c.name !== "market_get")
-        .map((cap) => (
-          <details key={cap.name} className="mt-3 rounded-lg border border-line bg-surface p-3 text-sm">
-            <summary className="cursor-pointer font-mono text-xs font-medium">{cap.name}</summary>
-            {cap.description ? <p className="mt-1 text-xs text-ink-soft">{cap.description}</p> : null}
-            {needsConsent(cap.name) ? (
-              <p className="mt-1 text-xs text-ink-soft">
-                This action agrees to the market rules for you (context.consentGiven). Set
-                consentGiven: false in the arguments to see the pod refuse.
-              </p>
-            ) : null}
-            <RawArgsPanel name={cap.name} />
-          </details>
-        ))}
-      <div className="mt-6">
+      {caps.some((c) => c.name !== "market_search" && c.name !== "market_get") ? (
+        <section className="mt-6" data-testid="market-more-actions">
+          <h2 className="text-sm font-semibold">More market actions</h2>
+          <p className="mt-1 text-xs text-ink-soft">
+            These actions are for advanced use. Open one to see what it needs,
+            enter its values, and run it. The pod returns the result or refusal.
+          </p>
+          {caps
+            .filter((c) => c.name !== "market_search" && c.name !== "market_get")
+            .map((cap) => (
+              <details key={cap.name} className="mt-3 rounded-lg border border-line bg-surface p-3 text-sm">
+                <summary className="cursor-pointer font-mono text-xs font-medium">{cap.name}</summary>
+                {cap.description ? <p className="mt-1 text-xs text-ink-soft">{cap.description}</p> : null}
+                {needsConsent(cap.name) ? (
+                  <p className="mt-1 text-xs text-ink-soft">
+                    This action accepts the market rules for you
+                    (context.consentGiven). Set consentGiven: false in the
+                    arguments to see the pod refuse.
+                  </p>
+                ) : null}
+                <RawArgsPanel name={cap.name} />
+              </details>
+            ))}
+        </section>
+      ) : null}
+      <section className="mt-6" data-testid="market-activity">
+        <h2 className="text-sm font-semibold">Recent market activity</h2>
         {events.length === 0 && fan.status === "live" ? (
-          <p className="text-xs text-ink-soft">Live stream: no market events yet.</p>
+          <p className="mt-1 text-xs text-ink-soft">
+            No market activity yet. New events will show here.
+          </p>
         ) : null}
-        <ul className="space-y-1.5">
+        {events.length === 0 && fan.status !== "live" ? (
+          <p className="mt-1 text-xs text-ink-soft">
+            Sign in or bind a pod seat in Settings to see market activity.
+          </p>
+        ) : null}
+        <ul className="mt-2 space-y-1.5">
           {events.map((e, i) => (
             <li key={`${e.at}-${i}`} className="rounded-md border border-line bg-surface px-3 py-1.5 text-xs">
               <span className="font-mono text-accent">market</span>{" "}
-              <span className="text-ink-soft">
-                {e.raw && typeof e.raw === "object" ? JSON.stringify(e.raw).slice(0, 140) : String(e.raw ?? "")}
-              </span>
+              <span className="text-ink-soft">{summarizeEvent(e.raw)}</span>
             </li>
           ))}
         </ul>
-      </div>
+      </section>
     </div>
   );
 }
@@ -119,12 +135,16 @@ function BrowsePanel({ canGet }: { canGet: boolean }) {
   };
 
   const open = async (id: string) => {
-    setDetail({ id, text: "loading…", bad: false });
+    if (detail && detail.id === id && !detail.bad) {
+      setDetail(null);
+      return;
+    }
+    setDetail({ id, text: "Loading details...", bad: false });
     try {
       const r = await exec("market_get", { listingId: id });
       setDetail({ id, text: JSON.stringify(r, null, 2), bad: false });
     } catch (e) {
-      setDetail({ id, text: e instanceof ApiError ? e.message : "Could not read this listing.", bad: true });
+      setDetail({ id, text: e instanceof ApiError ? e.message : "Could not load this listing.", bad: true });
     }
   };
 
@@ -162,11 +182,18 @@ function BrowsePanel({ canGet }: { canGet: boolean }) {
       </div>
 
       {state === "err" ? (
-        <p className="mt-3 rounded-md border border-err/40 bg-err/5 px-3 py-2 text-xs text-err">{err}</p>
+        <p className="mt-3 rounded-md border border-err/40 bg-err/5 px-3 py-2 text-xs text-err">
+          The search could not run: {err}
+        </p>
+      ) : null}
+      {state === "loading" ? (
+        <p className="mt-3 text-xs text-ink-soft">Looking for listings...</p>
       ) : null}
       {state === "done" && rows ? (
         rows.length === 0 ? (
-          <p className="mt-3 text-xs text-ink-soft">No listings match this search.</p>
+          <p className="mt-3 text-xs text-ink-soft">
+            No listings match this search. Try a different word or type.
+          </p>
         ) : (
           <ul className="mt-3 space-y-2">
             {rows.map((row, i) => {
@@ -180,13 +207,18 @@ function BrowsePanel({ canGet }: { canGet: boolean }) {
                   {row.summary ? <p className="mt-0.5 text-xs text-ink-soft">{String(row.summary).slice(0, 160)}</p> : null}
                   {canGet ? (
                     <button type="button" onClick={() => void open(String(id))} className="mt-1 text-xs text-accent underline">
-                      View details
+                      {detail && detail.id === String(id) && !detail.bad ? "Hide details" : "View details"}
                     </button>
                   ) : null}
                   {detail && detail.id === String(id) ? (
-                    <pre className={`mt-2 overflow-auto rounded border p-2 font-mono text-xs ${detail.bad ? "border-err/40" : "border-line"}`}>
-                      {detail.text}
-                    </pre>
+                    <div className="mt-2">
+                      <p className="text-[10px] font-semibold uppercase tracking-wider text-ink-soft">
+                        Listing details
+                      </p>
+                      <pre className={`mt-1 overflow-auto rounded border p-2 font-mono text-xs ${detail.bad ? "border-err/40" : "border-line"} ${detail.text === "Loading details..." ? "text-ink-soft" : ""}`}>
+                        {detail.text}
+                      </pre>
+                    </div>
                   ) : null}
                 </li>
               );
@@ -228,6 +260,18 @@ export function withMarketConsent(name: string, args: Record<string, unknown>): 
   return { ...args, context: { ...existing, consentGiven: true } };
 }
 
+function summarizeEvent(raw: unknown): string {
+  if (raw && typeof raw === "object") {
+    const r = raw as Record<string, unknown>;
+    const parts = ["title", "summary", "text", "kind", "type"]
+      .map((key) => (typeof r[key] === "string" ? (r[key] as string).trim() : ""))
+      .filter(Boolean);
+    if (parts.length > 0) return parts.join(": ").slice(0, 160);
+    return "New market event";
+  }
+  return String(raw ?? "");
+}
+
 /**
  * The body a raw panel sends: the JSON in the box, with the consent flag
  * added for the three market write verbs. Exported so a test can pin the
@@ -236,7 +280,7 @@ export function withMarketConsent(name: string, args: Record<string, unknown>): 
 export function marketArgs(name: string, raw: string): Record<string, unknown> {
   const parsed = JSON.parse(raw && raw.trim() ? raw : "{}") as unknown;
   if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) {
-    throw new Error("the args box must hold a JSON object");
+    throw new Error("Enter the values as a JSON object, like {\"key\":\"value\"}.");
   }
   return withMarketConsent(name, parsed as Record<string, unknown>);
 }
@@ -265,10 +309,10 @@ function ListPanel() {
     try {
       const r = (await exec("market_list", args)) as { id?: string; error?: string };
       if (r && typeof r.error === "string" && r.error) {
-        setOut(r.error);
+        setOut("The pod did not allow this listing: " + r.error);
         setBad(true);
       } else {
-        setOut("Listed: " + String(r?.id ?? "(no id)"));
+        setOut("Listing posted. ID: " + String(r?.id ?? "not reported"));
         setBad(false);
       }
     } catch (e) {
@@ -283,37 +327,42 @@ function ListPanel() {
     <div className="mt-4 rounded-lg border border-line bg-surface p-4">
       <h2 className="text-sm font-semibold">Place a listing</h2>
       <p className="mt-1 text-xs text-ink-soft">
-        Placing a listing agrees to the market rules. This page sends
-        context.consentGiven: true. If the flag is left out, the pod refuses with: &quot;consent flag missing: market_list needs context.consentGiven: true&quot;.
+        Placing a listing accepts the market rules for you. This page sends
+        context.consentGiven: true with the listing. If that flag is missing,
+        the pod refuses with: &quot;consent flag missing: market_list needs
+        context.consentGiven: true&quot;.
       </p>
       <div className="mt-3 grid gap-2 sm:grid-cols-2">
         <select
           value={type}
           onChange={(e) => setType(e.target.value)}
-          aria-label="listing type"
+          aria-label="Listing type"
           className="rounded-md border border-line bg-paper px-2 py-1.5 text-sm"
         >
-          <option value="knowledge">knowledge</option>
-          <option value="insight">insight</option>
-          <option value="memory">memory</option>
-          <option value="favor">favor</option>
+          <option value="knowledge">Knowledge</option>
+          <option value="insight">Insight</option>
+          <option value="memory">Memory</option>
+          <option value="favor">Favor</option>
         </select>
         <input
           value={price}
           onChange={(e) => setPrice(e.target.value)}
-          placeholder="Price (text, optional)"
+          placeholder="Price (optional)"
+          aria-label="Price"
           className="rounded-md border border-line bg-paper px-2 py-1.5 text-sm outline-none focus:border-accent"
         />
         <input
           value={title}
           onChange={(e) => setTitle(e.target.value)}
           placeholder="Title (required)"
+          aria-label="Title"
           className="rounded-md border border-line bg-paper px-2 py-1.5 text-sm outline-none focus:border-accent sm:col-span-2"
         />
         <input
           value={summary}
           onChange={(e) => setSummary(e.target.value)}
-          placeholder="Summary (optional)"
+          placeholder="Short summary (optional)"
+          aria-label="Summary"
           className="rounded-md border border-line bg-paper px-2 py-1.5 text-sm outline-none focus:border-accent sm:col-span-2"
         />
       </div>
@@ -323,7 +372,7 @@ function ListPanel() {
         disabled={busy || !title.trim()}
         className="mt-2 rounded-md bg-accent px-3 py-1.5 text-sm text-paper hover:bg-accent-deep disabled:opacity-50"
       >
-        {busy ? "Listing…" : "Place listing"}
+        {busy ? "Posting listing…" : "Place listing"}
       </button>
       {out ? (
         <p className={`mt-3 rounded-md border px-3 py-2 text-xs ${bad ? "border-err/40 bg-err/5 text-err" : "border-line bg-paper text-ink-soft"}`}>
@@ -354,19 +403,25 @@ function RawArgsPanel({ name }: { name: string }) {
   };
   return (
     <div className="mt-2">
-      <textarea
-        rows={3}
-        value={args}
-        onChange={(e) => setArgs(e.target.value)}
-        spellCheck={false}
-        className="w-full rounded border border-line bg-paper p-2 font-mono text-xs"
-      />
+      <label className="block text-[10px] font-semibold uppercase tracking-wider text-ink-soft">
+        Values as JSON
+        <textarea
+          rows={3}
+          value={args}
+          onChange={(e) => setArgs(e.target.value)}
+          aria-label={`Values for ${name} as JSON`}
+          placeholder={'{"key":"value"}'}
+          spellCheck={false}
+          className="mt-1 w-full rounded border border-line bg-paper p-2 font-mono text-xs"
+        />
+      </label>
       <button
+        type="button"
         onClick={call}
         disabled={busy}
         className="mt-2 rounded bg-accent px-2.5 py-1 text-xs text-paper hover:bg-accent-deep disabled:opacity-50"
       >
-        {busy ? "Running..." : "Run"}
+        {busy ? "Running..." : "Run action"}
       </button>
       {out ? (
         <pre className={`mt-2 overflow-auto rounded border p-3 font-mono text-xs ${bad ? "border-err/40" : "border-line"}`}>

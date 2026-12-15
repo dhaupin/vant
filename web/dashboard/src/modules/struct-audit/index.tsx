@@ -43,33 +43,33 @@ export default function StructAudit() {
     <div>
       <h1 className="text-lg font-semibold">Struct audit</h1>
       <p className="mt-1 text-sm text-ink-soft">
-        Findings from the five STRUCT checks: crashtest, packstruct,
-        eyestruct, poststruct, and depstruct. Each card reads a saved report.
-        This page does not run checks or change results.
+        Saved reports from five checks: crashtest, packstruct, eyestruct,
+        poststruct, and depstruct. Each card shows what the check found.
+        This page only reads results. It does not run checks or change them.
       </p>
 
-      <Help text="A saved report has the shape { source, ok, version?, generatedAt?, counts?, findings?, mock?, error? }. Each report gets one verdict: PASS, FINDINGS, or ABSENT. An unknown source is refused with E_STRUCT_SOURCE. The poststruct report reads { schema: 1, counts: { fail, warn }, findings: [{ page, id, level, message }] } and refuses other shapes.">
+      <Help text="Each card shows a saved report and one result: PASS, FINDINGS, or ABSENT. The page reads saved reports only. A missing or invalid report shows a refusal instead of a green result, and an unknown check source is refused.">
         <p className="mb-3 mt-4 text-xs font-semibold uppercase tracking-wider text-ink-soft">
-          STRUCT checks
+          Saved check reports
         </p>
       </Help>
 
       <StructAuditBoard feeds={FEEDS} />
 
       <div className="mt-6 rounded-lg border border-line bg-surface p-4 text-sm text-ink-soft">
-        <p className="font-medium text-ink">What this page promises</p>
+        <p className="font-medium text-ink">What this page shows</p>
         <p className="mt-1">
           1. Each card shows the date and source of its saved report. All five
           checks have live reports.
         </p>
         <p className="mt-1">
-          2. The poststruct card shows what the built-site audit measured.
-          Warnings appear as warnings. A FAIL verdict shows FINDINGS and fails
-          the CI audit gate.
+          2. The poststruct card shows what the site check measured. Warnings
+          stay warnings. A failed result shows FINDINGS and fails the build
+          check.
         </p>
         <p className="mt-2">
-          If a card shows a verdict without a report behind it, that is a bug in
-          this page. Report it against the STRUCT page.
+          If a card shows a result without a report behind it, that is a bug in
+          this page. Report it against the Struct audit page.
         </p>
       </div>
       {/* the typed refusal stays exported + reachable so callers of the
