@@ -28,7 +28,7 @@ type Verdict =
   | { s: "refused"; why: string; status?: number };
 
 function lawBadge(): string {
-  return `tr/1 (ledger append-only, seq == length, opaque hex id) — refusal family: ${Object.values(
+  return `tr/1 (append-only ledger, seq == length, opaque hex id). Refusals: ${Object.values(
     TRAVEL_CODES,
   ).join(", ")}`;
 }
@@ -48,10 +48,10 @@ function SendCard({ onSent }: { onSent: (t: Traveler) => void }) {
       setMinted(t);
       setVerdict({
         s: "ok",
-        body: `minted (content address ${t.id}, seq ${t.seq}) — not on the wire yet. Check the law verdict, then send as a pin.`,
+        body: `Created packet ${t.id} (seq ${t.seq}). It has not been sent yet. Check the rule badge, then send it as a pin.`,
       });
     } catch (e) {
-      setVerdict({ s: "refused", why: e instanceof Error ? e.message : "mint failed" });
+      setVerdict({ s: "refused", why: e instanceof Error ? e.message : "Could not create the packet." });
     }
   }
 
@@ -68,31 +68,32 @@ function SendCard({ onSent }: { onSent: (t: Traveler) => void }) {
       if (reply.ok) {
         setVerdict({
           s: "ok",
-          body: `letter landed ack: event ${reply.event ?? "relay.travel"}, dispatched ${
+          body: `Pin sent: event ${reply.event ?? "relay.travel"}, dispatched ${
             reply.dispatched ?? "?"
-          } — the door's answer: ${JSON.stringify(reply.answer ?? null)}`,
+          }. Pod reply: ${JSON.stringify(reply.answer ?? null)}`,
         });
         onSent(minted);
       } else {
-        setVerdict({ s: "refused", why: bridgeRefusal(reply) ?? "the travel refused" });
+        setVerdict({ s: "refused", why: bridgeRefusal(reply) ?? "The pod refused the send." });
       }
     } catch (e) {
-      const msg = e instanceof ApiError ? e.message : e instanceof Error ? e.message : "send failed";
+      const msg = e instanceof ApiError ? e.message : e instanceof Error ? e.message : "Could not send the packet.";
       setVerdict({ s: "refused", why: msg });
     }
   }
 
   return (
     <section className="rounded-lg border border-line bg-surface p-4">
-      <h2 className="font-semibold">Open a traveler (mint + send as a pin)</h2>
+      <h2 className="font-semibold">Create and send a traveler</h2>
       <p className="mt-1 text-xs text-ink-soft">
-        The mint rides THIS tab (sha-256 over the canonical {`{from, slots, steps}`} body); the send
-        crosses the bridge lane <span className="font-mono">relay.travel</span> — the edge translates
-        it onto the door's brain_write slot. Plaintext never rides a blind hop.
+        This packet is hashed in this tab with SHA-256 over the canonical{" "}
+        {`{from, slots, steps}`} body. Sending uses{" "}
+        <span className="font-mono">relay.travel</span>; the edge forwards it to
+        the pod&apos;s brain_write slot. Plaintext never crosses a blind hop.
       </p>
       <div className="mt-3 grid gap-2">
         <label className="text-sm">
-          From (sender label)
+          From (sender name)
           <input
             className="mt-1 w-full rounded border px-2 py-1 text-sm"
             value={from}
@@ -101,16 +102,16 @@ function SendCard({ onSent }: { onSent: (t: Traveler) => void }) {
           />
         </label>
         <label className="text-sm">
-          Title (what carries)
+          Title
           <input
             className="mt-1 w-full rounded border px-2 py-1 text-sm"
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            placeholder="the job pin travels as data"
+            placeholder="Short title for this packet"
           />
         </label>
         <label className="text-sm">
-          Note (optional slot)
+          Note (optional)
           <input
             className="mt-1 w-full rounded border px-2 py-1 text-sm"
             value={note}
@@ -119,7 +120,7 @@ function SendCard({ onSent }: { onSent: (t: Traveler) => void }) {
         </label>
         <div className="flex gap-2">
           <button type="button" onClick={mint} className="rounded border border-line px-3 py-1 text-sm hover:bg-ink/5">
-            mint
+            Create packet
           </button>
           <button
             type="button"
@@ -127,7 +128,7 @@ function SendCard({ onSent }: { onSent: (t: Traveler) => void }) {
             disabled={verdict.s === "busy" || minted === null}
             className="rounded border border-line px-3 py-1 text-sm disabled:opacity-40"
           >
-            send as a pin
+            Send as pin
           </button>
         </div>
       </div>
@@ -139,7 +140,7 @@ function SendCard({ onSent }: { onSent: (t: Traveler) => void }) {
       )}
       {minted && (
         <p className="mt-2 text-xs text-ink-soft">
-          law: {lawBadge()} — packet law checked locally against the vendored kit before any wire.
+          Rule check: {lawBadge()}. Checked in this tab against the bundled contract before sending.
         </p>
       )}
     </section>
@@ -191,7 +192,7 @@ function LedgerCard({ prefillId }: { prefillId: string | null }) {
       setVerdict({ s: "idle" });
     } catch (e) {
       setStatus(null);
-      refuse(e, "traveler_status failed");
+      refuse(e, "Could not read the packet ledger.");
     }
   }
 
@@ -203,7 +204,7 @@ function LedgerCard({ prefillId }: { prefillId: string | null }) {
       setRoster(ids);
       setVerdict({ s: "idle" });
     } catch (e) {
-      refuse(e, "traveler_list failed");
+      refuse(e, "Could not list packets.");
     }
   }
 
@@ -228,27 +229,27 @@ function LedgerCard({ prefillId }: { prefillId: string | null }) {
       setAudit(report);
       setVerdict({ s: "idle" });
     } catch (e) {
-      refuse(e, "traveler_audit failed");
+      refuse(e, "Could not read the audit record.");
     }
   }
 
   return (
     <section className="rounded-lg border border-line bg-surface p-4">
-      <h2 className="font-semibold">The job&apos;s ledger (the lineage read)</h2>
+      <h2 className="font-semibold">Packet ledger and lineage</h2>
       <p className="mt-1 text-xs text-ink-soft">
-        The door&apos;s own lineage (<span className="font-mono">traveler_status</span> with{" "}
-        <span className="font-mono">lineage:true</span>): every landing THIS brain verified for the job, in
-        seq order, with gaps shown as gaps. The roster NAMES, the status VERIFIES — nothing shown that the
-        pod did not hand over.
+        Reads the pod&apos;s lineage for this packet: every landing this brain
+        verified, in sequence order, with gaps shown in place. The packet list
+        reads ids; loading the ledger verifies them. Only data from the pod is
+        shown.
       </p>
       <div className="mt-3 grid gap-2">
         <label className="text-sm">
-          Traveler id (64-hex content address)
+          Packet id (64-character hex address)
           <input
             className="mt-1 w-full rounded border border-line px-2 py-1 font-mono text-xs"
             value={id}
             onChange={(e) => setId(e.target.value)}
-            placeholder="the id the send card just landed"
+            placeholder="Paste or pick a packet id"
           />
         </label>
         <div className="flex flex-wrap gap-2">
@@ -258,7 +259,7 @@ function LedgerCard({ prefillId }: { prefillId: string | null }) {
             disabled={verdict.s === "busy"}
             className="rounded border border-line px-3 py-1 text-sm hover:bg-ink/5 disabled:opacity-40"
           >
-            read ledger (traveler_status + lineage)
+            Read ledger
           </button>
           <button
             type="button"
@@ -266,7 +267,7 @@ function LedgerCard({ prefillId }: { prefillId: string | null }) {
             disabled={verdict.s === "busy"}
             className="rounded border border-line px-3 py-1 text-sm hover:bg-ink/5 disabled:opacity-40"
           >
-            roster (traveler_list)
+            List packets
           </button>
           <button
             type="button"
@@ -274,14 +275,14 @@ function LedgerCard({ prefillId }: { prefillId: string | null }) {
             disabled={verdict.s === "busy"}
             className="rounded border border-line px-3 py-1 text-sm hover:bg-ink/5 disabled:opacity-40"
           >
-            audit copy (traveler_audit)
+            Audit report
           </button>
         </div>
       </div>
 
       {verdict.s === "busy" && (
         <p className="mt-3 flex items-center gap-2 text-xs text-ink-soft">
-          <Spinner label="reading the door" /> reading the door…
+          <Spinner label="reading the pod" /> Reading from the pod…
         </p>
       )}
       {verdict.s === "refused" && (
@@ -295,11 +296,11 @@ function LedgerCard({ prefillId }: { prefillId: string | null }) {
       {roster && (
         <div className="mt-3 rounded-lg border border-line p-2">
           <p className="text-xs text-ink-soft">
-            {roster.length} address{roster.length === 1 ? "" : "es"} in this brain&apos;s pin ledger (newest
-            first). Pick one to read its lineage.
+            {roster.length} packet id{roster.length === 1 ? "" : "s"} in this brain&apos;s pin
+            ledger (newest first). Pick one to read its lineage.
           </p>
           {roster.length === 0 ? (
-            <p className="mt-1 font-mono text-xs text-ink-soft">— the ledger is empty</p>
+            <p className="mt-1 font-mono text-xs text-ink-soft">No packets in this ledger yet.</p>
           ) : (
             <div className="mt-1 flex flex-wrap gap-1">
               {roster.slice(0, 12).map((rid) => (
@@ -330,7 +331,7 @@ function LedgerCard({ prefillId }: { prefillId: string | null }) {
       {audit && (
         <div className="mt-3">
           <p className="text-xs text-ink-soft">
-            the auditor&apos;s copy (verbatim ISO 9001 8.5.2 record, as the door wrote it)
+            Audit record from the pod (ISO 9001 8.5.2). Shown as the pod wrote it.
           </p>
           <pre className="mt-1 max-h-80 overflow-auto whitespace-pre-wrap rounded bg-surface p-2 font-mono text-[11px]">
             {audit}
@@ -340,7 +341,7 @@ function LedgerCard({ prefillId }: { prefillId: string | null }) {
 
       {verdict.s === "idle" && !status && !audit && !roster && (
         <p className="mt-2 text-xs text-ink-soft">
-          pinned to the {TRAVEL_VERSION} kit law by the vendored contract.
+          Follows the {TRAVEL_VERSION} packet contract.
         </p>
       )}
     </section>
@@ -353,8 +354,8 @@ export default function TravelerModule() {
     <div>
       <h1 className="text-lg font-semibold">Traveler</h1>
       <p className="mt-1 text-sm text-ink-soft">
-        The auditable pin through the workflow (ISO 9001 8.5.2 at the door): mint + send from this
-        tab, and read the ledger back through the door's real tools.
+        Create and send an auditable traveler packet from this tab, then read
+        its ledger and audit record from the pod (ISO 9001 8.5.2).
       </p>
       <div className="mt-4 grid gap-4">
         <SendCard

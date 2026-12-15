@@ -131,6 +131,7 @@ async function withDoor(fn) {
             'context_heartbeat', 'brain_current', 'brain_write', 'relay_ride',
             'work_assign', 'agent_list', 'traveler_list', 'traveler_status', 'traveler_audit',
             'teams_listOrgs', 'teams_listDepts', 'teams_listTeams',
+            'teams_listRoles', 'teams_listAssignments',
             'teams_createOrg', 'teams_createDept', 'teams_createTeam', 'teams_createRole',
             'teams_assign', 'teams_hasPermission',
             'consensus_list', 'consensus_get', 'consensus_tally', 'consensus_create', 'consensus_vote',

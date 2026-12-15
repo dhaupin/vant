@@ -41,21 +41,20 @@ export default function Guests() {
     <div>
       <h1 className="text-lg font-semibold">Guests</h1>
       <p className="mt-1 text-sm text-ink-soft">
-        Guest lifecycle over the door's real guest_ tools. Identities are
-        hashed at rest — issue shows the raw token exactly once, and this
-        page forgets it on the next load, exactly like the ledger does.
+        Create, list, and revoke guests for this pod. A new guest token is
+        shown once. This page forgets it on the next load.
       </p>
 
       {toolsQ.isError ? (
         (() => {
           const e = toolsQ.error as ApiError;
           return e.kind === "network"
-            ? <NotConnected why="The bridge is unreachable, so the guest surface cannot load." />
+            ? <NotConnected why="The bridge is unreachable, so guests cannot be loaded." />
             : <Refusal error={e} onRetry={() => toolsQ.refetch()} />;
         })()
       ) : null}
       {toolsQ.isSuccess && caps.length === 0 ? (
-        <NotConnected why="The door answered but exposes no guest_ tools to this identity. Guest lifecycle stays on the pod CLI (vant guest issue/list/revoke) until a pod confirms its surface here." />
+        <NotConnected why="This pod does not offer guest controls to this identity. Use the pod CLI (vant guest issue, vant guest list, vant guest revoke) instead." />
       ) : null}
 
       {has("guest_list") ? <Roster version={rosterVersion} /> : null}
@@ -86,7 +85,7 @@ function Roster({ version }: { version: number }) {
       setRows(Array.isArray(r?.guests) ? r.guests : []);
       setState("ok");
     } catch (err) {
-      setRefusal(err instanceof ApiError ? err : { message: "the door did not answer" });
+      setRefusal(err instanceof ApiError ? err : { message: "The pod did not answer." });
       setState("refused");
     }
   };
@@ -102,14 +101,14 @@ function Roster({ version }: { version: number }) {
       // The door answers { revoked: false } for an unknown id — honor the
       // typed verdict instead of a blanket success (no fake confirmations).
       if (r?.revoked === false) {
-        setRefusal({ message: `the door did not revoke ${id} (unknown or already-gone id — the roster is the truth)` });
+        setRefusal({ message: `The pod did not revoke ${id}. The id is unknown or already gone.` });
         setState("refused");
       } else {
         setRevokedName(label);
         await load();
       }
     } catch (err) {
-      setRefusal(err instanceof ApiError ? err : { message: "the revoke did not reach the door" });
+      setRefusal(err instanceof ApiError ? err : { message: "The revoke did not reach the pod." });
       setState("refused");
     } finally {
       setBusyId(null);
@@ -119,36 +118,36 @@ function Roster({ version }: { version: number }) {
   if (state === "refused") {
     return (
       <div className="mt-4">
-        <Refusal error={refusal ?? { message: "the door did not answer" }} onRetry={() => void load()} />
+        <Refusal error={refusal ?? { message: "The pod did not answer." }} onRetry={() => void load()} />
         <p className="mt-2 text-xs text-ink-soft">
-          guest_list is admin-only: a guest seat is exactly the caller the
-          door refuses here (revoke is the same law).
+          Only an admin pod seat can list or revoke guests. A guest seat is
+          refused here.
         </p>
       </div>
     );
   }
 
   if (state === "loading" || rows === null) {
-    return <p className="mt-4 text-sm text-ink-soft">Reading the roster from the door…</p>;
+    return <p className="mt-4 text-sm text-ink-soft">Loading guests…</p>;
   }
 
   return (
     <div className="mt-6">
       <div className="flex items-center justify-between">
         <p className="text-xs font-semibold uppercase tracking-wider text-ink-soft">
-          roster ({rows.length}{rows.length === 1 ? " identity" : " identities"})
+          Guests ({rows.length})
         </p>
         <button type="button" onClick={() => void load()} className="text-xs text-ink-soft underline hover:text-ink">
-          refresh
+          Refresh
         </button>
       </div>
       {revokedName ? (
         <p className="mt-2 rounded-md border border-moss/40 bg-moss/10 px-3 py-1.5 text-xs text-moss">
-          Revoked <span className="font-mono">{revokedName}</span> — denylist-backed: dead at once in every future process.
+          Revoked <span className="font-mono">{revokedName}</span>. The revoke applies in every future process.
         </p>
       ) : null}
       {rows.length === 0 ? (
-        <p className="mt-2 text-sm text-ink-soft">The roster is honestly empty — no guest identities on this pod yet.</p>
+        <p className="mt-2 text-sm text-ink-soft">No guests on this pod yet.</p>
       ) : (
         <ul className="mt-2 divide-y divide-line rounded-lg border border-line bg-surface">
           {rows.map((g) => (
@@ -183,7 +182,7 @@ function Roster({ version }: { version: number }) {
                   disabled={busyId === g.id}
                   className="ml-auto rounded border border-err/40 px-2 py-0.5 text-xs text-err hover:bg-err/5 disabled:opacity-50"
                 >
-                  {busyId === g.id ? "revoking…" : "revoke"}
+                  {busyId === g.id ? "Revoking…" : "Revoke"}
                 </button>
               ) : null}
             </li>
@@ -228,7 +227,7 @@ function IssueForm({ onIssued }: { onIssued?: () => void }) {
         onIssued?.();
       }
     } catch (err) {
-      setRefusal(err instanceof ApiError ? err.message : "the door did not answer");
+      setRefusal(err instanceof ApiError ? err.message : "The pod did not answer.");
     } finally {
       setBusy(false);
     }
@@ -236,28 +235,32 @@ function IssueForm({ onIssued }: { onIssued?: () => void }) {
 
   return (
     <div className="mt-4 rounded-lg border border-line bg-surface p-3">
-      <p className="text-xs font-semibold uppercase tracking-wider text-ink-soft">issue identity</p>
+      <p className="text-xs font-semibold uppercase tracking-wider text-ink-soft">Create guest</p>
       <div className="mt-2 flex flex-wrap gap-2">
         <input
           value={name}
           onChange={(e) => setName(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Enter") void issue(); }}
-          placeholder="guest name"
+          placeholder="Guest name"
+          aria-label="Guest name"
           spellCheck={false}
           className="min-w-40 flex-1 rounded border border-line bg-paper px-2 py-1 text-sm outline-none focus:border-accent"
         />
         <select value={role} onChange={(e) => setRole(e.target.value as (typeof ROLES)[number])}
+          aria-label="Guest role"
           className="rounded border border-line bg-paper px-2 py-1 text-sm">
           {ROLES.map((r) => <option key={r} value={r}>{r}</option>)}
         </select>
         <select value={trust} onChange={(e) => setTrust(e.target.value as (typeof TRUSTS)[number])}
+          aria-label="Trust level"
           className="rounded border border-line bg-paper px-2 py-1 text-sm">
           {TRUSTS.map((t) => <option key={t} value={t}>{t}</option>)}
         </select>
         <input
           value={scope}
           onChange={(e) => setScope(e.target.value)}
-          placeholder="scopeOwner (optional, e.g. team:alpha)"
+          placeholder="Scope owner (optional, e.g. team:alpha)"
+          aria-label="Scope owner (optional)"
           spellCheck={false}
           className="w-full rounded border border-line bg-paper px-2 py-1 font-mono text-xs outline-none focus:border-accent sm:w-64"
         />
@@ -267,12 +270,12 @@ function IssueForm({ onIssued }: { onIssued?: () => void }) {
           disabled={busy || !name.trim()}
           className="rounded bg-accent px-3 py-1 text-sm text-paper hover:bg-accent-deep disabled:opacity-50"
         >
-          {busy ? "issuing…" : "Issue"}
+          {busy ? "Creating…" : "Create guest"}
         </button>
       </div>
       <p className="mt-2 text-xs text-ink-soft">
-        Heads-up: guest_issue is admin-only at the door — a non-admin seat
-        reads the typed refusal in place, and that is the honest answer.
+        Only an admin pod seat can create guests. A guest seat sees the
+        refusal here.
       </p>
       {refusal ? (
         <p className="mt-2 rounded-md border border-err/40 bg-err/5 px-3 py-2 text-xs text-err">
@@ -282,8 +285,8 @@ function IssueForm({ onIssued }: { onIssued?: () => void }) {
       {shownToken ? (
         <div className="mt-3 rounded-md border border-accent/40 bg-accent/5 p-3">
           <p className="text-xs font-medium text-accent">
-            Token for {shownGuest} — SHOWN ONCE. Hashed at rest in the ledger;
-            this page forgets it on the next render. Copy it now.
+            Token for {shownGuest} — shown once. Copy it now. This page
+            forgets it when you reload or hide it; only its hash is stored.
           </p>
           <pre className="mt-1 overflow-x-auto whitespace-pre-wrap rounded border border-line bg-paper p-2 font-mono text-xs">
             {shownToken}
@@ -301,7 +304,7 @@ function IssueForm({ onIssued }: { onIssued?: () => void }) {
               onClick={() => setShownToken(null)}
               className="rounded border border-line px-2 py-1 text-xs hover:bg-ink/5"
             >
-              I copied it — hide forever
+              Hide token
             </button>
           </div>
         </div>

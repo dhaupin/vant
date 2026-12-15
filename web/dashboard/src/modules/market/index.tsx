@@ -37,7 +37,7 @@ export default function Market() {
     const e = toolsQ.error as ApiError;
     body =
       e.kind === "network" ? (
-        <NotConnected why="The bridge is unreachable, so market tools cannot load." />
+        <NotConnected why="The bridge is unreachable, so the market cannot load." />
       ) : (
         <Refusal error={e} onRetry={() => toolsQ.refetch()} />
       );
@@ -47,14 +47,13 @@ export default function Market() {
     <div>
       <h1 className="text-lg font-semibold">Market</h1>
       <p className="mt-1 text-sm text-ink-soft">
-        Browse listings through the door's market_search (the write path,
-        market_list, stays a raw panel below — it is a listing tool, not a
-        browse). Refusals answer typed.
+        Browse listings and place your own. The pod checks each trade and
+        returns its answer here.
       </p>
-      {toolsQ.isPending ? <p className="mt-4 text-sm text-ink-soft">Asking the door for its tool list...</p> : null}
+      {toolsQ.isPending ? <p className="mt-4 text-sm text-ink-soft">Checking available market actions...</p> : null}
       {body}
       {toolsQ.isSuccess && caps.length === 0 ? (
-        <NotConnected why="The door answered but exposes no market_ tools to this identity." />
+        <NotConnected why="This pod has no market actions for this identity." />
       ) : null}
       {hasBrowse ? <BrowsePanel canGet={caps.some((c) => c.name === "market_get")} /> : null}
       {caps.some((c) => c.name === "market_list") ? <ListPanel /> : null}
@@ -66,8 +65,8 @@ export default function Market() {
             {cap.description ? <p className="mt-1 text-xs text-ink-soft">{cap.description}</p> : null}
             {needsConsent(cap.name) ? (
               <p className="mt-1 text-xs text-ink-soft">
-                This panel sends agreement with the market rules for you (context.consentGiven). Type
-                consentGiven: false in the args to see the gate refuse.
+                This action agrees to the market rules for you (context.consentGiven). Set
+                consentGiven: false in the arguments to see the pod refuse.
               </p>
             ) : null}
             <RawArgsPanel name={cap.name} />
@@ -75,7 +74,7 @@ export default function Market() {
         ))}
       <div className="mt-6">
         {events.length === 0 && fan.status === "live" ? (
-          <p className="text-xs text-ink-soft">Stream live; no market events yet.</p>
+          <p className="text-xs text-ink-soft">Live stream: no market events yet.</p>
         ) : null}
         <ul className="space-y-1.5">
           {events.map((e, i) => (
@@ -114,7 +113,7 @@ function BrowsePanel({ canGet }: { canGet: boolean }) {
       setRows(arr);
       setState("done");
     } catch (e) {
-      setErr(e instanceof ApiError ? e.message : "the search did not reach the door");
+      setErr(e instanceof ApiError ? e.message : "The search did not reach the pod.");
       setState("err");
     }
   };
@@ -125,7 +124,7 @@ function BrowsePanel({ canGet }: { canGet: boolean }) {
       const r = await exec("market_get", { listingId: id });
       setDetail({ id, text: JSON.stringify(r, null, 2), bad: false });
     } catch (e) {
-      setDetail({ id, text: e instanceof ApiError ? e.message : "not readable", bad: true });
+      setDetail({ id, text: e instanceof ApiError ? e.message : "Could not read this listing.", bad: true });
     }
   };
 
@@ -137,16 +136,16 @@ function BrowsePanel({ canGet }: { canGet: boolean }) {
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Enter") void search(); }}
-          placeholder="query (optional)"
+          placeholder="Search listings (optional)"
           className="w-full rounded-md border border-line bg-paper px-2 py-1.5 text-sm outline-none focus:border-accent"
         />
         <select
           value={type}
           onChange={(e) => setType(e.target.value)}
-          aria-label="listing type"
+          aria-label="Listing type"
           className="shrink-0 rounded-md border border-line bg-paper px-2 py-1.5 text-sm"
         >
-          <option value="">any type</option>
+          <option value="">Any type</option>
           <option value="knowledge">knowledge</option>
           <option value="insight">insight</option>
           <option value="memory">memory</option>
@@ -167,7 +166,7 @@ function BrowsePanel({ canGet }: { canGet: boolean }) {
       ) : null}
       {state === "done" && rows ? (
         rows.length === 0 ? (
-          <p className="mt-3 text-xs text-ink-soft">No listings match — an honest empty board, not fabricated rows.</p>
+          <p className="mt-3 text-xs text-ink-soft">No listings match this search.</p>
         ) : (
           <ul className="mt-3 space-y-2">
             {rows.map((row, i) => {
@@ -181,7 +180,7 @@ function BrowsePanel({ canGet }: { canGet: boolean }) {
                   {row.summary ? <p className="mt-0.5 text-xs text-ink-soft">{String(row.summary).slice(0, 160)}</p> : null}
                   {canGet ? (
                     <button type="button" onClick={() => void open(String(id))} className="mt-1 text-xs text-accent underline">
-                      open {String(id)}
+                      View details
                     </button>
                   ) : null}
                   {detail && detail.id === String(id) ? (
@@ -273,7 +272,7 @@ function ListPanel() {
         setBad(false);
       }
     } catch (e) {
-      setOut(e instanceof ApiError ? e.message : "the listing did not reach the door");
+      setOut(e instanceof ApiError ? e.message : "The listing did not reach the pod.");
       setBad(true);
     } finally {
       setBusy(false);
@@ -284,8 +283,8 @@ function ListPanel() {
     <div className="mt-4 rounded-lg border border-line bg-surface p-4">
       <h2 className="text-sm font-semibold">Place a listing</h2>
       <p className="mt-1 text-xs text-ink-soft">
-        This panel sends agreement with the market rules for you. A call that leaves the flag out is refused,
-        and the answer names it: &quot;consent flag missing: market_list needs context.consentGiven: true&quot;.
+        Placing a listing agrees to the market rules. This page sends
+        context.consentGiven: true. If the flag is left out, the pod refuses with: &quot;consent flag missing: market_list needs context.consentGiven: true&quot;.
       </p>
       <div className="mt-3 grid gap-2 sm:grid-cols-2">
         <select
@@ -302,19 +301,19 @@ function ListPanel() {
         <input
           value={price}
           onChange={(e) => setPrice(e.target.value)}
-          placeholder="price (text, optional)"
+          placeholder="Price (text, optional)"
           className="rounded-md border border-line bg-paper px-2 py-1.5 text-sm outline-none focus:border-accent"
         />
         <input
           value={title}
           onChange={(e) => setTitle(e.target.value)}
-          placeholder="title (required)"
+          placeholder="Title (required)"
           className="rounded-md border border-line bg-paper px-2 py-1.5 text-sm outline-none focus:border-accent sm:col-span-2"
         />
         <input
           value={summary}
           onChange={(e) => setSummary(e.target.value)}
-          placeholder="summary (optional)"
+          placeholder="Summary (optional)"
           className="rounded-md border border-line bg-paper px-2 py-1.5 text-sm outline-none focus:border-accent sm:col-span-2"
         />
       </div>
@@ -367,7 +366,7 @@ function RawArgsPanel({ name }: { name: string }) {
         disabled={busy}
         className="mt-2 rounded bg-accent px-2.5 py-1 text-xs text-paper hover:bg-accent-deep disabled:opacity-50"
       >
-        {busy ? "Calling..." : "Call"}
+        {busy ? "Running..." : "Run"}
       </button>
       {out ? (
         <pre className={`mt-2 overflow-auto rounded border p-3 font-mono text-xs ${bad ? "border-err/40" : "border-line"}`}>

@@ -61,21 +61,20 @@ export default function Chat() {
     <div>
       <h1 className="text-lg font-semibold">Chat</h1>
       <p className="mt-1 text-sm text-ink-soft">
-        Tenant-scoped channels over the door's live msg set. Foreign owned
-        channels answer the typed refusal (E_TENANT_CHANNEL) — rendered
-        verbatim, never a fake read.
+        Talk with your crew in pod channels. Channels owned by another tenant
+        show their refusal (E_TENANT_CHANNEL) instead of messages.
       </p>
 
       {toolsQ.isError ? (
         (() => {
           const e = toolsQ.error as ApiError;
           return e.kind === "network"
-            ? <NotConnected why="The bridge is unreachable, so channels and tails cannot load." />
+            ? <NotConnected why="The bridge is unreachable, so channels cannot load." />
             : <Refusal error={e} onRetry={() => toolsQ.refetch()} />;
         })()
       ) : null}
       {toolsQ.isSuccess && !hasSet ? (
-        <NotConnected why="The door answered but does not carry the msg_send+msg_list pair; there is nothing to chat through and nothing to fake." />
+        <NotConnected why="This pod does not provide msg_send and msg_list, so chat is unavailable here." />
       ) : null}
 
       {hasSet ? (
@@ -86,17 +85,17 @@ export default function Chat() {
               <ChannelView channel={active} />
             ) : (
               <p className="text-sm text-ink-soft">
-                Open a channel (or create one in the rail) to read its tail.
+                Pick a channel, or enter a new name in the sidebar, to start.
               </p>
             )}
           </div>
         </div>
       ) : null}
 
-      <p className="mt-6 text-xs font-semibold uppercase tracking-wider text-ink-soft">stream events (msg family)</p>
+      <p className="mt-6 text-xs font-semibold uppercase tracking-wider text-ink-soft">Message events</p>
       {fan.ring.filter((e) => e.family === "msg").length === 0 ? (
         <p className="mt-1 text-xs text-ink-soft">
-          No msg events on the stream yet{fan.status === "live" ? " — the stream is live and quiet" : ""}.
+          No message events yet{fan.status === "live" ? ". The stream is live." : "."}
         </p>
       ) : (
         <ul className="mt-2 space-y-1.5">
@@ -125,7 +124,7 @@ function ChannelRail({ channels, active, onOpen }: { channels: string[]; active:
   };
   return (
     <aside className="w-full shrink-0 rounded-lg border border-line bg-surface p-3 sm:w-52">
-      <p className="text-[10px] font-semibold uppercase tracking-wider text-ink-soft">channels</p>
+      <p className="text-[10px] font-semibold uppercase tracking-wider text-ink-soft">Channels</p>
       <ul className="mt-2 space-y-0.5">
         {channels.map((c) => (
           <li key={c}>
@@ -139,7 +138,7 @@ function ChannelRail({ channels, active, onOpen }: { channels: string[]; active:
           </li>
         ))}
         {channels.length === 0 ? (
-          <li className="px-2 text-xs text-ink-soft">no channels visited yet</li>
+          <li className="px-2 text-xs text-ink-soft">No channels yet</li>
         ) : null}
       </ul>
       <div className="mt-3 flex gap-1.5">
@@ -147,7 +146,7 @@ function ChannelRail({ channels, active, onOpen }: { channels: string[]; active:
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Enter") go(); }}
-          placeholder="new-or-visit"
+          placeholder="channel-name"
           spellCheck={false}
           className="w-full rounded border border-line bg-paper px-2 py-1 font-mono text-xs outline-none focus:border-accent"
         />
@@ -156,7 +155,7 @@ function ChannelRail({ channels, active, onOpen }: { channels: string[]; active:
           onClick={go}
           className="shrink-0 rounded bg-accent px-2 py-1 text-xs text-paper hover:bg-accent-deep"
         >
-          Go
+          Open
         </button>
       </div>
     </aside>
@@ -187,7 +186,7 @@ function ChannelView({ channel }: { channel: string }) {
       if (err instanceof ApiError) {
         setRefusal(err.message);
       } else {
-        setRefusal("the door did not answer");
+        setRefusal("The pod did not answer.");
       }
       setState("refused");
     }
@@ -204,7 +203,7 @@ function ChannelView({ channel }: { channel: string }) {
       setDraft("");
       await load();
     } catch (err) {
-      setRefusal(err instanceof ApiError ? err.message : "the send did not reach the door");
+      setRefusal(err instanceof ApiError ? err.message : "The message did not reach the pod.");
       setState("refused");
     } finally {
       setBusy(false);
@@ -215,7 +214,7 @@ function ChannelView({ channel }: { channel: string }) {
     <div className="rounded-lg border border-line bg-surface p-3">
       <h2 className="font-mono text-sm font-medium"><span className="text-accent">#</span> {channel}</h2>
       <button type="button" onClick={load} className="mt-1 text-xs text-ink-soft underline hover:text-ink">
-        refresh tail
+        Refresh messages
       </button>
 
       {state === "refused" ? (
@@ -224,7 +223,7 @@ function ChannelView({ channel }: { channel: string }) {
         </p>
       ) : null}
       {state === "empty" ? (
-        <p className="mt-3 text-xs text-ink-soft">No messages yet — the tail is honestly empty.</p>
+        <p className="mt-3 text-xs text-ink-soft">No messages yet.</p>
       ) : null}
       {state === "ok" && msgs ? (
         <ul className="mt-3 max-h-72 space-y-2 overflow-y-auto">
@@ -245,7 +244,7 @@ function ChannelView({ channel }: { channel: string }) {
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Enter") void send(); }}
-          placeholder={`say something in #${channel}…`}
+          placeholder={`Message #${channel}`}
           className="w-full rounded-md border border-line bg-paper px-2 py-1.5 text-sm outline-none focus:border-accent"
         />
         <button
@@ -254,7 +253,7 @@ function ChannelView({ channel }: { channel: string }) {
           disabled={busy || !draft.trim()}
           className="shrink-0 rounded-md bg-accent px-3 py-1.5 text-sm text-paper hover:bg-accent-deep disabled:opacity-50"
         >
-          {busy ? "…" : "Send"}
+          {busy ? "Sending…" : "Send"}
         </button>
       </div>
     </div>

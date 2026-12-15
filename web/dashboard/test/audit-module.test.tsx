@@ -254,10 +254,10 @@ describe("PodAuditLedgerPanel — honest states", () => {
     expect(text).toContain("Total in ledger: 0 · Returned: 0 · Shown: 0");
     expect(text).toContain("The pod audit ledger is empty");
     expect(text).toContain("Nothing is invented to fill it.");
-    expect(html).not.toContain("JSON details");
+    expect(html).not.toContain(">Details</summary>");
   });
 
-  it("renders newest-first entries with counts, event filter and expandable JSON details", () => {
+  it("renders newest-first entries with counts, event filter and expandable details", () => {
     const html = renderToString(
       <PodAuditLedgerPanel state={{ s: "ok", total: 12, entries: ROWS }} />,
     );
@@ -266,7 +266,7 @@ describe("PodAuditLedgerPanel — honest states", () => {
     expect(text.indexOf("deploy")).toBeLessThan(text.indexOf("old:action"));
     expect(text).toContain("2026-12-15 11:00:00 UTC");
     expect(text).toContain("seq 2");
-    expect(text).toContain("JSON details");
+    expect(text).toContain("Details");
     expect(html).toContain("<details");
     expect(html).toContain("&quot;env&quot;: &quot;prod&quot;");
     expect(html).toContain('<option value="deploy"');
@@ -288,29 +288,29 @@ describe("PodAuditLedgerPanel — honest states", () => {
     const noMatchText = plain(noMatch);
     expect(noMatchText).toContain("Total in ledger: 12 · Returned: 2 · Shown: 0");
     expect(noMatchText).toContain("No entries match this filter.");
-    expect(noMatchText).toContain("Returned 2 entries from the ledger.");
+    expect(noMatchText).toContain("The pod returned 2 entries.");
   });
 });
 
 describe("Audit module render + tool wiring", () => {
   it("renders inbox, breakers, the pod ledger card and other audit tools without a duplicate list panel", () => {
     const html = renderToString(<Audit />);
-    expect(html).toContain("Typed-error inbox (this app)");
+    expect(html).toContain("Audit events from this app");
     expect(html).toContain("Edge breakers");
     expect(html).toContain("Pod audit ledger");
     expect(html).toContain("Reading the pod audit ledger...");
-    expect(html).toContain("Other pod audit tools");
+    expect(html).toContain("More audit actions");
     expect(html).toContain(">vant_audit_log</summary>");
     expect(html).not.toContain(">vant_audit_list</summary>");
   });
 
-  it("states honestly when the door registers no pod audit tools", () => {
+  it("states honestly when the pod offers no audit reader", () => {
     const saved = mockTools.tools.splice(0);
     try {
       const html = renderToString(<Audit />);
-      expect(html).toContain("No pod audit ledger tool registered");
+      expect(html).toContain("No pod audit reader available");
       expect(html).not.toContain("Pod audit ledger");
-      expect(html).not.toContain("Other pod audit tools");
+      expect(html).not.toContain("More audit actions");
     } finally {
       mockTools.tools.push(...saved);
     }

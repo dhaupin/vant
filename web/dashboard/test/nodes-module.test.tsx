@@ -197,7 +197,7 @@ describe("sync status, properties, health, failure, filter, and tool dedupe help
       code: "E_FORBIDDEN",
     });
     expect(failureOf({ code: "E_ONLY_CODE" })).toEqual({
-      message: "the door returned an error code without a message",
+      message: "the pod returned an error code without a message",
       code: "E_ONLY_CODE",
     });
     expect(failureOf({ nodes: [] })).toBeNull();
@@ -257,23 +257,23 @@ describe("presentational sections", () => {
     const absentNode = renderToString(
       <NodeRegistrySection state={{ s: "absent", tool: "nodes_list" }} />,
     );
-    expect(absentNode).toContain("nodes_list is not registered");
+    expect(absentNode).toContain("nodes_list is not available");
     expect(absentNode).not.toContain("No registered nodes");
 
     const absentMesh = renderToString(
       <MeshSection state={{ s: "absent", tool: "agora_nodes" }} />,
     );
-    expect(absentMesh).toContain("agora_nodes is not registered");
+    expect(absentMesh).toContain("agora_nodes is not available");
 
     const absentSync = renderToString(
       <SyncSection state={{ s: "absent", tool: "agora_sync_status" }} />,
     );
-    expect(absentSync).toContain("agora_sync_status is not registered");
+    expect(absentSync).toContain("agora_sync_status is not available");
 
     const refused = renderToString(
       <NodeRegistrySection state={{ s: "down", err: { message: "denied", code: "E_FORBIDDEN" } }} />,
     );
-    expect(refused).toContain("Refused by the door (E_FORBIDDEN)");
+    expect(refused).toContain("Refused by the pod (E_FORBIDDEN)");
     expect(refused).toContain("denied");
   });
 
@@ -298,7 +298,7 @@ describe("presentational sections", () => {
     expect(html).toContain("a1");
     expect(html).toContain("beta");
     expect(html).toContain("1 peer");
-    expect(html).toContain("peer names only");
+    expect(html).toContain("Only peer names");
   });
 
   it("renders only the peer fields that actually exist for object peers", () => {
@@ -327,7 +327,7 @@ describe("presentational sections", () => {
     expect(html).toContain("http://gamma:4000");
     expect(html).toContain("alive");
     expect(html).toContain("pinned");
-    expect(html).not.toContain("peer names only");
+    expect(html).not.toContain("Only peer names");
   });
 
   it("renders sync buses and an honest empty-dispatcher state", () => {
@@ -356,7 +356,7 @@ describe("presentational sections", () => {
     expect(loaded).toContain("Agora sync");
     expect(loaded).toContain("Installed buses");
     expect(loaded).toContain("Pending pulls");
-    expect(loaded).toContain("Pending msg pushes");
+    expect(loaded).toContain("Pending message pushes");
     expect(loaded).toContain("alpha");
     expect(loaded).toContain("primary");
     expect(loaded).toContain("a1");
@@ -369,7 +369,7 @@ describe("presentational sections", () => {
         }}
       />,
     );
-    expect(empty).toContain("No sync dispatchers installed");
+    expect(empty).toContain("No sync buses installed");
   });
 
   it("renders the active instance, attached property list, and honest health states", () => {
@@ -392,7 +392,7 @@ describe("presentational sections", () => {
     expect(ok).toContain("Local pod");
     expect(ok).toContain("EU pod");
     expect(ok).toContain("healthy (ok: true)");
-    expect(ok).toContain("Raw /api/health answer");
+    expect(ok).toContain("Raw health response");
 
     const down = renderToString(
       <InstanceSection

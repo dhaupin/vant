@@ -63,29 +63,28 @@ export default function Users() {
     <div>
       <h1 className="text-lg font-semibold">Users</h1>
       <p className="mt-1 text-sm text-ink-soft">
-        The dashboard's own accounts (email-OTP sign-ins), not pod guest
-        identities. Emails live as HASHES server-side; the hash shown is
-        the identity, it never expands back. First verified account on a
-        deployment bootstraps admin.
+        Accounts for this dashboard, separate from pod guests. People sign in
+        with an email code. The address stays hidden; only its hash is shown.
+        The first verified account becomes admin.
       </p>
 
       <div className="mt-6 rounded-lg border border-line bg-surface p-4">
-        <Help text="Roster from GET /api/users: admin-only by the door's rule - a viewer identity receives the typed 403 stated, never a quiet empty table. Disable = every gate refuses that account (verify, session probe, bound tokens, audit) until re-enabled.">
-          <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-ink-soft">Account roster</p>
+        <Help text="Loads accounts from GET /api/users. Only admins can see this list. A viewer gets a 403 error, never an empty list. Disabling an account blocks its sign-in and all its sessions until an admin enables it again.">
+          <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-ink-soft">Accounts</p>
         </Help>
 
-        {state.s === "loading" ? <p className="text-sm text-ink-soft">Reading the roster...</p> : null}
+        {state.s === "loading" ? <p className="text-sm text-ink-soft">Loading accounts...</p> : null}
         {state.s === "down" ? (
           <p className="text-sm text-ink-soft">
             {state.msg.includes("E_FORBIDDEN")
-              ? "This surface is admin-only: your account is signed in and active, but you do not hold the operator's admin role - ask the operator to pin you via BOLETE_ADMIN_ACCOUNT or retry your sign-in after being promoted."
+              ? "This page is for admins only. You are signed in, but your account is not an admin. Ask the operator to add you with BOLETE_ADMIN_ACCOUNT, or sign in again after they promote you."
               : state.msg.includes("E_NO_SESSION")
-                ? "You are signed out (or your session expired). Sign in with the email-code gate on the front page first - and note this surface is admin-only anyway."
+                ? "You are signed out or your session expired. Sign in with the email code on the front page first. This page is for admins only."
                 : state.msg}
           </p>
         ) : null}
         {state.s === "ok" && state.rows.length === 0 ? (
-          <p className="text-sm text-ink-soft">No accounts yet - the first email-code sign-in creates one.</p>
+          <p className="text-sm text-ink-soft">No accounts yet. The first email sign-in creates one.</p>
         ) : null}
         {state.s === "ok" && state.rows.length > 0 ? (
           <ul className="space-y-1.5">
@@ -125,18 +124,18 @@ export default function Users() {
           disabled={state.s === "loading"}
           className="mt-3 rounded border border-line px-2 py-1 text-xs hover:bg-ink/5 disabled:opacity-50"
         >
-          Re-read
+          Refresh
         </button>
       </div>
 
       <Modal
-        title={confirm?.next === "disabled" ? "Disable this account?" : "Re-enable this account?"}
+        title={confirm?.next === "disabled" ? "Disable this account?" : "Enable this account?"}
         open={confirm !== null}
         onClose={() => setConfirm(null)}
         detail={
           confirm?.next === "disabled"
-            ? "Every gate refuses this account until an admin re-enables it."
-            : "The account can sign in again immediately."
+            ? "Every sign-in and session is refused until an admin enables this account again."
+            : "This account can sign in again immediately."
         }
       >
         <p className="text-sm text-ink-soft">
@@ -148,7 +147,7 @@ export default function Users() {
             onClick={() => setConfirm(null)}
             className="rounded-md border border-line px-3 py-1.5 text-sm hover:bg-ink/5"
           >
-            Stay
+            Cancel
           </button>
           <button
             onClick={() => void applyStatus()}
@@ -157,7 +156,7 @@ export default function Users() {
               confirm?.next === "disabled" ? "bg-err hover:opacity-90" : "bg-accent hover:bg-accent-deep"
             }`}
           >
-            {busy ? "Working..." : confirm?.next === "disabled" ? "Disable" : "Enable"}
+            {busy ? "Saving..." : confirm?.next === "disabled" ? "Disable" : "Enable"}
           </button>
         </div>
       </Modal>
