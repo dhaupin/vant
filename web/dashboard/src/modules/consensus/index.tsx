@@ -743,7 +743,7 @@ function DetailPanel({
           title="No topic selected"
           detail={
             <p className="mt-1 text-ink-soft">
-              Pick a topic on the left to see its votes, count, and history.
+              Pick a topic to see its votes, count, and history.
             </p>
           }
         />
@@ -846,7 +846,7 @@ function DetailPanel({
       <div data-testid="consensus-detail">
         <EmptyState
           title="No topic selected"
-          detail={<p className="mt-1 text-ink-soft">Choose a topic on the left to see its votes and count.</p>}
+          detail={<p className="mt-1 text-ink-soft">Choose a topic to see its votes and count.</p>}
         />
       </div>
     );
@@ -1307,8 +1307,9 @@ function CreateTopicForm({ onCreated }: { onCreated: (topic: string) => void }) 
         <div className="space-y-1 text-[11px] text-ink-soft">
           <p>
             Topic names use 1–100 letters, numbers, _ or -. Quorum defaults to 2
-            and time defaults to 1 hour. Scope uses org:id, dept:id, team:id, or
-            agent:id. Leave scope blank to share with everyone.
+            and time defaults to 1 hour. Scope takes a prefix and an ID: use org,
+            dept, team, or agent (for example, team:core). Leave scope blank to
+            share with everyone.
           </p>
           {topicError ? <p className="text-xs text-err">{topicError}</p> : null}
           {ballotMsg ? <p className="text-xs text-err">{ballotMsg}</p> : null}

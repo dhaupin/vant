@@ -36,7 +36,7 @@ export function Help({ text, children }: { text: string; children: React.ReactNo
             tabIndex={0}
             aria-expanded={touch && tapOpen ? true : undefined}
             aria-label={`Help: ${text.slice(0, 60)}`}
-            className="inline-flex cursor-help touch-manipulation select-none items-baseline gap-1 align-baseline"
+            className="inline-flex min-w-0 max-w-full cursor-help touch-manipulation select-none items-baseline gap-1 align-baseline"
             onClick={
               touch
                 ? (e: React.MouseEvent<HTMLSpanElement>) => {

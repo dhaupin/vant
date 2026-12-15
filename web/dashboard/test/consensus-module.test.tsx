@@ -228,7 +228,7 @@ describe("consensus module rendering", () => {
     expect(html).toContain('placeholder="release-plan-v1"');
     expect(html).toContain('name="ballot"');
     expect(html).toContain("Topic names use 1–100 letters");
-    expect(html).toContain("Scope uses org:id");
+    expect(html).toContain("Scope takes a prefix and an ID");
     expect(html).toContain("Trust-weighted votes");
   });
 });
