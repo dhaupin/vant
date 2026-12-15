@@ -306,7 +306,7 @@ function ErrorState({ error, onRetry }: { error: unknown; onRetry?: () => void }
   return (
     <div className="rounded-lg border border-err/40 bg-err/5 p-4 text-sm">
       <p className="font-medium text-err">
-        {code ? `Refused by the pod (${code})` : "The pod returned an error"}
+        {code ? `Refused by the pod (${code})` : "Could not read this section"}
       </p>
       <p className="mt-1 text-ink-soft">{message}</p>
       {onRetry ? (
@@ -315,7 +315,7 @@ function ErrorState({ error, onRetry }: { error: unknown; onRetry?: () => void }
           onClick={onRetry}
           className="mt-3 rounded border border-line px-2 py-1 hover:bg-ink/5"
         >
-          Retry
+          Try again
         </button>
       ) : null}
     </div>
@@ -400,10 +400,10 @@ export function InstanceSection({
 
   return (
     <section data-testid="instance-card" className="mt-6">
-      <h2 className="text-sm font-semibold">Instances</h2>
+      <h2 className="text-sm font-semibold">Dashboards</h2>
       <p className="mt-1 text-xs text-ink-soft">
-        Each instance is a dashboard property. Origins stay on the server; this page shows
-        IDs, names, and the active pod's health.
+        This dashboard, the others attached to it, and the active pod's health.
+        Server addresses stay private; only names and IDs appear here.
       </p>
       <div className="mt-3 grid gap-3 md:grid-cols-3">
         <div className="rounded-lg border border-line bg-surface p-3 text-sm">
@@ -419,7 +419,7 @@ export function InstanceSection({
           <p className="font-mono text-[11px] text-ink-soft">{activeProperty}</p>
           {propsState.s === "ok" && !activeEntry ? (
             <p className="mt-2 text-xs text-ink-soft">
-              This ID is not in the attached instance list.
+              This dashboard is not in the attached list.
             </p>
           ) : null}
         </div>
@@ -444,7 +444,7 @@ export function InstanceSection({
               <ErrorState error={propsState.err} onRetry={onRetry} />
             ) : attached.length === 0 ? (
               <p className="text-xs text-ink-soft">
-                No instances are attached to this deployment.
+                No other dashboards are attached yet.
               </p>
             ) : (
               <ul className="space-y-1.5">
@@ -504,10 +504,10 @@ function HealthView({ payload }: { payload: unknown }) {
         {summary.label}
       </span>
       <p className="mt-2 text-xs text-ink-soft">
-        Read from /api/health for this property.
+        Read from this site's health check.
       </p>
       <details className="mt-2 rounded border border-line bg-paper p-2 text-xs">
-        <summary className="cursor-pointer text-ink-soft">Raw health response</summary>
+        <summary className="cursor-pointer text-ink-soft">Full health answer</summary>
         <pre className="mt-2 overflow-auto font-mono text-[11px]">
           {JSON.stringify(payload, null, 2)}
         </pre>
@@ -537,7 +537,7 @@ export function NodeRegistrySection({
         <div>
           <h2 className="text-sm font-semibold">Node registry</h2>
           <p className="mt-1 text-xs text-ink-soft">
-            Pods reported by the node registry.
+            The pods this node registry reports.
           </p>
         </div>
         {state.s === "ok" ? (
@@ -554,7 +554,7 @@ export function NodeRegistrySection({
             title={`${state.tool} is not available`}
             detail={
               <p className="mt-1 text-ink-soft">
-                This connection cannot use {state.tool}, so no node data was read.
+                This page cannot use {state.tool}, so there is no node data to show.
               </p>
             }
           />
@@ -574,7 +574,8 @@ export function NodeRegistrySection({
                   title="No registered nodes"
                   detail={
                     <p className="mt-1 text-ink-soft">
-                      This pod reports no registered nodes.
+                      This pod has no nodes to show yet. Register one on the pod
+                      to see it here.
                     </p>
                   }
                 />
@@ -655,9 +656,9 @@ export function MeshSection({
 
   return (
     <section data-testid="crew-bus-mesh" className="mt-8">
-      <h2 className="text-sm font-semibold">Crew-bus mesh</h2>
+      <h2 className="text-sm font-semibold">Crew bus</h2>
       <p className="mt-1 text-xs text-ink-soft">
-        Crew-bus name, agent ID, and peers for this pod.
+        The name and agent ID for this pod's crew bus, plus the peers it knows.
       </p>
       <div className="mt-3">
         {state.s === "loading" ? (
@@ -667,7 +668,7 @@ export function MeshSection({
             title={`${state.tool} is not available`}
             detail={
               <p className="mt-1 text-ink-soft">
-                This connection cannot use {state.tool}, so no mesh data was read.
+                This page cannot use {state.tool}, so there is no crew bus data to show.
               </p>
             }
           />
@@ -678,7 +679,7 @@ export function MeshSection({
             <div className="rounded-lg border border-line bg-surface p-3 text-sm">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="text-xs font-semibold uppercase tracking-wider text-ink-soft">
-                  This pod's crew bus
+                  This pod
                 </p>
                 <div className="flex flex-wrap gap-1.5 text-xs">
                   <span
@@ -712,7 +713,7 @@ export function MeshSection({
               >
                 <p className="font-medium">Crew bus is not configured</p>
                 <p className="mt-1 text-xs text-ink-soft">
-                  Set up a crew bus on this pod to add peers and send remote votes.
+                  Set up a crew bus on this pod to share updates with peers.
                 </p>
               </div>
             ) : null}
@@ -733,8 +734,8 @@ export function MeshSection({
                     detail={
                       <p className="mt-1 text-ink-soft">
                         {self.configured
-                          ? "No peers are registered."
-                          : "No crew bus is configured, so there are no peers."}
+                          ? "This pod has no peers yet."
+                          : "The crew bus is not configured, so no peers are listed."}
                       </p>
                     }
                   />
@@ -743,8 +744,8 @@ export function MeshSection({
                 <>
                   {namesOnly ? (
                     <p className="mt-2 text-xs text-ink-soft">
-                      Only peer names are reported here. Addresses and live status are not
-                      available.
+                      Only peer names are available. The pod did not report addresses or live
+                      status.
                     </p>
                   ) : null}
                   <div className="mt-2">
@@ -835,7 +836,7 @@ export function SyncSection({
     <section data-testid="sync-status" className="mt-8">
       <h2 className="text-sm font-semibold">Agora sync</h2>
       <p className="mt-1 text-xs text-ink-soft">
-        Crew-bus sync status for this pod: installed buses and pending work.
+        What this pod's crew buses are syncing, and how much work is waiting.
       </p>
       <div className="mt-3">
         {state.s === "loading" ? (
@@ -845,7 +846,7 @@ export function SyncSection({
             title={`${state.tool} is not available`}
             detail={
               <p className="mt-1 text-ink-soft">
-                This connection cannot use {state.tool}, so no sync status was read.
+                This page cannot use {state.tool}, so there is no sync status to show.
               </p>
             }
           />
@@ -867,7 +868,7 @@ export function SyncSection({
                   title="No sync buses installed"
                   detail={
                     <p className="mt-1 text-ink-soft">
-                      No crew bus has sync installed for this pod.
+                      Turn on sync for a crew bus on this pod to see it here.
                     </p>
                   }
                 />
@@ -992,7 +993,7 @@ function NodesBody({
         if (!shaped) {
           setNodesState({
             s: "down",
-            err: { message: "nodes_list returned an unexpected response shape" },
+            err: { message: "The pod sent node data in an unexpected shape." },
           });
           return;
         }
@@ -1027,7 +1028,7 @@ function NodesBody({
         if (!obj || !obj.self || typeof obj.self !== "object" || !Array.isArray(obj.peers)) {
           setMeshState({
             s: "down",
-            err: { message: "agora_nodes returned an unexpected response shape" },
+            err: { message: "The pod sent crew bus data in an unexpected shape." },
           });
           return;
         }
@@ -1065,7 +1066,7 @@ function NodesBody({
         if (!obj || !Array.isArray(obj.buses)) {
           setSyncState({
             s: "down",
-            err: { message: "agora_sync_status returned an unexpected response shape" },
+            err: { message: "The pod sent sync data in an unexpected shape." },
           });
           return;
         }
@@ -1094,9 +1095,10 @@ function NodesBody({
       <SyncSection state={syncState} onRetry={onRefresh} />
       {remaining.length > 0 ? (
         <section data-testid="other-mesh-tools" className="mt-8">
-          <h2 className="text-sm font-semibold">Other mesh tools</h2>
+          <h2 className="text-sm font-semibold">More mesh actions</h2>
           <p className="mt-1 text-xs text-ink-soft">
-            Extra node and mesh tools registered on this pod.
+            Extra node and mesh actions on this pod. Open one to see what it
+            needs, then run it.
           </p>
           <div className="mt-2">
             {remaining.map((cap) => (
@@ -1132,8 +1134,9 @@ export default function Nodes() {
         </button>
       </div>
       <p className="mt-1 text-sm text-ink-soft">
-        Nodes are pods in the registry, peers are crew-bus members, and instances are dashboard
-        properties. This page shows what the pod reports and says when data is unavailable.
+        See the pods this deployment knows, the peers they share, and the
+        dashboards attached to it. Each section shows the pod's own answer and
+        says plainly when something is not available.
       </p>
 
       {toolsQ.isPending ? (
@@ -1145,7 +1148,7 @@ export default function Nodes() {
           {(() => {
             const e = toolsQ.error as ApiError;
             if (e.kind === "network") {
-              return <NotConnected why="The bridge is unreachable, so nodes and mesh status cannot load." />;
+              return <NotConnected why="This site cannot reach the pod, so nodes and mesh data cannot load." />;
             }
             return <Refusal error={e} onRetry={() => void toolsQ.refetch()} />;
           })()}

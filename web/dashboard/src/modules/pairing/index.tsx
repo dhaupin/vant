@@ -76,30 +76,30 @@ export default function Pairing() {
   }, []);
 
   if (toolsQ.isPending) {
-    return <p className="text-sm text-ink-soft">Loading pairing controls...</p>;
+    return <p className="text-sm text-ink-soft">Loading pairing…</p>;
   }
 
   return (
     <div>
       <h1 className="text-lg font-semibold">Pairing</h1>
       <p className="mt-1 text-sm text-ink-soft">
-        Create a pairing voucher and redeem it to add a guest. A voucher works
-        once and expires after 24 hours. The code is shown once; only its hash
-        is stored.
+        Create a pairing voucher to add a guest. A voucher works once and
+        expires after 24 hours. The code is shown once; the pod stores only a
+        hash of it.
       </p>
 
       {toolsQ.isError ? (
         (() => {
           const e = toolsQ.error as ApiError;
           return e.kind === "network"
-            ? <NotConnected why="The bridge is unreachable, so pairing cannot load." />
+            ? <NotConnected why="The pod cannot be reached, so pairing cannot load." />
             : <p className="mt-4 text-sm text-err">{e.message}</p>;
         })()
       ) : null}
 
       {toolsQ.isSuccess && caps.length === 0 ? (
         <NotConnected
-          why="This pod does not offer pairing vouchers. You can still pair from the pod CLI with vant guest pair --code."
+          why="This account cannot use pairing vouchers on this pod. You can still pair from the pod with vant guest pair --code."
         />
       ) : null}
 
@@ -122,7 +122,7 @@ function IssuePanel() {
     setCode(null);
     try {
       const r = (await exec("pairing_voucher_generate", {})) as unknown as RedeemResult;
-      // The door wraps tool payloads in { result }.
+      // The pod wraps results in { result }.
       const v = (r && typeof r === "object" && "result" in r ? (r as { result: RedeemResult }).result : r);
       if (v?.ok && typeof v.code === "string") setCode(v.code);
       else setRefusal(v?.error ?? v?.reason ?? "The pod did not answer.");
@@ -135,7 +135,7 @@ function IssuePanel() {
 
   return (
     <div className="mt-4 rounded-lg border border-line bg-surface p-3">
-      <p className="text-xs font-semibold uppercase tracking-wider text-ink-soft">Create voucher (admin)</p>
+      <p className="text-xs font-semibold uppercase tracking-wider text-ink-soft">Create a voucher (admin)</p>
       <button
         type="button"
         onClick={mint}
@@ -145,8 +145,8 @@ function IssuePanel() {
         {busy ? "Creating…" : "Create pairing voucher"}
       </button>
       <p className="mt-2 text-xs text-ink-soft">
-        Only an admin pod seat can create a voucher. A guest seat sees the
-        refusal here.
+        Only a pod admin can create a voucher. Other accounts see the pod's
+        error here.
       </p>
       {refusal ? (
         <p className="mt-2 rounded-md border border-err/40 bg-err/5 px-3 py-2 text-xs text-err">{refusal}</p>
@@ -154,8 +154,8 @@ function IssuePanel() {
       {code ? (
         <div className="mt-3 rounded-md border border-accent/40 bg-accent/5 p-3">
           <p className="text-xs font-medium text-accent">
-            Voucher code — shown once. Copy or scan it now. It expires after
-            first use or 24 hours; only its hash is stored.
+            Copy or scan this voucher code now. It is shown once and expires
+            after first use or 24 hours. The pod stores only a hash.
           </p>
           <pre className="mt-1 overflow-x-auto whitespace-pre-wrap rounded border border-line bg-paper p-2 font-mono text-xs">
             {code}
@@ -184,9 +184,8 @@ function IssuePanel() {
             </button>
           </div>
           <p className="mt-2 text-[10px] text-ink-soft">
-            Scan this QR on another device to open the
-            <span className="font-mono"> /pairing </span>page for this pod with
-            the code filled in.
+            Scan this QR code on another device to open the pairing page for
+            this pod with the code already filled in.
           </p>
         </div>
       ) : null}
@@ -230,10 +229,10 @@ function RedeemPanel({ prefill }: { prefill: string }) {
 
   return (
     <div className="mt-4 rounded-lg border border-line bg-surface p-3">
-      <p className="text-xs font-semibold uppercase tracking-wider text-ink-soft">Redeem voucher</p>
+      <p className="text-xs font-semibold uppercase tracking-wider text-ink-soft">Redeem a voucher</p>
       <p className="mt-1 text-xs text-ink-soft">
         Paste the voucher code here, or open the pairing link on your phone.
-        The code is the credential.
+        Treat the code like a password: anyone who has it can add a guest.
       </p>
       <div className="mt-2 flex flex-wrap gap-2">
         <input
@@ -241,6 +240,7 @@ function RedeemPanel({ prefill }: { prefill: string }) {
           onChange={(e) => setCode(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Enter") void redeem(); }}
           placeholder="vhpair-…"
+          aria-label="Voucher code"
           spellCheck={false}
           className="min-w-56 flex-1 rounded border border-line bg-paper px-2 py-1 font-mono text-xs outline-none focus:border-accent"
         />
@@ -250,7 +250,7 @@ function RedeemPanel({ prefill }: { prefill: string }) {
           disabled={busy || !code.trim()}
           className="rounded bg-accent px-3 py-1 text-sm text-paper hover:bg-accent-deep disabled:opacity-50"
         >
-          {busy ? "Redeeming…" : "Redeem"}
+          {busy ? "Redeeming…" : "Redeem voucher"}
         </button>
       </div>
       {refusal ? (
@@ -260,22 +260,21 @@ function RedeemPanel({ prefill }: { prefill: string }) {
         result.ok && result.token ? (
           <div className="mt-3 rounded-md border border-moss/40 bg-moss/10 p-3">
             <p className="text-xs font-medium text-moss">
-              Redeemed. Your new guest token is shown once. Copy it now, or
-              use it on this pod below.
+              Redeemed. Copy your new guest token now: it is shown only once.
             </p>
             <pre className="mt-1 overflow-x-auto whitespace-pre-wrap rounded border border-line bg-paper p-2 font-mono text-xs">
               {result.token}
             </pre>
             <p className="mt-1 text-xs text-ink-soft">
-              guest id: <span className="font-mono">{result.guest?.id ?? "?"}</span>
-              {result.guest?.role ? ` · role ${result.guest.role}` : ""}
-              {" · single use: this code cannot be redeemed again"}
+              Guest ID: <span className="font-mono">{result.guest?.id ?? "?"}</span>
+              {result.guest?.role ? ` · Role: ${result.guest.role}` : ""}
+              {" · This code cannot be used again."}
             </p>
             {result.channelKey ? (
               <p className="mt-2 rounded-md border border-moss/40 bg-moss/10 px-2 py-1.5 text-xs text-moss">
-                E2E channel bound. The pairing key was sent in this one-time
-                reply only. It is now stored in this profile and this tab
-                (cleared on sign-out) and will not be shown again.
+                Encrypted channel ready. The pairing key was sent only in this
+                one-time reply. It is now saved for this profile and tab,
+                clears when you sign out, and will not be shown again.
               </p>
             ) : null}
             {result.token ? (
@@ -296,9 +295,9 @@ function RedeemPanel({ prefill }: { prefill: string }) {
             ) : null}
             {result.e2e === "unbound" ? (
               <p className="mt-2 rounded-md border border-line bg-surface px-2 py-1.5 text-xs text-ink-soft">
-                E2E channel not bound: relay is not enabled on this pod
-                (relay.enabled + relay.channelKey), so no key was sent.
-                Sealed calls will fail until it is set.
+                Encrypted channel not set up. The pod does not have relay
+                encryption enabled, so no key was sent. Protected calls will
+                fail until it is turned on.
               </p>
             ) : null}
           </div>

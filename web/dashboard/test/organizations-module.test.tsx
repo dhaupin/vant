@@ -249,11 +249,11 @@ describe("permission verdicts and tool refusals", () => {
     expect(toolRefusalText({ orgs: [] })).toBeNull();
     expect(permissionResultText({ result: { error: "Denied", code: "E_NOPE" } })).toEqual({
       allowed: null,
-      text: "refused: E_NOPE: Denied",
+      text: "Not checked: E_NOPE: Denied",
     });
     expect(permissionResultText({})).toEqual({
       allowed: null,
-      text: "The door did not return a permission verdict.",
+      text: "The pod did not return a permission result.",
     });
   });
 });
@@ -280,11 +280,11 @@ describe("Organizations module rendering", () => {
     expect(html).toContain("—");
   });
 
-  it("renders the honest Not connected state when the door exposes no teams_ tools", () => {
+  it("renders the honest Not connected state when this account has no teams access", () => {
     mock.tools = [];
     const html = renderToString(<Organizations />);
     expect(html).toContain("Not connected");
-    expect(html).toContain("no teams_ tools");
+    expect(html).toContain("cannot use the teams actions");
     expect(html).not.toContain("Structure actions");
   });
 
@@ -312,7 +312,7 @@ describe("Organizations module rendering", () => {
     expect(html).toContain("Deploys");
     expect(html).toContain("Empty Org");
     expect(html).toContain("No departments yet.");
-    expect(html).toContain("Unlinked records");
+    expect(html).toContain("Items without a visible parent");
     expect(html).toContain("Ghost");
     expect(html).toContain("Lost");
     expect(html).toContain('data-testid="org-card"');
@@ -415,6 +415,6 @@ describe("Organizations module rendering", () => {
         canEdit={false}
       />,
     );
-    expect(refusedHtml).toMatch(/Assignments could not be read: (?:<!-- -->)?E_DENIED: not allowed/);
+    expect(refusedHtml).toMatch(/Could not load assignments: (?:<!-- -->)?E_DENIED: not allowed/);
   });
 });

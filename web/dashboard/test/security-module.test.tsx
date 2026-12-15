@@ -86,7 +86,7 @@ describe("security parsing helpers", () => {
       code: "E_NOPE",
     });
     expect(refusalOf({ result: { error: "Nope" } })).toEqual({ message: "Nope" });
-    expect(refusalOf({ ok: false })).toEqual({ message: "The pod refused this request." });
+    expect(refusalOf({ ok: false })).toEqual({ message: "The pod said no to this request." });
     expect(refusalOf({ guests: [] })).toBeNull();
     expect(refusalOf({ reason: "not allowed" })).toEqual({ message: "not allowed" });
     expect(cardProblem({ error: "bad", code: "E_BAD" })).toEqual({
@@ -379,8 +379,8 @@ describe("security cards rendering", () => {
     expect(html).toContain("Pipeline checks");
     expect(html).toContain("Modules scanned");
     expect(html).toContain(">5<");
-    expect(html).toMatch(/Outside the pipeline: (?:<!-- -->)?b, c(?:<!-- -->)?\./);
-    expect(html).toMatch(/Exempt by operator choice: (?:<!-- -->)?b\.test(?:<!-- -->)?\./);
+    expect(html).toMatch(/Modules without checks: (?:<!-- -->)?b, c(?:<!-- -->)?\./);
+    expect(html).toMatch(/Exempt by choice: (?:<!-- -->)?b\.test(?:<!-- -->)?\./);
     expect(html).toContain("security_pipeline_report");
 
     const clean = renderToString(
@@ -398,7 +398,7 @@ describe("security cards rendering", () => {
         }}
       />,
     );
-    expect(clean).toContain("Every scanned module has checks wired.");
+    expect(clean).toContain("Every module has checks wired.");
   });
 
   it("renders guests with status, role counts, and capability truth", () => {
@@ -441,11 +441,11 @@ describe("security cards rendering", () => {
     expect(html).toContain("human 1");
     expect(html).toContain("observer 1");
     expect(html).toContain("Alice");
-    expect(html).toContain("role:");
+    expect(html).toContain("Role:");
     expect(html).toContain("canRead");
     expect(html).toMatch(/Scope: (?:<!-- -->)?team:alpha/);
-    expect(html).toContain("revoked");
-    expect(html).toContain("No capability list returned.");
+    expect(html).toContain("Revoked");
+    expect(html).toContain("No permission list returned.");
   });
 
   it("renders events and empty event states", () => {
@@ -470,8 +470,8 @@ describe("security cards rendering", () => {
         }}
       />,
     );
-    expect(okHtml).toMatch(/Ledger total: (?:<!-- -->)?10/);
-    expect(okHtml).toMatch(/Security matches: (?:<!-- -->)?1/);
+    expect(okHtml).toMatch(/Audit log total: (?:<!-- -->)?10/);
+    expect(okHtml).toMatch(/Security events: (?:<!-- -->)?1/);
     expect(okHtml).toContain("tool.refused");
     expect(okHtml).toContain("E_FORBIDDEN");
 
@@ -482,7 +482,7 @@ describe("security cards rendering", () => {
     const emptyLedger = renderToString(
       <EventsCard state={{ s: "ok", data: { total: 0, matched: 0, entries: [] } }} />,
     );
-    expect(emptyLedger).toContain("The pod audit ledger is empty");
+    expect(emptyLedger).toContain("The audit log is empty");
   });
 
   it("renders nodes and peers with empty states", () => {
@@ -525,7 +525,7 @@ describe("security cards rendering", () => {
     expect(peersHtml).toMatch(/This node: (?:<!-- -->)?alpha/);
     expect(peersHtml).toContain("listening");
     expect(peersHtml).toContain("beta");
-    expect(peersHtml).toContain("pinned");
+    expect(peersHtml).toContain("Pinned");
 
     const emptyNodes = renderToString(<NodesCard state={{ s: "ok", data: [] }} />);
     expect(emptyNodes).toContain("No nodes registered");
@@ -539,17 +539,18 @@ describe("security cards rendering", () => {
     const loading = renderToString(<PipelineCard state={{ s: "loading" }} />);
     expect(loading).toContain("data-skeleton");
     const absent = renderToString(<GuestsCard state={{ s: "absent", tool: "guest_list" }} />);
-    expect(absent).toContain("guest_list is not available");
+    expect(absent).toContain("This section is not available");
+    expect(absent).toContain('You cannot use <span class="font-mono">guest_list</span>');
     const refused = renderToString(
       <EventsCard
         state={{ s: "down", problem: { message: "Admin only", code: "E_FORBIDDEN" } }}
         onRetry={() => undefined}
       />,
     );
-    expect(refused).toContain("Could not read this section");
+    expect(refused).toContain("This section could not load");
     expect(refused).toContain("Admin only");
     expect(refused).toContain("E_FORBIDDEN");
-    expect(refused).toContain("Retry");
+    expect(refused).toContain("Try again");
     const offline = renderToString(
       <NodesCard state={{ s: "down", problem: { message: "unreachable", network: true } }} />,
     );
@@ -557,7 +558,8 @@ describe("security cards rendering", () => {
     const missingPeer = renderToString(
       <PeersCard state={{ s: "absent", tool: "agora_nodes" }} />,
     );
-    expect(missingPeer).toContain("agora_nodes is not available");
+    expect(missingPeer).toContain("This section is not available");
+    expect(missingPeer).toContain('You cannot use <span class="font-mono">agora_nodes</span>');
   });
 });
 
@@ -576,16 +578,16 @@ describe("Security page shell", () => {
   it("renders all cards absent when no tools are exposed", () => {
     mock.tools = [];
     const html = renderToString(<Security />);
-    expect(html).toContain("This identity cannot use any security reads on this pod.");
-    expect(html).toContain("security_pipeline_report is not available");
-    expect(html).toContain("agora_nodes is not available");
+    expect(html).toContain("This account cannot use any security sections on this pod.");
+    expect(html).toContain('You cannot use <span class="font-mono">security_pipeline_report</span>');
+    expect(html).toContain('You cannot use <span class="font-mono">agora_nodes</span>');
   });
 
   it("renders the Not connected state when no identity is active", () => {
     mock.doorOpen = false;
     const html = renderToString(<Security />);
     expect(html).toContain("Not connected");
-    expect(html).toContain("No identity is active yet");
+    expect(html).toContain("No account is signed in yet");
   });
 
   it("renders the loading skeleton while the tool list is pending", () => {
@@ -598,8 +600,10 @@ describe("Security page shell", () => {
   it("SecurityBody marks absent tools without calling them", () => {
     const html = renderToString(<SecurityBody caps={["nodes_list"]} />);
     expect(html).toContain('data-testid="security-nodes"');
-    expect(html).not.toContain("nodes_list is not available");
-    expect(html).toContain("guest_list is not available");
-    expect(html).toContain("security_pipeline_report is not available");
+    expect(html).not.toContain('You cannot use <span class="font-mono">nodes_list</span>');
+    expect(html).toContain('You cannot use <span class="font-mono">guest_list</span>');
+    expect(html).toContain(
+      'You cannot use <span class="font-mono">security_pipeline_report</span>',
+    );
   });
 });

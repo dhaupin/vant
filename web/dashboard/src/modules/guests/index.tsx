@@ -41,20 +41,20 @@ export default function Guests() {
     <div>
       <h1 className="text-lg font-semibold">Guests</h1>
       <p className="mt-1 text-sm text-ink-soft">
-        Create, list, and revoke guests for this pod. A new guest token is
-        shown once. This page forgets it on the next load.
+        Invite people or agents to this pod as guests. A new guest token is
+        shown once. Reloading this page removes it, so copy the token first.
       </p>
 
       {toolsQ.isError ? (
         (() => {
           const e = toolsQ.error as ApiError;
           return e.kind === "network"
-            ? <NotConnected why="The bridge is unreachable, so guests cannot be loaded." />
+            ? <NotConnected why="The pod cannot be reached, so guest access cannot load." />
             : <Refusal error={e} onRetry={() => toolsQ.refetch()} />;
         })()
       ) : null}
       {toolsQ.isSuccess && caps.length === 0 ? (
-        <NotConnected why="This pod does not offer guest controls to this identity. Use the pod CLI (vant guest issue, vant guest list, vant guest revoke) instead." />
+        <NotConnected why="This account cannot manage guests on this pod. Use vant guest issue, vant guest list, or vant guest revoke on the pod instead." />
       ) : null}
 
       {has("guest_list") ? <Roster version={rosterVersion} /> : null}
@@ -67,7 +67,7 @@ export default function Guests() {
 
 async function callGuests<T>(name: string, args: Record<string, unknown>): Promise<T> {
   const r = (await exec(name, args)) as { result?: T } & Record<string, unknown>;
-  // The door wraps tool payloads in { result }; tolerate unwrapped too.
+  // The pod wraps results in { result }; tolerate unwrapped too.
   return (r && typeof r === "object" && "result" in r ? (r.result as T) : (r as unknown as T));
 }
 
@@ -120,8 +120,8 @@ function Roster({ version }: { version: number }) {
       <div className="mt-4">
         <Refusal error={refusal ?? { message: "The pod did not answer." }} onRetry={() => void load()} />
         <p className="mt-2 text-xs text-ink-soft">
-          Only an admin pod seat can list or revoke guests. A guest seat is
-          refused here.
+          Only a pod admin can see or remove guests. Other accounts see the
+          pod's error here.
         </p>
       </div>
     );
@@ -143,11 +143,12 @@ function Roster({ version }: { version: number }) {
       </div>
       {revokedName ? (
         <p className="mt-2 rounded-md border border-moss/40 bg-moss/10 px-3 py-1.5 text-xs text-moss">
-          Revoked <span className="font-mono">{revokedName}</span>. The revoke applies in every future process.
+          Removed access for <span className="font-mono">{revokedName}</span>. The change
+          applies in every process from now on.
         </p>
       ) : null}
       {rows.length === 0 ? (
-        <p className="mt-2 text-sm text-ink-soft">No guests on this pod yet.</p>
+        <p className="mt-2 text-sm text-ink-soft">No guests yet. A new guest will appear here after you create one.</p>
       ) : (
         <ul className="mt-2 divide-y divide-line rounded-lg border border-line bg-surface">
           {rows.map((g) => (
@@ -157,22 +158,22 @@ function Roster({ version }: { version: number }) {
                 {g.role ?? "?"}
               </span>
               {g.trustLevel ? (
-                <span className="text-[10px] text-ink-soft">trust {g.trustLevel}</span>
+                <span className="text-[10px] text-ink-soft">Trust: {g.trustLevel}</span>
               ) : null}
               {g.scopeOwner ? (
-                <span className="font-mono text-[10px] text-accent">scope {g.scopeOwner}</span>
+                <span className="font-mono text-[10px] text-accent">Scope: {g.scopeOwner}</span>
               ) : null}
               {g.revokedAt ? (
                 <span className="text-[10px] text-err">
-                  revoked {typeof g.revokedAt === "number" ? new Date(g.revokedAt).toLocaleString() : g.revokedAt}
+                  Removed {typeof g.revokedAt === "number" ? new Date(g.revokedAt).toLocaleString() : g.revokedAt}
                 </span>
               ) : g.expiresAt ? (
-                <span className="text-[10px] text-ink-soft">expires {new Date(g.expiresAt).toLocaleString()}</span>
+                <span className="text-[10px] text-ink-soft">Expires {new Date(g.expiresAt).toLocaleString()}</span>
               ) : (
-                <span className="text-[10px] text-moss">active</span>
+                <span className="text-[10px] text-moss">Active</span>
               )}
               {g.lastSeenAt ? (
-                <span className="text-[10px] text-ink-soft">seen {new Date(g.lastSeenAt).toLocaleString()}</span>
+                <span className="text-[10px] text-ink-soft">Last seen {new Date(g.lastSeenAt).toLocaleString()}</span>
               ) : null}
               <span className="font-mono text-[10px] text-ink-soft">{g.id}</span>
               {!g.revokedAt ? (
@@ -182,7 +183,7 @@ function Roster({ version }: { version: number }) {
                   disabled={busyId === g.id}
                   className="ml-auto rounded border border-err/40 px-2 py-0.5 text-xs text-err hover:bg-err/5 disabled:opacity-50"
                 >
-                  {busyId === g.id ? "Revoking…" : "Revoke"}
+                  {busyId === g.id ? "Revoking…" : "Revoke access"}
                 </button>
               ) : null}
             </li>
@@ -235,7 +236,12 @@ function IssueForm({ onIssued }: { onIssued?: () => void }) {
 
   return (
     <div className="mt-4 rounded-lg border border-line bg-surface p-3">
-      <p className="text-xs font-semibold uppercase tracking-wider text-ink-soft">Create guest</p>
+      <p className="text-xs font-semibold uppercase tracking-wider text-ink-soft">Create a guest</p>
+      <p className="mt-1 text-xs text-ink-soft">
+        Pick a name, then choose what the guest can do and how much to trust
+        them. Scope is optional and limits the guest to one owner, such as
+        team:alpha.
+      </p>
       <div className="mt-2 flex flex-wrap gap-2">
         <input
           value={name}
@@ -249,17 +255,21 @@ function IssueForm({ onIssued }: { onIssued?: () => void }) {
         <select value={role} onChange={(e) => setRole(e.target.value as (typeof ROLES)[number])}
           aria-label="Guest role"
           className="rounded border border-line bg-paper px-2 py-1 text-sm">
-          {ROLES.map((r) => <option key={r} value={r}>{r}</option>)}
+          {ROLES.map((r) => (
+            <option key={r} value={r}>
+              {r === "observer" ? "Observer (read only)" : r === "human" ? "Human (read and write)" : "Agent (read, write, run)"}
+            </option>
+          ))}
         </select>
         <select value={trust} onChange={(e) => setTrust(e.target.value as (typeof TRUSTS)[number])}
           aria-label="Trust level"
           className="rounded border border-line bg-paper px-2 py-1 text-sm">
-          {TRUSTS.map((t) => <option key={t} value={t}>{t}</option>)}
+          {TRUSTS.map((t) => <option key={t} value={t}>Trust: {t}</option>)}
         </select>
         <input
           value={scope}
           onChange={(e) => setScope(e.target.value)}
-          placeholder="Scope owner (optional, e.g. team:alpha)"
+          placeholder="Scope (optional), e.g. team:alpha"
           aria-label="Scope owner (optional)"
           spellCheck={false}
           className="w-full rounded border border-line bg-paper px-2 py-1 font-mono text-xs outline-none focus:border-accent sm:w-64"
@@ -274,8 +284,8 @@ function IssueForm({ onIssued }: { onIssued?: () => void }) {
         </button>
       </div>
       <p className="mt-2 text-xs text-ink-soft">
-        Only an admin pod seat can create guests. A guest seat sees the
-        refusal here.
+        Only a pod admin can create guests. Other accounts see the pod's error
+        here.
       </p>
       {refusal ? (
         <p className="mt-2 rounded-md border border-err/40 bg-err/5 px-3 py-2 text-xs text-err">
@@ -285,8 +295,8 @@ function IssueForm({ onIssued }: { onIssued?: () => void }) {
       {shownToken ? (
         <div className="mt-3 rounded-md border border-accent/40 bg-accent/5 p-3">
           <p className="text-xs font-medium text-accent">
-            Token for {shownGuest} — shown once. Copy it now. This page
-            forgets it when you reload or hide it; only its hash is stored.
+            Copy the token for {shownGuest} now. It is shown once and will
+            vanish when you reload or hide it. The pod stores only a hash.
           </p>
           <pre className="mt-1 overflow-x-auto whitespace-pre-wrap rounded border border-line bg-paper p-2 font-mono text-xs">
             {shownToken}
