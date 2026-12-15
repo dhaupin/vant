@@ -126,7 +126,7 @@ export function parseBallot(input: string): string[] {
 export function ballotError(input: string): string {
   if (!input.trim()) return "";
   return parseBallot(input).length < 2
-    ? "Add at least 2 distinct ballot choices, separated by commas."
+    ? "Add at least 2 distinct choices, separated by commas."
     : "";
 }
 
@@ -143,7 +143,7 @@ export function refusalOf(result: unknown): { message: string; code?: string } |
   }
   if (r.valid === false) {
     return {
-      message: "the door refused this call",
+      message: "the pod refused this request",
       code: typeof r.code === "string" && r.code ? r.code : undefined,
     };
   }
@@ -388,7 +388,7 @@ export function ledgerVoters(ledger: ConsensusLedger | null): VoterRow[] {
 function errorView(err: unknown): ErrorView {
   if (err instanceof ApiError) return err;
   if (err instanceof Error) return { message: err.message };
-  return { message: "the door did not answer" };
+  return { message: "the pod did not answer" };
 }
 
 function toRefusalError(error: ErrorView): ApiError | { message: string } {
@@ -594,7 +594,7 @@ function TopicCard({
           </span>
         ) : (
           <span className="mt-2 block text-[11px] text-ink-soft">
-            Ballot not readable for this topic.
+            No ballot choices reported.
           </span>
         )}
       </button>
@@ -629,11 +629,11 @@ function VoteForm({
     if (busy) return;
     const cleanAgent = agentId.trim();
     if (!cleanAgent) {
-      setError({ message: "Agent ID is required to cast a vote." });
+      setError({ message: "Enter an agent ID to cast a vote." });
       return;
     }
     if (!outcome) {
-      setError({ message: "Choose a ballot outcome before voting." });
+      setError({ message: "Choose an option before voting." });
       return;
     }
     setBusy(true);
@@ -646,7 +646,7 @@ function VoteForm({
         return;
       }
       if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
-        setError({ message: "The door returned no tally for this vote; treat it as unconfirmed." });
+        setError({ message: "The pod did not confirm this vote." });
         return;
       }
       onVoted(topic, cleanAgent, outcome);
@@ -667,11 +667,10 @@ function VoteForm({
       className="mt-4 rounded-md border border-line bg-paper/50 p-3"
     >
       <h3 className="text-xs font-semibold uppercase tracking-wider text-ink-soft">
-        Cast a ballot
+        Cast a vote
       </h3>
       <p className="mt-1 text-xs text-ink-soft">
-        One vote per agent. The door checks scope, deadline, registry
-        verification and quarantine state.
+        One vote per agent. The pod checks scope, deadline, and voter status.
       </p>
       <div className="mt-2 flex flex-wrap items-end gap-2">
         <label className="text-xs text-ink-soft">
@@ -777,7 +776,7 @@ function DetailPanel({
         <ConnectionBlock
           error={detail.error}
           onRetry={onRetry}
-          why="The bridge is unreachable, so this topic's ledger and tally cannot load."
+          why="The bridge is unreachable, so this topic cannot load."
         />
       </section>
     );
@@ -800,7 +799,7 @@ function DetailPanel({
           </button>
         </div>
         <div className="mt-3">
-          <ErrorBanner error={detail.ledgerError} label="Ledger refused" />
+          <ErrorBanner error={detail.ledgerError} label="Topic refused" />
         </div>
       </section>
     );
@@ -818,10 +817,9 @@ function DetailPanel({
           detail={
             <>
               <p className="mt-1 text-ink-soft">
-                consensus_get returned null for <span className="font-mono">{selectedTopic}</span>:
-                the topic is gone, or it is scoped and this viewer is not a
-                member. Scoped topics stay invisible to anonymous and non-member
-                viewers.
+                No data for <span className="font-mono">{selectedTopic}</span>. The topic may be gone,
+                or it may be scoped and this viewer is not a member. Scoped topics are hidden
+                from non-members.
               </p>
               {hasTallyError ? (
                 <div className="mt-2">
@@ -847,7 +845,7 @@ function DetailPanel({
       <div data-testid="consensus-detail">
         <EmptyState
           title="No topic selected"
-          detail={<p className="mt-1 text-ink-soft">Select a topic from the list.</p>}
+          detail={<p className="mt-1 text-ink-soft">Choose a topic to see its tally and votes.</p>}
         />
       </div>
     );
@@ -958,7 +956,7 @@ function DetailPanel({
         <div className="mt-2">
           <Progress value={Math.min(100, Math.round((totalVotes / Math.max(1, minQuorum)) * 100))} />
           <p className="mt-1 text-[11px] text-ink-soft">
-            {totalVotes} of {minQuorum} quorum head{minQuorum === 1 ? "" : "s"} recorded.
+            {totalVotes} of {minQuorum} vote{minQuorum === 1 ? "" : "s"} counted toward quorum.
           </p>
         </div>
       ) : null}
@@ -1003,7 +1001,7 @@ function DetailPanel({
             {typeof tally.note === "string" && tally.note ? <p>{tally.note}</p> : null}
             {resolution && typeof resolution.reason === "string" && resolution.reason ? (
               <p>
-                Resolution reason: {resolution.reason}
+                Decision reason: {resolution.reason}
                 {typeof resolution.agentId === "string" && resolution.agentId
                   ? ` (by ${resolution.agentId})`
                   : ""}
@@ -1012,7 +1010,7 @@ function DetailPanel({
           </div>
         ) : !tallyError ? (
           <p className="mt-1 text-xs text-ink-soft">
-            The door returned no tally object for this topic.
+            The pod returned no tally for this topic.
           </p>
         ) : null}
 
@@ -1041,7 +1039,7 @@ function DetailPanel({
           </ul>
         ) : (
           <p className="mt-2 text-xs text-ink-soft">
-            {totalVotes === 0 ? "No ballots cast yet." : "No tally rows returned."}
+            {totalVotes === 0 ? "No votes yet." : "No tally data returned."}
           </p>
         )}
       </div>
@@ -1052,7 +1050,7 @@ function DetailPanel({
         </h3>
         {voterRows.length === 0 ? (
           <p className="mt-1 text-xs text-ink-soft">
-            No ballots have been cast on this topic yet.
+            No votes yet.
           </p>
         ) : (
           <ul className="mt-2 space-y-1">
@@ -1106,17 +1104,17 @@ function DetailPanel({
           />
         ) : (
           <p className="mt-4 rounded-md border border-line bg-paper/50 px-3 py-2 text-xs text-ink-soft">
-            This topic has no readable ballot choices, so voting is not offered.
+            This topic has no ballot choices, so voting is off.
           </p>
         )
       ) : (
         <p className="mt-4 rounded-md border border-line bg-paper/50 px-3 py-2 text-xs text-ink-soft">
-          Voting is closed for this topic (status: {statusLabel(status)}).
+          Voting is closed ({statusLabel(status)}).
         </p>
       )}
 
       <details className="mt-4 rounded-md border border-line bg-paper p-3">
-        <summary className="cursor-pointer text-xs font-medium">Raw ledger and tally</summary>
+        <summary className="cursor-pointer text-xs font-medium">Raw records</summary>
         <div className="mt-2 grid gap-2 lg:grid-cols-2">
           <div>
             <p className="text-[10px] uppercase tracking-wider text-ink-soft">ledger</p>
@@ -1151,7 +1149,7 @@ function CreateTopicForm({ onCreated }: { onCreated: (topic: string) => void }) 
   const cleanTopic = topic.trim();
   const topicError =
     cleanTopic && !TOPIC_RE.test(cleanTopic)
-      ? "Topic must be 1–100 chars of letters, numbers, _ or -."
+      ? "Use 1–100 letters, numbers, _ or -."
       : "";
   const ballotMsg = ballotError(ballot);
   const canSubmit = !busy && !!cleanTopic && !topicError && choices.length >= 2;
@@ -1205,8 +1203,8 @@ function CreateTopicForm({ onCreated }: { onCreated: (topic: string) => void }) 
     >
       <h2 className="text-sm font-semibold">Create topic</h2>
       <p className="mt-1 text-xs text-ink-soft">
-        Topics start open. Ballot choices and deadline are fixed at creation;
-        each valid agent casts one ballot.
+        Topics open right away. Choices and deadline are fixed after creation; each verified
+        agent gets one vote.
       </p>
       <form
         onSubmit={(e) => {
@@ -1228,7 +1226,7 @@ function CreateTopicForm({ onCreated }: { onCreated: (topic: string) => void }) 
             />
           </label>
           <label className="block text-xs font-medium text-ink-soft sm:col-span-2 lg:col-span-2">
-            Ballot choices (comma-separated)
+            Choices (separate with commas)
             <input
               name="ballot"
               value={ballot}
@@ -1239,7 +1237,7 @@ function CreateTopicForm({ onCreated }: { onCreated: (topic: string) => void }) 
             />
           </label>
           <label className="block text-xs font-medium text-ink-soft">
-            Min quorum
+            Quorum (min. votes)
             <input
               name="minQuorum"
               type="number"
@@ -1259,7 +1257,7 @@ function CreateTopicForm({ onCreated }: { onCreated: (topic: string) => void }) 
               step="any"
               value={hours}
               onChange={(e) => setHours(e.target.value)}
-              placeholder="pod default: 1"
+              placeholder="default: 1"
               className="mt-1 w-full rounded border border-line bg-paper px-2 py-1 text-sm font-normal outline-none focus:border-accent"
             />
           </label>
@@ -1269,13 +1267,13 @@ function CreateTopicForm({ onCreated }: { onCreated: (topic: string) => void }) 
               name="scopeOwner"
               value={scopeOwner}
               onChange={(e) => setScopeOwner(e.target.value)}
-              placeholder="team:core (or org:main, dept:ops, agent:ada)"
+              placeholder="team:core"
               spellCheck={false}
               className="mt-1 w-full rounded border border-line bg-paper px-2 py-1 font-mono text-sm font-normal outline-none focus:border-accent"
             />
           </label>
           <label className="block text-xs font-medium text-ink-soft">
-            Scope visibility
+            Visibility
             <select
               name="scopeVisibility"
               value={visibility}
@@ -1283,8 +1281,8 @@ function CreateTopicForm({ onCreated }: { onCreated: (topic: string) => void }) 
               disabled={!scopeOwner.trim()}
               className="mt-1 w-full rounded border border-line bg-paper px-2 py-1 text-sm font-normal outline-none focus:border-accent disabled:opacity-50"
             >
-              <option value="scope">scope</option>
-              <option value="public">public</option>
+              <option value="scope">Members only</option>
+              <option value="public">Public</option>
             </select>
           </label>
         </div>
@@ -1296,16 +1294,17 @@ function CreateTopicForm({ onCreated }: { onCreated: (topic: string) => void }) 
             onChange={(e) => setTrust(e.target.checked)}
             className="accent-accent"
           />
-          Trust-weighted tally (uncheck for one vote per agent)
+          Trust-weighted votes
         </label>
+        <p className="text-[11px] text-ink-soft">
+          On: votes count by trust. Off: each agent has one vote.
+        </p>
 
         <div className="space-y-1 text-[11px] text-ink-soft">
           <p>
-            Topic charset: letters, numbers, _ and - (1–100 chars). Ballot needs
-            at least 2 distinct choices. Scope owner format: org:id, dept:id,
-            team:id or agent:id. Leave scope owner empty for an unscoped topic.
+            Topic: 1–100 letters, numbers, _ or -. Quorum defaults to 2; time defaults to 1 hour.
+            Scope format: org:id, dept:id, team:id, or agent:id. Leave blank for no scope.
           </p>
-          <p>Closes in hours is optional; blank uses the pod default (1h).</p>
           {topicError ? <p className="text-xs text-err">{topicError}</p> : null}
           {ballotMsg ? <p className="text-xs text-err">{ballotMsg}</p> : null}
         </div>
@@ -1514,7 +1513,7 @@ export default function Consensus() {
   };
 
   const handleVoted = (topic: string, agentId: string, outcome: string) => {
-    setActionNotice(`Vote accepted: ${agentId} voted "${outcome}" on ${topic}.`);
+    setActionNotice(`Vote recorded: ${agentId} chose "${outcome}" on ${topic}.`);
     setReloadKey((key) => key + 1);
   };
 
@@ -1524,8 +1523,8 @@ export default function Consensus() {
         <div>
           <h1 className="text-lg font-semibold">Consensus</h1>
           <p className="mt-1 text-sm text-ink-soft">
-            Create votes, read live tallies, and cast one ballot per agent. The
-            pod door owns scope, quorum, deadlines and vote identity rules.
+            Create votes, watch live tallies, and cast one vote per agent. The pod enforces
+            scope, quorum, deadlines, and voter identity.
           </p>
         </div>
         <button
@@ -1548,12 +1547,12 @@ export default function Consensus() {
           className="flex flex-wrap items-end gap-2"
         >
           <label className="min-w-48 flex-1 text-xs font-medium text-ink-soft">
-            Viewer principal (optional)
+            View as agent (optional)
             <input
               data-testid="consensus-viewer-input"
               value={viewerInput}
               onChange={(e) => setViewerInput(e.target.value)}
-              placeholder="agent id (member principal)"
+              placeholder="agent ID"
               spellCheck={false}
               className="mt-1 w-full rounded border border-line bg-paper px-2 py-1 font-mono text-sm font-normal outline-none focus:border-accent"
             />
@@ -1562,7 +1561,7 @@ export default function Consensus() {
             type="submit"
             className="rounded border border-line px-2 py-1 text-xs hover:bg-ink/5"
           >
-            Apply viewer
+            View as agent
           </button>
           {viewer ? (
             <button
@@ -1570,14 +1569,13 @@ export default function Consensus() {
               onClick={clearViewer}
               className="rounded border border-line px-2 py-1 text-xs hover:bg-ink/5"
             >
-              Anonymous view
+              Public view
             </button>
           ) : null}
         </form>
         <p className="mt-2 text-xs text-ink-soft">
-          Anonymous view omits scoped topics. Set a member agent id to include
-          scoped topics this viewer can access; scoped topics stay invisible to
-          everyone else.
+          Enter a member agent ID to see topics shared with that agent. Public view hides scoped
+          topics.
         </p>
       </section>
 
@@ -1626,7 +1624,7 @@ export default function Consensus() {
               aria-label="Search topics"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search topics…"
+              placeholder="Search topics"
               spellCheck={false}
               className="min-w-36 flex-1 rounded border border-line bg-paper px-2 py-1 text-sm outline-none focus:border-accent"
             />
@@ -1651,16 +1649,16 @@ export default function Consensus() {
               <ConnectionBlock
                 error={list.error}
                 onRetry={refreshAll}
-                why="The bridge is unreachable, so the consensus topic list cannot load."
+                why="The bridge is unreachable, so topics cannot load."
               />
             ) : topics.length === 0 ? (
               <EmptyState
-                title="No consensus topics yet"
+                title="No topics yet"
                 detail={
                   <p className="mt-1 text-ink-soft">
                     {viewer
-                      ? `The pod returned no topics visible to viewer ${viewer}. Scoped topics require a member principal.`
-                      : "The pod returned an empty ledger for this anonymous view. Create the first topic below."}
+                      ? `No topics are visible to ${viewer}. Scoped topics need a member agent.`
+                      : "Create the first topic below to start a vote."}
                   </p>
                 }
               />

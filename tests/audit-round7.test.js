@@ -122,6 +122,7 @@ asyncTest('R7-2b: auth_require still allows a valid token (no over-block)', asyn
 const R7_AUTHORITY = [
     'trust_record', 'trust_setRequired',
     'teams_createOrg', 'teams_createDept', 'teams_createTeam', 'teams_createRole', 'teams_assign',
+    'teams_listRoles', 'teams_listAssignments',
     'auth_create'
 ];
 
@@ -247,6 +248,14 @@ asyncTest('R7-3h: a guest cannot create a role via the door (teams_createRole re
     return await _withGuestDoor(async (call) => {
         const r = await call('teams_createRole', { name: 'superuser', permissions: ['admin'] });
         return { success: _refused(r) };
+    });
+});
+
+asyncTest('R7-3i: a guest cannot list roles or assignments via the door (teams_listRoles/teams_listAssignments refused)', async () => {
+    return await _withGuestDoor(async (call) => {
+        const roles = await call('teams_listRoles', {});
+        const assignments = await call('teams_listAssignments', {});
+        return { success: _refused(roles) && _refused(assignments) };
     });
 });
 

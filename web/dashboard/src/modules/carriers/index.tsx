@@ -93,7 +93,7 @@ function LaneRow({ lane }: { lane: RosterRow }) {
       </span>
       {!up ? (
         <p className="mt-1 text-xs text-err">
-          declared NOT available {lane.note ? `— ${lane.note}` : ""}
+          Not available{lane.note ? ` — ${lane.note}` : ""}
         </p>
       ) : lane.note ? (
         <p className="mt-1 text-xs text-ink-soft">{lane.note}</p>
@@ -114,8 +114,8 @@ function StampCard({ id }: { id: string }) {
       if (r.found === false) {
         return (
           <p className="text-xs text-ink-soft">
-            honest record: found:false — this node does not hold the body and
-            it refuses to fabricate one (the pass-265 ruling).
+            Not found (found:false). This node does not hold the packet body,
+            so no stamp is drawn.
           </p>
         );
       }
@@ -149,10 +149,10 @@ function StampCard({ id }: { id: string }) {
           }}
           className="rounded border border-line px-2 py-0.5 text-xs hover:bg-ink/5"
         >
-          pull stamp from the door
+          Pull stamp
         </button>
       </div>
-      {st.s === "stub" ? <p className="mt-1 text-xs text-ink-soft">asking the door…</p> : null}
+      {st.s === "stub" ? <p className="mt-1 text-xs text-ink-soft">Loading…</p> : null}
       {st.s === "refused" ? <Refusal error={{ message: st.why }} /> : null}
       {st.s === "stamp" ? encodeStamp(st.r) : null}
     </div>
@@ -193,19 +193,19 @@ function Letter({ id }: { id: string }) {
               onClick={open}
               className="rounded border border-line px-2 py-0.5 text-xs hover:bg-ink/5"
             >
-              where has this been?
+              Where has this been?
             </button>
           ) : (
             <button
               onClick={audit}
               className="rounded border border-line px-2 py-0.5 text-xs hover:bg-ink/5"
             >
-              auditor's copy
+              Audit report
             </button>
           )}
         </span>
       </div>
-      {st.s === "stub" ? <p className="mt-1 text-xs text-ink-soft">asking the door…</p> : null}
+      {st.s === "stub" ? <p className="mt-1 text-xs text-ink-soft">Loading…</p> : null}
       {st.s === "refused" ? <Refusal error={{ message: st.why }} /> : null}
       {st.s === "open" ? (
         <div className="mt-1">
@@ -213,13 +213,17 @@ function Letter({ id }: { id: string }) {
             seq {st.status.seq ?? "?"} · {st.status.seen ?? 0} landings ·{" "}
             {st.status.ledgerRows ?? 0} ledger rows
           </p>
-          <ol className="mt-1 list-decimal pl-5 text-xs">
-            {(st.status.stations ?? []).map((stn, i) => (
-              <li key={i}>
-                {stn.by ?? "(no station of record)"} — {stn.op ?? "carry"}
-              </li>
-            ))}
-          </ol>
+          {(st.status.stations ?? []).length === 0 ? (
+            <p className="mt-1 text-xs text-ink-soft">No landings recorded.</p>
+          ) : (
+            <ol className="mt-1 list-decimal pl-5 text-xs">
+              {(st.status.stations ?? []).map((stn, i) => (
+                <li key={i}>
+                  {stn.by ?? "(no station of record)"} — {stn.op ?? "carry"}
+                </li>
+              ))}
+            </ol>
+          )}
           {st.audit ? (
             <pre className="mt-2 overflow-x-auto rounded border border-line bg-ink/5 p-2 text-[11px]">
               {JSON.stringify(st.audit.report, null, 2)}
@@ -260,7 +264,7 @@ function SharePanel({ roster, ids }: { roster: Roster | null; ids: string[] }) {
     <div className="rounded-lg border border-line bg-surface p-3 text-sm">
       <div className="flex flex-wrap items-center gap-2">
         <label className="text-xs text-ink-soft" htmlFor="share-lane">
-          lane (user pick — the component decides nothing)
+          Lane (you choose)
         </label>
         <select
           id="share-lane"
@@ -271,18 +275,19 @@ function SharePanel({ roster, ids }: { roster: Roster | null; ids: string[] }) {
           }}
           className="rounded border border-line bg-surface px-2 py-0.5 text-xs"
         >
-          <option value="">pick a lane…</option>
+          <option value="">Choose a lane…</option>
           {lanes.map((l) => (
             <option key={l.id} value={l.id} disabled={l.available === false}>
               {l.id} — carries {l.carries}
-              {l.available === false ? " (NOT available)" : ""}
+              {l.available === false ? " (not available)" : ""}
             </option>
           ))}
         </select>
           <input
             value={addr}
             onChange={(e) => setAddr(e.target.value)}
-            placeholder="64-hex content address"
+            placeholder="64-character hex address"
+            aria-label="Packet content address"
             spellCheck={false}
             className="w-72 rounded border border-line bg-surface px-2 py-0.5 font-mono text-xs"
           />
@@ -291,13 +296,13 @@ function SharePanel({ roster, ids }: { roster: Roster | null; ids: string[] }) {
           disabled={!lane || !ADDRESS_RE.test(addr)}
           className="rounded border border-line px-2 py-0.5 text-xs hover:bg-ink/5 disabled:opacity-40"
         >
-          encode on the named lane
+          Encode for sharing
         </button>
       </div>
       {ids.length === 0 ? (
-        <p className="mt-1 text-ink-soft">no ledger addresses to prefill — paste one.</p>
+        <p className="mt-1 text-ink-soft">No packet ids in the ledger to suggest. Paste an address.</p>
       ) : null}
-      {st.s === "stub" ? <p className="mt-1 text-ink-soft">asking the door…</p> : null}
+      {st.s === "stub" ? <p className="mt-1 text-ink-soft">Encoding…</p> : null}
       {st.s === "refused" ? <Refusal error={{ message: st.why }} /> : null}
       {st.s === "share" ? (
         <div className="mt-2">
@@ -341,21 +346,20 @@ export default function Carriers() {
     <div>
       <h1 className="text-lg font-semibold">Carriers</h1>
       <p className="mt-1 text-sm text-ink-soft">
-        The one carrier-neutral lane family (prd-carrier-share.md): any
-        payload a surface hands across a non-API boundary renders through the
-        kit renderer, and the pod answers with typed verbs. The caller names
-        the carrier; nothing sniffs a format and nothing greenwashes.
+        Share a packet in a lane you choose. Lanes, plates, the letter ledger,
+        stamps, and the share preview all come from this pod&apos;s real
+        answers.
       </p>
 
       <Section
         title="Lane roster"
-        hint="carrier_lane_list verbatim — a lane not on this list is not on this pod."
+        hint="Lanes this pod offers. If a lane is not listed here, this pod does not have it."
       >
-        {roster.s === "stub" ? <p className="text-sm text-ink-soft">reading the roster…</p> : null}
+        {roster.s === "stub" ? <p className="text-sm text-ink-soft">Loading lanes…</p> : null}
         {roster.s === "refused" ? (
           <Refusal
             error={{ message: roster.why }}
-            detail={roster.kind === "network" ? "the pod bridge is unreachable" : undefined}
+            detail={roster.kind === "network" ? "The bridge is unreachable." : undefined}
           />
         ) : null}
         {roster.s === "up"
@@ -365,17 +369,17 @@ export default function Carriers() {
 
       <Section
         title="Letter ledger"
-        hint="traveler_list names; traveler_status verifies — the list never augments a row with unverified detail."
+        hint="Packet ids from this brain's pin ledger. Open one to verify where it has been."
       >
-        {ledger.s === "stub" ? <p className="text-sm text-ink-soft">reading the ledger…</p> : null}
+        {ledger.s === "stub" ? <p className="text-sm text-ink-soft">Loading ledger…</p> : null}
         {ledger.s === "refused" ? (
           <Refusal
             error={{ message: ledger.why }}
-            detail={ledger.kind === "network" ? "the pod bridge is unreachable" : undefined}
+            detail={ledger.kind === "network" ? "The bridge is unreachable." : undefined}
           />
         ) : null}
         {ledger.s === "up" && ledger.r.ids.length === 0 ? (
-          <p className="text-sm text-ink-soft">empty ledger — nothing filed yet, and nothing invented here.</p>
+          <p className="text-sm text-ink-soft">No packets yet. Nothing is shown until the pod has one.</p>
         ) : null}
         {ledger.s === "up"
           ? ledger.r.ids.map((id) => <Letter key={id} id={id} />)
@@ -384,7 +388,7 @@ export default function Carriers() {
 
       <Section
         title="Stamp gallery"
-        hint="traveler_stamp pulls the pointer raster across the wire; found:false is an honest record, never a fabricated mark."
+        hint="Pull a stamp for a packet. A missing stamp is shown as missing, never drawn."
       >
         {ledger.s === "up" && ledger.r.ids.length > 0
           ? ledger.r.ids.slice(0, 24).map((id) => <StampCard key={id} id={id} />)
@@ -393,17 +397,17 @@ export default function Carriers() {
 
       <Section
         title="Share panel"
-        hint="the kit CarrierShare: you name the lane and the address; the render states what a recipient needs."
+        hint="Choose a lane and paste a 64-character address. The preview shows what a recipient needs."
       >
         <SharePanel roster={roster.s === "up" ? roster.r : null} ids={ledger.s === "up" ? ledger.r.ids : []} />
       </Section>
 
       <Section
         title="Plates roster"
-        hint="custom plate lanes as pure data; the write stays carrier_plate_define, door-gated (prd-web 6.1)."
+        hint="Custom lanes stored as data. Creating plates stays in the pod CLI; this page only shows them."
       >
         {roster.s === "up" && roster.r.plates.length === 0 ? (
-          <p className="text-sm text-ink-soft">no plates defined on this brain yet.</p>
+          <p className="text-sm text-ink-soft">No custom plates yet.</p>
         ) : null}
         {roster.s === "up"
           ? roster.r.plates.map((pl) => <LaneRow key={pl.id} lane={pl} />)

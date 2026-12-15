@@ -1296,8 +1296,10 @@ Every published tool (except those documented fully in the sections above) as a 
 | teams_createTeam | name, dept, desc - required: name |
 | teams_getOrg | id - required: id |
 | teams_hasPermission | agentId, permission - required: agentId, permission |
+| teams_listAssignments | org, dept, team, brain |
 | teams_listDepts | org |
 | teams_listOrgs | - |
+| teams_listRoles | team |
 | teams_listTeams | dept |
 
 **tmp**:

@@ -49,7 +49,7 @@ describe("HopRow — honest chain badges", () => {
     const html = renderToString(
       <HopRow label=".deploy" state={{ s: "off" }} />,
     );
-    expect(html).toContain("not a relay");
+    expect(html).toContain("Not a relay");
     expect(html).not.toContain("envelope-required");
     expect(html).not.toContain("gate ready");
   });
@@ -131,10 +131,11 @@ describe("relayCaps — the contract-defined public caps fetch, honest refusals"
   });
 });
 
-describe("ProbeCard — the probe rides the DOOR, ready-by-render", () => {
-  it("renders the probe button with the door phrasing, nothing auto-fires", () => {
+describe("ProbeCard — the probe rides the pod, ready-by-render", () => {
+  it("renders the probe button and helper text, nothing auto-fires", () => {
     const html = renderToString(<ProbeCard />);
-    expect(html).toContain("relay.lost rides the door");
+    expect(html).toContain("Test the connection");
+    expect(html).toContain("relay.lost probe through the pod");
     // SSR renders no verdict until a probe is actually run — no fabricated data
     expect(html).not.toContain("ok:true");
   });

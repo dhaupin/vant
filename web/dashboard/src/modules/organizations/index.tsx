@@ -35,6 +35,27 @@ export interface TeamRecord {
   created?: number;
 }
 
+export interface RoleRecord {
+  id: string;
+  name: string;
+  team?: string;
+  org?: string;
+  chain?: string[];
+  permissions?: string[];
+  created?: number;
+}
+
+export interface AssignmentRecord {
+  agentId: string;
+  org?: string;
+  dept?: string;
+  team?: string;
+  role?: string;
+  brain?: string;
+  reportsTo?: string;
+  assigned?: number;
+}
+
 export interface DeptGroup {
   dept: DeptRecord;
   teams: TeamRecord[];
@@ -140,6 +161,35 @@ export function assignArgs(input: {
     if (value) args[key] = value;
   }
   return args;
+}
+
+/**
+ * Arguments for changing an existing assignment. Every optional field is sent,
+ * including empty strings, so clearing a field removes it from the assignment.
+ */
+export function editAssignArgs(input: {
+  agentId: string;
+  org?: string;
+  dept?: string;
+  team?: string;
+  role?: string;
+  reportsTo?: string;
+}): Record<string, unknown> {
+  const args: Record<string, unknown> = { agentId: input.agentId.trim() };
+  for (const key of ["org", "dept", "team", "role", "reportsTo"] as const) {
+    args[key] = (input[key] ?? "").trim();
+  }
+  return args;
+}
+
+/** Show a record's name when it is known, or its raw id when it is not. */
+export function recordName(
+  id: string | null | undefined,
+  records: Array<{ id: string; name: string }>,
+): string | null {
+  const clean = (id ?? "").trim();
+  if (!clean) return null;
+  return records.find((r) => r.id === clean)?.name ?? clean;
 }
 
 function unwrapEnvelope(result: unknown): unknown {
@@ -296,8 +346,8 @@ export function HierarchyCards({ hierarchy }: { hierarchy: Hierarchy }) {
         title="No matching organization structure"
         detail={
           <p className="mt-1 text-ink-soft">
-            The door answered, and nothing matched this view. Clear the search or
-            filters, or create an organization below.
+            Nothing matches this search or filter. Clear it, or create an
+            organization below.
           </p>
         }
       />
@@ -323,7 +373,7 @@ export function HierarchyCards({ hierarchy }: { hierarchy: Hierarchy }) {
           </div>
           {group.org.desc ? <p className="mt-1 text-xs text-ink-soft">{group.org.desc}</p> : null}
           {group.depts.length === 0 ? (
-            <p className="mt-3 text-xs text-ink-soft">No departments in this organization yet.</p>
+            <p className="mt-3 text-xs text-ink-soft">No departments yet.</p>
           ) : (
             <div className="mt-3 space-y-3">
               {group.depts.map((deptGroup) => (
@@ -342,7 +392,7 @@ export function HierarchyCards({ hierarchy }: { hierarchy: Hierarchy }) {
                     <p className="mt-1 text-xs text-ink-soft">{deptGroup.dept.desc}</p>
                   ) : null}
                   {deptGroup.teams.length === 0 ? (
-                    <p className="mt-2 text-xs text-ink-soft">No teams in this department yet.</p>
+                    <p className="mt-2 text-xs text-ink-soft">No teams yet.</p>
                   ) : (
                     <ul className="mt-2 space-y-1.5">
                       {deptGroup.teams.map((team) => (
@@ -370,8 +420,8 @@ export function HierarchyCards({ hierarchy }: { hierarchy: Hierarchy }) {
         <section className="rounded-lg border border-line bg-surface p-4" data-testid="unlinked-records">
           <h3 className="text-sm font-semibold">Unlinked records</h3>
           <p className="mt-1 text-xs text-ink-soft">
-            These records came back from the door with a parent that is not in the
-            fetched lists. They stay visible instead of being silently dropped.
+            These records point to a parent that was not returned. They stay
+            visible so nothing is hidden.
           </p>
           {hierarchy.orphanDepts.length > 0 ? (
             <div className="mt-3 space-y-2">
@@ -427,6 +477,200 @@ export function HierarchyCards({ hierarchy }: { hierarchy: Hierarchy }) {
   );
 }
 
+/* ------------------------------------------------------------- lists */
+
+export function RolesSection({
+  roles,
+  teams,
+  failure,
+  canList,
+}: {
+  roles: RoleRecord[];
+  teams: TeamRecord[];
+  failure: string | null;
+  canList: boolean;
+}) {
+  return (
+    <section className="mt-6 rounded-lg border border-line bg-surface p-4" data-testid="org-roles">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-sm font-semibold">Roles</h2>
+        {canList && !failure ? (
+          <span className="text-[10px] text-ink-soft">
+            {roles.length} {roles.length === 1 ? "role" : "roles"}
+          </span>
+        ) : null}
+      </div>
+      {!canList ? (
+        <p className="mt-2 text-xs text-ink-soft">
+          This identity cannot use <span className="font-mono">teams_listRoles</span> on this
+          door.
+        </p>
+      ) : failure ? (
+        <p role="alert" className="mt-2 rounded-md border border-err/40 bg-err/5 px-3 py-2 text-xs text-err">
+          Roles could not be read: {failure}
+        </p>
+      ) : roles.length === 0 ? (
+        <p className="mt-2 text-xs text-ink-soft">No roles yet.</p>
+      ) : (
+        <ul className="mt-3 space-y-2">
+          {roles.map((role) => {
+            const teamName = recordName(role.team, teams);
+            const perms = Array.isArray(role.permissions) ? role.permissions : [];
+            return (
+              <li
+                key={role.id}
+                className="rounded-md border border-line bg-paper px-3 py-2"
+                data-testid="role-row"
+              >
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-sm font-medium">{role.name}</span>
+                  <span className="font-mono text-[10px] text-ink-soft">{role.id}</span>
+                  {teamName ? (
+                    <span className="text-[11px] text-ink-soft">
+                      Team: {teamName}
+                      {role.team && role.team !== teamName ? (
+                        <span className="ml-1 font-mono text-[10px]">{role.team}</span>
+                      ) : null}
+                    </span>
+                  ) : null}
+                </div>
+                <div className="mt-1.5 flex flex-wrap gap-1">
+                  {perms.length > 0 ? (
+                    perms.map((p) => (
+                      <span
+                        key={p}
+                        className="rounded-full border border-line px-2 py-0.5 font-mono text-[10px] text-ink-soft"
+                      >
+                        {p}
+                      </span>
+                    ))
+                  ) : (
+                    <span className="text-[11px] text-ink-soft">No permissions.</span>
+                  )}
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+export function AssignmentsSection({
+  assignments,
+  orgs,
+  depts,
+  teams,
+  roles,
+  failure,
+  canList,
+  canEdit,
+  onEdit,
+}: {
+  assignments: AssignmentRecord[];
+  orgs: OrgRecord[];
+  depts: DeptRecord[];
+  teams: TeamRecord[];
+  roles: RoleRecord[];
+  failure: string | null;
+  canList: boolean;
+  canEdit: boolean;
+  onEdit?: (assignment: AssignmentRecord) => void;
+}) {
+  return (
+    <section
+      className="mt-6 rounded-lg border border-line bg-surface p-4"
+      data-testid="org-assignments"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-sm font-semibold">Assignments</h2>
+        {canList && !failure ? (
+          <span className="text-[10px] text-ink-soft">
+            {assignments.length} {assignments.length === 1 ? "assignment" : "assignments"}
+          </span>
+        ) : null}
+      </div>
+      {!canList ? (
+        <p className="mt-2 text-xs text-ink-soft">
+          This identity cannot use <span className="font-mono">teams_listAssignments</span> on
+          this door.
+        </p>
+      ) : failure ? (
+        <p role="alert" className="mt-2 rounded-md border border-err/40 bg-err/5 px-3 py-2 text-xs text-err">
+          Assignments could not be read: {failure}
+        </p>
+      ) : assignments.length === 0 ? (
+        <p className="mt-2 text-xs text-ink-soft">
+          No saved assignments yet. Use the Assignment tab below to add one.
+        </p>
+      ) : (
+        <ul className="mt-3 space-y-2">
+          {assignments.map((a) => {
+            const parts: Array<{ label: string; name: string; id?: string }> = [];
+            const orgName = recordName(a.org, orgs);
+            if (orgName) parts.push({ label: "Organization", name: orgName, id: a.org });
+            const deptName = recordName(a.dept, depts);
+            if (deptName) parts.push({ label: "Department", name: deptName, id: a.dept });
+            const teamName = recordName(a.team, teams);
+            if (teamName) parts.push({ label: "Team", name: teamName, id: a.team });
+            const roleName = recordName(a.role, roles);
+            if (roleName) parts.push({ label: "Role", name: roleName, id: a.role });
+            if (a.reportsTo) parts.push({ label: "Reports to", name: a.reportsTo, id: a.reportsTo });
+            return (
+              <li
+                key={a.agentId}
+                className="rounded-md border border-line bg-paper px-3 py-2"
+                data-testid="assignment-row"
+              >
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-mono text-xs font-medium">{a.agentId}</span>
+                  {a.brain ? (
+                    <span className="rounded-full border border-line px-2 py-0.5 text-[10px] text-ink-soft">
+                      brain: {a.brain}
+                    </span>
+                  ) : null}
+                  {canEdit && onEdit ? (
+                    <button
+                      type="button"
+                      onClick={() => onEdit(a)}
+                      aria-label={`Edit assignment for ${a.agentId}`}
+                      className="ml-auto rounded border border-line px-2 py-1 text-xs hover:bg-ink/5"
+                    >
+                      Edit
+                    </button>
+                  ) : null}
+                </div>
+                {parts.length === 0 ? (
+                  <p className="mt-1.5 text-xs text-ink-soft">No scope set.</p>
+                ) : (
+                  <dl className="mt-2 flex flex-wrap gap-x-4 gap-y-1.5 text-xs">
+                    {parts.map((part) => (
+                      <div key={part.label}>
+                        <dt className="text-[10px] uppercase tracking-wide text-ink-soft">
+                          {part.label}
+                        </dt>
+                        <dd>
+                          {part.name}
+                          {part.id && part.id !== part.name ? (
+                            <span className="ml-1 font-mono text-[10px] text-ink-soft">
+                              {part.id}
+                            </span>
+                          ) : null}
+                        </dd>
+                      </div>
+                    ))}
+                  </dl>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
+  );
+}
+
 /* ------------------------------------------------------------- door data */
 
 type Failure = ApiError | { message: string; status?: number };
@@ -478,9 +722,9 @@ export default function Organizations() {
       <div>
         <h1 className="text-lg font-semibold">Organizations</h1>
         <p className="mt-1 mb-4 text-sm text-ink-soft">
-          Organization structure over the pod's real teams_ tools.
+          Your pod's organizations, teams, roles and assignments.
         </p>
-        <NotConnected why="No identity is active yet. Nothing is filled in until the door answers." />
+        <NotConnected why="No identity is active yet. Sign in to see organizations, roles and assignments." />
       </div>
     );
   }
@@ -491,9 +735,9 @@ export default function Organizations() {
         <div>
           <h1 className="text-lg font-semibold">Organizations</h1>
           <p className="mt-1 mb-4 text-sm text-ink-soft">
-            Organization structure over the pod's real teams_ tools.
+            Your pod's organizations, teams, roles and assignments.
           </p>
-          <NotConnected why="The bridge is unreachable, so the organization surface cannot be read." />
+          <NotConnected why="The pod is unreachable, so organizations cannot be read." />
         </div>
       );
     }
@@ -504,7 +748,7 @@ export default function Organizations() {
       <div>
         <h1 className="text-lg font-semibold">Organizations</h1>
         <p className="mt-1 mb-4 text-sm text-ink-soft">
-          Organization structure over the pod's real teams_ tools.
+          Your pod's organizations, teams, roles and assignments.
         </p>
         <PanelSkeleton rows={4} />
       </div>
@@ -520,9 +764,9 @@ export default function Organizations() {
       <div>
         <h1 className="text-lg font-semibold">Organizations</h1>
         <p className="mt-1 mb-4 text-sm text-ink-soft">
-          Organization structure over the pod's real teams_ tools.
+          Your pod's organizations, teams, roles and assignments.
         </p>
-        <NotConnected why="The door answered, and it exposes no teams_ tools to this identity. This page will not pretend otherwise." />
+        <NotConnected why="This identity has no teams_ tools on this door, so there is nothing to show yet." />
       </div>
     );
   }
@@ -534,9 +778,18 @@ function OrganizationsBody({ caps }: { caps: string[] }) {
   const [orgs, setOrgs] = useState<OrgRecord[]>([]);
   const [depts, setDepts] = useState<DeptRecord[]>([]);
   const [teams, setTeams] = useState<TeamRecord[]>([]);
+  const [roles, setRoles] = useState<RoleRecord[]>([]);
+  const [assignments, setAssignments] = useState<AssignmentRecord[]>([]);
+  const [rolesFailure, setRolesFailure] = useState<string | null>(null);
+  const [assignmentsFailure, setAssignmentsFailure] = useState<string | null>(null);
+  const [editing, setEditing] = useState<AssignmentRecord | null>(null);
   const [loading, setLoading] = useState(true);
   const [loaded, setLoaded] = useState(false);
   const [failure, setFailure] = useState<Failure | null>(null);
+
+  const canListRoles = caps.includes("teams_listRoles");
+  const canListAssignments = caps.includes("teams_listAssignments");
+  const canEditAssignments = caps.includes("teams_assign");
 
   const [query, setQuery] = useState("");
   const [orgFilter, setOrgFilter] = useState("");
@@ -545,11 +798,17 @@ function OrganizationsBody({ caps }: { caps: string[] }) {
   const loadHierarchy = useCallback(async () => {
     setLoading(true);
     setFailure(null);
+    setRolesFailure(null);
+    setAssignmentsFailure(null);
     try {
-      const [orgsRaw, deptsRaw, teamsRaw] = await Promise.all([
+      const [orgsRaw, deptsRaw, teamsRaw, rolesRaw, assignmentsRaw] = await Promise.all([
         exec("teams_listOrgs", {}),
         exec("teams_listDepts", {}),
         exec("teams_listTeams", {}),
+        canListRoles ? exec("teams_listRoles", {}) : Promise.resolve({ roles: [] }),
+        canListAssignments
+          ? exec("teams_listAssignments", {})
+          : Promise.resolve({ assignments: [] }),
       ]);
       const refusal =
         toolRefusalText(orgsRaw) ?? toolRefusalText(deptsRaw) ?? toolRefusalText(teamsRaw);
@@ -557,6 +816,8 @@ function OrganizationsBody({ caps }: { caps: string[] }) {
         setOrgs([]);
         setDepts([]);
         setTeams([]);
+        setRoles([]);
+        setAssignments([]);
         setLoaded(false);
         setFailure({ message: `teams_list refused: ${refusal}` });
         return;
@@ -564,17 +825,33 @@ function OrganizationsBody({ caps }: { caps: string[] }) {
       setOrgs(extractList<OrgRecord>(orgsRaw, "orgs"));
       setDepts(extractList<DeptRecord>(deptsRaw, "depts"));
       setTeams(extractList<TeamRecord>(teamsRaw, "teams"));
+      const rolesRefusal = toolRefusalText(rolesRaw);
+      if (rolesRefusal) {
+        setRoles([]);
+        setRolesFailure(rolesRefusal);
+      } else {
+        setRoles(extractList<RoleRecord>(rolesRaw, "roles"));
+      }
+      const assignmentsRefusal = toolRefusalText(assignmentsRaw);
+      if (assignmentsRefusal) {
+        setAssignments([]);
+        setAssignmentsFailure(assignmentsRefusal);
+      } else {
+        setAssignments(extractList<AssignmentRecord>(assignmentsRaw, "assignments"));
+      }
       setLoaded(true);
     } catch (err) {
       setOrgs([]);
       setDepts([]);
       setTeams([]);
+      setRoles([]);
+      setAssignments([]);
       setLoaded(false);
       setFailure(asFailure(err));
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [canListRoles, canListAssignments]);
 
   useEffect(() => {
     void loadHierarchy();
@@ -593,14 +870,23 @@ function OrganizationsBody({ caps }: { caps: string[] }) {
 
   const countText = (n: number) => (loaded ? String(n) : "—");
 
+  const beginEdit = (assignment: AssignmentRecord) => {
+    setEditing(assignment);
+    if (typeof document !== "undefined") {
+      document
+        .getElementById("org-actions")
+        ?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  };
+
   return (
     <div>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-lg font-semibold">Organizations</h1>
           <p className="mt-1 text-sm text-ink-soft">
-            Organizations, departments, teams, roles and assignments through the
-            pod's real teams_ tools. Every list and write verdict comes from the door.
+            Organizations, departments, teams, roles and assignments from your pod.
+            Lists and changes come from the pod, and refusals are shown as received.
           </p>
         </div>
         <button
@@ -613,15 +899,23 @@ function OrganizationsBody({ caps }: { caps: string[] }) {
         </button>
       </div>
 
-      <div className="mt-4 grid gap-3 sm:grid-cols-3">
+      <div className="mt-4 grid gap-3 sm:grid-cols-5">
         <SummaryCard label="Organizations" value={countText(orgs.length)} />
         <SummaryCard label="Departments" value={countText(depts.length)} />
         <SummaryCard label="Teams" value={countText(teams.length)} />
+        <SummaryCard
+          label="Roles"
+          value={canListRoles && !rolesFailure ? countText(roles.length) : "—"}
+        />
+        <SummaryCard
+          label="Assignments"
+          value={canListAssignments && !assignmentsFailure ? countText(assignments.length) : "—"}
+        />
       </div>
 
       <section className="mt-6">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-sm font-semibold">Organization structure</h2>
+          <h2 className="text-sm font-semibold">Structure</h2>
           {loaded ? (
             <span className="text-[10px] text-ink-soft">
               Showing {visible.groups.length} of {orgs.length}{" "}
@@ -636,13 +930,13 @@ function OrganizationsBody({ caps }: { caps: string[] }) {
             <input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="org, dept, team, id"
+              placeholder="Name or ID"
               spellCheck={false}
               className={inputClass}
             />
           </label>
           <label className={labelClass}>
-            Organization filter
+            Organization
             <select
               value={orgFilter}
               onChange={(e) => {
@@ -660,7 +954,7 @@ function OrganizationsBody({ caps }: { caps: string[] }) {
             </select>
           </label>
           <label className={labelClass}>
-            Department filter
+            Department
             <select
               value={deptFilter}
               onChange={(e) => setDeptFilter(e.target.value)}
@@ -681,7 +975,7 @@ function OrganizationsBody({ caps }: { caps: string[] }) {
             <PanelSkeleton rows={4} />
           ) : failure ? (
             isNetworkFailure(failure) ? (
-              <NotConnected why="The pod bridge is unreachable, so the organization hierarchy cannot be read." />
+              <NotConnected why="The pod is unreachable, so the structure cannot be read." />
             ) : (
               <Refusal error={failure} onRetry={() => void loadHierarchy()} />
             )
@@ -690,8 +984,7 @@ function OrganizationsBody({ caps }: { caps: string[] }) {
               title="No organization structure yet"
               detail={
                 <p className="mt-1 text-ink-soft">
-                  The door answered with empty lists. Create an organization below;
-                  nothing is invented to fill the space.
+                  There are no organizations yet. Create one below to get started.
                 </p>
               }
             />
@@ -701,11 +994,33 @@ function OrganizationsBody({ caps }: { caps: string[] }) {
         </div>
       </section>
 
+      <RolesSection
+        roles={roles}
+        teams={teams}
+        failure={rolesFailure}
+        canList={canListRoles}
+      />
+
+      <AssignmentsSection
+        assignments={assignments}
+        orgs={orgs}
+        depts={depts}
+        teams={teams}
+        roles={roles}
+        failure={assignmentsFailure}
+        canList={canListAssignments}
+        canEdit={canEditAssignments}
+        onEdit={beginEdit}
+      />
+
       <ActionPanel
         caps={caps}
         orgs={orgs}
         depts={depts}
         teams={teams}
+        roles={roles}
+        editing={editing}
+        onCancelEdit={() => setEditing(null)}
         onChanged={loadHierarchy}
       />
     </div>
@@ -730,12 +1045,18 @@ function ActionPanel({
   orgs,
   depts,
   teams,
+  roles,
+  editing,
+  onCancelEdit,
   onChanged,
 }: {
   caps: string[];
   orgs: OrgRecord[];
   depts: DeptRecord[];
   teams: TeamRecord[];
+  roles: RoleRecord[];
+  editing: AssignmentRecord | null;
+  onCancelEdit: () => void;
   onChanged: () => Promise<void>;
 }) {
   const [tab, setTab] = useState<Tab>("org");
@@ -758,7 +1079,6 @@ function ActionPanel({
   const [roleOrg, setRoleOrg] = useState("");
   const [roleTeam, setRoleTeam] = useState("");
   const [rolePermissions, setRolePermissions] = useState("");
-  const [knownRoles, setKnownRoles] = useState<string[]>([]);
 
   const [assignAgent, setAssignAgent] = useState("");
   const [assignOrg, setAssignOrg] = useState("");
@@ -766,6 +1086,27 @@ function ActionPanel({
   const [assignTeam, setAssignTeam] = useState("");
   const [assignRole, setAssignRole] = useState("");
   const [assignReportsTo, setAssignReportsTo] = useState("");
+
+  const clearAssignForm = () => {
+    setAssignAgent("");
+    setAssignOrg("");
+    setAssignDept("");
+    setAssignTeam("");
+    setAssignRole("");
+    setAssignReportsTo("");
+  };
+
+  useEffect(() => {
+    if (!editing) return;
+    setTab("assign");
+    setBanner(null);
+    setAssignAgent(editing.agentId);
+    setAssignOrg(editing.org ?? "");
+    setAssignDept(editing.dept ?? "");
+    setAssignTeam(editing.team ?? "");
+    setAssignRole(editing.role ?? "");
+    setAssignReportsTo(editing.reportsTo ?? "");
+  }, [editing]);
 
   const [permAgent, setPermAgent] = useState("");
   const [permName, setPermName] = useState("");
@@ -873,9 +1214,7 @@ function ActionPanel({
         const id = createdIdOf(raw);
         return `Role "${roleName.trim()}" created${id ? ` (${id})` : ""}.`;
       },
-      (raw) => {
-        const id = createdIdOf(raw);
-        if (id) setKnownRoles((prev) => (prev.includes(id) ? prev : [...prev, id]));
+      () => {
         setRoleName("");
         setRolePermissions("");
       },
@@ -883,25 +1222,25 @@ function ActionPanel({
   };
 
   const submitAssign = () => {
+    const input = {
+      agentId: assignAgent,
+      org: assignOrg,
+      dept: assignDept,
+      team: assignTeam,
+      role: assignRole,
+      reportsTo: assignReportsTo,
+    };
+    const wasEditing = editing !== null;
     void run(
       "assign",
       "teams_assign",
-      assignArgs({
-        agentId: assignAgent,
-        org: assignOrg,
-        dept: assignDept,
-        team: assignTeam,
-        role: assignRole,
-        reportsTo: assignReportsTo,
-      }),
-      `Assignment saved for "${assignAgent.trim()}".`,
+      wasEditing ? editAssignArgs(input) : assignArgs(input),
+      wasEditing
+        ? `Assignment updated for "${assignAgent.trim()}".`
+        : `Assignment saved for "${assignAgent.trim()}".`,
       () => {
-        setAssignAgent("");
-        setAssignOrg("");
-        setAssignDept("");
-        setAssignTeam("");
-        setAssignRole("");
-        setAssignReportsTo("");
+        clearAssignForm();
+        if (wasEditing) onCancelEdit();
       },
     );
   };
@@ -954,21 +1293,24 @@ function ActionPanel({
   const missingNote = (tool: string) =>
     can(tool) ? null : (
       <p className="mt-2 text-xs text-ink-soft">
-        This door does not expose <span className="font-mono">{tool}</span> to this
-        identity.
+        This identity cannot use <span className="font-mono">{tool}</span> on this door.
       </p>
     );
 
   return (
-    <section className="mt-8 rounded-lg border border-line bg-surface p-4" data-testid="org-actions">
+    <section
+      id="org-actions"
+      className="mt-8 rounded-lg border border-line bg-surface p-4"
+      data-testid="org-actions"
+    >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-sm font-semibold">Structure actions</h2>
+        <h2 className="text-sm font-semibold">Add or change</h2>
         <span className="text-[10px] text-ink-soft">
-          Writes go through the pod door; refusals are shown verbatim.
+          Changes go through the pod. Refusals are shown as received.
         </span>
       </div>
 
-      <div className="mt-3 flex flex-wrap gap-1.5" role="tablist" aria-label="Structure actions">
+      <div className="mt-3 flex flex-wrap gap-1.5" role="tablist" aria-label="Add or change">
         {TABS.map((t) => (
           <button
             key={t.id}
@@ -1242,7 +1584,7 @@ function ActionPanel({
               </label>
             </div>
             <p className="mt-2 text-xs text-ink-soft">
-              Permissions are sent as exact trimmed strings; empty entries are dropped.
+              Separate permissions with commas. Spaces around them are trimmed.
             </p>
             {missingNote("teams_createRole")}
             <button
@@ -1262,7 +1604,24 @@ function ActionPanel({
               submitAssign();
             }}
           >
-            <h3 className="text-sm font-medium">Assign agent</h3>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-sm font-medium">
+                {editing ? `Edit assignment for ${editing.agentId}` : "Assign agent"}
+              </h3>
+              {editing ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setBanner(null);
+                    clearAssignForm();
+                    onCancelEdit();
+                  }}
+                  className="rounded border border-line px-2 py-1 text-xs hover:bg-ink/5"
+                >
+                  Cancel edit
+                </button>
+              ) : null}
+            </div>
             <div className="mt-2 grid gap-3 sm:grid-cols-3">
               <label className={labelClass}>
                 Agent ID
@@ -1270,8 +1629,13 @@ function ActionPanel({
                   value={assignAgent}
                   onChange={(e) => setAssignAgent(e.target.value)}
                   placeholder="agent_..."
+                  readOnly={editing !== null}
                   spellCheck={false}
-                  className={inputClass}
+                  className={
+                    editing
+                      ? `${inputClass} bg-surface text-ink-soft`
+                      : inputClass
+                  }
                 />
               </label>
               <label className={labelClass}>
@@ -1330,8 +1694,8 @@ function ActionPanel({
                   className={inputClass}
                 />
                 <datalist id="known-role-ids">
-                  {knownRoles.map((id) => (
-                    <option key={id} value={id} />
+                  {roles.map((role) => (
+                    <option key={role.id} value={role.id} label={role.name} />
                   ))}
                 </datalist>
               </label>
@@ -1347,8 +1711,9 @@ function ActionPanel({
               </label>
             </div>
             <p className="mt-2 text-xs text-ink-soft">
-              Empty optional fields are omitted, so a partial assignment does not
-              overwrite unrelated scope.
+              {editing
+                ? "Empty fields are cleared when you save."
+                : "Empty optional fields are left alone, so they do not overwrite unrelated scope."}
             </p>
             {missingNote("teams_assign")}
             <button
@@ -1356,7 +1721,11 @@ function ActionPanel({
               disabled={busy !== null || !assignAgent.trim() || !can("teams_assign")}
               className="mt-3 rounded bg-accent px-3 py-1.5 text-sm text-paper hover:bg-accent-deep disabled:opacity-50"
             >
-              {busy === "assign" ? "Saving…" : "Save assignment"}
+              {busy === "assign"
+                ? "Saving…"
+                : editing
+                  ? "Save changes"
+                  : "Save assignment"}
             </button>
           </form>
         ) : null}

@@ -29,7 +29,7 @@ describe("consensus pure helpers", () => {
 
   it("ballotError gives a hint only when a non-empty ballot has fewer than 2 choices", () => {
     expect(ballotError("")).toBe("");
-    expect(ballotError("yes")).toContain("at least 2 distinct ballot choices");
+    expect(ballotError("yes")).toContain("at least 2 distinct choices");
     expect(ballotError("yes, yes")).toContain("at least 2 distinct");
     expect(ballotError("yes, no")).toBe("");
   });
@@ -43,7 +43,7 @@ describe("consensus pure helpers", () => {
       message: "Invalid topic",
       code: "E_VAF_CHARS",
     });
-    expect(refusalOf({ valid: false })).toEqual({ message: "the door refused this call", code: undefined });
+    expect(refusalOf({ valid: false })).toEqual({ message: "the pod refused this request", code: undefined });
     expect(refusalOf([{ topic: "a" }])).toBeNull();
     expect(refusalOf({ topic: "a", status: "open" })).toBeNull();
     expect(refusalOf(null)).toBeNull();
@@ -215,10 +215,10 @@ describe("consensus module rendering", () => {
   it("renders header, viewer control, loading skeleton, detail prompt and create form", () => {
     const html = renderToString(<Consensus />);
     expect(html).toContain("Consensus");
-    expect(html).toContain("pod door owns scope, quorum, deadlines and vote identity rules");
+    expect(html).toContain("The pod enforces");
     expect(html).toContain('data-testid="consensus-refresh"');
     expect(html).toContain('data-testid="consensus-viewer-input"');
-    expect(html).toContain("Anonymous view omits scoped topics");
+    expect(html).toContain("Public view hides scoped topics");
     expect(html).toContain("data-skeleton");
     expect(html).toContain('data-testid="consensus-detail"');
     expect(html).toContain("No topic selected");
@@ -226,8 +226,8 @@ describe("consensus module rendering", () => {
     expect(html).toContain("Create topic");
     expect(html).toContain('placeholder="release-plan-v1"');
     expect(html).toContain('name="ballot"');
-    expect(html).toContain("Topic charset");
-    expect(html).toContain("Scope owner format");
-    expect(html).toContain("Trust-weighted tally");
+    expect(html).toContain("Topic: 1–100 letters");
+    expect(html).toContain("Scope format");
+    expect(html).toContain("Trust-weighted votes");
   });
 });

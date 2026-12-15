@@ -20,20 +20,20 @@ export default function Forum() {
     <div>
       <h1 className="text-lg font-semibold">Forum</h1>
       <p className="mt-1 text-sm text-ink-soft">
-        Publications and decisions over the door's live forum set; writes
-        carry the door's own verdicts back verbatim.
+        Post to the forum and read what the pod returns. The pod checks each
+        write and shows its answer here.
       </p>
-      {toolsQ.isPending ? <p className="mt-4 text-sm text-ink-soft">Asking the door for its tool list...</p> : null}
+      {toolsQ.isPending ? <p className="mt-4 text-sm text-ink-soft">Checking available forum actions...</p> : null}
       {toolsQ.isError ? (
         (() => {
           const e = toolsQ.error as ApiError;
           return e.kind === "network"
-            ? <NotConnected why="The bridge is unreachable, so the forum surface cannot load." />
+            ? <NotConnected why="The bridge is unreachable, so the forum cannot load." />
             : <Refusal error={e} onRetry={() => toolsQ.refetch()} />;
         })()
       ) : null}
       {toolsQ.isSuccess && caps.length === 0 ? (
-        <NotConnected why="The door answered but exposes no forum_ tools to this identity." />
+        <NotConnected why="This pod has no forum actions for this identity." />
       ) : null}
       {hasPublish ? <PublishPanel /> : null}
       {caps.some((c) => c.name === "forum_status") ? <StatusCard /> : null}
@@ -58,15 +58,15 @@ function PublishPanel() {
     try {
       const r = (await exec("forum_publish", args)) as { published?: boolean; publication?: { id?: string }; error?: string };
       if (r.published && r.publication?.id) {
-        setOut({ text: `published — ${r.publication.id}`, bad: false });
+        setOut({ text: `Published: ${r.publication.id}`, bad: false });
         setTitle("");
         setContent("");
         setTags("");
       } else {
-        setOut({ text: r.error ? `refused — ${r.error}` : "the door did not confirm the publish", bad: true });
+        setOut({ text: r.error ? `Refused: ${r.error}` : "The pod did not confirm the post.", bad: true });
       }
     } catch (err) {
-      setOut({ text: err instanceof ApiError ? err.message : "the publish did not reach the door", bad: true });
+      setOut({ text: err instanceof ApiError ? err.message : "The post did not reach the pod.", bad: true });
     } finally {
       setBusy(false);
     }
@@ -74,24 +74,27 @@ function PublishPanel() {
 
   return (
     <div className="mt-4 rounded-lg border border-line bg-surface p-4">
-      <h2 className="text-sm font-semibold">Publish</h2>
+      <h2 className="text-sm font-semibold">Publish a post</h2>
       <input
         value={title}
         onChange={(e) => setTitle(e.target.value)}
         placeholder="Title"
+        aria-label="Post title"
         className="mt-3 w-full rounded-md border border-line bg-paper px-2 py-1.5 text-sm outline-none focus:border-accent"
       />
       <textarea
         rows={3}
         value={content}
         onChange={(e) => setContent(e.target.value)}
-        placeholder="Body…"
+        placeholder="Write the post..."
+        aria-label="Post body"
         className="mt-2 w-full rounded-md border border-line bg-paper p-2 text-sm outline-none focus:border-accent"
       />
       <input
         value={tags}
         onChange={(e) => setTags(e.target.value)}
-        placeholder="tags, comma-separated (optional)"
+        placeholder="Tags, separated by commas (optional)"
+        aria-label="Post tags"
         className="mt-2 w-full rounded-md border border-line bg-paper px-2 py-1.5 text-xs outline-none focus:border-accent"
       />
       <button
@@ -100,7 +103,7 @@ function PublishPanel() {
         disabled={busy || !title.trim() || !content.trim()}
         className="mt-3 w-full rounded-md bg-accent px-3 py-2 text-sm font-medium text-paper hover:bg-accent-deep disabled:opacity-50 sm:w-auto"
       >
-        {busy ? "Publishing…" : "Publish"}
+        {busy ? "Publishing..." : "Publish"}
       </button>
       {out ? (
         <p className={`mt-2 rounded-md border px-3 py-2 font-mono text-xs ${out.bad ? "border-err/40 text-err" : "border-line"}`}>
@@ -119,18 +122,18 @@ function StatusCard() {
     let alive = true;
     exec("forum_status", {})
       .then((r) => { if (alive) setStatus((r ?? {}) as StatusShape); })
-      .catch((e) => { if (alive) setErr(e instanceof ApiError ? e.message : "status unreadable"); });
+      .catch((e) => { if (alive) setErr(e instanceof ApiError ? e.message : "Status could not be read."); });
     return () => { alive = false; };
   }, []);
 
-  if (err) return <p className="mt-4 text-xs text-ink-soft">forum_status: {err}</p>;
+  if (err) return <p className="mt-4 text-xs text-ink-soft">Could not read forum status: {err}</p>;
   if (!status) return null;
   return (
     <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
-      <Stat label="publications" value={status.publications} />
-      <Stat label="listeners" value={status.listeners} />
-      <Stat label="in space" value={status.inSpace ? "yes" : "no"} />
-      <Stat label="forum id" value={status.forumId ?? "—"} />
+      <Stat label="Publications" value={status.publications} />
+      <Stat label="Listeners" value={status.listeners} />
+      <Stat label="In space" value={status.inSpace ? "yes" : "no"} />
+      <Stat label="Forum ID" value={status.forumId ?? "—"} />
     </div>
   );
 }

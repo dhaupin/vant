@@ -20,10 +20,10 @@ Limits: the class is one hop of static reading, not a proof of what a tool retur
 | RETURNS | 52 |
 | THROWS | 16 |
 | BOTH | 2 |
-| UNKNOWN | 286 |
-| **Total** | **356** |
+| UNKNOWN | 288 |
+| **Total** | **358** |
 
-Digest (sha256 of `name<TAB>class` lines, sorted by name): `19282c38047f076569d0b4dc3e03871a2f0dc78bff3a156609532570dedeaf38`
+Digest (sha256 of `name<TAB>class` lines, sorted by name): `ac10207ce76355eab7ef4574dbeff3c55293396d16195bb8764dcc9061ffcbe7`
 
 ## Matrix
 
@@ -195,8 +195,10 @@ Digest (sha256 of `name<TAB>class` lines, sorted by name): `19282c38047f076569d0
 | `teams_createTeam` | UNKNOWN | - |
 | `teams_getOrg` | UNKNOWN | - |
 | `teams_hasPermission` | UNKNOWN | - |
+| `teams_listAssignments` | UNKNOWN | - |
 | `teams_listDepts` | UNKNOWN | - |
 | `teams_listOrgs` | UNKNOWN | - |
+| `teams_listRoles` | UNKNOWN | - |
 | `teams_listTeams` | UNKNOWN | - |
 | `traveler_audit` | THROWS | `traveler` |
 | `traveler_carry` | THROWS | `carriers`, `traveler` |

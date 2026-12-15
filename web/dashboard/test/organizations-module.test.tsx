@@ -38,6 +38,10 @@ const {
   teamCreateArgs,
   roleCreateArgs,
   assignArgs,
+  editAssignArgs,
+  recordName,
+  RolesSection,
+  AssignmentsSection,
   buildHierarchy,
   filterHierarchy,
   permissionResultText,
@@ -49,6 +53,8 @@ const TEAM_TOOLS = [
   "teams_listOrgs",
   "teams_listDepts",
   "teams_listTeams",
+  "teams_listRoles",
+  "teams_listAssignments",
   "teams_createOrg",
   "teams_createDept",
   "teams_createTeam",
@@ -122,6 +128,34 @@ describe("organization tool argument builders", () => {
       reportsTo: "agent_0",
     });
     expect(assignArgs({ agentId: "agent_2" })).toEqual({ agentId: "agent_2" });
+  });
+
+  it("editAssignArgs sends empty strings so cleared fields are removed", () => {
+    expect(
+      editAssignArgs({
+        agentId: " agent_1 ",
+        org: " org_1 ",
+        dept: "",
+        team: "team_1",
+        role: "  ",
+        reportsTo: "agent_0",
+      }),
+    ).toEqual({
+      agentId: "agent_1",
+      org: "org_1",
+      dept: "",
+      team: "team_1",
+      role: "",
+      reportsTo: "agent_0",
+    });
+  });
+
+  it("recordName resolves a known id to its name and falls back to the raw id", () => {
+    const records = [{ id: "team_1", name: "Mesh Crew" }];
+    expect(recordName("team_1", records)).toBe("Mesh Crew");
+    expect(recordName("team_missing", records)).toBe("team_missing");
+    expect(recordName("", records)).toBeNull();
+    expect(recordName(undefined, records)).toBeNull();
   });
 });
 
@@ -229,18 +263,19 @@ describe("Organizations module rendering", () => {
     const html = renderToString(<Organizations />);
     expect(html).toContain("Organizations");
     expect(html).toContain("Refresh");
-    expect(html).toContain("Organization structure");
+    expect(html).toContain("Structure");
+    expect(html).toContain("Roles");
+    expect(html).toContain("Assignments");
     expect(html).toContain("Search");
-    expect(html).toContain("Organization filter");
-    expect(html).toContain("Department filter");
-    expect(html).toContain('data-testid="org-actions"');
     expect(html).toContain("Organization");
     expect(html).toContain("Department");
     expect(html).toContain("Team");
     expect(html).toContain("Role");
     expect(html).toContain("Assignment");
     expect(html).toContain("Permission check");
+    expect(html).toContain("Add or change");
     expect(html).toContain("Create organization");
+    expect(html).toContain('data-testid="org-actions"');
     expect(html).toContain('data-skeleton');
     expect(html).toContain("—");
   });
@@ -276,7 +311,7 @@ describe("Organizations module rendering", () => {
     expect(html).toContain("Platform");
     expect(html).toContain("Deploys");
     expect(html).toContain("Empty Org");
-    expect(html).toContain("No departments in this organization yet.");
+    expect(html).toContain("No departments yet.");
     expect(html).toContain("Unlinked records");
     expect(html).toContain("Ghost");
     expect(html).toContain("Lost");
@@ -289,5 +324,97 @@ describe("Organizations module rendering", () => {
       <HierarchyCards hierarchy={{ groups: [], orphanDepts: [], orphanTeams: [] }} />,
     );
     expect(html).toContain("No matching organization structure");
+  });
+
+  it("renders saved roles and assignments with resolved names and an Edit button", () => {
+    const orgs = [{ id: "o1", name: "Aurora Works" }];
+    const depts = [{ id: "d1", name: "Engineering", org: "o1" }];
+    const teams = [{ id: "t1", name: "Mesh Crew", dept: "d1" }];
+    const roles = [
+      {
+        id: "r1",
+        name: "Mesh Reviewer",
+        team: "t1",
+        permissions: ["canRead", "canWrite"],
+      },
+      { id: "r2", name: "Mesh Observer", team: "t1", permissions: [] },
+    ];
+    const rolesHtml = renderToString(
+      <RolesSection roles={roles} teams={teams} failure={null} canList={true} />,
+    );
+    expect(rolesHtml).toContain("Mesh Reviewer");
+    expect(rolesHtml).toContain("r1");
+    expect(rolesHtml).toContain("Mesh Crew");
+    expect(rolesHtml).toContain("canRead");
+    expect(rolesHtml).toContain("canWrite");
+    expect(rolesHtml).toContain("Mesh Observer");
+    expect(rolesHtml).toContain("No permissions.");
+
+    const assignments = [
+      {
+        agentId: "agent_aurora_1",
+        org: "o1",
+        dept: "d1",
+        team: "t1",
+        role: "r1",
+        brain: "devstage",
+        reportsTo: "agent_aurora_0",
+      },
+    ];
+    const assignHtml = renderToString(
+      <AssignmentsSection
+        assignments={assignments}
+        orgs={orgs}
+        depts={depts}
+        teams={teams}
+        roles={roles}
+        failure={null}
+        canList={true}
+        canEdit={true}
+        onEdit={() => undefined}
+      />,
+    );
+    expect(assignHtml).toContain("agent_aurora_1");
+    expect(assignHtml).toContain("Aurora Works");
+    expect(assignHtml).toContain("Engineering");
+    expect(assignHtml).toContain("Mesh Crew");
+    expect(assignHtml).toContain("Mesh Reviewer");
+    expect(assignHtml).toContain("agent_aurora_0");
+    expect(assignHtml).toMatch(/brain: (?:<!-- -->)?devstage/);
+    expect(assignHtml).toContain("Edit");
+    expect(assignHtml).toContain('aria-label="Edit assignment for agent_aurora_1"');
+  });
+
+  it("shows honest list states for missing tools, refusals, and empty lists", () => {
+    const emptyHtml = renderToString(
+      <AssignmentsSection
+        assignments={[]}
+        orgs={[]}
+        depts={[]}
+        teams={[]}
+        roles={[]}
+        failure={null}
+        canList={true}
+        canEdit={false}
+      />,
+    );
+    expect(emptyHtml).toContain("No saved assignments yet");
+    const noToolHtml = renderToString(
+      <RolesSection roles={[]} teams={[]} failure={null} canList={false} />,
+    );
+    expect(noToolHtml).toContain("teams_listRoles");
+    const refusedHtml = renderToString(
+      <AssignmentsSection
+        assignments={[]}
+        orgs={[]}
+        depts={[]}
+        teams={[]}
+        roles={[]}
+        failure="E_DENIED: not allowed"
+        canList={true}
+        canEdit={false}
+      />,
+    );
+    expect(refusedHtml).toMatch(/Assignments could not be read: (?:<!-- -->)?E_DENIED: not allowed/);
   });
 });

@@ -17,11 +17,11 @@ export default function Config() {
   }
   if (toolsQ.isError) {
     const e = toolsQ.error as ApiError;
-    if (e.kind === "network") return <NotConnected why="The bridge is unreachable, so the config surface cannot be read." />;
+    if (e.kind === "network") return <NotConnected why="The bridge is unreachable, so config cannot load." />;
     return <Refusal error={e} onRetry={() => toolsQ.refetch()} />;
   }
   if (toolsQ.isPending) {
-    return <p className="text-sm text-ink-soft">Asking the door for its tool list...</p>;
+    return <p className="text-sm text-ink-soft">Checking available config actions...</p>;
   }
 
   const all = toolsQ.data?.tools ?? [];
@@ -32,7 +32,7 @@ export default function Config() {
   );
   if (caps.length === 0) {
     return (
-      <NotConnected why="The door answered but exposes no config-related tools. Runtime config edits remain on the pod CLI (`vant config get|set`) per the PRD until a pod confirms more here." />
+      <NotConnected why="This pod has no config actions for this identity. Use `vant config get` or `vant config set` on the pod for now." />
     );
   }
 
@@ -40,10 +40,9 @@ export default function Config() {
     <div>
       <h1 className="text-lg font-semibold">Config</h1>
       <p className="mt-1 text-sm text-ink-soft">
-        Config surfaces through the tools this door really registers.
-        Standing config writes stay on the pod CLI per prd-web.md 5 (P3);
-        anything named like a write is here because the door offers it,
-        not because this page endorses casual use.
+        Read and change pod settings through the actions available to this
+        identity. Writes can change live behavior, so check each change before
+        you run it.
       </p>
       {caps.map((cap) => (
         <ToolCall
@@ -51,7 +50,7 @@ export default function Config() {
           name={cap.name}
           description={
             cap.name.toLowerCase().includes("set")
-              ? `${cap.description ?? ""} (write - the PRD asks you to think twice)`.trim()
+              ? `${cap.description ?? ""} (write — check this before you run it)`.trim()
               : cap.description
           }
         />

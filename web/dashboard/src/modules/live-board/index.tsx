@@ -19,6 +19,7 @@ export default function LiveBoard() {
   const fan = useEvents();
   const property = useApp((s) => s.property);
   const open = useDoorOpen();
+  const [attempt, setAttempt] = useState(0);
   const [bridge, setBridge] = useState<
     { kind: "loading" } | { kind: "ok"; count: number } | { kind: "down"; err: ApiError }
   >({ kind: "loading" });
@@ -41,7 +42,7 @@ export default function LiveBoard() {
     return () => {
       alive = false;
     };
-  }, [open, property]);
+  }, [open, property, attempt]);
 
   const visible = useMemo(() => {
     const wanted = new Set<string>(manifest.families);
@@ -50,7 +51,7 @@ export default function LiveBoard() {
 
   const statusChip =
     fan.status === "live"
-      ? { cls: "border-moss/40 bg-moss/10 text-moss", txt: "board live" }
+      ? { cls: "border-moss/40 bg-moss/10 text-moss", txt: "live" }
       : fan.status === "connecting"
         ? { cls: "border-accent/40 bg-accent/10 text-accent", txt: "connecting" }
         : fan.status === "down"
@@ -66,13 +67,13 @@ export default function LiveBoard() {
         </span>
       </div>
       <p className="mt-1 text-sm text-ink-soft">
-        The pod's event families, streamed through the ONE frame-owned
-        connection for property <span className="font-mono">{property}</span>.
+        Live pod events for <span className="font-mono">{property}</span>, on one
+        shared stream.
       </p>
 
       <div className="mt-4 flex flex-wrap gap-2">
         {manifest.families.map((f) => (
-          <Help key={f} text={`Events on this stream build the ${f} view.`}>
+          <Help key={f} text={`Events from the ${f} family appear here.`}>
             <span className="rounded-full border border-line px-2.5 py-0.5 text-xs text-ink-soft">
               {f}
             </span>
@@ -82,15 +83,15 @@ export default function LiveBoard() {
 
       <div className="mt-6">
         {bridge.kind === "down" ? (
-          <Refusal error={bridge.err} onRetry={() => setBridge({ kind: "loading" })} />
+          <Refusal error={bridge.err} onRetry={() => setAttempt((n) => n + 1)} />
         ) : null}
         {fan.status === "live" && visible.length === 0 ? (
           <EmptyState
-            title="Connected, no events yet"
+            title="Connected. No events yet"
             detail={
               <p className="mt-1 text-ink-soft">
-                The stream is up ({bridge.kind === "ok" ? `${bridge.count} tools behind it` : "bridge reachable"}).
-                Families arrive as the pods do things.
+                The stream is open ({bridge.kind === "ok" ? `${bridge.count} tools available` : "bridge reachable"}).
+                New events appear here as the pod works.
               </p>
             }
           />
@@ -101,10 +102,10 @@ export default function LiveBoard() {
             detail={
               <p className="mt-1 text-ink-soft">
                 {fan.status === "down"
-                  ? "The events stream could not be established. The breaker view (status module) shows whether the bridge itself is cooling down."
+                  ? "The event stream stopped. Open Status to see whether the bridge is cooling down."
                   : fan.status === "connecting"
-                    ? "Establishing the stream..."
-                    : "Connect an identity in Settings; the board connects once the stream is open."}
+                    ? "Opening the event stream..."
+                    : "Bind a pod seat in Settings to start the event stream."}
               </p>
             }
           />

@@ -4,11 +4,10 @@ import { Refusal } from "../../frame/Refusal";
 import { EmptyState, PanelSkeleton } from "../../frame/ui";
 
 /**
- * Module: agents (catalog #2). One honest probe of the roster surface
- * through the single client. The door owns tenancy filtering: the roster
- * is already filtered before it reaches this page. Search and state
- * filters only narrow that returned list, and no client-side gating is
- * applied (prd-web.md 6).
+ * Module: agents (/agents). Reads the pod's agent roster through the shared
+ * client. The pod filters the roster before it reaches this page. Search and
+ * state filters only narrow that returned list; no client-side gating is
+ * applied.
  */
 
 export interface RosterAgent {
@@ -32,9 +31,9 @@ export function stateTone(state?: string): StateTone {
 }
 
 export function extractRoster(result: unknown): RosterAgent[] {
-  // The door owns shapes; render a conservative projection and never guess
-  // keys beyond the documented agent record. The live door returns
-  // { agents: [{ id, name, role, state, mcp }] }; keep id/agentId tolerance.
+  // Read only the documented agent fields and never guess beyond them.
+  // The live pod returns { agents: [{ id, name, role, state, mcp }] };
+  // keep id/agentId tolerance.
   if (!result || typeof result !== "object") return [];
   const arr = Array.isArray(result)
     ? result
@@ -176,7 +175,7 @@ export function RosterView({
               aria-label="Search agents"
               value={query}
               onChange={(e) => onQueryChange?.(e.target.value)}
-              placeholder="Search name, id, role, state…"
+              placeholder="Search by name, ID, role, or state…"
               className="min-w-[12rem] flex-1 rounded-md border border-line bg-paper px-2.5 py-1.5 text-sm outline-none focus:border-accent"
             />
             <select
@@ -210,11 +209,11 @@ export function RosterView({
       <div className="mt-4">
         {items.length === 0 ? (
           <EmptyState
-            title="An honest empty roster"
+            title="No agents yet"
             detail={
               <p className="mt-1 text-ink-soft">
-                The door returned nothing for this identity (or the install
-                simply has no crew yet).
+                The pod returned no agents for this identity. The crew may be
+                empty.
               </p>
             }
           />
@@ -224,7 +223,7 @@ export function RosterView({
             detail={
               <p className="mt-1 text-ink-soft">
                 Clear the search or state filter to see all {items.length}{" "}
-                {items.length === 1 ? "agent" : "agents"} the door returned.
+                {items.length === 1 ? "agent" : "agents"} from the pod.
               </p>
             }
           />
@@ -315,7 +314,7 @@ export default function Agents() {
             err instanceof ApiError
               ? err
               : new ApiError(
-                  err instanceof Error ? err.message : "The roster call failed",
+                  err instanceof Error ? err.message : "Could not load the agent roster.",
                   "refused",
                 ),
         });
@@ -350,8 +349,8 @@ export default function Agents() {
         </button>
       </div>
       <p className="mt-1 text-sm text-ink-soft">
-        The roster, filtered by the door before it reaches this page. Search
-        and state filters below narrow only the returned list.
+        The pod filters this roster before it reaches the page. Search and
+        state filters only narrow the list you see.
       </p>
 
       <div className="mt-6">

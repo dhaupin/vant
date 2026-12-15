@@ -9,7 +9,7 @@ nav_order: 122
 
 # Tool capability contract
 
-Tool count: 356 (registry: 356). Generated: 2026-12-12.
+Tool count: 358 (registry: 358). Generated: 2026-12-15.
 
 Three questions per tool, each answered by the function the runtime asks:
 
@@ -189,8 +189,10 @@ Three questions per tool, each answered by the function the runtime asks:
 | `teams_createTeam` | write | admin | `canExecute` |
 | `teams_getOrg` | write | write | `canExecute` |
 | `teams_hasPermission` | write | write | `canExecute` |
+| `teams_listAssignments` | write | admin | `canExecute` |
 | `teams_listDepts` | write | write | `canExecute` |
 | `teams_listOrgs` | write | write | `canExecute` |
+| `teams_listRoles` | write | admin | `canExecute` |
 | `teams_listTeams` | write | write | `canExecute` |
 | `traveler_audit` | write | write | `canExecute` |
 | `traveler_carry` | write | write | `canExecute` |
@@ -385,11 +387,11 @@ Three questions per tool, each answered by the function the runtime asks:
 | Group | Value | Tools |
 |---|---|---|
 | Door class | read | 64 |
-| Door class | write | 292 |
+| Door class | write | 294 |
 | Guest verdict | read | 66 |
 | Guest verdict | write | 264 |
-| Guest verdict | admin | 26 |
-| Delegation capability | `canExecute` | 346 |
+| Guest verdict | admin | 28 |
+| Delegation capability | `canExecute` | 348 |
 | Delegation capability | `canRead` | 7 |
 | Delegation capability | `canSpawn` | 2 |
 | Delegation capability | `canWrite` | 1 |
@@ -405,7 +407,7 @@ node scripts/tool-contract.js --probe --sample agent_list,compute_list
 ```
 
 The rule: a tool is READ-ONLY when BOTH name-based classifiers answer `read`,
-the door class and the guest verdict. On this tree that is 62 of 356 tools.
+the door class and the guest verdict. On this tree that is 62 of 358 tools.
 
 The probe runs the sample through the real dispatch path, each call in its own
 child process with `VANT_BRAIN` pointed at a fresh temp directory, and
