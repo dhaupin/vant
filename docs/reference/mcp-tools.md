@@ -741,6 +741,8 @@ vant_citations_format(commit="abc1234")   # {cited, citation} - miss reports cit
 
 Get config.
 
+Secret-looking keys (`github.token`, `mcp.apiKey`, `relay.gateKey`, `relay.channelKey`, and case variants) return `****`, including inside section reads. An operator seat can call this tool only for the dashboard's fixed safe non-secret key allowlist; every other key returns `403 E_OPERATOR_TOOL_DENIED`.
+
 **Params:**
 
 | Param | Type | What |

@@ -128,7 +128,7 @@ async function withDoor(fn) {
         const expected = [
             'guest_issue', 'guest_list', 'guest_revoke',
             'pairing_voucher_generate', 'security_pipeline_report',
-            'context_heartbeat', 'brain_current', 'brain_write', 'brain_corpus',
+            'context_heartbeat', 'vant_config_get', 'brain_current', 'brain_write', 'brain_corpus',
             'vant_search_semantic', 'vant_geometry_recall', 'vant_geometry_knows', 'vant_memory_locate',
             'relay_ride', 'work_assign', 'agent_list',
             'msg_send', 'msg_list',
@@ -249,6 +249,21 @@ async function withDoor(fn) {
                 assert.ok(!/E_OPERATOR_TOOL_DENIED/.test(r.body), tool + ' was denied: ' + r.body.slice(0, 200));
                 assert.ok(body && typeof body === 'object', tool + ' returned no object');
             }
+        });
+
+        await check('D3c operator seat reads only safe config keys (secrets, relay keys, sections refused)', async () => {
+            const safe = await call(tokens.seat, 'vant_config_get', { key: 'server.port' });
+            assert.strictEqual(safe.status, 200, 'safe config read status ' + safe.status + ': ' + safe.body.slice(0, 200));
+            const body = JSON.parse(safe.body || '{}');
+            assert.strictEqual(body.result && body.result.key, 'server.port', 'safe read shape: ' + safe.body.slice(0, 200));
+            for (const key of ['relay.gateKey', 'relay.channelKey', 'github.token', 'relay', 'storage.path']) {
+                const denied = await call(tokens.seat, 'vant_config_get', { key });
+                assert.strictEqual(denied.status, 403, key + ' status ' + denied.status + ': ' + denied.body.slice(0, 200));
+                assert.ok(/E_OPERATOR_TOOL_DENIED/.test(denied.body), key + ' was not denied: ' + denied.body.slice(0, 200));
+            }
+            const pivot = await call(tokens.seat, 'vant_call', { name: 'vant_config_get', args: { key: 'relay.gateKey' } });
+            assert.strictEqual(pivot.status, 403, 'config read pivot status ' + pivot.status + ': ' + pivot.body.slice(0, 200));
+            assert.ok(/E_OPERATOR_TOOL_DENIED/.test(pivot.body), 'config read pivot was not denied: ' + pivot.body.slice(0, 200));
         });
 
         await check('D4 non-allowlisted tools and vant_call pivot are refused 403', async () => {
