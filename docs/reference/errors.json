@@ -1,0 +1,1216 @@
+{
+  "source": "lib/error.js",
+  "codes": {
+    "AGENT_NOT_FOUND": {
+      "status": 404
+    },
+    "AGENT_SPAWN_DENIED": {
+      "status": 403
+    },
+    "API_REQUEST_INVALID": {
+      "status": 400
+    },
+    "API_RESPONSE_ERROR": {
+      "status": 500
+    },
+    "API_TIMEOUT": {
+      "status": 500
+    },
+    "AUTH_DENIED": {
+      "status": 401
+    },
+    "BLOCKED_IP": {
+      "status": 403
+    },
+    "BRAIN_HANDLER_INVALID": {
+      "status": 500
+    },
+    "BRAIN_LOAD_FAIL": {
+      "status": 500
+    },
+    "BRAIN_NOT_FOUND": {
+      "status": 404
+    },
+    "BRAIN_PIPELINE_BLOCKED": {
+      "status": 403
+    },
+    "BRAIN_SAVE_FAIL": {
+      "status": 500
+    },
+    "BRAIN_VERSION_INVALID": {
+      "status": 500
+    },
+    "BRANCH_NOT_FOUND": {
+      "status": 404
+    },
+    "BRANCH_TITLE_REQUIRED": {
+      "status": 400
+    },
+    "BRANCH_USE_PROVIDER": {
+      "status": 400
+    },
+    "BUDGET_INSUFFICIENT": {
+      "status": 429,
+      "retryAfter": 60
+    },
+    "CAPABILITY_DENIED": {
+      "status": 403
+    },
+    "CAPABILITY_NOT_ALLOWED": {
+      "status": 403
+    },
+    "CHAIN_WITNESS_FAILED": {
+      "status": 500
+    },
+    "CIRCUIT_BREAKER_OPEN": {
+      "status": 500
+    },
+    "CONFIG_INVALID": {
+      "status": 400
+    },
+    "CONFIG_MISSING": {
+      "status": 500
+    },
+    "CONFIG_NOT_FOUND": {
+      "status": 500
+    },
+    "CONFLICT": {
+      "status": 409
+    },
+    "DECRYPT_FAIL": {
+      "status": 500
+    },
+    "ELOCKED": {
+      "status": 409
+    },
+    "EMBED_PROVIDER_INVALID": {
+      "status": 400
+    },
+    "ENCRYPT_INPUT_INVALID": {
+      "status": 400
+    },
+    "ENCRYPT_KEY_INVALID": {
+      "status": 400
+    },
+    "ENCRYPT_KEY_REQUIRED": {
+      "status": 400
+    },
+    "ENCRYPT_NONCE_BUDGET": {
+      "status": 500
+    },
+    "ENCRYPT_NONCE_BUSY": {
+      "status": 500
+    },
+    "ENCRYPT_NONCE_LANE": {
+      "status": 400
+    },
+    "ENCRYPT_NONCE_LEDGER_FULL": {
+      "status": 500
+    },
+    "ENCRYPT_NONCE_REPLAY": {
+      "status": 500
+    },
+    "ENCRYPT_NONCE_ROLLBACK": {
+      "status": 500
+    },
+    "ENTROPY_INPUT_INVALID": {
+      "status": 400
+    },
+    "ENTROPY_NOT_VPATCH": {
+      "status": 400
+    },
+    "ENTROPY_TAMPERED": {
+      "status": 400
+    },
+    "ESCROW_DENIED": {
+      "status": 429,
+      "retryAfter": 60
+    },
+    "ESCROW_LIMIT": {
+      "status": 429,
+      "retryAfter": 3600
+    },
+    "E_ADMIT_IN_PROGRESS": {
+      "status": 500
+    },
+    "E_AGENT_ABSENT": {
+      "status": 404
+    },
+    "E_AGENT_BUDGET": {
+      "status": 429,
+      "retryAfter": null
+    },
+    "E_AGENT_BUDGET_INPUT": {
+      "status": 400
+    },
+    "E_AGENT_BUDGET_WIDEN": {
+      "status": 400
+    },
+    "E_AGENT_ISOLATED": {
+      "status": 403
+    },
+    "E_ALG_DEPRECATED": {
+      "status": 500
+    },
+    "E_ALG_DISABLED": {
+      "status": 500
+    },
+    "E_ALG_KID_MISMATCH": {
+      "status": 500
+    },
+    "E_ALG_KIND": {
+      "status": 500
+    },
+    "E_ALG_NO_KEY": {
+      "status": 500
+    },
+    "E_ALG_REQUIRED": {
+      "status": 500
+    },
+    "E_ALG_UNAVAILABLE": {
+      "status": 500
+    },
+    "E_ALG_UNKNOWN": {
+      "status": 500
+    },
+    "E_ALREADY_RESOLVED": {
+      "status": 409
+    },
+    "E_APPROVAL_SCOPE_MISMATCH": {
+      "status": 403
+    },
+    "E_APPROVAL_SPENT": {
+      "status": 409
+    },
+    "E_AUDIT_ACTION_INVALID": {
+      "status": 400
+    },
+    "E_AUDIT_ANCHOR_INSIDE": {
+      "status": 500
+    },
+    "E_BACKUP_AT_INVALID": {
+      "status": 400
+    },
+    "E_BACKUP_DELTA_NOT_RESTORABLE": {
+      "status": 400
+    },
+    "E_BACKUP_NO_SNAPSHOT": {
+      "status": 404
+    },
+    "E_BAD_SIGNATURE": {
+      "status": 400
+    },
+    "E_BATCH_DEPTH": {
+      "status": 400
+    },
+    "E_BOOST_ID_CONFLICT": {
+      "status": 500
+    },
+    "E_BOOST_INPUT": {
+      "status": 500
+    },
+    "E_BOOST_OVERLAP": {
+      "status": 500
+    },
+    "E_BOOST_UNKNOWN_CHANNEL": {
+      "status": 500
+    },
+    "E_BOOST_WINDOW": {
+      "status": 500
+    },
+    "E_BRAIN_ARCHIVE_NONE": {
+      "status": 404
+    },
+    "E_BRAIN_COMPACT_CONFLICT": {
+      "status": 409
+    },
+    "E_BRAIN_COMPACT_ROOT": {
+      "status": 404
+    },
+    "E_BRAIN_ENCRYPT_DISABLED": {
+      "status": 409
+    },
+    "E_BRAIN_MANIFEST_INVALID": {
+      "status": 400
+    },
+    "E_BRAIN_MISSING": {
+      "status": 404
+    },
+    "E_BRAIN_NOT_A_FILE": {
+      "status": 400
+    },
+    "E_BRAIN_QUOTA": {
+      "status": 413
+    },
+    "E_BRAIN_SCRATCH": {
+      "status": 409
+    },
+    "E_BUDGET": {
+      "status": 429,
+      "retryAfter": 60
+    },
+    "E_BUDGET_EXCEEDED": {
+      "status": 429,
+      "retryAfter": 60
+    },
+    "E_BUDGET_REFUSED": {
+      "status": 429,
+      "retryAfter": 60
+    },
+    "E_BULKHEAD_INPUT": {
+      "status": 400
+    },
+    "E_BULKHEAD_UNKNOWN_SURFACE": {
+      "status": 400
+    },
+    "E_CANON_VALUE": {
+      "status": 400
+    },
+    "E_CASCADE_REFUSED": {
+      "status": 403
+    },
+    "E_CELL_SPACE": {
+      "status": 400
+    },
+    "E_CHANNEL_DUPLICATE": {
+      "status": 409
+    },
+    "E_CHANNEL_INPUT": {
+      "status": 400
+    },
+    "E_CHANNEL_OWNED": {
+      "status": 403
+    },
+    "E_CHANNEL_ROWS": {
+      "status": 400
+    },
+    "E_CHANNEL_VISIBILITY": {
+      "status": 400
+    },
+    "E_COLLISION": {
+      "status": 409
+    },
+    "E_CRON_AUTHORITY_DENIED": {
+      "status": 403
+    },
+    "E_CRON_AUTHORITY_EXPIRED": {
+      "status": 403
+    },
+    "E_CRON_AUTHORITY_INVALID": {
+      "status": 400
+    },
+    "E_CRON_AUTHORITY_UNAUDITED": {
+      "status": 500
+    },
+    "E_DAILY_CAP_EXCEEDED": {
+      "status": 429,
+      "retryAfter": "daily-reset"
+    },
+    "E_DECRYPT_ALGORITHM": {
+      "status": 400
+    },
+    "E_DECRYPT_FAILED": {
+      "status": 500
+    },
+    "E_DECRYPT_FORMAT": {
+      "status": 400
+    },
+    "E_DELEGATE_CAPABILITY": {
+      "status": 403
+    },
+    "E_DELEGATE_DEPTH": {
+      "status": 409
+    },
+    "E_DELEGATE_REFUSED": {
+      "status": 403
+    },
+    "E_DELEGATION_INPUT_INVALID": {
+      "status": 400
+    },
+    "E_DELEGATION_PARENT_UNKNOWN": {
+      "status": 404
+    },
+    "E_DUPLICATE": {
+      "status": 409
+    },
+    "E_EGRESS_BLOCKED": {
+      "status": 500
+    },
+    "E_EMBED_PROJECTION": {
+      "status": 400
+    },
+    "E_ERASE_ARG": {
+      "status": 400
+    },
+    "E_ERASE_FLAG": {
+      "status": 400
+    },
+    "E_ERA_ABSENT": {
+      "status": 404
+    },
+    "E_ERA_ALREADY_OPEN": {
+      "status": 409
+    },
+    "E_ERA_AMBIGUOUS": {
+      "status": 400
+    },
+    "E_ERA_INTENT": {
+      "status": 400
+    },
+    "E_ERA_MANIFEST": {
+      "status": 400
+    },
+    "E_ERA_NONE": {
+      "status": 409
+    },
+    "E_ERA_UNROUTED": {
+      "status": 400
+    },
+    "E_ESCROW_DAY_RESET_INVALID": {
+      "status": 400
+    },
+    "E_ESCROW_PENDING": {
+      "status": 409
+    },
+    "E_ESCROW_RETRIES_INVALID": {
+      "status": 400
+    },
+    "E_ESCROW_USAGE_INVALID": {
+      "status": 400
+    },
+    "E_ESCROW_VARIANCE_THRESHOLD": {
+      "status": 400
+    },
+    "E_FOLD_CELL": {
+      "status": 400
+    },
+    "E_FOLD_DEPTH": {
+      "status": 400
+    },
+    "E_FOLD_FACE": {
+      "status": 400
+    },
+    "E_FOLD_OVERFLOW": {
+      "status": 400
+    },
+    "E_FORUM_ABSENT": {
+      "status": 404
+    },
+    "E_FORUM_FORMAT": {
+      "status": 400
+    },
+    "E_FORUM_THREAD": {
+      "status": 400
+    },
+    "E_FORUM_VISIBILITY": {
+      "status": 403
+    },
+    "E_GATE_DENIED": {
+      "status": 403
+    },
+    "E_GRANTS_ACTOR": {
+      "status": 400
+    },
+    "E_GRANTS_INPUT": {
+      "status": 400
+    },
+    "E_GRANTS_NOT_FOUND": {
+      "status": 404
+    },
+    "E_GUEST_RESPONSE_CAPPED": {
+      "status": 413
+    },
+    "E_HASH_INPUT": {
+      "status": 400
+    },
+    "E_HEADER_INVALID": {
+      "status": 400
+    },
+    "E_HOLD_REFUSED": {
+      "status": 429,
+      "retryAfter": 60
+    },
+    "E_HOTSET_BACKING": {
+      "status": 400
+    },
+    "E_HOTSET_CAP": {
+      "status": 400
+    },
+    "E_IDENTITY_MISMATCH": {
+      "status": 403
+    },
+    "E_IMPORT_EMPTY": {
+      "status": 400
+    },
+    "E_IMPORT_NAME": {
+      "status": 400
+    },
+    "E_IMPORT_NEEDS_CONFIRM": {
+      "status": 409
+    },
+    "E_IMPORT_NOT_STAGED": {
+      "status": 409
+    },
+    "E_IMPORT_SELF": {
+      "status": 400
+    },
+    "E_IMPORT_SOURCE": {
+      "status": 400
+    },
+    "E_IMPORT_STAGE_EXISTS": {
+      "status": 409
+    },
+    "E_IMPORT_TARGET_EXISTS": {
+      "status": 409
+    },
+    "E_INPUT": {
+      "status": 400
+    },
+    "E_INSTALL_LOCK_HELD": {
+      "status": 409
+    },
+    "E_INSTALL_LOCK_UNAVAILABLE": {
+      "status": 409
+    },
+    "E_INVALID_AGENT": {
+      "status": 400
+    },
+    "E_INVALID_ARCHIVE": {
+      "status": 400
+    },
+    "E_INVALID_NAME": {
+      "status": 400
+    },
+    "E_INVALID_OPTION": {
+      "status": 400
+    },
+    "E_INVALID_OPTIONS": {
+      "status": 400
+    },
+    "E_INVALID_OUTCOME": {
+      "status": 400
+    },
+    "E_INVALID_UPDATE": {
+      "status": 400
+    },
+    "E_ISLAND_DISABLED": {
+      "status": 403
+    },
+    "E_ISLAND_NOT_FOUND": {
+      "status": 404
+    },
+    "E_ISLAND_RUNTIME_UNKNOWN": {
+      "status": 400
+    },
+    "E_ISLAND_SOURCE_UNKNOWN": {
+      "status": 400
+    },
+    "E_ISLAND_WRITE_DENIED": {
+      "status": 403
+    },
+    "E_JOB_LEASED": {
+      "status": 409
+    },
+    "E_KEY_INVALID": {
+      "status": 400
+    },
+    "E_KEY_QUORUM": {
+      "status": 400
+    },
+    "E_KEY_REQUIRED": {
+      "status": 400
+    },
+    "E_KEY_SEGMENT": {
+      "status": 400
+    },
+    "E_KEY_SHARE_CORRUPT": {
+      "status": 400
+    },
+    "E_KEY_SHARE_MISMATCH": {
+      "status": 400
+    },
+    "E_KEY_SPLIT_OPTIONS": {
+      "status": 400
+    },
+    "E_LATTICE_INPUT": {
+      "status": 400
+    },
+    "E_LAYOUT_DOWNGRADE": {
+      "status": 500
+    },
+    "E_LEASE_LOST": {
+      "status": 409
+    },
+    "E_LEDGER_AMOUNT": {
+      "status": 400
+    },
+    "E_LEDGER_DUPLICATE": {
+      "status": 409
+    },
+    "E_LEDGER_INPUT": {
+      "status": 400
+    },
+    "E_LEDGER_PRINCIPAL": {
+      "status": 400
+    },
+    "E_LEDGER_REF_REQUIRED": {
+      "status": 400
+    },
+    "E_LOCK_IDENTITY": {
+      "status": 403
+    },
+    "E_LOOKUP_DEPTH": {
+      "status": 400
+    },
+    "E_LOOKUP_VALIDATE": {
+      "status": 400
+    },
+    "E_MANIFEST_BUSY": {
+      "status": 409
+    },
+    "E_MANIFEST_DIGEST": {
+      "status": 400
+    },
+    "E_MANIFEST_NODE": {
+      "status": 400
+    },
+    "E_MANIFEST_PREV": {
+      "status": 400
+    },
+    "E_MANIFEST_ROUND": {
+      "status": 400
+    },
+    "E_MANIFEST_TOPIC": {
+      "status": 400
+    },
+    "E_MARKET_CONSENT": {
+      "status": 403
+    },
+    "E_MARKET_SELF_TRADE": {
+      "status": 400
+    },
+    "E_MAX_LEDGER": {
+      "status": 429,
+      "retryAfter": null
+    },
+    "E_MEMORY_CONFLICT": {
+      "status": 409
+    },
+    "E_MESH_REGION": {
+      "status": 400
+    },
+    "E_MODEL_PROVENANCE_INVALID": {
+      "status": 400
+    },
+    "E_NOT_FOUND": {
+      "status": 404
+    },
+    "E_NOT_FOUND_OR_SCOPE": {
+      "status": 404
+    },
+    "E_NOT_REGISTRY": {
+      "status": 403
+    },
+    "E_NO_PARTICIPATION": {
+      "status": 400
+    },
+    "E_NO_RECORD": {
+      "status": 409
+    },
+    "E_NO_WORK": {
+      "status": 404
+    },
+    "E_PLATE_DUPLICATE": {
+      "status": 409
+    },
+    "E_PLATE_INPUT": {
+      "status": 400
+    },
+    "E_PLATE_TEMPLATE": {
+      "status": 400
+    },
+    "E_PLATE_UNKNOWN": {
+      "status": 404
+    },
+    "E_PLATE_UNKNOWN_CHANNEL": {
+      "status": 404
+    },
+    "E_PROMPT_TEMPLATE_SHADOWED": {
+      "status": 500
+    },
+    "E_PROMPT_TEMPLATE_UNAUDITED": {
+      "status": 500
+    },
+    "E_PROMPT_TEMPLATE_UNKNOWN": {
+      "status": 500
+    },
+    "E_QOS_LIMIT": {
+      "status": 429,
+      "retryAfter": 60
+    },
+    "E_QUARANTINED": {
+      "status": 403
+    },
+    "E_QUOTA": {
+      "status": 429,
+      "retryAfter": null
+    },
+    "E_RATE_LIMIT": {
+      "status": 429,
+      "retryAfter": 60
+    },
+    "E_RECURSION_DEPTH": {
+      "status": 400
+    },
+    "E_RELAY_BAD_ORIGIN": {
+      "status": 403
+    },
+    "E_RELAY_BAD_PATH": {
+      "status": 400
+    },
+    "E_RELAY_NEEDS_ENVELOPE": {
+      "status": 400
+    },
+    "E_RELAY_UNKNOWN_EVENT": {
+      "status": 400
+    },
+    "E_RESOLVER_REQUIRED": {
+      "status": 400
+    },
+    "E_RESYNC_RELEASE_UNKNOWN": {
+      "status": 404
+    },
+    "E_RESYNC_REQUIRED": {
+      "status": 409
+    },
+    "E_RIDE_DECODE": {
+      "status": 400
+    },
+    "E_RIDE_REPLAY": {
+      "status": 409
+    },
+    "E_RLS": {
+      "status": 403
+    },
+    "E_RULE": {
+      "status": 403
+    },
+    "E_RUNAWAY": {
+      "status": 429,
+      "retryAfter": 60
+    },
+    "E_SANDBOX": {
+      "status": 403
+    },
+    "E_SAVE_REFUSED": {
+      "status": 409
+    },
+    "E_SCENARIO_ABSENT": {
+      "status": 404
+    },
+    "E_SCENARIO_BUDGET": {
+      "status": 429,
+      "retryAfter": 60
+    },
+    "E_SCENARIO_NO_QUORUM": {
+      "status": 409
+    },
+    "E_SCENARIO_QUARANTINED": {
+      "status": 403
+    },
+    "E_SCOPE": {
+      "status": 400
+    },
+    "E_SCOPE_FORBIDDEN": {
+      "status": 403
+    },
+    "E_SEARCH_DEPTH": {
+      "status": 400
+    },
+    "E_SEARCH_NO_CORPUS": {
+      "status": 500
+    },
+    "E_SHAMIR_FIELD": {
+      "status": 400
+    },
+    "E_SHAMIR_NO_POINTS": {
+      "status": 400
+    },
+    "E_SHAMIR_OPTIONS": {
+      "status": 400
+    },
+    "E_SHAMIR_SHAPE": {
+      "status": 400
+    },
+    "E_SHED": {
+      "status": 429,
+      "retryAfter": 1
+    },
+    "E_SKILLS_DISABLED": {
+      "status": 403
+    },
+    "E_SKILL_ABSENT": {
+      "status": 404
+    },
+    "E_SKILL_ALREADY_SETTLED": {
+      "status": 409
+    },
+    "E_SKILL_BUDGET": {
+      "status": 429,
+      "retryAfter": 60
+    },
+    "E_SKILL_BUYER": {
+      "status": 400
+    },
+    "E_SKILL_CONTRACT": {
+      "status": 400
+    },
+    "E_SKILL_DECISION": {
+      "status": 400
+    },
+    "E_SKILL_IDENTITY_REQUIRED": {
+      "status": 400
+    },
+    "E_SKILL_MODULE_REFUSED": {
+      "status": 403
+    },
+    "E_SKILL_NOT_BUYER": {
+      "status": 403
+    },
+    "E_SKILL_NOT_SELLER": {
+      "status": 403
+    },
+    "E_SKILL_PAYLOAD": {
+      "status": 400
+    },
+    "E_SKILL_PAYLOAD_KIND": {
+      "status": 400
+    },
+    "E_SKILL_PRICE": {
+      "status": 400
+    },
+    "E_SKILL_REVOKED": {
+      "status": 409
+    },
+    "E_SKILL_SELF_BUY": {
+      "status": 400
+    },
+    "E_SKILL_SELF_DEAL": {
+      "status": 400
+    },
+    "E_SKILL_SETTLE_UNCOMMITTED": {
+      "status": 409
+    },
+    "E_SKILL_SOLD_OUT": {
+      "status": 409
+    },
+    "E_SKILL_STATE": {
+      "status": 409
+    },
+    "E_SKILL_TITLE": {
+      "status": 400
+    },
+    "E_SKILL_TRADE": {
+      "status": 400
+    },
+    "E_SKILL_TRADE_LOCK": {
+      "status": 409
+    },
+    "E_SKILL_VERIFIER": {
+      "status": 400
+    },
+    "E_SNAPSHOT_ABSENT": {
+      "status": 404
+    },
+    "E_SNAPSHOT_AMBIGUOUS": {
+      "status": 400
+    },
+    "E_SNAPSHOT_BUDGET": {
+      "status": 429,
+      "retryAfter": 60
+    },
+    "E_SPAWN_REFUSED": {
+      "status": 403
+    },
+    "E_STATE_LOCKED": {
+      "status": 409
+    },
+    "E_STATE_PATH": {
+      "status": 400
+    },
+    "E_SUBJECT_ARG": {
+      "status": 400
+    },
+    "E_SUBJECT_FLAG": {
+      "status": 400
+    },
+    "E_SUBJECT_RECEIPT_BAD_SIGNATURE": {
+      "status": 400
+    },
+    "E_SUBJECT_RECEIPT_KIND": {
+      "status": 400
+    },
+    "E_SUBJECT_RECEIPT_SHAPE": {
+      "status": 400
+    },
+    "E_SUBJECT_RECEIPT_UNSIGNED": {
+      "status": 400
+    },
+    "E_TAINT_AUTHORITY": {
+      "status": 500
+    },
+    "E_TAINT_INPUT": {
+      "status": 500
+    },
+    "E_TAPE_LISTING": {
+      "status": 400
+    },
+    "E_TASK_ABSENT": {
+      "status": 400
+    },
+    "E_TEAM_PERM": {
+      "status": 403
+    },
+    "E_TENANT_CHANNEL": {
+      "status": 403
+    },
+    "E_TIMEOUT_NOT_APPLICABLE": {
+      "status": 400
+    },
+    "E_TOOL_ARGUMENT_UNKNOWN": {
+      "status": 400
+    },
+    "E_TOOL_PAYLOAD_DUPLICATE_KEY": {
+      "status": 400
+    },
+    "E_TOOL_PAYLOAD_INVALID": {
+      "status": 400
+    },
+    "E_TOOL_PAYLOAD_TOO_LARGE": {
+      "status": 413
+    },
+    "E_TOPIC": {
+      "status": 400
+    },
+    "E_TRADE_LOCK": {
+      "status": 409
+    },
+    "E_TRAVELER_ADDRESS": {
+      "status": 400
+    },
+    "E_TRAVELER_RATE": {
+      "status": 429,
+      "retryAfter": 60
+    },
+    "E_TRAVELER_STEP": {
+      "status": 400
+    },
+    "E_UNKNOWN_WORKSPACE": {
+      "status": 404
+    },
+    "E_UPGRADE_FORBIDDEN": {
+      "status": 403
+    },
+    "E_UPGRADE_NO_SURFACE": {
+      "status": 501
+    },
+    "E_UPGRADE_UNAUTHORIZED": {
+      "status": 401
+    },
+    "E_VAF_AGENT": {
+      "status": 400
+    },
+    "E_VAF_CHARS": {
+      "status": 400
+    },
+    "E_VAF_LEN": {
+      "status": 400
+    },
+    "E_VAF_OUTCOME": {
+      "status": 400
+    },
+    "E_VAF_TOPIC": {
+      "status": 400
+    },
+    "E_WATCH_ONE_SHOT": {
+      "status": 400
+    },
+    "FILE_NOT_FOUND": {
+      "status": 404
+    },
+    "FORMAT_INVALID": {
+      "status": 400
+    },
+    "GATE_RATE_LIMIT_INPUT_INVALID": {
+      "status": 500
+    },
+    "GATE_RATE_LIMIT_UNAVAILABLE": {
+      "status": 500
+    },
+    "GITHUB_AUTH": {
+      "status": 500
+    },
+    "GITHUB_NOT_FOUND": {
+      "status": 500
+    },
+    "GITHUB_RATE_LIMIT": {
+      "status": 500
+    },
+    "GITHUB_SYNC_FAIL": {
+      "status": 500
+    },
+    "GIT_ERROR": {
+      "status": 500
+    },
+    "HEALTH_PORT_INVALID": {
+      "status": 400
+    },
+    "HORCRUX_CREATE_OVERWRITE": {
+      "status": 409
+    },
+    "INPUT_VALIDATION_FAILED": {
+      "status": 400
+    },
+    "INTERNAL_ERROR": {
+      "status": 500
+    },
+    "INVALID_LEVEL": {
+      "status": 400
+    },
+    "INVALID_PATH": {
+      "status": 500
+    },
+    "LOCKED": {
+      "status": 409
+    },
+    "LOCK_ACQUIRE_FAILED": {
+      "status": 409
+    },
+    "LOCK_FAILED": {
+      "status": 409
+    },
+    "LOCK_TIMEOUT": {
+      "status": 409
+    },
+    "LOCK_TOKEN_INPUT_INVALID": {
+      "status": 400
+    },
+    "MAX_DEPTH": {
+      "status": 400
+    },
+    "MCP_INPUT_INVALID": {
+      "status": 400
+    },
+    "MEMORY_FORGET_RECEIPT_REQUIRED": {
+      "status": 400
+    },
+    "MEMORY_INPUT_INVALID": {
+      "status": 400
+    },
+    "MODULE_NOT_FOUND": {
+      "status": 500
+    },
+    "NETWORK_BLOCKED": {
+      "status": 403
+    },
+    "NETWORK_DENIED": {
+      "status": 403
+    },
+    "NETWORK_OFFLINE": {
+      "status": 500
+    },
+    "NETWORK_TIMEOUT": {
+      "status": 500
+    },
+    "NETWORK_TLS_REFUSED": {
+      "status": 500
+    },
+    "NOT_FOUND": {
+      "status": 404
+    },
+    "NOT_IMPLEMENTED": {
+      "status": 500
+    },
+    "PATH_OUTSIDE_ALLOWED_DIRECTORY": {
+      "status": 400
+    },
+    "PERMISSION_DENIED": {
+      "status": 403
+    },
+    "PROVIDER_CAPABILITY_MISSING": {
+      "status": 500
+    },
+    "RATE_LIMIT": {
+      "status": 429,
+      "retryAfter": 60
+    },
+    "RATE_LIMITED": {
+      "status": 429,
+      "retryAfter": "limiter"
+    },
+    "RATE_LIMIT_EXCEEDED": {
+      "status": 429,
+      "retryAfter": "limiter"
+    },
+    "READ_PERMISSION_REQUIRED": {
+      "status": 403
+    },
+    "REMOTE_CONN_FAILED": {
+      "status": 500
+    },
+    "REMOTE_DISCONNECTED": {
+      "status": 500
+    },
+    "RLS_DENIED": {
+      "status": 403
+    },
+    "SANDBOX_BUDGET_EXCEEDED": {
+      "status": 429,
+      "retryAfter": 60
+    },
+    "SANDBOX_CIRCUIT_OPEN": {
+      "status": 500
+    },
+    "SANDBOX_EXEC_DENIED": {
+      "status": 403
+    },
+    "SECURITY_ABSOLUTE_PATH": {
+      "status": 500
+    },
+    "SECURITY_DANGEROUS_FILENAME": {
+      "status": 400
+    },
+    "SECURITY_PATH_ESCAPE": {
+      "status": 400
+    },
+    "SECURITY_PATH_TRAVERSAL": {
+      "status": 400
+    },
+    "SECURITY_SYMLINK_ATTACK": {
+      "status": 400
+    },
+    "SERVER_START_FAILED": {
+      "status": 500
+    },
+    "SHELL_COMMAND_FAILED": {
+      "status": 500
+    },
+    "SHELL_EXEC_DENIED": {
+      "status": 403
+    },
+    "STEGO_DECODE_FAIL": {
+      "status": 500
+    },
+    "STEGO_ENCODE_FAIL": {
+      "status": 500
+    },
+    "STEGO_INVALID_PNG": {
+      "status": 500
+    },
+    "STEGO_MESSAGE_TOO_LONG": {
+      "status": 500
+    },
+    "STORAGE_AUTOSYNC_DISABLED": {
+      "status": 500
+    },
+    "STORAGE_CAPACITY_EXCEEDED": {
+      "status": 413
+    },
+    "STORAGE_DATA_NOT_FOUND": {
+      "status": 404
+    },
+    "STORAGE_DELETE_DENIED": {
+      "status": 403
+    },
+    "STORAGE_ERROR": {
+      "status": 500
+    },
+    "STORAGE_FORMAT_INVALID": {
+      "status": 400
+    },
+    "STORAGE_LIMIT_EXCEEDED": {
+      "status": 413
+    },
+    "STORAGE_NOT_FOUND": {
+      "status": 404
+    },
+    "STORAGE_READ_DENIED": {
+      "status": 403
+    },
+    "STORAGE_SNAPSHOT_LABEL_INVALID": {
+      "status": 400
+    },
+    "STORAGE_SNAPSHOT_NOT_FOUND": {
+      "status": 404
+    },
+    "STORAGE_TYPE_UNKNOWN": {
+      "status": 400
+    },
+    "STORAGE_WRITE_DENIED": {
+      "status": 403
+    },
+    "SUDO_DENIED": {
+      "status": 401
+    },
+    "SUDO_RESTRICTED": {
+      "status": 403
+    },
+    "SYNC_CONFLICT": {
+      "status": 409
+    },
+    "SYNC_FAILED": {
+      "status": 500
+    },
+    "UNKNOWN": {
+      "status": 500
+    },
+    "VAF_ARRAY_TOO_LARGE": {
+      "status": 400
+    },
+    "VAF_CONTENT_BLOCKED": {
+      "status": 400
+    },
+    "VAF_FILE_TYPE": {
+      "status": 400
+    },
+    "VAF_INPUT_INVALID": {
+      "status": 400
+    },
+    "VAF_OBJECT_TOO_DEEP": {
+      "status": 400
+    },
+    "VAF_PATH_BLOCKED": {
+      "status": 400
+    },
+    "VAF_PATH_TRAVERSAL": {
+      "status": 400
+    },
+    "VAF_REQUIRED_FIELD": {
+      "status": 400
+    },
+    "VAF_TOO_LONG": {
+      "status": 400
+    },
+    "VAF_TOO_SHORT": {
+      "status": 400
+    },
+    "VAF_TYPE_INVALID": {
+      "status": 400
+    },
+    "VAF_VALIDATION_FAILED": {
+      "status": 400
+    },
+    "VALIDATION_FAILED": {
+      "status": 400
+    },
+    "WAL_SEALED_NO_OPENER": {
+      "status": 500
+    },
+    "WAL_SEALED_UNOPENABLE": {
+      "status": 500
+    },
+    "WRITE_PERMISSION_REQUIRED": {
+      "status": 403
+    }
+  }
+}

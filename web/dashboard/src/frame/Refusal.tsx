@@ -16,12 +16,15 @@ export function Refusal({
   detail,
   onRetry,
 }: {
-  error: ApiError | { message: string; status?: number };
+  error: ApiError | { message: string; status?: number; retryAfterSeconds?: number };
   detail?: string;
   onRetry?: () => void;
 }) {
   const kind = error instanceof Error && "kind" in error ? String(error["kind"]) : "refused";
   const msg = (error.message || "").toLowerCase();
+  const waitRaw = (error as { retryAfterSeconds?: unknown }).retryAfterSeconds;
+  const wait = typeof waitRaw === "number" && Number.isFinite(waitRaw) && waitRaw >= 1
+    ? Math.ceil(waitRaw) : null;
   // concrete cause first (the pod's own words matter more than our labels):
   // a stale/expired/revoked guest token and a hot edge-budget trip each get
   // their own plain-language mode instead of the abstract breaker line.
@@ -54,7 +57,13 @@ export function Refusal({
     hint = "This seat's token is missing, revoked, or was minted for a different pod. Paste a fresh token from the host (vant guest issue) or ask the pod owner for one.";
   } else if (throttled) {
     title = "Too many requests just now";
-    hint = "The per-session edge budget is spent. Wait about a minute, then retry.";
+    if (wait !== null) {
+      hint = wait >= 60
+        ? `Wait ${wait} seconds (about ${Math.round(wait / 60)} minute${Math.round(wait / 60) === 1 ? "" : "s"}), then retry.`
+        : `Wait ${wait} second${wait === 1 ? "" : "s"}, then retry.`;
+    } else {
+      hint = "The per-session edge budget is spent. Wait about a minute, then retry.";
+    }
   } else if (error.status && error.status >= 500) {
     title = "The pod error is the message";
     hint = "The pod answered, but with a 5xx for this call. The raw line below is the pod's own; show it to whoever runs the pod.";

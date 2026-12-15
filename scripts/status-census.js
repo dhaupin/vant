@@ -177,6 +177,7 @@ const FAULT_ALLOWLIST = {
 
     // ---- round 115b: the recursive + constant-code census (faults that stay 500) ----
     CLOCK_SKEW_EXCEEDED: 'a security event row recording a wall-clock skew beyond the budget',
+    E_DECRYPT_FAILED: 'Encrypt.decrypt could not open the ciphertext: wrong key or corrupted data',
     E_ESCROW_USAGE_VARIANCE: 'an event row recording a usage variance over the threshold',
     E_GATE_LOAD_UNREADABLE: 'the security-gates state file cannot be read',
     E_GATE_SAVE_FAILED: 'writing the security-gates state file failed',

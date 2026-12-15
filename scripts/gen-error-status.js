@@ -1,16 +1,19 @@
 #!/usr/bin/env node
 /**
- * Generate the "Status by Code" block in docs/reference/errors.md from the one
- * status table (`errors.httpStatusFor`) and the literal rows
- * (`lib/status-literals.js`).
+ * Generate the "Status by Code" block in docs/reference/errors.md and the
+ * machine-readable catalogue docs/reference/errors.json from the one status
+ * table (`errors.httpStatusFor`), the literal rows (`lib/status-literals.js`)
+ * and the Retry-After rules (`errors.RETRY_AFTER_RULES`).
  *
- *   node scripts/gen-error-status.js            write the block into the doc
- *   node scripts/gen-error-status.js --check    exit 1 when the doc is stale
+ *   node scripts/gen-error-status.js            write the Markdown block and
+ *                                               the JSON catalogue
+ *   node scripts/gen-error-status.js --check    exit 1 when either output is stale
  *
  * The block is delimited by the two marker comments below. A regeneration
  * replaces everything between them; the rest of the page is left alone.
- * tests/error-status-table.test.js runs `buildBlock` against the doc, so a
- * code added to CODES (or a row dropped) without a regeneration fails the build.
+ * tests/error-status-table.test.js runs `buildBlock` and `buildCatalogue`
+ * against the files, so a code added to CODES (or a row dropped) without a
+ * regeneration fails the build.
  */
 'use strict';
 
@@ -19,6 +22,7 @@ const path = require('path');
 
 const ROOT = path.resolve(__dirname, '..');
 const DOC = path.join(ROOT, 'docs', 'reference', 'errors.md');
+const JSON_DOC = path.join(ROOT, 'docs', 'reference', 'errors.json');
 const BEGIN = '<!-- BEGIN generated: status-by-code (regenerate: node scripts/gen-error-status.js) -->';
 const END = '<!-- END generated: status-by-code -->';
 
@@ -103,6 +107,31 @@ function buildBlock(errors, literals) {
 }
 
 /**
+ * Build the machine-readable catalogue (docs/reference/errors.json) from the
+ * same live table as the Markdown block. Shape: `{ source, codes }` where every
+ * CODES value and every literal row appears once, sorted by code, with its
+ * `status` and (only for a code mapped to 429) its `retryAfter` rule value.
+ * @param {object} errors - the lib/error module
+ * @param {object} literals - the lib/status-literals map
+ * @returns {{source: string, codes: Record<string, {status: number, retryAfter?: (string|number|null)}>}}
+ */
+function buildCatalogue(errors, literals) {
+    const rules = errors.RETRY_AFTER_RULES || {};
+    const all = new Set([...Object.values(errors.CODES), ...Object.keys(literals)]);
+    const codes = {};
+    for (const code of [...all].sort()) {
+        const status = errors.httpStatusFor(new errors.VantError('status table', { code }));
+        const row = { status };
+        if (status === 429 || Object.prototype.hasOwnProperty.call(rules, code)) {
+            const rule = rules[code];
+            row.retryAfter = rule === undefined ? null : rule;
+        }
+        codes[code] = row;
+    }
+    return { source: 'lib/error.js', codes };
+}
+
+/**
  * Put the block into the doc text. Replaces the marked block when it exists;
  * otherwise inserts it before the "## Error Codes" heading.
  * @param {string} doc
@@ -133,24 +162,43 @@ function main() {
     const literals = require(path.join(ROOT, 'lib', 'status-literals'));
     const doc = fs.readFileSync(DOC, 'utf8');
     const block = buildBlock(errors, literals);
+    const catalogueText = JSON.stringify(buildCatalogue(errors, literals), null, 2) + '\n';
+    const existingJson = fs.existsSync(JSON_DOC) ? fs.readFileSync(JSON_DOC, 'utf8') : null;
     if (process.argv.includes('--check')) {
-        if (currentBlock(doc) !== block) {
+        const docStale = currentBlock(doc) !== block;
+        const jsonStale = existingJson !== catalogueText;
+        if (docStale) {
             console.error('STATUS TABLE STALE: docs/reference/errors.md does not match the table.');
-            console.error('fix: run "node scripts/gen-error-status.js" and commit the regenerated block.');
+        }
+        if (jsonStale) {
+            console.error('STATUS TABLE STALE: docs/reference/errors.json does not match the table.');
+        }
+        if (docStale || jsonStale) {
+            console.error('fix: run "node scripts/gen-error-status.js" and commit the regenerated files.');
             process.exit(1);
         }
-        console.log('STATUS TABLE: PASS (docs/reference/errors.md matches the table)');
+        console.log('STATUS TABLE: PASS (docs/reference/errors.md and docs/reference/errors.json match the table)');
         return;
     }
     const next = applyToDoc(doc, block);
-    if (next === doc) {
+    const docChanged = next !== doc;
+    const jsonChanged = existingJson !== catalogueText;
+    if (!docChanged && !jsonChanged) {
         console.log('STATUS TABLE: unchanged');
         return;
     }
-    fs.writeFileSync(DOC, next);
-    console.log('STATUS TABLE: written to docs/reference/errors.md');
+    const written = [];
+    if (docChanged) {
+        fs.writeFileSync(DOC, next);
+        written.push('docs/reference/errors.md');
+    }
+    if (jsonChanged) {
+        fs.writeFileSync(JSON_DOC, catalogueText);
+        written.push('docs/reference/errors.json');
+    }
+    console.log('STATUS TABLE: written to ' + written.join(' and '));
 }
 
 if (require.main === module) main();
 
-module.exports = { buildBlock, applyToDoc, currentBlock, BEGIN, END };
+module.exports = { buildBlock, buildCatalogue, applyToDoc, currentBlock, BEGIN, END, JSON_DOC };

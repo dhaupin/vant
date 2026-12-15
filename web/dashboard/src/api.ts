@@ -60,7 +60,19 @@ export const HealthOut = z
   })
   .passthrough();
 
+export interface ApiErrorExtra {
+  code?: string;
+  requestId?: string;
+  retryAfterSeconds?: number;
+}
+
 export class ApiError extends Error {
+  /** The door's typed refusal code (E_* or a table code like PERMISSION_DENIED). */
+  readonly code?: string;
+  /** The door's correlation id for this refusal, when the door sent one. */
+  readonly requestId?: string;
+  /** The door's wait hint in seconds (body retryAfterSeconds, else the Retry-After header). */
+  readonly retryAfterSeconds?: number;
   constructor(
     message: string,
     readonly kind:
@@ -68,9 +80,13 @@ export class ApiError extends Error {
       | "refused" // typed door refusal surfaced by HTTP status or E_*
       | "shape", // envelope did not validate
     readonly status?: number,
+    extra: ApiErrorExtra = {},
   ) {
     super(message);
     this.name = "ApiError";
+    this.code = extra.code;
+    this.requestId = extra.requestId;
+    this.retryAfterSeconds = extra.retryAfterSeconds;
   }
 }
 
@@ -157,15 +173,10 @@ async function execDoorDirect(tool: string, args: Record<string, unknown> = {}):
   } catch {
     throw new ApiError("the entered door answered nothing on the browser lane (offline, wrong origin, or the door's CORS posture refuses it)", "network");
   }
-  if (!res.ok) {
-    const detail = await res.text().catch(() => "");
-    throw new ApiError(shortRefusal(res.status, detail), "refused", res.status);
-  }
+  if (!res.ok) throw await doorRefusal(res);
   const parsed = ExecOut.safeParse(await res.json().catch(() => null));
   if (!parsed.success) throw new ApiError("unparseable door response", "shape");
-  if (parsed.data.error) {
-    throw new ApiError(`door: ${parsed.data.error.message ?? "refused"}`, "refused");
-  }
+  if (parsed.data.error) throw doorRpcError(parsed.data.error);
   return parsed.data.result;
 }
 
@@ -181,15 +192,10 @@ async function execDirect(tool: string, args: Record<string, unknown> = {}): Pro
   } catch {
     throw new ApiError("the pod bridge is unreachable", "network");
   }
-  if (!res.ok) {
-    const detail = await res.text().catch(() => "");
-    throw new ApiError(shortRefusal(res.status, detail), "refused", res.status);
-  }
+  if (!res.ok) throw await doorRefusal(res);
   const parsed = ExecOut.safeParse(await res.json().catch(() => null));
   if (!parsed.success) throw new ApiError("unparseable door response", "shape");
-  if (parsed.data.error) {
-    throw new ApiError(`door: ${parsed.data.error.message ?? "refused"}`, "refused");
-  }
+  if (parsed.data.error) throw doorRpcError(parsed.data.error);
   return parsed.data.result;
 }
 
@@ -345,15 +351,10 @@ export async function setUserStatus(emailHash: string, status: "active" | "disab
   } catch {
     throw new ApiError("unreachable", "network");
   }
-  if (!res.ok) {
-    const detail = await res.text().catch(() => "");
-    throw new ApiError(shortRefusal(res.status, detail), "refused", res.status);
-  }
+  if (!res.ok) throw await doorRefusal(res);
   const parsed = ExecOut.safeParse(await res.json().catch(() => null));
   if (!parsed.success) throw new ApiError("unparseable response", "shape");
-  if (parsed.data.error) {
-    throw new ApiError(`door: ${parsed.data.error.message ?? "refused"}`, "refused");
-  }
+  if (parsed.data.error) throw doorRpcError(parsed.data.error);
   return parsed.data.result;
 }
 
@@ -421,16 +422,27 @@ async function readJson<S extends z.ZodTypeAny>(path: string, schema: S): Promis
   } catch {
     throw new ApiError("unreachable", "network");
   }
-  if (!res.ok) {
-    const detail = await res.text().catch(() => "");
-    throw new ApiError(shortRefusal(res.status, detail), "refused", res.status);
-  }
+  if (!res.ok) throw await doorRefusal(res);
   const parsed = schema.safeParse(await res.json().catch(() => null));
   if (!parsed.success) throw new ApiError("unparseable response", "shape");
   return parsed.data;
 }
 
-function shortRefusal(status: number, detail: string): string {
+// (round 122) A door refusal code is an uppercase identifier. The door's JSON
+// body names it in `code` (E_* or a status-table code like PERMISSION_DENIED,
+// RATE_LIMIT_EXCEEDED, SUDO_DENIED, VALIDATION_FAILED, NOT_FOUND, CONFLICT).
+const DOOR_CODE_SHAPE = /^[A-Z][A-Z0-9_]{1,63}$/;
+
+function _waitSeconds(value: unknown): number | undefined {
+  const n = typeof value === "number" ? value
+    : (typeof value === "string" && /^\s*\d+(?:\.\d+)?\s*$/.test(value) ? Number(value) : NaN);
+  return Number.isFinite(n) && n >= 1 ? Math.ceil(n) : undefined;
+}
+
+function shortRefusal(status: number, detail: string, jsonCode: string | null = null): string {
+  // A typed JSON code wins over the legacy regexes: it is the door's own field
+  // and it also covers table codes without the E_ prefix.
+  if (jsonCode) return `refused: ${jsonCode} (${status})`;
   if (status === 401 || status === 403) {
     // keep the gate's typed code: the users module words E_FORBIDDEN /
     // E_NO_SESSION for the person by finding it in this message
@@ -448,6 +460,69 @@ function shortRefusal(status: number, detail: string): string {
   if (status === 503) return "breaker open: pod bridge cooling down";
   const e = /\b(E_[A-Z_]+)\b/.exec(detail);
   return e ? `refused: ${e[1]}` : `refused: HTTP ${status}`;
+}
+
+/**
+ * Read a non-ok door response (round 122): the JSON body names the typed code,
+ * the message, the request id and the wait; the Retry-After header is the
+ * fallback for the wait when the body carries none (an HTML 503 or a proxy
+ * that dropped the field). Returns the fields for ApiError plus the message.
+ */
+function parseDoorRefusal(
+  status: number,
+  bodyText: string,
+  retryAfterHeader: string | null,
+): { message: string; code?: string; requestId?: string; retryAfterSeconds?: number } {
+  let obj: Record<string, unknown> | null = null;
+  try {
+    const parsed = JSON.parse(bodyText);
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+      obj = parsed as Record<string, unknown>;
+    }
+  } catch {
+    /* not JSON: the legacy wording below still applies */
+  }
+  const code = obj && typeof obj.code === "string" && DOOR_CODE_SHAPE.test(obj.code) ? obj.code : null;
+  const detailText = obj
+    ? [obj.error, obj.message].filter((v): v is string => typeof v === "string" && v.length > 0).join(" ") || bodyText
+    : bodyText;
+  const requestId = obj && typeof obj.requestId === "string" && obj.requestId
+    ? obj.requestId
+    : (obj && typeof obj.correlationId === "string" && obj.correlationId ? obj.correlationId : undefined);
+  const retryAfterSeconds = (obj ? _waitSeconds(obj.retryAfterSeconds) : undefined)
+    ?? _waitSeconds(retryAfterHeader);
+  const out: { message: string; code?: string; requestId?: string; retryAfterSeconds?: number } = {
+    message: shortRefusal(status, detailText, code),
+  };
+  if (code) out.code = code;
+  if (requestId) out.requestId = requestId;
+  if (retryAfterSeconds !== undefined) out.retryAfterSeconds = retryAfterSeconds;
+  return out;
+}
+
+async function doorRefusal(res: Response): Promise<ApiError> {
+  const bodyText = await res.text().catch(() => "");
+  const header = typeof res.headers?.get === "function" ? res.headers.get("retry-after") : null;
+  const parsed = parseDoorRefusal(res.status, bodyText, header);
+  return new ApiError(parsed.message, "refused", res.status, parsed);
+}
+
+/** The JSON-RPC error object inside a 200 envelope (typed code in data). */
+function doorRpcError(errObj: { code?: unknown; message?: unknown; data?: unknown }): ApiError {
+  const dataObj = errObj.data && typeof errObj.data === "object" && !Array.isArray(errObj.data)
+    ? errObj.data as Record<string, unknown> : null;
+  const code = typeof errObj.code === "string" && DOOR_CODE_SHAPE.test(errObj.code)
+    ? errObj.code
+    : (dataObj && typeof dataObj.code === "string" && DOOR_CODE_SHAPE.test(dataObj.code) ? dataObj.code : undefined);
+  const requestId = dataObj && typeof dataObj.requestId === "string" && dataObj.requestId
+    ? dataObj.requestId : undefined;
+  const retryAfterSeconds = dataObj ? _waitSeconds(dataObj.retryAfterSeconds) : undefined;
+  const extra: ApiErrorExtra = {};
+  if (code) extra.code = code;
+  if (requestId) extra.requestId = requestId;
+  if (retryAfterSeconds !== undefined) extra.retryAfterSeconds = retryAfterSeconds;
+  const message = typeof errObj.message === "string" && errObj.message ? errObj.message : "refused";
+  return new ApiError(`door: ${message}`, "refused", undefined, extra);
 }
 
 // ==================== the bridge families (pass 237 rung) ====================
@@ -503,8 +578,7 @@ async function bridgeSend(event: string, payload: Record<string, unknown>): Prom
   }
   if (!res.ok) {
     // transport-level refusal: the honest HTTP the webhook transport owns
-    const detail = await res.text().catch(() => "");
-    throw new ApiError(shortRefusal(res.status, detail), "refused", res.status);
+    throw await doorRefusal(res);
   }
   const parsed = BridgeAck.safeParse(await res.json().catch(() => null));
   if (!parsed.success) throw new ApiError("unparseable relay ack", "shape");
@@ -632,9 +706,9 @@ async function openSealedAnswer(replyCt: string, key: string, nonce: string): Pr
   } catch {
     throw new ApiError("the sealed door answer was not parseable", "shape");
   }
-  const asObj = parsed as { error?: { message?: string } };
+  const asObj = parsed as { error?: { code?: unknown; message?: unknown; data?: unknown } };
   if (asObj && typeof asObj === "object" && asObj.error) {
-    throw new ApiError(`door: ${asObj.error.message ?? "refused"}`, "refused");
+    throw doorRpcError(asObj.error);
   }
   const result = (parsed as { result?: unknown }).result;
   return result === undefined ? parsed : result;
@@ -700,15 +774,13 @@ export async function cruisePodWebhook(
     throw new ApiError("the pod webhook is unreachable", "network");
   }
   if (res.status === 401) {
-    const d = await res.text().catch(() => "");
-    throw new ApiError(shortRefusal(401, d) || "the pod refused the seal (stale ts, wrong key, or a header-law pod)", "refused", 401);
+    throw await doorRefusal(res);
   }
   if (res.status === 409) {
     throw new ApiError("replay refused at the pod (identical seal already served)", "refused", 409);
   }
   if (!res.ok) {
-    const d = await res.text().catch(() => "");
-    throw new ApiError(shortRefusal(res.status, d), "refused", res.status);
+    throw await doorRefusal(res);
   }
   const ack = await res.json().catch(() => null) as { reply?: { ok?: boolean; code?: string; error?: string; ct?: string; ms?: number } } | null;
   const reply = ack && typeof ack === "object" ? ack.reply : null;
