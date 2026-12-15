@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.8.6] - the base tip's own gates were red
 
+### Round 121: forum save persists; the last uncoded refusals and two new table rows
+
+`lib/forum.js` `save()`/`load()` called `vant.islands.save(...)` with no `vant` binding, and `'forum:<name>'` is not a valid island key (`createIsland` refuses `:`), so save threw a `ReferenceError` and nothing persisted. It now uses a lazy `lib/islands.js` slot keyed `forum-<safe>`, created on first save; `load()` reads the same slot and restores `intersections` and `publications`. Pins: `tests/forum-save-persist.test.js` P1-P5 (save persists, round trip, direct islands read, overwrite, missing-name control).
+
+The remaining real uncoded refusals from the Round 120 triage now carry table codes: `lib/stego.js` (`VAF_REQUIRED_FIELD` 400 for a missing password; `FORMAT_INVALID` 400 for manifest format and plaintext payloads; `VALIDATION_FAILED` 400 for missing version/invalid type; the wrong-password catch carries `e.code` or `DECRYPT_FAIL`), `lib/sudo.js` (`NOT_FOUND` 404 for an unknown template or task), `lib/tmp.js` (`get` and `cacheGet` misses -> `NOT_FOUND` 404), `lib/legal.js` (missing `LEGAL.md` -> `FILE_NOT_FOUND` 404; unknown section -> `NOT_FOUND` 404), `lib/connectors/git-vector.js` (`delete`/`deleteAsync` unknown id -> `NOT_FOUND` 404). Pins: `tests/returned-refusal-carry-helper.test.js` S1-S7, D1-D2, T1-T2, L1-L2, G1-G2.
+
+Two new rows in `lib/status-literals.js`: `E_ESCROW_PENDING: 409` (the stream gate's `escrow_pending` now carries it; a pending approval is a state conflict, not a timed wait, so it has no Retry-After rule) and `E_TRAVELER_STEP: 400` (the traveler step/ledger-shape refusal shares the `E_TRAVELER_ADDRESS` class; `lib/mcp.js` `brain_write`'s traveler catch now carries the thrown code or `E_TRAVELER_STEP`, not `STORAGE_ERROR`). Pins: `tests/returned-refusal-carry-pending.test.js` P1-P5. The generated status table and the triage record (`labs/returned-refusal-triage.md`) are updated; the retry table is unchanged because neither new row is 429.
+
 ### Round 120: returned refusals get their code; degraded successes stay bare
 
 The Round 120 walk found 371 candidate returned `{ error }` objects in `lib/` with no `code` (a single-line grep said 197; the walk includes multiline and nested objects). Triage separated real refusals from degraded successes: 161 `code:` lines were added across 24 `lib/` files, and 213 candidates remain (nearly all probes, catch diagnostics, partial results or helper validity answers). The full triage is in `labs/returned-refusal-triage.md`.
