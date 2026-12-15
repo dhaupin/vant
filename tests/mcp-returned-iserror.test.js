@@ -15,6 +15,9 @@
  *   I4  a live success has no isError
  *   I5  mcp.execute marks the result too, so the REST /call door (which
  *       answers the raw result) carries the same flag
+ *   I6  (round 116) the bin/mcp.js stdio lane marks its two own answers:
+ *       an unknown method (-32601 error) and a hidden tool (the 'not found'
+ *       result) both carry isError: true
  *
  * Run: node tests/mcp-returned-iserror.test.js
  */
@@ -27,6 +30,7 @@ process.env.VANT_GATE_QUIET = '1';
 process.env.VANT_TOOL_TIER = 'all';
 
 const assert = require('assert');
+const { spawnSync } = require('child_process');
 const http = require('http');
 const path = require('path');
 
@@ -140,6 +144,31 @@ async function main() {
         assert.strictEqual(r.isError, true, 'mcp.execute did not mark its refusal result');
         const s = await mcp.execute('brain_list', {});
         assert.ok(Array.isArray(s) || (s && s.isError === undefined), 'a successful execute result carries isError');
+    });
+
+    await test('I6: the bin/mcp.js stdio lane marks an unknown method and a hidden tool with isError', () => {
+        // (round 116) the stdio lane answers two refusals itself, outside
+        // mcp.execute: an unknown method (JSON-RPC -32601) and a hidden tool
+        // (the 'not found' result). Both carry isError: true. This suite sets
+        // VANT_TOOL_TIER=all, so the child gets 'core' to keep compute_eval hidden.
+        const stdio = (request, tier) => {
+            const r = spawnSync(process.execPath, [path.join(ROOT, 'bin', 'mcp.js'), '--stdio'], {
+                cwd: ROOT, encoding: 'utf8', timeout: 60000,
+                input: JSON.stringify(request),
+                env: { ...process.env, VANT_GATE_QUIET: '1', VANT_TOOL_TIER: tier }
+            });
+            const line = String(r.stdout || '').split('\n').find((l) => l.startsWith('{"jsonrpc"'));
+            assert(line, 'no JSON-RPC response line (exit ' + r.status + '): ' + String(r.stderr || '').slice(-300));
+            return JSON.parse(line);
+        };
+        const unknown = stdio({ jsonrpc: '2.0', method: 'no_such_method_xyz', params: {}, id: 601 }, 'core');
+        assert(unknown.error && unknown.error.code === -32601, 'unknown method did not answer -32601: ' + JSON.stringify(unknown));
+        assert.strictEqual(unknown.error.isError, true, 'unknown-method error has no isError: ' + JSON.stringify(unknown));
+        assert.strictEqual(unknown.id, 601, 'unknown-method reply lost the id: ' + JSON.stringify(unknown));
+        const hidden = stdio({ jsonrpc: '2.0', method: 'compute_eval', params: { code: '1' }, id: 602 }, 'core');
+        assert(hidden.result && hidden.result.error === 'not found', 'hidden tool did not answer not found: ' + JSON.stringify(hidden));
+        assert.strictEqual(hidden.result.isError, true, 'hidden-tool result has no isError: ' + JSON.stringify(hidden));
+        assert.strictEqual(hidden.result.tool, 'compute_eval', 'hidden-tool result lost the tool name: ' + JSON.stringify(hidden));
     });
 
     console.log(`\n=== mcp returned isError: ${passed} passed, ${failed} failed ===\n`);

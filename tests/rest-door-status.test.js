@@ -35,6 +35,9 @@
  *   R5  the LIVE REST door: a success, a bent body, and a refusal the table
  *       must map - none of them answers "Internal error".
  *   R6  CONTROL: a plain Error (no code) is still a 500 fault.
+ *   R7  (round 115) SANDBOX_BUDGET_EXCEEDED answers 429 with Retry-After 60.
+ *   R8  (round 116) E_DAILY_CAP_EXCEEDED answers 429 with Retry-After = the
+ *       seconds until the configured escrow.dayReset boundary (not 1s).
  *
  * Run: node tests/rest-door-status.test.js
  */
@@ -240,6 +243,37 @@ async function main() {
             assert.strictEqual(r.json && r.json.code, 'SANDBOX_BUDGET_EXCEEDED', 'wrong code: ' + r.body.slice(0, 200));
         } finally {
             await s.stop();
+        }
+    });
+
+    await test('R8: a daily cap refusal answers 429 with Retry-After = seconds to the configured reset', async () => {
+        // (round 116) E_DAILY_CAP_EXCEEDED is the daily calendar window
+        // (escrow.dayReset / VANT_ESCROW_DAY_RESET), not a per-second limit
+        // and not the replenishing escrow budget. The honest hint is the
+        // seconds until the next boundary; before the fix it was the 1s default.
+        const prev = process.env.VANT_ESCROW_DAY_RESET;
+        process.env.VANT_ESCROW_DAY_RESET = '+05:30';
+        const now = Date.now();
+        // The test's own arithmetic: next midnight in +05:30, in seconds.
+        const shifted = new Date(now + 5.5 * 3600 * 1000).toISOString().slice(0, 10);
+        const want = Math.max(1, Math.ceil((Date.parse(shifted + 'T00:00:00Z') + 86400000 - 5.5 * 3600 * 1000 - now) / 1000));
+        const s = new Server({ port: 0, face: 'api' });
+        s.route('/r116-daily-cap', async () => {
+            throw new errors.VantError('daily spend cap reached', { code: errors.CODES.E_DAILY_CAP_EXCEEDED, retryable: true });
+        }, 'post');
+        await s.listen();
+        try {
+            const r = await post(s.address().port, {}, '/r116-daily-cap');
+            assert.strictEqual(r.status, 429, 'the daily cap refusal answered ' + r.status + ': ' + r.body.slice(0, 200));
+            const got = Number(r.headers && r.headers['retry-after']);
+            assert.ok(Number.isFinite(got), 'Retry-After is not a number: ' + JSON.stringify(r.headers && r.headers['retry-after']));
+            assert.ok(got > 60, 'Retry-After is still the 1s default: ' + got);
+            assert.ok(Math.abs(got - want) <= 5, 'Retry-After ' + got + ' is not seconds to the +05:30 reset (' + want + ')');
+            assert.strictEqual(r.json && r.json.code, 'E_DAILY_CAP_EXCEEDED', 'wrong code: ' + r.body.slice(0, 200));
+        } finally {
+            await s.stop();
+            if (prev === undefined) delete process.env.VANT_ESCROW_DAY_RESET;
+            else process.env.VANT_ESCROW_DAY_RESET = prev;
         }
     });
 

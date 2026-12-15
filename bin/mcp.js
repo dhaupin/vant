@@ -155,7 +155,10 @@ if (mode === 'stdio') {
             // Method names in tools map have prefixes (brain_, context_, etc.)
             // Don't strip prefixes - use method name as-is
             if (!tools.has(method)) {
-                console.log(JSON.stringify({ jsonrpc: '2.0', error: { code: -32601, message: 'Method not found: ' + method }, id }));
+                // (round 116) the unknown-method refusal carries isError: true like every
+                // other returned refusal (round 115). The JSON-RPC error shape stays:
+                // -32601, the same message and the same id.
+                console.log(JSON.stringify({ jsonrpc: '2.0', error: { code: -32601, message: 'Method not found: ' + method, isError: true }, id }));
                 return;
             }
 
@@ -163,7 +166,10 @@ if (mode === 'stdio') {
             // exposed surface only. A hidden tool gets EXACTLY the unknown
             // answer - no forbidden/unknown split (no existence oracle).
             if (typeof mcp.isToolExposed === 'function' && !mcp.isToolExposed(method)) {
-                console.log(JSON.stringify({ jsonrpc: '2.0', result: { error: 'not found', tool: method }, id }));
+                // (round 116) the hidden-tool answer is a returned refusal, so it carries
+                // isError: true. The body is still EXACTLY the unknown answer (vant#684):
+                // error: 'not found' and the tool name, no forbidden/unknown split.
+                console.log(JSON.stringify({ jsonrpc: '2.0', result: { error: 'not found', tool: method, isError: true }, id }));
                 return;
             }
 

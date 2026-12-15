@@ -3543,3 +3543,8 @@ A returned refusal keeps HTTP 200 (round 114), so the MCP door also sets `isErro
 
 ### Parallel agents need file ownership, not shared edits
 Ten follow-ups ran as seven agents. One prep step moved the literal rows out of `lib/error.js` into `lib/status-literals.js` so the table refactor agent and the census agent never edited the same map; every other agent owned disjoint files. The one cross-file breakage (`lib/server.js` auth code) was reported by an agent and fixed by the parent at integration. **Law: split work by file ownership; agents report cross-file findings and the parent integrates - and re-run the generator after the last row lands.**
+
+## Discovery: 2026-12-15 - Round 116 (the hint and the flag the leftovers asked for)
+
+- **A calendar cap needs a calendar hint.** `E_DAILY_CAP_EXCEEDED` fell to the server's 1s default because it was not one of the known 429 codes. `lib/escrow.js` now computes the next boundary from `escrow.dayReset` (`_nextResetAt`), exposes `secondsUntilDailyReset()`, and carries `resetAt`/`retryAfterSeconds` on the daily window and the cap refusal. The server branch prefers `details.retryAfterSeconds`, else the helper. Do not hard-code a constant for a window that moves: compute it from the same boundary the window uses.
+- **The stdio lane writes two refusals itself.** `bin/mcp.js --stdio` answers an unknown method (`-32601`) and a hidden tool (`result: { error: 'not found', tool }`) without going through `mcp.execute`, so round 115's marking never touched them. Both now carry `isError: true`; the shapes are unchanged (the hidden answer stays identical to the unknown answer, vant#684). When a door has a custom early branch, check that branch when you add a protocol-level rule.
