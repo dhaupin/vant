@@ -51,7 +51,11 @@ export default function Market() {
         market_list, stays a raw panel below — it is a listing tool, not a
         browse). Refusals answer typed.
       </p>
+      {toolsQ.isPending ? <p className="mt-4 text-sm text-ink-soft">Asking the door for its tool list...</p> : null}
       {body}
+      {toolsQ.isSuccess && caps.length === 0 ? (
+        <NotConnected why="The door answered but exposes no market_ tools to this identity." />
+      ) : null}
       {hasBrowse ? <BrowsePanel canGet={caps.some((c) => c.name === "market_get")} /> : null}
       {caps.some((c) => c.name === "market_list") ? <ListPanel /> : null}
       {caps

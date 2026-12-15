@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import { exec, ApiError } from "../../api";
-import { NotConnected, useToolsQuery, toolsByPrefix } from "../../frame/conn";
+import { NotConnected, useDoorOpen, useToolsQuery, toolsByPrefix } from "../../frame/conn";
 import { useApp, actions as stateActions } from "../../state";
 
 /**
@@ -34,10 +34,16 @@ interface RedeemResult {
   e2e?: "bound" | "unbound";
 }
 
-function deepLink(code: string): string {
-  const u = new URL(window.location.href);
+export function deepLink(code: string, currentHref: string = window.location.href): string {
+  const current = new URL(currentHref);
+  const activeProperty = current.searchParams.get("p");
+  const u = new URL(currentHref);
   u.pathname = "/pairing";
-  u.search = `?code=${encodeURIComponent(code)}`;
+  u.search = "";
+  u.searchParams.set("code", code);
+  // Keep the active property on the deep link: dropping ?p= sent the
+  // scanning/clicking device to "local" instead of this pod.
+  if (activeProperty) u.searchParams.set("p", activeProperty);
   return u.toString();
 }
 
@@ -54,7 +60,7 @@ function PairingQR({ link }: { link: string }) {
 }
 
 export default function Pairing() {
-  const token = useApp((s) => s.tokens[s.property] ?? null);
+  const open = useDoorOpen();
   const toolsQ = useToolsQuery();
   const caps = toolsQ.isSuccess ? toolsByPrefix(toolsQ.data, "pairing_voucher_") : [];
   const hasGenerate = caps.some((c) => c.name === "pairing_voucher_generate");
@@ -98,7 +104,7 @@ export default function Pairing() {
         />
       ) : null}
 
-      {hasGenerate ? <IssuePanel admin={!token} /> : null}
+      {hasGenerate ? <IssuePanel admin={!open} /> : null}
       {hasRedeem ? <RedeemPanel prefill={linkedCode} /> : null}
     </div>
   );
@@ -281,7 +287,7 @@ function RedeemPanel({ prefill }: { prefill: string }) {
               <div className="mt-2 rounded-md border border-line bg-surface px-2 py-1.5">
                 <button
                   onClick={() => stateActions.setToken(property, result.token as string)}
-                  disabled={!!(result.token && stateTokens[property])}
+                  disabled={!result.token}
                   className="rounded border border-accent/50 px-2 py-1 text-xs text-accent hover:bg-accent/10 disabled:opacity-50"
                 >
                   adopt this identity for this property
