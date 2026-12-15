@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { exec, ApiError } from "../api";
-import { refusalOf } from "../lib/status-result";
+import { classifyRows, type ClassifiedRow, type ClassifiedRows } from "../lib/status-result";
 
 /**
  * The ONE tool-call panel (owner directive: no fakery, one shared
@@ -14,11 +14,50 @@ export interface ReturnedRefusalView {
   retryAfterSeconds: number | null;
 }
 
+/** Wait suffix used by both single-row and batch refusal lines. */
+function waitSuffix(retryAfterSeconds: number | null): string {
+  return retryAfterSeconds !== null && retryAfterSeconds >= 1
+    ? ` (retry after ${Math.ceil(retryAfterSeconds)}s)` : "";
+}
+
 /** (round 122) text for a returned refusal panel entry; names the door's wait when it sent one. */
 export function returnedRefusalText(refused: ReturnedRefusalView, result: unknown): string {
-  const wait = refused.retryAfterSeconds !== null && refused.retryAfterSeconds >= 1
-    ? ` (retry after ${Math.ceil(refused.retryAfterSeconds)}s)` : "";
+  const wait = waitSuffix(refused.retryAfterSeconds);
   return `refused — ${refused.code ?? "no code"}${wait}: ${refused.detail ?? "the tool refused this call"}\n\n${JSON.stringify(result, null, 2)}`;
+}
+
+/** (round 124) one refused batch row: its own status class, wait and detail. */
+export function refusedRowText(row: ClassifiedRow): string {
+  const wait = waitSuffix(row.retryAfterSeconds);
+  return `row ${row.index} refused — [${row.code ?? "no code"} ${row.status}]${wait}: ${row.detail ?? "the tool refused this row"}`;
+}
+
+/** (round 124) a batch answer keeps each refused row's class and retry hint. */
+export function batchRefusalText(classified: ClassifiedRows, result: unknown): string {
+  const refused = classified.rows.filter((row) => row.refusal).map(refusedRowText);
+  const rowWord = classified.total === 1 ? "row" : "rows";
+  return `batch refused — ${classified.refused} of ${classified.total} ${rowWord} refused\n${refused.join("\n")}\n\n${JSON.stringify(result, null, 2)}`;
+}
+
+/**
+ * (round 124) Panel view for any tool result. An array answer is classified
+ * row by row through classifyRows; when it has refused rows the panel marks it
+ * bad and names each refused row's status class and wait instead of showing
+ * one plain success. A batch with no refused rows stays plain JSON.
+ */
+export function resultView(result: unknown): { text: string; bad: boolean } {
+  const classified = classifyRows(result);
+  if (classified.batch) {
+    if (classified.refused > 0) {
+      return { text: batchRefusalText(classified, result), bad: true };
+    }
+    return { text: JSON.stringify(result, null, 2), bad: false };
+  }
+  const row = classified.rows[0];
+  if (row.refusal) {
+    return { text: returnedRefusalText(row, result), bad: true };
+  }
+  return { text: JSON.stringify(result, null, 2), bad: false };
 }
 
 export function ToolCall({ name, description }: { name: string; description?: string }) {
@@ -31,11 +70,9 @@ export function ToolCall({ name, description }: { name: string; description?: st
     try {
       const result = await exec(name, JSON.parse(args || "{}") as Record<string, unknown>);
       // (round 115) A returned refusal keeps HTTP 200 (decision, round 114).
-      // Read the result shape so the panel shows the refusal, not a success.
-      const refused = refusalOf(result);
-      setOut(refused.refusal
-        ? { text: returnedRefusalText(refused, result), bad: true }
-        : { text: JSON.stringify(result, null, 2), bad: false });
+      // Read the result shape so the panel shows the refusal, not a success;
+      // (round 124) an array answer is classified row by row.
+      setOut(resultView(result));
     } catch (err) {
       const waitNote = err instanceof ApiError && typeof err.retryAfterSeconds === "number" && err.retryAfterSeconds >= 1
         ? `\nretry after ${Math.ceil(err.retryAfterSeconds)}s` : "";
