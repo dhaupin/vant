@@ -3515,3 +3515,14 @@ A returned refusal rides HTTP 200 by contract: the MCP tool result is `{ result 
 
 ### Feed a live refusal back through the table
 The strongest pin here is not a table row: it is a real tool call whose refusal object is handed to `httpStatusFor`. `work_assign` with no task answers `{ ok: false, code: 'E_TASK_ABSENT' }` before any side effect, and the pin asserts the table maps that code to 400. **Law: a status pin that only reads the table can pass while the door returns a code the table has never seen; take one live refusal and close the loop.**
+
+## Discovery: 2026-12-15 - Round 114 (a returned refusal keeps its 200, and the decision has a pin)
+
+### The #601 law needed one word: RAISES
+`tests/door-error-honesty.test.js` opened with "an HTTP door may never answer 200 for a refusal (#601)". That law was written about a THROW: the door's catch turned every refusal into 200 with the raw message. A refusal a tool RETURNS is a different thing - it is the tool's answer, and the door carries it in the result. The header now says "a refusal it RAISES", with a pointer to the decision. **Law: when a rule was written for one mechanism, name the mechanism; an unqualified rule will be quoted against the other one.**
+
+### A 4xx would delete the answer the caller asked for
+The tempting fix is "map the returned code and answer its status". Measured cost: the 4xx path answers a door error body (`{ code, message, correlationId }`), so the caller loses the workId, the batch rows and the partial result it asked for. A 4xx that kept the payload would be a status the body does not match. And the shapes are not one shape: `{ ok: false }` is a refusal, `{ query, results: [], error }` is a degraded success, a batch row's error is one row's verdict, and the MCP schema gate answers `{ error: 'MCP_INPUT_INVALID' }` where `error` IS the code. **Law: a door can only map a status for a shape it can recognise; when the payload is the product, keep the transport honest and class the code.**
+
+### A decision without a pin is a comment
+The decision lives in `docs/reference/errors.md` and `tests/door-returned-status.test.js` D5 READS that file and fails when the sentence is gone. D1/D1b/D2 pin the live 200 on both doors, D3 pins the contrast (a thrown refusal is 400), D4 ties the returned code to the table. **Law: a design decision that future work could silently reverse needs a pin that reads the decision, not only a paragraph that states it.**
