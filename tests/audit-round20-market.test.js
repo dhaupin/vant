@@ -88,7 +88,10 @@ async function main() {
         // No consentGiven on purpose: governance refuses the trade.
         const refused = await market.trade(listing.id, buyer);
         assert(refused && refused.error, 'precondition: the trade was not refused: ' + JSON.stringify(refused));
-        assert(/governance/i.test(refused.error), 'precondition: refusal is not the governance verdict: ' + refused.error);
+        // (round 108) The consent gate is part of governance; its refusal now
+        // names the missing flag (E_MARKET_CONSENT) rather than saying
+        // "Governance: ...". Either wording is the governance verdict.
+        assert(/governance|consent/i.test(refused.error), 'precondition: refusal is not the governance verdict: ' + refused.error);
         const after = { seller: trust.getScore(seller), buyer: trust.getScore(buyer) };
         assert(after.seller === before.seller,
             'the REFUSED trade still paid the seller reputation: ' + before.seller + ' -> ' + after.seller);
