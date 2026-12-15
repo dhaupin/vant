@@ -1531,6 +1531,7 @@ const EXPECTED = {
         'authority-handlers-refuse-guest-context': 'REFUSED',
         'authority-classification-totality': 'REFUSED',
         'authority-guard-does-not-overreach': 'REFUSED',
+        'operator-seat-scoped-token-flow': 'REFUSED',
     },
     // (round-9 audit, 2026-11-04) the allow/deny VERDICT surfaces themselves.
     // Every row is self-contained (drives the REAL CLI bin/vant.js <surface>
