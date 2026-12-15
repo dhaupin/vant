@@ -74,9 +74,13 @@ export default function Users() {
           <h2 className="mb-2 text-base font-semibold">Dashboard accounts</h2>
         </Help>
 
-        {state.s === "loading" ? <p className="text-sm text-ink-soft">Loading dashboard accounts…</p> : null}
+        {state.s === "loading" ? (
+          <p role="status" aria-live="polite" className="text-sm text-ink-soft">
+            Loading dashboard accounts…
+          </p>
+        ) : null}
         {state.s === "down" ? (
-          <p className="rounded-md border border-line bg-paper px-3 py-2 text-sm text-ink-soft">
+          <p role="alert" className="rounded-md border border-err/40 bg-err/5 px-3 py-2 text-sm text-err">
             {state.msg.includes("E_FORBIDDEN")
               ? "Only dashboard admins can see accounts. You are signed in, but your account is not an admin. Ask an operator to make it an admin, then sign in again."
               : state.msg.includes("E_NO_SESSION")
@@ -120,7 +124,11 @@ export default function Users() {
           </ul>
         ) : null}
 
-        {notice ? <p className="mt-3 text-xs text-err">Could not update this account: {notice}</p> : null}
+        {notice ? (
+          <p role="alert" className="mt-3 text-xs text-err">
+            Could not update this account: {notice}
+          </p>
+        ) : null}
         <button
           type="button"
           onClick={load}

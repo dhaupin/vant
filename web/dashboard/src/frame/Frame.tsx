@@ -149,19 +149,21 @@ function DeployCheck({ children }: { children: React.ReactNode }) {
 function StaleDeploy({ api }: { api: string }) {
   return (
     <div className="mx-auto flex min-h-screen max-w-md flex-col justify-center gap-4 px-6">
-      <h1 className="text-lg font-semibold tracking-tight">Stale deploy</h1>
+      <h1 className="text-lg font-semibold tracking-tight">This page is out of date</h1>
       <p className="text-sm text-ink-soft">
-        This page was built from one version of the app and the API answered from
-        another ({BUILD_STAMP} vs {api}). A cache is holding one half of the deploy
-        back. A hard refresh loads a matched pair.
+        This page and the server are from different versions of the app. A cached
+        copy is holding one side back. Reload to load a matching pair.
       </p>
       <button
         type="button"
         onClick={() => window.location.reload()}
-        className="self-start rounded-md border border-line px-3 py-1.5 text-sm hover:bg-ink/5"
+        className="self-start rounded-md bg-accent px-3 py-1.5 text-sm text-paper hover:bg-accent-deep"
       >
-        Hard refresh
+        Reload page
       </button>
+      <p className="font-mono text-xs text-ink-soft">
+        Page: {BUILD_STAMP} · Server: {api}
+      </p>
     </div>
   );
 }
@@ -282,7 +284,7 @@ function PropertySwitcher({ active }: { active: string }) {
   };
   if (list.length === 0) {
     return (
-      <Help text="Each attached Vant install is a property. This deployment's registry is empty or the bridge cannot list it yet - add VANT_PROPERTY_<ID>_ORIGIN vars in Pages settings. Switching keeps your route and view.">
+      <Help text="Each connected Vant install is a property. This dashboard cannot list any properties yet. To attach one, add its origin in Pages settings as VANT_PROPERTY_<ID>_ORIGIN. Switching keeps your page and view.">
         <span className="rounded-md border border-line px-2 py-1 text-xs text-ink-soft">
           property: <span className="font-mono text-ink">{active}</span>
         </span>
@@ -293,8 +295,8 @@ function PropertySwitcher({ active }: { active: string }) {
     <Help
       text={
         list.length === 1
-          ? `One attached install (property ${list[0].id}). More attach by adding VANT_PROPERTY_<ID>_ORIGIN pairs in Pages settings; they appear here without a redeploy of app code.`
-          : `${list.length} attached installs. Switching keeps your route, module, and filters; the stream reconnects to the chosen pod only.`
+          ? `One connected property (${list[0].id}). To attach more, add VANT_PROPERTY_<ID>_ORIGIN pairs in Pages settings. They show up here without rebuilding the app.`
+          : `${list.length} connected properties. Switching keeps your page, module, and filters, and reconnects live events to the chosen pod.`
       }
     >
       <select
@@ -308,7 +310,7 @@ function PropertySwitcher({ active }: { active: string }) {
         }`}
       >
         {!list.some((p) => p.id === active) ? (
-          <option value={active}>{active} (not registered)</option>
+          <option value={active}>{active} (not attached)</option>
         ) : null}
         {list.map((p) => (
           <option key={p.id} value={p.id}>

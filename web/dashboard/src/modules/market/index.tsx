@@ -184,7 +184,7 @@ function BrowsePanel({ canGet }: { canGet: boolean }) {
       </div>
 
       {state === "err" ? (
-        <p className="mt-3 rounded-md border border-err/40 bg-err/5 px-3 py-2 text-xs text-err">
+        <p role="alert" className="mt-3 rounded-md border border-err/40 bg-err/5 px-3 py-2 text-xs text-err">
           The search could not run: {err}
         </p>
       ) : null}
@@ -219,7 +219,11 @@ function BrowsePanel({ canGet }: { canGet: boolean }) {
                       <p className="text-[10px] font-semibold uppercase tracking-wider text-ink-soft">
                         Listing details
                       </p>
-                      <pre className={`mt-1 overflow-auto rounded border p-2 font-mono text-xs ${detail.bad ? "border-err/40" : "border-line"} ${detail.text === "Loading details..." ? "text-ink-soft" : ""}`}>
+                      <pre
+                        role="status"
+                        aria-live="polite"
+                        className={`mt-1 overflow-auto rounded border p-2 font-mono text-xs ${detail.bad ? "border-err/40" : "border-line"} ${detail.text === "Loading details..." ? "text-ink-soft" : ""}`}
+                      >
                         {detail.text}
                       </pre>
                     </div>
@@ -379,7 +383,11 @@ function ListPanel() {
         {busy ? "Posting listing…" : "Place listing"}
       </button>
       {out ? (
-        <p className={`mt-3 rounded-md border px-3 py-2 text-xs ${bad ? "border-err/40 bg-err/5 text-err" : "border-line bg-paper text-ink-soft"}`}>
+        <p
+          role={bad ? "alert" : "status"}
+          aria-live="polite"
+          className={`mt-3 rounded-md border px-3 py-2 text-xs ${bad ? "border-err/40 bg-err/5 text-err" : "border-line bg-paper text-ink-soft"}`}
+        >
           {out}
         </p>
       ) : null}
@@ -431,7 +439,11 @@ function RawArgsPanel({ name }: { name: string }) {
         {busy ? "Running…" : "Run action"}
       </button>
       {out ? (
-        <pre className={`mt-2 overflow-auto rounded border p-3 font-mono text-xs ${bad ? "border-err/40" : "border-line"}`}>
+        <pre
+          role={bad ? "alert" : "status"}
+          aria-live="polite"
+          className={`mt-2 overflow-auto rounded border p-3 font-mono text-xs ${bad ? "border-err/40" : "border-line"}`}
+        >
           {out}
         </pre>
       ) : null}

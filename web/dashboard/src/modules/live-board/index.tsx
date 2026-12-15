@@ -76,7 +76,7 @@ export default function LiveBoard() {
     <div>
       <div className="flex items-center justify-between">
         <h1 className="text-lg font-semibold">Live board</h1>
-        <span className={`rounded-full border px-2 py-0.5 text-xs ${statusChip.cls}`}>
+        <span role="status" className={`rounded-full border px-2 py-0.5 text-xs ${statusChip.cls}`}>
           {fan.status === "connecting" ? <Spinner size={10} /> : null} {statusChip.txt}
         </span>
       </div>

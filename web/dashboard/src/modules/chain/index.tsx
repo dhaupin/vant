@@ -28,17 +28,17 @@ import { Refusal } from "../../frame/Refusal";
  *  (edge relay-blind by law, pod opens with the channel key); upstream
  *  hops stay ciphertext-forward (hop caps), exec routes live in Settings. */
 export const CORE_RUNG =
-  "Core path: hops carry scrambled text only (r/2 " + E2E_LAW + " caps). " +
+  "Core path: relays carry encrypted text only (r/2 " + E2E_LAW + " caps). " +
   "A paired profile's secure channel (binding at /pairing) " +
-  "rides SEALED through the dashboard edge. Upstream hops carry scrambled text " +
+  "rides SEALED through the dashboard edge. Upstream relays carry encrypted text " +
   "but never hold this channel's key.";
 
 /** The honest e2e-lane line for a profile with a bound channel key. */
 export const E2E_LANE =
-  "e2e lane LIVE: when this profile is paired, calls are sealed to the pod's " +
-  "channel key and travel through the dashboard edge's relay.ride route. If the " +
-  "sealed route fails, they fall back to the direct pod link. The route record " +
-  "below shows which path answered.";
+  "Secure end-to-end lane is live (e2e lane LIVE): when this profile is paired, " +
+  "calls are sealed with the pod's channel key and go through the dashboard edge's " +
+  "relay.ride route. If the sealed route fails, they fall back to the direct pod " +
+  "link. The route record below shows which path answered.";
 
 export type CapsState =
   | { s: "stub" }
@@ -78,7 +78,7 @@ export function HopRow({
       ) : null}
       {state.s === "off" ? (
         <p className="mt-1 text-xs text-ink-soft">
-          Not a relay. No /api/r endpoint is mounted here, so this server is not part of this chain.
+          Not a relay. This server does not run a relay endpoint, so it is not part of this chain.
         </p>
       ) : null}
       {state.s === "on" ? (
@@ -90,7 +90,7 @@ export function HopRow({
           ) : (
             <>
               gate ready <span className="text-ink">{String(state.caps.gateReady)}</span>
-              {state.caps.gateReady ? "" : " — requests through this hop stop until the gate key is set"}
+              {state.caps.gateReady ? "" : " — calls through this hop wait until the gate key is set"}
             </>
           )}
         </p>
@@ -135,7 +135,7 @@ export function ProbeCard() {
         {stub ? "Testing…" : "Test the connection"}
       </button>
       <p className="mt-1 text-xs text-ink-soft">
-        Sends a relay.lost probe through the pod to check the connection.
+        Sends a small relay.lost probe through the pod to check the connection.
       </p>
       {stub ? <p className="mt-1 text-xs text-ink-soft">Sending test…</p> : null}
       {why ? <Refusal error={{ message: why }} /> : null}
@@ -157,7 +157,7 @@ export function ProbeCard() {
             />
           )}
           <details className="mt-2 text-xs text-ink-soft">
-            <summary className="cursor-pointer">Show raw reply</summary>
+            <summary className="cursor-pointer">Show raw answer from the pod</summary>
             <pre className="mt-1 overflow-x-auto rounded border border-line bg-ink/5 p-2 text-[11px]">
               {JSON.stringify(reply, null, 2)}
             </pre>
@@ -198,7 +198,7 @@ export function CruiseCard({ base }: { base: string }) {
     <div className="rounded-lg border border-line bg-surface p-3 text-sm">
       {!boundKey ? (
         <p className="text-xs text-ink-soft">
-          No secure channel key is set. Pair once at <span className="font-mono">/pairing</span>; sealed calls are refused without it.
+          No secure channel key is set. Pair once at <span className="font-mono">/pairing</span>; sealed calls need this key.
         </p>
       ) : (
         <button
@@ -210,13 +210,13 @@ export function CruiseCard({ base }: { base: string }) {
           {busy ? "Sending…" : "Send sealed test call"}
         </button>
       )}
-      {busy ? <p className="mt-1 text-xs text-ink-soft">Sealing the call and sending it through the pod&apos;s webhook…</p> : null}
+      {busy ? <p className="mt-1 text-xs text-ink-soft">Sealing the call and sending it to the pod&apos;s webhook…</p> : null}
       {why ? <Refusal error={{ message: why }} /> : null}
       {result !== null ? (
         <div className="mt-2">
           <p className="text-xs">The pod answered through its own webhook.</p>
           <details className="mt-1 text-xs text-ink-soft">
-            <summary className="cursor-pointer">Show raw reply</summary>
+            <summary className="cursor-pointer">Show raw answer from the pod</summary>
             <pre className="mt-1 overflow-x-auto rounded border border-line bg-ink/5 p-2 text-[11px]">
               {JSON.stringify(result, null, 2)}
             </pre>
@@ -281,7 +281,7 @@ export default function Chain() {
         <h2 className="text-base font-semibold">Your route</h2>
         <p className="mt-2 text-sm">
           How calls travel:{" "}
-          <span className="text-ink">{usage ? "through the chain" : "direct (Mode A/B)"}</span>
+          <span className="text-ink">{usage ? "through the relay chain" : "direct from this site"}</span>
         </p>
         <p className="mt-1 text-sm">
           Relay address:{" "}
@@ -340,8 +340,8 @@ export default function Chain() {
             />
           ) : null}
           <HopRow
-            label="pod link (direct Mode A/B)"
-            note="The local fallback. Every pod call lands here when a sealed call fails, and always when no key is bound."
+            label="pod link (direct connection)"
+            note="The local fallback. Every pod call goes here when a sealed call fails, and always when no key is bound."
             state={{ s: "on", caps: { relay: "r/2", flavor: "direct pod link", e2e: E2E_LAW } }}
             active
           />
@@ -366,9 +366,9 @@ export default function Chain() {
       <section className="mt-6">
         <h2 className="text-base font-semibold">Send a sealed test call</h2>
         <p className="mt-0.5 text-xs text-ink-soft">
-          Sends a sealed relay.ride call straight to the pod&apos;s webhook
-          address. The channel key from pairing signs the request, so no gate
-          key is needed. Errors are shown as received.
+          Sends a sealed call straight to the pod&apos;s webhook address. The
+          channel key from pairing signs the request, so no gate key is needed.
+          Errors are shown as the pod sent them.
         </p>
         <label className="mt-2 block max-w-md text-xs text-ink-soft" htmlFor="pod-webhook">
           Pod webhook address

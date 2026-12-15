@@ -136,9 +136,15 @@ export default function Chat() {
 
 function ChannelRail({ channels, active, onOpen }: { channels: string[]; active: string; onOpen: (c: string) => void }) {
   const [draft, setDraft] = useState("");
+  const [nameError, setNameError] = useState("");
   const go = () => {
     const clean = draft.trim().replace(/\s+/g, "-").slice(0, 40);
-    if (/^[a-z0-9][a-z0-9-]*$/i.test(clean)) onOpen(clean);
+    if (!/^[a-z0-9][a-z0-9-]*$/i.test(clean)) {
+      setNameError("Use letters, numbers, and dashes, and start with a letter or number.");
+      return;
+    }
+    setNameError("");
+    onOpen(clean);
     setDraft("");
   };
   return (
@@ -150,6 +156,7 @@ function ChannelRail({ channels, active, onOpen }: { channels: string[]; active:
             <button
               type="button"
               onClick={() => onOpen(c)}
+              aria-current={c === active ? "true" : undefined}
               className={`w-full truncate rounded px-2 py-1 text-left text-sm ${c === active ? "bg-ink/10 font-medium" : "text-ink-soft hover:bg-ink/5"}`}
             >
               <span className="font-mono text-accent">#</span> {c}
@@ -167,24 +174,34 @@ function ChannelRail({ channels, active, onOpen }: { channels: string[]; active:
         <div className="mt-1 flex gap-1.5">
           <input
             value={draft}
-            onChange={(e) => setDraft(e.target.value)}
+            onChange={(e) => {
+              setDraft(e.target.value);
+              if (nameError) setNameError("");
+            }}
             onKeyDown={(e) => { if (e.key === "Enter") go(); }}
             placeholder="Channel name"
             aria-label="New channel name"
+            aria-invalid={nameError ? true : undefined}
+            aria-describedby={nameError ? "channel-name-error" : undefined}
             spellCheck={false}
             className="w-full rounded border border-line bg-paper px-2 py-1 font-mono text-xs outline-none focus:border-accent"
           />
           <button
             type="button"
             onClick={go}
-            className="shrink-0 rounded bg-accent px-2 py-1 text-xs text-paper hover:bg-accent-deep"
+            disabled={!draft.trim()}
+            className="shrink-0 rounded bg-accent px-2 py-1 text-xs text-paper hover:bg-accent-deep disabled:opacity-50"
           >
             Open
           </button>
         </div>
       </label>
-      <p className="mt-1 text-[10px] text-ink-soft">
-        Use letters, numbers, and dashes in a channel name.
+      <p
+        id="channel-name-error"
+        role={nameError ? "alert" : undefined}
+        className={`mt-1 text-[10px] ${nameError ? "text-err" : "text-ink-soft"}`}
+      >
+        {nameError || "Use letters, numbers, and dashes in a channel name."}
       </p>
     </aside>
   );
@@ -258,7 +275,7 @@ function ChannelView({ channel }: { channel: string }) {
           <p className="mt-3 text-xs text-ink-soft">Loading messages…</p>
         ) : null}
         {state === "refused" ? (
-          <p className="mt-3 rounded-md border border-err/40 bg-err/5 px-3 py-2 text-xs text-err">
+          <p role="alert" className="mt-3 rounded-md border border-err/40 bg-err/5 px-3 py-2 text-xs text-err">
             {refusal}
           </p>
         ) : null}

@@ -257,18 +257,21 @@ describe("presentational sections", () => {
     const absentNode = renderToString(
       <NodeRegistrySection state={{ s: "absent", tool: "nodes_list" }} />,
     );
-    expect(absentNode).toContain("nodes_list is not available");
+    expect(absentNode).toContain("Node list is not available");
+    expect(absentNode).toContain("nodes_list");
     expect(absentNode).not.toContain("No registered nodes");
 
     const absentMesh = renderToString(
       <MeshSection state={{ s: "absent", tool: "agora_nodes" }} />,
     );
-    expect(absentMesh).toContain("agora_nodes is not available");
+    expect(absentMesh).toContain("Crew bus is not available");
+    expect(absentMesh).toContain("agora_nodes");
 
     const absentSync = renderToString(
       <SyncSection state={{ s: "absent", tool: "agora_sync_status" }} />,
     );
-    expect(absentSync).toContain("agora_sync_status is not available");
+    expect(absentSync).toContain("Sync status is not available");
+    expect(absentSync).toContain("agora_sync_status");
 
     const refused = renderToString(
       <NodeRegistrySection state={{ s: "down", err: { message: "denied", code: "E_FORBIDDEN" } }} />,

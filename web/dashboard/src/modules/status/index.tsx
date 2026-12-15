@@ -44,12 +44,12 @@ function useEdgeBreakers(): CardKind {
       .then((b) => {
         if (!alive) return;
         const entries = Object.entries(b.breakers ?? {});
-        if (entries.length === 0) setState({ s: "up", detail: "closed (no recent failures)" });
+        if (entries.length === 0) setState({ s: "up", detail: "no recent failures" });
         else if (entries.some(([, v]) => v.state === "open")) {
-          setState({ s: "up", detail: "open while the bridge cools down" });
+          setState({ s: "up", detail: "paused after recent failures" });
         } else {
           const fails = entries.reduce((n, [, v]) => n + v.fails, 0);
-          setState({ s: "up", detail: `closed, ${fails} recent failure${fails === 1 ? "" : "s"}` });
+          setState({ s: "up", detail: `${fails} recent failure${fails === 1 ? "" : "s"}` });
         }
       })
       .catch(() => alive && setState({ s: "offline" }));
@@ -60,7 +60,15 @@ function useEdgeBreakers(): CardKind {
   return state;
 }
 
-function Card({ name, kind }: { name: string; kind: CardKind }) {
+function Card({
+  name,
+  kind,
+  offlineText = "Cannot reach the pod right now",
+}: {
+  name: string;
+  kind: CardKind;
+  offlineText?: string;
+}) {
   return (
     <div className="flex items-center justify-between rounded-lg border border-line bg-surface px-3 py-2 text-sm">
       <span className="font-medium">{name}</span>
@@ -72,7 +80,7 @@ function Card({ name, kind }: { name: string; kind: CardKind }) {
         </span>
       ) : kind.s === "offline" ? (
         <span className="rounded-full border border-err/40 bg-err/10 px-2 py-0.5 text-xs text-err">
-          Cannot reach the pod right now
+          {offlineText}
         </span>
       ) : (
         <span className="rounded-full border border-err/40 bg-err/10 px-2 py-0.5 text-xs text-err">
@@ -137,7 +145,7 @@ function PipelineScanCard() {
         <span className="font-medium">Safety check</span>
         {state.s === "up" ? (
           <span className="rounded-full border border-moss/40 bg-moss/10 px-2 py-0.5 text-xs text-moss">
-            {wiredCount} of {state.r.scanned} checked · {state.r.unwired.length} outside · {state.r.exempt.length} exempt
+            {wiredCount} of {state.r.scanned} have checks · {state.r.unwired.length} without · {state.r.exempt.length} exempt
           </span>
         ) : state.s === "offline" ? (
           <span className="rounded-full border border-err/40 bg-err/10 px-2 py-0.5 text-xs text-err">Cannot reach the pod</span>
@@ -147,12 +155,12 @@ function PipelineScanCard() {
       </div>
       {state.s === "up" && state.r.unwired.length > 0 ? (
         <p className="mt-2 text-xs text-ink-soft">
-          Modules outside the safety chain: {state.r.unwired.join(", ")}. The pod
+          Modules without safety checks: {state.r.unwired.join(", ")}. The pod
           supplied these names. Exempt modules are allowed exceptions.
         </p>
       ) : null}
       {state.s === "up" && state.r.unwired.length === 0 ? (
-        <p className="mt-2 text-xs text-ink-soft">Every checked module has its safety checks wired.</p>
+        <p className="mt-2 text-xs text-ink-soft">Every checked module has its safety checks.</p>
       ) : null}
     </div>
   );
@@ -167,15 +175,19 @@ export default function Status() {
     <div>
       <h1 className="text-lg font-semibold">Status</h1>
       <p className="mt-1 text-sm text-ink-soft">
-        See what works right now: this page, the site's bridge, and the selected
-        pod. A card turns green only when its check passes.
+        See what works right now: this page, the site's connection, and the
+        selected pod. A card turns green only when its check passes.
       </p>
       <div className="mt-6 space-y-2">
         <Card
           name="This app"
           kind={{ s: "up", detail: "page loaded" }}
         />
-        <Card name="Site bridge" kind={edgeProbe} />
+        <Card
+          name="Site connection"
+          kind={edgeProbe}
+          offlineText="Cannot reach this site's server right now"
+        />
         <Card name="Pod health" kind={healthProbe} />
         <Card name="Pod actions" kind={toolsProbe} />
       </div>

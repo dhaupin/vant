@@ -120,7 +120,7 @@ function DoorStep() {
         {state.kind === "idle" && saved && (
           <span>
             Pod address saved: <span className="font-mono text-ink">{saved}</span>. The
-            dashboard and live board use it directly from this browser. Choose Check
+            dashboard and live board use it directly from this browser. Select Check
             connection to test it.
           </span>
         )}
@@ -229,7 +229,7 @@ function BoardStep() {
     <Step n={3} title="Open your board">
       <p className="text-sm text-ink-soft">
         {where
-          ? "Your pod address is set. The live board streams from it directly, and every call uses the same path. Chain shows that path."
+          ? "Your pod address is set. The live board connects to it directly, and calls use the same path. Chain shows that path."
           : "No pod address is set. The board uses this site's built-in connection and its attached properties."}
       </p>
       <div className="mt-3 flex flex-wrap gap-2">
@@ -249,7 +249,8 @@ function BoardStep() {
       <p className="mt-3 text-xs text-ink-soft">
         Step 1 checks the pod address from this browser. An https page can
         reach <span className="font-mono">http://localhost</span> but not
-        another http address. The token from step 2 stays with this tab.
+        another http address. Step 2 keeps the guest token on the server when
+        you are signed in, or in this tab when you are not.
       </p>
     </Step>
   );
@@ -260,8 +261,8 @@ export default function Onboarding() {
     <div>
       <h1 className="text-lg font-semibold">Connect your Vant</h1>
       <p className="mt-1 text-sm text-ink-soft">
-        Connect this dashboard to your pod in three steps: start the pod, enter
-        its address, and add a guest token.
+        Connect this dashboard to your pod in three steps: start the pod and
+        enter its address, add a guest token, and open your board.
       </p>
       <Help text="Each step checks a real answer from the pod. Nothing turns green unless the check passed.">
         <DoorStep />

@@ -50,7 +50,7 @@ export function AssignForm() {
     if (task.trim()) args.task = task.trim();
     if (agentId.trim()) args.agentId = agentId.trim();
     if (!agentId.trim() && spawnName.trim()) args.name = spawnName.trim();
-    if (budget.trim() && Number.isFinite(Number(budget.trim()))) args.budget = Number(budget.trim());
+    if (budget.trim() && !budgetBad) args.budget = Number(budget.trim());
     try {
       // (issue #463) The REAL action rides a traveler: the carrier lands on
       // relay.travel BEFORE the assignment runs, and its content address is
@@ -88,7 +88,9 @@ export function AssignForm() {
     }
   };
 
-  const canSend = task.trim().length > 0 && !busy;
+  const budgetText = budget.trim();
+  const budgetBad = budgetText !== "" && !Number.isFinite(Number(budgetText));
+  const canSend = task.trim().length > 0 && !budgetBad && !busy;
 
   return (
     <div className="rounded-lg border border-line bg-surface p-4">
@@ -158,6 +160,11 @@ export function AssignForm() {
           </span>
         </label>
       </div>
+      {budgetBad ? (
+        <p role="alert" className="mt-1 text-xs text-err">
+          Enter a number for the budget, like 100, or leave it empty.
+        </p>
+      ) : null}
       {rosterNote ? <p className="mt-2 text-xs text-ink-soft">{rosterNote}</p> : null}
       <button
         type="button"
@@ -167,6 +174,9 @@ export function AssignForm() {
       >
         {busy ? "Sending…" : "Assign work"}
       </button>
+      {!task.trim() && !busy ? (
+        <p className="mt-1 text-xs text-ink-soft">Add a task to send.</p>
+      ) : null}
       {out ? (
         <pre
           role="status"

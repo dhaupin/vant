@@ -20,7 +20,7 @@ export default function Budgets() {
     return <Refusal error={e} onRetry={() => toolsQ.refetch()} />;
   }
   if (toolsQ.isPending) {
-    return <p className="text-sm text-ink-soft">Checking what budget actions are available…</p>;
+    return <p className="text-sm text-ink-soft">Loading budget actions…</p>;
   }
 
   const caps = [
@@ -49,10 +49,10 @@ export default function Budgets() {
           : "These actions only read budget details."}
       </p>
       <section className="mt-4" data-testid="budget-actions">
-        <h2 className="text-sm font-semibold">Available actions</h2>
+        <h2 className="text-sm font-semibold">Budget actions</h2>
         <p className="mt-1 text-xs text-ink-soft">
-          Open an action, enter its values, and choose Call. If the pod says no,
-          its code and message appear here.
+          Open an action, enter its values, and run it. If the pod says no, its
+          code and message appear here.
         </p>
         {caps.map((cap) => (
           <ToolCall

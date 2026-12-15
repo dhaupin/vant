@@ -68,7 +68,15 @@ export default function StructAudit() {
         </p>
         <p className="mt-2">
           If a card shows a result without a report behind it, that is a bug on
-          this page. Report it on the project issue tracker.
+          this page. Report it on the{" "}
+          <a
+            href="https://github.com/dhaupin/vant/issues"
+            rel="noopener"
+            className="text-accent underline hover:no-underline"
+          >
+            project issue tracker
+          </a>
+          .
         </p>
       </div>
       {/* the typed refusal stays exported + reachable so callers of the

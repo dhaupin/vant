@@ -119,7 +119,7 @@ function PublishPanel() {
       </button>
       {out ? (
         <p
-          role="status"
+          role={out.bad ? "alert" : "status"}
           aria-live="polite"
           className={`mt-2 rounded-md border px-3 py-2 text-xs ${out.bad ? "border-err/40 text-err" : "border-line"}`}
         >
