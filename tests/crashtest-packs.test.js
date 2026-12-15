@@ -1612,6 +1612,11 @@ const EXPECTED = {
         'api-object-authed-answers': 'skip',
         'api-object-generic-door-typed': 'skip',
         'api-object-family-census': 'skip',
+        // ARMED 2026-12-15 (round 115): the round-114 decision, measured on
+        // the REST door end-to-end - a RETURNED refusal keeps its 200 with the
+        // code in the body, while a refusal the door RAISES answers its mapped
+        // 400. Fails on a door that starts mapping the returned code.
+        'rest-returned-refusal-keeps-200': 'REFUSED',
     },
     'vant-stones': {
         'stone-scope-honesty': 'REFUSED',

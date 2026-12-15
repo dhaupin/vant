@@ -117,11 +117,11 @@ function statusOf(entry) {
     return errors.httpStatusFor(new errors.VantError('pin', opts));
 }
 
-function post(port, body) {
+function post(port, body, routePath = '/call') {
     return new Promise((resolve) => {
         const data = typeof body === 'string' ? body : JSON.stringify(body);
         const req = http.request({
-            host: '127.0.0.1', port, method: 'POST', path: '/call',
+            host: '127.0.0.1', port, method: 'POST', path: routePath,
             headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(data) },
         }, (res) => {
             let b = '';
@@ -129,7 +129,7 @@ function post(port, body) {
             res.on('end', () => {
                 let json = null;
                 try { json = JSON.parse(b); } catch (e) { json = null; }
-                resolve({ status: res.statusCode, body: b, json });
+                resolve({ status: res.statusCode, headers: res.headers, body: b, json });
             });
         });
         req.on('error', (e) => resolve({ status: 0, body: 'ERR ' + e.message, json: null }));
@@ -221,6 +221,26 @@ async function main() {
         assert.strictEqual(built.status, 500, 'a plain error mapped to ' + built.status);
         assert.strictEqual(built.body.message, 'Internal error', 'fault body: ' + built.body.message);
         assert.strictEqual(built.body.code, undefined, 'a 5xx body must not carry a code');
+    });
+
+    await test('R7: a sandbox budget refusal answers 429 with Retry-After 60, not the 1s default', async () => {
+        // (round 115) SANDBOX_BUDGET_EXCEEDED is the escrow `reserve('exec', 1)`
+        // refusal in lib/shell.js - the same replenishing budget as ESCROW_DENIED,
+        // so it carries the same 60s hint. Before the fix it fell to the 1s default.
+        const s = new Server({ port: 0, face: 'api' });
+        s.route('/r115-sandbox-budget', async () => {
+            throw new errors.VantError('EBUDGET: insufficient budget', { code: errors.CODES.SANDBOX_BUDGET_EXCEEDED, retryable: true });
+        }, 'post');
+        await s.listen();
+        try {
+            const r = await post(s.address().port, {}, '/r115-sandbox-budget');
+            assert.strictEqual(r.status, 429, 'the sandbox budget refusal answered ' + r.status + ': ' + r.body.slice(0, 200));
+            assert.strictEqual(String(r.headers && r.headers['retry-after']), '60',
+                'Retry-After is ' + JSON.stringify(r.headers && r.headers['retry-after']) + ' (want 60)');
+            assert.strictEqual(r.json && r.json.code, 'SANDBOX_BUDGET_EXCEEDED', 'wrong code: ' + r.body.slice(0, 200));
+        } finally {
+            await s.stop();
+        }
     });
 
     console.log(`\n=== REST door status table: ${passed} passed, ${failed} failed ===\n`);

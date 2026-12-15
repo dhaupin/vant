@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { exec, ApiError } from "../api";
+import { refusalOf } from "../lib/status-result";
 
 /**
  * The ONE tool-call panel (owner directive: no fakery, one shared
@@ -16,7 +17,15 @@ export function ToolCall({ name, description }: { name: string; description?: st
     setBusy(true);
     try {
       const result = await exec(name, JSON.parse(args || "{}") as Record<string, unknown>);
-      setOut({ text: JSON.stringify(result, null, 2), bad: false });
+      // (round 115) A returned refusal keeps HTTP 200 (decision, round 114).
+      // Read the result shape so the panel shows the refusal, not a success.
+      const refused = refusalOf(result);
+      setOut(refused.refusal
+        ? {
+            text: `refused — ${refused.code ?? "no code"}: ${refused.detail ?? "the tool refused this call"}\n\n${JSON.stringify(result, null, 2)}`,
+            bad: true,
+          }
+        : { text: JSON.stringify(result, null, 2), bad: false });
     } catch (err) {
       setOut({
         text: err instanceof SyntaxError
