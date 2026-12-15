@@ -13,7 +13,10 @@
 const args = process.argv.slice(2);
 const subcmd = args[0] || 'status';
 
-if (subcmd === '-h' || subcmd === '--help') {
+// Bare `node bin/api.js` (the CI smoke invocation) shows the usage screen.
+// `vant api` with no subcommand is handled by bin/vant.js as all-mode; the
+// utility CLI requires a subcommand (status/routes/tools/call/docs).
+if (args.length === 0 || subcmd === '-h' || subcmd === '--help') {
     console.log(`
 Vant API CLI - API utilities
 
