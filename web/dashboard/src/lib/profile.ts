@@ -41,7 +41,7 @@ export interface SovereignProfile {
 
 function assertPassphrase(passphrase: string): string {
   if (typeof passphrase !== "string" || passphrase.length < MIN_PASSPHRASE) {
-    throw new Error(`E_PROFILE_KEY: a passphrase must be ${MIN_PASSPHRASE}+ chars — it is the only kek this profile has`);
+    throw new Error(`E_PROFILE_KEY: the passphrase must be at least ${MIN_PASSPHRASE} characters — it is the only key for this profile`);
   }
   return passphrase;
 }
@@ -49,34 +49,34 @@ function assertPassphrase(passphrase: string): string {
 /** shape law: the DECRYPTED payload must be this version's profile, or refuse. */
 function assertProfileShape(raw: string): SovereignProfile {
   let parsed: unknown;
-  try { parsed = JSON.parse(raw); } catch { throw new Error("E_PROFILE_SHAPE: the decrypted payload was not JSON"); }
+  try { parsed = JSON.parse(raw); } catch { throw new Error("E_PROFILE_SHAPE: the profile could not be read as JSON"); }
   const p = parsed as SovereignProfile;
   if (!p || typeof p !== "object" || p.kind !== "bolete-profile") {
-    throw new Error("E_PROFILE_SHAPE: not a bolete profile (kind refused, never guessed)");
+    throw new Error("E_PROFILE_SHAPE: this is not a bolete profile (the file kind is wrong)");
   }
   if (p.v !== 1) {
-    throw new Error(`E_PROFILE_SHAPE: profile version ${String(p.v)} is not this client's law (v1) — refusing, no downgrade`);
+    throw new Error(`E_PROFILE_SHAPE: profile version ${String(p.v)} is not supported by this app (expected v1) — refusing, no downgrade`);
   }
   if (typeof p.tokens !== "object" || typeof p.channelKeys !== "object" || !Array.isArray(p.chain)) {
-    throw new Error("E_PROFILE_SHAPE: the profile lacks its chain/keys/identity blocks");
+    throw new Error("E_PROFILE_SHAPE: the profile is missing its connection, key, or saved token data");
   }
   for (const [k, tk] of Object.entries(p.tokens)) {
     if (typeof tk !== "string" || !tk.startsWith("vguest_")) {
-      throw new Error(`E_PROFILE_SHAPE: an identity inside the profile is not a vguest_ token (property ${k})`);
+      throw new Error(`E_PROFILE_SHAPE: a saved token in the profile is not a vguest_ token (pod ${k})`);
     }
   }
   for (const [k, ck] of Object.entries(p.channelKeys)) {
     if (typeof ck !== "string" || ck.length < 32) {
-      throw new Error(`E_PROFILE_SHAPE: a channel key inside the profile is under 32 chars (property ${k})`);
+      throw new Error(`E_PROFILE_SHAPE: a channel key in the profile is shorter than 32 characters (pod ${k})`);
     }
   }
   for (const hop of p.chain) {
     if (!hop || typeof hop.origin !== "string" || !/^https:\/\//.test(hop.origin)) {
-      throw new Error("E_PROFILE_SHAPE: a chain entry is not an https origin");
+      throw new Error("E_PROFILE_SHAPE: a saved connection in the chain does not use an https address");
     }
   }
   if (p.podEndpoint !== undefined && (typeof p.podEndpoint !== "string" || !/^[a-z]+:\/\//.test(p.podEndpoint))) {
-    throw new Error("E_PROFILE_SHAPE: the pod door entry is not an origin");
+    throw new Error("E_PROFILE_SHAPE: the saved pod address in the profile is not a valid web address");
   }
   return p;
 }
@@ -117,7 +117,7 @@ export async function importProfile(text: string, passphrase: string): Promise<S
   const key = assertPassphrase(passphrase);
   const body = (typeof text === "string" ? text.trim() : "");
   if (!body.startsWith(FRAGMENT_PREFIX) ) {
-    throw new Error(`E_PROFILE_SHAPE: not a profile fragment (expected the ${FRAGMENT_PREFIX}* envelope) — refusing, never guessing`);
+    throw new Error(`E_PROFILE_SHAPE: this is not a profile backup file (expected the ${FRAGMENT_PREFIX} prefix) — refusing, never guessing`);
   }
   let opened: string;
   try {
@@ -125,7 +125,7 @@ export async function importProfile(text: string, passphrase: string): Promise<S
   } catch (e) {
     const why = e instanceof Error ? e.message : "would not open";
     if (why.includes("wrong key")) {
-      throw new Error("E_PROFILE_KEY: the passphrase does not open this profile (wrong or corrupted data)");
+      throw new Error("E_PROFILE_KEY: the passphrase could not open this profile (wrong passphrase or damaged data)");
     }
     throw new Error("E_PROFILE_SHAPE: " + why);
   }

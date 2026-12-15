@@ -78,7 +78,7 @@ describe("§1 — the exec lane law", () => {
   it("the door answering nothing is a TYPED network refusal (never a fake result)", async () => {
     actions.setPodEndpoint(DOOR);
     vi.stubGlobal("fetch", vi.fn(async () => { throw new TypeError("blocked"); }));
-    await expect(exec("guest_list", {})).rejects.toThrow(/answered nothing on the browser lane/);
+    await expect(exec("guest_list", {})).rejects.toThrow(/did not answer at this address[\s\S]*Check the address in Settings/);
   });
 });
 

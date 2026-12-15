@@ -40,8 +40,8 @@ describe("door probe — name the real failure", () => {
   });
 
   it("P4: the two copies say two different things", () => {
-    expect(DOOR_DENIED_COPY).toContain("does not allow THIS site");
-    expect(DOOR_DOWN_COPY).toContain("Unreachable");
+    expect(DOOR_DENIED_COPY).toContain("does not allow this site");
+    expect(DOOR_DOWN_COPY).toContain("not reachable from this browser");
     expect(DOOR_DENIED_COPY).not.toBe(DOOR_DOWN_COPY);
   });
 });

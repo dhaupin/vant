@@ -212,7 +212,7 @@ export async function establishSession(
   property: string,
 ): Promise<Response> {
   if (!ROUTE_RE.test(property)) {
-    return json({ error: "bad property id" }, 400);
+    return json({ error: "The property id is not valid." }, 400);
   }
   let token = "";
   let seat: "guest" | "operator" = "guest";
@@ -220,11 +220,11 @@ export async function establishSession(
     const body = (await request.json()) as { token?: unknown; seat?: unknown };
     if (typeof body.token === "string") token = body.token.trim();
     if (body.seat !== undefined && body.seat !== "guest" && body.seat !== "operator") {
-      return json({ error: "E_BAD_BODY", detail: "seat must be guest or operator" }, 400);
+      return json({ error: "E_BAD_BODY", detail: "Seat must be guest or operator." }, 400);
     }
     if (body.seat === "operator") seat = "operator";
   } catch {
-    return json({ error: "bad body" }, 400);
+    return json({ error: "Send a valid JSON body." }, 400);
   }
 
   const cookies = parseCookies(request);
@@ -238,7 +238,7 @@ export async function establishSession(
         {
           error: "E_OPERATOR_TOKEN_INVALID",
           detail:
-            "operator seat requires a short-lived vopcap_ token minted with `vant guest seat` (not a vguest_ guest token or the pod master key)",
+            "An operator seat needs a short-lived vopcap_ token made with `vant guest seat`. A vguest_ guest token or the pod master key will not work.",
         },
         400,
       );
@@ -248,7 +248,7 @@ export async function establishSession(
       return json(
         {
           error: "E_NO_SESSION",
-          detail: "operator seat binding requires a live admin dashboard session; sign in first",
+          detail: "Sign in with an admin account first, then bind the operator seat.",
         },
         401,
       );
@@ -257,22 +257,22 @@ export async function establishSession(
     try {
       accounts = makeAccounts(storeFor(ctx), emailSalt(ctx));
     } catch {
-      return json({ error: "E_STORE_UNCONFIGURED", detail: "account store unavailable" }, 503);
+      return json({ error: "E_STORE_UNCONFIGURED", detail: "The account store is not available. Try again later." }, 503);
     }
     const session = await accounts.sessionFor(sessionId);
     if (!session) {
       await auditSeat(ctx, "auth.seat.operator.refused", { property, reason: "no_session" });
-      return json({ error: "E_NO_SESSION", detail: "dashboard session expired; sign in again" }, 401);
+      return json({ error: "E_NO_SESSION", detail: "Your dashboard session has ended. Sign in again." }, 401);
     }
     if (!(await accounts.accountActive(sessionId))) {
       await auditSeat(ctx, "auth.seat.operator.refused", { property, reason: "disabled" });
-      return json({ error: "E_ACCOUNT_DISABLED", detail: "this account is disabled" }, 403);
+      return json({ error: "E_ACCOUNT_DISABLED", detail: "This account is disabled. An admin must turn it back on." }, 403);
     }
     const who = await accounts.accountFor(sessionId);
     if (!who || who.role !== "admin") {
       await auditSeat(ctx, "auth.seat.operator.refused", { property, reason: "viewer" });
       return json(
-        { error: "E_FORBIDDEN", detail: "operator seat binding is admin-only" },
+        { error: "E_FORBIDDEN", detail: "Only admin accounts can bind an operator seat." },
         403,
       );
     }
@@ -282,7 +282,7 @@ export async function establishSession(
       return json(
         {
           error: "E_OPERATOR_VERIFY_FAILED",
-          detail: `${originKeyFor(property)} is not configured, so the operator seat token cannot be verified`,
+          detail: `${originKeyFor(property)} is not configured, so this site cannot check the operator seat token`,
         },
         503,
       );
@@ -297,7 +297,7 @@ export async function establishSession(
         return json(
           {
             error: "E_OPERATOR_REFUSED",
-            detail: "the pod refused this operator seat token; mint a fresh one with `vant guest seat`",
+            detail: "The pod refused this operator seat token. Make a new one with `vant guest seat` and try again.",
           },
           400,
         );
@@ -305,7 +305,7 @@ export async function establishSession(
       return json(
         {
           error: "E_OPERATOR_VERIFY_FAILED",
-          detail: "the pod did not answer the operator seat check; try again when the bridge is reachable",
+          detail: "The pod did not answer the operator seat check. Check that the pod is running, then try again.",
         },
         503,
       );
@@ -322,7 +322,7 @@ export async function establishSession(
   }
 
   if (!token.startsWith("vguest_") || token.length > 512) {
-    return json({ error: "not a guest token" }, 400);
+    return json({ error: "That is not a guest token." }, 400);
   }
 
   if (sessionId && sessionId.startsWith("bsess_")) {
@@ -332,7 +332,7 @@ export async function establishSession(
       // the legacy path below, never "this account is disabled"
       const session = await accounts.sessionFor(sessionId);
       if (session && !(await accounts.accountActive(sessionId))) {
-        return json({ error: "E_ACCOUNT_DISABLED", detail: "this account is disabled" }, 403);
+        return json({ error: "E_ACCOUNT_DISABLED", detail: "This account is disabled. An admin must turn it back on." }, 403);
       }
       if (session) {
         const hadOperator = session.seatKinds?.[property] === "operator";
@@ -368,7 +368,7 @@ export async function clearSession(
   property: string,
 ): Promise<Response> {
   if (!ROUTE_RE.test(property)) {
-    return json({ error: "bad property id" }, 400);
+    return json({ error: "The property id is not valid." }, 400);
   }
   const ctx = { request, env, params: {} } as unknown as PagesContext;
   let released: "guest" | "operator" | null = null;
@@ -418,7 +418,7 @@ export function rateGate(context: PagesContext, scope: string, ip: string): Resp
   }
   bucket.count += 1;
   if (bucket.count > limit) {
-    return json({ error: "E_EDGE_THROTTLED", detail: "per-session edge budget spent" }, 429);
+    return json({ error: "E_EDGE_THROTTLED", detail: "This session made too many requests. Wait a moment, then try again." }, 429);
   }
   return null;
 }
@@ -454,7 +454,7 @@ function breakerFor(property: string): Breaker {
 export function breakerGate(property: string): { allow: boolean; reason?: string } {
   const b = breakerFor(property);
   if (b.openUntil > Date.now()) {
-    return { allow: false, reason: "breaker open: pod bridge cooling down" };
+    return { allow: false, reason: "The pod paused new tries after several failed calls (breaker open). Try again in about 15 seconds." };
   }
   return { allow: true };
 }
@@ -537,7 +537,7 @@ export async function forward(
     return json(
       {
         error: originKeyFor(property) + " is not configured",
-        hint: "set it in this Pages project's settings (prd-web.md 3.7)",
+        hint: "Add this pod address in the Pages project settings.",
       },
       503,
     );

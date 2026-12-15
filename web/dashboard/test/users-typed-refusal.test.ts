@@ -8,7 +8,7 @@ import { ApiError, users } from "../src/api";
  * signed out ...". Regression: readJson never read the refusal body and
  * shortRefusal answered every 401/403 with the same code-less line, so
  * neither branch could ever fire - a signed-in viewer and a signed-out
- * visitor both got "refused: identity not valid for this surface".
+ * visitor both got the same generic refusal.
  */
 
 async function refusalOf(p: Promise<unknown>): Promise<ApiError> {
@@ -23,14 +23,14 @@ async function refusalOf(p: Promise<unknown>): Promise<ApiError> {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("users(): the admin gate's typed refusal reaches the module", () => {
-  it("403 E_FORBIDDEN keeps its code (and the identity wording)", async () => {
+  it("403 E_FORBIDDEN keeps its code and permission wording", async () => {
     vi.stubGlobal("fetch", vi.fn(async () =>
       new Response(JSON.stringify({ error: "E_FORBIDDEN", detail: "this surface is admin-only", support: null }), { status: 403 }),
     ));
     const err = await refusalOf(users());
     expect(err.status).toBe(403);
     expect(err.message).toContain("E_FORBIDDEN");
-    expect(err.message).toContain("identity not valid");
+    expect(err.message).toContain("does not have permission");
   });
 
   it("401 E_NO_SESSION keeps its code", async () => {
@@ -39,11 +39,12 @@ describe("users(): the admin gate's typed refusal reaches the module", () => {
     ));
     const err = await refusalOf(users());
     expect(err.message).toContain("E_NO_SESSION");
+    expect(err.message).toContain("Sign in again");
   });
 
-  it("a code-less 401 keeps the plain identity line", async () => {
+  it("a code-less 401 keeps the plain sign-in line", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response("unauthorized", { status: 401 })));
     const err = await refusalOf(users());
-    expect(err.message).toBe("refused: identity not valid for this surface");
+    expect(err.message).toBe("The pod refused this sign-in (HTTP 401). Sign in again or paste a fresh access token.");
   });
 });

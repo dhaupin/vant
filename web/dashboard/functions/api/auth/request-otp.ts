@@ -26,7 +26,7 @@ export const onRequestPost: Handler = async (context: PagesContext) => {
     const body = (await context.request.json()) as { email?: unknown };
     if (typeof body.email === "string") email = body.email;
   } catch {
-    return json({ error: "E_BAD_BODY", detail: "JSON body with email required" }, 400);
+    return json({ error: "E_BAD_BODY", detail: "Send a JSON body with an email address." }, 400);
   }
 
   let store;
@@ -45,12 +45,12 @@ export const onRequestPost: Handler = async (context: PagesContext) => {
   const verdict = await accounts.requestOtp(email);
   if (verdict.verdict === "invalid") {
     await ledger.append("auth.otp.failed", { reason: "invalid_email" });
-    return json({ error: "E_EMAIL_INVALID", detail: "that is not an email address shape" }, 400);
+    return json({ error: "E_EMAIL_INVALID", detail: "That does not look like an email address. Check it and try again." }, 400);
   }
   if (verdict.verdict === "cooldown") {
     await ledger.append(verdictKind(verdict));
     return json(
-      { error: "E_OTP_COOLDOWN", detail: "a code was requested for this address recently" },
+      { error: "E_OTP_COOLDOWN", detail: "A sign-in code was sent to this address recently. Wait a moment before asking for another." },
       429,
     );
   }
@@ -69,7 +69,7 @@ export const onRequestPost: Handler = async (context: PagesContext) => {
     if (err instanceof EmailDeliveryError) {
       return json({ error: "E_EMAIL_DELIVERY", detail: err.message }, 502);
     }
-    return json({ error: "E_EMAIL_DELIVERY", detail: "sender failed" }, 502);
+    return json({ error: "E_EMAIL_DELIVERY", detail: "The email sender failed before the code was sent. Try again in a moment." }, 502);
   }
   await ledger.append(verdictKind(verdict));
   return json({ ok: true });
