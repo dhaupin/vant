@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import { exec, ApiError } from "../../api";
-import { NotConnected, useDoorOpen, useToolsQuery, toolsByPrefix } from "../../frame/conn";
+import { NotConnected, useToolsQuery, toolsByPrefix } from "../../frame/conn";
 import { useApp, actions as stateActions } from "../../state";
 
 /**
@@ -60,7 +60,6 @@ function PairingQR({ link }: { link: string }) {
 }
 
 export default function Pairing() {
-  const open = useDoorOpen();
   const toolsQ = useToolsQuery();
   const caps = toolsQ.isSuccess ? toolsByPrefix(toolsQ.data, "pairing_voucher_") : [];
   const hasGenerate = caps.some((c) => c.name === "pairing_voucher_generate");
@@ -104,7 +103,7 @@ export default function Pairing() {
         />
       ) : null}
 
-      {hasGenerate ? <IssuePanel admin={!open} /> : null}
+      {hasGenerate ? <IssuePanel /> : null}
       {hasRedeem ? <RedeemPanel prefill={linkedCode} /> : null}
     </div>
   );
@@ -112,7 +111,7 @@ export default function Pairing() {
 
 /* ------------------------------------------------------ mint (admin) -- */
 
-function IssuePanel({ admin }: { admin?: boolean }) {
+function IssuePanel() {
   const [code, setCode] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [refusal, setRefusal] = useState("");
@@ -145,12 +144,10 @@ function IssuePanel({ admin }: { admin?: boolean }) {
       >
         {busy ? "minting…" : "Mint pairing voucher"}
       </button>
-      {admin ? (
-        <p className="mt-2 text-xs text-ink-soft">
-          Heads-up: minting is admin-only at the door — a guest seat reading
-          the typed refusal here is the honest answer, not a bug.
-        </p>
-      ) : null}
+      <p className="mt-2 text-xs text-ink-soft">
+        Heads-up: minting is admin-only at the door — a guest seat reading
+        the typed refusal here is the honest answer, not a bug.
+      </p>
       {refusal ? (
         <p className="mt-2 rounded-md border border-err/40 bg-err/5 px-3 py-2 text-xs text-err">{refusal}</p>
       ) : null}
@@ -265,8 +262,8 @@ function RedeemPanel({ prefill }: { prefill: string }) {
         result.ok && result.token ? (
           <div className="mt-3 rounded-md border border-moss/40 bg-moss/10 p-3">
             <p className="text-xs font-medium text-moss">
-              Redeemed — token SHOWN ONCE. Paste it into settings for this
-              property to become the human guest it just minted.
+              Redeemed — token SHOWN ONCE. Adopt it below (or paste it into
+              settings) for this property to become the human guest it just minted.
             </p>
             <pre className="mt-1 overflow-x-auto whitespace-pre-wrap rounded border border-line bg-paper p-2 font-mono text-xs">
               {result.token}

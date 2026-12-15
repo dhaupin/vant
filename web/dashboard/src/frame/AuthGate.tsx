@@ -45,11 +45,13 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
-    if (token || account) {
+    if (account) {
       setProbeState("done");
       return;
     }
     let alive = true;
+    // Probe even when a tab token was restored: the live account session
+    // still supplies the dashboard role and the server-side bound seat.
     fetch(`/api/auth/session?p=${encodeURIComponent(getProperty())}`)
       .then(async (res) => {
         if (!alive) return;
@@ -66,7 +68,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
     return () => {
       alive = false;
     };
-  }, [token, account]);
+  }, [account]);
 
   // `bound` is per property and the probe above only asked for the
   // property the tab LOADED on: after a switch, ask the server whether a
