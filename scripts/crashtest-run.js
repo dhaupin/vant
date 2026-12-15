@@ -711,9 +711,9 @@ const PLATE_CENSUS_CHILD = `${CHILD_STDOUT_GUARD}
         const hits = banned.filter((b) => src.includes(b));
         out.pureRenderer = hits.length === 0;
         // ---- 2. the typed refusal law (unknown lane is refused, never guessed)
-        out.refusalLaw = src.includes('E_CARRIER_SHAPE: unknown lane')
-            && src.includes('The caller names the carrier; the component decides nothing')
-            && src.includes('is not on that roster is');
+        out.refusalLaw = src.includes('This lane is not known (E_CARRIER_SHAPE)')
+            && src.includes("is not on this pod's list")
+            && src.includes('This page does not guess.');
         // ---- 3. decodeSentence word-for-word, evaluated live via the vm
         const tr = ts.transpileModule(src, { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.React, target: ts.ScriptTarget.ES2020 } });
         const mod = { exports: {} };
@@ -723,7 +723,7 @@ const PLATE_CENSUS_CHILD = `${CHILD_STDOUT_GUARD}
         const pins = {
             qr: 'a camera',
             svg: 'carriers.decode on the svg lane',
-            nsc9: 'the doorway digits into the NSC-9 window',
+            nsc9: 'type these digits into the NSC-9 window',
             json: 'carriers.decode on the json lane',
             stone: 'carriers.decode on the stone lane',
         };
@@ -738,10 +738,11 @@ const PLATE_CENSUS_CHILD = `${CHILD_STDOUT_GUARD}
         out.decodeUnknownCustomPlate = !!(dsOk && ds('vault-custom-x' + Date.now()).indexOf('custom plate lane') !== -1);
         // ---- 4. the pointer derivation + the always-rendered hash sentence
         out.pointerLaw = src.includes('replace(/^VANT:1:/');
-        out.hashVerifiedAlways = src.includes('hash-verified: ')
-            && src.includes('the address derives from the packet');
+        out.hashVerifiedAlways = src.includes('Packet address: ')
+            && src.includes("comes from the packet's own contents")
+            && src.includes('does not repair the packet');
         // ---- 5. the no-auto-download law (a user-picked link, honest words)
-        out.noAutoDownload = src.includes('never auto-downloaded')
+        out.noAutoDownload = src.includes('Download the SVG file (starts only when you click)')
             && !src.includes('autoDownload') && !src.includes('.click()');
         // ---- 6. the plate target of the ring: the vendored copy is the bytes
         const vendored = fs.readFileSync('./web/dashboard/src/frame/CarrierShare.tsx');
