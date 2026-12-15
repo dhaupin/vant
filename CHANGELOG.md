@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.8.6] - the base tip's own gates were red
 
+### Round 113: the returned refusals - codes that never meet the catch
+
+**Rounds 109-112 audited throws. A refusal that is RETURNED never meets a catch, so none of them could see it.** A tool handler can answer `{ error, code }`, `{ ok: false, code }` or a batch row instead of throwing; the door puts that object in a 200 payload, and no code path ever asks `httpStatusFor` about it. A census over the door layer (`lib/mcp.js`, `lib/server.js`, `lib/api.js`, `lib/vant.js`) finds 37 returned codes; two were already mapped (`AUTH_DENIED` 401, `VAF_DENIED` 400) and 35 answered 500.
+
+**24 are the caller's mistake and now answer a 4xx.** 429: `ESCROW_LIMIT`, `RATE_LIMIT`, `E_BUDGET_REFUSED`, `E_HOLD_REFUSED`. 409: `LOCKED`, `E_SAVE_REFUSED`, `E_RIDE_REPLAY`. 404: `E_AGENT_ABSENT`, `E_DELEGATION_PARENT_UNKNOWN`. 403: `E_SPAWN_REFUSED`, `E_DELEGATE_REFUSED`, `E_IDENTITY_MISMATCH`, `E_LOCK_IDENTITY`, `E_TENANT_CHANNEL`, `E_RELAY_BAD_ORIGIN`. 400: `E_TASK_ABSENT`, `E_ERA_UNROUTED`, `E_TIMEOUT_NOT_APPLICABLE`, `E_WATCH_ONE_SHOT`, `MCP_INPUT_INVALID`, `E_RELAY_BAD_PATH`, `E_RELAY_NEEDS_ENVELOPE`, `E_RELAY_UNKNOWN_EVENT`, `E_RIDE_DECODE`. They are rows in `LITERAL_HTTP_STATUS` in `lib/error.js`, beside the round-112 literals.
+
+**11 are genuine faults and keep their 500, with a reason each in the pin**: `CHAIN_WITNESS_FAILED`, `ERROR` (`vant.act`'s catch-all), `RETRY_EXHAUSTED`, `E_TENANT_FILTER`, `E_RIDE_OFFLINE`, `E_RIDE_CLOCK_UNTRUSTED`, `E_RIDE_DISPATCH`, `E_RELAY_UPST`, `E_SANDBOX_STATUS`, `E_SUCCESSION`, `GATE_SANDBOX_UNAVAILABLE`.
+
+**The transport is unchanged, on purpose.** A returned refusal still rides HTTP 200 with the code in the payload: that is the MCP tool-result shape, and the REST `/call` and the route table answer the same object. The table's job here is to CLASS the code, so a client that maps it (or a future door that does) gets 429/409/404/403/400 instead of "Internal error". Changing the status of a returned result would change the tool contract for every client, which is a separate decision.
+
+`tests/lib-status-table.test.js` grows L10-L14: L10 every returned caller row answers its status and a caller sentence (fails on the pre-fix tree on all 24 rows); L11 every returned fault row answers 500 with the generic body; L12 every returned code is still in the door layer; L13 the control that an unknown returned code is still 500; L14 a LIVE `work_assign` refusal (`E_TASK_ABSENT`) is fed back through the table and answers 400.
+
 ### Round 112: the literal codes - 63 more strings that answered 500
 
 **Round 111 left the literal codes out. This round classifies them.** A literal code is a `code: 'E_...'` string thrown without a `CODES` entry; the status table only knew `CODES` values, so all of them fell to 500 with "Internal error" and no code. A census over `lib/` finds 63 such codes still at 500 (three literal throws already carried `statusCode: 4xx` - `E_RELAY_GATE_REQUIRED`, `E_CREW_KEY_REFUSED`, `E_SIDECAR_QUEUE_FULL` - and were already right, so they are not in the count).

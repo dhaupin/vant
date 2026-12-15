@@ -206,6 +206,56 @@ const LITERAL_FAULT = {
     SYNC_FAIL: 'the base class of the sync faults (round 111)'
 };
 
+/**
+ * (round 113) RETURNED refusals: a tool handler puts the code in its RESULT
+ * instead of throwing, so it reaches the wire inside a 200 payload and no
+ * catch ever asks the table. These are the caller's mistake.
+ */
+const RETURNED_CALLER = [
+    ['ESCROW_LIMIT', 429],
+    ['RATE_LIMIT', 429],
+    ['E_BUDGET_REFUSED', 429],
+    ['E_HOLD_REFUSED', 429],
+    ['LOCKED', 409],
+    ['E_SAVE_REFUSED', 409],
+    ['E_RIDE_REPLAY', 409],
+    ['E_AGENT_ABSENT', 404],
+    ['E_DELEGATION_PARENT_UNKNOWN', 404],
+    ['E_SPAWN_REFUSED', 403],
+    ['E_DELEGATE_REFUSED', 403],
+    ['E_IDENTITY_MISMATCH', 403],
+    ['E_LOCK_IDENTITY', 403],
+    ['E_TENANT_CHANNEL', 403],
+    ['E_RELAY_BAD_ORIGIN', 403],
+    ['E_TASK_ABSENT', 400],
+    ['E_ERA_UNROUTED', 400],
+    ['E_TIMEOUT_NOT_APPLICABLE', 400],
+    ['E_WATCH_ONE_SHOT', 400],
+    ['MCP_INPUT_INVALID', 400],
+    ['E_RELAY_BAD_PATH', 400],
+    ['E_RELAY_NEEDS_ENVELOPE', 400],
+    ['E_RELAY_UNKNOWN_EVENT', 400],
+    ['E_RIDE_DECODE', 400]
+];
+
+/**
+ * (round 113) RETURNED codes that are genuine faults: they keep 500 and the
+ * generic body. The reason is the entry's value.
+ */
+const RETURNED_FAULT = {
+    CHAIN_WITNESS_FAILED: 'a dispatch bypassed the security chain (round 109)',
+    ERROR: 'vant.act caught an operation failure and has no class for it',
+    RETRY_EXHAUSTED: 'the operation failed on every retry',
+    E_TENANT_FILTER: 'the guest roster filter failed, so the rows were withheld',
+    E_RIDE_OFFLINE: 'no relay carrier is configured for this deploy',
+    E_RIDE_CLOCK_UNTRUSTED: 'the wall clock stepped back and the ride freshness cannot be trusted',
+    E_RIDE_DISPATCH: 'the ride core answered nothing',
+    E_RELAY_UPST: 'the upstream relay failed',
+    E_SANDBOX_STATUS: 'the sandbox status is unavailable',
+    E_SUCCESSION: 'the succession state could not be read',
+    GATE_SANDBOX_UNAVAILABLE: 'no sandbox instance is available'
+};
+
 const codeOf = (name) => (CODES[name] !== undefined ? CODES[name] : name);
 const errFor = (name) => new errors.VantError('pin', { code: codeOf(name) });
 
@@ -313,6 +363,59 @@ test('L8: every literal code is still thrown somewhere in lib/ (no stale row)', 
 test('L9 CONTROL: a literal in neither table is still a 500', () => {
     assert.strictEqual(errors.httpStatusFor(new errors.VantError('pin', { code: 'E_NOT_A_LITERAL' })), 500,
         'an unknown literal mapped below 500');
+});
+
+const DOOR_SRC = ['mcp.js', 'server.js', 'api.js', 'vant.js']
+    .map((f) => fs.readFileSync(path.join(ROOT, 'lib', f), 'utf8'))
+    .join('\n');
+
+test('L10: every RETURNED caller code answers its 4xx and a caller sentence', () => {
+    const bad = [];
+    for (const [name, want] of RETURNED_CALLER) {
+        const status = errors.httpStatusFor(new errors.VantError('pin', { code: name }));
+        if (status !== want) bad.push(`${name} -> ${status} (want ${want})`);
+        const message = errors.doorMessageFor(name, status);
+        if (typeof message !== 'string' || message.length < 8 || message === 'Internal error' || /[\\/]/.test(message)) {
+            bad.push(`${name} sentence is not a caller sentence: ${JSON.stringify(message)}`);
+        }
+    }
+    assert.strictEqual(bad.length, 0, bad.join('; '));
+});
+
+test('L11: every RETURNED fault code still answers 500 with the generic body', () => {
+    const bad = [];
+    for (const name of Object.keys(RETURNED_FAULT)) {
+        const err = new errors.VantError('pin', { code: name });
+        const status = errors.httpStatusFor(err);
+        if (status !== 500) bad.push(`${name} -> ${status} (must stay 500: ${RETURNED_FAULT[name]})`);
+        const built = errors.doorErrorBody(err, { requestId: 'pin-' + name });
+        if (built.status !== 500 || built.body.message !== 'Internal error' || built.body.code !== undefined) {
+            bad.push(`${name} fault body is not generic: ${JSON.stringify(built.body)}`);
+        }
+    }
+    assert.strictEqual(bad.length, 0, bad.join('; '));
+});
+
+test('L12: every RETURNED code is still in the door layer (no stale row)', () => {
+    const stale = [];
+    const carries = (name) => DOOR_SRC.includes("'" + name + "'") || DOOR_SRC.includes('CODES.' + name);
+    for (const [name] of RETURNED_CALLER) if (!carries(name)) stale.push('CALLER ' + name);
+    for (const name of Object.keys(RETURNED_FAULT)) if (!carries(name)) stale.push('FAULT ' + name);
+    assert.strictEqual(stale.length, 0, 'no door-layer result carries these codes any more: ' + stale.join(', '));
+});
+
+test('L13 CONTROL: a returned code in neither table is still a 500', () => {
+    assert.strictEqual(errors.httpStatusFor(new errors.VantError('pin', { code: 'E_NOT_RETURNED' })), 500,
+        'an unknown returned code mapped below 500');
+});
+
+test('L14: a LIVE tool refusal carries a code the table maps below 500', async () => {
+    const mcp = require(path.join(ROOT, 'lib', 'mcp'));
+    const refused = await mcp.execute('work_assign', {});
+    assert.ok(refused && refused.ok === false, 'work_assign with no task did not refuse: ' + JSON.stringify(refused).slice(0, 160));
+    assert.strictEqual(refused.code, 'E_TASK_ABSENT', 'the refusal code is ' + refused.code);
+    assert.strictEqual(errors.httpStatusFor(new errors.VantError('pin', { code: refused.code })), 400,
+        'the live refusal code maps to ' + errors.httpStatusFor(new errors.VantError('pin', { code: refused.code })));
 });
 
 console.log(`\n=== lib status table: ${passed} passed, ${failed} failed ===\n`);
