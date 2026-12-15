@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.8.6] - the base tip's own gates were red
 
+### Round 126: admin-seat walk - guest roster, session restore, and honest seat labels
+
+**Revoked guests now render as revoked.** `guest_list` returns `revokedAt` as an epoch-ms number, but `src/modules/guests/index.tsx` checked `typeof g.revokedAt === "string"`; revoked identities showed `active` and kept a revoke button. The roster now accepts a number or string timestamp, formats it, and hides revoke for revoked rows. Live: revoking `walk-live-guest` through `/guests` left its issued token at 401, and the refreshed roster named it revoked with no revoke action.
+
+**The roster updates after issue.** Issuing through the Issue form left the roster stale until a manual refresh; the form now calls `onIssued()` and the roster reloads. Live: issuing `walk-refresh-check` raised the roster count from 4 to 5 without pressing refresh.
+
+**A restored tab token no longer cancels the account probe.** `src/frame/AuthGate.tsx` cancelled its `/api/auth/session` probe when `restoreToken` changed `token`, so a reload with an adopted `vguest_` in `sessionStorage` lost the dashboard account role and bound flag (admin-only cards disappeared). The probe now runs until `account` is known; Settings' identity line says memory-only when the tab carries its own token, and bound server-side only when the session's bound token is the active one. Live: reload with the adopted pairing guest kept the admin role and lander editor, and a guest seat still got the typed `E_GUEST_ADMIN` refusal.
+
+**Guests/Pairing admin guidance is visible again.** Round 125's `adminGuard={!open}` made the admin-only heads-up hints unreachable because the forms render only when `open` is true; both forms now show the note.
+
+**Remaining gap: no admin-role guest.** `lib/guests.js` roles are observer/human/agent; every guest token is refused admin-only pod verbs, and `vant guest issue --role admin` follows the documented fallback to human. The dashboard admin account has no operator pod-seat path in the UI (`/api/session` accepts only `vguest_`), so the admin-only pod flows were exercised on the local host seat while redeem+adopt, account disable/enable, and lander save/reset ran through the admin dashboard account and guest binding.
+
 ### Round 125: dashboard walk - bound-session relay, lander sanitizer, honest refusals
 
 **Server-bound sessions reach the bridge families.** The browser walk showed every relay-family call (`relay.lost`, `relay.travel`, Work Assign, Traveler send) failing with `refused: identity not valid for this surface` for an account session bound server-side: `functions/api/r/relay.ts` accepted only a `Bearer vguest_*` header as the browser lane, and `forwardDoorCalls` rebuilt the pod request without the bound token. The relay now resolves the browser lane through `podTokenFor` (Authorization header, bound session token, or raw-token cookie), requires a `vguest_` token, and forwards only `Authorization: Bearer <resolved pod token>` - never the dashboard session cookie - while keeping the caller's `?p=` property. Pins: `web/dashboard/test/relay-credential.test.ts` (bound-session forward and property routing). Live on the preview stack: the Chain probe answered `ok:true` (`relay.lost`, `brain_current`), and Work Assign reached the pod and returned its typed `E_SPAWN_REFUSED`.
