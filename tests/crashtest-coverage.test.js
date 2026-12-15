@@ -101,10 +101,10 @@ async function main() {
     // D5 - the real tree is clean: the baseline matches the modules on disk.
     const real = await run([SCRIPT, '--check']);
     ok('D5 real tree --check exits 0', real.status === 0, real.stdout + real.stderr);
-    // 77, up from 73 (vant#533/#534, 2026-12-14): the two vant-spine rows name
-    // lib/round-manifest.js, lib/consensus.js, lib/genesis.js and the crew bus
-    // they drive, which also took four entries out of the baseline (179).
-    ok('D5b real tree reports the attacked count', /77 attacked/.test(real.stdout), real.stdout);
+    // 78, up from 77 (round 128, 2026-12-15): the vant-authority row
+    // operator-seat-scoped-token-flow names lib/operator-seat.js directly and
+    // removes it from the baseline (181).
+    ok('D5b real tree reports the attacked count', /78 attacked/.test(real.stdout), real.stdout);
 
     // D6 - a clean fixture passes: everything it has is named by a row.
     const clean = fixture({ modules: ['lib/one.js', 'lib/two.js'], named: ['lib/one.js', 'lib/two.js'], withBaseline: true });
