@@ -495,6 +495,27 @@ async function asyncTest(name, fn) {
         return { success: ok, error: JSON.stringify(r).slice(0, 140) };
     });
 
+    await asyncTest('carrier_encode: json, stone, and svg lanes return their artifact strings (and minted svg password)', async () => {
+        const mcp = require(path.join(ROOT, 'lib', 'mcp'));
+        const carriers = require(path.join(ROOT, 'lib', 'carriers'));
+        const traveler = require(path.join(ROOT, 'lib', 'traveler'));
+        const t = traveler.mint({ from: 'door-pin', slots: { title: 'encode all lanes' } });
+        traveler.persist(t);
+        const json = await mcp.execute('carrier_encode', { id: t.id, lane: 'json' });
+        const stone = await mcp.execute('carrier_encode', { id: t.id, lane: 'stone' });
+        const svg = await mcp.execute('carrier_encode', { id: t.id, lane: 'svg' });
+        const jsonObj = JSON.parse(json.artifact || '{}');
+        const stoneBack = carriers.decode('stone', stone.artifact);
+        const svgBack = carriers.decode('svg', svg.artifact, svg.stonePassword);
+        const ok = jsonObj.id === t.id
+            && typeof stone.artifact === 'string' && stone.artifact.startsWith('VSTN:1:')
+            && stoneBack.traveler && stoneBack.traveler.id === t.id
+            && typeof svg.artifact === 'string' && svg.artifact.includes('<svg')
+            && typeof svg.stonePassword === 'string' && svg.stonePassword.length >= 24
+            && svgBack.traveler && svgBack.traveler.id === t.id;
+        return { success: ok, error: JSON.stringify({ json: !!json.artifact, stone: !!(stoneBack.traveler && stoneBack.traveler.id), svg: typeof svg.artifact, pw: typeof svg.stonePassword }).slice(0, 180) };
+    });
+
     await asyncTest('carrier_decode: garbage on the stone lane refuses typed E_CARRIER_SHAPE (decode never fabricates)', async () => {
         const mcp = require(path.join(ROOT, 'lib', 'mcp'));
         try {
