@@ -28,8 +28,11 @@
  *       not, `error === message`, `requestId === correlationId`).
  *   E4  a hostile corpus is never echoed: absolute paths, errno text, a stack
  *       frame and the caller's own input all disappear from the wire body.
- *   E5  the LIVE MCP door: three refusals + one fault answer catalogue text,
- *       the right status, a code on 4xx and the correlation id.
+ *   E5  the LIVE MCP door: three refusals + one missing record + one fault
+ *       answer catalogue text, the right status, a code on 4xx and the
+ *       correlation id. (Round 109: a restore of a MISSING image is that
+ *       missing record, 404; the fault specimen is a file that exists and is
+ *       not an image.)
  *   E6  the LIVE REST door: a 4xx that carried a path is catalogue text, and
  *       the raw detail reaches the `server:error` event with the same id.
  *
@@ -42,7 +45,9 @@
 'use strict';
 
 const assert = require('assert');
+const fs = require('fs');
 const http = require('http');
+const os = require('os');
 const path = require('path');
 
 const ROOT = path.resolve(__dirname, '..');
@@ -198,12 +203,28 @@ pin('E4 a hostile corpus is never echoed on the wire', () => {
         });
     }
 
-    const fault = await post(port, { tool: 'vant_brain_restore', args: { path: '/nonexistent/dir/backup.tar' } });
+    // (round 109) A MISSING image is now a typed miss (404, catalogue text):
+    // the caller named a record this pod does not hold. The FAULT specimen is
+    // a file that EXISTS and is not an image - the pod's own data is what is
+    // wrong, and that is the case this pin exists to grade.
+    const badImage = path.join(os.tmpdir(), 'r109-bad-image-' + process.pid + '.tar');
+    fs.writeFileSync(badImage, 'not an image');
+    const fault = await post(port, { tool: 'vant_brain_restore', args: { path: badImage } });
+    const gone = await post(port, { tool: 'vant_brain_restore', args: { path: '/nonexistent/dir/backup.tar' } });
+
+    pin('E5 MCP door: a missing image answers 404 with catalogue text', () => {
+        assert.strictEqual(gone.status, 404, 'missing image status ' + gone.status + ': ' + gone.body.slice(0, 200));
+        assert.strictEqual(gone.json && gone.json.message, 'The requested record was not found.', 'missing image body: ' + gone.body.slice(0, 200));
+        assert.strictEqual(gone.json && gone.json.code, CODES.STORAGE_NOT_FOUND, 'missing image lost its code');
+        assertClean(gone.json, 'missing image');
+    });
+
     pin('E5 MCP door: a genuine fault is 500, generic, with an id', () => {
         assert.strictEqual(fault.status, 500, 'fault status ' + fault.status + ': ' + fault.body.slice(0, 200));
         assert.strictEqual(fault.json && fault.json.message, 'Internal error', 'fault body is not generic');
         assert.ok(fault.json && fault.json.correlationId, 'fault carries no correlation id');
         assertClean(fault.json, 'fault');
+        try { fs.rmSync(badImage, { force: true }); } catch (e) { /* best-effort */ }
     });
 
     // ------------------------------------------------------------ E6 ---
