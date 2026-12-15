@@ -100,7 +100,7 @@ export default function Chat() {
               <ChannelView channel={active} />
             ) : (
               <p className="text-sm text-ink-soft">
-                Pick a channel, or enter a new name in the sidebar, to start.
+                Pick a channel, or enter a new name, to start.
               </p>
             )}
           </div>
@@ -275,7 +275,7 @@ function ChannelView({ channel }: { channel: string }) {
           <p className="mt-3 text-xs text-ink-soft">Loading messages…</p>
         ) : null}
         {state === "refused" ? (
-          <p role="alert" className="mt-3 rounded-md border border-err/40 bg-err/5 px-3 py-2 text-xs text-err">
+          <p role="alert" className="mt-3 break-words rounded-md border border-err/40 bg-err/5 px-3 py-2 text-xs text-err">
             {refusal}
           </p>
         ) : null}
@@ -287,7 +287,7 @@ function ChannelView({ channel }: { channel: string }) {
         {state === "ok" && msgs ? (
           <ul className="mt-3 max-h-72 space-y-2 overflow-y-auto">
             {msgs.slice().reverse().map((m, i) => (
-              <li key={m.timestamp ?? i} className="rounded border border-line bg-paper px-3 py-1.5 text-sm">
+              <li key={m.timestamp ?? i} className="break-words rounded border border-line bg-paper px-3 py-1.5 text-sm">
                 <span className="font-medium text-accent">{m.from ?? "unknown sender"}</span>{" "}
                 <span>{m.content ?? ""}</span>
                 <span className="ml-2 text-[10px] text-ink-soft">

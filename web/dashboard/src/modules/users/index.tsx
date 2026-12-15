@@ -125,7 +125,7 @@ export default function Users() {
         ) : null}
 
         {notice ? (
-          <p role="alert" className="mt-3 text-xs text-err">
+          <p role="alert" className="mt-3 break-words text-xs text-err">
             Could not update this account: {notice}
           </p>
         ) : null}

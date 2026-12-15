@@ -70,20 +70,20 @@ function Card({
   offlineText?: string;
 }) {
   return (
-    <div className="flex items-center justify-between rounded-lg border border-line bg-surface px-3 py-2 text-sm">
+    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-lg border border-line bg-surface px-3 py-2 text-sm">
       <span className="font-medium">{name}</span>
       {kind.s === "checking" ? (
         <span className="text-xs text-ink-soft">Checking…</span>
       ) : kind.s === "up" ? (
-        <span className="rounded-full border border-moss/40 bg-moss/10 px-2 py-0.5 text-xs text-moss">
+        <span className="max-w-full break-words rounded-full border border-moss/40 bg-moss/10 px-2 py-0.5 text-xs text-moss">
           OK - {kind.detail}
         </span>
       ) : kind.s === "offline" ? (
-        <span className="rounded-full border border-err/40 bg-err/10 px-2 py-0.5 text-xs text-err">
+        <span className="max-w-full break-words rounded-full border border-err/40 bg-err/10 px-2 py-0.5 text-xs text-err">
           {offlineText}
         </span>
       ) : (
-        <span className="rounded-full border border-err/40 bg-err/10 px-2 py-0.5 text-xs text-err">
+        <span className="max-w-full break-words rounded-full border border-err/40 bg-err/10 px-2 py-0.5 text-xs text-err">
           Not allowed{kind.status ? ` (${kind.status})` : ""} - {kind.why}
         </span>
       )}
@@ -141,23 +141,36 @@ function PipelineScanCard() {
   const wiredCount = state.s === "up" ? state.r.modules.filter((m) => m.wired.length > 0).length : 0;
   return (
     <div className="rounded-lg border border-line bg-surface px-3 py-3 text-sm">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="font-medium">Safety check</span>
         {state.s === "up" ? (
-          <span className="rounded-full border border-moss/40 bg-moss/10 px-2 py-0.5 text-xs text-moss">
-            {wiredCount} of {state.r.scanned} have checks · {state.r.unwired.length} without · {state.r.exempt.length} exempt
-          </span>
+          <div className="flex flex-wrap gap-1.5 text-xs">
+            <span className="rounded-full border border-moss/40 bg-moss/10 px-2 py-0.5 text-moss">
+              {wiredCount} of {state.r.scanned} have checks
+            </span>
+            <span className="rounded-full border border-line bg-paper px-2 py-0.5 text-ink-soft">
+              {state.r.unwired.length} without
+            </span>
+            <span className="rounded-full border border-line bg-paper px-2 py-0.5 text-ink-soft">
+              {state.r.exempt.length} exempt
+            </span>
+          </div>
         ) : state.s === "offline" ? (
-          <span className="rounded-full border border-err/40 bg-err/10 px-2 py-0.5 text-xs text-err">Cannot reach the pod</span>
+          <span className="max-w-full break-words rounded-full border border-err/40 bg-err/10 px-2 py-0.5 text-xs text-err">Cannot reach the pod</span>
         ) : (
-          <span className="rounded-full border border-err/40 bg-err/10 px-2 py-0.5 text-xs text-err">Not allowed - {state.why}</span>
+          <span className="max-w-full break-words rounded-full border border-err/40 bg-err/10 px-2 py-0.5 text-xs text-err">Not allowed - {state.why}</span>
         )}
       </div>
       {state.s === "up" && state.r.unwired.length > 0 ? (
-        <p className="mt-2 text-xs text-ink-soft">
-          Modules without safety checks: {state.r.unwired.join(", ")}. The pod
-          supplied these names. Exempt modules are allowed exceptions.
-        </p>
+        <details className="mt-2 text-xs text-ink-soft">
+          <summary className="cursor-pointer font-medium text-ink">
+            Show {state.r.unwired.length} module{state.r.unwired.length === 1 ? "" : "s"} without safety checks
+          </summary>
+          <p className="mt-1.5 break-words">{state.r.unwired.join(", ")}</p>
+          <p className="mt-1">
+            The pod supplied these names. Exempt modules are allowed exceptions.
+          </p>
+        </details>
       ) : null}
       {state.s === "up" && state.r.unwired.length === 0 ? (
         <p className="mt-2 text-xs text-ink-soft">Every checked module has its safety checks.</p>

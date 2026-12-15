@@ -121,7 +121,7 @@ function PublishPanel() {
         <p
           role={out.bad ? "alert" : "status"}
           aria-live="polite"
-          className={`mt-2 rounded-md border px-3 py-2 text-xs ${out.bad ? "border-err/40 text-err" : "border-line"}`}
+          className={`mt-2 break-words rounded-md border px-3 py-2 text-xs ${out.bad ? "border-err/40 text-err" : "border-line"}`}
         >
           {out.text}
         </p>
@@ -144,7 +144,7 @@ function StatusCard() {
 
   if (err) {
     return (
-      <p className="mt-4 rounded-md border border-line bg-surface px-3 py-2 text-xs text-ink-soft">
+      <p className="mt-4 break-words rounded-md border border-line bg-surface px-3 py-2 text-xs text-ink-soft">
         Forum status is not available right now: {err}
       </p>
     );

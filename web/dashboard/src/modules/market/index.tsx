@@ -184,7 +184,7 @@ function BrowsePanel({ canGet }: { canGet: boolean }) {
       </div>
 
       {state === "err" ? (
-        <p role="alert" className="mt-3 rounded-md border border-err/40 bg-err/5 px-3 py-2 text-xs text-err">
+        <p role="alert" className="mt-3 break-words rounded-md border border-err/40 bg-err/5 px-3 py-2 text-xs text-err">
           The search could not run: {err}
         </p>
       ) : null}
@@ -335,10 +335,10 @@ function ListPanel() {
     <div className="mt-4 rounded-lg border border-line bg-surface p-4">
       <h2 className="text-sm font-semibold">Place a listing</h2>
       <p className="mt-1 text-xs text-ink-soft">
-        Placing a listing accepts the market rules for you. This page sends
-        context.consentGiven: true with the listing. If that flag is missing,
-        the pod refuses with: &quot;consent flag missing: market_list needs
-        context.consentGiven: true&quot;.
+        Placing a listing means you accept the market rules. This page sends
+        your consent as context.consentGiven: true with the listing. If that
+        flag is missing, the pod refuses with &quot;consent flag missing:
+        market_list needs context.consentGiven: true&quot;.
       </p>
       <div className="mt-3 grid gap-2 sm:grid-cols-2">
         <select
@@ -386,7 +386,7 @@ function ListPanel() {
         <p
           role={bad ? "alert" : "status"}
           aria-live="polite"
-          className={`mt-3 rounded-md border px-3 py-2 text-xs ${bad ? "border-err/40 bg-err/5 text-err" : "border-line bg-paper text-ink-soft"}`}
+          className={`mt-3 break-words rounded-md border px-3 py-2 text-xs ${bad ? "border-err/40 bg-err/5 text-err" : "border-line bg-paper text-ink-soft"}`}
         >
           {out}
         </p>

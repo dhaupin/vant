@@ -500,7 +500,10 @@ export function PodAuditLedgerPanel({
                   ) : null}
                 </div>
               ) : (
-                <ul className="mt-3 space-y-2" data-testid="pod-audit-entries">
+                <ul
+                  className="mt-3 max-h-[32rem] space-y-2 overflow-y-auto overscroll-contain pr-1"
+                  data-testid="pod-audit-entries"
+                >
                   {shown.map((entry, i) => (
                     <li
                       key={`${entry.timestamp ?? "no-timestamp"}-${entry.action}-${entry.seq ?? i}-${entry.hash ?? ""}`}
@@ -510,7 +513,7 @@ export function PodAuditLedgerPanel({
                         <span className="font-mono text-[10px] text-ink-soft">
                           {formatAuditTime(entry)}
                         </span>
-                        <span className="rounded border border-line px-1.5 py-0.5 font-medium">
+                        <span className="max-w-full break-words rounded border border-line px-1.5 py-0.5 font-medium">
                           {entry.action}
                         </span>
                         {entry.seq !== null ? (
@@ -527,14 +530,14 @@ export function PodAuditLedgerPanel({
                           </span>
                         ) : null}
                       </div>
-                      <p className="mt-1 break-words font-mono text-[11px] text-ink-soft">
+                      <p className="mt-1 break-words font-mono text-[11px] text-ink-soft [overflow-wrap:anywhere]">
                         {auditDataSummary(entry.data)}
                       </p>
                       <details className="mt-1">
                         <summary className="cursor-pointer text-[10px] text-ink-soft">
                           Details
                         </summary>
-                        <pre className="mt-1 overflow-auto rounded border border-line bg-paper p-2 font-mono text-[10px]">
+                        <pre className="mt-1 whitespace-pre-wrap break-words rounded border border-line bg-paper p-2 font-mono text-[10px] [overflow-wrap:anywhere]">
                           {prettyJson(entry.data)}
                         </pre>
                       </details>
@@ -660,12 +663,20 @@ function Inbox({ account }: { account: { role: "admin" | "viewer" } | null }) {
             they appear here.
           </p>
         ) : (
-          <ul className="space-y-1.5">
+          <ul className="max-h-80 space-y-1.5 overflow-y-auto overscroll-contain pr-1">
             {state.events.map((e, i) => (
-              <li key={`${e.at}-${i}`} className="flex items-center gap-3 rounded-md border border-line px-3 py-1.5 text-xs">
-                <span className="font-mono text-[10px] text-ink-soft">{new Date(e.at).toISOString().slice(11, 19)}</span>
-                <span className="font-medium">{e.kind}</span>
-                <span className="ml-auto truncate font-mono text-[10px] text-ink-soft">{JSON.stringify(e.detail)}</span>
+              <li key={`${e.at}-${i}`} className="rounded-md border border-line px-3 py-2 text-xs">
+                <div className="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:gap-3">
+                  <div className="flex shrink-0 flex-wrap items-baseline gap-2">
+                    <span className="font-mono text-[10px] text-ink-soft">
+                      {new Date(e.at).toISOString().slice(11, 19)}
+                    </span>
+                    <span className="min-w-0 break-words font-medium">{e.kind}</span>
+                  </div>
+                  <span className="min-w-0 break-words font-mono text-[10px] text-ink-soft [overflow-wrap:anywhere] sm:ml-auto sm:text-right">
+                    {JSON.stringify(e.detail)}
+                  </span>
+                </div>
               </li>
             ))}
           </ul>

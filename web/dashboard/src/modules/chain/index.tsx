@@ -35,10 +35,10 @@ export const CORE_RUNG =
 
 /** The honest e2e-lane line for a profile with a bound channel key. */
 export const E2E_LANE =
-  "Secure end-to-end lane is live (e2e lane LIVE): when this profile is paired, " +
-  "calls are sealed with the pod's channel key and go through the dashboard edge's " +
-  "relay.ride route. If the sealed route fails, they fall back to the direct pod " +
-  "link. The route record below shows which path answered.";
+  "Secure calls use the e2e lane (e2e lane LIVE) when a paired profile has a channel key bound. " +
+  "Calls are then sealed with the pod's channel key and go through this site's relay " +
+  "(relay.ride). If that path fails, calls fall back to the direct pod link. " +
+  "The route record below shows which path answered.";
 
 export type CapsState =
   | { s: "stub" }
@@ -59,9 +59,9 @@ export function HopRow({
   active?: boolean;
 }) {
   return (
-    <div className="rounded-lg border border-line bg-surface px-3 py-2 text-sm">
+    <div className="min-w-0 rounded-lg border border-line bg-surface px-3 py-2 text-sm">
       <div className="flex flex-wrap items-center gap-2">
-        <span className="font-mono">{label}</span>
+        <span className="min-w-0 break-all font-mono">{label}</span>
         {active ? (
           <span className="rounded border border-accent bg-accent/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-accent">
             ACTIVE hop
@@ -286,7 +286,7 @@ export default function Chain() {
         <p className="mt-1 text-sm">
           Relay address:{" "}
           {endpoint ? (
-            <span className="font-mono text-ink">{endpoint}</span>
+            <span className="break-all font-mono text-ink">{endpoint}</span>
           ) : (
             <span className="text-ink-soft">none — only the direct pod link</span>
           )}
@@ -295,14 +295,14 @@ export default function Chain() {
           Secure channel: {boundKey ? (
             <span className="text-moss">a channel key is bound to this profile. Pod calls are sealed.</span>
           ) :(
-            <span>no key bound yet — pair once at <span className="font-mono">/pairing</span> (the reply shows the key once)</span>
+            <span>no key bound yet — pair once on the Pairing page; the key appears once</span>
           )}
         </p>
         <p className="mt-1 text-xs text-ink-soft">{E2E_LANE}</p>
         <div className="mt-2 rounded-lg border border-line bg-surface px-3 py-2">
           <p className="text-xs font-semibold uppercase tracking-wider text-ink-soft">route record</p>
           <p className="mt-1 text-xs text-ink-soft">Where the last pod call went in this session.</p>
-          <p className="mt-1 font-mono text-xs text-ink">{route ?? "no pod call yet in this session"}</p>
+          <p className="mt-1 break-all font-mono text-xs text-ink">{route ?? "no pod call yet in this session"}</p>
         </div>
       </section>
 
@@ -310,7 +310,7 @@ export default function Chain() {
         <h2 className="text-base font-semibold">Saved hops ({chain.length})</h2>
         {chain.length === 0 ? (
           <p className="mt-1 text-xs text-ink-soft">
-            No saved hops yet. Add an https address in Settings → Chain editor.
+            No saved hops yet. Add an https address in Settings → Relay route.
             This page checks each hop against what it supports.
           </p>
         ) : (
@@ -329,18 +329,18 @@ export default function Chain() {
 
       <section className="mt-6">
         <h2 className="text-base font-semibold">
-          Route hops{propCount !== null ? ` (${propCount} attached propert${propCount === 1 ? "y" : "ies"})` : ""}
+          Route hops{propCount !== null ? ` (${propCount} propert${propCount === 1 ? "y" : "ies"})` : ""}
         </h2>
         <div className="mt-2 space-y-2">
           {endpoint ? (
             <HopRow
-              label="your relay hop (/web/relay)"
+              label="Your relay hop (/web/relay)"
               note={CORE_RUNG}
               state={peer}
             />
           ) : null}
           <HopRow
-            label="pod link (direct connection)"
+            label="Pod link (direct connection)"
             note="The local fallback. Every pod call goes here when a sealed call fails, and always when no key is bound."
             state={{ s: "on", caps: { relay: "r/2", flavor: "direct pod link", e2e: E2E_LAW } }}
             active
@@ -352,7 +352,7 @@ export default function Chain() {
         <h2 className="text-base font-semibold">This site as a relay</h2>
         <p className="mt-0.5 text-xs text-ink-soft">For another chain that reaches this deployment.</p>
         <div className="mt-2 space-y-2">
-          <HopRow label="this site's relay endpoint (/api/r)" state={self} />
+          <HopRow label="This site's relay endpoint (/api/r)" state={self} />
         </div>
         <button
           type="button"

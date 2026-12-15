@@ -93,8 +93,11 @@ function SendCard({ onSent }: { onSent: (t: Traveler) => void }) {
             className="mt-1 w-full rounded border px-2 py-1 text-sm"
             value={from}
             onChange={(e) => setFrom(e.target.value)}
-            placeholder="Your name or agent name (default: bolete-browser)"
+            placeholder="Your name or agent name"
           />
+          <span className="mt-1 block text-[11px] text-ink-soft">
+            Leave blank to send as bolete-browser.
+          </span>
         </label>
         <label className="text-sm">
           Title

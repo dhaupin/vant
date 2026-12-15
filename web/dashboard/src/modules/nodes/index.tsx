@@ -334,15 +334,17 @@ function StatTile({
   label,
   value,
   tone = "default",
+  className = "",
 }: {
   label: string;
   value: number | string;
   tone?: "default" | "ok" | "warn";
+  className?: string;
 }) {
   const valueClass =
     tone === "ok" ? "text-moss" : tone === "warn" ? "text-err" : "text-ink";
   return (
-    <div className="rounded-lg border border-line bg-surface px-3 py-2">
+    <div className={`rounded-lg border border-line bg-surface px-3 py-2 ${className}`}>
       <p className="text-[11px] uppercase tracking-wider text-ink-soft">{label}</p>
       <p className={`mt-0.5 text-lg font-semibold ${valueClass}`}>{value}</p>
     </div>
@@ -368,7 +370,7 @@ function SearchInput({
         onChange={(e) => onChange(e.target.value)}
         aria-label={label}
         placeholder={placeholder}
-        className="w-full rounded border border-line bg-paper px-2.5 py-1.5 text-sm placeholder:text-ink-soft/70 focus:border-accent focus:outline-none"
+        className="min-w-0 flex-1 rounded border border-line bg-paper px-2.5 py-1.5 text-sm placeholder:text-ink-soft/70 focus:border-accent focus:outline-none"
       />
       {value.trim() ? (
         <button
@@ -523,7 +525,7 @@ function HealthView({ payload }: { payload: unknown }) {
       </p>
       <details className="mt-2 rounded border border-line bg-paper p-2 text-xs">
         <summary className="cursor-pointer text-ink-soft">Full health answer</summary>
-        <pre className="mt-2 overflow-auto font-mono text-[11px]">
+        <pre className="mt-2 whitespace-pre-wrap break-words font-mono text-[11px] [overflow-wrap:anywhere]">
           {JSON.stringify(payload, null, 2)}
         </pre>
       </details>
@@ -603,7 +605,7 @@ export function NodeRegistrySection({
                     value={query}
                     onChange={setQuery}
                     label="Search nodes"
-                    placeholder="Search nodes by name, ID, status, or address"
+                    placeholder="Search nodes by name or ID"
                   />
                 </div>
                 {shown.length === 0 ? (
@@ -630,8 +632,8 @@ export function NodeRegistrySection({
                       >
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0">
-                            <p className="truncate font-medium">{node.name}</p>
-                            <p className="truncate font-mono text-[11px] text-ink-soft">{node.id}</p>
+                            <p className="truncate font-medium" title={node.name}>{node.name}</p>
+                            <p className="truncate font-mono text-[11px] text-ink-soft" title={node.id}>{node.id}</p>
                           </div>
                           <span
                             className={`shrink-0 rounded-full border px-2 py-0.5 text-xs ${statusBadgeClass(node.status)}`}
@@ -770,7 +772,7 @@ export function MeshSection({
                       value={query}
                       onChange={setQuery}
                       label="Search peers"
-                      placeholder="Search peers by name, ID, address, or status"
+                      placeholder="Search peers by name or ID"
                     />
                   </div>
                   {shown.length === 0 ? (
@@ -796,7 +798,7 @@ export function MeshSection({
                           className="rounded-lg border border-line bg-surface p-3 text-sm"
                         >
                           <div className="flex items-start justify-between gap-2">
-                            <p className="min-w-0 truncate font-medium">{peer.name}</p>
+                            <p className="min-w-0 truncate font-medium" title={peer.name}>{peer.name}</p>
                             <div className="flex shrink-0 flex-wrap justify-end gap-1">
                               {peer.pinned === true ? (
                                 <span className="rounded-full border border-line px-2 py-0.5 text-[11px] text-ink-soft">
@@ -817,13 +819,13 @@ export function MeshSection({
                               {peer.id ? (
                                 <div className="flex gap-2">
                                   <dt>ID</dt>
-                                  <dd className="min-w-0 truncate font-mono">{peer.id}</dd>
+                                  <dd className="min-w-0 truncate font-mono" title={peer.id}>{peer.id}</dd>
                                 </div>
                               ) : null}
                               {peer.url ? (
                                 <div className="flex gap-2">
                                   <dt>Address</dt>
-                                  <dd className="min-w-0 truncate font-mono">{peer.url}</dd>
+                                  <dd className="min-w-0 truncate font-mono" title={peer.url}>{peer.url}</dd>
                                 </div>
                               ) : null}
                             </dl>
@@ -872,13 +874,17 @@ export function SyncSection({
           <ErrorState error={state.err} onRetry={onRetry} />
         ) : (
           <>
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
               <StatTile
                 label="Installed buses"
                 value={state.data.installedBuses ?? "not reported"}
               />
               <StatTile label="Pending pulls" value={state.data.pending ?? "not reported"} />
-              <StatTile label="Pending message pushes" value={state.data.msgPending ?? "not reported"} />
+              <StatTile
+                className="col-span-2 sm:col-span-1"
+                label="Pending message pushes"
+                value={state.data.msgPending ?? "not reported"}
+              />
             </div>
             {state.data.buses.length === 0 ? (
               <div className="mt-3">
@@ -900,8 +906,8 @@ export function SyncSection({
                   >
                     <div className="flex flex-wrap items-start justify-between gap-2">
                       <div className="min-w-0">
-                        <p className="truncate font-medium">{bus.name ?? "unnamed bus"}</p>
-                        <p className="truncate font-mono text-[11px] text-ink-soft">{bus.bus}</p>
+                        <p className="truncate font-medium" title={bus.name ?? "unnamed bus"}>{bus.name ?? "unnamed bus"}</p>
+                        <p className="truncate font-mono text-[11px] text-ink-soft" title={bus.bus}>{bus.bus}</p>
                       </div>
                       <div className="flex flex-wrap gap-1.5 text-xs">
                         <span
@@ -919,7 +925,7 @@ export function SyncSection({
                     <dl className="mt-2 grid grid-cols-2 gap-2 text-xs text-ink-soft">
                       <div>
                         <dt>Agent ID</dt>
-                        <dd className="mt-0.5 truncate font-mono">{bus.agentId ?? "not reported"}</dd>
+                        <dd className="mt-0.5 truncate font-mono" title={bus.agentId ?? "not reported"}>{bus.agentId ?? "not reported"}</dd>
                       </div>
                       <div>
                         <dt>Peers</dt>
@@ -1148,7 +1154,7 @@ export default function Nodes() {
           disabled={toolsQ.isPending || toolsQ.isFetching}
           className="rounded border border-line px-2 py-1 text-xs hover:bg-ink/5 disabled:opacity-50"
         >
-                                    {toolsQ.isFetching ? "Refreshing…" : "Refresh"}
+            {toolsQ.isFetching ? "Refreshing…" : "Refresh"}
         </button>
       </div>
       <p className="mt-1 text-sm text-ink-soft">

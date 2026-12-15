@@ -154,7 +154,7 @@ function StampCard({ id }: { id: string }) {
         </button>
       </div>
       {st.s === "stub" ? <p className="mt-1 text-xs text-ink-soft">Loading stamp…</p> : null}
-      {st.s === "refused" ? <Refusal error={{ message: st.why }} /> : null}
+      {st.s === "refused" ? <Refusal error={{ message: podReply(st.why) }} /> : null}
       {st.s === "stamp" ? encodeStamp(st.r) : null}
     </div>
   );
@@ -209,7 +209,7 @@ function Letter({ id }: { id: string }) {
         </span>
       </div>
       {st.s === "stub" ? <p className="mt-1 text-xs text-ink-soft">Checking where this packet has been…</p> : null}
-      {st.s === "refused" ? <Refusal error={{ message: st.why }} /> : null}
+      {st.s === "refused" ? <Refusal error={{ message: podReply(st.why) }} /> : null}
       {st.s === "open" ? (
         <div className="mt-1">
           <p className="text-xs text-ink-soft">
@@ -236,6 +236,12 @@ function Letter({ id }: { id: string }) {
       ) : null}
     </div>
   );
+}
+
+/** The shared refusal panel already names the message as coming from the pod. */
+function podReply(message: string): string {
+  const cleaned = message.replace(/^The pod refused this request:\s*/i, "").trim();
+  return cleaned || message;
 }
 
 function SharePanel({ roster, ids }: { roster: Roster | null; ids: string[] }) {
@@ -265,30 +271,29 @@ function SharePanel({ roster, ids }: { roster: Roster | null; ids: string[] }) {
 
   return (
     <div className="rounded-lg border border-line bg-surface p-3 text-sm">
-      <div className="flex flex-wrap items-center gap-2">
-        <label className="text-xs text-ink-soft" htmlFor="share-lane">
+      <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
+        <label className="block text-xs text-ink-soft" htmlFor="share-lane">
           Lane
+          <select
+            id="share-lane"
+            value={lane}
+            onChange={(e) => {
+              setLane(e.target.value);
+              setSt({ s: "idle" });
+            }}
+            className="mt-1 w-full rounded border border-line bg-surface px-2 py-1 text-xs"
+          >
+            <option value="">Pick a lane…</option>
+            {lanes.map((l) => (
+              <option key={l.id} value={l.id} disabled={l.available === false}>
+                {l.id} — carries {l.carries}
+                {l.available === false ? " (not available)" : ""}
+              </option>
+            ))}
+          </select>
         </label>
-        <select
-          id="share-lane"
-          value={lane}
-          onChange={(e) => {
-            setLane(e.target.value);
-            setSt({ s: "idle" });
-          }}
-          className="rounded border border-line bg-surface px-2 py-0.5 text-xs"
-        >
-          <option value="">Pick a lane…</option>
-          {lanes.map((l) => (
-            <option key={l.id} value={l.id} disabled={l.available === false}>
-              {l.id} — carries {l.carries}
-              {l.available === false ? " (not available)" : ""}
-            </option>
-          ))}
-        </select>
-          <label className="text-xs text-ink-soft" htmlFor="share-address">
-            Packet address
-          </label>
+        <label className="block text-xs text-ink-soft" htmlFor="share-address">
+          Packet address
           <input
             id="share-address"
             value={addr}
@@ -296,17 +301,18 @@ function SharePanel({ roster, ids }: { roster: Roster | null; ids: string[] }) {
             placeholder="64-character packet address"
             aria-label="Packet content address"
             spellCheck={false}
-            className="w-72 rounded border border-line bg-surface px-2 py-0.5 font-mono text-xs"
+            className="mt-1 w-full min-w-0 rounded border border-line bg-surface px-2 py-1 font-mono text-xs"
           />
-        <button
-          type="button"
-          onClick={enc}
-          disabled={!lane || !ADDRESS_RE.test(addr)}
-          className="rounded border border-line px-2 py-0.5 text-xs hover:bg-ink/5 disabled:opacity-40"
-        >
-          Build share preview
-        </button>
+        </label>
       </div>
+      <button
+        type="button"
+        onClick={enc}
+        disabled={!lane || !ADDRESS_RE.test(addr)}
+        className="mt-2 w-full rounded border border-line px-2 py-1 text-xs hover:bg-ink/5 disabled:opacity-40 sm:w-auto"
+      >
+        Build share preview
+      </button>
       {ids.length === 0 ? (
         <p className="mt-1 text-ink-soft">
           No packets in the history yet. You can still paste a packet address.
@@ -318,7 +324,7 @@ function SharePanel({ roster, ids }: { roster: Roster | null; ids: string[] }) {
         </p>
       ) : null}
       {st.s === "stub" ? <p className="mt-1 text-ink-soft">Building preview…</p> : null}
-      {st.s === "refused" ? <Refusal error={{ message: st.why }} /> : null}
+      {st.s === "refused" ? <Refusal error={{ message: podReply(st.why) }} /> : null}
       {st.s === "share" ? (
         <div className="mt-2">
           <CarrierShare
@@ -372,7 +378,7 @@ export default function Carriers() {
         {roster.s === "stub" ? <p className="text-sm text-ink-soft">Loading lanes…</p> : null}
         {roster.s === "refused" ? (
           <Refusal
-            error={{ message: roster.why }}
+            error={{ message: podReply(roster.why) }}
             detail={roster.kind === "network" ? "The pod cannot be reached right now." : undefined}
           />
         ) : null}
@@ -391,7 +397,7 @@ export default function Carriers() {
         {ledger.s === "stub" ? <p className="text-sm text-ink-soft">Loading packet history…</p> : null}
         {ledger.s === "refused" ? (
           <Refusal
-            error={{ message: ledger.why }}
+            error={{ message: podReply(ledger.why) }}
             detail={ledger.kind === "network" ? "The pod cannot be reached right now." : undefined}
           />
         ) : null}

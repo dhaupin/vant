@@ -197,7 +197,7 @@ function Corpus({ caps }: { caps: ToolCap[] }) {
       {type === "ok" && rows.length === 0 ? (
         <p className="text-sm text-ink-soft">
           {opaque
-            ? "The pod sent an answer, but no notes this page can read. Its own answer is below."
+            ? "The pod sent an answer, but this page could not read any notes. The pod's answer is below."
             : "The pod returned no notes yet."}
         </p>
       ) : null}
@@ -208,7 +208,7 @@ function Corpus({ caps }: { caps: ToolCap[] }) {
         </details>
       ) : null}
       {type === "refused" ? (
-        <p role="alert" className="rounded border border-err/40 bg-err/5 p-3 text-xs text-err">{opaque}</p>
+        <p role="alert" className="break-words rounded border border-err/40 bg-err/5 p-3 text-xs text-err">{opaque}</p>
       ) : null}
       <button
         type="button"
@@ -279,7 +279,7 @@ function Search({ caps }: { caps: ToolCap[] }) {
         <p className="mt-1 text-xs text-ink-soft">Enter a word or phrase to search your notes.</p>
       ) : null}
       {type === "refused" ? (
-        <p className="mt-3 rounded border border-err/40 bg-err/5 p-3 text-xs text-err">{msg}</p>
+        <p role="alert" className="mt-3 break-words rounded border border-err/40 bg-err/5 p-3 text-xs text-err">{msg}</p>
       ) : null}
       {type === "ok" && msg ? <p className="mt-3 text-sm text-ink-soft">{msg}</p> : null}
       {type === "ok" && rows.length > 0 ? <MapAndList rows={rows} projection={proj} /> : null}
@@ -374,7 +374,7 @@ function MapAndList({ rows, projection }: { rows: Row[]; projection: unknown }) 
       <p className="mt-1 text-[11px] text-ink-soft">
         Amber dot: address key
         {anyNsc ? "" : " (none in these results)"}
-        {" · "}No score means the pod gave none for that result.
+        {" · "}If a result has no score, the pod did not give one.
       </p>
       <ul className="mt-3 space-y-1">
         {rows.map((r, i) => (

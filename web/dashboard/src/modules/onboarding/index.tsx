@@ -97,19 +97,19 @@ function DoorStep() {
       </pre>
       <label className="mt-3 block">
         <span className="text-xs text-ink-soft">Pod address</span>
-        <div className="mt-1 flex gap-2">
+        <div className="mt-1 flex flex-col gap-2 sm:flex-row">
           <input
             type="url"
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
             onKeyDown={(e) => { if (e.key === "Enter") verify(); }}
             placeholder="http://localhost:3457"
-            className="w-full rounded-md border border-line bg-surface px-2 py-1 font-mono text-xs"
+            className="min-w-0 w-full rounded-md border border-line bg-surface px-2 py-1 font-mono text-xs sm:flex-1"
           />
           <button
             type="button"
             onClick={verify}
-            className="shrink-0 rounded-md border border-line px-2 py-1 text-xs hover:bg-ink/5"
+            className="w-full shrink-0 rounded-md border border-line px-2 py-1 text-xs hover:bg-ink/5 sm:w-auto"
           >
             Check connection
           </button>
@@ -192,7 +192,7 @@ function TokenStep() {
       <pre className="mt-2 overflow-x-auto rounded-md border border-line bg-paper px-3 py-2 font-mono text-xs text-ink">
         vant guest issue
       </pre>
-      <form onSubmit={submit} className="mt-3 flex flex-wrap items-end gap-2">
+      <form onSubmit={submit} className="mt-3 flex flex-col items-stretch gap-2 sm:flex-row sm:items-end">
         <input
           type="password"
           autoComplete="off"
@@ -201,11 +201,11 @@ function TokenStep() {
           onChange={(e) => setValue(e.target.value)}
           placeholder="vguest_..."
           aria-label="Guest token"
-          className="block w-56 rounded-md border border-line bg-paper px-2 py-1 font-mono text-xs outline-none focus:border-accent"
+          className="block min-w-0 w-full rounded-md border border-line bg-paper px-2 py-1 font-mono text-xs outline-none focus:border-accent sm:w-56"
         />
         <button
           type="submit"
-          className="rounded-md bg-accent px-3 py-1.5 text-xs font-medium text-paper hover:bg-accent-deep"
+          className="w-full rounded-md bg-accent px-3 py-1.5 text-xs font-medium text-paper hover:bg-accent-deep sm:w-auto"
         >
           Add guest token
         </button>

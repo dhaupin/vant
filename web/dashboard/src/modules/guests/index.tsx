@@ -160,7 +160,7 @@ function Roster({ version }: { version: number }) {
           className="mt-2 rounded-md border border-moss/40 bg-moss/10 px-3 py-1.5 text-xs text-moss"
         >
           Access removed for <span className="font-mono">{revokedName}</span>. The change
-          takes effect in every process right away.
+          takes effect right away.
         </p>
       ) : null}
       {rows.length === 0 ? (
@@ -171,7 +171,7 @@ function Roster({ version }: { version: number }) {
             <li key={g.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-sm">
               <span className="font-medium">{g.name ?? g.id}</span>
               <span className="rounded-full border border-line px-2 py-0.5 text-[10px] uppercase tracking-wide text-ink-soft">
-                {g.role ?? "?"}
+                {g.role ?? "role not set"}
               </span>
               {g.trustLevel ? (
                 <span className="text-[10px] text-ink-soft">Trust: {g.trustLevel}</span>
@@ -285,7 +285,7 @@ function IssueForm({ onIssued }: { onIssued?: () => void }) {
         />
         <select value={role} onChange={(e) => setRole(e.target.value as (typeof ROLES)[number])}
           aria-label="Guest role"
-          className="rounded border border-line bg-paper px-2 py-1 text-sm">
+          className="w-full rounded border border-line bg-paper px-2 py-1 text-sm sm:w-auto">
           {ROLES.map((r) => (
             <option key={r} value={r}>
               {r === "observer" ? "Observer (read only)" : r === "human" ? "Human (read and write)" : "Agent (read, write, run)"}
@@ -294,7 +294,7 @@ function IssueForm({ onIssued }: { onIssued?: () => void }) {
         </select>
         <select value={trust} onChange={(e) => setTrust(e.target.value as (typeof TRUSTS)[number])}
           aria-label="Trust level"
-          className="rounded border border-line bg-paper px-2 py-1 text-sm">
+          className="w-full rounded border border-line bg-paper px-2 py-1 text-sm sm:w-auto">
           {TRUSTS.map((t) => <option key={t} value={t}>Trust: {t}</option>)}
         </select>
         <input
@@ -309,7 +309,7 @@ function IssueForm({ onIssued }: { onIssued?: () => void }) {
           type="button"
           onClick={issue}
           disabled={busy || !name.trim()}
-          className="rounded bg-accent px-3 py-1 text-sm text-paper hover:bg-accent-deep disabled:opacity-50"
+          className="w-full rounded bg-accent px-3 py-1 text-sm text-paper hover:bg-accent-deep disabled:opacity-50 sm:w-auto"
         >
           {busy ? "Creating…" : "Create guest"}
         </button>
@@ -319,7 +319,7 @@ function IssueForm({ onIssued }: { onIssued?: () => void }) {
         message here.
       </p>
       {refusal ? (
-        <p className="mt-2 rounded-md border border-err/40 bg-err/5 px-3 py-2 text-xs text-err">
+        <p className="mt-2 break-words rounded-md border border-err/40 bg-err/5 px-3 py-2 text-xs text-err">
           {refusal}
         </p>
       ) : null}
