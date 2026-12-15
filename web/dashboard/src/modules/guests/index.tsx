@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { exec, ApiError } from "../../api";
 import { Refusal } from "../../frame/Refusal";
-import { NotConnected, useDoorOpen, useToolsQuery, toolsByPrefix } from "../../frame/conn";
+import { NotConnected, useToolsQuery, toolsByPrefix } from "../../frame/conn";
 
 /**
  * Module: guests (catalog #12, Tier S) — P3 owner-seat rung.
@@ -25,14 +25,14 @@ interface Guest {
   createdAt?: number;
   expiresAt?: number | null;
   lastSeenAt?: number | null;
-  revokedAt?: string | null;
+  revokedAt?: number | string | null;
 }
 
 const ROLES = ["observer", "human", "agent"] as const;
 const TRUSTS = ["high", "medium", "low", "none"] as const;
 
 export default function Guests() {
-  const open = useDoorOpen();
+  const [rosterVersion, setRosterVersion] = useState(0);
   const toolsQ = useToolsQuery();
   const caps = toolsQ.isSuccess ? toolsByPrefix(toolsQ.data, "guest_") : [];
   const has = (n: string) => caps.some((c) => c.name === n);
@@ -58,8 +58,8 @@ export default function Guests() {
         <NotConnected why="The door answered but exposes no guest_ tools to this identity. Guest lifecycle stays on the pod CLI (vant guest issue/list/revoke) until a pod confirms its surface here." />
       ) : null}
 
-      {has("guest_list") ? <Roster /> : null}
-      {has("guest_issue") ? <IssueForm adminGuard={!open} /> : null}
+      {has("guest_list") ? <Roster version={rosterVersion} /> : null}
+      {has("guest_issue") ? <IssueForm onIssued={() => setRosterVersion((v) => v + 1)} /> : null}
     </div>
   );
 }
@@ -72,7 +72,7 @@ async function callGuests<T>(name: string, args: Record<string, unknown>): Promi
   return (r && typeof r === "object" && "result" in r ? (r.result as T) : (r as unknown as T));
 }
 
-function Roster() {
+function Roster({ version }: { version: number }) {
   const [rows, setRows] = useState<Guest[] | null>(null);
   const [state, setState] = useState<"loading" | "ok" | "refused">("loading");
   const [refusal, setRefusal] = useState<{ message: string; status?: number } | null>(null);
@@ -91,7 +91,9 @@ function Roster() {
     }
   };
 
-  useEffect(() => { void load(); }, []);
+  // refresh after an issue in the sibling form (version bumps on success)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { void load(); }, [version]);
 
   const revoke = async (id: string, label: string) => {
     setBusyId(id);
@@ -161,25 +163,29 @@ function Roster() {
               {g.scopeOwner ? (
                 <span className="font-mono text-[10px] text-accent">scope {g.scopeOwner}</span>
               ) : null}
-              {g.expiresAt ? (
+              {g.revokedAt ? (
+                <span className="text-[10px] text-err">
+                  revoked {typeof g.revokedAt === "number" ? new Date(g.revokedAt).toLocaleString() : g.revokedAt}
+                </span>
+              ) : g.expiresAt ? (
                 <span className="text-[10px] text-ink-soft">expires {new Date(g.expiresAt).toLocaleString()}</span>
-              ) : (typeof g.revokedAt === "string" ? (
-                <span className="text-[10px] text-err">revoked {g.revokedAt}</span>
               ) : (
                 <span className="text-[10px] text-moss">active</span>
-              ))}
+              )}
               {g.lastSeenAt ? (
                 <span className="text-[10px] text-ink-soft">seen {new Date(g.lastSeenAt).toLocaleString()}</span>
               ) : null}
               <span className="font-mono text-[10px] text-ink-soft">{g.id}</span>
-              <button
-                type="button"
-                onClick={() => void revoke(g.id, g.name ?? g.id)}
-                disabled={busyId === g.id}
-                className="ml-auto rounded border border-err/40 px-2 py-0.5 text-xs text-err hover:bg-err/5 disabled:opacity-50"
-              >
-                {busyId === g.id ? "revoking…" : "revoke"}
-              </button>
+              {!g.revokedAt ? (
+                <button
+                  type="button"
+                  onClick={() => void revoke(g.id, g.name ?? g.id)}
+                  disabled={busyId === g.id}
+                  className="ml-auto rounded border border-err/40 px-2 py-0.5 text-xs text-err hover:bg-err/5 disabled:opacity-50"
+                >
+                  {busyId === g.id ? "revoking…" : "revoke"}
+                </button>
+              ) : null}
             </li>
           ))}
         </ul>
@@ -190,7 +196,7 @@ function Roster() {
 
 /* ---------------------------------------------------------------- issuer */
 
-function IssueForm({ adminGuard }: { adminGuard?: boolean }) {
+function IssueForm({ onIssued }: { onIssued?: () => void }) {
   const [name, setName] = useState("");
   const [role, setRole] = useState<(typeof ROLES)[number]>("observer");
   const [trust, setTrust] = useState<(typeof TRUSTS)[number]>("medium");
@@ -219,6 +225,7 @@ function IssueForm({ adminGuard }: { adminGuard?: boolean }) {
         setShownGuest(r.guest?.name ?? clean);
         setName("");
         setScope("");
+        onIssued?.();
       }
     } catch (err) {
       setRefusal(err instanceof ApiError ? err.message : "the door did not answer");
@@ -263,12 +270,10 @@ function IssueForm({ adminGuard }: { adminGuard?: boolean }) {
           {busy ? "issuing…" : "Issue"}
         </button>
       </div>
-      {adminGuard ? (
-        <p className="mt-2 text-xs text-ink-soft">
-          Heads-up: guest_issue is admin-only at the door — a non-admin seat
-          reads the typed refusal in place, and that is the honest answer.
-        </p>
-      ) : null}
+      <p className="mt-2 text-xs text-ink-soft">
+        Heads-up: guest_issue is admin-only at the door — a non-admin seat
+        reads the typed refusal in place, and that is the honest answer.
+      </p>
       {refusal ? (
         <p className="mt-2 rounded-md border border-err/40 bg-err/5 px-3 py-2 text-xs text-err">
           {refusal}

@@ -944,9 +944,9 @@ function PodTokenCard() {
           <>
             This tab already carries an identity for pod{" "}
             <span className="font-mono text-ink">{property}</span> -{" "}
-            {bound
-              ? "bound server-side to your session."
-              : "memory-only: this tab's scope, wiped on close."}{" "}
+            {carried
+              ? "memory-only: this tab's scope, wiped on close."
+              : "bound server-side to your session."}{" "}
             Paste again to replace it.
           </>
         ) : (
