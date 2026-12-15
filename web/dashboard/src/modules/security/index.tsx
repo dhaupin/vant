@@ -26,7 +26,7 @@ const TOOLS = {
 } as const;
 
 const INTRO =
-  "See the safety checks, guest access, recent security events, and mesh nodes for your pod. Each card shows what the pod returned. If a section cannot load, it says why.";
+  "A quick view of your pod's safety: checks, guests, recent security events, nodes, and peers. Each card shows the pod's answer, and a card that cannot load says why.";
 
 /* ------------------------------------------------------------- shared types */
 
@@ -630,7 +630,7 @@ export function PipelineCard({
     <CardShell
       testId="security-pipeline"
       title="Pipeline checks"
-      description="See which pod modules have safety checks wired in."
+      description="See which parts of the pod have safety checks turned on."
       source={TOOLS.pipeline}
     >
       {state.s === "loading" ? <PanelSkeleton rows={2} /> : null}
@@ -794,7 +794,7 @@ export function EventsCard({
     <CardShell
       testId="security-events"
       title="Recent security events"
-description="Newest security events from the pod's audit log."
+      description="Newest security events from the pod's audit log."
       source={TOOLS.audit}
     >
       {state.s === "loading" ? <PanelSkeleton rows={2} /> : null}
@@ -802,7 +802,7 @@ description="Newest security events from the pod's audit log."
       {state.s === "down" ? (
         <ProblemView
           problem={state.problem}
-whyNetwork="The pod is not reachable, so recent security events cannot be shown."
+          whyNetwork="The pod is not reachable, so recent security events cannot be shown."
           onRetry={onRetry}
         />
       ) : null}
@@ -876,7 +876,7 @@ export function NodesCard({
     <CardShell
       testId="security-nodes"
       title="Registered nodes"
-description="Nodes the pod knows about and their current state."
+      description="Nodes the pod knows about and their current state."
       source={TOOLS.nodes}
     >
       {state.s === "loading" ? <PanelSkeleton rows={2} /> : null}
@@ -884,7 +884,7 @@ description="Nodes the pod knows about and their current state."
       {state.s === "down" ? (
         <ProblemView
           problem={state.problem}
-whyNetwork="The pod is not reachable, so registered nodes cannot be shown."
+          whyNetwork="The pod is not reachable, so registered nodes cannot be shown."
           onRetry={onRetry}
         />
       ) : null}
@@ -959,7 +959,7 @@ export function PeersCard({
     <CardShell
       testId="security-peers"
       title="Mesh peers"
-description="This node's name and the peers it can see in the mesh."
+      description="This node's name and the peers it can see in the mesh."
       source={TOOLS.peers}
     >
       {state.s === "loading" ? <PanelSkeleton rows={2} /> : null}
@@ -967,7 +967,7 @@ description="This node's name and the peers it can see in the mesh."
       {state.s === "down" ? (
         <ProblemView
           problem={state.problem}
-whyNetwork="The pod is not reachable, so mesh peers cannot be shown."
+          whyNetwork="The pod is not reachable, so mesh peers cannot be shown."
           onRetry={onRetry}
         />
       ) : null}
@@ -1029,7 +1029,13 @@ whyNetwork="The pod is not reachable, so mesh peers cannot be shown."
 
 /* ------------------------------------------------------------------ module */
 
-export function SecurityBody({ caps }: { caps: string[] }) {
+export function SecurityBody({
+  caps,
+  refreshKey = 0,
+}: {
+  caps: string[];
+  refreshKey?: number;
+}) {
   const hasPipeline = caps.includes(TOOLS.pipeline);
   const hasGuests = caps.includes(TOOLS.guests);
   const hasAudit = caps.includes(TOOLS.audit);
@@ -1073,7 +1079,7 @@ export function SecurityBody({ caps }: { caps: string[] }) {
     return () => {
       alive = false;
     };
-  }, [hasPipeline, attempt]);
+  }, [hasPipeline, attempt, refreshKey]);
 
   useEffect(() => {
     if (!hasGuests) {
@@ -1095,7 +1101,7 @@ export function SecurityBody({ caps }: { caps: string[] }) {
     return () => {
       alive = false;
     };
-  }, [hasGuests, attempt]);
+  }, [hasGuests, attempt, refreshKey]);
 
   useEffect(() => {
     if (!hasAudit) {
@@ -1117,7 +1123,7 @@ export function SecurityBody({ caps }: { caps: string[] }) {
     return () => {
       alive = false;
     };
-  }, [hasAudit, attempt]);
+  }, [hasAudit, attempt, refreshKey]);
 
   useEffect(() => {
     if (!hasNodes) {
@@ -1139,7 +1145,7 @@ export function SecurityBody({ caps }: { caps: string[] }) {
     return () => {
       alive = false;
     };
-  }, [hasNodes, attempt]);
+  }, [hasNodes, attempt, refreshKey]);
 
   useEffect(() => {
     if (!hasPeers) {
@@ -1161,7 +1167,7 @@ export function SecurityBody({ caps }: { caps: string[] }) {
     return () => {
       alive = false;
     };
-  }, [hasPeers, attempt]);
+  }, [hasPeers, attempt, refreshKey]);
 
   const retry = () => setAttempt((n) => n + 1);
   const anyAvailable = hasPipeline || hasGuests || hasAudit || hasNodes || hasPeers;
@@ -1190,6 +1196,7 @@ export function SecurityBody({ caps }: { caps: string[] }) {
 export default function Security() {
   const open = useDoorOpen();
   const toolsQ = useToolsQuery();
+  const [refreshKey, setRefreshKey] = useState(0);
 
   if (!open) {
     return (
@@ -1229,9 +1236,21 @@ export default function Security() {
 
   return (
     <div>
-      <h1 className="text-lg font-semibold">Security</h1>
-      <p className="mt-1 text-sm text-ink-soft">{INTRO}</p>
-      <SecurityBody caps={caps} />
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-lg font-semibold">Security</h1>
+          <p className="mt-1 text-sm text-ink-soft">{INTRO}</p>
+        </div>
+        <button
+          type="button"
+          data-testid="security-refresh"
+          onClick={() => setRefreshKey((key) => key + 1)}
+          className="rounded border border-line px-2 py-1 text-xs hover:bg-ink/5"
+        >
+          Refresh
+        </button>
+      </div>
+      <SecurityBody caps={caps} refreshKey={refreshKey} />
     </div>
   );
 }

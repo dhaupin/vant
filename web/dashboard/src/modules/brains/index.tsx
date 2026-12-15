@@ -28,15 +28,15 @@ export default function Brains() {
   const [tab, setTab] = useState<Tab>("corpus");
 
   if (!open) {
-    return <NotConnected why="No identity is active yet. Sign in or connect a seat to read the notes." />;
+    return <NotConnected why="You are not connected yet. Sign in or connect a seat to read the notes." />;
   }
   if (toolsQ.isError) {
     const e = toolsQ.error as ApiError;
-    if (e.kind === "network") return <NotConnected why="The bridge is unreachable, so the notes cannot load." />;
+    if (e.kind === "network") return <NotConnected why="The pod cannot be reached right now, so notes cannot load." />;
     return <Refusal error={e} onRetry={() => toolsQ.refetch()} />;
   }
   if (toolsQ.isPending) {
-    return <p className="text-sm text-ink-soft">Checking which note actions are available...</p>;
+    return <p className="text-sm text-ink-soft">Checking what this pod offers for notes…</p>;
   }
 
   const corpusCaps = [...toolsByPrefix(toolsQ.data, "brain_"), ...toolsByPrefix(toolsQ.data, "corpus_")];
@@ -63,20 +63,22 @@ export default function Brains() {
     <div>
       <h1 className="text-lg font-semibold">Brains</h1>
       <p className="mt-1 text-sm text-ink-soft">
-        Read and search the notes this pod holds. Every result comes from the
-        pod. This page only reads.
+        Read and search the notes on this pod. Every result comes from the pod,
+        and this page only reads.
       </p>
       <div className="mt-4 flex flex-wrap gap-2">
         {tabs.map((t) => (
           <button
             key={t.id}
+            type="button"
             onClick={() => setTab(t.id)}
+            aria-pressed={tab === t.id}
             className={`rounded-md border px-3 py-1 text-xs ${
               tab === t.id ? "border-accent bg-accent/10 font-medium" : "border-line hover:bg-ink/5"
             }`}
           >
             {t.label}
-            {!t.ok ? <span className="ml-1 text-ink-soft">(unavailable)</span> : null}
+            {!t.ok ? <span className="ml-1 text-ink-soft">(not available)</span> : null}
           </button>
         ))}
       </div>
@@ -176,12 +178,12 @@ function Corpus({ caps }: { caps: ToolCap[] }) {
 
   if (!listTool || !listTool.name) {
     return (
-      <NotConnected why="This identity cannot list notes on this pod." />
+      <NotConnected why="This account cannot list notes on this pod. Ask the pod owner for access." />
     );
   }
   return (
     <div>
-      {type === "loading" ? <p className="text-sm text-ink-soft">Loading notes...</p> : null}
+      {type === "loading" ? <p className="text-sm text-ink-soft">Loading notes…</p> : null}
       {type === "ok" && rows.length > 0 ? (
         <ul className="space-y-1.5">
           {rows.map((row, i) => (
@@ -193,20 +195,24 @@ function Corpus({ caps }: { caps: ToolCap[] }) {
         </ul>
       ) : null}
       {type === "ok" && rows.length === 0 ? (
-        <p className="text-sm text-ink-soft">The pod returned no notes this page can show, or a format this page does not recognize. The full answer is shown below.</p>
+        <p className="text-sm text-ink-soft">The pod returned no notes this page can show, or returned a shape this page does not know. The pod's answer is below.</p>
       ) : null}
       {type === "ok" && opaque && rows.length === 0 ? (
-        <pre className="mt-2 overflow-auto rounded border border-line bg-surface p-3 font-mono text-xs">{opaque}</pre>
+        <details className="mt-2">
+          <summary className="cursor-pointer text-xs text-ink-soft">Show the pod's answer</summary>
+          <pre className="mt-2 overflow-auto rounded border border-line bg-surface p-3 font-mono text-xs">{opaque}</pre>
+        </details>
       ) : null}
       {type === "refused" ? (
-        <p className="rounded border border-err/40 bg-err/5 p-3 text-xs text-err">{opaque}</p>
+        <p role="alert" className="rounded border border-err/40 bg-err/5 p-3 text-xs text-err">{opaque}</p>
       ) : null}
       <button
+        type="button"
         onClick={() => setAttempt((a) => a + 1)}
         className="mt-3 rounded border border-line px-2 py-1 text-xs hover:bg-ink/5 disabled:opacity-50"
         disabled={type === "loading"}
       >
-        Refresh
+        Refresh notes
       </button>
     </div>
   );
@@ -232,7 +238,7 @@ function Search({ caps }: { caps: ToolCap[] }) {
       const parsed = parseResults(result);
       setRows(parsed.rows);
       setProj((result as { projection?: unknown } | null)?.projection ?? null);
-      setMsg(parsed.rows.length === 0 ? "No matches for that query." : "");
+      setMsg(parsed.rows.length === 0 ? "No notes match that search." : "");
       setType("ok");
     } catch (err) {
       setRows([]);
@@ -244,7 +250,7 @@ function Search({ caps }: { caps: ToolCap[] }) {
 
   if (!searchTool || !searchTool.name) {
     return (
-      <NotConnected why="This identity cannot search notes on this pod." />
+      <NotConnected why="This account cannot search notes on this pod. Ask the pod owner for access." />
     );
   }
 
@@ -258,10 +264,11 @@ function Search({ caps }: { caps: ToolCap[] }) {
             if (e.key === "Enter") void run();
           }}
           placeholder="Search your notes"
+          aria-label="Search your notes"
           className="flex-1 rounded border border-line bg-surface px-3 py-1.5 text-sm outline-none focus:border-accent"
         />
-        <button onClick={() => void run()} disabled={type === "loading"} className="rounded bg-accent px-3 py-1.5 text-sm text-paper hover:bg-accent-deep disabled:opacity-50">
-          {type === "loading" ? "Searching..." : "Search"}
+        <button type="button" onClick={() => void run()} disabled={type === "loading"} className="rounded bg-accent px-3 py-1.5 text-sm text-paper hover:bg-accent-deep disabled:opacity-50">
+          {type === "loading" ? "Searching…" : "Search"}
         </button>
       </div>
       {type === "refused" ? (
@@ -320,7 +327,7 @@ function MapAndList({ rows, projection }: { rows: Row[]; projection: unknown }) 
       }
       ctx.font = "10px monospace";
       ctx.fillStyle = "#6d6152";
-      ctx.fillText("meaning map (from pod)", 24, 10);
+      ctx.fillText("Meaning map from the pod", 24, 10);
     } else {
       const n = rows.length;
       for (let i = 0; i < n; i++) {
@@ -336,8 +343,8 @@ function MapAndList({ rows, projection }: { rows: Row[]; projection: unknown }) 
       }
       ctx.font = "10px monospace";
       ctx.fillStyle = "#6d6152";
-      ctx.fillText("order (from pod)", 24, H - 2);
-      ctx.fillText("score (higher is nearer, from pod)", 24, 10);
+      ctx.fillText("Order from the pod", 24, H - 2);
+      ctx.fillText("Score: higher is nearer, from the pod", 24, 10);
     }
   }, [rows, mapped]);
 
@@ -352,15 +359,15 @@ function MapAndList({ rows, projection }: { rows: Row[]; projection: unknown }) 
       >
         <p className="text-xs text-ink-soft">
           {mapped
-            ? "meaning map from the pod"
-            : "search order and score (no map from the pod)"}
+            ? "Meaning map from the pod"
+            : "Search order and score (no map from the pod)"}
         </p>
       </Help>
       <canvas ref={canvasRef} width={640} height={220} className="mt-2 w-full max-w-2xl rounded-lg border border-line bg-surface" />
       <p className="mt-1 text-[11px] text-ink-soft">
-        Amber dot = key is an NSC9 address
+        Amber dot: address key
         {anyNsc ? "" : " (none in these results)"}
-        {" · "}No score = the pod gave no score for that hit
+        {" · "}No score means the pod gave none for that result.
       </p>
       <ul className="mt-3 space-y-1">
         {rows.map((r, i) => (
@@ -387,22 +394,22 @@ function Ids({ caps }: { caps: ToolCap[] }) {
   return (
     <div>
       <Help
-        text="An NSC9 address names a saved note by its content. It needs no lookup index. Keys in that shape appear in amber in the map. This tab lists the address actions this identity can use."
+        text="An NSC9 address names a saved note by its content. It needs no lookup index. Keys in that shape appear in amber in the map. This tab shows the address actions you can use."
       >
         <p className="text-xs text-ink-soft">Address actions and NSC9 key detection.</p>
       </Help>
       {caps.length === 0 ? (
         <p className="mt-3 text-sm text-ink-soft">
-          This identity has no address actions on this pod (geometry, memory
-          store, or address details). Nothing is shown unless the pod returns it.
+          This account cannot use address actions on this pod. Nothing is shown
+          unless the pod offers it.
         </p>
       ) : (
         caps.map((cap) => <ToolCall key={cap.name} name={cap.name} description={cap.description} />)
       )}
       <p className="mt-4 text-xs text-ink-soft">
-        Keys shaped as 9-NNNNN-NNNNN-N appear in amber in the map. The map only
-        uses values the pod returned. When the pod offers address details, this
-        tab lists them here.
+        Keys shaped like 9-NNNNN-NNNNN-N appear in amber in the map. The map
+        only draws values from the pod. Address details appear here when the pod
+        offers them.
       </p>
     </div>
   );

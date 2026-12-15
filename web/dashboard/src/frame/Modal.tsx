@@ -61,7 +61,7 @@ export function Modal({
           <p className="text-sm font-semibold">{title}</p>
           <button
             type="button"
-            aria-label="Close"
+            aria-label="Close dialog"
             onClick={onClose}
             className="rounded-md border border-line px-2 py-0.5 text-xs text-ink-soft hover:bg-ink/5"
           >

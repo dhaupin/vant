@@ -73,12 +73,12 @@ export default function Chat() {
       <h1 className="text-lg font-semibold">Chat</h1>
       <p className="mt-1 text-sm text-ink-soft">
         Talk with your crew in pod channels. If a channel belongs to another
-        workspace, the pod refuses and this page shows the refusal instead of
+        workspace, the pod blocks it and this page shows why instead of
         messages.
       </p>
 
       {toolsQ.isPending ? (
-        <p className="mt-4 text-sm text-ink-soft">Loading chat...</p>
+        <p className="mt-4 text-sm text-ink-soft">Opening chat…</p>
       ) : null}
       {toolsQ.isError ? (
         (() => {
@@ -89,7 +89,7 @@ export default function Chat() {
         })()
       ) : null}
       {toolsQ.isSuccess && !hasSet ? (
-        <NotConnected why="This pod does not offer chat actions (msg_send and msg_list) to this account." />
+        <NotConnected why="This account cannot send or read chat messages on this pod." />
       ) : null}
 
       {hasSet ? (
@@ -107,12 +107,14 @@ export default function Chat() {
         </div>
       ) : null}
 
-                <p className="mt-6 text-xs font-semibold uppercase tracking-wider text-ink-soft">Live message activity</p>
+      <p className="mt-6 text-xs font-semibold uppercase tracking-wider text-ink-soft">
+        Live message activity
+      </p>
       {fan.ring.filter((e) => e.family === "msg").length === 0 ? (
         <p className="mt-1 text-xs text-ink-soft">
           {fan.status === "live"
-            ? "No message events yet. New messages will show here."
-            : "Sign in or bind a pod seat in Settings to see message events."}
+            ? "No messages yet. New messages will show here."
+            : "Sign in or connect a pod seat in Settings to see live messages."}
         </p>
       ) : (
         <ul className="mt-2 space-y-1.5">
@@ -122,7 +124,7 @@ export default function Chat() {
             .reverse()
             .map((e, i) => (
               <li key={`${e.at}-${i}`} className="rounded-md border border-line bg-surface px-3 py-1.5 text-xs">
-                <span className="font-mono text-accent">msg</span>{" "}
+                <span className="font-mono text-accent">message</span>{" "}
                 <span className="text-ink-soft">{summarizeMessageEvent(e.raw)}</span>
               </li>
             ))}
@@ -156,28 +158,34 @@ function ChannelRail({ channels, active, onOpen }: { channels: string[]; active:
         ))}
         {channels.length === 0 ? (
           <li className="px-2 text-xs text-ink-soft">
-            No channels yet. Enter a name below to open one.
+            No channels yet. Enter a name below to start one.
           </li>
         ) : null}
       </ul>
-      <div className="mt-3 flex gap-1.5">
-        <input
-          value={draft}
-          onChange={(e) => setDraft(e.target.value)}
-          onKeyDown={(e) => { if (e.key === "Enter") go(); }}
-          placeholder="New channel name"
-          aria-label="New channel name"
-          spellCheck={false}
-          className="w-full rounded border border-line bg-paper px-2 py-1 font-mono text-xs outline-none focus:border-accent"
-        />
-        <button
-          type="button"
-          onClick={go}
-          className="shrink-0 rounded bg-accent px-2 py-1 text-xs text-paper hover:bg-accent-deep"
-        >
-          Open channel
-        </button>
-      </div>
+      <label className="mt-3 block text-[10px] font-semibold uppercase tracking-wider text-ink-soft">
+        Open a channel
+        <div className="mt-1 flex gap-1.5">
+          <input
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            onKeyDown={(e) => { if (e.key === "Enter") go(); }}
+            placeholder="Channel name"
+            aria-label="New channel name"
+            spellCheck={false}
+            className="w-full rounded border border-line bg-paper px-2 py-1 font-mono text-xs outline-none focus:border-accent"
+          />
+          <button
+            type="button"
+            onClick={go}
+            className="shrink-0 rounded bg-accent px-2 py-1 text-xs text-paper hover:bg-accent-deep"
+          >
+            Open
+          </button>
+        </div>
+      </label>
+      <p className="mt-1 text-[10px] text-ink-soft">
+        Use letters, numbers, and dashes in a channel name.
+      </p>
     </aside>
   );
 }
@@ -232,35 +240,47 @@ function ChannelView({ channel }: { channel: string }) {
 
   return (
     <div className="rounded-lg border border-line bg-surface p-3">
-      <h2 className="font-mono text-sm font-medium"><span className="text-accent">#</span> {channel}</h2>
-      <button type="button" onClick={load} className="mt-1 text-xs text-ink-soft underline hover:text-ink">
-        Refresh messages
-      </button>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="font-mono text-sm font-medium">
+          <span className="text-accent">#</span> {channel}
+        </h2>
+        <button
+          type="button"
+          onClick={load}
+          className="rounded border border-line px-2 py-1 text-xs text-ink-soft hover:bg-ink/5 hover:text-ink"
+        >
+          Refresh messages
+        </button>
+      </div>
 
-      {state === "loading" ? (
-        <p className="mt-3 text-xs text-ink-soft">Loading messages...</p>
-      ) : null}
-      {state === "refused" ? (
-        <p className="mt-3 rounded-md border border-err/40 bg-err/5 px-3 py-2 text-xs text-err">
-          {refusal}
-        </p>
-      ) : null}
-      {state === "empty" ? (
-        <p className="mt-3 text-xs text-ink-soft">No messages yet. Say hello below.</p>
-      ) : null}
-      {state === "ok" && msgs ? (
-        <ul className="mt-3 max-h-72 space-y-2 overflow-y-auto">
-          {msgs.slice().reverse().map((m, i) => (
-            <li key={m.timestamp ?? i} className="rounded border border-line bg-paper px-3 py-1.5 text-sm">
-              <span className="font-medium text-accent">{m.from ?? "?"}</span>{" "}
-              <span>{m.content ?? ""}</span>
-              <span className="ml-2 text-[10px] text-ink-soft">
-                {m.timestamp ? new Date(m.timestamp).toLocaleTimeString() : ""}
-              </span>
-            </li>
-          ))}
-        </ul>
-      ) : null}
+      <div aria-live="polite">
+        {state === "loading" ? (
+          <p className="mt-3 text-xs text-ink-soft">Loading messages…</p>
+        ) : null}
+        {state === "refused" ? (
+          <p className="mt-3 rounded-md border border-err/40 bg-err/5 px-3 py-2 text-xs text-err">
+            {refusal}
+          </p>
+        ) : null}
+        {state === "empty" ? (
+          <p className="mt-3 text-xs text-ink-soft">
+            No messages in #{channel} yet. Say hello below.
+          </p>
+        ) : null}
+        {state === "ok" && msgs ? (
+          <ul className="mt-3 max-h-72 space-y-2 overflow-y-auto">
+            {msgs.slice().reverse().map((m, i) => (
+              <li key={m.timestamp ?? i} className="rounded border border-line bg-paper px-3 py-1.5 text-sm">
+                <span className="font-medium text-accent">{m.from ?? "unknown sender"}</span>{" "}
+                <span>{m.content ?? ""}</span>
+                <span className="ml-2 text-[10px] text-ink-soft">
+                  {m.timestamp ? new Date(m.timestamp).toLocaleTimeString() : ""}
+                </span>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+      </div>
 
       <div className="mt-3 flex gap-2">
         <input
@@ -268,6 +288,7 @@ function ChannelView({ channel }: { channel: string }) {
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Enter") void send(); }}
           placeholder={`Write a message in #${channel}`}
+          aria-label={`Message in #${channel}`}
           className="w-full rounded-md border border-line bg-paper px-2 py-1.5 text-sm outline-none focus:border-accent"
         />
         <button

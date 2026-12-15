@@ -71,21 +71,21 @@ export default function Users() {
 
       <div className="mt-6 rounded-lg border border-line bg-surface p-4">
         <Help text="This list comes from the dashboard's own account store. Only admins can see it; other accounts get an error, not an empty list. Disabling an account blocks sign-in and ends its sessions until an admin enables it again.">
-          <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-ink-soft">Dashboard accounts</p>
+          <h2 className="mb-2 text-base font-semibold">Dashboard accounts</h2>
         </Help>
 
-        {state.s === "loading" ? <p className="text-sm text-ink-soft">Loading accounts…</p> : null}
+        {state.s === "loading" ? <p className="text-sm text-ink-soft">Loading dashboard accounts…</p> : null}
         {state.s === "down" ? (
-          <p className="text-sm text-ink-soft">
+          <p className="rounded-md border border-line bg-paper px-3 py-2 text-sm text-ink-soft">
             {state.msg.includes("E_FORBIDDEN")
-              ? "Only dashboard admins can see accounts. Your account is signed in but is not an admin. Ask an operator to make it an admin, then sign in again."
+              ? "Only dashboard admins can see accounts. You are signed in, but your account is not an admin. Ask an operator to make it an admin, then sign in again."
               : state.msg.includes("E_NO_SESSION")
-                ? "You are signed out or your session expired. Sign in with your email code first. Only admins can see this page."
+                ? "You are signed out or your session ended. Sign in with your email code first. Only admins can see this page."
                 : state.msg}
           </p>
         ) : null}
         {state.s === "ok" && state.rows.length === 0 ? (
-          <p className="text-sm text-ink-soft">No accounts yet. The first email sign-in creates the admin account.</p>
+          <p className="text-sm text-ink-soft">No accounts yet. The first person to sign in with an email code becomes the admin.</p>
         ) : null}
         {state.s === "ok" && state.rows.length > 0 ? (
           <ul className="space-y-1.5">
@@ -109,6 +109,7 @@ export default function Users() {
                   Created {new Date(row.created).toISOString().slice(0, 10)}
                 </span>
                 <button
+                  type="button"
                   onClick={() => setConfirm({ row, next: row.status === "active" ? "disabled" : "active" })}
                   className="rounded border border-line px-2 py-0.5 hover:bg-ink/5"
                 >
@@ -121,11 +122,12 @@ export default function Users() {
 
         {notice ? <p className="mt-3 text-xs text-err">Could not update this account: {notice}</p> : null}
         <button
+          type="button"
           onClick={load}
           disabled={state.s === "loading"}
           className="mt-3 rounded border border-line px-2 py-1 text-xs hover:bg-ink/5 disabled:opacity-50"
         >
-          Refresh
+          {state.s === "loading" ? "Refreshing…" : "Refresh list"}
         </button>
       </div>
 
@@ -145,12 +147,14 @@ export default function Users() {
         </p>
         <div className="mt-4 flex justify-end gap-2">
           <button
+            type="button"
             onClick={() => setConfirm(null)}
             className="rounded-md border border-line px-3 py-1.5 text-sm hover:bg-ink/5"
           >
             Cancel
           </button>
           <button
+            type="button"
             onClick={() => void applyStatus()}
             disabled={busy}
             className={`rounded-md px-3 py-1.5 text-sm text-paper disabled:opacity-50 ${

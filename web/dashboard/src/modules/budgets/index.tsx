@@ -12,7 +12,7 @@ export default function Budgets() {
   const toolsQ = useToolsQuery();
 
   if (!open) {
-    return <NotConnected why="No identity is active yet. Sign in to view budgets." />;
+    return <NotConnected why="You are not connected yet. Sign in to view budgets." />;
   }
   if (toolsQ.isError) {
     const e = toolsQ.error as ApiError;
@@ -20,7 +20,7 @@ export default function Budgets() {
     return <Refusal error={e} onRetry={() => toolsQ.refetch()} />;
   }
   if (toolsQ.isPending) {
-    return <p className="text-sm text-ink-soft">Loading budget actions...</p>;
+    return <p className="text-sm text-ink-soft">Checking what budget actions are available…</p>;
   }
 
   const caps = [
@@ -45,14 +45,14 @@ export default function Budgets() {
       </p>
       <p className="mt-2 text-xs text-ink-soft">
         {changes > 0
-          ? `${changes} of these actions change a budget or hold. The pod checks each change and shows its answer.`
+          ? `${changes} of these actions change a budget or hold. The pod checks each one and shows its answer.`
           : "These actions only read budget details."}
       </p>
       <section className="mt-4" data-testid="budget-actions">
         <h2 className="text-sm font-semibold">Available actions</h2>
         <p className="mt-1 text-xs text-ink-soft">
-          Open an action, enter its values, and choose Call. A refusal keeps
-          the pod's own code and message.
+          Open an action, enter its values, and choose Call. If the pod says no,
+          its code and message appear here.
         </p>
         {caps.map((cap) => (
           <ToolCall
@@ -60,7 +60,7 @@ export default function Budgets() {
             name={cap.name}
             description={
               writeHint.test(cap.name)
-                ? `${cap.description ?? ""} (This changes a budget or hold. Check it before you run it.)`.trim()
+                ? `${cap.description ?? ""} (Changes a budget or hold. Check it first.)`.trim()
                 : cap.description
             }
           />

@@ -21,12 +21,15 @@ import { Help } from "../../frame/Tooltip";
 
 function Step({ n, title, children }: { n: number; title: string; children: React.ReactNode }) {
   return (
-    <div className="mt-6 rounded-lg border border-line bg-surface p-4">
-      <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-ink-soft">
-        step {n} — {title}
-      </p>
+    <section className="mt-6 rounded-lg border border-line bg-surface p-4">
+      <div className="mb-2 flex items-center gap-2">
+        <span className="rounded-full border border-line px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-ink-soft">
+          Step {n}
+        </span>
+        <h2 className="text-base font-semibold">{title}</h2>
+      </div>
       {children}
-    </div>
+    </section>
   );
 }
 
@@ -83,17 +86,17 @@ function DoorStep() {
   };
 
   return (
-    <Step n={1} title="start your pod and enter its address">
+    <Step n={1} title="Start your pod and enter its address">
       <p className="text-sm text-ink-soft">
-        Run Vant on the computer that hosts your pod. This dashboard uses the
-        address below. The default is{" "}
+        Run Vant on the computer that hosts your pod, then enter its address
+        below. The usual local address is{" "}
         <span className="font-mono text-ink">http://localhost:3457</span>.
       </p>
       <pre className="mt-2 overflow-x-auto rounded-md border border-line bg-paper px-3 py-2 font-mono text-xs text-ink">
         vant start
       </pre>
       <label className="mt-3 block">
-        <span className="text-xs text-ink-soft">Pod address (a running pod answers /health):</span>
+        <span className="text-xs text-ink-soft">Pod address</span>
         <div className="mt-1 flex gap-2">
           <input
             type="url"
@@ -104,6 +107,7 @@ function DoorStep() {
             className="w-full rounded-md border border-line bg-surface px-2 py-1 font-mono text-xs"
           />
           <button
+            type="button"
             onClick={verify}
             className="shrink-0 rounded-md border border-line px-2 py-1 text-xs hover:bg-ink/5"
           >
@@ -112,22 +116,24 @@ function DoorStep() {
         </div>
       </label>
       <p className="mt-2 text-xs text-ink-soft">
-        {state.kind === "checking" && <span>Checking the pod address...</span>}
+        {state.kind === "checking" && <span>Checking the pod address…</span>}
         {state.kind === "idle" && saved && (
           <span>
-            Pod address saved: <span className="font-mono text-ink">{saved}</span>. Dashboard
-            calls and the live board use it directly from this browser. Choose Check connection
-            to test it.
+            Pod address saved: <span className="font-mono text-ink">{saved}</span>. The
+            dashboard and live board use it directly from this browser. Choose Check
+            connection to test it.
           </span>
         )}
-        {state.kind === "idle" && !saved && <span>No pod address set. The dashboard uses this site&apos;s built-in connection.</span>}
+        {state.kind === "idle" && !saved && (
+          <span>No pod address set. The dashboard uses this site&apos;s built-in connection.</span>
+        )}
         {state.kind === "bad" && <span className="text-accent">✗ {state.why}</span>}
         {state.kind === "ok" && (
           <span>
             ✓ Connected to <span className="font-mono text-ink">{state.origin}</span>.
-            {" "}This pod offers {state.tools} action{state.tools === 1 ? "" : "s"}. The dashboard now
-            uses this address. If the pod requires a key, calls from another site may still be
-            refused; the pod&apos;s own checks apply.
+            {" "}This pod offers {state.tools} action{state.tools === 1 ? "" : "s"}. The dashboard
+            now uses this address. If the pod needs a key, some calls from another site may
+            still be refused; the pod&apos;s own checks apply.
           </span>
         )}
       </p>
@@ -179,7 +185,7 @@ function TokenStep() {
   };
 
   return (
-    <Step n={2} title="add a guest token">
+    <Step n={2} title="Add a guest token">
       <p className="text-sm text-ink-soft">
         Create a guest token on the pod, then paste it below:
       </p>
@@ -194,6 +200,7 @@ function TokenStep() {
           value={value}
           onChange={(e) => setValue(e.target.value)}
           placeholder="vguest_..."
+          aria-label="Guest token"
           className="block w-56 rounded-md border border-line bg-paper px-2 py-1 font-mono text-xs outline-none focus:border-accent"
         />
         <button
@@ -219,10 +226,10 @@ function TokenStep() {
 function BoardStep() {
   const where = useApp((s) => !!s.podEndpoint);
   return (
-    <Step n={3} title="open your board">
+    <Step n={3} title="Open your board">
       <p className="text-sm text-ink-soft">
         {where
-          ? "Your pod address is set. The live board streams from it directly, and every pod call uses the same path. Chain shows the path."
+          ? "Your pod address is set. The live board streams from it directly, and every call uses the same path. Chain shows that path."
           : "No pod address is set. The board uses this site's built-in connection and its attached properties."}
       </p>
       <div className="mt-3 flex flex-wrap gap-2">

@@ -452,7 +452,7 @@ function ConnectionBlock({
             onClick={onRetry}
             className="mt-2 rounded border border-line px-2 py-1 text-xs hover:bg-ink/5"
           >
-            Retry
+            Try again
           </button>
         ) : null}
       </div>
@@ -796,7 +796,7 @@ function DetailPanel({
             onClick={onRetry}
             className="rounded border border-line px-2 py-1 text-xs hover:bg-ink/5"
           >
-            Retry
+            Try again
           </button>
         </div>
         <div className="mt-3">
@@ -835,7 +835,7 @@ function DetailPanel({
           onClick={onRetry}
           className="mt-3 rounded border border-line px-2 py-1 text-xs hover:bg-ink/5"
         >
-          Retry
+          Try again
         </button>
       </section>
     );
@@ -977,18 +977,20 @@ function DetailPanel({
             onClick={onRetry}
             className="mt-2 rounded border border-line px-2 py-1 text-xs hover:bg-ink/5"
           >
-            Retry tally
+            Try again
           </button>
         </div>
       ) : null}
 
       <div className="mt-4">
-        <h3 className="text-xs font-semibold uppercase tracking-wider text-ink-soft">Count</h3>
+        <h3 className="text-xs font-semibold uppercase tracking-wider text-ink-soft">
+          Vote count
+        </h3>
         <p className="mt-1 text-sm font-medium">{outcomeLine}</p>
         {tally ? (
           <div className="mt-1 space-y-1 text-xs text-ink-soft">
             <p>
-              Status: {statusLabel(status)} · {totalVotes} {totalVotes === 1 ? "ballot" : "ballots"}
+              Status: {statusLabel(status)} · {totalVotes} {totalVotes === 1 ? "vote" : "votes"}
               {typeof tally.quorumNeeded === "number" && tally.quorumNeeded > 0
                 ? ` · ${tally.quorumNeeded} more needed for quorum`
                 : ""}
@@ -1026,7 +1028,7 @@ function DetailPanel({
                   </span>
                   <span className="text-ink-soft">
                     {row.heads} {row.heads === 1 ? "vote" : "votes"}
-                    {row.pct !== null ? ` · ${formatPct(row.pct)} of ballots` : ""}
+                    {row.pct !== null ? ` · ${formatPct(row.pct)} of votes` : ""}
                     {row.weightedPct !== null
                       ? ` · weighted ${formatPct(row.weightedPct)}`
                       : ""}
@@ -1047,7 +1049,7 @@ function DetailPanel({
 
       <div className="mt-4">
         <h3 className="text-xs font-semibold uppercase tracking-wider text-ink-soft">
-          Individual votes ({voterRows.length})
+          Who voted ({voterRows.length})
         </h3>
         {voterRows.length === 0 ? (
           <p className="mt-1 text-xs text-ink-soft">
@@ -1551,7 +1553,7 @@ export default function Consensus() {
           className="flex flex-wrap items-end gap-2"
         >
           <label className="min-w-48 flex-1 text-xs font-medium text-ink-soft">
-            See topics as an agent (optional)
+            Preview topics as an agent (optional)
             <input
               data-testid="consensus-viewer-input"
               value={viewerInput}
@@ -1565,7 +1567,7 @@ export default function Consensus() {
             type="submit"
             className="rounded border border-line px-2 py-1 text-xs hover:bg-ink/5"
           >
-            Show this agent's view
+            Use this agent's view
           </button>
           {viewer ? (
             <button
@@ -1578,8 +1580,8 @@ export default function Consensus() {
           ) : null}
         </form>
         <p className="mt-2 text-xs text-ink-soft">
-          Enter a member agent ID to see topics shared with that agent. Public view
-          shows only public topics. Members-only topics stay hidden.
+          Enter a member agent ID to see the topics shared with that agent. Public
+          view shows only public topics. Members-only topics stay hidden.
         </p>
       </section>
 

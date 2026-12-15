@@ -44,11 +44,11 @@ export default function StructAudit() {
       <h1 className="text-lg font-semibold">Struct audit</h1>
       <p className="mt-1 text-sm text-ink-soft">
         Saved reports from five checks: crashtest, packstruct, eyestruct,
-        poststruct, and depstruct. Each card shows what the check found.
-        This page only reads results. It does not run checks or change them.
+        poststruct, and depstruct. Each card shows what its check found. This
+        page only reads saved results. It does not run checks.
       </p>
 
-      <Help text="Each card shows a saved report and one result: PASS, FINDINGS, or ABSENT. The page reads saved reports only. A missing or invalid report shows a refusal instead of a green result, and an unknown check source is refused.">
+      <Help text="Each card shows one saved report and one result: PASS, FINDINGS, or ABSENT. A missing or invalid report shows an error instead of a pass, and an unknown check name is rejected.">
         <p className="mb-3 mt-4 text-xs font-semibold uppercase tracking-wider text-ink-soft">
           Saved check reports
         </p>
@@ -57,19 +57,18 @@ export default function StructAudit() {
       <StructAuditBoard feeds={FEEDS} />
 
       <div className="mt-6 rounded-lg border border-line bg-surface p-4 text-sm text-ink-soft">
-        <p className="font-medium text-ink">What this page shows</p>
+        <p className="font-medium text-ink">How to read these reports</p>
         <p className="mt-1">
-          1. Each card shows the date and source of its saved report. All five
+          Each card shows the date and source of its saved report. All five
           checks have live reports.
         </p>
         <p className="mt-1">
-          2. The poststruct card shows what the site check measured. Warnings
-          stay warnings. A failed result shows FINDINGS and fails the build
-          check.
+          The poststruct card shows what the site check measured. Warnings stay
+          warnings. A failed result shows FINDINGS and fails the build check.
         </p>
         <p className="mt-2">
-          If a card shows a result without a report behind it, that is a bug in
-          this page. Report it against the Struct audit page.
+          If a card shows a result without a report behind it, that is a bug on
+          this page. Report it on the project issue tracker.
         </p>
       </div>
       {/* the typed refusal stays exported + reachable so callers of the

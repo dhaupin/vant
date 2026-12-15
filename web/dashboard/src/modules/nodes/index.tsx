@@ -537,7 +537,7 @@ export function NodeRegistrySection({
         <div>
           <h2 className="text-sm font-semibold">Node registry</h2>
           <p className="mt-1 text-xs text-ink-soft">
-            The pods this node registry reports.
+            The pods this registry knows about.
           </p>
         </div>
         {state.s === "ok" ? (
@@ -658,7 +658,7 @@ export function MeshSection({
     <section data-testid="crew-bus-mesh" className="mt-8">
       <h2 className="text-sm font-semibold">Crew bus</h2>
       <p className="mt-1 text-xs text-ink-soft">
-        The name and agent ID for this pod's crew bus, plus the peers it knows.
+        This pod's crew bus name and agent ID, plus the peers it knows.
       </p>
       <div className="mt-3">
         {state.s === "loading" ? (
@@ -1097,8 +1097,8 @@ function NodesBody({
         <section data-testid="other-mesh-tools" className="mt-8">
           <h2 className="text-sm font-semibold">More mesh actions</h2>
           <p className="mt-1 text-xs text-ink-soft">
-            Extra node and mesh actions on this pod. Open one to see what it
-            needs, then run it.
+            Other node and mesh actions this pod offers. Open one to see what
+            it needs, then run it.
           </p>
           <div className="mt-2">
             {remaining.map((cap) => (
@@ -1135,8 +1135,8 @@ export default function Nodes() {
       </div>
       <p className="mt-1 text-sm text-ink-soft">
         See the pods this deployment knows, the peers they share, and the
-        dashboards attached to it. Each section shows the pod's own answer and
-        says plainly when something is not available.
+        dashboards attached to this site. Each section shows the pod's answer
+        and says plainly when data is missing.
       </p>
 
       {toolsQ.isPending ? (
