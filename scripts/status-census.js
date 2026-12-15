@@ -1,13 +1,14 @@
 #!/usr/bin/env node
 /**
- * (round 115) STATUS CENSUS: every code string in `lib/` against the one table.
+ * (round 115) STATUS CENSUS: every code string in `lib/` and `bin/` against
+ * the one table.
  *
  * Rounds 109-114 classified codes by hand. This script is the census behind
  * the gate (`tests/status-census-gate.test.js`): it finds every code string
- * that is THROWN or RETURNED in `lib/*.js` and asks `httpStatusFor()` what
- * class it gets. A code that answers 500 must be on FAULT_ALLOWLIST below,
- * with a reason; anything else is a caller mistake and belongs in
- * `lib/status-literals.js` (or `CODES` + `httpStatusFor`).
+ * that is THROWN or RETURNED under `lib/` (recursive) and `bin/` (recursive) and asks
+ * `httpStatusFor()` what class it gets. A code that answers 500 must be on
+ * FAULT_ALLOWLIST below, with a reason; anything else is a caller mistake
+ * and belongs in `lib/status-literals.js` (or `CODES` + `httpStatusFor`).
  *
  * WHAT IT READS (same rules the pins use):
  *   - `code: 'LITERAL'` and `code: errors.CODES.NAME` in a throw block (the
@@ -24,6 +25,11 @@
  * is vendored third-party code and is skipped), and a code can ride a per-file
  * string constant: `const TOO_LARGE = 'E_TOOL_PAYLOAD_TOO_LARGE'` used as
  * `code: TOO_LARGE` or `throw _refuse(TOO_LARGE, 413, ...)`.
+ *
+ * (round 118b) The walk also reads `bin/` (recursive): CLI usage errors are
+ * thrown codes too (e.g. `E_ERASE_FLAG` in bin/erase.js). A lib site keeps
+ * its path relative to `lib/` (`storage/file.js`); a bin site carries the
+ * `bin/` prefix (`bin/erase.js`) so the two trees are distinguishable.
  *
  * A code that maps to 501 is MAPPED (not a 500): `E_UPGRADE_NO_SURFACE` is
  * the upgrade door's own answer.
@@ -219,14 +225,14 @@ function codeName(m, errorsMod) {
  * Run the census. Returns { sites, byCode } where each site is
  * { file, line, code, kind } and kind is 'throw' | 'return' | 'field'.
  */
-/** Every .js file under lib/, recursively. lib/vendor is vendored
+/** Every .js file under `dir`, recursively. `lib/vendor` is vendored
  *  third-party code and is skipped (its throws are not this pod's refusals). */
-function libFiles(dir, out = []) {
+function jsFiles(dir, out = []) {
     for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
         const full = path.join(dir, ent.name);
         if (ent.isDirectory()) {
             if (ent.name === 'vendor') continue;
-            libFiles(full, out);
+            jsFiles(full, out);
         } else if (ent.name.endsWith('.js')) {
             out.push(full);
         }
@@ -234,13 +240,30 @@ function libFiles(dir, out = []) {
     return out;
 }
 
+/** (round 118b) The two source trees the census reads, with their labels:
+ *  lib sites keep their path relative to lib/ (backward compatible);
+ *  bin sites are prefixed `bin/` so a CLI throw is visible as one. */
+function sourceFiles(root) {
+    const libDir = path.join(root, 'lib');
+    const binDir = path.join(root, 'bin');
+    const out = [];
+    for (const full of jsFiles(libDir).sort()) {
+        out.push({ full, label: path.relative(libDir, full).split(path.sep).join('/') });
+    }
+    if (fs.existsSync(binDir)) {
+        for (const full of jsFiles(binDir).sort()) {
+            out.push({ full, label: 'bin/' + path.relative(binDir, full).split(path.sep).join('/') });
+        }
+    }
+    return out;
+}
+
 function census(opts = {}) {
     const root = opts.root || ROOT;
-    const libDir = path.join(root, 'lib');
-    const files = libFiles(libDir).sort();
+    const files = sourceFiles(root);
     const sites = [];
-    for (const full of files) {
-        const f = path.relative(libDir, full).split(path.sep).join('/');
+    for (const { full, label } of files) {
+        const f = label;
         const src = fs.readFileSync(full, 'utf8');
         // (round 115b) per-file `const NAME = 'CODE'` map: a code can ride a constant
         const consts = new Map();
@@ -339,7 +362,7 @@ if (require.main === module) {
             unmapped: out.unmapped.map((e) => ({ code: e.code, reason: e.allowReason, sites: e.sites.map((s) => s.file + ':' + s.line) }))
         }, null, 2));
     } else {
-        console.log('\nSTATUS CENSUS (lib/*.js: thrown + returned codes)\n');
+        console.log('\nSTATUS CENSUS (lib/ + bin/: thrown + returned codes)\n');
         console.log('  sites:          ' + out.sites.length);
         console.log('  distinct codes: ' + out.byCode.size);
         console.log('  mapped (<500):  ' + out.mapped.length);
