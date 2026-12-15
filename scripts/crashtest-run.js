@@ -1267,7 +1267,9 @@ const DASH_CHILD = `
                     // reset (Max-Age=0, HttpOnly, Secure, SameSite=Strict)
                     // - never a global session wipe.
                     if (typeof libBridge.clearSession !== 'function') { row.status = 'THREW'; row.bodyText = 'clearSession missing'; results.push(row); continue; }
-                    const res = libBridge.clearSession(String(meta.property || 'pod-alpha'));
+                    const clearProp = String(meta.property || 'pod-alpha');
+                    const req = new Request('https://dash-run-root.pages.dev/api/session?p=' + encodeURIComponent(clearProp), { method: 'DELETE', headers });
+                    const res = await libBridge.clearSession(req, env, clearProp);
                     row.status = res.status;
                     const setc = res.headers.get('set-cookie');
                     if (setc) row.headers['set-cookie'] = String(setc).slice(0, 400);
