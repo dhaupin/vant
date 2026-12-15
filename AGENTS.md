@@ -3526,3 +3526,20 @@ The tempting fix is "map the returned code and answer its status". Measured cost
 
 ### A decision without a pin is a comment
 The decision lives in `docs/reference/errors.md` (the full reason) and `docs/reference/rest-api.md` (where a REST client reads about `/call`), and `tests/door-returned-status.test.js` D5 READS BOTH files and fails when either sentence is gone. A rule a client needs must sit in the page that client reads, not only in the reference the maintainer reads. D1/D1b/D2 pin the live 200 on both doors, D3 pins the contrast (a thrown refusal is 400), D4 ties the returned code to the table. **Law: a design decision that future work could silently reverse needs a pin that reads the decision, not only a paragraph that states it.**
+
+## Discovery: 2026-12-15 - Round 115 (the gate that now catches what the audits caught by hand)
+
+### A gate is only as wide as its scanner
+The round-115 census gate passed on its first run and missed 59 codes: `census()` read only top-level `lib/*.js` (not `lib/storage/`, `lib/agents/`, `lib/state/`, ...) and did not resolve `const TOO_LARGE = 'E_TOOL_PAYLOAD_TOO_LARGE'` then `code: TOO_LARGE` or `throw _refuse(TOO_LARGE, 413, ...)`. Fixing both added 34 caller rows and 24 fault entries. **Law: before you trust a new gate, ask what it does NOT read - directories, constants, helper-built throws - and pin one example of each in the gate's own tests (G5/G6).**
+
+### The table is data now; the docs are generated from it
+`httpStatusFor` is two data maps (`CODE_HTTP_STATUS`, `INPUT_HTTP_STATUS`) plus the handful of real rules, and `scripts/gen-error-status.js` writes the Status by Code block into `docs/reference/errors.md` (`--check` fails when stale). `tests/error-status-table.test.js` T2/T3 fail if the page disagrees with the table. **Law: a table every door asks and a page every client reads must have one source; generate the page from the table.**
+
+### A code beats a message, and 5xx stays generic
+`message.includes('Unauthorized')` ran before the code checks, so a coded error quoting "Unauthorized" answered 401. The message rule now applies only to a code-less error; the server's auth refusal throws `AUTH_DENIED`. Separately, `E_UPGRADE_NO_SURFACE` mapped 501 with a catalogue sentence that `doorMessageFor` can never reach (every status >= 500 answers "Internal error"); the dead row is removed, the 5xx contract kept. **Law: classify a coded error by its code; do not keep a catalogue row for a status whose body is generic by design.**
+
+### Returned refusals now have a client signal and a helper
+A returned refusal keeps HTTP 200 (round 114), so the MCP door also sets `isError: true` on the refusal result (a degraded answer with data beside the error, and a batch, are not marked). Clients read it with `lib/status-result.js` `statusForResult` (used in `bin/trust.js`; the dashboard mirrors the shape rule in `web/dashboard/src/lib/status-result.ts`). **Law: when the transport keeps 200, give the payload a flag and give clients one helper, not two implementations.**
+
+### Parallel agents need file ownership, not shared edits
+Ten follow-ups ran as seven agents. One prep step moved the literal rows out of `lib/error.js` into `lib/status-literals.js` so the table refactor agent and the census agent never edited the same map; every other agent owned disjoint files. The one cross-file breakage (`lib/server.js` auth code) was reported by an agent and fixed by the parent at integration. **Law: split work by file ownership; agents report cross-file findings and the parent integrates - and re-run the generator after the last row lands.**

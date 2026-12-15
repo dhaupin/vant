@@ -77,7 +77,7 @@ Crashtest's extension surface (`packs:` in any run-root config) accepts ANY dire
 | `vant-pass-ledger` | 4 | pass-ledger doc surfaces (`tests/pass-ledger.test.js` keeps the ledger plane) |
 | `vant-recursion-wall` | 3 | trace/recursion walls (lib-level) |
 | `vant-relay` | 20 | the r/2 relay face (`tests/relay.test.js` REBUILT FRESH per owner ruling — the face plane stays) |
-| `vant-rest` | 13 | lib/server REST doors + the api-object census |
+| `vant-rest` | 14 | lib/server REST doors + the api-object census |
 | `vant-server-wall` | 5 | mcp-server walls (run-root wiring) |
 | `vant-spine` | 16 | `tests/engine-parity-spine.test.js` (retired whole) |
 | `vant-state-wiring` | 44 | `tests/state-wiring.test.js` (retired whole 2026-10-28, wave 2) |
@@ -279,6 +279,7 @@ DESIGN NOTE (2026-10-25, cycle 2-3 of the campaign): the two "vant's truth" rows
 | `rest-mcp-door-args-parity` | 9 carrier-door honest rounds (streams info/poll/enqueue, brain load, trust score/leaderboard, market stats/listings, health) run the REAL tool — never the arg gate, never 5xx | landed - REFUSED |
 | `rest-bent-body-fuzz-floor` | 10 bent bodies (missing required params, garbage JSON) across the door family answer 2xx-4xx with the typed gate — never 5xx, never an uncaught throw | landed - REFUSED |
 | `rest-typed-gate-is-the-answer` | the arg gate answers VERBATIM in a 200: MCP_INPUT_INVALID + tool name + the named missing params, not redacted | landed - REFUSED |
+| `rest-returned-refusal-keeps-200` | the round-114 decision, measured on the REST door: a refusal the TOOL RETURNS keeps its 200 with `ok:false` + `E_TASK_ABSENT` in the body, while a refusal the DOOR RAISES answers its mapped 400 `VAF_REQUIRED_FIELD` | landed - REFUSED (2026-12-15) |
 
 8/8 `REFUSED` x2 deterministic (2026-10-27; the five pre-existing rows unmoved); contract 322/0 with the three rows in the EXPECTED table. Shared QoS note: the Edge chains' per-instance rate floor is a REAL fixture budget, so a second cycle that starts mid-budget answers 429 — the rows skip a 429 fire (typed skip, never graded) instead of reading the limiter as door behavior.
 

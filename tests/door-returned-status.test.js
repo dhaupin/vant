@@ -114,6 +114,8 @@ async function main() {
         const result = mcpRefusal.json && mcpRefusal.json.result;
         assert.ok(result && result.ok === false, 'the refusal is not in result: ' + mcpRefusal.body.slice(0, 200));
         assert.strictEqual(result.code, 'E_TASK_ABSENT', 'the refusal code is ' + (result && result.code));
+        // (round 115) the protocol-level signal: isError on the result, 200 kept.
+        assert.strictEqual(result.isError, true, 'the returned refusal carries no isError flag');
     });
 
     await test('D1b: the schema gate returns a SECOND shape, and it is still 200', () => {
@@ -122,6 +124,7 @@ async function main() {
         assert.strictEqual(result && result.error, 'MCP_INPUT_INVALID',
             'the schema refusal shape changed: ' + mcpGate.body.slice(0, 200));
         assert.strictEqual(result.code, undefined, 'the schema refusal grew a code field; the decision note must say so');
+        assert.strictEqual(result.isError, true, 'the schema refusal carries no isError flag');
         assert.strictEqual(errors.httpStatusFor(new errors.VantError('pin', { code: result.error })), 400,
             'the schema refusal code does not map below 500');
     });
@@ -138,6 +141,8 @@ async function main() {
             assert.strictEqual(restRefusal.status, 200, 'a returned refusal answered ' + restRefusal.status + ': ' + restRefusal.body.slice(0, 200));
             assert.strictEqual(restRefusal.json && restRefusal.json.code, 'E_TASK_ABSENT',
                 'the refusal code is ' + (restRefusal.json && restRefusal.json.code));
+            assert.strictEqual(restRefusal.json && restRefusal.json.isError, true,
+                'the REST returned refusal carries no isError flag');
         });
 
         await test('D3: a THROWN refusal through the same door answers its mapped status', async () => {
@@ -156,6 +161,7 @@ async function main() {
             const ok = await post(restPort, '/call', { tool: 'market_list', args: { type: 'knowledge', title: 'returned-status control' } });
             assert.strictEqual(ok.status, 200, 'a healthy call answered ' + ok.status + ': ' + ok.body.slice(0, 200));
             assert.ok(ok.json && ok.json.id, 'no listing id in the answer: ' + ok.body.slice(0, 200));
+            assert.strictEqual(ok.json.isError, undefined, 'a successful result carries isError');
         });
     } finally {
         await server.stop();

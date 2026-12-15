@@ -418,6 +418,71 @@ test('L14: a LIVE tool refusal carries a code the table maps below 500', async (
         'the live refusal code maps to ' + errors.httpStatusFor(new errors.VantError('pin', { code: refused.code })));
 });
 
+// ---- round 115: the wider census (returned helpers, pass-through, other fields) ----
+const LITERALS_MAP = require(path.join(ROOT, 'lib', 'status-literals'));
+const CENSUS = require(path.join(ROOT, 'scripts', 'status-census'));
+const CENSUS_FAULTS = CENSUS.FAULT_ALLOWLIST;
+const CENSUS_BY_CODE = CENSUS.summarize().byCode;
+
+test('L15: every status-literals row answers its declared 4xx and a caller sentence', () => {
+    const bad = [];
+    for (const [code, want] of Object.entries(LITERALS_MAP)) {
+        const status = errors.httpStatusFor(new errors.VantError('pin', { code }));
+        if (status !== want) bad.push(`${code} -> ${status} (declares ${want})`);
+        const message = errors.doorMessageFor(code, status);
+        if (typeof message !== 'string' || message.length < 8 || message === 'Internal error' || /[\\/]/.test(message)) {
+            bad.push(`${code} sentence is not a caller sentence: ${JSON.stringify(message)}`);
+        }
+    }
+    assert.strictEqual(bad.length, 0, bad.join('; '));
+});
+
+test('L16: every census fault-allowlist entry answers 500 with the generic body', () => {
+    const bad = [];
+    for (const [code, reason] of Object.entries(CENSUS_FAULTS)) {
+        const err = new errors.VantError('pin', { code });
+        const status = errors.httpStatusFor(err);
+        if (status !== 500) bad.push(`${code} -> ${status} (must stay 500: ${reason})`);
+        const built = errors.doorErrorBody(err, { requestId: 'pin-' + code });
+        if (built.status !== 500 || built.body.message !== 'Internal error' || built.body.code !== undefined) {
+            bad.push(`${code} fault body is not generic: ${JSON.stringify(built.body)}`);
+        }
+        if (typeof reason !== 'string' || reason.trim().length < 8) bad.push(`${code} has no reason`);
+    }
+    assert.strictEqual(bad.length, 0, bad.join('; '));
+});
+
+test('L17: every status-literals row and fault entry still appears in the census (no stale row)', () => {
+    const stale = [];
+    for (const code of Object.keys(LITERALS_MAP)) if (!CENSUS_BY_CODE.has(code)) stale.push('LITERAL ' + code);
+    for (const code of Object.keys(CENSUS_FAULTS)) if (!CENSUS_BY_CODE.has(code)) stale.push('FAULT ' + code);
+    assert.strictEqual(stale.length, 0, 'no lib/ site carries these codes any more: ' + stale.join(', '));
+});
+
+test('L18 CONTROL: a code in neither map is still a 500', () => {
+    assert.strictEqual(errors.httpStatusFor(new errors.VantError('pin', { code: 'E_NOT_A_CENSUS_CODE' })), 500,
+        'an unknown code mapped below 500');
+});
+
+test('L19: the recursive + constant-code census rows answer their class', () => {
+    const rows = [
+        ['SECURITY_PATH_ESCAPE', 400],
+        ['E_TOOL_PAYLOAD_TOO_LARGE', 413],
+        ['E_SHED', 429],
+        ['E_JOB_LEASED', 409],
+        ['E_NO_WORK', 404],
+        ['E_TEAM_PERM', 403],
+        ['STORAGE_SNAPSHOT_NOT_FOUND', 404],
+        ['E_MESH_REGION', 400]
+    ];
+    for (const [code, want] of rows) {
+        assert.strictEqual(errors.httpStatusFor(new errors.VantError('pin', { code })), want, code + ' should map to ' + want);
+    }
+    for (const code of ['E_LEDGER_CHAIN_TORN', 'STORAGE_DECRYPT_KEY_REQUIRED', 'E_VECTOR_ADD_UNSUPPORTED']) {
+        assert.strictEqual(errors.httpStatusFor(new errors.VantError('pin', { code })), 500, code + ' must stay 500');
+    }
+});
+
 console.log(`\n=== lib status table: ${passed} passed, ${failed} failed ===\n`);
 if (failed) {
     console.log('Failures:');

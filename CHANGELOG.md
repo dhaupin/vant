@@ -7,6 +7,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.8.6] - the base tip's own gates were red
 
+### Round 115: ten follow-ups of the status-table work, done in one parallel batch
+
+**1. The census is a gate.** `scripts/status-census.js` + `tests/status-census-gate.test.js` (G1-G6): every code string thrown or returned in `lib/` must map below 500 or sit on a `FAULT_ALLOWLIST` entry with a reason. The scan is recursive (skips `lib/vendor`), resolves per-file `const NAME = 'E_...'` constants and reads `reason:`, `status:`, `error:` and `E_`-prefixed error strings. Measured: 1227 sites, 452 distinct codes, 312 mapped, 140 allowlisted faults with reasons, 0 unlisted. Fixed a blind spot found while integrating: the first version scanned only top-level `lib/*.js` (59 codes were missed, 34 caller rows and 24 fault entries added).
+
+**2. The pass-through returned codes and the other refusal fields.** `lib/status-literals.js` grew to 250 rows (new caller entries cover `E_TOOL_PAYLOAD_TOO_LARGE` 413, `SECURITY_PATH_ESCAPE` 400, `E_GATE_DENIED` 403, `E_JOB_LEASED` 409, `E_SHED` 429 and the rest the wider census found). Pins L15-L19 in `tests/lib-status-table.test.js`.
+
+**3. One client mapping helper.** `lib/status-result.js` exports `statusForResult(result)` (the browser mirror is `web/dashboard/src/lib/status-result.ts` for the shape rule only). Used in `bin/trust.js` (prints `[CODE status]`) and `web/dashboard/src/frame/ToolCall.tsx` (a returned refusal renders as a refusal). `tests/status-result.test.js` 16 pins.
+
+**4. The table is data and the docs are generated.** `lib/error.js` now holds `CODE_HTTP_STATUS` and `INPUT_HTTP_STATUS` maps instead of the long if-chain; `scripts/gen-error-status.js` writes the "Status by Code" block into `docs/reference/errors.md` (`--check` fails when stale); `tests/error-status-table.test.js` 8 pins.
+
+**5. Two holes in the table.** (a) `E_UPGRADE_NO_SURFACE` mapped 501 with a dead catalogue sentence; the 5xx generic contract is kept and the dead row removed. (b) The `message.includes('Unauthorized')` rule now applies only to a code-less error, so a code wins; the server's auth refusal at `lib/server.js` now throws `AUTH_DENIED` (401), not `VAF_REQUIRED_FIELD`, and `tests/crashtest-server.js` row 3c asserts the catalogue code instead of the retired raw text.
+
+**6. `isError` on the MCP result.** `lib/mcp.js` marks a returned refusal result `isError: true` (HTTP stays 200, payload kept); a degraded answer with data beside the error, and a batch, are not marked. `tests/mcp-returned-iserror.test.js` 5 pins; `tests/door-returned-status.test.js` D1/D1b/D2/D6 updated; `docs/reference/errors.md` states it.
+
+**7. The tool contract is published.** `scripts/tool-refusal-matrix.js` writes `labs/tool-refusal-matrix.md` (356 tools: 52 return a refusal, 16 throw, 2 do both, 286 unknown by one-hop static reading) with a digest; `tests/tool-refusal-matrix.test.js` checks the page is current.
+
+**8. A crashtest row for the returned-refusal rule.** `packs/public/vant-rest/index.mjs` gains `rest-returned-refusal-keeps-200` (a returned refusal is 200 with its code; a thrown one is 400); wired in `tests/crashtest-packs.test.js` and `packs/README.md`; the packs suite is 496 passed.
+
+**9. `Retry-After` for `SANDBOX_BUDGET_EXCEEDED`.** The 429 branch in `lib/server.js` treats it like `ESCROW_DENIED` (60s, the same replenishing budget, not a per-second limit); pinned by R7 in `tests/rest-door-status.test.js`.
+
+**10. The other refusal fields.** Covered by the census rules in item 1 (`reason:`, `status:`, `tenantFilter.code`, batch rows and `E_`-prefixed error strings).
+
+Left for a later pass: `E_DAILY_CAP_EXCEEDED` still gets the 1s default `Retry-After`; `bin/mcp.js`'s stdio unknown-method result does not carry `isError`.
+
 ### Round 114: a returned refusal keeps its 200, and the reason is pinned
 
 **The decision: a returned refusal keeps HTTP 200.** Round 113 classed the codes a tool handler returns; this round decides what the door does with them. The 200 says "the door carried the call out", and the body says what the tool decided. A returned refusal is a result, not a transport failure.
