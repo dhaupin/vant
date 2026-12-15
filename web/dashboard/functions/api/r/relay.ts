@@ -244,7 +244,7 @@ export const onRequestPost: Handler = async (context) => {
     const resolvedToken = relayToken && isBrowserSeatToken(relayToken) ? relayToken : "";
     const browserToken = noSignature ? resolvedToken : "";
     const browserLane = noSignature
-        && (isBrowserSeatToken(bearer) || browserToken.length > 0);
+        && (bearer.startsWith("vguest_") || isBrowserSeatToken(bearer) || browserToken.length > 0);
 
     // 2b. key gate for the RELAY LANE (external webhook senders):
     // fail-closed (no secret = nothing to verify against).

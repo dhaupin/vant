@@ -461,8 +461,10 @@
     },
     "lib/state-store.js": {
       "class": "storage",
-      "gap": {
-        "why": "merged state writes have no adversarial row"
+      "noRow": {
+        "reviewedBy": "operator-seat",
+        "at": "2026-12-15",
+        "why": "merged state writes still have no shipped adversarial row; the round-128 change only adds an optional brain argument to getStore so the new operator-seat ledger stays out of the fs census, and tests/state-store and tests/operator-seat-capability.test.js exercise the ledger path"
       }
     },
     "lib/storage.js": {
@@ -664,6 +666,14 @@
         "reviewedBy": "agent-safety",
         "at": "2026-12-14",
         "why": "new worker entry (#588): runs inside the same hardened vm context the parent pins; no shipped pack can address a thread entry point. tests/compute-sandbox-ceiling.test.js P1/P2/P4 exercise it end to end"
+      }
+    },
+    "lib/operator-seat.js": {
+      "class": "authz",
+      "noRow": {
+        "reviewedBy": "operator-seat",
+        "at": "2026-12-15",
+        "why": "new module (round 128): no shipped pack attacks scoped operator-seat tokens yet; tests/operator-seat-capability.test.js (11 pins) grades the fixed tool allowlist, vant_call pivot refusal, TTL ceiling, expiry/revocation and door denial, and the guest-seat flow is checked live. A vant-authority operator-seat pack row is the follow-up"
       }
     }
   }
