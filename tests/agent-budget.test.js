@@ -93,6 +93,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
         eq(refused.limit, 'maxSteps', 'refusal limit');
         eq(refused.used, 3, 'refusal used');
         eq(refused.ceiling, 3, 'refusal ceiling');
+        // (round 117) a step ceiling has no time window: no Retry-After hint
+        eq(refused.retryAfterSeconds, undefined, 'a step ceiling named a retry time');
     });
 
     await check('B2 the refusal carries the remaining budget', async () => {
@@ -155,6 +157,10 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
         const refused = await agents.delegate(id, { operation: 'observe' });
         eq(refused.code, 'E_AGENT_BUDGET', 'refusal code');
         eq(refused.limit, 'maxToolCallsPerMin', 'refusal limit');
+        // (round 117) the minute window names the wait it knows (1..60s)
+        eq(typeof refused.retryAfterSeconds, 'number', 'the minute window named no retry time');
+        eq(refused.retryAfterSeconds >= 1 && refused.retryAfterSeconds <= 60, true,
+            'retry hint out of the 60s window: ' + refused.retryAfterSeconds);
     });
 
     // ------------------------------------------------------------- the controls ---
