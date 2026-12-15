@@ -25,6 +25,7 @@ import {
   Vote,
   History,
   Shield,
+  Scale,
 } from "lucide-react";
 import type { Tier } from "../state";
 
@@ -144,6 +145,17 @@ export const MODULES = [
     families: [],
     icon: Vote,
     load: () => import("../modules/consensus"),
+  },
+  {
+    id: "governance",
+    title: "Governance",
+    blurb: "Decision totals and the latest governance decisions.",
+    route: "/governance",
+    tiers: ["O", "H", "A", "S"],
+    section: "work",
+    families: [],
+    icon: Scale,
+    load: () => import("../modules/governance"),
   },
   {
     id: "forum",

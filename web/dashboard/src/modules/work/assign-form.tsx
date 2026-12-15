@@ -13,6 +13,36 @@ import type { Traveler } from "../../lib/travel";
 interface Out {
   text: string;
   bad: boolean;
+  detail?: string;
+  carrierLine?: string;
+}
+
+/**
+ * Turn work_assign's real answer into one plain sentence for the operator,
+ * keeping the full JSON answer behind a details fold.
+ */
+export function workAnswerView(answer: unknown): { text: string; bad: boolean; detail: string } {
+  const r = answer && typeof answer === "object" ? (answer as Record<string, unknown>) : {};
+  const detail = JSON.stringify(answer, null, 2) ?? String(answer ?? "");
+  if (r.ok === false) {
+    const code = typeof r.code === "string" && r.code ? ` (${r.code})` : "";
+    const err = typeof r.error === "string" && r.error ? r.error : "no reason was given.";
+    return { bad: true, text: `The pod did not allow this request${code}: ${err}`, detail };
+  }
+  const name = typeof r.agentName === "string" && r.agentName.trim() ? r.agentName.trim() : null;
+  const id = typeof r.agentId === "string" && r.agentId.trim() ? r.agentId.trim() : null;
+  const who = name ? (id ? `${name} (${id})` : name) : (id ?? "the agent");
+  const workId = typeof r.workId === "string" ? r.workId.trim() : "";
+  let text = `Work sent to ${who}.`;
+  if (workId) text += ` Work ID: ${workId}.`;
+  const budget = typeof r.budget === "number" && r.budget > 0 ? r.budget : null;
+  if (r.hold && typeof r.hold === "object" && budget !== null) {
+    text += ` A hold of ${budget} budget units is in place while the work runs.`;
+  } else if (budget !== null) {
+    text += ` Budget: ${budget} units.`;
+  }
+  if (r.eraFolded === true) text += " This work was added to the open era.";
+  return { bad: false, text, detail };
 }
 
 export function AssignForm() {
@@ -58,20 +88,17 @@ export function AssignForm() {
       // and never reaches the door, so no work is issued without its record.
       const { traveler, answer, carrier } = await travelerCall("work_assign", args, { title: "issue work" });
       const r = answer;
-      const okShape = (r as { ok?: boolean }).ok;
-      const code = (r as { code?: string }).code;
-      const errText = (r as { error?: string }).error;
-      const body = okShape === false
-        ? `The pod did not allow this request${code ? ` (${code})` : ""}: ${errText ?? "no reason was given."}`
-        : JSON.stringify(r, null, 2);
+      const view = workAnswerView(r);
       // No carrier on this deploy (no relay route): say so, never pretend the
       // action has a record it does not have.
       const carrierLine = traveler
         ? travelerLine(traveler)
         : (carrier === "unavailable" ? "This dashboard has no relay route, so no traveler record was saved. The work action still ran." : "");
       setOut({
-        bad: okShape === false,
-        text: `${carrierLine}\n\n${body}`,
+        bad: view.bad,
+        text: view.text,
+        detail: view.detail,
+        carrierLine,
       });
     } catch (err) {
       // A refusal AFTER the carry landed still names the carrier: the record
@@ -79,9 +106,8 @@ export function AssignForm() {
       const carried = err instanceof ApiError ? (err as ApiError & { traveler?: Traveler }).traveler : undefined;
       setOut({
         bad: true,
-        text: `${carried ? travelerLine(carried) + "\n\n" : ""}${
-          err instanceof ApiError ? err.message : "the request did not reach the pod"
-        }`,
+        text: err instanceof ApiError ? err.message : "The request did not reach the pod.",
+        carrierLine: carried ? travelerLine(carried) : undefined,
       });
     } finally {
       setBusy(false);
@@ -178,15 +204,27 @@ export function AssignForm() {
         <p className="mt-1 text-xs text-ink-soft">Add a task to send.</p>
       ) : null}
       {out ? (
-        <pre
-          role="status"
-          aria-live="polite"
-          className={`mt-3 overflow-auto rounded border p-3 font-mono text-xs whitespace-pre-wrap ${
-            out.bad ? "border-err/40 text-err" : "border-line"
-          }`}
-        >
-          {out.text}
-        </pre>
+        <div aria-live="polite" className="mt-3">
+          {out.carrierLine ? (
+            <p className="mb-2 break-words text-xs text-ink-soft">{out.carrierLine}</p>
+          ) : null}
+          <p
+            role={out.bad ? "alert" : "status"}
+            className={`break-words rounded border p-3 text-sm ${
+              out.bad ? "border-err/40 text-err" : "border-line"
+            }`}
+          >
+            {out.text}
+          </p>
+          {out.detail ? (
+            <details className="mt-2">
+              <summary className="cursor-pointer text-xs text-ink-soft">Show the pod&apos;s full answer</summary>
+              <pre className="mt-2 overflow-auto rounded border border-line bg-paper p-3 font-mono text-xs whitespace-pre-wrap">
+                {out.detail}
+              </pre>
+            </details>
+          ) : null}
+        </div>
       ) : null}
     </div>
   );

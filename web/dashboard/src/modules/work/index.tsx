@@ -1,6 +1,7 @@
 import { ApiError } from "../../api";
 import { Refusal } from "../../frame/Refusal";
 import { NotConnected, useDoorOpen, useToolsQuery, toolsByPrefix } from "../../frame/conn";
+import { AppLink } from "../../frame/AppLink";
 import { ToolCall } from "../../frame/ToolCall";
 import { AssignForm } from "./assign-form";
 
@@ -47,6 +48,12 @@ export default function Work() {
           <AssignForm />
         </div>
       ) : null}
+      <p className="mt-6 text-xs text-ink-soft">
+        Related: <AppLink to="/agents">Agents</AppLink> shows the crew roster.{" "}
+        <AppLink to="/audit">Audit</AppLink> shows each assignment record.{" "}
+        <AppLink to="/consensus">Consensus</AppLink> holds votes.{" "}
+        <AppLink to="/governance">Governance</AppLink> shows the pod&apos;s decision log.
+      </p>
       {otherCaps.length > 0 ? (
         <section className="mt-8" data-testid="work-other-actions">
           <h2 className="text-sm font-semibold">Other work actions</h2>

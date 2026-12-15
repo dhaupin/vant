@@ -229,6 +229,8 @@ describe("consensus module rendering", () => {
     expect(html).toContain('name="ballot"');
     expect(html).toContain("Topic names use 1–100 letters");
     expect(html).toContain("Scope takes a prefix and an ID");
+    expect(html).toContain("Public (no scope owner)");
+    expect(html).toContain("the visibility choice applies only when you set a scope owner");
     expect(html).toContain("Trust-weighted votes");
   });
 });

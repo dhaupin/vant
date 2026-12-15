@@ -244,7 +244,7 @@ function ChannelView({ channel }: { channel: string }) {
     if (!content || busy) return;
     setBusy(true);
     try {
-      await exec("msg_send", { channel, content, from: "dash-guest" });
+      await exec("msg_send", { channel, content, from: "dashboard" });
       setDraft("");
       await load();
     } catch (err) {
