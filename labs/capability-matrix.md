@@ -80,7 +80,7 @@ Declared and read by no check:
 
 Asked but not declared:
 
-- `canRecurse` at `lib/recursion.js:94` - not in DEFAULT_CAPABILITIES, so a configured sandbox refuses it and no supported grant can turn it on.
+- `canRecurse` at `lib/recursion.js:98` - not in DEFAULT_CAPABILITIES, so a configured sandbox refuses it and no supported grant can turn it on.
 
 ## Sites
 
@@ -118,7 +118,7 @@ trimmed source line, so a renamed function or a dropped check is visible.
 | `canRead` | gate.check | `bin/sync.js:63` | `function _checkRead() { require('../lib/gate').requireCapability('canRead', { scope: 'sync-cli' }); }` |
 | `canRead` | gate.check | `bin/watch.js:38` | `function _checkRead() { require('../lib/gate').requireCapability('canRead', { scope: 'watch-cli' }); }` |
 | `canWrite` | gate.check | `bin/watch.js:39` | `function _checkWrite() { require('../lib/gate').requireCapability('canWrite', { scope: 'watch-cli' }); }` |
-| `canSpawn` | sandbox.can | `lib/agents/core.js:90` | `if (sb && typeof sb.can === 'function' && !sb.can('canSpawn')) {` |
+| `canSpawn` | sandbox.can | `lib/agents/core.js:92` | `if (sb && typeof sb.can === 'function' && !sb.can('canSpawn')) {` |
 | `canRead` | gate.check | `lib/agents/internal.js:390` | `const capability = require('../gate').checkCapability('canRead', { scope: 'agents' });` |
 | `canWrite (write tools)` | mcp.classifier | `lib/api.js:747` | `capability = require('./mcp')._isMcpWriteMethod(r.tool) ? 'write' : 'read';` |
 | `canWrite` | gate.check | `lib/audit.js:47` | `const verdict = require('./gate').checkCapability('canWrite', { scope: 'audit' });` |
@@ -148,7 +148,7 @@ trimmed source line, so a renamed function or a dropped check is visible.
 | `canRead` | gate.check | `lib/onboard.js:102` | `const verdict = require('./gate').checkCapability('canRead', { scope: 'onboard' });` |
 | `canWrite` | gate.check | `lib/prune.js:36` | `gate.requireCapability('canWrite', { scope: 'prune', operation: 'write' });` |
 | `canRead` | gate.check | `lib/prune.js:40` | `gate.requireCapability('canRead', { scope: 'prune', operation: 'read' });` |
-| `canRecurse` | gate.check | `lib/recursion.js:94` | `const capability = require('./gate').checkCapability('canRecurse', { scope: 'recursion' });` |
+| `canRecurse` | gate.check | `lib/recursion.js:98` | `const capability = require('./gate').checkCapability('canRecurse', { scope: 'recursion' });` |
 | `canRead` | gate.check | `lib/resolution.js:90` | `gate.requireCapability('canRead', { scope: 'resolution', operation: 'read' });` |
 | `canWrite` | gate.check | `lib/resolution.js:94` | `gate.requireCapability('canWrite', { scope: 'resolution', operation: 'write' });` |
 | `canRead` | gate.check | `lib/schema.js:41` | `const verdict = require('./gate').checkCapability('canRead', { scope: 'schema' });` |
