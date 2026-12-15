@@ -48,6 +48,10 @@ The code is classed by `errors.httpStatusFor()`, so a client that wants a status
 
 The MCP door also sets `isError: true` on the result object when the returned result is a refusal, so a client that reads the MCP result shape sees the failure without parsing the message. The HTTP status stays 200. A degraded answer with data beside the error (`{ query, results: [], error }`) and a batch are not marked. The stdio lane (`bin/mcp.js --stdio`) also sets `isError: true` on the two answers it writes outside the executor: an unknown method (`error` with JSON-RPC `-32601`) and a hidden tool (the `not found` result). `tests/mcp-returned-iserror.test.js` pins the shape rule.
 
+## Retry-After on a 429
+
+`errors.RETRY_AFTER_RULES` names the hint for every code the status table maps to `429`; `errors.retryAfterFor(error, ctx)` resolves it. A thrower's own `details.retryAfterSeconds` wins, then the rule: the limiter's TTL for `RATE_LIMITED` and `RATE_LIMIT_EXCEEDED`, the seconds to the next `escrow.dayReset` boundary for `E_DAILY_CAP_EXCEEDED`, or a named window in seconds (60s for the budget family and the 1-minute limiters, 3600s for `ESCROW_LIMIT`, 1s for `E_SHED`). A hard cap that waiting does not clear (`E_QUOTA`, `E_MAX_LEDGER`, an agent step or wall-clock ceiling) has a `null` rule and sends no `Retry-After` header. `tests/rest-door-status.test.js` R9-R12 pins the table and the door.
+
 <!-- BEGIN generated: status-by-code (regenerate: node scripts/gen-error-status.js) -->
 ## Status by Code
 
