@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.8.6] - the base tip's own gates were red
 
+### Round 118: swallowed gate verdicts keep their code and retry hint
+
+Two returned refusals dropped what the gate gave them. `lib/msg.js` `post()` answered an exhausted escrow quota with `{ error }` and no code or hint; it now carries `code: 'ESCROW_LIMIT'` (status table 429, rule 3600) and `retryAfterSeconds` from `escrow.checkQuota`. `lib/market.js` `list()` and `bid()` answered `gate.checkRateLimit` refusals with `{ error: 'Rate limit exceeded' }`, dropping `code: 'RATE_LIMIT_EXCEEDED'` and `retryAfterMs`; a new `_rateRefusal()` returns the code and `retryAfterSeconds = ceil(retryAfterMs / 1000)` (1..60s). The same audit found `lib/trust.js` `record()` with the identical rate-limit drop; it is fixed the same way. The capability refusals in market (`list`, `trade`) and trust (`record`) now carry `CAPABILITY_NOT_ALLOWED` (403) instead of a bare message (a broken sandbox still passes its own gate code).
+
+Pins: `tests/refusal-code-carry.test.js` C1-C5 (msg quota code+hint; market.list / market.bid / trust.record rate code+hint against the status and Retry-After tables; capability code 403 with a restored-sandbox control). `labs/capability-matrix.md` is regenerated (one shifted line in `lib/market.js`). `docs/reference/errors.md` states the carry rule.
+
 ### Round 117: every 429-mapped code gets an honest Retry-After
 
 The 429 branch in `lib/server.js` gave the 1s default to every code except the three it named. All 23 codes the status table maps to 429 now have a rule in `errors.RETRY_AFTER_RULES`, resolved by `errors.retryAfterFor(error, ctx)`: the thrower's own `details.retryAfterSeconds` wins, then the code's rule. The door sends no header when the rule is `null` (a hard cap), and it never falls to a silent default.
