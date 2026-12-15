@@ -154,7 +154,11 @@ function Roster({ version }: { version: number }) {
         </button>
       </div>
       {revokedName ? (
-        <p className="mt-2 rounded-md border border-moss/40 bg-moss/10 px-3 py-1.5 text-xs text-moss">
+        <p
+          role="status"
+          aria-live="polite"
+          className="mt-2 rounded-md border border-moss/40 bg-moss/10 px-3 py-1.5 text-xs text-moss"
+        >
           Access removed for <span className="font-mono">{revokedName}</span>. The change
           takes effect in every process right away.
         </p>
@@ -217,15 +221,16 @@ function IssueForm({ onIssued }: { onIssued?: () => void }) {
   const [shownToken, setShownToken] = useState<string | null>(null);
   const [shownGuest, setShownGuest] = useState<string>("");
   const [refusal, setRefusal] = useState("");
-  const [copied, setCopied] = useState(false);
+  const [copyState, setCopyState] = useState<"idle" | "ok" | "fail">("idle");
 
   const copyToken = async () => {
     if (!shownToken) return;
     try {
-      await navigator.clipboard?.writeText(shownToken);
-      setCopied(true);
+      if (!navigator.clipboard) throw new Error("Clipboard not available");
+      await navigator.clipboard.writeText(shownToken);
+      setCopyState("ok");
     } catch {
-      setCopied(false);
+      setCopyState("fail");
     }
   };
 
@@ -246,10 +251,12 @@ function IssueForm({ onIssued }: { onIssued?: () => void }) {
       } else if (r?.token) {
         setShownToken(r.token); // shown ONCE; never stored in any state but this
         setShownGuest(r.guest?.name ?? clean);
-        setCopied(false);
+        setCopyState("idle");
         setName("");
         setScope("");
         onIssued?.();
+      } else {
+        setRefusal("The pod did not return a guest token. Try again or check the guest list.");
       }
     } catch (err) {
       setRefusal(err instanceof ApiError ? err.message : "The pod did not answer.");
@@ -331,18 +338,25 @@ function IssueForm({ onIssued }: { onIssued?: () => void }) {
               onClick={() => void copyToken()}
               className="rounded border border-line px-2 py-1 text-xs hover:bg-ink/5"
             >
-              {copied ? "Copied" : "Copy token"}
+              {copyState === "ok" ? "Copied" : "Copy token"}
             </button>
             <button
               type="button"
               onClick={() => {
                 setShownToken(null);
-                setCopied(false);
+                setCopyState("idle");
               }}
               className="rounded border border-line px-2 py-1 text-xs hover:bg-ink/5"
             >
               Hide token
             </button>
+            <span role="status" aria-live="polite" className="text-xs text-ink-soft">
+              {copyState === "fail"
+                ? "Could not copy. Select the token and copy it yourself."
+                : copyState === "ok"
+                  ? "Copied to the clipboard."
+                  : ""}
+            </span>
           </div>
         </div>
       ) : null}

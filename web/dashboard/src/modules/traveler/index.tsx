@@ -82,10 +82,9 @@ function SendCard({ onSent }: { onSent: (t: Traveler) => void }) {
     <section className="rounded-lg border border-line bg-surface p-4">
       <h2 className="font-semibold">Create and send a packet</h2>
       <p className="mt-1 text-xs text-ink-soft">
-        This page builds the packet in your browser and signs its fields with
-        SHA-256. Sending passes it to the pod&apos;s memory through{" "}
-        <span className="font-mono">relay.travel</span>. Plain text never crosses a
-        relay that cannot read it.
+        This page builds the packet in your browser and hashes its fields with
+        SHA-256. When you send it, the packet goes to the pod&apos;s memory through{" "}
+        <span className="font-mono">relay.travel</span>.
       </p>
       <div className="mt-3 grid gap-2">
         <label className="text-sm">
@@ -144,7 +143,7 @@ function SendCard({ onSent }: { onSent: (t: Traveler) => void }) {
         <details className="mt-2 text-xs text-ink-soft">
           <summary className="cursor-pointer">Packet check before you send</summary>
           <p className="mt-1">
-            Checked in this tab: {lawBadge()}. Refusal codes:{" "}
+            Checked in this tab: {lawBadge()}. Error codes:{" "}
             {Object.values(TRAVEL_CODES).join(", ")}.
           </p>
         </details>
@@ -198,7 +197,7 @@ function LedgerCard({ prefillId }: { prefillId: string | null }) {
       setVerdict({ s: "idle" });
     } catch (e) {
       setStatus(null);
-      refuse(e, "Could not read the packet ledger.");
+      refuse(e, "Could not read the packet history.");
     }
   }
 
@@ -301,8 +300,8 @@ function LedgerCard({ prefillId }: { prefillId: string | null }) {
       {roster && (
         <div className="mt-3 rounded-lg border border-line p-2">
           <p className="text-xs text-ink-soft">
-            {roster.length} packet ID{roster.length === 1 ? "" : "s"} in this brain&apos;s history
-            (newest first). Pick one to read its history.
+            {roster.length} packet ID{roster.length === 1 ? "" : "s"} on this pod (newest first).
+            Pick one to read its history.
           </p>
           {roster.length === 0 ? (
             <p className="mt-1 text-sm text-ink-soft">
@@ -338,7 +337,7 @@ function LedgerCard({ prefillId }: { prefillId: string | null }) {
       {audit && (
         <div className="mt-3">
           <p className="text-xs text-ink-soft">
-            Audit record from the pod. Shown exactly as the pod wrote it.
+            Audit record from the pod. Shown as the pod wrote it.
           </p>
           <pre className="mt-1 max-h-80 overflow-auto whitespace-pre-wrap rounded bg-surface p-2 font-mono text-[11px]">
             {audit}
@@ -348,7 +347,7 @@ function LedgerCard({ prefillId }: { prefillId: string | null }) {
 
       {verdict.s === "idle" && !status && !audit && !roster && (
         <p className="mt-2 text-xs text-ink-soft">
-          Uses the {TRAVEL_VERSION} packet format.
+          Packet format: {TRAVEL_VERSION}.
         </p>
       )}
     </section>

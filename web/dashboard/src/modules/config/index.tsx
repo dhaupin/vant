@@ -21,7 +21,7 @@ export default function Config() {
     return <Refusal error={e} onRetry={() => toolsQ.refetch()} />;
   }
   if (toolsQ.isPending) {
-    return <p className="text-sm text-ink-soft">Checking what settings this pod offers…</p>;
+    return <p className="text-sm text-ink-soft">Loading pod settings…</p>;
   }
 
   const all = toolsQ.data?.tools ?? [];
@@ -52,10 +52,10 @@ export default function Config() {
           : "These actions only read settings."}
       </p>
       <section className="mt-4" data-testid="config-actions">
-        <h2 className="text-sm font-semibold">Available actions</h2>
+        <h2 className="text-sm font-semibold">Settings actions</h2>
         <p className="mt-1 text-xs text-ink-soft">
-          Open an action, enter its values, and choose Call. If the pod says no,
-          its code and message appear here.
+          Open an action, enter its values, and run it. If the pod says no, its
+          code and message appear here.
         </p>
         {caps.map((cap) => (
           <ToolCall

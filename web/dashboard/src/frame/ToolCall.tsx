@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { exec, ApiError } from "../api";
 import { classifyRows, type ClassifiedRow, type ClassifiedRows } from "../lib/status-result";
 
@@ -64,6 +64,7 @@ export function ToolCall({ name, description }: { name: string; description?: st
   const [args, setArgs] = useState("{}");
   const [out, setOut] = useState<{ text: string; bad: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
+  const argsId = useId();
 
   const call = async () => {
     setBusy(true);
@@ -78,7 +79,7 @@ export function ToolCall({ name, description }: { name: string; description?: st
         ? `\nretry after ${Math.ceil(err.retryAfterSeconds)}s` : "";
       setOut({
         text: err instanceof SyntaxError
-          ? "not valid JSON - this panel calls exactly what you type"
+          ? "That is not valid JSON. This panel sends exactly what you type."
           : err instanceof ApiError
             ? err.message + waitNote
             : String(err),
@@ -93,26 +94,34 @@ export function ToolCall({ name, description }: { name: string; description?: st
     <details className="mt-3 rounded-lg border border-line bg-surface p-3 text-sm">
       <summary className="cursor-pointer font-mono text-xs font-medium">{name}</summary>
       {description ? <p className="mt-1 text-xs text-ink-soft">{description}</p> : null}
+      <label htmlFor={argsId} className="mt-2 block text-xs font-medium text-ink-soft">
+        Arguments (JSON)
+      </label>
       <textarea
+        id={argsId}
         rows={3}
         value={args}
         onChange={(e) => setArgs(e.target.value)}
         spellCheck={false}
-        className="mt-2 w-full rounded border border-line bg-paper p-2 font-mono text-xs"
+        className="mt-1 w-full rounded border border-line bg-paper p-2 font-mono text-xs"
       />
       <button
+        type="button"
         onClick={call}
         disabled={busy}
         className="mt-2 rounded bg-accent px-2.5 py-1 text-xs text-paper hover:bg-accent-deep disabled:opacity-50"
       >
-        {busy ? "Calling..." : "Call"}
+        {busy ? "Running…" : "Run action"}
       </button>
       {out ? (
-        <pre
-          className={`mt-2 overflow-auto rounded border p-3 font-mono text-xs ${out.bad ? "border-err/40" : "border-line"}`}
-        >
-          {out.text}
-        </pre>
+        <div aria-live="polite">
+          <p className="mt-3 text-xs font-medium text-ink-soft">Result</p>
+          <pre
+            className={`mt-1 overflow-auto rounded border p-3 font-mono text-xs ${out.bad ? "border-err/40" : "border-line"}`}
+          >
+            {out.text}
+          </pre>
+        </div>
       ) : null}
     </details>
   );
