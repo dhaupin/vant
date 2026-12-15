@@ -97,9 +97,19 @@ vant guest issue --name <name> --role human|agent|observer
 vant guest list                  # never shows raw tokens or full secrets
 vant guest revoke <id>           # denylist: dead at once, in every future process
 vant guest pair --code <code>    # redeem the headless pairing code
+vant guest seat --name <name> [--expires 1h] [--brain <name>]
+                                 # mint a short-lived scoped operator-seat token
 ```
 
 MCP tools (admin-only, invisible to guest tokens): `guest_issue`, `guest_list`, `guest_revoke`.
+
+---
+
+## Operator seat tokens (dashboard admin seat)
+
+`vant guest seat --name <name>` mints a short-lived, tool-scoped operator-seat token for the admin dashboard seat: `vopcap_<hex id>_<hex secret>` (default 1h, capped at 24h; only the SHA-256 hash is stored in the brain-scoped `operator-seats.json` ledger). It is NOT a guest identity and never carries a guest role. The pod door accepts a valid `vopcap_` token on `/mcp/exec` and `/mcp/events` (including with `VANT_MCP_REQUIRE_KEY=true`) and enforces a fixed allowlist on the resolved tool, including `vant_call` pivots: the guest admin tools (`guest_issue`, `guest_list`, `guest_revoke`), `pairing_voucher_generate`, `security_pipeline_report`, and the narrow relay/work/traveler tools (`context_heartbeat`, `brain_current`, `brain_write`, `relay_ride`, `work_assign`, `agent_list`, `traveler_list`, `traveler_status`, `traveler_audit`). Every other tool refuses `403 E_OPERATOR_TOOL_DENIED`; invalid, expired, or revoked seat tokens refuse `401`.
+
+The dashboard binds a seat only for a live active admin account (`POST /api/session?p=<id>` with `{token, seat: "operator"}`), verifies the token against the pod with a safe `guest_list` call before storing it server-side, and records bind/refusal/release events in the app audit ledger. Seats inherit the 1h TTL, idle out after 30m, are released by `DELETE /api/session?p=<id>`, and clear when the account is disabled or loses the admin role. A live operator seat takes precedence over a stale carried guest Bearer; ordinary guest tokens and guest binds still never grant admin pod tools.
 
 ---
 

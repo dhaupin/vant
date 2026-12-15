@@ -27,11 +27,19 @@ POST   /api/session?p=<id>        (existing paste intake) binds the
        vguest_ token SERVER-SIDE when a live account session exists;
        without one it stays the MVP raw-token cookie fallback. With
        {token, seat: "operator"} an active ADMIN account session binds
-       the pod's shared operator key server-side instead (non-vguest,
-       <=512 chars); viewer/no-session/stale/disabled accounts refuse
-       typed (E_FORBIDDEN / E_NO_SESSION / E_ACCOUNT_DISABLED), and a
-       later guest bind clears the operator seat. Guest tokens stay
-       guest-only at the pod door.
+       a scoped short-lived vopcap_ token (minted by `vant guest seat`, <=512
+       chars) server-side. The Worker verifies it against the pod with a
+       safe guest_list read before storing; wrong prefixes / pod refusals /
+       unreachable pod / viewer / no-session / stale / disabled accounts
+       refuse typed (E_OPERATOR_TOKEN_INVALID / E_OPERATOR_REFUSED /
+       E_OPERATOR_VERIFY_FAILED / E_FORBIDDEN / E_NO_SESSION /
+       E_ACCOUNT_DISABLED). A later guest bind clears the operator seat.
+       Guest tokens stay guest-only at the pod door.
+DELETE /api/session?p=<id>        releases the live account session's
+       bound seat server-side (guest or operator) and clears the raw
+       cookie. Operator seats also expire after 1h (VANT_OPERATOR_SEAT_TTL_SECONDS),
+       idle out after 30m (VANT_OPERATOR_SEAT_IDLE_SECONDS), drop on account
+       disable, and are cleared when the account row is no longer admin.
 GET    /api/audit?limit=50        -> the frontend's OWN ledger (module
        #11): auth outcomes, refusals, session lifecycles; ADMIN-ONLY
        (typed 401/403/503 for unauthenticated/viewer/no-binding)
@@ -44,12 +52,12 @@ POST   /api/users/set-status      {emailHash, status: active|disabled}
        accountActive(); self-disable is refused (E_SELF_DISABLE)
 ```
 
-The app's own audit ledger (functions/lib/ledger.ts) records PII-free rows (kind + safe detail, NO emails/tokens/session ids) under `aud:<zero-padded-ts>:<rand>` with a two-week KV TTL as the cap. Writes are BEST-EFFORT by design: a ledger failure never fails the request it observes. Malformed keys under the prefix cannot eat read-cap slots (the reader shape-gates names before capping).
+The app's own audit ledger (functions/lib/ledger.ts) records PII-free rows (kind + safe detail, NO emails/tokens/session ids) under `aud:<zero-padded-ts>:<rand>` with a two-week KV TTL as the cap. Operator-seat changes write `auth.seat.operator.bound`, `auth.seat.operator.refused` (reason/property only), and `auth.seat.operator.released` (release, guest-bind replacement, account disable). Writes are BEST-EFFORT by design: a ledger failure never fails the request it observes. Malformed keys under the prefix cannot eat read-cap slots (the reader shape-gates names before capping).
 
 Account-store rules:
 
 - Bindings/settings only: the KV namespace binds as `BOLETE_KV`; the sender reads `RESEND_API_KEY` + `EMAIL_FROM` (first-party Resend, fetch-only, no SDK) or the generic `EMAIL_WEBHOOK_URL` [+ `EMAIL_WEBHOOK_TOKEN`]; `VANT_EMAIL_SALT` hashes the email. Missing pieces are TYPED states (503), never fake successes.
-- Tokens bound to a session live ONLY records-side; the browser holds the opaque session id in an HttpOnly cookie (prd-web.md 3.5 session binding). The bridge resolves Authorization upstream; tokens are still never logged.
+- Tokens bound to a session live ONLY records-side; the browser holds the opaque session id in an HttpOnly cookie (prd-web.md 3.5 session binding). The bridge resolves Authorization upstream; tokens are still never logged. An active bound operator seat wins over an old tab's carried guest Bearer token; the relay browser lane accepts both `vguest_` and `vopcap_` seat tokens.
 - Deployment override knobs: `VANT_EDGE_RATE_PER_MIN` (edge budget, applies to auth routes too); `VANT_BUILD_STAMP` (optional deploy identity the shell and `GET /api/build` must agree on - it overrides `CF_PAGES_COMMIT_SHA`, and an unset/`dev` stamp is treated as unverifiable so a dev build never raises a false stale-deploy alarm). No atomic KV ops in the minimal shape: the bootstrap-admin race resolves last-writer-wins (single-operator boot pattern, stated in the PRD).
 
 Hard rules (prd-web.md 3.1, 3.6):

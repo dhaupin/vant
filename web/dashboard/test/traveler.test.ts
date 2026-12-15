@@ -1,3 +1,4 @@
+import { createHash } from "crypto";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { mintTraveler, advanceTraveler, localShape } from "../src/lib/travel";
 import { wireTraveler, travelerShape } from "../functions/lib/traveler-contract.cjs";
@@ -31,6 +32,17 @@ describe("traveler — the browser emitter (tr/1)", () => {
   it("M1: a minted packet passes the vendored KIT's own shape law", async () => {
     const t = await mintTraveler({ from: "bolete-browser", slots: { title: "the pin" } });
     expect(travelerShape(t)).toBeNull();
+  });
+
+  it("M3: canonical address sorts keys inside arrays too (pod parity vector)", async () => {
+    vi.spyOn(Date, "now").mockReturnValue(1700000000000);
+    const t = await mintTraveler({
+      from: "bolete-client",
+      slots: { title: "x", nested: { b: 2, a: 1 } },
+    });
+    const canonical = '{"av":2,"slots":{"nested":{"a":1,"b":2},"title":"x"},"steps":[{"by":"bolete-client","op":"open","seq":1,"ts":1700000000000}],"tr":"tr/1"}';
+    const expected = createHash("sha256").update(canonical).digest("hex");
+    expect(t.id).toBe(expected);
   });
 
   it("M2: identity by content — 64-hex opaque address; edits move it; the ledger is append-only", async () => {

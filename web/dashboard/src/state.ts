@@ -458,6 +458,20 @@ export const actions = {
       : state.operatorFor.filter((p) => p !== property);
     set({ boundFor, operatorFor });
   },
+  /** release/clear ONE property's pod seat (server-bound and/or carried in
+   *  this tab) without touching other properties or their channel keys. */
+  clearSeat(property: string) {
+    const tokens = { ...state.tokens };
+    delete tokens[property];
+    set({
+      tokens,
+      boundFor: state.boundFor.filter((p) => p !== property),
+      operatorFor: state.operatorFor.filter((p) => p !== property),
+    });
+    try {
+      sessionStorage.removeItem("bolete-token-" + property);
+    } catch { /* private mode: nothing to wipe */ }
+  },
   /** sign out: clear the account session AND pasted tokens (memory
     *  AND the sessionStorage copies — a stale saved token must never
     *  resurrect a signed-out tab: the rehydrate would beat the empty

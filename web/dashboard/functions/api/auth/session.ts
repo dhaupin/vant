@@ -6,11 +6,11 @@ import { dashSessionId, json } from "../../lib/bridge";
 
 /**
  * GET    /api/auth/session  -> the dashboard account state, honestly:
- *          200 {role, bound: boolean} when a live bsess_ cookie reads,
- *          401 {error: "E_NO_SESSION"} otherwise. `bound` reports
- *          whether a pod guest token is bound SERVER-SIDE for the
- *          ?p= property (prd-web.md 3.5 session binding) - the client
- *          never sees the token itself, the hash, or the email.
+ *          200 {role, bound, operator} when a live bsess_ cookie reads,
+ *          401 {error: "E_NO_SESSION"} otherwise. `bound` reports whether
+ *          a live seat token is bound SERVER-SIDE for the ?p= property
+ *          (prd-web.md 3.5 session binding); `operator` reports a live
+ *          admin operator seat. The client never sees the token, hash, or email.
  * DELETE /api/auth/session  -> destroys the server-side session and
  *          clears the cookie. Empty-cookie logout still answers ok.
  */
@@ -39,10 +39,18 @@ export const onRequestGet: Handler = async (context: PagesContext) => {
   }
   const property =
     new URL(context.request.url).searchParams.get("p") ?? "local";
+  const who = await accounts.accountFor(sessionId);
+  if (!who) return json({ error: "E_NO_SESSION" }, 401);
+  const idleSetting = context.env["VANT_OPERATOR_SEAT_IDLE_SECONDS"];
+  const idleSeconds =
+    typeof idleSetting === "string" && /^\d+$/.test(idleSetting.trim()) && Number(idleSetting) > 0
+      ? Number(idleSetting)
+      : undefined;
+  const seat = await accounts.seatFor(sessionId, property, { idleSeconds, touch: false });
   return json({
-    role: session.role,
-    bound: typeof session.tokens[property] === "string",
-    operator: session.role === "admin" && session.seatKinds?.[property] === "operator",
+    role: who.role,
+    bound: !!seat,
+    operator: !!seat && seat.kind === "operator" && who.role === "admin",
   });
 };
 

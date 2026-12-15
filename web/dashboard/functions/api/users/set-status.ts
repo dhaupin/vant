@@ -55,12 +55,23 @@ export const onRequestPost: Handler = async (context: PagesContext) => {
       400,
     );
   }
+  let clearedOperatorSeats = 0;
+  if (status === "disabled") {
+    clearedOperatorSeats = await gate.api.clearOperatorSeats(emailHash);
+  }
   const ok = await gate.api.setAccountStatus(emailHash, status);
   if (!ok) return json({ error: "E_NO_ACCOUNT", detail: "no account with that hash" }, 404);
 
-  await makeLedger(storeFor(context)).append(
+  const ledger = makeLedger(storeFor(context));
+  await ledger.append(
     status === "disabled" ? "auth.account.disabled" : "auth.account.activated",
     {}, // BY DESIGN no target hash in the ledger: the roster is the only place it lives
   );
+  if (clearedOperatorSeats > 0) {
+    await ledger.append("auth.seat.operator.released", {
+      reason: "account_disabled",
+      count: clearedOperatorSeats,
+    });
+  }
   return json({ ok: true });
 };
