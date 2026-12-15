@@ -3504,3 +3504,14 @@ The `E_` prefix is not a class. `E_GRANTS_DENIED` is thrown when the grants ledg
 
 ### A string table can match a literal; a CODES-keyed catalogue cannot
 The 63 literal codes are not in `CODES` (adding them would duplicate names like `NETWORK_BLOCKED` vs `NETWORK_DENIED`, and `DOOR_MESSAGES` is pinned total over `CODES` values by E2). So the status lives in one `LITERAL_HTTP_STATUS` map matched by string, and a literal's sentence is the status class fallback. That means a 400 literal says "The request is not valid." - less precise than a per-code line but never wrong. If a literal ever needs its own sentence and its own status, the honest move is to add it to `CODES` and `DOOR_MESSAGES` together, not to fork the catalogue.
+
+## Discovery: 2026-12-15 - Round 113 (a returned refusal never meets the catch)
+
+### Three rounds of throw audits cannot see a returned refusal
+`httpStatusFor` is asked in a `catch`. A tool handler that answers `{ error, code }`, `{ ok: false, code }` or a batch row never throws, so the door puts the object in a 200 payload and no code path ever asks the table about it. A census over the door layer (`mcp.js`, `server.js`, `api.js`, `vant.js`) found 37 returned codes, 35 of them unmapped. **Law: a status audit has TWO surfaces - what is thrown and what is RETURNED. Audit the result shapes (`return { ... code: ... }`, `{ ok: false }`, batch rows) in the same pass, or the payload keeps shipping codes the table calls faults.**
+
+### The transport is not the table's business
+A returned refusal rides HTTP 200 by contract: the MCP tool result is `{ result }`, and the REST `/call` and the route table answer the same object. The fix is to CLASS the code, not to change the status of a successful transport. A client that maps the code now gets 429/409/404/403/400; a door that later decides to answer the mapped status has the row it needs. **Law: when the wire shape is a contract, fix the classification first and argue the transport change separately.**
+
+### Feed a live refusal back through the table
+The strongest pin here is not a table row: it is a real tool call whose refusal object is handed to `httpStatusFor`. `work_assign` with no task answers `{ ok: false, code: 'E_TASK_ABSENT' }` before any side effect, and the pin asserts the table maps that code to 400. **Law: a status pin that only reads the table can pass while the door returns a code the table has never seen; take one live refusal and close the loop.**
