@@ -304,7 +304,7 @@ function ErrorState({ error, onRetry }: { error: unknown; onRetry?: () => void }
         : String(error ?? "unknown error");
   const code = asRecord && typeof asRecord.code === "string" ? asRecord.code : null;
   return (
-    <div className="rounded-lg border border-err/40 bg-err/5 p-4 text-sm">
+    <div role="alert" className="rounded-lg border border-err/40 bg-err/5 p-4 text-sm">
       <p className="font-medium text-err">
         {code ? `Refused by the pod (${code})` : "Could not read this section"}
       </p>
@@ -324,7 +324,7 @@ function ErrorState({ error, onRetry }: { error: unknown; onRetry?: () => void }
 
 function SectionLoading({ rows = 2 }: { rows?: number }) {
   return (
-    <div className="rounded-lg border border-line bg-surface p-4">
+    <div role="status" aria-label="Loading this section" className="rounded-lg border border-line bg-surface p-4">
       <PanelSkeleton rows={rows} />
     </div>
   );
@@ -439,7 +439,15 @@ export function InstanceSection({
             {propsState.s === "loading" ? (
               <PanelSkeleton rows={2} />
             ) : propsState.s === "absent" ? (
-              <EmptyState title={`${propsState.tool} is not available`} />
+              <EmptyState
+                title="Dashboard list is not available"
+                detail={
+                  <p className="mt-1 text-ink-soft">
+                    This site does not offer the dashboard list action, so attached dashboards
+                    cannot be shown.
+                  </p>
+                }
+              />
             ) : propsState.s === "down" ? (
               <ErrorState error={propsState.err} onRetry={onRetry} />
             ) : attached.length === 0 ? (
@@ -477,7 +485,14 @@ export function InstanceSection({
             {healthState.s === "loading" ? (
               <PanelSkeleton rows={2} />
             ) : healthState.s === "absent" ? (
-              <EmptyState title={`${healthState.tool} is not available`} />
+              <EmptyState
+                title="Pod health is not available"
+                detail={
+                  <p className="mt-1 text-ink-soft">
+                    This site does not offer the health check action, so pod health cannot be shown.
+                  </p>
+                }
+              />
             ) : healthState.s === "down" ? (
               <ErrorState error={healthState.err} onRetry={onRetry} />
             ) : (
@@ -551,10 +566,11 @@ export function NodeRegistrySection({
           <SectionLoading rows={2} />
         ) : state.s === "absent" ? (
           <EmptyState
-            title={`${state.tool} is not available`}
+            title="Node list is not available"
             detail={
               <p className="mt-1 text-ink-soft">
-                This page cannot use {state.tool}, so there is no node data to show.
+                This pod does not offer the node list action ({state.tool}), so there is no
+                node data to show.
               </p>
             }
           />
@@ -665,10 +681,11 @@ export function MeshSection({
           <SectionLoading rows={2} />
         ) : state.s === "absent" ? (
           <EmptyState
-            title={`${state.tool} is not available`}
+            title="Crew bus is not available"
             detail={
               <p className="mt-1 text-ink-soft">
-                This page cannot use {state.tool}, so there is no crew bus data to show.
+                This pod does not offer the crew bus action ({state.tool}), so there is no
+                crew bus data to show.
               </p>
             }
           />
@@ -799,13 +816,13 @@ export function MeshSection({
                             <dl className="mt-2 space-y-1 text-xs text-ink-soft">
                               {peer.id ? (
                                 <div className="flex gap-2">
-                                  <dt>id</dt>
+                                  <dt>ID</dt>
                                   <dd className="min-w-0 truncate font-mono">{peer.id}</dd>
                                 </div>
                               ) : null}
                               {peer.url ? (
                                 <div className="flex gap-2">
-                                  <dt>address</dt>
+                                  <dt>Address</dt>
                                   <dd className="min-w-0 truncate font-mono">{peer.url}</dd>
                                 </div>
                               ) : null}
@@ -843,10 +860,11 @@ export function SyncSection({
           <SectionLoading rows={2} />
         ) : state.s === "absent" ? (
           <EmptyState
-            title={`${state.tool} is not available`}
+            title="Sync status is not available"
             detail={
               <p className="mt-1 text-ink-soft">
-                This page cannot use {state.tool}, so there is no sync status to show.
+                This pod does not offer the sync status action ({state.tool}), so there is no
+                sync status to show.
               </p>
             }
           />
@@ -1130,7 +1148,7 @@ export default function Nodes() {
           disabled={toolsQ.isPending || toolsQ.isFetching}
           className="rounded border border-line px-2 py-1 text-xs hover:bg-ink/5 disabled:opacity-50"
         >
-          {toolsQ.isFetching ? "Refreshing..." : "Refresh"}
+                                    {toolsQ.isFetching ? "Refreshing…" : "Refresh"}
         </button>
       </div>
       <p className="mt-1 text-sm text-ink-soft">

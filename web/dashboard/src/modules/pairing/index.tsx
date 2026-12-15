@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import { exec, ApiError } from "../../api";
+import { Refusal } from "../../frame/Refusal";
 import { NotConnected, useToolsQuery, toolsByPrefix } from "../../frame/conn";
 import { useApp, actions as stateActions } from "../../state";
 
@@ -53,7 +54,11 @@ export function deepLink(code: string, currentHref: string = window.location.hre
  *  on the pairing device and pre-fills the redeem panel. */
 function PairingQR({ link }: { link: string }) {
   return (
-    <div className="rounded-lg border border-line bg-white p-3" aria-label="pairing deep link QR code">
+    <div
+      role="img"
+      className="rounded-lg border border-line bg-white p-3"
+      aria-label="Pairing link QR code"
+    >
       <QRCodeSVG value={link} size={168} level="M" includeMargin />
     </div>
   );
@@ -93,7 +98,11 @@ export default function Pairing() {
           const e = toolsQ.error as ApiError;
           return e.kind === "network"
             ? <NotConnected why="The pod cannot be reached, so pairing cannot load." />
-            : <p className="mt-4 text-sm text-err">{e.message}</p>;
+            : (
+              <div className="mt-4">
+                <Refusal error={e} onRetry={() => toolsQ.refetch()} />
+              </div>
+            );
         })()
       ) : null}
 
@@ -115,11 +124,24 @@ function IssuePanel() {
   const [code, setCode] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [refusal, setRefusal] = useState("");
+  const [copyState, setCopyState] = useState<"idle" | "ok" | "fail">("idle");
+
+  const copyCode = async () => {
+    if (!code) return;
+    try {
+      if (!navigator.clipboard) throw new Error("Clipboard not available");
+      await navigator.clipboard.writeText(code);
+      setCopyState("ok");
+    } catch {
+      setCopyState("fail");
+    }
+  };
 
   const mint = async () => {
     setBusy(true);
     setRefusal("");
     setCode(null);
+    setCopyState("idle");
     try {
       const r = (await exec("pairing_voucher_generate", {})) as unknown as RedeemResult;
       // The pod wraps results in { result }.
@@ -153,7 +175,9 @@ function IssuePanel() {
         message here.
       </p>
       {refusal ? (
-        <p className="mt-2 rounded-md border border-err/40 bg-err/5 px-3 py-2 text-xs text-err">{refusal}</p>
+        <p role="alert" className="mt-2 rounded-md border border-err/40 bg-err/5 px-3 py-2 text-xs text-err">
+          {refusal}
+        </p>
       ) : null}
       {code ? (
         <div className="mt-3 rounded-md border border-accent/40 bg-accent/5 p-3">
@@ -167,10 +191,10 @@ function IssuePanel() {
           <div className="mt-2 flex flex-wrap items-start gap-3">
             <button
               type="button"
-              onClick={() => { void navigator.clipboard?.writeText(code); }}
+              onClick={() => void copyCode()}
               className="rounded border border-line px-2 py-1 text-xs hover:bg-ink/5"
             >
-              Copy code
+              {copyState === "ok" ? "Copied" : "Copy code"}
             </button>
             <a
               href={deepLink(code)}
@@ -181,11 +205,21 @@ function IssuePanel() {
             <PairingQR link={deepLink(code)} />
             <button
               type="button"
-              onClick={() => setCode(null)}
+              onClick={() => {
+                setCode(null);
+                setCopyState("idle");
+              }}
               className="rounded border border-line px-2 py-1 text-xs hover:bg-ink/5"
             >
               Hide code
             </button>
+            <span role="status" aria-live="polite" className="text-xs text-ink-soft">
+              {copyState === "fail"
+                ? "Could not copy. Select the code and copy it yourself."
+                : copyState === "ok"
+                  ? "Copied to the clipboard."
+                  : ""}
+            </span>
           </div>
           <p className="mt-2 text-[10px] text-ink-soft">
             Scan this QR code on another device to open the pairing page for
@@ -258,7 +292,9 @@ function RedeemPanel({ prefill }: { prefill: string }) {
         </button>
       </div>
       {refusal ? (
-        <p className="mt-2 rounded-md border border-err/40 bg-err/5 px-3 py-2 text-xs text-err">{refusal}</p>
+        <p role="alert" className="mt-2 rounded-md border border-err/40 bg-err/5 px-3 py-2 text-xs text-err">
+          {refusal}
+        </p>
       ) : null}
       {result ? (
         result.ok && result.token ? (
@@ -307,7 +343,7 @@ function RedeemPanel({ prefill }: { prefill: string }) {
             ) : null}
           </div>
         ) : (
-          <p className="mt-3 rounded-md border border-err/40 bg-err/5 px-3 py-2 text-xs text-err">
+          <p role="alert" className="mt-3 rounded-md border border-err/40 bg-err/5 px-3 py-2 text-xs text-err">
             {result.reason ?? "The voucher could not be redeemed."}
           </p>
         )

@@ -481,10 +481,24 @@ export function PodAuditLedgerPanel({
               </div>
 
               {shown.length === 0 ? (
-                <p className="mt-3 text-sm text-ink-soft" data-testid="pod-audit-no-match">
-                  No entries match this filter. The pod returned {entries.length}{" "}
-                  entries. Try another search or event type.
-                </p>
+                <div className="mt-3" data-testid="pod-audit-no-match">
+                  <p className="text-sm text-ink-soft">
+                    No entries match this filter. The pod returned {entries.length}{" "}
+                    entries. Try another search or event type.
+                  </p>
+                  {onSearch || onAction ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onSearch?.("");
+                        onAction?.("all");
+                      }}
+                      className="mt-2 rounded border border-line px-2 py-1 text-xs hover:bg-ink/5"
+                    >
+                      Clear search and filter
+                    </button>
+                  ) : null}
+                </div>
               ) : (
                 <ul className="mt-3 space-y-2" data-testid="pod-audit-entries">
                   {shown.map((entry, i) => (
@@ -629,8 +643,16 @@ function Inbox({ account }: { account: { role: "admin" | "viewer" } | null }) {
       <Help text="Events this app recorded about itself: sign-in attempts, sessions, and connection errors. They stay for two weeks and hold no personal data, only role and kind. Admin only: other roles see an error, not an empty list.">
         <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-ink-soft">Audit events from this app</p>
       </Help>
-      {state.s === "loading" ? <p className="text-sm text-ink-soft">Loading events for this app...</p> : null}
-      {state.s === "down" ? <p className="text-sm text-ink-soft">{state.msg}</p> : null}
+      {state.s === "loading" ? (
+        <p role="status" aria-live="polite" className="text-sm text-ink-soft">
+          Loading events for this app…
+        </p>
+      ) : null}
+      {state.s === "down" ? (
+        <p role="alert" className="text-sm text-ink-soft">
+          {state.msg}
+        </p>
+      ) : null}
       {state.s === "ok" ? (
         state.events.length === 0 ? (
           <p className="text-sm text-ink-soft">
@@ -684,8 +706,20 @@ function BreakerCard() {
       <Help text="Connection breakers help each dashboard recover from a failing pod. After five failures in a row, the breaker opens for 15 seconds. A test request can let it recover. This app tracks the breaker; the pod answers requests.">
         <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-ink-soft">Edge breakers</p>
       </Help>
-      {state.s === "loading" ? <p className="text-sm text-ink-soft">Checking connection breakers...</p> : null}
-      {state.s === "down" ? <p className="text-sm text-ink-soft">{state.msg}</p> : null}
+      <p className="mb-2 text-xs text-ink-soft">
+        A breaker pauses new calls for 15 seconds after five failures in a row.
+        Each entry shows the site, its state, and the failure count.
+      </p>
+      {state.s === "loading" ? (
+        <p role="status" aria-live="polite" className="text-sm text-ink-soft">
+          Checking connection breakers…
+        </p>
+      ) : null}
+      {state.s === "down" ? (
+        <p role="alert" className="text-sm text-ink-soft">
+          {state.msg}
+        </p>
+      ) : null}
       {state.s === "ok" ? (
         state.data?.breakers && Object.keys(state.data.breakers).length > 0 ? (
           <div className="flex flex-wrap gap-2">
@@ -700,7 +734,7 @@ function BreakerCard() {
                       : "border-line text-ink-soft"
                 }`}
               >
-                {property}: {b.state} ({b.fails})
+                {property}: {b.state} ({b.fails} failure{b.fails === 1 ? "" : "s"})
               </span>
             ))}
           </div>

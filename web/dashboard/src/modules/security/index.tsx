@@ -553,7 +553,7 @@ function CardShell({
       <p className="mt-1 text-xs text-ink-soft">{description}</p>
       <div className="mt-3">{children}</div>
       <details className="mt-3 text-[10px] text-ink-soft">
-        <summary className="cursor-pointer">Data source</summary>
+        <summary className="cursor-pointer">Where this data comes from</summary>
         <p className="mt-1 font-mono">{source}</p>
       </details>
     </section>

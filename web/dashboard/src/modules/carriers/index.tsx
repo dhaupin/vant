@@ -214,7 +214,7 @@ function Letter({ id }: { id: string }) {
         <div className="mt-1">
           <p className="text-xs text-ink-soft">
             Step {st.status.seq ?? "?"} · {st.status.seen ?? 0} stops ·{" "}
-            {st.status.ledgerRows ?? 0} history rows
+            {st.status.ledgerRows ?? 0} history entries
           </p>
           {(st.status.stations ?? []).length === 0 ? (
             <p className="mt-1 text-xs text-ink-soft">No stops recorded yet.</p>
@@ -286,7 +286,11 @@ function SharePanel({ roster, ids }: { roster: Roster | null; ids: string[] }) {
             </option>
           ))}
         </select>
+          <label className="text-xs text-ink-soft" htmlFor="share-address">
+            Packet address
+          </label>
           <input
+            id="share-address"
             value={addr}
             onChange={(e) => setAddr(e.target.value)}
             placeholder="64-character packet address"
@@ -323,7 +327,7 @@ function SharePanel({ roster, ids }: { roster: Roster | null; ids: string[] }) {
             png={st.r.png}
             moduleCount={st.r.moduleCount}
             address={st.r.address}
-            note={lane === "qr" ? "full-object qr — pointer:false" : undefined}
+            note={lane === "qr" ? "Full-object QR code. No pointer." : undefined}
             plate={plate?.frame}
           />
         </div>
@@ -382,7 +386,7 @@ export default function Carriers() {
 
       <Section
         title="Packet history"
-        hint="Packets this brain has recorded. Open one to see where it has been."
+        hint="Packets recorded on this pod. Open one to see where it has been."
       >
         {ledger.s === "stub" ? <p className="text-sm text-ink-soft">Loading packet history…</p> : null}
         {ledger.s === "refused" ? (
@@ -424,7 +428,7 @@ export default function Carriers() {
 
       <Section
         title="Custom plates"
-        hint="Custom lanes saved as data. Create plates in the pod CLI; this page only shows them."
+        hint="Custom lanes saved as plates. To add one, use the pod CLI; this page only shows them."
       >
         {roster.s === "up" && roster.r.plates.length === 0 ? (
           <p className="text-sm text-ink-soft">No custom plates yet.</p>

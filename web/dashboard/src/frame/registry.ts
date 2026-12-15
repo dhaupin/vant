@@ -60,7 +60,7 @@ export const MODULES = [
   {
     id: "live-board",
     title: "Live board",
-    blurb: "Live pod events, grouped by type.",
+    blurb: "Live events from your pod, grouped by type.",
     route: "/",
     tiers: ["O", "H", "A", "S"],
     section: "observe",
@@ -71,7 +71,7 @@ export const MODULES = [
   {
     id: "agents",
     title: "Agents",
-    blurb: "Agent rosters, state, and activity.",
+    blurb: "See which agents are on the pod, their state, and recent activity.",
     route: "/agents",
     tiers: ["O", "H", "A", "S"],
     section: "observe",
@@ -82,7 +82,7 @@ export const MODULES = [
   {
     id: "status",
     title: "Status",
-    blurb: "Health of this app, its bridge, and the pod.",
+    blurb: "Check what works now: this app, its connection, and your pod.",
     route: "/status",
     tiers: ["O", "H", "A", "S"],
     section: "ops",
@@ -137,7 +137,7 @@ export const MODULES = [
   {
     id: "consensus",
     title: "Consensus",
-    blurb: "Topics, ballots, tallies and vote ledgers.",
+    blurb: "Topics, votes, counts, and vote records.",
     route: "/consensus",
     tiers: ["O", "H", "A", "S"],
     section: "work",
@@ -252,7 +252,7 @@ export const MODULES = [
     // read-only facts board.
     id: "struct-audit",
     title: "Struct audit",
-    blurb: "Build and structure check findings.",
+    blurb: "Results from build and structure checks.",
     route: "/struct-audit",
     tiers: ["O", "H", "A", "S"],
     section: "observe",
@@ -263,7 +263,7 @@ export const MODULES = [
   {
     id: "nodes",
     title: "Nodes",
-    blurb: "Registered nodes, peers, and local properties.",
+    blurb: "Known pods, peers, and local properties.",
     route: "/nodes",
     tiers: ["O", "A", "S"],
     section: "observe",
@@ -278,7 +278,7 @@ export const MODULES = [
     // lane choice is a USER pick per need — the component decides nothing.
     id: "carriers",
     title: "Carriers",
-    blurb: "Carrier lanes, ledger, stamps, and sharing.",
+    blurb: "Lanes, packets, stamps, and sharing.",
     route: "/carriers",
     tiers: ["O", "A", "S"],
     section: "ops",
@@ -293,7 +293,7 @@ export const MODULES = [
     // holds: this page is the READ — the editor stays in Settings.
     id: "chain",
     title: "Chain",
-    blurb: "The relay route, active hop, and probe results.",
+    blurb: "The connection route, active hop, and probe results.",
     route: "/chain",
     tiers: ["O", "H", "A", "S"],
     section: "observe",
@@ -322,7 +322,7 @@ export const MODULES = [
     // traveler_* verbs, verbatim.
     id: "traveler",
     title: "Traveler",
-    blurb: "Create and send a traveler packet, and read its ledger.",
+    blurb: "Send a trackable packet and read its history.",
     route: "/traveler",
     tiers: ["O", "A", "S"],
     section: "work",
@@ -333,7 +333,7 @@ export const MODULES = [
   {
     id: "era",
     title: "Era",
-    blurb: "Current era, past eras, trace, and succession.",
+    blurb: "See the current era, past eras, steps, and succession.",
     route: "/era",
     tiers: ["O", "H", "A", "S"],
     section: "observe",
@@ -344,7 +344,7 @@ export const MODULES = [
   {
     id: "security",
     title: "Security",
-    blurb: "Safety checks, guest access, audit events, and mesh nodes.",
+    blurb: "Safety checks, guest access, security events, and nodes.",
     route: "/security",
     tiers: ["O", "A", "S"],
     section: "ops",

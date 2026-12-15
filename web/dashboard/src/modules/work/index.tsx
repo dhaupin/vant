@@ -49,7 +49,7 @@ export default function Work() {
       ) : null}
       {otherCaps.length > 0 ? (
         <section className="mt-8" data-testid="work-other-actions">
-          <h2 className="text-sm font-semibold">More actions</h2>
+          <h2 className="text-sm font-semibold">Other work actions</h2>
           <p className="mt-1 text-xs text-ink-soft">
             Open an action to see what it needs, then run it. The pod returns
             the result, or its reason for saying no.

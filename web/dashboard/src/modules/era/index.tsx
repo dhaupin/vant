@@ -815,6 +815,9 @@ export function EraActions({
             >
               {busy === "start" ? "Starting…" : "Start era"}
             </button>
+            {!intent.trim() && busy === null ? (
+              <p className="mt-1 text-xs text-ink-soft">Enter a reason to start the era.</p>
+            ) : null}
           </form>
         ) : (
           <MissingNote tool="era_start" />
@@ -859,6 +862,9 @@ export function EraActions({
             >
               {busy === "close" ? "Closing…" : "Close era"}
             </button>
+            {!confirmClose && busy === null ? (
+              <p className="mt-1 text-xs text-ink-soft">Tick the box to enable Close era.</p>
+            ) : null}
             {canStart ? (
               <p className="mt-2 text-xs text-ink-soft">
                 Only one era can be open at a time. Close this one before you start another.

@@ -195,7 +195,11 @@ function Corpus({ caps }: { caps: ToolCap[] }) {
         </ul>
       ) : null}
       {type === "ok" && rows.length === 0 ? (
-        <p className="text-sm text-ink-soft">The pod returned no notes this page can show, or returned a shape this page does not know. The pod's answer is below.</p>
+        <p className="text-sm text-ink-soft">
+          {opaque
+            ? "The pod sent an answer, but no notes this page can read. Its own answer is below."
+            : "The pod returned no notes yet."}
+        </p>
       ) : null}
       {type === "ok" && opaque && rows.length === 0 ? (
         <details className="mt-2">
@@ -267,10 +271,13 @@ function Search({ caps }: { caps: ToolCap[] }) {
           aria-label="Search your notes"
           className="flex-1 rounded border border-line bg-surface px-3 py-1.5 text-sm outline-none focus:border-accent"
         />
-        <button type="button" onClick={() => void run()} disabled={type === "loading"} className="rounded bg-accent px-3 py-1.5 text-sm text-paper hover:bg-accent-deep disabled:opacity-50">
+        <button type="button" onClick={() => void run()} disabled={type === "loading" || !query.trim()} className="rounded bg-accent px-3 py-1.5 text-sm text-paper hover:bg-accent-deep disabled:opacity-50">
           {type === "loading" ? "Searching…" : "Search"}
         </button>
       </div>
+      {!query.trim() ? (
+        <p className="mt-1 text-xs text-ink-soft">Enter a word or phrase to search your notes.</p>
+      ) : null}
       {type === "refused" ? (
         <p className="mt-3 rounded border border-err/40 bg-err/5 p-3 text-xs text-err">{msg}</p>
       ) : null}
@@ -394,9 +401,9 @@ function Ids({ caps }: { caps: ToolCap[] }) {
   return (
     <div>
       <Help
-        text="An NSC9 address names a saved note by its content. It needs no lookup index. Keys in that shape appear in amber in the map. This tab shows the address actions you can use."
+        text="An NSC9 address names a saved note by its content. It needs no lookup index. Amber keys in the map use this shape. This tab lists the address actions you can use."
       >
-        <p className="text-xs text-ink-soft">Address actions and NSC9 key detection.</p>
+        <p className="text-xs text-ink-soft">Address actions and NSC9 keys.</p>
       </Help>
       {caps.length === 0 ? (
         <p className="mt-3 text-sm text-ink-soft">
