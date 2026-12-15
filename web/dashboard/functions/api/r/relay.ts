@@ -225,14 +225,21 @@ export const onRequestPost: Handler = async (context) => {
     //     A bound account session carries its pod token server-side (HttpOnly
     //     cookie, no Authorization header) — resolve it through the SAME
     //     bridge helper the door forward uses, and require a vguest_ token.
+    const rawAuth = context.request.headers.get("Authorization") ?? "";
+    const bearer = rawAuth.replace(/^Bearer /i, "").trim();
+    const noSignature = context.request.headers.get(SIGNATURE_HEADER) === null;
     const relayProperty = /^[a-z0-9-]{1,40}$/.test(new URL(context.request.url).searchParams.get("p") ?? "")
         ? (new URL(context.request.url).searchParams.get("p") as string)
         : "local";
-    const relayToken = context.request.headers.get(SIGNATURE_HEADER) === null
+    const relayToken = noSignature
         ? await podTokenFor(context, context.request, relayProperty)
         : null;
-    const browserToken = relayToken && relayToken.startsWith("vguest_") ? relayToken : "";
-    const browserLane = browserToken.length > 0;
+    const resolvedToken = relayToken && relayToken.startsWith("vguest_") ? relayToken : "";
+    const browserToken = noSignature
+        ? (bearer.startsWith("vguest_") ? bearer : resolvedToken)
+        : "";
+    const browserLane = noSignature
+        && (bearer.startsWith("vguest_") || browserToken.length > 0);
 
     // 2b. key gate for the RELAY LANE (external webhook senders):
     // fail-closed (no secret = nothing to verify against).
