@@ -161,12 +161,22 @@ async function main() {
         await server.stop();
     }
 
-    await test('D5: the decision is written in docs/reference/errors.md', () => {
-        const doc = fs.readFileSync(path.join(ROOT, 'docs', 'reference', 'errors.md'), 'utf8');
-        assert.ok(/A returned refusal keeps its 200/.test(doc),
+    await test('D5: the decision is written in BOTH references', () => {
+        const errorsDoc = fs.readFileSync(path.join(ROOT, 'docs', 'reference', 'errors.md'), 'utf8');
+        assert.ok(/A returned refusal keeps its 200/.test(errorsDoc),
             'the decision is not in the error reference');
-        assert.ok(/the door carried the call out/.test(doc),
-            'the reference does not say what the 200 means');
+        assert.ok(/the door carried the call out/.test(errorsDoc),
+            'the error reference does not say what the 200 means');
+
+        // A REST client reads rest-api.md, not the error reference. The rule
+        // must be where /call is documented, with a link to the full reason.
+        const restDoc = fs.readFileSync(path.join(ROOT, 'docs', 'reference', 'rest-api.md'), 'utf8');
+        assert.ok(/A returned refusal keeps its 200/.test(restDoc),
+            'the REST reference does not state the returned-refusal rule');
+        assert.ok(/\/reference\/errors#returned-refusals-keep-their-200/.test(restDoc),
+            'the REST reference does not link to the decision');
+        assert.ok(/POST \/call` answers `200` when the tool returns a refusal object/.test(restDoc),
+            'the /call row does not say what a returned refusal answers');
     });
 
     console.log(`\n=== returned refusals keep their 200: ${passed} passed, ${failed} failed ===\n`);
