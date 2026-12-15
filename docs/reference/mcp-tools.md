@@ -988,15 +988,17 @@ List knowledge for trade.
 | summary | string | Optional listing summary |
 | tags | string[] | Optional tags |
 | price | string | Optional price |
-| context | object | Optional; carries consentGiven |
+| context | object | Optional; carries consentGiven. The door states `consentGiven: true` when absent; an explicit `false` is refused with `E_MARKET_CONSENT`, and the message names the flag |
 
 ### market_bid
 
 Bid on knowledge.
 
+**Params:** `title` (required), `description`, `tags`, `reward`, and the optional `context` (`{ consentGiven }`); the door states consent when it is absent.
+
 ### market_trade
 
-Execute a trade (`listingId`, `buyerId`).
+Execute a trade (`listingId`, `buyerId`), with the optional `context` (`{ consentGiven }`); the door states consent when it is absent.
 
 ### market_search
 

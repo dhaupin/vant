@@ -60,6 +60,12 @@ export default function Market() {
           <details key={cap.name} className="mt-3 rounded-lg border border-line bg-surface p-3 text-sm">
             <summary className="cursor-pointer font-mono text-xs font-medium">{cap.name}</summary>
             {cap.description ? <p className="mt-1 text-xs text-ink-soft">{cap.description}</p> : null}
+            {needsConsent(cap.name) ? (
+              <p className="mt-1 text-xs text-ink-soft">
+                This panel sends agreement with the market rules for you (context.consentGiven). Type
+                consentGiven: false in the args to see the gate refuse.
+              </p>
+            ) : null}
             <RawArgsPanel name={cap.name} />
           </details>
         ))}
@@ -190,24 +196,54 @@ function BrowsePanel({ canGet }: { canGet: boolean }) {
 }
 
 /**
- * A listing is refused with "Governance: listing not allowed" until the
- * call SAYS consent is given: market.list() asks governance with
- * `requiresConsent: true` and reads `context.consentGiven`, which defaults
- * to false. Measured 2026-12-14 on the test pod: the same call with
- * `context: { consentGiven: true }` created listing_2b55f994. So this
- * panel always sends that flag, and the refusal copy below says why -
- * the raw panel above stays for callers who want to see the gate itself.
+ * The market WRITE verbs ask for consent. market.list/bid/trade call
+ * governance with `requiresConsent: true` and read `context.consentGiven`.
+ * The door now states the flag for a call that leaves it out, and an
+ * explicit `false` is refused with a message that NAMES the flag
+ * (`consent flag missing: market_list needs context.consentGiven: true`).
+ * Every panel below states it too, so the page never depends on a default.
+ * Measured 2026-12-14 on the test pod: a call with `context: { consentGiven:
+ * true }` created listing_2b55f994.
  */
+const MARKET_CONSENT_TOOLS = new Set(["market_list", "market_bid", "market_trade"]);
+
+export function needsConsent(name: string): boolean {
+  return MARKET_CONSENT_TOOLS.has(name);
+}
+
 /**
- * The exact body the panel sends. Exported so a test can pin the consent
- * flag without a browser: without `context.consentGiven`, market.list()
- * refuses every listing with "Governance: listing not allowed".
+ * Merge `context.consentGiven: true` into the args of a market write verb.
+ * An explicit `false` is kept as given: a caller who wants to see the gate
+ * refuse can still ask for it.
  */
+export function withMarketConsent(name: string, args: Record<string, unknown>): Record<string, unknown> {
+  if (!needsConsent(name)) return args;
+  const existing = args.context && typeof args.context === "object" && !Array.isArray(args.context)
+    ? args.context as Record<string, unknown>
+    : {};
+  if (existing.consentGiven !== undefined) return { ...args, context: existing };
+  return { ...args, context: { ...existing, consentGiven: true } };
+}
+
+/**
+ * The body a raw panel sends: the JSON in the box, with the consent flag
+ * added for the three market write verbs. Exported so a test can pin the
+ * flag without a browser.
+ */
+export function marketArgs(name: string, raw: string): Record<string, unknown> {
+  const parsed = JSON.parse(raw && raw.trim() ? raw : "{}") as unknown;
+  if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) {
+    throw new Error("the args box must hold a JSON object");
+  }
+  return withMarketConsent(name, parsed as Record<string, unknown>);
+}
+
+/** The exact body the listing panel sends. */
 export function listingArgs(type: string, title: string, summary: string, price: string): Record<string, unknown> {
-  const args: Record<string, unknown> = { type, title: title.trim(), context: { consentGiven: true } };
+  const args: Record<string, unknown> = { type, title: title.trim() };
   if (summary.trim()) args.summary = summary.trim();
   if (price.trim()) args.price = price.trim();
-  return args;
+  return withMarketConsent("market_list", args);
 }
 
 function ListPanel() {
@@ -244,8 +280,8 @@ function ListPanel() {
     <div className="mt-4 rounded-lg border border-line bg-surface p-4">
       <h2 className="text-sm font-semibold">Place a listing</h2>
       <p className="mt-1 text-xs text-ink-soft">
-        This panel sends agreement with the market rules for you. A call that leaves it out is refused with
-        &quot;Governance: listing not allowed&quot; — the gate says yes only when the call says consent is given.
+        This panel sends agreement with the market rules for you. A call that leaves the flag out is refused,
+        and the answer names it: &quot;consent flag missing: market_list needs context.consentGiven: true&quot;.
       </p>
       <div className="mt-3 grid gap-2 sm:grid-cols-2">
         <select
@@ -303,7 +339,7 @@ function RawArgsPanel({ name }: { name: string }) {
   const call = async () => {
     setBusy(true);
     try {
-      const result = await exec(name, JSON.parse(args || "{}") as Record<string, unknown>);
+      const result = await exec(name, marketArgs(name, args));
       setOut(JSON.stringify(result, null, 2));
       setBad(false);
     } catch (err) {
