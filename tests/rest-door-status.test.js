@@ -38,6 +38,17 @@
  *   R7  (round 115) SANDBOX_BUDGET_EXCEEDED answers 429 with Retry-After 60.
  *   R8  (round 116) E_DAILY_CAP_EXCEEDED answers 429 with Retry-After = the
  *       seconds until the configured escrow.dayReset boundary (not 1s).
+ *   R9  (round 117) every 429-mapped code has a rule in
+ *       errors.RETRY_AFTER_RULES, and retryAfterFor() answers honestly:
+ *       details hint first, static window, limiter TTL, daily reset, or
+ *       NONE for a hard cap / unknown code (never a silent 1s default).
+ *   R10 a live hard cap (E_AGENT_BUDGET with no window) answers 429 with
+ *       NO Retry-After header.
+ *   R11 a live door answers the mapped codes' own hints (E_SHED 1,
+ *       E_SNAPSHOT_BUDGET 60, E_RUNAWAY details 42, E_AGENT_BUDGET details 17).
+ *   R12 the escrow quota refusal (ESCROW_LIMIT) names its window reset.
+ *   R13 the agent per-minute budget refusal names the wait; a step ceiling
+ *       does not (tests/agent-budget.test.js B1/B6).
  *
  * Run: node tests/rest-door-status.test.js
  */
@@ -275,6 +286,97 @@ async function main() {
             if (prev === undefined) delete process.env.VANT_ESCROW_DAY_RESET;
             else process.env.VANT_ESCROW_DAY_RESET = prev;
         }
+    });
+
+    await test('R9: every 429-mapped code has a Retry-After rule, and retryAfterFor answers honestly', () => {
+        // (round 117) the status table and the retry table are pinned together:
+        // no code mapped to 429 may fall to a silent default.
+        const literals = require(path.join(ROOT, 'lib', 'status-literals'));
+        const codes = new Set([...Object.keys(errors.CODES), ...Object.keys(literals)]);
+        const mapped = [...codes].filter((c) => errors.httpStatusFor(new errors.VantError('pin', { code: c })) === 429);
+        assert.ok(mapped.length >= 20, 'too few 429 codes found: ' + mapped.length);
+        const missing = mapped.filter((c) => !Object.prototype.hasOwnProperty.call(errors.RETRY_AFTER_RULES, c));
+        assert.strictEqual(missing.length, 0, '429 codes with no Retry-After rule: ' + missing.join(', '));
+        const unit = (e, ctx) => errors.retryAfterFor(e, ctx);
+        const V = (code, details) => new errors.VantError('pin', details ? { code, details } : { code });
+        // the thrower's own hint wins over any rule
+        assert.strictEqual(unit(V('E_AGENT_BUDGET', { retryAfterSeconds: 17 })), 17);
+        assert.strictEqual(unit(V('E_RUNAWAY', { retryAfterSeconds: 42 })), 42);
+        assert.strictEqual(unit(V('E_TRAVELER_RATE', { retryAfterSeconds: 7 })), 7);
+        // static windows: the window the refusal names
+        assert.strictEqual(unit(V('ESCROW_DENIED')), 60);
+        assert.strictEqual(unit(V('SANDBOX_BUDGET_EXCEEDED')), 60);
+        assert.strictEqual(unit(V('E_SNAPSHOT_BUDGET')), 60);
+        assert.strictEqual(unit(V('E_RUNAWAY')), 60);
+        assert.strictEqual(unit(V('ESCROW_LIMIT')), 3600);
+        assert.strictEqual(unit(V('E_SHED')), 1);
+        // hard caps: NO header (waiting does not clear them)
+        assert.strictEqual(unit(V('E_QUOTA')), null);
+        assert.strictEqual(unit(V('E_MAX_LEDGER')), null);
+        assert.strictEqual(unit(V('E_AGENT_BUDGET')), null);
+        // limiter rule: the door TTL, at least 1
+        assert.strictEqual(unit(V('RATE_LIMIT_EXCEEDED'), { limiterSeconds: () => 23 }), 23);
+        assert.strictEqual(unit(V('RATE_LIMITED'), { limiterSeconds: () => 0 }), 1);
+        // daily-reset rule: the helper seconds, none when unusable
+        assert.strictEqual(unit(V('E_DAILY_CAP_EXCEEDED'), { dailyResetSeconds: () => 4321 }), 4321);
+        assert.strictEqual(unit(V('E_DAILY_CAP_EXCEEDED'), { dailyResetSeconds: () => null }), null);
+        // an unknown 429 code is not given an invented countdown
+        assert.strictEqual(unit(V('E_NOT_A_REAL_429_CODE')), null);
+    });
+
+    await test('R10: a hard cap refusal answers 429 with NO Retry-After (waiting does not clear it)', async () => {
+        const s = new Server({ port: 0, face: 'api' });
+        s.route('/r117-hard-cap', async () => {
+            throw new errors.VantError('Agent budget exhausted: maxSteps 5/5', { code: 'E_AGENT_BUDGET' });
+        }, 'post');
+        await s.listen();
+        try {
+            const r = await post(s.address().port, {}, '/r117-hard-cap');
+            assert.strictEqual(r.status, 429, 'the cap refusal answered ' + r.status + ': ' + r.body.slice(0, 200));
+            assert.strictEqual(r.headers && r.headers['retry-after'], undefined,
+                'a hard cap invented a Retry-After: ' + JSON.stringify(r.headers && r.headers['retry-after']));
+        } finally {
+            await s.stop();
+        }
+    });
+
+    await test('R11: the census-mapped 429 codes get their own honest hint at the door', async () => {
+        const cases = [
+            ['E_SHED', undefined, '1'],
+            ['E_SNAPSHOT_BUDGET', undefined, '60'],
+            ['E_RUNAWAY', { retryAfterSeconds: 42 }, '42'],
+            ['E_AGENT_BUDGET', { retryAfterSeconds: 17 }, '17']
+        ];
+        const s = new Server({ port: 0, face: 'api' });
+        cases.forEach(([code, details], i) => {
+            s.route('/r117-hint-' + i, async () => {
+                throw new errors.VantError('pin ' + code, details ? { code, details } : { code });
+            }, 'post');
+        });
+        await s.listen();
+        try {
+            for (let i = 0; i < cases.length; i++) {
+                const [code, , want] = cases[i];
+                const r = await post(s.address().port, {}, '/r117-hint-' + i);
+                assert.strictEqual(r.status, 429, code + ' answered ' + r.status + ': ' + r.body.slice(0, 160));
+                assert.strictEqual(String(r.headers && r.headers['retry-after']), want,
+                    code + ' Retry-After is ' + JSON.stringify(r.headers && r.headers['retry-after']) + ' (want ' + want + ')');
+            }
+        } finally {
+            await s.stop();
+        }
+    });
+
+    await test('R12: the escrow quota refusal (ESCROW_LIMIT family) names its window reset', () => {
+        // (round 117) checkQuota is the refusal vant.js surfaces as ESCROW_LIMIT:
+        // the quota window rolls after quotaWindow, so the hint is the seconds to it.
+        const { Escrow } = require(path.join(ROOT, 'lib', 'escrow'));
+        const e = new Escrow({ defaultQuota: 1, quotaWindow: 3600000, persistBudgets: false });
+        e.incrementQuota('srv-r117', 'op');
+        const q = e.checkQuota('srv-r117', 'op');
+        assert.strictEqual(q.allowed, false, 'the quota did not refuse');
+        assert.ok(Number.isFinite(q.retryAfterSeconds) && q.retryAfterSeconds > 0 && q.retryAfterSeconds <= 3600,
+            'quota refusal hint is ' + JSON.stringify(q.retryAfterSeconds));
     });
 
     console.log(`\n=== REST door status table: ${passed} passed, ${failed} failed ===\n`);

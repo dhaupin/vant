@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.8.6] - the base tip's own gates were red
 
+### Round 117: every 429-mapped code gets an honest Retry-After
+
+The 429 branch in `lib/server.js` gave the 1s default to every code except the three it named. All 23 codes the status table maps to 429 now have a rule in `errors.RETRY_AFTER_RULES`, resolved by `errors.retryAfterFor(error, ctx)`: the thrower's own `details.retryAfterSeconds` wins, then the code's rule. The door sends no header when the rule is `null` (a hard cap), and it never falls to a silent default.
+
+**Windows in seconds.** 60s for the budget family (`ESCROW_DENIED`, `SANDBOX_BUDGET_EXCEEDED`, `BUDGET_INSUFFICIENT`, `E_BUDGET`, `E_BUDGET_EXCEEDED`, `E_BUDGET_REFUSED`, `E_HOLD_REFUSED`, `E_SKILL_BUDGET`, `E_SNAPSHOT_BUDGET`, `E_SCENARIO_BUDGET`) and the 1-minute limiters (`E_RATE_LIMIT`, `E_QOS_LIMIT`, `RATE_LIMIT`, `E_TRAVELER_RATE`, `E_RUNAWAY`); 3600s for the escrow quota window `ESCROW_LIMIT`; 1s for `E_SHED` (a saturated queue frees as in-flight calls finish). **Dynamic hints.** `RATE_LIMITED` and `RATE_LIMIT_EXCEEDED` take the limiter's TTL; `E_DAILY_CAP_EXCEEDED` takes the seconds to the next `escrow.dayReset` boundary. **Hard caps: no header.** `E_QUOTA`, `E_MAX_LEDGER` and `E_AGENT_BUDGET` (step/wall-clock ceiling) do not clear by waiting, so the door omits `Retry-After`.
+
+**Throwers that know their own window now name it** (so the door uses the exact wait): the QoS limiter now computes the TTL of the minute or hour window that refused (`lib/qos.js`, global and per client); `lib/escrow.js` adds `retryAfterSeconds` to the runaway refusal (1min or 1hour) and to a refused `checkQuota`; `lib/agents/work.js` adds it to the `maxToolCallsPerMin` refusal; `lib/agents/core.js`, `lib/teams.js`, `lib/consensus.js`, `lib/vant.js`, `lib/msg.js`, `lib/cron.js`, `lib/connectors/hermes.js` and `lib/traveler.js` add it to their rate refusals. `lib/guests.js` recorded a roster cap as `RATE_LIMIT_EXCEEDED` (a rate code with no honest wait); it is now `E_QUOTA` (hard cap, no header).
+
+Pins: `tests/rest-door-status.test.js` R9 (every 429 code has a rule; unit decisions), R10 (live hard cap sends no header), R11 (live `E_SHED` 1, `E_SNAPSHOT_BUDGET` 60, `E_RUNAWAY` and `E_AGENT_BUDGET` details win), R12 (quota refusal names its window reset); `tests/agent-budget.test.js` B1/B6 (step ceiling names no wait, minute window names 1..60s). `docs/reference/rest-api.md` and `docs/reference/errors.md` state the table.
+
 ### Round 116: close the two Round 115 leftovers
 
 **1. An honest `Retry-After` for `E_DAILY_CAP_EXCEEDED`.** The daily cap is a calendar window (`escrow.dayReset` / `VANT_ESCROW_DAY_RESET`), not a per-second limit, so the 1s default was wrong. `lib/escrow.js` now computes the next reset instant and exports `secondsUntilDailyReset()`; the daily window and the cap refusal carry `resetAt` and `retryAfterSeconds`; the 429 branch in `lib/server.js` uses `details.retryAfterSeconds` when present, else that helper (60s only if the boundary is unusable). Pinned by R8 in `tests/rest-door-status.test.js` (a `+05:30` boundary: the header is the seconds to that reset, not 1s).
