@@ -11,6 +11,14 @@
  *   - a busy resource / a missing surface -> 409 / 501, because a 5xx erases
  *     the code (the fault body carries none) and both are honest 4xx classes.
  *
+ * (round 112) THE LITERAL CODES. A wider census finds 63 codes thrown as
+ * strings (not through CODES) that still mapped to 500: 42 are the caller's
+ * mistake (LITERAL_CALLER), 21 are genuine faults (LITERAL_FAULT). Three of
+ * the faults were already classified in round 111 (HEALTH_EXPRESS_UNAVAILABLE,
+ * NETWORK_BODY_TOO_LARGE, SYNC_FAIL). A literal keeps its name - adding it to
+ * CODES would create a second name for a thing CODES already names - and the
+ * status table matches it as a string in LITERAL_HTTP_STATUS.
+ *
  * MEASURED ON THE PRE-FIX TREE (2026-12-15): every row in CALLER answered 500
  * with "Internal error"; every row in FAULT answered 500 already.
  *
@@ -116,6 +124,88 @@ const FAULT = {
     CONFIG_MISSING: 'a required setting is absent at boot or configure time'
 };
 
+/**
+ * (round 112) Literal codes (not in CODES) that are the caller's mistake.
+ * They fall back to the status class sentence (STATUS_MESSAGES), because the
+ * catalogue is pinned to CODES values.
+ */
+const LITERAL_CALLER = [
+    ['NETWORK_BLOCKED', 403],
+    ['HEALTH_PORT_INVALID', 400],
+    ['AGENT_NOT_FOUND', 404],
+    ['E_BACKUP_NO_SNAPSHOT', 404],
+    ['E_BRAIN_MISSING', 404],
+    ['E_GRANTS_NOT_FOUND', 404],
+    ['E_AGENT_ISOLATED', 403],
+    ['E_APPROVAL_SCOPE_MISMATCH', 403],
+    ['E_ISLAND_DISABLED', 403],
+    ['E_ISLAND_WRITE_DENIED', 403],
+    ['E_SCOPE_FORBIDDEN', 403],
+    ['E_SKILL_MODULE_REFUSED', 403],
+    ['E_BRAIN_ENCRYPT_DISABLED', 409],
+    ['E_BRAIN_SCRATCH', 409],
+    ['E_TRAVELER_RATE', 429],
+    ['ENCRYPT_INPUT_INVALID', 400],
+    ['E_AUDIT_ACTION_INVALID', 400],
+    ['E_BACKUP_DELTA_NOT_RESTORABLE', 400],
+    ['E_BRAIN_MANIFEST_INVALID', 400],
+    ['E_BRAIN_NOT_A_FILE', 400],
+    ['E_BULKHEAD_INPUT', 400],
+    ['E_BULKHEAD_UNKNOWN_SURFACE', 400],
+    ['E_DECRYPT_ALGORITHM', 400],
+    ['E_DECRYPT_FORMAT', 400],
+    ['E_DELEGATION_INPUT_INVALID', 400],
+    ['E_EMBED_PROJECTION', 400],
+    ['E_ESCROW_RETRIES_INVALID', 400],
+    ['E_ESCROW_USAGE_INVALID', 400],
+    ['E_ESCROW_VARIANCE_THRESHOLD', 400],
+    ['E_GRANTS_ACTOR', 400],
+    ['E_GRANTS_INPUT', 400],
+    ['E_HASH_INPUT', 400],
+    ['E_INPUT', 400],
+    ['E_INVALID_ARCHIVE', 400],
+    ['E_KEY_INVALID', 400],
+    ['E_KEY_QUORUM', 400],
+    ['E_KEY_SHARE_CORRUPT', 400],
+    ['E_KEY_SHARE_MISMATCH', 400],
+    ['E_KEY_SPLIT_OPTIONS', 400],
+    ['E_SEARCH_DEPTH', 400],
+    ['E_SHAMIR_FIELD', 400],
+    ['E_SHAMIR_NO_POINTS', 400],
+    ['E_SHAMIR_SHAPE', 400],
+    ['E_STATE_PATH', 400]
+];
+
+/**
+ * (round 112) Literal codes that are genuine faults: they keep 500 and the
+ * generic body. The reason is the entry's value.
+ */
+const LITERAL_FAULT = {
+    BRAIN_CIRCUIT_OPEN: 'the brain load circuit is open after repeated failures',
+    E_AUDIT_LEDGER_CORRUPT: 'the audit ledger is unreadable or has no entries array',
+    E_BACKUP_EMPTY: 'a backup landed empty, or the backup artifact is missing',
+    E_BRAIN_MANIFEST_UNREADABLE: 'the brain manifest cannot be read (IO or permissions)',
+    E_BRAIN_SEAL_ROUNDTRIP: 'a sealed brain round trip did not match; the file was left untouched',
+    E_BRAIN_TREE_UNREADABLE: 'the brain tree cannot be read (IO or permissions)',
+    E_CLOCK_UNTRUSTED: 'the wall clock stepped back and the hold liveness cannot be trusted',
+    E_CREW_NO_SECRET: 'the crew bus node has no shared secret configured',
+    E_CREW_REVOKE: 'the crew bus cannot revoke a peer (ledger or key error)',
+    E_CREW_SIGN: 'this node has no signing key for the identity it must sign as',
+    E_ESCROW_LEDGER_UNREADABLE: 'escrow.reconcile cannot read the audit ledger',
+    E_GRANTS_DENIED: 'the persistent-grants ledger cannot be read (IO)',
+    E_GRANTS_WRITE: 'the persistent-grants ledger append failed',
+    E_ISLAND_MANIFEST_UNREADABLE: 'the islands manifest cannot be read',
+    E_KEYS_STATE_UNREADABLE: 'the agent-keys state exists but cannot be read',
+    E_KEY_AUDIT_REQUIRED: 'the key recovery could not be audited, so the key was not released',
+    E_LAYOUT_MARKER_CORRUPT: 'the layout marker cannot be read or parsed',
+    E_LAYOUT_MARKER_EVIDENCE: 'the layout marker disagrees with the files on disk',
+    E_SHAMIR_DIV_ZERO: 'a division by zero inside the secret-sharing field (an internal math fault)',
+    E_WITH_ACTIVE_ASYNC: 'withActiveBrain was given an async body; the process context would leak',
+    HEALTH_EXPRESS_UNAVAILABLE: 'express is not installed on this deploy (round 111)',
+    NETWORK_BODY_TOO_LARGE: 'the upstream answered more bytes than this pod will hold (round 111)',
+    SYNC_FAIL: 'the base class of the sync faults (round 111)'
+};
+
 const codeOf = (name) => (CODES[name] !== undefined ? CODES[name] : name);
 const errFor = (name) => new errors.VantError('pin', { code: codeOf(name) });
 
@@ -124,7 +214,7 @@ const LIB_SRC = fs.readdirSync(path.join(ROOT, 'lib'))
     .map((f) => fs.readFileSync(path.join(ROOT, 'lib', f), 'utf8'))
     .join('\n');
 
-console.log('\n📋 LIB STATUS TABLE (round 111)\n');
+console.log('\n📋 LIB STATUS TABLE (rounds 111-112)\n');
 
 test('L1: every CALLER code answers its 4xx and its catalogue sentence', () => {
     const bad = [];
@@ -183,6 +273,46 @@ test('L5 CONTROL: a code in neither table is still a 500', () => {
     assert.strictEqual(status, 500, 'an unknown code mapped to ' + status);
     assert.strictEqual(errors.httpStatusFor(new errors.VantError('pin', { code: CODES.CHAIN_WITNESS_FAILED })), 500,
         'a stated fault was mapped below 500');
+});
+
+test('L6: every literal CALLER code answers its 4xx and a class sentence', () => {
+    const bad = [];
+    for (const [name, want] of LITERAL_CALLER) {
+        assert.strictEqual(CODES[name], undefined, name + ' was added to CODES; move it to CALLER');
+        const status = errors.httpStatusFor(new errors.VantError('pin', { code: name }));
+        if (status !== want) bad.push(`${name} -> ${status} (want ${want})`);
+        const message = errors.doorMessageFor(name, status);
+        if (typeof message !== 'string' || message.length < 8 || message === 'Internal error' || /[\\/]/.test(message)) {
+            bad.push(`${name} sentence is not a caller sentence: ${JSON.stringify(message)}`);
+        }
+    }
+    assert.strictEqual(bad.length, 0, bad.join('; '));
+});
+
+test('L7: every literal FAULT code still answers 500 with the generic body', () => {
+    const bad = [];
+    for (const name of Object.keys(LITERAL_FAULT)) {
+        const err = new errors.VantError('pin', { code: name });
+        const status = errors.httpStatusFor(err);
+        if (status !== 500) bad.push(`${name} -> ${status} (must stay 500: ${LITERAL_FAULT[name]})`);
+        const built = errors.doorErrorBody(err, { requestId: 'pin-' + name });
+        if (built.status !== 500 || built.body.message !== 'Internal error' || built.body.code !== undefined) {
+            bad.push(`${name} fault body is not generic: ${JSON.stringify(built.body)}`);
+        }
+    }
+    assert.strictEqual(bad.length, 0, bad.join('; '));
+});
+
+test('L8: every literal code is still thrown somewhere in lib/ (no stale row)', () => {
+    const stale = [];
+    for (const [name] of LITERAL_CALLER) if (!LIB_SRC.includes("'" + name + "'")) stale.push('CALLER ' + name);
+    for (const name of Object.keys(LITERAL_FAULT)) if (!LIB_SRC.includes("'" + name + "'")) stale.push('FAULT ' + name);
+    assert.strictEqual(stale.length, 0, 'no throw site carries these codes any more: ' + stale.join(', '));
+});
+
+test('L9 CONTROL: a literal in neither table is still a 500', () => {
+    assert.strictEqual(errors.httpStatusFor(new errors.VantError('pin', { code: 'E_NOT_A_LITERAL' })), 500,
+        'an unknown literal mapped below 500');
 });
 
 console.log(`\n=== lib status table: ${passed} passed, ${failed} failed ===\n`);
