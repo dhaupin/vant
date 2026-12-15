@@ -22,6 +22,28 @@ const DOC = path.join(ROOT, 'docs', 'reference', 'errors.md');
 const BEGIN = '<!-- BEGIN generated: status-by-code (regenerate: node scripts/gen-error-status.js) -->';
 const END = '<!-- END generated: status-by-code -->';
 
+/**
+ * The human-readable Retry-After rule for one `errors.RETRY_AFTER_RULES` value.
+ * @param {string|number|null} rule
+ * @returns {string}
+ */
+function _ruleText(rule) {
+    if (rule === 'limiter') return 'limiter TTL';
+    if (rule === 'daily-reset') return 'daily reset boundary';
+    if (typeof rule === 'number') return rule + 's';
+    return 'none (no header)';
+}
+
+/** The "Code | Retry-After rule" table for every 429-mapped code, sorted. */
+function _retryAfterTable(rules) {
+    const codes = Object.keys(rules || {}).sort();
+    const lines = ['| Code | Retry-After rule |', '|------|------------------|'];
+    for (const code of codes) {
+        lines.push('| `' + code + '` | ' + _ruleText(rules[code]) + ' |');
+    }
+    return lines.join('\n');
+}
+
 function _codesByStatus(pairs) {
     const by = new Map();
     for (const [code, status] of pairs) {
@@ -69,6 +91,13 @@ function buildBlock(errors, literals) {
         'A literal not listed here is a fault and answers 500.',
         '',
         _codesByStatus(literalPairs),
+        '',
+        '### Retry-After by 429 code',
+        '',
+        'The `errors.RETRY_AFTER_RULES` rule for every code the status table maps to `429`',
+        '(`errors.retryAfterFor()` resolves it; a thrower\'s own `details.retryAfterSeconds` wins).',
+        '',
+        _retryAfterTable(errors.RETRY_AFTER_RULES),
         END
     ].join('\n');
 }
