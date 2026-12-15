@@ -54,12 +54,16 @@ export interface CodeRecord {
   attempts: number;
 }
 
+export type SeatKind = "guest" | "operator";
+
 export interface SessionRecord {
   emailHash: string;
   role: DashRole;
   created: number;
-  /** pod guest tokens bound SERVER-SIDE per property (prd-web.md 3.5) */
+  /** pod tokens bound SERVER-SIDE per property (prd-web.md 3.5) */
   tokens: Record<string, string>;
+  /** which seat kind the active token per property is; missing = guest */
+  seatKinds?: Record<string, SeatKind>;
 }
 
 function subtleAvailable(): SubtleCrypto {
@@ -160,7 +164,7 @@ export interface AccountsApi {
     | { verdict: "mismatch" | "expired" | "burned" | "invalid" | "disabled" }
   >;
   sessionFor(sessionId: string): Promise<SessionRecord | null>;
-  bindToken(sessionId: string, property: string, token: string): Promise<boolean>;
+  bindToken(sessionId: string, property: string, token: string, seat?: SeatKind): Promise<boolean>;
   destroySession(sessionId: string): Promise<boolean>;
   accountFor(sessionId: string): Promise<{ emailHash: string; role: DashRole } | null>;
   /** TRUE when the session is live AND its account row is active.
@@ -294,10 +298,15 @@ export function makeAccounts(
       return rec;
     },
 
-    async bindToken(sessionId, property, token) {
+    async bindToken(sessionId, property, token, seat: SeatKind = "guest") {
       const rec = await api.sessionFor(sessionId);
       if (!rec) return false;
       rec.tokens[property] = token;
+      const seatKinds = { ...(rec.seatKinds ?? {}) };
+      if (seat === "operator") seatKinds[property] = "operator";
+      else delete seatKinds[property];
+      if (Object.keys(seatKinds).length > 0) rec.seatKinds = seatKinds;
+      else delete rec.seatKinds;
       await store.put(keys.session(sessionId), JSON.stringify(rec), {
         expirationTtl: SESSION_TTL_SECONDS,
       });

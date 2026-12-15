@@ -42,6 +42,7 @@ export const onRequestGet: Handler = async (context: PagesContext) => {
   return json({
     role: session.role,
     bound: typeof session.tokens[property] === "string",
+    operator: session.role === "admin" && session.seatKinds?.[property] === "operator",
   });
 };
 
