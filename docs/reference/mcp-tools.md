@@ -1739,13 +1739,13 @@ The ledger's browse face (prd-carrier-share.md §2): names the traveler addresse
 
 ### carrier_lane_list
 
-The roster face (prd-carrier-share.md §2): the carrier lanes THIS pod speaks - built-ins (json/nsc9/png/qr/stone/svg, each with its honest `available` flag: `png` is the declared-absent lane with its named blocker) plus this brain's custom plates (id, carries, frame, note). A UI renders this verbatim; a lane not on the list is not on this pod, and the door never pretends otherwise. Read-class (the `list` tail).
+The roster face (prd-carrier-share.md §2): the carrier lanes THIS pod speaks - built-ins (json/nsc9/png/qr/stone/svg, each with its honest `available` flag and, for declared-absent lanes, the named `blocker`) plus this brain's custom plates (id, carries, frame, note). A UI renders this verbatim; a lane not on the list is not on this pod, and the door never pretends otherwise. Read-class (the `list` tail).
 
 **Params:** none
 
 **Returns:**
 ```json
-{ "lanes": [{ "id": "qr", "kind": "builtin", "carries": "full-object", "available": true, "family": "packet", "note": "..." }],
+{ "lanes": [{ "id": "qr", "kind": "builtin", "carries": "full-object", "available": true, "family": "packet", "note": "...", "blocker": "" }],
   "plates": [{ "id": "plc-press", "kind": "plate", "carries": "full-object", "frame": { "prefix": "...", "suffix": "..." }, "note": "" }] }
 ```
 

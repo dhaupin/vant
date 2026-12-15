@@ -22,13 +22,14 @@ import { AppLink } from "../../frame/AppLink";
  * door-gated, the ops authoring face (prd-web 6.1 law).
  */
 
-type RosterRow = {
+export type RosterRow = {
   id: string;
   kind: string;
   carries: string;
   available?: boolean;
   family?: string;
   note?: string;
+  blocker?: string;
   frame?: { prefix?: string; suffix?: string };
 };
 
@@ -84,8 +85,17 @@ function Section({
   );
 }
 
-function LaneRow({ lane }: { lane: RosterRow }) {
-  const up = lane.available !== false;
+/** Declared-absent lanes are not errors: they are waiting on a named blocker. */
+export function laneAvailabilityText(lane: Pick<RosterRow, "available" | "blocker" | "note">): string | null {
+  if (lane.available === false) {
+    const why = lane.blocker || lane.note;
+    return why ? `Declared, not built yet — ${why}` : "Declared, not built yet.";
+  }
+  return lane.note || null;
+}
+
+export function LaneRow({ lane }: { lane: RosterRow }) {
+  const note = laneAvailabilityText(lane);
   return (
     <div className="rounded-lg border border-line bg-surface px-3 py-2 text-sm">
       <span className="font-mono">{lane.id}</span>
@@ -93,13 +103,7 @@ function LaneRow({ lane }: { lane: RosterRow }) {
         {lane.kind} · carries {lane.carries}
         {lane.family ? ` · ${lane.family}` : ""}
       </span>
-      {!up ? (
-        <p className="mt-1 text-xs text-err">
-          Not available right now{lane.note ? ` — ${lane.note}` : ""}
-        </p>
-      ) : lane.note ? (
-        <p className="mt-1 text-xs text-ink-soft">{lane.note}</p>
-      ) : null}
+      {note ? <p className="mt-1 text-xs text-ink-soft">{note}</p> : null}
     </div>
   );
 }
@@ -291,7 +295,7 @@ function SharePanel({ roster, ids }: { roster: Roster | null; ids: string[] }) {
             {lanes.map((l) => (
               <option key={l.id} value={l.id} disabled={l.available === false}>
                 {l.id} — carries {l.carries}
-                {l.available === false ? " (not available)" : ""}
+                {l.available === false ? " (not built yet)" : ""}
               </option>
             ))}
           </select>
@@ -398,7 +402,7 @@ export default function Carriers() {
 
       <Section
         title="Lanes this pod offers"
-        hint="If a lane is not listed here, this pod does not offer it."
+        hint="If a lane is not listed here, this pod does not offer it. Lanes declared but not built yet are listed in plain text and cannot be picked."
       >
         {roster.s === "stub" ? <p className="text-sm text-ink-soft">Loading lanes…</p> : null}
         {roster.s === "refused" ? (
