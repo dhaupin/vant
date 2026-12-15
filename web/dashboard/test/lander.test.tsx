@@ -69,6 +69,28 @@ describe("the lander store lib (functions/lib/lander.ts)", () => {
     expect(sanitizeOwnedHtml('<p class="one">once upon a time</p>')).toBe('<p class="one">once upon a time</p>');
   });
 
+  it("sanitizeOwnedHtml blocks entity/newline-encoded URLs and active tags", () => {
+    const dirty = [
+      '<a href="jav&#x61;script:alert(1)">x</a>',
+      '<a href="&#106;avascript:alert(1)">y</a>',
+      '<a href="java&#10;script:alert(1)">z</a>',
+      '<img src="jav&#x09;ascript:alert(1)">',
+      '<base href="https://evil.example/">',
+      '<form action="javascript:alert(1)"><button formaction="javascript:alert(1)">b</button></form>',
+      '<svg><script>alert(1)</script></svg>',
+      '<style>body{background:url(javascript:alert(1))}</style>',
+      '<p style="background:url(javascript:alert(1))">s</p>',
+      '<iframe srcdoc="<script>alert(1)</script>"></iframe>',
+      '<a href="https://example.com/a?x=1&y=2">ok</a>',
+    ].join("");
+    const out = sanitizeOwnedHtml(dirty);
+    expect(out).not.toMatch(/javascript\s*:|vbscript\s*:|data\s*:/i);
+    expect(out).not.toMatch(/<base|<svg|<script|<style|<form|<button|<iframe/i);
+    expect(out).not.toContain("url(");
+    expect(out).not.toMatch(/on[a-z]+\s*=/i);
+    expect(out).toContain('<a href="https://example.com/a?x=1&y=2">ok</a>');
+  });
+
   it("shapeLander: typed refusals name the problem, guarded by the caps", () => {
     expect(shapeLander({}).error).toMatch(/E_LANDER_EMPTY/);
     expect(shapeLander("nope").error).toMatch(/E_LANDER_SHAPE/);

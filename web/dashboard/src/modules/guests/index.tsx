@@ -1,8 +1,7 @@
 import { useEffect, useState } from "react";
 import { exec, ApiError } from "../../api";
 import { Refusal } from "../../frame/Refusal";
-import { NotConnected, useToolsQuery, toolsByPrefix } from "../../frame/conn";
-import { useApp } from "../../state";
+import { NotConnected, useDoorOpen, useToolsQuery, toolsByPrefix } from "../../frame/conn";
 
 /**
  * Module: guests (catalog #12, Tier S) — P3 owner-seat rung.
@@ -33,7 +32,7 @@ const ROLES = ["observer", "human", "agent"] as const;
 const TRUSTS = ["high", "medium", "low", "none"] as const;
 
 export default function Guests() {
-  const token = useApp((s) => s.tokens[s.property] ?? null);
+  const open = useDoorOpen();
   const toolsQ = useToolsQuery();
   const caps = toolsQ.isSuccess ? toolsByPrefix(toolsQ.data, "guest_") : [];
   const has = (n: string) => caps.some((c) => c.name === n);
@@ -59,8 +58,8 @@ export default function Guests() {
         <NotConnected why="The door answered but exposes no guest_ tools to this identity. Guest lifecycle stays on the pod CLI (vant guest issue/list/revoke) until a pod confirms its surface here." />
       ) : null}
 
-      {has("guest_list") ? <Roster readGuard={!token ? "load-only" : undefined} /> : null}
-      {has("guest_issue") ? <IssueForm adminGuard={!token} /> : null}
+      {has("guest_list") ? <Roster /> : null}
+      {has("guest_issue") ? <IssueForm adminGuard={!open} /> : null}
     </div>
   );
 }
@@ -73,10 +72,10 @@ async function callGuests<T>(name: string, args: Record<string, unknown>): Promi
   return (r && typeof r === "object" && "result" in r ? (r.result as T) : (r as unknown as T));
 }
 
-function Roster({ readGuard }: { readGuard?: string }) {
+function Roster() {
   const [rows, setRows] = useState<Guest[] | null>(null);
   const [state, setState] = useState<"loading" | "ok" | "refused">("loading");
-  const [refusal, setRefusal] = useState("");
+  const [refusal, setRefusal] = useState<{ message: string; status?: number } | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [revokedName, setRevokedName] = useState("");
 
@@ -87,7 +86,7 @@ function Roster({ readGuard }: { readGuard?: string }) {
       setRows(Array.isArray(r?.guests) ? r.guests : []);
       setState("ok");
     } catch (err) {
-      setRefusal(err instanceof ApiError ? err.message : "the door did not answer");
+      setRefusal(err instanceof ApiError ? err : { message: "the door did not answer" });
       setState("refused");
     }
   };
@@ -101,14 +100,14 @@ function Roster({ readGuard }: { readGuard?: string }) {
       // The door answers { revoked: false } for an unknown id — honor the
       // typed verdict instead of a blanket success (no fake confirmations).
       if (r?.revoked === false) {
-        setRefusal(`the door did not revoke ${id} (unknown or already-gone id — the roster is the truth)`);
+        setRefusal({ message: `the door did not revoke ${id} (unknown or already-gone id — the roster is the truth)` });
         setState("refused");
       } else {
         setRevokedName(label);
         await load();
       }
     } catch (err) {
-      setRefusal(err instanceof ApiError ? err.message : "the revoke did not reach the door");
+      setRefusal(err instanceof ApiError ? err : { message: "the revoke did not reach the door" });
       setState("refused");
     } finally {
       setBusyId(null);
@@ -118,17 +117,11 @@ function Roster({ readGuard }: { readGuard?: string }) {
   if (state === "refused") {
     return (
       <div className="mt-4">
-        <Refusal error={{ message: refusal, status: 403 }} onRetry={() => void load()} />
+        <Refusal error={refusal ?? { message: "the door did not answer" }} onRetry={() => void load()} />
         <p className="mt-2 text-xs text-ink-soft">
           guest_list is admin-only: a guest seat is exactly the caller the
           door refuses here (revoke is the same law).
         </p>
-        {readGuard ? (
-          <p className="mt-1 text-xs text-ink-soft">
-            No pasted identity on this load ({readGuard}) — the door answers
-            nothing without one, honestly.
-          </p>
-        ) : null}
       </div>
     );
   }
@@ -272,8 +265,8 @@ function IssueForm({ adminGuard }: { adminGuard?: boolean }) {
       </div>
       {adminGuard ? (
         <p className="mt-2 text-xs text-ink-soft">
-          Heads-up: guest_issue is admin-only at the door — a guest seat will
-          read the typed refusal in place, and that is the honest answer.
+          Heads-up: guest_issue is admin-only at the door — a non-admin seat
+          reads the typed refusal in place, and that is the honest answer.
         </p>
       ) : null}
       {refusal ? (

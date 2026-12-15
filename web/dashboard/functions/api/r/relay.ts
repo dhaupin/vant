@@ -1,5 +1,5 @@
 import type { Handler, PagesContext } from "../../types";
-import { forward as podBridgeForward } from "../../lib/bridge";
+import { forward as podBridgeForward, podTokenFor } from "../../lib/bridge";
 import {
     CAPS_VERSION,
     SIGNATURE_HEADER,
@@ -145,6 +145,7 @@ interface CrewEnvelope {
 async function forwardDoorCalls(
     context: PagesContext,
     doorCalls: Array<{ tool: string; args: unknown }>,
+    browserToken = "",
 ): Promise<{ ok: boolean; parsed: unknown; ms: number; err: string }> {
     const tBridge = Date.now();
     let lastUp: Response | null = null;
@@ -161,8 +162,15 @@ async function forwardDoorCalls(
     // left to verify it. Carry the caller's credential through so the pod
     // validates what the edge only shape-checked.
     const carried: Record<string, string> = { "content-type": "application/json" };
-    const callerAuth = context.request.headers.get("Authorization");
-    if (callerAuth) carried["Authorization"] = callerAuth;
+    if (browserToken) {
+        // server-bound browser session: podTokenFor resolved the pod token
+        // from the session cookie. Forward ONLY that token — the dashboard
+        // session cookie itself never crosses to the pod.
+        carried["Authorization"] = `Bearer ${browserToken}`;
+    } else {
+        const callerAuth = context.request.headers.get("Authorization");
+        if (callerAuth) carried["Authorization"] = callerAuth;
+    }
     for (const dc of doorCalls) {
         try {
             const doorUrl = new URL(context.request.url);
@@ -214,10 +222,17 @@ export const onRequestPost: Handler = async (context) => {
     //     family gate → pod bridge forward with the SERVER-side token.
     //     No gate secret exists for this lane; nothing in the envelope
     //     ever carries a credential.
-    const bearerRaw = context.request.headers.get("Authorization") ?? "";
-    const bearer = bearerRaw.replace(/^Bearer /i, "").trim();
-    const browserLane = bearer.startsWith("vguest_")
-        && context.request.headers.get(SIGNATURE_HEADER) === null;
+    //     A bound account session carries its pod token server-side (HttpOnly
+    //     cookie, no Authorization header) — resolve it through the SAME
+    //     bridge helper the door forward uses, and require a vguest_ token.
+    const relayProperty = /^[a-z0-9-]{1,40}$/.test(new URL(context.request.url).searchParams.get("p") ?? "")
+        ? (new URL(context.request.url).searchParams.get("p") as string)
+        : "local";
+    const relayToken = context.request.headers.get(SIGNATURE_HEADER) === null
+        ? await podTokenFor(context, context.request, relayProperty)
+        : null;
+    const browserToken = relayToken && relayToken.startsWith("vguest_") ? relayToken : "";
+    const browserLane = browserToken.length > 0;
 
     // 2b. key gate for the RELAY LANE (external webhook senders):
     // fail-closed (no secret = nothing to verify against).
@@ -363,7 +378,7 @@ export const onRequestPost: Handler = async (context) => {
                 content: JSON.stringify(crew.payload),
                 format: "json",
             },
-        }]);
+        }], browserToken);
         if (!fwd.ok) {
             return ack({ received: true, event: incomingEvent, handlers: 0, dispatched: 0,
                 reply: { ok: false, code: CODES.UPST, error: fwd.err, ms: fwd.ms } });
@@ -401,7 +416,7 @@ export const onRequestPost: Handler = async (context) => {
             return ack({ received: true, event: incomingEvent, handlers: 0, dispatched: 0,
                 reply: { ok: false, code: CODES.NEEDS_ENVELOPE, error: "bridge call needs { tool | method, args? } - the door verifies the rest." } });
         }
-        const fwd = await forwardDoorCalls(context, doorCalls);
+        const fwd = await forwardDoorCalls(context, doorCalls, browserToken);
         if (!fwd.ok) {
             return ack({ received: true, event: incomingEvent, handlers: 0, dispatched: 0,
                 reply: { ok: false, code: CODES.UPST, error: fwd.err, ms: fwd.ms } });

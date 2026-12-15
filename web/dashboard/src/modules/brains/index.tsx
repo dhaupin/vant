@@ -120,6 +120,20 @@ export function parseResults(result: unknown): Parsed {
 function parseArray(arr: unknown[]): Parsed {
   const rows: Row[] = [];
   for (const item of arr) {
+    // Some door lists are plain name arrays (e.g. { brains: ["devstage"] }):
+    // render them as rows instead of falling back to raw JSON.
+    if (typeof item === "string") {
+      const text = item.trim();
+      if (!text) continue;
+      rows.push({ key: "", text: text.slice(0, 160) });
+      if (rows.length >= 200) break;
+      continue;
+    }
+    if (typeof item === "number" && Number.isFinite(item)) {
+      rows.push({ key: "", text: String(item) });
+      if (rows.length >= 200) break;
+      continue;
+    }
     if (!item || typeof item !== "object") continue;
     const it = item as Record<string, unknown>;
     const key = it.id ?? it.path ?? it.key ?? it.source ?? it.barcode ?? "";

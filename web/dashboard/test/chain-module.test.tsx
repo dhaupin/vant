@@ -54,6 +54,18 @@ describe("HopRow — honest chain badges", () => {
     expect(html).not.toContain("gate ready");
   });
 
+  it("a direct pod bridge without gateReady does not claim hops refuse", () => {
+    const html = renderToString(
+      <HopRow
+        label="pod bridge (direct Mode A/B)"
+        state={{ s: "on", caps: { relay: "r/2", flavor: "direct pod bridge", e2e: "envelope-required" } }}
+      />,
+    );
+    expect(html).toContain("gate n/a");
+    expect(html).not.toContain("gate ready");
+    expect(html).not.toContain("hops refuse");
+  });
+
   it("unreachable origin is a stated record too", () => {
     const html = renderToString(
       <HopRow label="deploy" state={{ s: "unreachable" }} />,

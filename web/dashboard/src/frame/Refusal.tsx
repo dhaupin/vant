@@ -30,13 +30,20 @@ export function Refusal({
   // their own plain-language mode instead of the abstract breaker line.
   // the live bridge surfaces (src/api.ts shortRefusal) say EXACTLY these:
   const breakerOpen = msg.includes("breaker open") || msg.includes("cooling down");
+  // A 403 is NOT automatically a dead token: the door's permission refusals
+  // (E_GUEST_ADMIN, E_FORBIDDEN, PERMISSION_DENIED, ...) answer 403 while the
+  // token itself still works for every allowed surface. Keep the token-dead
+  // mode for 401/token/identity rejections, and give permission refusals their
+  // own honest mode below.
+  const permissionCode =
+    /\b(E_GUEST_ADMIN|E_FORBIDDEN|E_SELF_DISABLE|E_ADMIN_PROTECTED|E_ACCOUNT_DISABLED|PERMISSION_DENIED|SUDO_DENIED)\b/.test(error.message);
   const tokenDead =
-    error.status === 401 ||
-    error.status === 403 ||
-    msg.includes("identity not valid") ||
-    msg.includes("token") ||
-    msg.includes("unauthorized") ||
-    msg.includes("forbidden");
+    !permissionCode &&
+    (error.status === 401 ||
+      msg.includes("identity not valid") ||
+      msg.includes("token") ||
+      msg.includes("unauthorized"));
+  const permissionDenied = !tokenDead && (error.status === 403 || permissionCode);
   const throttled = error.status === 429 || msg.includes("throttl");
   const configMissing = msg.includes("is not configured");
   const bridgeDown = msg.includes("unreachable") || msg.includes("e_bridge") || kind === "network";
@@ -55,6 +62,9 @@ export function Refusal({
   } else if (tokenDead) {
     title = "Your access token was rejected";
     hint = "This seat's token is missing, revoked, or was minted for a different pod. Paste a fresh token from the host (vant guest issue) or ask the pod owner for one.";
+  } else if (permissionDenied) {
+    title = "This identity is not allowed to do that";
+    hint = "The pod answered, and this action is refused for your identity or role. The token still works for the surfaces this seat may use; ask the pod owner for a seat with the needed role, or use the pod's own CLI.";
   } else if (throttled) {
     title = "Too many requests just now";
     if (wait !== null) {

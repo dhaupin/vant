@@ -84,9 +84,15 @@ export function HopRow({
       {state.s === "on" ? (
         <p className="mt-1 text-xs text-ink-soft">
           caps <span className="font-mono text-ink">{state.caps.relay}</span> ·{" "}
-          {state.caps.flavor} · {state.caps.e2e} · gate ready{" "}
-          <span className="text-ink">{String(state.caps.gateReady ?? "?")}</span>
-          {state.caps.gateReady ? "" : " — hops refuse until the gate key lands"}
+          {state.caps.flavor} · {state.caps.e2e} ·{" "}
+          {state.caps.gateReady === undefined ? (
+            <>gate n/a (direct door)</>
+          ) : (
+            <>
+              gate ready <span className="text-ink">{String(state.caps.gateReady)}</span>
+              {state.caps.gateReady ? "" : " — hops refuse until the gate key lands"}
+            </>
+          )}
         </p>
       ) : null}
       {note ? <p className="mt-1 text-[11px] text-ink-soft">{note}</p> : null}
