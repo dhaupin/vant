@@ -165,6 +165,24 @@ describe("C5-C6 the UI names the real wait", () => {
     expect(htmlLegacy).toContain("Wait about a minute");
   });
 
+  it("C5b: a 403 permission refusal names permissions, not a dead token; a 401 still names the token", () => {
+    const denied = new ApiError("refused: E_GUEST_ADMIN (identity not valid for this surface)", "refused", 403, {
+      code: "E_GUEST_ADMIN",
+    });
+    const deniedHtml = renderToString(<Refusal error={denied} />);
+    expect(deniedHtml).toContain("This identity is not allowed to do that");
+    expect(deniedHtml).not.toContain("Your access token was rejected");
+
+    const forbidden = new ApiError("refused: E_FORBIDDEN (identity not valid for this surface)", "refused", 403);
+    const forbiddenHtml = renderToString(<Refusal error={forbidden} />);
+    expect(forbiddenHtml).toContain("This identity is not allowed to do that");
+    expect(forbiddenHtml).not.toContain("Your access token was rejected");
+
+    const dead = new ApiError("refused: E_UNAUTHORIZED (401)", "refused", 401);
+    const deadHtml = renderToString(<Refusal error={dead} />);
+    expect(deadHtml).toContain("Your access token was rejected");
+  });
+
   it("C6: ToolCall's returned-refusal text names the wait only when the result carries one", () => {
     const withWait = returnedRefusalText(
       { code: "E_ESCROW_PENDING", detail: "escrow_pending", retryAfterSeconds: 30 },

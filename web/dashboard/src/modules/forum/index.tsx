@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { exec, ApiError } from "../../api";
-import { useToolsQuery, toolsByPrefix } from "../../frame/conn";
+import { NotConnected, useToolsQuery, toolsByPrefix } from "../../frame/conn";
+import { Refusal } from "../../frame/Refusal";
 
 interface StatusShape {
   publications?: number;
@@ -22,7 +23,18 @@ export default function Forum() {
         Publications and decisions over the door's live forum set; writes
         carry the door's own verdicts back verbatim.
       </p>
-      {toolsQ.isError ? null : null}
+      {toolsQ.isPending ? <p className="mt-4 text-sm text-ink-soft">Asking the door for its tool list...</p> : null}
+      {toolsQ.isError ? (
+        (() => {
+          const e = toolsQ.error as ApiError;
+          return e.kind === "network"
+            ? <NotConnected why="The bridge is unreachable, so the forum surface cannot load." />
+            : <Refusal error={e} onRetry={() => toolsQ.refetch()} />;
+        })()
+      ) : null}
+      {toolsQ.isSuccess && caps.length === 0 ? (
+        <NotConnected why="The door answered but exposes no forum_ tools to this identity." />
+      ) : null}
       {hasPublish ? <PublishPanel /> : null}
       {caps.some((c) => c.name === "forum_status") ? <StatusCard /> : null}
     </div>

@@ -6,6 +6,7 @@ import { Help } from "../../frame/Tooltip";
 import { MODULES } from "../../frame/registry";
 import { useEvents } from "../../frame/events";
 import { useApp } from "../../state";
+import { useDoorOpen } from "../../frame/conn";
 
 /**
  * Module: live-board (catalog #1). Renders off the frame's ONE SSE
@@ -17,7 +18,7 @@ const manifest = MODULES.find((m) => m.id === "live-board")!;
 export default function LiveBoard() {
   const fan = useEvents();
   const property = useApp((s) => s.property);
-  const token = useApp((s) => s.tokens[s.property] ?? null);
+  const open = useDoorOpen();
   const [bridge, setBridge] = useState<
     { kind: "loading" } | { kind: "ok"; count: number } | { kind: "down"; err: ApiError }
   >({ kind: "loading" });
@@ -25,7 +26,7 @@ export default function LiveBoard() {
   useEffect(() => {
     let alive = true;
     setBridge({ kind: "loading" });
-    if (!token) {
+    if (!open) {
       return () => {
         alive = false;
       };
@@ -40,7 +41,7 @@ export default function LiveBoard() {
     return () => {
       alive = false;
     };
-  }, [token]);
+  }, [open, property]);
 
   const visible = useMemo(() => {
     const wanted = new Set<string>(manifest.families);
@@ -103,7 +104,7 @@ export default function LiveBoard() {
                   ? "The events stream could not be established. The breaker view (status module) shows whether the bridge itself is cooling down."
                   : fan.status === "connecting"
                     ? "Establishing the stream..."
-                    : "Paste a valid token; the board connects once the bridge is reachable."}
+                    : "Connect an identity in Settings; the board connects once the stream is open."}
               </p>
             }
           />

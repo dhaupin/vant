@@ -2,8 +2,9 @@ import { Page, P } from "./Terms";
 
 /**
  * Privacy (prd-web.md 10): plainly states what this dashboard does and
- * does not collect. MVP: token pasted per load, memory only; P2 email
- * OTP is used for login codes only.
+ * does not collect. A guest token is either bound server-side to an
+ * account session (HttpOnly cookie) or kept in this tab's session
+ * storage when pasted without an account; email OTP signs in accounts.
  */
 export default function Privacy() {
   return (
@@ -19,19 +20,25 @@ export default function Privacy() {
         stores is up to you.
       </P>
       <P>
-        Today: the guest token you paste lives in the browser's memory
-        for the session and is forwarded to your pod through the bridge.
-        It is never logged by the bridge and never leaves your session.
+        Guest tokens: when you paste a guest token while signed in to a
+        dashboard account, the bridge binds it to that account session
+        SERVER-SIDE and stores it in an HttpOnly cookie, so the page's
+        scripts never keep a copy. Without an account session, the token
+        stays in this tab's session storage and is sent only to your pod
+        through the bridge. Either way it is never logged and never sent
+        to anyone else.
       </P>
       <P>
-        When email-code sign-in lands (roadmap P2), your email is used
-        for login codes only; codes are stored hashed and expire in
-        minutes. That will be stated on this page as it ships.
+        Email sign-in: your email address is used only for one-time
+        sign-in codes. Codes are stored hashed and expire in minutes, and
+        account sessions live in HttpOnly cookies. Your email is never
+        used for analytics or shared.
       </P>
       <P>
         Questions: the audit page shows this dashboard's own event
-        ledger; the repo is open, so you can read exactly what the code
-        does.
+        ledger, which records auth outcomes and refusals without emails,
+        tokens, or session ids. The repo is open, so you can read exactly
+        what the code does.
       </P>
     </Page>
   );
