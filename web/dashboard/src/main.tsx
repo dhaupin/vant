@@ -105,6 +105,8 @@ const moduleRoutes = [
   routeFor(MODULES[20]),
   routeFor(MODULES[21]),
   routeFor(MODULES[22]),
+  routeFor(MODULES[23]),
+  routeFor(MODULES[24]),
 ];
 
 const routeTree = rootRoute.addChildren([termsRoute, privacyRoute, ...moduleRoutes]);

@@ -22,27 +22,43 @@ export default function Work() {
     return <Refusal error={e} onRetry={() => toolsQ.refetch()} />;
   }
   if (toolsQ.isPending) {
-    return <p className="text-sm text-ink-soft">Loading the work actions this pod offers...</p>;
+    return <p className="text-sm text-ink-soft">Loading work actions...</p>;
   }
 
   const caps = toolsByPrefix(toolsQ.data, "work_");
   if (caps.length === 0) {
     return (
-      <NotConnected why="This pod offers no work actions. Check the pod's tool list, or connect a pod that accepts work." />
+      <NotConnected why="This pod offers no work actions for this account. Connect a pod that accepts work to assign tasks." />
     );
   }
+
+  const canAssign = caps.some((c) => c.name === "work_assign");
+  const otherCaps = caps.filter((c) => c.name !== "work_assign");
 
   return (
     <div>
       <h1 className="text-lg font-semibold">Work</h1>
       <p className="mt-1 text-sm text-ink-soft">
-        Assign work and run the actions this pod offers ({caps.length}). Each
-        call sends the exact values you type. Refusals appear as received.
+        Give a task to an agent. Choose an agent to reuse, or start a new one.
+        The pod checks each request and shows its answer.
       </p>
-      {caps.some((c) => c.name === "work_assign") ? <div className="mt-4"><AssignForm /></div> : null}
-      {caps.map((cap) => (
-        <ToolCall key={cap.name} name={cap.name} description={cap.description} />
-      ))}
+      {canAssign ? (
+        <div className="mt-4">
+          <AssignForm />
+        </div>
+      ) : null}
+      {otherCaps.length > 0 ? (
+        <section className="mt-8" data-testid="work-other-actions">
+          <h2 className="text-sm font-semibold">Other actions this pod offers</h2>
+          <p className="mt-1 text-xs text-ink-soft">
+            These actions are optional. Open one to see what it needs, then run
+            it. The pod returns the result or refusal for each action.
+          </p>
+          {otherCaps.map((cap) => (
+            <ToolCall key={cap.name} name={cap.name} description={cap.description} />
+          ))}
+        </section>
+      ) : null}
     </div>
   );
 }

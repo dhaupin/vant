@@ -23,6 +23,8 @@ import {
   Wallet,
   Map,
   Vote,
+  History,
+  Shield,
 } from "lucide-react";
 import type { Tier } from "../state";
 
@@ -58,7 +60,7 @@ export const MODULES = [
   {
     id: "live-board",
     title: "Live board",
-    blurb: "The pod's event families, streamed live.",
+    blurb: "Live pod events, grouped by type.",
     route: "/",
     tiers: ["O", "H", "A", "S"],
     section: "observe",
@@ -69,7 +71,7 @@ export const MODULES = [
   {
     id: "agents",
     title: "Agents",
-    blurb: "Rosters, capability, last-seen.",
+    blurb: "Agent rosters, state, and activity.",
     route: "/agents",
     tiers: ["O", "H", "A", "S"],
     section: "observe",
@@ -80,7 +82,7 @@ export const MODULES = [
   {
     id: "status",
     title: "Status",
-    blurb: "Healths: frontend, endpoint, pods.",
+    blurb: "Health of this app, its bridge, and the pod.",
     route: "/status",
     tiers: ["O", "H", "A", "S"],
     section: "ops",
@@ -91,7 +93,7 @@ export const MODULES = [
   {
     id: "settings",
     title: "Settings",
-    blurb: "Theme, help layer, identity, properties.",
+    blurb: "Theme, help, account, and saved connections.",
     route: "/settings",
     tiers: ["O", "H", "A", "S"],
     section: "ops",
@@ -102,7 +104,7 @@ export const MODULES = [
   {
     id: "work",
     title: "Work",
-    blurb: "Assign work to the crew; typed refusals surfaced.",
+    blurb: "Assign work to agents and check the result.",
     route: "/work",
     tiers: ["H", "S"],
     section: "work",
@@ -113,7 +115,7 @@ export const MODULES = [
   {
     id: "chat",
     title: "Chat",
-    blurb: "msg channels + agent sessions.",
+    blurb: "Channels and messages with your crew.",
     route: "/chat",
     tiers: ["H", "S"],
     section: "work",
@@ -146,7 +148,7 @@ export const MODULES = [
   {
     id: "forum",
     title: "Forum",
-    blurb: "forum-family events, tenant-filtered by the door.",
+    blurb: "Posts and discussions from your pod.",
     route: "/forum",
     tiers: ["O", "H", "A", "S"],
     section: "observe",
@@ -157,7 +159,7 @@ export const MODULES = [
   {
     id: "market",
     title: "Market",
-    blurb: "market-family events + market_ tool calls.",
+    blurb: "Browse listings and offers on the pod.",
     route: "/market",
     tiers: ["O", "H", "S"],
     section: "observe",
@@ -168,7 +170,7 @@ export const MODULES = [
   {
     id: "brains",
     title: "Brains",
-    blurb: "Corpus browser, real search, NSC9-style addressing tools.",
+    blurb: "Read notes, search memories, and see addresses.",
     route: "/brain",
     tiers: ["O", "A", "S"],
     section: "observe",
@@ -179,7 +181,7 @@ export const MODULES = [
   {
     id: "guests",
     title: "Guests",
-    blurb: "Guest lifecycle against the door's real tools.",
+    blurb: "Invite, list, and revoke guest access.",
     route: "/guests",
     tiers: ["S"],
     section: "ops",
@@ -190,7 +192,7 @@ export const MODULES = [
   {
     id: "users",
     title: "Users",
-    blurb: "Dashboard accounts admin (email-OTP backed; admin-only).",
+    blurb: "Manage dashboard accounts and access.",
     route: "/users",
     tiers: ["S"],
     section: "ops",
@@ -201,7 +203,7 @@ export const MODULES = [
   {
     id: "pairing",
     title: "Pairing",
-    blurb: "Voucher flow; QR redeem view lands at P3.",
+    blurb: "Create and redeem a pairing voucher.",
     route: "/pairing",
     tiers: ["S"],
     section: "ops",
@@ -212,7 +214,7 @@ export const MODULES = [
   {
     id: "budgets",
     title: "Budgets",
-    blurb: "Escrow/budget views through real door tools.",
+    blurb: "Check budgets and escrow limits.",
     route: "/budgets",
     tiers: ["S"],
     section: "ops",
@@ -223,7 +225,7 @@ export const MODULES = [
   {
     id: "config",
     title: "Config",
-    blurb: "Config surfaces the door actually registers.",
+    blurb: "Read and change pod settings.",
     route: "/config",
     tiers: ["S"],
     section: "ops",
@@ -234,7 +236,7 @@ export const MODULES = [
   {
     id: "audit",
     title: "Audit",
-    blurb: "This app's own ledger inbox + edge breakers.",
+    blurb: "This app's event history and safety checks.",
     route: "/audit",
     tiers: ["S"],
     section: "ops",
@@ -250,7 +252,7 @@ export const MODULES = [
     // read-only facts board.
     id: "struct-audit",
     title: "Struct audit",
-    blurb: "Packstruct + crashtest + eyestruct + poststruct findings.",
+    blurb: "Build and structure check findings.",
     route: "/struct-audit",
     tiers: ["O", "H", "A", "S"],
     section: "observe",
@@ -261,7 +263,7 @@ export const MODULES = [
   {
     id: "nodes",
     title: "Nodes",
-    blurb: "Node/mesh surfaces the door registers.",
+    blurb: "Registered nodes, peers, and local properties.",
     route: "/nodes",
     tiers: ["O", "A", "S"],
     section: "observe",
@@ -276,7 +278,7 @@ export const MODULES = [
     // lane choice is a USER pick per need — the component decides nothing.
     id: "carriers",
     title: "Carriers",
-    blurb: "Carrier lanes: ledger, stamps, share, plates.",
+    blurb: "Carrier lanes, ledger, stamps, and sharing.",
     route: "/carriers",
     tiers: ["O", "A", "S"],
     section: "ops",
@@ -291,7 +293,7 @@ export const MODULES = [
     // holds: this page is the READ — the editor stays in Settings.
     id: "chain",
     title: "Chain",
-    blurb: "The relay chain read: hops, active hop, probe verdicts.",
+    blurb: "The relay route, active hop, and probe results.",
     route: "/chain",
     tiers: ["O", "H", "A", "S"],
     section: "observe",
@@ -305,7 +307,7 @@ export const MODULES = [
     // there; every verdict is a real read, never a faked green.
     id: "onboarding",
     title: "Connect",
-    blurb: "Step-by-step: launch vant, enter your door + guest token.",
+    blurb: "Connect this dashboard to your pod, step by step.",
     route: "/onboarding",
     tiers: ["O", "H", "A", "S"],
     section: "ops",
@@ -320,13 +322,35 @@ export const MODULES = [
     // traveler_* verbs, verbatim.
     id: "traveler",
     title: "Traveler",
-    blurb: "Mint a traveler (content-addressed tr/1) and emit it as a pin; read the ledger.",
+    blurb: "Create and send a traveler packet, and read its ledger.",
     route: "/traveler",
     tiers: ["O", "A", "S"],
     section: "work",
     families: [],
     icon: Map,
     load: () => import("../modules/traveler"),
+  },
+  {
+    id: "era",
+    title: "Era",
+    blurb: "Current era, past eras, trace, and succession.",
+    route: "/era",
+    tiers: ["O", "H", "A", "S"],
+    section: "observe",
+    families: [],
+    icon: History,
+    load: () => import("../modules/era"),
+  },
+  {
+    id: "security",
+    title: "Security",
+    blurb: "Safety checks, guest access, audit events, and mesh nodes.",
+    route: "/security",
+    tiers: ["O", "A", "S"],
+    section: "ops",
+    families: [],
+    icon: Shield,
+    load: () => import("../modules/security"),
   },
 ] as const satisfies readonly ModuleManifest[];
 
