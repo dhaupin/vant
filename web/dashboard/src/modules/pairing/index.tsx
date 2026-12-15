@@ -166,7 +166,7 @@ function IssuePanel() {
         type="button"
         onClick={mint}
         disabled={busy}
-        className="mt-3 rounded bg-accent px-3 py-1 text-sm text-paper hover:bg-accent-deep disabled:opacity-50"
+        className="mt-3 w-full rounded bg-accent px-3 py-1 text-sm text-paper hover:bg-accent-deep disabled:opacity-50 sm:w-auto"
       >
         {busy ? "Creating…" : "Create pairing voucher"}
       </button>
@@ -175,7 +175,7 @@ function IssuePanel() {
         message here.
       </p>
       {refusal ? (
-        <p role="alert" className="mt-2 rounded-md border border-err/40 bg-err/5 px-3 py-2 text-xs text-err">
+        <p role="alert" className="mt-2 break-words rounded-md border border-err/40 bg-err/5 px-3 py-2 text-xs text-err">
           {refusal}
         </p>
       ) : null}
@@ -272,7 +272,7 @@ function RedeemPanel({ prefill }: { prefill: string }) {
         Paste the voucher code here, or open the pairing link on your phone.
         Keep it private: anyone who has it can add a guest.
       </p>
-      <div className="mt-2 flex flex-wrap gap-2">
+      <div className="mt-2 flex flex-col gap-2 sm:flex-row">
         <input
           value={code}
           onChange={(e) => setCode(e.target.value)}
@@ -280,19 +280,19 @@ function RedeemPanel({ prefill }: { prefill: string }) {
           placeholder="vhpair-…"
           aria-label="Voucher code"
           spellCheck={false}
-          className="min-w-56 flex-1 rounded border border-line bg-paper px-2 py-1 font-mono text-xs outline-none focus:border-accent"
+          className="min-w-0 w-full rounded border border-line bg-paper px-2 py-1 font-mono text-xs outline-none focus:border-accent sm:flex-1"
         />
         <button
           type="button"
           onClick={redeem}
           disabled={busy || !code.trim()}
-          className="rounded bg-accent px-3 py-1 text-sm text-paper hover:bg-accent-deep disabled:opacity-50"
+          className="w-full shrink-0 rounded bg-accent px-3 py-1 text-sm text-paper hover:bg-accent-deep disabled:opacity-50 sm:w-auto"
         >
           {busy ? "Redeeming…" : "Redeem voucher"}
         </button>
       </div>
       {refusal ? (
-        <p role="alert" className="mt-2 rounded-md border border-err/40 bg-err/5 px-3 py-2 text-xs text-err">
+        <p role="alert" className="mt-2 break-words rounded-md border border-err/40 bg-err/5 px-3 py-2 text-xs text-err">
           {refusal}
         </p>
       ) : null}
@@ -306,7 +306,7 @@ function RedeemPanel({ prefill }: { prefill: string }) {
               {result.token}
             </pre>
             <p className="mt-1 text-xs text-ink-soft">
-              Guest ID: <span className="font-mono">{result.guest?.id ?? "?"}</span>
+              Guest ID: <span className="font-mono">{result.guest?.id ?? "not reported"}</span>
               {result.guest?.role ? ` · Role: ${result.guest.role}` : ""}
               {" · This code cannot be used again."}
             </p>

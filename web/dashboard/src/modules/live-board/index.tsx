@@ -81,17 +81,22 @@ export default function LiveBoard() {
         </span>
       </div>
       <p className="mt-1 text-sm text-ink-soft">
-        Watch live events for <span className="font-mono">{property}</span> in one
-        place. New events appear at the top.
+        Watch live events from this pod in one place. New events appear at the top.
       </p>
 
-      <div className="mt-4 flex flex-wrap gap-2">
+      <div className="mt-4 flex flex-wrap items-center gap-2">
+        <Help text="Events for these groups appear here as the pod works.">
+          <span className="text-xs font-semibold uppercase tracking-wider text-ink-soft">
+            Event types
+          </span>
+        </Help>
         {manifest.families.map((f) => (
-          <Help key={f} text={`Events about ${familyLabel(f)} appear here.`}>
-            <span className="rounded-full border border-line px-2.5 py-0.5 text-xs text-ink-soft">
-              {familyLabel(f)}
-            </span>
-          </Help>
+          <span
+            key={f}
+            className="rounded-full border border-line px-2.5 py-0.5 text-xs text-ink-soft"
+          >
+            {familyLabel(f)}
+          </span>
         ))}
       </div>
 

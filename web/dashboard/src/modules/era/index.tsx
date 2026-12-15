@@ -777,8 +777,8 @@ export function EraActions({
           role="status"
           className={
             banner.kind === "ok"
-              ? "mt-3 rounded-md border border-moss/40 bg-moss/10 px-3 py-2 text-xs text-moss"
-              : "mt-3 rounded-md border border-err/40 bg-err/5 px-3 py-2 text-xs text-err"
+              ? "mt-3 break-words rounded-md border border-moss/40 bg-moss/10 px-3 py-2 text-xs text-moss"
+              : "mt-3 break-words rounded-md border border-err/40 bg-err/5 px-3 py-2 text-xs text-err"
           }
         >
           {banner.text}
@@ -841,7 +841,7 @@ export function EraActions({
               <input
                 value={nextText}
                 onChange={(e) => setNextText(e.target.value)}
-                placeholder="What should the next wake start with?"
+                placeholder="Where should the next wake start?"
                 maxLength={400}
                 className="mt-1 w-full rounded border border-line bg-paper px-2 py-1 text-sm outline-none focus:border-accent"
               />

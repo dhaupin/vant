@@ -23,6 +23,19 @@ type Caps = {
   events: string;
 };
 
+/** Turn the edge's one long event sentence into short, plain clauses.
+ *  Unknown event strings pass through unchanged so the page never hides
+ *  what a different relay reports. */
+function plainRelayEvents(events: string): string {
+  if (
+    events ===
+    "bridge families served: relay.sync (ingest), relay.lost (beacon), relay.call (api bridge); relay.hop forwards; rides decode at the pod"
+  ) {
+    return "sync (relay.sync), activity signals (relay.lost), and API bridge calls (relay.call). It forwards hops (relay.hop); the pod decodes rides.";
+  }
+  return events;
+}
+
 /** the usage side (prd-relay.md 6.1): the USER'S own reach choice -
  *  persisted, theirs alone. LIVE since the P6b rung: with an e2e key
  *  bound (the /pairing redeem's one-time delivery) door calls ride the
@@ -101,7 +114,7 @@ function PodEndpointCard() {
     const ep = draft.trim().replace(/\/+$/, "");
     if (!ep) {
       actions.setPodEndpoint("");
-      setState({ kind: "bad", why: "Cleared. Connections now use this site's shared link (the edge bridge)." });
+      setState({ kind: "bad", why: "Cleared. Connections now use this site's shared connection." });
       return;
     }
     let parsed: URL;
@@ -172,7 +185,7 @@ function PodEndpointCard() {
           </span>
         )}
         {state.kind === "idle" && !saved && (
-          <span>No pod address saved. This dashboard uses this site's shared connection (the edge bridge).</span>
+          <span>No pod address saved. This dashboard uses this site's shared connection.</span>
         )}
         {state.kind === "bad" && <span className="text-accent">✗ {state.why}</span>}
         {state.kind === "ok" && (
@@ -230,7 +243,7 @@ function RelayEndpoint() {
       .then((caps) => {
         if (!caps) return;
         if (caps.relay !== "r/2" || caps.e2e !== "envelope-required") {
-          setState({ kind: "bad", why: "This relay is not supported. This dashboard needs relay r/2 with encrypted envelopes required." });
+          setState({ kind: "bad", why: "This relay is not compatible. This dashboard needs relay r/2 and requires encryption." });
           return;
         }
         actions.setRelayEndpoint(parsed.origin);
@@ -267,8 +280,10 @@ function RelayEndpoint() {
         {state.kind === "ok" && (
           <span>
             ✓ Verified: <span className="font-mono text-ink">{state.caps.flavor}</span>, relay{" "}
-            <span className="font-mono text-ink">{state.caps.relay}</span>, requests signed, secret ready{" "}
-            <span className="text-ink">{String(state.caps.gateReady)}</span>, stream {state.caps.events}
+            <span className="font-mono text-ink">{state.caps.relay}</span> - request signatures{" "}
+            {state.caps.gated ? "required" : "not required"}, shared secret{" "}
+            {state.caps.gateReady ? "set" : "missing"}. What it carries:{" "}
+            {plainRelayEvents(state.caps.events)}
           </span>
         )}
       </p>
@@ -323,7 +338,7 @@ function ChainEditor() {
   return (
     <div className="text-sm">
       <label className="block">
-        <span className="text-ink-soft">Add a relay (an HTTPS address that supports encrypted relay r/2):</span>
+        <span className="text-ink-soft">Add a relay (an HTTPS address that supports encrypted relay version r/2):</span>
         <div className="mt-1 flex gap-2">
           <input
             type="url"
@@ -346,7 +361,7 @@ function ChainEditor() {
         {state.kind === "added" && (
           <span className="text-moss">
             ✓ Added from its public checks: {state.flavor}, encryption {state.e2e}.
-            {state.e2e !== E2E_LAW ? " Warning: encrypted envelopes are not required, so calls through it will be refused." : ""}
+            {state.e2e !== E2E_LAW ? " Warning: this relay does not require encryption, so calls through it will be refused." : ""}
           </span>
         )}
         {state.kind === "bad" && <span className="text-accent">✗ {state.why}</span>}
@@ -644,11 +659,11 @@ function E2eKeyCard() {
   if (!bound) {
     return (
       <p className="text-sm text-ink-soft">
-        No e2e channel key is set for this site yet — bind once at{" "}
+        No encryption key is linked for this site yet — this is the e2e channel key from Pairing. To get it, bind once at{" "}
         <a href="/pairing" className="font-mono text-accent underline">
           /pairing
         </a>{" "}
-        (the redeem reply shows the key once). Until then, requests go straight to the pod.
+        (the reply shows the key once). Until then, requests go straight to the pod.
       </p>
     );
   }
@@ -750,14 +765,14 @@ function RelayPosture() {
       </button>
       <p>
         This site <span className="font-medium text-accent">acts as a relay</span> ({c.flavor},
-        relay <span className="font-mono">{c.relay}</span>). The site owner sets this
+        relay version <span className="font-mono">{c.relay}</span>). The site owner sets this
         in the hosting panel. This page only reports it.
       </p>
       <ul className="mt-2 list-disc pl-5 text-ink-soft">
-        <li>Requests signed: <span className="text-ink">{String(c.gated)}</span> (checked with the <span className="font-mono">X-Signature-256</span> header)</li>
-        <li>Secret ready: <span className="text-ink">{String(c.gateReady)}</span>{c.gateReady ? "" : " - no secret set; relays are refused until VANT_RELAY_GATE_KEY is set in the hosting panel"}</li>
-        <li>Encryption: <span className="font-mono">{c.e2e}</span> - encrypted relays only</li>
-        <li>Relay events: {c.events}</li>
+        <li>Request signatures: <span className="text-ink">{c.gated ? "required" : "not required"}</span> (checked with the <span className="font-mono">X-Signature-256</span> header)</li>
+        <li>Shared secret: <span className="text-ink">{c.gateReady ? "set" : "not set"}</span>{c.gateReady ? "" : " - relays are blocked until VANT_RELAY_GATE_KEY is set in the hosting panel"}</li>
+        <li>Encryption: <span className="text-ink">{c.e2e === "envelope-required" ? "required" : c.e2e}</span> - encrypted relays only</li>
+        <li>What it carries: <span className="text-ink">{plainRelayEvents(c.events)}</span></li>
       </ul>
     </div>
   );
@@ -785,7 +800,7 @@ export default function Settings() {
       </Section>
 
       <Section title="Pod address (direct connection)">
-        <Help text="Enter your pod's web address to connect this browser straight to it. Leave it empty to use this site's shared link (the edge bridge).">
+        <Help text="Enter your pod's web address to connect this browser straight to it. Leave it empty to use this site's shared connection.">
           <PodEndpointCard />
         </Help>
       </Section>
@@ -825,8 +840,8 @@ export default function Settings() {
         <RelayUsage />
       </Section>
 
-      <Section title="e2e channel key (this profile)">
-        <Help text="The link key from pairing. It was shown once when you redeemed the voucher; this page never shows it again.">
+      <Section title="Encryption key (this profile)">
+        <Help text="The link key from pairing (also called the e2e channel key). It was shown once when you redeemed the voucher; this page never shows it again.">
           <E2eKeyCard />
         </Help>
       </Section>
@@ -1255,12 +1270,12 @@ function LanderCard() {
         The HTML block appears first, then the Markdown block below it. Each
         block can hold up to 12,000 characters. HTML is cleaned when you save.
       </p>
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
         <button
           type="button"
           disabled={busy}
           onClick={() => void save()}
-          className="rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-paper hover:bg-accent-deep disabled:opacity-50"
+          className="whitespace-nowrap rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-paper hover:bg-accent-deep disabled:opacity-50"
         >
           Save page content
         </button>
@@ -1268,7 +1283,7 @@ function LanderCard() {
           type="button"
           disabled={busy || pristine}
           onClick={() => void reset()}
-          className="rounded-md border border-line px-3 py-1.5 text-sm text-ink-soft hover:bg-ink/5 disabled:opacity-50"
+          className="whitespace-nowrap rounded-md border border-line px-3 py-1.5 text-sm text-ink-soft hover:bg-ink/5 disabled:opacity-50"
         >
           Use built-in page
         </button>

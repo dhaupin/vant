@@ -43,7 +43,7 @@ export default function StructAudit() {
     <div>
       <h1 className="text-lg font-semibold">Struct audit</h1>
       <p className="mt-1 text-sm text-ink-soft">
-        Saved reports from five checks: crashtest, packstruct, eyestruct,
+        Saved reports from five checks: packstruct, crashtest, eyestruct,
         poststruct, and depstruct. Each card shows what its check found. This
         page only reads saved results. It does not run checks.
       </p>
@@ -54,7 +54,9 @@ export default function StructAudit() {
         </p>
       </Help>
 
-      <StructAuditBoard feeds={FEEDS} />
+      <div className="min-w-0 [overflow-wrap:anywhere]">
+        <StructAuditBoard feeds={FEEDS} />
+      </div>
 
       <div className="mt-6 rounded-lg border border-line bg-surface p-4 text-sm text-ink-soft">
         <p className="font-medium text-ink">How to read these reports</p>

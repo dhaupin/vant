@@ -243,7 +243,7 @@ function TopBar({
 }) {
   return (
     <header className="border-b border-line bg-surface">
-      <div className="mx-auto flex max-w-5xl items-center gap-3 px-4 py-3">
+      <div className="mx-auto flex min-w-0 max-w-5xl items-center gap-3 px-4 py-3">
         <button
           type="button"
           aria-label={navOpen ? "Hide module menu" : "Show module menu"}
@@ -254,7 +254,12 @@ function TopBar({
           <MenuIcon size={16} />
         </button>
         {/* the brand mark is also the way back to the root sidebar (5c) */}
-        <Link to="/" onClick={onHome} className="flex items-center gap-2 font-semibold tracking-tight">
+        <Link
+          to="/"
+          onClick={onHome}
+          aria-label="Bolete"
+          className="flex shrink-0 items-center gap-2 font-semibold tracking-tight"
+        >
           {/* (wave 19.25) the 96px cut of the master bolete art: the spot
               renders at 24px, so the browser was pulling the 221KB master
               for a stamp. One small creature, everywhere. */}
@@ -263,9 +268,11 @@ function TopBar({
             className="size-6 rounded-md"
             src="/vant-bolete-logo-sm.png"
           />
-          Bolete
+          <span className="hidden min-[390px]:inline">Bolete</span>
         </Link>
-        <PropertySwitcher active={property} />
+        <div className="flex min-w-0 flex-1 justify-end sm:justify-start">
+          <PropertySwitcher active={property} />
+        </div>
       </div>
     </header>
   );
@@ -285,7 +292,7 @@ function PropertySwitcher({ active }: { active: string }) {
   if (list.length === 0) {
     return (
       <Help text="Each connected Vant install is a property. This dashboard cannot list any properties yet. To attach one, add its origin in Pages settings as VANT_PROPERTY_<ID>_ORIGIN. Switching keeps your page and view.">
-        <span className="rounded-md border border-line px-2 py-1 text-xs text-ink-soft">
+        <span className="min-w-0 max-w-full truncate rounded-md border border-line px-2 py-1 text-xs text-ink-soft">
           property: <span className="font-mono text-ink">{active}</span>
         </span>
       </Help>
@@ -303,7 +310,7 @@ function PropertySwitcher({ active }: { active: string }) {
         aria-label="Active property"
         value={active}
         onChange={(e) => choose(e.target.value)}
-        className={`rounded-md border px-2 h-7 text-xs outline-none ${
+        className={`h-7 w-full min-w-0 max-w-full truncate rounded-md border px-2 text-xs outline-none ${
           list.some((p) => p.id === active)
             ? "border-line bg-surface text-ink"
             : "border-err/50 bg-err/5 text-err" // honest: URL rides an id the bridge does not serve

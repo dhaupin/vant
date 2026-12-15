@@ -696,13 +696,21 @@ function extractList<T>(raw: unknown, key: string): T[] {
 }
 
 const summaryCard =
-  "rounded-lg border border-line bg-surface p-3";
+  "rounded-lg border border-line bg-surface p-2.5 sm:p-3";
 
-function SummaryCard({ label, value }: { label: string; value: string }) {
+function SummaryCard({
+  label,
+  value,
+  className = "",
+}: {
+  label: string;
+  value: string;
+  className?: string;
+}) {
   return (
-    <div className={summaryCard}>
+    <div className={`${summaryCard} ${className}`.trim()}>
       <p className="text-[10px] font-semibold uppercase tracking-wider text-ink-soft">{label}</p>
-      <p className="mt-1 text-xl font-semibold tabular-nums">{value}</p>
+      <p className="mt-1 text-lg font-semibold tabular-nums sm:text-xl">{value}</p>
     </div>
   );
 }
@@ -899,7 +907,7 @@ function OrganizationsBody({ caps }: { caps: string[] }) {
         </button>
       </div>
 
-      <div className="mt-4 grid gap-3 sm:grid-cols-5">
+      <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-5 sm:gap-3">
         <SummaryCard label="Organizations" value={countText(orgs.length)} />
         <SummaryCard label="Departments" value={countText(depts.length)} />
         <SummaryCard label="Teams" value={countText(teams.length)} />
@@ -910,11 +918,12 @@ function OrganizationsBody({ caps }: { caps: string[] }) {
         <SummaryCard
           label="Assignments"
           value={canListAssignments && !assignmentsFailure ? countText(assignments.length) : "—"}
+          className="col-span-2 sm:col-span-1"
         />
       </div>
 
       <section className="mt-6">
-        <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-col gap-1 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-2">
           <h2 className="text-sm font-semibold">Organization structure</h2>
           {loaded ? (
             <span className="text-[10px] text-ink-soft">
