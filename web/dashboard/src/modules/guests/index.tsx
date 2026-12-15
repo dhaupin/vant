@@ -41,8 +41,8 @@ export default function Guests() {
     <div>
       <h1 className="text-lg font-semibold">Guests</h1>
       <p className="mt-1 text-sm text-ink-soft">
-        Invite people or agents to this pod as guests. A new guest token is
-        shown once. Reloading this page removes it, so copy the token first.
+        Invite people or agents to use this pod. A new guest token appears
+        once. Copy it before you reload or hide it.
       </p>
 
       {toolsQ.isError ? (
@@ -101,14 +101,14 @@ function Roster({ version }: { version: number }) {
       // The door answers { revoked: false } for an unknown id — honor the
       // typed verdict instead of a blanket success (no fake confirmations).
       if (r?.revoked === false) {
-        setRefusal({ message: `The pod did not revoke ${id}. The id is unknown or already gone.` });
+        setRefusal({ message: `The pod did not remove ${id}. The ID is unknown or already gone.` });
         setState("refused");
       } else {
         setRevokedName(label);
         await load();
       }
     } catch (err) {
-      setRefusal(err instanceof ApiError ? err : { message: "The revoke did not reach the pod." });
+      setRefusal(err instanceof ApiError ? err : { message: "The request did not reach the pod." });
       setState("refused");
     } finally {
       setBusyId(null);
@@ -117,38 +117,50 @@ function Roster({ version }: { version: number }) {
 
   if (state === "refused") {
     return (
-      <div className="mt-4">
-        <Refusal error={refusal ?? { message: "The pod did not answer." }} onRetry={() => void load()} />
-        <p className="mt-2 text-xs text-ink-soft">
-          Only a pod admin can see or remove guests. Other accounts see the
-          pod's error here.
-        </p>
-      </div>
+      <section className="mt-6">
+        <h2 className="text-base font-semibold">Guest list</h2>
+        <p className="mt-0.5 text-xs text-ink-soft">People and agents who can use this pod.</p>
+        <div className="mt-2">
+          <Refusal error={refusal ?? { message: "The pod did not answer." }} onRetry={() => void load()} />
+          <p className="mt-2 text-xs text-ink-soft">
+            Only a pod admin can view or remove guests. Other accounts see the
+            pod's message here.
+          </p>
+        </div>
+      </section>
     );
   }
 
   if (state === "loading" || rows === null) {
-    return <p className="mt-4 text-sm text-ink-soft">Loading guests…</p>;
+    return (
+      <section className="mt-6">
+        <h2 className="text-base font-semibold">Guest list</h2>
+        <p className="mt-2 text-sm text-ink-soft">Loading guests…</p>
+      </section>
+    );
   }
 
   return (
-    <div className="mt-6">
-      <div className="flex items-center justify-between">
-        <p className="text-xs font-semibold uppercase tracking-wider text-ink-soft">
-          Guests ({rows.length})
-        </p>
+    <section className="mt-6">
+      <div className="flex flex-wrap items-end justify-between gap-2">
+        <div>
+          <h2 className="text-base font-semibold">Guest list</h2>
+          <p className="mt-0.5 text-xs text-ink-soft">
+            {rows.length} {rows.length === 1 ? "guest" : "guests"} on this pod.
+          </p>
+        </div>
         <button type="button" onClick={() => void load()} className="text-xs text-ink-soft underline hover:text-ink">
-          Refresh
+          Refresh list
         </button>
       </div>
       {revokedName ? (
         <p className="mt-2 rounded-md border border-moss/40 bg-moss/10 px-3 py-1.5 text-xs text-moss">
-          Removed access for <span className="font-mono">{revokedName}</span>. The change
-          applies in every process from now on.
+          Access removed for <span className="font-mono">{revokedName}</span>. The change
+          takes effect in every process right away.
         </p>
       ) : null}
       {rows.length === 0 ? (
-        <p className="mt-2 text-sm text-ink-soft">No guests yet. A new guest will appear here after you create one.</p>
+        <p className="mt-2 text-sm text-ink-soft">No guests yet. Invite one below and it will appear here.</p>
       ) : (
         <ul className="mt-2 divide-y divide-line rounded-lg border border-line bg-surface">
           {rows.map((g) => (
@@ -183,14 +195,14 @@ function Roster({ version }: { version: number }) {
                   disabled={busyId === g.id}
                   className="ml-auto rounded border border-err/40 px-2 py-0.5 text-xs text-err hover:bg-err/5 disabled:opacity-50"
                 >
-                  {busyId === g.id ? "Revoking…" : "Revoke access"}
+                  {busyId === g.id ? "Removing…" : "Remove access"}
                 </button>
               ) : null}
             </li>
           ))}
         </ul>
       )}
-    </div>
+    </section>
   );
 }
 
@@ -205,6 +217,17 @@ function IssueForm({ onIssued }: { onIssued?: () => void }) {
   const [shownToken, setShownToken] = useState<string | null>(null);
   const [shownGuest, setShownGuest] = useState<string>("");
   const [refusal, setRefusal] = useState("");
+  const [copied, setCopied] = useState(false);
+
+  const copyToken = async () => {
+    if (!shownToken) return;
+    try {
+      await navigator.clipboard?.writeText(shownToken);
+      setCopied(true);
+    } catch {
+      setCopied(false);
+    }
+  };
 
   const issue = async () => {
     const clean = name.trim();
@@ -223,6 +246,7 @@ function IssueForm({ onIssued }: { onIssued?: () => void }) {
       } else if (r?.token) {
         setShownToken(r.token); // shown ONCE; never stored in any state but this
         setShownGuest(r.guest?.name ?? clean);
+        setCopied(false);
         setName("");
         setScope("");
         onIssued?.();
@@ -235,11 +259,11 @@ function IssueForm({ onIssued }: { onIssued?: () => void }) {
   };
 
   return (
-    <div className="mt-4 rounded-lg border border-line bg-surface p-3">
-      <p className="text-xs font-semibold uppercase tracking-wider text-ink-soft">Create a guest</p>
+    <section className="mt-6 rounded-lg border border-line bg-surface p-4">
+      <h2 className="text-base font-semibold">Invite a guest</h2>
       <p className="mt-1 text-xs text-ink-soft">
-        Pick a name, then choose what the guest can do and how much to trust
-        them. Scope is optional and limits the guest to one owner, such as
+        Pick a name, then choose what this guest can do and how much to trust
+        it. Scope is optional. Use it to limit the guest to one owner, such as
         team:alpha.
       </p>
       <div className="mt-2 flex flex-wrap gap-2">
@@ -284,8 +308,8 @@ function IssueForm({ onIssued }: { onIssued?: () => void }) {
         </button>
       </div>
       <p className="mt-2 text-xs text-ink-soft">
-        Only a pod admin can create guests. Other accounts see the pod's error
-        here.
+        Only a pod admin can create guests. Other accounts see the pod's
+        message here.
       </p>
       {refusal ? (
         <p className="mt-2 rounded-md border border-err/40 bg-err/5 px-3 py-2 text-xs text-err">
@@ -295,23 +319,26 @@ function IssueForm({ onIssued }: { onIssued?: () => void }) {
       {shownToken ? (
         <div className="mt-3 rounded-md border border-accent/40 bg-accent/5 p-3">
           <p className="text-xs font-medium text-accent">
-            Copy the token for {shownGuest} now. It is shown once and will
-            vanish when you reload or hide it. The pod stores only a hash.
+            Copy the token for {shownGuest} now. It is shown once and cannot be
+            recovered after you reload or hide it. The pod stores only a hash.
           </p>
           <pre className="mt-1 overflow-x-auto whitespace-pre-wrap rounded border border-line bg-paper p-2 font-mono text-xs">
             {shownToken}
           </pre>
-          <div className="mt-2 flex gap-2">
+          <div className="mt-2 flex flex-wrap items-center gap-2">
             <button
               type="button"
-              onClick={() => { void navigator.clipboard?.writeText(shownToken); }}
+              onClick={() => void copyToken()}
               className="rounded border border-line px-2 py-1 text-xs hover:bg-ink/5"
             >
-              Copy token
+              {copied ? "Copied" : "Copy token"}
             </button>
             <button
               type="button"
-              onClick={() => setShownToken(null)}
+              onClick={() => {
+                setShownToken(null);
+                setCopied(false);
+              }}
               className="rounded border border-line px-2 py-1 text-xs hover:bg-ink/5"
             >
               Hide token
@@ -319,6 +346,6 @@ function IssueForm({ onIssued }: { onIssued?: () => void }) {
           </div>
         </div>
       ) : null}
-    </div>
+    </section>
   );
 }

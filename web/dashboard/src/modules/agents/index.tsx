@@ -200,7 +200,11 @@ export function RosterView({
               Clear filters
             </button>
           </div>
-          <p data-testid="roster-count" className="mt-2 text-xs text-ink-soft">
+          <p
+            data-testid="roster-count"
+            aria-live="polite"
+            className="mt-2 text-xs text-ink-soft"
+          >
             {countText}
           </p>
         </>
@@ -349,7 +353,7 @@ export default function Agents() {
         </button>
       </div>
       <p className="mt-1 text-sm text-ink-soft">
-        See the agents on this pod, what they do, and whether they are working.
+        See which agents are on this pod, what they do, and whether they are working.
         Search and state filters only narrow the list you see.
       </p>
 

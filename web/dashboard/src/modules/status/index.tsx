@@ -46,10 +46,10 @@ function useEdgeBreakers(): CardKind {
         const entries = Object.entries(b.breakers ?? {});
         if (entries.length === 0) setState({ s: "up", detail: "closed (no recent failures)" });
         else if (entries.some(([, v]) => v.state === "open")) {
-          setState({ s: "up", detail: "open - the bridge is cooling down" });
+          setState({ s: "up", detail: "open while the bridge cools down" });
         } else {
           const fails = entries.reduce((n, [, v]) => n + v.fails, 0);
-          setState({ s: "up", detail: `closed; ${fails} recent failure${fails === 1 ? "" : "s"}` });
+          setState({ s: "up", detail: `closed, ${fails} recent failure${fails === 1 ? "" : "s"}` });
         }
       })
       .catch(() => alive && setState({ s: "offline" }));
@@ -65,18 +65,18 @@ function Card({ name, kind }: { name: string; kind: CardKind }) {
     <div className="flex items-center justify-between rounded-lg border border-line bg-surface px-3 py-2 text-sm">
       <span className="font-medium">{name}</span>
       {kind.s === "checking" ? (
-        <span className="text-xs text-ink-soft">checking...</span>
+        <span className="text-xs text-ink-soft">Checking…</span>
       ) : kind.s === "up" ? (
         <span className="rounded-full border border-moss/40 bg-moss/10 px-2 py-0.5 text-xs text-moss">
-          ok - {kind.detail}
+          OK - {kind.detail}
         </span>
       ) : kind.s === "offline" ? (
         <span className="rounded-full border border-err/40 bg-err/10 px-2 py-0.5 text-xs text-err">
-          unreachable - cannot reach the bridge or pod
+          Cannot reach the pod right now
         </span>
       ) : (
         <span className="rounded-full border border-err/40 bg-err/10 px-2 py-0.5 text-xs text-err">
-          not allowed{kind.status ? ` (${kind.status})` : ""} - {kind.why}
+          Not allowed{kind.status ? ` (${kind.status})` : ""} - {kind.why}
         </span>
       )}
     </div>
@@ -137,45 +137,45 @@ function PipelineScanCard() {
         <span className="font-medium">Safety check</span>
         {state.s === "up" ? (
           <span className="rounded-full border border-moss/40 bg-moss/10 px-2 py-0.5 text-xs text-moss">
-            checks on {wiredCount}/{state.r.scanned} - {state.r.unwired.length} outside - {state.r.exempt.length} exempt
+            {wiredCount} of {state.r.scanned} checked · {state.r.unwired.length} outside · {state.r.exempt.length} exempt
           </span>
         ) : state.s === "offline" ? (
-          <span className="rounded-full border border-err/40 bg-err/10 px-2 py-0.5 text-xs text-err">unreachable</span>
+          <span className="rounded-full border border-err/40 bg-err/10 px-2 py-0.5 text-xs text-err">Cannot reach the pod</span>
         ) : (
-          <span className="rounded-full border border-err/40 bg-err/10 px-2 py-0.5 text-xs text-err">not allowed - {state.why}</span>
+          <span className="rounded-full border border-err/40 bg-err/10 px-2 py-0.5 text-xs text-err">Not allowed - {state.why}</span>
         )}
       </div>
       {state.s === "up" && state.r.unwired.length > 0 ? (
         <p className="mt-2 text-xs text-ink-soft">
-          Outside the safety chain: {state.r.unwired.join(", ")}. These names
-          come directly from the pod. Allowed exceptions are listed as exempt.
+          Modules outside the safety chain: {state.r.unwired.join(", ")}. The pod
+          supplied these names. Exempt modules are allowed exceptions.
         </p>
       ) : null}
       {state.s === "up" && state.r.unwired.length === 0 ? (
-        <p className="mt-2 text-xs text-ink-soft">All checked modules have their safety checks wired.</p>
+        <p className="mt-2 text-xs text-ink-soft">Every checked module has its safety checks wired.</p>
       ) : null}
     </div>
   );
 }
 
 export default function Status() {
-  const healthProbe = useProbe("pod health (/api/health)", health);
-  const toolsProbe = useProbe("pod actions (/api/mcp/tools)", tools);
+  const healthProbe = useProbe("pod health", health);
+  const toolsProbe = useProbe("pod actions", tools);
   const edgeProbe = useEdgeBreakers();
 
   return (
     <div>
       <h1 className="text-lg font-semibold">Status</h1>
       <p className="mt-1 text-sm text-ink-soft">
-        Check what works right now: this page, the bridge for this site, and the
-        selected pod. A card turns green only when its check succeeds.
+        See what works right now: this page, the site's bridge, and the selected
+        pod. A card turns green only when its check passes.
       </p>
       <div className="mt-6 space-y-2">
         <Card
           name="This app"
           kind={{ s: "up", detail: "page loaded" }}
         />
-        <Card name="Bridge for this site" kind={edgeProbe} />
+        <Card name="Site bridge" kind={edgeProbe} />
         <Card name="Pod health" kind={healthProbe} />
         <Card name="Pod actions" kind={toolsProbe} />
       </div>
@@ -183,7 +183,7 @@ export default function Status() {
         <PipelineScanCard />
       </div>
       <p className="mt-3 text-xs text-ink-soft">
-        Red means the check could not run or the pod did not allow it.
+        A red card means the check could not run, or the pod did not allow it.
       </p>
     </div>
   );

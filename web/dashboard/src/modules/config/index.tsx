@@ -13,7 +13,7 @@ export default function Config() {
   const toolsQ = useToolsQuery();
 
   if (!open) {
-    return <NotConnected why="No identity is active yet. Sign in to view settings." />;
+    return <NotConnected why="You are not connected yet. Sign in to view pod settings." />;
   }
   if (toolsQ.isError) {
     const e = toolsQ.error as ApiError;
@@ -21,7 +21,7 @@ export default function Config() {
     return <Refusal error={e} onRetry={() => toolsQ.refetch()} />;
   }
   if (toolsQ.isPending) {
-    return <p className="text-sm text-ink-soft">Loading settings actions...</p>;
+    return <p className="text-sm text-ink-soft">Checking what settings this pod offers…</p>;
   }
 
   const all = toolsQ.data?.tools ?? [];
@@ -32,7 +32,7 @@ export default function Config() {
   );
   if (caps.length === 0) {
     return (
-      <NotConnected why="This account cannot use settings actions on this pod. You can still use `vant config get` or `vant config set` on the pod." />
+      <NotConnected why="This account cannot use settings actions on this pod. You can still use `vant config get` or `vant config set` in a terminal." />
     );
   }
 
@@ -43,19 +43,19 @@ export default function Config() {
     <div>
       <h1 className="text-lg font-semibold">Config</h1>
       <p className="mt-1 text-sm text-ink-soft">
-        Read and change settings for this pod. Check each value before you run
-        it, because a change can affect the pod right away.
+        Read and change settings for this pod. Check any value before you apply
+        it, because a change can take effect right away.
       </p>
       <p className="mt-2 text-xs text-ink-soft">
         {writes > 0
-          ? `${writes} of these actions change settings. Each change is marked below.`
+          ? `${writes} of these actions change a setting. Each one is marked below.`
           : "These actions only read settings."}
       </p>
       <section className="mt-4" data-testid="config-actions">
         <h2 className="text-sm font-semibold">Available actions</h2>
         <p className="mt-1 text-xs text-ink-soft">
-          Open an action, enter its values, and choose Call. A refusal keeps
-          the pod's own code and message.
+          Open an action, enter its values, and choose Call. If the pod says no,
+          its code and message appear here.
         </p>
         {caps.map((cap) => (
           <ToolCall
@@ -63,7 +63,7 @@ export default function Config() {
             name={cap.name}
             description={
               isWrite(cap.name)
-                ? `${cap.description ?? ""} (This changes a setting. Check it before you run it.)`.trim()
+                ? `${cap.description ?? ""} (Changes a setting. Check it first.)`.trim()
                 : cap.description
             }
           />

@@ -263,7 +263,7 @@ describe("Organizations module rendering", () => {
     const html = renderToString(<Organizations />);
     expect(html).toContain("Organizations");
     expect(html).toContain("Refresh");
-    expect(html).toContain("Structure");
+    expect(html).toContain("Organization structure");
     expect(html).toContain("Roles");
     expect(html).toContain("Assignments");
     expect(html).toContain("Search");
@@ -273,7 +273,7 @@ describe("Organizations module rendering", () => {
     expect(html).toContain("Role");
     expect(html).toContain("Assignment");
     expect(html).toContain("Permission check");
-    expect(html).toContain("Add or change");
+    expect(html).toContain("Create or change");
     expect(html).toContain("Create organization");
     expect(html).toContain('data-testid="org-actions"');
     expect(html).toContain('data-skeleton');

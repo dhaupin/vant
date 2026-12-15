@@ -76,7 +76,7 @@ export default function Pairing() {
   }, []);
 
   if (toolsQ.isPending) {
-    return <p className="text-sm text-ink-soft">Loading pairing…</p>;
+    return <p className="text-sm text-ink-soft">Loading pairing options…</p>;
   }
 
   return (
@@ -134,19 +134,23 @@ function IssuePanel() {
   };
 
   return (
-    <div className="mt-4 rounded-lg border border-line bg-surface p-3">
-      <p className="text-xs font-semibold uppercase tracking-wider text-ink-soft">Create a voucher (admin)</p>
+    <section className="mt-6 rounded-lg border border-line bg-surface p-4">
+      <h2 className="text-base font-semibold">Create a voucher</h2>
+      <p className="mt-1 text-xs text-ink-soft">
+        Make a one-time voucher for someone you want to add as a guest. Share
+        it in person or through a trusted channel.
+      </p>
       <button
         type="button"
         onClick={mint}
         disabled={busy}
-        className="mt-2 rounded bg-accent px-3 py-1 text-sm text-paper hover:bg-accent-deep disabled:opacity-50"
+        className="mt-3 rounded bg-accent px-3 py-1 text-sm text-paper hover:bg-accent-deep disabled:opacity-50"
       >
         {busy ? "Creating…" : "Create pairing voucher"}
       </button>
       <p className="mt-2 text-xs text-ink-soft">
         Only a pod admin can create a voucher. Other accounts see the pod's
-        error here.
+        message here.
       </p>
       {refusal ? (
         <p className="mt-2 rounded-md border border-err/40 bg-err/5 px-3 py-2 text-xs text-err">{refusal}</p>
@@ -154,7 +158,7 @@ function IssuePanel() {
       {code ? (
         <div className="mt-3 rounded-md border border-accent/40 bg-accent/5 p-3">
           <p className="text-xs font-medium text-accent">
-            Copy or scan this voucher code now. It is shown once and expires
+            Copy or scan this voucher code now. It is shown once. It expires
             after first use or 24 hours. The pod stores only a hash.
           </p>
           <pre className="mt-1 overflow-x-auto whitespace-pre-wrap rounded border border-line bg-paper p-2 font-mono text-xs">
@@ -189,7 +193,7 @@ function IssuePanel() {
           </p>
         </div>
       ) : null}
-    </div>
+    </section>
   );
 }
 
@@ -228,11 +232,11 @@ function RedeemPanel({ prefill }: { prefill: string }) {
   };
 
   return (
-    <div className="mt-4 rounded-lg border border-line bg-surface p-3">
-      <p className="text-xs font-semibold uppercase tracking-wider text-ink-soft">Redeem a voucher</p>
+    <section className="mt-6 rounded-lg border border-line bg-surface p-4">
+      <h2 className="text-base font-semibold">Redeem a voucher</h2>
       <p className="mt-1 text-xs text-ink-soft">
         Paste the voucher code here, or open the pairing link on your phone.
-        Treat the code like a password: anyone who has it can add a guest.
+        Keep it private: anyone who has it can add a guest.
       </p>
       <div className="mt-2 flex flex-wrap gap-2">
         <input
@@ -280,6 +284,7 @@ function RedeemPanel({ prefill }: { prefill: string }) {
             {result.token ? (
               <div className="mt-2 rounded-md border border-line bg-surface px-2 py-1.5">
                 <button
+                  type="button"
                   onClick={() => stateActions.setToken(property, result.token as string)}
                   disabled={!result.token}
                   className="rounded border border-accent/50 px-2 py-1 text-xs text-accent hover:bg-accent/10 disabled:opacity-50"
@@ -307,6 +312,6 @@ function RedeemPanel({ prefill }: { prefill: string }) {
           </p>
         )
       ) : null}
-    </div>
+    </section>
   );
 }

@@ -28,9 +28,7 @@ type Verdict =
   | { s: "refused"; why: string; status?: number };
 
 function lawBadge(): string {
-  return `tr/1 (append-only ledger, step count matches length, opaque hex ID). Refusals: ${Object.values(
-    TRAVEL_CODES,
-  ).join(", ")}`;
+  return "format tr/1, steps match the count, and the ID is a 64-character hex address";
 }
 
 /** The mint + send card: the browser IS the sender; the door lands it. */
@@ -48,7 +46,7 @@ function SendCard({ onSent }: { onSent: (t: Traveler) => void }) {
       setMinted(t);
       setVerdict({
         s: "ok",
-        body: `Created packet ${t.id} (seq ${t.seq}). It has not been sent yet. Check the rules below, then send it.`,
+        body: `Created packet ${t.id} (step ${t.seq}). It is ready to send.`,
       });
     } catch (e) {
       setVerdict({ s: "refused", why: e instanceof Error ? e.message : "Could not create the packet." });
@@ -68,9 +66,7 @@ function SendCard({ onSent }: { onSent: (t: Traveler) => void }) {
       if (reply.ok) {
         setVerdict({
           s: "ok",
-          body: `Packet sent: event ${reply.event ?? "relay.travel"}, dispatched ${
-            reply.dispatched ?? "?"
-          }. Pod reply: ${JSON.stringify(reply.answer ?? null)}`,
+          body: `Packet sent. The pod accepted it${reply.event ? ` as ${reply.event}` : ""}.`,
         });
         onSent(minted);
       } else {
@@ -86,19 +82,19 @@ function SendCard({ onSent }: { onSent: (t: Traveler) => void }) {
     <section className="rounded-lg border border-line bg-surface p-4">
       <h2 className="font-semibold">Create and send a packet</h2>
       <p className="mt-1 text-xs text-ink-soft">
-        This page builds the packet in your browser and signs it with SHA-256
-        over its fields. Sending uses <span className="font-mono">relay.travel</span>;
-        the site forwards it to the pod&apos;s memory. Plain text never crosses a
+        This page builds the packet in your browser and signs its fields with
+        SHA-256. Sending passes it to the pod&apos;s memory through{" "}
+        <span className="font-mono">relay.travel</span>. Plain text never crosses a
         relay that cannot read it.
       </p>
       <div className="mt-3 grid gap-2">
         <label className="text-sm">
-          From (your name or agent name)
+          From
           <input
             className="mt-1 w-full rounded border px-2 py-1 text-sm"
             value={from}
             onChange={(e) => setFrom(e.target.value)}
-            placeholder="bolete-browser"
+            placeholder="Your name or agent name (default: bolete-browser)"
           />
         </label>
         <label className="text-sm">
@@ -119,7 +115,7 @@ function SendCard({ onSent }: { onSent: (t: Traveler) => void }) {
             placeholder="Add a short note for the record"
           />
         </label>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <button type="button" onClick={mint} className="rounded border border-line px-3 py-1 text-sm hover:bg-ink/5">
             Create packet
           </button>
@@ -129,20 +125,29 @@ function SendCard({ onSent }: { onSent: (t: Traveler) => void }) {
             disabled={verdict.s === "busy" || minted === null}
             className="rounded border border-line px-3 py-1 text-sm disabled:opacity-40"
           >
-            Send packet
+            {verdict.s === "busy" ? "Sending…" : "Send packet"}
           </button>
+          {!minted ? (
+            <span className="text-xs text-ink-soft">Create a packet first, then send it.</span>
+          ) : null}
         </div>
       </div>
       {verdict.s === "ok" && (
-        <pre className="mt-3 whitespace-pre-wrap rounded bg-surface p-2 text-xs">{verdict.body}</pre>
+        <p className="mt-3 rounded border border-moss/40 bg-moss/10 p-2 text-xs text-moss">
+          {verdict.body}
+        </p>
       )}
       {verdict.s === "refused" && (
         <p className="mt-3 rounded border border-err/40 bg-err/5 p-2 text-xs text-err">{verdict.why}</p>
       )}
       {minted && (
-        <p className="mt-2 text-xs text-ink-soft">
-          Rule check: {lawBadge()}. This tab checked the packet before sending.
-        </p>
+        <details className="mt-2 text-xs text-ink-soft">
+          <summary className="cursor-pointer">Packet check before you send</summary>
+          <p className="mt-1">
+            Checked in this tab: {lawBadge()}. Refusal codes:{" "}
+            {Object.values(TRAVEL_CODES).join(", ")}.
+          </p>
+        </details>
       )}
     </section>
   );
@@ -238,10 +243,9 @@ function LedgerCard({ prefillId }: { prefillId: string | null }) {
     <section className="rounded-lg border border-line bg-surface p-4">
       <h2 className="font-semibold">Packet history</h2>
       <p className="mt-1 text-xs text-ink-soft">
-        Read this packet&apos;s history on the pod: every stop this brain
-        verified, in order, with missing steps shown where they belong. The
-        packet list shows IDs; reading the history checks each one. Only data
-        from the pod is shown.
+        Read a packet&apos;s history on the pod: every stop it verified, in
+        order, with missing steps shown where they belong. Only data from the
+        pod is shown.
       </p>
       <div className="mt-3 grid gap-2">
         <label className="text-sm">
@@ -268,7 +272,7 @@ function LedgerCard({ prefillId }: { prefillId: string | null }) {
             disabled={verdict.s === "busy"}
             className="rounded border border-line px-3 py-1 text-sm hover:bg-ink/5 disabled:opacity-40"
           >
-            List packets
+            {roster ? "Refresh packet list" : "List packets"}
           </button>
           <button
             type="button"
@@ -297,11 +301,13 @@ function LedgerCard({ prefillId }: { prefillId: string | null }) {
       {roster && (
         <div className="mt-3 rounded-lg border border-line p-2">
           <p className="text-xs text-ink-soft">
-            {roster.length} packet ID{roster.length === 1 ? "" : "s"} in this brain&apos;s pin
-            ledger (newest first). Pick one to read its history.
+            {roster.length} packet ID{roster.length === 1 ? "" : "s"} in this brain&apos;s history
+            (newest first). Pick one to read its history.
           </p>
           {roster.length === 0 ? (
-            <p className="mt-1 font-mono text-xs text-ink-soft">No packets in this ledger yet.</p>
+            <p className="mt-1 text-sm text-ink-soft">
+              No packets yet. Create one above or use the pod CLI to add one.
+            </p>
           ) : (
             <div className="mt-1 flex flex-wrap gap-1">
               {roster.slice(0, 12).map((rid) => (
@@ -355,7 +361,7 @@ export default function TravelerModule() {
     <div>
       <h1 className="text-lg font-semibold">Traveler</h1>
       <p className="mt-1 text-sm text-ink-soft">
-        Create and send a trackable packet from this tab, then read its history
+        Create and send a trackable packet from this tab. Then read its history
         and audit record from the pod.
       </p>
       <div className="mt-4 grid gap-4">

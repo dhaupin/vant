@@ -39,7 +39,7 @@ export function AssignForm() {
             : [],
         );
       })
-      .catch(() => setRosterNote("Could not read the agent list. You can type an agent ID by hand."));
+      .catch(() => setRosterNote("Could not load the agent list. You can type an agent ID instead."));
     return () => { alive = false; };
   }, []);
 
@@ -62,13 +62,13 @@ export function AssignForm() {
       const code = (r as { code?: string }).code;
       const errText = (r as { error?: string }).error;
       const body = okShape === false
-        ? `refused — ${code ?? "typed"}: ${errText ?? "the pod refused the request"}`
+        ? `The pod did not allow this request${code ? ` (${code})` : ""}: ${errText ?? "no reason was given."}`
         : JSON.stringify(r, null, 2);
       // No carrier on this deploy (no relay route): say so, never pretend the
       // action has a record it does not have.
       const carrierLine = traveler
         ? travelerLine(traveler)
-        : (carrier === "unavailable" ? "No traveler record: this dashboard has no relay route. The work action still ran." : "");
+        : (carrier === "unavailable" ? "This dashboard has no relay route, so no traveler record was saved. The work action still ran." : "");
       setOut({
         bad: okShape === false,
         text: `${carrierLine}\n\n${body}`,
@@ -92,11 +92,11 @@ export function AssignForm() {
 
   return (
     <div className="rounded-lg border border-line bg-surface p-4">
-      <h2 className="text-sm font-semibold">Issue work</h2>
+      <h2 className="text-sm font-semibold">Assign work</h2>
       <p className="mt-1 text-xs text-ink-soft">
-        Send one task to an agent. Pick an agent to reuse, or leave that empty
-        to start a new agent. A budget is optional and is held while the work
-        runs. If the pod refuses, its message and code appear below.
+        Send one task to an agent. Reuse an existing agent, or leave that field
+        empty to start a new one. A budget is optional and is held while the
+        work runs. If the pod says no, its code and message appear below.
       </p>
       <label className="mt-3 block">
         <span className="text-xs font-medium">Task</span>
@@ -110,12 +110,12 @@ export function AssignForm() {
       </label>
       <div className="mt-2 grid gap-2 sm:grid-cols-2">
         <label className="block">
-          <span className="text-xs text-ink-soft">Reuse an agent (optional)</span>
+          <span className="text-xs text-ink-soft">Existing agent (optional)</span>
           <input
             list="work-roster"
             value={agentId}
             onChange={(e) => setAgentId(e.target.value)}
-            placeholder="Pick an agent ID"
+            placeholder="Pick an agent or type its ID"
             spellCheck={false}
             className="mt-1 w-full rounded-md border border-line bg-paper px-2 py-1.5 font-mono text-xs outline-none focus:border-accent"
           />
@@ -131,16 +131,16 @@ export function AssignForm() {
           </span>
         </label>
         <label className="block">
-          <span className="text-xs text-ink-soft">Name for a new agent (optional)</span>
+          <span className="text-xs text-ink-soft">New agent name (optional)</span>
           <input
             value={spawnName}
             onChange={(e) => setSpawnName(e.target.value)}
-            placeholder="New agent name"
+            placeholder="Name the new agent"
             spellCheck={false}
             className="mt-1 w-full rounded-md border border-line bg-paper px-2 py-1.5 text-xs outline-none focus:border-accent"
           />
           <span className="mt-1 block text-[11px] text-ink-soft">
-            Used only when no agent is picked above.
+            Used only when no existing agent is picked above.
           </span>
         </label>
         <label className="block">
@@ -154,7 +154,7 @@ export function AssignForm() {
             className="mt-1 w-full rounded-md border border-line bg-paper px-2 py-1.5 text-xs outline-none focus:border-accent"
           />
           <span className="mt-1 block text-[11px] text-ink-soft">
-            Amount the pod holds while the work runs.
+            Optional amount held by the pod while the work runs.
           </span>
         </label>
       </div>
@@ -165,10 +165,12 @@ export function AssignForm() {
         disabled={!canSend}
         className="mt-3 w-full rounded-md bg-accent px-3 py-2 text-sm font-medium text-paper hover:bg-accent-deep disabled:opacity-50 sm:w-auto"
       >
-        {busy ? "Assigning…" : "Assign work"}
+        {busy ? "Sending…" : "Assign work"}
       </button>
       {out ? (
         <pre
+          role="status"
+          aria-live="polite"
           className={`mt-3 overflow-auto rounded border p-3 font-mono text-xs whitespace-pre-wrap ${
             out.bad ? "border-err/40 text-err" : "border-line"
           }`}

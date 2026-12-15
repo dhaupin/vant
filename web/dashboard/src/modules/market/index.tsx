@@ -47,10 +47,10 @@ export default function Market() {
     <div>
       <h1 className="text-lg font-semibold">Market</h1>
       <p className="mt-1 text-sm text-ink-soft">
-        Browse listings and offer your own. The pod checks every trade and
-        shows its answer here.
+        Browse listings and offer your own. The pod checks each trade and shows
+        the result here.
       </p>
-      {toolsQ.isPending ? <p className="mt-4 text-sm text-ink-soft">Loading the market...</p> : null}
+      {toolsQ.isPending ? <p className="mt-4 text-sm text-ink-soft">Opening the market…</p> : null}
       {body}
       {toolsQ.isSuccess && caps.length === 0 ? (
         <NotConnected why="This account cannot use market actions on this pod." />
@@ -62,7 +62,8 @@ export default function Market() {
           <h2 className="text-sm font-semibold">More market actions</h2>
           <p className="mt-1 text-xs text-ink-soft">
             These actions are for advanced use. Open one to see what it needs,
-            enter its values, and run it. The pod returns the result or refusal.
+            enter the values, and choose Run action. The pod returns the result
+            or a refusal.
           </p>
           {caps
             .filter((c) => c.name !== "market_search" && c.name !== "market_get")
@@ -156,7 +157,8 @@ function BrowsePanel({ canGet }: { canGet: boolean }) {
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Enter") void search(); }}
-          placeholder="Search listings (optional)"
+          placeholder="Search by word or topic (optional)"
+          aria-label="Search listings"
           className="w-full rounded-md border border-line bg-paper px-2 py-1.5 text-sm outline-none focus:border-accent"
         />
         <select
@@ -166,10 +168,10 @@ function BrowsePanel({ canGet }: { canGet: boolean }) {
           className="shrink-0 rounded-md border border-line bg-paper px-2 py-1.5 text-sm"
         >
           <option value="">Any type</option>
-          <option value="knowledge">knowledge</option>
-          <option value="insight">insight</option>
-          <option value="memory">memory</option>
-          <option value="favor">favor</option>
+          <option value="knowledge">Knowledge</option>
+          <option value="insight">Insight</option>
+          <option value="memory">Memory</option>
+          <option value="favor">Favor</option>
         </select>
         <button
           type="button"
@@ -177,7 +179,7 @@ function BrowsePanel({ canGet }: { canGet: boolean }) {
           disabled={state === "loading"}
           className="shrink-0 rounded-md bg-accent px-3 py-1.5 text-sm text-paper hover:bg-accent-deep disabled:opacity-50"
         >
-          {state === "loading" ? "Searching…" : "Search"}
+          {state === "loading" ? "Searching…" : "Find listings"}
         </button>
       </div>
 
@@ -187,7 +189,9 @@ function BrowsePanel({ canGet }: { canGet: boolean }) {
         </p>
       ) : null}
       {state === "loading" ? (
-        <p className="mt-3 text-xs text-ink-soft">Looking for listings...</p>
+        <p className="mt-3 text-xs text-ink-soft" aria-live="polite">
+          Looking for listings…
+        </p>
       ) : null}
       {state === "done" && rows ? (
         rows.length === 0 ? (
@@ -404,24 +408,27 @@ function RawArgsPanel({ name }: { name: string }) {
   return (
     <div className="mt-2">
       <label className="block text-[10px] font-semibold uppercase tracking-wider text-ink-soft">
-        Values as JSON
+        Action values (JSON)
         <textarea
           rows={3}
           value={args}
           onChange={(e) => setArgs(e.target.value)}
-          aria-label={`Values for ${name} as JSON`}
+          aria-label={`Action values for ${name} as JSON`}
           placeholder={'{"key":"value"}'}
           spellCheck={false}
           className="mt-1 w-full rounded border border-line bg-paper p-2 font-mono text-xs"
         />
       </label>
+      <p className="mt-1 text-[10px] text-ink-soft">
+        Enter the values this action expects as a JSON object, then run it.
+      </p>
       <button
         type="button"
         onClick={call}
         disabled={busy}
         className="mt-2 rounded bg-accent px-2.5 py-1 text-xs text-paper hover:bg-accent-deep disabled:opacity-50"
       >
-        {busy ? "Running..." : "Run action"}
+        {busy ? "Running…" : "Run action"}
       </button>
       {out ? (
         <pre className={`mt-2 overflow-auto rounded border p-3 font-mono text-xs ${bad ? "border-err/40" : "border-line"}`}>

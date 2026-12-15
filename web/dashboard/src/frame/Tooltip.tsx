@@ -107,8 +107,8 @@ export function Modal({
               </div>
               <Dialog.Close
                 render={(props: React.ComponentProps<"button">) => (
-                  <button {...props} aria-label="Close" className="rounded px-2 text-ink-soft hover:bg-ink/5">
-                    x
+                  <button {...props} type="button" aria-label="Close dialog" className="rounded px-2 py-0.5 text-ink-soft hover:bg-ink/5">
+                    ✕
                   </button>
                 )}
               />

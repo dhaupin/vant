@@ -370,7 +370,7 @@ export function EraIntegrityBadge({ integrity }: { integrity: boolean | null }) 
 function MissingNote({ tool }: { tool: string }) {
   return (
     <p className="mt-2 text-xs text-ink-soft">
-      You cannot use <span className="font-mono">{tool}</span> on this pod.
+      This account cannot use <span className="font-mono">{tool}</span> on this pod.
     </p>
   );
 }
@@ -417,7 +417,7 @@ export function EraCurrentSection({
               {current.era.id}
             </span>
           </div>
-                      <p className="mt-1 text-xs text-ink-soft">
+          <p className="mt-1 text-xs text-ink-soft">
             Started: {formatTime(current.era.startedAt) ?? "time not reported"}
           </p>
           <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-5">
@@ -766,7 +766,7 @@ export function EraActions({
       className="mt-6 rounded-lg border border-line bg-surface p-4"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-sm font-semibold">Manage eras</h2>
+        <h2 className="text-sm font-semibold">Start or close an era</h2>
         <span className="text-[10px] text-ink-soft">
           Changes go to the pod. If the pod says no, its message appears here.
         </span>
@@ -996,8 +996,8 @@ function EraBody({ caps }: { caps: string[] }) {
         <div>
           <h1 className="text-lg font-semibold">Eras</h1>
           <p className="mt-1 text-sm text-ink-soft">
-            See what each wake set out to do, what it carried, and the note left for
-            the next wake.
+            Follow each wake: what it set out to do, what it carried, and the note
+            left for the next wake.
           </p>
         </div>
         <button
@@ -1025,7 +1025,7 @@ function EraBody({ caps }: { caps: string[] }) {
           <div className="mt-4 grid gap-3 sm:grid-cols-4">
             <SummaryCard label="Current era" value={currentLabel} />
             <SummaryCard label="Past eras" value={archivesCount} />
-            <SummaryCard label="Activity steps" value={traceCount} />
+            <SummaryCard label="Recorded steps" value={traceCount} />
             <SummaryCard label="Trust level" value={trust} />
           </div>
 
@@ -1053,8 +1053,8 @@ export default function Era() {
       <div>
         <h1 className="text-lg font-semibold">Eras</h1>
         <p className="mt-1 text-sm text-ink-soft">
-          See what each wake set out to do, what it carried, and the note left for
-            the next wake.
+          Follow each wake: what it set out to do, what it carried, and the note
+          left for the next wake.
         </p>
         <NotConnected why="No account is signed in yet. Sign in to see eras and succession." />
       </div>
@@ -1067,8 +1067,8 @@ export default function Era() {
         <div>
           <h1 className="text-lg font-semibold">Eras</h1>
           <p className="mt-1 text-sm text-ink-soft">
-            See what each wake set out to do, what it carried, and the note left for
-            the next wake.
+            Follow each wake: what it set out to do, what it carried, and the note
+            left for the next wake.
           </p>
           <NotConnected why="The pod is not reachable, so eras cannot be shown." />
         </div>
@@ -1081,8 +1081,8 @@ export default function Era() {
       <div>
         <h1 className="text-lg font-semibold">Eras</h1>
         <p className="mt-1 text-sm text-ink-soft">
-          See what each wake set out to do, what it carried, and the note left for
-            the next wake.
+          Follow each wake: what it set out to do, what it carried, and the note
+          left for the next wake.
         </p>
         <PanelSkeleton rows={4} />
       </div>
@@ -1102,8 +1102,8 @@ export default function Era() {
       <div>
         <h1 className="text-lg font-semibold">Eras</h1>
         <p className="mt-1 text-sm text-ink-soft">
-          See what each wake set out to do, what it carried, and the note left for
-            the next wake.
+          Follow each wake: what it set out to do, what it carried, and the note
+          left for the next wake.
         </p>
         <NotConnected why="This account cannot use the era pages on this pod yet." />
       </div>

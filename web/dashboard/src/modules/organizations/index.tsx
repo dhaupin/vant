@@ -885,9 +885,8 @@ function OrganizationsBody({ caps }: { caps: string[] }) {
         <div>
           <h1 className="text-lg font-semibold">Organizations</h1>
           <p className="mt-1 text-sm text-ink-soft">
-            See the organizations, teams, roles, and assignments on your pod.
-            Changes go straight to the pod. If the pod says no, its message
-            appears here.
+            Organizations, teams, roles, and assignments on your pod. Changes go
+            straight to the pod, and any error shows its message here.
           </p>
         </div>
         <button
@@ -916,7 +915,7 @@ function OrganizationsBody({ caps }: { caps: string[] }) {
 
       <section className="mt-6">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-sm font-semibold">Structure</h2>
+          <h2 className="text-sm font-semibold">Organization structure</h2>
           {loaded ? (
             <span className="text-[10px] text-ink-soft">
               Showing {visible.groups.length} of {orgs.length}{" "}
@@ -970,6 +969,20 @@ function OrganizationsBody({ caps }: { caps: string[] }) {
             </select>
           </label>
         </div>
+        {query || orgFilter || deptFilter ? (
+          <button
+            type="button"
+            data-testid="org-clear-filters"
+            onClick={() => {
+              setQuery("");
+              setOrgFilter("");
+              setDeptFilter("");
+            }}
+            className="mt-2 rounded border border-line px-2 py-1 text-xs hover:bg-ink/5"
+          >
+            Clear filters
+          </button>
+        ) : null}
 
         <div className="mt-3">
           {loading ? (
@@ -1306,13 +1319,13 @@ function ActionPanel({
       data-testid="org-actions"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-sm font-semibold">Add or change</h2>
+        <h2 className="text-sm font-semibold">Create or change</h2>
         <span className="text-[10px] text-ink-soft">
           Changes go to the pod. If the pod says no, its message appears below.
         </span>
       </div>
 
-      <div className="mt-3 flex flex-wrap gap-1.5" role="tablist" aria-label="Add or change">
+      <div className="mt-3 flex flex-wrap gap-1.5" role="tablist" aria-label="Create or change">
         {TABS.map((t) => (
           <button
             key={t.id}
