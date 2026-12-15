@@ -105,7 +105,7 @@ describe("relayCaps — the contract-defined public caps fetch, honest refusals"
     }
   });
 
-  it("non-envelope-required (plain pipe) caps refuse LOUDLY", async () => {
+  it("non-envelope-required (unencrypted) caps refuse LOUDLY", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn().mockResolvedValue(
@@ -116,7 +116,8 @@ describe("relayCaps — the contract-defined public caps fetch, honest refusals"
       await relayCaps(origin);
       throw new Error("should have refused");
     } catch (e) {
-      expect((e as ApiError).message).toContain("plain pipe");
+      expect((e as ApiError).message).toContain("only uses encrypted relays");
+      expect((e as ApiError).message).toContain("envelope-required");
     }
   });
 
@@ -127,7 +128,7 @@ describe("relayCaps — the contract-defined public caps fetch, honest refusals"
         new Response(JSON.stringify({ ...CAPS, relay: "r/1" }), { status: 200 }),
       ),
     );
-    await expect(relayCaps(origin)).rejects.toThrow("not contract r/2");
+    await expect(relayCaps(origin)).rejects.toThrow(/unsupported version \(r\/1\).*speaks r\/2/);
   });
 });
 

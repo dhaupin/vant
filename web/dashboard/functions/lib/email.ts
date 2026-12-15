@@ -68,7 +68,7 @@ export async function sendOtpEmail(context: PagesContext, m: OTPMessage): Promis
     return;
   }
   throw new EmailSenderUnavailableError(
-    "no email sender configured: set RESEND_API_KEY + EMAIL_FROM (or EMAIL_WEBHOOK_URL) in Pages settings",
+    "No email sender is set up. The operator must set RESEND_API_KEY and EMAIL_FROM, or EMAIL_WEBHOOK_URL, in Pages settings.",
   );
 }
 
@@ -90,11 +90,11 @@ async function sendViaResend(apiKey: string, from: string, m: OTPMessage, text: 
       signal: AbortSignal.timeout(10_000),
     });
   } catch {
-    throw new EmailDeliveryError("sender endpoint unreachable");
+    throw new EmailDeliveryError("The email sender could not be reached. Check the connection and try again.");
   }
   if (!res.ok) {
     const detail = (await res.text().catch(() => "")).slice(0, 200);
-    throw new EmailDeliveryError(`sender refused: HTTP ${res.status}${detail ? " " + detail : ""}`);
+    throw new EmailDeliveryError(`The email sender refused the request (HTTP ${res.status}${detail ? ": " + detail : ""}).`);
   }
 }
 
@@ -112,9 +112,9 @@ async function sendViaWebhook(url: string, token: unknown, m: OTPMessage, text: 
       signal: AbortSignal.timeout(10_000),
     });
   } catch {
-    throw new EmailDeliveryError("sender endpoint unreachable");
+    throw new EmailDeliveryError("The email sender could not be reached. Check the connection and try again.");
   }
   if (!res.ok) {
-    throw new EmailDeliveryError(`sender webhook refused: HTTP ${res.status}`);
+    throw new EmailDeliveryError(`The email webhook refused the request (HTTP ${res.status}).`);
   }
 }

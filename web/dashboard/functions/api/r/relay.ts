@@ -192,7 +192,7 @@ async function forwardDoorCalls(
                 body: JSON.stringify(dc),
             }));
         } catch (e) {
-            lastErr = e instanceof Error ? e.message : "bridge forward threw";
+            lastErr = e instanceof Error ? e.message : "the bridge forward failed";
             lastUp = null;
         }
         text = lastUp ? await lastUp.text() : "";
@@ -208,7 +208,7 @@ async function forwardDoorCalls(
         ok: doorOk,
         parsed,
         ms: Date.now() - tBridge,
-        err: doorOk ? "" : (lastErr || "the pod bridge refused the bridge call."),
+        err: doorOk ? "" : (lastErr || "The pod did not accept the bridge call."),
     };
 }
 
@@ -253,14 +253,14 @@ export const onRequestPost: Handler = async (context) => {
         return plain(503, {
             ok: false,
             error:
-                "This relay is gated but has no gate secret set - it accepts nothing until the operator sets VANT_RELAY_GATE_KEY in Pages settings.",
+                "This relay is on but has no gate key, so it refuses every request. The operator must set VANT_RELAY_GATE_KEY in Pages settings.",
         });
     }
 
     // body cap (the doors' shared posture) + raw bytes for the signature
     const raw = await context.request.text();
     if (raw.length > BODY_LIMIT) {
-        return plain(TRANSPORT_STATUS.TOO_LARGE, { error: "Body too large (1 MiB cap)" });
+        return plain(TRANSPORT_STATUS.TOO_LARGE, { error: "The request body is too large. The limit is 1 MiB." });
     }
 
     // 3. THE GATE (RELAY LANE only; the browser lane is intent-borne):
@@ -282,7 +282,7 @@ export const onRequestPost: Handler = async (context) => {
             crew = null;
         }
         if (!crew || typeof crew !== "object" || Array.isArray(crew)) {
-            return plain(400, { error: "The relay intake expects a JSON envelope: { event, from, ts, nonce, payload, v }." });
+            return plain(400, { error: "Send a JSON envelope with event, from, ts, nonce, payload, and v." });
         }
         let authenticated = false;
         let sealedPayload: { ct: string; seal: { sig: string; ts: number } } | null = null;
@@ -297,10 +297,10 @@ export const onRequestPost: Handler = async (context) => {
         }
         if (sealedPayload !== null) {
             if (!(await signatureVerdictOk(sealedPayload.ct, sealedPayload.seal.sig, secret as string))) {
-                return plain(TRANSPORT_STATUS.UNAUTHENTICATED, { error: "Invalid seal signature" });
+                return plain(TRANSPORT_STATUS.UNAUTHENTICATED, { error: "The seal signature is invalid." });
             }
             if (Math.abs(Date.now() - sealedPayload.seal.ts) > FRESHNESS_WINDOW_MS) {
-                return plain(TRANSPORT_STATUS.UNAUTHENTICATED, { error: "Stale seal: ts outside the replay window" });
+                return plain(TRANSPORT_STATUS.UNAUTHENTICATED, { error: "The seal timestamp is outside the allowed time window. Check the clock and try again." });
             }
             authenticated = true;
         }
@@ -308,11 +308,11 @@ export const onRequestPost: Handler = async (context) => {
             const presented = context.request.headers.get(SIGNATURE_HEADER);
             if (presented === null || presented.length === 0) {
                 return plain(TRANSPORT_STATUS.UNAUTHENTICATED, {
-                    error: `A r/2 relay envelope requires the ${SIGNATURE_HEADER} header (or a sealed payload): HMAC-SHA256 hex over the raw body bytes.`,
+                    error: `A relay envelope needs the ${SIGNATURE_HEADER} header or a sealed payload. The header is an HMAC-SHA256 hex signature over the raw body bytes.`,
                 });
             }
             if (!(await signatureVerdictOk(raw, presented, secret as string))) {
-                return plain(TRANSPORT_STATUS.UNAUTHENTICATED, { error: "Invalid signature" });
+                return plain(TRANSPORT_STATUS.UNAUTHENTICATED, { error: "The signature is invalid." });
             }
         }
     }
@@ -328,13 +328,13 @@ export const onRequestPost: Handler = async (context) => {
         crew = parsedCrew;
     }
     if (!crew || typeof crew !== "object" || Array.isArray(crew)) {
-        return plain(400, { error: "The relay intake expects a JSON envelope: { event, from, ts, nonce, payload, v }." });
+        return plain(400, { error: "Send a JSON envelope with event, from, ts, nonce, payload, and v." });
     }
 
     const incomingEvent = typeof crew.event === "string" ? crew.event : "";
     const ts = typeof crew.ts === "number" ? crew.ts : NaN;
     if (!Number.isFinite(ts) || Math.abs(Date.now() - ts) > FRESHNESS_WINDOW_MS) {
-        return plain(TRANSPORT_STATUS.UNAUTHENTICATED, { error: "Stale envelope: ts outside the freshness window" });
+        return plain(TRANSPORT_STATUS.UNAUTHENTICATED, { error: "The envelope timestamp is outside the allowed time window. Check the clock and try again." });
     }
     if (incomingEvent !== EVENTS.hop
         && incomingEvent !== EVENTS.sync && incomingEvent !== EVENTS.lost && incomingEvent !== EVENTS.call
@@ -344,7 +344,7 @@ export const onRequestPost: Handler = async (context) => {
             event: incomingEvent || "(none)",
             handlers: 0,
             dispatched: 0,
-            reply: { ok: false, code: CODES.UNKNOWN_EVENT, error: "this edge carries relay.hop, the bridge families (relay.sync | relay.lost | relay.call | relay.travel) and the browser-lane sealed ride (relay.ride)." },
+            reply: { ok: false, code: CODES.UNKNOWN_EVENT, error: "This relay accepts relay.hop, relay.sync, relay.lost, relay.call, and relay.travel on the relay lane, plus relay.ride from a paired browser." },
         });
     }
 
@@ -366,7 +366,7 @@ export const onRequestPost: Handler = async (context) => {
             event: incomingEvent,
             handlers: 0,
             dispatched: 0,
-            reply: { ok: false, code: CODES.UNKNOWN_EVENT, error: "rides decode at the pod (the channel key lives there) - this edge carries sealed browser-lane rides only; sign the envelope against the pod's own webhook instead." },
+            reply: { ok: false, code: CODES.UNKNOWN_EVENT, error: "The pod opens rides because the channel key stays there. This relay only carries sealed rides from a paired browser. Sign the envelope for the pod's own webhook instead." },
         });
     }
     // (the traveler carrier, tr/1) THE TRAVEL FAMILY: the enterprise router
@@ -404,11 +404,11 @@ export const onRequestPost: Handler = async (context) => {
             : null;
         if (bp === null || (incomingEvent === EVENTS.ride && typeof bp.ct !== "string")) {
             return ack({ received: true, event: incomingEvent, handlers: 0, dispatched: 0,
-                reply: { ok: false, code: CODES.NEEDS_ENVELOPE, error: "bridge payload shape refused: sync {name,content} or {entries:[..]}, lost {}, call {tool|method, args?}, ride { ct } (the sealed envelope)." } });
+                reply: { ok: false, code: CODES.NEEDS_ENVELOPE, error: "The bridge payload shape is invalid. Expected sync { name, content } or { entries: [...] }, lost {}, call { tool | method, args? }, or ride { ct } (the sealed envelope)." } });
         }
         if (bp === null || (incomingEvent === EVENTS.sync && typeof bp.name !== "string" && !(Array.isArray(bp.entries) && bp.entries.length))) {
             return ack({ received: true, event: incomingEvent, handlers: 0, dispatched: 0,
-                reply: { ok: false, code: CODES.NEEDS_ENVELOPE, error: "bridge payload shape refused: sync {name,content} or {entries:[..]}, lost {}, call {tool|method, args?}." } });
+                reply: { ok: false, code: CODES.NEEDS_ENVELOPE, error: "The bridge payload shape is invalid. Expected sync { name, content } or { entries: [...] }, lost {}, or call { tool | method, args? }." } });
         }
         const entries: Array<{ name?: unknown; content?: unknown; format?: unknown }> =
             incomingEvent === EVENTS.sync && Array.isArray(bp.entries) && bp.entries.length
@@ -426,7 +426,7 @@ export const onRequestPost: Handler = async (context) => {
                 : [{ tool: String(bp?.tool ?? bp?.method ?? ""), args: bp?.args }];
         if (incomingEvent === EVENTS.call && !String(doorCalls[0].tool).trim()) {
             return ack({ received: true, event: incomingEvent, handlers: 0, dispatched: 0,
-                reply: { ok: false, code: CODES.NEEDS_ENVELOPE, error: "bridge call needs { tool | method, args? } - the door verifies the rest." } });
+                reply: { ok: false, code: CODES.NEEDS_ENVELOPE, error: "A bridge call needs a tool name (or method) and optional args. The pod checks the rest." } });
         }
         const fwd = await forwardDoorCalls(context, doorCalls, browserToken);
         if (!fwd.ok) {
@@ -450,21 +450,21 @@ export const onRequestPost: Handler = async (context) => {
         target = new URL(origin);
     } catch (_e) {
         return ack({ received: true, event: incomingEvent, handlers: 0, dispatched: 0,
-            reply: { ok: false, code: CODES.BAD_ORIGIN, error: "Hop origin unparseable - explicit client-declared origins only." } });
+            reply: { ok: false, code: CODES.BAD_ORIGIN, error: "The hop origin is not a valid URL. Send a full, public https origin." } });
     }
     if (target.protocol !== "https:") {
         return ack({ received: true, event: incomingEvent, handlers: 0, dispatched: 0,
-            reply: { ok: false, code: CODES.BAD_ORIGIN, error: "This relay only forwards to explicit, public, https origins." } });
+            reply: { ok: false, code: CODES.BAD_ORIGIN, error: "This relay only forwards to an explicit public https origin." } });
     }
     const host = target.hostname.replace(/^\[|\]$/g, "");
     if (!host || host.length > 253) {
         return ack({ received: true, event: incomingEvent, handlers: 0, dispatched: 0,
-            reply: { ok: false, code: CODES.BAD_ORIGIN, error: "Hop hostname malformed." } });
+            reply: { ok: false, code: CODES.BAD_ORIGIN, error: "The hop origin has an invalid host name." } });
     }
     if (/^[0-9a-f:.]+$/i.test(host) && (host.indexOf(":") !== -1 || /^[0-9.]+$/.test(host))) {
         if (isHardPrivateIp(host) || isPrivateIp(host)) {
             return ack({ received: true, event: incomingEvent, handlers: 0, dispatched: 0,
-                reply: { ok: false, code: CODES.BAD_ORIGIN, error: "Private/loopback/link-local/metadata hop targets are refused on the edge." } });
+                reply: { ok: false, code: CODES.BAD_ORIGIN, error: "This relay refuses private, loopback, link-local, and cloud metadata addresses." } });
         }
     }
 
@@ -473,7 +473,7 @@ export const onRequestPost: Handler = async (context) => {
     if (!path.startsWith("/") || path.length > 512 || path.includes("..") || _HAS_CONTROL_CHARS.test(path)
         || !keepsOrigin(path, target)) {
         return ack({ received: true, event: incomingEvent, handlers: 0, dispatched: 0,
-            reply: { ok: false, code: CODES.BAD_PATH, error: "Hop path must be a rooted, sane URL path." } });
+            reply: { ok: false, code: CODES.BAD_PATH, error: "The hop path must start with / and be a clean URL path." } });
     }
 
     // envelope guard: ENCRYPTED PIPES ONLY - no downgrade, ever; typed
@@ -482,7 +482,7 @@ export const onRequestPost: Handler = async (context) => {
     if (!envelopeShape(ct)) {
         return ack({ received: true, event: incomingEvent, handlers: 0, dispatched: 0,
             reply: { ok: false, code: CODES.NEEDS_ENVELOPE,
-                error: "The hop body must be an AES-256-GCM envelope (salt:iv:tag:cipher) keyed by the e2e channel key - plaintext never hops." } });
+                error: "The hop body must be a sealed AES-256-GCM envelope (salt:iv:tag:cipher) made with the end-to-end channel key. Plain text never crosses this relay." } });
     }
 
     // 6. forward VERBATIM: { ct } rides origin+path; the gate secret
@@ -511,11 +511,11 @@ export const onRequestPost: Handler = async (context) => {
         text = await up.text();
         if (text.length > MAX_CTEXT) {
             return ack({ received: true, event: incomingEvent, handlers: 0, dispatched: 0,
-                reply: { ok: false, code: CODES.UPST, error: "The hop target answered beyond the body cap.", ms: Date.now() - t0 } });
+                reply: { ok: false, code: CODES.UPST, error: "The hop target answered with a body over the size cap.", ms: Date.now() - t0 } });
         }
     } catch (e) {
         return ack({ received: true, event: incomingEvent, handlers: 0, dispatched: 0,
-            reply: { ok: false, code: CODES.UPST, error: "Upstream unreachable: " + (e instanceof Error ? e.message : "unknown"), ms: Date.now() - t0 } });
+            reply: { ok: false, code: CODES.UPST, error: "The hop target could not be reached: " + (e instanceof Error ? e.message : "unknown"), ms: Date.now() - t0 } });
     }
     return ack({
         received: true,

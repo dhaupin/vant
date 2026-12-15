@@ -21,7 +21,7 @@ import { actions } from "../src/state";
  *   C2  hard cap 429 (no retryAfterSeconds, no header) -> retryAfterSeconds
  *       undefined
  *   C3  header-only wait (body has no field, Retry-After: 7) -> 7; code-less
- *       body keeps the legacy "throttled (429)" line
+ *       body keeps the plain throttled line
  *   C4  403 body code PERMISSION_DENIED (no E_ prefix) + requestId survives;
  *       legacy E_FORBIDDEN body (no code field) keeps the identity wording
  *   C5  Refusal renders the named wait (42s, 90s) and falls back to the
@@ -100,7 +100,7 @@ describe("C1-C4 the door refusal fields survive into ApiError", () => {
     expect(err.message).toContain("E_QUOTA");
   });
 
-  it("C3: header-only Retry-After is the fallback; a code-less body keeps the legacy line", async () => {
+  it("C3: header-only Retry-After is the fallback; a code-less body keeps the plain throttled line", async () => {
     vi.stubGlobal("fetch", vi.fn(async () =>
       new Response(JSON.stringify({ error: "Rate limit exceeded" }), {
         status: 429,
@@ -111,7 +111,7 @@ describe("C1-C4 the door refusal fields survive into ApiError", () => {
     expect(err.status).toBe(429);
     expect(err.code).toBeUndefined();
     expect(err.retryAfterSeconds).toBe(7);
-    expect(err.message).toBe("refused: throttled (429)");
+    expect(err.message).toBe("The pod is getting too many requests right now (HTTP 429). Wait a moment, then try again.");
   });
 
   it("C4: 403 table code PERMISSION_DENIED (no E_ prefix) + requestId survives", async () => {
@@ -129,7 +129,7 @@ describe("C1-C4 the door refusal fields survive into ApiError", () => {
     expect(err.message).toContain("403");
   });
 
-  it("C4b: a legacy body with only error: E_FORBIDDEN keeps the identity wording", async () => {
+  it("C4b: a legacy body with only error: E_FORBIDDEN keeps the permission wording", async () => {
     vi.stubGlobal("fetch", vi.fn(async () =>
       new Response(JSON.stringify({ error: "E_FORBIDDEN", detail: "this surface is admin-only" }), {
         status: 403,
@@ -138,7 +138,7 @@ describe("C1-C4 the door refusal fields survive into ApiError", () => {
     ));
     const err = await refusalOf(exec("vant_config_get", {}));
     expect(err.message).toContain("E_FORBIDDEN");
-    expect(err.message).toContain("identity not valid");
+    expect(err.message).toContain("does not have permission");
   });
 });
 

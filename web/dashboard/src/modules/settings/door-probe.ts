@@ -21,13 +21,13 @@
 
 export type DoorFailure = "denied" | "down";
 
-/** The door answered and refused this origin (a CORS posture, not an outage). */
+/** The pod answered and refused this site (a browser permission rule, not an outage). */
 export const DOOR_DENIED_COPY =
-  "The door answered, but it does not allow THIS site to call it: the reply carried no CORS allow for this origin. Reach the pod through the edge bridge, or let the door name this origin.";
+  "The pod answered, but it does not allow this site to call it. The reply did not include permission for this site. Reach the pod through this site's shared connection, or add this site's address to the pod's allowed sites.";
 
 /** No answer at all. */
 export const DOOR_DOWN_COPY =
-  "Unreachable from THIS browser: no answer at all (down, wrong origin, or mixed-content blocked - a https page may only reach http://localhost, never http://other-LAN hosts).";
+  "The pod is not reachable from this browser: no answer came at all. The pod may be down, the address may be wrong, or the browser may have blocked the request. A secure https page can reach http://localhost, but it cannot reach plain http on another machine or local network address.";
 
 type Probe = (input: string, init: RequestInit) => Promise<unknown>;
 
