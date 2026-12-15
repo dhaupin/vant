@@ -34,6 +34,18 @@ Every door error body is built by `errors.doorErrorBody()` and carries:
 
 The status still comes from the one table, `errors.httpStatusFor()`; a 4xx keeps its class (401, 403, 404, 409, 429, 400) and a 5xx answers `Internal error`. To read the raw cause, grep the log for the correlation id - never the response body. The catalogue is total: every code in this reference answers a sentence, and `tests/error-surface.test.js` fails when a new code has none.
 
+## Returned Refusals Keep Their 200
+
+A tool handler can return a refusal instead of throwing one: `{ ok: false, code }`, `{ error, code }`, or an error row in a batch answer. A returned refusal keeps its 200. The door puts the refusal in the body. `tests/door-returned-status.test.js` pins this decision.
+
+The 200 says "the door carried the call out". The body says what the tool decided. A returned refusal is a result, not a transport failure.
+
+A 4xx would replace the body with a door error body (`{ code, message, correlationId }`). The caller would then lose the answer it asked for: the workId, the batch rows, the partial result. A 4xx that kept the payload would be a status the body does not match.
+
+The shapes are not one shape. `{ ok: false }` is a refusal, but `{ query, results: [], error }` and `{ count: 0, sources: [], error }` are degraded successes, and a batch row's error is one row's verdict. The MCP schema gate answers `{ error: 'MCP_INPUT_INVALID' }`, where `error` IS the code, and a handler answers `{ ok: false, code }`. A door cannot tell these apart by field name, so it cannot pick a status without a per-tool contract.
+
+The code is classed by `errors.httpStatusFor()`, so a client that wants a status can map it. A refusal the door RAISES is different: it answers the mapped status (400, 401, 403, 404, 409, 413, 429), and a 5xx answers `Internal error`.
+
 ## Error Codes
 
 Common errors and their meanings.

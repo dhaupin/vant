@@ -1,6 +1,9 @@
 #!/usr/bin/env node
 /**
- * Door honesty: an HTTP door may never answer 200 for a refusal (#601).
+ * Door honesty: an HTTP door may never answer 200 for a refusal it RAISES (#601).
+ * A refusal a tool RETURNS keeps its 200 - that is a result, not a transport
+ * failure, and round 114 decided it with its own pin
+ * (tests/door-returned-status.test.js, docs/reference/errors.md).
  *
  * The MCP door's tool-execution catch was
  *
