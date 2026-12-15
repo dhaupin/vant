@@ -67,9 +67,18 @@ The generated status table (`docs/reference/errors.md`) is regenerated; the retr
 | Catalogue JSON | `scripts/gen-error-status.js` builds/checks `docs/reference/errors.json` beside `errors.md`; `--check` fails when either is stale | `tests/error-status-table.test.js` T11-T12 |
 | Returned-helper gaps | `statusForResult` + browser mirror treat `isError: true` as a refusal flag; `market_get`/`market_getTrade` misses carry `NOT_FOUND` (404) | `tests/status-result.test.js` S19-S20; `tests/round122-integration.test.js` I2-I3 |
 
+## Round 123: batch rows and the last refusal follow-ups
+
+| Area | Change | Pins |
+|------|--------|------|
+| Batch/array rows | `lib/status-result.js` adds `classifyRows(result)` (`{ batch, total, refused, rows }`; each row carries its own class + retry hint; mixed and nested rows stay conservative). Browser mirror adds `status` from generated `web/dashboard/src/lib/error-status.ts` and a matching `classifyRows`; `scripts/gen-error-status.js --check` covers the generated map | `tests/status-result.test.js` S12b, S21-S24; `tests/error-status-table.test.js` T13; `web/dashboard/test/status-result-rows.test.ts` |
+| MCP door 429 parity | Per-client limiter 429 body carries `error.data { code: RATE_LIMIT_EXCEEDED, message, requestId, correlationId, retryAfterSeconds }`; guest read/write budget 429s send `Retry-After` + `retryAfterSeconds`; thrown 429 catch reads the door limiter TTL through a closure helper; no CORS policy added | `tests/mcp-door-429.test.js` L1-L4 |
+| Wire text hygiene | `_markRefusalResult` sanitizes `error`, `reason`, `message` and string `problems` entries via `lib/term.sanitize` with a 2000-char cap on its copy (no mutation; degraded successes untouched) | `tests/refusal-wire-hygiene.test.js` W1-W4 |
+| Outbound Retry-After | `lib/network.js` parses `Retry-After` (seconds or HTTP-date, 86400s ceiling) on 429/503 errors into `err.retryAfterSeconds` + `details.retryAfterSeconds`; `network.retry()` honors it capped by `maxBackoff` | `tests/network-retry-after.test.js` N1-N7 |
+| Market CLI list | `bin/market.js list` stops sending undeclared `seller`; `lib/market.js list()` falls back to `context.agentId` when `data.seller` is absent, explicit `data.seller` still wins; schema unchanged | `tests/market-cli-list.test.js` L1-L4 |
+
 ## Still open
 
 - `E_DECRYPT_FAILED` is now a named 500 fault code in `errors.CODES` (Round 122), with an allowlist reason in `scripts/status-census.js`; it is not a literal row because literal rows must map below 500 (`tests/status-census-gate.test.js` G3).
-- The remaining candidates are degraded catches, dashboard gatherers, probes and validity answers (see the Round 120 lists and `labs/returned-refusal-census.md` for the exact Round 122 baseline and parser limits).
+- The remaining candidates are degraded catches, dashboard gatherers, probes and validity answers (see the Round 120 lists and `labs/returned-refusal-census.md` for the exact baseline and parser limits).
 - `E_ESCROW_PENDING` has no header behavior on purpose: an approval is a human action, so no Retry-After is sent.
-- Not built in Round 122: MCP door limiter 429 context parity (no singleton limiter), returned-refusal wire text hygiene, batch/array row classifier, outbound HTTP 429 Retry-After handling in `lib/network.js`, and `bin/market.js list` sends `seller` which `market_list` does not declare.
