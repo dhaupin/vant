@@ -49,7 +49,7 @@ export function decodeSentence(lane: string): string {
     case "svg":
       return "Recipient: open this SVG, or decode it with vant carriers.decode on the svg lane. Any change to the file is refused.";
     case "nsc9":
-      return "Recipient: type these digits into the NSC-9 window. The 64-character address below names the packet.";
+      return "Recipient: type these digits into the NSC-9 window; the 64-character address below names the packet.";
     case "json":
       return "Recipient: paste this JSON as it is, or decode it with carriers.decode on the json lane.";
     case "stone":
