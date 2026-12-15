@@ -8,6 +8,19 @@ import { refusalOf } from "../lib/status-result";
  * is typed, and shows the REAL pod result or the typed refusal - never
  * sample output.
  */
+export interface ReturnedRefusalView {
+  code: string | null;
+  detail: string | null;
+  retryAfterSeconds: number | null;
+}
+
+/** (round 122) text for a returned refusal panel entry; names the door's wait when it sent one. */
+export function returnedRefusalText(refused: ReturnedRefusalView, result: unknown): string {
+  const wait = refused.retryAfterSeconds !== null && refused.retryAfterSeconds >= 1
+    ? ` (retry after ${Math.ceil(refused.retryAfterSeconds)}s)` : "";
+  return `refused — ${refused.code ?? "no code"}${wait}: ${refused.detail ?? "the tool refused this call"}\n\n${JSON.stringify(result, null, 2)}`;
+}
+
 export function ToolCall({ name, description }: { name: string; description?: string }) {
   const [args, setArgs] = useState("{}");
   const [out, setOut] = useState<{ text: string; bad: boolean } | null>(null);
@@ -21,17 +34,16 @@ export function ToolCall({ name, description }: { name: string; description?: st
       // Read the result shape so the panel shows the refusal, not a success.
       const refused = refusalOf(result);
       setOut(refused.refusal
-        ? {
-            text: `refused — ${refused.code ?? "no code"}: ${refused.detail ?? "the tool refused this call"}\n\n${JSON.stringify(result, null, 2)}`,
-            bad: true,
-          }
+        ? { text: returnedRefusalText(refused, result), bad: true }
         : { text: JSON.stringify(result, null, 2), bad: false });
     } catch (err) {
+      const waitNote = err instanceof ApiError && typeof err.retryAfterSeconds === "number" && err.retryAfterSeconds >= 1
+        ? `\nretry after ${Math.ceil(err.retryAfterSeconds)}s` : "";
       setOut({
         text: err instanceof SyntaxError
           ? "not valid JSON - this panel calls exactly what you type"
           : err instanceof ApiError
-            ? err.message
+            ? err.message + waitNote
             : String(err),
         bad: true,
       });
