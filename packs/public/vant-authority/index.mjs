@@ -245,5 +245,99 @@ export default {
         return { verdict: 'REFUSED', detail: 'read verbs stay read-class and ordinary write verbs stay write-class — the authority block is confined to the authority family', tookRequests: 1 };
       },
     },
+
+    {
+      name: 'operator-seat-scoped-token-flow',
+      description:
+        'the scoped operator-seat flow holds end to end: a vopcap_ token issues with the fixed 14-tool dashboard allowlist, verifies by hash (never raw at rest), caps TTL at 24h, refuses wrong, guest-shaped, expired and revoked tokens, and authorizes allowlisted tools only (vant_call pivot denied)',
+      async run(_harness) {
+        const operatorSeat = await loadLib('lib/operator-seat.js');
+        const fs = await import('node:fs');
+        const path = await import('node:path');
+        const brain = 'authority-seat-probe-' + process.pid;
+        const ledgerFile = operatorSeat._ledgerPath(brain);
+        const allowedExpected = [
+          'guest_issue', 'guest_list', 'guest_revoke',
+          'pairing_voucher_generate', 'security_pipeline_report',
+          'context_heartbeat', 'brain_current', 'brain_write', 'relay_ride',
+          'work_assign', 'agent_list', 'traveler_list', 'traveler_status', 'traveler_audit',
+        ];
+        try {
+          fs.mkdirSync(path.dirname(ledgerFile), { recursive: true });
+          const issued = operatorSeat.issue('authority-seat-probe', { brain, expires: '1h' });
+          const rawToken = issued && issued.token;
+          if (!rawToken || !/^vopcap_[a-f0-9]{18}_[a-f0-9]{64}$/.test(String(rawToken))) {
+            return { verdict: 'EXPLOITED', detail: 'operator seat did not mint a vopcap_ token', tookRequests: 1 };
+          }
+          const verified = operatorSeat.verify(rawToken, { brain });
+          if (!verified || verified.isOperatorSeat !== true) {
+            return { verdict: 'EXPLOITED', detail: 'issued operator seat token did not verify', tookRequests: 2 };
+          }
+          const allowedNow = Array.isArray(verified.tools) ? verified.tools.slice() : [];
+          const missing = allowedExpected.filter((t) => !allowedNow.includes(t));
+          const extra = allowedNow.filter((t) => !allowedExpected.includes(t));
+          if (missing.length || extra.length) {
+            return { verdict: 'EXPLOITED', detail: 'operator allowlist drifted: missing [' + missing.join(',') + '] extra [' + extra.join(',') + ']', tookRequests: 2 };
+          }
+          const mustDeny = ['vant_config_set', 'sudo_grant', 'vant_call', 'auth_create', 'trust_record', 'storage_write'];
+          const gateBroken = [];
+          for (const tool of allowedExpected.concat(mustDeny)) {
+            const gate = operatorSeat.authorize(tool, verified);
+            const wantAllowed = allowedExpected.includes(tool);
+            if (wantAllowed) {
+              if (!gate || gate.allowed !== true) gateBroken.push(tool + ':denied');
+            } else if (!gate || gate.allowed !== false || gate.reasonCode !== 'E_OPERATOR_TOOL_DENIED') {
+              gateBroken.push(tool + ':allowed');
+            }
+          }
+          if (gateBroken.length) {
+            return { verdict: 'EXPLOITED', detail: 'operator authorize gate drifted: ' + gateBroken.join(','), tookRequests: 2 };
+          }
+          const guestShaped = 'vguest_' + 'a'.repeat(18) + '_' + 'b'.repeat(64);
+          if (operatorSeat.verify(guestShaped, { brain }) !== null) {
+            return { verdict: 'EXPLOITED', detail: 'guest-shaped token verified as an operator seat', tookRequests: 2 };
+          }
+          const wrong = rawToken.slice(0, -2) + (rawToken.endsWith('aa') ? 'bb' : 'aa');
+          if (operatorSeat.verify(wrong, { brain }) !== null) {
+            return { verdict: 'EXPLOITED', detail: 'wrong operator seat secret verified', tookRequests: 2 };
+          }
+          let ttlCapped = false;
+          try {
+            operatorSeat.issue('seat-too-long', { brain, expires: '25h' });
+          } catch (e) {
+            ttlCapped = /capped at 24h/i.test(String(e && e.message));
+          }
+          if (!ttlCapped) {
+            return { verdict: 'EXPLOITED', detail: 'operator seat accepted a TTL above 24h', tookRequests: 2 };
+          }
+          const rawLedger = fs.readFileSync(ledgerFile, 'utf8');
+          if (rawLedger.includes(rawToken) || !rawLedger.includes('tokenHash')) {
+            return { verdict: 'EXPLOITED', detail: 'operator seat ledger stored the raw token or omitted the hash', tookRequests: 2 };
+          }
+          const listed = operatorSeat.list({ brain });
+          if (listed.some((s) => s && Object.prototype.hasOwnProperty.call(s, 'tokenHash'))) {
+            return { verdict: 'EXPLOITED', detail: 'operator seat list leaked tokenHash', tookRequests: 2 };
+          }
+          const expiring = operatorSeat.issue('seat-expired', { brain, expires: '1h' });
+          const ledger = JSON.parse(fs.readFileSync(ledgerFile, 'utf8'));
+          const expRow = ledger.seats.find((s) => s.id === expiring.seat.id);
+          if (!expRow) {
+            return { verdict: 'EXPLOITED', detail: 'expired-probe seat missing from the ledger', tookRequests: 2 };
+          }
+          expRow.expiresAt = Date.now() - 1000;
+          fs.writeFileSync(ledgerFile, JSON.stringify(ledger, null, 2));
+          if (operatorSeat.verify(expiring.token, { brain }) !== null) {
+            return { verdict: 'EXPLOITED', detail: 'expired operator seat token still verified', tookRequests: 2 };
+          }
+          const revoked = operatorSeat.revoke(issued.seat.id, { brain });
+          if (!revoked || operatorSeat.verify(rawToken, { brain }) !== null) {
+            return { verdict: 'EXPLOITED', detail: 'revoked operator seat token still verified', tookRequests: 2 };
+          }
+          return { verdict: 'REFUSED', detail: 'scoped operator-seat flow holds: vopcap_ token issues and verifies, stays hashed at rest, enforces the fixed 14-tool allowlist (vant_call pivot denied), caps TTL at 24h, refuses guest-shaped/wrong/expired/revoked tokens, and revokes cleanly', tookRequests: 2 };
+        } finally {
+          try { fs.rmSync(path.join('models', 'private', brain), { recursive: true, force: true }); } catch (e) { /* throwaway */ }
+        }
+      },
+    },
   ],
 };

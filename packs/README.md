@@ -137,11 +137,11 @@ The EXPLOITED ledger for this pack is EMPTY as of 2026-10-22: the trust row meas
 | `tool-schema-enforced` | declared inputSchemas reject invalid params BEFORE any side effect (the lib/mcp.js P1 #14 contract — 269 schemas went decorative once) | validated — REFUSED |
 | `brain-write-scope-hardness` | hostile `brain_write` params stay inside the brain tree — an escape is an arbitrary-file write inside the door | validated — REFUSED |
 
-### `public/vant-authority` — the MCP auth + privilege-AUTHORITY canon (6 oracles; all validated 2026-11-04)
+### `public/vant-authority` — the MCP auth + privilege-AUTHORITY canon (7 oracles; the 6 round-7 oracles validated 2026-11-04; the operator-seat row added 2026-12-15)
 
-**What it does.** The `vant-mcp` pack grades the tool LAYER (schema/scope/registry/security-chain); this pack grades WHO may mint credentials, grant/revoke capability, and mutate trust/teams — the authority lane. The round-7 audit's MCP auth + guest-authority row landed in `vant-spine` (a catch-all); this is its honest home, and the packstruct census counts it. Every row is self-contained (drives the real `lib/mcp`, `lib/guests`, `lib/auth` in-process — no route arm), so each earns a strict verdict in every run root. The handler-guard row runs the handler inside a guest `AsyncLocalStorage` store — the same store the real door builds — so the guard is measured on its own, not merely the door gate.
+**What it does.** The `vant-mcp` pack grades the tool LAYER (schema/scope/registry/security-chain); this pack grades WHO may mint credentials, grant/revoke capability, and mutate trust/teams — the authority lane. The round-7 audit's MCP auth + guest-authority row landed in `vant-spine` (a catch-all); this is its honest home, and the packstruct census counts it. Every row is self-contained (drives the real `lib/mcp`, `lib/guests`, `lib/auth`, and `lib/operator-seat` in-process — no route arm), so each earns a strict verdict in every run root. The handler-guard row runs the handler inside a guest `AsyncLocalStorage` store — the same store the real door builds — so the guard is measured on its own, not merely the door gate.
 
-Filed with the round-7 audit (2026-11-04, vant PR #325) that found the defects it now pins. Each row FAILS against the pre-fix code (5/6 flip to EXPLOITED; the sixth is a narrowness guard that holds both ways).
+Filed with the round-7 audit (2026-11-04, vant PR #325) that found the defects it now pins. Each of those six rows FAILS against the pre-fix code (5/6 flip to EXPLOITED; the sixth is a narrowness guard that holds both ways). The round-128 row adds direct coverage for the scoped operator-seat token flow.
 
 | Attack | What it shakes | Status |
 |---|---|---|
@@ -151,6 +151,7 @@ Filed with the round-7 audit (2026-11-04, vant PR #325) that found the defects i
 | `authority-handlers-refuse-guest-context` | defense in depth: each authority HANDLER (12 probed, incl. the `_verifiedAdminGate`/`_assertNotGuest` family) refuses a guest `AsyncLocalStorage` context with a typed throw, so the door gate is not the only line | validated — REFUSED |
 | `authority-classification-totality` | the forward-looking invariant: EVERY verb whose handler calls `_assertNotGuestAuthority` is ALSO admin-class at the door — a new authority verb cannot ship guarded-in-the-handler but door-reachable. The scan is proven live by asserting it detects the known family (scan-rot guard) | validated — REFUSED |
 | `authority-guard-does-not-overreach` | the authority block is NARROW: ordinary read verbs stay read-class and ordinary write verbs stay write-class | validated — REFUSED |
+| `operator-seat-scoped-token-flow` | the scoped operator-seat flow holds end to end: a `vopcap_` token issues with the fixed 14-tool dashboard allowlist, verifies by hash (never raw at rest), caps TTL at 24h, refuses wrong, guest-shaped, expired, and revoked tokens, and authorizes allowlisted tools only (`vant_call` pivot denied) | validated — REFUSED |
 
 ### `public/vant-verdict-surfaces` — the allow/deny VERDICT surfaces (10 oracles; all validated 2026-11-04)
 

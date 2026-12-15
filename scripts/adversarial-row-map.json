@@ -670,11 +670,12 @@
     },
     "lib/operator-seat.js": {
       "class": "authz",
-      "noRow": {
-        "reviewedBy": "operator-seat",
-        "at": "2026-12-15",
-        "why": "new module (round 128): no shipped pack attacks scoped operator-seat tokens yet; tests/operator-seat-capability.test.js (11 pins) grades the fixed tool allowlist, vant_call pivot refusal, TTL ceiling, expiry/revocation and door denial, and the guest-seat flow is checked live. A vant-authority operator-seat pack row is the follow-up"
-      }
+      "rows": [
+        {
+          "pack": "vant-authority",
+          "attack": "operator-seat-scoped-token-flow"
+        }
+      ]
     }
   }
 }
