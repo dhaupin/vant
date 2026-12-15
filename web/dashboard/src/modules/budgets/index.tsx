@@ -12,15 +12,15 @@ export default function Budgets() {
   const toolsQ = useToolsQuery();
 
   if (!open) {
-    return <NotConnected why="No identity is active yet." />;
+    return <NotConnected why="No identity is active yet. Sign in to view budgets." />;
   }
   if (toolsQ.isError) {
     const e = toolsQ.error as ApiError;
-    if (e.kind === "network") return <NotConnected why="The bridge is unreachable, so budgets cannot load." />;
+    if (e.kind === "network") return <NotConnected why="The dashboard cannot reach the pod, so budgets cannot load." />;
     return <Refusal error={e} onRetry={() => toolsQ.refetch()} />;
   }
   if (toolsQ.isPending) {
-    return <p className="text-sm text-ink-soft">Checking available budget actions...</p>;
+    return <p className="text-sm text-ink-soft">Loading budget actions...</p>;
   }
 
   const caps = [
@@ -29,20 +29,43 @@ export default function Budgets() {
   ];
   if (caps.length === 0) {
     return (
-      <NotConnected why="This pod has no budget actions for this identity. The pod still enforces budget checks." />
+      <NotConnected why="This account cannot use budget actions on this pod. The pod still checks budgets for every request." />
     );
   }
+
+  const writeHint = /(create|hold|release|set|record|update|write)/i;
+  const changes = caps.filter((cap) => writeHint.test(cap.name)).length;
 
   return (
     <div>
       <h1 className="text-lg font-semibold">Budgets</h1>
       <p className="mt-1 text-sm text-ink-soft">
-        Read pod budgets and escrow limits through the actions available to this
-        identity.
+        Check budgets, holds, and spending limits for this pod. Open an action
+        below to run it with values you choose.
       </p>
-      {caps.map((cap) => (
-        <ToolCall key={cap.name} name={cap.name} description={cap.description} />
-      ))}
+      <p className="mt-2 text-xs text-ink-soft">
+        {changes > 0
+          ? `${changes} of these actions change a budget or hold. The pod checks each change and shows its answer.`
+          : "These actions only read budget details."}
+      </p>
+      <section className="mt-4" data-testid="budget-actions">
+        <h2 className="text-sm font-semibold">Available actions</h2>
+        <p className="mt-1 text-xs text-ink-soft">
+          Open an action, enter its values, and choose Call. A refusal keeps
+          the pod's own code and message.
+        </p>
+        {caps.map((cap) => (
+          <ToolCall
+            key={cap.name}
+            name={cap.name}
+            description={
+              writeHint.test(cap.name)
+                ? `${cap.description ?? ""} (This changes a budget or hold. Check it before you run it.)`.trim()
+                : cap.description
+            }
+          />
+        ))}
+      </section>
     </div>
   );
 }
