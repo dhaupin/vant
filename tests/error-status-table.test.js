@@ -33,6 +33,8 @@
  *       the table status, an integer 400-599, and `retryAfter` ONLY on 429
  *       codes (equal to errors.RETRY_AFTER_RULES[code]); no extra top-level
  *       fields (set equality: the JSON catalogue and the table cannot drift)
+ *   T13 web/dashboard/src/lib/error-status.ts (the browser status map) is
+ *       current and equals buildBrowserStatus (T11 for the browser mirror)
  *
  * Run: node tests/error-status-table.test.js
  */
@@ -339,6 +341,14 @@ pin('T12: the catalogue lists every code with its table status and exact retry r
         assert.deepStrictEqual(codes[code].retryAfter, errors.RETRY_AFTER_RULES[code],
             'RETRY_AFTER_RULES rule missing from the catalogue for ' + code);
     }
+});
+
+pin('T13: the browser status map is current and equals buildBrowserStatus', () => {
+    const browserDoc = gen.BROWSER_STATUS_DOC;
+    assert.ok(browserDoc, 'gen-error-status does not export BROWSER_STATUS_DOC');
+    assert.ok(fs.existsSync(browserDoc), 'web/dashboard/src/lib/error-status.ts is missing: run "node scripts/gen-error-status.js"');
+    assert.strictEqual(fs.readFileSync(browserDoc, 'utf8'), gen.buildBrowserStatus(errors, literals),
+        'web/dashboard/src/lib/error-status.ts is stale: run "node scripts/gen-error-status.js"');
 });
 
 console.log(`\n=== error status table: ${passed} passed, ${failed} failed ===\n`);

@@ -98,10 +98,13 @@ require('../lib/sandbox').defaultSandbox.setCapabilities({
             const param1 = args[1], param2 = args[2];
             if (action === 'list') {
                 if (!param1 || !param2) { console.error('Usage: vant market list <type> <title>'); process.exit(2); }
+                // (round 123) Identity rides only through `context.agentId`:
+                // `market_list` does not declare a `seller` argument, and an
+                // undeclared field is refused before the handler runs.
                 _printVerdict(await mcp.execute('market_list', {
                     type: param1, title: param2,
                     summary: args.slice(3).join(' ') || 'Listed via CLI',
-                    seller: callerId(), tags: ['cli'], context: ctx
+                    tags: ['cli'], context: ctx
                 }));
             } else if (action === 'bid') {
                 if (!param1) { console.error('Usage: vant market bid <title>'); process.exit(2); }
