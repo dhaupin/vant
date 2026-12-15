@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.8.6] - the base tip's own gates were red
 
+### Round 114: a returned refusal keeps its 200, and the reason is pinned
+
+**The decision: a returned refusal keeps HTTP 200.** Round 113 classed the codes a tool handler returns; this round decides what the door does with them. The 200 says "the door carried the call out", and the body says what the tool decided. A returned refusal is a result, not a transport failure.
+
+**Why not the mapped status.** A 4xx would replace the body with a door error body (`{ code, message, correlationId }`), so the caller would lose the answer it asked for: the workId, the batch rows, the partial result. A 4xx that kept the payload would be a status the body does not match. And the shapes are not one shape: `{ ok: false }` is a refusal, but `{ query, results: [], error }` and `{ count: 0, sources: [], error }` are degraded successes, a batch row's error is one row's verdict, and the MCP schema gate answers `{ error: 'MCP_INPUT_INVALID' }` where `error` IS the code (measured on the live door this round). A door cannot tell these apart by field name, so it cannot pick a status without a per-tool contract. The code is already classed by `httpStatusFor`, so a client that wants a status maps it.
+
+**A refusal the door RAISES is still the mapped status** (rounds 109-113). The two rules sit in one suite so they cannot drift: D3 throws a refusal through the same REST door and asserts 400.
+
+`tests/door-returned-status.test.js` pins it: D1 the MCP door answers 200 for a returned refusal with the code in the body; D1b the schema gate's second shape is still 200 and its `error` code maps 400; D2 the REST `/call` door answers 200 for the same refusal; D3 a thrown refusal answers its mapped status; D4 the returned code maps below 500; D5 the decision is written in `docs/reference/errors.md` (the pin reads the doc, so a silent reversal fails the build); D6 the control that a successful call is still 200 with its result. The `tests/door-error-honesty.test.js` header now says "a refusal it RAISES", with a pointer to this decision.
+
 ### Round 113: the returned refusals - codes that never meet the catch
 
 **Rounds 109-112 audited throws. A refusal that is RETURNED never meets a catch, so none of them could see it.** A tool handler can answer `{ error, code }`, `{ ok: false, code }` or a batch row instead of throwing; the door puts that object in a 200 payload, and no code path ever asks `httpStatusFor` about it. A census over the door layer (`lib/mcp.js`, `lib/server.js`, `lib/api.js`, `lib/vant.js`) finds 37 returned codes; two were already mapped (`AUTH_DENIED` 401, `VAF_DENIED` 400) and 35 answered 500.
