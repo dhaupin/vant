@@ -33,6 +33,14 @@
  *   S19 (round 122) { error, tool, available, isError:true } -> refusal (isError wins)
  *   S20 (round 122) the same shape without isError -> degraded success, not a refusal
  *       with code null, 500 fallback, hint 5 (retryAfterSeconds is a META key)
+ *   S21 (round 123) an array of refused rows -> classifyRows gives each row its own
+ *       status class, catalogue sentence and retry hint
+ *   S22 mixed rows -> each row classified conservatively (success, refused,
+ *       degraded error+data, null, code-only refusal, nested array row)
+ *   S23 a non-array input -> one row with batch:false, same verdict as statusForResult
+ *   S24 refused count and row indexes are exact for an array
+ *   S12b (round 123) the browser mirror's refusalOf/classifyRows agree with Node
+ *       on status, detail, hint, batch shape, refused count and row indexes
  *
  * Run: node tests/status-result.test.js
  */
@@ -44,7 +52,7 @@ const path = require('path');
 const { pathToFileURL } = require('url');
 
 const ROOT = path.resolve(__dirname, '..');
-const { statusForResult } = require(path.join(ROOT, 'lib', 'status-result.js'));
+const { statusForResult, classifyRows } = require(path.join(ROOT, 'lib', 'status-result.js'));
 
 let passed = 0, failed = 0;
 const failures = [];
@@ -118,6 +126,74 @@ for (const [id, input, want] of SHAPES) {
     });
 }
 
+test('S21: an array of refused rows gives each row its own class and retry hint', () => {
+    const out = classifyRows([
+        { error: 'Rate limit exceeded', code: 'RATE_LIMIT_EXCEEDED', retryAfterSeconds: 5 },
+        { error: 'Listing not found', code: 'NOT_FOUND' }
+    ]);
+    assert.strictEqual(out.batch, true, 'array input must be batch:true');
+    assert.strictEqual(out.total, 2);
+    assert.strictEqual(out.refused, 2);
+    assert.deepStrictEqual(out.rows, [
+        { index: 0, refusal: true, code: 'RATE_LIMIT_EXCEEDED', status: 429,
+            message: 'Too many requests. Retry later.', detail: 'Rate limit exceeded', retryAfterSeconds: 5 },
+        { index: 1, refusal: true, code: 'NOT_FOUND', status: 404,
+            message: 'The requested record was not found.', detail: 'Listing not found', retryAfterSeconds: null }
+    ]);
+});
+
+test('S22: mixed rows keep the conservative answer per row', () => {
+    const out = classifyRows([
+        { ok: true, id: 'l1' },
+        { ok: false, code: 'ESCROW_LIMIT', retryAfterSeconds: 12 },
+        { query: 'x', results: [], error: 'embed down' },
+        null,
+        { error: 'MCP_INPUT_INVALID', tool: 'x', problems: ['missing'] },
+        [{ ok: false, code: 'NOT_FOUND' }]
+    ]);
+    assert.strictEqual(out.batch, true);
+    assert.strictEqual(out.total, 6);
+    assert.strictEqual(out.refused, 2, 'only the two refused rows count; got ' + out.refused);
+    assert.deepStrictEqual(out.rows.map((r) => r.index), [0, 1, 2, 3, 4, 5]);
+    assert.deepStrictEqual(out.rows[0], {
+        index: 0, refusal: false, code: null, status: 200, message: null, detail: null, retryAfterSeconds: null
+    });
+    assert.deepStrictEqual(out.rows[1], {
+        index: 1, refusal: true, code: 'ESCROW_LIMIT', status: 429,
+        message: 'Too many requests. Retry later.', detail: null, retryAfterSeconds: 12
+    });
+    assert.strictEqual(out.rows[2].refusal, false, 'a degraded row with data beside error is not a refusal');
+    assert.strictEqual(out.rows[2].status, 200);
+    assert.strictEqual(out.rows[3].refusal, false, 'a null row is not a refusal');
+    assert.deepStrictEqual(out.rows[4], {
+        index: 4, refusal: true, code: 'MCP_INPUT_INVALID', status: 400,
+        message: 'The request is not valid.', detail: null, retryAfterSeconds: null
+    });
+    assert.strictEqual(out.rows[5].refusal, false, 'a nested array row stays not-refusal');
+    assert.strictEqual(out.rows[5].status, 200);
+});
+
+test('S23: a non-array input is one row with batch:false and matches statusForResult', () => {
+    const input = { error: 'Vote identity mismatch', code: 'E_IDENTITY_MISMATCH' };
+    const out = classifyRows(input);
+    assert.strictEqual(out.batch, false);
+    assert.strictEqual(out.total, 1);
+    assert.strictEqual(out.refused, 1);
+    assert.deepStrictEqual(out.rows[0], Object.assign({ index: 0 }, statusForResult(input)));
+});
+
+test('S24: refused count and row indexes are exact for an array', () => {
+    const out = classifyRows([
+        { ok: true },
+        { ok: false, code: 'ESCROW_LIMIT' },
+        null,
+        { error: 'x', code: 'NOT_FOUND' }
+    ]);
+    assert.deepStrictEqual(out.rows.map((r) => r.index), [0, 1, 2, 3]);
+    assert.strictEqual(out.refused, 2);
+    assert.deepStrictEqual(out.rows.filter((r) => r.refusal).map((r) => r.index), [1, 3]);
+});
+
 (async () => {
     // S12: the browser mirror (TypeScript) agrees with the Node helper.
     const tsPath = path.join(ROOT, 'web', 'dashboard', 'src', 'lib', 'status-result.ts');
@@ -134,13 +210,51 @@ for (const [id, input, want] of SHAPES) {
         for (const [id, input] of SHAPES) {
             const js = statusForResult(input);
             const ts = mirror.refusalOf(input);
-            if (js.refusal !== ts.refusal || js.code !== ts.code || js.detail !== ts.detail
-                || js.retryAfterSeconds !== ts.retryAfterSeconds) {
-                bad.push(id + ': js=' + JSON.stringify({ r: js.refusal, c: js.code, d: js.detail, h: js.retryAfterSeconds })
+            if (js.refusal !== ts.refusal || js.code !== ts.code || js.status !== ts.status
+                || js.detail !== ts.detail || js.retryAfterSeconds !== ts.retryAfterSeconds) {
+                bad.push(id + ': js=' + JSON.stringify({ r: js.refusal, c: js.code, s: js.status, d: js.detail, h: js.retryAfterSeconds })
                     + ' ts=' + JSON.stringify(ts));
             }
         }
         assert.strictEqual(bad.length, 0, 'the browser mirror disagrees: ' + bad.join('; '));
+    });
+
+    test('S12b: the browser classifyRows agrees with Node on arrays, mixed rows and single values', () => {
+        assert.ok(mirror && typeof mirror.classifyRows === 'function', 'the browser mirror has no classifyRows');
+        const mixed = [
+            { ok: true, id: 'l1' },
+            { error: 'Rate limit exceeded', code: 'RATE_LIMIT_EXCEEDED', retryAfterSeconds: 5 },
+            { query: 'x', results: [], error: 'embed down' },
+            null,
+            { error: 'MCP_INPUT_INVALID', tool: 'x', problems: ['missing'] },
+            [{ ok: false, code: 'NOT_FOUND' }]
+        ];
+        const cases = [
+            SHAPES.find(([id]) => id === 'S10')[1],
+            mixed,
+            { error: 'Vote identity mismatch', code: 'E_IDENTITY_MISMATCH' },
+            null
+        ];
+        const bad = [];
+        for (const input of cases) {
+            const js = classifyRows(input);
+            const ts = mirror.classifyRows(input);
+            if (js.batch !== ts.batch || js.total !== ts.total || js.refused !== ts.refused
+                || js.rows.length !== ts.rows.length) {
+                bad.push('summary js=' + JSON.stringify({ b: js.batch, t: js.total, r: js.refused })
+                    + ' ts=' + JSON.stringify({ b: ts.batch, t: ts.total, r: ts.refused }));
+                continue;
+            }
+            for (let i = 0; i < js.rows.length; i++) {
+                const a = js.rows[i], b = ts.rows[i];
+                if (a.index !== b.index || a.refusal !== b.refusal || a.code !== b.code
+                    || a.status !== b.status || a.detail !== b.detail
+                    || a.retryAfterSeconds !== b.retryAfterSeconds) {
+                    bad.push('row ' + i + ' js=' + JSON.stringify(a) + ' ts=' + JSON.stringify(b));
+                }
+            }
+        }
+        assert.strictEqual(bad.length, 0, 'the browser classifyRows disagrees: ' + bad.join('; '));
     });
 
     console.log(`\n=== status-result helper: ${passed} passed, ${failed} failed ===\n`);
