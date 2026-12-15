@@ -598,6 +598,20 @@ async function asyncTest(name, fn) {
         return r.value === null || /\*\*\*\*/.test(String(r.value));
     });
 
+    await asyncTest('#205: vant_config_get masks relay gate and channel keys', async () => {
+        const mcp = require(path.join(ROOT, 'lib', 'mcp'));
+        const config = require(path.join(ROOT, 'lib', 'config'));
+        config.set('relay.gateKey', 'relay-gate-secret-pin');
+        config.set('relay.channelKey', 'relay-channel-secret-pin');
+        const gate = await mcp.execute('vant_config_get', { key: 'relay.gateKey' });
+        const channel = await mcp.execute('vant_config_get', { key: 'relay.channelKey' });
+        const text = JSON.stringify([gate, channel]);
+        if (text.includes('relay-gate-secret-pin') || text.includes('relay-channel-secret-pin')) {
+            return 'RAW relay secret crossed the door: ' + text;
+        }
+        return gate && gate.value === '****' && channel && channel.value === '****';
+    });
+
     await asyncTest('#205: vant_config_set refuses secret keys (typed E_CONFIG_SECRET_IMMUTABLE, nothing persisted)', async () => {
         const mcp = require(path.join(ROOT, 'lib', 'mcp'));
         const config = require(path.join(ROOT, 'lib', 'config'));
