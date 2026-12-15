@@ -28,17 +28,17 @@ import { Refusal } from "../../frame/Refusal";
  *  (edge relay-blind by law, pod opens with the channel key); upstream
  *  hops stay ciphertext-forward (hop caps), exec routes live in Settings. */
 export const CORE_RUNG =
-  "Core path: the hop pipe carries ciphertext only (r/2 " + E2E_LAW + " caps). " +
-  "A paired profile's e2e channel (binding at /pairing, prd-relay.md §5) " +
-  "rides SEALED through the dashboard edge. Upstream hops carry ciphertext " +
+  "Core path: hops carry scrambled text only (r/2 " + E2E_LAW + " caps). " +
+  "A paired profile's secure channel (binding at /pairing) " +
+  "rides SEALED through the dashboard edge. Upstream hops carry scrambled text " +
   "but never hold this channel's key.";
 
 /** The honest e2e-lane line for a profile with a bound channel key. */
 export const E2E_LANE =
-  "e2e lane LIVE: calls are sealed to the pod's channel key when the profile " +
-  "is paired, then ride the edge's relay.ride route. If the sealed route " +
-  "refuses, they fall back to the direct pod bridge. The route record below " +
-  "shows which path answered.";
+  "e2e lane LIVE: when this profile is paired, calls are sealed to the pod's " +
+  "channel key and travel through the dashboard edge's relay.ride route. If the " +
+  "sealed route fails, they fall back to the direct pod link. The route record " +
+  "below shows which path answered.";
 
 export type CapsState =
   | { s: "stub" }
@@ -72,25 +72,25 @@ export function HopRow({
           </span>
         )}
       </div>
-      {state.s === "stub" ? <p className="mt-1 text-xs text-ink-soft">Loading capabilities…</p> : null}
+      {state.s === "stub" ? <p className="mt-1 text-xs text-ink-soft">Checking what this hop supports…</p> : null}
       {state.s === "unreachable" ? (
-        <p className="mt-1 text-xs text-err">The server answered nothing — it may be down, or the URL is wrong.</p>
+        <p className="mt-1 text-xs text-err">This server answered nothing. It may be down, or the URL may be wrong.</p>
       ) : null}
       {state.s === "off" ? (
         <p className="mt-1 text-xs text-ink-soft">
-          Not a relay: no /api/r endpoint is mounted. It is not part of this chain.
+          Not a relay. No /api/r endpoint is mounted here, so this server is not part of this chain.
         </p>
       ) : null}
       {state.s === "on" ? (
         <p className="mt-1 text-xs text-ink-soft">
-          caps <span className="font-mono text-ink">{state.caps.relay}</span> ·{" "}
+          Supports <span className="font-mono text-ink">{state.caps.relay}</span> ·{" "}
           {state.caps.flavor} · {state.caps.e2e} ·{" "}
           {state.caps.gateReady === undefined ? (
-            <>gate n/a (direct door)</>
+            <>gate n/a (direct pod link)</>
           ) : (
             <>
               gate ready <span className="text-ink">{String(state.caps.gateReady)}</span>
-              {state.caps.gateReady ? "" : " — hops are refused until the gate key is set"}
+              {state.caps.gateReady ? "" : " — hop requests are stopped until the gate key is set"}
             </>
           )}
         </p>
@@ -134,15 +134,15 @@ export function ProbeCard() {
         Test the connection
       </button>
       <p className="mt-1 text-xs text-ink-soft">
-        Sends a relay.lost probe through the pod.
+        Sends a relay.lost probe through the pod to check the link.
       </p>
-      {stub ? <p className="mt-1 text-xs text-ink-soft">Sending probe…</p> : null}
+      {stub ? <p className="mt-1 text-xs text-ink-soft">Sending test…</p> : null}
       {why ? <Refusal error={{ message: why }} /> : null}
       {reply ? (
         <div className="mt-2">
           {reply.ok ? (
             <p className="text-xs">
-              ok:true — the pod answered through the bridge (family{" "}
+              ok:true — the pod answered through the link (family{" "}
               <span className="font-mono">{reply.family ?? "n/a"}</span>
               {reply.ms !== undefined ? `, ${reply.ms}ms` : ""})
             </p>
@@ -194,7 +194,7 @@ export function CruiseCard({ base }: { base: string }) {
     <div className="rounded-lg border border-line bg-surface p-3 text-sm">
       {!boundKey ? (
         <p className="text-xs text-ink-soft">
-          No e2e channel key is bound. Pair once at <span className="font-mono">/pairing</span>; sealed calls refuse without it.
+          No secure channel key is set. Pair once at <span className="font-mono">/pairing</span>; sealed calls are refused without it.
         </p>
       ) : (
         <button
@@ -205,7 +205,7 @@ export function CruiseCard({ base }: { base: string }) {
           Send sealed test call (relay.ride)
         </button>
       )}
-      {busy ? <p className="mt-1 text-xs text-ink-soft">Sealing with the channel key and sending through the pod&apos;s webhook…</p> : null}
+      {busy ? <p className="mt-1 text-xs text-ink-soft">Sealing the call and sending it through the pod&apos;s webhook…</p> : null}
       {why ? <Refusal error={{ message: why }} /> : null}
       {result !== null ? (
         <pre className="mt-2 overflow-x-auto rounded border border-line bg-ink/5 p-2 text-[11px]">
@@ -262,29 +262,29 @@ export default function Chain() {
     <div>
       <h1 className="text-lg font-semibold">Chain</h1>
       <p className="mt-1 text-sm text-ink-soft">
-        The ordered route for this dashboard: which hop is active, and what
-        each hop reports. Edit hops in Settings. This page only reads the
-        route and runs connection checks.
+        See the route this dashboard uses, which hop is active, and what each
+        hop reports. Change hops in Settings. This page only shows the route and
+        runs checks.
       </p>
 
       <section className="mt-6">
-        <h2 className="text-base font-semibold">Reach (edit in Settings)</h2>
+        <h2 className="text-base font-semibold">Connection path (edit in Settings)</h2>
         <p className="mt-2 text-sm">
-          Reach mode: <span className="text-ink">{usage ? "through the chain" : "direct (Mode A/B)"}</span>
+          Mode: <span className="text-ink">{usage ? "through the chain" : "direct (Mode A/B)"}</span>
         </p>
         <p className="mt-1 text-sm">
           Chain endpoint:{" "}
           {endpoint ? (
             <span className="font-mono text-ink">{endpoint}</span>
           ) : (
-            <span className="text-ink-soft">none — only the direct pod bridge</span>
+            <span className="text-ink-soft">none — only the direct pod link</span>
           )}
         </p>
         <p className="mt-1 text-xs text-ink-soft">
-          e2e tie: {boundKey ? (
-            <span className="text-moss">a channel key is bound to this profile. Pod calls ride SEALED (prd-relay.md §5).</span>
+          Secure channel: {boundKey ? (
+            <span className="text-moss">a channel key is bound to this profile. Pod calls are sealed.</span>
           ) :(
-            <span>no key bound yet — pair once at <span className="font-mono">/pairing</span> (the redeem reply carries it once)</span>
+            <span>no key bound yet — pair once at <span className="font-mono">/pairing</span> (the reply shows the key once)</span>
           )}
         </p>
         <p className="mt-1 text-xs text-ink-soft">{E2E_LANE}</p>
@@ -297,14 +297,14 @@ export default function Chain() {
       <section className="mt-6">
         <h2 className="text-base font-semibold">Saved hops ({chain.length})</h2>
         {chain.length === 0 ? (
-          <p className="mt-1 text-xs text-ink-soft">No saved hops yet. Add an https origin in Settings → chain editor. Each hop is checked against its own capabilities.</p>
+          <p className="mt-1 text-xs text-ink-soft">No saved hops yet. Add an https address in Settings → chain editor. This page checks each hop against what it supports.</p>
         ) : (
           <div className="mt-2 space-y-2">
             {chain.map((hop, i) => (
               <HopRow
                 key={hop.id}
                 label={String(i + 1) + ". " + hop.origin}
-                note={"checked with its own capabilities · " + hop.flavor + " · " + hop.e2e}
+                note={"what this hop supports · " + hop.flavor + " · " + hop.e2e}
                 state={{ s: "on", caps: { relay: "r/2", flavor: hop.flavor, e2e: hop.e2e } }}
               />
             ))}
@@ -319,41 +319,40 @@ export default function Chain() {
         <div className="mt-2 space-y-2">
           {endpoint ? (
             <HopRow
-              label="your /web/relay hop"
+              label="your relay hop (/web/relay)"
               note={CORE_RUNG}
               state={peer}
             />
           ) : null}
           <HopRow
-            label="pod bridge (direct Mode A/B)"
-                          note="The local fallback. Every pod call lands here when a sealed ride refuses, and always when no key is bound."
-            state={{ s: "on", caps: { relay: "r/2", flavor: "direct pod bridge", e2e: E2E_LAW } }}
+            label="pod link (direct Mode A/B)"
+            note="The local fallback. Every pod call lands here when a sealed call fails, and always when no key is bound."
+            state={{ s: "on", caps: { relay: "r/2", flavor: "direct pod link", e2e: E2E_LAW } }}
             active
           />
         </div>
       </section>
 
       <section className="mt-6">
-        <h2 className="text-base font-semibold">This deployment as a relay</h2>
-        <p className="mt-0.5 text-xs text-ink-soft">For someone else&apos;s chain that reaches this deployment.</p>
+        <h2 className="text-base font-semibold">This site as a relay</h2>
+        <p className="mt-0.5 text-xs text-ink-soft">For another chain that reaches this deployment.</p>
         <div className="mt-2 space-y-2">
-          <HopRow label="this deploy's /api/r surface" state={self} />
+          <HopRow label="this site's relay endpoint (/api/r)" state={self} />
         </div>
         <button
           onClick={readSelf}
           className="mt-2 rounded border border-line px-2 py-0.5 text-xs text-ink-soft hover:bg-ink/5"
         >
-          Reload status
+          Check again
         </button>
       </section>
 
       <section className="mt-6">
-        <h2 className="text-base font-semibold">Upstream webhook test</h2>
+        <h2 className="text-base font-semibold">Direct webhook test</h2>
         <p className="mt-0.5 text-xs text-ink-soft">
           Sends a sealed relay.ride call straight to the pod&apos;s webhook
-          address. The seal is the credential: the channel key from pairing
-          signs the request, and no gate key is used. Transport errors are
-          shown as received.
+          address. The channel key from pairing signs the request, so no gate
+          key is needed. Errors are shown as received.
         </p>
         <div className="mt-2 max-w-md">
           <input
@@ -370,11 +369,10 @@ export default function Chain() {
       </section>
 
       <section className="mt-6">
-        <h2 className="text-base font-semibold">Connection probe</h2>
+        <h2 className="text-base font-semibold">Connection check</h2>
         <p className="mt-0.5 text-xs text-ink-soft">
-          Sends a relay.lost probe through the pod. Besides the public
-          capability reads above, this is the only request this page makes
-          from the browser.
+          Sends a relay.lost probe through the pod. This and the capability
+          reads above are the only requests this page makes from the browser.
         </p>
         <div className="mt-2">
           <ProbeCard />

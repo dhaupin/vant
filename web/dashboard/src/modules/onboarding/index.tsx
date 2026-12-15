@@ -44,7 +44,7 @@ function DoorStep() {
     const ep = draft.trim().replace(/\/+$/, "");
     if (!ep) {
       actions.setPodEndpoint("");
-      setState({ kind: "bad", why: "Address cleared. The dashboard will use this deployment's edge bridge again." });
+      setState({ kind: "bad", why: "Address cleared. The dashboard will use this site's built-in connection again." });
       return;
     }
     let parsed: URL;
@@ -64,7 +64,7 @@ function DoorStep() {
       .then((r) => (r.ok ? r.json().then((j: { status?: unknown }) => j) : undefined))
       .then(async (health) => {
         if (!health || health.status !== "ok") {
-          setState({ kind: "bad", why: "Something answered, but not a Vant pod: /health did not return ok. The address was not saved." });
+          setState({ kind: "bad", why: "Something answered, but it is not a Vant pod. The health check failed, so the address was not saved." });
           return;
         }
         try {
@@ -74,19 +74,19 @@ function DoorStep() {
           actions.setPodEndpoint(origin);
           setState({ kind: "ok", origin, tools: n });
         } catch {
-          setState({ kind: "bad", why: "/health answered, but /mcp/tools did not. The pod API is not reachable from this browser." });
+          setState({ kind: "bad", why: "The pod health check passed, but its action list did not load from this browser." });
         }
       })
       .catch(() => {
-        setState({ kind: "bad", why: "This browser cannot reach that address. Check that the pod is running, the URL is right, and mixed content is not blocked. An https page can reach http://localhost but not another http:// LAN host." });
+        setState({ kind: "bad", why: "This browser cannot reach that address. Check that the pod is running and the URL is right. An https page can reach http://localhost but not another http:// address on your network." });
       });
   };
 
   return (
     <Step n={1} title="start your pod and enter its address">
       <p className="text-sm text-ink-soft">
-        Run Vant on the machine that hosts your pod. The dashboard talks to
-        this address. The default is{" "}
+        Run Vant on the computer that hosts your pod. This dashboard uses the
+        address below. The default is{" "}
         <span className="font-mono text-ink">http://localhost:3457</span>.
       </p>
       <pre className="mt-2 overflow-x-auto rounded-md border border-line bg-paper px-3 py-2 font-mono text-xs text-ink">
@@ -112,21 +112,22 @@ function DoorStep() {
         </div>
       </label>
       <p className="mt-2 text-xs text-ink-soft">
-        {state.kind === "checking" && <span>Checking /health and /mcp/tools...</span>}
+        {state.kind === "checking" && <span>Checking the pod address...</span>}
         {state.kind === "idle" && saved && (
           <span>
             Pod address saved: <span className="font-mono text-ink">{saved}</span>. Dashboard
-            calls and the live board use it directly from this browser. Check connection to test it.
+            calls and the live board use it directly from this browser. Choose Check connection
+            to test it.
           </span>
         )}
-        {state.kind === "idle" && !saved && <span>No pod address set. The dashboard uses this deployment&apos;s edge bridge.</span>}
+        {state.kind === "idle" && !saved && <span>No pod address set. The dashboard uses this site&apos;s built-in connection.</span>}
         {state.kind === "bad" && <span className="text-accent">✗ {state.why}</span>}
         {state.kind === "ok" && (
           <span>
             ✓ Connected to <span className="font-mono text-ink">{state.origin}</span>.
-            {" "}{state.tools} tool{state.tools === 1 ? "" : "s"} registered. This address is now
-            used by the dashboard. If the pod requires a key (mcp.requireKey), the browser may still
-            be refused across origins; the pod&apos;s own checks apply.
+            {" "}This pod offers {state.tools} action{state.tools === 1 ? "" : "s"}. The dashboard now
+            uses this address. If the pod requires a key, calls from another site may still be
+            refused; the pod&apos;s own checks apply.
           </span>
         )}
       </p>
@@ -163,16 +164,16 @@ function TokenStep() {
         const data = (await res.json().catch(() => ({}))) as { bound?: boolean };
         if (res.ok && data.bound) {
           actions.markBound(property);
-          setNote("Saved on the server for this session. The browser does not keep a copy.");
+          setNote("Saved for this session on the server. The browser does not keep a copy.");
           setValue("");
           return;
         }
-        setNote("The server refused to save it. The token is kept for this tab only.");
+        setNote("The server did not save it. The token is kept for this tab only.");
       } catch {
         setNote("The server is not reachable. The token is kept for this tab only.");
       }
     } else {
-      setNote("No email session on this tab, so the token is kept in memory only. It is not stored or logged.");
+      setNote("No email session on this tab, so the token stays in memory only. It is not stored or logged.");
     }
     actions.setToken(property, pasted);
   };
@@ -180,7 +181,7 @@ function TokenStep() {
   return (
     <Step n={2} title="add a guest token">
       <p className="text-sm text-ink-soft">
-        Create a guest token on the pod, then paste it here:
+        Create a guest token on the pod, then paste it below:
       </p>
       <pre className="mt-2 overflow-x-auto rounded-md border border-line bg-paper px-3 py-2 font-mono text-xs text-ink">
         vant guest issue
@@ -206,7 +207,7 @@ function TokenStep() {
         {bound
           ? "A guest token is saved on the server for this session."
           : carried
-          ? "A guest token is saved for this tab only. It is cleared when the tab closes."
+          ? "A guest token is kept for this tab only. It clears when the tab closes."
           : "No guest token added yet."}
       </p>
       {note ? <p className="mt-2 text-xs text-ink-soft">{note}</p> : null}
@@ -221,8 +222,8 @@ function BoardStep() {
     <Step n={3} title="open your board">
       <p className="text-sm text-ink-soft">
         {where
-          ? "Your pod address is set. The live board streams from it directly, and every pod call uses the same route (shown in Chain)."
-          : "No pod address is set. The board uses this deployment&apos;s edge bridge and its attached properties."}
+          ? "Your pod address is set. The live board streams from it directly, and every pod call uses the same path. Chain shows the path."
+          : "No pod address is set. The board uses this site's built-in connection and its attached properties."}
       </p>
       <div className="mt-3 flex flex-wrap gap-2">
         <Link
@@ -241,7 +242,7 @@ function BoardStep() {
       <p className="mt-3 text-xs text-ink-soft">
         Step 1 checks the pod address from this browser. An https page can
         reach <span className="font-mono">http://localhost</span> but not
-        another http host. The token in step 2 stays in this tab&apos;s scope.
+        another http address. The token from step 2 stays with this tab.
       </p>
     </Step>
   );
@@ -250,12 +251,12 @@ function BoardStep() {
 export default function Onboarding() {
   return (
     <div>
-      <h1 className="text-lg font-semibold">Connect your vant</h1>
+      <h1 className="text-lg font-semibold">Connect your Vant</h1>
       <p className="mt-1 text-sm text-ink-soft">
-        Connect this dashboard to your pod: start the pod, enter its address,
-        and add a guest token.
+        Connect this dashboard to your pod in three steps: start the pod, enter
+        its address, and add a guest token.
       </p>
-      <Help text="Each step reads a real answer: /health and /mcp/tools for the pod address, and the pod's own answer for the token. Nothing is marked green unless the check passed.">
+      <Help text="Each step checks a real answer from the pod. Nothing turns green unless the check passed.">
         <DoorStep />
       </Help>
       <TokenStep />

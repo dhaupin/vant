@@ -392,7 +392,7 @@ describe("presentational sections", () => {
     expect(ok).toContain("Local pod");
     expect(ok).toContain("EU pod");
     expect(ok).toContain("healthy (ok: true)");
-    expect(ok).toContain("Raw health response");
+    expect(ok).toContain("Full health answer");
 
     const down = renderToString(
       <InstanceSection

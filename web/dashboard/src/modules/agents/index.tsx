@@ -150,7 +150,7 @@ export function RosterView({
         <StatCard label="Total" value={stats.total} />
         <StatCard label="Active" value={stats.active} />
         <StatCard label="Idle" value={stats.idle} />
-        <StatCard label="MCP" value={stats.mcp} />
+        <StatCard label="MCP ready" value={stats.mcp} />
       </div>
 
       {stats.states.length > 0 ? (
@@ -175,7 +175,7 @@ export function RosterView({
               aria-label="Search agents"
               value={query}
               onChange={(e) => onQueryChange?.(e.target.value)}
-              placeholder="Search by name, ID, role, or state…"
+              placeholder="Search by name, ID, role, or state"
               className="min-w-[12rem] flex-1 rounded-md border border-line bg-paper px-2.5 py-1.5 text-sm outline-none focus:border-accent"
             />
             <select
@@ -212,8 +212,8 @@ export function RosterView({
             title="No agents yet"
             detail={
               <p className="mt-1 text-ink-soft">
-                The pod returned no agents for this identity. The crew may be
-                empty.
+                No agents are registered on this pod yet. When a crew member joins,
+                it will show up here.
               </p>
             }
           />
@@ -223,7 +223,7 @@ export function RosterView({
             detail={
               <p className="mt-1 text-ink-soft">
                 Clear the search or state filter to see all {items.length}{" "}
-                {items.length === 1 ? "agent" : "agents"} from the pod.
+                {items.length === 1 ? "agent" : "agents"}.
               </p>
             }
           />
@@ -349,8 +349,8 @@ export default function Agents() {
         </button>
       </div>
       <p className="mt-1 text-sm text-ink-soft">
-        The pod filters this roster before it reaches the page. Search and
-        state filters only narrow the list you see.
+        See the agents on this pod, what they do, and whether they are working.
+        Search and state filters only narrow the list you see.
       </p>
 
       <div className="mt-6">

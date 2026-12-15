@@ -353,10 +353,10 @@ export function EraIntegrityBadge({ integrity }: { integrity: boolean | null }) 
         : "border-line text-ink-soft";
   const text =
     integrity === true
-      ? "Integrity verified"
+      ? "Checksum matches"
       : integrity === false
-        ? "Integrity mismatch"
-        : "Integrity not reported";
+        ? "Checksum differs"
+        : "Not checked yet";
   return (
     <span
       data-testid="era-integrity"
@@ -370,7 +370,7 @@ export function EraIntegrityBadge({ integrity }: { integrity: boolean | null }) 
 function MissingNote({ tool }: { tool: string }) {
   return (
     <p className="mt-2 text-xs text-ink-soft">
-      This identity cannot use <span className="font-mono">{tool}</span> on this pod.
+      You cannot use <span className="font-mono">{tool}</span> on this pod.
     </p>
   );
 }
@@ -395,15 +395,15 @@ export function EraCurrentSection({
           role="alert"
           className="mt-2 rounded-md border border-err/40 bg-err/5 px-3 py-2 text-xs text-err"
         >
-          Current era could not be read: {current.message}
+          Could not read the current era. {current.message}
         </p>
       ) : current.kind === "none" ? (
         <div className="mt-3">
           <EmptyState
-            title="No era is open"
+            title="No open era"
             detail={
               <p className="mt-1 text-ink-soft">
-                Start one below with a one-line intent for this wake.
+                Start one below with one sentence about why this wake exists.
               </p>
             }
           />
@@ -417,8 +417,8 @@ export function EraCurrentSection({
               {current.era.id}
             </span>
           </div>
-          <p className="mt-1 text-xs text-ink-soft">
-            Opened: {formatTime(current.era.startedAt) ?? "time not reported"}
+                      <p className="mt-1 text-xs text-ink-soft">
+            Started: {formatTime(current.era.startedAt) ?? "time not reported"}
           </p>
           <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-5">
             {current.era.buckets.map((bucket) => (
@@ -440,12 +440,15 @@ export function EraCurrentSection({
             ))}
           </div>
           <p className="mt-2 text-xs text-ink-soft">
-            {bucketTotal(current.era)} line {bucketTotal(current.era) === 1 ? "item" : "items"} in
-            this era.
+            {bucketTotal(current.era) === 0
+              ? "No items recorded in this era yet."
+              : `${bucketTotal(current.era)} ${bucketTotal(current.era) === 1 ? "item" : "items"} recorded in this era.`}
           </p>
         </div>
       ) : (
-        <p className="mt-2 text-xs text-ink-soft">Current era state is not available.</p>
+        <p className="mt-2 text-xs text-ink-soft">
+          The current era has not loaded yet. Use Refresh to try again.
+        </p>
       )}
     </section>
   );
@@ -480,10 +483,12 @@ export function EraHistorySection({
           role="alert"
           className="mt-2 rounded-md border border-err/40 bg-err/5 px-3 py-2 text-xs text-err"
         >
-          Past eras could not be read: {failure}
+          Could not read past eras. {failure}
         </p>
       ) : eras.length === 0 ? (
-        <p className="mt-2 text-xs text-ink-soft">No archived eras yet.</p>
+        <p className="mt-2 text-xs text-ink-soft">
+          No past eras yet. Closed eras will appear here.
+        </p>
       ) : (
         <ul className="mt-3 space-y-2">
           {eras.map((era) => (
@@ -498,17 +503,17 @@ export function EraHistorySection({
                 <span className="ml-auto font-mono text-[10px] text-ink-soft">{era.id}</span>
               </div>
               <p className="mt-1 text-xs text-ink-soft">
-                Opened: {formatTime(era.startedAt) ?? "not reported"} · Closed:{" "}
+                Started: {formatTime(era.startedAt) ?? "not reported"} · Closed:{" "}
                 {formatTime(era.closedAt) ?? "not reported"}
               </p>
               <p className="mt-1.5 text-xs">
                 {era.next ? (
                   <>
-                    <span className="text-ink-soft">Next wake: </span>
+                    <span className="text-ink-soft">Note for the next wake: </span>
                     <span>{era.next}</span>
                   </>
                 ) : (
-                  <span className="text-ink-soft">No next sentence was left.</span>
+                  <span className="text-ink-soft">No note was left for the next wake.</span>
                 )}
               </p>
             </li>
@@ -534,7 +539,7 @@ export function EraTraceSection({
       className="mt-6 rounded-lg border border-line bg-surface p-4"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-sm font-semibold">Execution trace</h2>
+        <h2 className="text-sm font-semibold">Activity trace</h2>
         {canRead && !failure && trace ? (
           <span className="text-[10px] text-ink-soft">This wake</span>
         ) : null}
@@ -546,25 +551,25 @@ export function EraTraceSection({
           role="alert"
           className="mt-2 rounded-md border border-err/40 bg-err/5 px-3 py-2 text-xs text-err"
         >
-          Execution trace could not be read: {failure}
+          Could not read the activity trace. {failure}
         </p>
       ) : !trace || trace.count === 0 ? (
         <p className="mt-2 text-xs text-ink-soft">
-          No execution spans recorded for this wake yet.
+          No activity has been recorded for this wake yet. Steps appear here as work runs.
         </p>
       ) : (
         <>
           <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
             <div className="rounded border border-line bg-paper px-2 py-1.5">
-              <p className="text-[10px] uppercase tracking-wide text-ink-soft">Spans</p>
+              <p className="text-[10px] uppercase tracking-wide text-ink-soft">Steps</p>
               <p className="mt-0.5 text-sm font-semibold tabular-nums">{trace.count}</p>
             </div>
             <div className="rounded border border-line bg-paper px-2 py-1.5">
-              <p className="text-[10px] uppercase tracking-wide text-ink-soft">Failed</p>
+              <p className="text-[10px] uppercase tracking-wide text-ink-soft">Failed steps</p>
               <p className="mt-0.5 text-sm font-semibold tabular-nums">{trace.failures.length}</p>
             </div>
             <div className="rounded border border-line bg-paper px-2 py-1.5">
-              <p className="text-[10px] uppercase tracking-wide text-ink-soft">Slowest</p>
+              <p className="text-[10px] uppercase tracking-wide text-ink-soft">Slowest step</p>
               <p className="mt-0.5 text-sm font-semibold">
                 {trace.slowest
                   ? `${trace.slowest.verb}${
@@ -576,13 +581,13 @@ export function EraTraceSection({
           </div>
           {trace.eraId ? (
             <p className="mt-2 text-xs text-ink-soft">
-              Era: <span className="font-mono text-[10px]">{trace.eraId}</span>
+              Era ID: <span className="font-mono text-[10px]">{trace.eraId}</span>
             </p>
           ) : null}
           {trace.failures.length > 0 ? (
             <div className="mt-3">
               <p className="text-[10px] font-semibold uppercase tracking-wide text-ink-soft">
-                Failed spans
+                Failed steps
               </p>
               <ul className="mt-1 space-y-1">
                 {trace.failures.map((f, i) => (
@@ -600,7 +605,7 @@ export function EraTraceSection({
           {trace.spans.length > 0 ? (
             <div className="mt-3">
               <p className="text-[10px] font-semibold uppercase tracking-wide text-ink-soft">
-                Recent spans
+                Recent steps
               </p>
               <ul className="mt-1 space-y-1">
                 {recentSpans(trace.spans).map((span) => {
@@ -651,6 +656,9 @@ export function EraSuccessionSection({
       className="mt-6 rounded-lg border border-line bg-surface p-4"
     >
       <h2 className="text-sm font-semibold">Succession</h2>
+      <p className="mt-1 text-xs text-ink-soft">
+        How trust and brain history pass from one wake to the next.
+      </p>
       {!canRead ? (
         <MissingNote tool="vant_succession_info" />
       ) : failure ? (
@@ -658,11 +666,11 @@ export function EraSuccessionSection({
           role="alert"
           className="mt-2 rounded-md border border-err/40 bg-err/5 px-3 py-2 text-xs text-err"
         >
-          Succession details could not be read: {failure}
+          Could not read succession details. {failure}
         </p>
       ) : !info || successionIsEmpty(info) ? (
         <p className="mt-2 text-xs text-ink-soft">
-          The pod did not return any succession details.
+          No succession details are available yet.
         </p>
       ) : (
         <dl className="mt-3 grid gap-2 sm:grid-cols-3">
@@ -671,7 +679,7 @@ export function EraSuccessionSection({
             <dd className="mt-0.5 text-sm font-medium">{info.trustLevel ?? "not reported"}</dd>
           </div>
           <div className="rounded border border-line bg-paper px-3 py-2">
-            <dt className="text-[10px] uppercase tracking-wide text-ink-soft">Current version</dt>
+            <dt className="text-[10px] uppercase tracking-wide text-ink-soft">Brain version</dt>
             <dd className="mt-0.5 font-mono text-sm">{info.currentVersion ?? "not reported"}</dd>
           </div>
           <div className="rounded border border-line bg-paper px-3 py-2">
@@ -703,7 +711,7 @@ export function EraActions({
   const [busy, setBusy] = useState<string | null>(null);
   const [banner, setBanner] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
 
-  const run = async (
+      const run = async (
     op: string,
     tool: string,
     args: Record<string, unknown>,
@@ -713,11 +721,12 @@ export function EraActions({
     if (busy) return;
     setBusy(op);
     setBanner(null);
+    const what = op === "start" ? "start the era" : "close the era";
     try {
       const raw = await exec(tool, args);
       const refusal = toolRefusalText(raw);
       if (refusal) {
-        setBanner({ kind: "err", text: `${tool} refused: ${refusal}` });
+        setBanner({ kind: "err", text: `Could not ${what}. ${refusal}` });
         return;
       }
       setBanner({ kind: "ok", text: successText });
@@ -730,7 +739,7 @@ export function EraActions({
           : err instanceof Error
             ? err.message
             : "The pod did not answer.";
-      setBanner({ kind: "err", text: `${tool} failed: ${msg}` });
+      setBanner({ kind: "err", text: `Could not ${what}. ${msg}` });
     } finally {
       setBusy(null);
     }
@@ -739,12 +748,12 @@ export function EraActions({
   const submitStart = () => {
     const args = eraStartArgs(intent);
     if (!args.intent) return;
-    void run("start", "era_start", args, "Era started.", () => setIntent(""));
+    void run("start", "era_start", args, "New era started.", () => setIntent(""));
   };
 
   const submitClose = () => {
     if (!confirmClose) return;
-    void run("close", "era_close", eraCloseArgs(nextText), "Era closed and archived.", () => {
+    void run("close", "era_close", eraCloseArgs(nextText), "Era closed and saved to Past eras.", () => {
       setNextText("");
       setConfirmClose(false);
     });
@@ -757,9 +766,9 @@ export function EraActions({
       className="mt-6 rounded-lg border border-line bg-surface p-4"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-sm font-semibold">Actions</h2>
+        <h2 className="text-sm font-semibold">Manage eras</h2>
         <span className="text-[10px] text-ink-soft">
-          Changes go through the pod. Refusals are shown as received.
+          Changes go to the pod. If the pod says no, its message appears here.
         </span>
       </div>
 
@@ -787,7 +796,7 @@ export function EraActions({
           >
             <h3 className="text-sm font-medium">Start a new era</h3>
             <label className="mt-2 block text-[10px] font-semibold uppercase tracking-wider text-ink-soft">
-              Intent
+              Reason for this wake
               <input
                 value={intent}
                 onChange={(e) => setIntent(e.target.value)}
@@ -797,7 +806,7 @@ export function EraActions({
               />
             </label>
             <p className="mt-1 text-xs text-ink-soft">
-              One sentence. This becomes the reason shown for the open era.
+              Use one sentence. It becomes the title shown for the open era.
             </p>
             <button
               type="submit"
@@ -821,15 +830,15 @@ export function EraActions({
           >
             <h3 className="text-sm font-medium">Close the open era</h3>
             <p className="mt-1 text-xs text-ink-soft">
-              Closing archives the era and its rollup. The optional next sentence is
-              saved for the next wake.
+              This saves the era and its summary to Past eras. You can add one sentence
+              to tell the next wake where to start.
             </p>
             <label className="mt-2 block text-[10px] font-semibold uppercase tracking-wider text-ink-soft">
-              Next sentence (optional)
+              Note for the next wake (optional)
               <input
                 value={nextText}
                 onChange={(e) => setNextText(e.target.value)}
-                placeholder="What the next wake should start with"
+                placeholder="What should the next wake start with?"
                 maxLength={400}
                 className="mt-1 w-full rounded border border-line bg-paper px-2 py-1 text-sm outline-none focus:border-accent"
               />
@@ -841,7 +850,7 @@ export function EraActions({
                 onChange={(e) => setConfirmClose(e.target.checked)}
                 className="mt-0.5"
               />
-              <span>I understand this closes and archives the open era.</span>
+              <span>I understand this closes the open era and saves it to Past eras.</span>
             </label>
             <button
               type="submit"
@@ -852,7 +861,7 @@ export function EraActions({
             </button>
             {canStart ? (
               <p className="mt-2 text-xs text-ink-soft">
-                Close this era before you start another one.
+                Only one era can be open at a time. Close this one before you start another.
               </p>
             ) : null}
           </form>
@@ -861,13 +870,13 @@ export function EraActions({
         )
       ) : (
         <p className="mt-2 text-xs text-ink-soft">
-          Actions wait until the current era can be read.
+          Actions will appear after the current era loads. Use Refresh to try again.
         </p>
       )}
 
       {current.kind !== "none" && current.kind !== "open" && !canStart && !canClose ? (
         <p className="mt-2 text-xs text-ink-soft">
-          This identity cannot start or close eras on this pod.
+          You cannot start or close eras on this pod.
         </p>
       ) : null}
     </section>
@@ -987,7 +996,8 @@ function EraBody({ caps }: { caps: string[] }) {
         <div>
           <h1 className="text-lg font-semibold">Eras</h1>
           <p className="mt-1 text-sm text-ink-soft">
-            See each wake, what it carried, and the hand-off to the next wake.
+            See what each wake set out to do, what it carried, and the note left for
+            the next wake.
           </p>
         </div>
         <button
@@ -1006,7 +1016,7 @@ function EraBody({ caps }: { caps: string[] }) {
         </div>
       ) : failure ? (
         isNetworkFailure(failure) ? (
-          <NotConnected why="The pod is unreachable, so eras cannot be read." />
+          <NotConnected why="The pod is not reachable, so eras cannot be shown." />
         ) : (
           <Refusal error={failure} onRetry={reload} />
         )
@@ -1015,7 +1025,7 @@ function EraBody({ caps }: { caps: string[] }) {
           <div className="mt-4 grid gap-3 sm:grid-cols-4">
             <SummaryCard label="Current era" value={currentLabel} />
             <SummaryCard label="Past eras" value={archivesCount} />
-            <SummaryCard label="Trace spans" value={traceCount} />
+            <SummaryCard label="Activity steps" value={traceCount} />
             <SummaryCard label="Trust level" value={trust} />
           </div>
 
@@ -1043,9 +1053,10 @@ export default function Era() {
       <div>
         <h1 className="text-lg font-semibold">Eras</h1>
         <p className="mt-1 text-sm text-ink-soft">
-          See each wake, what it carried, and the hand-off to the next wake.
+          See what each wake set out to do, what it carried, and the note left for
+            the next wake.
         </p>
-        <NotConnected why="No identity is active yet. Sign in to read eras and succession." />
+        <NotConnected why="No account is signed in yet. Sign in to see eras and succession." />
       </div>
     );
   }
@@ -1056,9 +1067,10 @@ export default function Era() {
         <div>
           <h1 className="text-lg font-semibold">Eras</h1>
           <p className="mt-1 text-sm text-ink-soft">
-            See each wake, what it carried, and the hand-off to the next wake.
+            See what each wake set out to do, what it carried, and the note left for
+            the next wake.
           </p>
-          <NotConnected why="The pod is unreachable, so eras cannot be read." />
+          <NotConnected why="The pod is not reachable, so eras cannot be shown." />
         </div>
       );
     }
@@ -1069,7 +1081,8 @@ export default function Era() {
       <div>
         <h1 className="text-lg font-semibold">Eras</h1>
         <p className="mt-1 text-sm text-ink-soft">
-          See each wake, what it carried, and the hand-off to the next wake.
+          See what each wake set out to do, what it carried, and the note left for
+            the next wake.
         </p>
         <PanelSkeleton rows={4} />
       </div>
@@ -1089,9 +1102,10 @@ export default function Era() {
       <div>
         <h1 className="text-lg font-semibold">Eras</h1>
         <p className="mt-1 text-sm text-ink-soft">
-          See each wake, what it carried, and the hand-off to the next wake.
+          See what each wake set out to do, what it carried, and the note left for
+            the next wake.
         </p>
-        <NotConnected why="This identity has no era actions on this pod, so there is nothing to show yet." />
+        <NotConnected why="This account cannot use the era pages on this pod yet." />
       </div>
     );
   }

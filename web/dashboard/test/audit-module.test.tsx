@@ -219,7 +219,7 @@ describe("PodAuditLedgerPanel — honest states", () => {
   it("shows the heading and honest loading copy, without counts", () => {
     const html = renderToString(<PodAuditLedgerPanel state={{ s: "loading" }} />);
     expect(html).toContain("Pod audit ledger");
-    expect(html).toContain("Reading the pod audit ledger...");
+    expect(html).toContain("Reading pod history...");
     expect(html).not.toContain("Total in ledger:");
   });
 
@@ -230,7 +230,7 @@ describe("PodAuditLedgerPanel — honest states", () => {
       />,
     );
     expect(network).toContain("Not connected");
-    expect(network).toContain("audit ledger cannot be read");
+    expect(network).toContain("event history cannot be read");
 
     const refused = renderToString(
       <PodAuditLedgerPanel
@@ -288,7 +288,7 @@ describe("PodAuditLedgerPanel — honest states", () => {
     const noMatchText = plain(noMatch);
     expect(noMatchText).toContain("Total in ledger: 12 · Returned: 2 · Shown: 0");
     expect(noMatchText).toContain("No entries match this filter.");
-    expect(noMatchText).toContain("The pod returned 2 entries.");
+    expect(noMatchText).toContain("The pod returned 2 entries. Try another search or event type.");
   });
 });
 
@@ -298,7 +298,7 @@ describe("Audit module render + tool wiring", () => {
     expect(html).toContain("Audit events from this app");
     expect(html).toContain("Edge breakers");
     expect(html).toContain("Pod audit ledger");
-    expect(html).toContain("Reading the pod audit ledger...");
+    expect(html).toContain("Reading pod history...");
     expect(html).toContain("More audit actions");
     expect(html).toContain(">vant_audit_log</summary>");
     expect(html).not.toContain(">vant_audit_list</summary>");

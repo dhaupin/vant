@@ -23,6 +23,17 @@ interface Msg {
 
 const CHANNELS_KEY = "bolete-channels"; // non-sensitive: channel NAMES the user visited
 
+function summarizeMessageEvent(raw: unknown): string {
+  if (raw && typeof raw === "object") {
+    const r = raw as Record<string, unknown>;
+    const from = typeof r.from === "string" ? r.from : "";
+    const content = typeof r.content === "string" ? r.content : "";
+    if (from || content) return [from, content].filter(Boolean).join(": ").slice(0, 160);
+    return JSON.stringify(r).slice(0, 160);
+  }
+  return String(raw ?? "");
+}
+
 function visitedChannels(): string[] {
   try {
     const raw = localStorage.getItem(CHANNELS_KEY);
@@ -61,20 +72,24 @@ export default function Chat() {
     <div>
       <h1 className="text-lg font-semibold">Chat</h1>
       <p className="mt-1 text-sm text-ink-soft">
-        Talk with your crew in pod channels. Channels owned by another tenant
-        show their refusal (E_TENANT_CHANNEL) instead of messages.
+        Talk with your crew in pod channels. If a channel belongs to another
+        workspace, the pod refuses and this page shows the refusal instead of
+        messages.
       </p>
 
+      {toolsQ.isPending ? (
+        <p className="mt-4 text-sm text-ink-soft">Loading chat...</p>
+      ) : null}
       {toolsQ.isError ? (
         (() => {
           const e = toolsQ.error as ApiError;
           return e.kind === "network"
-            ? <NotConnected why="The bridge is unreachable, so channels cannot load." />
+            ? <NotConnected why="The dashboard cannot reach the pod, so channels cannot load." />
             : <Refusal error={e} onRetry={() => toolsQ.refetch()} />;
         })()
       ) : null}
       {toolsQ.isSuccess && !hasSet ? (
-        <NotConnected why="This pod does not provide msg_send and msg_list, so chat is unavailable here." />
+        <NotConnected why="This pod does not offer chat actions (msg_send and msg_list) to this account." />
       ) : null}
 
       {hasSet ? (
@@ -92,10 +107,12 @@ export default function Chat() {
         </div>
       ) : null}
 
-      <p className="mt-6 text-xs font-semibold uppercase tracking-wider text-ink-soft">Message events</p>
+                <p className="mt-6 text-xs font-semibold uppercase tracking-wider text-ink-soft">Live message activity</p>
       {fan.ring.filter((e) => e.family === "msg").length === 0 ? (
         <p className="mt-1 text-xs text-ink-soft">
-          No message events yet{fan.status === "live" ? ". The stream is live." : "."}
+          {fan.status === "live"
+            ? "No message events yet. New messages will show here."
+            : "Sign in or bind a pod seat in Settings to see message events."}
         </p>
       ) : (
         <ul className="mt-2 space-y-1.5">
@@ -106,7 +123,7 @@ export default function Chat() {
             .map((e, i) => (
               <li key={`${e.at}-${i}`} className="rounded-md border border-line bg-surface px-3 py-1.5 text-xs">
                 <span className="font-mono text-accent">msg</span>{" "}
-                <span className="text-ink-soft">{e.raw && typeof e.raw === "object" ? JSON.stringify(e.raw).slice(0, 160) : String(e.raw ?? "")}</span>
+                <span className="text-ink-soft">{summarizeMessageEvent(e.raw)}</span>
               </li>
             ))}
         </ul>
@@ -138,7 +155,9 @@ function ChannelRail({ channels, active, onOpen }: { channels: string[]; active:
           </li>
         ))}
         {channels.length === 0 ? (
-          <li className="px-2 text-xs text-ink-soft">No channels yet</li>
+          <li className="px-2 text-xs text-ink-soft">
+            No channels yet. Enter a name below to open one.
+          </li>
         ) : null}
       </ul>
       <div className="mt-3 flex gap-1.5">
@@ -146,7 +165,8 @@ function ChannelRail({ channels, active, onOpen }: { channels: string[]; active:
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Enter") go(); }}
-          placeholder="channel-name"
+          placeholder="New channel name"
+          aria-label="New channel name"
           spellCheck={false}
           className="w-full rounded border border-line bg-paper px-2 py-1 font-mono text-xs outline-none focus:border-accent"
         />
@@ -155,7 +175,7 @@ function ChannelRail({ channels, active, onOpen }: { channels: string[]; active:
           onClick={go}
           className="shrink-0 rounded bg-accent px-2 py-1 text-xs text-paper hover:bg-accent-deep"
         >
-          Open
+          Open channel
         </button>
       </div>
     </aside>
@@ -217,13 +237,16 @@ function ChannelView({ channel }: { channel: string }) {
         Refresh messages
       </button>
 
+      {state === "loading" ? (
+        <p className="mt-3 text-xs text-ink-soft">Loading messages...</p>
+      ) : null}
       {state === "refused" ? (
         <p className="mt-3 rounded-md border border-err/40 bg-err/5 px-3 py-2 text-xs text-err">
           {refusal}
         </p>
       ) : null}
       {state === "empty" ? (
-        <p className="mt-3 text-xs text-ink-soft">No messages yet.</p>
+        <p className="mt-3 text-xs text-ink-soft">No messages yet. Say hello below.</p>
       ) : null}
       {state === "ok" && msgs ? (
         <ul className="mt-3 max-h-72 space-y-2 overflow-y-auto">
@@ -244,7 +267,7 @@ function ChannelView({ channel }: { channel: string }) {
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Enter") void send(); }}
-          placeholder={`Message #${channel}`}
+          placeholder={`Write a message in #${channel}`}
           className="w-full rounded-md border border-line bg-paper px-2 py-1.5 text-sm outline-none focus:border-accent"
         />
         <button

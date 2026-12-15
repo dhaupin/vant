@@ -28,7 +28,7 @@ type Verdict =
   | { s: "refused"; why: string; status?: number };
 
 function lawBadge(): string {
-  return `tr/1 (append-only ledger, seq == length, opaque hex id). Refusals: ${Object.values(
+  return `tr/1 (append-only ledger, step count matches length, opaque hex ID). Refusals: ${Object.values(
     TRAVEL_CODES,
   ).join(", ")}`;
 }
@@ -48,7 +48,7 @@ function SendCard({ onSent }: { onSent: (t: Traveler) => void }) {
       setMinted(t);
       setVerdict({
         s: "ok",
-        body: `Created packet ${t.id} (seq ${t.seq}). It has not been sent yet. Check the rule badge, then send it as a pin.`,
+        body: `Created packet ${t.id} (seq ${t.seq}). It has not been sent yet. Check the rules below, then send it.`,
       });
     } catch (e) {
       setVerdict({ s: "refused", why: e instanceof Error ? e.message : "Could not create the packet." });
@@ -68,13 +68,13 @@ function SendCard({ onSent }: { onSent: (t: Traveler) => void }) {
       if (reply.ok) {
         setVerdict({
           s: "ok",
-          body: `Pin sent: event ${reply.event ?? "relay.travel"}, dispatched ${
+          body: `Packet sent: event ${reply.event ?? "relay.travel"}, dispatched ${
             reply.dispatched ?? "?"
           }. Pod reply: ${JSON.stringify(reply.answer ?? null)}`,
         });
         onSent(minted);
       } else {
-        setVerdict({ s: "refused", why: bridgeRefusal(reply) ?? "The pod refused the send." });
+        setVerdict({ s: "refused", why: bridgeRefusal(reply) ?? "The pod did not accept the send." });
       }
     } catch (e) {
       const msg = e instanceof ApiError ? e.message : e instanceof Error ? e.message : "Could not send the packet.";
@@ -84,16 +84,16 @@ function SendCard({ onSent }: { onSent: (t: Traveler) => void }) {
 
   return (
     <section className="rounded-lg border border-line bg-surface p-4">
-      <h2 className="font-semibold">Create and send a traveler</h2>
+      <h2 className="font-semibold">Create and send a packet</h2>
       <p className="mt-1 text-xs text-ink-soft">
-        This packet is hashed in this tab with SHA-256 over the canonical{" "}
-        {`{from, slots, steps}`} body. Sending uses{" "}
-        <span className="font-mono">relay.travel</span>; the edge forwards it to
-        the pod&apos;s brain_write slot. Plaintext never crosses a blind hop.
+        This page builds the packet in your browser and signs it with SHA-256
+        over its fields. Sending uses <span className="font-mono">relay.travel</span>;
+        the site forwards it to the pod&apos;s memory. Plain text never crosses a
+        relay that cannot read it.
       </p>
       <div className="mt-3 grid gap-2">
         <label className="text-sm">
-          From (sender name)
+          From (your name or agent name)
           <input
             className="mt-1 w-full rounded border px-2 py-1 text-sm"
             value={from}
@@ -116,6 +116,7 @@ function SendCard({ onSent }: { onSent: (t: Traveler) => void }) {
             className="mt-1 w-full rounded border px-2 py-1 text-sm"
             value={note}
             onChange={(e) => setNote(e.target.value)}
+            placeholder="Add a short note for the record"
           />
         </label>
         <div className="flex gap-2">
@@ -128,7 +129,7 @@ function SendCard({ onSent }: { onSent: (t: Traveler) => void }) {
             disabled={verdict.s === "busy" || minted === null}
             className="rounded border border-line px-3 py-1 text-sm disabled:opacity-40"
           >
-            Send as pin
+            Send packet
           </button>
         </div>
       </div>
@@ -140,7 +141,7 @@ function SendCard({ onSent }: { onSent: (t: Traveler) => void }) {
       )}
       {minted && (
         <p className="mt-2 text-xs text-ink-soft">
-          Rule check: {lawBadge()}. Checked in this tab against the bundled contract before sending.
+          Rule check: {lawBadge()}. This tab checked the packet before sending.
         </p>
       )}
     </section>
@@ -235,21 +236,21 @@ function LedgerCard({ prefillId }: { prefillId: string | null }) {
 
   return (
     <section className="rounded-lg border border-line bg-surface p-4">
-      <h2 className="font-semibold">Packet ledger and lineage</h2>
+      <h2 className="font-semibold">Packet history</h2>
       <p className="mt-1 text-xs text-ink-soft">
-        Reads the pod&apos;s lineage for this packet: every landing this brain
-        verified, in sequence order, with gaps shown in place. The packet list
-        reads ids; loading the ledger verifies them. Only data from the pod is
-        shown.
+        Read this packet&apos;s history on the pod: every stop this brain
+        verified, in order, with missing steps shown where they belong. The
+        packet list shows IDs; reading the history checks each one. Only data
+        from the pod is shown.
       </p>
       <div className="mt-3 grid gap-2">
         <label className="text-sm">
-          Packet id (64-character hex address)
+          Packet ID (64-character hex address)
           <input
             className="mt-1 w-full rounded border border-line px-2 py-1 font-mono text-xs"
             value={id}
             onChange={(e) => setId(e.target.value)}
-            placeholder="Paste or pick a packet id"
+            placeholder="Paste or pick a packet ID"
           />
         </label>
         <div className="flex flex-wrap gap-2">
@@ -259,7 +260,7 @@ function LedgerCard({ prefillId }: { prefillId: string | null }) {
             disabled={verdict.s === "busy"}
             className="rounded border border-line px-3 py-1 text-sm hover:bg-ink/5 disabled:opacity-40"
           >
-            Read ledger
+            Read history
           </button>
           <button
             type="button"
@@ -275,7 +276,7 @@ function LedgerCard({ prefillId }: { prefillId: string | null }) {
             disabled={verdict.s === "busy"}
             className="rounded border border-line px-3 py-1 text-sm hover:bg-ink/5 disabled:opacity-40"
           >
-            Audit report
+            View audit record
           </button>
         </div>
       </div>
@@ -296,8 +297,8 @@ function LedgerCard({ prefillId }: { prefillId: string | null }) {
       {roster && (
         <div className="mt-3 rounded-lg border border-line p-2">
           <p className="text-xs text-ink-soft">
-            {roster.length} packet id{roster.length === 1 ? "" : "s"} in this brain&apos;s pin
-            ledger (newest first). Pick one to read its lineage.
+            {roster.length} packet ID{roster.length === 1 ? "" : "s"} in this brain&apos;s pin
+            ledger (newest first). Pick one to read its history.
           </p>
           {roster.length === 0 ? (
             <p className="mt-1 font-mono text-xs text-ink-soft">No packets in this ledger yet.</p>
@@ -331,7 +332,7 @@ function LedgerCard({ prefillId }: { prefillId: string | null }) {
       {audit && (
         <div className="mt-3">
           <p className="text-xs text-ink-soft">
-            Audit record from the pod (ISO 9001 8.5.2). Shown as the pod wrote it.
+            Audit record from the pod. Shown exactly as the pod wrote it.
           </p>
           <pre className="mt-1 max-h-80 overflow-auto whitespace-pre-wrap rounded bg-surface p-2 font-mono text-[11px]">
             {audit}
@@ -341,7 +342,7 @@ function LedgerCard({ prefillId }: { prefillId: string | null }) {
 
       {verdict.s === "idle" && !status && !audit && !roster && (
         <p className="mt-2 text-xs text-ink-soft">
-          Follows the {TRAVEL_VERSION} packet contract.
+          Uses the {TRAVEL_VERSION} packet format.
         </p>
       )}
     </section>
@@ -354,8 +355,8 @@ export default function TravelerModule() {
     <div>
       <h1 className="text-lg font-semibold">Traveler</h1>
       <p className="mt-1 text-sm text-ink-soft">
-        Create and send an auditable traveler packet from this tab, then read
-        its ledger and audit record from the pod (ISO 9001 8.5.2).
+        Create and send a trackable packet from this tab, then read its history
+        and audit record from the pod.
       </p>
       <div className="mt-4 grid gap-4">
         <SendCard

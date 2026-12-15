@@ -266,7 +266,7 @@ function prettyJson(data: unknown): string {
 /** The typed-error inbox's refusal wording, kept as a pure helper for pins. */
 export function inboxFailureMessage(data: { error?: string; detail?: string }, status: number): string {
   if (data.error === "E_FORBIDDEN") {
-    return "The audit inbox is admin-only: your account is signed in and active, but you do not hold the operator's admin role - ask the operator to pin your email via BOLETE_ADMIN_ACCOUNT, or retry after being promoted.";
+    return "The audit inbox is admin-only. Your account is signed in and active, but it does not have the admin role. Ask the operator to add your email with BOLETE_ADMIN_ACCOUNT, or try again after you are promoted.";
   }
   if (data.error === "E_NO_SESSION") {
     return "You are signed out, or your session expired. Sign in with the email code on the front page. This page is admin-only.";
@@ -291,19 +291,20 @@ export default function Audit() {
     <div>
       <h1 className="text-lg font-semibold">Audit</h1>
       <p className="mt-1 text-sm text-ink-soft">
-        See events this app recorded, the active pod's audit ledger, and the
-        edge breakers. Each section shows its own refusals. Empty means empty.
+        See events this app recorded, the pod's own event history, and
+        connection breakers. Each section shows the pod's answer, and an empty
+        list stays empty.
       </p>
 
       <Inbox account={account} />
 
       <BreakerCard />
 
-      <h2 className="mt-8 text-sm font-semibold">Pod audit</h2>
+      <h2 className="mt-8 text-sm font-semibold">Pod history</h2>
       {toolsQ.isError ? (
         (toolsQ.error as ApiError).kind === "network" ? (
           <div className="mt-3" data-testid="pod-audit-tools-error">
-            <NotConnected why="The bridge is unreachable, so the pod's audit actions cannot be listed." />
+            <NotConnected why="This site cannot reach the pod, so its history actions cannot be listed." />
           </div>
         ) : (
           <div className="mt-3" data-testid="pod-audit-tools-error">
@@ -312,7 +313,7 @@ export default function Audit() {
         )
       ) : toolsQ.isPending ? (
         <p className="mt-3 text-sm text-ink-soft" data-testid="pod-audit-tools-loading">
-          Checking the pod for audit actions...
+          Checking which history actions this pod offers...
         </p>
       ) : !hasLedgerTool ? (
         <div className="mt-3" data-testid="pod-audit-no-tools">
@@ -320,8 +321,8 @@ export default function Audit() {
             title="No pod audit reader available"
             detail={
               <p className="mt-1 text-ink-soft">
-                This identity has no audit reader on the pod yet. The pod's
-                audit trail stays blank until it does.
+                This account cannot read the pod's event history yet. Ask the pod
+                operator to grant access.
               </p>
             }
           />
@@ -380,13 +381,13 @@ export function PodAuditLedgerPanel({
     >
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
-          <Help text="Reads the active pod brain's audit trail. The pod returns the newest entries up to the selected limit; the total count comes from the same answer. Empty means empty; no sample rows are shown.">
+          <Help text="Shows the active pod's event history. The pod returns the newest entries up to the limit you choose, and the total comes from the same answer. An empty list stays empty; no sample rows are shown.">
             <h3 className="text-xs font-semibold uppercase tracking-wider text-ink-soft">
               Pod audit ledger
             </h3>
           </Help>
           <p className="mt-1 text-xs text-ink-soft">
-            The active pod brain's audit trail, newest first. Counts come from
+            The active pod's own event history, newest first. Counts come from
             the pod's answer.
           </p>
         </div>
@@ -419,14 +420,14 @@ export function PodAuditLedgerPanel({
 
       {state.s === "loading" ? (
         <p className="mt-3 text-sm text-ink-soft" data-testid="pod-audit-loading">
-          Reading the pod audit ledger...
+          Reading pod history...
         </p>
       ) : null}
 
       {state.s === "down" ? (
         <div className="mt-3" data-testid="pod-audit-error">
           {state.err.kind === "network" ? (
-            <NotConnected why="The pod is unreachable, so its audit ledger cannot be read." />
+            <NotConnected why="The pod is unreachable, so its event history cannot be read." />
           ) : (
             <Refusal error={state.err} onRetry={onRefresh} />
           )}
@@ -445,8 +446,8 @@ export function PodAuditLedgerPanel({
                 title="The pod audit ledger is empty"
                 detail={
                   <p className="mt-1 text-ink-soft">
-                    The pod reports {state.total} entries in the ledger.
-                    Nothing is invented to fill it.
+                    The pod reports {state.total} entries and has nothing to show
+                    yet. Nothing is invented to fill it.
                   </p>
                 }
               />
@@ -479,7 +480,7 @@ export function PodAuditLedgerPanel({
               {shown.length === 0 ? (
                 <p className="mt-3 text-sm text-ink-soft" data-testid="pod-audit-no-match">
                   No entries match this filter. The pod returned {entries.length}{" "}
-                  entries.
+                  entries. Try another search or event type.
                 </p>
               ) : (
                 <ul className="mt-3 space-y-2" data-testid="pod-audit-entries">
@@ -622,16 +623,16 @@ function Inbox({ account }: { account: { role: "admin" | "viewer" } | null }) {
 
   return (
     <div className="mt-6 rounded-lg border border-line bg-surface p-4" data-testid="audit-inbox">
-      <Help text="Events this dashboard recorded about itself: sign-in requests and results, sessions, and bridge refusals. Kept for two weeks, with no personal data (role and kind only). Admin-only: other roles see the 403 error, not an empty list.">
+      <Help text="Events this app recorded about itself: sign-in attempts, sessions, and connection errors. They stay for two weeks and hold no personal data, only role and kind. Admin only: other roles see an error, not an empty list.">
         <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-ink-soft">Audit events from this app</p>
       </Help>
-      {state.s === "loading" ? <p className="text-sm text-ink-soft">Loading this app's events...</p> : null}
+      {state.s === "loading" ? <p className="text-sm text-ink-soft">Loading events for this app...</p> : null}
       {state.s === "down" ? <p className="text-sm text-ink-soft">{state.msg}</p> : null}
       {state.s === "ok" ? (
         state.events.length === 0 ? (
           <p className="text-sm text-ink-soft">
-            No events yet. The ledger is empty, or activity has not been
-            recorded yet. Nothing is filled in.
+            No events yet. When this app records sign-ins or connection errors,
+            they appear here.
           </p>
         ) : (
           <ul className="space-y-1.5">
@@ -650,7 +651,7 @@ function Inbox({ account }: { account: { role: "admin" | "viewer" } | null }) {
         disabled={state.s === "loading"}
         className="mt-3 rounded border border-line px-2 py-1 text-xs hover:bg-ink/5 disabled:opacity-50"
       >
-        Refresh inbox
+        Refresh
       </button>
     </div>
   );
@@ -676,10 +677,10 @@ function BreakerCard() {
 
   return (
     <div className="mt-4 rounded-lg border border-line bg-surface p-4" data-testid="edge-breakers">
-      <Help text="Connection breakers for each property: five pod failures in a row open a breaker for 15 seconds. A test request can half-open it and let it recover. The edge tracks the breaker; the pod answers the requests.">
+      <Help text="Connection breakers help each dashboard recover from a failing pod. After five failures in a row, the breaker opens for 15 seconds. A test request can let it recover. This app tracks the breaker; the pod answers requests.">
         <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-ink-soft">Edge breakers</p>
       </Help>
-      {state.s === "loading" ? <p className="text-sm text-ink-soft">Checking edge breakers...</p> : null}
+      {state.s === "loading" ? <p className="text-sm text-ink-soft">Checking connection breakers...</p> : null}
       {state.s === "down" ? <p className="text-sm text-ink-soft">{state.msg}</p> : null}
       {state.s === "ok" ? (
         state.data?.breakers && Object.keys(state.data.breakers).length > 0 ? (
@@ -701,7 +702,7 @@ function BreakerCard() {
           </div>
         ) : (
           <p className="text-sm text-ink-soft">
-            No breaker activity reported.{state.data?.note ? ` ${state.data.note}` : ""}
+            No breaker activity reported. Requests are getting through normally.{state.data?.note ? ` ${state.data.note}` : ""}
           </p>
         )
       ) : null}

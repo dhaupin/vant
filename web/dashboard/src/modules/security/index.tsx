@@ -26,7 +26,7 @@ const TOOLS = {
 } as const;
 
 const INTRO =
-  "Security facts from your pod: pipeline checks, guest access, recent security events, and mesh nodes. Each card reports its own refusals. Nothing is filled in.";
+  "See the safety checks, guest access, recent security events, and mesh nodes for your pod. Each card shows what the pod returned. If a section cannot load, it says why.";
 
 /* ------------------------------------------------------------- shared types */
 
@@ -86,8 +86,8 @@ export function refusalOf(raw: unknown): CardProblem | null {
   if (message) return code ? { message, code } : { message };
   if (value.ok === false) {
     return code
-      ? { message: "The pod refused this request.", code }
-      : { message: "The pod refused this request." };
+      ? { message: "The pod said no to this request.", code }
+      : { message: "The pod said no to this request." };
   }
   return null;
 }
@@ -552,7 +552,10 @@ function CardShell({
       <h2 className="text-sm font-semibold">{title}</h2>
       <p className="mt-1 text-xs text-ink-soft">{description}</p>
       <div className="mt-3">{children}</div>
-      <p className="mt-3 font-mono text-[10px] text-ink-soft">Source: {source}</p>
+      <details className="mt-3 text-[10px] text-ink-soft">
+        <summary className="cursor-pointer">Data source</summary>
+        <p className="mt-1 font-mono">{source}</p>
+      </details>
     </section>
   );
 }
@@ -560,10 +563,11 @@ function CardShell({
 function MissingTool({ tool }: { tool: string }) {
   return (
     <EmptyState
-      title={`${tool} is not available`}
+      title="This section is not available"
       detail={
         <p className="mt-1 text-ink-soft">
-          This identity cannot use {tool} on this pod, so no data was read.
+          You cannot use <span className="font-mono">{tool}</span> on this pod, so no
+          data was read.
         </p>
       }
     />
@@ -588,7 +592,7 @@ function ProblemView({
       data-testid="security-problem"
       className="rounded-md border border-err/40 bg-err/5 px-3 py-2 text-sm"
     >
-      <p className="font-medium text-err">Could not read this section</p>
+      <p className="font-medium text-err">This section could not load</p>
       <p className="mt-1 text-ink-soft">{problem.message}</p>
       {problem.code ? (
         <p className="mt-1 font-mono text-[10px] text-ink-soft">{problem.code}</p>
@@ -599,7 +603,7 @@ function ProblemView({
           onClick={onRetry}
           className="mt-2 rounded border border-line px-2 py-1 text-xs hover:bg-ink/5"
         >
-          Retry
+          Try again
         </button>
       ) : null}
     </div>
@@ -626,7 +630,7 @@ export function PipelineCard({
     <CardShell
       testId="security-pipeline"
       title="Pipeline checks"
-      description="Scanned pod modules and the checks wired into each one."
+      description="See which pod modules have safety checks wired in."
       source={TOOLS.pipeline}
     >
       {state.s === "loading" ? <PanelSkeleton rows={2} /> : null}
@@ -634,7 +638,7 @@ export function PipelineCard({
       {state.s === "down" ? (
         <ProblemView
           problem={state.problem}
-          whyNetwork="The pod is unreachable, so the pipeline scan could not be read."
+          whyNetwork="The pod is not reachable, so the check results cannot be shown."
           onRetry={onRetry}
         />
       ) : null}
@@ -642,25 +646,25 @@ export function PipelineCard({
         <div data-testid="security-pipeline-counts">
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             <CountTile label="Modules scanned" value={state.data.scanned} />
-            <CountTile label="With wired checks" value={state.data.wiredCount} />
-            <CountTile label="Outside pipeline" value={state.data.unwired.length} />
-            <CountTile label="Exempt" value={state.data.exempt.length} />
+            <CountTile label="With checks" value={state.data.wiredCount} />
+            <CountTile label="Without checks" value={state.data.unwired.length} />
+            <CountTile label="Exempt by choice" value={state.data.exempt.length} />
           </div>
           {state.data.scanned === 0 && state.data.modules.length === 0 ? (
-            <p className="mt-2 text-xs text-ink-soft">The pod reported no modules to scan.</p>
+            <p className="mt-2 text-xs text-ink-soft">The pod found no modules to check.</p>
           ) : null}
           {state.data.unwired.length > 0 ? (
             <p className="mt-2 text-xs text-ink-soft">
-              Outside the pipeline: {state.data.unwired.join(", ")}.
+              Modules without checks: {state.data.unwired.join(", ")}.
             </p>
           ) : state.data.scanned > 0 ? (
             <p className="mt-2 text-xs text-ink-soft">
-              Every scanned module has checks wired.
+              Every module has checks wired.
             </p>
           ) : null}
           {state.data.exempt.length > 0 ? (
             <p className="mt-1 text-xs text-ink-soft">
-              Exempt by operator choice: {state.data.exempt.join(", ")}.
+              Exempt by choice: {state.data.exempt.join(", ")}.
             </p>
           ) : null}
         </div>
@@ -683,7 +687,7 @@ export function GuestsCard({
     <CardShell
       testId="security-guests"
       title="Guests"
-      description="Guest tokens with their role, trust level, and capabilities."
+      description="Guest tokens with their role, trust level, and permissions."
       source={TOOLS.guests}
     >
       {state.s === "loading" ? <PanelSkeleton rows={2} /> : null}
@@ -691,7 +695,7 @@ export function GuestsCard({
       {state.s === "down" ? (
         <ProblemView
           problem={state.problem}
-          whyNetwork="The pod is unreachable, so the guest list could not be read."
+          whyNetwork="The pod is not reachable, so the guest list cannot be shown."
           onRetry={onRetry}
         />
       ) : null}
@@ -709,10 +713,11 @@ export function GuestsCard({
           {state.data.length === 0 ? (
             <div className="mt-3">
               <EmptyState
-                title="No guests on this pod"
+                title="No guests yet"
                 detail={
                   <p className="mt-1 text-ink-soft">
-                    No guest tokens have been issued for this pod.
+                    No guest tokens have been issued for this pod. Create one on the
+                    Guests page when you need to share access.
                   </p>
                 }
               />
@@ -731,10 +736,10 @@ export function GuestsCard({
                       <span className="font-medium">{guest.name}</span>
                       <span className="font-mono text-[10px] text-ink-soft">{guest.id}</span>
                       <span className="rounded-full border border-line px-2 py-0.5 text-[10px] text-ink-soft">
-                        role: {guest.role ?? "unknown"}
+                        Role: {guest.role ?? "unknown"}
                       </span>
                       <span className="rounded-full border border-line px-2 py-0.5 text-[10px] text-ink-soft">
-                        trust: {guest.trustLevel ?? "unknown"}
+                        Trust: {guest.trustLevel ?? "unknown"}
                       </span>
                       <span
                         className={
@@ -743,7 +748,7 @@ export function GuestsCard({
                             : "rounded-full border border-err/40 bg-err/10 px-2 py-0.5 text-[10px] text-err"
                         }
                       >
-                        {status}
+                        {status === "active" ? "Active" : status === "revoked" ? "Revoked" : "Expired"}
                       </span>
                     </div>
                     {guest.scopeOwner ? (
@@ -752,10 +757,10 @@ export function GuestsCard({
                     <div className="mt-1.5 flex flex-wrap gap-1">
                       {guest.tools === null ? (
                         <span className="text-[11px] text-ink-soft">
-                          No capability list returned.
+                          No permission list returned.
                         </span>
                       ) : guest.tools.length === 0 ? (
-                        <span className="text-[11px] text-ink-soft">No extra capabilities.</span>
+                        <span className="text-[11px] text-ink-soft">No extra permissions.</span>
                       ) : (
                         guest.tools.map((cap) => (
                           <span
@@ -789,7 +794,7 @@ export function EventsCard({
     <CardShell
       testId="security-events"
       title="Recent security events"
-      description="Newest security-related entries from the pod audit ledger."
+description="Newest security events from the pod's audit log."
       source={TOOLS.audit}
     >
       {state.s === "loading" ? <PanelSkeleton rows={2} /> : null}
@@ -797,14 +802,14 @@ export function EventsCard({
       {state.s === "down" ? (
         <ProblemView
           problem={state.problem}
-          whyNetwork="The pod is unreachable, so recent security events could not be read."
+whyNetwork="The pod is not reachable, so recent security events cannot be shown."
           onRetry={onRetry}
         />
       ) : null}
       {state.s === "ok" ? (
         <div data-testid="security-events-counts">
           <p className="text-xs text-ink-soft">
-            Ledger total: {state.data.total} · Security matches: {state.data.matched} ·
+            Audit log total: {state.data.total} · Security events: {state.data.matched} ·
             Shown: {state.data.entries.length}
           </p>
           {state.data.entries.length === 0 ? (
@@ -812,14 +817,14 @@ export function EventsCard({
               <EmptyState
                 title={
                   state.data.total === 0
-                    ? "The pod audit ledger is empty"
+                    ? "The audit log is empty"
                     : "No recent security events"
                 }
                 detail={
                   <p className="mt-1 text-ink-soft">
                     {state.data.total === 0
-                      ? "The pod reports no audit entries."
-                      : "The recent entries do not mention security, guests, auth, or refusals."}
+                      ? "The pod has no audit entries yet."
+                      : "Recent entries do not mention security, guests, sign-in, or denied actions."}
                   </p>
                 }
               />
@@ -840,11 +845,11 @@ export function EventsCard({
                       {entry.action}
                     </span>
                     {entry.seq !== null ? (
-                      <span className="font-mono text-[10px] text-ink-soft">seq {entry.seq}</span>
+                      <span className="font-mono text-[10px] text-ink-soft">event {entry.seq}</span>
                     ) : null}
                   </div>
                   <details className="mt-1.5">
-                    <summary className="cursor-pointer text-ink-soft">Details</summary>
+                    <summary className="cursor-pointer text-ink-soft">Show details</summary>
                     <pre className="mt-1 overflow-auto rounded border border-line bg-surface p-2 font-mono text-[10px]">
                       {JSON.stringify(entry.data, null, 2) ?? "null"}
                     </pre>
@@ -871,7 +876,7 @@ export function NodesCard({
     <CardShell
       testId="security-nodes"
       title="Registered nodes"
-      description="Nodes in the pod registry and their reported state."
+description="Nodes the pod knows about and their current state."
       source={TOOLS.nodes}
     >
       {state.s === "loading" ? <PanelSkeleton rows={2} /> : null}
@@ -879,15 +884,15 @@ export function NodesCard({
       {state.s === "down" ? (
         <ProblemView
           problem={state.problem}
-          whyNetwork="The pod is unreachable, so registered nodes could not be read."
+whyNetwork="The pod is not reachable, so registered nodes cannot be shown."
           onRetry={onRetry}
         />
       ) : null}
       {state.s === "ok" && counts ? (
         <div data-testid="security-nodes-summary">
           <p className="text-xs text-ink-soft">
-            {counts.total} {counts.total === 1 ? "node" : "nodes"} · {counts.alive} alive ·{" "}
-            {counts.joining} joining · {counts.dead} dead
+            {counts.total} {counts.total === 1 ? "node" : "nodes"}: {counts.alive} alive,{" "}
+            {counts.joining} joining, {counts.dead} dead
           </p>
           {state.data.length === 0 ? (
             <div className="mt-3">
@@ -895,7 +900,7 @@ export function NodesCard({
                 title="No nodes registered"
                 detail={
                   <p className="mt-1 text-ink-soft">
-                    The pod registry has no nodes yet.
+                    No nodes have joined this pod yet. Nodes appear here after they register.
                   </p>
                 }
               />
@@ -954,7 +959,7 @@ export function PeersCard({
     <CardShell
       testId="security-peers"
       title="Mesh peers"
-      description="Crew-bus identity and peers as this node sees them."
+description="This node's name and the peers it can see in the mesh."
       source={TOOLS.peers}
     >
       {state.s === "loading" ? <PanelSkeleton rows={2} /> : null}
@@ -962,7 +967,7 @@ export function PeersCard({
       {state.s === "down" ? (
         <ProblemView
           problem={state.problem}
-          whyNetwork="The pod is unreachable, so mesh peers could not be read."
+whyNetwork="The pod is not reachable, so mesh peers cannot be shown."
           onRetry={onRetry}
         />
       ) : null}
@@ -980,7 +985,7 @@ export function PeersCard({
                 title="No mesh peers"
                 detail={
                   <p className="mt-1 text-ink-soft">
-                    The crew bus reports no peers for this node.
+                    No peers are connected to this node yet.
                   </p>
                 }
               />
@@ -1004,7 +1009,7 @@ export function PeersCard({
                   ) : null}
                   {peer.pinned !== null ? (
                     <span className="rounded-full border border-line px-2 py-0.5 text-[10px] text-ink-soft">
-                      {peer.pinned ? "pinned" : "not pinned"}
+                      {peer.pinned ? "Pinned" : "Not pinned"}
                     </span>
                   ) : null}
                   {peer.url ? (
@@ -1165,8 +1170,8 @@ export function SecurityBody({ caps }: { caps: string[] }) {
     <div>
       {!anyAvailable ? (
         <p className="mt-3 rounded-md border border-line bg-surface px-3 py-2 text-xs text-ink-soft">
-          This identity cannot use any security reads on this pod. Each card below says
-          which read is missing.
+          This account cannot use any security sections on this pod. Each card below says
+          what is missing.
         </p>
       ) : null}
       <div className="mt-4 grid gap-4 lg:grid-cols-2">
@@ -1191,7 +1196,7 @@ export default function Security() {
       <div>
         <h1 className="text-lg font-semibold">Security</h1>
         <p className="mt-1 mb-4 text-sm text-ink-soft">{INTRO}</p>
-        <NotConnected why="No identity is active yet. Sign in to see security status." />
+        <NotConnected why="No account is signed in yet. Sign in to see security details." />
       </div>
     );
   }
@@ -1202,7 +1207,7 @@ export default function Security() {
         <div>
           <h1 className="text-lg font-semibold">Security</h1>
           <p className="mt-1 mb-4 text-sm text-ink-soft">{INTRO}</p>
-          <NotConnected why="The pod is unreachable, so security status cannot be read." />
+          <NotConnected why="The pod is not reachable, so security details cannot be shown." />
         </div>
       );
     }

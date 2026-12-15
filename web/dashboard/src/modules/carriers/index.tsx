@@ -93,7 +93,7 @@ function LaneRow({ lane }: { lane: RosterRow }) {
       </span>
       {!up ? (
         <p className="mt-1 text-xs text-err">
-          Not available{lane.note ? ` — ${lane.note}` : ""}
+          Not available right now{lane.note ? ` — ${lane.note}` : ""}
         </p>
       ) : lane.note ? (
         <p className="mt-1 text-xs text-ink-soft">{lane.note}</p>
@@ -114,8 +114,8 @@ function StampCard({ id }: { id: string }) {
       if (r.found === false) {
         return (
           <p className="text-xs text-ink-soft">
-            Not found (found:false). This node does not hold the packet body,
-            so no stamp is drawn.
+            Not found. This node does not hold the packet body, so there is no
+            stamp to show.
           </p>
         );
       }
@@ -149,10 +149,10 @@ function StampCard({ id }: { id: string }) {
           }}
           className="rounded border border-line px-2 py-0.5 text-xs hover:bg-ink/5"
         >
-          Pull stamp
+          Get stamp
         </button>
       </div>
-      {st.s === "stub" ? <p className="mt-1 text-xs text-ink-soft">Loading…</p> : null}
+      {st.s === "stub" ? <p className="mt-1 text-xs text-ink-soft">Getting stamp…</p> : null}
       {st.s === "refused" ? <Refusal error={{ message: st.why }} /> : null}
       {st.s === "stamp" ? encodeStamp(st.r) : null}
     </div>
@@ -200,26 +200,26 @@ function Letter({ id }: { id: string }) {
               onClick={audit}
               className="rounded border border-line px-2 py-0.5 text-xs hover:bg-ink/5"
             >
-              Audit report
+              View audit
             </button>
           )}
         </span>
       </div>
-      {st.s === "stub" ? <p className="mt-1 text-xs text-ink-soft">Loading…</p> : null}
+      {st.s === "stub" ? <p className="mt-1 text-xs text-ink-soft">Checking where this packet has been…</p> : null}
       {st.s === "refused" ? <Refusal error={{ message: st.why }} /> : null}
       {st.s === "open" ? (
         <div className="mt-1">
           <p className="text-xs text-ink-soft">
-            seq {st.status.seq ?? "?"} · {st.status.seen ?? 0} landings ·{" "}
+            Step {st.status.seq ?? "?"} · {st.status.seen ?? 0} stops ·{" "}
             {st.status.ledgerRows ?? 0} ledger rows
           </p>
           {(st.status.stations ?? []).length === 0 ? (
-            <p className="mt-1 text-xs text-ink-soft">No landings recorded.</p>
+            <p className="mt-1 text-xs text-ink-soft">No stops recorded yet.</p>
           ) : (
             <ol className="mt-1 list-decimal pl-5 text-xs">
               {(st.status.stations ?? []).map((stn, i) => (
                 <li key={i}>
-                  {stn.by ?? "(no station of record)"} — {stn.op ?? "carry"}
+                  {stn.by ?? "(station not recorded)"} — {stn.op ?? "carry"}
                 </li>
               ))}
             </ol>
@@ -264,7 +264,7 @@ function SharePanel({ roster, ids }: { roster: Roster | null; ids: string[] }) {
     <div className="rounded-lg border border-line bg-surface p-3 text-sm">
       <div className="flex flex-wrap items-center gap-2">
         <label className="text-xs text-ink-soft" htmlFor="share-lane">
-          Lane (you choose)
+          Lane (your choice)
         </label>
         <select
           id="share-lane"
@@ -275,7 +275,7 @@ function SharePanel({ roster, ids }: { roster: Roster | null; ids: string[] }) {
           }}
           className="rounded border border-line bg-surface px-2 py-0.5 text-xs"
         >
-          <option value="">Choose a lane…</option>
+          <option value="">Pick a lane…</option>
           {lanes.map((l) => (
             <option key={l.id} value={l.id} disabled={l.available === false}>
               {l.id} — carries {l.carries}
@@ -296,13 +296,15 @@ function SharePanel({ roster, ids }: { roster: Roster | null; ids: string[] }) {
           disabled={!lane || !ADDRESS_RE.test(addr)}
           className="rounded border border-line px-2 py-0.5 text-xs hover:bg-ink/5 disabled:opacity-40"
         >
-          Encode for sharing
+          Create share preview
         </button>
       </div>
       {ids.length === 0 ? (
-        <p className="mt-1 text-ink-soft">No packet ids in the ledger to suggest. Paste an address.</p>
+        <p className="mt-1 text-ink-soft">
+          No packet IDs in the ledger yet. You can still paste an address.
+        </p>
       ) : null}
-      {st.s === "stub" ? <p className="mt-1 text-ink-soft">Encoding…</p> : null}
+      {st.s === "stub" ? <p className="mt-1 text-ink-soft">Building preview…</p> : null}
       {st.s === "refused" ? <Refusal error={{ message: st.why }} /> : null}
       {st.s === "share" ? (
         <div className="mt-2">
@@ -346,20 +348,19 @@ export default function Carriers() {
     <div>
       <h1 className="text-lg font-semibold">Carriers</h1>
       <p className="mt-1 text-sm text-ink-soft">
-        Share a packet in a lane you choose. Lanes, plates, the letter ledger,
-        stamps, and the share preview all come from this pod&apos;s real
-        answers.
+        Share a packet on a lane you choose. The lanes, custom plates, packet
+        ledger, stamps, and share preview all come from this pod.
       </p>
 
       <Section
-        title="Lane roster"
-        hint="Lanes this pod offers. If a lane is not listed here, this pod does not have it."
+        title="Carrier lanes"
+        hint="Lanes this pod offers. If a lane is not listed here, this pod does not offer it."
       >
-        {roster.s === "stub" ? <p className="text-sm text-ink-soft">Loading lanes…</p> : null}
+        {roster.s === "stub" ? <p className="text-sm text-ink-soft">Loading carrier lanes…</p> : null}
         {roster.s === "refused" ? (
           <Refusal
             error={{ message: roster.why }}
-            detail={roster.kind === "network" ? "The bridge is unreachable." : undefined}
+            detail={roster.kind === "network" ? "The pod cannot be reached right now." : undefined}
           />
         ) : null}
         {roster.s === "up"
@@ -368,18 +369,20 @@ export default function Carriers() {
       </Section>
 
       <Section
-        title="Letter ledger"
-        hint="Packet ids from this brain's pin ledger. Open one to verify where it has been."
+        title="Packet ledger"
+        hint="Packet IDs from this brain's pin ledger. Open one to check where it has been."
       >
-        {ledger.s === "stub" ? <p className="text-sm text-ink-soft">Loading ledger…</p> : null}
+        {ledger.s === "stub" ? <p className="text-sm text-ink-soft">Loading packet ledger…</p> : null}
         {ledger.s === "refused" ? (
           <Refusal
             error={{ message: ledger.why }}
-            detail={ledger.kind === "network" ? "The bridge is unreachable." : undefined}
+            detail={ledger.kind === "network" ? "The pod cannot be reached right now." : undefined}
           />
         ) : null}
         {ledger.s === "up" && ledger.r.ids.length === 0 ? (
-          <p className="text-sm text-ink-soft">No packets yet. Nothing is shown until the pod has one.</p>
+          <p className="text-sm text-ink-soft">
+            No packets yet. Send one from Traveler or the pod CLI to see it here.
+          </p>
         ) : null}
         {ledger.s === "up"
           ? ledger.r.ids.map((id) => <Letter key={id} id={id} />)
@@ -387,8 +390,8 @@ export default function Carriers() {
       </Section>
 
       <Section
-        title="Stamp gallery"
-        hint="Pull a stamp for a packet. A missing stamp is shown as missing, never drawn."
+        title="Stamps"
+        hint="Get a stamp for a packet. If this node does not hold the packet, it says so instead of drawing a stamp."
       >
         {ledger.s === "up" && ledger.r.ids.length > 0
           ? ledger.r.ids.slice(0, 24).map((id) => <StampCard key={id} id={id} />)
@@ -396,15 +399,15 @@ export default function Carriers() {
       </Section>
 
       <Section
-        title="Share panel"
-        hint="Choose a lane and paste a 64-character address. The preview shows what a recipient needs."
+        title="Share a packet"
+        hint="Choose a lane and paste a 64-character address. The preview shows what the recipient needs."
       >
         <SharePanel roster={roster.s === "up" ? roster.r : null} ids={ledger.s === "up" ? ledger.r.ids : []} />
       </Section>
 
       <Section
-        title="Plates roster"
-        hint="Custom lanes stored as data. Creating plates stays in the pod CLI; this page only shows them."
+        title="Custom plates"
+        hint="Custom lanes saved as data. Create plates in the pod CLI; this page only shows them."
       >
         {roster.s === "up" && roster.r.plates.length === 0 ? (
           <p className="text-sm text-ink-soft">No custom plates yet.</p>

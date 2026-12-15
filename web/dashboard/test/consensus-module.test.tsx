@@ -43,7 +43,7 @@ describe("consensus pure helpers", () => {
       message: "Invalid topic",
       code: "E_VAF_CHARS",
     });
-    expect(refusalOf({ valid: false })).toEqual({ message: "the pod refused this request", code: undefined });
+    expect(refusalOf({ valid: false })).toEqual({ message: "The pod refused this request.", code: undefined });
     expect(refusalOf([{ topic: "a" }])).toBeNull();
     expect(refusalOf({ topic: "a", status: "open" })).toBeNull();
     expect(refusalOf(null)).toBeNull();
@@ -215,10 +215,11 @@ describe("consensus module rendering", () => {
   it("renders header, viewer control, loading skeleton, detail prompt and create form", () => {
     const html = renderToString(<Consensus />);
     expect(html).toContain("Consensus");
-    expect(html).toContain("The pod enforces");
+    expect(html).toContain("The pod checks who can see a topic");
     expect(html).toContain('data-testid="consensus-refresh"');
     expect(html).toContain('data-testid="consensus-viewer-input"');
-    expect(html).toContain("Public view hides scoped topics");
+    expect(html).toContain("Public view");
+    expect(html).toContain("shows only public topics");
     expect(html).toContain("data-skeleton");
     expect(html).toContain('data-testid="consensus-detail"');
     expect(html).toContain("No topic selected");
@@ -226,8 +227,8 @@ describe("consensus module rendering", () => {
     expect(html).toContain("Create topic");
     expect(html).toContain('placeholder="release-plan-v1"');
     expect(html).toContain('name="ballot"');
-    expect(html).toContain("Topic: 1–100 letters");
-    expect(html).toContain("Scope format");
+    expect(html).toContain("Topic names use 1–100 letters");
+    expect(html).toContain("Scope uses org:id");
     expect(html).toContain("Trust-weighted votes");
   });
 });
