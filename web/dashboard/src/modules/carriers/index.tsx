@@ -10,6 +10,7 @@ import {
 } from "../../api";
 import { Refusal } from "../../frame/Refusal";
 import CarrierShare from "../../frame/CarrierShare";
+import { AppLink } from "../../frame/AppLink";
 
 /**
  * Module: carriers (prd-carrier-share.md 3.2, phase P5a). Four surfaces:
@@ -403,7 +404,7 @@ export default function Carriers() {
         ) : null}
         {ledger.s === "up" && ledger.r.ids.length === 0 ? (
           <p className="text-sm text-ink-soft">
-            No packets yet. Send one from Traveler or the pod CLI to see it here.
+            No packets yet. Send one from <AppLink to="/traveler">Traveler</AppLink> or the pod CLI to see it here.
           </p>
         ) : null}
         {ledger.s === "up"

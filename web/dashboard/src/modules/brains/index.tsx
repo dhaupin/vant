@@ -20,6 +20,41 @@ interface Row {
   key: string;
   text: string;
   score?: number;
+  sub?: string;
+  format?: string;
+}
+
+/** Notes are markdown/text brain files; JSON state files stay out of the Notes tab. */
+export function isNoteRow(row: Row): boolean {
+  if (row.format === "json") return false;
+  if (row.key.startsWith("stream/") || row.text.startsWith("stream/")) return false;
+  return true;
+}
+
+/** The notes list tool: corpus returns real note rows; brain_list names brains. */
+export function pickCorpusTool(caps: ToolCap[]): ToolCap | undefined {
+  return (
+    caps.find((c) => c.name === "brain_corpus") ??
+    caps.find((c) => c.name.toLowerCase().includes("list") && c.name !== "brain_list") ??
+    caps.find((c) => c.name.toLowerCase().includes("list"))
+  );
+}
+
+/** Note search tools only: market_search is not a notes search. */
+export function isNoteSearchTool(name: string): boolean {
+  return /search/i.test(name) && !/^market_|^compute_|^carrier_/.test(name);
+}
+
+/** Read-only address tools shown on the Addresses tab. */
+const ADDRESS_READ_TOOLS = new Set([
+  "vant_geometry_recall",
+  "vant_geometry_knows",
+  "vant_memory_locate",
+]);
+export function isAddressReadTool(name: string): boolean {
+  if (ADDRESS_READ_TOOLS.has(name)) return true;
+  if (!/geometr|address|nsc9|store_key|memory_store/i.test(name)) return false;
+  return !/init|remember|store|write|create|set|delete|clear|memory_address/i.test(name);
 }
 
 export default function Brains() {
@@ -45,12 +80,12 @@ export default function Brains() {
   // prefix alone would have missed it. A semantic-named tool is preferred
   // because it can answer the REAL embedding projection (withProjection).
   const searchCaps = (toolsQ.data?.tools ?? []).filter(
-    (t) => typeof t.name === "string" && /search/i.test(t.name),
+    (t) => typeof t.name === "string" && isNoteSearchTool(t.name),
   );
-  // Addressing side: geometry/memory-store/addressing metadata tools the
-  // door actually registers (nsc9-spec, docs/advanced/nsc9-spec.md).
+  // Addressing side: read-only geometry/memory-store/addressing metadata
+  // tools the door registers (nsc9-spec, docs/advanced/nsc9-spec.md).
   const idCaps: ToolCap[] = (toolsQ.data?.tools ?? []).filter(
-    (t) => typeof t.name === "string" && /geometr|address|nsc9|store_key|memory_store/i.test(t.name),
+    (t) => typeof t.name === "string" && isAddressReadTool(t.name),
   );
 
   const tabs: Array<{ id: Tab; label: string; ok: boolean }> = [
@@ -83,7 +118,15 @@ export default function Brains() {
         ))}
       </div>
       <div className="mt-6">
-        {tab === "corpus" ? <Corpus caps={corpusCaps} /> : null}
+        {tab === "corpus" ? (
+          <>
+            <p className="mb-3 text-xs text-ink-soft">
+              Notes are markdown or text files in this pod&apos;s brain. JSON
+              state files are left out.
+            </p>
+            <Corpus caps={corpusCaps} />
+          </>
+        ) : null}
         {tab === "search" ? <Search caps={searchCaps} /> : null}
         {tab === "ids" ? <Ids caps={idCaps} /> : null}
       </div>
@@ -104,7 +147,7 @@ export function parseResults(result: unknown): Parsed {
   }
   const r = result as Record<string, unknown>;
   if (Array.isArray(r)) return parseArray(r as unknown[]);
-  for (const field of ["results", "hits", "brains", "files", "entries", "items"]) {
+  for (const field of ["results", "hits", "corpus", "brains", "files", "entries", "items"]) {
     if (Array.isArray(r[field])) return parseArray(r[field] as unknown[]);
   }
   return { rows: [], opaque: true };
@@ -135,7 +178,15 @@ function parseArray(arr: unknown[]): Parsed {
     const raw = it.score ?? it.similarity ?? it.rank;
     const score =
       typeof raw === "number" ? raw : typeof raw === "string" && raw !== "" && !isNaN(Number(raw)) ? Number(raw) : undefined;
-    rows.push({ key: String(key), text: String(text).slice(0, 160), score });
+    const sub = typeof it.source === "string" && it.source ? it.source : undefined;
+    const format = typeof it.format === "string" ? it.format : undefined;
+    rows.push({
+      key: String(key),
+      text: String(text).slice(0, 160),
+      score,
+      ...(sub ? { sub } : {}),
+      ...(format ? { format } : {}),
+    });
     if (rows.length >= 200) break;
   }
   return { rows, opaque: rows.length === 0 };
@@ -146,7 +197,7 @@ export function nscLike(key: string): boolean {
 }
 
 function Corpus({ caps }: { caps: ToolCap[] }) {
-  const listTool = caps.find((c) => c.name.toLowerCase().includes("list"));
+  const listTool = pickCorpusTool(caps);
   const [type, setType] =
     useState<"idle" | "loading" | "ok" | "refused">("idle");
   const [rows, setRows] = useState<Row[]>([]);
@@ -161,8 +212,9 @@ function Corpus({ caps }: { caps: ToolCap[] }) {
       .then((result) => {
         if (!alive) return;
         const parsed = parseResults(result);
-        setRows(parsed.rows);
-        setOpaque(parsed.rows.length === 0 ? JSON.stringify(result, null, 2).slice(0, 4000) : "");
+        const notes = parsed.rows.filter(isNoteRow);
+        setRows(notes);
+        setOpaque(notes.length === 0 && parsed.rows.length === 0 ? JSON.stringify(result, null, 2).slice(0, 4000) : "");
         setType("ok");
       })
       .catch((err: ApiError) => {
@@ -189,7 +241,9 @@ function Corpus({ caps }: { caps: ToolCap[] }) {
           {rows.map((row, i) => (
             <li key={`${row.key}-${i}`} className="flex items-center gap-2 rounded-md border border-line bg-surface px-3 py-1.5 text-xs">
               <span className="min-w-0 flex-1 truncate">{row.text}</span>
-              <span className="font-mono text-[10px] text-ink-soft">{row.key}</span>
+              <span className="font-mono text-[10px] text-ink-soft">
+                {row.key !== row.text ? row.key : row.sub ?? ""}
+              </span>
             </li>
           ))}
         </ul>

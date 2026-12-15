@@ -1144,6 +1144,7 @@ function CreateTopicForm({ onCreated }: { onCreated: (topic: string) => void }) 
   const [hours, setHours] = useState("");
   const [scopeOwner, setScopeOwner] = useState("");
   const [visibility, setVisibility] = useState<"scope" | "public">("scope");
+  const hasScopeOwner = scopeOwner.trim().length > 0;
   const [trust, setTrust] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ErrorView | null>(null);
@@ -1279,13 +1280,19 @@ function CreateTopicForm({ onCreated }: { onCreated: (topic: string) => void }) 
             Visibility
             <select
               name="scopeVisibility"
-              value={visibility}
+              value={hasScopeOwner ? visibility : "public"}
               onChange={(e) => setVisibility(e.target.value as "scope" | "public")}
-              disabled={!scopeOwner.trim()}
+              disabled={!hasScopeOwner}
               className="mt-1 w-full rounded border border-line bg-paper px-2 py-1 text-sm font-normal outline-none focus:border-accent disabled:opacity-50"
             >
-              <option value="scope">Members only</option>
-              <option value="public">Public</option>
+              {hasScopeOwner ? (
+                <>
+                  <option value="scope">Members only</option>
+                  <option value="public">Public</option>
+                </>
+              ) : (
+                <option value="public">Public (no scope owner)</option>
+              )}
             </select>
           </label>
         </div>
@@ -1309,7 +1316,8 @@ function CreateTopicForm({ onCreated }: { onCreated: (topic: string) => void }) 
             Topic names use 1–100 letters, numbers, _ or -. Quorum defaults to 2
             and time defaults to 1 hour. Scope takes a prefix and an ID: use org,
             dept, team, or agent (for example, team:core). Leave scope blank to
-            share with everyone.
+            make the topic public; the visibility choice applies only when you
+            set a scope owner.
           </p>
           {topicError ? <p className="text-xs text-err">{topicError}</p> : null}
           {ballotMsg ? <p className="text-xs text-err">{ballotMsg}</p> : null}
