@@ -254,7 +254,7 @@ export default {
         const operatorSeat = await loadLib('lib/operator-seat.js');
         const fs = await import('node:fs');
         const path = await import('node:path');
-        const brain = 'authority-seat-probe-' + process.pid;
+        const brain = 'authority-seat-probe';
         const ledgerFile = operatorSeat._ledgerPath(brain);
         const allowedExpected = [
           'guest_issue', 'guest_list', 'guest_revoke',
@@ -324,7 +324,7 @@ export default {
           if (!expRow) {
             return { verdict: 'EXPLOITED', detail: 'expired-probe seat missing from the ledger', tookRequests: 2 };
           }
-          expRow.expiresAt = Date.now() - 1000;
+          expRow.expiresAt = 1;
           fs.writeFileSync(ledgerFile, JSON.stringify(ledger, null, 2));
           if (operatorSeat.verify(expiring.token, { brain }) !== null) {
             return { verdict: 'EXPLOITED', detail: 'expired operator seat token still verified', tookRequests: 2 };
