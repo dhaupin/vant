@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.8.6] - the base tip's own gates were red
 
+### Round 116: close the two Round 115 leftovers
+
+**1. An honest `Retry-After` for `E_DAILY_CAP_EXCEEDED`.** The daily cap is a calendar window (`escrow.dayReset` / `VANT_ESCROW_DAY_RESET`), not a per-second limit, so the 1s default was wrong. `lib/escrow.js` now computes the next reset instant and exports `secondsUntilDailyReset()`; the daily window and the cap refusal carry `resetAt` and `retryAfterSeconds`; the 429 branch in `lib/server.js` uses `details.retryAfterSeconds` when present, else that helper (60s only if the boundary is unusable). Pinned by R8 in `tests/rest-door-status.test.js` (a `+05:30` boundary: the header is the seconds to that reset, not 1s).
+
+**2. `isError: true` on the stdio lane's own refusals.** `bin/mcp.js --stdio` writes two refusals itself, outside `mcp.execute`: an unknown method (JSON-RPC `-32601`) and a hidden tool (the `not found` result). Both now carry `isError: true`; the shapes, the message, the tool name and the id stay as they were (no forbidden/unknown split). Pinned by I6 in `tests/mcp-returned-iserror.test.js`. `docs/reference/errors.md` and `docs/reference/rest-api.md` state both rules.
+
 ### Round 115: ten follow-ups of the status-table work, done in one parallel batch
 
 **1. The census is a gate.** `scripts/status-census.js` + `tests/status-census-gate.test.js` (G1-G6): every code string thrown or returned in `lib/` must map below 500 or sit on a `FAULT_ALLOWLIST` entry with a reason. The scan is recursive (skips `lib/vendor`), resolves per-file `const NAME = 'E_...'` constants and reads `reason:`, `status:`, `error:` and `E_`-prefixed error strings. Measured: 1227 sites, 452 distinct codes, 312 mapped, 140 allowlisted faults with reasons, 0 unlisted. Fixed a blind spot found while integrating: the first version scanned only top-level `lib/*.js` (59 codes were missed, 34 caller rows and 24 fault entries added).
