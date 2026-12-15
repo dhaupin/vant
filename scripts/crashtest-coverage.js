@@ -120,6 +120,11 @@ const BASELINE_UNREACHED = [
     // grades the unknown-alg refusal, the stripped stamp, the wrong kid and the
     // hybrid fail-closed path. A named gap, not a silent omission.
     'lib/record-alg.js',
+    // (round 115, 2026-12-15) the client helper for a RETURNED refusal.
+    // No pack row names it: bin/trust.js and the dashboard call it, and
+    // tests/status-result.test.js (16 pins) grades it. A named gap, not a
+    // silent omission.
+    'lib/status-result.js',
 ];
 
 const BASELINE_TRANSITIVE = [
@@ -223,6 +228,10 @@ const BASELINE_TRANSITIVE = [
     'lib/shell.js',
     'lib/sidecar.js',
     'lib/single-flight.js',
+    // (round 115, 2026-12-15) the literal code -> 4xx table, required by
+    // lib/error.js. tests/lib-status-table.test.js (19 pins) and the census
+    // gate (tests/status-census-gate.test.js, 6 pins) grade it.
+    'lib/status-literals.js',
     // (vant#699, 2026-12-14) lib/state-store.js left this list by gaining a
     // direct row: the nonce-ledger row in vant-spine hands the ledger a FULL
     // key table through getStore().write, which is an attack on the store seam

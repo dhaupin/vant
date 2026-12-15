@@ -29,6 +29,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 **10. The other refusal fields.** Covered by the census rules in item 1 (`reason:`, `status:`, `tenantFilter.code`, batch rows and `E_`-prefixed error strings).
 
+**Coverage baseline.** The crashtest coverage map records the two new lib modules as a named gap: `lib/status-literals.js` (transitive, required by `lib/error.js`; graded by the lib-status-table and census tests) and `lib/status-result.js` (unreached by any pack; graded by `tests/status-result.test.js`). `tests/crashtest-coverage.test.js` is 18 passed.
+
 Left for a later pass: `E_DAILY_CAP_EXCEEDED` still gets the 1s default `Retry-After`; `bin/mcp.js`'s stdio unknown-method result does not carry `isError`.
 
 ### Round 114: a returned refusal keeps its 200, and the reason is pinned
