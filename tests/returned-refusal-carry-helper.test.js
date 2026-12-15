@@ -151,14 +151,17 @@ async function run() {
         const packet = stego._lsbPacket('png-secret', 'pw');
         const round = stego._lsbRoundTrip(src, Buffer.from(packet, 'utf8'), true);
         const png = stego._assemblePng(src, scan, round.payload);
-        const probe = path.join(process.cwd(), '.stego-r121-' + process.pid + '.png');
+        // A relative filename, not an absolute cwd path: vaf.checkPathTraversal
+        // blocks '/home/' and the CI runner's cwd lives under /home/runner.
+        const probe = '.stego-r121-' + process.pid + '.png';
+        const probePath = path.join(process.cwd(), probe);
         try {
-            fs.writeFileSync(probe, png);
+            fs.writeFileSync(probePath, png);
             assertRefusal(stego.decode(probe), 'VAF_REQUIRED_FIELD', 400, 'Encrypted PNG payload requires a password');
             const opened = stego.decode(probe, { password: 'pw' });
             assert.strictEqual(opened, 'png-secret');
         } finally {
-            try { fs.unlinkSync(probe); } catch (_e) { /* best-effort cleanup */ }
+            try { fs.unlinkSync(probePath); } catch (_e) { /* best-effort cleanup */ }
         }
     });
 
