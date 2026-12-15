@@ -320,7 +320,7 @@ const boundaries = read(BOUNDARIES) || '';
         'the mutation probe must be a mutation');
 
     // One citation moved past the end of its file.
-    const moved = doc.replace('`lib/mcp.js:6670`', '`lib/mcp.js:999999`');
+    const moved = doc.replace('`lib/mcp.js:6883`', '`lib/mcp.js:999999`');
     const f2 = audit(moved);
     ok('T13 a citation past the end of its file fails',
         f2.some((x) => /lib\/mcp\.js:999999 is past the end/.test(x)), why(f2));
