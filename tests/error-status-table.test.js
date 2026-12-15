@@ -22,6 +22,11 @@
  *       rule still answers 401 for a CODE-LESS error
  *   T8  the precedence order is unchanged: statusCode escape, VAF_ prefix,
  *       SyntaxError, unknown code -> 500
+ *   T9  the generated block has a "Retry-After by 429 code" table: every code
+ *       that httpStatusFor() maps to 429 appears exactly once with the rule
+ *       text for its errors.RETRY_AFTER_RULES value
+ *   T10 the retry table contains no code that does not map to 429 (set
+ *       equality: the status table and the retry table cannot drift)
  *
  * Run: node tests/error-status-table.test.js
  */
@@ -99,6 +104,40 @@ function docSections() {
         return map;
     };
     return { codes: pick(codesPart), literals: pick(litPart) };
+}
+
+/** The human-readable rule text the generated retry table must carry. */
+function ruleText(rule) {
+    if (rule === 'limiter') return 'limiter TTL';
+    if (rule === 'daily-reset') return 'daily reset boundary';
+    if (typeof rule === 'number') return rule + 's';
+    return 'none (no header)';
+}
+
+/** Every code that the status table maps to 429 (CODES union literal map). */
+function codesMapped429() {
+    const all = new Set([
+        ...Object.values(CODES),
+        ...Object.keys(literals),
+        ...Object.keys(errors.RETRY_AFTER_RULES || {})
+    ]);
+    return new Set([...all].filter((code) =>
+        errors.httpStatusFor(new errors.VantError('pin', { code })) === 429));
+}
+
+/** Parse the generated "Retry-After by 429 code" table into code -> rule text. */
+function retryTable(block) {
+    const parts = block.split(/^### /m);
+    const part = parts.find((p) => /^Retry-After by 429 code/.test(p));
+    assert.ok(part, 'the generated block has no "### Retry-After by 429 code" section');
+    const map = new Map();
+    for (const line of part.split('\n')) {
+        const m = line.match(/^\|\s*`([A-Z0-9_]+)`\s*\|\s*(.+?)\s*\|$/);
+        if (!m) continue;
+        assert(!map.has(m[1]), 'code appears twice in the Retry-After table: ' + m[1]);
+        map.set(m[1], m[2]);
+    }
+    return map;
 }
 
 console.log('\n\ud83d\udccb ERROR STATUS TABLE (round 115)\n');
@@ -218,6 +257,33 @@ pin('T8: the precedence order is unchanged', () => {
     // nothing / plain error -> 500
     assert.strictEqual(errors.httpStatusFor(null), 500);
     assert.strictEqual(errors.httpStatusFor(new Error('boom')), 500);
+});
+
+pin('T9: the generated block has a Retry-After table covering every 429-mapped code with its rule text', () => {
+    const table = retryTable(BLOCK);
+    const mapped = codesMapped429();
+    assert.strictEqual(table.size, mapped.size,
+        'retry table lists ' + table.size + ' codes, the table maps ' + mapped.size + ' to 429');
+    for (const code of mapped) {
+        assert.ok(table.has(code), code + ' maps to 429 but is missing from the Retry-After table');
+        const want = ruleText(errors.RETRY_AFTER_RULES[code]);
+        assert.strictEqual(table.get(code), want, code + ' retry rule doc says ' + table.get(code) + ', rule says ' + want);
+    }
+    // the DOC AGENT reads is current too (T1 already pins block equality)
+    assert.strictEqual(retryTable(gen.currentBlock(DOC_TEXT)).size, mapped.size);
+});
+
+pin('T10: the retry table lists no code that does not map to 429 (status table and retry table agree)', () => {
+    const table = retryTable(BLOCK);
+    const mapped = codesMapped429();
+    const extra = [...table.keys()].filter((code) => !mapped.has(code));
+    assert.strictEqual(extra.length, 0, 'retry table names codes that are not 429-mapped: ' + extra.join(', '));
+    const ruleExtras = Object.keys(errors.RETRY_AFTER_RULES).filter((code) => !mapped.has(code));
+    assert.strictEqual(ruleExtras.length, 0, 'RETRY_AFTER_RULES names codes that are not 429-mapped: ' + ruleExtras.join(', '));
+    for (const code of Object.values(CODES)) {
+        const st = errors.httpStatusFor(new errors.VantError('pin', { code }));
+        assert.strictEqual(table.has(code), st === 429, code + ' (status ' + st + ') retry table membership disagrees');
+    }
 });
 
 console.log(`\n=== error status table: ${passed} passed, ${failed} failed ===\n`);

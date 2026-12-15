@@ -46,7 +46,7 @@ try {
     const answer = await bulkheads.run('provider', () => provider.chat(prompt));
 } catch (e) {
     if (e.code === 'E_SHED') {
-        // e.retryable === true, e.statusCode === 503
+        // e.retryable === true, e.statusCode === 429 (status table; Retry-After 1s)
         // e.details = { surface: 'provider', concurrency: 8, queueCap: 32, depth: 32 }
     }
     throw e;
@@ -86,7 +86,7 @@ look too, because it can mean the surface stopped being used at all.
 - **P2** - the caps in code match the table above. A cap change is a policy
   change, and it must move the row.
 - **P3 / P4** - the concurrency cap holds, and the cap+1 waiting call sheds
-  typed (`E_SHED`, `retryable`, `503`, `details.depth === cap`) instead of
+  typed (`E_SHED`, `retryable`, `429`, `details.depth === cap`) instead of
   being accepted.
 - **P5** - three sheds are counted, and after the queue drains the surface
   serves again with `running === 0` and `depth === 0`. A leaked slot wedges the

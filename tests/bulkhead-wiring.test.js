@@ -7,7 +7,7 @@
  * lib/bulkhead.js, so a saturated surface refuses with a typed shed before any
  * socket is opened.
  *
- *   W1  a saturated webhooks surface sheds send() typed (E_SHED, retryable, 503)
+ *   W1  a saturated webhooks surface sheds send() typed (E_SHED, retryable, 429)
  *   W2  the shed names the surface, the cap and the depth
  *   W3  sendWebhook reports the same shed as a typed result, not a delivery lie
  *   W4  after the queue drains the surface serves again (no leaked slot)

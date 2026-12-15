@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.8.6] - the base tip's own gates were red
 
+### Round 119: the error object, both MCP lanes, the CLI census and the doc agree with the table
+
+Five follow-ups to the status-table and refusal-code rounds.
+
+**The error object no longer says 500 for a coded error.** `VantError` set `statusCode` to `500` unless the caller passed one, so a `RATE_LIMIT_EXCEEDED` error reported `statusCode: 500` and `toJSON().statusCode: 500` while the table and the doors answered 429. The constructor now derives `statusCode` from `errors.httpStatusFor` when no numeric status is passed; an explicit numeric status still wins. `lib/bulkhead.js` passed an explicit `503` for `E_SHED`, which the table maps to 429 (rule 1s); the field is gone, so the field, `toJSON()` and both doors all say 429. Pins: `tests/vant-error-status.test.js` V1-V6; `tests/bulkhead.test.js` P4 pin 503 -> 429 (with a table-agreement assert); `docs/operations/bulkheads.md` updated.
+
+**MCP HTTP door and vaf middleware send Retry-After; stdio keeps the typed code.** The HTTP MCP door's throw catch now calls `errors.retryAfterFor` on a 429 and sends the header only when the rule gives one (no header for a hard cap). The `bin/mcp.js --stdio` catch used to answer every non-payload throw with `-32603` + raw message; it now classifies with `httpStatusFor`: a 4xx refusal answers JSON-RPC `-32000`, the catalogue sentence, `reason: <code>`, `data: { code, status }`, `isError: true`; a 5xx/unclassified fault answers `-32603`, `Internal error`, no code. The `lib/vaf.js` middleware 429 now sends `Retry-After` (seconds to `resetAt`) and body `code: 'RATE_LIMIT_EXCEEDED'` + `retryAfterSeconds`. Pins: `tests/mcp-door-retry-stdio.test.js` M1-M4, S1-S4, V1.
+
+**The census reads `bin/` too.** Four CLI usage codes (`E_ERASE_ARG`, `E_ERASE_FLAG`, `E_SUBJECT_ARG`, `E_SUBJECT_FLAG`) mapped to 500 because the census only walked `lib/`. They are now 400 rows in `lib/status-literals.js`; the census reads `lib/` + `bin/` (1235 sites, 456 codes, 0 unlisted). Pins: `tests/status-census-gate.test.js` G7, `tests/lib-status-table.test.js` L20.
+
+**The generated status doc shows the Retry-After rule.** `scripts/gen-error-status.js` now emits a "Retry-After by 429 code" table from `errors.RETRY_AFTER_RULES` (limiter TTL / daily reset boundary / `<n>s` / none) beside the status tables. Pins: `tests/error-status-table.test.js` T9/T10 (table matches the 429 set both ways).
+
+**`statusForResult` (and the dashboard mirror) carries `retryAfterSeconds`.** The helper returned five fields and dropped the hint the refusal carried; it now returns `retryAfterSeconds` (explicit value, ceil, >=1; else null), and `retryAfterSeconds` is in `META_KEYS`. `web/dashboard/src/lib/status-result.ts` matches. Pins: `tests/status-result.test.js` S13-S18 and mirror parity.
+
 ### Round 118: swallowed gate verdicts keep their code and retry hint
 
 Two returned refusals dropped what the gate gave them. `lib/msg.js` `post()` answered an exhausted escrow quota with `{ error }` and no code or hint; it now carries `code: 'ESCROW_LIMIT'` (status table 429, rule 3600) and `retryAfterSeconds` from `escrow.checkQuota`. `lib/market.js` `list()` and `bid()` answered `gate.checkRateLimit` refusals with `{ error: 'Rate limit exceeded' }`, dropping `code: 'RATE_LIMIT_EXCEEDED'` and `retryAfterMs`; a new `_rateRefusal()` returns the code and `retryAfterSeconds = ceil(retryAfterMs / 1000)` (1..60s). The same audit found `lib/trust.js` `record()` with the identical rate-limit drop; it is fixed the same way. The capability refusals in market (`list`, `trade`) and trust (`record`) now carry `CAPABILITY_NOT_ALLOWED` (403) instead of a bare message (a broken sandbox still passes its own gate code).

@@ -483,6 +483,15 @@ test('L19: the recursive + constant-code census rows answer their class', () => 
     }
 });
 
+test('L20: the bin/ census rows (CLI usage errors) answer 400', () => {
+    for (const code of ['E_ERASE_ARG', 'E_ERASE_FLAG', 'E_SUBJECT_ARG', 'E_SUBJECT_FLAG']) {
+        assert.strictEqual(errors.httpStatusFor(new errors.VantError('pin', { code })), 400, code + ' should map to 400');
+        assert.ok(CENSUS_BY_CODE.has(code), code + ' is not in the census (bin/ not read)');
+        const rows = CENSUS_BY_CODE.get(code) || [];
+        assert.ok(rows.some((s) => s.file.startsWith('bin/')), code + ' has no bin/ site: ' + JSON.stringify(rows.map((s) => s.file)));
+    }
+});
+
 console.log(`\n=== lib status table: ${passed} passed, ${failed} failed ===\n`);
 if (failed) {
     console.log('Failures:');

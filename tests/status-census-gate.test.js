@@ -17,6 +17,11 @@
  *       actually answers, and that status is below 500
  *   G4  CONTROL: a code in neither place still maps to 500, so the gate is
  *       not a blanket "map everything below 500"
+ *   G5  the lib walk is recursive (lib/storage/file.js is in the census)
+ *   G6  a per-file const code is in the census (lib/tool-payload.js)
+ *   G7  (round 118b) the walk reads bin/ too: a CLI usage throw
+ *       (E_ERASE_ARG in bin/erase.js) is in the census and maps 400; a code
+ *       with no site still maps 500 (the bin walk is not a blanket)
  *
  * Run: node tests/status-census-gate.test.js
  */
@@ -114,6 +119,24 @@ test('G6: a per-file const code is in the census (lib/tool-payload.js `const TOO
     const agents = out.byCode.get('E_GATE_DENIED');
     assert.ok(agents && agents.some((s) => s.file === 'agents/work.js'),
         'the agents/work.js subdirectory site E_GATE_DENIED is not in the census');
+});
+
+test('G7: the walk reads bin/ too - a CLI usage throw is in the census and maps 400', () => {
+    const entry = out.byCode.get('E_ERASE_ARG');
+    assert.ok(entry && entry.length, 'E_ERASE_ARG is not in the census (bin/ not read)');
+    assert.ok(entry.some((s) => s.file === 'bin/erase.js' && s.kind === 'throw'),
+        'the bin/erase.js site is not in the census: ' + JSON.stringify(entry.map((s) => s.file)));
+    for (const code of ['E_ERASE_ARG', 'E_ERASE_FLAG', 'E_SUBJECT_ARG', 'E_SUBJECT_FLAG']) {
+        const rows = out.byCode.get(code);
+        assert.ok(rows && rows.every((s) => s.file.startsWith('bin/')),
+            code + ' is missing or has a non-bin site: ' + JSON.stringify((rows || []).map((s) => s.file)));
+        assert.strictEqual(errors.httpStatusFor(new errors.VantError('pin', { code })), 400,
+            code + ' (a CLI usage error) must map to 400');
+    }
+    // CONTROL: an invented code with no site is still 500, and the bin walk
+    // did not turn the census into a blanket mapping.
+    assert.strictEqual(errors.httpStatusFor(new errors.VantError('pin', { code: 'E_CLI_NOT_A_CODE' })), 500,
+        'an unknown code mapped below 500');
 });
 
 console.log('\n  census: ' + out.sites.length + ' sites, ' + out.byCode.size + ' codes; ' +
