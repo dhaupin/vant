@@ -134,13 +134,13 @@ trimmed source line, so a renamed function or a dropped check is visible.
 | `canRead` | gate.check | `lib/config.js:65` | `const verdict = require('./gate').checkCapability('canRead', { scope: 'config' });` |
 | `canNetwork` | gate.check | `lib/connectors/hermes.js:128` | `const verdict = gate.checkCapability('canNetwork', { scope: 'hermes' });` |
 | `canRead` | gate.check | `lib/context.js:111` | `const verdict = gate.checkCapability('canRead', { scope: 'context' });` |
-| `canWrite` | gate.check | `lib/forum.js:1152` | `? gate.checkCapability('canWrite', { scope: 'forum' })` |
+| `canWrite` | gate.check | `lib/forum.js:1178` | `? gate.checkCapability('canWrite', { scope: 'forum' })` |
 | `canRead` | gate.check | `lib/health.js:57` | `const verdict = require('./gate').checkCapability('canRead', { scope: 'health' });` |
 | `canRead` | gate.check | `lib/islands.js:71` | `if (!gate.checkCapability('canRead', { scope: 'islands' }).allowed) {` |
 | `canWrite` | gate.check | `lib/lineage.js:34` | `if (!gate.checkCapability('canWrite', { scope: 'lineage' }).allowed) {` |
 | `canRead` | gate.check | `lib/lineage.js:72` | `if (!gate.checkCapability('canRead', { scope: 'lineage' }).allowed) {` |
 | `canTrade` | module.gate | `lib/market.js:887` | `const capability = _checkCapability('canTrade');` |
-| `canWrite (write tools)` | mcp.classifier | `lib/mcp.js:6905` | `const isWrite = _isMcpWriteMethod(name);` |
+| `canWrite (write tools)` | mcp.classifier | `lib/mcp.js:6908` | `const isWrite = _isMcpWriteMethod(name);` |
 | `canWrite` | gate.check | `lib/memory.js:166` | `gate.requireCapability('canWrite', { scope: 'memory', operation: 'write' });` |
 | `canRead` | gate.check | `lib/memory.js:170` | `gate.requireCapability('canRead', { scope: 'memory', operation: 'read' });` |
 | `canNetwork` | sandbox.can | `lib/network.js:796` | `if (!system && sb && typeof sb.can === 'function' && !sb.can('canNetwork')) {` |
