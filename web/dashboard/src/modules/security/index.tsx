@@ -630,7 +630,7 @@ export function PipelineCard({
     <CardShell
       testId="security-pipeline"
       title="Pipeline checks"
-      description="See which parts of the pod have safety checks turned on."
+      description="See which pod modules import the safety middleware chain directly."
       source={TOOLS.pipeline}
     >
       {state.s === "loading" ? <PanelSkeleton rows={2} /> : null}
@@ -661,7 +661,9 @@ export function PipelineCard({
               </summary>
               <p className="mt-1.5 break-words">{state.data.unwired.join(", ")}.</p>
               <p className="mt-1">
-                These modules do not import the safety middleware chain yet.
+                The scan looks for direct imports of sandbox, vaf, qos, or escrow.
+                Many helpers never handle a request themselves; pod doors run the
+                chain around tool calls.
               </p>
             </details>
           ) : state.data.scanned > 0 ? (

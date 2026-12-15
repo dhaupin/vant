@@ -272,10 +272,7 @@ function SharePanel({ roster, ids }: { roster: Roster | null; ids: string[] }) {
   }, [addr, lane, lanes]);
 
   const rosterPlates = roster?.plates ?? [];
-  const chosen = lanes.find((l) => l.id === lane);
-  const plate = chosen
-    ? rosterPlates.find((pl) => pl.id === lane)
-    : rosterPlates.find((pl) => pl.id === lane);
+  const plate = rosterPlates.find((pl) => pl.id === lane);
 
   return (
     <div className="rounded-lg border border-line bg-surface p-3 text-sm">

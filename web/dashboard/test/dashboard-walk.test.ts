@@ -1,12 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { deepLink } from "../src/modules/pairing";
 import {
+  filterNoteResults,
   isAddressReadTool,
   isNoteSearchTool,
   isNoteRow,
   parseResults,
   pickCorpusTool,
+  searchError,
 } from "../src/modules/brains";
+import { mapProjection } from "../src/modules/brains/projection";
 import { propertyHref } from "../src/frame/AppLink";
 
 /**
@@ -78,6 +81,46 @@ describe("brains notes, search, and address tool selection", () => {
       ],
     });
     expect(parsed.rows.filter(isNoteRow).map((r) => r.text)).toEqual(["note.md"]);
+  });
+
+  it("hides JSON state files and stream notes from search and keeps map points aligned", () => {
+    const parsed = parseResults({
+      results: [
+        { id: "welcome", title: "welcome", content: "hi", source: "private", format: "md" },
+        { id: ".audit", title: ".audit", content: "{}", source: "private", format: "json" },
+        { id: "stream/forumpub", title: "stream/forumpub", content: "[]", source: "private", format: "md" },
+        { id: "preview-goals", title: "preview-goals", content: "goals", source: "private", format: "md" },
+      ],
+    });
+    const projection = {
+      dims: 2,
+      seed: 9,
+      points: [
+        { x: 0, y: 0 },
+        { x: 0.5, y: 0.5 },
+        { x: 0.1, y: 0.1 },
+        { x: 0.2, y: 0.2 },
+        { x: -0.3, y: -0.3 },
+      ],
+      anchorPointIndex: 0,
+      hitPointOffset: 1,
+      provider: "hash",
+      embeddedDim: 384,
+    };
+    const filtered = filterNoteResults(parsed.rows, projection);
+    expect(filtered.rows.map((row) => row.text)).toEqual(["welcome", "preview-goals"]);
+    expect((filtered.projection as { points: unknown[] }).points).toEqual([
+      { x: 0, y: 0 },
+      { x: 0.5, y: 0.5 },
+      { x: -0.3, y: -0.3 },
+    ]);
+    expect(mapProjection(filtered.projection, filtered.rows.map((row) => row.key))?.pts).toHaveLength(2);
+  });
+
+  it("surfaces a returned search error instead of calling it no matches", () => {
+    expect(searchError({ query: "carrier", results: [], error: "embedding failed" })).toBe("embedding failed");
+    expect(searchError({ query: "carrier", results: [] })).toBe("");
+    expect(searchError(null)).toBe("");
   });
 
   it("keeps market_search out of the notes search tools", () => {

@@ -383,7 +383,8 @@ describe("security cards rendering", () => {
     expect(html).toContain('<details class="mt-2 text-xs text-ink-soft"');
     expect(html).toMatch(/Show (?:<!-- -->)?2(?:<!-- -->)? module(?:<!-- -->)?s(?:<!-- -->)? without safety checks/);
     expect(html).toMatch(/b, c(?:<!-- -->)?\.<\/p>/);
-    expect(html).toContain("These modules do not import the safety middleware chain yet.");
+    expect(html).toContain("The scan looks for direct imports of sandbox, vaf, qos, or escrow.");
+    expect(html).toContain("pod doors run the");
     expect(html).not.toContain("Modules without checks: b, c.");
     expect(html).toMatch(/Exempt by choice: (?:<!-- -->)?b\.test(?:<!-- -->)?\./);
     expect(html).toContain("security_pipeline_report");
