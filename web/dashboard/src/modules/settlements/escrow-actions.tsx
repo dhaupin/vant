@@ -363,6 +363,7 @@ export function EscrowActions({
   const setField = (key: keyof EscrowActionFields, value: string) => {
     setFields((previous) => ({ ...previous, [key]: value }));
     setConfirm(false);
+    setOut(null);
   };
 
   const run = async () => {
@@ -373,6 +374,7 @@ export function EscrowActions({
     }
     if (active.confirm && !confirm) {
       setConfirm(true);
+      setOut(null);
       return;
     }
     setBusy(true);
