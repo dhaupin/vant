@@ -57,6 +57,7 @@ type LoadState<T> =
   | { s: "loading" }
   | { s: "ok"; data: T }
   | { s: "absent"; tool: string }
+  | { s: "refused"; tool: string }
   | { s: "locked" }
   | { s: "down"; err: unknown };
 
@@ -135,7 +136,7 @@ export function normalizeAgoraPeers(raw: unknown): AgoraPeer[] {
       }
     } else if (item && typeof item === "object" && !Array.isArray(item)) {
       const r = item as Record<string, unknown>;
-      const url = strOrNull(r.url) ?? strOrNull(r.address);
+      const url = strOrNull(r.url);
       const id = strOrNull(r.id);
       const name = strOrNull(r.name) ?? id ?? url;
       if (name) {
@@ -145,13 +146,8 @@ export function normalizeAgoraPeers(raw: unknown): AgoraPeer[] {
           id,
           url,
           status: strOrNull(r.status),
-          reachable:
-            typeof r.reachable === "boolean"
-              ? r.reachable
-              : typeof r.online === "boolean"
-                ? r.online
-                : null,
-          lastSeen: firstText(r.lastSeen, r.lastSeenAt, r.seenAt, r.last_seen),
+          reachable: typeof r.reachable === "boolean" ? r.reachable : null,
+          lastSeen: firstText(r.lastSeen),
           pinned: typeof r.pinned === "boolean" ? r.pinned : null,
         };
       }
@@ -175,23 +171,10 @@ export function agoraAnalytics(nodesRaw: unknown, syncRaw: unknown): AgoraAnalyt
   return {
     knownNodes,
     peers: nodes ? peers.length : null,
-    syncFreshness: sync
-      ? firstText(sync.lastSyncAt, sync.lastSync, sync.updatedAt, sync.timestamp, sync.freshness)
-      : null,
-    voteTotals: firstNumber(
-      sync?.voteTotals,
-      sync?.totalVotes,
-      sync?.votes,
-      nodes?.voteTotals,
-      nodes?.totalVotes,
-      nodes?.votes,
-    ),
-    pullActivity: sync
-      ? activityText(sync.pullCount, sync.pulls, sync.lastPull, sync.pullActivity)
-      : null,
-    pushActivity: sync
-      ? activityText(sync.pushCount, sync.pushes, sync.lastPush, sync.pushActivity)
-      : null,
+    syncFreshness: sync ? firstText(sync.lastSyncAt) : null,
+    voteTotals: firstNumber(sync?.totalVotes, sync?.voteTotals, nodes?.totalVotes),
+    pullActivity: sync ? activityText(sync.pullCount, sync.lastPull) : null,
+    pushActivity: sync ? activityText(sync.pushCount, sync.lastPush) : null,
     pending: syncModel?.pending ?? null,
     msgPending: syncModel?.msgPending ?? null,
   };
@@ -245,6 +228,15 @@ function peerTone(peer: AgoraPeer): "ok" | "bad" | "unknown" {
   if (peer.reachable === true || /^(alive|ok|up|online|reachable)$/.test(status)) return "ok";
   if (peer.reachable === false || /^(dead|down|offline|unreachable|error)$/.test(status)) return "bad";
   return "unknown";
+}
+
+function AgoraNotice({ testId, title, detail }: { testId: string; title: string; detail: string }) {
+  return (
+    <div className="rounded-lg border border-line bg-surface p-4 text-sm" data-testid={testId}>
+      <p className="font-medium">{title}</p>
+      <p className="mt-1 text-ink-soft">{detail}</p>
+    </div>
+  );
 }
 
 function ErrorBlock({ error, onRetry }: { error: unknown; onRetry?: () => void }) {
@@ -580,31 +572,43 @@ export default function Agora() {
     s: "loading",
   });
 
-  const offered = toolsQ.isSuccess
-    ? (toolsQ.data?.tools ?? []).filter((t) => typeof t.name === "string" && t.allowed !== false)
+  const catalog = toolsQ.isSuccess
+    ? (toolsQ.data?.tools ?? []).filter((t) => typeof t.name === "string")
     : [];
+  const offered = catalog.filter((t) => t.allowed !== false);
   const usable = (name: string): boolean =>
     offered.some((t) => t.name === name && (operatorSeat || t.guestClass === "read"));
+  const nodeTool = catalog.find((t) => t.name === "agora_nodes");
+  const syncTool = catalog.find((t) => t.name === "agora_sync_status");
   const canNodes = usable("agora_nodes");
   const canSync = usable("agora_sync_status");
-  const canPull = usable("agora_pull");
-  const canPush = usable("agora_push");
-  const canVote = usable("agora_vote");
-  const nodesLocked = !canNodes && offered.some((t) => t.name === "agora_nodes");
-  const syncLocked = !canSync && offered.some((t) => t.name === "agora_sync_status");
-  const actionLocked =
-    !operatorSeat &&
-    offered.some(
-      (t) =>
-        (t.name === "agora_pull" || t.name === "agora_push" || t.name === "agora_vote") &&
-        t.guestClass !== "read",
-    );
+  const canPull = operatorSeat && usable("agora_pull");
+  const canPush = operatorSeat && usable("agora_push");
+  const canVote = operatorSeat && usable("agora_vote");
+  const nodesLocked =
+    !!nodeTool && nodeTool.allowed !== false && !operatorSeat && nodeTool.guestClass !== "read";
+  const syncLocked =
+    !!syncTool && syncTool.allowed !== false && !operatorSeat && syncTool.guestClass !== "read";
+  const nodesRefused = !!nodeTool && nodeTool.allowed === false;
+  const syncRefused = !!syncTool && syncTool.allowed === false;
+  const actionTools = catalog.filter(
+    (t) => t.name === "agora_pull" || t.name === "agora_push" || t.name === "agora_vote",
+  );
+  const actionOffered = actionTools.filter((t) => t.allowed !== false);
+  const actionLocked = !operatorSeat && actionOffered.length > 0;
+  const actionRefused = actionTools.length > 0 && actionOffered.length === 0;
 
   useEffect(() => {
     if (!toolsQ.isSuccess) return;
     let alive = true;
     if (!canNodes) {
-      setNodesState(nodesLocked ? { s: "locked" } : { s: "absent", tool: "agora_nodes" });
+      setNodesState(
+        nodesRefused
+          ? { s: "refused", tool: "agora_nodes" }
+          : nodesLocked
+            ? { s: "locked" }
+            : { s: "absent", tool: "agora_nodes" },
+      );
       return () => {
         alive = false;
       };
@@ -637,13 +641,19 @@ export default function Agora() {
     return () => {
       alive = false;
     };
-  }, [toolsQ.isSuccess, canNodes, nodesLocked, attempt]);
+  }, [toolsQ.isSuccess, canNodes, nodesLocked, nodesRefused, attempt]);
 
   useEffect(() => {
     if (!toolsQ.isSuccess) return;
     let alive = true;
     if (!canSync) {
-      setSyncState(syncLocked ? { s: "locked" } : { s: "absent", tool: "agora_sync_status" });
+      setSyncState(
+        syncRefused
+          ? { s: "refused", tool: "agora_sync_status" }
+          : syncLocked
+            ? { s: "locked" }
+            : { s: "absent", tool: "agora_sync_status" },
+      );
       return () => {
         alive = false;
       };
@@ -673,7 +683,7 @@ export default function Agora() {
     return () => {
       alive = false;
     };
-  }, [toolsQ.isSuccess, canSync, syncLocked, attempt]);
+  }, [toolsQ.isSuccess, canSync, syncLocked, syncRefused, attempt]);
 
   const refresh = () => {
     void toolsQ.refetch();
@@ -749,31 +759,33 @@ export default function Agora() {
         </p>
         <div className="mt-3">
           {nodesState.s === "loading" ? (
-            nodesLocked ? (
-              <div
-                className="rounded-lg border border-line bg-surface p-4 text-sm"
-                data-testid="agora-nodes-gate"
-              >
-                <p className="font-medium">Node map needs an operator seat</p>
-                <p className="mt-1 text-ink-soft">
-                  Reading the crew-bus roster is a write-class action. Sign in with
-                  an admin account and bind an operator seat in Settings to view it.
-                </p>
-              </div>
+            nodesRefused ? (
+              <AgoraNotice
+                testId="agora-nodes-refusal"
+                title="Node map is refused for this seat"
+                detail="The pod refuses agora_nodes for this seat."
+              />
+            ) : nodesLocked ? (
+              <AgoraNotice
+                testId="agora-nodes-gate"
+                title="Node map needs an operator seat"
+                detail="Reading the crew-bus roster is a write-class action. Sign in with an admin account and bind an operator seat in Settings to view it."
+              />
             ) : (
               <PanelSkeleton rows={3} />
             )
           ) : nodesState.s === "locked" ? (
-            <div
-              className="rounded-lg border border-line bg-surface p-4 text-sm"
-              data-testid="agora-nodes-gate"
-            >
-              <p className="font-medium">Node map needs an operator seat</p>
-              <p className="mt-1 text-ink-soft">
-                Reading the crew-bus roster is a write-class action. Sign in with
-                an admin account and bind an operator seat in Settings to view it.
-              </p>
-            </div>
+            <AgoraNotice
+              testId="agora-nodes-gate"
+              title="Node map needs an operator seat"
+              detail="Reading the crew-bus roster is a write-class action. Sign in with an admin account and bind an operator seat in Settings to view it."
+            />
+          ) : nodesState.s === "refused" ? (
+            <AgoraNotice
+              testId="agora-nodes-refusal"
+              title="Node map is refused for this seat"
+              detail={`The pod refuses ${nodesState.tool} for this seat.`}
+            />
           ) : nodesState.s === "absent" ? (
             <EmptyState
               title="Crew bus roster is not available"
@@ -798,29 +810,33 @@ export default function Agora() {
         </p>
         <div className="mt-3">
           {syncState.s === "loading" ? (
-            syncLocked ? (
-              <div
-                className="rounded-lg border border-line bg-surface p-4 text-sm"
-                data-testid="agora-sync-gate"
-              >
-                <p className="font-medium">Sync state needs an operator seat</p>
-                <p className="mt-1 text-ink-soft">
-                  Reading agora-sync status is a write-class action for this seat.
-                </p>
-              </div>
+            syncRefused ? (
+              <AgoraNotice
+                testId="agora-sync-refusal"
+                title="Sync state is refused for this seat"
+                detail="The pod refuses agora_sync_status for this seat."
+              />
+            ) : syncLocked ? (
+              <AgoraNotice
+                testId="agora-sync-gate"
+                title="Sync state needs an operator seat"
+                detail="Reading agora-sync status is a write-class action for this seat."
+              />
             ) : (
               <PanelSkeleton rows={3} />
             )
           ) : syncState.s === "locked" ? (
-            <div
-              className="rounded-lg border border-line bg-surface p-4 text-sm"
-              data-testid="agora-sync-gate"
-            >
-              <p className="font-medium">Sync state needs an operator seat</p>
-              <p className="mt-1 text-ink-soft">
-                Reading agora-sync status is a write-class action for this seat.
-              </p>
-            </div>
+            <AgoraNotice
+              testId="agora-sync-gate"
+              title="Sync state needs an operator seat"
+              detail="Reading agora-sync status is a write-class action for this seat."
+            />
+          ) : syncState.s === "refused" ? (
+            <AgoraNotice
+              testId="agora-sync-refusal"
+              title="Sync state is refused for this seat"
+              detail={`The pod refuses ${syncState.tool} for this seat.`}
+            />
           ) : syncState.s === "absent" ? (
             <EmptyState
               title="Sync status is not available"
@@ -882,15 +898,21 @@ export default function Agora() {
           for review before it runs.
         </p>
         {actionLocked ? (
-          <div
-            className="mt-3 rounded-lg border border-line bg-surface p-4 text-sm"
-            data-testid="agora-operator-gate"
-          >
-            <p className="font-medium">Agora actions need an operator seat</p>
-            <p className="mt-1 text-ink-soft">
-              Pull, push, and vote are write-class actions. Sign in with an admin
-              account and bind an operator seat in Settings to use them.
-            </p>
+          <div className="mt-3">
+            <AgoraNotice
+              testId="agora-operator-gate"
+              title="Agora actions need an operator seat"
+              detail="Pull, push, and vote are write-class actions. Sign in with an admin account and bind an operator seat in Settings to use them."
+            />
+          </div>
+        ) : null}
+        {actionRefused ? (
+          <div className="mt-3">
+            <AgoraNotice
+              testId="agora-actions-refusal"
+              title="Agora actions are refused for this seat"
+              detail="The pod refuses agora_pull, agora_push, and agora_vote for this seat."
+            />
           </div>
         ) : null}
         <div className="mt-3 grid gap-3">
@@ -920,7 +942,7 @@ export default function Agora() {
               showAgentId
             />
           ) : null}
-          {!canPull && !canPush && !canVote && !actionLocked ? (
+          {!canPull && !canPush && !canVote && !actionLocked && !actionRefused ? (
             <EmptyState
               title="No Agora actions available"
               detail={

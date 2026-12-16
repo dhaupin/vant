@@ -563,13 +563,13 @@ Checkboxes: `[x]` shipped, `[ ]` not built, `[~]` partially built or policy ques
 - [x] Create `labs/dashboard-coverage.json` and `scripts/check-dashboard-coverage.js`; the script reads the live `lib/mcp.js` catalog, validates classifications, and fails on missing or unknown tools. `npm run lint:coverage` runs it.
 - [x] Pin every new guided page with gate, success, empty, refused, and error tests; Agora pins cover helpers, actions, operator/guest gates, populated/empty rows, refusals, and the tools-query error.
 - [x] Update `docs/reference/mcp-tools.md`, `docs/security/multi-guest-auth.md`, CHANGELOG, generated changelog JSON, and this PRD with each batch.
-- [ ] Preview every changed page as operator and guest, with populated rows, before closing the batch.
+- [x] Preview every changed page as operator and guest, with populated rows, before closing the batch. Round 171 previewed on the devstage fixture: `/tools` showed 378 actions in 84 families as operator and its gate as guest; `/agora` showed the operator action forms and guest gates. The fixture has no crew-bus peers or sync buses, so populated `/agora` node/sync rows were not available.
 - [x] Consider route aliases `/login` → sign-in gate and `/cron` → `/schedules`: no caller depends on those paths, so no aliases were added.
 
 **C7 - Agora page (new idea)**
 - [x] `/agora` page: node map visualizer (known nodes, reachability, last seen, sync state) from `agora_nodes` and `agora_sync_status`; analytics cards for node count, sync freshness, vote totals, and pull/push activity; no invented data.
 - [x] Actions: `agora_pull`, `agora_push`, `agora_vote` behind the operator seat; added to `OPERATOR_TOOLS` and pinned in `tests/operator-seat-capability.test.js`. `agora_nodes` and `agora_sync_status` stay allowlisted.
-- [x] Visualizer reads real node and sync rows only; empty and stale states say so; typed refusals stay visible. Non-operator guests see read-class sync data with gates for write-class nodes and actions.
+- [x] Visualizer reads real node and sync rows only; empty and stale states say so; typed refusals stay visible. Non-operator guests see read-class sync data with gates for write-class nodes and actions. The current pod `agora_nodes` returns peer names only and `agora_sync_status` returns bus counts only, so reachability, last-seen, vote, and pull/push cards say "Not reported" unless the pod reports those fields; no synthetic values are shown.
 
 ### 12.4 Suggested order
 

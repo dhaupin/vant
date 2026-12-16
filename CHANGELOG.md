@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.8.6] - the base tip's own gates were red
 
+### Round 172: Dashboard review cleanup
+
+Fixed the coverage test's unbounded child call (`tests/child-bounds.test.js` now passes), corrected the coverage map's guided entries for `traveler_stamp` (`/carriers`) and `vant_audit_log` (`/audit`), and tightened `scripts/check-dashboard-coverage.js` so guided entries must name a real dashboard module, match its registry route, and be referenced by that module source. `/agora` now shows refusal notices when the pod refuses `agora_nodes`, `agora_sync_status`, or the action tools instead of calling them unavailable, and keeps action forms explicitly behind the operator seat. Corrected the wording of the `carrier_plate_define` map reason and noted that current pod Agora payloads only report peer names and bus counts, so missing reachability/activity cards stay "Not reported".
+
 ### Round 171: Agora page, Tools explorer upgrades, and coverage map
 
 **Shipped the remaining dashboard coverage work.** New `/agora` page reads real `agora_nodes` and `agora_sync_status` answers for a node map, known nodes, reachability, last seen, sync freshness, vote totals, and pull/push activity, with empty/stale/refused/error states and operator-only review/confirm actions for `agora_pull`, `agora_push`, and `agora_vote` (added to `OPERATOR_TOOLS`). The `/tools` explorer now has family jump links, expand-all/collapse-all, `/tools#<tool-name>` deep links with highlighted target rows, risk labels (`read`/`write`/`admin`/`exec`) with two-step confirmation, favorites and recent runs with safe localStorage fallback, and copy request/result buttons; shared `ToolCall` panels link to `/tools#<tool-name>`. Added `labs/dashboard-coverage.json`, `scripts/check-dashboard-coverage.js`, and `tests/dashboard-coverage.test.js`, classifying all 378 catalog tools as guided, explorer-only, or cli-only with reasons; `npm run lint:coverage` now runs the check. Updated PRD checkboxes and guest-auth docs; C5 workbench remains the last open dashboard item.
