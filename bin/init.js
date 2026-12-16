@@ -211,7 +211,13 @@ async function main() {
         if (org.operatorScopes && org.operatorScopes.includes('write')) {
             ok('operator grant already persisted (orgchart.operatorScopes includes write)');
             if (org.operatorCapabilities && org.operatorCapabilities.canWrite) {
-                ok('operator capabilities already persisted (canWrite)');
+                if (org.operatorCapabilities.canDelete === undefined) {
+                    org.operatorCapabilities = Object.assign({}, org.operatorCapabilities, { canDelete: true });
+                    config.saveBrainConfig(brain, Object.assign({}, existing, { orgchart: org }));
+                    ok('operator capabilities upgraded (added canDelete for tmp delete/clear)');
+                } else {
+                    ok('operator capabilities already persisted (canWrite)');
+                }
             } else {
                 org.operatorCapabilities = Object.assign({}, org.operatorCapabilities, { canRead: true, canWrite: true, canSpawn: true, canDelete: true });
                 config.saveBrainConfig(brain, Object.assign({}, existing, { orgchart: org }));
