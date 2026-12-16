@@ -10,6 +10,10 @@
       "title": "the base tip's own gates were red",
       "sections": [
         {
+          "name": "Round 151: Live board shows every pod event group with filters and page links",
+          "items": []
+        },
+        {
           "name": "Round 150: remaining admin-only page controls gated for guest seats",
           "items": []
         },
