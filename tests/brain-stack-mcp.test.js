@@ -321,6 +321,22 @@ async function main() {
             'scratch brain remained on stack: ' + JSON.stringify(stack));
     });
 
+    // (round 183) A fresh brain (or one another lane wrote) carries no
+    // `neurons.mode`, and brain_state used to answer whatever was on disk - so
+    // the shape depended on who wrote last and a clean CI brain failed the
+    // assertion above. The answer is a shape now, not a file dump.
+    await test('brain_state answers a full shape on a brain that never wrote neuron state', async () => {
+        const brain = require(path.join(ROOT, 'lib', 'brain'));
+        fs.rmSync(path.join(brain.getBrainPath(), 'state.json'), { force: true });
+        const state = await mcp.execute('brain_state', {});
+        assert(state && typeof state.mode === 'string' && state.mode.length > 0,
+            'a brain with no neuron state must still answer a mode: ' + JSON.stringify(state));
+        assert(state.synapses && typeof state.synapses === 'object',
+            'synapses must be an object: ' + JSON.stringify(state));
+        assert(state.attention && typeof state.attention === 'object',
+            'attention must be an object: ' + JSON.stringify(state));
+    });
+
     console.log(`\n${results.passed} passed, ${results.failed} failed\n`);
     process.exit(results.failed ? 1 : 0);
 }

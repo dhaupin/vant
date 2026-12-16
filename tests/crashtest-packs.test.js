@@ -2020,6 +2020,9 @@ const EXPECTED = {
     },
     'vant-spine': {
         'canonical-bytes-law': 'REFUSED',
+        // (round 183, #584, 2026-12-16) the outbound secret filter matched only
+        // `key: "value"`; a JSON body and an ini/env line were invisible.
+        'egress-assignment-shape': 'REFUSED',
         // (stability #699, 2026-12-14) the durable counter ledger forces its
         // own attacks through the library rows: a restored floor, a replay at
         // or below the high-water mark, and a full key table must each refuse

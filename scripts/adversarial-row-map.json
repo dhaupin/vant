@@ -145,9 +145,12 @@
     },
     "lib/egress-filter.js": {
       "class": "transport",
-      "gap": {
-        "why": "host allowlist has no adversarial row; vant-network-wall targets lib/network"
-      }
+      "rows": [
+        {
+          "pack": "vant-spine",
+          "attack": "egress-assignment-shape"
+        }
+      ]
     },
     "lib/encrypt.js": {
       "class": "crypto",
@@ -314,6 +317,14 @@
           "attack": "revocation-scope-coverage-and-restore"
         }
       ]
+    },
+    "lib/primitives.js": {
+      "class": "storage",
+      "noRow": {
+        "reviewedBy": "audit-pass-367",
+        "at": "2026-12-16",
+        "why": "the fs seam itself (atomic replace, opt-in file mode, fs codes preserved) is pinned by tests/primitives.test.js; no shipped pack attacks the seam directly because every pack that persists state - the escrow, carrier and traveler rows - writes through it, so its failure mode is already the reason those rows can be trusted"
+      }
     },
     "lib/prune.js": {
       "class": "storage",
@@ -531,6 +542,14 @@
     "lib/theme.js": {
       "class": "not-sensitive",
       "why": "colour and glyph selection only"
+    },
+    "lib/tmp.js": {
+      "class": "storage",
+      "noRow": {
+        "reviewedBy": "audit-pass-367",
+        "at": "2026-12-16",
+        "why": "path traversal, symlink escape, the closed space set, the shared-handoff caps and the retention sweep are pinned by tests/tmp-safety-rules.test.js and tests/tmp.test.js; the shipped packs reach it through the MCP tools (vant-authority's operator-seat row drives vant_tmp_put/delete/clear) rather than by naming the module, so a pack row would duplicate the lib pins"
+      }
     },
     "lib/tool-payload.js": {
       "class": "parsing",
