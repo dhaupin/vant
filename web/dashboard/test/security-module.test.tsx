@@ -59,6 +59,15 @@ const {
   normalizeSecurityPeers,
   normalizePeerSelf,
   readPeerRoster,
+  AccessPosture,
+  POSTURE_TOOL_NAMES,
+  formatUptime,
+  readSandboxStatus,
+  readFrameworkStatus,
+  readSudoTasks,
+  readSudoScopes,
+  readSudoLayer,
+  readHabitatPosture,
 } = await import("../src/modules/security");
 
 const ALL_TOOLS = [
@@ -67,6 +76,12 @@ const ALL_TOOLS = [
   "vant_audit_list",
   "nodes_list",
   "agora_nodes",
+  "vant_sandbox_status",
+  "vant_framework_status",
+  "vant_sudo_listTasks",
+  "vant_sudo_getScopes",
+  "vant_sudo_getLayerStatus",
+  "vant_habitat_status",
 ];
 
 beforeEach(() => {
@@ -595,6 +610,80 @@ describe("security cards rendering", () => {
     );
     expect(missingPeer).toContain("This section is not available");
     expect(missingPeer).toContain('You cannot use <span class="font-mono">agora_nodes</span>');
+  });
+});
+
+describe("security posture", () => {
+  it("parses the real sandbox, framework, sudo, and habitat shapes", () => {
+    expect(
+      readSandboxStatus({ active: 2, reads: 10, writes: 3, uptime: 65000 }),
+    ).toMatchObject({ active: 2, reads: 10, writes: 3, uptimeMs: 65000 });
+    expect(formatUptime(65000)).toBe("1 minute");
+    expect(formatUptime(3600000)).toBe("1 hour");
+    expect(formatUptime(null)).toBe("not reported");
+
+    expect(
+      readFrameworkStatus({
+        status: { agent: "vant", version: "0.8.6", enabled: true, brain: "vant", mcp: { tools: 358 }, config: "dev" },
+      }),
+    ).toMatchObject({ agent: "vant", version: "0.8.6", enabled: true, brain: "vant", mcpTools: 358, configMode: "dev" });
+
+    expect(
+      readSudoTasks({ tasks: [{ id: "default", scopes: ["read", "write"], level: 3, history: 2 }] }),
+    ).toMatchObject({ tasks: [{ id: "default", scopes: ["read", "write"], level: 3, history: 2 }] });
+    expect(readSudoScopes({ scopes: ["read", "write"] })).toMatchObject({ scopes: ["read", "write"] });
+    expect(readSudoLayer({ name: "Sudo", type: "sudo", enabled: true })).toMatchObject({
+      name: "Sudo",
+      type: "sudo",
+      enabled: true,
+    });
+
+    expect(
+      readHabitatPosture({
+        workspaces: [{ id: "main", name: "Main" }, "second"],
+        currentWorkspace: "main",
+        boundaries: 2,
+        contexts: 1,
+        inputs: 3,
+      }),
+    ).toMatchObject({
+      workspaceCount: 2,
+      workspaceNames: ["Main", "second"],
+      currentWorkspace: "main",
+      boundaryCount: 2,
+      contextCount: 1,
+      inputCount: 3,
+    });
+  });
+
+  it("rejects malformed posture answers instead of inventing fields", () => {
+    expect(readSandboxStatus({ nope: true })).toBeNull();
+    expect(readFrameworkStatus({ status: { nope: true } })).toBeNull();
+    expect(readSudoTasks({ nope: [] })).toBeNull();
+    expect(readSudoScopes({ nope: [] })).toBeNull();
+    expect(readSudoLayer({ nope: true })).toBeNull();
+    expect(readHabitatPosture({ nope: true })).toBeNull();
+  });
+
+  it("shows the admin note and no posture controls for a guest seat", () => {
+    mock.operatorSeat = false;
+    const html = renderToString(<Security />);
+    expect(html).toContain("Access posture");
+    expect(html).toContain("Admin access is needed to read sandbox, sudo, and habitat status");
+    expect(html).not.toContain('data-testid="security-sandbox"');
+    expect(html).not.toContain('data-testid="security-posture-refresh"');
+  });
+
+  it("renders the posture cards for an operator seat", () => {
+    const html = renderToString(
+      <AccessPosture caps={[...POSTURE_TOOL_NAMES]} operatorSeat={true} />,
+    );
+    expect(html).toContain("Access posture");
+    expect(html).toContain('data-testid="security-sandbox"');
+    expect(html).toContain('data-testid="security-framework"');
+    expect(html).toContain('data-testid="security-sudo"');
+    expect(html).toContain('data-testid="security-habitat"');
+    expect(html).toContain("Request validation, rate limits, and rules have no read action");
   });
 });
 

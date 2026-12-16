@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { tools, ApiError } from "../../api";
+import { exec, tools, ApiError } from "../../api";
 import { Refusal } from "../../frame/Refusal";
 import { Spinner, EmptyState } from "../../frame/ui";
 import { AppLink } from "../../frame/AppLink";
@@ -7,7 +7,7 @@ import { Help } from "../../frame/Tooltip";
 import { MODULES } from "../../frame/registry";
 import { useEvents, type BoardEvent } from "../../frame/events";
 import { useApp } from "../../state";
-import { useDoorOpen } from "../../frame/conn";
+import { useDoorOpen, useOperatorSeat } from "../../frame/conn";
 
 /**
  * Module: live-board (catalog #1). Renders off the frame's ONE SSE
@@ -37,6 +37,18 @@ const FAMILY_LABELS: Record<string, string> = {
   memory: "Memory",
   audit: "Audit",
   universe: "Universe",
+  trust: "Trust",
+  lineage: "Trust",
+  governance: "Governance",
+  stream: "Streams",
+  rls: "Habitats",
+  habitat: "Habitats",
+  citations: "Sources",
+  resolution: "Sources",
+  consciousness: "Nature",
+  dream: "Nature",
+  nature: "Nature",
+  genesis: "Origins",
 };
 
 const FAMILY_ROUTES: Record<string, string> = {
@@ -53,6 +65,18 @@ const FAMILY_ROUTES: Record<string, string> = {
   memory: "/brain",
   audit: "/audit",
   sync: "/status",
+  trust: "/trust",
+  lineage: "/trust",
+  governance: "/governance",
+  stream: "/streams",
+  rls: "/habitats",
+  habitat: "/habitats",
+  citations: "/sources",
+  resolution: "/sources",
+  consciousness: "/nature",
+  dream: "/nature",
+  nature: "/nature",
+  genesis: "/origins",
 };
 
 const DETAIL_LABELS: Record<string, string> = {
@@ -87,6 +111,209 @@ const SUMMARY_FIELDS = [
   "node",
   "op",
 ];
+
+const ACTIVE_AGENT_STATES = new Set(["active", "running", "ready", "busy", "working"]);
+
+type SummaryKey = "era" | "agents" | "consensus" | "budgets" | "audit";
+
+export type SummaryParse =
+  | { ok: true; value: string; detail: string }
+  | { ok: false; error: string };
+
+type SummaryState =
+  | { s: "loading" }
+  | { s: "ok"; value: string; detail: string }
+  | { s: "down"; error: string };
+
+type SummaryMap = Record<SummaryKey, SummaryState>;
+
+interface SummaryCard {
+  key: SummaryKey;
+  label: string;
+  href: string;
+  tool: string;
+  args?: Record<string, unknown>;
+  read: (raw: unknown) => SummaryParse;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return !!value && typeof value === "object" && !Array.isArray(value);
+}
+
+function text(value: unknown): string | null {
+  return typeof value === "string" && value.trim() ? value.trim() : null;
+}
+
+function count(value: unknown): number | null {
+  return typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : null;
+}
+
+function unwrapSummary(raw: unknown): unknown {
+  let value = raw;
+  for (let i = 0; i < 2; i += 1) {
+    if (!isRecord(value) || !("result" in value)) break;
+    value = value.result;
+  }
+  return value;
+}
+
+function summaryError(raw: unknown): string | null {
+  const value = unwrapSummary(raw);
+  if (!isRecord(value)) return null;
+  const code = text(value.code);
+  const error = text(value.error) ?? text(value.reason);
+  if (error) return code ? `${code}: ${error}` : error;
+  if (value.ok === false) return code ?? "The pod refused this read.";
+  return null;
+}
+
+function plural(n: number, one: string, many = `${one}s`): string {
+  return `${n} ${n === 1 ? one : many}`;
+}
+
+export function readEraSummary(raw: unknown): SummaryParse {
+  const value = unwrapSummary(raw);
+  const refused = summaryError(value);
+  if (refused) return { ok: false, error: refused };
+  if (!isRecord(value)) return { ok: false, error: "The pod did not return a current era." };
+  if (value.open === true) {
+    if (!isRecord(value.era)) {
+      return { ok: false, error: "The pod returned an open era without its record." };
+    }
+    const intent = text(value.era.intent) ?? text(value.era.id) ?? "Open era";
+    const id = text(value.era.id);
+    return { ok: true, value: intent, detail: id ? `Era ${id}` : "Open now" };
+  }
+  if (value.open === false) {
+    return { ok: true, value: "No open era", detail: "Start one on Eras." };
+  }
+  return { ok: false, error: "The pod did not return a current era." };
+}
+
+export function readAgentSummary(raw: unknown): SummaryParse {
+  const value = unwrapSummary(raw);
+  const refused = summaryError(value);
+  if (refused) return { ok: false, error: refused };
+  const rows = Array.isArray(value)
+    ? value
+    : isRecord(value) && Array.isArray(value.agents)
+      ? value.agents
+      : null;
+  if (!rows) return { ok: false, error: "The pod did not return an agent roster." };
+  const agents = rows.filter(isRecord);
+  const active = agents.filter((agent) =>
+    ACTIVE_AGENT_STATES.has((text(agent.state) ?? "").toLowerCase()),
+  ).length;
+  if (agents.length === 0) {
+    return { ok: true, value: "No agents", detail: "Spawn one from the pod CLI." };
+  }
+  return { ok: true, value: `${active} active`, detail: `${agents.length} total` };
+}
+
+export function readConsensusSummary(raw: unknown): SummaryParse {
+  const value = unwrapSummary(raw);
+  const refused = summaryError(value);
+  if (refused) return { ok: false, error: refused };
+  const rows = Array.isArray(value)
+    ? value
+    : isRecord(value) && Array.isArray(value.topics)
+      ? value.topics
+      : null;
+  if (!rows) return { ok: false, error: "The pod did not return a vote list." };
+  const topics = rows.filter(isRecord);
+  const open = topics.filter((topic) => {
+    const status = (text(topic.status) ?? "").toLowerCase();
+    return status === "open" || status === "quorum";
+  }).length;
+  if (topics.length === 0) {
+    return { ok: true, value: "No votes yet", detail: "Start one on Consensus." };
+  }
+  return { ok: true, value: `${open} open`, detail: `${topics.length} total` };
+}
+
+export function readBudgetSummary(raw: unknown): SummaryParse {
+  const value = unwrapSummary(raw);
+  const refused = summaryError(value);
+  if (refused) return { ok: false, error: refused };
+  if (!isRecord(value)) return { ok: false, error: "The pod did not return budget details." };
+  const budgets = isRecord(value.budgets) ? Object.keys(value.budgets).length : 0;
+  const holds = isRecord(value.holds) ? Object.keys(value.holds).length : 0;
+  const pools = Array.isArray(value.workspacePools) ? value.workspacePools.length : 0;
+  const daily = isRecord(value.daily) ? value.daily : null;
+  const cap = count(daily?.cap);
+  const spent = count(daily?.spent);
+  if (budgets === 0 && holds === 0 && pools === 0) {
+    return { ok: true, value: "No budgets yet", detail: "Create one on Budgets." };
+  }
+  const details = [plural(holds, "hold"), plural(pools, "pool")];
+  if (cap !== null && spent !== null) details.push(`Daily ${spent}/${cap}`);
+  return { ok: true, value: plural(budgets, "budget"), detail: details.join(" · ") };
+}
+
+export function readAuditSummary(raw: unknown): SummaryParse {
+  const value = unwrapSummary(raw);
+  const refused = summaryError(value);
+  if (refused) return { ok: false, error: refused };
+  if (!isRecord(value) || !Array.isArray(value.entries)) {
+    return { ok: false, error: "The pod did not return an audit ledger." };
+  }
+  const total = count(value.count) ?? value.entries.length;
+  const latest = value.entries[value.entries.length - 1];
+  const action = isRecord(latest)
+    ? text(latest.action) ?? text(latest.kind) ?? text(latest.event)
+    : null;
+  if (total === 0) {
+    return { ok: true, value: "No audit entries", detail: "The ledger is empty." };
+  }
+  return {
+    ok: true,
+    value: plural(total, "entry", "entries"),
+    detail: action ? `Latest: ${action}` : "Open Audit to read the ledger.",
+  };
+}
+
+const SUMMARY_CARDS: SummaryCard[] = [
+  { key: "era", label: "Current era", href: "/era", tool: "era_current", read: readEraSummary },
+  { key: "agents", label: "Agents", href: "/agents", tool: "agent_list", read: readAgentSummary },
+  {
+    key: "consensus",
+    label: "Open votes",
+    href: "/consensus",
+    tool: "consensus_list",
+    read: readConsensusSummary,
+  },
+  {
+    key: "budgets",
+    label: "Budgets",
+    href: "/budgets",
+    tool: "escrow_status",
+    read: readBudgetSummary,
+  },
+  {
+    key: "audit",
+    label: "Recent audit",
+    href: "/audit",
+    tool: "vant_audit_list",
+    args: { limit: 5 },
+    read: readAuditSummary,
+  },
+];
+
+function loadingSummary(): SummaryMap {
+  return {
+    era: { s: "loading" },
+    agents: { s: "loading" },
+    consensus: { s: "loading" },
+    budgets: { s: "loading" },
+    audit: { s: "loading" },
+  };
+}
+
+function errorText(error: unknown): string {
+  if (error instanceof ApiError) return error.message;
+  if (error instanceof Error) return error.message;
+  return "The pod did not answer this read.";
+}
 
 export function familyLabel(family: string): string {
   return FAMILY_LABELS[family] ?? family;
@@ -145,9 +372,12 @@ export default function LiveBoard() {
   const fan = useEvents();
   const property = useApp((s) => s.property);
   const open = useDoorOpen();
+  const operatorSeat = useOperatorSeat();
   const [attempt, setAttempt] = useState(0);
   const [bridgeError, setBridgeError] = useState<ApiError | null>(null);
   const [filter, setFilter] = useState<string>("all");
+  const [summaryAttempt, setSummaryAttempt] = useState(0);
+  const [summary, setSummary] = useState<SummaryMap>(loadingSummary);
 
   useEffect(() => {
     let alive = true;
@@ -162,6 +392,36 @@ export default function LiveBoard() {
     };
   }, [open, property, attempt]);
 
+  const showSummary = operatorSeat && open;
+
+  useEffect(() => {
+    if (!showSummary) return;
+    let alive = true;
+    setSummary(loadingSummary());
+    Promise.all(
+      SUMMARY_CARDS.map(async (card) => {
+        try {
+          const raw = await exec(card.tool, card.args ?? {});
+          const parsed = card.read(raw);
+          return [
+            card.key,
+            parsed.ok
+              ? ({ s: "ok", value: parsed.value, detail: parsed.detail } as const)
+              : ({ s: "down", error: parsed.error } as const),
+          ] as const;
+        } catch (error) {
+          return [card.key, { s: "down", error: errorText(error) } as const] as const;
+        }
+      }),
+    ).then((entries) => {
+      if (!alive) return;
+      setSummary(Object.fromEntries(entries) as SummaryMap);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [showSummary, property, summaryAttempt]);
+
   const seen = useMemo(() => {
     const roots = new Set(fan.ring.map((e) => e.family));
     const known = KNOWN_FAMILIES.filter((f) => roots.has(f));
@@ -171,6 +431,7 @@ export default function LiveBoard() {
 
   const chips = filter !== "all" && !seen.includes(filter) ? [filter, ...seen] : seen;
   const visible = useMemo(() => filterEvents(fan.ring, filter), [fan.ring, filter]);
+  const summaryBusy = SUMMARY_CARDS.some((card) => summary[card.key].s === "loading");
 
   const statusChip =
     fan.status === "live"
@@ -197,6 +458,56 @@ export default function LiveBoard() {
       <p className="mt-1 text-sm text-ink-soft">
         Watch live events from this pod in one place. New events appear at the top.
       </p>
+
+      {showSummary ? (
+        <section className="mt-5" data-testid="pod-today">
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div>
+              <h2 className="text-sm font-semibold">Pod today</h2>
+              <p className="mt-1 text-xs text-ink-soft">
+                A quick look at what needs your attention.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setSummaryAttempt((n) => n + 1)}
+              disabled={summaryBusy}
+              className="rounded border border-line px-2 py-1 text-xs hover:bg-ink/5 disabled:opacity-50"
+            >
+              {summaryBusy ? "Refreshing…" : "Refresh"}
+            </button>
+          </div>
+          <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
+            {SUMMARY_CARDS.map((card) => {
+              const state = summary[card.key];
+              return (
+                <AppLink
+                  key={card.key}
+                  to={card.href}
+                  className="block rounded-lg border border-line bg-surface p-3 text-sm hover:bg-ink/5"
+                >
+                  <p className="text-[10px] font-semibold uppercase tracking-wider text-ink-soft">
+                    {card.label}
+                  </p>
+                  {state.s === "loading" ? (
+                    <p className="mt-1 text-xs text-ink-soft">Reading…</p>
+                  ) : state.s === "down" ? (
+                    <>
+                      <p className="mt-1 font-medium text-err">Could not read</p>
+                      <p className="mt-0.5 break-words text-[10px] text-ink-soft">{state.error}</p>
+                    </>
+                  ) : (
+                    <>
+                      <p className="mt-1 break-words font-medium">{state.value}</p>
+                      <p className="mt-0.5 break-words text-[10px] text-ink-soft">{state.detail}</p>
+                    </>
+                  )}
+                </AppLink>
+              );
+            })}
+          </div>
+        </section>
+      ) : null}
 
       <div className="mt-4" data-testid="live-board-filters">
         <div className="flex flex-wrap items-center gap-2">
