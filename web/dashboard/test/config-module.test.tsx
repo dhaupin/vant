@@ -67,6 +67,8 @@ describe("config module safe reads", () => {
     expect(formatConfigValue("")).toBe("Not set");
     expect(formatConfigValue(true)).toBe("On");
     expect(formatConfigValue(false)).toBe("Off");
+    expect(formatConfigValue("true")).toBe("On");
+    expect(formatConfigValue("false")).toBe("Off");
     expect(formatConfigValue(3456)).toBe("3456");
     expect(formatConfigValue("info")).toBe("info");
   });

@@ -28,7 +28,11 @@ export function formatConfigValue(value: unknown): string {
   if (value === null || value === undefined || value === "") return "Not set";
   if (typeof value === "boolean") return value ? "On" : "Off";
   if (typeof value === "number") return Number.isFinite(value) ? String(value) : "Not set";
-  if (typeof value === "string") return value;
+  if (typeof value === "string") {
+    if (value === "true") return "On";
+    if (value === "false") return "Off";
+    return value;
+  }
   try {
     return JSON.stringify(value);
   } catch {
