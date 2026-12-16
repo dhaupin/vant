@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { ApiError, exec } from "../../api";
-import { NotConnected, useOperatorSeat, useToolsQuery, toolsByPrefix } from "../../frame/conn";
+import { NotConnected, useDoorOpen, useOperatorSeat, useToolsQuery, toolsByPrefix } from "../../frame/conn";
 import { Refusal } from "../../frame/Refusal";
 import { EmptyState, PanelSkeleton, Progress } from "../../frame/ui";
 
@@ -1400,6 +1400,7 @@ function CreateTopicForm({ onCreated }: { onCreated: (topic: string) => void }) 
 /* ------------------------------------------------------------------ page */
 
 export default function Consensus() {
+  const open = useDoorOpen();
   const operatorSeat = useOperatorSeat();
   const toolsQ = useToolsQuery();
   const offered = toolsQ.isSuccess
@@ -1548,6 +1549,22 @@ export default function Consensus() {
       cancelled = true;
     };
   }, [selectedTopic, viewer, reloadKey, toolsQ.isSuccess, canReadDetail, canTally]);
+
+  if (!open) {
+    return (
+      <div>
+        <h1 className="text-lg font-semibold">Consensus</h1>
+        <p className="mt-1 text-sm text-ink-soft">
+          Start a vote, follow the count, and let each agent cast one vote. The
+          pod checks who can see a topic, the quorum, the deadline, and who is
+          voting.
+        </p>
+        <div className="mt-4">
+          <NotConnected why="You are not connected yet. Sign in or add a guest token in Settings to read consensus topics." />
+        </div>
+      </div>
+    );
+  }
 
   if (toolsQ.isError) {
     const e = toolsQ.error as ApiError;

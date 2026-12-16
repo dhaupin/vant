@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { actions, useApp, useAppRaw } from "../../state";
+import { readToolsCount } from "../onboarding";
 import { useOperatorSeat } from "../../frame/conn";
 import { loadDashboardSettings, saveDashboardSettings } from "../../lib/dashboard-settings";
 import { Help } from "../../frame/Tooltip";
@@ -141,8 +142,12 @@ function PodEndpointCard() {
         }
         try {
           const t = await fetch(origin + "/mcp/tools");
-          const j = (await t.json().catch(() => ({}))) as { tools?: unknown[] };
-          const n = Array.isArray(j.tools) ? j.tools.length : 0;
+          const j: unknown = await t.json().catch(() => null);
+          const n = readToolsCount(t.ok, j);
+          if (n === null) {
+            setState({ kind: "bad", why: "The pod health check worked, but its actions list did not answer correctly. Nothing was saved." });
+            return;
+          }
           actions.setPodEndpoint(origin);
           setState({ kind: "ok", origin, tools: n });
         } catch {
@@ -172,9 +177,10 @@ function PodEndpointCard() {
           />
           <button
             onClick={verify}
-            className="shrink-0 rounded-md border border-line px-2 py-1 text-xs hover:bg-ink/5"
+            disabled={state.kind === "checking"}
+            className="shrink-0 rounded-md border border-line px-2 py-1 text-xs hover:bg-ink/5 disabled:opacity-50"
           >
-            Check and save
+            {state.kind === "checking" ? "Checking…" : "Check and save"}
           </button>
         </div>
       </label>
@@ -1213,6 +1219,7 @@ function LanderCard() {
   const [note, setNote] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [confirmReset, setConfirmReset] = useState(false);
 
   useEffect(() => {
     let alive = true;
@@ -1264,12 +1271,14 @@ function LanderCard() {
     setBusy(true);
     try {
       const res = await fetch("/api/lander", { method: "DELETE" });
+      const data = (await res.json().catch(() => ({}))) as { error?: string; detail?: string };
       if (res.ok) {
         setHtml(null);
         setMd(null);
+        setConfirmReset(false);
         setNote("Reset. The built-in page is back.");
       } else {
-        setErr("The server did not reset this.");
+        setErr(data.error ?? data.detail ?? "The server did not reset this.");
       }
     } catch {
       setErr("The server is not reachable right now.");
@@ -1286,14 +1295,20 @@ function LanderCard() {
         className="h-24 w-full rounded-md border border-line bg-paper px-2 py-1.5 font-mono text-xs outline-none focus:border-accent"
         placeholder="<p>Your own opening line</p>"
         value={html ?? ""}
-        onChange={(e) => setHtml(e.target.value)}
+        onChange={(e) => {
+          setHtml(e.target.value);
+          setConfirmReset(false);
+        }}
       />
       <textarea
         aria-label="Lander markdown"
         className="h-24 w-full rounded-md border border-line bg-paper px-2 py-1.5 font-mono text-xs outline-none focus:border-accent"
         placeholder={"## Your own heading\n\nYour own words in markdown — **bold**, `code`, [links](https://…), lists"}
         value={md ?? ""}
-        onChange={(e) => setMd(e.target.value)}
+        onChange={(e) => {
+          setMd(e.target.value);
+          setConfirmReset(false);
+        }}
       />
       <p className="text-xs text-ink-soft">
         The HTML block appears first, then the Markdown block below it. Each
@@ -1308,15 +1323,47 @@ function LanderCard() {
         >
           Save page content
         </button>
-        <button
-          type="button"
-          disabled={busy || pristine}
-          onClick={() => void reset()}
-          className="whitespace-nowrap rounded-md border border-line px-3 py-1.5 text-sm text-ink-soft hover:bg-ink/5 disabled:opacity-50"
-        >
-          Use built-in page
-        </button>
+        {confirmReset ? null : (
+          <button
+            type="button"
+            disabled={busy || pristine}
+            onClick={() => setConfirmReset(true)}
+            className="whitespace-nowrap rounded-md border border-line px-3 py-1.5 text-sm text-ink-soft hover:bg-ink/5 disabled:opacity-50"
+          >
+            Use built-in page
+          </button>
+        )}
       </div>
+      {confirmReset ? (
+        <div
+          className="rounded-md border border-err/40 bg-err/5 p-3 text-xs text-ink"
+          data-testid="lander-reset-confirm"
+        >
+          <p role="alert">
+            This removes your custom page content and restores the built-in page. This cannot
+            be undone.
+          </p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void reset()}
+              data-testid="lander-reset-confirm-button"
+              className="rounded border border-err/50 bg-err/10 px-2 py-1 text-xs text-err hover:bg-err/20 disabled:opacity-50"
+            >
+              Confirm built-in page
+            </button>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => setConfirmReset(false)}
+              className="rounded border border-line px-2 py-1 text-xs hover:bg-ink/5 disabled:opacity-50"
+            >
+              Keep custom page
+            </button>
+          </div>
+        </div>
+      ) : null}
       {note ? <p className="text-xs text-moss">{note}</p> : null}
       {err ? <p className="text-xs text-err">{err}</p> : null}
     </div>

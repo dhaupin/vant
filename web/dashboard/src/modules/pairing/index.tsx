@@ -15,8 +15,8 @@ import { useApp, actions as stateActions } from "../../state";
  *     { ok:false, reason } — single-use, timing-safe compare, 24h expiry.
  * The redeem view is the deep-link target: /pairing?code=vhpair-…
  * redeeming a scanned voucher lands EXACTLY here, typed refusal states
- * rendered verbatim. Admin-only generate controls show only with an active
- * operator seat; other seats get a plain notice and can still redeem.
+ * rendered verbatim. Admin-only generate and redeem controls show only with
+ * an active operator seat; other seats get a plain notice.
  */
 
 interface RedeemResult {

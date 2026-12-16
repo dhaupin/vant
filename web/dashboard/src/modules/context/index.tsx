@@ -25,10 +25,33 @@ export function islandsFrom(raw: unknown): string[] | null {
 export function contextSummary(raw: unknown): string | null {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
   const row = raw as Record<string, unknown>;
+  const current =
+    row.current && typeof row.current === "object" && !Array.isArray(row.current)
+      ? (row.current as Record<string, unknown>)
+      : null;
   const parts: string[] = [];
-  if (typeof row.cached === "boolean") parts.push(`cached: ${row.cached ? "yes" : "no"}`);
+  const cached =
+    current && typeof current.cacheValid === "boolean"
+      ? current.cacheValid
+      : typeof row.cached === "boolean"
+        ? row.cached
+        : null;
+  if (cached !== null) parts.push(`cached: ${cached ? "yes" : "no"}`);
   if (typeof row.tokens === "number" && Number.isFinite(row.tokens)) parts.push(`tokens: ${row.tokens}`);
-  if (typeof row.brain === "string" && row.brain.trim()) parts.push(`brain: ${row.brain.trim()}`);
+  const brain =
+    current && typeof current.brain === "string" && current.brain.trim()
+      ? current.brain.trim()
+      : typeof row.brain === "string" && row.brain.trim()
+        ? row.brain.trim()
+        : "";
+  if (brain) parts.push(`brain: ${brain}`);
+  if (current && Array.isArray(current.layers)) {
+    const layers = current.layers
+      .filter((layer): layer is string => typeof layer === "string" && layer.trim().length > 0)
+      .map((layer) => layer.trim());
+    if (layers.length > 0) parts.push(`layers: ${layers.join(", ")}`);
+  }
+  if ("current" in row && row.current === null) parts.push("no current context");
   if (Array.isArray(row.cacheStates)) parts.push(`cache states: ${row.cacheStates.length}`);
   if (parts.length === 0) {
     return "The pod answered context_inspect, but it reported no named fields this page shows.";

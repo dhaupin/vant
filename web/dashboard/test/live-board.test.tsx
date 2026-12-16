@@ -172,6 +172,9 @@ describe("live board Pod today summary", () => {
       value: "No budgets yet",
       detail: "Create one on Budgets.",
     });
+    expect(
+      readBudgetSummary({ budgets: { team: {} }, holds: {}, workspacePools: [], daily: { spent: 5, cap: 0 } }),
+    ).toEqual({ ok: true, value: "1 budget", detail: "0 holds · 0 pools" });
 
     expect(
       readAuditSummary({

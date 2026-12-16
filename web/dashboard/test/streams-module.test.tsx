@@ -9,7 +9,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mock = vi.hoisted(() => ({
   doorOpen: true,
   operatorSeat: true,
-  tools: ["stream_stats", "stream_list", "stream_info", "stream_peek"],
+  tools: ["stream_stats", "stream_list", "stream_info", "stream_peek"] as Array<
+    string | { name: string; allowed?: boolean }
+  >,
 }));
 
 vi.mock("../src/frame/conn", async (importOriginal) => {
@@ -23,7 +25,7 @@ vi.mock("../src/frame/conn", async (importOriginal) => {
       isPending: false,
       isError: false,
       error: null,
-      data: { tools: mock.tools.map((name) => ({ name })) },
+      data: { tools: mock.tools.map((tool) => (typeof tool === "string" ? { name: tool } : tool)) },
       refetch: () => Promise.resolve(),
     }),
   };
@@ -102,6 +104,18 @@ describe("streams page gate", () => {
     const html = plain(renderToString(<Streams />));
     expect(html).toContain("Not connected");
     expect(html).not.toContain("Queues");
+  });
+
+  it("hides read panels whose tools are marked allowed:false", () => {
+    mock.tools = [
+      { name: "stream_stats", allowed: false },
+      { name: "stream_list", allowed: false },
+      { name: "stream_create", allowed: false },
+    ];
+    const html = plain(renderToString(<Streams />));
+    expect(html).toContain("cannot read work queues");
+    expect(html).not.toContain("Queues");
+    expect(html).not.toContain("Queue actions");
   });
 });
 

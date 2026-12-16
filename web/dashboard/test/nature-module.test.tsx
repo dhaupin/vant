@@ -13,15 +13,18 @@ const mock = vi.hoisted(() => ({
   tools: [] as Array<{ name: string; allowed?: boolean; guestClass?: string }>,
   status: "live" as "idle" | "connecting" | "live" | "down",
   ring: [] as BoardEvent[],
+  toolsPending: false,
+  toolsError: null as null | { kind: string; message: string },
 }));
 
 vi.mock("../src/frame/conn", () => ({
   useDoorOpen: () => mock.doorOpen,
   useOperatorSeat: () => mock.operatorSeat,
   useToolsQuery: () => ({
-    isPending: false,
-    isError: false,
-    isSuccess: true,
+    isPending: mock.toolsPending,
+    isError: !!mock.toolsError,
+    isSuccess: !mock.toolsPending && !mock.toolsError,
+    error: mock.toolsError,
     data: { tools: mock.tools },
     refetch: vi.fn(),
   }),
@@ -58,6 +61,8 @@ beforeEach(() => {
   mock.operatorSeat = true;
   mock.status = "live";
   mock.ring = [];
+  mock.toolsPending = false;
+  mock.toolsError = null;
   mock.tools = [
     { name: "nature_status", guestClass: "read" },
     { name: "leisure_status", guestClass: "read" },
@@ -144,6 +149,14 @@ describe("nature page", () => {
     expect(html).toContain("vant leisure status");
     expect(html).toContain("vant tempo status");
     expect(html).toContain("vant consciousness status");
+  });
+
+  it("does not leave a loading skeleton under a tools read error", () => {
+    mock.toolsError = { kind: "network", message: "The pod did not answer." };
+    const html = plain(renderToString(<Nature />));
+    expect(html).toContain("Not connected");
+    expect(html).toContain("cannot reach the pod");
+    expect(html).not.toContain("data-skeleton");
   });
 
   it("hides write buttons and names the operator gate without an operator seat", () => {

@@ -4,6 +4,7 @@ import { Refusal } from "../../frame/Refusal";
 import { NotConnected, useDoorOpen, useOperatorSeat, useToolsQuery, toolsByPrefix } from "../../frame/conn";
 import { EmptyState, PanelSkeleton } from "../../frame/ui";
 import { ToolCall } from "../../frame/ToolCall";
+import { actionFailure } from "../../lib/action-result";
 import { ESCROW_ACTIONS, EscrowActions } from "../settlements/escrow-actions";
 
 /**
@@ -93,7 +94,14 @@ function recordOf<T>(value: unknown): Record<string, T> | null {
 }
 
 /** Read the real escrow_status answer; refuse a shape this page cannot trust. */
+export function escrowRefusal(raw: unknown): string | null {
+  const failure = actionFailure(raw);
+  if (!failure) return null;
+  return `refused — ${failure.code ? `${failure.code}: ` : ""}${failure.message}`;
+}
+
 export function parseEscrowStatus(raw: unknown): EscrowStatus | null {
+  if (actionFailure(raw)) return null;
   if (!isRecord(raw)) return null;
   const budgets = recordOf<BudgetRow>(raw.budgets);
   const holds = recordOf<HoldRow>(raw.holds);
@@ -413,6 +421,11 @@ export default function Budgets() {
     exec("escrow_status", {})
       .then((raw) => {
         if (!alive) return;
+        const refusal = escrowRefusal(raw);
+        if (refusal) {
+          setState({ s: "down", error: new Error(refusal) });
+          return;
+        }
         const data = parseEscrowStatus(raw);
         if (data) setState({ s: "ok", data });
         else setState({ s: "down", error: new Error("The pod sent a budget answer this page could not read.") });

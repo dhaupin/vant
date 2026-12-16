@@ -95,6 +95,14 @@ function get(port, p) {
     test('T3: market_list is WRITE-classified (it creates a listing)', () => {
         assert.strictEqual(mcp._isMcpWriteMethod('market_list'), true,
             'market_list is still read-classified, so POST /market/list rides the PUBLIC pipeline');
+        const guests = require(path.join(ROOT, 'lib', 'guests'));
+        assert.strictEqual(guests.classifyTool('market_list'), 'write',
+            'market_list must be write-class at the guest door');
+        const observer = guests.authorize('market_list', {
+            isGuest: true, caps: ['canRead'], guest: { role: 'observer', tools: null }
+        });
+        assert.strictEqual(observer.allowed, false,
+            'observer guest must not reach market_list: ' + JSON.stringify(observer));
     });
 
     test('T4: vant_memory_state is WRITE-classified (it stores a row)', () => {

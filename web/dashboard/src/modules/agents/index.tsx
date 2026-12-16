@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { exec, ApiError } from "../../api";
-import { useOperatorSeat, useToolsQuery } from "../../frame/conn";
+import { NotConnected, useDoorOpen, useOperatorSeat, useToolsQuery } from "../../frame/conn";
 import { Refusal } from "../../frame/Refusal";
 import { AppLink } from "../../frame/AppLink";
 import { EmptyState, PanelSkeleton } from "../../frame/ui";
@@ -421,6 +421,7 @@ export function AgentDetailPanel({
       return;
     }
     let alive = true;
+    setDetail(null);
     setDetailState("loading");
     setDetailError("");
     exec("agent_get", { id: agent.agentId })
@@ -765,6 +766,7 @@ export function RosterView({
       </div>
       {selected ? (
         <AgentDetailPanel
+          key={selected.agentId}
           agent={selected}
           onClose={() => setSelectedId(null)}
           canGetDetail={canGetDetail}
@@ -1182,9 +1184,11 @@ export default function Agents() {
   const [attempt, setAttempt] = useState(0);
   const [query, setQuery] = useState("");
   const [stateFilter, setStateFilter] = useState("all");
+  const open = useDoorOpen();
   const operatorSeat = useOperatorSeat();
 
   useEffect(() => {
+    if (!open) return;
     let alive = true;
     setProbe({ kind: "loading" });
     exec("agent_list")
@@ -1213,7 +1217,7 @@ export default function Agents() {
     return () => {
       alive = false;
     };
-  }, [attempt]);
+  }, [attempt, open]);
 
   const refresh = () => setAttempt((a) => a + 1);
 
@@ -1226,39 +1230,49 @@ export default function Agents() {
     <div>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="text-lg font-semibold">Agents</h1>
-        <button
-          type="button"
-          onClick={refresh}
-          disabled={probe.kind === "loading"}
-          className="rounded border border-line px-2 py-1 text-xs hover:bg-ink/5 disabled:opacity-50"
-        >
-          Refresh
-        </button>
+        {open ? (
+          <button
+            type="button"
+            onClick={refresh}
+            disabled={probe.kind === "loading"}
+            className="rounded border border-line px-2 py-1 text-xs hover:bg-ink/5 disabled:opacity-50"
+          >
+            Refresh
+          </button>
+        ) : null}
       </div>
       <p className="mt-1 text-sm text-ink-soft">
         See which agents are on this pod, what they do, and whether they are working.
         Search and state filters only narrow the list you see.
       </p>
 
-      <div className="mt-6">
-        {probe.kind === "loading" ? (
-          <PanelSkeleton rows={3} />
-        ) : probe.kind === "down" ? (
-          <Refusal error={probe.err} onRetry={refresh} />
-        ) : (
-          <RosterView
-            items={probe.items}
-            query={query}
-            stateFilter={stateFilter}
-            onQueryChange={setQuery}
-            onStateFilterChange={setStateFilter}
-            onClearFilters={clearFilters}
-            canGetDetail={operatorSeat}
-          />
-        )}
-      </div>
+      {!open ? (
+        <div className="mt-4">
+          <NotConnected why="No account is signed in yet. Sign in or connect a seat to see this pod's agent roster." />
+        </div>
+      ) : (
+        <>
+          <div className="mt-6">
+            {probe.kind === "loading" ? (
+              <PanelSkeleton rows={3} />
+            ) : probe.kind === "down" ? (
+              <Refusal error={probe.err} onRetry={refresh} />
+            ) : (
+              <RosterView
+                items={probe.items}
+                query={query}
+                stateFilter={stateFilter}
+                onQueryChange={setQuery}
+                onStateFilterChange={setStateFilter}
+                onClearFilters={clearFilters}
+                canGetDetail={operatorSeat}
+              />
+            )}
+          </div>
 
-      <AgentActionsPanel operatorSeat={operatorSeat} onChanged={refresh} />
+          <AgentActionsPanel operatorSeat={operatorSeat} onChanged={refresh} />
+        </>
+      )}
 
       <p className="mt-6 text-xs text-ink-soft">
         Related: <AppLink to="/workbench">Workbench</AppLink> shows each agent&apos;s seat on a task tree

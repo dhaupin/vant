@@ -936,16 +936,27 @@ function OrganizationsBody({ caps }: { caps: string[] }) {
   const [teams, setTeams] = useState<TeamRecord[]>([]);
   const [roles, setRoles] = useState<RoleRecord[]>([]);
   const [assignments, setAssignments] = useState<AssignmentRecord[]>([]);
-  const [rolesFailure, setRolesFailure] = useState<string | null>(null);
-  const [assignmentsFailure, setAssignmentsFailure] = useState<string | null>(null);
-  const [editing, setEditing] = useState<AssignmentRecord | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [loaded, setLoaded] = useState(false);
-  const [failure, setFailure] = useState<Failure | null>(null);
-
+  const canListOrgs = caps.includes("teams_listOrgs");
+  const canListDepts = caps.includes("teams_listDepts");
+  const canListTeams = caps.includes("teams_listTeams");
   const canListRoles = caps.includes("teams_listRoles");
   const canListAssignments = caps.includes("teams_listAssignments");
   const canEditAssignments = caps.includes("teams_assign");
+  const missingListTools = [
+    !canListOrgs ? "teams_listOrgs" : "",
+    !canListDepts ? "teams_listDepts" : "",
+    !canListTeams ? "teams_listTeams" : "",
+  ].filter(Boolean);
+  const missingListMessage = `This account cannot list the organization structure. The pod does not allow ${missingListTools.join(", ")} for this seat.`;
+
+  const [rolesFailure, setRolesFailure] = useState<string | null>(null);
+  const [assignmentsFailure, setAssignmentsFailure] = useState<string | null>(null);
+  const [editing, setEditing] = useState<AssignmentRecord | null>(null);
+  const [loading, setLoading] = useState(missingListTools.length === 0);
+  const [loaded, setLoaded] = useState(false);
+  const [failure, setFailure] = useState<Failure | null>(
+    missingListTools.length > 0 ? { message: missingListMessage } : null,
+  );
 
   const [query, setQuery] = useState("");
   const [orgFilter, setOrgFilter] = useState("");
@@ -958,29 +969,19 @@ function OrganizationsBody({ caps }: { caps: string[] }) {
     setAssignmentsFailure(null);
     try {
       const [orgsRaw, deptsRaw, teamsRaw, rolesRaw, assignmentsRaw] = await Promise.all([
-        exec("teams_listOrgs", {}),
-        exec("teams_listDepts", {}),
-        exec("teams_listTeams", {}),
+        canListOrgs ? exec("teams_listOrgs", {}) : Promise.resolve({ orgs: [] }),
+        canListDepts ? exec("teams_listDepts", {}) : Promise.resolve({ depts: [] }),
+        canListTeams ? exec("teams_listTeams", {}) : Promise.resolve({ teams: [] }),
         canListRoles ? exec("teams_listRoles", {}) : Promise.resolve({ roles: [] }),
         canListAssignments
           ? exec("teams_listAssignments", {})
           : Promise.resolve({ assignments: [] }),
       ]);
-      const refusal =
-        toolRefusalText(orgsRaw) ?? toolRefusalText(deptsRaw) ?? toolRefusalText(teamsRaw);
-      if (refusal) {
-        setOrgs([]);
-        setDepts([]);
-        setTeams([]);
-        setRoles([]);
-        setAssignments([]);
-        setLoaded(false);
-        setFailure({ message: `The pod refused the list request: ${refusal}` });
-        return;
-      }
-      setOrgs(extractList<OrgRecord>(orgsRaw, "orgs"));
-      setDepts(extractList<DeptRecord>(deptsRaw, "depts"));
-      setTeams(extractList<TeamRecord>(teamsRaw, "teams"));
+      const missing = [
+        !canListOrgs ? "teams_listOrgs" : "",
+        !canListDepts ? "teams_listDepts" : "",
+        !canListTeams ? "teams_listTeams" : "",
+      ].filter(Boolean);
       const rolesRefusal = toolRefusalText(rolesRaw);
       if (rolesRefusal) {
         setRoles([]);
@@ -995,6 +996,29 @@ function OrganizationsBody({ caps }: { caps: string[] }) {
       } else {
         setAssignments(extractList<AssignmentRecord>(assignmentsRaw, "assignments"));
       }
+      if (missing.length > 0) {
+        setOrgs([]);
+        setDepts([]);
+        setTeams([]);
+        setLoaded(false);
+        setFailure({
+          message: `This account cannot list the organization structure. The pod does not allow ${missing.join(", ")} for this seat.`,
+        });
+        return;
+      }
+      const refusal =
+        toolRefusalText(orgsRaw) ?? toolRefusalText(deptsRaw) ?? toolRefusalText(teamsRaw);
+      if (refusal) {
+        setOrgs([]);
+        setDepts([]);
+        setTeams([]);
+        setLoaded(false);
+        setFailure({ message: `The pod refused the list request: ${refusal}` });
+        return;
+      }
+      setOrgs(extractList<OrgRecord>(orgsRaw, "orgs"));
+      setDepts(extractList<DeptRecord>(deptsRaw, "depts"));
+      setTeams(extractList<TeamRecord>(teamsRaw, "teams"));
       setLoaded(true);
     } catch (err) {
       setOrgs([]);
@@ -1007,7 +1031,7 @@ function OrganizationsBody({ caps }: { caps: string[] }) {
     } finally {
       setLoading(false);
     }
-  }, [canListRoles, canListAssignments]);
+  }, [canListOrgs, canListDepts, canListTeams, canListRoles, canListAssignments]);
 
   useEffect(() => {
     void loadHierarchy();

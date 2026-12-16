@@ -9,7 +9,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
  */
 
 const mock = vi.hoisted(() => ({
-  tools: [] as string[],
+  tools: [] as Array<string | { name: string; allowed?: boolean; guestClass?: string }>,
   doorOpen: true,
   operatorSeat: true,
 }));
@@ -21,7 +21,7 @@ vi.mock("../src/frame/conn", () => ({
     isSuccess: true,
     isPending: false,
     isError: false,
-    data: { tools: mock.tools.map((name) => ({ name })) },
+    data: { tools: mock.tools.map((tool) => (typeof tool === "string" ? { name: tool } : tool)) },
   }),
   NotConnected: ({ why }: { why: string }) => (
     <div>
@@ -310,6 +310,17 @@ describe("Organizations module rendering", () => {
     expect(html).toContain('data-testid="org-actions"');
     expect(html).toContain('data-skeleton');
     expect(html).toContain("—");
+  });
+
+  it("does not call list tools the door marks refused and names the missing ones", () => {
+    mock.tools = TEAM_TOOLS.map((name) =>
+      name === "teams_listOrgs" ? { name, allowed: false } : name,
+    );
+    const html = renderToString(<Organizations />);
+    expect(html).toContain("This account cannot list the organization structure.");
+    expect(html).toContain("The pod does not allow teams_listOrgs for this seat.");
+    expect(html).not.toContain("data-skeleton");
+    expect(html).toContain('data-testid="org-actions"');
   });
 
   it("renders the honest Not connected state when this account has no teams access", () => {

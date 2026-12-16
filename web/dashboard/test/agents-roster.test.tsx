@@ -32,6 +32,7 @@ import Agents, {
  */
 
 const mock = vi.hoisted(() => ({
+  doorOpen: true,
   operatorSeat: false,
   tools: [] as Array<{ name: string; allowed?: boolean; guestClass?: string }>,
 }));
@@ -40,6 +41,7 @@ vi.mock("../src/frame/conn", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../src/frame/conn")>();
   return {
     ...actual,
+    useDoorOpen: () => mock.doorOpen,
     useOperatorSeat: () => mock.operatorSeat,
     useToolsQuery: () => ({
       isPending: false,
@@ -59,6 +61,7 @@ vi.mock("../src/api", async (importOriginal) => {
 const api = await import("../src/api");
 
 beforeEach(() => {
+  mock.doorOpen = true;
   mock.operatorSeat = false;
   mock.tools = [
     { name: "agent_spawn", guestClass: "write" },
@@ -300,6 +303,16 @@ describe("Agents module", () => {
     expect(html).toContain("See which agents are on this pod, what they do, and whether they are working.");
     expect(html).toContain("state filters only narrow the list you see.");
     expect(html).toContain("data-skeleton");
+  });
+
+  it("shows Not connected and no roster controls when no seat is open", () => {
+    mock.doorOpen = false;
+    const html = renderToString(<Agents />);
+    expect(html).toContain("Not connected");
+    expect(html).toContain("agent roster");
+    expect(html).not.toContain("Manage agents");
+    expect(html).not.toContain("data-skeleton");
+    expect(html).not.toContain(">Refresh<");
   });
 
   it("keeps the roster readable and gates only the agent actions for a non-operator seat", () => {

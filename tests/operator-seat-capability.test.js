@@ -16,9 +16,12 @@
  *           such as package.json, lib/*, ../, /etc/passwd refuse 400 VAF_PATH_BLOCKED)
  *   D7      every storage/tmp tool is operator-only at the door: guest tokens
  *           refuse 403 E_GUEST_ADMIN (including vant_call pivots), while the
- *           operator seat keeps its four allowlisted reads
+ *           operator seat keeps its four storage/tmp reads and reviewed tmp
+ *           handoff writes (put/delete/clear)
  *   D7b     a guest token with an explicit tool allowlist cannot widen access
  *           to storage/tmp tools; the allowlist still narrows other tools
+ *   D7c     the operator seat can use reviewed tmp handoff writes in an
+ *           isolated tmp root and redeem a pairing voucher
  *
  * Run: node tests/operator-seat-capability.test.js
  */
@@ -63,6 +66,10 @@ async function withDoor(fn) {
         const P = ${JSON.stringify(path.join(ROOT, 'lib'))} + '/';
         const operatorSeat = require(P + 'operator-seat');
         const guests = require(P + 'guests');
+        const sudo = require(P + 'sudo');
+        // Boot creates the operator sudo task (read/write); mirror that in the
+        // isolated child so tmp checks match a booted pod.
+        if (!sudo.getTask('default')) sudo.createTask('default', ['read', 'write']);
         const mcp = require(P + 'mcp');
         const seat = operatorSeat.issue('door-seat', { expires: '1h' });
         const guest = guests.issue('door-guest', { role: 'human' });
@@ -112,6 +119,7 @@ async function withDoor(fn) {
             VANT_ALLOW_SCRATCH_BRAIN: '1',
             VANT_MCP_REQUIRE_KEY: 'true',
             VANT_TOOL_TIER: 'all',
+            VANT_TMP_ROOT: path.join(ROOT, 'models', 'private', BRAIN, 'tmp-root'),
         },
         cwd: ROOT,
         stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
@@ -165,10 +173,11 @@ async function withDoor(fn) {
     await check('P1 fixed allowlist is exact', () => {
         const expected = [
             'guest_issue', 'guest_list', 'guest_revoke',
-            'pairing_voucher_generate', 'security_pipeline_report',
+            'pairing_voucher_generate', 'pairing_voucher_redeem', 'security_pipeline_report',
             'context_heartbeat', 'context_inspect', 'context_layers', 'vant_get_islands',
             'vant_remote_listProviders', 'vant_connector_list',
             'vant_storage_list', 'vant_storage_read', 'vant_tmp_list', 'vant_tmp_get',
+            'vant_tmp_put', 'vant_tmp_delete', 'vant_tmp_clear',
             'vant_config_get', 'brain_current', 'brain_write', 'brain_corpus',
             'brain_read', 'brain_list', 'brain_load', 'brain_save', 'brain_remove',
             'vant_brain_backup', 'vant_brain_backups', 'vant_brain_restore',
@@ -506,6 +515,33 @@ async function withDoor(fn) {
             const narrowed = await call(allowToken, 'brain_read', { name: 'identity' });
             assert.strictEqual(narrowed.status, 403, 'allowlist did not narrow brain_read: ' + narrowed.body.slice(0, 200));
             assert.ok(/E_GUEST_POLICY/.test(narrowed.body), 'allowlist narrowing missing E_GUEST_POLICY: ' + narrowed.body.slice(0, 200));
+        });
+
+        await check('D7c operator seat can use reviewed tmp handoff writes and pairing redeem', async () => {
+            const file = { space: 'shared', name: 'opseat-handoff.txt' };
+            const put = await call(tokens.seat, 'vant_tmp_put', { ...file, content: 'seat handoff' });
+            assert.strictEqual(put.status, 200, 'tmp put status ' + put.status + ': ' + put.body.slice(0, 200));
+            const listed = await call(tokens.seat, 'vant_tmp_list', { space: 'shared' });
+            assert.strictEqual(listed.status, 200, 'tmp list status ' + listed.status + ': ' + listed.body.slice(0, 200));
+            assert.ok(listed.body.includes('opseat-handoff.txt'), 'tmp list missed the put file: ' + listed.body.slice(0, 200));
+            const got = await call(tokens.seat, 'vant_tmp_get', file);
+            assert.strictEqual(got.status, 200, 'tmp get status ' + got.status + ': ' + got.body.slice(0, 200));
+            assert.ok(got.body.includes('seat handoff'), 'tmp get missed the content: ' + got.body.slice(0, 200));
+            const del = await call(tokens.seat, 'vant_tmp_delete', file);
+            assert.strictEqual(del.status, 200, 'tmp delete status ' + del.status + ': ' + del.body.slice(0, 200));
+            const clear = await call(tokens.seat, 'vant_tmp_clear', { space: 'shared' });
+            assert.strictEqual(clear.status, 200, 'tmp clear status ' + clear.status + ': ' + clear.body.slice(0, 200));
+
+            const gen = await call(tokens.seat, 'pairing_voucher_generate', {});
+            assert.strictEqual(gen.status, 200, 'voucher generate status ' + gen.status + ': ' + gen.body.slice(0, 200));
+            const genBody = JSON.parse(gen.body || '{}');
+            const code = genBody.result && genBody.result.code;
+            assert.ok(/^vhpair-/.test(code || ''), 'voucher code missing: ' + gen.body.slice(0, 200));
+            const redeemed = await call(tokens.seat, 'pairing_voucher_redeem', { code });
+            assert.strictEqual(redeemed.status, 200, 'voucher redeem status ' + redeemed.status + ': ' + redeemed.body.slice(0, 200));
+            const redBody = JSON.parse(redeemed.body || '{}');
+            assert.ok(redBody.result && redBody.result.ok === true && /^vguest_/.test(redBody.result.token || ''),
+                'voucher redeem result missing: ' + redeemed.body.slice(0, 200));
         });
     });
 

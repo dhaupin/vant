@@ -156,4 +156,18 @@ describe("unified pod seat card", () => {
     expect(html).not.toContain('data-testid="dashboard-display-card"');
     expect(html).not.toContain('data-testid="show-private-models-toggle"');
   });
+
+  it("shows the lander editor to an admin and hides it from a viewer", () => {
+    actions.setAccount({ role: "admin" }, ["local"], []);
+    const admin = renderToString(<Settings />);
+    expect(admin).toContain('data-testid="lander-card"');
+    expect(admin).toContain("Save page content");
+    expect(admin).toContain("Use built-in page");
+    expect(admin).not.toContain('data-testid="lander-reset-confirm"');
+
+    actions.setAccount({ role: "viewer" }, ["local"], []);
+    const viewer = renderToString(<Settings />);
+    expect(viewer).not.toContain('data-testid="lander-card"');
+    expect(viewer).not.toContain("Save page content");
+  });
 });

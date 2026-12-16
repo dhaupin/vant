@@ -8,7 +8,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
  */
 
 const mock = vi.hoisted(() => ({
-  tools: [] as string[],
+  tools: [] as Array<string | { name: string; allowed?: boolean }>,
   doorOpen: true,
   operatorSeat: true,
 }));
@@ -20,7 +20,7 @@ vi.mock("../src/frame/conn", () => ({
     isSuccess: true,
     isPending: false,
     isError: false,
-    data: { tools: mock.tools.map((name) => ({ name })) },
+    data: { tools: mock.tools.map((tool) => (typeof tool === "string" ? { name: tool } : tool)) },
     refetch: vi.fn(),
   }),
   NotConnected: ({ why }: { why: string }) => (
@@ -128,6 +128,14 @@ describe("QoS page gate", () => {
     const html = renderToString(<QosModule />);
     expect(html).toContain("Not connected");
     expect(html).toContain("does not offer quality-of-service status");
+  });
+
+  it("hides QoS status when qos_status is marked allowed:false", () => {
+    mock.tools = [{ name: "qos_status", allowed: false }];
+    const html = renderToString(<QosModule />);
+    expect(html).toContain("Not connected");
+    expect(html).toContain("does not offer quality-of-service status for this seat");
+    expect(html).not.toContain("Circuit breaker");
   });
 
   it("says plainly when no seat is signed in", () => {

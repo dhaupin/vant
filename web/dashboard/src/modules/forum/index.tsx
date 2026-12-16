@@ -3,7 +3,7 @@ import { exec, ApiError } from "../../api";
 import { NotConnected, useDoorOpen, useOperatorSeat, useToolsQuery, toolsByPrefix, type ToolCap } from "../../frame/conn";
 import { Refusal } from "../../frame/Refusal";
 import { AppLink } from "../../frame/AppLink";
-import { actionResult, type ActionResult } from "../../lib/action-result";
+import { actionFailure, actionResult, type ActionResult } from "../../lib/action-result";
 
 interface StatusShape {
   publications?: number;
@@ -46,6 +46,13 @@ export function parseForumPosts(result: unknown): ForumPost[] {
     out.push({ id, title: title || "Untitled post", content, author, createdAt, tags });
   }
   return out.sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0)).slice(0, 20);
+}
+
+/** Typed refusal from forum reads, or null when the answer is usable. */
+export function forumReadFailure(result: unknown): string | null {
+  const failure = actionFailure(result);
+  if (!failure) return null;
+  return failure.code ? `${failure.code}: ${failure.message}` : failure.message;
 }
 
 function formatPostTime(createdAt?: number): string {
@@ -151,6 +158,12 @@ function RecentPosts({
     exec("forum_list", {})
       .then((r) => {
         if (!alive) return;
+        const failure = forumReadFailure(r);
+        if (failure) {
+          setErr(failure);
+          setState("refused");
+          return;
+        }
         setPosts(parseForumPosts(r));
         setErr("");
         setState("ok");
@@ -254,15 +267,37 @@ function PublishPanel({ onPosted }: { onPosted: () => void }) {
     const tagList = tags.split(",").map((t) => t.trim()).filter(Boolean);
     if (tagList.length) args.tags = tagList;
     try {
-      const r = (await exec("forum_publish", args)) as { published?: boolean; publication?: { id?: string }; error?: string };
-      if (r.published && r.publication?.id) {
-        setOut({ text: `Posted. Post ID: ${r.publication.id}. It now appears in Recent posts.`, bad: false });
+      const r = (await exec("forum_publish", args)) as {
+        published?: boolean;
+        publication?: { id?: string };
+        error?: string;
+        reason?: string;
+        detail?: string;
+        code?: string;
+      };
+      if (r.published === true) {
+        const id = r.publication?.id;
+        setOut({
+          text: id
+            ? `Posted. Post ID: ${id}. It now appears in Recent posts.`
+            : "Posted. It now appears in Recent posts.",
+          bad: false,
+        });
         setTitle("");
         setContent("");
         setTags("");
         onPosted();
       } else {
-        setOut({ text: r.error ? `The pod did not allow this post: ${r.error}` : "The pod did not confirm the post. Check the forum, then try again.", bad: true });
+        const pieces = [r.code, r.error ?? r.reason, r.detail].filter(
+          (value): value is string => typeof value === "string" && value.trim().length > 0,
+        );
+        setOut({
+          text:
+            pieces.length > 0
+              ? `The pod did not allow this post: ${pieces.join(": ")}`
+              : "The pod did not confirm the post. Check the forum, then try again.",
+          bad: true,
+        });
       }
     } catch (err) {
       setOut({ text: err instanceof ApiError ? err.message : "The post did not reach the pod.", bad: true });
@@ -613,7 +648,16 @@ function StatusCard({ refreshKey }: { refreshKey: number }) {
     let alive = true;
     setErr(null);
     exec("forum_status", {})
-      .then((r) => { if (alive) setStatus((r ?? {}) as StatusShape); })
+      .then((r) => {
+        if (!alive) return;
+        const failure = forumReadFailure(r);
+        if (failure) {
+          setErr(failure);
+          setStatus(null);
+          return;
+        }
+        setStatus((r ?? {}) as StatusShape);
+      })
       .catch((e) => { if (alive) setErr(e instanceof ApiError ? e.message : "Status could not be read."); });
     return () => { alive = false; };
   }, [refreshKey]);

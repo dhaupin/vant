@@ -2,6 +2,7 @@ import { renderToString } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import Chain, { HopRow, ProbeCard } from "../src/modules/chain";
 import { relayCaps, ApiError } from "../src/api";
+import { actions } from "../src/state";
 
 /**
  * The prd-carrier-share.md §5 P5b pins: the chain module renders caps
@@ -59,11 +60,25 @@ describe("HopRow — honest chain badges", () => {
       <HopRow
         label="pod bridge (direct Mode A/B)"
         state={{ s: "on", caps: { relay: "r/2", flavor: "direct pod bridge", e2e: "envelope-required" } }}
+        direct
       />,
     );
     expect(html).toContain("gate n/a");
     expect(html).not.toContain("gate ready");
     expect(html).not.toContain("hops refuse");
+  });
+
+  it("a saved relay hop without gateReady is not described as a direct pod link", () => {
+    const html = renderToString(
+      <HopRow
+        label="saved relay hop"
+        state={{ s: "on", caps: { relay: "r/2", flavor: "solo-relay", e2e: "envelope-required" } }}
+      />,
+    );
+    expect(html).toContain("did not report its signature gate status");
+    expect(html).toContain("gate status not reported");
+    expect(html).not.toContain("Direct connection to the pod");
+    expect(html).not.toContain("gate n/a");
   });
 
   it("unreachable origin is a stated record too", () => {
@@ -143,7 +158,52 @@ describe("ProbeCard — the probe rides the pod, ready-by-render", () => {
 });
 
 describe("Chain module — the READ (registry #20)", () => {
+  afterEach(() => {
+    actions.setRelayUsage(false);
+    actions.unbindChannelKey("local");
+    actions.setRelayEndpoint("");
+    actions.setPodEndpoint("");
+    actions.markRoute(null);
+  });
+
   it("imports cleanly and exports a component (module #20, route registered via registry+main routes)", () => {
     expect(typeof Chain).toBe("function");
+  });
+
+  it("names the relay hop as ACTIVE when the sealed route is in use", () => {
+    actions.setRelayUsage(true);
+    actions.bindChannelKey("local", "k".repeat(32));
+    actions.setRelayEndpoint("https://relay.example.com");
+    actions.markRoute("sealed-ride-e2e");
+    const html = renderToString(<Chain />);
+    const routeHops = html.slice(html.indexOf("Route hops"));
+    expect(routeHops).toContain("Your relay hop");
+    expect(routeHops.indexOf("ACTIVE hop")).toBeGreaterThan(routeHops.indexOf("Your relay hop"));
+    expect(routeHops.indexOf("ACTIVE hop")).toBeLessThan(routeHops.indexOf("Pod link (direct connection)"));
+    expect(html.match(/ACTIVE hop/g)).toHaveLength(1);
+    expect(html).toContain("through the relay chain");
+  });
+
+  it("names the direct pod link as ACTIVE when direct, failed over, or pod address is set", () => {
+    const directHtml = renderToString(<Chain />);
+    const directHops = directHtml.slice(directHtml.indexOf("Route hops"));
+    expect(directHops.indexOf("ACTIVE hop")).toBeGreaterThan(directHops.indexOf("Pod link (direct connection)"));
+    expect(directHtml).toContain("direct from this site");
+
+    actions.setRelayUsage(true);
+    actions.bindChannelKey("local", "k".repeat(32));
+    actions.setRelayEndpoint("https://relay.example.com");
+    actions.markRoute("failover → direct pod bridge (sealed ride refused: E_RIDE_REPLAY)");
+    const failoverHtml = renderToString(<Chain />);
+    const failoverHops = failoverHtml.slice(failoverHtml.indexOf("Route hops"));
+    expect(failoverHops.indexOf("ACTIVE hop")).toBeGreaterThan(failoverHops.indexOf("Pod link (direct connection)"));
+    expect(failoverHtml).toContain("failing over to the direct pod link");
+
+    actions.setPodEndpoint("http://localhost:3457");
+    actions.markRoute("sealed-ride-e2e");
+    const podHtml = renderToString(<Chain />);
+    const podHops = podHtml.slice(podHtml.indexOf("Route hops"));
+    expect(podHops.indexOf("ACTIVE hop")).toBeGreaterThan(podHops.indexOf("Pod link (direct connection)"));
+    expect(podHtml).toContain("directly from this browser to the pod address you entered");
   });
 });

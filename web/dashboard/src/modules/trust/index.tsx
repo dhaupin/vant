@@ -3,7 +3,7 @@ import { ApiError, exec } from "../../api";
 import { Refusal } from "../../frame/Refusal";
 import { NotConnected, useDoorOpen, useOperatorSeat, useToolsQuery, toolsByPrefix } from "../../frame/conn";
 import { EmptyState, PanelSkeleton } from "../../frame/ui";
-import { actionErrorText, actionResult, type ActionResult } from "../../lib/action-result";
+import { actionErrorText, actionFailure, actionResult, type ActionResult } from "../../lib/action-result";
 
 /**
  * Module: trust. Trust and lineage views, plus operator-only actions:
@@ -152,6 +152,13 @@ export function parseLineageTrace(raw: unknown): LineageTrace | null {
     ? raw.ancestors.map(parseLineageEntry).filter((row): row is LineageEntry => row !== null)
     : [];
   return { entry, ancestors };
+}
+
+/** Typed refusal from a trust or lineage read, or null when usable. */
+export function trustReadFailure(raw: unknown): string | null {
+  const failure = actionFailure(raw);
+  if (!failure) return null;
+  return failure.code ? `${failure.code}: ${failure.message}` : failure.message;
 }
 
 export function formatScore(score: number): string {
@@ -494,13 +501,20 @@ export default function Trust() {
       if (!alive) return;
       if (canLeaderboard) {
         if (leaderResult.status === "fulfilled") {
-          setLeaderboard({ s: "ok", data: parseLeaderboard(leaderResult.value) });
+          const failure = trustReadFailure(leaderResult.value);
+          if (failure) setLeaderboard({ s: "down", message: failure });
+          else setLeaderboard({ s: "ok", data: parseLeaderboard(leaderResult.value) });
         } else {
           setLeaderboard({ s: "down", message: errorText(leaderResult.reason) });
         }
       }
       if (canLineageStats) {
         if (lineageResult.status === "fulfilled") {
+          const failure = trustReadFailure(lineageResult.value);
+          if (failure) {
+            setLineage({ s: "down", message: failure });
+            return;
+          }
           const parsed = parseLineageStats(lineageResult.value);
           if (parsed) setLineage({ s: "ok", data: parsed });
           else setLineage({ s: "down", message: "The pod sent a lineage summary this page could not read." });
@@ -586,7 +600,13 @@ export default function Trust() {
     setScore(null);
     setScoreError(null);
     try {
-      const parsed = parseTrustScore(await exec("trust_getScore", { entityId: id }));
+      const raw = await exec("trust_getScore", { entityId: id });
+      const failure = trustReadFailure(raw);
+      if (failure) {
+        setScoreError(failure);
+        return;
+      }
+      const parsed = parseTrustScore(raw);
       if (parsed) setScore(parsed);
       else setScoreError("The pod sent a score this page could not read.");
     } catch (error) {
@@ -604,7 +624,13 @@ export default function Trust() {
     setCheck(null);
     setCheckError(null);
     try {
-      const parsed = parseTrustCheck(await exec("trust_can", { entityId: id, action }));
+      const raw = await exec("trust_can", { entityId: id, action });
+      const failure = trustReadFailure(raw);
+      if (failure) {
+        setCheckError(failure);
+        return;
+      }
+      const parsed = parseTrustCheck(raw);
       if (parsed) setCheck(parsed);
       else setCheckError("The pod sent a permission answer this page could not read.");
     } catch (error) {
@@ -621,7 +647,13 @@ export default function Trust() {
     setTrace(null);
     setTraceError(null);
     try {
-      const parsed = parseLineageTrace(await exec("lineage_trace", { id, depth: 5 }));
+      const raw = await exec("lineage_trace", { id, depth: 5 });
+      const failure = trustReadFailure(raw);
+      if (failure) {
+        setTraceError(failure);
+        return;
+      }
+      const parsed = parseLineageTrace(raw);
       if (parsed) setTrace(parsed);
       else setTraceError("No lineage record was found for that id.");
     } catch (error) {

@@ -261,7 +261,7 @@ function parseArray(arr: unknown[]): Parsed {
     });
     if (rows.length >= 200) break;
   }
-  return { rows, opaque: rows.length === 0 };
+  return { rows, opaque: arr.length > 0 && rows.length === 0 };
 }
 
 export function nscLike(key: string): boolean {
@@ -286,7 +286,7 @@ function Corpus({ caps }: { caps: ToolCap[] }) {
         const parsed = parseResults(result);
         const notes = parsed.rows.filter(isNoteRow);
         setRows(notes);
-        setOpaque(notes.length === 0 && parsed.rows.length === 0 ? JSON.stringify(result, null, 2).slice(0, 4000) : "");
+        setOpaque(notes.length === 0 && parsed.opaque ? JSON.stringify(result, null, 2).slice(0, 4000) : "");
         setType("ok");
       })
       .catch((err: ApiError) => {

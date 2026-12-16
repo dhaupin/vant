@@ -102,6 +102,7 @@ function Roster({ version }: { version: number }) {
   const [state, setState] = useState<"loading" | "ok" | "refused">("loading");
   const [refusal, setRefusal] = useState<{ message: string; status?: number } | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [confirmId, setConfirmId] = useState<string | null>(null);
   const [revokedName, setRevokedName] = useState("");
 
   const load = async () => {
@@ -138,6 +139,7 @@ function Roster({ version }: { version: number }) {
       setState("refused");
     } finally {
       setBusyId(null);
+      setConfirmId(null);
     }
   };
 
@@ -219,14 +221,36 @@ function Roster({ version }: { version: number }) {
                 ID <span className="break-all font-mono">{g.id}</span>
               </span>
               {!g.revokedAt ? (
-                <button
-                  type="button"
-                  onClick={() => void revoke(g.id, g.name ?? g.id)}
-                  disabled={busyId === g.id}
-                  className="ml-auto rounded border border-err/40 px-2 py-0.5 text-xs text-err hover:bg-err/5 disabled:opacity-50"
-                >
-                  {busyId === g.id ? "Removing…" : "Remove access"}
-                </button>
+                confirmId === g.id ? (
+                  <span className="ml-auto flex flex-wrap items-center gap-1">
+                    <span className="text-[10px] text-ink-soft">Remove access?</span>
+                    <button
+                      type="button"
+                      onClick={() => void revoke(g.id, g.name ?? g.id)}
+                      disabled={busyId === g.id}
+                      className="rounded border border-err/50 bg-err/10 px-2 py-0.5 text-xs text-err hover:bg-err/20 disabled:opacity-50"
+                    >
+                      {busyId === g.id ? "Removing…" : "Confirm remove"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmId(null)}
+                      disabled={busyId === g.id}
+                      className="rounded border border-line px-2 py-0.5 text-xs hover:bg-ink/5 disabled:opacity-50"
+                    >
+                      Cancel
+                    </button>
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setConfirmId(g.id)}
+                    disabled={busyId === g.id}
+                    className="ml-auto rounded border border-err/40 px-2 py-0.5 text-xs text-err hover:bg-err/5 disabled:opacity-50"
+                  >
+                    Remove access
+                  </button>
+                )
               ) : null}
             </li>
           ))}

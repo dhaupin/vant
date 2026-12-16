@@ -432,4 +432,15 @@ describe("settlements page gate", () => {
     expect(html).toContain("Place a hold");
     expect(html).not.toContain("Read escrow status");
   });
+
+  it("hides a refused settlements read and does not call it", () => {
+    mock.tools = [
+      { name: "escrow_status", allowed: true },
+      { name: "settlements_list", allowed: false },
+    ];
+    const html = plain(renderToString(<SettlementsModule />));
+    expect(html).toContain("This pod does not offer settlement records.");
+    expect(html).toContain("Escrow ledger");
+    expect(html).not.toContain("Settlements need admin access");
+  });
 });

@@ -240,7 +240,9 @@ export default function Market() {
   const canBid = operatorSeat && names.has("market_bid");
   const canTrade = operatorSeat && names.has("market_trade");
   const canCancel = operatorSeat && names.has("market_cancelTrade");
-  const hasLockedWrite = !operatorSeat && caps.some((c) => !isGuestReadCap(c));
+  const guidedWrites = new Set(MARKET_WRITE_ACTIONS.map((row) => row.tool));
+  const hasLockedWrite =
+    !operatorSeat && caps.some((c) => !isGuestReadCap(c) || guidedWrites.has(c.name));
   const moreCaps = caps.filter(
     (c) => !GUIDED_MARKET_TOOLS.has(c.name) && (operatorSeat || isGuestReadCap(c)),
   );

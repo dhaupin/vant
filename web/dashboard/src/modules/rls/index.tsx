@@ -325,6 +325,16 @@ function asError(error: unknown): ApiError | { message: string } {
     : { message: error instanceof Error ? error.message : "The pod did not answer." };
 }
 
+/** Turn a returned tool refusal ({ error, code }) into a typed error, else null. */
+export function rlsProblem(raw: unknown): ApiError | null {
+  const value = unwrap(raw);
+  if (!isRecord(value)) return null;
+  const error = text(value.error);
+  const code = text(value.code);
+  if (!error && !code) return null;
+  return new ApiError(error ?? code!, "refused", undefined, code ? { code } : {});
+}
+
 function SummaryTile({ label, value }: { label: string; value: string | number }) {
   return (
     <div className="min-w-0 rounded-lg border border-line bg-surface p-3">
@@ -672,48 +682,65 @@ function AccessCheck({ enabled }: { enabled: boolean }) {
 
 function RlsBody({ caps }: { caps: Array<{ name: string; allowed?: boolean }> }) {
   const has = (name: string) => caps.some((cap) => cap.name === name && cap.allowed !== false);
+  const hasStatus = has(TOOLS.status);
+  const hasList = has(TOOLS.list);
+  const hasBoundaries = has(TOOLS.boundaries);
   const [attempt, setAttempt] = useState(0);
   const [status, setStatus] = useState<Load<RlsStatus>>(
-    has(TOOLS.status) ? { s: "loading" } : { s: "absent" },
+    hasStatus ? { s: "loading" } : { s: "absent" },
   );
   const [workspaces, setWorkspaces] = useState<Load<RlsWorkspace[]>>(
-    has(TOOLS.list) ? { s: "loading" } : { s: "absent" },
+    hasList ? { s: "loading" } : { s: "absent" },
   );
   const [boundaries, setBoundaries] = useState<Load<RlsBoundary[]>>(
-    has(TOOLS.boundaries) ? { s: "loading" } : { s: "absent" },
+    hasBoundaries ? { s: "loading" } : { s: "absent" },
   );
 
   useEffect(() => {
     let alive = true;
-    if (!has(TOOLS.status)) {
+    if (!hasStatus) {
       setStatus({ s: "absent" });
     } else {
       setStatus({ s: "loading" });
       exec(TOOLS.status, {})
-        .then((raw) => alive && setStatus({ s: "ok", data: normalizeStatus(raw), raw }))
+        .then((raw) => {
+          if (!alive) return;
+          const problem = rlsProblem(raw);
+          if (problem) setStatus({ s: "down", error: problem });
+          else setStatus({ s: "ok", data: normalizeStatus(raw), raw });
+        })
         .catch((err: unknown) => alive && setStatus({ s: "down", error: asError(err) }));
     }
-    if (!has(TOOLS.list)) {
+    if (!hasList) {
       setWorkspaces({ s: "absent" });
     } else {
       setWorkspaces({ s: "loading" });
       exec(TOOLS.list, {})
-        .then((raw) => alive && setWorkspaces({ s: "ok", data: normalizeWorkspaces(raw), raw }))
+        .then((raw) => {
+          if (!alive) return;
+          const problem = rlsProblem(raw);
+          if (problem) setWorkspaces({ s: "down", error: problem });
+          else setWorkspaces({ s: "ok", data: normalizeWorkspaces(raw), raw });
+        })
         .catch((err: unknown) => alive && setWorkspaces({ s: "down", error: asError(err) }));
     }
-    if (!has(TOOLS.boundaries)) {
+    if (!hasBoundaries) {
       setBoundaries({ s: "absent" });
     } else {
       setBoundaries({ s: "loading" });
       exec(TOOLS.boundaries, {})
-        .then((raw) => alive && setBoundaries({ s: "ok", data: normalizeBoundaries(raw), raw }))
+        .then((raw) => {
+          if (!alive) return;
+          const problem = rlsProblem(raw);
+          if (problem) setBoundaries({ s: "down", error: problem });
+          else setBoundaries({ s: "ok", data: normalizeBoundaries(raw), raw });
+        })
         .catch((err: unknown) => alive && setBoundaries({ s: "down", error: asError(err) }));
     }
     return () => {
       alive = false;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [attempt]);
+  }, [attempt, hasStatus, hasList, hasBoundaries]);
 
   const loading =
     status.s === "loading" || workspaces.s === "loading" || boundaries.s === "loading";

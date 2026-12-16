@@ -47,6 +47,7 @@ const {
   citationResult,
   verifyCitation,
   formatWhen,
+  answerError,
 } = await import("../src/modules/resolution");
 
 const plain = (html: string) => html.replace(/<!-- -->/g, "");
@@ -176,6 +177,15 @@ describe("resolution helpers", () => {
     expect(formatWhen(1700000000000)).toBe("2023-11-14 22:13:20 UTC");
     expect(formatWhen(null)).toBe("not reported");
     expect(formatWhen("yesterday")).toBe("yesterday");
+  });
+
+  it("surfaces a returned ledger refusal instead of a shape error", () => {
+    expect(answerError({ code: "RLS_DENIED", error: "no access" })).toBe("refused — RLS_DENIED: no access");
+    expect(answerError({ result: { code: "E_LEDGER", error: "store unreadable" } })).toBe(
+      "refused — E_LEDGER: store unreadable",
+    );
+    expect(answerError({ error: "plain failure" })).toBe("refused — plain failure");
+    expect(answerError({ result: { resolutions: [] } })).toBeNull();
   });
 
   it("checks a citation through one read call and keeps failures typed", async () => {

@@ -46,6 +46,7 @@ const {
   parseLineageStats,
   parseLineageTrace,
   formatScore,
+  trustReadFailure,
   buildTrustArgs,
   runTrustAction,
   TRUST_ACTIONS,
@@ -98,6 +99,16 @@ describe("trust parsers", () => {
       allowed: true,
     });
     expect(parseTrustCheck({ entityId: "agent-a", action: "write_brain" })).toBeNull();
+  });
+
+  it("surfaces typed trust and lineage refusals instead of empty data", () => {
+    expect(trustReadFailure({ code: "E_GUEST_ADMIN", error: "guest refused" })).toBe(
+      "E_GUEST_ADMIN: guest refused",
+    );
+    expect(trustReadFailure({ error: "not available" })).toBe("not available");
+    expect(trustReadFailure({ leaderboard: [] })).toBeNull();
+    expect(trustReadFailure({ entry: { id: "x" }, ancestors: [] })).toBeNull();
+    expect(trustReadFailure(null)).toBeNull();
   });
 
   it("reads lineage counts and a trace with ancestors", () => {

@@ -10,7 +10,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mock = vi.hoisted(() => ({
   doorOpen: true,
   operatorSeat: true,
-  tools: ["cron_list"] as string[],
+  tools: ["cron_list"] as Array<string | { name: string; allowed?: boolean }>,
   pending: false,
 }));
 
@@ -24,7 +24,7 @@ vi.mock("../src/frame/conn", async (importOriginal) => {
       isSuccess: !mock.pending,
       isPending: mock.pending,
       isError: false,
-      data: { tools: mock.tools.map((name) => ({ name })) },
+      data: { tools: mock.tools.map((tool) => (typeof tool === "string" ? { name: tool } : tool)) },
       refetch: vi.fn(),
     }),
   };
@@ -68,6 +68,18 @@ describe("schedules page gate", () => {
     expect(html).toContain("Schedules");
     expect(html).toContain("data-skeleton");
     expect(html).toContain("schedules-refresh");
+  });
+
+  it("hides schedules when the cron tools are marked allowed:false", () => {
+    mock.tools = [
+      { name: "cron_list", allowed: false },
+      { name: "cron_schedule", allowed: false },
+      { name: "cron_run", allowed: false },
+    ];
+    const html = plain(renderToString(<Schedules />));
+    expect(html).toContain("cannot read schedules");
+    expect(html).not.toContain("schedules-refresh");
+    expect(html).not.toContain("Create a log-only timer");
   });
 });
 

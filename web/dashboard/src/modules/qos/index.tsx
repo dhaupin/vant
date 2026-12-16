@@ -390,15 +390,15 @@ export default function QosModule() {
   }
 
   const names = (toolsQ.data?.tools ?? [])
-    .map((tool) => tool.name)
-    .filter((name): name is string => typeof name === "string");
+    .filter((tool) => typeof tool.name === "string" && tool.allowed !== false)
+    .map((tool) => tool.name);
   if (!names.includes(TOOL)) {
     return (
       <div>
         <h1 className="text-lg font-semibold">QoS</h1>
         <p className="mt-1 text-sm text-ink-soft">{INTRO}</p>
         <div className="mt-4">
-          <NotConnected why="This pod does not offer quality-of-service status. Use the pod host configuration instead." />
+          <NotConnected why="This pod does not offer quality-of-service status for this seat. Use the pod host configuration instead." />
         </div>
       </div>
     );

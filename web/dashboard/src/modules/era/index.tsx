@@ -82,8 +82,12 @@ function nonEmptyNumber(value: unknown): number | null {
 /** Format a millisecond timestamp as a fixed UTC string. */
 export function formatTime(ms: number | null | undefined): string | null {
   if (typeof ms !== "number" || !Number.isFinite(ms)) return null;
-  const iso = new Date(ms).toISOString();
-  return `${iso.slice(0, 10)} ${iso.slice(11, 19)} UTC`;
+  try {
+    const iso = new Date(ms).toISOString();
+    return `${iso.slice(0, 10)} ${iso.slice(11, 19)} UTC`;
+  } catch {
+    return null;
+  }
 }
 
 export function eraStartArgs(intent: string): { intent: string } {
@@ -1122,6 +1126,7 @@ export default function Era() {
     .filter(
       (t) =>
         typeof t.name === "string" &&
+        t.allowed !== false &&
         (ERA_TOOL_NAMES as readonly string[]).includes(t.name),
     )
     .map((t) => t.name);

@@ -8,7 +8,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
  */
 
 const mock = vi.hoisted(() => ({
-  tools: [] as string[],
+  tools: [] as Array<string | { name: string; allowed?: boolean }>,
   doorOpen: true,
   operatorSeat: true,
 }));
@@ -20,7 +20,7 @@ vi.mock("../src/frame/conn", () => ({
     isSuccess: true,
     isPending: false,
     isError: false,
-    data: { tools: mock.tools.map((name) => ({ name })) },
+    data: { tools: mock.tools.map((tool) => (typeof tool === "string" ? { name: tool } : tool)) },
     refetch: vi.fn(),
   }),
   NotConnected: ({ why }: { why: string }) => (
@@ -88,6 +88,7 @@ describe("era argument builders", () => {
   it("formats timestamps in fixed UTC text", () => {
     expect(formatTime(0)).toBe("1970-01-01 00:00:00 UTC");
     expect(formatTime(null)).toBeNull();
+    expect(formatTime(1e20)).toBeNull();
   });
 });
 
@@ -324,6 +325,20 @@ describe("era section rendering", () => {
       stones: [],
       memory: [],
     },
+  });
+
+  it("ignores era tools the door marks allowed:false", () => {
+    mock.tools = [
+      { name: "era_current", allowed: false },
+      { name: "era_list", allowed: false },
+      { name: "era_trace", allowed: false },
+      { name: "vant_succession_info", allowed: false },
+      { name: "era_start", allowed: false },
+      { name: "era_close", allowed: false },
+    ];
+    const html = renderToString(<Era />);
+    expect(html).toContain("cannot use the era pages");
+    expect(html).not.toContain("data-skeleton");
   });
 
   it("renders the module header, summary skeleton, and honest missing states", () => {

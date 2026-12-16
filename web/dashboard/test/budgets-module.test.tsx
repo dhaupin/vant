@@ -61,6 +61,7 @@ const {
   holdOwner,
   holdStatus,
   parseEscrowStatus,
+  escrowRefusal,
 } = await import("../src/modules/budgets");
 
 beforeEach(() => {
@@ -120,6 +121,13 @@ describe("budgets parsing helpers", () => {
       workspacePools: [],
       daily: null,
     });
+  });
+
+  it("keeps a returned escrow refusal typed instead of showing empty budgets", () => {
+    const refused = { ok: false, code: "E_ESCROW_READ_FAILED", error: "store unreadable" };
+    expect(parseEscrowStatus(refused)).toBeNull();
+    expect(escrowRefusal(refused)).toBe("refused — E_ESCROW_READ_FAILED: store unreadable");
+    expect(escrowRefusal({ budgets: {} })).toBeNull();
   });
 
   it("labels workspace keys and formats amounts, holds, and the daily window", () => {
