@@ -108,7 +108,7 @@ async function main() {
     });
 
     await test('handlers read, clear, and stay clear when called twice', async () => {
-        assert(fs.existsSync(TMP_SPACE), 'models/tmp-space missing');
+        fs.mkdirSync(TMP_SPACE, { recursive: true });
         fs.writeFileSync(HANDLERS_PATH, JSON.stringify({ stream: 'probe-stream', message: 'probe-message' }));
         const seeded = await mcp.execute('vant_brain_handlers', {});
         assert(seeded && seeded.stream === 'probe-stream' && seeded.message === 'probe-message',

@@ -208,6 +208,8 @@ const BASELINE_TRANSITIVE = [
     'lib/nature.js',
     'lib/node-registry.js',
     'lib/num.js',
+    'lib/objects.js',
+    'lib/operator-capabilities.js',
     'lib/org-sync.js',
     'lib/pipeline.js',
     'lib/primitives.js',
