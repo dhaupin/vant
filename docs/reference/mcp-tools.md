@@ -1645,7 +1645,7 @@ traveler_open({ title: "batch-42 release" })
 
 ### traveler_hop
 
-Record a station-landing on a traveler (append-only ledger step). Any edit re-addresses the packet: the next id is derived from the new content, and `readdressed: true` says so. The landing tail is verified at every hop - a tampered packet refuses typed `E_TRAVELER_ADDRESS` and is never re-addressed. A v1 (pre-ring) address is read-only: the hop upgrades it to v2 only with a PROVEN ring (pass `signers`, or carry landings all signed by one enrolled principal), records `upgradedFrom`, and otherwise refuses `E_TRAVELER_ADDRESS_READ_ONLY`. Resolves `id` explicitly, or the LATEST packet in the pin ledger when omitted. Write-class (default gate).
+Record a station-landing on a traveler (append-only ledger step). Any edit re-addresses the packet: the next id is derived from the new content, and `readdressed: true` says so. The landing tail is verified at every hop - a tampered packet refuses typed `E_TRAVELER_ADDRESS` and is never re-addressed. A v1 (pre-ring) address is read-only: the hop upgrades it to v2 only with a PROVEN ring (pass `signers`, or carry landings all signed by one enrolled principal), records `upgradedFrom`, and otherwise refuses `E_TRAVELER_ADDRESS_READ_ONLY`. Resolves `id` explicitly, or the LATEST packet in the pin ledger when omitted. Write-class (default gate); operator-seat action (guests are refused).
 
 **Params:**
 
@@ -1665,7 +1665,7 @@ Record a station-landing on a traveler (append-only ledger step). Any edit re-ad
 
 ### traveler_carry
 
-Route a traveler through its bill of stations: the certified letter (pass 259/260/261). Each stage CHECKS (RLS lineage), RISKS (escrow for privileged hops), ASSIMILATES (an optional `part` per station, landing in `slots.assembly` inside the content address), signs off, and AUDITS. A declared `template` is enforced IN ORDER against the route: reordering a stage, truncating/padding the bill, or an unplanned extra station refuses typed `E_CARRIER_TEMPLATE`; wildcard rows (`by:"*"`, `op:"*"`) leave stage identity to the caller. A refused stage DROPS the packet (the report names the stage and code) and the walk certifies where continuity stops. Write-class (default gate).
+Route a traveler through its bill of stations: the certified letter (pass 259/260/261). Each stage CHECKS (RLS lineage), RISKS (escrow for privileged hops), ASSIMILATES (an optional `part` per station, landing in `slots.assembly` inside the content address), signs off, and AUDITS. A declared `template` is enforced IN ORDER against the route: reordering a stage, truncating/padding the bill, or an unplanned extra station refuses typed `E_CARRIER_TEMPLATE`; wildcard rows (`by:"*"`, `op:"*"`) leave stage identity to the caller. A refused stage DROPS the packet (the report names the stage and code) and the walk certifies where continuity stops. Write-class (default gate); operator-seat action (guests are refused).
 
 **Params:**
 

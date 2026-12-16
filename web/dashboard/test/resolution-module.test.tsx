@@ -110,6 +110,24 @@ describe("resolution helpers", () => {
     expect(normalizeResolution("junk")).toBeNull();
   });
 
+  it("uses the pod's resolved_at timestamp when createdAt is absent", () => {
+    const ledger = normalizeResolution({
+      result: {
+        resolutions: [
+          {
+            file: "welcome.md",
+            entry: "Notes are plain markdown files",
+            status: "resolved",
+            resolved_at: "2026-12-16T03:58:35.482Z",
+            expiresAt: "2026-12-23T03:58:35.482Z",
+          },
+        ],
+      },
+    });
+    expect(ledger?.resolutions[0]?.createdAt).toBe("2026-12-16T03:58:35.482Z");
+    expect(ledger?.resolutions[0]?.expiresAt).toBe("2026-12-23T03:58:35.482Z");
+  });
+
   it("normalizes citation sources and keeps the pod's count", () => {
     const list = normalizeCitations({
       result: {

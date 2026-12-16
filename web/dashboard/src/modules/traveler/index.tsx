@@ -4,7 +4,8 @@ import { localShape, mintTraveler, TRAVEL_VERSION, TRAVEL_CODES, type Traveler }
 import { Refusal } from "../../frame/Refusal";
 import { Spinner } from "../../frame/ui";
 import { LineageView, idRefusal, readLineage, type TravelerStatusOut } from "./lineage";
-import { AdvanceTravelerCard } from "./advance";
+import { useOperatorSeat } from "../../frame/conn";
+import { AdvanceTravelerGate } from "./advance";
 
 /**
  * Module: traveler (the enterprise router object's front end, prd-web.md
@@ -360,6 +361,7 @@ function LedgerCard({ prefillId }: { prefillId: string | null }) {
 
 export default function TravelerModule() {
   const [prefill, setPrefill] = useState<string | null>(null);
+  const operatorSeat = useOperatorSeat();
   return (
     <div>
       <h1 className="text-lg font-semibold">Traveler</h1>
@@ -373,7 +375,8 @@ export default function TravelerModule() {
             setPrefill(t.id);
           }}
         />
-        <AdvanceTravelerCard
+        <AdvanceTravelerGate
+          operator={operatorSeat}
           onAdvanced={(newId) => {
             setPrefill(newId);
           }}
