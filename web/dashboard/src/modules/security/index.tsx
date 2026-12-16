@@ -13,6 +13,10 @@ import { newestFirst, readAuditLedger, type PodAuditEntry } from "../audit";
  *   vant_audit_list           recent security-related audit entries
  *   nodes_list                registered nodes
  *   agora_nodes               mesh peers
+ *   vant_sandbox_status       sandbox counters and uptime
+ *   vant_framework_status     framework, brain, and action count
+ *   vant_sudo_*               sudo layer, tasks, and scopes (read-only)
+ *   vant_habitat_status       workspaces and row-level boundaries
  * Every card handles missing tools, refusals, empty lists, and loading on its
  * own. Pure helpers stay exported so tests pin the parsing and filtering.
  */
@@ -117,6 +121,287 @@ function problemFromRead(read: { error: string; code?: string }): CardProblem {
   return read.code
     ? { message: read.error, code: read.code }
     : { message: read.error };
+}
+
+/* ------------------------------------------------------------- access posture */
+
+const POSTURE_TOOLS = {
+  sandbox: "vant_sandbox_status",
+  framework: "vant_framework_status",
+  sudoTasks: "vant_sudo_listTasks",
+  sudoScopes: "vant_sudo_getScopes",
+  sudoLayer: "vant_sudo_getLayerStatus",
+  habitat: "vant_habitat_status",
+} as const;
+
+export const POSTURE_TOOL_NAMES = Object.values(POSTURE_TOOLS);
+
+export interface SandboxStatus {
+  active: number | null;
+  reads: number | null;
+  writes: number | null;
+  uptimeMs: number | null;
+  raw: unknown;
+}
+
+export interface FrameworkStatus {
+  agent: string | null;
+  version: string | null;
+  enabled: boolean | null;
+  brain: string | null;
+  mcpTools: number | null;
+  configMode: string | null;
+  raw: unknown;
+}
+
+export interface SudoTask {
+  id: string;
+  scopes: string[];
+  level: number | null;
+  history: number | null;
+}
+
+export interface SudoTasks {
+  tasks: SudoTask[];
+  raw: unknown;
+}
+
+export interface SudoScopes {
+  scopes: string[];
+  raw: unknown;
+}
+
+export interface SudoLayer {
+  name: string | null;
+  type: string | null;
+  enabled: boolean | null;
+  raw: unknown;
+}
+
+export interface HabitatPosture {
+  workspaceCount: number;
+  workspaceNames: string[];
+  currentWorkspace: string | null;
+  boundaryCount: number | null;
+  contextCount: number | null;
+  inputCount: number | null;
+  raw: unknown;
+}
+
+function numberOrNull(value: unknown): number | null {
+  return typeof value === "number" && Number.isFinite(value) ? value : null;
+}
+
+function boolOrNull(value: unknown): boolean | null {
+  return typeof value === "boolean" ? value : null;
+}
+
+/** Humanize a millisecond uptime without inventing a value. */
+export function formatUptime(ms: number | null): string {
+  if (ms === null) return "not reported";
+  if (ms < 1000) return `${Math.max(0, Math.round(ms))} ms`;
+  const seconds = Math.floor(ms / 1000);
+  if (seconds < 60) return `${seconds} second${seconds === 1 ? "" : "s"}`;
+  const minutes = Math.floor(seconds / 60);
+  if (minutes < 60) return `${minutes} minute${minutes === 1 ? "" : "s"}`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours} hour${hours === 1 ? "" : "s"}`;
+  const days = Math.floor(hours / 24);
+  return `${days} day${days === 1 ? "" : "s"}`;
+}
+
+export function readSandboxStatus(raw: unknown): SandboxStatus | null {
+  const value = unwrapResult(raw);
+  if (!isRecord(value)) return null;
+  if (!["active", "reads", "writes", "uptime"].some((key) => key in value)) return null;
+  return {
+    active: numberOrNull(value.active),
+    reads: numberOrNull(value.reads),
+    writes: numberOrNull(value.writes),
+    uptimeMs: numberOrNull(value.uptime),
+    raw: value,
+  };
+}
+
+export function readFrameworkStatus(raw: unknown): FrameworkStatus | null {
+  const value = unwrapResult(raw);
+  const status = isRecord(value) && isRecord(value.status) ? value.status : value;
+  if (!isRecord(status)) return null;
+  if (!["agent", "version", "enabled", "brain", "mcp", "config"].some((key) => key in status)) {
+    return null;
+  }
+  const mcp = isRecord(status.mcp) ? status.mcp : null;
+  return {
+    agent: strOrNull(status.agent),
+    version: strOrNull(status.version),
+    enabled: boolOrNull(status.enabled),
+    brain: strOrNull(status.brain),
+    mcpTools: mcp ? numberOrNull(mcp.tools) : null,
+    configMode: strOrNull(status.config),
+    raw: status,
+  };
+}
+
+export function readSudoTasks(raw: unknown): SudoTasks | null {
+  const value = unwrapResult(raw);
+  const rows = Array.isArray(value)
+    ? value
+    : isRecord(value) && Array.isArray(value.tasks)
+      ? value.tasks
+      : null;
+  if (!rows) return null;
+  const tasks: SudoTask[] = [];
+  for (const item of rows) {
+    if (!isRecord(item)) continue;
+    const id = strOrNull(item.id);
+    if (!id) continue;
+    tasks.push({
+      id,
+      scopes: stringList(item.scopes),
+      level: numberOrNull(item.level),
+      history: numberOrNull(item.history),
+    });
+  }
+  return { tasks, raw: value };
+}
+
+export function readSudoScopes(raw: unknown): SudoScopes | null {
+  const value = unwrapResult(raw);
+  const scopes = Array.isArray(value)
+    ? stringList(value)
+    : isRecord(value) && Array.isArray(value.scopes)
+      ? stringList(value.scopes)
+      : null;
+  return scopes ? { scopes, raw: value } : null;
+}
+
+export function readSudoLayer(raw: unknown): SudoLayer | null {
+  const value = unwrapResult(raw);
+  if (!isRecord(value)) return null;
+  if (!["name", "type", "enabled"].some((key) => key in value)) return null;
+  return {
+    name: strOrNull(value.name),
+    type: strOrNull(value.type),
+    enabled: boolOrNull(value.enabled),
+    raw: value,
+  };
+}
+
+export function readHabitatPosture(raw: unknown): HabitatPosture | null {
+  const value = unwrapResult(raw);
+  if (!isRecord(value)) return null;
+  const workspaces = Array.isArray(value.workspaces) ? value.workspaces : [];
+  const workspaceNames: string[] = [];
+  for (const item of workspaces) {
+    const name = typeof item === "string"
+      ? strOrNull(item)
+      : isRecord(item)
+        ? strOrNull(item.name) ?? strOrNull(item.id)
+        : null;
+    if (name && !workspaceNames.includes(name)) workspaceNames.push(name);
+  }
+  if (!["workspaces", "currentWorkspace", "boundaries", "contexts", "inputs"].some((key) => key in value)) {
+    return null;
+  }
+  return {
+    workspaceCount: workspaces.length,
+    workspaceNames,
+    currentWorkspace: strOrNull(value.currentWorkspace),
+    boundaryCount: numberOrNull(value.boundaries),
+    contextCount: numberOrNull(value.contexts),
+    inputCount: numberOrNull(value.inputs),
+    raw: value,
+  };
+}
+
+function rawJson(value: unknown): string {
+  try {
+    const text = JSON.stringify(value, null, 2);
+    return text === undefined ? String(value) : text;
+  } catch {
+    return String(value);
+  }
+}
+
+function RawDetails({ value }: { value: unknown }) {
+  return (
+    <details className="mt-2 text-[10px] text-ink-soft">
+      <summary className="cursor-pointer">Raw answer</summary>
+      <pre className="mt-1 overflow-x-auto whitespace-pre-wrap break-words rounded bg-paper p-2 font-mono text-[10px]">
+        {rawJson(value)}
+      </pre>
+    </details>
+  );
+}
+
+function usePosture<T>(
+  tool: string,
+  parse: (raw: unknown) => T | null,
+  enabled: boolean,
+  refreshKey: number,
+  attempt: number,
+): LoadState<T> {
+  const [state, setState] = useState<LoadState<T>>(
+    enabled ? { s: "loading" } : { s: "absent", tool },
+  );
+
+  useEffect(() => {
+    if (!enabled) {
+      setState({ s: "absent", tool });
+      return;
+    }
+    let alive = true;
+    setState({ s: "loading" });
+    exec(tool, {})
+      .then((raw) => {
+        if (!alive) return;
+        const refused = refusalOf(raw);
+        if (refused) {
+          setState({ s: "down", problem: refused });
+          return;
+        }
+        const data = parse(raw);
+        if (!data) {
+          setState({
+            s: "down",
+            problem: { message: "The pod sent a status this page could not read." },
+          });
+          return;
+        }
+        setState({ s: "ok", data });
+      })
+      .catch((err: unknown) => {
+        if (alive) setState({ s: "down", problem: cardProblem(err) });
+      });
+    return () => {
+      alive = false;
+    };
+  }, [tool, parse, enabled, refreshKey, attempt]);
+
+  return state;
+}
+
+function PostureBody<T>({
+  state,
+  onRetry,
+  children,
+}: {
+  state: LoadState<T>;
+  onRetry: () => void;
+  children: (data: T) => ReactNode;
+}) {
+  if (state.s === "loading") return <PanelSkeleton rows={2} />;
+  if (state.s === "absent") return <MissingTool tool={state.tool} />;
+  if (state.s === "down") {
+    return (
+      <ProblemView
+        problem={state.problem}
+        whyNetwork="The pod is not reachable, so this status cannot be shown."
+        onRetry={onRetry}
+      />
+    );
+  }
+  return <>{children(state.data)}</>;
 }
 
 /* ------------------------------------------------------------ pipeline scan */
@@ -579,7 +864,7 @@ function CardShell({
 }) {
   return (
     <section
-      className="rounded-lg border border-line bg-surface p-4"
+      className="min-w-0 rounded-lg border border-line bg-surface p-4"
       data-testid={testId}
     >
       <h2 className="text-sm font-semibold">{title}</h2>
@@ -1104,6 +1389,218 @@ export function PeersCard({
   );
 }
 
+function PostureFact({ label, value }: { label: string; value: ReactNode }) {
+  return (
+    <div>
+      <dt className="text-[10px] font-semibold uppercase tracking-wider text-ink-soft">{label}</dt>
+      <dd className="mt-0.5 break-words text-xs">{value}</dd>
+    </div>
+  );
+}
+
+export function AccessPosture({
+  caps,
+  operatorSeat,
+  refreshKey = 0,
+}: {
+  caps: string[];
+  operatorSeat: boolean;
+  refreshKey?: number;
+}) {
+  const [attempt, setAttempt] = useState(0);
+  const has = (tool: string) => operatorSeat && caps.includes(tool);
+  const sandbox = usePosture(POSTURE_TOOLS.sandbox, readSandboxStatus, has(POSTURE_TOOLS.sandbox), refreshKey, attempt);
+  const framework = usePosture(POSTURE_TOOLS.framework, readFrameworkStatus, has(POSTURE_TOOLS.framework), refreshKey, attempt);
+  const sudoTasks = usePosture(POSTURE_TOOLS.sudoTasks, readSudoTasks, has(POSTURE_TOOLS.sudoTasks), refreshKey, attempt);
+  const sudoScopes = usePosture(POSTURE_TOOLS.sudoScopes, readSudoScopes, has(POSTURE_TOOLS.sudoScopes), refreshKey, attempt);
+  const sudoLayer = usePosture(POSTURE_TOOLS.sudoLayer, readSudoLayer, has(POSTURE_TOOLS.sudoLayer), refreshKey, attempt);
+  const habitat = usePosture(POSTURE_TOOLS.habitat, readHabitatPosture, has(POSTURE_TOOLS.habitat), refreshKey, attempt);
+  const loading = [sandbox, framework, sudoTasks, sudoScopes, sudoLayer, habitat].some(
+    (state) => state.s === "loading",
+  );
+  const retry = () => setAttempt((n) => n + 1);
+
+  if (!operatorSeat) {
+    return (
+      <section className="mt-6" data-testid="security-posture">
+        <h2 className="text-sm font-semibold">Access posture</h2>
+        <p className="mt-1 text-xs text-ink-soft">
+          Admin access is needed to read sandbox, sudo, and habitat status. Sign in
+          with an admin account and bind an operator seat in Settings.
+        </p>
+      </section>
+    );
+  }
+
+  const sudoRaw = {
+    layer: sudoLayer.s === "ok" ? sudoLayer.data.raw : null,
+    tasks: sudoTasks.s === "ok" ? sudoTasks.data.raw : null,
+    scopes: sudoScopes.s === "ok" ? sudoScopes.data.raw : null,
+  };
+
+  return (
+    <section className="mt-6" data-testid="security-posture">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 className="text-sm font-semibold">Access posture</h2>
+          <p className="mt-1 text-xs text-ink-soft">
+            Sandbox, framework, sudo, and habitat status. These reads need an
+            operator seat.
+          </p>
+        </div>
+        <button
+          type="button"
+          data-testid="security-posture-refresh"
+          onClick={retry}
+          disabled={loading}
+          className="rounded border border-line px-2 py-1 text-xs hover:bg-ink/5 disabled:opacity-50"
+        >
+          {loading ? "Refreshing…" : "Refresh"}
+        </button>
+      </div>
+
+      <div className="mt-4 grid gap-4 lg:grid-cols-2">
+        <CardShell
+          testId="security-sandbox"
+          title="Sandbox"
+          description="The execution sandbox's live counters and uptime."
+          source={POSTURE_TOOLS.sandbox}
+        >
+          <PostureBody state={sandbox} onRetry={retry}>
+            {(data) => (
+              <>
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                  <CountTile label="Active operations" value={data.active ?? "not reported"} />
+                  <CountTile label="Reads" value={data.reads ?? "not reported"} />
+                  <CountTile label="Writes" value={data.writes ?? "not reported"} />
+                  <CountTile label="Uptime" value={formatUptime(data.uptimeMs)} />
+                </div>
+                <RawDetails value={data.raw} />
+              </>
+            )}
+          </PostureBody>
+        </CardShell>
+
+        <CardShell
+          testId="security-framework"
+          title="Framework"
+          description="The running framework, its brain, and its action count."
+          source={POSTURE_TOOLS.framework}
+        >
+          <PostureBody state={framework} onRetry={retry}>
+            {(data) => (
+              <>
+                <dl className="grid gap-2 text-xs sm:grid-cols-2">
+                  <PostureFact label="Agent" value={data.agent ?? "not reported"} />
+                  <PostureFact label="Version" value={data.version ?? "not reported"} />
+                  <PostureFact label="Brain" value={data.brain ?? "not reported"} />
+                  <PostureFact
+                    label="Enabled"
+                    value={data.enabled === null ? "not reported" : data.enabled ? "Yes" : "No"}
+                  />
+                  <PostureFact
+                    label="Actions"
+                    value={data.mcpTools === null ? "not reported" : String(data.mcpTools)}
+                  />
+                  <PostureFact label="Config" value={data.configMode ?? "not reported"} />
+                </dl>
+                <RawDetails value={data.raw} />
+              </>
+            )}
+          </PostureBody>
+        </CardShell>
+
+        <CardShell
+          testId="security-sudo"
+          title="Sudo access"
+          description="Tasks, scopes, and the sudo layer. This view only reads."
+          source={`${POSTURE_TOOLS.sudoLayer} · ${POSTURE_TOOLS.sudoTasks} · ${POSTURE_TOOLS.sudoScopes}`}
+        >
+          <PostureBody state={sudoLayer} onRetry={retry}>
+            {(layer) => (
+              <p className="text-xs text-ink-soft">
+                Layer: {layer.name ?? "Sudo"} ·{" "}
+                {layer.enabled === null ? "state not reported" : layer.enabled ? "enabled" : "disabled"}
+              </p>
+            )}
+          </PostureBody>
+          <PostureBody state={sudoTasks} onRetry={retry}>
+            {(data) =>
+              data.tasks.length === 0 ? (
+                <p className="mt-2 text-xs text-ink-soft">No sudo tasks are active.</p>
+              ) : (
+                <ul className="mt-2 space-y-1.5">
+                  {data.tasks.map((task) => (
+                    <li
+                      key={task.id}
+                      className="rounded-md border border-line bg-paper px-3 py-1.5 text-xs"
+                    >
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="break-all font-medium">{task.id}</span>
+                        <span className="text-ink-soft">Level {task.level ?? "not reported"}</span>
+                        {task.history !== null ? (
+                          <span className="text-ink-soft">{task.history} history entries</span>
+                        ) : null}
+                      </div>
+                      <p className="mt-1 break-words text-ink-soft">
+                        Scopes: {task.scopes.length > 0 ? task.scopes.join(", ") : "none reported"}
+                      </p>
+                    </li>
+                  ))}
+                </ul>
+              )
+            }
+          </PostureBody>
+          <PostureBody state={sudoScopes} onRetry={retry}>
+            {(data) => (
+              <p className="mt-2 break-words text-xs text-ink-soft">
+                Available scopes: {data.scopes.length > 0 ? data.scopes.join(", ") : "none reported"}
+              </p>
+            )}
+          </PostureBody>
+          {sudoLayer.s === "ok" || sudoTasks.s === "ok" || sudoScopes.s === "ok" ? (
+            <RawDetails value={sudoRaw} />
+          ) : null}
+        </CardShell>
+
+        <CardShell
+          testId="security-habitat"
+          title="Habitat and access rules"
+          description="Workspaces and row-level boundaries for this pod."
+          source={POSTURE_TOOLS.habitat}
+        >
+          <PostureBody state={habitat} onRetry={retry}>
+            {(data) => (
+              <>
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                  <CountTile label="Workspaces" value={data.workspaceCount} />
+                  <CountTile label="Boundaries" value={data.boundaryCount ?? "not reported"} />
+                  <CountTile label="Contexts" value={data.contextCount ?? "not reported"} />
+                  <CountTile label="Inputs" value={data.inputCount ?? "not reported"} />
+                </div>
+                <p className="mt-2 break-words text-xs text-ink-soft">
+                  Current workspace: {data.currentWorkspace ?? "not reported"}
+                </p>
+                {data.workspaceNames.length > 0 ? (
+                  <p className="mt-1 break-words text-xs text-ink-soft">
+                    Workspaces: {data.workspaceNames.join(", ")}
+                  </p>
+                ) : null}
+                <RawDetails value={data.raw} />
+              </>
+            )}
+          </PostureBody>
+        </CardShell>
+      </div>
+
+      <p className="mt-3 text-xs text-ink-soft">
+        Request validation, rate limits, and rules have no read action on this pod
+        yet. Use the pod CLI to inspect them.
+      </p>
+    </section>
+  );
+}
+
 /* ------------------------------------------------------------------ module */
 
 export function SecurityBody({
@@ -1249,7 +1746,8 @@ export function SecurityBody({
   }, [hasPeers, attempt, refreshKey]);
 
   const retry = () => setAttempt((n) => n + 1);
-  const anyAvailable = hasPipeline || hasGuests || hasAudit || hasNodes || hasPeers;
+  const hasPosture = operatorSeat && POSTURE_TOOL_NAMES.some((tool) => caps.includes(tool));
+  const anyAvailable = hasPipeline || hasGuests || hasAudit || hasNodes || hasPeers || hasPosture;
 
   return (
     <div>
@@ -1268,6 +1766,7 @@ export function SecurityBody({
           <PeersCard state={peers} onRetry={retry} />
         </div>
       </div>
+      <AccessPosture caps={caps} operatorSeat={operatorSeat} refreshKey={refreshKey} />
     </div>
   );
 }

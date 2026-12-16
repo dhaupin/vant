@@ -151,7 +151,17 @@ async function withDoor(fn) {
             'vant_audit_list', 'vant_audit_log',
             'governance_stats', 'governance_history',
             'era_current', 'era_list', 'era_trace', 'era_start', 'era_close',
-            'vant_succession_info'
+            'vant_succession_info',
+            'trust_leaderboard', 'trust_getScore', 'trust_can', 'lineage_stats', 'lineage_trace',
+            'cron_list',
+            'stream_stats', 'stream_list', 'stream_info', 'stream_peek',
+            'vant_citations_list', 'vant_citations_format', 'vant_resolution_list',
+            'vant_sandbox_status', 'vant_framework_status',
+            'vant_sudo_getLayerStatus', 'vant_sudo_getScopes', 'vant_sudo_listTasks',
+            'vant_sudo_getTask', 'vant_sudo_can',
+            'vant_habitat_status', 'vant_habitat_listWorkspaces',
+            'vant_habitat_getBoundaries', 'vant_habitat_can',
+            'vant_boot_status', 'vant_universe_status', 'world_status'
         ].sort();
         assert.deepStrictEqual(operatorSeat.OPERATOR_TOOLS.slice().sort(), expected);
     });
@@ -264,6 +274,20 @@ async function withDoor(fn) {
             const pivot = await call(tokens.seat, 'vant_call', { name: 'vant_config_get', args: { key: 'relay.gateKey' } });
             assert.strictEqual(pivot.status, 403, 'config read pivot status ' + pivot.status + ': ' + pivot.body.slice(0, 200));
             assert.ok(/E_OPERATOR_TOOL_DENIED/.test(pivot.body), 'config read pivot was not denied: ' + pivot.body.slice(0, 200));
+        });
+
+        await check('D3d operator seat can call the new read-only dashboard tools', async () => {
+            for (const tool of [
+                'trust_leaderboard', 'lineage_stats', 'cron_list', 'stream_stats',
+                'vant_citations_list', 'vant_resolution_list', 'vant_sandbox_status',
+                'vant_framework_status', 'vant_sudo_getLayerStatus', 'vant_sudo_getScopes',
+                'vant_sudo_listTasks', 'vant_habitat_status', 'vant_habitat_listWorkspaces',
+                'vant_boot_status', 'vant_universe_status', 'world_status',
+            ]) {
+                const r = await call(tokens.seat, tool, {});
+                assert.notStrictEqual(r.status, 403, tool + ' was denied: ' + r.body.slice(0, 200));
+                assert.ok(!/E_OPERATOR_TOOL_DENIED/.test(r.body), tool + ' was denied: ' + r.body.slice(0, 200));
+            }
         });
 
         await check('D4 non-allowlisted tools and vant_call pivot are refused 403', async () => {
