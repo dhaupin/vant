@@ -11,7 +11,7 @@ import {
 import { Refusal } from "../../frame/Refusal";
 import CarrierShare from "../../frame/CarrierShare";
 import { AppLink } from "../../frame/AppLink";
-import { useOperatorSeat, useToolsQuery } from "../../frame/conn";
+import { NotConnected, useOperatorSeat, useToolsQuery } from "../../frame/conn";
 
 /**
  * Module: carriers (prd-carrier-share.md 3.2, phase P5a). Four surfaces:
@@ -521,14 +521,13 @@ export default function Carriers() {
     : [];
   const usable = (name: string): boolean =>
     offered.some((t) => t.name === name && (operatorSeat || t.guestClass === "read"));
+  const locked = offered.filter((t) => !(operatorSeat || t.guestClass === "read"));
   const canLanes = usable("carrier_lane_list");
   const canTravelers = usable("traveler_list");
   const canStatus = usable("traveler_status");
-  const canStamp = operatorSeat && usable("traveler_stamp");
-  const canEncode = operatorSeat && usable("carrier_encode");
-  const canAudit = operatorSeat && usable("traveler_audit");
-  const stampOffered = offered.some((t) => t.name === "traveler_stamp");
-  const encodeOffered = offered.some((t) => t.name === "carrier_encode");
+  const canStamp = usable("traveler_stamp");
+  const canEncode = usable("carrier_encode");
+  const canAudit = usable("traveler_audit");
 
   const [roster, setRoster] = useState<
     | { s: "stub" }
@@ -564,6 +563,26 @@ export default function Carriers() {
         );
     }
   }, [toolsQ.isSuccess, canLanes, canTravelers]);
+
+  if (toolsQ.isError) {
+    const e = toolsQ.error as ApiError;
+    return (
+      <div>
+        <h1 className="text-lg font-semibold">Carriers</h1>
+        <p className="mt-1 text-sm text-ink-soft">
+          Share a packet on a lane you choose. The lanes, custom plates, packet
+          history, stamps, and share preview all come from this pod.
+        </p>
+        <div className="mt-4" data-testid="carriers-tools-error">
+          {e.kind === "network" ? (
+            <NotConnected why="The dashboard cannot reach the pod, so carriers cannot load." />
+          ) : (
+            <Refusal error={e} onRetry={() => toolsQ.refetch()} />
+          )}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div>
@@ -629,7 +648,7 @@ export default function Carriers() {
         title="Stamps"
         hint="Show a stamp for a packet. If this node does not hold the packet, it says so instead of drawing a stamp."
       >
-        {!canStamp && stampOffered ? (
+        {!canStamp && locked.some((t) => t.name === "traveler_stamp") ? (
           <p className="text-sm text-ink-soft" data-testid="carriers-stamp-gate">
             Showing stamps is a write-class action and needs an operator seat.
           </p>
@@ -650,7 +669,7 @@ export default function Carriers() {
       >
         {canEncode ? (
           <SharePanel roster={roster.s === "up" ? roster.r : null} ids={ledger.s === "up" ? ledger.r.ids : []} />
-        ) : encodeOffered ? (
+        ) : locked.some((t) => t.name === "carrier_encode") ? (
           <p className="text-sm text-ink-soft" data-testid="carriers-share-gate">
             Building a share preview is a write-class action and needs an operator seat.
           </p>

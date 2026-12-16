@@ -1,8 +1,10 @@
 import { renderToString } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
+import { ApiError } from "../src/api";
 
 const mock = vi.hoisted(() => ({
   operatorSeat: true,
+  error: null as unknown,
   tools: [
     { name: "consensus_list", guestClass: "read" },
     { name: "consensus_get", guestClass: "read" },
@@ -17,17 +19,35 @@ vi.mock("../src/frame/conn", async (importOriginal) => {
   return {
     ...actual,
     useOperatorSeat: () => mock.operatorSeat,
-    useToolsQuery: () => ({
-      isSuccess: true,
-      isPending: false,
-      isError: false,
-      data: { tools: mock.tools },
-      refetch: vi.fn(),
-    }),
+    useToolsQuery: () =>
+      mock.error
+        ? {
+            isSuccess: false,
+            isPending: false,
+            isError: true,
+            error: mock.error,
+            data: undefined,
+            refetch: vi.fn(),
+          }
+        : {
+            isSuccess: true,
+            isPending: false,
+            isError: false,
+            data: { tools: mock.tools },
+            refetch: vi.fn(),
+          },
   };
 });
 
+vi.mock("../src/api", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../src/api")>();
+  return { ...actual, exec: vi.fn() };
+});
+
+const api = await import("../src/api");
+
 import Consensus, {
+  enrichTopic,
   ballotError,
   consensusCreateArgs,
   expiredOpenTopic,
@@ -282,5 +302,35 @@ describe("consensus module rendering", () => {
     } finally {
       mock.operatorSeat = true;
     }
+  });
+
+  it("shows a tools-query error instead of a loading skeleton", () => {
+    mock.error = new ApiError("unreachable", "network");
+    try {
+      const html = renderToString(<Consensus />);
+      expect(html).toContain('data-testid="consensus-tools-error"');
+      expect(html).toContain("The dashboard cannot reach the pod");
+      expect(html).not.toContain("data-skeleton");
+    } finally {
+      mock.error = null;
+    }
+  });
+
+  it("does not enrich a guest topic list with detail or tally calls", async () => {
+    vi.mocked(api.exec).mockReset();
+    const summary = { topic: "t1", status: "open", deadline: 1 };
+    const out = await enrichTopic(summary, "", false, false);
+    expect(out).toEqual(summary);
+    expect(api.exec).not.toHaveBeenCalled();
+  });
+
+  it("reads detail but skips tally when tally is gated", async () => {
+    vi.mocked(api.exec).mockReset();
+    vi.mocked(api.exec).mockResolvedValue({ topic: "t1", status: "open", deadline: 1 });
+    const summary = { topic: "t1", status: "open", deadline: 1 };
+    const out = await enrichTopic(summary, "", true, false);
+    expect(api.exec).toHaveBeenCalledTimes(1);
+    expect(api.exec).toHaveBeenCalledWith("consensus_get", { topic: "t1" });
+    expect(out.ledger).toBeTruthy();
   });
 });

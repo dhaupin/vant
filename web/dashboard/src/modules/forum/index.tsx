@@ -118,7 +118,7 @@ export default function Forum() {
       ) : null}
       {hasStatus ? <StatusCard refreshKey={refresh} /> : null}
       {readableActionCaps.length > 0 ? (
-        <ForumActionPanel caps={readableActionCaps} onChanged={() => setRefresh((v) => v + 1)} />
+        <ForumActionPanel caps={actionCaps} onChanged={() => setRefresh((v) => v + 1)} />
       ) : null}
       {hasLockedActions ? (
         <p className="mt-4 text-xs text-ink-soft">

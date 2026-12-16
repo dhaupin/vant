@@ -194,13 +194,6 @@ export async function runMarketRead(
   }
 }
 
-const MARKET_OPERATOR_GATED = new Set([
-  ...MARKET_WRITE_ACTIONS.map((row) => row.tool),
-  "market_stats",
-  "market_getTrade",
-  "market_getBids",
-]);
-
 function isGuestReadCap(cap: { guestClass?: string }): boolean {
   return cap.guestClass === "read";
 }
@@ -247,8 +240,7 @@ export default function Market() {
   const canBid = operatorSeat && names.has("market_bid");
   const canTrade = operatorSeat && names.has("market_trade");
   const canCancel = operatorSeat && names.has("market_cancelTrade");
-  const hasLockedWrite =
-    !operatorSeat && caps.some((c) => MARKET_OPERATOR_GATED.has(c.name) && !isGuestReadCap(c));
+  const hasLockedWrite = !operatorSeat && caps.some((c) => !isGuestReadCap(c));
   const moreCaps = caps.filter(
     (c) => !GUIDED_MARKET_TOOLS.has(c.name) && (operatorSeat || isGuestReadCap(c)),
   );
