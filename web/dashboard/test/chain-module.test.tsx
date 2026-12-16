@@ -155,6 +155,25 @@ describe("ProbeCard — the probe rides the pod, ready-by-render", () => {
     // SSR renders no verdict until a probe is actually run — no fabricated data
     expect(html).not.toContain("ok:true");
   });
+
+  it("explains that no pod seat is active instead of offering a 401 probe", () => {
+    actions.setToken("local", null);
+    const html = renderToString(<ProbeCard />);
+    expect(html).toContain("No pod seat is active for this dashboard");
+    expect(html).toContain("Settings");
+    expect(html).toMatch(/disabled/);
+  });
+
+  it("offers the probe when a guest token is present", () => {
+    actions.setToken("local", "vguest_test");
+    try {
+      const html = renderToString(<ProbeCard />);
+      expect(html).not.toContain("No pod seat is active");
+      expect(html).not.toMatch(/disabled=""/);
+    } finally {
+      actions.setToken("local", null);
+    }
+  });
 });
 
 describe("Chain module — the READ (registry #20)", () => {

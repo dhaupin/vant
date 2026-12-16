@@ -125,8 +125,16 @@ export function ProbeCard() {
   const [reply, setReply] = useState<BridgeReply | null>(null);
   const [why, setWhy] = useState<string | null>(null);
   const [stub, setStub] = useState(false);
+  const bound = useApp((s) => s.boundFor.includes(s.property));
+  const token = useApp((s) => s.tokens[s.property] ?? "");
+  const seatReady = bound || !!token;
 
   const probe = useCallback(() => {
+    if (!seatReady) {
+      setReply(null);
+      setWhy("No pod seat is active for this dashboard. Bind an operator seat or a guest seat in Settings, then test the connection.");
+      return;
+    }
     setStub(true);
     setWhy(null);
     setReply(null);
@@ -134,14 +142,14 @@ export function ProbeCard() {
       .then((r: BridgeReply) => setReply(r))
       .catch((e: ApiError) => setWhy(e.message))
       .finally(() => setStub(false));
-  }, []);
+  }, [seatReady]);
 
   return (
     <div className="rounded-lg border border-line bg-surface p-3 text-sm">
       <button
         type="button"
         onClick={probe}
-        disabled={stub}
+        disabled={stub || !seatReady}
         className="rounded border border-line px-2 py-0.5 text-xs hover:bg-ink/5 disabled:opacity-40"
       >
         {stub ? "Testing…" : "Test the connection"}
@@ -149,6 +157,12 @@ export function ProbeCard() {
       <p className="mt-1 text-xs text-ink-soft">
         Sends a small test signal through the pod to check the connection.
       </p>
+      {!seatReady ? (
+        <p className="mt-1 text-xs text-ink-soft" data-testid="probe-no-seat">
+          No pod seat is active for this dashboard. Bind an operator seat or a guest seat in{" "}
+          <AppLink to="/settings">Settings</AppLink>, then test the connection.
+        </p>
+      ) : null}
       {stub ? <p className="mt-1 text-xs text-ink-soft">Sending test…</p> : null}
       {why ? <Refusal error={{ message: why }} /> : null}
       {reply ? (
