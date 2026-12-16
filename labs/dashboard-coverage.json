@@ -3,8 +3,8 @@
   "note": "Dashboard tool coverage map for PRD §12.2. Every registered lib/mcp.js tool has one classification: guided, explorer-only, or cli-only. Check with node scripts/check-dashboard-coverage.js.",
   "generatedFrom": "lib/mcp.js listTools()",
   "counts": {
-    "guided": 239,
-    "explorer-only": 133,
+    "guided": 243,
+    "explorer-only": 129,
     "cli-only": 6
   },
   "classifications": {
@@ -1301,12 +1301,16 @@
       "reason": "Git branch control; /tools only."
     },
     "vant_branch_changed_brains": {
-      "class": "explorer-only",
-      "reason": "Git branch control; /tools only."
+      "class": "guided",
+      "module": "workbench",
+      "page": "/workbench",
+      "reason": "Guided changed-brain-file diff cards on /workbench (operator-seat read; not a GitHub code diff)."
     },
     "vant_branch_is_dirty": {
-      "class": "explorer-only",
-      "reason": "Git branch control; /tools only."
+      "class": "guided",
+      "module": "workbench",
+      "page": "/workbench",
+      "reason": "Guided working-tree status on /workbench (operator-seat read; brain branch manager)."
     },
     "vant_bulk_create_islands": {
       "class": "explorer-only",
@@ -1543,8 +1547,10 @@
       "reason": "Island status read; /tools only."
     },
     "vant_list_branches": {
-      "class": "explorer-only",
-      "reason": "Island branch list; /tools only."
+      "class": "guided",
+      "module": "workbench",
+      "page": "/workbench",
+      "reason": "Guided branch list on /workbench (operator-seat read; brain branches, not GitHub code branches)."
     },
     "vant_load_island": {
       "class": "explorer-only",
@@ -1839,8 +1845,10 @@
       "reason": "Sync control; /tools only."
     },
     "vant_sync_status": {
-      "class": "explorer-only",
-      "reason": "Sync control; /tools only."
+      "class": "guided",
+      "module": "workbench",
+      "page": "/workbench",
+      "reason": "Guided sync provider status on /workbench (read-class; provider connection only, no sync writes)."
     },
     "vant_tmp_cacheClear": {
       "class": "explorer-only",

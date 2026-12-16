@@ -41,6 +41,8 @@ An enable or disable writes `tool:tier:enable` / `tool:tier:disable` to the audi
 
 **Guest labels.** `/tools` and `/mcp/tools` include each tool's door guest classification as `guestClass` (`read`, `write`, or `admin`) from `lib/guests.classifyTool`. Operator-seat tokens also add `allowed: true/false`. Non-operator dashboard panels treat only `guestClass: "read"` tools as usable reads and gate write-class reads behind the operator seat.
 
+**Workbench reads.** The `/workbench` dashboard page builds task trees from `vant_audit_list` work rows, joins `agent_list` for per-task agent seats, and reads `vant_list_branches`, `vant_branch_is_dirty`, `vant_branch_changed_brains`, and `vant_sync_status` for branch, changed-brain-file, and sync-provider cards. Pull request cards stay explicitly unavailable because this pod exposes no PR tool; the page invents no branch, diff, or PR state.
+
 ## Core Tools (9)
 
 ### vant_get_memory

@@ -170,6 +170,7 @@ async function withDoor(fn) {
             'vant_embed', 'vant_embed_similarity', 'vant_rerank',
             'vant_search_semantic', 'vant_geometry_recall', 'vant_geometry_knows', 'vant_memory_locate',
             'relay_ride', 'work_assign', 'agent_list',
+            'vant_list_branches', 'vant_branch_is_dirty', 'vant_branch_changed_brains', 'vant_sync_status',
             'agent_spawn', 'agent_kill', 'agent_proto_list', 'agent_proto_load',
             'msg_send', 'msg_list',
             'forum_status', 'forum_list', 'forum_publish',
