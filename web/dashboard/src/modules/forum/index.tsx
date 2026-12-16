@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { exec, ApiError } from "../../api";
-import { NotConnected, useToolsQuery, toolsByPrefix } from "../../frame/conn";
+import { NotConnected, useDoorOpen, useToolsQuery, toolsByPrefix } from "../../frame/conn";
 import { Refusal } from "../../frame/Refusal";
 import { AppLink } from "../../frame/AppLink";
 
@@ -54,11 +54,18 @@ function formatPostTime(createdAt?: number): string {
 }
 
 export default function Forum() {
+  const open = useDoorOpen();
   const toolsQ = useToolsQuery();
   const caps = toolsQ.isSuccess ? toolsByPrefix(toolsQ.data, "forum_") : [];
   const hasPublish = caps.some((c) => c.name === "forum_publish");
   const hasList = caps.some((c) => c.name === "forum_list");
   const [refresh, setRefresh] = useState(0);
+
+  if (!open) {
+    return (
+      <NotConnected why="You are not connected yet. Sign in or add a guest token in Settings to read the forum." />
+    );
+  }
 
   return (
     <div>

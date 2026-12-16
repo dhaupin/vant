@@ -697,6 +697,13 @@ function isNetworkFailure(failure: Failure): boolean {
   return failure instanceof ApiError && failure.kind === "network";
 }
 
+function isPermissionFailure(failure: Failure): boolean {
+  return (
+    (failure instanceof ApiError && failure.status === 403) ||
+    /\b(E_GUEST_CAP|E_GUEST_ADMIN|E_FORBIDDEN|PERMISSION_DENIED)\b/.test(failure.message || "")
+  );
+}
+
 function extractList<T>(raw: unknown, key: string): T[] {
   const obj = unwrapEnvelope(raw);
   if (Array.isArray(obj)) return obj as T[];
@@ -876,6 +883,21 @@ function OrganizationsBody({ caps }: { caps: string[] }) {
   useEffect(() => {
     void loadHierarchy();
   }, [loadHierarchy]);
+
+  if (!loading && failure && isPermissionFailure(failure)) {
+    return (
+      <div>
+        <h1 className="text-lg font-semibold">Organizations</h1>
+        <p className="mt-1 text-sm text-ink-soft">
+          Organizations, teams, roles, and assignments on your pod. Changes go
+          straight to the pod, and any error shows its message here.
+        </p>
+        <div className="mt-4">
+          <Refusal error={failure} />
+        </div>
+      </div>
+    );
+  }
 
   const fullHierarchy = buildHierarchy(orgs, depts, teams);
   const visible = filterHierarchy(fullHierarchy, {
