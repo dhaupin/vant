@@ -186,3 +186,68 @@ export function tmpFileFrom(raw: unknown): TmpFilePreview | null {
     content: makePreview(value.content),
   };
 }
+
+export const TMP_NAME_MAX = 255;
+export const TMP_CONTENT_MAX = 1024 * 1024;
+
+export type TmpNameResult =
+  | { ok: true; name: string }
+  | { ok: false; reason: string };
+
+export type TmpActionBuild =
+  | { ok: true; tool: string; args: Record<string, unknown> }
+  | { ok: false; error: string };
+
+/** Keep tmp names flat and inside the chosen space, matching lib/tmp.js. */
+export function normalizeTmpName(input: string): TmpNameResult {
+  const name = input.trim();
+  if (!name) return { ok: false, reason: "Enter a file name for the tmp space." };
+  if (name.length > TMP_NAME_MAX) {
+    return { ok: false, reason: `Tmp file names must be ${TMP_NAME_MAX} characters or fewer.` };
+  }
+  if (name.includes("\0") || name.includes("/") || name.includes("\\") || name.includes("..")) {
+    return {
+      ok: false,
+      reason: "Tmp file names stay flat inside the space: no slashes, backslashes, or '..'.",
+    };
+  }
+  if (name === ".") return { ok: false, reason: "Enter a file name, not a folder." };
+  return { ok: true, name };
+}
+
+function validTmpSpace(space: string): space is TmpSpace {
+  return (TMP_SPACES as readonly string[]).includes(space);
+}
+
+export function buildTmpPut(space: string, nameInput: string, content: string): TmpActionBuild {
+  if (!validTmpSpace(space)) return { ok: false, error: "Choose workspace or shared." };
+  const name = normalizeTmpName(nameInput);
+  if (!name.ok) return { ok: false, error: name.reason };
+  if (content.length > TMP_CONTENT_MAX) {
+    return {
+      ok: false,
+      error: `Tmp file content must be ${TMP_CONTENT_MAX} characters or fewer.`,
+    };
+  }
+  return {
+    ok: true,
+    tool: "vant_tmp_put",
+    args: { space, name: name.name, content },
+  };
+}
+
+export function buildTmpDelete(space: string, nameInput: string): TmpActionBuild {
+  if (!validTmpSpace(space)) return { ok: false, error: "Choose workspace or shared." };
+  const name = normalizeTmpName(nameInput);
+  if (!name.ok) return { ok: false, error: name.reason };
+  return {
+    ok: true,
+    tool: "vant_tmp_delete",
+    args: { space, name: name.name },
+  };
+}
+
+export function buildTmpClear(space: string): TmpActionBuild {
+  if (!validTmpSpace(space)) return { ok: false, error: "Choose workspace or shared." };
+  return { ok: true, tool: "vant_tmp_clear", args: { space } };
+}
