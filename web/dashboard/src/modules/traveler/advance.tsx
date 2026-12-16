@@ -276,6 +276,38 @@ export function AdvanceVerdictView({
 }
 
 /**
+ * Gate the move card to the operator seat. Moves append to the pod's
+ * traceability ledger and re-address the packet, so a non-operator seat sees
+ * a plain notice instead of the form.
+ */
+export function AdvanceTravelerGate({
+  operator,
+  onAdvanced,
+}: {
+  operator: boolean;
+  onAdvanced?: (id: string) => void;
+}) {
+  if (operator) {
+    return <AdvanceTravelerCard {...(onAdvanced ? { onAdvanced } : {})} />;
+  }
+  return (
+    <section
+      className="rounded-lg border border-line bg-surface p-4"
+      data-testid="traveler-move-gate"
+    >
+      <h2 className="font-semibold">Move a traveler</h2>
+      <p className="mt-1 text-sm font-medium">Moving a traveler needs an operator seat</p>
+      <p className="mt-1 text-xs text-ink-soft">
+        Your current seat cannot hop or carry a packet on this pod. Hop and
+        carry write to the pod&apos;s traceability ledger, so only an operator
+        seat may use them. Sign in with an admin account and bind an operator
+        seat in Settings to move a traveler.
+      </p>
+    </section>
+  );
+}
+
+/**
  * The move card: list the packets on this pod's pin ledger, then hop one
  * landing or carry one station. Both actions are explicit and send only the
  * form values the caller typed. The door's own gate stays the authority —
@@ -343,9 +375,9 @@ export function AdvanceTravelerCard({
       <h2 className="font-semibold">Move a traveler</h2>
       <p className="mt-1 text-xs text-ink-soft">
         Record a station landing (hop) or route one station (carry) on a packet
-        that this pod&apos;s pin ledger holds. Both actions are explicit writes:
-        the door decides whether your seat may do them. If the door refuses, the
-        refusal shows below. A packet sent from this browser through the send
+        that this pod&apos;s pin ledger holds. Both actions need an operator
+        seat and the door&apos;s permission. If the door refuses, the refusal
+        shows below. A packet sent from this browser through the send
         card is stored by the pod bridge, not the pin ledger, so it may not
         appear in this list.
       </p>

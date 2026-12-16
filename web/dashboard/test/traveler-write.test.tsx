@@ -2,6 +2,7 @@ import { renderToString } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   AdvanceTravelerCard,
+  AdvanceTravelerGate,
   AdvanceVerdictView,
   buildCarryArgs,
   buildHopArgs,
@@ -288,7 +289,7 @@ describe("traveler move — typed refusals and card copy", () => {
     expect(html).toContain("Packet ID (64-character hex address)");
     expect(html).toContain("Hop packet");
     expect(html).toContain("Carry one station");
-    expect(html).toContain("the door decides");
+    expect(html).toContain("operator");
     expect(html).toContain("pin ledger");
     expect(html).toContain("List packets");
     expect(html).not.toContain("Carry recorded");
@@ -296,5 +297,20 @@ describe("traveler move — typed refusals and card copy", () => {
     // THIRD_ID documents that a second distinct address is a separate packet;
     // the SSR card starts blank and never invents an id.
     expect(html).not.toContain(THIRD_ID);
+  });
+
+  it("G1: a non-operator seat sees the operator-seat notice and no move controls", () => {
+    const html = renderToString(<AdvanceTravelerGate operator={false} />);
+    expect(html).toContain("traveler-move-gate");
+    expect(html).toContain("Moving a traveler needs an operator seat");
+    expect(html).not.toContain("Hop packet");
+    expect(html).not.toContain("Carry one station");
+  });
+
+  it("G2: an operator seat renders the move card", () => {
+    const html = renderToString(<AdvanceTravelerGate operator />);
+    expect(html).toContain("Hop packet");
+    expect(html).toContain("Carry one station");
+    expect(html).not.toContain("traveler-move-gate");
   });
 });
