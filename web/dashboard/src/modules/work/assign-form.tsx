@@ -93,7 +93,7 @@ export function AssignForm() {
       // action has a record it does not have.
       const carrierLine = traveler
         ? travelerLine(traveler)
-        : (carrier === "unavailable" ? "This dashboard has no relay route, so no traveler record was saved. The work action still ran." : "");
+        : (carrier === "unavailable" ? "This dashboard has no relay route, so no packet record was saved. The work action still ran." : "");
       setOut({
         bad: view.bad,
         text: view.text,

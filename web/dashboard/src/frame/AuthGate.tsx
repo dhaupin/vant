@@ -369,8 +369,8 @@ function EmailMode({
         )}
         {err ? <SupportErr err={err} /> : null}
         <p className="mt-4 text-xs text-ink-soft">
-          After sign-in, add your pod token on the Settings page under
-          Connect your pod.
+          After sign-in, link your pod seat on the Settings page under
+          Pod access.
         </p>
       </div>
     );

@@ -398,7 +398,7 @@ describe("security cards rendering", () => {
     expect(html).toMatch(/>b(?:<!-- -->)?\.<\/p>/);
     expect(html).toContain("The scan looks for direct imports of sandbox, vaf, qos, or escrow, and");
     expect(html).toContain("calls to the shared gate helper.");
-    expect(html).toContain("helpers run behind pod doors.");
+    expect(html).toContain("helpers are shared modules that run inside the pod.");
     expect(html).not.toContain("Modules without checks: custom-door, b.");
     expect(html).toMatch(/Exempt by choice: (?:<!-- -->)?b\.test(?:<!-- -->)?\./);
     expect(html).toContain("security_pipeline_report");

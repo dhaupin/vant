@@ -14,7 +14,7 @@ import { actions, getState, useApp } from "../state";
 import { Help } from "./Tooltip";
 import { closeBoard, setDesiredProperty } from "./events";
 import { BUILD_STAMP, stampsAgree, withBuildStamp } from "../lib/build";
-import { usePropertyList } from "./Properties";
+import { useProperties } from "./Properties";
 
 /**
  * The frame (prd-web.md 3.3): nav + routes render FROM the module
@@ -279,7 +279,8 @@ function TopBar({
 }
 
 function PropertySwitcher({ active }: { active: string }) {
-  const list = usePropertyList();
+  const propsQ = useProperties();
+  const list = propsQ.data?.properties?.filter((p) => /^[a-z0-9-]{1,40}$/.test(p.id)) ?? [];
   const router = useRouter();
   const choose = (id: string) => {
     if (id === active) return;
@@ -289,6 +290,22 @@ function PropertySwitcher({ active }: { active: string }) {
     // schema (v1 quirk), and replace() keeps the router fully in sync.
     router.history.replace(`${router.history.location.pathname}?p=${encodeURIComponent(id)}`);
   };
+  // Keep the select shape while the property list loads, so the header does
+  // not swap from plain text to a dropdown on every reload.
+  if (propsQ.isPending) {
+    return (
+      <Help text="Checking which Vant pods this dashboard can reach. You can switch pods when the list loads.">
+        <select
+          aria-label="Active property"
+          disabled
+          value={active}
+          className="h-7 w-full min-w-0 max-w-full truncate rounded-md border border-line bg-surface px-2 text-xs text-ink-soft outline-none"
+        >
+          <option value={active}>{active}</option>
+        </select>
+      </Help>
+    );
+  }
   if (list.length === 0) {
     return (
       <Help text="Each connected Vant install is a property. This dashboard cannot list any properties yet. To attach one, add its origin in Pages settings as VANT_PROPERTY_<ID>_ORIGIN. Switching keeps your page and view.">

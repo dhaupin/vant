@@ -3,6 +3,7 @@ import { exec, ApiError } from "../../api";
 import { Refusal } from "../../frame/Refusal";
 import { NotConnected, useToolsQuery, toolsByPrefix } from "../../frame/conn";
 import { useEvents } from "../../frame/events";
+import { toolLabel } from "../../frame/ToolCall";
 
 /**
  * Module: market (catalog #10, P2 depth). Wired to the door's REAL set
@@ -29,6 +30,7 @@ export default function Market() {
   const toolsQ = useToolsQuery();
   const caps = toolsQ.isSuccess ? toolsByPrefix(toolsQ.data, "market_") : [];
   const hasBrowse = caps.some((c) => c.name === "market_search");
+  const moreCaps = caps.filter((c) => !["market_search", "market_get", "market_list"].includes(c.name));
 
   const events = fan.ring.filter((e) => e.family === "market").slice(-15).reverse();
 
@@ -57,7 +59,7 @@ export default function Market() {
       ) : null}
       {hasBrowse ? <BrowsePanel canGet={caps.some((c) => c.name === "market_get")} /> : null}
       {caps.some((c) => c.name === "market_list") ? <ListPanel /> : null}
-      {caps.some((c) => c.name !== "market_search" && c.name !== "market_get") ? (
+      {moreCaps.length > 0 ? (
         <section className="mt-6" data-testid="market-more-actions">
           <h2 className="text-sm font-semibold">More market actions</h2>
           <p className="mt-1 text-xs text-ink-soft">
@@ -65,22 +67,28 @@ export default function Market() {
             enter the values, and choose Run action. The pod returns the result
             or a refusal.
           </p>
-          {caps
-            .filter((c) => c.name !== "market_search" && c.name !== "market_get")
-            .map((cap) => (
+          {moreCaps.map((cap) => {
+            const label = toolLabel(cap.name, cap.description);
+            return (
               <details key={cap.name} className="mt-3 rounded-lg border border-line bg-surface p-3 text-sm">
-                <summary className="cursor-pointer font-mono text-xs font-medium">{cap.name}</summary>
+                <summary className="flex cursor-pointer flex-wrap items-baseline gap-2 text-xs font-medium">
+                  <span>{label ?? cap.name}</span>
+                  {label ? (
+                    <span className="font-mono text-[10px] font-normal text-ink-soft">· {cap.name}</span>
+                  ) : null}
+                </summary>
                 {cap.description ? <p className="mt-1 text-xs text-ink-soft">{cap.description}</p> : null}
                 {needsConsent(cap.name) ? (
                   <p className="mt-1 text-xs text-ink-soft">
-                    This action accepts the market rules for you
-                    (context.consentGiven). Set consentGiven: false in the
-                    arguments to see the pod refuse.
+                    This action records your consent to the market rules for
+                    you. To see the pod refuse it, set context.consentGiven to
+                    false in the values.
                   </p>
                 ) : null}
                 <RawArgsPanel name={cap.name} />
               </details>
-            ))}
+            );
+          })}
         </section>
       ) : null}
       <section className="mt-6" data-testid="market-activity">
@@ -108,13 +116,58 @@ export default function Market() {
   );
 }
 
+function valueText(value: unknown): string {
+  if (value === null || value === undefined || value === "") return "";
+  if (Array.isArray(value)) {
+    return value.length ? value.map((item) => valueText(item)).filter(Boolean).join(", ") : "none";
+  }
+  if (typeof value === "object") return JSON.stringify(value);
+  return String(value);
+}
+
+function ListingFields({ raw }: { raw: unknown }) {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const r = raw as Record<string, unknown>;
+  const fields: Array<[string, unknown]> = [
+    ["Title", r.title],
+    ["Type", r.type],
+    ["Price", r.price],
+    ["Summary", r.summary],
+    ["Tags", r.tags],
+    ["Seller", r.seller],
+    ["Available", r.supply],
+    ["Trades", r.trades],
+    ["Views", r.views],
+    [
+      "Created",
+      typeof r.created === "number" && Number.isFinite(r.created)
+        ? new Date(r.created).toLocaleString()
+        : r.created,
+    ],
+  ];
+  const rows = fields
+    .map(([label, value]) => [label, valueText(value)] as const)
+    .filter(([, value]) => value !== "");
+  if (rows.length === 0) return null;
+  return (
+    <dl className="mt-2 grid gap-x-4 gap-y-2 text-xs sm:grid-cols-2">
+      {rows.map(([label, value]) => (
+        <div key={label}>
+          <dt className="text-[10px] uppercase tracking-wide text-ink-soft">{label}</dt>
+          <dd className="break-words">{value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
 function BrowsePanel({ canGet }: { canGet: boolean }) {
   const [query, setQuery] = useState("");
   const [type, setType] = useState("");
   const [rows, setRows] = useState<Listing[] | null>(null);
   const [state, setState] = useState<"idle" | "loading" | "done" | "err">("idle");
   const [err, setErr] = useState<string>("");
-  const [detail, setDetail] = useState<{ id: string; text: string; bad: boolean } | null>(null);
+  const [detail, setDetail] = useState<{ id: string; raw: unknown; text: string; bad: boolean } | null>(null);
 
   const search = async () => {
     setState("loading");
@@ -140,12 +193,17 @@ function BrowsePanel({ canGet }: { canGet: boolean }) {
       setDetail(null);
       return;
     }
-    setDetail({ id, text: "Loading details...", bad: false });
+    setDetail({ id, raw: null, text: "Loading details…", bad: false });
     try {
       const r = await exec("market_get", { listingId: id });
-      setDetail({ id, text: JSON.stringify(r, null, 2), bad: false });
+      setDetail({ id, raw: r, text: JSON.stringify(r, null, 2), bad: false });
     } catch (e) {
-      setDetail({ id, text: e instanceof ApiError ? e.message : "Could not load this listing.", bad: true });
+      setDetail({
+        id,
+        raw: null,
+        text: e instanceof ApiError ? e.message : "Could not load this listing.",
+        bad: true,
+      });
     }
   };
 
@@ -219,13 +277,29 @@ function BrowsePanel({ canGet }: { canGet: boolean }) {
                       <p className="text-[10px] font-semibold uppercase tracking-wider text-ink-soft">
                         Listing details
                       </p>
-                      <pre
-                        role="status"
-                        aria-live="polite"
-                        className={`mt-1 overflow-auto rounded border p-2 font-mono text-xs ${detail.bad ? "border-err/40" : "border-line"} ${detail.text === "Loading details..." ? "text-ink-soft" : ""}`}
-                      >
-                        {detail.text}
-                      </pre>
+                      {detail.bad ? (
+                        <pre
+                          role="alert"
+                          aria-live="polite"
+                          className="mt-1 overflow-auto rounded border border-err/40 p-2 font-mono text-xs"
+                        >
+                          {detail.text}
+                        </pre>
+                      ) : detail.raw ? (
+                        <>
+                          <ListingFields raw={detail.raw} />
+                          <details className="mt-2 text-xs text-ink-soft">
+                            <summary className="cursor-pointer">Show raw listing data</summary>
+                            <pre className="mt-1 overflow-auto rounded border border-line bg-surface p-2 font-mono text-xs">
+                              {detail.text}
+                            </pre>
+                          </details>
+                        </>
+                      ) : (
+                        <p role="status" aria-live="polite" className="mt-1 text-xs text-ink-soft">
+                          {detail.text}
+                        </p>
+                      )}
                     </div>
                   ) : null}
                 </li>
@@ -348,6 +422,13 @@ function ListPanel() {
         </p>
       </details>
       <div className="mt-3 grid gap-2 sm:grid-cols-2">
+        <input
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+          placeholder="Title (required)"
+          aria-label="Title"
+          className="rounded-md border border-line bg-paper px-2 py-1.5 text-sm outline-none focus:border-accent sm:col-span-2"
+        />
         <select
           value={type}
           onChange={(e) => setType(e.target.value)}
@@ -365,13 +446,6 @@ function ListPanel() {
           placeholder="Price (optional)"
           aria-label="Price"
           className="rounded-md border border-line bg-paper px-2 py-1.5 text-sm outline-none focus:border-accent"
-        />
-        <input
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
-          placeholder="Title (required)"
-          aria-label="Title"
-          className="rounded-md border border-line bg-paper px-2 py-1.5 text-sm outline-none focus:border-accent sm:col-span-2"
         />
         <input
           value={summary}

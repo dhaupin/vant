@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from "react";
 import { exec, ApiError } from "../../api";
 import { Refusal } from "../../frame/Refusal";
 import { NotConnected, useToolsQuery, toolsByPrefix } from "../../frame/conn";
-import { useEvents } from "../../frame/events";
 
 /**
  * Module: chat (catalog #8, P2 depth). Wired to the door's REAL msg set
@@ -23,17 +22,6 @@ interface Msg {
 
 const CHANNELS_KEY = "bolete-channels"; // non-sensitive: channel NAMES the user visited
 
-function summarizeMessageEvent(raw: unknown): string {
-  if (raw && typeof raw === "object") {
-    const r = raw as Record<string, unknown>;
-    const from = typeof r.from === "string" ? r.from : "";
-    const content = typeof r.content === "string" ? r.content : "";
-    if (from || content) return [from, content].filter(Boolean).join(": ").slice(0, 160);
-    return JSON.stringify(r).slice(0, 160);
-  }
-  return String(raw ?? "");
-}
-
 function visitedChannels(): string[] {
   try {
     const raw = localStorage.getItem(CHANNELS_KEY);
@@ -53,7 +41,6 @@ function rememberChannel(c: string) {
 }
 
 export default function Chat() {
-  const fan = useEvents();
   const toolsQ = useToolsQuery();
   const caps = toolsQ.isSuccess ? toolsByPrefix(toolsQ.data, "msg_") : [];
 
@@ -107,29 +94,6 @@ export default function Chat() {
         </div>
       ) : null}
 
-      <p className="mt-6 text-xs font-semibold uppercase tracking-wider text-ink-soft">
-        Live message activity
-      </p>
-      {fan.ring.filter((e) => e.family === "msg").length === 0 ? (
-        <p className="mt-1 text-xs text-ink-soft">
-          {fan.status === "live"
-            ? "No messages yet. New messages will show here."
-            : "Sign in or connect a pod seat in Settings to see live messages."}
-        </p>
-      ) : (
-        <ul className="mt-2 space-y-1.5">
-          {fan.ring
-            .filter((e) => e.family === "msg")
-            .slice(-20)
-            .reverse()
-            .map((e, i) => (
-              <li key={`${e.at}-${i}`} className="rounded-md border border-line bg-surface px-3 py-1.5 text-xs">
-                <span className="font-mono text-accent">message</span>{" "}
-                <span className="text-ink-soft">{summarizeMessageEvent(e.raw)}</span>
-              </li>
-            ))}
-        </ul>
-      )}
     </div>
   );
 }

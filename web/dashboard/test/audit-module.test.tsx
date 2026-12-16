@@ -300,7 +300,9 @@ describe("Audit module render + tool wiring", () => {
     expect(html).toContain("Pod audit ledger");
     expect(html).toContain("Reading pod history...");
     expect(html).toContain("More audit actions");
-    expect(html).toContain(">vant_audit_log</summary>");
+    expect(html).toContain("Add an audit entry");
+    expect(html).toContain("vant_audit_log");
+    expect(html).not.toContain(">vant_audit_log</summary>");
     expect(html).not.toContain(">vant_audit_list</summary>");
   });
 

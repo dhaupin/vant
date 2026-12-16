@@ -180,7 +180,7 @@ describe("traveler — the browser emitter (tr/1)", () => {
     expect(traveler && traveler.id).toMatch(/^[0-9a-f]{64}$/); // the id the UI shows
     expect(answer).toEqual({ ok: true, agentId: "agent-9" });
     expect(travelerLine(traveler as NonNullable<typeof traveler>)).toContain(traveler!.id);
-    expect(travelerLine(traveler as NonNullable<typeof traveler>)).toContain("seq 1");
+    expect(travelerLine(traveler as NonNullable<typeof traveler>)).toContain("1 step");
   });
 
   it("E2: a refused carry STOPS the action (typed code surfaces, no door call)", async () => {

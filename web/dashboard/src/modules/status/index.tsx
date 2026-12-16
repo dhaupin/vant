@@ -214,8 +214,8 @@ function PipelineScanCard() {
           {groups.helpers.unwired.length + groups.entryPoints.unwired.length > 0 ? (
             <p className="mt-1.5 text-xs text-ink-soft">
               The scan checks direct imports of sandbox, vaf, qos, or escrow, and
-              calls to the shared gate helper. Entry points are outward doors;
-              helpers run behind pod doors.
+              calls to the shared gate helper. Entry points are actions other
+              tools can call; helpers are shared modules that run inside the pod.
             </p>
           ) : (
             <p className="mt-2 text-xs text-ink-soft">Every checked module has its safety checks.</p>

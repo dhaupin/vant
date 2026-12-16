@@ -29,16 +29,15 @@ import { AppLink } from "../../frame/AppLink";
  *  (edge relay-blind by law, pod opens with the channel key); upstream
  *  hops stay ciphertext-forward (hop caps), exec routes live in Settings. */
 export const CORE_RUNG =
-  "Core path: relays carry encrypted text only (r/2 " + E2E_LAW + " caps). " +
-  "A paired profile's secure channel (binding at /pairing) " +
-  "rides SEALED through the dashboard edge. Upstream relays carry encrypted text " +
-  "but never hold this channel's key.";
+  "Relays carry encrypted text only (r/2 " + E2E_LAW + " caps). " +
+  "Your profile's secure channel (linked at /pairing) stays sealed through " +
+  "this site's relay. Other relays forward encrypted text " +
+  "but never hold your key.";
 
 /** The honest e2e-lane line for a profile with a bound channel key. */
 export const E2E_LANE =
-  "Secure calls use the e2e lane (e2e lane LIVE) when a paired profile has a channel key bound. " +
-  "Calls are then sealed with the pod's channel key and go through this site's relay " +
-  "(relay.ride). If that path fails, calls fall back to the direct pod link. " +
+  "When your profile has an encryption key (linked on the Pairing page), pod calls are sealed with the pod's key and sent through this site's relay. " +
+  "If that fails, they fall back to a direct pod call. " +
   "The route record below shows which path answered.";
 
 export type CapsState =
@@ -83,18 +82,26 @@ export function HopRow({
         </p>
       ) : null}
       {state.s === "on" ? (
-        <p className="mt-1 text-xs text-ink-soft">
-          Supports <span className="font-mono text-ink">{state.caps.relay}</span> ·{" "}
-          {state.caps.flavor} · {state.caps.e2e} ·{" "}
-          {state.caps.gateReady === undefined ? (
-            <>gate n/a (direct pod link)</>
-          ) : (
-            <>
-              gate ready <span className="text-ink">{String(state.caps.gateReady)}</span>
-              {state.caps.gateReady ? "" : " — calls through this hop wait until the gate key is set"}
-            </>
-          )}
-        </p>
+        <>
+          <p className="mt-1 text-xs text-ink-soft">
+            {state.caps.gateReady === undefined
+              ? "Direct connection to the pod. No relay signature gate is needed."
+              : state.caps.gateReady
+                ? "This relay requires encryption and is ready for signed requests."
+                : "This relay requires encryption, but its shared secret is not set yet. Calls through it wait until the key is set."}
+          </p>
+          <p className="mt-1 font-mono text-[10px] text-ink-soft">
+            Supports <span className="text-ink">{state.caps.relay}</span> ·{" "}
+            {state.caps.flavor} · {state.caps.e2e} ·{" "}
+            {state.caps.gateReady === undefined ? (
+              <>gate n/a (direct pod link)</>
+            ) : (
+              <>
+                gate ready <span className="text-ink">{String(state.caps.gateReady)}</span>
+              </>
+            )}
+          </p>
+        </>
       ) : null}
       {note ? <p className="mt-1 text-[11px] text-ink-soft">{note}</p> : null}
       {state.s === "on" ? (
@@ -136,7 +143,7 @@ export function ProbeCard() {
         {stub ? "Testing…" : "Test the connection"}
       </button>
       <p className="mt-1 text-xs text-ink-soft">
-        Sends a small relay.lost probe through the pod to check the connection.
+        Sends a small test signal through the pod to check the connection.
       </p>
       {stub ? <p className="mt-1 text-xs text-ink-soft">Sending test…</p> : null}
       {why ? <Refusal error={{ message: why }} /> : null}
@@ -144,9 +151,8 @@ export function ProbeCard() {
         <div className="mt-2">
           {reply.ok ? (
             <p className="text-xs">
-              Connected — the pod answered through the link (family{" "}
-              <span className="font-mono">{reply.family ?? "n/a"}</span>
-              {reply.ms !== undefined ? `, ${reply.ms}ms` : ""}).
+              Connected — the pod answered through the link
+              {reply.ms !== undefined ? ` in ${reply.ms} ms` : ""}.
             </p>
           ) : (
             <Refusal
@@ -199,7 +205,7 @@ export function CruiseCard({ base }: { base: string }) {
     <div className="rounded-lg border border-line bg-surface p-3 text-sm">
       {!boundKey ? (
         <p className="text-xs text-ink-soft">
-          No secure channel key is set. Pair once at <span className="font-mono">/pairing</span>; sealed calls need this key.
+          No encryption key is set. Pair once at <span className="font-mono">/pairing</span>; sealed calls need this key.
         </p>
       ) : (
         <button
@@ -294,8 +300,8 @@ export default function Chain() {
           )}
         </p>
         <p className="mt-1 text-xs text-ink-soft">
-          Secure channel: {boundKey ? (
-            <span className="text-moss">a channel key is bound to this profile. Pod calls are sealed.</span>
+          Encryption key: {boundKey ? (
+            <span className="text-moss">a key is bound to this profile. Pod calls are sealed.</span>
           ) :(
             <span>
               no key bound yet — pair once on the <AppLink to="/pairing">Pairing page</AppLink>; the key appears once
@@ -371,9 +377,9 @@ export default function Chain() {
       <section className="mt-6">
         <h2 className="text-base font-semibold">Send a sealed test call</h2>
         <p className="mt-0.5 text-xs text-ink-soft">
-          Sends a sealed call straight to the pod&apos;s webhook address. The
-          channel key from pairing signs the request, so no gate key is needed.
-          Errors are shown as the pod sent them.
+          Sends a sealed call straight to the pod&apos;s webhook address. Your
+          encryption key from Pairing signs the request, so no gate key is
+          needed. Errors are shown as the pod sent them.
         </p>
         <label className="mt-2 block max-w-md text-xs text-ink-soft" htmlFor="pod-webhook">
           Pod webhook address
