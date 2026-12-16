@@ -365,6 +365,9 @@ export function ToolsExplorer({
   const jumpToTool = (name: string) => {
     setQuery("");
     setHashName(name);
+    if (typeof window !== "undefined" && typeof window.history?.replaceState === "function") {
+      window.history.replaceState(null, "", `#${encodeURIComponent(name)}`);
+    }
     setOpenFamilies((previous) => {
       const next = new Set(previous);
       next.add(familyOfTool(name));

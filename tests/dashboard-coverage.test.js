@@ -7,6 +7,7 @@
  * C3 adding an unknown tool classification fails with the unknown tool named.
  * C4 an invalid class value fails.
  * C5 a guided entry without module/page fails.
+ * C6 a guided entry whose module does not reference the tool fails.
  *
  * Run: node tests/dashboard-coverage.test.js
  */
@@ -37,6 +38,7 @@ function run(mapPath) {
     return cp.spawnSync(process.execPath, [SCRIPT, '--map', mapPath], {
         cwd: ROOT,
         encoding: 'utf8',
+        timeout: 30000,
         env: { ...process.env, VANT_GATE_QUIET: '1' },
     });
 }
@@ -105,6 +107,22 @@ try {
             badGuided.stderr.includes(guidedTool) &&
             /missing module|missing page/.test(badGuided.stderr),
         JSON.stringify({ status: badGuided.status, stderr: badGuided.stderr.slice(-400) })
+    );
+
+    const unmentionedMap = cloneBase();
+    unmentionedMap.classifications[guidedTool] = {
+        class: 'guided',
+        module: 'audit',
+        page: '/audit',
+        reason: 'test fixture',
+    };
+    const unmentioned = run(writeMap('bad-target.json', unmentionedMap));
+    report(
+        'C6 a guided entry whose module does not reference the tool fails',
+        unmentioned.status === 1 &&
+            unmentioned.stderr.includes(guidedTool) &&
+            /does not reference/.test(unmentioned.stderr),
+        JSON.stringify({ status: unmentioned.status, stderr: unmentioned.stderr.slice(-400) })
     );
 } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
