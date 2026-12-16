@@ -321,6 +321,26 @@ async function main() {
             'scratch brain remained on stack: ' + JSON.stringify(stack));
     });
 
+    // (round 185) Popping the ACTIVE brain used to leave the pointer dangling:
+    // removeBrain spliced the stack and persisted it, but never retargeted
+    // `currentBrain`, so state.json named a brain the stack no longer held and
+    // every "the stack contains its active brain" probe failed on the next
+    // read. The pop must move the pointer to the new head.
+    await test('popping the active brain retargets the pointer (no dangling currentBrain)', async () => {
+        const brain = require(path.join(ROOT, 'lib', 'brain'));
+        const before = brain.getCurrentBrain();
+        brain.pushBrain(SCRATCH);
+        brain.switchBrain(SCRATCH);
+        assert(brain.getCurrentBrain() === SCRATCH, 'setup: scratch brain did not become active');
+        brain.removeBrain(SCRATCH);
+        const after = brain.getCurrentBrain();
+        assert(after !== SCRATCH, 'the pointer still names the popped brain: ' + after);
+        assert(brain.getStack().includes(after),
+            'the stack does not contain its active brain: ' + JSON.stringify(brain.getStack()) + ' active=' + after);
+        assert(after === before || brain.getStack().includes(after), 'pointer did not land on a real stack entry');
+        brain.switchBrain(before);
+    });
+
     // (round 183) A fresh brain (or one another lane wrote) carries no
     // `neurons.mode`, and brain_state used to answer whatever was on disk - so
     // the shape depended on who wrote last and a clean CI brain failed the
