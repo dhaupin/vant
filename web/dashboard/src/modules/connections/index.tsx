@@ -4,6 +4,7 @@ import { AppLink } from "../../frame/AppLink";
 import { PermissionExplainer } from "../../frame/PermissionExplainer";
 import { ToolPage } from "../../frame/ToolPage";
 import { listFrom, ToolReadCard, useToolRead } from "../../frame/ToolRead";
+import { unwrapResult } from "../../lib/action-result";
 import type { AccessTool, PodReadState } from "../../lib/tool-read";
 import {
   parseSyncStatus,
@@ -18,7 +19,31 @@ import {
  */
 
 export function rowsFrom(raw: unknown, key: "providers" | "connectors"): string[] | null {
-  return listFrom(raw, key);
+  const rows = listFrom(raw, key);
+  if (rows !== null) return rows;
+  // The real vant_remote_listProviders answer is a provider-id -> details
+  // map, not an array. Show names only: never echo provider config fields.
+  const value = unwrapResult(raw);
+  const map =
+    value && typeof value === "object" && !Array.isArray(value) && key in value
+      ? (value as Record<string, unknown>)[key]
+      : null;
+  if (!map || typeof map !== "object" || Array.isArray(map)) return null;
+  const names: string[] = [];
+  for (const [id, item] of Object.entries(map as Record<string, unknown>)) {
+    let label = id;
+    if (typeof item === "string" && item.trim()) {
+      label = item.trim();
+    } else if (item && typeof item === "object" && !Array.isArray(item)) {
+      const row = item as Record<string, unknown>;
+      const name = typeof row.name === "string" ? row.name.trim() : "";
+      const type = typeof row.type === "string" ? row.type.trim() : "";
+      if (name) label = name;
+      else if (type) label = type;
+    }
+    if (label && !names.includes(label)) names.push(label);
+  }
+  return names;
 }
 
 function parseProviders(raw: unknown): string[] | null {

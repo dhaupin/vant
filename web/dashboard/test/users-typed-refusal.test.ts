@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiError, users } from "../src/api";
+import { formatCreated } from "../src/modules/users";
 
 /**
  * The users module (src/modules/users) renders the admin gate's typed
@@ -40,6 +41,13 @@ describe("users(): the admin gate's typed refusal reaches the module", () => {
     const err = await refusalOf(users());
     expect(err.message).toContain("E_NO_SESSION");
     expect(err.message).toContain("Sign in again");
+  });
+
+  it("formats valid created dates and never throws on bad rows", () => {
+    expect(formatCreated(Date.parse("2026-12-16T12:00:00.000Z"))).toBe("2026-12-16");
+    expect(formatCreated(Number.NaN)).toBe("date not reported");
+    expect(formatCreated(undefined)).toBe("date not reported");
+    expect(formatCreated(8.64e15 + 1)).toBe("date not reported");
   });
 
   it("a code-less 401 keeps the plain sign-in line", async () => {

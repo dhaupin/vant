@@ -32,6 +32,13 @@ function Step({ n, title, children }: { n: number; title: string; children: Reac
   );
 }
 
+/** Count tools from the /mcp/tools answer; null when the response is not a usable tools list. */
+export function readToolsCount(ok: boolean, body: unknown): number | null {
+  if (!ok || !body || typeof body !== "object" || Array.isArray(body)) return null;
+  const tools = (body as { tools?: unknown }).tools;
+  return Array.isArray(tools) ? tools.length : null;
+}
+
 function DoorStep() {
   const saved = useApp((s) => s.podEndpoint);
   const [draft, setDraft] = useState(saved);
@@ -71,8 +78,12 @@ function DoorStep() {
         }
         try {
           const t = await fetch(origin + "/mcp/tools");
-          const j = (await t.json().catch(() => ({}))) as { tools?: unknown[] };
-          const n = Array.isArray(j.tools) ? j.tools.length : 0;
+          const j: unknown = await t.json().catch(() => null);
+          const n = readToolsCount(t.ok, j);
+          if (n === null) {
+            setState({ kind: "bad", why: "The pod health check passed, but its action list did not load from this browser." });
+            return;
+          }
           actions.setPodEndpoint(origin);
           setState({ kind: "ok", origin, tools: n });
         } catch {
@@ -108,9 +119,10 @@ function DoorStep() {
           <button
             type="button"
             onClick={verify}
-            className="w-full shrink-0 rounded-md border border-line px-2 py-1 text-xs hover:bg-ink/5 sm:w-auto"
+            disabled={state.kind === "checking"}
+            className="w-full shrink-0 rounded-md border border-line px-2 py-1 text-xs hover:bg-ink/5 disabled:opacity-50 sm:w-auto"
           >
-            Check connection
+            {state.kind === "checking" ? "Checking…" : "Check connection"}
           </button>
         </div>
       </label>
@@ -156,8 +168,8 @@ function TokenStep() {
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     const pasted = value.trim();
-    if (!pasted.startsWith("vguest_")) {
-      setErr("That does not look like a guest token. Guest tokens start with vguest_.");
+    if (!pasted.startsWith("vguest_") || pasted.length > 512) {
+      setErr("That does not look like a guest token. Guest tokens start with vguest_ and are at most 512 characters.");
       return;
     }
     setErr(null);
@@ -168,14 +180,20 @@ function TokenStep() {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ token: pasted }),
         });
-        const data = (await res.json().catch(() => ({}))) as { bound?: boolean };
+        const data = (await res.json().catch(() => ({}))) as {
+          bound?: boolean;
+          error?: string;
+          detail?: string;
+        };
         if (res.ok && data.bound) {
+          actions.setToken(property, null);
           actions.markBound(property);
-          setNote("Saved for this session on the server. The browser does not keep a copy.");
+          setNote("Guest seat saved on the server for this session. The browser holds no copy.");
           setValue("");
           return;
         }
-        setNote("The server did not save it. The token is kept for this tab only.");
+        const why = data.detail ?? data.error;
+        setNote(`The server did not save it${why ? ` (${why})` : ""}. The token is kept for this tab only.`);
       } catch {
         setNote("The server is not reachable. The token is kept for this tab only.");
       }
@@ -199,7 +217,10 @@ function TokenStep() {
           autoComplete="off"
           spellCheck={false}
           value={value}
-          onChange={(e) => setValue(e.target.value)}
+          onChange={(e) => {
+            setValue(e.target.value);
+            if (err) setErr(null);
+          }}
           placeholder="vguest_..."
           aria-label="Guest token"
           className="block min-w-0 w-full rounded-md border border-line bg-paper px-2 py-1 font-mono text-xs outline-none focus:border-accent sm:w-56"

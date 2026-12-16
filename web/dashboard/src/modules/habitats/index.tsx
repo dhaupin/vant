@@ -3,6 +3,7 @@ import { ApiError, exec } from "../../api";
 import { Refusal } from "../../frame/Refusal";
 import { NotConnected, useDoorOpen, useOperatorSeat, useToolsQuery } from "../../frame/conn";
 import { EmptyState, PanelSkeleton } from "../../frame/ui";
+import { actionFailure } from "../../lib/action-result";
 import { HABITAT_ACTIONS, HabitatActionPanel } from "./actions";
 
 /**
@@ -174,6 +175,24 @@ export function canArgs(
   };
 }
 
+export type AccessOutcome =
+  | { ok: false; error: string }
+  | { ok: true; allowed?: boolean; raw: unknown };
+
+/** Classify a vant_habitat_can answer: typed refusal, verdict, or raw shape. */
+export function accessOutcome(raw: unknown): AccessOutcome {
+  const value = unwrap(raw);
+  const failure = actionFailure(value);
+  if (failure) {
+    return { ok: false, error: `refused — ${failure.code ? `${failure.code}: ` : ""}${failure.message}` };
+  }
+  return {
+    ok: true,
+    ...(isRecord(value) && typeof value.allowed === "boolean" ? { allowed: value.allowed } : {}),
+    raw: value,
+  };
+}
+
 function asError(error: unknown): ApiError | { message: string } {
   return error instanceof ApiError ? error : { message: error instanceof Error ? error.message : "The pod did not answer." };
 }
@@ -263,10 +282,14 @@ function AccessCheck({ enabled }: { enabled: boolean }) {
     setResult(null);
     try {
       const raw = await exec(TOOLS.can, canArgs(resource, mode, userId, workspace, roles));
-      const value = unwrap(raw);
+      const outcome = accessOutcome(raw);
+      if (!outcome.ok) {
+        setError(outcome.error);
+        return;
+      }
       setResult({
-        ...(isRecord(value) && typeof value.allowed === "boolean" ? { allowed: value.allowed } : {}),
-        raw: value,
+        ...(outcome.allowed !== undefined ? { allowed: outcome.allowed } : {}),
+        raw: outcome.raw,
       });
     } catch (err) {
       setError(asError(err).message);

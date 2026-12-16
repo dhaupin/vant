@@ -345,7 +345,7 @@ describe("files rendering", () => {
     );
     const html = plain(renderToString(<Files />));
     expect(html).toContain('data-testid="files-tmp-write-gate"');
-    expect(html).toContain("Tmp file changes need an operator seat");
+    expect(html).toContain("Some tmp file changes are closed for this seat");
     expect(html).toContain("This pod does not offer vant_tmp_put.");
     expect(html).toContain("This pod does not offer vant_tmp_delete.");
     expect(html).toContain("This pod does not offer vant_tmp_clear.");

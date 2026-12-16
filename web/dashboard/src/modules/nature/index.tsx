@@ -915,11 +915,13 @@ export default function Nature() {
             <NatureActions canFlick={canFlick} canAuto={canAuto} onChanged={refresh} />
           </div>
         </>
-      ) : (
+      ) : null}
+
+      {toolsQ.isPending ? (
         <div className="mt-4">
           <PanelSkeleton rows={3} />
         </div>
-      )}
+      ) : null}
 
       <section className="mt-6" data-testid="nature-activity">
         <h2 className="text-sm font-semibold">Recent nature activity</h2>

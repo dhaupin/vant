@@ -8,7 +8,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
  */
 
 const mock = vi.hoisted(() => ({
-  tools: [] as string[],
+  tools: [] as Array<string | { name: string; allowed?: boolean }>,
   doorOpen: true,
   operatorSeat: true,
 }));
@@ -20,7 +20,7 @@ vi.mock("../src/frame/conn", () => ({
     isSuccess: true,
     isPending: false,
     isError: false,
-    data: { tools: mock.tools.map((name) => ({ name })) },
+    data: { tools: mock.tools.map((tool) => (typeof tool === "string" ? { name: tool } : tool)) },
     refetch: vi.fn(),
   }),
   toolsByPrefix: (
@@ -267,6 +267,18 @@ describe("Objects page gate", () => {
     expect(html).toContain("Not connected");
     expect(html).toContain("cannot use object actions");
     expect(html).not.toContain("Define object");
+  });
+
+  it("hides reads and controls when object tools are marked allowed:false", () => {
+    mock.tools = [
+      { name: "object_list", allowed: false },
+      { name: "object_define", allowed: false },
+    ];
+    const html = renderToString(<ObjectsModule />);
+    expect(html).toContain("Not connected");
+    expect(html).toContain("cannot use object actions");
+    expect(html).not.toContain("Define object");
+    expect(html).not.toContain("Refresh list");
   });
 
   it("renders the page, define form labels, and source note for an operator seat", () => {

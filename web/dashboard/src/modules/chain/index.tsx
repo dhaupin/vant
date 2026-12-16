@@ -52,11 +52,13 @@ export function HopRow({
   note,
   state,
   active,
+  direct,
 }: {
   label: string;
   note?: string;
   state: CapsState;
   active?: boolean;
+  direct?: boolean;
 }) {
   return (
     <div className="min-w-0 rounded-lg border border-line bg-surface px-3 py-2 text-sm">
@@ -85,7 +87,9 @@ export function HopRow({
         <>
           <p className="mt-1 text-xs text-ink-soft">
             {state.caps.gateReady === undefined
-              ? "Direct connection to the pod. No relay signature gate is needed."
+              ? direct
+                ? "Direct connection to the pod. No relay signature gate is needed."
+                : "This hop did not report its signature gate status. Check it again from Settings to see if its gate is ready."
               : state.caps.gateReady
                 ? "This relay requires encryption and is ready for signed requests."
                 : "This relay requires encryption, but its shared secret is not set yet. Calls through it wait until the key is set."}
@@ -94,7 +98,7 @@ export function HopRow({
             Supports <span className="text-ink">{state.caps.relay}</span> ·{" "}
             {state.caps.flavor} · {state.caps.e2e} ·{" "}
             {state.caps.gateReady === undefined ? (
-              <>gate n/a (direct pod link)</>
+              direct ? <>gate n/a (direct pod link)</> : <>gate status not reported</>
             ) : (
               <>
                 gate ready <span className="text-ink">{String(state.caps.gateReady)}</span>
@@ -240,10 +244,13 @@ export default function Chain() {
   const route = useApp((s) => s.lastRoute);
   const boundKey = useApp((s) => s.channelKeys[s.property] ?? null);
   const podWebhook = useApp((s) => s.podWebhook);
+  const podEndpoint = useApp((s) => s.podEndpoint);
   const chain = useApp((s) => s.chain);
   const [self, setSelf] = useState<CapsState>({ s: "stub" });
   const [peer, setPeer] = useState<CapsState>({ s: "stub" });
   const [propCount, setPropCount] = useState<number | null>(null);
+  const failover = typeof route === "string" && route.startsWith("failover");
+  const relayActive = !podEndpoint && usage && !!boundKey && !!endpoint && !failover;
 
   const readSelf = useCallback(() => {
     setSelf({ s: "stub" });
@@ -289,7 +296,17 @@ export default function Chain() {
         <h2 className="text-base font-semibold">Your route</h2>
         <p className="mt-2 text-sm">
           How calls travel:{" "}
-          <span className="text-ink">{usage ? "through the relay chain" : "direct from this site"}</span>
+          <span className="text-ink">
+            {podEndpoint
+              ? "directly from this browser to the pod address you entered"
+              : failover
+                ? "through the relay chain, with the last call failing over to the direct pod link"
+                : usage && boundKey
+                  ? "through the relay chain"
+                  : usage
+                    ? "direct from this site (relay use is on, but no encryption key is bound yet)"
+                    : "direct from this site"}
+          </span>
         </p>
         <p className="mt-1 text-sm">
           Relay address:{" "}
@@ -321,8 +338,8 @@ export default function Chain() {
         {chain.length === 0 ? (
           <p className="mt-1 text-xs text-ink-soft">
             No saved hops yet. Add an https address in{" "}
-            <AppLink to="/settings">Settings</AppLink> → Relay route. This page
-            checks each hop against what it supports.
+            <AppLink to="/settings">Settings</AppLink> → Relay route. Saved hops
+            keep the capabilities reported when you added them.
           </p>
         ) : (
           <div className="mt-2 space-y-2">
@@ -332,6 +349,7 @@ export default function Chain() {
                 label={String(i + 1) + ". " + hop.origin}
                 note={"what this hop supports · " + hop.flavor + " · " + hop.e2e}
                 state={{ s: "on", caps: { relay: "r/2", flavor: hop.flavor, e2e: hop.e2e } }}
+                active={relayActive && hop.origin === endpoint}
               />
             ))}
           </div>
@@ -348,13 +366,15 @@ export default function Chain() {
               label="Your relay hop (/web/relay)"
               note={CORE_RUNG}
               state={peer}
+              active={relayActive}
             />
           ) : null}
           <HopRow
             label="Pod link (direct connection)"
             note="The local fallback. Every pod call goes here when a sealed call fails, and always when no key is bound."
             state={{ s: "on", caps: { relay: "r/2", flavor: "direct pod link", e2e: E2E_LAW } }}
-            active
+            active={!relayActive}
+            direct
           />
         </div>
       </section>

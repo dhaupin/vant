@@ -109,11 +109,12 @@ function timeText(value: unknown): string | null {
   return null;
 }
 
-function answerError(raw: unknown): string | null {
-  const failure = actionFailure(raw);
+export function answerError(raw: unknown): string | null {
+  const value = unwrap(raw);
+  const failure = actionFailure(value);
   if (failure) return `refused — ${failure.code ? `${failure.code}: ` : ""}${failure.message}`;
-  if (!isRecord(raw)) return null;
-  return text(raw.error) || null;
+  if (!isRecord(value)) return null;
+  return text(value.error) || null;
 }
 
 function errorMessage(error: unknown): string {
@@ -592,9 +593,14 @@ function ResolutionBody({
   useEffect(() => {
     let alive = true;
     setLedger({ s: "loading" });
-    exec(TOOLS.ledger, {})
+          exec(TOOLS.ledger, {})
       .then((raw) => {
         if (!alive) return;
+        const returnedError = answerError(raw);
+        if (returnedError) {
+          setLedger({ s: "down", problem: { message: returnedError } });
+          return;
+        }
         const data = normalizeResolution(raw);
         if (!data) {
           setLedger({

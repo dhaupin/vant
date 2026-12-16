@@ -54,6 +54,30 @@ describe("connections page", () => {
     expect(rowsFrom(["a"], "connectors")).toEqual(["a"]);
   });
 
+  it("reads the real provider map as names and never echoes config fields", () => {
+    expect(
+      rowsFrom(
+        {
+          providers: {
+            github: { name: "github", config: { token: "secret" } },
+            gitlab: { type: "gitlab" },
+            selfhosted: null,
+          },
+        },
+        "providers",
+      ),
+    ).toEqual(["github", "gitlab", "selfhosted"]);
+    expect(rowsFrom({ providers: {} }, "providers")).toEqual([]);
+    expect(rowsFrom({ result: { providers: { github: "GitHub" } } }, "providers")).toEqual([
+      "GitHub",
+    ]);
+    expect(
+      JSON.stringify(
+        rowsFrom({ providers: { github: { name: "github", token: "secret" } } }, "providers"),
+      ),
+    ).not.toContain("secret");
+  });
+
   it("renders populated read cards and honest empty cards", () => {
     const html = plain(
       renderToString(
@@ -102,6 +126,19 @@ describe("connections page", () => {
     expect(guest).toContain("It is not a read-class guest action.");
     expect(guest).not.toContain('data-testid="connections-connectors-locked"');
     expect(guest).not.toContain('data-testid="connections-sync-locked"');
+  });
+
+  it("shows a refusal card for tools the door marks allowed:false", () => {
+    mock.tools = [
+      { name: "vant_remote_listProviders", guestClass: "write", allowed: false },
+      { name: "vant_connector_list", guestClass: "read", allowed: false },
+      { name: "vant_sync_status", guestClass: "read", allowed: true },
+    ];
+    const html = plain(renderToString(<Connections />));
+    expect(html).toContain('data-testid="connections-providers-refused"');
+    expect(html).toContain("The pod refuses vant_remote_listProviders for this seat.");
+    expect(html).toContain('data-testid="connections-connectors-refused"');
+    expect(html).not.toContain('data-testid="connections-sync-refused"');
   });
 
   it("shows the tools-query error state", () => {

@@ -39,9 +39,11 @@ export function podAuditTools(caps: ToolCap[]): ToolCap[] {
   return caps.filter((t) => typeof t.name === "string" && POD_AUDIT_TOOL_RE.test(t.name));
 }
 
-/** Every audit tool except the ledger reader, which has its own card. */
+/** Every allowed audit tool except the ledger reader, which has its own card. */
 export function otherAuditTools(caps: ToolCap[]): ToolCap[] {
-  return podAuditTools(caps).filter((t) => t.name !== "vant_audit_list");
+  return podAuditTools(caps).filter(
+    (t) => t.name !== "vant_audit_list" && t.allowed !== false,
+  );
 }
 
 export function auditLedgerArgs(limit: number | string = 50): { limit: number } {

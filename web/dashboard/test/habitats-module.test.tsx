@@ -45,6 +45,7 @@ const {
   ruleList,
   canArgs,
   formatTime,
+  accessOutcome,
 } = await import("../src/modules/habitats");
 const {
   HABITAT_ACTIONS,
@@ -123,6 +124,22 @@ describe("habitat shape helpers", () => {
     expect(canArgs("_island:notes", "write", "", "", "")).toEqual({
       resource: "_island:notes",
       mode: "write",
+    });
+  });
+
+  it("classifies access-check refusals and verdicts without inventing an allow", () => {
+    expect(accessOutcome({ allowed: false, resource: "_brain" })).toEqual({
+      ok: true,
+      allowed: false,
+      raw: { allowed: false, resource: "_brain" },
+    });
+    expect(accessOutcome({ result: { resource: "_brain" } })).toEqual({
+      ok: true,
+      raw: { resource: "_brain" },
+    });
+    expect(accessOutcome({ code: "RLS_DENIED", error: "no access" })).toEqual({
+      ok: false,
+      error: "refused — RLS_DENIED: no access",
     });
   });
 

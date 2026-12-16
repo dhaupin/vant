@@ -5,6 +5,7 @@ import { ApiError } from "../src/api";
 const mock = vi.hoisted(() => ({
   toolsError: null as unknown,
   operatorSeat: true,
+  doorOpen: true,
   tools: [] as Array<{ name: string; guestClass?: string; allowed?: boolean }>,
 }));
 
@@ -12,6 +13,7 @@ vi.mock("../src/frame/conn", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../src/frame/conn")>();
   return {
     ...actual,
+    useDoorOpen: () => mock.doorOpen,
     useOperatorSeat: () => mock.operatorSeat,
     useToolsQuery: () =>
       mock.toolsError
@@ -38,11 +40,13 @@ import Carriers, {
   isValidBase64,
   laneAvailabilityText,
   needsSharePayload,
+  shareLaneOptions,
 } from "../src/modules/carriers";
 
 beforeEach(() => {
   mock.toolsError = null;
   mock.operatorSeat = true;
+  mock.doorOpen = true;
   mock.tools = [];
 });
 
@@ -104,6 +108,38 @@ describe("Carriers module states", () => {
     expect(html).toContain("The dashboard cannot reach the pod");
     expect(html).not.toContain("Loading lanes…");
     expect(html).not.toContain("Loading packet history…");
+  });
+
+  it("shows NotConnected instead of loading forever when no seat is connected", () => {
+    mock.doorOpen = false;
+    const html = renderToString(<Carriers />);
+    expect(html).toContain('data-testid="carriers-not-connected"');
+    expect(html).toContain("Not connected");
+    expect(html).not.toContain("Loading lanes…");
+    expect(html).not.toContain("Loading packet history…");
+  });
+});
+
+describe("Share lane options", () => {
+  it("includes custom plates from the roster so they can be picked for sharing", () => {
+    const options = shareLaneOptions({
+      lanes: [{ id: "qr", kind: "builtin", carries: "full-object", available: true }],
+      plates: [
+        { id: "plc-press", kind: "plate", carries: "id-pointer", frame: { prefix: "PLC:", suffix: ":END" } },
+      ],
+    });
+    expect(options.map((lane) => lane.id)).toEqual(["qr", "plc-press"]);
+    expect(options[1]).toMatchObject({ available: true, carries: "id-pointer" });
+    expect(shareLaneOptions(null)).toEqual([]);
+  });
+
+  it("keeps a lane that is also listed as a plate once, not twice", () => {
+    const options = shareLaneOptions({
+      lanes: [{ id: "qr", kind: "builtin", carries: "full-object" }],
+      plates: [{ id: "qr", kind: "plate", carries: "full-object" }],
+    });
+    expect(options.map((lane) => lane.id)).toEqual(["qr"]);
+    expect(options[0].kind).toBe("builtin");
   });
 });
 

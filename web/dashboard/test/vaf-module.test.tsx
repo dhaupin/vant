@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
  */
 
 const mock = vi.hoisted(() => ({
-  tools: [] as string[],
+  tools: [] as Array<string | { name: string; allowed?: boolean }>,
   doorOpen: true,
   operatorSeat: true,
 }));
@@ -19,7 +19,7 @@ vi.mock("../src/frame/conn", () => ({
     isSuccess: true,
     isPending: false,
     isError: false,
-    data: { tools: mock.tools.map((name) => ({ name })) },
+    data: { tools: mock.tools.map((tool) => (typeof tool === "string" ? { name: tool } : tool)) },
     refetch: vi.fn(),
   }),
   NotConnected: ({ why }: { why: string }) => (
@@ -107,6 +107,14 @@ describe("VAF page gate", () => {
     const html = renderToString(<VafModule />);
     expect(html).toContain("Not connected");
     expect(html).toContain("does not offer input-check status");
+  });
+
+  it("hides VAF status when vant_vaf_status is marked allowed:false", () => {
+    mock.tools = [{ name: "vant_vaf_status", allowed: false }];
+    const html = renderToString(<VafModule />);
+    expect(html).toContain("Not connected");
+    expect(html).toContain("does not offer input-check status for this seat");
+    expect(html).not.toContain("Input limits");
   });
 
   it("says plainly when no seat is signed in", () => {

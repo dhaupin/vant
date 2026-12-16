@@ -24,6 +24,15 @@ type State =
   | { s: "ok"; rows: AccountRow[] }
   | { s: "down"; msg: string };
 
+/** Render a stored creation timestamp without crashing on bad rows. */
+export function formatCreated(created: unknown): string {
+  if (typeof created === "number" && Number.isFinite(created)) {
+    const date = new Date(created);
+    if (!Number.isNaN(date.getTime())) return date.toISOString().slice(0, 10);
+  }
+  return "date not reported";
+}
+
 export default function Users() {
   const account = useApp((s) => s.account);
   const isAdmin = account?.role === "admin";
@@ -138,7 +147,7 @@ export default function Users() {
                   {row.status === "active" ? "Active" : "Disabled"}
                 </span>
                 <span className="ml-auto font-mono text-[10px] text-ink-soft">
-                  Created {new Date(row.created).toISOString().slice(0, 10)}
+                  Created {formatCreated(row.created)}
                 </span>
                 <button
                   type="button"

@@ -884,9 +884,9 @@ export default function SettlementsModule() {
 
   const escrowCaps = toolsByPrefix(toolsQ.data, "escrow_").filter((cap) => cap.allowed !== false);
   const hasEscrow = escrowCaps.some((cap) => cap.name === TOOLS.escrow);
-  const hasSettlements = toolsByPrefix(toolsQ.data, "settlements_").some(
-    (cap) => cap.name === TOOLS.settlements,
-  );
+  const hasSettlements = toolsByPrefix(toolsQ.data, "settlements_")
+    .filter((cap) => cap.allowed !== false)
+    .some((cap) => cap.name === TOOLS.settlements);
 
   return (
     <div>

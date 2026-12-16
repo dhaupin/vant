@@ -469,11 +469,13 @@ export default function Runtime() {
   }
 
   const caps = (toolsQ.data?.tools ?? [])
-    .map((tool) => tool.name)
     .filter(
-      (name): name is string =>
-        typeof name === "string" && (name === TOOLS.status || name === TOOLS.list),
-    );
+      (tool): tool is { name: string } =>
+        typeof tool.name === "string" &&
+        tool.allowed !== false &&
+        (tool.name === TOOLS.status || tool.name === TOOLS.list),
+    )
+    .map((tool) => tool.name);
   if (caps.length === 0) {
     return (
       <div>

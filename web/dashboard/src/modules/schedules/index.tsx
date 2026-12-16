@@ -659,7 +659,7 @@ export default function Schedules() {
     );
   }
 
-  const caps = toolsByPrefix(toolsQ.data, "cron_");
+  const caps = toolsByPrefix(toolsQ.data, "cron_").filter((cap) => cap.allowed !== false);
   if (!caps.some((cap) => cap.name === "cron_list")) {
     return (
       <div>

@@ -7,7 +7,7 @@ import {
   isNoteWrite,
   runNoteAction,
 } from "../src/modules/brains/note-actions";
-import Brains from "../src/modules/brains";
+import Brains, { parseResults } from "../src/modules/brains";
 import { BRAIN_ADMIN_ACTIONS } from "../src/modules/brains/brain-admin-actions";
 import { BRAIN_STACK_ACTIONS } from "../src/modules/brains/brain-stack-actions";
 import { MEMORY_ACTIONS } from "../src/modules/brains/memory-actions";
@@ -316,6 +316,20 @@ describe("note files panel SSR", () => {
     );
     expect(html).toContain("List brains");
     expect(html).not.toContain("Read a note");
+  });
+});
+
+describe("brains parseResults empty states", () => {
+  it("treats an empty recognized list as an empty answer, not unreadable data", () => {
+    expect(parseResults({ corpus: [] })).toEqual({ rows: [], opaque: false });
+    expect(parseResults({ brains: [] })).toEqual({ rows: [], opaque: false });
+    expect(parseResults([])).toEqual({ rows: [], opaque: false });
+    expect(parseResults({ nope: [] })).toEqual({ rows: [], opaque: true });
+    expect(parseResults({ results: [null] })).toEqual({ rows: [], opaque: true });
+    expect(parseResults({ results: [null, 5] })).toEqual({
+      rows: [{ key: "", text: "5" }],
+      opaque: false,
+    });
   });
 });
 
