@@ -7,15 +7,27 @@ import {
   runSearchAction,
 } from "../src/modules/brains/search-actions";
 
+const mock = vi.hoisted(() => ({
+  operatorSeat: true,
+}));
+
+vi.mock("../src/frame/conn", () => ({
+  useOperatorSeat: () => mock.operatorSeat,
+}));
+
 vi.mock("../src/api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../src/api")>();
   return { ...actual, exec: vi.fn() };
 });
 
 const api = await import("../src/api");
-const ALL_SEARCH_TOOLS = SEARCH_ACTIONS.map((row) => ({ name: row.tool }));
+const ALL_SEARCH_TOOLS = SEARCH_ACTIONS.map((row) => ({
+  name: row.tool,
+  guestClass: row.tool === "vant_search" ? "read" : "write",
+}));
 
 beforeEach(() => {
+  mock.operatorSeat = true;
   vi.mocked(api.exec).mockReset();
 });
 
@@ -255,6 +267,26 @@ describe("search depth panel SSR", () => {
     expect(similarity).toContain("Text A");
     expect(similarity).toContain("Text B");
     expect(similarity).toContain("Compare similarity");
+  });
+
+  it("shows non-operators only door read-class search tools and gates write-class depth tools", () => {
+    mock.operatorSeat = false;
+    const html = renderToString(<SearchDepthPanel caps={ALL_SEARCH_TOOLS} />);
+    expect(html).toContain('data-testid="search-depth-operator-gate"');
+    expect(html).toContain("Search depth tools need an operator seat");
+    expect(html).toContain("Search brain");
+    expect(html).toContain("Run search");
+    expect(html).toContain('<option value="search"');
+    for (const value of ["hybrid", "hyde", "multiquery", "semantic", "embed", "similarity", "rerank"]) {
+      expect(html).not.toContain(`<option value="${value}"`);
+    }
+
+    const depthOnly = renderToString(
+      <SearchDepthPanel caps={[{ name: "vant_search_semantic", guestClass: "write" }]} />,
+    );
+    expect(depthOnly).toContain('data-testid="search-depth-operator-gate"');
+    expect(depthOnly).not.toContain('<option value="semantic"');
+    expect(depthOnly).not.toContain("<select");
   });
 
   it("hides tools the door marks allowed:false", () => {

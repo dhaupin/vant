@@ -39,6 +39,8 @@ An enable or disable writes `tool:tier:enable` / `tool:tier:disable` to the audi
 
 **Boundary.** The MCP HTTP door (`/mcp/exec`, `/mcp/tools`, `/tools`) is tiered. In-process `mcp.execute()` stays whole for the CLI, the agent crew and the test suites. The stdio lane (`bin/mcp.js`) and the REST `/mcp/exec` route (`lib/api.js`) call `mcp.execute` directly and are not tiered yet; both are named gaps, not claimed.
 
+**Guest labels.** `/tools` and `/mcp/tools` include each tool's door guest classification as `guestClass` (`read`, `write`, or `admin`) from `lib/guests.classifyTool`. Operator-seat tokens also add `allowed: true/false`. Non-operator dashboard panels treat only `guestClass: "read"` tools as usable reads and gate write-class reads behind the operator seat.
+
 ## Core Tools (9)
 
 ### vant_get_memory
@@ -264,7 +266,7 @@ Refusal law: every failed leg answers a typed honest refusal and fires BEFORE si
 
 ### Brain family (28 brain_* tools - file core, stack, geometry, and graph)
 
-Reading and writing the brain, multibrain stack hops, geometry memory, brain evolution and link/graph side: every brain_* tool is a thin call into `lib/brain.js`. The dashboard `/brain` page guides these families: `Note files` covers `brain_read`, `brain_list`, `brain_corpus`, `brain_load`, `brain_save` (operator-only markdown save), and `brain_remove` (operator-only stack removal; brain files stay on disk); `Brain admin` covers the 18 prefixed `vant_brain_*` backup, restore, stash, dropbox, personal-file, and handler tools; `Stack and evolution` covers the 21 brain stack, geometry, evolution, link, share, and attend tools; `Memory` covers the 8 `vant_memory_*` tools; and the `Search and map` tab includes a `Search depth` panel for search, embed, and rerank tools.
+Reading and writing the brain, multibrain stack hops, geometry memory, brain evolution and link/graph side: every brain_* tool is a thin call into `lib/brain.js`. The dashboard `/brain` page guides these families: `Note files` covers `brain_read`, `brain_list`, `brain_corpus`, `brain_load`, `brain_save` (operator-only markdown save), and `brain_remove` (operator-only stack removal; brain files stay on disk); `Brain admin` covers the 18 prefixed `vant_brain_*` backup, restore, stash, dropbox, personal-file, and handler tools; `Stack and evolution` covers the 21 brain stack, geometry, evolution, link, share, and attend tools; `Memory` covers the 8 `vant_memory_*` tools; and the `Search and map` tab includes a `Search depth` panel for search, embed, and rerank tools. Non-operator guests see only tools the door classifies `read`; write-class reads show the operator gate instead of an action.
 
 ```bash
 # Read/write one note file

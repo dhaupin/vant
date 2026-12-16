@@ -6,12 +6,12 @@ import { actionErrorText, actionResult, type ActionResult } from "../../lib/acti
 /**
  * Guided C3 memory controls for the Brains page.
  *
- * Reads:
+ * All eight tools are write-class at the guest door, including these read-labeled tools:
  *   vant_memory_recall { key, workspace? }
  *   vant_memory_query  { key }
  *   vant_memory_locate { barcode }
  *   vant_memory_stats  {}
- * Writes (operator-only, review/confirm):
+ * Writes (operator-only, review/confirm; address is also write-class at the door):
  *   vant_memory_learn   { key, content, ttl? }
  *   vant_memory_state   { key, value, ttl?, workspace? }
  *   vant_memory_address { data }   stores at a new NSC9 geometric address
@@ -267,17 +267,26 @@ const FIELD_LABEL = "mt-3 block text-xs font-medium text-ink-soft";
 const FIELD_INPUT =
   "mt-1 w-full rounded border border-line bg-paper px-2 py-1.5 text-sm text-ink outline-none focus:border-accent";
 
-export function MemoryPanel({ caps }: { caps: Array<{ name: string; allowed?: boolean }> }) {
+export function MemoryPanel({
+  caps,
+}: {
+  caps: Array<{ name: string; allowed?: boolean; guestClass?: string }>;
+}) {
   const operatorSeat = useOperatorSeat();
   const allowed = new Set(
     caps.filter((cap) => cap.allowed !== false).map((cap) => cap.name),
   );
+  const guestReads = new Set(
+    caps.filter((cap) => cap.allowed !== false && cap.guestClass === "read").map((cap) => cap.name),
+  );
+  const lockedForGuest = (item: (typeof MEMORY_ACTIONS)[number]) =>
+    isMemoryWrite(item.action) || !guestReads.has(item.tool);
   const hasLockedWrite = !operatorSeat && MEMORY_ACTIONS.some(
-    (item) => isMemoryWrite(item.action) && allowed.has(item.tool),
+    (item) => allowed.has(item.tool) && lockedForGuest(item),
   );
   const available = MEMORY_ACTIONS.filter((item) => {
     if (!allowed.has(item.tool)) return false;
-    if (isMemoryWrite(item.action)) return operatorSeat;
+    if (!operatorSeat && lockedForGuest(item)) return false;
     return true;
   });
   const initial =
@@ -300,8 +309,8 @@ export function MemoryPanel({ caps }: { caps: Array<{ name: string; allowed?: bo
 
   const run = async () => {
     if (!active) return;
-    if (!operatorSeat && isMemoryWrite(active.action)) {
-      setOut({ text: "Memory changes need an operator seat.", bad: true });
+    if (!operatorSeat && lockedForGuest(active)) {
+      setOut({ text: "Memory tools need an operator seat.", bad: true });
       setConfirm(false);
       return;
     }
@@ -342,8 +351,9 @@ export function MemoryPanel({ caps }: { caps: Array<{ name: string; allowed?: bo
     >
       <h2 className="text-sm font-semibold">Memory</h2>
       <p className="mt-1 text-xs text-ink-soft">
-        Recall learned documents and state, locate geometric addresses, and read
-        memory stats. Memory writes need an operator seat and review.
+        Recall learned documents and state, locate geometric addresses, and read memory
+        stats. Memory writes need review; every memory tool is write-class at the guest
+        door, so non-operator guests need an operator seat.
       </p>
 
       {hasLockedWrite ? (
@@ -351,11 +361,11 @@ export function MemoryPanel({ caps }: { caps: Array<{ name: string; allowed?: bo
           className="mt-3 rounded border border-line bg-paper p-3 text-xs text-ink-soft"
           data-testid="memory-operator-gate"
         >
-          <p className="font-medium text-ink">Memory changes need an operator seat</p>
+          <p className="font-medium text-ink">Memory tools need an operator seat</p>
           <p className="mt-1">
-            You can recall, query, locate, and inspect memory stats here. Sign in with an
-            admin account and bind an operator seat in Settings to learn, store state,
-            store a geometric address, or clear memory.
+            Every memory tool is write-class at the guest door. Sign in with an admin
+            account and bind an operator seat in Settings to recall, query, locate,
+            inspect stats, learn, store state, store a geometric address, or clear memory.
           </p>
         </div>
       ) : null}

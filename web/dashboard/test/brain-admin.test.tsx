@@ -22,7 +22,11 @@ vi.mock("../src/api", async (importOriginal) => {
 });
 
 const api = await import("../src/api");
-const ALL_BRAIN_ADMIN_TOOLS = BRAIN_ADMIN_ACTIONS.map((row) => ({ name: row.tool }));
+const ADMIN_GUEST_READ = new Set(["vant_brain_my_get", "vant_brain_my_list"]);
+const ALL_BRAIN_ADMIN_TOOLS = BRAIN_ADMIN_ACTIONS.map((row) => ({
+  name: row.tool,
+  guestClass: ADMIN_GUEST_READ.has(row.tool) ? "read" : "write",
+}));
 
 beforeEach(() => {
   mock.operatorSeat = true;
@@ -317,15 +321,20 @@ describe("brain admin panel SSR", () => {
     expect(del).toContain("Dropbox file name");
   });
 
-  it("hides writes and shows the operator gate for non-operators", () => {
+  it("shows non-operators only door read-class tools and gates write-class reads and writes", () => {
     mock.operatorSeat = false;
     const html = renderToString(<BrainAdminPanel caps={ALL_BRAIN_ADMIN_TOOLS} />);
     expect(html).toContain('data-testid="brain-admin-operator-gate"');
     expect(html).toContain("Brain files and backups need an operator seat");
     expect(html).toContain("Sign in with an admin account");
-    expect(html).toContain("List brain backups");
-    expect(html).toContain("Read my stuff");
-    expect(html).toContain("Read a dropbox file");
+    expect(html).toContain("Read a private file");
+    expect(html).toContain("List private files");
+    expect(html).not.toContain("List brain backups");
+    expect(html).not.toContain("Read my stuff");
+    expect(html).not.toContain("Read temp stash");
+    expect(html).not.toContain("Read registered handlers");
+    expect(html).not.toContain("Read a dropbox file");
+    expect(html).not.toContain("List dropbox files");
     expect(html).not.toContain("Back up the brain");
     expect(html).not.toContain("Restore from a backup");
     expect(html).not.toContain("Clear the dropbox");
@@ -338,6 +347,13 @@ describe("brain admin panel SSR", () => {
     expect(writeOnly).toContain("Brain files and backups need an operator seat");
     expect(writeOnly).not.toContain("Back up the brain");
     expect(writeOnly).not.toContain("Review backup");
+
+    const writeClassReadOnly = renderToString(
+      <BrainAdminPanel caps={[{ name: "vant_brain_backups", guestClass: "write" }]} />,
+    );
+    expect(writeClassReadOnly).toContain('data-testid="brain-admin-operator-gate"');
+    expect(writeClassReadOnly).not.toContain("List brain backups");
+    expect(writeClassReadOnly).not.toContain("<select");
   });
 
   it("hides tools the door marks allowed:false", () => {
