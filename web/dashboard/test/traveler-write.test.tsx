@@ -288,7 +288,7 @@ describe("traveler move — typed refusals and card copy", () => {
     expect(html).toContain("Packet ID (64-character hex address)");
     expect(html).toContain("Hop packet");
     expect(html).toContain("Carry one station");
-    expect(html).toContain("operator");
+    expect(html).toContain("the door decides");
     expect(html).toContain("pin ledger");
     expect(html).toContain("List packets");
     expect(html).not.toContain("Carry recorded");
