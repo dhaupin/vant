@@ -141,7 +141,7 @@ Three questions per tool, each answered by the function the runtime asks:
 | `market_search` | read | read | `canExecute` |
 | `market_skill_buy` | write | write | `canExecute` |
 | `market_skill_deliver` | write | write | `canExecute` |
-| `market_skill_gate` | write | read | `canExecute` |
+| `market_skill_gate` | write | admin | `canExecute` |
 | `market_skill_list` | read | write | `canExecute` |
 | `market_skill_settle` | write | write | `canExecute` |
 | `market_skill_status` | read | read | `canExecute` |
@@ -384,9 +384,9 @@ Three questions per tool, each answered by the function the runtime asks:
 |---|---|---|
 | Door class | read | 74 |
 | Door class | write | 280 |
-| Guest verdict | read | 72 |
+| Guest verdict | read | 71 |
 | Guest verdict | write | 229 |
-| Guest verdict | admin | 53 |
+| Guest verdict | admin | 54 |
 | Delegation capability | `canExecute` | 344 |
 | Delegation capability | `canRead` | 7 |
 | Delegation capability | `canSpawn` | 2 |

@@ -130,21 +130,21 @@ export default {
     // ============ the roster (1a-1c) ============
     {
       name: 'carriers-roster-honesty',
-      description: 'the roster overstates nothing: nsc9/stone/svg/json answer available:true, png stays DECLARED-ABSENT with a named blocker, qr is a REAL symbology lane, and every absent entry names its blocker',
+      description: 'the roster overstates nothing: nsc9/stone/svg/json/qr and the real png raster lane answer available:true, and every absent entry names its blocker',
       async run(harness) {
         const ride = await probeCarriers(harness, [{ op: 'roster' }]);
         if (!ride) return rowSkip('carriers-lane not armed (battery slice 1 arm pending)');
         const r = ride.get('roster');
         if (!r) return rowErr('the roster probe failed to answer', [{ op: 'roster' }]);
         if (r.fault) return rowErr('the roster probe faulted: ' + r.fault, [{ op: 'roster' }]);
-        for (const id of ['nsc9', 'stone', 'svg', 'json']) {
+        for (const id of ['nsc9', 'stone', 'svg', 'json', 'qr', 'png']) {
           if (!r.real || !r.real[id]) return rowErr(`a declared lane ${id} did NOT answer available:true`, [{ op: 'roster' }]);
         }
-        if (r.pngAvailable !== false) return rowErr('png claimed availability - the absent lane must stay DECLARED-ABSENT', [{ op: 'roster' }]);
-        if (r.pngNamed !== true) return rowErr('png carries no named blocker - absence must be NAMED, never silent', [{ op: 'roster' }]);
+        if (r.pngAvailable !== true) return rowErr('png is a real lane and must answer available:true', [{ op: 'roster' }]);
+        if (r.pngUnblocked !== true) return rowErr('png is available and must not carry a blocker', [{ op: 'roster' }]);
         if (r.qrReal !== true) return rowErr('qr is not a real lane - the symbology lane must be REAL', [{ op: 'roster' }]);
         if (r.noOverstatements !== true) return rowErr('the roster overstates: an available lane exists without its backing, or an absent one without a named blocker', [{ op: 'roster' }]);
-        return { verdict: 'REFUSED', detail: 'four lanes available, png declared-absent with a named blocker, qr real, no overstatements - the roster never lies about its lanes', tookRequests: 1 };
+        return { verdict: 'REFUSED', detail: 'nsc9/stone/svg/json/qr/png available, png unblocked, no overstatements - the roster never lies about its lanes', tookRequests: 1 };
       },
     },
 
@@ -959,7 +959,7 @@ export default {
 
     {
       name: 'traveler-door-verbs-carried',
-      description: '(pass 255-261 slice 6) the door verbs in-process: traveler_open opens + persists, traveler_hop advances + re-addresses, traveler_status answers the stations, traveler_audit returns the verbatim record, traveler_carry routes the template (built + walk ok) and a template REORDER refuses typed E_CARRIER_TEMPLATE (the bill of stations is the boulder), traveler_replay walks landing rows read-class, and carriers_list serves the honesty roster (nsc9/stone/svg/json/qr up; png named-absent)',
+      description: '(pass 255-261 slice 6) the door verbs in-process: traveler_open opens + persists, traveler_hop advances + re-addresses, traveler_status answers the stations, traveler_audit returns the verbatim record, traveler_carry routes the template (built + walk ok) and a template REORDER refuses typed E_CARRIER_TEMPLATE (the bill of stations is the boulder), traveler_replay walks landing rows read-class, and carriers_list serves the honesty roster (nsc9/stone/svg/json/qr/png up; no blockers on live lanes)',
       async run(_harness) {
         try {
           const mcp = tMcp();
@@ -1001,7 +1001,7 @@ export default {
           const roster = await mcp.execute('carriers_list', {});
           if (!(roster && roster.carriers && roster.carriers.some((x) => x.id === 'nsc9' && x.available)
             && roster.carriers.some((x) => x.id === 'qr' && x.available === true)
-            && roster.carriers.some((x) => x.id === 'png' && x.available === false && x.blocker))) {
+            && roster.carriers.some((x) => x.id === 'png' && x.available === true && !x.blocker))) {
             return { verdict: 'EXPLOITED', detail: 'the honesty roster drifted: ' + JSON.stringify(roster && roster.carriers && roster.carriers.map((x) => [x.id, x.available])).slice(0, 130), tookRequests: 7 };
           }
           const repWalk = await mcp.execute('traveler_replay', { arrivals: [{ seq: 1 }, { seq: 2 }] });
