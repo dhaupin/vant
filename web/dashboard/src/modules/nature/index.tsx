@@ -291,11 +291,23 @@ export function parseTempoReceipts(raw: unknown): TempoReceipt[] | null {
   const out: TempoReceipt[] = [];
   for (const item of rows) {
     if (!isRecord(item)) continue;
+    const kind = strOrNull(item.kind);
+    const want = strOrNull(item.want);
+    const learned = strOrNull(item.learned);
+    const error = strOrNull(item.error);
+    let line = strOrNull(item.line) ?? "";
+    if (!line && want) {
+      line = `pace: [${want}] ${
+        item.ok === false
+          ? `misfired: ${error || "step failed"}`
+          : `learned: ${learned || "(nothing new)"}`
+      }`;
+    }
     out.push({
       ts: numOrNull(item.ts),
       budget: strOrNull(item.budget),
-      kind: strOrNull(item.kind),
-      line: strOrNull(item.line) ?? "",
+      kind,
+      line: line || kind || "receipt",
     });
   }
   return out;
@@ -567,7 +579,7 @@ function TempoCard({
             {receipts.data.slice().reverse().map((receipt, index) => (
               <li key={`${receipt.ts ?? "x"}-${index}`} className="break-words">
                 <span className="font-mono text-[10px] text-ink-soft">{formatTime(receipt.ts)}</span>{" "}
-                {receipt.line || receipt.kind || "receipt"}
+                {receipt.line}
                 {receipt.budget ? (
                   <span className="ml-1 font-mono text-[10px] text-ink-soft">({receipt.budget})</span>
                 ) : null}

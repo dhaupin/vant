@@ -141,6 +141,9 @@ async function main() {
                 caps: ['canRead', 'canWrite', 'canSpawn']
             });
             assert(verdict.allowed === false, `${tool} was allowed for a guest: ` + JSON.stringify(verdict));
+            assert(verdict.reasonCode === 'E_GUEST_ADMIN', `${tool} reason code: ` + JSON.stringify(verdict));
+            assert(/operator seat/.test(verdict.reason || ''), `${tool} reason does not name the operator seat: ` + JSON.stringify(verdict));
+            assert(!/guest management is admin-only/.test(verdict.reason || ''), `${tool} still says guest management: ` + JSON.stringify(verdict));
         }
         for (const tool of ['nature_status', 'leisure_status', 'tempo_status', 'tempo_receipts', 'consciousness_status']) {
             const verdict = guests.authorize(tool, {

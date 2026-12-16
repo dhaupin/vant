@@ -189,6 +189,12 @@ describe("nature page", () => {
     expect(parseTempoReceipts({ receipts: [{ ts: 1, budget: "b1", line: "slice" }] })).toEqual([
       { ts: 1, budget: "b1", kind: null, line: "slice" },
     ]);
+    expect(parseTempoReceipts([{ ts: 2, want: "explore", ok: true, learned: "new" }])).toEqual([
+      { ts: 2, budget: null, kind: null, line: "pace: [explore] learned: new" },
+    ]);
+    expect(parseTempoReceipts([{ ts: 3, want: "explore", ok: false, error: "boom" }])).toEqual([
+      { ts: 3, budget: null, kind: null, line: "pace: [explore] misfired: boom" },
+    ]);
     expect(
       parseConsciousnessStatus({
         identity: { name: "vant", type: "pod" },
