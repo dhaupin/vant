@@ -5,16 +5,25 @@ import { NotConnected, useDoorOpen, useToolsQuery, toolsByPrefix, ToolCap } from
 import { ToolCall } from "../../frame/ToolCall";
 import { Help } from "../../frame/Tooltip";
 import { mapProjection } from "./projection";
+import { NOTE_ACTIONS, NoteFilesPanel } from "./note-actions";
+import { BRAIN_ADMIN_ACTIONS, BrainAdminPanel } from "./brain-admin-actions";
+import { BRAIN_STACK_ACTIONS, BrainStackPanel } from "./brain-stack-actions";
+import { MEMORY_ACTIONS, MemoryPanel } from "./memory-actions";
+import { SEARCH_ACTIONS, SearchDepthPanel } from "./search-actions";
 
 /**
- * Module: brains (catalog #18 at /brain). Three read-only views:
+ * Module: brains (catalog #18 at /brain). Seven views:
  *   notes/   the notes list the pod returns
- *   search/  real search calls; the map plots the pod's results
+ *   search/  real search calls plus guided search-depth tools; the map stays fail-closed
  *   ids/     NSC9 address keys and the address actions the pod offers
+ *   files/   guided note tools with operator-only save and stack removal
+ *   admin/   guided brain backup, dropbox, stash, and handler tools
+ *   stack/   guided brain stack, geometry, and evolution tools
+ *   memory/  guided memory read, learn, state, address, and clear tools
  * Nothing is invented while disconnected.
  */
 
-type Tab = "corpus" | "search" | "ids";
+export type Tab = "corpus" | "search" | "ids" | "files" | "admin" | "stack" | "memory";
 
 interface Row {
   key: string;
@@ -84,10 +93,10 @@ export function isAddressReadTool(name: string): boolean {
   return !/init|remember|store|write|create|set|delete|clear|memory_address/i.test(name);
 }
 
-export default function Brains() {
+export default function Brains({ initialTab = "corpus" }: { initialTab?: Tab } = {}) {
   const open = useDoorOpen();
   const toolsQ = useToolsQuery();
-  const [tab, setTab] = useState<Tab>("corpus");
+  const [tab, setTab] = useState<Tab>(initialTab);
 
   if (!open) {
     return <NotConnected why="You are not connected yet. Sign in or connect a seat to read the notes." />;
@@ -114,19 +123,34 @@ export default function Brains() {
   const idCaps: ToolCap[] = (toolsQ.data?.tools ?? []).filter(
     (t) => typeof t.name === "string" && isAddressReadTool(t.name),
   );
+  const allTools: ToolCap[] = toolsQ.data?.tools ?? [];
+  const fileCaps = toolsByPrefix(toolsQ.data, "brain_");
+  const pickCaps = (rows: ReadonlyArray<{ tool: string }>): ToolCap[] =>
+    allTools.filter((tool) => rows.some((row) => row.tool === tool.name));
+  const hasAllowed = (rows: ReadonlyArray<{ tool: string }>): boolean =>
+    rows.some((row) => allTools.some((tool) => tool.name === row.tool && tool.allowed !== false));
+  const adminCaps = pickCaps(BRAIN_ADMIN_ACTIONS);
+  const stackCaps = pickCaps(BRAIN_STACK_ACTIONS);
+  const memoryCaps = pickCaps(MEMORY_ACTIONS);
+  const searchDepthCaps = pickCaps(SEARCH_ACTIONS);
 
   const tabs: Array<{ id: Tab; label: string; ok: boolean }> = [
     { id: "corpus", label: "Notes", ok: corpusCaps.length > 0 },
-    { id: "search", label: "Search and map", ok: searchCaps.length > 0 },
+    { id: "search", label: "Search and map", ok: searchCaps.length > 0 || hasAllowed(SEARCH_ACTIONS) },
     { id: "ids", label: "Addresses", ok: idCaps.length > 0 },
+    { id: "files", label: "Note files", ok: hasAllowed(NOTE_ACTIONS) },
+    { id: "admin", label: "Brain admin", ok: hasAllowed(BRAIN_ADMIN_ACTIONS) },
+    { id: "stack", label: "Stack and evolution", ok: hasAllowed(BRAIN_STACK_ACTIONS) },
+    { id: "memory", label: "Memory", ok: hasAllowed(MEMORY_ACTIONS) },
   ];
 
   return (
     <div>
       <h1 className="text-lg font-semibold">Brains</h1>
       <p className="mt-1 text-sm text-ink-soft">
-        Read and search the notes on this pod. Every result comes from the pod,
-        and this page only reads.
+        Read and search the notes on this pod. Every result comes from the pod;
+        saving notes, reading the full corpus, or changing the brain stack needs an
+        operator seat.
       </p>
       <div className="mt-4 flex flex-wrap gap-2">
         {tabs.map((t) => (
@@ -154,8 +178,19 @@ export default function Brains() {
             <Corpus caps={corpusCaps} />
           </>
         ) : null}
-        {tab === "search" ? <Search caps={searchCaps} /> : null}
+        {tab === "search" ? (
+          <>
+            <Search caps={searchCaps} />
+            <div className="mt-6 border-t border-line pt-5">
+              <SearchDepthPanel caps={searchDepthCaps} />
+            </div>
+          </>
+        ) : null}
         {tab === "ids" ? <Ids caps={idCaps} /> : null}
+        {tab === "files" ? <NoteFilesPanel caps={fileCaps} /> : null}
+        {tab === "admin" ? <BrainAdminPanel caps={adminCaps} /> : null}
+        {tab === "stack" ? <BrainStackPanel caps={stackCaps} /> : null}
+        {tab === "memory" ? <MemoryPanel caps={memoryCaps} /> : null}
       </div>
     </div>
   );
