@@ -7,6 +7,8 @@ import { ToolCall } from "../../frame/ToolCall";
 import { Help } from "../../frame/Tooltip";
 import { EmptyState } from "../../frame/ui";
 import { useApp } from "../../state";
+import { PermissionExplainer } from "../../frame/PermissionExplainer";
+import { DashboardActionTrail } from "./action-trail-panel";
 
 /**
  * Module: audit (/audit). Four sections:
@@ -304,6 +306,21 @@ export default function Audit() {
       <Inbox account={account} />
 
       <BreakerCard />
+
+      {operatorSeat ? (
+        <DashboardActionTrail />
+      ) : (
+        <div
+          className="mt-6 rounded-lg border border-line bg-surface p-4 text-sm"
+          data-testid="dashboard-action-trail-gate"
+        >
+          <p className="font-medium">Dashboard action trail needs an operator seat</p>
+          <p className="mt-1 text-xs text-ink-soft">
+            This browser records the tool calls made here for operator review.
+          </p>
+          <PermissionExplainer needed="An admin account with an operator seat" />
+        </div>
+      )}
 
       <h2 className="mt-8 text-sm font-semibold">Pod event history</h2>
       {!open ? (

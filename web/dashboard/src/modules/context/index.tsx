@@ -1,0 +1,173 @@
+import { useState } from "react";
+import { useOperatorSeat } from "../../frame/conn";
+import { AppLink } from "../../frame/AppLink";
+import { PermissionExplainer } from "../../frame/PermissionExplainer";
+import { ToolPage } from "../../frame/ToolPage";
+import { listFrom, ToolReadCard, useToolRead } from "../../frame/ToolRead";
+import type { AccessTool, PodReadState } from "../../lib/tool-read";
+import { toolAccess } from "../workbench/model";
+
+/**
+ * Module: context (/context, prd-web.md §13/§14).
+ * Read-only guided view of context layers/cache and the island roster.
+ * Context builds, refreshes, heartbeat controls, and island writes stay on /tools.
+ */
+
+export function layersFrom(raw: unknown): string[] | null {
+  return listFrom(raw, "layers");
+}
+
+export function islandsFrom(raw: unknown): string[] | null {
+  return listFrom(raw, "islands");
+}
+
+/** Context inspect answer is an object; keep a few named fields only when reported. */
+export function contextSummary(raw: unknown): string | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const row = raw as Record<string, unknown>;
+  const parts: string[] = [];
+  if (typeof row.cached === "boolean") parts.push(`cached: ${row.cached ? "yes" : "no"}`);
+  if (typeof row.tokens === "number" && Number.isFinite(row.tokens)) parts.push(`tokens: ${row.tokens}`);
+  if (typeof row.brain === "string" && row.brain.trim()) parts.push(`brain: ${row.brain.trim()}`);
+  if (Array.isArray(row.cacheStates)) parts.push(`cache states: ${row.cacheStates.length}`);
+  if (parts.length === 0) {
+    return "The pod answered context_inspect, but it reported no named fields this page shows.";
+  }
+  return parts.join(" · ");
+}
+
+export function ContextCards({
+  inspectState,
+  layersState,
+  islandsState,
+  onRetry,
+}: {
+  inspectState: PodReadState<string>;
+  layersState: PodReadState<string[]>;
+  islandsState: PodReadState<string[]>;
+  onRetry: () => void;
+}) {
+  return (
+    <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <ToolReadCard
+        tool="context_inspect"
+        title="Context state"
+        state={inspectState}
+        onRetry={onRetry}
+        testId="context-inspect"
+      >
+        {(summary) => <p className="text-xs">{summary}</p>}
+      </ToolReadCard>
+      <ToolReadCard
+        tool="context_layers"
+        title="Context layers"
+        state={layersState}
+        emptyText="No context layers reported."
+        onRetry={onRetry}
+        testId="context-layers"
+      >
+        {(layers) => (
+          <ul className="list-inside list-disc text-xs">
+            {layers.map((layer, index) => (
+              <li key={`${layer}-${index}`}>{layer}</li>
+            ))}
+          </ul>
+        )}
+      </ToolReadCard>
+      <ToolReadCard
+        tool="vant_get_islands"
+        title="Islands"
+        state={islandsState}
+        emptyText="No islands reported."
+        onRetry={onRetry}
+        testId="context-islands"
+      >
+        {(islands) => (
+          <ul className="list-inside list-disc break-all text-xs">
+            {islands.map((island, index) => (
+              <li key={`${island}-${index}`} className="font-mono">
+                {island}
+              </li>
+            ))}
+          </ul>
+        )}
+      </ToolReadCard>
+    </div>
+  );
+}
+
+export function ContextBody({ tools }: { tools: AccessTool[] }) {
+  const operatorSeat = useOperatorSeat();
+  const [attempt, setAttempt] = useState(0);
+  const inspectState = useToolRead(
+    "context_inspect",
+    toolAccess(tools, "context_inspect", operatorSeat),
+    contextSummary,
+    attempt,
+  );
+  const layersState = useToolRead(
+    "context_layers",
+    toolAccess(tools, "context_layers", operatorSeat),
+    layersFrom,
+    attempt,
+  );
+  const islandsState = useToolRead(
+    "vant_get_islands",
+    toolAccess(tools, "vant_get_islands", operatorSeat),
+    islandsFrom,
+    attempt,
+  );
+  const refresh = () => setAttempt((value) => value + 1);
+
+  return (
+    <div>
+      <p className="mt-2 text-xs text-ink-soft">
+        <button
+          type="button"
+          onClick={refresh}
+          className="rounded border border-line px-2 py-1 text-xs hover:bg-ink/5"
+        >
+          Refresh
+        </button>
+      </p>
+      {!operatorSeat ? (
+        <div
+          className="mt-3 rounded-lg border border-line bg-surface p-4 text-sm"
+          data-testid="context-guest-note"
+        >
+          <p className="font-medium">Guest seat</p>
+          <p className="mt-1 text-xs text-ink-soft">
+            Non-operator guests see only context_inspect. Context layers and the island roster
+            need an operator seat.
+          </p>
+          <PermissionExplainer needed="An admin account with an operator seat for context layers and islands" />
+        </div>
+      ) : null}
+      <ContextCards
+        inspectState={inspectState}
+        layersState={layersState}
+        islandsState={islandsState}
+        onRetry={refresh}
+      />
+      <p className="mt-4 text-xs text-ink-soft">
+        Writes stay in Tools: <AppLink to="/tools#context_refresh">refresh context</AppLink> ·{" "}
+        <AppLink to="/tools#context_heartbeat">heartbeat</AppLink> ·{" "}
+        <AppLink to="/tools#vant_create_island">create island</AppLink> ·{" "}
+        <AppLink to="/workbench">Workbench</AppLink>
+      </p>
+    </div>
+  );
+}
+
+export default function Context() {
+  return (
+    <ToolPage
+      title="Context"
+      blurb="Read-only view of prompt context state, available context layers, and the island roster. Context builds, refreshes, heartbeat controls, and island changes stay on the Tools explorer."
+      noun="read context"
+      testId="context"
+    >
+      {(tools) => <ContextBody tools={tools} />}
+    </ToolPage>
+  );
+}

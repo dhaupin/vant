@@ -15,6 +15,7 @@ import { Help } from "./Tooltip";
 import { closeBoard, setDesiredProperty } from "./events";
 import { BUILD_STAMP, stampsAgree, withBuildStamp } from "../lib/build";
 import { useProperties } from "./Properties";
+import { CommandPalette } from "./CommandPalette";
 
 /**
  * The frame (prd-web.md 3.3): nav + routes render FROM the module
@@ -270,8 +271,9 @@ function TopBar({
           />
           <span className="hidden min-[390px]:inline">Bolete</span>
         </Link>
-        <div className="flex min-w-0 flex-1 justify-end sm:justify-start">
+        <div className="flex min-w-0 flex-1 items-center justify-end gap-2 sm:justify-start">
           <PropertySwitcher active={property} />
+          <CommandPalette />
         </div>
       </div>
     </header>

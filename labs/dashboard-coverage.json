@@ -2,9 +2,10 @@
   "schema": 1,
   "note": "Dashboard tool coverage map for PRD §12.2. Every registered lib/mcp.js tool has one classification: guided, explorer-only, or cli-only. Check with node scripts/check-dashboard-coverage.js.",
   "generatedFrom": "lib/mcp.js listTools()",
+  "lastPreviewWalk": "2026-12-16",
   "counts": {
-    "guided": 243,
-    "explorer-only": 129,
+    "guided": 239,
+    "explorer-only": 109,
     "cli-only": 6
   },
   "classifications": {
@@ -347,12 +348,16 @@
       "reason": "Guided controls on /chain (chain module)."
     },
     "context_inspect": {
-      "class": "explorer-only",
-      "reason": "Context cache/build internal; /tools only."
+      "class": "guided",
+      "module": "context",
+      "page": "/context",
+      "reason": "Guided read-only context state card on /context; context writes stay explorer-only pending reviewed forms."
     },
     "context_layers": {
-      "class": "explorer-only",
-      "reason": "Context cache/build internal; /tools only."
+      "class": "guided",
+      "module": "context",
+      "page": "/context",
+      "reason": "Guided read-only context layers card on /context; write-class at the guest door, operator seat required."
     },
     "context_refresh": {
       "class": "explorer-only",
@@ -1200,37 +1205,7 @@
       "page": "/brain",
       "reason": "Guided controls on /brain (brains module)."
     },
-    "vant_brain_clear": {
-      "class": "guided",
-      "module": "brains",
-      "page": "/brain",
-      "reason": "Guided controls on /brain (brains module)."
-    },
-    "vant_brain_clear_dropbox": {
-      "class": "guided",
-      "module": "brains",
-      "page": "/brain",
-      "reason": "Guided controls on /brain (brains module)."
-    },
     "vant_brain_clear_handlers": {
-      "class": "guided",
-      "module": "brains",
-      "page": "/brain",
-      "reason": "Guided controls on /brain (brains module)."
-    },
-    "vant_brain_delete_file": {
-      "class": "guided",
-      "module": "brains",
-      "page": "/brain",
-      "reason": "Guided controls on /brain (brains module)."
-    },
-    "vant_brain_drop_file": {
-      "class": "guided",
-      "module": "brains",
-      "page": "/brain",
-      "reason": "Guided controls on /brain (brains module)."
-    },
-    "vant_brain_get_file": {
       "class": "guided",
       "module": "brains",
       "page": "/brain",
@@ -1242,55 +1217,7 @@
       "page": "/brain",
       "reason": "Guided controls on /brain (brains module)."
     },
-    "vant_brain_list_files": {
-      "class": "guided",
-      "module": "brains",
-      "page": "/brain",
-      "reason": "Guided controls on /brain (brains module)."
-    },
-    "vant_brain_my_drop": {
-      "class": "guided",
-      "module": "brains",
-      "page": "/brain",
-      "reason": "Guided controls on /brain (brains module)."
-    },
-    "vant_brain_my_get": {
-      "class": "guided",
-      "module": "brains",
-      "page": "/brain",
-      "reason": "Guided controls on /brain (brains module)."
-    },
-    "vant_brain_my_list": {
-      "class": "guided",
-      "module": "brains",
-      "page": "/brain",
-      "reason": "Guided controls on /brain (brains module)."
-    },
-    "vant_brain_my_stuff": {
-      "class": "guided",
-      "module": "brains",
-      "page": "/brain",
-      "reason": "Guided controls on /brain (brains module)."
-    },
     "vant_brain_restore": {
-      "class": "guided",
-      "module": "brains",
-      "page": "/brain",
-      "reason": "Guided controls on /brain (brains module)."
-    },
-    "vant_brain_stash": {
-      "class": "guided",
-      "module": "brains",
-      "page": "/brain",
-      "reason": "Guided controls on /brain (brains module)."
-    },
-    "vant_brain_update_my_stuff": {
-      "class": "guided",
-      "module": "brains",
-      "page": "/brain",
-      "reason": "Guided controls on /brain (brains module)."
-    },
-    "vant_brain_your_stuff": {
       "class": "guided",
       "module": "brains",
       "page": "/brain",
@@ -1369,8 +1296,10 @@
       "reason": "Connector control; /tools only."
     },
     "vant_connector_list": {
-      "class": "explorer-only",
-      "reason": "Connector control; /tools only."
+      "class": "guided",
+      "module": "connections",
+      "page": "/connections",
+      "reason": "Guided read-only connector list on /connections; connect and other writes stay explorer-only pending reviewed forms."
     },
     "vant_create_branch": {
       "class": "explorer-only",
@@ -1443,8 +1372,10 @@
       "reason": "Island read; /tools only."
     },
     "vant_get_islands": {
-      "class": "explorer-only",
-      "reason": "Island read; /tools only."
+      "class": "guided",
+      "module": "context",
+      "page": "/context",
+      "reason": "Guided read-only island roster on /context; write-class at the guest door, operator seat required; island writes stay explorer-only."
     },
     "vant_get_memory": {
       "class": "explorer-only",
@@ -1629,8 +1560,10 @@
       "reason": "Connection provider control; /tools only."
     },
     "vant_remote_listProviders": {
-      "class": "explorer-only",
-      "reason": "Connection provider control; /tools only."
+      "class": "guided",
+      "module": "connections",
+      "page": "/connections",
+      "reason": "Guided read-only provider list on /connections; write-class at the guest door, operator seat required; provider writes stay explorer-only."
     },
     "vant_remote_removeProvider": {
       "class": "explorer-only",
@@ -1735,8 +1668,10 @@
       "reason": "File/scratch browser deferred; /tools only with path containment and typed refusals."
     },
     "vant_storage_list": {
-      "class": "explorer-only",
-      "reason": "File/scratch browser deferred; /tools only with path containment and typed refusals."
+      "class": "guided",
+      "module": "files",
+      "page": "/files",
+      "reason": "Operator-only read-only directory list on /files; writes, deletes, and clears stay explorer-only."
     },
     "vant_storage_listRecursive": {
       "class": "explorer-only",
@@ -1747,8 +1682,10 @@
       "reason": "File/scratch browser deferred; /tools only with path containment and typed refusals."
     },
     "vant_storage_read": {
-      "class": "explorer-only",
-      "reason": "File/scratch browser deferred; /tools only with path containment and typed refusals."
+      "class": "guided",
+      "module": "files",
+      "page": "/files",
+      "reason": "Operator-only read-only file read on /files with preview cap and pod-side redaction; writes stay explorer-only."
     },
     "vant_storage_rm": {
       "class": "explorer-only",
@@ -1862,67 +1799,27 @@
       "class": "explorer-only",
       "reason": "Scratch/temp browser deferred; /tools only with path containment and typed refusals."
     },
-    "vant_tmp_dropboxClear": {
+    "vant_tmp_clear": {
       "class": "explorer-only",
       "reason": "Scratch/temp browser deferred; /tools only with path containment and typed refusals."
     },
-    "vant_tmp_dropboxDelete": {
-      "class": "explorer-only",
-      "reason": "Scratch/temp browser deferred; /tools only with path containment and typed refusals."
-    },
-    "vant_tmp_dropboxGet": {
-      "class": "explorer-only",
-      "reason": "Scratch/temp browser deferred; /tools only with path containment and typed refusals."
-    },
-    "vant_tmp_dropboxList": {
-      "class": "explorer-only",
-      "reason": "Scratch/temp browser deferred; /tools only with path containment and typed refusals."
-    },
-    "vant_tmp_dropboxPut": {
+    "vant_tmp_delete": {
       "class": "explorer-only",
       "reason": "Scratch/temp browser deferred; /tools only with path containment and typed refusals."
     },
     "vant_tmp_get": {
-      "class": "explorer-only",
-      "reason": "Scratch/temp browser deferred; /tools only with path containment and typed refusals."
+      "class": "guided",
+      "module": "files",
+      "page": "/files",
+      "reason": "Operator-only read-only tmp file get on /files; puts, deletes, clears, and cache stay explorer-only."
     },
     "vant_tmp_list": {
-      "class": "explorer-only",
-      "reason": "Scratch/temp browser deferred; /tools only with path containment and typed refusals."
-    },
-    "vant_tmp_myStuffDelete": {
-      "class": "explorer-only",
-      "reason": "Scratch/temp browser deferred; /tools only with path containment and typed refusals."
-    },
-    "vant_tmp_myStuffGet": {
-      "class": "explorer-only",
-      "reason": "Scratch/temp browser deferred; /tools only with path containment and typed refusals."
-    },
-    "vant_tmp_myStuffList": {
-      "class": "explorer-only",
-      "reason": "Scratch/temp browser deferred; /tools only with path containment and typed refusals."
-    },
-    "vant_tmp_myStuffPut": {
-      "class": "explorer-only",
-      "reason": "Scratch/temp browser deferred; /tools only with path containment and typed refusals."
+      "class": "guided",
+      "module": "files",
+      "page": "/files",
+      "reason": "Operator-only read-only tmp space list on /files; puts, deletes, clears, and cache stay explorer-only."
     },
     "vant_tmp_put": {
-      "class": "explorer-only",
-      "reason": "Scratch/temp browser deferred; /tools only with path containment and typed refusals."
-    },
-    "vant_tmp_yourStuffDelete": {
-      "class": "explorer-only",
-      "reason": "Scratch/temp browser deferred; /tools only with path containment and typed refusals."
-    },
-    "vant_tmp_yourStuffGet": {
-      "class": "explorer-only",
-      "reason": "Scratch/temp browser deferred; /tools only with path containment and typed refusals."
-    },
-    "vant_tmp_yourStuffList": {
-      "class": "explorer-only",
-      "reason": "Scratch/temp browser deferred; /tools only with path containment and typed refusals."
-    },
-    "vant_tmp_yourStuffPut": {
       "class": "explorer-only",
       "reason": "Scratch/temp browser deferred; /tools only with path containment and typed refusals."
     },

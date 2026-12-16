@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { health, tools, breakers, exec, ApiError } from "../../api";
 import { useOperatorSeat } from "../../frame/conn";
+import { CoverageStatusCard } from "./coverage-card";
 
 /**
  * Module: status (catalog #3). Checks for this app, the bridge, and the
@@ -255,7 +256,10 @@ export default function Status() {
       </div>
       <div className="mt-2 space-y-2">
         {operatorSeat ? (
-          <PipelineScanCard />
+          <>
+            <CoverageStatusCard />
+            <PipelineScanCard />
+          </>
         ) : (
           <div
             className="rounded-lg border border-line bg-surface px-3 py-3 text-sm"

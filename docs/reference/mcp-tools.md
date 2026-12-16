@@ -268,7 +268,7 @@ Refusal law: every failed leg answers a typed honest refusal and fires BEFORE si
 
 ### Brain family (28 brain_* tools - file core, stack, geometry, and graph)
 
-Reading and writing the brain, multibrain stack hops, geometry memory, brain evolution and link/graph side: every brain_* tool is a thin call into `lib/brain.js`. The dashboard `/brain` page guides these families: `Note files` covers `brain_read`, `brain_list`, `brain_corpus`, `brain_load`, `brain_save` (operator-only markdown save), and `brain_remove` (operator-only stack removal; brain files stay on disk); `Brain admin` covers the 18 prefixed `vant_brain_*` backup, restore, stash, dropbox, personal-file, and handler tools; `Stack and evolution` covers the 21 brain stack, geometry, evolution, link, share, and attend tools; `Memory` covers the 8 `vant_memory_*` tools; and the `Search and map` tab includes a `Search depth` panel for search, embed, and rerank tools. Non-operator guests see only tools the door classifies `read`; write-class reads show the operator gate instead of an action.
+Reading and writing the brain, multibrain stack hops, geometry memory, brain evolution and link/graph side: every brain_* tool is a thin call into `lib/brain.js`. The dashboard `/brain` page guides these families: `Note files` covers `brain_read`, `brain_list`, `brain_corpus`, `brain_load`, `brain_save` (operator-only markdown save), and `brain_remove` (operator-only stack removal; brain files stay on disk); `Brain admin` covers the 5 remaining prefixed `vant_brain_*` backup, restore, and handler tools; `Stack and evolution` covers the 21 brain stack, geometry, evolution, link, share, and attend tools; `Memory` covers the 8 `vant_memory_*` tools; and the `Search and map` tab includes a `Search depth` panel for search, embed, and rerank tools. Non-operator guests see only tools the door classifies `read`; write-class reads show the operator gate instead of an action.
 
 ```bash
 # Read/write one note file
@@ -285,9 +285,8 @@ brain_push(name="axolotl", type="private")   # hop the stack
 brain_current(); brain_switch(name="vant")  # unwind is EXPLICIT: no pop tool exists in the registry
 
 # Files
-# (the Files family is the PREFIXED dropbox/my-stuff block below —
-#  vant_brain_list_files / vant_brain_get_file / vant_brain_delete_file;
-#  only brain_read / brain_write exist unprefixed)
+# (shared handoff files use the unified vant_tmp_put/get/list/delete/clear
+#  tools with space="shared"; only brain_read / brain_write exist unprefixed)
 
 # Geometry-coded memory (NSC9 addresses)
 brain_geo_store(key="k", data=<json>); brain_geo_load(barcode="bc"); brain_geo_list()
@@ -298,17 +297,14 @@ brain_synapses(); brain_connections(brain="vant", depth=2); brain_discover(query
 brain_migration_status()   # layout version + legacy import guidance
 ```
 
-### Vant-brain dropbox/my-stuff family
+### Vant-brain backup and handler family
 
 ```bash
-vant_brain_get_file(name="x"); vant_brain_drop_file(name="x", content="...")
-vant_brain_list_files(); vant_brain_delete_file(name="x"); vant_brain_clear_dropbox()
-vant_brain_my_list(); vant_brain_my_get(name="x"); vant_brain_my_drop(name="x", content="...")
-vant_brain_my_stuff(); vant_brain_update_my_stuff(key="k", content="...")
-vant_brain_your_stuff()
 vant_brain_backup(path="backups/x.tar.gz"); vant_brain_backups(); vant_brain_restore(path=...)
-vant_brain_clear(); vant_brain_stash(data=...); vant_brain_handlers(); vant_brain_clear_handlers()
+vant_brain_handlers(); vant_brain_clear_handlers()
 ```
+
+Shared file handoff uses the unified tmp tools (`vant_tmp_put/get/list/delete/clear`) with `space="shared"`; the old `vant_brain_*` dropbox, stash, and personal-file tools were removed in Round 177.
 
 ### Boot (layered boot)
 
@@ -1335,22 +1331,11 @@ Every published tool (except those documented fully in the sections above) as a 
 | vant_tmp_cacheClear | - |
 | vant_tmp_cacheGet | key |
 | vant_tmp_cacheSet | key, value, ttl |
-| vant_tmp_dropboxClear | - |
-| vant_tmp_dropboxDelete | name |
-| vant_tmp_dropboxGet | name |
-| vant_tmp_dropboxList | - |
-| vant_tmp_dropboxPut | name, content |
+| vant_tmp_clear | space |
+| vant_tmp_delete | space, name |
 | vant_tmp_get | space, name |
 | vant_tmp_list | space |
-| vant_tmp_myStuffDelete | name |
-| vant_tmp_myStuffGet | name |
-| vant_tmp_myStuffList | - |
-| vant_tmp_myStuffPut | name, content |
 | vant_tmp_put | space, name, content |
-| vant_tmp_yourStuffDelete | name |
-| vant_tmp_yourStuffGet | name |
-| vant_tmp_yourStuffList | - |
-| vant_tmp_yourStuffPut | name, content |
 
 **trust**:
 

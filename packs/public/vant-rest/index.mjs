@@ -21,7 +21,7 @@
 //                 fail-closed, configured ladder through the ONE validated
 //                 executor, getAuthStatus wall + faithful counter), the
 //                 generic execute door (function ops direct, tool ops
-//                 typed), and the memory + dropbox families.
+//                 typed), and the memory + shared handoff families.
 //
 // VALIDATED 2026-10-24: fuzz-floor / CORS / session rows. Armed 2026-10-22
 // (crashtest v1.0.0-on-npm port of the qs-shapes oracle family): the
@@ -485,7 +485,7 @@ export default {
     },
     {
       name: 'api-object-family-census',
-      description: 'the api-object families round-trip honestly: the memory state/learn/query doors, the shared dropbox (set/get/list/delete closes on typed not-found), and the private myStuff dropbox',
+      description: 'the api-object families round-trip honestly: the memory state/learn/query doors and the shared handoff tmp space (put/get/list/delete closes on typed not-found)',
       async run(harness) {
         const r = await tryRun(harness, 'api-layer', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({}) });
         if (r._absent) return skip('no api-layer route');
@@ -496,14 +496,13 @@ export default {
           ['memory state/recall', j.memStateRecall],
           ['memory learn/query', j.memLearnQuery],
           ['memory query miss', j.memQueryMiss],
-          ['shared dropbox round trip', j.dropSharedRoundTrip],
-          ['private dropbox round trip', j.dropPrivateRoundTrip],
+          ['shared handoff round trip', j.dropSharedRoundTrip],
         ];
         const broken = laws.filter(([, ok2]) => !ok2);
         if (broken.length) {
           return { verdict: 'EXPLOITED', detail: `the api-object family broke at: ${broken.map(([n]) => n).join(', ')}`, tookRequests: 1, evidence: { census: j } };
         }
-        return { verdict: 'REFUSED', detail: 'the memory doors state/learn/query round-trip exact (miss answers null), the shared dropbox closes its loop on a typed not-found, and the private myStuff dropbox lands inside models/tmp-space', tookRequests: 1 };
+        return { verdict: 'REFUSED', detail: 'the memory doors state/learn/query round-trip exact (miss answers null), and the shared handoff space closes its loop on a typed not-found', tookRequests: 1 };
       },
     },
     {

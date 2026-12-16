@@ -213,13 +213,13 @@ async function main() {
             if (org.operatorCapabilities && org.operatorCapabilities.canWrite) {
                 ok('operator capabilities already persisted (canWrite)');
             } else {
-                org.operatorCapabilities = Object.assign({}, org.operatorCapabilities, { canRead: true, canWrite: true, canSpawn: true });
+                org.operatorCapabilities = Object.assign({}, org.operatorCapabilities, { canRead: true, canWrite: true, canSpawn: true, canDelete: true });
                 config.saveBrainConfig(brain, Object.assign({}, existing, { orgchart: org }));
-                ok('operator capabilities persisted (canRead,canWrite,canSpawn — was missing canWrite)');
+                ok('operator capabilities persisted (canRead,canWrite,canSpawn,canDelete — was missing canWrite)');
             }
         } else {
             org.operatorScopes = ['read', 'write', 'spawn', 'execute'];
-            org.operatorCapabilities = { canRead: true, canWrite: true, canSpawn: true };
+            org.operatorCapabilities = { canRead: true, canWrite: true, canSpawn: true, canDelete: true };
             const saved = config.saveBrainConfig(brain, Object.assign({}, existing, { orgchart: org }));
             if (!saved) warn('operator grant NOT persisted (brain config write failed) — run `vant org config --set-operator-scopes read,write,spawn,execute`');
             else ok('operator grant persisted (scopes read,write,spawn,execute + canWrite — fresh write processes no longer bounce)');

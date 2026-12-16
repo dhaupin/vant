@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "source": "labs/dashboard-coverage.json",
+  "total": 354,
+  "guided": 239,
+  "explorerOnly": 109,
+  "cliOnly": 6,
+  "lastPreviewWalk": "2026-12-16"
+}

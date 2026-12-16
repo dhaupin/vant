@@ -129,4 +129,31 @@ describe("unified pod seat card", () => {
     expect(html).toContain("saved guest token");
     expect(html).toContain('data-testid="clear-tab-token-button"');
   });
+
+  it("shows the dashboard display setting to an admin with an operator seat", () => {
+    actions.setAccount({ role: "admin" }, ["local"], ["local"]);
+    const html = renderToString(<Settings />);
+
+    expect(html).toContain('data-testid="dashboard-display-card"');
+    expect(html).toContain('data-testid="show-private-models-toggle"');
+    expect(html).toContain("Show private models");
+    expect(html).not.toContain('data-testid="dashboard-display-seat-note"');
+  });
+
+  it("disables the dashboard display setting for an admin without an operator seat", () => {
+    actions.setAccount({ role: "admin" }, ["local"], []);
+    const html = renderToString(<Settings />);
+
+    expect(html).toContain('data-testid="dashboard-display-card"');
+    expect(html).toMatch(/<input[^>]*data-testid="show-private-models-toggle"[^>]*disabled/);
+    expect(html).toContain('data-testid="dashboard-display-seat-note"');
+  });
+
+  it("hides the dashboard display setting from a viewer", () => {
+    actions.setAccount({ role: "viewer" }, ["local"], []);
+    const html = renderToString(<Settings />);
+
+    expect(html).not.toContain('data-testid="dashboard-display-card"');
+    expect(html).not.toContain('data-testid="show-private-models-toggle"');
+  });
 });

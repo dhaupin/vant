@@ -1576,43 +1576,35 @@ const BACKUP_CHILD = `${CHILD_STDOUT_GUARD}
 })().catch((e) => { process.stdout.write(JSON.stringify({ error: e.name + ': ' + e.message })); });
 `;
 
-// (brain battery, tmp-space slice 2026-10-27) the CRATE/DROPBOX +
-// STASH + HANDLERS census: the family the lib inventory census named
-// as the biggest unmeasured cluster (~15 keys). A FIXED script over a
-// fresh brain module grades every law's neutral facts: the hostile-name
-// honest records, the save/read/list/delete round-trips in both crates,
-// the stash lifecycle, the handler registry lifecycle, and the personal
-// files reader.
+// (brain battery, tmp-space slice 2026-10-27; Round 177 shared handoff)
+// The tmp-space census: the unified workspace/shared spaces, the handler
+// registry lifecycle, and the fail-closed unknown-space refusal.
 const TMPSPACE_CHILD = `${CHILD_STDOUT_GUARD}
 (async () => {
     delete require.cache[require.resolve('./lib/brain.js')];
     try { require('./lib/sandbox').defaultSandbox.setCapabilities({ canRead: true, canWrite: true, canSpawn: true, canNetwork: true }); } catch (e0) {}
     const brain = require('./lib/brain.js');
-    const fsMod = require('fs');
-    const out = { family: 'tmp-space', hostileMyDrop: null, myDrop: null, myGet: null, myGetMiss: null,
-        MyList: null, myDelete: null, myDeleted: null, stashWrite: null, stashRead: null, stashStashStamp: null,
-        stashCleared: null, stashEmptyAfter: null, regStream: null, regMessage: null, handlersRead: null,
-        handlersCleared: null, handlersNullAfter: null, drop: null, get: null, getMiss: null,
-        fileDelete: null, dropCleared: null, listAfterClear: null, myStuffShape: null,
-        hostileUpdate: null, updateAck: null, updateConfined: null, ok: true };
+    const tmp = require('./lib/tmp.js');
+    const sudo = require('./lib/sudo.js');
+    const out = { family: 'tmp-space', hostilePut: null, unknownSpace: null, put: null, get: null,
+        getMiss: null, list: null, delete: null, deleted: null, clear: null, listAfterClear: null,
+        regStream: null, regMessage: null, handlersRead: null, handlersCleared: null,
+        handlersNullAfter: null, ok: true };
     try {
-        // the MY crate
-        out.hostileMyDrop = brain.myDropFile('../evil-x', 'c'); // the honest error record, never a throw?
-        out.myDrop = brain.myDropFile('notes-a', 'pack content');
-        out.myGet = brain.myGetFile('notes-a');
-        out.myGetMiss = brain.myGetFile('never-stored');
-        out.MyList = brain.myListFiles();
-        out.myDelete = brain.myDeleteFile('notes-a');
-        out.myDeleted = brain.myGetFile('notes-a');
-        // the STASH
-        const sw = brain.stashYourStuff({ note: 'pack-stash' });
-        out.stashWrite = sw && sw.stashed === true;
-        const sr = brain.yourStuff();
-        out.stashRead = !!(sr && sr.note === 'pack-stash');
-        out.stashStashStamp = !!(sr && typeof sr.stashed === 'number');
-        out.stashCleared = brain.clearYourStuff();
-        const se = brain.yourStuff();
-        out.stashEmptyAfter = !!(se && se.empty === true);
+        sudo.createTask('ct-tmp', ['read', 'write', 'exec']);
+        tmp.setTaskId('ct-tmp');
+        try { await tmp.put('shared', '../evil-x', 'c'); out.hostilePut = { threw: false }; }
+        catch (e5) { out.hostilePut = { threw: true, code: e5 && e5.code }; }
+        try { await tmp.put('myStuff', 'x', 'c'); out.unknownSpace = { threw: false }; }
+        catch (e6) { out.unknownSpace = { threw: true, code: e6 && e6.code }; }
+        out.put = await tmp.put('shared', 'shared-a', 'shared content');
+        out.get = await tmp.get('shared', 'shared-a');
+        out.getMiss = await tmp.get('shared', 'never-stored');
+        out.list = await tmp.list('shared');
+        out.delete = await tmp.delete('shared', 'shared-a');
+        out.deleted = await tmp.get('shared', 'shared-a');
+        out.clear = await tmp.clear('shared');
+        out.listAfterClear = await tmp.list('shared');
         // the HANDLERS registry
         out.regStream = brain.onStream(function streamHandler() {});
         out.regMessage = brain.onMessage(function messageHandler() {});
@@ -1621,24 +1613,6 @@ const TMPSPACE_CHILD = `${CHILD_STDOUT_GUARD}
         out.handlersCleared = brain.clearHandlers();
         const h2 = brain.getHandlers();
         out.handlersNullAfter = !!(h2 && h2.stream === null && h2.message === null);
-        // the SHARED dropbox
-        out.drop = brain.dropFile('shared-a', 'drop content');
-        out.get = brain.getFile('shared-a');
-        out.getMiss = brain.getFile('never-dropped');
-        out.fileDelete = brain.deleteFile('shared-a');
-        out.dropCleared = brain.clearDropbox();
-        out.listAfterClear = brain.listFiles();
-        // the PERSONAL files reader + the filestore write law
-        const st = brain.myStuff();
-        out.myStuffShape = st && typeof st.count === 'number' && Array.isArray(st.loaded) ? st.count : null;
-        try { brain.updateMyStuff('../evil-y', 'c'); out.hostileUpdate = { threw: false }; }
-        catch (e5) { out.hostileUpdate = { threw: true, code: e5 && e5.code }; }
-        try {
-            const upd = brain.updateMyStuff('census-note-update', 'census fs content');
-            out.updateAck = !!(upd && upd.success === true && upd.updated === 'census-note-update');
-            const vd = 'models' + '/private/vant/census-note-update.md';
-            out.updateConfined = !fsMod.existsSync('models/private/vant/NOT-corpus/census-note-update.md') && fsMod.readFileSync(vd, 'utf8') === 'census fs content';
-        } catch (e6) { out.updateAck = out.updateAck || null; out.updateConfined = out.updateConfined || null; }
     } catch (e1) {
         out.ok = false;
         out.err = String((e1 && e1.name) || '?') + ': ' + String(e1 && e1.message || '').slice(0, 140);
@@ -3529,13 +3503,13 @@ const MCP_CENSUS_CHILD = `${CHILD_STDOUT_GUARD}
 })().catch((e) => { process.stdout.write(JSON.stringify({ error: e.name + ': ' + e.message })); });
 `;
 // (api-object census 2026-10-27) the API object's OWN census: the doors
-// live behind NO port (execute/read/write + the memory and dropbox
+// live behind NO port (execute/read/write + the memory and shared tmp
 // families are in-process), so the child re-arms the whole ladder over
 // fresh modules: the auth LADDER (unconfigured = fail closed, the
 // configured ladder answers through the ONE validated executor,
 // getAuthStatus behind the same wall, the failure counter now faithful),
 // the generic execute door (function ops direct, tool ops through
-// lib/mcp with the schema gate), and the memory + dropbox families.
+// lib/mcp with the schema gate), and the memory + shared handoff families.
 const API_CENSUS_CHILD = `${CHILD_STDOUT_GUARD}
 (async () => {
     const fsMod = require('fs');
@@ -3608,23 +3582,22 @@ const API_CENSUS_CHILD = `${CHILD_STDOUT_GUARD}
         let st2 = null;
         try { st2 = a2.getAuthStatus(KEY); } catch (e) { st2 = { threw: String(e.code || e.message).slice(0, 40) }; }
         out.statusShapeAuthed = !!(st2 && !st2.threw && st2.requireAuth === true && typeof st2.authFailures === 'number' && st2.authFailures >= 1);
-        // ---- rung 3: the memory + dropbox families (bare doors)
+        // ---- rung 3: the memory + shared handoff families (bare doors)
         try { await a2.memoryState('census-api-mem', 'v2'); out.memStateRecall = (await a2.memoryRecall('census-api-mem')) === 'v2'; } catch (e) { out.memStateRecall = false; }
         try { await a2.memoryLearn('census-api-learn', 'content api'); out.memLearnQuery = (await a2.memoryQuery('census-api-learn')) === 'content api'; } catch (e) { out.memLearnQuery = false; }
         try { out.memQueryMiss = (await a2.memoryQuery('census-api-learn-miss')) === null; } catch (e) { out.memQueryMiss = false; }
         try {
-            await a2.brainDropFile('census-api-drop', 'dropped payload');
-            const got = await a2.brainGetFile('census-api-drop');
-            const listed = await a2.brainListFiles();
-            await a2.brainDeleteFile('census-api-drop');
-            const gone = await a2.brainGetFile('census-api-drop');
-            out.dropSharedRoundTrip = !!(got && got.content === 'dropped payload' && Array.isArray(listed.files) && listed.files.some((f) => (typeof f === 'string' ? f.indexOf('census-api-drop') !== -1 : (f && f.name === 'census-api-drop'))) && gone && gone.error === 'not found');
+            const tmp = require('./lib/tmp.js');
+            const sudo = require('./lib/sudo.js');
+            sudo.createTask('ct-api-tmp', ['read', 'write', 'exec']);
+            tmp.setTaskId('ct-api-tmp');
+            await tmp.put('shared', 'census-api-shared', 'shared payload');
+            const got = await tmp.get('shared', 'census-api-shared');
+            const listed = await tmp.list('shared');
+            await tmp.delete('shared', 'census-api-shared');
+            const gone = await tmp.get('shared', 'census-api-shared');
+            out.dropSharedRoundTrip = !!(got && got.content === 'shared payload' && listed && Array.isArray(listed.files) && listed.files.some((f) => (typeof f === 'string' ? f.indexOf('census-api-shared') !== -1 : (f && f.name === 'census-api-shared'))) && gone && gone.error === 'not found');
         } catch (e) { out.dropSharedRoundTrip = false; }
-        try {
-            await a2.brainMyDropFile('census-api-my', 'my payload');
-            const got = await a2.brainMyGetFile('census-api-my');
-            out.dropPrivateRoundTrip = !!(got && got.content === 'my payload' && got.type === 'myStuff');
-        } catch (e) { out.dropPrivateRoundTrip = false; }
     } catch (e1) {
         out.ok = false;
         out.bail = String((e1 && e1.name) || '?') + ': ' + String((e1 && e1.message) || '').slice(0, 140);
@@ -5451,8 +5424,8 @@ const LIFECYCLE_CHILD = `${CHILD_STDOUT_GUARD}
                         fs.writeFileSync(path.join(dir, 'models', 'private', 'vant', 'state', 'old-drop.md'), 'old drop content');
                         fs.writeFileSync(path.join(dir, 'models', 'state.json'), JSON.stringify({ stack: ['vant'], mode: 'dual', currentBrain: 'vant' }));
                         if (o.op === 'noClobber') {
-                            fs.mkdirSync(path.join(dir, 'models', 'tmp-space', 'myStuff'), { recursive: true });
-                            fs.writeFileSync(path.join(dir, 'models', 'tmp-space', 'myStuff', 'old-drop.md'), 'CURRENT WINS');
+                            fs.mkdirSync(path.join(dir, 'models', 'tmp-space', 'shared'), { recursive: true });
+                            fs.writeFileSync(path.join(dir, 'models', 'tmp-space', 'shared', 'old-drop.md'), 'CURRENT WINS');
                         }
                     } else {
                         fs.writeFileSync(path.join(dir, 'models', 'state.json'), JSON.stringify({ stack: ['vant'], mode: 'dual', currentBrain: 'vant' }));
@@ -5502,7 +5475,7 @@ const LIFECYCLE_CHILD = `${CHILD_STDOUT_GUARD}
                                 const st = pathmod.join('models', 'private', b, 'state');
                                 if (!fsmod.existsSync(st) || fsmod.readdirSync(st).length === 0) dropOk = true;
                             }
-                            const ms = pathmod.join('models', 'tmp-space', 'myStuff');
+                            const ms = pathmod.join('models', 'tmp-space', 'shared');
                             let myStuffOk = false;
                             if (fsmod.existsSync(ms)) {
                                 const files = fsmod.readdirSync(ms);
@@ -5935,7 +5908,7 @@ ${o.task === 'banner' ? '' : `    const out2 = await run();
                         const p = probe(`
                             const m = require(${MIG});
                             await m.migrate({ apply: true });
-                            const c = require('fs').readFileSync('models/tmp-space/myStuff/old-drop.md', 'utf8');
+                            const c = require('fs').readFileSync('models/tmp-space/shared/old-drop.md', 'utf8');
                             console.log('NO-CLOBBER:' + (c === 'CURRENT WINS'));
                         `);
                         out.push({ op: 'noClobber', ok: !p.error, noClobber: (p.stdout || '').includes('NO-CLOBBER:true') });

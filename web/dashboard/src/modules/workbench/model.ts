@@ -3,6 +3,9 @@ import type { RosterAgent } from "../agents";
 import type { BoardEvent } from "../../frame/events";
 import { unwrapResult } from "../../lib/action-result";
 
+export { toolAccess, readToolState } from "../../lib/tool-read";
+export type { AccessTool, PodReadState, ToolAccess } from "../../lib/tool-read";
+
 /**
  * Pure workbench model helpers (prd-web.md C5).
  *
@@ -12,23 +15,6 @@ import { unwrapResult } from "../../lib/action-result";
  * workspace level the pod reports; nothing is mapped to a task unless the pod
  * actually reported that link.
  */
-
-export type ToolAccess = "usable" | "locked" | "refused" | "absent";
-
-export interface AccessTool {
-  name?: string;
-  allowed?: boolean;
-  guestClass?: string;
-}
-
-/** Same gate every dashboard module uses: operator seat or door read-class. */
-export function toolAccess(tools: AccessTool[], name: string, operatorSeat: boolean): ToolAccess {
-  const cap = tools.find((tool) => tool.name === name);
-  if (!cap) return "absent";
-  if (cap.allowed === false) return "refused";
-  if (operatorSeat) return "usable";
-  return cap.guestClass === "read" ? "usable" : "locked";
-}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === "object" && !Array.isArray(value);
