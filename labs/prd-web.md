@@ -536,7 +536,7 @@ Checkboxes: `[x]` shipped, `[ ]` not built, `[~]` partially built or policy ques
 - [x] **Escrow** (`/settlements`, `/budgets`): shared operator-only panel for `escrow_create`, `escrow_status`, `escrow_canSpend`, `escrow_hold`, `escrow_release`, `escrow_getWorkspacePool`, `escrow_listWorkspacePools`, `escrow_setWorkspaceBudget`, `escrow_setWorkspaceMemberLimit`, `escrow_workspaceCanSpend`, `escrow_workspaceRecordSpend`.
 - [x] **Settlements**: history stays read-only; anchors and citations stay visible, and `/settlements` shares the operator escrow panel.
 - [x] **Market** (`/market`): guided reads (`market_search`, `market_get`, `market_stats`, `market_getTrade`, `market_getBids`) and confirmed operator writes (`market_list`, `market_bid`, `market_trade`, `market_cancelTrade`); the consent flag (`context.consentGiven: true`) stays on every write and refusals stay plain.
-- [ ] **Skill market**: guided `market_skill_list`, `market_skill_buy`, `market_skill_deliver`, `market_skill_settle`, `market_skill_status`, `market_skill_sweep`, `market_skill_gate`.
+- [x] **Skill market**: guided `market_skill_list`, `market_skill_buy`, `market_skill_deliver`, `market_skill_settle`, `market_skill_status`, `market_skill_sweep`, `market_skill_gate` on `/market`; reads stay available, writes are operator-only with review/confirm, listing sends `context.consentGiven: true`, and the default-OFF `market.skillsEnabled` gate is named with its `E_SKILLS_DISABLED` refusal.
 
 **C3 - Brains, memory, search, and knowledge**
 - [ ] **Notes/files**: `brain_save`, `brain_read`, `brain_remove`, `brain_load`, `brain_list`, `brain_corpus`; note create/edit/delete with safe path rules and markdown/JSON handling.

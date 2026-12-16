@@ -16,6 +16,7 @@ import {
   actionResult,
   type ActionResult,
 } from "../../lib/action-result";
+import { SkillMarketPanel } from "./skill-actions";
 
 /**
  * Module: market (catalog #10, P2 depth). Wired to the door's REAL set
@@ -80,6 +81,13 @@ const GUIDED_MARKET_TOOLS = new Set([
   "market_getTrade",
   "market_getBids",
   "market_stats",
+  "market_skill_list",
+  "market_skill_buy",
+  "market_skill_deliver",
+  "market_skill_settle",
+  "market_skill_status",
+  "market_skill_sweep",
+  "market_skill_gate",
 ]);
 
 const EMPTY_TEXT: Record<MarketAction, string> = {
@@ -298,11 +306,13 @@ export default function Market() {
       {canTrade ? <TradePanel /> : null}
       {canCancel ? <CancelTradePanel /> : null}
 
+      {toolsQ.isSuccess ? <SkillMarketPanel caps={caps} /> : null}
+
       {moreCaps.length > 0 ? (
         <section className="mt-6" data-testid="market-more-actions">
           <h2 className="text-sm font-semibold">More market actions</h2>
           <p className="mt-1 text-xs text-ink-soft">
-            These skills-market actions are for advanced use. Open one to see
+            These extra market actions are for advanced use. Open one to see
             what it needs, enter the values, and choose Run action. The pod
             returns the result or a refusal.
           </p>
