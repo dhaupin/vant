@@ -1411,6 +1411,8 @@ Caught by the coverage crosscheck - no prose for these (yet); params are exact f
 | market_skill_sweep | (none) - run the TTL evidence sweep: stale pending_delivery trades release their hold (no debit, no trust penalty, supply restored; TTL via market.skillsTradeTtlMs / VANT_MARKET_SKILLS_TRADE_TTL_MS, default 72h) |
 | market_skill_gate | value (omit to read) - shows/toggles market.skillsEnabled (OFF by default; env alias VANT_MARKET_SKILLS_ENABLED) |
 
+The dashboard `/market` page guides all seven skill tools in its `Skill market` panel: reads stay available, writes are operator-only with review/confirm, listing sends `context.consentGiven: true`, and refusals stay typed.
+
 ---
 
 ## Return Types

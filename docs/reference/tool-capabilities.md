@@ -9,7 +9,7 @@ nav_order: 122
 
 # Tool capability contract
 
-Tool count: 370 (registry: 370). Generated: 2026-12-16.
+Tool count: 378 (registry: 378). Generated: 2026-12-16.
 
 Three questions per tool, each answered by the function the runtime asks:
 
@@ -23,6 +23,7 @@ Three questions per tool, each answered by the function the runtime asks:
 
 | Tool | Door class | Guest verdict | Delegation capability |
 |---|---|---|---|
+| `agent_get` | read | admin | `canExecute` |
 | `agent_kill` | write | write | `canExecute` |
 | `agent_list` | read | read | `canExecute` |
 | `agent_proto_list` | read | read | `canExecute` |
@@ -73,6 +74,7 @@ Three questions per tool, each answered by the function the runtime asks:
 | `compute_invoke` | write | write | `canExecute` |
 | `compute_list` | read | read | `canExecute` |
 | `compute_status` | read | read | `canExecute` |
+| `consciousness_status` | read | read | `canExecute` |
 | `consensus_create` | write | write | `canExecute` |
 | `consensus_get` | read | read | `canExecute` |
 | `consensus_list` | read | read | `canExecute` |
@@ -125,6 +127,8 @@ Three questions per tool, each answered by the function the runtime asks:
 | `guest_list` | read | admin | `canExecute` |
 | `guest_revoke` | write | admin | `canExecute` |
 | `islands_canAccess` | write | write | `canExecute` |
+| `leisure_autoPursue` | write | admin | `canExecute` |
+| `leisure_status` | read | read | `canExecute` |
 | `lineage_record` | write | write | `canExecute` |
 | `lineage_stats` | write | write | `canExecute` |
 | `lineage_trace` | write | write | `canExecute` |
@@ -137,8 +141,8 @@ Three questions per tool, each answered by the function the runtime asks:
 | `market_search` | read | read | `canExecute` |
 | `market_skill_buy` | write | write | `canExecute` |
 | `market_skill_deliver` | write | write | `canExecute` |
-| `market_skill_gate` | write | write | `canExecute` |
-| `market_skill_list` | read | read | `canExecute` |
+| `market_skill_gate` | write | read | `canExecute` |
+| `market_skill_list` | read | write | `canExecute` |
 | `market_skill_settle` | write | write | `canExecute` |
 | `market_skill_status` | read | read | `canExecute` |
 | `market_skill_sweep` | write | write | `canExecute` |
@@ -147,6 +151,8 @@ Three questions per tool, each answered by the function the runtime asks:
 | `msg_list` | read | read | `canExecute` |
 | `msg_send` | write | write | `canExecute` |
 | `msg_subscribe` | write | write | `canExecute` |
+| `nature_flick` | write | admin | `canExecute` |
+| `nature_status` | read | read | `canExecute` |
 | `nodes_list` | read | read | `canExecute` |
 | `object_attach` | write | admin | `canExecute` |
 | `object_define` | write | admin | `canExecute` |
@@ -205,10 +211,12 @@ Three questions per tool, each answered by the function the runtime asks:
 | `teams_listOrgs` | write | write | `canExecute` |
 | `teams_listRoles` | write | admin | `canExecute` |
 | `teams_listTeams` | write | write | `canExecute` |
+| `tempo_receipts` | write | read | `canExecute` |
+| `tempo_status` | read | read | `canExecute` |
 | `traveler_audit` | write | write | `canExecute` |
-| `traveler_carry` | write | write | `canExecute` |
+| `traveler_carry` | write | admin | `canExecute` |
 | `traveler_fetch` | read | read | `canExecute` |
-| `traveler_hop` | write | write | `canExecute` |
+| `traveler_hop` | write | admin | `canExecute` |
 | `traveler_list` | read | read | `canExecute` |
 | `traveler_open` | write | write | `canExecute` |
 | `traveler_replay` | read | read | `canExecute` |
@@ -398,12 +406,12 @@ Three questions per tool, each answered by the function the runtime asks:
 
 | Group | Value | Tools |
 |---|---|---|
-| Door class | read | 71 |
-| Door class | write | 299 |
-| Guest verdict | read | 73 |
-| Guest verdict | write | 265 |
-| Guest verdict | admin | 32 |
-| Delegation capability | `canExecute` | 360 |
+| Door class | read | 76 |
+| Door class | write | 302 |
+| Guest verdict | read | 78 |
+| Guest verdict | write | 263 |
+| Guest verdict | admin | 37 |
+| Delegation capability | `canExecute` | 368 |
 | Delegation capability | `canRead` | 7 |
 | Delegation capability | `canSpawn` | 2 |
 | Delegation capability | `canWrite` | 1 |
@@ -419,7 +427,7 @@ node scripts/tool-contract.js --probe --sample agent_list,compute_list
 ```
 
 The rule: a tool is READ-ONLY when BOTH name-based classifiers answer `read`,
-the door class and the guest verdict. On this tree that is 69 of 370 tools.
+the door class and the guest verdict. On this tree that is 72 of 378 tools.
 
 The probe runs the sample through the real dispatch path, each call in its own
 child process with `VANT_BRAIN` pointed at a fresh temp directory, and
