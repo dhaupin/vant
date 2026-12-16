@@ -487,9 +487,10 @@ T1, T2, and T3 are built. The remaining dashboard work is the full coverage plan
 
 ### 12.1 Baseline (checked 2026-12-16)
 
-- **Catalog pages:** all §4 catalog modules now have routes. The registry holds 42 modules after `/tools` (was 41); Terms, Privacy, and the sign-in gate are frame-owned. Path notes: sign-in is the AuthGate overlay (not a `/login` route); the cron manager route is `/schedules` (PRD §4.3 called it `/cron`).
-- **Pod tool catalog:** 370 tools registered in `lib/mcp.js` and reported by `/tools` on the live pod.
-- **Direct use today:** about 106 tool names are called directly from dashboard modules; 238 names do not appear anywhere in `web/dashboard/src`. Raw "More actions" JSON panels cover some families on Budgets/Audit/Market/Work/Nodes/Brains.
+- **Catalog pages:** all §4 catalog modules now have routes. The registry holds 43 modules after `/tools` and `/agora` (was 41); Terms, Privacy, and the sign-in gate are frame-owned. Path notes: sign-in is the AuthGate overlay (not a `/login` route); the cron manager route is `/schedules` (PRD §4.3 called it `/cron`).
+- **Pod tool catalog:** 378 tools registered in `lib/mcp.js` and reported by `/tools` on the live pod.
+- **Coverage map:** `labs/dashboard-coverage.json` classifies every reported tool as guided, explorer-only, or cli-only; `scripts/check-dashboard-coverage.js` verifies it against the live `lib/mcp.js` catalog, and `npm run lint:coverage` runs the check.
+- **Direct use today:** about 106 tool names are called directly from dashboard modules; raw "More actions" JSON panels cover some families on Budgets/Audit/Market/Work/Nodes/Brains.
 - **Tools explorer (Round 156):** `/tools` lists all reported tools, grouped by family, searchable, operator-only, with the shared `ToolCall` panel. This makes every tool visible and runnable by an operator; it does not replace guided pages.
 
 ### 12.2 Coverage law (how we call a tool covered)
@@ -514,9 +515,9 @@ Checkboxes: `[x]` shipped, `[ ]` not built, `[~]` partially built or policy ques
 **C0 - Tools explorer (operator-only)**
 - [x] `/tools` route, grouped by tool family, family counts, search by name or description, shared `ToolCall` args/result panel, operator-seat notice for all other seats, empty/no-match/error states.
 - [x] Per-tool Allowed or Refused label from the operator seat allowlist; seat counts at the top; unlabeled tools say the pod did not report seat labels.
-- [ ] Family jump list / collapse all; deep link to one tool (`/tools#vant...`) from other pages.
-- [ ] Argument forms from the tool schema (today: raw JSON args); risk labels and confirmation for writes/admin/exec tools.
-- [ ] Recent runs / favorites / copy request and result.
+- [x] Family jump list / collapse all; deep link to one tool (`/tools#vant...`) from other pages, with shared `ToolCall` panels linking to their tool page.
+- [x] Risk labels (`read`/`write`/`admin`/`exec`) and two-step confirmation for writes/admin/exec tools; raw JSON arguments stay editable.
+- [x] Recent runs / favorites / copy request and copy result, stored in localStorage with a safe fallback.
 
 **C1 - Guided controls on existing read-only pages**
 - [x] Before each C1 batch, add its tools to `OPERATOR_TOOLS` and update `tests/operator-seat-capability.test.js`; a page control that the door refuses is not done.
@@ -547,10 +548,10 @@ Checkboxes: `[x]` shipped, `[ ]` not built, `[~]` partially built or policy ques
 - [x] **Context/recursion/islands**: `context_build`, `context_cache`, `context_inspect`, `context_layers`, `context_refresh`, `context_heartbeat`; `recursion_batch`, `recursion_lookup`, `recursion_register`, `recursion_retry`, `recursion_traverse`; island lifecycle (`vant_create_island`, `vant_create_branch`, `vant_bulk_create_islands`, `vant_delete_island`, `vant_enable_island`, `vant_disable_island`, `vant_load_island`, `vant_island_status`, `vant_list_branches`, `vant_export_islands`, `vant_find_islands_by_trigger`, `vant_update_island_triggers`, `vant_get_island`, `vant_get_islands`, `vant_get_memory`, `islands_canAccess`); **policy:** classified explorer-only in `/tools` for this pass, with no dedicated guided page for context, recursion, or island lifecycle tools.
 
 **C4 - Operator long tail and safety policy**
-- [ ] **Storage/tmp/files**: `vant_storage_*` (8), `vant_tmp_*` (19): decide dedicated file/scratch browser vs explorer-only; keep path containment and typed refusals.
-- [ ] **Exec/compute/network** (high risk): `vant_shell_exec`, `vant_shell_capture`, `vant_shell_spawn`, `compute_eval`, `compute_invoke`, `vant_compute_eval`, `vant_compute_invoke`, `vant_compute_status`, `vant_network_fetch`, `vant_network_fetchJson`, `vant_network_online`: operator gate plus explicit confirmation, or record CLI-only decision.
-- [ ] **Connections/sync/scenarios**: `vant_remote_addProvider`, `vant_remote_removeProvider`, `vant_remote_listProviders`, `vant_remote_call`, `vant_connector_connect`, `vant_connector_list`, `vant_sync_pushAll`, `vant_sync_pullAny`, `vant_sync_rebase`, `vant_sync_status`, `vant_sync`, `vant_scenario_crew`, `vant_scenario_status`, `vant_scenario_task`, `vant_agents_broadcast`, `vant_agents_delegate_mcp`, `skill_proto_list`, `skill_proto_load`, `relay_ride`, `relay_status`.
-- [ ] **World/events/auth/branches/misc**: `world_act`, `world_connect`, `world_coord`, `world_events`, `world_observe`, `world_see`, `world_turn`, `world_wait`, `world_status`; `event_tail`, `event_sink_enable`, `event_sink_stats`; `auth_create`, `auth_require`, `auth_verify`; `vant_branch_auto`, `vant_branch_changed_brains`, `vant_branch_is_dirty`, `vant_switch_branch`; `vant_stego_encode`, `vant_stego_decode`, `vant_lock`, `vant_call`, `vant_commit`, `vant_boot_init`, `vant_boot_reset`, `vant_universe_diff`, `vant_universe_fork`, `vant_universe_record`, `vant_universe_resume`, `vant_universe_snapshot`, `vant_resolution_list`, `vant_resolution_track`, `vant_health`, `vant_help`. Assign every one to guided, explorer-only, or CLI-only in the coverage map.
+- [x] **Storage/tmp/files**: `vant_storage_*` (8), `vant_tmp_*` (19): classified explorer-only in `labs/dashboard-coverage.json`; no dedicated file/scratch browser yet, and path containment and typed refusals stay with the pod door.
+- [x] **Exec/compute/network** (high risk): `vant_shell_exec`, `vant_shell_capture`, `vant_shell_spawn`, `compute_eval`, `compute_invoke`, `vant_compute_eval`, `vant_compute_invoke`, `vant_compute_status`, `vant_network_fetch`, `vant_network_fetchJson`, `vant_network_online`: classified explorer-only with explicit risk confirmation in `/tools`.
+- [x] **Connections/sync/scenarios**: `vant_remote_addProvider`, `vant_remote_removeProvider`, `vant_remote_listProviders`, `vant_remote_call`, `vant_connector_connect`, `vant_connector_list`, `vant_sync_pushAll`, `vant_sync_pullAny`, `vant_sync_rebase`, `vant_sync_status`, `vant_sync`, `vant_scenario_crew`, `vant_scenario_status`, `vant_scenario_task`, `vant_agents_broadcast`, `vant_agents_delegate_mcp`, `skill_proto_list`, `skill_proto_load`, `relay_ride`, `relay_status`: classified explorer-only in the coverage map.
+- [x] **World/events/auth/branches/misc**: `world_act`, `world_connect`, `world_coord`, `world_events`, `world_observe`, `world_see`, `world_turn`, `world_wait`, `world_status`; `event_tail`, `event_sink_enable`, `event_sink_stats`; `auth_create`, `auth_require`, `auth_verify`; `vant_branch_auto`, `vant_branch_changed_brains`, `vant_branch_is_dirty`, `vant_switch_branch`; `vant_stego_encode`, `vant_stego_decode`, `vant_lock`, `vant_call`, `vant_commit`, `vant_boot_init`, `vant_boot_reset`, `vant_universe_diff`, `vant_universe_fork`, `vant_universe_record`, `vant_universe_resume`, `vant_universe_snapshot`, `vant_resolution_list`, `vant_resolution_track`, `vant_health`, `vant_help`: classified guided or explorer-only in the coverage map; legacy `sudo_*` aliases and `vant_config_set` remain cli-only.
 
 **C5 - P5 workbench (explicitly last in §4.1)**
 - [ ] Task trees with live session streams and per-task agent seat.
@@ -559,16 +560,16 @@ Checkboxes: `[x]` shipped, `[ ]` not built, `[~]` partially built or policy ques
 - [ ] Wire into Work, Chat, Agents, and Audit without inventing state the pod does not report.
 
 **C6 - Coverage checks, docs, and preview**
-- [ ] Create a dashboard coverage map file and a check script that reads the `lib/mcp.js`/`/tools` catalog and fails when any tool has no classification (guided / explorer-only / CLI-only).
-- [ ] Pin every new guided page with gate, success, empty, refused, and error tests; add preview fixture seeds for the page where needed.
-- [ ] Update `docs/reference/mcp-tools.md`, `docs/security/multi-guest-auth.md`, CHANGELOG, and generated changelog JSON with each batch.
+- [x] Create `labs/dashboard-coverage.json` and `scripts/check-dashboard-coverage.js`; the script reads the live `lib/mcp.js` catalog, validates classifications, and fails on missing or unknown tools. `npm run lint:coverage` runs it.
+- [x] Pin every new guided page with gate, success, empty, refused, and error tests; Agora pins cover helpers, actions, operator/guest gates, populated/empty rows, refusals, and the tools-query error.
+- [x] Update `docs/reference/mcp-tools.md`, `docs/security/multi-guest-auth.md`, CHANGELOG, generated changelog JSON, and this PRD with each batch.
 - [ ] Preview every changed page as operator and guest, with populated rows, before closing the batch.
-- [ ] Consider route aliases `/login` → sign-in gate and `/cron` → `/schedules` only if a caller depends on the PRD path names.
+- [x] Consider route aliases `/login` → sign-in gate and `/cron` → `/schedules`: no caller depends on those paths, so no aliases were added.
 
 **C7 - Agora page (new idea)**
-- [ ] `/agora` page: node map visualizer (known nodes, reachability, last seen, sync state) from `agora_nodes` and `agora_sync_status`; analytics cards for node count, sync freshness, vote totals, and pull/push activity; no invented data.
-- [ ] Actions: `agora_pull`, `agora_push`, `agora_vote` behind the operator seat; add them to `OPERATOR_TOOLS` and tests first. `agora_nodes` and `agora_sync_status` are already allowlisted.
-- [ ] Visualizer reads real node and sync rows only; empty and stale states say so; typed refusals stay visible.
+- [x] `/agora` page: node map visualizer (known nodes, reachability, last seen, sync state) from `agora_nodes` and `agora_sync_status`; analytics cards for node count, sync freshness, vote totals, and pull/push activity; no invented data.
+- [x] Actions: `agora_pull`, `agora_push`, `agora_vote` behind the operator seat; added to `OPERATOR_TOOLS` and pinned in `tests/operator-seat-capability.test.js`. `agora_nodes` and `agora_sync_status` stay allowlisted.
+- [x] Visualizer reads real node and sync rows only; empty and stale states say so; typed refusals stay visible. Non-operator guests see read-class sync data with gates for write-class nodes and actions.
 
 ### 12.4 Suggested order
 
