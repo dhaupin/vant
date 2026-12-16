@@ -1,11 +1,50 @@
 import { renderToString } from "react-dom/server";
-import { describe, expect, it } from "vitest";
-import {
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { ApiError } from "../src/api";
+
+const mock = vi.hoisted(() => ({
+  toolsError: null as unknown,
+  operatorSeat: true,
+  tools: [] as Array<{ name: string; guestClass?: string; allowed?: boolean }>,
+}));
+
+vi.mock("../src/frame/conn", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../src/frame/conn")>();
+  return {
+    ...actual,
+    useOperatorSeat: () => mock.operatorSeat,
+    useToolsQuery: () =>
+      mock.toolsError
+        ? {
+            isSuccess: false,
+            isPending: false,
+            isError: true,
+            error: mock.toolsError,
+            data: undefined,
+            refetch: vi.fn(),
+          }
+        : {
+            isSuccess: true,
+            isPending: false,
+            isError: false,
+            data: { tools: mock.tools },
+            refetch: vi.fn(),
+          },
+  };
+});
+
+import Carriers, {
   LaneRow,
   isValidBase64,
   laneAvailabilityText,
   needsSharePayload,
 } from "../src/modules/carriers";
+
+beforeEach(() => {
+  mock.toolsError = null;
+  mock.operatorSeat = true;
+  mock.tools = [];
+});
 
 describe("Carriers lane rows", () => {
   it("shows declared-absent lanes as not built yet with their blocker, not as an error", () => {
@@ -54,6 +93,17 @@ describe("Carriers lane rows", () => {
     );
     expect(html).toContain("Carries GDScript source in the stone frame");
     expect(html).not.toContain("Declared, not built yet");
+  });
+});
+
+describe("Carriers module states", () => {
+  it("shows a tools-query error instead of loading lanes forever", () => {
+    mock.toolsError = new ApiError("unreachable", "network");
+    const html = renderToString(<Carriers />);
+    expect(html).toContain('data-testid="carriers-tools-error"');
+    expect(html).toContain("The dashboard cannot reach the pod");
+    expect(html).not.toContain("Loading lanes…");
+    expect(html).not.toContain("Loading packet history…");
   });
 });
 

@@ -429,12 +429,19 @@ function topicStatus(summary: TopicSummary): string {
 }
 
 /** Load the full ledger and settle a passed deadline so the card matches the detail view. */
-async function enrichTopic(summary: TopicSummary, viewer: string): Promise<TopicSummary> {
+export async function enrichTopic(
+  summary: TopicSummary,
+  viewer: string,
+  canReadDetail = true,
+  canTally = true,
+): Promise<TopicSummary> {
+  if (!canReadDetail) return summary;
   const ledger = await fetchLedger(summary.topic, viewer);
   if (!ledger) return summary;
   const status = ledger.status ?? summary.status;
   const deadline = ledger.deadline ?? summary.deadline;
   if (!expiredOpenTopic(status, deadline)) return { ...summary, ledger };
+  if (!canTally) return { ...summary, ledger };
   try {
     const raw = await exec("consensus_tally", { topic: summary.topic });
     if (!refusalOf(raw) && raw && typeof raw === "object" && !Array.isArray(raw)) {
@@ -762,6 +769,8 @@ function DetailPanel({
   summary,
   defaultAgentId,
   canVote,
+  voteLocked,
+  tallyLocked,
   onRetry,
   onVoted,
 }: {
@@ -770,6 +779,8 @@ function DetailPanel({
   summary: TopicSummary | undefined;
   defaultAgentId: string;
   canVote: boolean;
+  voteLocked: boolean;
+  tallyLocked: boolean;
   onRetry: () => void;
   onVoted: (topic: string, agentId: string, outcome: string) => void;
 }) {
@@ -1050,7 +1061,9 @@ function DetailPanel({
           </div>
         ) : !tallyError ? (
           <p className="mt-1 text-xs text-ink-soft">
-            The pod has no vote count for this topic yet.
+            {tallyLocked
+              ? "The vote count needs an operator seat."
+              : "The pod has no vote count for this topic yet."}
           </p>
         ) : null}
 
@@ -1134,21 +1147,27 @@ function DetailPanel({
       ) : null}
 
       {votingOpen ? (
-        !canVote ? (
+        canVote ? (
+          ballot.length > 0 ? (
+            <VoteForm
+              key={`${topic}:${defaultAgentId}`}
+              topic={topic}
+              choices={ballot}
+              defaultAgentId={defaultAgentId}
+              onVoted={onVoted}
+            />
+          ) : (
+            <p className="mt-4 rounded-md border border-line bg-paper/50 px-3 py-2 text-xs text-ink-soft">
+              This topic has no ballot choices, so voting is off.
+            </p>
+          )
+        ) : voteLocked ? (
           <p className="mt-4 rounded-md border border-line bg-paper/50 px-3 py-2 text-xs text-ink-soft">
             Voting needs an operator seat. You can still read the topic and its count.
           </p>
-        ) : ballot.length > 0 ? (
-          <VoteForm
-            key={`${topic}:${defaultAgentId}`}
-            topic={topic}
-            choices={ballot}
-            defaultAgentId={defaultAgentId}
-            onVoted={onVoted}
-          />
         ) : (
           <p className="mt-4 rounded-md border border-line bg-paper/50 px-3 py-2 text-xs text-ink-soft">
-            This topic has no ballot choices, so voting is off.
+            Voting is not available on this pod.
           </p>
         )
       ) : (
@@ -1383,14 +1402,19 @@ function CreateTopicForm({ onCreated }: { onCreated: (topic: string) => void }) 
 export default function Consensus() {
   const operatorSeat = useOperatorSeat();
   const toolsQ = useToolsQuery();
-  const caps = toolsQ.isSuccess ? toolsByPrefix(toolsQ.data, "consensus_").filter((c) => c.allowed !== false) : [];
-  const usable = (name: string): boolean =>
-    caps.some((c) => c.name === name && (operatorSeat || c.guestClass === "read"));
+  const offered = toolsQ.isSuccess
+    ? toolsByPrefix(toolsQ.data, "consensus_").filter((c) => c.allowed !== false)
+    : [];
+  const caps = offered.filter((c) => operatorSeat || c.guestClass === "read");
+  const usable = (name: string): boolean => caps.some((c) => c.name === name);
   const canReadList = usable("consensus_list");
   const canReadDetail = usable("consensus_get");
-  const canTally = operatorSeat && caps.some((c) => c.name === "consensus_tally");
-  const canCreate = operatorSeat && caps.some((c) => c.name === "consensus_create");
-  const canVote = operatorSeat && caps.some((c) => c.name === "consensus_vote");
+  const canTally = usable("consensus_tally");
+  const canCreate = usable("consensus_create");
+  const canVote = usable("consensus_vote");
+  const locked = offered.filter((c) => !(operatorSeat || c.guestClass === "read"));
+  const voteLocked = !canVote && locked.some((c) => c.name === "consensus_vote");
+  const tallyLocked = !canTally && locked.some((c) => c.name === "consensus_tally");
   const [viewerInput, setViewerInput] = useState("");
   const [viewer, setViewer] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
@@ -1434,7 +1458,7 @@ export default function Consensus() {
         }
         const summaries = extractTopicSummaries(raw);
         const enriched = await Promise.all(
-          summaries.map((summary) => enrichTopic(summary, viewer)),
+          summaries.map((summary) => enrichTopic(summary, viewer, canReadDetail, canTally)),
         );
         if (!cancelled) setList({ s: "ok", topics: enriched });
       } catch (err) {
@@ -1446,7 +1470,7 @@ export default function Consensus() {
     return () => {
       cancelled = true;
     };
-  }, [viewer, reloadKey, toolsQ.isSuccess, canReadList]);
+  }, [viewer, reloadKey, toolsQ.isSuccess, canReadList, canReadDetail, canTally]);
 
   useEffect(() => {
     if (!selectedTopic) {
@@ -1524,6 +1548,27 @@ export default function Consensus() {
       cancelled = true;
     };
   }, [selectedTopic, viewer, reloadKey, toolsQ.isSuccess, canReadDetail, canTally]);
+
+  if (toolsQ.isError) {
+    const e = toolsQ.error as ApiError;
+    return (
+      <div>
+        <h1 className="text-lg font-semibold">Consensus</h1>
+        <p className="mt-1 text-sm text-ink-soft">
+          Start a vote, follow the count, and let each agent cast one vote. The
+          pod checks who can see a topic, the quorum, the deadline, and who is
+          voting.
+        </p>
+        <div className="mt-4" data-testid="consensus-tools-error">
+          <ConnectionBlock
+            error={e}
+            onRetry={() => toolsQ.refetch()}
+            why="The dashboard cannot reach the pod, so consensus tools cannot load."
+          />
+        </div>
+      </div>
+    );
+  }
 
   const topics = list.s === "ok" ? list.topics : [];
   const statusOptions = ["all", "open", "quorum", "passed", "rejected", "expired"];
@@ -1771,15 +1816,15 @@ export default function Consensus() {
             summary={selectedSummary}
             defaultAgentId={viewer}
             canVote={canVote}
+            voteLocked={voteLocked}
+            tallyLocked={tallyLocked}
             onRetry={() => setReloadKey((key) => key + 1)}
             onVoted={handleVoted}
           />
         </div>
       </div>
 
-      {canCreate ? (
-        <CreateTopicForm onCreated={handleCreated} />
-      ) : (
+      {toolsQ.isSuccess && !canCreate && locked.length > 0 ? (
         <section
           className="mt-6 rounded-lg border border-line bg-surface p-4 text-sm"
           data-testid="consensus-operator-gate"
@@ -1790,7 +1835,9 @@ export default function Consensus() {
             account and bind an operator seat in Settings to create topics or vote.
           </p>
         </section>
-      )}
+      ) : canCreate ? (
+        <CreateTopicForm onCreated={handleCreated} />
+      ) : null}
     </div>
   );
 }

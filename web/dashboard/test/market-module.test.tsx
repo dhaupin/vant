@@ -248,4 +248,12 @@ describe("market page gating and confirmation copy", () => {
     expect(html).not.toContain('data-testid="market-reads"');
     expect(html).toContain("Market actions need an operator seat");
   });
+
+  it("gates a guest when a read-labeled lookup is write-class", () => {
+    mock.operatorSeat = false;
+    mock.tools = [{ name: "market_search", guestClass: "write" }];
+    const html = renderPage();
+    expect(html).not.toContain('data-testid="market-browse"');
+    expect(html).toContain('data-testid="market-operator-gate"');
+  });
 });

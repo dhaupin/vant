@@ -256,6 +256,8 @@ export function SkillMarketPanel({
   const actionLabel = (item: (typeof SKILL_ACTIONS)[number]) =>
     item.action === "gate" && !operatorSeat ? "Read the skills gate" : item.label;
   const available = SKILL_ACTIONS.filter((item) => isUsable(item.tool));
+  const canReadStatus = isUsable("market_skill_status");
+  const canReadGate = isUsable("market_skill_gate");
   const initial = available.find((item) => item.action === "status")?.action ?? available[0]?.action ?? "status";
   const [action, setAction] = useState<SkillAction>(initial);
   const [fields, setFields] = useState<SkillActionFields>({ gateMode: "read", payloadKind: "text", decision: "confirm" });
@@ -336,9 +338,17 @@ export function SkillMarketPanel({
         >
           <p className="font-medium text-ink">Skill market actions need an operator seat</p>
           <p className="mt-1">
-            You can read skill status and the gate here. Sign in with an admin account
-            and bind an operator seat in Settings to list, buy, deliver, settle, sweep,
-            or change the market.skillsEnabled gate.
+            {canReadStatus || canReadGate
+              ? `You can read ${
+                  canReadStatus && canReadGate
+                    ? "skill status and the gate"
+                    : canReadStatus
+                      ? "skill status"
+                      : "the skills gate"
+                } here. `
+              : ""}
+            Sign in with an admin account and bind an operator seat in Settings to
+            list, buy, deliver, settle, sweep, or change the market.skillsEnabled gate.
           </p>
         </div>
       ) : null}
