@@ -2,7 +2,7 @@ import { renderToString } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mock = vi.hoisted(() => ({
-  tools: ["governance_stats", "governance_history"] as Array<string | { name: string; allowed?: boolean }>,
+  tools: ["governance_stats", "governance_history"] as Array<string | { name: string; allowed?: boolean; guestClass?: string }>,
   operatorSeat: false,
 }));
 
@@ -85,6 +85,7 @@ describe("governance module normalization", () => {
   });
 
   it("renders the page shell and ties to related modules", () => {
+    mock.operatorSeat = true;
     const html = renderToString(<Governance />);
     expect(html).toContain("Governance");
     expect(html).toContain("Recent decisions");
@@ -163,6 +164,28 @@ describe("governance C1 controls", () => {
     const hidden = renderToString(<Governance />);
     expect(hidden).not.toContain('data-testid="governance-actions"');
     expect(hidden).toContain("Governance actions need an operator seat.");
+  });
+
+  it("hides read-labeled write-class governance data from a guest", () => {
+    mock.operatorSeat = false;
+    mock.tools = [
+      { name: "governance_stats", guestClass: "write" },
+      { name: "governance_history", guestClass: "write" },
+      { name: "governance_decide", guestClass: "write" },
+      { name: "governance_isAllowed", guestClass: "write" },
+    ];
+    const html = renderToString(<Governance />);
+    expect(html).not.toContain("Recent decisions");
+    expect(html).not.toContain("Refresh decisions");
+    expect(html).not.toContain("Allowed share");
+    expect(html).not.toContain('data-testid="governance-actions"');
+    expect(html).toContain('data-testid="governance-gate"');
+    expect(html).toContain("Governance actions need an operator seat.");
+
+    mock.operatorSeat = true;
+    const operator = renderToString(<Governance />);
+    expect(operator).toContain("Recent decisions");
+    expect(operator).toContain('data-testid="governance-actions"');
   });
 
   it("hides governance reads the door marks refused", () => {

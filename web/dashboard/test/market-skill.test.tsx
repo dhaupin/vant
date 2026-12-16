@@ -18,7 +18,7 @@ import Market from "../src/modules/market";
 const mock = vi.hoisted(() => ({
   doorOpen: true,
   operatorSeat: true,
-  tools: [] as Array<{ name: string; allowed?: boolean; description?: string }>,
+  tools: [] as Array<{ name: string; allowed?: boolean; description?: string; guestClass?: string }>,
 }));
 
 vi.mock("../src/frame/conn", () => ({
@@ -38,7 +38,7 @@ vi.mock("../src/frame/conn", () => ({
     refetch: vi.fn(),
   }),
   toolsByPrefix: (
-    data: { tools?: Array<{ name: string; allowed?: boolean; description?: string }> } | undefined,
+    data: { tools?: Array<{ name: string; allowed?: boolean; description?: string; guestClass?: string }> } | undefined,
     prefix: string,
   ) => (data?.tools ?? []).filter((tool) => tool.name.startsWith(prefix)),
 }));
@@ -57,7 +57,10 @@ vi.mock("../src/api", async (importOriginal) => {
 });
 
 const api = await import("../src/api");
-const ALL_SKILL_TOOLS = SKILL_ACTIONS.map((row) => ({ name: row.tool }));
+const ALL_SKILL_TOOLS = SKILL_ACTIONS.map((row) => ({
+  name: row.tool,
+  guestClass: row.action === "status" || row.action === "gate" ? "read" : "write",
+}));
 
 beforeEach(() => {
   mock.doorOpen = true;
@@ -331,13 +334,52 @@ describe("skill market panel SSR", () => {
     expect(html).not.toContain("Settle a skill trade");
     expect(html).not.toContain("set market.skillsEnabled true");
 
-    const gateOnly = renderToString(<SkillMarketPanel caps={[{ name: "market_skill_gate" }]} />);
+    const gateOnly = renderToString(
+      <SkillMarketPanel caps={[{ name: "market_skill_gate", guestClass: "read" }]} />,
+    );
     expect(gateOnly).toContain("read current gate");
     expect(gateOnly).toContain("Read the skills gate");
     expect(gateOnly).toContain("Read gate");
     expect(gateOnly).not.toContain("Skill market actions need an operator seat");
     expect(gateOnly).not.toContain("set market.skillsEnabled true");
     expect(gateOnly).not.toContain("set market.skillsEnabled false");
+  });
+
+  it("hides read-labeled market_skill_list when the guest door marks it write", () => {
+    mock.operatorSeat = false;
+    const html = renderToString(
+      <SkillMarketPanel
+        caps={[
+          { name: "market_skill_status", guestClass: "read" },
+          { name: "market_skill_gate", guestClass: "read" },
+          { name: "market_skill_list", guestClass: "write" },
+        ]}
+      />,
+    );
+    expect(html).toContain("Read skill status");
+    expect(html).toContain("Read the skills gate");
+    expect(html).not.toContain("List a skill");
+    expect(html).not.toContain("market_skill_list");
+    expect(html).toContain("Skill market actions need an operator seat");
+  });
+
+  it("gates write-class skill caps even when their labels read like reads", () => {
+    mock.operatorSeat = false;
+    const html = renderToString(
+      <SkillMarketPanel
+        caps={[
+          { name: "market_skill_status", guestClass: "write" },
+          { name: "market_skill_list", guestClass: "write" },
+        ]}
+      />,
+    );
+    expect(html).not.toContain("Read skill status");
+    expect(html).not.toContain("List a skill");
+    expect(html).toContain("Skill market actions need an operator seat");
+
+    const missing = renderToString(<SkillMarketPanel caps={[{ name: "market_skill_status" }]} />);
+    expect(missing).not.toContain("Read skill status");
+    expect(missing).toContain("Skill market actions need an operator seat");
   });
 
   it("hides tools the door marks allowed:false", () => {

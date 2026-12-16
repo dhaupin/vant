@@ -20,15 +20,15 @@ vi.mock("../src/frame/conn", async (importOriginal) => {
       isSuccess: true,
       data: {
         tools: [
-          { name: "forum_publish", description: "Publish a post" },
-          { name: "forum_list", description: "List visible posts" },
-          { name: "forum_status", description: "Forum status" },
-          { name: "forum_enter" },
-          { name: "forum_vote" },
-          { name: "forum_castVote" },
-          { name: "forum_decisions" },
-          { name: "forum_message" },
-          { name: "forum_thread_links" },
+          { name: "forum_publish", description: "Publish a post", guestClass: "write" },
+          { name: "forum_list", description: "List visible posts", guestClass: "read" },
+          { name: "forum_status", description: "Forum status", guestClass: "read" },
+          { name: "forum_enter", guestClass: "write" },
+          { name: "forum_vote", guestClass: "write" },
+          { name: "forum_castVote", guestClass: "write" },
+          { name: "forum_decisions", guestClass: "write" },
+          { name: "forum_message", guestClass: "write" },
+          { name: "forum_thread_links", guestClass: "write" },
         ],
       },
     }),
@@ -89,6 +89,19 @@ describe("forum recent posts", () => {
     const html = renderToString(<Forum />);
     expect(html).not.toContain("Forum actions");
     expect(html).toContain("Voting, messaging, and decision controls need an operator seat.");
+  });
+
+  it("hides read-labeled write actions and publish from a guest while keeping reads", () => {
+    seat.value = false;
+    const html = renderToString(<Forum />);
+    expect(html).toContain("Recent posts");
+    expect(html).not.toContain("Share a post");
+    expect(html).toContain('data-testid="forum-publish-gate"');
+    expect(html).toContain("Sharing posts needs an operator seat.");
+    expect(html).not.toContain("Read decision trail");
+    expect(html).not.toContain("List thread links");
+    expect(html).not.toContain("forum_decisions");
+    expect(html).not.toContain("forum_thread_links");
   });
 
   it("renders the Forum action panel with all six C1 controls for an operator", () => {

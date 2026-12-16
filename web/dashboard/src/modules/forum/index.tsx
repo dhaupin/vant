@@ -60,10 +60,19 @@ export default function Forum() {
   const toolsQ = useToolsQuery();
   const caps = toolsQ.isSuccess ? toolsByPrefix(toolsQ.data, "forum_") : [];
   const usableCaps = caps.filter((c) => c.allowed !== false);
-  const usable = (name: string) => caps.some((c) => c.name === name && c.allowed !== false);
+  const readableCaps = usableCaps.filter((c) => operatorSeat || c.guestClass === "read");
+  const usable = (name: string) => readableCaps.some((c) => c.name === name);
   const hasPublish = usable("forum_publish");
   const hasList = usable("forum_list");
-  const hasActions = usableCaps.some((c) => FORUM_ACTIONS.some((item) => item.tool === c.name));
+  const hasStatus = usable("forum_status");
+  const actionCaps = usableCaps.filter((c) => FORUM_ACTIONS.some((item) => item.tool === c.name));
+  const readableActionCaps = actionCaps.filter(
+    (c) => operatorSeat || c.guestClass === "read",
+  );
+  const hasLockedPublish =
+    !operatorSeat && usableCaps.some((c) => c.name === "forum_publish" && c.guestClass !== "read");
+  const hasLockedActions =
+    !operatorSeat && actionCaps.some((c) => c.guestClass !== "read");
   const [refresh, setRefresh] = useState(0);
 
   if (!open) {
@@ -88,10 +97,18 @@ export default function Forum() {
             : <Refusal error={e} onRetry={() => toolsQ.refetch()} />;
         })()
       ) : null}
-      {toolsQ.isSuccess && usableCaps.length === 0 ? (
+      {toolsQ.isSuccess && readableCaps.length === 0 ? (
         <NotConnected why="This account cannot use the forum on this pod." />
       ) : null}
       {hasPublish ? <PublishPanel onPosted={() => setRefresh((v) => v + 1)} /> : null}
+      {hasLockedPublish ? (
+        <p
+          className="mt-4 rounded-lg border border-line bg-surface p-4 text-xs text-ink-soft"
+          data-testid="forum-publish-gate"
+        >
+          Sharing posts needs an operator seat.
+        </p>
+      ) : null}
       {hasList ? (
         <RecentPosts
           refreshKey={refresh}
@@ -99,11 +116,11 @@ export default function Forum() {
           canPost={hasPublish}
         />
       ) : null}
-      {caps.some((c) => c.name === "forum_status") ? <StatusCard refreshKey={refresh} /> : null}
-      {operatorSeat && hasActions ? (
-        <ForumActionPanel caps={caps} onChanged={() => setRefresh((v) => v + 1)} />
+      {hasStatus ? <StatusCard refreshKey={refresh} /> : null}
+      {readableActionCaps.length > 0 ? (
+        <ForumActionPanel caps={readableActionCaps} onChanged={() => setRefresh((v) => v + 1)} />
       ) : null}
-      {!operatorSeat && hasActions ? (
+      {hasLockedActions ? (
         <p className="mt-4 text-xs text-ink-soft">
           Voting, messaging, and decision controls need an operator seat.
         </p>
@@ -435,8 +452,14 @@ export async function runForumAction(action: ForumAction, fields: ForumActionFie
 }
 
 export function ForumActionPanel({ caps, onChanged }: { caps: ToolCap[]; onChanged: () => void }) {
+  const operatorSeat = useOperatorSeat();
   const available = FORUM_ACTIONS.filter((item) =>
-    caps.some((cap) => cap.name === item.tool && cap.allowed !== false),
+    caps.some(
+      (cap) =>
+        cap.name === item.tool &&
+        cap.allowed !== false &&
+        (operatorSeat || cap.guestClass === "read"),
+    ),
   );
   const [action, setAction] = useState<ForumAction>(available[0]?.action ?? "enter");
   const [fields, setFields] = useState<ForumActionFields>({});
