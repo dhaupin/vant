@@ -4,6 +4,7 @@ import { localShape, mintTraveler, TRAVEL_VERSION, TRAVEL_CODES, type Traveler }
 import { Refusal } from "../../frame/Refusal";
 import { Spinner } from "../../frame/ui";
 import { LineageView, idRefusal, readLineage, type TravelerStatusOut } from "./lineage";
+import { AdvanceTravelerCard } from "./advance";
 
 /**
  * Module: traveler (the enterprise router object's front end, prd-web.md
@@ -363,13 +364,18 @@ export default function TravelerModule() {
     <div>
       <h1 className="text-lg font-semibold">Traveler</h1>
       <p className="mt-1 text-sm text-ink-soft">
-        Create and send a trackable packet from this tab. Then read its history
-        and audit record from the pod.
+        Create and send a trackable packet from this tab. Then move a packet
+        the pod holds, and read its history and audit record.
       </p>
       <div className="mt-4 grid gap-4">
         <SendCard
           onSent={(t) => {
             setPrefill(t.id);
+          }}
+        />
+        <AdvanceTravelerCard
+          onAdvanced={(newId) => {
+            setPrefill(newId);
           }}
         />
         <LedgerCard prefillId={prefill} />
