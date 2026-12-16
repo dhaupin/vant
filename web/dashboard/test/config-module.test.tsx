@@ -11,10 +11,12 @@ const mock = vi.hoisted(() => ({
   tools: [] as string[],
   doorOpen: true,
   pending: false,
+  operatorSeat: true,
 }));
 
 vi.mock("../src/frame/conn", () => ({
   useDoorOpen: () => mock.doorOpen,
+  useOperatorSeat: () => mock.operatorSeat,
   useToolsQuery: () => ({
     isSuccess: !mock.pending,
     isPending: mock.pending,
@@ -38,6 +40,7 @@ beforeEach(() => {
   mock.tools = ["vant_config_get", "vant_config_set"];
   mock.doorOpen = true;
   mock.pending = false;
+  mock.operatorSeat = true;
 });
 
 describe("config module safe reads", () => {

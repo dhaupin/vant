@@ -10,7 +10,7 @@ import type { BoardEvent } from "../src/frame/events";
 const mock = vi.hoisted(() => ({
   doorOpen: true,
   operatorSeat: true,
-  tools: [] as Array<{ name: string; allowed?: boolean }>,
+  tools: [] as Array<{ name: string; allowed?: boolean; guestClass?: string }>,
   status: "live" as "idle" | "connecting" | "live" | "down",
   ring: [] as BoardEvent[],
 }));
@@ -59,13 +59,13 @@ beforeEach(() => {
   mock.status = "live";
   mock.ring = [];
   mock.tools = [
-    { name: "nature_status" },
-    { name: "leisure_status" },
-    { name: "tempo_status" },
-    { name: "tempo_receipts" },
-    { name: "consciousness_status" },
-    { name: "nature_flick" },
-    { name: "leisure_autoPursue" },
+    { name: "nature_status", guestClass: "read" },
+    { name: "leisure_status", guestClass: "read" },
+    { name: "tempo_status", guestClass: "read" },
+    { name: "tempo_receipts", guestClass: "read" },
+    { name: "consciousness_status", guestClass: "read" },
+    { name: "nature_flick", guestClass: "admin" },
+    { name: "leisure_autoPursue", guestClass: "admin" },
   ];
 });
 

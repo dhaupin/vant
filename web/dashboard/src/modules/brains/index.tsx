@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { exec, ApiError } from "../../api";
 import { Refusal } from "../../frame/Refusal";
-import { NotConnected, useDoorOpen, useToolsQuery, toolsByPrefix, ToolCap } from "../../frame/conn";
+import { NotConnected, useDoorOpen, useOperatorSeat, useToolsQuery, toolsByPrefix, ToolCap } from "../../frame/conn";
 import { ToolCall } from "../../frame/ToolCall";
 import { Help } from "../../frame/Tooltip";
 import { mapProjection } from "./projection";
@@ -71,6 +71,7 @@ export function searchError(result: unknown): string {
 export function pickCorpusTool(caps: ToolCap[]): ToolCap | undefined {
   return (
     caps.find((c) => c.name === "brain_corpus") ??
+    caps.find((c) => c.name === "brain_list") ??
     caps.find((c) => c.name.toLowerCase().includes("list") && c.name !== "brain_list") ??
     caps.find((c) => c.name.toLowerCase().includes("list"))
   );
@@ -95,6 +96,7 @@ export function isAddressReadTool(name: string): boolean {
 
 export default function Brains({ initialTab = "corpus" }: { initialTab?: Tab } = {}) {
   const open = useDoorOpen();
+  const operatorSeat = useOperatorSeat();
   const toolsQ = useToolsQuery();
   const [tab, setTab] = useState<Tab>(initialTab);
 
@@ -110,18 +112,20 @@ export default function Brains({ initialTab = "corpus" }: { initialTab?: Tab } =
     return <p className="text-sm text-ink-soft">Checking what this pod offers for notes…</p>;
   }
 
-  const corpusCaps = [...toolsByPrefix(toolsQ.data, "brain_"), ...toolsByPrefix(toolsQ.data, "corpus_")];
+  const usable = (cap: ToolCap): boolean =>
+    cap.allowed !== false && (operatorSeat || cap.guestClass === "read");
+  const corpusCaps = [...toolsByPrefix(toolsQ.data, "brain_"), ...toolsByPrefix(toolsQ.data, "corpus_")].filter(usable);
   // (P4) The search tab detects REAL search tools by name - the door's
   // semantic searcher is `vant_search_semantic`, and a `brain_search`
   // prefix alone would have missed it. A semantic-named tool is preferred
   // because it can answer the REAL embedding projection (withProjection).
   const searchCaps = (toolsQ.data?.tools ?? []).filter(
-    (t) => typeof t.name === "string" && isNoteSearchTool(t.name),
+    (t) => typeof t.name === "string" && isNoteSearchTool(t.name) && usable(t),
   );
   // Addressing side: read-only geometry/memory-store/addressing metadata
   // tools the door registers (nsc9-spec, docs/advanced/nsc9-spec.md).
   const idCaps: ToolCap[] = (toolsQ.data?.tools ?? []).filter(
-    (t) => typeof t.name === "string" && isAddressReadTool(t.name),
+    (t) => typeof t.name === "string" && isAddressReadTool(t.name) && usable(t),
   );
   const allTools: ToolCap[] = toolsQ.data?.tools ?? [];
   const fileCaps = toolsByPrefix(toolsQ.data, "brain_");
