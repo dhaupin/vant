@@ -62,9 +62,9 @@ function RelayUsage() {
         {on
           ? "Saved to your profile. " +
             (boundKey
-              ? "A link key is set, so requests are locked with the pod's key and sent through this site's relay. If that fails, they go straight to the pod. The Chain page shows which route ran."
-              : "No link key is set yet. Get one on the Pairing page to lock requests. Until then, requests go straight to the pod.")
-          : "Direct connection. Turn this on to send locked requests through a relay when one is ready."}
+              ? "An encryption key is set, so requests are sealed with the pod's key and sent through this site's relay. If that fails, they go straight to the pod. The Chain page shows which route ran."
+              : "No encryption key is set yet. Get one on the Pairing page to seal requests. Until then, requests go straight to the pod.")
+          : "Direct connection. Turn this on to send sealed requests through a relay when one is ready."}
       </p>
     </div>
   );
@@ -288,8 +288,8 @@ function RelayEndpoint() {
         )}
       </p>
       <p className="mt-2 text-ink-soft">
-        Relays carry encrypted data only. A paired profile's link key is set on
-        the Pairing page and passes through this site. This relay is one hop; it
+        Relays carry encrypted data only. Your profile's encryption key is set
+        on the Pairing page and stays in this browser. This relay is one hop; it
         never holds your key.
       </p>
     </div>
@@ -338,7 +338,7 @@ function ChainEditor() {
   return (
     <div className="text-sm">
       <label className="block">
-        <span className="text-ink-soft">Add a relay (an HTTPS address that supports encrypted relay version r/2):</span>
+        <span className="text-ink-soft">Relay address (HTTPS; must support relay version r/2 with encryption):</span>
         <div className="mt-1 flex gap-2">
           <input
             type="url"
@@ -360,13 +360,14 @@ function ChainEditor() {
       <p className="mt-2 text-xs text-ink-soft">
         {state.kind === "added" && (
           <span className="text-moss">
-            ✓ Added from its public checks: {state.flavor}, encryption {state.e2e}.
-            {state.e2e !== E2E_LAW ? " Warning: this relay does not require encryption, so calls through it will be refused." : ""}
+            ✓ Relay checked and added: {state.flavor}, encryption{" "}
+            {state.e2e === E2E_LAW ? "required" : "not required"}.
+            {state.e2e !== E2E_LAW ? " Calls through this relay will be refused because it does not require encryption." : ""}
           </span>
         )}
         {state.kind === "bad" && <span className="text-accent">✗ {state.why}</span>}
         {state.kind === "checking" && <span>Checking the relay…</span>}
-        {state.kind === "idle" && <span>Order matters for command-line and agent routes. Locked requests from this browser go from the browser to this site's relay and then to the pod; saved relays carry encrypted data and never hold your key.</span>}
+        {state.kind === "idle" && <span>Order matters for command-line and agent routes. Sealed requests from this browser go from the browser to this site's relay and then to the pod; saved relays carry encrypted data and never hold your key.</span>}
       </p>
       <div className="mt-3 space-y-2">
         {chain.length === 0 ? (
@@ -378,6 +379,7 @@ function ChainEditor() {
               <span className="min-w-0 flex-1 truncate font-mono text-xs">{hop.origin}</span>
               <span className="text-[10px] text-ink-soft">{hop.flavor}</span>
               <span
+                title={hop.e2e}
                 className={
                   "rounded border px-1.5 py-0.5 text-[10px] " +
                   (hop.e2e === E2E_LAW
@@ -385,7 +387,7 @@ function ChainEditor() {
                     : "border-err/40 bg-err/5 text-err")
                 }
               >
-                e2e {hop.e2e}
+                {hop.e2e === E2E_LAW ? "encryption required" : "encryption not required"}
               </span>
               <button
                 onClick={() => actions.moveHop(hop.id, -1)}
@@ -428,6 +430,10 @@ function ChainEditor() {
 // (wave 19.25) the pod door origin rides the seal too — it is a route
 // pref owned by the same profile (tokens + keys + hops + reach + door).
  */
+function plural(n: number, one: string, many: string): string {
+  return `${n} ${n === 1 ? one : many}`;
+}
+
 function SovereignProfileCard() {
   const app = useAppRaw();
   const [expPass, setExpPass] = useState("");
@@ -452,7 +458,7 @@ function SovereignProfileCard() {
       a.download = out.filename;
       a.click();
       URL.revokeObjectURL(url);
-      setNote(`Exported ${out.filename}: ${carrying.length} pod access token${carrying.length === 1 ? "" : "s"}, ${Object.keys(app.channelKeys).length} link key(s), ${app.chain.length} relay(s)${app.podEndpoint ? ", and your pod address" : ""}. Only this passphrase opens the file. Nothing readable leaves this tab.`);
+      setNote(`Exported ${out.filename}: ${plural(carrying.length, "pod access token", "pod access tokens")}, ${plural(Object.keys(app.channelKeys).length, "encryption key", "encryption keys")}, ${plural(app.chain.length, "relay", "relays")}${app.podEndpoint ? ", and your pod address" : ""}. Only this passphrase opens the file. Nothing readable leaves this tab.`);
       setExpPass("");
     } catch (e) {
       setNote(e instanceof Error ? e.message : "Export failed.");
@@ -474,7 +480,7 @@ function SovereignProfileCard() {
       }
       if (p.relayUsage && !app.relayUsage) actions.setRelayUsage(true);
       if (p.podEndpoint && !app.podEndpoint) actions.setPodEndpoint(p.podEndpoint);
-      setNote(`Imported: ${tok} pod access token${tok === 1 ? "" : "s"}, ${key} link key(s), and ${hop} relay(s) added${p.podEndpoint && !app.podEndpoint ? ", plus your pod address" : ""}. Existing entries stay unchanged.`);
+      setNote(`Imported: ${plural(tok, "pod access token", "pod access tokens")}, ${plural(key, "encryption key", "encryption keys")}, and ${plural(hop, "relay", "relays")} added${p.podEndpoint && !app.podEndpoint ? ", plus your pod address" : ""}. Existing entries stay unchanged.`);
       setImpPass("");
     } catch (e) {
       setNote(e instanceof Error ? e.message : "Import failed.");
@@ -483,14 +489,19 @@ function SovereignProfileCard() {
 
   return (
     <div className="text-sm">
-      <p className="text-xs text-ink-soft">
-        Includes: {carrying.length || 0} pod access token{carrying.length === 1 ? "" : "s"}{" "}
-        {carrying.length ? <span className="font-mono text-ink">({carrying.join(", ")})</span> : null}, {" "}
-        {Object.keys(app.channelKeys).length} link key(s), {app.chain.length} relay(s), reach {app.relayUsage ? "on" : "direct"}.
+            <p className="text-xs text-ink-soft">
+        {`Includes: ${plural(carrying.length, "pod access token", "pod access tokens")}`}
+        {carrying.length ? (
+          <>
+            {" "}
+            <span className="font-mono text-ink">({carrying.join(", ")})</span>
+          </>
+        ) : null}
+        {`, ${plural(Object.keys(app.channelKeys).length, "encryption key", "encryption keys")}, ${plural(app.chain.length, "relay", "relays")}, relay use ${app.relayUsage ? "on" : "off"}.`}
       </p>
       <div className="mt-2 flex flex-wrap items-end gap-2">
         <label className="block">
-          <span className="text-[10px] uppercase tracking-wider text-ink-soft">Passphrase (8+ characters)</span>
+          <span className="text-[10px] uppercase tracking-wider text-ink-soft">Export passphrase (8+ characters)</span>
           <input
             type="password"
             value={expPass}
@@ -507,18 +518,8 @@ function SovereignProfileCard() {
         </button>
       </div>
       <div className="mt-2 flex flex-wrap items-end gap-2">
-        <input
-          type="file"
-          accept=".enc,.txt"
-          onChange={(e) => {
-            const f = e.target.files?.[0];
-            if (!f) return;
-            f.text().then((data) => void doImport(data));
-          }}
-          className="w-40 text-xs"
-        />
         <label className="block">
-          <span className="text-[10px] uppercase tracking-wider text-ink-soft">Passphrase</span>
+          <span className="text-[10px] uppercase tracking-wider text-ink-soft">Import passphrase</span>
           <input
             type="password"
             value={impPass}
@@ -526,7 +527,21 @@ function SovereignProfileCard() {
             className="block w-40 rounded-md border border-line bg-surface px-2 py-1 text-xs"
           />
         </label>
+        <input
+          type="file"
+          accept=".enc,.txt"
+          aria-label="Profile file to restore"
+          onChange={(e) => {
+            const f = e.target.files?.[0];
+            if (!f) return;
+            f.text().then((data) => void doImport(data));
+          }}
+          className="w-44 text-xs"
+        />
       </div>
+      <p className="mt-1 text-[10px] text-ink-soft">
+        To restore, enter the file&apos;s passphrase first, then pick the profile file.
+      </p>
       {note ? <p className="mt-2 text-xs text-ink-soft">{note}</p> : null}
       <DeviceProfileLane onNote={(m) => setNote(m)} />
     </div>
@@ -550,7 +565,9 @@ function DeviceProfileLane({ onNote }: { onNote: (m: string) => void }) {
       <p className="mt-1 text-xs text-ink-soft">
         {device?.sealed ? (
           <span>
-            Saved here: {device.tokens} access token{device.tokens === 1 ? "" : "s"}, {device.keys} key(s), {device.hops} relay(s). Encrypted with this device. This site can use it but cannot export the key.
+            Saved here: {plural(device.tokens, "access token", "access tokens")},{" "}
+            {plural(device.keys, "encryption key", "encryption keys")},{" "}
+            {plural(device.hops, "relay", "relays")}. Encrypted with this device. This site can use it but cannot export the key.
           </span>
         ) : (
           <span>Nothing saved on this device yet.</span>
@@ -607,7 +624,7 @@ function DeviceProfileLane({ onNote }: { onNote: (m: string) => void }) {
             setBusy(true);
             try {
               await actions.bindPrfKey();
-              onNote("Passkey saved. Choose Unlock with passkey to open your profile.");
+              onNote("Passkey created. Choose Unlock with passkey to open your profile.");
             } catch (e) {
               onNote(e instanceof Error ? e.message : "Could not bind the passkey.");
             } finally { setBusy(false); }
@@ -615,7 +632,7 @@ function DeviceProfileLane({ onNote }: { onNote: (m: string) => void }) {
           disabled={busy}
           className="rounded border border-line px-2 py-1 text-xs hover:bg-ink/5 disabled:opacity-50"
         >
-          Save a passkey
+          Create a passkey
         </button>
         <button
           onClick={async () => {
@@ -624,7 +641,7 @@ function DeviceProfileLane({ onNote }: { onNote: (m: string) => void }) {
               const landed = await actions.restorePrfProfile();
               onNote(landed
                 ? "Unlocked with your passkey. Empty slots were filled; existing ones stayed."
-                : "No passkey saved on this device yet. Save one first.");
+                : "No passkey on this device yet. Create one first.");
             } catch (e) {
               onNote(e instanceof Error ? e.message : "Passkey unlock failed.");
             } finally { setBusy(false); }
@@ -636,8 +653,8 @@ function DeviceProfileLane({ onNote }: { onNote: (m: string) => void }) {
         </button>
       </div>
       <p className="mt-1 text-[10px] text-ink-soft">
-        Unlock with the passphrase file above or with a passkey saved here.
-        The passkey's secret stays on your device.
+        Unlock with the profile file and passphrase above, or with a passkey
+        created here. The passkey's secret stays on your device.
       </p>
     </div>
   );
@@ -659,7 +676,7 @@ function E2eKeyCard() {
   if (!bound) {
     return (
       <p className="text-sm text-ink-soft">
-        No encryption key is linked for this site yet — this is the e2e channel key from Pairing. To get it, bind once at{" "}
+        No encryption key is linked for this site yet. To get it, bind once at{" "}
         <a href="/pairing" className="font-mono text-accent underline">
           /pairing
         </a>{" "}
@@ -674,10 +691,10 @@ function E2eKeyCard() {
         <span className="text-ink-soft">(held in this tab only; never shown again or handed out)</span>
       </p>
       <p className="mt-2 text-xs text-ink-soft">
-        Unbind removes this profile's copy from memory and session storage. It
-        does <span className="font-medium text-ink">not</span> change the pod's
+        Removes the linked key from this tab and saved profile. It does{" "}
+        <span className="font-medium text-ink">not</span> change the pod&apos;s
         key — rotation stays operator-side. To link again, redeem a new
-        voucher at <span className="font-mono">/pairing</span> to get the pod's
+        voucher at <span className="font-mono">/pairing</span> to get the pod&apos;s
         current key.
       </p>
       <div className="mt-2 flex gap-2">
@@ -811,6 +828,8 @@ export default function Settings() {
             {(["light", "dark", "system"] as const).map((t) => (
               <button
                 key={t}
+                type="button"
+                aria-pressed={app.theme === t}
                 onClick={() => actions.setTheme(t)}
                 className={`rounded-md border px-3 py-1.5 text-sm capitalize ${
                   app.theme === t ? "border-accent bg-accent/10 font-medium" : "border-line hover:bg-ink/5"
@@ -841,7 +860,7 @@ export default function Settings() {
       </Section>
 
       <Section title="Encryption key (this profile)">
-        <Help text="The link key from pairing (also called the e2e channel key). It was shown once when you redeemed the voucher; this page never shows it again.">
+        <Help text="The encryption key from Pairing (also called the link key or e2e channel key). It is shown once when you redeem a voucher; this page never shows it again.">
           <E2eKeyCard />
         </Help>
       </Section>

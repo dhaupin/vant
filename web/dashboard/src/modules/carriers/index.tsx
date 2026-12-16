@@ -100,7 +100,7 @@ export function LaneRow({ lane }: { lane: RosterRow }) {
     <div className="rounded-lg border border-line bg-surface px-3 py-2 text-sm">
       <span className="font-mono">{lane.id}</span>
       <span className="ml-2 text-xs text-ink-soft">
-        {lane.kind} · carries {lane.carries}
+        {lane.kind === "builtin" ? "built in" : lane.kind} · carries {lane.carries}
         {lane.family ? ` · ${lane.family}` : ""}
       </span>
       {note ? <p className="mt-1 text-xs text-ink-soft">{note}</p> : null}
@@ -221,8 +221,10 @@ function Letter({ id }: { id: string }) {
       {st.s === "open" ? (
         <div className="mt-1">
           <p className="text-xs text-ink-soft">
-            Step {st.status.seq ?? "?"} · {st.status.seen ?? 0} stops ·{" "}
-            {st.status.ledgerRows ?? 0} history entries
+            Step {typeof st.status.seq === "number" && Number.isFinite(st.status.seq) ? st.status.seq : "?"} ·{" "}
+            {Number(st.status.seen) || 0} {(Number(st.status.seen) || 0) === 1 ? "stop" : "stops"} ·{" "}
+            {Number(st.status.ledgerRows) || 0} history{" "}
+            {(Number(st.status.ledgerRows) || 0) === 1 ? "entry" : "entries"}
           </p>
           {(st.status.stations ?? []).length === 0 ? (
             <p className="mt-1 text-xs text-ink-soft">No stops recorded yet.</p>

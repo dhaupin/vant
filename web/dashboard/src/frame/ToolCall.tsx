@@ -60,8 +60,49 @@ export function resultView(result: unknown): { text: string; bad: boolean } {
   return { text: JSON.stringify(result, null, 2), bad: false };
 }
 
+/** Plain action titles for common pod tools; the raw action name stays visible beside it. */
+const TOOL_LABELS: Record<string, string> = {
+  escrow_create: "Create a budget",
+  escrow_canSpend: "Check if an organization can spend",
+  escrow_hold: "Place a hold",
+  escrow_release: "Release a hold",
+  escrow_status: "View budgets and holds",
+  escrow_setWorkspaceBudget: "Set a workspace budget",
+  escrow_getWorkspacePool: "View a workspace budget",
+  escrow_listWorkspacePools: "List workspace budgets",
+  escrow_setWorkspaceMemberLimit: "Set a workspace member limit",
+  escrow_workspaceCanSpend: "Check a workspace member's spending",
+  escrow_workspaceRecordSpend: "Record a workspace spend",
+  market_list: "Place a listing",
+  market_bid: "Bid on a listing",
+  market_trade: "Complete a trade",
+  market_stats: "View market statistics",
+  market_getTrade: "View a trade",
+  market_getBids: "View bids",
+  market_skill_list: "List a paid skill",
+  market_skill_buy: "Buy a skill",
+  market_skill_deliver: "Deliver a skill",
+  market_skill_settle: "Confirm or refuse a skill trade",
+  market_skill_status: "Check a skill listing",
+  market_skill_sweep: "Release expired skill holds",
+  market_skill_gate: "View or set skill trading",
+  market_cancelTrade: "Cancel a trade",
+  vant_audit_log: "Add an audit entry",
+  vant_geometry_recall: "Recall a saved memory",
+  vant_geometry_knows: "Check whether a key is stored",
+  vant_memory_locate: "Look up a saved address",
+};
+
+export function toolLabel(name: string, description?: string): string | null {
+  if (TOOL_LABELS[name]) return TOOL_LABELS[name];
+  const first = (description ?? "").split(/[.(;\u2014-]/)[0].trim();
+  if (!first || first.length > 48) return null;
+  return first.charAt(0).toUpperCase() + first.slice(1);
+}
+
 export function ToolCall({ name, description }: { name: string; description?: string }) {
   const [args, setArgs] = useState("{}");
+  const label = toolLabel(name, description);
   const [out, setOut] = useState<{ text: string; bad: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
   const argsId = useId();
@@ -92,7 +133,10 @@ export function ToolCall({ name, description }: { name: string; description?: st
 
   return (
     <details className="mt-3 rounded-lg border border-line bg-surface p-3 text-sm">
-      <summary className="cursor-pointer font-mono text-xs font-medium">{name}</summary>
+      <summary className="flex cursor-pointer flex-wrap items-baseline gap-2 text-xs font-medium">
+        <span>{label ?? name}</span>
+        {label ? <span className="font-mono text-[10px] font-normal text-ink-soft">· {name}</span> : null}
+      </summary>
       {description ? <p className="mt-1 text-xs text-ink-soft">{description}</p> : null}
       <label htmlFor={argsId} className="mt-2 block text-xs font-medium text-ink-soft">
         Arguments (JSON)

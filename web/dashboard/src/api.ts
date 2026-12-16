@@ -920,5 +920,5 @@ export async function travelerCall<T = unknown>(
 
 /** The visible line a module adds to its answer: the carrier's id, not a log. */
 export function travelerLine(t: Traveler): string {
-  return `traveler ${t.id} (seq ${t.seq}, ${t.steps.length} step${t.steps.length === 1 ? "" : "s"})`;
+  return `Packet ${t.id} (${t.steps.length} ${t.steps.length === 1 ? "step" : "steps"})`;
 }

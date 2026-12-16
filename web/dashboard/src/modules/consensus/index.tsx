@@ -396,6 +396,20 @@ function toRefusalError(error: ErrorView): ApiError | { message: string } {
   return { message: error.code ? `${error.code}: ${error.message}` : error.message };
 }
 
+/** True when an open topic has passed its deadline and needs a tally to settle. */
+export function expiredOpenTopic(
+  status: string | undefined,
+  deadline: number | undefined,
+  now: number = Date.now(),
+): boolean {
+  return (
+    (status === "open" || status === "quorum") &&
+    typeof deadline === "number" &&
+    Number.isFinite(deadline) &&
+    deadline <= now
+  );
+}
+
 async function fetchLedger(topic: string, viewer: string): Promise<ConsensusLedger | null> {
   try {
     const args: Record<string, unknown> = { topic };
@@ -412,6 +426,27 @@ async function fetchLedger(topic: string, viewer: string): Promise<ConsensusLedg
 
 function topicStatus(summary: TopicSummary): string {
   return summary.ledger?.status ?? summary.status ?? "unknown";
+}
+
+/** Load the full ledger and settle a passed deadline so the card matches the detail view. */
+async function enrichTopic(summary: TopicSummary, viewer: string): Promise<TopicSummary> {
+  const ledger = await fetchLedger(summary.topic, viewer);
+  if (!ledger) return summary;
+  const status = ledger.status ?? summary.status;
+  const deadline = ledger.deadline ?? summary.deadline;
+  if (!expiredOpenTopic(status, deadline)) return { ...summary, ledger };
+  try {
+    const raw = await exec("consensus_tally", { topic: summary.topic });
+    if (!refusalOf(raw) && raw && typeof raw === "object" && !Array.isArray(raw)) {
+      const settled = (raw as TallyResult).status;
+      if (typeof settled === "string" && settled) {
+        return { ...summary, ledger: { ...ledger, status: settled } };
+      }
+    }
+  } catch {
+    // Keep the ledger status if the tally check cannot run.
+  }
+  return { ...summary, ledger };
 }
 
 /* ------------------------------------------------------------ components */
@@ -1378,10 +1413,7 @@ export default function Consensus() {
         }
         const summaries = extractTopicSummaries(raw);
         const enriched = await Promise.all(
-          summaries.map(async (summary) => {
-            const ledger = await fetchLedger(summary.topic, viewer);
-            return ledger ? { ...summary, ledger } : summary;
-          }),
+          summaries.map((summary) => enrichTopic(summary, viewer)),
         );
         if (!cancelled) setList({ s: "ok", topics: enriched });
       } catch (err) {

@@ -22,6 +22,8 @@ interface Row {
   score?: number;
   sub?: string;
   format?: string;
+  /** Full note text when the pod sends it separately from the title. */
+  content?: string;
 }
 
 /** Notes are markdown/text brain files; JSON state files and stream notes stay out. */
@@ -146,8 +148,8 @@ export default function Brains() {
         {tab === "corpus" ? (
           <>
             <p className="mb-3 text-xs text-ink-soft">
-              Notes are markdown or text files in this pod&apos;s brain. JSON
-              state files are left out.
+              Notes are markdown or text files in this pod&apos;s brain. Open
+              one to read it. JSON state files are left out.
             </p>
             <Corpus caps={corpusCaps} />
           </>
@@ -205,12 +207,18 @@ function parseArray(arr: unknown[]): Parsed {
       typeof raw === "number" ? raw : typeof raw === "string" && raw !== "" && !isNaN(Number(raw)) ? Number(raw) : undefined;
     const sub = typeof it.source === "string" && it.source ? it.source : undefined;
     const format = typeof it.format === "string" ? it.format : undefined;
+    const rawContent = it.content ?? it.text;
+    const content =
+      typeof rawContent === "string" && rawContent.trim() && rawContent !== String(text)
+        ? rawContent.slice(0, 20000)
+        : undefined;
     rows.push({
       key: String(key),
       text: String(text).slice(0, 160),
       score,
       ...(sub ? { sub } : {}),
       ...(format ? { format } : {}),
+      ...(content ? { content } : {}),
     });
     if (rows.length >= 200) break;
   }
@@ -263,14 +271,29 @@ function Corpus({ caps }: { caps: ToolCap[] }) {
       {type === "loading" ? <p className="text-sm text-ink-soft">Loading notes…</p> : null}
       {type === "ok" && rows.length > 0 ? (
         <ul className="space-y-1.5">
-          {rows.map((row, i) => (
-            <li key={`${row.key}-${i}`} className="flex items-center gap-2 rounded-md border border-line bg-surface px-3 py-1.5 text-xs">
-              <span className="min-w-0 flex-1 truncate">{row.text}</span>
-              <span className="font-mono text-[10px] text-ink-soft">
-                {row.key !== row.text ? row.key : row.sub ?? ""}
-              </span>
-            </li>
-          ))}
+          {rows.map((row, i) => {
+            const side = row.key !== row.text ? row.key : row.sub ?? "";
+            return (
+              <li key={`${row.key}-${i}`} className="rounded-md border border-line bg-surface px-3 py-1.5 text-xs">
+                {row.content ? (
+                  <details>
+                    <summary className="flex cursor-pointer items-center gap-2">
+                      <span className="min-w-0 flex-1 truncate font-medium">{row.text}</span>
+                      <span className="font-mono text-[10px] text-ink-soft">{side ? `· ${side}` : ""}</span>
+                    </summary>
+                    <pre className="mt-2 max-h-72 overflow-auto whitespace-pre-wrap break-words rounded border border-line bg-paper p-2 font-mono text-[11px] text-ink-soft">
+                      {row.content}
+                    </pre>
+                  </details>
+                ) : (
+                  <div className="flex items-center gap-2">
+                    <span className="min-w-0 flex-1 truncate">{row.text}</span>
+                    <span className="font-mono text-[10px] text-ink-soft">{side ? `· ${side}` : ""}</span>
+                  </div>
+                )}
+              </li>
+            );
+          })}
         </ul>
       ) : null}
       {type === "ok" && rows.length === 0 ? (
@@ -467,16 +490,26 @@ function MapAndList({ rows, projection }: { rows: Row[]; projection: unknown }) 
         {anyNsc ? "" : " (none in these results)"}
         {" · "}If a result has no score, the pod did not give one.
       </p>
-      <ul className="mt-3 space-y-1">
+      <ul className="mt-3 space-y-1.5">
         {rows.map((r, i) => (
-          <li key={`${r.key}-${i}`} className="flex items-center gap-2 text-xs">
-            <span className="font-mono text-[10px] text-ink-soft">#{i + 1}</span>
-            <span className="min-w-0 flex-1 truncate">{r.text}</span>
-            {r.score !== undefined ? (
-              <span className="font-mono text-accent">{scoreToText(r.score)}</span>
-            ) : (
-              <span className="text-ink-soft">no score</span>
-            )}
+          <li key={`${r.key}-${i}`} className="rounded-md border border-line bg-surface px-2 py-1.5 text-xs">
+            <div className="flex items-center gap-2">
+              <span className="font-mono text-[10px] text-ink-soft">#{i + 1}</span>
+              <span className="min-w-0 flex-1 truncate">{r.text}</span>
+              {r.score !== undefined ? (
+                <span className="font-mono text-accent">{scoreToText(r.score)}</span>
+              ) : (
+                <span className="text-ink-soft">no score</span>
+              )}
+            </div>
+            {r.content ? (
+              <details className="mt-1 pl-7 text-[11px] text-ink-soft">
+                <summary className="cursor-pointer">Read note text</summary>
+                <pre className="mt-1 max-h-72 overflow-auto whitespace-pre-wrap break-words rounded border border-line bg-paper p-2 font-mono text-[11px]">
+                  {r.content}
+                </pre>
+              </details>
+            ) : null}
           </li>
         ))}
       </ul>

@@ -369,7 +369,7 @@ export function HierarchyCards({ hierarchy }: { hierarchy: Hierarchy }) {
                 {group.org.plan}
               </span>
             ) : null}
-            <span className="ml-auto font-mono text-[10px] text-ink-soft">{group.org.id}</span>
+            <span className="ml-auto font-mono text-[10px] text-ink-soft">· {group.org.id}</span>
           </div>
           {group.org.desc ? <p className="mt-1 text-xs text-ink-soft">{group.org.desc}</p> : null}
           {group.depts.length === 0 ? (
@@ -384,9 +384,7 @@ export function HierarchyCards({ hierarchy }: { hierarchy: Hierarchy }) {
                 >
                   <div className="flex flex-wrap items-center gap-2">
                     <h4 className="text-sm font-medium">{deptGroup.dept.name}</h4>
-                    <span className="font-mono text-[10px] text-ink-soft">
-                      {deptGroup.dept.id}
-                    </span>
+                    <span className="font-mono text-[10px] text-ink-soft">· {deptGroup.dept.id}</span>
                   </div>
                   {deptGroup.dept.desc ? (
                     <p className="mt-1 text-xs text-ink-soft">{deptGroup.dept.desc}</p>
@@ -401,7 +399,7 @@ export function HierarchyCards({ hierarchy }: { hierarchy: Hierarchy }) {
                           className="flex flex-wrap items-center gap-x-2 gap-y-0.5 rounded border border-line bg-surface px-2 py-1.5 text-xs"
                         >
                           <span className="font-medium">{team.name}</span>
-                          <span className="font-mono text-[10px] text-ink-soft">{team.id}</span>
+                          <span className="font-mono text-[10px] text-ink-soft">· {team.id}</span>
                           {team.desc ? (
                             <span className="text-ink-soft">{team.desc}</span>
                           ) : null}
@@ -432,7 +430,7 @@ export function HierarchyCards({ hierarchy }: { hierarchy: Hierarchy }) {
                 <div key={group.dept.id} className="rounded-md border border-line bg-paper p-3">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="text-sm font-medium">{group.dept.name}</span>
-                    <span className="font-mono text-[10px] text-ink-soft">{group.dept.id}</span>
+                    <span className="font-mono text-[10px] text-ink-soft">· {group.dept.id}</span>
                     {group.dept.org ? (
                       <span className="font-mono text-[10px] text-accent">
                         org {group.dept.org}
@@ -443,7 +441,7 @@ export function HierarchyCards({ hierarchy }: { hierarchy: Hierarchy }) {
                     <ul className="mt-2 space-y-1">
                       {group.teams.map((team) => (
                         <li key={team.id} className="text-xs">
-                          <span className="font-medium">{team.name}</span>{" "}
+                          <span className="font-medium">{team.name}</span>{" · "}
                           <span className="font-mono text-[10px] text-ink-soft">{team.id}</span>
                         </li>
                       ))}
@@ -461,7 +459,7 @@ export function HierarchyCards({ hierarchy }: { hierarchy: Hierarchy }) {
               <ul className="mt-1.5 space-y-1">
                 {hierarchy.orphanTeams.map((team) => (
                   <li key={team.id} className="rounded border border-line bg-paper px-2 py-1.5 text-xs">
-                    <span className="font-medium">{team.name}</span>{" "}
+                    <span className="font-medium">{team.name}</span>{" · "}
                     <span className="font-mono text-[10px] text-ink-soft">{team.id}</span>
                     {team.dept ? (
                       <span className="ml-2 font-mono text-[10px] text-accent">dept {team.dept}</span>
@@ -484,17 +482,19 @@ export function RolesSection({
   teams,
   failure,
   canList,
+  loading = false,
 }: {
   roles: RoleRecord[];
   teams: TeamRecord[];
   failure: string | null;
   canList: boolean;
+  loading?: boolean;
 }) {
   return (
     <section className="mt-6 rounded-lg border border-line bg-surface p-4" data-testid="org-roles">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-sm font-semibold">Roles</h2>
-        {canList && !failure ? (
+        {!loading && canList && !failure ? (
           <span className="text-[10px] text-ink-soft">
             {roles.length} {roles.length === 1 ? "role" : "roles"}
           </span>
@@ -505,6 +505,8 @@ export function RolesSection({
           This account cannot list roles here. Ask an admin for access to{" "}
           <span className="font-mono">teams_listRoles</span>.
         </p>
+      ) : loading ? (
+        <p className="mt-2 text-xs text-ink-soft">Loading roles…</p>
       ) : failure ? (
         <p role="alert" className="mt-2 rounded-md border border-err/40 bg-err/5 px-3 py-2 text-xs text-err">
           Could not load roles: {failure}
@@ -524,12 +526,15 @@ export function RolesSection({
               >
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="text-sm font-medium">{role.name}</span>
-                  <span className="font-mono text-[10px] text-ink-soft">{role.id}</span>
+                  <span className="font-mono text-[10px] text-ink-soft">· {role.id}</span>
                   {teamName ? (
                     <span className="text-[11px] text-ink-soft">
                       Team: {teamName}
                       {role.team && role.team !== teamName ? (
-                        <span className="ml-1 font-mono text-[10px]">{role.team}</span>
+                        <>
+                          {" · "}
+                          <span className="font-mono text-[10px]">{role.team}</span>
+                        </>
                       ) : null}
                     </span>
                   ) : null}
@@ -567,6 +572,7 @@ export function AssignmentsSection({
   canList,
   canEdit,
   onEdit,
+  loading = false,
 }: {
   assignments: AssignmentRecord[];
   orgs: OrgRecord[];
@@ -577,6 +583,7 @@ export function AssignmentsSection({
   canList: boolean;
   canEdit: boolean;
   onEdit?: (assignment: AssignmentRecord) => void;
+  loading?: boolean;
 }) {
   return (
     <section
@@ -585,7 +592,7 @@ export function AssignmentsSection({
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-sm font-semibold">Assignments</h2>
-        {canList && !failure ? (
+        {!loading && canList && !failure ? (
           <span className="text-[10px] text-ink-soft">
             {assignments.length} {assignments.length === 1 ? "assignment" : "assignments"}
           </span>
@@ -596,6 +603,8 @@ export function AssignmentsSection({
           This account cannot list assignments here. Ask an admin for access to{" "}
           <span className="font-mono">teams_listAssignments</span>.
         </p>
+      ) : loading ? (
+        <p className="mt-2 text-xs text-ink-soft">Loading assignments…</p>
       ) : failure ? (
         <p role="alert" className="mt-2 rounded-md border border-err/40 bg-err/5 px-3 py-2 text-xs text-err">
           Could not load assignments: {failure}
@@ -653,9 +662,12 @@ export function AssignmentsSection({
                         <dd>
                           {part.name}
                           {part.id && part.id !== part.name ? (
-                            <span className="ml-1 font-mono text-[10px] text-ink-soft">
-                              {part.id}
-                            </span>
+                            <>
+                              {" · "}
+                              <span className="font-mono text-[10px] text-ink-soft">
+                                {part.id}
+                              </span>
+                            </>
                           ) : null}
                         </dd>
                       </div>
@@ -1022,6 +1034,7 @@ function OrganizationsBody({ caps }: { caps: string[] }) {
         teams={teams}
         failure={rolesFailure}
         canList={canListRoles}
+        loading={loading}
       />
 
       <AssignmentsSection
@@ -1034,6 +1047,7 @@ function OrganizationsBody({ caps }: { caps: string[] }) {
         canList={canListAssignments}
         canEdit={canEditAssignments}
         onEdit={beginEdit}
+        loading={loading}
       />
 
       <ActionPanel
@@ -1313,10 +1327,18 @@ function ActionPanel({
     }
   };
 
+  const missingAction: Record<string, string> = {
+    teams_createOrg: "create organizations",
+    teams_createDept: "create departments",
+    teams_createTeam: "create teams",
+    teams_createRole: "create roles",
+    teams_assign: "change assignments",
+    teams_hasPermission: "check permissions",
+  };
   const missingNote = (tool: string) =>
     can(tool) ? null : (
       <p className="mt-2 text-xs text-ink-soft">
-        This account cannot use <span className="font-mono">{tool}</span> on this
+        This account cannot {missingAction[tool] ?? "use this action"} on this
         pod. Ask an admin for access.
       </p>
     );

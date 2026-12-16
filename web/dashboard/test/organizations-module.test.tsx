@@ -399,6 +399,26 @@ describe("Organizations module rendering", () => {
       />,
     );
     expect(emptyHtml).toContain("No saved assignments yet");
+    const loadingRoles = renderToString(
+      <RolesSection roles={[]} teams={[]} failure={null} canList={true} loading />,
+    );
+    expect(loadingRoles).toContain("Loading roles…");
+    expect(loadingRoles).not.toContain("No roles yet.");
+    const loadingAssignments = renderToString(
+      <AssignmentsSection
+        assignments={[]}
+        orgs={[]}
+        depts={[]}
+        teams={[]}
+        roles={[]}
+        failure={null}
+        canList={true}
+        canEdit={false}
+        loading
+      />,
+    );
+    expect(loadingAssignments).toContain("Loading assignments…");
+    expect(loadingAssignments).not.toContain("No saved assignments yet");
     const noToolHtml = renderToString(
       <RolesSection roles={[]} teams={[]} failure={null} canList={false} />,
     );
