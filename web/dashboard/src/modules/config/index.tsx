@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { ApiError, exec } from "../../api";
 import { Refusal } from "../../frame/Refusal";
-import { NotConnected, useDoorOpen, useToolsQuery } from "../../frame/conn";
+import { NotConnected, useDoorOpen, useOperatorSeat, useToolsQuery } from "../../frame/conn";
 import { actionErrorText } from "../../lib/action-result";
 
 /**
@@ -151,6 +151,7 @@ function SafeConfigPanel() {
 
 export default function Config() {
   const open = useDoorOpen();
+  const operatorSeat = useOperatorSeat();
   const toolsQ = useToolsQuery();
 
   if (!open) {
@@ -167,7 +168,11 @@ export default function Config() {
 
   const tools = toolsQ.data?.tools ?? [];
   const canReadSafe = tools.some(
-    (t) => typeof t.name === "string" && t.name === "vant_config_get" && t.allowed !== false,
+    (t) =>
+      typeof t.name === "string" &&
+      t.name === "vant_config_get" &&
+      t.allowed !== false &&
+      (operatorSeat || t.guestClass === "read"),
   );
 
   return (

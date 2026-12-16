@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { ApiError, exec, health, properties } from "../../api";
 import { Refusal } from "../../frame/Refusal";
 import { ToolCall } from "../../frame/ToolCall";
-import { NotConnected, useDoorOpen, useToolsQuery } from "../../frame/conn";
+import { NotConnected, useDoorOpen, useOperatorSeat, useToolsQuery } from "../../frame/conn";
 import { EmptyState, PanelSkeleton } from "../../frame/ui";
 import { useApp } from "../../state";
 
@@ -13,7 +13,7 @@ import { useApp } from "../../state";
  * tools, refused calls, and empty registries each get an explicit state.
  */
 
-type ToolEntry = { name: string; description?: string };
+type ToolEntry = { name: string; description?: string; guestClass?: string; allowed?: boolean };
 
 export interface NodeRecord {
   id: string;
@@ -660,9 +660,11 @@ export function NodeRegistrySection({
 export function MeshSection({
   state,
   onRetry,
+  locked = false,
 }: {
   state: LoadState<{ self: MeshSelf; peers: MeshPeer[] }>;
   onRetry?: () => void;
+  locked?: boolean;
 }) {
   const [query, setQuery] = useState("");
   const self = state.s === "ok" ? state.data.self : null;
@@ -679,7 +681,17 @@ export function MeshSection({
         This pod's crew bus name and agent ID, plus the peers it knows.
       </p>
       <div className="mt-3">
-        {state.s === "loading" ? (
+        {locked ? (
+          <EmptyState
+            title="Crew bus needs an operator seat"
+            detail={
+              <p className="mt-1 text-ink-soft">
+                Reading crew bus peers is a write-class action. Sign in with an
+                admin account and bind an operator seat in Settings to view it.
+              </p>
+            }
+          />
+        ) : state.s === "loading" ? (
           <SectionLoading rows={2} />
         ) : state.s === "absent" ? (
           <EmptyState
@@ -953,6 +965,7 @@ function NodesBody({
   onRefresh: () => void;
 }) {
   const activeProperty = useApp((s) => s.property);
+  const operatorSeat = useOperatorSeat();
   const [propsState, setPropsState] = useState<LoadState<PropertyEntry[]>>({ s: "loading" });
   const [healthState, setHealthState] = useState<LoadState<unknown>>({ s: "loading" });
   const [nodesState, setNodesState] = useState<LoadState<NodeRecord[]>>({ s: "loading" });
@@ -961,10 +974,16 @@ function NodesBody({
   });
   const [syncState, setSyncState] = useState<LoadState<SyncStatusModel>>({ s: "loading" });
 
-  const registered = new Set(tools.map((t) => t.name));
+  const usable = (tool: ToolEntry): boolean =>
+    tool.allowed !== false && (operatorSeat || tool.guestClass === "read");
+  const usableTools = tools.filter(usable);
+  const registered = new Set(usableTools.map((t) => t.name));
   const hasNodes = registered.has("nodes_list");
   const hasMesh = registered.has("agora_nodes");
   const hasSync = registered.has("agora_sync_status");
+  const meshLocked = tools.some(
+    (tool) => typeof tool.name === "string" && MESH_TOOL_RE.test(tool.name) && tool.allowed !== false && !usable(tool),
+  );
 
   useEffect(() => {
     let alive = true;
@@ -1104,7 +1123,7 @@ function NodesBody({
     };
   }, [attempt, hasSync]);
 
-  const remaining = remainingMeshTools(tools);
+  const remaining = remainingMeshTools(usableTools);
 
   return (
     <>
@@ -1115,8 +1134,20 @@ function NodesBody({
         onRetry={onRefresh}
       />
       <NodeRegistrySection state={nodesState} onRetry={onRefresh} />
-      <MeshSection state={meshState} onRetry={onRefresh} />
+      <MeshSection state={meshState} onRetry={onRefresh} locked={!operatorSeat && !hasMesh && meshLocked} />
       <SyncSection state={syncState} onRetry={onRefresh} />
+      {!operatorSeat && meshLocked ? (
+        <section
+          data-testid="mesh-operator-gate"
+          className="mt-8 rounded-lg border border-line bg-surface p-4 text-sm"
+        >
+          <p className="font-medium">Mesh actions need an operator seat</p>
+          <p className="mt-1 text-ink-soft">
+            Reading peers and running mesh actions are write-class actions. Sign in
+            with an admin account and bind an operator seat in Settings to use them.
+          </p>
+        </section>
+      ) : null}
       {remaining.length > 0 ? (
         <section data-testid="other-mesh-tools" className="mt-8">
           <h2 className="text-sm font-semibold">More mesh actions</h2>

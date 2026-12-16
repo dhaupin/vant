@@ -11,6 +11,7 @@ import {
 import { Refusal } from "../../frame/Refusal";
 import CarrierShare from "../../frame/CarrierShare";
 import { AppLink } from "../../frame/AppLink";
+import { useOperatorSeat, useToolsQuery } from "../../frame/conn";
 
 /**
  * Module: carriers (prd-carrier-share.md 3.2, phase P5a). Four surfaces:
@@ -183,7 +184,7 @@ function StampCard({ id }: { id: string }) {
   );
 }
 
-function Letter({ id }: { id: string }) {
+function Letter({ id, canStatus, canAudit }: { id: string; canStatus: boolean; canAudit: boolean }) {
   const [st, setSt] = useState<
     | { s: "closed" }
     | { s: "stub" }
@@ -213,14 +214,18 @@ function Letter({ id }: { id: string }) {
         <code className="text-[11px]">{id.slice(0, 12)}…</code>
         <span className="flex gap-2">
           {st.s === "closed" ? (
-            <button
-              type="button"
-              onClick={open}
-              className="rounded border border-line px-2 py-0.5 text-xs hover:bg-ink/5"
-            >
-              Where has this been?
-            </button>
-          ) : (
+            canStatus ? (
+              <button
+                type="button"
+                onClick={open}
+                className="rounded border border-line px-2 py-0.5 text-xs hover:bg-ink/5"
+              >
+                Where has this been?
+              </button>
+            ) : (
+              <span className="text-xs text-ink-soft">Packet status needs read access</span>
+            )
+          ) : canAudit ? (
             <button
               type="button"
               onClick={audit}
@@ -228,6 +233,8 @@ function Letter({ id }: { id: string }) {
             >
               View audit record
             </button>
+          ) : (
+            <span className="text-xs text-ink-soft">Audit record needs an operator seat</span>
           )}
         </span>
       </div>
@@ -507,25 +514,56 @@ function SharePanel({ roster, ids }: { roster: Roster | null; ids: string[] }) {
 }
 
 export default function Carriers() {
+  const operatorSeat = useOperatorSeat();
+  const toolsQ = useToolsQuery();
+  const offered = toolsQ.isSuccess
+    ? (toolsQ.data?.tools ?? []).filter((t) => typeof t.name === "string" && t.allowed !== false)
+    : [];
+  const usable = (name: string): boolean =>
+    offered.some((t) => t.name === name && (operatorSeat || t.guestClass === "read"));
+  const canLanes = usable("carrier_lane_list");
+  const canTravelers = usable("traveler_list");
+  const canStatus = usable("traveler_status");
+  const canStamp = operatorSeat && usable("traveler_stamp");
+  const canEncode = operatorSeat && usable("carrier_encode");
+  const canAudit = operatorSeat && usable("traveler_audit");
+  const stampOffered = offered.some((t) => t.name === "traveler_stamp");
+  const encodeOffered = offered.some((t) => t.name === "carrier_encode");
+
   const [roster, setRoster] = useState<
-    { s: "stub" } | { s: "up"; r: Roster } | { s: "refused"; why: string; kind: string }
+    | { s: "stub" }
+    | { s: "locked" }
+    | { s: "up"; r: Roster }
+    | { s: "refused"; why: string; kind: string }
   >({ s: "stub" });
   const [ledger, setLedger] = useState<
-    { s: "stub" } | { s: "up"; r: Ledger } | { s: "refused"; why: string; kind: string }
+    | { s: "stub" }
+    | { s: "locked" }
+    | { s: "up"; r: Ledger }
+    | { s: "refused"; why: string; kind: string }
   >({ s: "stub" });
 
   useEffect(() => {
-    carrierLaneList()
-      .then((raw) => setRoster({ s: "up", r: raw as Roster }))
-      .catch((e: ApiError) =>
-        setRoster({ s: "refused", why: e.message, kind: e.kind }),
-      );
-    travelersList()
-      .then((raw) => setLedger({ s: "up", r: raw as Ledger }))
-      .catch((e: ApiError) =>
-        setLedger({ s: "refused", why: e.message, kind: e.kind }),
-      );
-  }, []);
+    if (!toolsQ.isSuccess) return;
+    if (!canLanes) {
+      setRoster({ s: "locked" });
+    } else {
+      carrierLaneList()
+        .then((raw) => setRoster({ s: "up", r: raw as Roster }))
+        .catch((e: ApiError) =>
+          setRoster({ s: "refused", why: e.message, kind: e.kind }),
+        );
+    }
+    if (!canTravelers) {
+      setLedger({ s: "locked" });
+    } else {
+      travelersList()
+        .then((raw) => setLedger({ s: "up", r: raw as Ledger }))
+        .catch((e: ApiError) =>
+          setLedger({ s: "refused", why: e.message, kind: e.kind }),
+        );
+    }
+  }, [toolsQ.isSuccess, canLanes, canTravelers]);
 
   return (
     <div>
@@ -540,6 +578,11 @@ export default function Carriers() {
         hint="If a lane is not listed here, this pod does not offer it. Lanes declared but not built yet are listed in plain text and cannot be picked."
       >
         {roster.s === "stub" ? <p className="text-sm text-ink-soft">Loading lanes…</p> : null}
+        {roster.s === "locked" ? (
+          <p className="text-sm text-ink-soft" data-testid="carriers-lanes-gate">
+            This account cannot read carrier lanes on this pod.
+          </p>
+        ) : null}
         {roster.s === "refused" ? (
           <Refusal
             error={{ message: podReply(roster.why) }}
@@ -559,6 +602,11 @@ export default function Carriers() {
         hint="Packets recorded on this pod. Open one to see where it has been."
       >
         {ledger.s === "stub" ? <p className="text-sm text-ink-soft">Loading packet history…</p> : null}
+        {ledger.s === "locked" ? (
+          <p className="text-sm text-ink-soft" data-testid="carriers-history-gate">
+            This account cannot read packet history on this pod.
+          </p>
+        ) : null}
         {ledger.s === "refused" ? (
           <Refusal
             error={{ message: podReply(ledger.why) }}
@@ -571,7 +619,9 @@ export default function Carriers() {
           </p>
         ) : null}
         {ledger.s === "up"
-          ? ledger.r.ids.map((id) => <Letter key={id} id={id} />)
+          ? ledger.r.ids.map((id) => (
+              <Letter key={id} id={id} canStatus={canStatus} canAudit={canAudit} />
+            ))
           : null}
       </Section>
 
@@ -579,12 +629,17 @@ export default function Carriers() {
         title="Stamps"
         hint="Show a stamp for a packet. If this node does not hold the packet, it says so instead of drawing a stamp."
       >
-        {ledger.s === "up" && ledger.r.ids.length === 0 ? (
+        {!canStamp && stampOffered ? (
+          <p className="text-sm text-ink-soft" data-testid="carriers-stamp-gate">
+            Showing stamps is a write-class action and needs an operator seat.
+          </p>
+        ) : null}
+        {canStamp && ledger.s === "up" && ledger.r.ids.length === 0 ? (
           <p className="text-sm text-ink-soft">
             No packets yet. Stamps appear after a packet lands here.
           </p>
         ) : null}
-        {ledger.s === "up" && ledger.r.ids.length > 0
+        {canStamp && ledger.s === "up" && ledger.r.ids.length > 0
           ? ledger.r.ids.slice(0, 24).map((id) => <StampCard key={id} id={id} />)
           : null}
       </Section>
@@ -593,13 +648,22 @@ export default function Carriers() {
         title="Share a packet"
         hint="Pick a lane and paste a 64-character packet address. The preview shows what the recipient needs."
       >
-        <SharePanel roster={roster.s === "up" ? roster.r : null} ids={ledger.s === "up" ? ledger.r.ids : []} />
+        {canEncode ? (
+          <SharePanel roster={roster.s === "up" ? roster.r : null} ids={ledger.s === "up" ? ledger.r.ids : []} />
+        ) : encodeOffered ? (
+          <p className="text-sm text-ink-soft" data-testid="carriers-share-gate">
+            Building a share preview is a write-class action and needs an operator seat.
+          </p>
+        ) : null}
       </Section>
 
       <Section
         title="Custom plates"
         hint="Custom lanes saved as plates. To add one, use the pod CLI; this page only shows them."
       >
+        {roster.s === "locked" ? (
+          <p className="text-sm text-ink-soft">This account cannot read custom plates on this pod.</p>
+        ) : null}
         {roster.s === "up" && roster.r.plates.length === 0 ? (
           <p className="text-sm text-ink-soft">No custom plates yet.</p>
         ) : null}

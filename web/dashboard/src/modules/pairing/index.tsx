@@ -68,9 +68,14 @@ export default function Pairing() {
   const open = useDoorOpen();
   const operatorSeat = useOperatorSeat();
   const toolsQ = useToolsQuery();
-  const caps = toolsQ.isSuccess ? toolsByPrefix(toolsQ.data, "pairing_voucher_") : [];
-  const hasGenerate = caps.some((c) => c.name === "pairing_voucher_generate");
-  const hasRedeem = caps.some((c) => c.name === "pairing_voucher_redeem");
+  const caps = toolsQ.isSuccess
+    ? toolsByPrefix(toolsQ.data, "pairing_voucher_").filter((c) => c.allowed !== false)
+    : [];
+  const usable = (name: string): boolean =>
+    caps.some((c) => c.name === name && (operatorSeat || c.guestClass === "read"));
+  const hasGenerate = operatorSeat && usable("pairing_voucher_generate");
+  const hasRedeem = usable("pairing_voucher_redeem");
+  const locked = caps.some((c) => !(operatorSeat || c.guestClass === "read"));
 
   // The redeem panel pre-fills from a deep link (?code=vhpair-…)
   const [linkedCode, setLinkedCode] = useState<string>("");
@@ -120,16 +125,19 @@ export default function Pairing() {
         />
       ) : null}
 
-      {toolsQ.isSuccess && hasGenerate && !operatorSeat ? (
-        <div className="mt-4 rounded-lg border border-line bg-surface p-4 text-sm">
-          <p className="font-medium">Creating a voucher needs admin access</p>
+      {toolsQ.isSuccess && locked ? (
+        <div
+          className="mt-4 rounded-lg border border-line bg-surface p-4 text-sm"
+          data-testid="pairing-operator-gate"
+        >
+          <p className="font-medium">Pairing vouchers need an operator seat</p>
           <p className="mt-1 text-ink-soft">
-            Your current seat cannot create vouchers. Sign in with an admin
-            account and bind an operator seat in Settings to create vouchers.
+            Creating and redeeming vouchers are write-class actions. Sign in with
+            an admin account and bind an operator seat in Settings to use them.
           </p>
         </div>
       ) : null}
-      {operatorSeat && hasGenerate ? <IssuePanel /> : null}
+      {hasGenerate ? <IssuePanel /> : null}
       {hasRedeem ? <RedeemPanel prefill={linkedCode} /> : null}
     </div>
   );

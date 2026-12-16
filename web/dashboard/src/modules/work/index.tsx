@@ -1,6 +1,6 @@
 import { ApiError } from "../../api";
 import { Refusal } from "../../frame/Refusal";
-import { NotConnected, useDoorOpen, useToolsQuery, toolsByPrefix } from "../../frame/conn";
+import { NotConnected, useDoorOpen, useOperatorSeat, useToolsQuery, toolsByPrefix } from "../../frame/conn";
 import { AppLink } from "../../frame/AppLink";
 import { ToolCall } from "../../frame/ToolCall";
 import { AssignForm } from "./assign-form";
@@ -12,6 +12,7 @@ import { AssignForm } from "./assign-form";
  */
 export default function Work() {
   const open = useDoorOpen();
+  const operatorSeat = useOperatorSeat();
   const toolsQ = useToolsQuery();
 
   if (!open) {
@@ -26,14 +27,37 @@ export default function Work() {
     return <p className="text-sm text-ink-soft">Checking what work this pod offers…</p>;
   }
 
-  const caps = toolsByPrefix(toolsQ.data, "work_");
+  const offered = toolsByPrefix(toolsQ.data, "work_").filter((c) => c.allowed !== false);
+  const caps = offered.filter((c) => operatorSeat || c.guestClass === "read");
+  const locked = offered.filter((c) => !(operatorSeat || c.guestClass === "read"));
+  if (caps.length === 0 && locked.length > 0) {
+    return (
+      <div>
+        <h1 className="text-lg font-semibold">Work</h1>
+        <p className="mt-1 text-sm text-ink-soft">
+          Give a task to an agent. Pick an agent to reuse, or start a new one.
+          The pod checks each request and shows its answer.
+        </p>
+        <section
+          className="mt-4 rounded-lg border border-line bg-surface p-4 text-sm"
+          data-testid="work-operator-gate"
+        >
+          <p className="font-medium">Assigning work needs an operator seat</p>
+          <p className="mt-1 text-ink-soft">
+            Work actions are write-class actions. Sign in with an admin account
+            and bind an operator seat in Settings to assign work.
+          </p>
+        </section>
+      </div>
+    );
+  }
   if (caps.length === 0) {
     return (
       <NotConnected why="This account cannot use work actions on this pod. Connect a pod that accepts work, or ask the pod owner for access." />
     );
   }
 
-  const canAssign = caps.some((c) => c.name === "work_assign");
+  const canAssign = operatorSeat && caps.some((c) => c.name === "work_assign");
   const otherCaps = caps.filter((c) => c.name !== "work_assign");
 
   return (

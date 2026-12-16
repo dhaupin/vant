@@ -10,7 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const mock = vi.hoisted(() => ({
   doorOpen: true,
   operatorSeat: true,
-  tools: [] as Array<{ name: string; allowed?: boolean }>,
+  tools: [] as Array<{ name: string; allowed?: boolean; guestClass?: string }>,
 }));
 
 vi.mock("../src/frame/conn", async (importOriginal) => {
@@ -44,8 +44,8 @@ beforeEach(() => {
   mock.doorOpen = true;
   mock.operatorSeat = true;
   mock.tools = [
-    { name: "msg_list" },
-    { name: "msg_send" },
+    { name: "msg_list", guestClass: "read" },
+    { name: "msg_send", guestClass: "write" },
   ];
   vi.stubGlobal("localStorage", {
     getItem: (key: string) => (key === "bolete-channels" ? JSON.stringify(["general"]) : null),

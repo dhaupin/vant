@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { exec, ApiError } from "../../api";
 import { Refusal, isPermissionError } from "../../frame/Refusal";
-import { NotConnected, useDoorOpen, useToolsQuery } from "../../frame/conn";
+import { NotConnected, useDoorOpen, useOperatorSeat, useToolsQuery } from "../../frame/conn";
 import { EmptyState, PanelSkeleton } from "../../frame/ui";
 import { actionErrorText, actionResult, type ActionResult } from "../../lib/action-result";
 
@@ -842,6 +842,7 @@ const labelClass = "block text-[10px] font-semibold uppercase tracking-wider tex
 
 export default function Organizations() {
   const open = useDoorOpen();
+  const operatorSeat = useOperatorSeat();
   const toolsQ = useToolsQuery();
 
   if (!open) {
@@ -883,14 +884,37 @@ export default function Organizations() {
   }
 
   const allTools = toolsQ.data?.tools ?? [];
-  const caps = allTools
-    .filter(
-      (t) =>
-        typeof t.name === "string" &&
-        t.name.startsWith("teams_") &&
-        t.allowed !== false,
-    )
+  const offered = allTools.filter(
+    (t) =>
+      typeof t.name === "string" &&
+      t.name.startsWith("teams_") &&
+      t.allowed !== false,
+  );
+  const caps = offered
+    .filter((t) => operatorSeat || t.guestClass === "read")
     .map((t) => t.name);
+  const locked = offered.filter((t) => !(operatorSeat || t.guestClass === "read"));
+  if (caps.length === 0 && locked.length > 0) {
+    return (
+      <div>
+        <h1 className="text-lg font-semibold">Organizations</h1>
+        <p className="mt-1 mb-4 text-sm text-ink-soft">
+          Your pod's organizations, teams, roles and assignments.
+        </p>
+        <section
+          className="mt-4 rounded-lg border border-line bg-surface p-4 text-sm"
+          data-testid="org-operator-gate"
+        >
+          <p className="font-medium">Organizations need an operator seat</p>
+          <p className="mt-1 text-ink-soft">
+            Reading the organization structure and changing teams, roles, or
+            assignments are admin actions. Sign in with an admin account and
+            bind an operator seat in Settings to use them.
+          </p>
+        </section>
+      </div>
+    );
+  }
   if (caps.length === 0) {
     return (
       <div>
