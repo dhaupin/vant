@@ -88,9 +88,9 @@ export default function Pairing() {
     <div>
       <h1 className="text-lg font-semibold">Pairing</h1>
       <p className="mt-1 text-sm text-ink-soft">
-        Create a pairing voucher to add a guest. A voucher works once and
-        expires after 24 hours. The code is shown once; the pod stores only a
-        hash of it.
+        Use pairing to add a guest and link this profile&apos;s encryption key.
+        Create a voucher to start; it works once and expires after 24 hours.
+        The code is shown once; the pod stores only a hash of it.
       </p>
 
       {toolsQ.isError ? (
@@ -312,9 +312,9 @@ function RedeemPanel({ prefill }: { prefill: string }) {
             </p>
             {result.channelKey ? (
               <p className="mt-2 rounded-md border border-moss/40 bg-moss/10 px-2 py-1.5 text-xs text-moss">
-                Encrypted channel ready. The pairing key was sent only in this
-                one-time reply. It is now saved for this profile and tab,
-                clears when you sign out, and will not be shown again.
+                Encryption key linked. The key was sent only in this one-time
+                reply. It is now saved for this profile and tab, clears when
+                you sign out, and will not be shown again.
               </p>
             ) : null}
             {result.token ? (
@@ -336,9 +336,9 @@ function RedeemPanel({ prefill }: { prefill: string }) {
             ) : null}
             {result.e2e === "unbound" ? (
               <p className="mt-2 rounded-md border border-line bg-surface px-2 py-1.5 text-xs text-ink-soft">
-                Encrypted channel not set up. The pod does not have relay
-                encryption enabled, so no key was sent. Protected calls will
-                fail until it is turned on.
+                No encryption key was linked. The pod does not have relay
+                encryption enabled, so no key was sent. Sealed calls will fail
+                until it is turned on.
               </p>
             ) : null}
           </div>
