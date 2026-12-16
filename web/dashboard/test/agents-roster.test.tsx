@@ -31,12 +31,43 @@ import Agents, {
  * rendering real rows or an honest empty state (never fabricated rows).
  */
 
+const mock = vi.hoisted(() => ({
+  operatorSeat: false,
+  tools: [] as Array<{ name: string; allowed?: boolean; guestClass?: string }>,
+}));
+
+vi.mock("../src/frame/conn", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../src/frame/conn")>();
+  return {
+    ...actual,
+    useOperatorSeat: () => mock.operatorSeat,
+    useToolsQuery: () => ({
+      isPending: false,
+      isError: false,
+      isSuccess: true,
+      data: { tools: mock.tools },
+      refetch: vi.fn(),
+    }),
+  };
+});
+
 vi.mock("../src/api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../src/api")>();
   return { ...actual, exec: vi.fn() };
 });
 
 const api = await import("../src/api");
+
+beforeEach(() => {
+  mock.operatorSeat = false;
+  mock.tools = [
+    { name: "agent_spawn", guestClass: "write" },
+    { name: "agent_kill", guestClass: "write" },
+    { name: "agent_proto_list", guestClass: "read" },
+    { name: "agent_proto_load", guestClass: "read" },
+  ];
+  vi.mocked(api.exec).mockReset();
+});
 
 describe("extractRoster", () => {
   it("tolerates id/agentId, supports mcp, and omits empty fields", () => {
@@ -275,8 +306,55 @@ describe("Agents module", () => {
     const html = renderToString(<Agents />);
     expect(html).toContain("Managing agents needs an operator seat");
     expect(html).toContain("can read the roster");
+    expect(html).toContain("list or load agent protos");
+    expect(html).toContain("List protos");
+    expect(html).toContain("Load proto");
     expect(html).not.toContain("Spawn agent");
     expect(html).not.toContain("Kill agent");
+  });
+
+  it("hides write-class protos and missing guestClass, and keeps spawn and kill gated", () => {
+    mock.tools = [
+      { name: "agent_spawn", guestClass: "write" },
+      { name: "agent_kill", guestClass: "write" },
+      { name: "agent_proto_list", guestClass: "write" },
+      { name: "agent_proto_load" },
+    ];
+    const html = renderToString(<Agents />);
+    expect(html).not.toContain("List protos");
+    expect(html).not.toContain("Load proto");
+    expect(html).not.toContain("Spawn agent");
+    expect(html).not.toContain("Kill agent");
+    expect(html).toContain("Managing agents needs an operator seat");
+  });
+
+  it("shows read-class proto controls to a guest without a spawn or kill gate when no writes are offered", () => {
+    mock.tools = [
+      { name: "agent_proto_list", guestClass: "read" },
+      { name: "agent_proto_load", guestClass: "read" },
+    ];
+    const html = renderToString(<Agents />);
+    expect(html).toContain("List protos");
+    expect(html).toContain("Load proto");
+    expect(html).not.toContain("Spawn agent");
+    expect(html).not.toContain("Kill agent");
+    expect(html).not.toContain("Managing agents needs an operator seat");
+  });
+
+  it("keeps all allowed controls for an operator even when guestClass is write", () => {
+    mock.operatorSeat = true;
+    mock.tools = [
+      { name: "agent_spawn", guestClass: "write" },
+      { name: "agent_kill", guestClass: "write" },
+      { name: "agent_proto_list", guestClass: "write" },
+      { name: "agent_proto_load", guestClass: "write" },
+    ];
+    const html = renderToString(<Agents />);
+    expect(html).toContain("Spawn agent");
+    expect(html).toContain("Kill agent");
+    expect(html).toContain("List protos");
+    expect(html).toContain("Load proto");
+    expect(html).not.toContain("Managing agents needs an operator seat");
   });
 });
 
