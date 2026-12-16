@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { exec, ApiError } from "../../api";
 import { Refusal } from "../../frame/Refusal";
-import { NotConnected, useToolsQuery, toolsByPrefix } from "../../frame/conn";
+import { NotConnected, useDoorOpen, useToolsQuery, toolsByPrefix } from "../../frame/conn";
 
 /**
  * Module: chat (catalog #8, P2 depth). Wired to the door's REAL msg set
@@ -41,11 +41,18 @@ function rememberChannel(c: string) {
 }
 
 export default function Chat() {
+  const open = useDoorOpen();
   const toolsQ = useToolsQuery();
   const caps = toolsQ.isSuccess ? toolsByPrefix(toolsQ.data, "msg_") : [];
 
   const [channels, setChannels] = useState<string[]>(() => visitedChannels());
   const [active, setActive] = useState<string>(visitedChannels()[0] ?? "");
+
+  if (!open) {
+    return (
+      <NotConnected why="You are not connected yet. Sign in or add a guest token in Settings to use chat." />
+    );
+  }
 
   const hasSet = caps.some((c) => c.name === "msg_send") && caps.some((c) => c.name === "msg_list");
 

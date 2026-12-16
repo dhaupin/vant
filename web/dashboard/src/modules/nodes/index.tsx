@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { ApiError, exec, health, properties } from "../../api";
 import { Refusal } from "../../frame/Refusal";
 import { ToolCall } from "../../frame/ToolCall";
-import { NotConnected, useToolsQuery } from "../../frame/conn";
+import { NotConnected, useDoorOpen, useToolsQuery } from "../../frame/conn";
 import { EmptyState, PanelSkeleton } from "../../frame/ui";
 import { useApp } from "../../state";
 
@@ -1136,8 +1136,15 @@ function NodesBody({
 }
 
 export default function Nodes() {
+  const open = useDoorOpen();
   const toolsQ = useToolsQuery();
   const [attempt, setAttempt] = useState(0);
+
+  if (!open) {
+    return (
+      <NotConnected why="You are not connected yet. Sign in or add a guest token in Settings to see nodes and mesh." />
+    );
+  }
 
   const refresh = () => {
     void toolsQ.refetch();

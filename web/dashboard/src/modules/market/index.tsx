@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { exec, ApiError } from "../../api";
 import { Refusal } from "../../frame/Refusal";
-import { NotConnected, useToolsQuery, toolsByPrefix } from "../../frame/conn";
+import { NotConnected, useDoorOpen, useToolsQuery, toolsByPrefix } from "../../frame/conn";
 import { useEvents } from "../../frame/events";
 import { toolLabel } from "../../frame/ToolCall";
 
@@ -27,7 +27,13 @@ interface Listing {
 
 export default function Market() {
   const fan = useEvents();
+  const open = useDoorOpen();
   const toolsQ = useToolsQuery();
+  if (!open) {
+    return (
+      <NotConnected why="You are not connected yet. Sign in or add a guest token in Settings to use the market." />
+    );
+  }
   const caps = toolsQ.isSuccess ? toolsByPrefix(toolsQ.data, "market_") : [];
   const hasBrowse = caps.some((c) => c.name === "market_search");
   const moreCaps = caps.filter((c) => !["market_search", "market_get", "market_list"].includes(c.name));

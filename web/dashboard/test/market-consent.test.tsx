@@ -23,6 +23,7 @@ vi.mock("../src/frame/conn", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../src/frame/conn")>();
   return {
     ...actual,
+    useDoorOpen: () => true,
     useToolsQuery: () => ({
       isSuccess: true,
       data: {

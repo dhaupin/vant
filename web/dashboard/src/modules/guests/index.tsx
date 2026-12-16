@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { exec, ApiError } from "../../api";
 import { Refusal } from "../../frame/Refusal";
-import { NotConnected, useToolsQuery, toolsByPrefix } from "../../frame/conn";
+import { NotConnected, useDoorOpen, useToolsQuery, toolsByPrefix } from "../../frame/conn";
 
 /**
  * Module: guests (catalog #12, Tier S) — P3 owner-seat rung.
@@ -33,9 +33,16 @@ const TRUSTS = ["high", "medium", "low", "none"] as const;
 
 export default function Guests() {
   const [rosterVersion, setRosterVersion] = useState(0);
+  const open = useDoorOpen();
   const toolsQ = useToolsQuery();
   const caps = toolsQ.isSuccess ? toolsByPrefix(toolsQ.data, "guest_") : [];
   const has = (n: string) => caps.some((c) => c.name === n);
+
+  if (!open) {
+    return (
+      <NotConnected why="You are not connected yet. Sign in or add a guest token in Settings to manage guests." />
+    );
+  }
 
   return (
     <div>

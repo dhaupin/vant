@@ -34,25 +34,19 @@ export default function LiveBoard() {
   const property = useApp((s) => s.property);
   const open = useDoorOpen();
   const [attempt, setAttempt] = useState(0);
-  const [bridge, setBridge] = useState<
-    { kind: "loading" } | { kind: "ok" } | { kind: "down"; err: ApiError }
-  >({ kind: "loading" });
+  const [bridgeError, setBridgeError] = useState<ApiError | null>(null);
 
   useEffect(() => {
     let alive = true;
-    setBridge({ kind: "loading" });
+    setBridgeError(null);
     if (!open) {
       return () => {
         alive = false;
       };
     }
-    tools()
-      .then(() => {
-        if (alive) setBridge({ kind: "ok" });
-      })
-      .catch((e: ApiError) => {
-        if (alive) setBridge({ kind: "down", err: e });
-      });
+    tools().catch((e: ApiError) => {
+      if (alive) setBridgeError(e);
+    });
     return () => {
       alive = false;
     };
@@ -101,8 +95,8 @@ export default function LiveBoard() {
       </div>
 
       <div className="mt-6" aria-live="polite">
-        {bridge.kind === "down" ? (
-          <Refusal error={bridge.err} onRetry={() => setAttempt((n) => n + 1)} />
+        {bridgeError ? (
+          <Refusal error={bridgeError} onRetry={() => setAttempt((n) => n + 1)} />
         ) : null}
         {fan.status === "live" && visible.length === 0 ? (
           <EmptyState
@@ -114,7 +108,7 @@ export default function LiveBoard() {
             }
           />
         ) : null}
-        {fan.status !== "live" && bridge.kind !== "down" ? (
+        {fan.status !== "live" && !bridgeError ? (
           <EmptyState
             title={fan.status === "down" ? "Stream stopped" : fan.status === "connecting" ? "Connecting" : "Not connected"}
             detail={

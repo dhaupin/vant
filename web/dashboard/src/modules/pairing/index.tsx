@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import { exec, ApiError } from "../../api";
 import { Refusal } from "../../frame/Refusal";
-import { NotConnected, useToolsQuery, toolsByPrefix } from "../../frame/conn";
+import { NotConnected, useDoorOpen, useToolsQuery, toolsByPrefix } from "../../frame/conn";
 import { useApp, actions as stateActions } from "../../state";
 
 /**
@@ -65,6 +65,7 @@ function PairingQR({ link }: { link: string }) {
 }
 
 export default function Pairing() {
+  const open = useDoorOpen();
   const toolsQ = useToolsQuery();
   const caps = toolsQ.isSuccess ? toolsByPrefix(toolsQ.data, "pairing_voucher_") : [];
   const hasGenerate = caps.some((c) => c.name === "pairing_voucher_generate");
@@ -79,6 +80,12 @@ export default function Pairing() {
       if (c && /^vhpair-[A-Za-z0-9-]{6,49}$/.test(c)) setLinkedCode(c);
     } catch { /* SSR-ish edge: honestly absent */ }
   }, []);
+
+  if (!open) {
+    return (
+      <NotConnected why="You are not connected yet. Sign in or add a guest token in Settings to use pairing." />
+    );
+  }
 
   if (toolsQ.isPending) {
     return <p className="text-sm text-ink-soft">Loading pairing options…</p>;
