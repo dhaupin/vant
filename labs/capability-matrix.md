@@ -125,10 +125,10 @@ trimmed source line, so a renamed function or a dropped check is visible.
 | `canRead` | gate.check | `lib/audit.js:60` | `const verdict = require('./gate').checkCapability('canRead', { scope: 'audit' });` |
 | `canWrite` | gate.check | `lib/boot.js:550` | `const check = gate.checkCapability('canWrite', { scope: 'boot' }) \|\| {};` |
 | `canWrite` | gate.check | `lib/brain-lock.js:194` | `verdict = require('./gate').checkCapability('canWrite', { scope: 'brain-lock' });` |
-| `canRead` | brain._requireCapability | `lib/brain.js:708` | `_requireCapability('canRead', 'brain.get');` |
-| `canWrite` | brain._requireCapability | `lib/brain.js:2692` | `_requireCapability('canWrite', 'brain.writeTo');` |
-| `canWrite` | brain._requireCapability | `lib/brain.js:4142` | `_requireCapability('canWrite', 'brain.write:other-brain');` |
-| `canWrite` | brain._requireCapability | `lib/brain.js:4308` | `_requireCapability('canWrite', 'brain.append');` |
+| `canRead` | brain._requireCapability | `lib/brain.js:723` | `_requireCapability('canRead', 'brain.get');` |
+| `canWrite` | brain._requireCapability | `lib/brain.js:2710` | `_requireCapability('canWrite', 'brain.writeTo');` |
+| `canWrite` | brain._requireCapability | `lib/brain.js:4173` | `_requireCapability('canWrite', 'brain.write:other-brain');` |
+| `canWrite` | brain._requireCapability | `lib/brain.js:4339` | `_requireCapability('canWrite', 'brain.append');` |
 | `canRead` | gate.check | `lib/citations.js:32` | `gate.requireCapability('canRead', { scope: 'citations', operation: 'read' });` |
 | `canWrite` | gate.check | `lib/citations.js:36` | `gate.requireCapability('canWrite', { scope: 'citations', operation: 'write' });` |
 | `canRead` | gate.check | `lib/config.js:65` | `const verdict = require('./gate').checkCapability('canRead', { scope: 'config' });` |
@@ -140,7 +140,7 @@ trimmed source line, so a renamed function or a dropped check is visible.
 | `canWrite` | gate.check | `lib/lineage.js:34` | `if (!gate.checkCapability('canWrite', { scope: 'lineage' }).allowed) {` |
 | `canRead` | gate.check | `lib/lineage.js:72` | `if (!gate.checkCapability('canRead', { scope: 'lineage' }).allowed) {` |
 | `canTrade` | module.gate | `lib/market.js:890` | `const capability = _checkCapability('canTrade');` |
-| `canWrite (write tools)` | mcp.classifier | `lib/mcp.js:6975` | `const isWrite = _isMcpWriteMethod(name);` |
+| `canWrite (write tools)` | mcp.classifier | `lib/mcp.js:6983` | `const isWrite = _isMcpWriteMethod(name);` |
 | `canWrite` | gate.check | `lib/memory.js:166` | `gate.requireCapability('canWrite', { scope: 'memory', operation: 'write' });` |
 | `canRead` | gate.check | `lib/memory.js:170` | `gate.requireCapability('canRead', { scope: 'memory', operation: 'read' });` |
 | `canNetwork` | sandbox.can | `lib/network.js:837` | `if (!system && sb && typeof sb.can === 'function' && !sb.can('canNetwork')) {` |
