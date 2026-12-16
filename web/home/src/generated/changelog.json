@@ -10,6 +10,10 @@
       "title": "the base tip's own gates were red",
       "sections": [
         {
+          "name": "Round 178: Follow-up hardening for shared handoff, upgrades, and guest authority",
+          "items": []
+        },
+        {
           "name": "Round 177: Shared handoff tmp space; removed myStuff/yourStuff/dropbox and duplicate brain tools",
           "items": []
         },

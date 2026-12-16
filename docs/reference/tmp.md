@@ -24,13 +24,24 @@ All file methods are async:
 
 | Method | What |
 |--------|------|
-| `put(name, content)` | Write a scratch file |
+| `put(name, content)` | Write a scratch file (same-name put replaces atomically) |
 | `get(name)` | Read one back |
 | `list()` | List scratch files |
 | `delete(name)` | Delete one |
 | `clear()` | Clear the space |
+| `rules(space)` | Return the space limits, overwrite rule, and retention policy |
+| `sweep(space, options)` | Delete old shared files; dry-run by default |
 
-The same five take a leading `space` name when spaces are used: `put(space, name, content)` etc.
+The file methods take a leading `space` name when spaces are used: `put(space, name, content)` etc. Only `workspace` and `shared` exist. `shared` is the pod-wide handoff space.
+
+## Shared handoff rules
+
+- Each file is limited to 1 MB and each space to 100 flat files.
+- A same-name put replaces the file atomically. The new bytes win; no partial file is visible.
+- `shared` files older than 7 days are sweep candidates. `sweep` defaults to a dry-run; pass `{ dryRun: false }` to delete them.
+- Symlinked space directories, symlinked entries, and path escapes refuse with typed errors. `clear` leaves symlinked entries in place and counts them as refused.
+- Put, delete, clear, and sweep write metadata-only audit rows (`tmp:put`, `tmp:delete`, `tmp:clear`, `tmp:sweep`) and events. File contents are never logged.
+- Run `node scripts/legacy-tmp-report.js` for a dry-run report of old `myStuff`/`yourStuff`/`dropbox`/`tmp` directories. Add `--clean` to move eligible regular files into `shared` without replacing existing files.
 
 ## Options
 
@@ -41,7 +52,7 @@ The same five take a leading `space` name when spaces are used: `put(space, name
 | `maxFiles` | 100 | Per-space file cap |
 | `secured` | true | VAF/sandbox gates + audit logging |
 
-(There is no `ttl`, `dir`, or `maxSize` option - scratch files are not TTL'd; the TTL surface is lib/cache.js.)
+(There is no automatic TTL on scratch files - `sweep` is explicit. The TTL surface for key-value cache data is lib/cache.js.)
 
 ## Usage
 

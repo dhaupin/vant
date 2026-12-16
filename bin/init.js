@@ -211,8 +211,9 @@ async function main() {
         if (org.operatorScopes && org.operatorScopes.includes('write')) {
             ok('operator grant already persisted (orgchart.operatorScopes includes write)');
             if (org.operatorCapabilities && org.operatorCapabilities.canWrite) {
-                if (org.operatorCapabilities.canDelete === undefined) {
-                    org.operatorCapabilities = Object.assign({}, org.operatorCapabilities, { canDelete: true });
+                const migrated = require('../lib/operator-capabilities').migrateOperatorCapabilities(org.operatorCapabilities);
+                if (migrated.changed) {
+                    org.operatorCapabilities = migrated.capabilities;
                     config.saveBrainConfig(brain, Object.assign({}, existing, { orgchart: org }));
                     ok('operator capabilities upgraded (added canDelete for tmp delete/clear)');
                 } else {
