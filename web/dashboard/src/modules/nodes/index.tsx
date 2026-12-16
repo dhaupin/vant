@@ -260,23 +260,23 @@ export function remainingMeshTools<T extends { name: string; description?: strin
 
 export function healthSummary(raw: unknown): { tone: "ok" | "warn" | "unknown"; label: string } {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
-    return { tone: "unknown", label: "no status returned" };
+    return { tone: "unknown", label: "No status returned" };
   }
   const r = raw as Record<string, unknown>;
-  if (r.ok === true) return { tone: "ok", label: "healthy (ok: true)" };
-  if (r.ok === false) return { tone: "warn", label: "not healthy (ok: false)" };
+  if (r.ok === true) return { tone: "ok", label: "Healthy" };
+  if (r.ok === false) return { tone: "warn", label: "Not healthy" };
   const status =
     typeof r.status === "string" ? r.status.trim() : typeof r.status === "number" ? String(r.status) : "";
   if (status) {
     if (/^(ok|up|healthy|ready|pass|passing)$/i.test(status)) {
-      return { tone: "ok", label: `status: ${status}` };
+      return { tone: "ok", label: "Healthy" };
     }
     if (/^(error|down|fail|failed|degraded|unhealthy|unreachable)$/i.test(status)) {
-      return { tone: "warn", label: `status: ${status}` };
+      return { tone: "warn", label: "Not healthy" };
     }
-    return { tone: "unknown", label: `status: ${status}` };
+    return { tone: "unknown", label: `Status: ${status}` };
   }
-  return { tone: "unknown", label: "no status field returned" };
+  return { tone: "unknown", label: "No status returned" };
 }
 
 function statusBadgeClass(status: string | null): string {

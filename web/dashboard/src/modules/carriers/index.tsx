@@ -221,10 +221,9 @@ function Letter({ id }: { id: string }) {
       {st.s === "open" ? (
         <div className="mt-1">
           <p className="text-xs text-ink-soft">
-            Step {typeof st.status.seq === "number" && Number.isFinite(st.status.seq) ? st.status.seq : "?"} ·{" "}
-            {Number(st.status.seen) || 0} {(Number(st.status.seen) || 0) === 1 ? "stop" : "stops"} ·{" "}
-            {Number(st.status.ledgerRows) || 0} history{" "}
-            {(Number(st.status.ledgerRows) || 0) === 1 ? "entry" : "entries"}
+            Step {typeof st.status.seq === "number" && Number.isFinite(st.status.seq) ? st.status.seq : "?"}{" · "}
+            {countLabel(countOf(st.status.seen), "stop", "stops")}{" · "}
+            {countLabel(countOf(st.status.ledgerRows), "history entry", "history entries")}
           </p>
           {(st.status.stations ?? []).length === 0 ? (
             <p className="mt-1 text-xs text-ink-soft">No stops recorded yet.</p>
@@ -252,6 +251,15 @@ function Letter({ id }: { id: string }) {
 function podReply(message: string): string {
   const cleaned = message.replace(/^The pod refused this request:\s*/i, "").trim();
   return cleaned || message;
+}
+
+function countOf(value: unknown): number {
+  const n = Number(value);
+  return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
+}
+
+function countLabel(n: number, one: string, many: string): string {
+  return `${n} ${n === 1 ? one : many}`;
 }
 
 function SharePanel({ roster, ids }: { roster: Roster | null; ids: string[] }) {

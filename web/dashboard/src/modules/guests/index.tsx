@@ -45,6 +45,7 @@ export default function Guests() {
         once. Copy it before you reload or hide it.
       </p>
 
+      {toolsQ.isPending ? <p className="mt-4 text-sm text-ink-soft">Loading guests…</p> : null}
       {toolsQ.isError ? (
         (() => {
           const e = toolsQ.error as ApiError;
@@ -140,13 +141,15 @@ function Roster({ version }: { version: number }) {
     );
   }
 
+  const removed = rows.filter((g) => Boolean(g.revokedAt)).length;
   return (
     <section className="mt-6">
       <div className="flex flex-wrap items-end justify-between gap-2">
         <div>
           <h2 className="text-base font-semibold">Guest list</h2>
           <p className="mt-0.5 text-xs text-ink-soft">
-            {rows.length} {rows.length === 1 ? "guest" : "guests"} on this pod.
+            {rows.length} {rows.length === 1 ? "guest" : "guests"} on this pod
+            {removed > 0 ? ` · ${rows.length - removed} active, ${removed} removed` : ""}.
           </p>
         </div>
         <button type="button" onClick={() => void load()} className="text-xs text-ink-soft underline hover:text-ink">

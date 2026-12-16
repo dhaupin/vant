@@ -280,6 +280,7 @@ function TopBar({
 
 function PropertySwitcher({ active }: { active: string }) {
   const propsQ = useProperties();
+  const pending = propsQ.isPending;
   const list = propsQ.data?.properties?.filter((p) => /^[a-z0-9-]{1,40}$/.test(p.id)) ?? [];
   const router = useRouter();
   const choose = (id: string) => {
@@ -290,23 +291,7 @@ function PropertySwitcher({ active }: { active: string }) {
     // schema (v1 quirk), and replace() keeps the router fully in sync.
     router.history.replace(`${router.history.location.pathname}?p=${encodeURIComponent(id)}`);
   };
-  // Keep the select shape while the property list loads, so the header does
-  // not swap from plain text to a dropdown on every reload.
-  if (propsQ.isPending) {
-    return (
-      <Help text="Checking which Vant pods this dashboard can reach. You can switch pods when the list loads.">
-        <select
-          aria-label="Active property"
-          disabled
-          value={active}
-          className="h-7 w-full min-w-0 max-w-full truncate rounded-md border border-line bg-surface px-2 text-xs text-ink-soft outline-none"
-        >
-          <option value={active}>{active}</option>
-        </select>
-      </Help>
-    );
-  }
-  if (list.length === 0) {
+  if (!pending && list.length === 0) {
     return (
       <Help text="Each connected Vant install is a property. This dashboard cannot list any properties yet. To attach one, add its origin in Pages settings as VANT_PROPERTY_<ID>_ORIGIN. Switching keeps your page and view.">
         <span className="min-w-0 max-w-full truncate rounded-md border border-line px-2 py-1 text-xs text-ink-soft">
@@ -315,32 +300,38 @@ function PropertySwitcher({ active }: { active: string }) {
       </Help>
     );
   }
+  const attached = list.some((p) => p.id === active);
+  const help = pending
+    ? "Checking which Vant pods this dashboard can reach. You can switch pods when the list loads."
+    : list.length === 1
+      ? `One connected property (${list[0].id}). To attach more, add VANT_PROPERTY_<ID>_ORIGIN pairs in Pages settings. They show up here without rebuilding the app.`
+      : `${list.length} connected properties. Switching keeps your page, module, and filters, and reconnects live events to the chosen pod.`;
   return (
-    <Help
-      text={
-        list.length === 1
-          ? `One connected property (${list[0].id}). To attach more, add VANT_PROPERTY_<ID>_ORIGIN pairs in Pages settings. They show up here without rebuilding the app.`
-          : `${list.length} connected properties. Switching keeps your page, module, and filters, and reconnects live events to the chosen pod.`
-      }
-    >
+    <Help text={help}>
       <select
         aria-label="Active property"
+        disabled={pending}
         value={active}
         onChange={(e) => choose(e.target.value)}
         className={`h-7 w-full min-w-0 max-w-full truncate rounded-md border px-2 text-xs outline-none ${
-          list.some((p) => p.id === active)
-            ? "border-line bg-surface text-ink"
-            : "border-err/50 bg-err/5 text-err" // honest: URL rides an id the bridge does not serve
+          pending
+            ? "border-line bg-surface text-ink-soft"
+            : attached
+              ? "border-line bg-surface text-ink"
+              : "border-err/50 bg-err/5 text-err" // honest: URL rides an id the bridge does not serve
         }`}
       >
-        {!list.some((p) => p.id === active) ? (
+        {pending ? (
+          <option value={active}>{active}</option>
+        ) : !attached ? (
           <option value={active}>{active} (not attached)</option>
         ) : null}
-        {list.map((p) => (
-          <option key={p.id} value={p.id}>
-            {p.id === p.name ? p.id : `${p.name} (${p.id})`}
-          </option>
-        ))}
+        {!pending &&
+          list.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.id === p.name ? p.id : `${p.name} (${p.id})`}
+            </option>
+          ))}
       </select>
     </Help>
   );
