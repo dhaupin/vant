@@ -169,7 +169,6 @@ const BASELINE_TRANSITIVE = [
     'lib/consciousness.js',
     'lib/context.js',
     'lib/docs.js',
-    'lib/egress-filter.js',
     'lib/embed.js',
     'lib/embedders/hash.js',
     'lib/embedders/index.js',
