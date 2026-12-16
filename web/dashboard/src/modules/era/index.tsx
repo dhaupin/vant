@@ -908,6 +908,7 @@ function EraBody({ caps }: { caps: string[] }) {
 
   const [attempt, setAttempt] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [loaded, setLoaded] = useState(false);
   const [failure, setFailure] = useState<Failure | null>(null);
   const [current, setCurrent] = useState<CurrentView>({ kind: "unknown" });
   const [archives, setArchives] = useState<EraRecord[]>([]);
@@ -972,6 +973,7 @@ function EraBody({ caps }: { caps: string[] }) {
           }
         }
         setLoading(false);
+        setLoaded(true);
       })
       .catch((err: unknown) => {
         if (!alive) return;
@@ -983,16 +985,17 @@ function EraBody({ caps }: { caps: string[] }) {
     };
   }, [attempt, canCurrent, canList, canTrace, canSuccession]);
 
-  const currentLabel = loading
+  const firstLoad = loading && !loaded;
+  const currentLabel = firstLoad
     ? "—"
     : current.kind === "open"
       ? "Open"
       : current.kind === "none"
         ? "None"
         : "—";
-  const archivesCount = canList && !archivesFailure && !loading ? String(archives.length) : "—";
-  const traceCount = canTrace && !traceFailure && !loading && trace ? String(trace.count) : "—";
-  const trust = canSuccession && !successionFailure && !loading && succession?.trustLevel
+  const archivesCount = canList && !archivesFailure && !firstLoad ? String(archives.length) : "—";
+  const traceCount = canTrace && !traceFailure && !firstLoad && trace ? String(trace.count) : "—";
+  const trust = canSuccession && !successionFailure && !firstLoad && succession?.trustLevel
     ? succession.trustLevel
     : "—";
 
@@ -1016,7 +1019,7 @@ function EraBody({ caps }: { caps: string[] }) {
         </button>
       </div>
 
-      {loading ? (
+      {firstLoad ? (
         <div className="mt-4">
           <PanelSkeleton rows={4} />
         </div>
