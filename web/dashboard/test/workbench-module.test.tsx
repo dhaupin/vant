@@ -12,7 +12,7 @@ import type { BoardEvent } from "../src/frame/events";
  *     real pod answers and PR/review gaps stay explicit;
  *   - operator seats can read branch/sync tools and assign work with review;
  *   - non-operator guests see read-class audit/agent/sync data, while
- *     write-class branch tools and work_assign show the operator gate;
+ *     non-read-class branch reads and work_assign show the operator gate;
  *   - missing guestClass fails closed and refused tools stay visible.
  */
 
@@ -132,10 +132,6 @@ const ENTRIES: PodAuditEntry[] = [
       agentId: "agent_a",
       agentName: "nova",
       task: "Ship the dashboard workbench",
-      budget: 5,
-      hold: true,
-      delegated: true,
-      eraFolded: false,
     },
     "2026-12-16T10:00:00.000Z",
     10,
@@ -220,10 +216,6 @@ describe("workbench model helpers", () => {
       status: "assigned",
       task: "Ship the dashboard workbench",
       agentName: "nova",
-      budget: 5,
-      hold: true,
-      delegated: true,
-      eraFolded: false,
       seq: 10,
     });
     expect(assigned.entries.map((row) => row.action)).toEqual(["work:assigned", "agent:delegate"]);
@@ -264,62 +256,10 @@ describe("workbench model helpers", () => {
     ]);
     expect(parseChangedBrains({ brains: null })).toBeNull();
 
-    const sync = parseSyncStatus({
-      providers: {
-        github: { connected: true, branches: 2, current: "main" },
-        gitlab: { connected: false, error: "no token", code: "E_AUTH" },
-        gitea: {},
-      },
-    });
-    expect(sync).toEqual({
-      enabled: null,
-      providerCount: 3,
-      detailed: true,
-      providers: [
-        {
-          name: "gitea",
-          connected: null,
-          branches: null,
-          current: null,
-          error: null,
-          code: null,
-        },
-        {
-          name: "github",
-          connected: true,
-          branches: 2,
-          current: "main",
-          error: null,
-          code: null,
-        },
-        {
-          name: "gitlab",
-          connected: false,
-          branches: null,
-          current: null,
-          error: "no token",
-          code: "E_AUTH",
-        },
-      ],
-    });
-    expect(parseSyncStatus({ enabled: true, providers: 0 })).toEqual({
-      enabled: true,
-      providerCount: 0,
-      providers: [],
-      detailed: false,
-    });
-    expect(parseSyncStatus({ enabled: true, providers: 2 })).toEqual({
-      enabled: true,
-      providerCount: 2,
-      providers: [],
-      detailed: false,
-    });
-    expect(parseSyncStatus({ providers: {} })).toEqual({
-      enabled: null,
-      providerCount: 0,
-      providers: [],
-      detailed: true,
-    });
+    expect(parseSyncStatus({ enabled: true, providers: 0 })).toEqual({ enabled: true, providerCount: 0 });
+    expect(parseSyncStatus({ enabled: false, providers: 2 })).toEqual({ enabled: false, providerCount: 2 });
+    expect(parseSyncStatus({ providers: 3 })).toEqual({ enabled: null, providerCount: 3 });
+    expect(parseSyncStatus({ providers: {} })).toBeNull();
     expect(parseSyncStatus({ providers: [] })).toBeNull();
   });
 
@@ -329,9 +269,16 @@ describe("workbench model helpers", () => {
     expect(live.map((event) => event.family)).toEqual(["agent", "task"]);
     expect(eventSummary(live[0].raw)).toContain("agent:spawned");
     expect(eventSummary(live[0].raw)).toContain("agentId=agent_a");
-    expect(eventMatchesTask(live[0], tasks[1])).toBe(true);
+    expect(eventMatchesTask(live[0], tasks[1])).toBe(false);
     expect(eventMatchesTask(live[1], tasks[1])).toBe(true);
     expect(eventMatchesTask(live[0], tasks[0])).toBe(false);
+    const byTaskId: BoardEvent = {
+      family: "task",
+      at: Date.parse("2026-12-16T10:04:00.000Z"),
+      raw: { tapType: "task:progress", taskId: "work_2" },
+    };
+    expect(eventMatchesTask(byTaskId, tasks[0])).toBe(true);
+    expect(eventMatchesTask(byTaskId, tasks[1])).toBe(false);
     expect(workbenchEvents([])).toEqual([]);
   });
 
@@ -372,7 +319,7 @@ describe("workbench rendering and gates", () => {
     expect(html).not.toContain("Review work order");
     expect(html).not.toContain('data-testid="workbench-tasks-locked"');
     expect(html).toContain('data-testid="workbench-branch-gate"');
-    expect(html).toContain("Needs an operator seat. vant_list_branches is write-class for guests.");
+    expect(html).toContain("Needs an operator seat. vant_list_branches is not a read-class guest action.");
     expect(html).toContain('data-testid="workbench-dirty-gate"');
     expect(html).toContain("Guest seat. Write actions are gated behind an operator seat.");
   });
@@ -395,6 +342,8 @@ describe("workbench rendering and gates", () => {
     const html = plain(renderToString(<Workbench />));
     expect(html).toContain('data-testid="workbench-roster-locked"');
     expect(html).toContain("agent_list needs an operator seat");
+    expect(html).toContain("This tool is not available to guests as a read action.");
+    expect(html).not.toContain("write-class");
     expect(html).not.toContain("No agents reported by agent_list.");
   });
 
@@ -512,24 +461,7 @@ describe("workbench rendering and gates", () => {
           branchState={{ s: "ok", data: ["main", "agent/nova"] }}
           dirtyState={{ s: "ok", data: true }}
           brainsState={{ s: "ok", data: ["learnings/a"] }}
-          syncState={{
-            s: "ok",
-            data: {
-              enabled: true,
-              providerCount: null,
-              detailed: true,
-              providers: [
-                {
-                  name: "github",
-                  connected: true,
-                  branches: 2,
-                  current: "main",
-                  error: null,
-                  code: null,
-                },
-              ],
-            },
-          }}
+          syncState={{ s: "ok", data: { enabled: true, providerCount: 2 } }}
           operatorSeat
           onRetry={() => undefined}
         />,
@@ -540,10 +472,9 @@ describe("workbench rendering and gates", () => {
     expect(html).toContain("agent/nova");
     expect(html).toContain("Working tree: dirty.");
     expect(html).toContain("learnings/a");
-    expect(html).toContain("github");
-    expect(html).toContain("connected");
-    expect(html).toContain("current main");
-    expect(html).toContain("2 branches");
+    expect(html).toContain("Sync enabled.");
+    expect(html).toContain("Provider count: 2.");
+    expect(html).toContain("provider names and connection details");
     expect(html).toContain("Unavailable: this pod does not expose a pull request tool.");
     expect(html).toContain("Operator seat bound. Writes in this workbench ask for review and confirm.");
 
@@ -555,7 +486,7 @@ describe("workbench rendering and gates", () => {
           branchState={{ s: "ok", data: [] }}
           dirtyState={{ s: "ok", data: false }}
           brainsState={{ s: "ok", data: [] }}
-          syncState={{ s: "ok", data: { enabled: true, providerCount: 0, providers: [], detailed: false } }}
+          syncState={{ s: "ok", data: { enabled: true, providerCount: 0 } }}
           operatorSeat={false}
           onRetry={() => undefined}
         />,
@@ -568,22 +499,5 @@ describe("workbench rendering and gates", () => {
     expect(empty).toContain("No sync providers configured on this pod.");
     expect(empty).toContain("Guest seat. Write actions are gated behind an operator seat.");
 
-    const countOnly = plain(
-      renderToString(
-        <DeliveryLoop
-          selected={null}
-          taskCount={0}
-          branchState={{ s: "ok", data: [] }}
-          dirtyState={{ s: "ok", data: false }}
-          brainsState={{ s: "ok", data: [] }}
-          syncState={{ s: "ok", data: { enabled: true, providerCount: 2, providers: [], detailed: false } }}
-          operatorSeat={false}
-          onRetry={() => undefined}
-        />,
-      ),
-    );
-    expect(countOnly).toContain("Sync enabled.");
-    expect(countOnly).toContain("Provider count: 2.");
-    expect(countOnly).toContain("provider names and connection details");
   });
 });

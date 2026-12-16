@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { ApiError, exec } from "../../api";
+import { actionFailure } from "../../lib/action-result";
 import { NotConnected, useDoorOpen, useOperatorSeat, useToolsQuery } from "../../frame/conn";
 import { Refusal } from "../../frame/Refusal";
 import { EmptyState, PanelSkeleton } from "../../frame/ui";
@@ -20,7 +21,6 @@ import {
   parseChangedBrains,
   parseDirty,
   parseSyncStatus,
-  readToolFailure,
   taskAgentSeat,
   toolAccess,
   workbenchEvents,
@@ -103,7 +103,7 @@ function useToolRead<T>(
     exec(tool, args)
       .then((raw) => {
         if (!alive) return;
-        const failure = readToolFailure(raw);
+        const failure = actionFailure(raw);
         if (failure) {
           setState({
             s: "down",
@@ -161,7 +161,7 @@ function AccessNotice({
       <Notice
         testId={testId}
         title={`${tool} needs an operator seat`}
-        detail="The door classifies this tool as write-class for guests. Sign in with an admin account and bind an operator seat in Settings to use it."
+        detail="This tool is not available to guests as a read action. Sign in with an admin account and bind an operator seat in Settings to use it."
       />
     );
   }
@@ -261,7 +261,7 @@ function LoopState<T>({
   if (state.s === "locked") {
     return (
       <p className="text-xs text-ink-soft" data-testid={`${testId}-gate`}>
-        Needs an operator seat. {tool} is write-class for guests.
+        Needs an operator seat. {tool} is not a read-class guest action.
       </p>
     );
   }
@@ -491,7 +491,9 @@ export function TaskDetail({
         <h4 className="text-xs font-semibold uppercase tracking-wider text-ink-soft">
           Live session events for this task
         </h4>
-        <p className="mt-1 text-xs text-ink-soft">Live stream: {fanStatus}.</p>
+        <p className="mt-1 text-xs text-ink-soft">
+          Live stream: {fanStatus}. Events are matched only by a reported work ID or task ID.
+        </p>
         {matched.length === 0 ? (
           <p className="mt-1 text-xs text-ink-soft">
             {fanStatus === "live"
@@ -775,34 +777,6 @@ export function DeliveryLoop({
         <LoopCard testId="workbench-loop-sync" title="Sync providers">
           <LoopState tool="vant_sync_status" state={syncState} onRetry={onRetry} testId="workbench-sync">
             {(sync) => {
-              if (sync.detailed) {
-                return sync.providers.length === 0 ? (
-                  <p className="text-ink-soft">No sync providers reported on this pod.</p>
-                ) : (
-                  <ul className="space-y-1.5">
-                    {sync.providers.map((provider) => (
-                      <li key={provider.name} className="rounded border border-line bg-paper p-2">
-                        <p className="font-mono font-medium">{provider.name}</p>
-                        <p className="text-ink-soft">
-                          {provider.connected === true
-                            ? "connected"
-                            : provider.connected === false
-                              ? "disconnected"
-                              : "connection not reported"}
-                          {provider.current ? ` · current ${provider.current}` : ""}
-                          {provider.branches !== null ? ` · ${provider.branches} branches` : ""}
-                        </p>
-                        {provider.error ? (
-                          <p className="break-words text-[10px] text-err">
-                            {provider.code ? `${provider.code}: ` : ""}
-                            {provider.error}
-                          </p>
-                        ) : null}
-                      </li>
-                    ))}
-                  </ul>
-                );
-              }
               if (sync.providerCount === 0) {
                 return (
                   <p className="text-ink-soft">
@@ -815,7 +789,7 @@ export function DeliveryLoop({
               return (
                 <>
                   {sync.enabled !== null ? <p>Sync {sync.enabled ? "enabled" : "disabled"}.</p> : null}
-                  <p>Provider count: {sync.providerCount ?? "not reported"}.</p>
+                  <p>Provider count: {sync.providerCount}.</p>
                   <p className="text-ink-soft">
                     This pod reports the provider count only; provider names and connection details
                     are not reported.

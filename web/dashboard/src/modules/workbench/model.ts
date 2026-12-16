@@ -1,6 +1,7 @@
-import type { PodAuditEntry } from "../audit";
+import { newestFirst, type PodAuditEntry } from "../audit";
 import type { RosterAgent } from "../agents";
 import type { BoardEvent } from "../../frame/events";
+import { unwrapResult } from "../../lib/action-result";
 
 /**
  * Pure workbench model helpers (prd-web.md C5).
@@ -37,39 +38,6 @@ function textOrNull(value: unknown): string | null {
   return typeof value === "string" && value.trim() ? value.trim() : null;
 }
 
-function numberOrNull(value: unknown): number | null {
-  return typeof value === "number" && Number.isFinite(value) ? value : null;
-}
-
-function boolOrNull(value: unknown): boolean | null {
-  return typeof value === "boolean" ? value : null;
-}
-
-function unwrap(raw: unknown): unknown {
-  let value = raw;
-  for (let i = 0; i < 2; i += 1) {
-    if (!isRecord(value) || !("result" in value)) break;
-    value = value.result;
-  }
-  return value;
-}
-
-function entryIndex(entries: PodAuditEntry[]): Map<PodAuditEntry, number> {
-  const map = new Map<PodAuditEntry, number>();
-  entries.forEach((entry, index) => map.set(entry, index));
-  return map;
-}
-
-function newestEntryFirst(entries: PodAuditEntry[], indexOf: Map<PodAuditEntry, number>): PodAuditEntry[] {
-  return entries.slice().sort((a, b) => {
-    if (a.at !== null && b.at !== null && a.at !== b.at) return b.at - a.at;
-    if (a.at !== null && b.at === null) return -1;
-    if (a.at === null && b.at !== null) return 1;
-    if (a.seq !== null && b.seq !== null && a.seq !== b.seq) return b.seq - a.seq;
-    return (indexOf.get(b) ?? 0) - (indexOf.get(a) ?? 0);
-  });
-}
-
 export interface WorkTask {
   workId: string;
   task: string | null;
@@ -77,14 +45,9 @@ export interface WorkTask {
   agentName: string | null;
   status: "assigned" | "refused";
   code: string | null;
-  budget: number | null;
-  hold: boolean | null;
-  delegated: boolean | null;
-  eraFolded: boolean | null;
   timestamp: string | null;
   at: number | null;
   seq: number | null;
-  hash: string | null;
   entries: PodAuditEntry[];
   refusals: PodAuditEntry[];
 }
@@ -103,7 +66,6 @@ function isWorkOutcome(entry: PodAuditEntry): boolean {
  * workId is ignored rather than assigned a made-up identity.
  */
 export function normalizeWorkTasks(entries: PodAuditEntry[]): WorkTask[] {
-  const indexOf = entryIndex(entries);
   const workIds = new Set<string>();
   for (const entry of entries) {
     if (!isWorkOutcome(entry)) continue;
@@ -120,14 +82,14 @@ export function normalizeWorkTasks(entries: PodAuditEntry[]): WorkTask[] {
     else byWork.set(workId, [entry]);
   }
 
-  const tasks: { task: WorkTask; latest: PodAuditEntry }[] = [];
+  const rows: { task: WorkTask; latest: PodAuditEntry }[] = [];
   for (const [workId, related] of byWork) {
     const outcomes = related.filter(isWorkOutcome);
     if (outcomes.length === 0) continue;
-    const newest = newestEntryFirst(related, indexOf);
-    const latest = newestEntryFirst(outcomes, indexOf)[0];
+    const newest = newestFirst(related);
+    const latest = newestFirst(outcomes)[0];
     const data = workData(latest);
-    tasks.push({
+    rows.push({
       latest,
       task: {
         workId,
@@ -136,33 +98,20 @@ export function normalizeWorkTasks(entries: PodAuditEntry[]): WorkTask[] {
         agentName: textOrNull(data.agentName),
         status: latest.action === "work:assigned" ? "assigned" : "refused",
         code: textOrNull(data.code),
-        budget: numberOrNull(data.budget),
-        hold: boolOrNull(data.hold),
-        delegated: boolOrNull(data.delegated),
-        eraFolded: boolOrNull(data.eraFolded),
         timestamp: latest.timestamp,
         at: latest.at,
         seq: latest.seq,
-        hash: latest.hash,
         entries: newest,
         refusals: newest.filter((entry) => entry.action === "work:refused"),
       },
     });
   }
 
-  return tasks
-    .sort((a, b) => {
-      const aAt = a.latest.at;
-      const bAt = b.latest.at;
-      if (aAt !== null && bAt !== null && aAt !== bAt) return bAt - aAt;
-      if (aAt !== null && bAt === null) return -1;
-      if (aAt === null && bAt !== null) return 1;
-      if (a.latest.seq !== null && b.latest.seq !== null && a.latest.seq !== b.latest.seq) {
-        return b.latest.seq - a.latest.seq;
-      }
-      return (indexOf.get(b.latest) ?? 0) - (indexOf.get(a.latest) ?? 0);
-    })
-    .map((row) => row.task);
+  const byLatest = new Map(rows.map((row) => [row.latest, row.task]));
+  return newestFirst(rows.map((row) => row.latest)).flatMap((latest) => {
+    const task = byLatest.get(latest);
+    return task ? [task] : [];
+  });
 }
 
 export interface AgentSeat {
@@ -217,12 +166,12 @@ export function agentSeatSummaries(tasks: WorkTask[], roster: RosterAgent[]): Ag
   }));
 }
 
-export function parseBranchList(raw: unknown): string[] | null {
-  const value = unwrap(raw);
+function parseStringRows(raw: unknown, key: "branches" | "brains"): string[] | null {
+  const value = unwrapResult(raw);
   const rows = Array.isArray(value)
     ? value
-    : isRecord(value) && Array.isArray(value.branches)
-      ? value.branches
+    : isRecord(value) && Array.isArray(value[key])
+      ? value[key]
       : null;
   if (!rows) return null;
   return rows
@@ -230,80 +179,42 @@ export function parseBranchList(raw: unknown): string[] | null {
     .filter(Boolean);
 }
 
+export function parseBranchList(raw: unknown): string[] | null {
+  return parseStringRows(raw, "branches");
+}
+
+export function parseChangedBrains(raw: unknown): string[] | null {
+  return parseStringRows(raw, "brains");
+}
+
 export function parseDirty(raw: unknown): boolean | null {
-  const value = unwrap(raw);
+  const value = unwrapResult(raw);
   if (!isRecord(value) || typeof value.dirty !== "boolean") return null;
   return value.dirty;
 }
 
-export function parseChangedBrains(raw: unknown): string[] | null {
-  const value = unwrap(raw);
-  const rows = Array.isArray(value)
-    ? value
-    : isRecord(value) && Array.isArray(value.brains)
-      ? value.brains
-      : null;
-  if (!rows) return null;
-  return rows
-    .map((row) => (typeof row === "string" ? row.trim() : ""))
-    .filter(Boolean);
-}
-
-export interface SyncProviderRow {
-  name: string;
-  connected: boolean | null;
-  branches: number | null;
-  current: string | null;
-  error: string | null;
-  code: string | null;
-}
-
 export interface SyncStatusModel {
   enabled: boolean | null;
-  providerCount: number | null;
-  providers: SyncProviderRow[];
-  detailed: boolean;
+  providerCount: number;
 }
 
 /**
- * Read the real `vant_sync_status` answer. The pod's current wrapper returns
- * `{ enabled, providers: <count> }`; a detailed provider map is also accepted
- * when a pod returns it. Missing fields stay null and no provider state is
- * invented.
+ * Read the real `vant_sync_status` answer: the pod reports `{ enabled,
+ * providers: <count> }`. Missing fields stay null; a shape with provider
+ * details is not supported because the pod does not report it.
  */
 export function parseSyncStatus(raw: unknown): SyncStatusModel | null {
-  const value = unwrap(raw);
+  const value = unwrapResult(raw);
   if (!isRecord(value)) return null;
-  const enabled = boolOrNull(value.enabled);
-  if (isRecord(value.providers)) {
-    const providers = Object.entries(value.providers)
-      .map(([name, row]) => {
-        const provider = isRecord(row) ? row : {};
-        return {
-          name,
-          connected: boolOrNull(provider.connected),
-          branches: numberOrNull(provider.branches),
-          current: textOrNull(provider.current),
-          error: textOrNull(provider.error),
-          code: textOrNull(provider.code),
-        };
-      })
-      .sort((a, b) => a.name.localeCompare(b.name));
-    return { enabled, providerCount: providers.length, providers, detailed: true };
-  }
+  const enabled = typeof value.enabled === "boolean" ? value.enabled : null;
   if (
-    typeof value.providers === "number" &&
-    Number.isFinite(value.providers) &&
-    value.providers >= 0
+    typeof value.providers !== "number" ||
+    !Number.isFinite(value.providers) ||
+    value.providers < 0
   ) {
-    return {
-      enabled,
-      providerCount: Math.floor(value.providers),
-      providers: [],
-      detailed: false,
-    };
+    return null;
   }
-  return null;
+  return { enabled, providerCount: Math.floor(value.providers) };
 }
 
 export const WORKBENCH_EVENT_FAMILIES = ["task", "agent", "msg", "audit", "stream"] as const;
@@ -318,7 +229,7 @@ export function workbenchEvents(ring: BoardEvent[], limit = 50): BoardEvent[] {
     .slice(0, limit);
 }
 
-export function eventRawRecord(raw: unknown): Record<string, unknown> | null {
+function eventRawRecord(raw: unknown): Record<string, unknown> | null {
   return isRecord(raw) ? raw : null;
 }
 
@@ -351,30 +262,15 @@ export function eventSummary(raw: unknown): string {
   return text.length > 180 ? `${text.slice(0, 179)}…` : text;
 }
 
-/** Match live events to a task only by fields the pod reports. */
+/** Match live events to a task only by a reported work ID or task ID. */
 export function eventMatchesTask(event: BoardEvent, task: WorkTask): boolean {
   const row = eventRawRecord(event.raw);
   if (!row) return false;
-  const ids = [row.workId, row.taskId, row.id].filter((v): v is string => typeof v === "string" && v.trim().length > 0);
-  if (ids.includes(task.workId)) return true;
-  const agentId = textOrNull(row.agentId);
-  return !!agentId && !!task.agentId && agentId === task.agentId;
+  return textOrNull(row.workId) === task.workId || textOrNull(row.taskId) === task.workId;
 }
 
 export function eventTime(at: number): string {
   if (!Number.isFinite(at)) return "time not reported";
   const d = new Date(at);
   return Number.isNaN(d.getTime()) ? String(at) : d.toISOString();
-}
-
-/** Read a tool payload's refusal shape before parsing its success shape. */
-export function readToolFailure(raw: unknown): { message: string; code?: string } | null {
-  if (!isRecord(raw)) return null;
-  const code = textOrNull(raw.code) ?? undefined;
-  const error = textOrNull(raw.error) ?? textOrNull(raw.reason);
-  if (raw.ok !== false && !error && !code) return null;
-  return {
-    message: error ?? "the pod refused this call",
-    ...(code ? { code } : {}),
-  };
 }
