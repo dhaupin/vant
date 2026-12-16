@@ -37,8 +37,6 @@ export default function Guests() {
   const open = useDoorOpen();
   const operatorSeat = useOperatorSeat();
   const toolsQ = useToolsQuery();
-  const caps = toolsQ.isSuccess ? toolsByPrefix(toolsQ.data, "guest_") : [];
-  const has = (n: string) => caps.some((c) => c.name === n);
 
   if (!open) {
     return (
@@ -60,6 +58,9 @@ export default function Guests() {
       </div>
     );
   }
+
+  const caps = toolsQ.isSuccess ? toolsByPrefix(toolsQ.data, "guest_") : [];
+  const has = (n: string) => caps.some((c) => c.name === n);
 
   return (
     <div>

@@ -1,5 +1,13 @@
 import type { ApiError } from "../api";
 
+const PERMISSION_CODE_RE =
+  /\b(E_GUEST_ADMIN|E_GUEST_CAP|E_FORBIDDEN|E_SELF_DISABLE|E_ADMIN_PROTECTED|E_ACCOUNT_DISABLED|PERMISSION_DENIED|SUDO_DENIED)\b/;
+
+/** The pod answered with a permission refusal, not a dead token or outage. */
+export function isPermissionError(error: { message?: string; status?: number }): boolean {
+  return error.status === 403 || PERMISSION_CODE_RE.test(error.message ?? "");
+}
+
 /**
  * ONE refusal primitive (prd-web.md 3.3 rule 6). Modules import this,
  * never re-implement. Typed to match the door's honest surfaces: a
@@ -11,14 +19,6 @@ import type { ApiError } from "../api";
  * modes now carry a CONCRETE cause + the actual next action; the raw
  * upstream message still prints below for the operator, never erases.
  */
-const PERMISSION_CODE_RE =
-  /\b(E_GUEST_ADMIN|E_GUEST_CAP|E_FORBIDDEN|E_SELF_DISABLE|E_ADMIN_PROTECTED|E_ACCOUNT_DISABLED|PERMISSION_DENIED|SUDO_DENIED)\b/;
-
-/** The pod answered with a permission refusal, not a dead token or outage. */
-export function isPermissionError(error: { message?: string; status?: number }): boolean {
-  return error.status === 403 || PERMISSION_CODE_RE.test(error.message ?? "");
-}
-
 export function Refusal({
   error,
   detail,
