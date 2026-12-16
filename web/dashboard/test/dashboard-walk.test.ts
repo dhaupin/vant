@@ -69,7 +69,7 @@ describe("brains notes, search, and address tool selection", () => {
     });
     expect(parsed.opaque).toBe(false);
     expect(parsed.rows).toHaveLength(2);
-    expect(parsed.rows[0]).toMatchObject({ key: "notes/a.md", text: "notes/a.md", sub: "private" });
+    expect(parsed.rows[0]).toMatchObject({ key: "notes/a.md", text: "notes/a.md", sub: "private", content: "hello" });
   });
 
   it("keeps JSON state files out of the Notes rows", () => {

@@ -27,8 +27,8 @@ describe("HopRow — honest chain badges", () => {
     expect(html).toContain("envelope-required");
     // entity-safe substring (renderToString escapes the apostrophe in
     // “profile's”): pin the load-bearing clause, not the whole sentence
-    expect(html).toContain("rides SEALED through the dashboard edge");
-    expect(html).toContain("binding at /pairing");
+    expect(html).toContain("stays sealed through this site");
+    expect(html).toContain("linked at /pairing");
   });
 
   it("names the ACTIVE hop with a real badge, inactive hops with 'not routed yet'", () => {
@@ -136,7 +136,7 @@ describe("ProbeCard — the probe rides the pod, ready-by-render", () => {
   it("renders the probe button and helper text, nothing auto-fires", () => {
     const html = renderToString(<ProbeCard />);
     expect(html).toContain("Test the connection");
-    expect(html).toContain("relay.lost probe through the pod");
+    expect(html).toContain("test signal through the pod");
     // SSR renders no verdict until a probe is actually run — no fabricated data
     expect(html).not.toContain("ok:true");
   });

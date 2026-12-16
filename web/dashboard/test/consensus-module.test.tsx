@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import Consensus, {
   ballotError,
   consensusCreateArgs,
+  expiredOpenTopic,
   extractTopicSummaries,
   filterTopics,
   formatConsensusTime,
@@ -170,6 +171,15 @@ describe("consensus pure helpers", () => {
     expect(formatPct(0.666)).toBe("66.6%");
     expect(formatPct(null)).toBe("—");
     expect(formatPct(2)).toBe("100%");
+  });
+
+  it("detects open topics whose deadline has passed", () => {
+    expect(expiredOpenTopic("open", 1_000, 2_000)).toBe(true);
+    expect(expiredOpenTopic("quorum", 1_000, 1_000)).toBe(true);
+    expect(expiredOpenTopic("open", 3_000, 2_000)).toBe(false);
+    expect(expiredOpenTopic("passed", 1_000, 2_000)).toBe(false);
+    expect(expiredOpenTopic("open", undefined, 2_000)).toBe(false);
+    expect(expiredOpenTopic("open", Number.NaN, 2_000)).toBe(false);
   });
 
   it("tallyRows follows ballot order, merges counts, and marks void outcomes", () => {

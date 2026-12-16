@@ -169,15 +169,14 @@ function BuiltInGloss() {
         <div className="rounded-lg border border-line bg-surface p-4">
           <p className="text-sm font-semibold">Records with proof</p>
           <p className="mt-1 text-xs text-ink-soft">
-            Audit trails and forum decisions, limited by the guest role you hold.
+            Audit trails and forum decisions, limited by the access your seat gives you.
           </p>
         </div>
       </div>
       <p className="mt-6 max-w-2xl text-xs text-ink-soft">
-        Your seat comes from a running Vant pod. The pod owner makes a{" "}
-        <code className="mx-0.5 rounded border border-line bg-paper px-1 font-mono">vguest_</code>
-        token with <code className="font-mono">vant guest issue</code>, and this
-        dashboard reads that pod securely. New here? Start with the links below.
+        Access comes from a running Vant pod. Ask the pod owner for a guest token,
+        then link it in Settings after you sign in. Admins can also use a
+        short-lived operator seat. New here? Start with the links below.
       </p>
     </div>
   );

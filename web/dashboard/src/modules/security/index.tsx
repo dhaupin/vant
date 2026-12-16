@@ -663,7 +663,7 @@ export function PipelineCard({
     <CardShell
       testId="security-pipeline"
       title="Pipeline checks"
-      description="See safety checks on outward entry points and helpers behind pod doors."
+      description="See safety checks on outward-facing actions and shared helpers inside the pod."
       source={TOOLS.pipeline}
     >
       {state.s === "loading" ? <PanelSkeleton rows={2} /> : null}
@@ -713,8 +713,8 @@ export function PipelineCard({
           {state.data.unwired.length > 0 ? (
             <p className="mt-1.5 text-xs text-ink-soft">
               The scan looks for direct imports of sandbox, vaf, qos, or escrow, and
-              calls to the shared gate helper. Entry points are outward doors;
-              helpers run behind pod doors.
+              calls to the shared gate helper. Entry points are actions other
+              tools can call; helpers are shared modules that run inside the pod.
             </p>
           ) : state.data.scanned > 0 ? (
             <p className="mt-2 text-xs text-ink-soft">Every checked module has checks.</p>

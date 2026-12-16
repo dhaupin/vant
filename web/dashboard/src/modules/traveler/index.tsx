@@ -82,9 +82,9 @@ function SendCard({ onSent }: { onSent: (t: Traveler) => void }) {
     <section className="rounded-lg border border-line bg-surface p-4">
       <h2 className="font-semibold">Create and send a packet</h2>
       <p className="mt-1 text-xs text-ink-soft">
-        This page builds the packet in your browser and hashes its fields with
-        SHA-256. When you send it, the packet goes to the pod&apos;s memory through{" "}
-        <span className="font-mono">relay.travel</span>.
+        This page builds the packet in your browser and gives it a content ID
+        from its fields. When you send it, the pod stores it and keeps its
+        history.
       </p>
       <div className="mt-3 grid gap-2">
         <label className="text-sm">
@@ -96,7 +96,7 @@ function SendCard({ onSent }: { onSent: (t: Traveler) => void }) {
             placeholder="Your name or agent name"
           />
           <span className="mt-1 block text-[11px] text-ink-soft">
-            Leave blank to send as bolete-browser.
+            Leave blank to use bolete-browser as the sender.
           </span>
         </label>
         <label className="text-sm">
