@@ -53,9 +53,11 @@ const NOTE_TOOLS = [
 const BRAIN_DIR = path.join(ROOT, 'models', 'private', SCRATCH);
 const NOTE_NAME = 'note-one';
 const NOTE_PATH = path.join(BRAIN_DIR, NOTE_NAME + '.md');
+const DOTFILE_PATH = path.join(BRAIN_DIR, '.runtime-secret.json');
 
 async function main() {
     console.log('\n🛠  BRAIN NOTE MCP TESTS (Round 164)\n');
+    fs.writeFileSync(DOTFILE_PATH, JSON.stringify({ secret: 'dotfile-secret' }));
 
     await test('all 6 note tools are registered', async () => {
         const names = new Set(mcp.listTools().map(t => t.name));
@@ -153,6 +155,10 @@ async function main() {
         ));
         assert(row, 'corpus did not include the saved markdown note: ' + JSON.stringify(out.corpus.map(x => x && (x.id || x.title || x.name))));
         assert(row.content === '# Second version\n', 'corpus row content wrong: ' + JSON.stringify(row));
+        assert(!out.corpus.some((item) => item && (
+            item.id === '.runtime-secret' || item.title === '.runtime-secret' || item.name === '.runtime-secret'
+            || (typeof item.content === 'string' && item.content.includes('dotfile-secret'))
+        )), 'runtime dotfile leaked into the brain corpus: ' + JSON.stringify(out.corpus.map(x => x && (x.id || x.title || x.name))));
     });
 
     await test('brain_load reads a single note, arrays return miss slots, and missing single is typed NOT_FOUND', async () => {
@@ -211,6 +217,7 @@ async function main() {
             'missing note not typed BRAIN_NOT_FOUND: ' + JSON.stringify(missingNote));
     });
 
+    fs.rmSync(DOTFILE_PATH, { force: true });
     console.log(`\n${results.passed} passed, ${results.failed} failed\n`);
     process.exit(results.failed ? 1 : 0);
 }
