@@ -264,14 +264,15 @@ Refusal law: every failed leg answers a typed honest refusal and fires BEFORE si
 
 ### Brain family (28 brain_* tools - file core, stack, geometry, and graph)
 
-Reading and writing the brain, multibrain stack hops, geometry memory, brain evolution and link/graph side: every brain_* tool is a thin call into `lib/brain.js`.
+Reading and writing the brain, multibrain stack hops, geometry memory, brain evolution and link/graph side: every brain_* tool is a thin call into `lib/brain.js`. The dashboard `/brain` page guides these families: `Note files` covers `brain_read`, `brain_list`, `brain_corpus`, `brain_load`, `brain_save` (operator-only markdown save), and `brain_remove` (operator-only stack removal; brain files stay on disk); `Brain admin` covers the 18 prefixed `vant_brain_*` backup, restore, stash, dropbox, personal-file, and handler tools; `Stack and evolution` covers the 21 brain stack, geometry, evolution, link, share, and attend tools; `Memory` covers the 8 `vant_memory_*` tools; and the `Search and map` tab includes a `Search depth` panel for search, embed, and rerank tools.
 
 ```bash
-# Read/write one brain file
-brain_read(name="learnings/python")
+# Read/write one note file
+brain_read(name="python")
 brain_write(name="learnings/python", content="# new text", format="md")
-brain_save(name="learnings/python", content="# text")   # save variant
-brain_remove(name="learnings/old")
+brain_save(name="python", content="# text")   # markdown save variant (one segment)
+brain_load(brains="learnings/python")           # load note content by name
+brain_remove(name="old")                      # remove a brain from the active stack
 
 # The corpus and the multibrain stack
 brain_corpus()
@@ -1371,7 +1372,7 @@ Caught by the coverage crosscheck - no prose for these (yet); params are exact f
 
 | Tool | Params (required first) |
 |------|-------------------------|
-| brain_load | brains, type - required: brains |
+| brain_load | brains - required: brains (note file names in the active brain; type is accepted for compatibility and ignored) |
 | brain_current | - |
 | brain_geo_brains | - |
 | forum_enter | - |
