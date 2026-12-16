@@ -84,7 +84,7 @@ describe("Agora helpers", () => {
       peers: [
         { name: "alpha", url: "http://alpha", status: "alive", reachable: true, lastSeen: 1000, pinned: true },
         "beta",
-        { id: "gamma-id", address: "http://gamma" },
+        { id: "gamma-id", url: "http://gamma" },
         null,
       ],
     });
@@ -211,6 +211,21 @@ describe("Agora rendering", () => {
     expect(html).not.toContain("Pull a topic");
     expect(html).not.toContain("Review pull");
     expect(html).not.toContain('data-testid="agora-sync-gate"');
+  });
+
+  it("shows refusal notices when the pod refuses node and action tools", () => {
+    mock.tools = ALL_TOOLS.map((tool) =>
+      tool.name === "agora_nodes" ||
+      (tool.name.startsWith("agora_") && tool.name !== "agora_sync_status")
+        ? { ...tool, allowed: false }
+        : tool,
+    );
+    const html = plain(renderToString(<Agora />));
+    expect(html).toContain('data-testid="agora-nodes-refusal"');
+    expect(html).toContain('data-testid="agora-actions-refusal"');
+    expect(html).toContain("The pod refuses agora_nodes for this seat.");
+    expect(html).toContain("The pod refuses agora_pull, agora_push, and agora_vote for this seat.");
+    expect(html).not.toContain("This pod does not offer agora_pull");
   });
 
   it("shows a tools-query error instead of loading forever", () => {

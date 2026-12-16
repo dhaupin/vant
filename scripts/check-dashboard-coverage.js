@@ -11,7 +11,9 @@
  *
  * The check reads the live registry, validates the map shape, and fails when a
  * tool is missing, unknown, has an invalid class, or a guided entry lacks its
- * module/page. It also checks the optional summary counts when present.
+ * module/page. Guided entries must also name a real dashboard module, match
+ * its registry route, and be referenced by that module source. It also checks
+ * the optional summary counts when present.
  *
  * Usage:
  *   node scripts/check-dashboard-coverage.js
@@ -25,6 +27,8 @@ const path = require('path');
 
 const ROOT = path.resolve(__dirname, '..');
 const DEFAULT_MAP = path.join(ROOT, 'labs', 'dashboard-coverage.json');
+const MODULES_DIR = path.join(ROOT, 'web', 'dashboard', 'src', 'modules');
+const REGISTRY_FILE = path.join(ROOT, 'web', 'dashboard', 'src', 'frame', 'registry.ts');
 const VALID_CLASSES = ['guided', 'explorer-only', 'cli-only'];
 
 function loadCatalog() {
@@ -48,7 +52,51 @@ function loadMap(mapPath) {
     return JSON.parse(raw);
 }
 
+function loadRegistryRoutes() {
+    const source = fs.readFileSync(REGISTRY_FILE, 'utf8');
+    const routes = new Map();
+    const matcher = /\bid:\s*"([^"]+)"[\s\S]*?\broute:\s*"([^"]+)"/g;
+    let match;
+    while ((match = matcher.exec(source)) !== null) routes.set(match[1], match[2]);
+    return routes;
+}
+
+function readModuleSource(moduleName) {
+    const dir = path.join(MODULES_DIR, moduleName);
+    if (!fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) return null;
+    const files = [];
+    const walk = (current) => {
+        for (const entry of fs.readdirSync(current, { withFileTypes: true })) {
+            const target = path.join(current, entry.name);
+            if (entry.isDirectory()) walk(target);
+            else if (/\.(tsx?|jsx?)$/.test(entry.name)) files.push(target);
+        }
+    };
+    walk(dir);
+    return files.sort().map((file) => fs.readFileSync(file, 'utf8')).join('\n');
+}
+
+function guidedContext() {
+    let routes = new Map();
+    let registryError = null;
+    try {
+        routes = loadRegistryRoutes();
+    } catch (err) {
+        registryError = err;
+    }
+    const sources = new Map();
+    return {
+        routes,
+        registryError,
+        sourceFor(moduleName) {
+            if (!sources.has(moduleName)) sources.set(moduleName, readModuleSource(moduleName));
+            return sources.get(moduleName);
+        },
+    };
+}
+
 function validateCoverage(map, tools) {
+    const context = guidedContext();
     const errors = [];
     const toolSet = new Set(tools);
     if (!map || typeof map !== 'object' || Array.isArray(map)) {
@@ -62,6 +110,9 @@ function validateCoverage(map, tools) {
     }
 
     const counts = { guided: 0, 'explorer-only': 0, 'cli-only': 0 };
+    if (context.registryError) {
+        errors.push(`cannot read dashboard module registry: ${context.registryError.message}`);
+    }
     for (const [name, entry] of Object.entries(classifications)) {
         if (!toolSet.has(name)) errors.push(`unknown tool: ${name}`);
         if (!entry || typeof entry !== 'object' || Array.isArray(entry)) {
@@ -84,6 +135,26 @@ function validateCoverage(map, tools) {
             }
             if (typeof entry.page !== 'string' || !entry.page.startsWith('/')) {
                 errors.push(`${name}: guided entry missing page`);
+            }
+            if (
+                typeof entry.module === 'string' && entry.module.trim().length > 0 &&
+                typeof entry.page === 'string' && entry.page.startsWith('/') &&
+                !context.registryError
+            ) {
+                if (!context.routes.has(entry.module)) {
+                    errors.push(`${name}: unknown module ${JSON.stringify(entry.module)}`);
+                } else if (context.routes.get(entry.module) !== entry.page) {
+                    errors.push(
+                        `${name}: page ${JSON.stringify(entry.page)} does not match registry route ` +
+                        `${JSON.stringify(context.routes.get(entry.module))} for module ${JSON.stringify(entry.module)}`
+                    );
+                }
+                const source = context.sourceFor(entry.module);
+                if (source === null) {
+                    errors.push(`${name}: module ${JSON.stringify(entry.module)} has no source under web/dashboard/src/modules`);
+                } else if (!source.includes(name)) {
+                    errors.push(`${name}: module ${JSON.stringify(entry.module)} does not reference ${JSON.stringify(name)}`);
+                }
             }
         }
     }

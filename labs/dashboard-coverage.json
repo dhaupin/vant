@@ -3,8 +3,8 @@
   "note": "Dashboard tool coverage map for PRD §12.2. Every registered lib/mcp.js tool has one classification: guided, explorer-only, or cli-only. Check with node scripts/check-dashboard-coverage.js.",
   "generatedFrom": "lib/mcp.js listTools()",
   "counts": {
-    "guided": 238,
-    "explorer-only": 134,
+    "guided": 239,
+    "explorer-only": 133,
     "cli-only": 6
   },
   "classifications": {
@@ -270,7 +270,7 @@
     },
     "carrier_plate_define": {
       "class": "explorer-only",
-      "reason": "Custom plate authoring stays CLI-only; /tools only."
+      "reason": "Custom plate authoring helper not wired to a guided form; /tools only."
     },
     "carriers_list": {
       "class": "explorer-only",
@@ -1110,9 +1110,9 @@
     },
     "traveler_stamp": {
       "class": "guided",
-      "module": "traveler",
-      "page": "/traveler",
-      "reason": "Guided controls on /traveler (traveler module)."
+      "module": "carriers",
+      "page": "/carriers",
+      "reason": "Guided controls on /carriers (carriers module)."
     },
     "traveler_status": {
       "class": "guided",
@@ -1165,8 +1165,10 @@
       "reason": "Guided controls on /audit (audit module)."
     },
     "vant_audit_log": {
-      "class": "explorer-only",
-      "reason": "Raw ToolCall panel on /audit; no guided form."
+      "class": "guided",
+      "module": "audit",
+      "page": "/audit",
+      "reason": "More audit actions ToolCall panel on /audit (audit module)."
     },
     "vant_boot_init": {
       "class": "explorer-only",
