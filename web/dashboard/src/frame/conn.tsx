@@ -25,6 +25,16 @@ export function useDoorOpen(): boolean {
   return !!token || (!!account && bound);
 }
 
+/** Admin-only dashboard controls need an active operator seat for this pod.
+ *  A guest seat or viewer account never counts, even when the pod's tool
+ *  list still advertises admin tools. */
+export function useOperatorSeat(): boolean {
+  const account = useApp((s) => s.account);
+  const bound = useApp((s) => s.boundFor.includes(s.property));
+  const operator = useApp((s) => s.operatorFor.includes(s.property));
+  return !!account && account.role === "admin" && bound && operator;
+}
+
 export function useToolsQuery() {
   const property = useApp((s) => s.property);
   const token = useApp((s) => s.tokens[s.property] ?? null);
