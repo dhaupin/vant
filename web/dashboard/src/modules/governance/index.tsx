@@ -133,13 +133,13 @@ function GovernanceData({ canStats, canHistory }: { canStats: boolean; canHistor
   const [stats, setStats] = useState<GovernanceStats | null>(null);
   const [history, setHistory] = useState<GovernanceDecision[]>([]);
   const [loading, setLoading] = useState(true);
-  const [err, setErr] = useState("");
+  const [err, setErr] = useState<ApiError | { message: string } | null>(null);
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let alive = true;
     setLoading(true);
-    setErr("");
+    setErr(null);
     const jobs: Array<Promise<void>> = [];
     if (canStats) {
       jobs.push(
@@ -158,7 +158,7 @@ function GovernanceData({ canStats, canHistory }: { canStats: boolean; canHistor
     Promise.all(jobs)
       .catch((e) => {
         if (!alive) return;
-        setErr(e instanceof ApiError ? e.message : "The pod did not answer.");
+        setErr(e instanceof ApiError ? e : { message: "The pod did not answer." });
       })
       .finally(() => {
         if (alive) setLoading(false);
@@ -168,24 +168,31 @@ function GovernanceData({ canStats, canHistory }: { canStats: boolean; canHistor
     };
   }, [canStats, canHistory, attempt]);
 
+  const permissionDenied =
+    !!err &&
+    ((err instanceof ApiError && err.status === 403) ||
+      /\b(E_GUEST_CAP|E_GUEST_ADMIN|E_FORBIDDEN|PERMISSION_DENIED)\b/.test(err.message));
+
   return (
     <div className="mt-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-sm font-semibold">Recent decisions</h2>
-        <button
-          type="button"
-          onClick={() => setAttempt((a) => a + 1)}
-          disabled={loading}
-          className="rounded border border-line px-2 py-1 text-xs text-ink-soft hover:bg-ink/5 hover:text-ink disabled:opacity-50"
-        >
-          {loading ? "Loading…" : "Refresh decisions"}
-        </button>
+        {!permissionDenied ? (
+          <button
+            type="button"
+            onClick={() => setAttempt((a) => a + 1)}
+            disabled={loading}
+            className="rounded border border-line px-2 py-1 text-xs text-ink-soft hover:bg-ink/5 hover:text-ink disabled:opacity-50"
+          >
+            {loading ? "Loading…" : "Refresh decisions"}
+          </button>
+        ) : null}
       </div>
 
       {err ? (
-        <p role="alert" className="mt-2 break-words rounded border border-err/40 bg-err/5 p-3 text-xs text-err">
-          Governance decisions are not available right now: {err}
-        </p>
+        <div className="mt-2">
+          <Refusal error={err} onRetry={() => setAttempt((a) => a + 1)} />
+        </div>
       ) : null}
 
       {canStats && stats ? (

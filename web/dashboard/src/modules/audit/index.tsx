@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { ApiError, breakers, exec } from "../../api";
-import { NotConnected, useToolsQuery, type ToolCap } from "../../frame/conn";
+import { NotConnected, useDoorOpen, useToolsQuery, type ToolCap } from "../../frame/conn";
 import { Refusal } from "../../frame/Refusal";
 import { ToolCall } from "../../frame/ToolCall";
 import { Help } from "../../frame/Tooltip";
@@ -276,6 +276,7 @@ export function inboxFailureMessage(data: { error?: string; detail?: string }, s
 
 export default function Audit() {
   const account = useApp((s) => s.account);
+  const open = useDoorOpen();
   const toolsQ = useToolsQuery();
 
   // (detection repair, pass 225) The door really registers
@@ -301,7 +302,11 @@ export default function Audit() {
       <BreakerCard />
 
       <h2 className="mt-8 text-sm font-semibold">Pod event history</h2>
-      {toolsQ.isError ? (
+      {!open ? (
+        <div className="mt-3" data-testid="pod-audit-tools-no-seat">
+          <NotConnected why="You are not connected yet. Sign in or add a guest token in Settings to read the pod's event history." />
+        </div>
+      ) : toolsQ.isError ? (
         (toolsQ.error as ApiError).kind === "network" ? (
           <div className="mt-3" data-testid="pod-audit-tools-error">
             <NotConnected why="This site cannot reach the pod, so its history actions cannot be listed." />

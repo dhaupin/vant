@@ -153,7 +153,7 @@ export function RosterView({
         <StatCard label="Idle" value={stats.idle} />
         <StatCard
           label={
-            <Help text="MCP is the tool protocol agents use to call pod actions. This counts agents set up to use it.">
+            <Help text="MCP is the standard way agents call pod actions. This counts agents set up to use it.">
               <span>MCP ready</span>
             </Help>
           }

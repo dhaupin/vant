@@ -36,7 +36,7 @@ export function Refusal({
   // mode for 401/token/identity rejections, and give permission refusals their
   // own honest mode below.
   const permissionCode =
-    /\b(E_GUEST_ADMIN|E_FORBIDDEN|E_SELF_DISABLE|E_ADMIN_PROTECTED|E_ACCOUNT_DISABLED|PERMISSION_DENIED|SUDO_DENIED)\b/.test(error.message);
+    /\b(E_GUEST_ADMIN|E_GUEST_CAP|E_FORBIDDEN|E_SELF_DISABLE|E_ADMIN_PROTECTED|E_ACCOUNT_DISABLED|PERMISSION_DENIED|SUDO_DENIED)\b/.test(error.message);
   const tokenDead =
     !permissionCode &&
     (error.status === 401 ||
@@ -87,7 +87,7 @@ export function Refusal({
         <span className="font-medium">Message from the pod: </span>
         {error.message}
       </p>
-      {onRetry ? (
+      {onRetry && !permissionDenied ? (
         <button
           type="button"
           onClick={onRetry}
