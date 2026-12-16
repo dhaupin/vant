@@ -1,7 +1,15 @@
 import { renderToString } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const mock = vi.hoisted(() => ({ operatorSeat: true }));
+const mock = vi.hoisted(() => ({
+  operatorSeat: true,
+  tools: [
+    "vant_citations_list",
+    "vant_citations_format",
+    "vant_resolution_list",
+  ] as string[],
+  denied: [] as string[],
+}));
 
 vi.mock("../src/frame/conn", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../src/frame/conn")>();
@@ -15,11 +23,10 @@ vi.mock("../src/frame/conn", async (importOriginal) => {
       isSuccess: true,
       refetch: vi.fn(),
       data: {
-        tools: [
-          { name: "vant_citations_list", description: "List citation sources" },
-          { name: "vant_citations_format", description: "Verify a citation" },
-          { name: "vant_resolution_list", description: "List decision changes" },
-        ],
+        tools: mock.tools.map((name) => ({
+          name,
+          ...(mock.denied.includes(name) ? { allowed: false } : {}),
+        })),
       },
     }),
   };
@@ -30,6 +37,7 @@ vi.mock("../src/api", async (importOriginal) => {
   return { ...actual, exec: vi.fn(async () => ({})) };
 });
 
+const api = await import("../src/api");
 const {
   default: Sources,
   normalizeCitations,
@@ -38,12 +46,18 @@ const {
   citationArgs,
   resolutionArgs,
   formatWhen,
+  buildSourceAction,
+  runSourceAction,
+  SOURCE_ACTIONS,
 } = await import("../src/modules/sources");
 
 const plain = (html: string) => html.replace(/<!-- -->/g, "");
 
 beforeEach(() => {
   mock.operatorSeat = true;
+  mock.tools = ["vant_citations_list", "vant_citations_format", "vant_resolution_list"];
+  mock.denied = [];
+  vi.mocked(api.exec).mockReset();
 });
 
 describe("sources helpers", () => {
@@ -106,6 +120,59 @@ describe("sources helpers", () => {
     expect(formatWhen("2026-12-15T10:00:00.000Z")).toBe("2026-12-15 10:00:00 UTC");
     expect(formatWhen(null)).toBe("");
   });
+
+  it("builds exact citation and decision-change args", () => {
+    expect(buildSourceAction("citationAdd", { commit: " abc1234 ", context: " why " })).toEqual({
+      ok: true,
+      action: "citationAdd",
+      tool: "vant_citations_add",
+      args: { commit: "abc1234", context: "why" },
+    });
+    expect(buildSourceAction("citationAdd", {})).toEqual({ ok: false, error: "Enter a commit hash." });
+    expect(
+      buildSourceAction("resolutionTrack", {
+        file: " identity.md ",
+        change: " new rule ",
+        changedBy: " ada ",
+        branch: " main ",
+      }),
+    ).toEqual({
+      ok: true,
+      action: "resolutionTrack",
+      tool: "vant_resolution_track",
+      args: { file: "identity.md", change: "new rule", changed_by: "ada", branch: "main" },
+    });
+    expect(buildSourceAction("resolutionTrack", { file: "identity.md", change: " " })).toEqual({
+      ok: false,
+      error: "Enter the decision change.",
+    });
+    expect(SOURCE_ACTIONS.map((item) => item.tool)).toEqual([
+      "vant_citations_add",
+      "vant_resolution_track",
+    ]);
+  });
+
+  it("runs a source write and keeps typed refusals", async () => {
+    vi.mocked(api.exec).mockResolvedValueOnce({ added: true, source: { commit: "abc1234" } });
+    const ok = await runSourceAction("citationAdd", { commit: "abc1234" });
+    expect(api.exec).toHaveBeenCalledWith("vant_citations_add", { commit: "abc1234" });
+    expect(ok.bad).toBe(false);
+    expect(ok.text).toContain('"added": true');
+
+    vi.mocked(api.exec).mockResolvedValueOnce({ code: "E_DENIED", error: "no access" });
+    const refused = await runSourceAction("citationAdd", { commit: "abc1234" });
+    expect(refused.bad).toBe(true);
+    expect(refused.text).toContain("refused — E_DENIED: no access");
+
+    vi.mocked(api.exec).mockResolvedValueOnce({ added: false, reason: "lock unavailable — write refused" });
+    const locked = await runSourceAction("citationAdd", { commit: "abc1234" });
+    expect(locked.bad).toBe(true);
+    expect(locked.text).toContain("refused — lock unavailable — write refused");
+
+    const blank = await runSourceAction("citationAdd", {});
+    expect(blank.bad).toBe(true);
+    expect(api.exec).toHaveBeenCalledTimes(3);
+  });
 });
 
 describe("Sources page", () => {
@@ -119,7 +186,7 @@ describe("Sources page", () => {
     expect(html).not.toContain("Show changes");
   });
 
-  it("renders the read-only sections and related links for an operator seat", () => {
+  it("renders the sections and related links for an operator seat", () => {
     const html = plain(renderToString(<Sources />));
     expect(html).toContain("Citation sources");
     expect(html).toContain("Verify a citation");
@@ -129,5 +196,25 @@ describe("Sources page", () => {
     expect(html).toContain('href="/consensus"');
     expect(html).toContain('href="/brain"');
     expect(html).toContain('href="/audit"');
+  });
+
+  it("shows the Source actions panel only when write tools are allowed", () => {
+    mock.tools = [
+      "vant_citations_list",
+      "vant_citations_format",
+      "vant_resolution_list",
+      "vant_citations_add",
+      "vant_resolution_track",
+    ];
+    const html = plain(renderToString(<Sources />));
+    expect(html).toContain("Source actions");
+    expect(html).toContain("Add citation");
+    expect(html).toContain("Review action");
+    expect(html).toContain("This writes to the citation or resolution ledger. Review it, then confirm.");
+
+    mock.denied = ["vant_citations_add", "vant_resolution_track"];
+    const hidden = plain(renderToString(<Sources />));
+    expect(hidden).not.toContain("Source actions");
+    expect(hidden).not.toContain("Review action");
   });
 });

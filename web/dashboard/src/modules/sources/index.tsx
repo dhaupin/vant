@@ -1,18 +1,19 @@
 import { useEffect, useState } from "react";
 import { exec, ApiError } from "../../api";
+import { actionErrorText, actionFailure, actionResult, type ActionResult } from "../../lib/action-result";
 import { Refusal, isPermissionError } from "../../frame/Refusal";
 import { NotConnected, useDoorOpen, useOperatorSeat, useToolsQuery } from "../../frame/conn";
 import { AppLink } from "../../frame/AppLink";
 import { EmptyState, PanelSkeleton } from "../../frame/ui";
 
 /**
- * Module: sources. Read-only views of the pod's citation ledger and the
- * decision deltas it records for a file. Adding a citation or a delta stays
- * on the pod host; this page never writes either ledger.
+ * Module: sources. Views of the pod's citation ledger and the decision deltas
+ * it records for a file, plus operator-only forms to add a citation or track
+ * a decision change.
  */
 
 const INTRO =
-  "See where decisions came from: the commits this pod recorded as sources, and the changes it recorded for a file. This page only reads.";
+  "See where decisions came from: the commits this pod recorded as sources, and the changes it recorded for a file. An operator seat can add a citation or track a decision change below.";
 
 const TOOLS = {
   citations: "vant_citations_list",
@@ -66,6 +67,20 @@ function timeText(value: unknown): string | null {
   if (typeof value === "string" && value.trim()) return value.trim();
   if (typeof value === "number" && Number.isFinite(value)) return new Date(value).toISOString();
   return null;
+}
+
+function answerProblem(raw: unknown): ApiError | null {
+  const failure = actionFailure(raw);
+  if (!failure) return null;
+  return new ApiError(failure.message, "refused", undefined, {
+    ...(failure.code ? { code: failure.code } : {}),
+  });
+}
+
+function errorProblem(error: unknown): Problem {
+  if (error instanceof ApiError) return error;
+  if (error instanceof Error && error.message) return { message: error.message };
+  return { message: "The pod did not answer." };
 }
 
 function rawText(value: unknown): string {
@@ -129,10 +144,12 @@ export function normalizeDeltas(raw: unknown): ResolutionDelta[] {
 export function citationCheck(raw: unknown): CitationCheck {
   const row = record(raw);
   if (!row) return { cited: false, citation: null, error: null };
+  const code = text(row.code);
+  const error = text(row.error);
   return {
     cited: row.cited === true,
     citation: text(row.citation) || null,
-    error: text(row.error) || null,
+    error: code ? `refused — ${code}: ${error || "the tool refused this call"}` : error || null,
   };
 }
 
@@ -144,6 +161,249 @@ export function citationArgs(commit: string): { commit: string } | null {
 export function resolutionArgs(file: string, limit = 50): { file: string; limit: number } | null {
   const clean = file.trim();
   return clean ? { file: clean, limit } : null;
+}
+
+export type SourceAction = "citationAdd" | "resolutionTrack";
+
+export interface SourceActionFields {
+  commit?: string;
+  context?: string;
+  file?: string;
+  change?: string;
+  changedBy?: string;
+  branch?: string;
+}
+
+export const SOURCE_ACTIONS: ReadonlyArray<{ action: SourceAction; tool: string; label: string }> = [
+  { action: "citationAdd", tool: "vant_citations_add", label: "Add citation" },
+  { action: "resolutionTrack", tool: "vant_resolution_track", label: "Track decision change" },
+];
+
+export type SourceActionBuild =
+  | { ok: true; action: SourceAction; tool: string; args: Record<string, unknown> }
+  | { ok: false; error: string };
+
+/** Build exact arguments for one citation or decision-delta write. */
+export function buildSourceAction(action: SourceAction, fields: SourceActionFields): SourceActionBuild {
+  const clean = (value?: string) => (value ?? "").trim();
+  if (action === "citationAdd") {
+    const commit = clean(fields.commit);
+    if (!commit) return { ok: false, error: "Enter a commit hash." };
+    const context = clean(fields.context);
+    return {
+      ok: true,
+      action,
+      tool: "vant_citations_add",
+      args: { commit, ...(context ? { context } : {}) },
+    };
+  }
+  const file = clean(fields.file);
+  const change = clean(fields.change);
+  if (!file) return { ok: false, error: "Enter a file name." };
+  if (!change) return { ok: false, error: "Enter the decision change." };
+  const changedBy = clean(fields.changedBy);
+  const branch = clean(fields.branch);
+  return {
+    ok: true,
+    action,
+    tool: "vant_resolution_track",
+    args: {
+      file,
+      change,
+      ...(changedBy ? { changed_by: changedBy } : {}),
+      ...(branch ? { branch } : {}),
+    },
+  };
+}
+
+const SOURCE_EMPTY_TEXT: Record<SourceAction, string> = {
+  citationAdd: "Citation added. The pod returned no details.",
+  resolutionTrack: "Decision change tracked. The pod returned no details.",
+};
+
+/** Call one source write and apply the shared action-result rule. */
+export async function runSourceAction(
+  action: SourceAction,
+  fields: SourceActionFields,
+): Promise<ActionResult> {
+  const built = buildSourceAction(action, fields);
+  if (!built.ok) return { text: built.error, bad: true };
+  try {
+    const raw = await exec(built.tool, built.args);
+    return actionResult(raw, {
+      emptyText: SOURCE_EMPTY_TEXT[action],
+      falseFields: [action === "citationAdd" ? "added" : "tracked"],
+    });
+  } catch (err) {
+    return { text: actionErrorText(err), bad: true };
+  }
+}
+
+const sourceFieldLabel = "mt-3 block text-xs font-medium text-ink-soft";
+const sourceFieldInput =
+  "mt-1 w-full rounded border border-line bg-paper px-2 py-1.5 text-sm text-ink outline-none focus:border-accent";
+
+export function SourceActions({
+  caps,
+  onChanged,
+}: {
+  caps: Array<{ name: string; allowed?: boolean }>;
+  onChanged?: () => void;
+}) {
+  const available = SOURCE_ACTIONS.filter((item) =>
+    caps.some((cap) => cap.name === item.tool && cap.allowed !== false),
+  );
+  const [action, setAction] = useState<SourceAction>(available[0]?.action ?? "citationAdd");
+  const [fields, setFields] = useState<SourceActionFields>({});
+  const [busy, setBusy] = useState(false);
+  const [confirm, setConfirm] = useState(false);
+  const [out, setOut] = useState<ActionResult | null>(null);
+  if (available.length === 0) return null;
+  const active = available.find((item) => item.action === action) ?? available[0];
+
+  const setField = (key: keyof SourceActionFields, value: string) => {
+    setFields((previous) => ({ ...previous, [key]: value }));
+    setConfirm(false);
+  };
+
+  const run = async () => {
+    const built = buildSourceAction(active.action, fields);
+    if (!built.ok) {
+      setOut({ text: built.error, bad: true });
+      return;
+    }
+    if (!confirm) {
+      setConfirm(true);
+      setOut(null);
+      return;
+    }
+    setBusy(true);
+    setOut(null);
+    try {
+      const result = await runSourceAction(active.action, fields);
+      setOut(result);
+      if (!result.bad) onChanged?.();
+    } finally {
+      setBusy(false);
+      setConfirm(false);
+    }
+  };
+
+  return (
+    <section
+      className="mt-6 rounded-lg border border-line bg-surface p-4"
+      data-testid="source-actions"
+    >
+      <h2 className="text-sm font-semibold">Source actions</h2>
+      <p className="mt-1 text-xs text-ink-soft">
+        Add a citation or track a decision change. The pod checks each call and
+        returns its answer. The pod host CLI remains available.
+      </p>
+      <label className={sourceFieldLabel}>
+        Action
+        <select
+          value={active.action}
+          onChange={(event) => {
+            setAction(event.target.value as SourceAction);
+            setConfirm(false);
+            setOut(null);
+          }}
+          className={sourceFieldInput}
+        >
+          {available.map((item) => (
+            <option key={item.action} value={item.action}>
+              {item.label}
+            </option>
+          ))}
+        </select>
+      </label>
+      {active.action === "citationAdd" ? (
+        <>
+          <label className={sourceFieldLabel}>
+            Commit hash
+            <input
+              value={fields.commit ?? ""}
+              onChange={(event) => setField("commit", event.target.value)}
+              placeholder="abc1234"
+              className={`${sourceFieldInput} font-mono text-xs`}
+            />
+          </label>
+          <label className={sourceFieldLabel}>
+            Context (optional)
+            <input
+              value={fields.context ?? ""}
+              onChange={(event) => setField("context", event.target.value)}
+              placeholder="Why this commit matters"
+              className={sourceFieldInput}
+            />
+          </label>
+        </>
+      ) : null}
+      {active.action === "resolutionTrack" ? (
+        <>
+          <label className={sourceFieldLabel}>
+            File name
+            <input
+              value={fields.file ?? ""}
+              onChange={(event) => setField("file", event.target.value)}
+              placeholder="identity.md"
+              className={`${sourceFieldInput} font-mono text-xs`}
+            />
+          </label>
+          <label className={sourceFieldLabel}>
+            Decision change
+            <textarea
+              value={fields.change ?? ""}
+              onChange={(event) => setField("change", event.target.value)}
+              rows={3}
+              placeholder="What changed and why"
+              className={sourceFieldInput}
+            />
+          </label>
+          <label className={sourceFieldLabel}>
+            Changed by (optional)
+            <input
+              value={fields.changedBy ?? ""}
+              onChange={(event) => setField("changedBy", event.target.value)}
+              placeholder="agent or user id"
+              className={sourceFieldInput}
+            />
+          </label>
+          <label className={sourceFieldLabel}>
+            Branch (optional)
+            <input
+              value={fields.branch ?? ""}
+              onChange={(event) => setField("branch", event.target.value)}
+              placeholder="main"
+              className={`${sourceFieldInput} font-mono text-xs`}
+            />
+          </label>
+        </>
+      ) : null}
+      <p className="mt-3 rounded border border-err/40 bg-err/10 p-2 text-xs text-err">
+        This writes to the citation or resolution ledger. Review it, then confirm.
+      </p>
+      <button
+        type="button"
+        onClick={() => void run()}
+        disabled={busy}
+        className="mt-3 rounded-md bg-accent px-3 py-1.5 text-xs font-medium text-paper hover:bg-accent-deep disabled:opacity-50"
+      >
+        {busy ? "Running…" : confirm ? "Confirm action" : "Review action"}
+      </button>
+      {out ? (
+        <pre
+          role={out.bad ? "alert" : "status"}
+          aria-live="polite"
+          className={`mt-3 overflow-auto whitespace-pre-wrap break-words rounded border px-3 py-2 font-mono text-xs ${
+            out.bad ? "border-err/40 text-err" : "border-line"
+          }`}
+        >
+          {out.text}
+        </pre>
+      ) : null}
+    </section>
+  );
 }
 
 export function formatWhen(value: string | null): string {
@@ -172,11 +432,14 @@ export default function Sources() {
   const toolsQ = useToolsQuery();
   const [attempt, setAttempt] = useState(0);
 
-  const caps = toolsQ.isSuccess ? toolsQ.data?.tools ?? [] : [];
+  const caps = (toolsQ.isSuccess ? toolsQ.data?.tools ?? [] : []).filter(
+    (cap) => cap.allowed !== false,
+  );
   const has = (name: string) => caps.some((cap) => cap.name === name);
   const canCitations = has(TOOLS.citations);
   const canFormat = has(TOOLS.format);
   const canDeltas = has(TOOLS.deltas);
+  const canActions = caps.some((cap) => SOURCE_ACTIONS.some((item) => item.tool === cap.name));
 
   let body = null;
   if (!open) {
@@ -194,7 +457,7 @@ export default function Sources() {
     ) : (
       <Refusal error={error} onRetry={() => toolsQ.refetch()} />
     );
-  } else if (!canCitations && !canFormat && !canDeltas) {
+  } else if (!canCitations && !canFormat && !canDeltas && !canActions) {
     body = (
       <NotConnected why="This account cannot read citation sources or decision changes on this pod. Ask the pod owner for access." />
     );
@@ -204,6 +467,7 @@ export default function Sources() {
         canCitations={canCitations}
         canFormat={canFormat}
         canDeltas={canDeltas}
+        caps={caps}
         attempt={attempt}
         onRefresh={() => setAttempt((n) => n + 1)}
       />
@@ -229,12 +493,14 @@ function SourcesBody({
   canCitations,
   canFormat,
   canDeltas,
+  caps,
   attempt,
   onRefresh,
 }: {
   canCitations: boolean;
   canFormat: boolean;
   canDeltas: boolean;
+  caps: Array<{ name: string; allowed?: boolean }>;
   attempt: number;
   onRefresh: () => void;
 }) {
@@ -256,14 +522,16 @@ function SourcesBody({
     setCitations({ s: "loading" });
     exec(TOOLS.citations, {})
       .then((raw) => {
-        if (alive) setCitations({ s: "ok", list: normalizeCitations(raw) });
+        if (!alive) return;
+        const problem = answerProblem(raw);
+        if (problem) {
+          setCitations({ s: "down", problem });
+          return;
+        }
+        setCitations({ s: "ok", list: normalizeCitations(raw) });
       })
       .catch((error: unknown) => {
-        if (!alive) return;
-        setCitations({
-          s: "down",
-          problem: error instanceof ApiError ? error : { message: "The pod did not answer." },
-        });
+        if (alive) setCitations({ s: "down", problem: errorProblem(error) });
       });
     return () => {
       alive = false;
@@ -279,7 +547,7 @@ function SourcesBody({
     try {
       setCheck(citationCheck(await exec(TOOLS.format, args)));
     } catch (error) {
-      setCheckProblem(error instanceof ApiError ? error : { message: "The pod did not answer." });
+      setCheckProblem(errorProblem(error));
     } finally {
       setChecking(false);
     }
@@ -290,12 +558,15 @@ function SourcesBody({
     if (!args) return;
     setDeltas({ s: "loading" });
     try {
-      setDeltas({ s: "ok", rows: normalizeDeltas(await exec(TOOLS.deltas, args)) });
+      const raw = await exec(TOOLS.deltas, args);
+      const problem = answerProblem(raw);
+      if (problem) {
+        setDeltas({ s: "down", problem });
+        return;
+      }
+      setDeltas({ s: "ok", rows: normalizeDeltas(raw) });
     } catch (error) {
-      setDeltas({
-        s: "down",
-        problem: error instanceof ApiError ? error : { message: "The pod did not answer." },
-      });
+      setDeltas({ s: "down", problem: errorProblem(error) });
     }
   };
 
@@ -320,7 +591,8 @@ function SourcesBody({
             ) : null}
           </div>
           <p className="mt-1 text-xs text-ink-soft">
-            Commits this pod recorded as sources. Add one on the pod host with{" "}
+            Commits this pod recorded as sources. Add one below as an operator,
+            or on the pod host with{" "}
             <span className="font-mono">vant citations add &lt;commit&gt;</span>.
           </p>
 
@@ -441,7 +713,7 @@ function SourcesBody({
           <h2 className="text-sm font-semibold">Decision changes</h2>
           <p className="mt-1 text-xs text-ink-soft">
             The pod records changes for one file at a time. Enter a file name to
-            read its changes. This page does not add or change them.
+            read its changes, or track a new change below as an operator.
           </p>
           <div className="mt-2 flex flex-wrap items-end gap-2">
             <label className="min-w-0 flex-1 text-xs font-medium">
@@ -518,6 +790,7 @@ function SourcesBody({
           ) : null}
         </section>
       ) : null}
+      <SourceActions caps={caps} onChanged={onRefresh} />
     </div>
   );
 }

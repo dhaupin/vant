@@ -2,13 +2,17 @@ import { useEffect, useState } from "react";
 import { ApiError, exec } from "../../api";
 import { Refusal } from "../../frame/Refusal";
 import { NotConnected, useDoorOpen, useToolsQuery } from "../../frame/conn";
+import { actionErrorText } from "../../lib/action-result";
 
 /**
  * Module: config (catalog #16, Tier S). The dashboard reads a fixed small
  * allowlist of non-secret settings and states plainly that changes stay on
  * the pod host. The pod door is still the authority: an operator seat can
- * call vant_config_get only for this same safe key set, and writes are never
- * exposed here.
+ * call vant_config_get only for this same safe key set.
+ *
+ * Owner decision (Round 161): `vant_config_set` stays host-only. It is not
+ * on the operator-seat allowlist and can target keys outside SAFE_SETTINGS,
+ * so the dashboard exposes no config write form.
  */
 
 export const SAFE_SETTINGS = [
@@ -45,7 +49,11 @@ type SafeRow = { key: string; label: string; value: string };
 function readValue(raw: unknown): unknown {
   if (!raw || typeof raw !== "object") return undefined;
   const record = raw as Record<string, unknown>;
-  if (typeof record.error === "string") throw new Error(record.error);
+  if (typeof record.error === "string") {
+    throw new ApiError(record.error, "refused", undefined, {
+      ...(typeof record.code === "string" && record.code ? { code: record.code } : {}),
+    });
+  }
   return record.value;
 }
 
@@ -74,7 +82,7 @@ function SafeConfigPanel() {
       })
       .catch((e: unknown) => {
         if (!alive) return;
-        setErr(e instanceof ApiError ? e.message : e instanceof Error ? e.message : "The pod did not answer.");
+        setErr(actionErrorText(e));
       })
       .finally(() => {
         if (alive) setLoading(false);
@@ -159,7 +167,7 @@ export default function Config() {
 
   const tools = toolsQ.data?.tools ?? [];
   const canReadSafe = tools.some(
-    (t) => typeof t.name === "string" && t.name === "vant_config_get",
+    (t) => typeof t.name === "string" && t.name === "vant_config_get" && t.allowed !== false,
   );
 
   return (

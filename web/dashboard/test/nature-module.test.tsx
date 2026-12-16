@@ -9,12 +9,22 @@ import type { BoardEvent } from "../src/frame/events";
 
 const mock = vi.hoisted(() => ({
   doorOpen: true,
+  operatorSeat: true,
+  tools: [] as Array<{ name: string; allowed?: boolean }>,
   status: "live" as "idle" | "connecting" | "live" | "down",
   ring: [] as BoardEvent[],
 }));
 
 vi.mock("../src/frame/conn", () => ({
   useDoorOpen: () => mock.doorOpen,
+  useOperatorSeat: () => mock.operatorSeat,
+  useToolsQuery: () => ({
+    isPending: false,
+    isError: false,
+    isSuccess: true,
+    data: { tools: mock.tools },
+    refetch: vi.fn(),
+  }),
   NotConnected: ({ why }: { why: string }) => (
     <div>
       <p>Not connected</p>
@@ -34,14 +44,29 @@ const {
   natureFamilyLabel,
   summarizeNatureEvent,
   natureEventDetails,
+  parseNatureStatus,
+  parseLeisureStatus,
+  parseTempoStatus,
+  parseTempoReceipts,
+  parseConsciousnessStatus,
 } = await import("../src/modules/nature");
 
 const plain = (html: string) => html.replace(/<!-- -->/g, "");
 
 beforeEach(() => {
   mock.doorOpen = true;
+  mock.operatorSeat = true;
   mock.status = "live";
   mock.ring = [];
+  mock.tools = [
+    { name: "nature_status" },
+    { name: "leisure_status" },
+    { name: "tempo_status" },
+    { name: "tempo_receipts" },
+    { name: "consciousness_status" },
+    { name: "nature_flick" },
+    { name: "leisure_autoPursue" },
+  ];
 });
 
 describe("nature helpers", () => {
@@ -101,14 +126,77 @@ describe("nature page", () => {
     expect(html).toContain("Sign in to see nature activity");
   });
 
-  it("shows an honest empty state with no fake controls", () => {
+  it("renders the console reads and gated action cards when tools are allowed", () => {
     const html = plain(renderToString(<Nature />));
     expect(html).toContain("Connected. No nature activity yet");
+    expect(html).toContain("Flywheel");
+    expect(html).toContain("Leisure wants");
+    expect(html).toContain("Tempo windows");
+    expect(html).toContain("Consciousness");
+    expect(html).toContain("Nature actions");
+    expect(html).toContain("Review flick");
+    expect(html).toContain("This changes momentum and may charge");
+    expect(html).toContain("Review request");
+    expect(html).toContain("vant config set leisure.autoPursue true");
+    expect(html).toContain("never turns the gate");
+    expect(html).not.toContain("Door gap: no nature MCP verbs");
     expect(html).toContain("vant nature status");
     expect(html).toContain("vant leisure status");
     expect(html).toContain("vant tempo status");
     expect(html).toContain("vant consciousness status");
-    expect(html).not.toContain("<button");
+  });
+
+  it("hides write buttons and names the operator gate without an operator seat", () => {
+    mock.operatorSeat = false;
+    const html = plain(renderToString(<Nature />));
+    expect(html).toContain("Nature controls need an operator seat");
+    expect(html).toContain("Flywheel");
+    expect(html).not.toContain("Review flick");
+    expect(html).not.toContain("Review request");
+  });
+
+  it("parses real nature/module answers without inventing fields", () => {
+    expect(
+      parseNatureStatus({
+        momentum: 42,
+        threshold: 100,
+        decay: 0.5,
+        tickInterval: 60000,
+        charged: false,
+        ready: false,
+        running: true,
+        lastSpark: 1000,
+        sessions: 2,
+        totalChaos: 5,
+        cosmic: true,
+        live: true,
+      }),
+    ).toMatchObject({ momentum: 42, threshold: 100, running: true, live: true });
+    expect(parseNatureStatus({ error: "nope" })).toBeNull();
+    expect(
+      parseLeisureStatus({
+        brain: "mid",
+        open: 1,
+        pursuedTotal: 3,
+        suggestion: { want: "read" },
+        wants: [{ id: "w1", want: "read", note: "later", pursuedCount: 2, lastPursued: 500 }],
+        recentHistory: [{ ts: 600, want: "read", note: "good" }],
+      }),
+    ).toMatchObject({ open: 1, pursuedTotal: 3, suggestion: "read", brain: "mid" });
+    expect(
+      parseTempoStatus({ now: 10, budgets: [{ id: "b1", label: "work", slicesTotal: 4, slicesFired: 1 }] }),
+    ).toMatchObject({ now: 10, budgets: [{ id: "b1", label: "work" }] });
+    expect(parseTempoReceipts({ receipts: [{ ts: 1, budget: "b1", line: "slice" }] })).toEqual([
+      { ts: 1, budget: "b1", kind: null, line: "slice" },
+    ]);
+    expect(
+      parseConsciousnessStatus({
+        identity: { name: "vant", type: "pod" },
+        awareness: { state: "calm", focus: "work" },
+        values: ["honesty"],
+        activeIntentions: 2,
+      }),
+    ).toMatchObject({ name: "vant", type: "pod", state: "calm", focus: "work", activeIntentions: 2 });
   });
 
   it("shows stream-down state and recent events with details", () => {

@@ -10,6 +10,7 @@ import {
   toolsByPrefix,
 } from "../../frame/conn";
 import { EmptyState, PanelSkeleton } from "../../frame/ui";
+import { EscrowActions } from "./escrow-actions";
 
 /**
  * Module: settlements (catalog #27, route /settlements; prd-web.md 4.3).
@@ -18,8 +19,8 @@ import { EmptyState, PanelSkeleton } from "../../frame/ui";
  *   settlements_list -> local settlement claims + aggregate counts
  *   escrow_status    -> budgets, holds, approvals, quotas, workspace pools, daily window
  *
- * Settlement writes, holds, and releases stay on the pod host. This page
- * renders only what the pod answers, with no invented rows or counts.
+ * The read side renders only what the pod answers, with no invented rows or
+ * counts. Operator-only escrow forms call the real escrow_* tools.
  */
 
 const TOOLS = {
@@ -28,7 +29,7 @@ const TOOLS = {
 } as const;
 
 const INTRO =
-  "See settlement records and the escrow ledger: budgets, holds, approvals, quotas, and workspace pools. This page is read-only.";
+  "See settlement records and the escrow ledger: budgets, holds, approvals, quotas, and workspace pools. An operator seat can use the guided escrow actions below.";
 
 export type LoadState<T> =
   | { s: "loading" }
@@ -393,8 +394,8 @@ export function SettlementHistory({ records }: { records: SettlementRecord[] }) 
         title="No settlement records yet"
         detail={
           <p className="mt-1 text-ink-soft">
-            Records appear here after a trade settles on this pod. Settlement
-            actions stay on the pod host.
+            Records appear here after a trade settles on this pod. This history
+            stays read-only; escrow actions are below.
           </p>
         }
       />
@@ -749,9 +750,11 @@ export function SettlementsResults({
 function SettlementsBody({
   hasEscrow,
   hasSettlements,
+  escrowCaps,
 }: {
   hasEscrow: boolean;
   hasSettlements: boolean;
+  escrowCaps: Array<{ name: string; description?: string; allowed?: boolean }>;
 }) {
   const [attempt, setAttempt] = useState(0);
   const [escrow, setEscrow] = useState<LoadState<EscrowLedger>>({ s: "loading" });
@@ -806,9 +809,11 @@ function SettlementsBody({
         onRetry={() => setAttempt((n) => n + 1)}
       />
 
+      <EscrowActions caps={escrowCaps} onChanged={() => setAttempt((n) => n + 1)} />
+
       <p className="mt-4 text-xs text-ink-soft">
-        Settlement actions, escrow holds, and releases stay on the pod host.
-        This page only reads what the pod reports.
+        Settlement history stays read-only. The pod host keeps settlement actions
+        and any escrow action that is not offered above.
       </p>
     </>
   );
@@ -877,9 +882,8 @@ export default function SettlementsModule() {
     );
   }
 
-  const hasEscrow = toolsByPrefix(toolsQ.data, "escrow_").some(
-    (cap) => cap.name === TOOLS.escrow,
-  );
+  const escrowCaps = toolsByPrefix(toolsQ.data, "escrow_").filter((cap) => cap.allowed !== false);
+  const hasEscrow = escrowCaps.some((cap) => cap.name === TOOLS.escrow);
   const hasSettlements = toolsByPrefix(toolsQ.data, "settlements_").some(
     (cap) => cap.name === TOOLS.settlements,
   );
@@ -895,12 +899,17 @@ export default function SettlementsModule() {
             {TOOLS.settlements}, {TOOLS.escrow}
           </p>
           <p className="mt-1">
-            The pod holds the settlement records and escrow ledger. This page
-            only reads them.
+            The pod holds the settlement records and escrow ledger. The read
+            sections show what it reports; the escrow forms below are separate
+            operator actions.
           </p>
         </details>
       </div>
-      <SettlementsBody hasEscrow={hasEscrow} hasSettlements={hasSettlements} />
+      <SettlementsBody
+        hasEscrow={hasEscrow}
+        hasSettlements={hasSettlements}
+        escrowCaps={escrowCaps}
+      />
     </div>
   );
 }

@@ -1,10 +1,25 @@
 import { renderToString } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import Agents, {
+  AgentActions,
+  AgentDetailPanel,
   RosterView,
+  formatAgentTime,
+  parseAgentDetail,
   extractRoster,
   filterRoster,
+  killArgs,
+  protoContent,
+  protoLoadArgs,
+  readProtoNames,
+  resultFailed,
+  resultText,
   rosterStats,
+  runAgentKill,
+  runAgentProtoList,
+  runAgentProtoLoad,
+  runAgentSpawn,
+  spawnArgs,
   stateTone,
   type RosterAgent,
 } from "../src/modules/agents";
@@ -14,6 +29,13 @@ import Agents, {
  * truthful stats/filtering, honest state tones, and the polished view
  * rendering real rows or an honest empty state (never fabricated rows).
  */
+
+vi.mock("../src/api", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../src/api")>();
+  return { ...actual, exec: vi.fn() };
+});
+
+const api = await import("../src/api");
 
 describe("extractRoster", () => {
   it("tolerates id/agentId, supports mcp, and omits empty fields", () => {
@@ -129,6 +151,7 @@ describe("RosterView rendering", () => {
     expect(html).toContain("failed");
     expect(html).toContain("mystery");
     expect(html).toContain("Showing 3 of 3 agents");
+    expect(html).toContain('aria-label="Details for Ada"');
     expect(html).toContain("Search agents");
     expect(html).toContain("Filter by state");
     expect(html).toContain("Clear filters");
@@ -152,6 +175,82 @@ describe("RosterView rendering", () => {
     expect(html).not.toContain("Showing ");
     expect(html).not.toContain("Search agents");
   });
+
+  it("renders the agent detail panel and loads extra door fields when allowed", () => {
+    const html = renderToString(
+      <AgentDetailPanel
+        agent={{ agentId: "a1", name: "Ada", role: "builder", state: "running", mcp: true }}
+      />,
+    );
+    expect(html).toContain("Agent details");
+    expect(html).toContain("Ada");
+    expect(html).toContain("a1");
+    expect(html).toContain("builder");
+    expect(html).toContain("running");
+    expect(html).toContain("Ready");
+    expect(html).toContain("Loading capabilities, budget, and last seen from the door");
+  });
+
+  it("does not invent missing detail fields and names the operator gate", () => {
+    const html = renderToString(
+      <AgentDetailPanel agent={{ agentId: "a2", mcp: false }} canGetDetail={false} />,
+    );
+    expect(html).toContain("not reported");
+    expect(html).toContain("Not enabled");
+    expect(html).toContain("Capabilities, budgets, and last seen need an operator seat");
+  });
+
+  it("parses agent_get capabilities, budget, and last seen without inventing values", () => {
+    const detail = parseAgentDetail({
+      agent: {
+        id: "a1",
+        name: "Ada",
+        role: "builder",
+        state: "idle",
+        brain: "vant",
+        workspace: "default",
+        capabilities: ["canRead", "canWrite"],
+        created: 1000,
+        lastSeen: 5000,
+        budget: {
+          steps: 3,
+          elapsedMs: 2500,
+          callsLastMinute: 1,
+          limits: { maxSteps: 10, maxWallMs: 60000 },
+          remainingSteps: 7,
+          remainingMs: 57500,
+          extra: "ignored",
+        },
+      },
+      ignored: true,
+    });
+    expect(detail).toEqual({
+      agentId: "a1",
+      name: "Ada",
+      role: "builder",
+      state: "idle",
+      brain: "vant",
+      workspace: "default",
+      team: null,
+      parent: null,
+      capabilities: ["canRead", "canWrite"],
+      created: 1000,
+      lastSeen: 5000,
+      budget: {
+        steps: 3,
+        elapsedMs: 2500,
+        callsLastMinute: 1,
+        limits: { maxSteps: 10, maxWallMs: 60000 },
+        remainingSteps: 7,
+        remainingMs: 57500,
+      },
+    });
+    expect(parseAgentDetail({ agent: { id: "a2", capabilities: null } })?.capabilities).toBeNull();
+    expect(parseAgentDetail({ agent: { id: "a2" } })?.budget).toBeNull();
+    expect(parseAgentDetail({ error: "not found" })).toBeNull();
+    expect(formatAgentTime(5000)).toBe("1970-01-01T00:00:05.000Z");
+    expect(formatAgentTime(null)).toBe("not reported");
+  });
 });
 
 describe("Agents module", () => {
@@ -162,5 +261,189 @@ describe("Agents module", () => {
     expect(html).toContain("See which agents are on this pod, what they do, and whether they are working.");
     expect(html).toContain("state filters only narrow the list you see.");
     expect(html).toContain("data-skeleton");
+  });
+
+  it("keeps the roster readable and gates only the agent actions for a non-operator seat", () => {
+    const html = renderToString(<Agents />);
+    expect(html).toContain("Managing agents needs an operator seat");
+    expect(html).toContain("can read the roster");
+    expect(html).not.toContain("Spawn agent");
+    expect(html).not.toContain("Kill agent");
+  });
+});
+
+describe("agent action helpers", () => {
+  const blank = {
+    name: "",
+    role: "",
+    parent: "",
+    brain: "",
+    team: "",
+    roleId: "",
+    reportsTo: "",
+    capabilities: "",
+  };
+
+  it("builds spawn args from the real fields and omits blanks", () => {
+    expect(spawnArgs(blank)).toEqual({ ok: true, args: {} });
+    expect(
+      spawnArgs({
+        ...blank,
+        name: "  Ada ",
+        role: "builder",
+        parent: " parent-1 ",
+        brain: "vant",
+        team: "team-1",
+        roleId: "role-1",
+        reportsTo: "lead-1",
+        capabilities: "canRead, canWrite, ",
+      }),
+    ).toEqual({
+      ok: true,
+      args: {
+        name: "Ada",
+        role: "builder",
+        parent: "parent-1",
+        brain: "vant",
+        team: "team-1",
+        roleId: "role-1",
+        reportsTo: "lead-1",
+        capabilities: ["canRead", "canWrite"],
+      },
+    });
+  });
+
+  it("refuses capabilities without a parent before the wire", () => {
+    expect(spawnArgs({ ...blank, capabilities: "canRead" })).toEqual({
+      ok: false,
+      error: "Capabilities need a parent agent. Add a parent ID or leave capabilities empty.",
+    });
+  });
+
+  it("validates kill and proto-load ids", () => {
+    expect(killArgs("  ")).toEqual({ ok: false, error: "Enter an agent ID to kill." });
+    expect(killArgs(" a1 ")).toEqual({ ok: true, args: { id: "a1" } });
+    expect(protoLoadArgs("")).toEqual({ ok: false, error: "Enter a proto name to load." });
+    expect(protoLoadArgs(" builder ")).toEqual({ ok: true, args: { name: "builder" } });
+  });
+
+  it("reads proto names and content from real answer shapes", () => {
+    expect(readProtoNames({ protos: ["builder", { name: "reviewer" }, { id: "qa" }, "builder"] })).toEqual([
+      "builder",
+      "reviewer",
+      "qa",
+    ]);
+    expect(readProtoNames({ result: { protos: ["nested"] } })).toEqual(["nested"]);
+    expect(readProtoNames({ protos: "nope" })).toEqual([]);
+    expect(protoContent({ content: "# proto" })).toBe("# proto");
+    expect(protoContent({ result: { content: "nested" } })).toBe("nested");
+    expect(protoContent({ error: "no" })).toBeNull();
+  });
+
+  it("classifies results and keeps typed refusal text", () => {
+    expect(resultFailed({ id: "a1" })).toBe(false);
+    expect(resultFailed(true)).toBe(false);
+    expect(resultFailed(false)).toBe(true);
+    expect(resultFailed({ ok: false, code: "E_DELEGATION_PARENT_UNKNOWN", error: "needs a parent" })).toBe(true);
+    expect(resultText({ code: "E_DELEGATION_PARENT_UNKNOWN", error: "needs a parent" })).toContain(
+      "refused — E_DELEGATION_PARENT_UNKNOWN: needs a parent",
+    );
+    expect(resultText({ id: "a1" })).toContain('"id": "a1"');
+  });
+});
+
+describe("Agent controls with mocked exec", () => {
+  const blank = {
+    name: "Ada",
+    role: "builder",
+    parent: "parent-1",
+    brain: "",
+    team: "",
+    roleId: "",
+    reportsTo: "",
+    capabilities: "",
+  };
+
+  beforeEach(() => {
+    vi.mocked(api.exec).mockReset();
+  });
+
+  it("spawns through agent_spawn and keeps a typed refusal", async () => {
+    vi.mocked(api.exec).mockResolvedValueOnce({ id: "a1", name: "Ada" });
+    const ok = await runAgentSpawn(blank);
+    expect(api.exec).toHaveBeenCalledWith("agent_spawn", { name: "Ada", role: "builder", parent: "parent-1" });
+    expect(ok.bad).toBe(false);
+    expect(ok.text).toContain('"id": "a1"');
+
+    vi.mocked(api.exec).mockResolvedValueOnce({
+      code: "E_DELEGATION_PARENT_UNKNOWN",
+      error: "needs a parent",
+    });
+    const refused = await runAgentSpawn(blank);
+    expect(refused.bad).toBe(true);
+    expect(refused.text).toContain("refused — E_DELEGATION_PARENT_UNKNOWN: needs a parent");
+  });
+
+  it("kills through agent_kill and rejects a blank id before the wire", async () => {
+    vi.mocked(api.exec).mockResolvedValueOnce({ killed: true });
+    const ok = await runAgentKill(" a1 ");
+    expect(api.exec).toHaveBeenCalledWith("agent_kill", { id: "a1" });
+    expect(ok.bad).toBe(false);
+    const blankId = await runAgentKill("  ");
+    expect(blankId.bad).toBe(true);
+    expect(api.exec).toHaveBeenCalledTimes(1);
+  });
+
+  it("lists protos and keeps an error answer as a refusal", async () => {
+    vi.mocked(api.exec).mockResolvedValueOnce({ protos: ["builder", "reviewer"] });
+    const ok = await runAgentProtoList();
+    expect(api.exec).toHaveBeenCalledWith("agent_proto_list", {});
+    expect(ok.out.bad).toBe(false);
+    expect(ok.names).toEqual(["builder", "reviewer"]);
+
+    vi.mocked(api.exec).mockResolvedValueOnce({ code: "E_DENIED", error: "no access" });
+    const refused = await runAgentProtoList();
+    expect(refused.out.bad).toBe(true);
+    expect(refused.names).toBeNull();
+    expect(refused.out.text).toContain("no access");
+  });
+
+  it("loads a proto and keeps its content or refusal", async () => {
+    vi.mocked(api.exec).mockResolvedValueOnce({ content: "# builder" });
+    const ok = await runAgentProtoLoad(" builder ");
+    expect(api.exec).toHaveBeenCalledWith("agent_proto_load", { name: "builder" });
+    expect(ok.out.bad).toBe(false);
+    expect(ok.content).toBe("# builder");
+
+    vi.mocked(api.exec).mockResolvedValueOnce({ error: "unknown proto" });
+    const refused = await runAgentProtoLoad("missing");
+    expect(refused.out.bad).toBe(true);
+    expect(refused.content).toBeNull();
+  });
+});
+
+describe("Agent actions rendering", () => {
+  it("renders the spawn, kill, and proto controls with real labels", () => {
+    const html = renderToString(<AgentActions onChanged={() => {}} />);
+    expect(html).toContain("Manage agents");
+    expect(html).toContain("Spawn agent");
+    expect(html).toContain("Parent agent ID");
+    expect(html).toContain("Capabilities (comma-separated, optional)");
+    expect(html).toContain("Kill agent");
+    expect(html).toContain("List protos");
+    expect(html).toContain("Load proto");
+  });
+
+  it("hides controls the pod does not offer and renders nothing when none exist", () => {
+    const onlySpawn = renderToString(
+      <AgentActions canSpawn canKill={false} canProtoList={false} canProtoLoad={false} onChanged={() => {}} />,
+    );
+    expect(onlySpawn).toContain("Spawn agent");
+    expect(onlySpawn).not.toContain("Kill agent");
+    expect(onlySpawn).not.toContain("List protos");
+    const none = renderToString(
+      <AgentActions canSpawn={false} canKill={false} canProtoList={false} canProtoLoad={false} onChanged={() => {}} />,
+    );
+    expect(none).toBe("");
   });
 });

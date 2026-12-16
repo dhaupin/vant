@@ -96,6 +96,15 @@ describe("config module safe reads", () => {
     expect(html).not.toContain("Run action");
   });
 
+  it("keeps config writes host-only even when vant_config_set is listed", () => {
+    mock.tools = ["vant_config_set"];
+    const html = renderToString(<Config />);
+    expect(html).toContain("Changes stay on the pod host");
+    expect(html).toContain('data-testid="config-safe-unavailable"');
+    expect(html).not.toContain("Run action");
+    expect(html).not.toContain("Save setting");
+  });
+
   it("keeps the disconnected state honest", () => {
     mock.doorOpen = false;
     const html = renderToString(<Config />);

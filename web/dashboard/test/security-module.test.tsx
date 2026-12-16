@@ -8,7 +8,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
  */
 
 const mock = vi.hoisted(() => ({
-  tools: [] as string[],
+  tools: [] as Array<string | { name: string; allowed?: boolean }>,
   doorOpen: true,
   operatorSeat: true,
   pending: false,
@@ -21,7 +21,9 @@ vi.mock("../src/frame/conn", () => ({
     isSuccess: !mock.pending,
     isPending: mock.pending,
     isError: false,
-    data: mock.pending ? undefined : { tools: mock.tools.map((name) => ({ name })) },
+    data: mock.pending
+      ? undefined
+      : { tools: mock.tools.map((tool) => (typeof tool === "string" ? { name: tool } : tool)) },
     refetch: vi.fn(),
   }),
   NotConnected: ({ why }: { why: string }) => (
@@ -32,6 +34,12 @@ vi.mock("../src/frame/conn", () => ({
   ),
 }));
 
+vi.mock("../src/api", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../src/api")>();
+  return { ...actual, exec: vi.fn() };
+});
+
+const api = await import("../src/api");
 const {
   default: Security,
   PipelineCard,
@@ -68,6 +76,9 @@ const {
   readSudoScopes,
   readSudoLayer,
   readHabitatPosture,
+  buildSudoArgs,
+  runSudoAction,
+  SUDO_ACTIONS,
 } = await import("../src/modules/security");
 
 const ALL_TOOLS = [
@@ -89,6 +100,7 @@ beforeEach(() => {
   mock.doorOpen = true;
   mock.operatorSeat = true;
   mock.pending = false;
+  vi.mocked(api.exec).mockReset();
 });
 
 const NOW = Date.parse("2026-12-15T12:00:00.000Z");
@@ -729,5 +741,111 @@ describe("Security page shell", () => {
     expect(html).toContain(
       'You cannot use <span class="font-mono">security_pipeline_report</span>',
     );
+  });
+});
+
+describe("security C1 sudo controls", () => {
+  it("builds exact canonical vant_sudo_* args", () => {
+    expect(buildSudoArgs("createTask", { taskId: " task-1 ", scopes: "read, write" })).toEqual({
+      ok: true,
+      action: "createTask",
+      tool: "vant_sudo_createTask",
+      args: { taskId: "task-1", scopes: ["read", "write"] },
+    });
+    expect(buildSudoArgs("grant", { taskId: "task-1", scope: " write " })).toEqual({
+      ok: true,
+      action: "grant",
+      tool: "vant_sudo_grant",
+      args: { taskId: "task-1", scope: "write" },
+    });
+    expect(buildSudoArgs("revoke", { scope: "read" })).toEqual({
+      ok: true,
+      action: "revoke",
+      tool: "vant_sudo_revoke",
+      args: { scope: "read" },
+    });
+    expect(buildSudoArgs("escalate", { taskId: "task-1", scope: "exec", reason: "run test" })).toEqual({
+      ok: true,
+      action: "escalate",
+      tool: "vant_sudo_escalate",
+      args: { taskId: "task-1", scope: "exec", reason: "run test" },
+    });
+    expect(buildSudoArgs("can", { taskId: "task-1", scope: "read" })).toEqual({
+      ok: true,
+      action: "can",
+      tool: "vant_sudo_can",
+      args: { taskId: "task-1", scope: "read" },
+    });
+    expect(buildSudoArgs("getTask", {})).toEqual({
+      ok: true,
+      action: "getTask",
+      tool: "vant_sudo_getTask",
+      args: {},
+    });
+    expect(buildSudoArgs("suggest", { taskId: "task-1" })).toEqual({
+      ok: true,
+      action: "suggest",
+      tool: "vant_sudo_suggest",
+      args: { taskId: "task-1" },
+    });
+    expect(buildSudoArgs("grant", {})).toEqual({ ok: false, error: "Enter a permission scope." });
+  });
+
+  it("runs through exec and keeps typed refusals", async () => {
+    vi.mocked(api.exec).mockResolvedValueOnce({ allowed: true });
+    const ok = await runSudoAction("can", { taskId: "task-1", scope: "read" });
+    expect(api.exec).toHaveBeenCalledWith("vant_sudo_can", { taskId: "task-1", scope: "read" });
+    expect(ok.bad).toBe(false);
+    expect(ok.text).toContain('"allowed": true');
+
+    vi.mocked(api.exec).mockResolvedValueOnce({ code: "E_SUDO", error: "denied" });
+    const refused = await runSudoAction("grant", { taskId: "task-1", scope: "write" });
+    expect(refused.bad).toBe(true);
+    expect(refused.text).toContain("refused — E_SUDO: denied");
+
+    vi.mocked(api.exec).mockRejectedValueOnce(
+      new api.ApiError("The pod refused this request: denied", "refused", 403, { code: "E_SUDO" }),
+    );
+    const thrown = await runSudoAction("grant", { taskId: "task-1", scope: "write" });
+    expect(thrown.bad).toBe(true);
+    expect(thrown.text).toContain("refused — E_SUDO: The pod refused this request: denied");
+  });
+
+  it("renders the operator panel with confirmation and hides it for a guest seat", () => {
+    expect(SUDO_ACTIONS.map((item) => item.tool)).toEqual([
+      "vant_sudo_can",
+      "vant_sudo_getTask",
+      "vant_sudo_suggest",
+      "vant_sudo_createTask",
+      "vant_sudo_grant",
+      "vant_sudo_revoke",
+      "vant_sudo_escalate",
+    ]);
+    mock.tools = ["vant_sudo_createTask", "vant_sudo_grant"];
+    mock.operatorSeat = true;
+    const html = renderToString(<Security />);
+    expect(html).toContain('data-testid="security-sudo-actions"');
+    expect(html).toContain("Sudo actions");
+    expect(html).toContain("vant_sudo_*");
+    expect(html).toContain("Legacy");
+    expect(html).toContain("sudo_*");
+    expect(html).toContain("Review action");
+    expect(html).toContain("This changes sudo permissions.");
+
+    mock.operatorSeat = false;
+    const hidden = renderToString(<Security />);
+    expect(hidden).not.toContain('data-testid="security-sudo-actions"');
+  });
+
+  it("hides sudo actions the door marks refused", () => {
+    mock.tools = [
+      { name: "vant_sudo_createTask", allowed: false },
+      { name: "vant_sudo_grant", allowed: true },
+    ];
+    mock.operatorSeat = true;
+    const html = renderToString(<Security />);
+    expect(html).toContain('data-testid="security-sudo-actions"');
+    expect(html).not.toContain("Create a sudo task");
+    expect(html).toContain("Grant a scope");
   });
 });

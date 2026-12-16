@@ -100,7 +100,7 @@ export function toolLabel(name: string, description?: string): string | null {
   return first.charAt(0).toUpperCase() + first.slice(1);
 }
 
-export function ToolCall({ name, description }: { name: string; description?: string }) {
+export function ToolCall({ name, description, allowed }: { name: string; description?: string; allowed?: boolean }) {
   const [args, setArgs] = useState("{}");
   const label = toolLabel(name, description);
   const [out, setOut] = useState<{ text: string; bad: boolean } | null>(null);
@@ -136,6 +136,18 @@ export function ToolCall({ name, description }: { name: string; description?: st
       <summary className="flex cursor-pointer flex-wrap items-baseline gap-2 text-xs font-medium">
         <span>{label ?? name}</span>
         {label ? <span className="font-mono text-[10px] font-normal text-ink-soft">· {name}</span> : null}
+        {typeof allowed === "boolean" ? (
+          <span
+            data-testid={`tool-seat-${name}`}
+            className={
+              allowed
+                ? "rounded-full border border-moss/40 bg-moss/10 px-2 py-0.5 text-[10px] font-normal text-moss"
+                : "rounded-full border border-err/40 bg-err/10 px-2 py-0.5 text-[10px] font-normal text-err"
+            }
+          >
+            {allowed ? "Allowed" : "Refused"}
+          </span>
+        ) : null}
       </summary>
       {description ? <p className="mt-1 text-xs text-ink-soft">{description}</p> : null}
       <label htmlFor={argsId} className="mt-2 block text-xs font-medium text-ink-soft">

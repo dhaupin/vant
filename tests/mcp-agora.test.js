@@ -86,6 +86,22 @@ async function main() {
         assert(ledger.metadata.proposal === 'MCP surface roundtrip probe', 'proposal not in metadata');
     });
 
+    await test('forum_vote maps options to the real consensus ballot', async () => {
+        const r = await mcp.execute('forum_vote', {
+            proposal: 'MCP ballot mapping probe',
+            options: ['red', 'blue'],
+            minQuorum: 2,
+        });
+        assert(!r.error, 'forum_vote errored: ' + JSON.stringify(r));
+        assert(r.voted === true && r.voteId, 'no voteId returned: ' + JSON.stringify(r));
+        const ledger = consensus.get(r.voteId);
+        assert(ledger, 'ledger not found for ' + r.voteId);
+        assert(
+            Array.isArray(ledger.ballot) && ledger.ballot[0] === 'red' && ledger.ballot[1] === 'blue',
+            'options did not map to ballot: ' + JSON.stringify(ledger.ballot)
+        );
+    });
+
     await test('forum_castVote + consensus_vote round-trip; double-vote refused', async () => {
         const v1 = await mcp.execute('forum_castVote', { voteId, choice: 'yes', agentId: 'mcp-voter-a' });
         assert(v1.cast === true, 'forum_castVote failed: ' + JSON.stringify(v1));

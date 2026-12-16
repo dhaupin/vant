@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { exec, ApiError } from "../../api";
+import { actionErrorText, actionFailure, actionResult } from "../../lib/action-result";
 import { Refusal } from "../../frame/Refusal";
-import { NotConnected, useDoorOpen, useToolsQuery, toolsByPrefix } from "../../frame/conn";
+import { NotConnected, useDoorOpen, useOperatorSeat, useToolsQuery, toolsByPrefix } from "../../frame/conn";
 
 /**
  * Module: chat (catalog #8, P2 depth). Wired to the door's REAL msg set
@@ -14,10 +15,48 @@ import { NotConnected, useDoorOpen, useToolsQuery, toolsByPrefix } from "../../f
  * this console renders it verbatim — never a fake success.
  */
 
-interface Msg {
+export interface Msg {
   from?: string;
   content?: string;
   timestamp?: number;
+}
+
+export const TAIL_INTERVAL_MS = 5000;
+
+/** Normalize a typed channel name; keep the old form's exact refusal text. */
+export function parseChannelName(raw: string): { ok: true; name: string } | { ok: false; error: string } {
+  const clean = raw.trim().replace(/\s+/g, "-").slice(0, 40);
+  if (!/^[a-z0-9][a-z0-9-]*$/i.test(clean)) {
+    return { ok: false, error: "Use letters, numbers, and dashes, and start with a letter or number." };
+  }
+  return { ok: true, name: clean };
+}
+
+/** Read a msg_list answer without inventing messages. */
+export function readMessages(raw: unknown): Msg[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.filter((item): item is Msg => !!item && typeof item === "object");
+}
+
+/** Read one msg_list answer and keep a returned refusal typed, never empty. */
+export function readMessageList(raw: unknown): { ok: true; messages: Msg[] } | { ok: false; text: string } {
+  const failure = actionFailure(raw);
+  if (failure) {
+    return {
+      ok: false,
+      text: `refused — ${failure.code ? `${failure.code}: ` : ""}${failure.message}`,
+    };
+  }
+  if (!Array.isArray(raw)) {
+    return { ok: false, text: "The pod sent a message list this page could not read." };
+  }
+  return { ok: true, messages: readMessages(raw) };
+}
+
+/** A returned msg_send refusal, or null when the message was accepted. */
+export function messageSendFailure(raw: unknown): string | null {
+  const result = actionResult(raw, { successText: "Message sent.", falseFields: ["sent"] });
+  return result.bad ? result.text : null;
 }
 
 const CHANNELS_KEY = "bolete-channels"; // non-sensitive: channel NAMES the user visited
@@ -42,8 +81,11 @@ function rememberChannel(c: string) {
 
 export default function Chat() {
   const open = useDoorOpen();
+  const operatorSeat = useOperatorSeat();
   const toolsQ = useToolsQuery();
-  const caps = toolsQ.isSuccess ? toolsByPrefix(toolsQ.data, "msg_") : [];
+  const caps = toolsQ.isSuccess
+    ? toolsByPrefix(toolsQ.data, "msg_").filter((cap) => cap.allowed !== false)
+    : [];
 
   const [channels, setChannels] = useState<string[]>(() => visitedChannels());
   const [active, setActive] = useState<string>(visitedChannels()[0] ?? "");
@@ -54,7 +96,8 @@ export default function Chat() {
     );
   }
 
-  const hasSet = caps.some((c) => c.name === "msg_send") && caps.some((c) => c.name === "msg_list");
+  const hasList = caps.some((c) => c.name === "msg_list");
+  const hasSend = operatorSeat && caps.some((c) => c.name === "msg_send");
 
   const openChannel = (c: string) => {
     rememberChannel(c);
@@ -82,16 +125,21 @@ export default function Chat() {
             : <Refusal error={e} onRetry={() => toolsQ.refetch()} />;
         })()
       ) : null}
-      {toolsQ.isSuccess && !hasSet ? (
-        <NotConnected why="This account cannot send or read chat messages on this pod." />
+      {toolsQ.isSuccess && !hasList ? (
+        <NotConnected why="This account cannot read chat messages on this pod." />
+      ) : null}
+      {toolsQ.isSuccess && hasList && !hasSend ? (
+        <p className="mt-4 text-xs text-ink-soft">
+          Sending messages needs an operator seat. You can read messages and use Tail.
+        </p>
       ) : null}
 
-      {hasSet ? (
+      {hasList ? (
         <div className="mt-4 flex flex-col gap-4 sm:flex-row">
           <ChannelRail channels={channels} active={active} onOpen={openChannel} />
           <div className="min-w-0 flex-1">
             {active ? (
-              <ChannelView channel={active} />
+              <ChannelView channel={active} canSend={hasSend} />
             ) : (
               <p className="text-sm text-ink-soft">
                 Pick a channel, or enter a new name, to start.
@@ -109,13 +157,13 @@ function ChannelRail({ channels, active, onOpen }: { channels: string[]; active:
   const [draft, setDraft] = useState("");
   const [nameError, setNameError] = useState("");
   const go = () => {
-    const clean = draft.trim().replace(/\s+/g, "-").slice(0, 40);
-    if (!/^[a-z0-9][a-z0-9-]*$/i.test(clean)) {
-      setNameError("Use letters, numbers, and dashes, and start with a letter or number.");
+    const parsed = parseChannelName(draft);
+    if (!parsed.ok) {
+      setNameError(parsed.error);
       return;
     }
     setNameError("");
-    onOpen(clean);
+    onOpen(parsed.name);
     setDraft("");
   };
   return (
@@ -178,48 +226,62 @@ function ChannelRail({ channels, active, onOpen }: { channels: string[]; active:
   );
 }
 
-function ChannelView({ channel }: { channel: string }) {
+function ChannelView({ channel, canSend }: { channel: string; canSend: boolean }) {
   const [msgs, setMsgs] = useState<Msg[] | null>(null);
   const [state, setState] = useState<"loading" | "ok" | "refused" | "empty">("loading");
   const [refusal, setRefusal] = useState<string>("");
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
+  const [tail, setTail] = useState(false);
   // the channel on screen NOW: a tail read that answers after the person
   // opened another channel must not paint its messages under the new name
   const shown = useRef(channel);
   shown.current = channel;
 
-  const load = async () => {
-    setState("loading");
+  const load = async (silent = false) => {
+    if (!silent) setState("loading");
     try {
       const r = (await exec("msg_list", { channel, limit: 50 })) as unknown;
       if (shown.current !== channel) return;
-      const arr = Array.isArray(r) ? r as Msg[] : [];
-      setMsgs(arr);
-      setState(arr.length === 0 ? "empty" : "ok");
+      const parsed = readMessageList(r);
+      if (!parsed.ok) {
+        setRefusal(parsed.text);
+        setState("refused");
+        return;
+      }
+      setMsgs(parsed.messages);
+      setState(parsed.messages.length === 0 ? "empty" : "ok");
     } catch (err) {
       if (shown.current !== channel) return;
-      if (err instanceof ApiError) {
-        setRefusal(err.message);
-      } else {
-        setRefusal("The pod did not answer.");
-      }
+      setRefusal(actionErrorText(err));
       setState("refused");
     }
   };
 
   useEffect(() => { void load(); }, [channel]);
 
+  useEffect(() => {
+    if (!tail) return;
+    const id = setInterval(() => { void load(true); }, TAIL_INTERVAL_MS);
+    return () => clearInterval(id);
+  }, [tail, channel]);
+
   const send = async () => {
     const content = draft.trim();
-    if (!content || busy) return;
+    if (!canSend || !content || busy) return;
     setBusy(true);
     try {
-      await exec("msg_send", { channel, content, from: "dashboard" });
+      const raw = (await exec("msg_send", { channel, content, from: "dashboard" })) as unknown;
+      const failure = messageSendFailure(raw);
+      if (failure) {
+        setRefusal(failure);
+        setState("refused");
+        return;
+      }
       setDraft("");
       await load();
     } catch (err) {
-      setRefusal(err instanceof ApiError ? err.message : "The message did not reach the pod.");
+      setRefusal(actionErrorText(err));
       setState("refused");
     } finally {
       setBusy(false);
@@ -232,14 +294,27 @@ function ChannelView({ channel }: { channel: string }) {
         <h2 className="font-mono text-sm font-medium">
           <span className="text-accent">#</span> {channel}
         </h2>
-        <button
-          type="button"
-          onClick={load}
-          className="rounded border border-line px-2 py-1 text-xs text-ink-soft hover:bg-ink/5 hover:text-ink"
-        >
-          Refresh messages
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            aria-pressed={tail}
+            onClick={() => setTail((value) => !value)}
+            className="rounded border border-line px-2 py-1 text-xs text-ink-soft hover:bg-ink/5 hover:text-ink"
+          >
+            {tail ? "Stop tail" : "Start tail"}
+          </button>
+          <button
+            type="button"
+            onClick={() => void load()}
+            className="rounded border border-line px-2 py-1 text-xs text-ink-soft hover:bg-ink/5 hover:text-ink"
+          >
+            Refresh messages
+          </button>
+        </div>
       </div>
+      <p className="mt-2 text-[10px] text-ink-soft">
+        Tail polls every {TAIL_INTERVAL_MS / 1000} seconds. It is not a push stream.
+      </p>
 
       <div aria-live="polite">
         {state === "loading" ? (
@@ -270,24 +345,28 @@ function ChannelView({ channel }: { channel: string }) {
         ) : null}
       </div>
 
-      <div className="mt-3 flex gap-2">
-        <input
-          value={draft}
-          onChange={(e) => setDraft(e.target.value)}
-          onKeyDown={(e) => { if (e.key === "Enter") void send(); }}
-          placeholder={`Write a message in #${channel}`}
-          aria-label={`Message in #${channel}`}
-          className="w-full rounded-md border border-line bg-paper px-2 py-1.5 text-sm outline-none focus:border-accent"
-        />
-        <button
-          type="button"
-          onClick={send}
-          disabled={busy || !draft.trim()}
-          className="shrink-0 rounded-md bg-accent px-3 py-1.5 text-sm text-paper hover:bg-accent-deep disabled:opacity-50"
-        >
-          {busy ? "Sending…" : "Send"}
-        </button>
-      </div>
+      {canSend ? (
+        <div className="mt-3 flex gap-2">
+          <input
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            onKeyDown={(e) => { if (e.key === "Enter") void send(); }}
+            placeholder={`Write a message in #${channel}`}
+            aria-label={`Message in #${channel}`}
+            className="w-full rounded-md border border-line bg-paper px-2 py-1.5 text-sm outline-none focus:border-accent"
+          />
+          <button
+            type="button"
+            onClick={send}
+            disabled={busy || !draft.trim()}
+            className="shrink-0 rounded-md bg-accent px-3 py-1.5 text-sm text-paper hover:bg-accent-deep disabled:opacity-50"
+          >
+            {busy ? "Sending…" : "Send"}
+          </button>
+        </div>
+      ) : (
+        <p className="mt-3 text-xs text-ink-soft">Sending messages needs an operator seat.</p>
+      )}
     </div>
   );
 }
