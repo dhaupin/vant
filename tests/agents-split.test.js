@@ -298,6 +298,18 @@ test('protos: loadProto refuses invalid names, returns null for unknown', () => 
     return true;
 });
 
+test('protos: a listed proto loads its definition', () => {
+    const agents = require(path.join(ROOT, 'lib', 'agents'));
+    const names = agents.listProtos();
+    const name = names.includes('engineer') ? 'engineer' : names[0];
+    if (!name) return { success: true };
+    const proto = agents.loadProto(name);
+    if (!proto || typeof proto.content !== 'string' || !proto.content) {
+        return { success: false, error: 'listed proto did not load: ' + name };
+    }
+    return { success: true };
+});
+
 test('protos: listProtos/listFolders return arrays; loadFolder tolerates unknown', () => {
     const agents = require(path.join(ROOT, 'lib', 'agents.js'));
     if (!Array.isArray(agents.listProtos())) return { success: false, error: 'listProtos not array' };
