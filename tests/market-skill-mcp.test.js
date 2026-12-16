@@ -80,12 +80,12 @@ async function main() {
         }
     });
 
-    await test('skill list is write-class and guests cannot flip the gate while gate read stays open', async () => {
+    await test('skill list is write-class and the skill gate is admin-class for reads and sets', async () => {
         const guests = require(path.join(ROOT, 'lib', 'guests'));
         assert(guests.classifyTool('market_skill_list') === 'write',
             'market_skill_list must be write-class for guests');
-        assert(guests.classifyTool('market_skill_gate') === 'read',
-            'market_skill_gate read must stay observer-safe');
+        assert(guests.classifyTool('market_skill_gate') === 'admin',
+            'market_skill_gate must be admin-class at the guest door');
         const observer = {
             guest: { id: 'obs', role: 'observer', tools: ['market_skill_list', 'market_skill_gate'] },
             caps: ['canRead'],
@@ -95,8 +95,8 @@ async function main() {
         assert(listAuth && listAuth.allowed === false,
             'observer guest must not reach market_skill_list: ' + JSON.stringify(listAuth));
         const gateReadAuth = guests.authorize('market_skill_gate', observer);
-        assert(gateReadAuth && gateReadAuth.allowed === true,
-            'observer guest should still read the gate: ' + JSON.stringify(gateReadAuth));
+        assert(gateReadAuth && gateReadAuth.allowed === false && gateReadAuth.reasonCode === 'E_GUEST_ADMIN',
+            'observer guest must be refused the gate at the door: ' + JSON.stringify(gateReadAuth));
 
         const guestSet = await mcp._requestAls.run(
             { guest: { id: 'hum', role: 'human' } },
@@ -108,14 +108,23 @@ async function main() {
                 }
             }
         );
-        assert(guestSet && (guestSet.code === 'PERMISSION_DENIED' || /operator seat/.test(guestSet.error || '')),
+        assert(guestSet && guestSet.code === 'PERMISSION_DENIED' && /operator seat/.test(guestSet.error || ''),
             'guest gate set was not refused: ' + JSON.stringify(guestSet));
-        const stillOff = await mcp._requestAls.run(
+        const guestRead = await mcp._requestAls.run(
             { guest: { id: 'hum', role: 'human' } },
-            () => mcp.execute('market_skill_gate', {})
+            async () => {
+                try {
+                    return await mcp.execute('market_skill_gate', {});
+                } catch (e) {
+                    return { code: e.code, error: e.message };
+                }
+            }
         );
+        assert(guestRead && guestRead.code === 'PERMISSION_DENIED' && /operator seat/.test(guestRead.error || ''),
+            'guest gate read was not refused by the handler guard: ' + JSON.stringify(guestRead));
+        const stillOff = await mcp.execute('market_skill_gate', {});
         assert(stillOff && stillOff.enabled === false,
-            'guest gate set changed state: ' + JSON.stringify(stillOff));
+            'guest gate call changed state: ' + JSON.stringify(stillOff));
     });
 
     await test('gate set on/off reports state and refuses ops again when off', async () => {

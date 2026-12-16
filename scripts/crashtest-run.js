@@ -6297,7 +6297,7 @@ harness.registerRoute('carriers-lane', async (ctx) => {
                     const png = list.find((c) => c.id === 'png');
                     out.push({ op: 'roster', ok: true, real,
                         pngAvailable: png ? png.available === true : null,
-                        pngNamed: !!(png && png.available === false && png.blocker && png.blocker.length > 10),
+                        pngUnblocked: !!(png && png.available === true && !png.blocker),
                         qrReal: !!(list.find((c) => c.id === 'qr') || {}).available,
                         noOverstatements: list.every((c) => c.available === true || (c.available === false && c.blocker)) });
                     continue;

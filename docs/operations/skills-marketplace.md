@@ -112,9 +112,9 @@ Seven tools: six skill operations plus the gate:
 | `market_skill_settle` | `tradeId`, `decision` confirm\|refute (req), `agentId` | `agentId` = the buyer |
 | `market_skill_sweep` | (none) | TTL evidence sweep for stale pending_delivery trades |
 | `market_skill_status` | `listingId` | pre-trade snapshot incl. legacy + shill-resistant reputation |
-| `market_skill_gate` | `value` (true/false) or none to read | persisted brain-config write |
+| `market_skill_gate` | `value` (true/false) or none to read | persisted brain-config read/write (operator-only) |
 
-All six are gate-inert (`E_SKILLS_DISABLED`) while `market.skillsEnabled` is off - including the allowlist path through `lib/rules.js` (the skill tool names contain no deny-substring; adding a name to `SAFE_TOOL_ALLOWLIST` stays a deliberate review act). The dashboard `/market` page guides all seven tools in its `Skill market` panel: reads stay available to allowed seats, writes need an operator seat and review/confirm, and listing sends `context.consentGiven: true`. For guests, `market_skill_list` is write-class (needs `canWrite`), and `market_skill_gate` reads stay open to observers while a `value` set refuses with `PERMISSION_DENIED`.
+All six are gate-inert (`E_SKILLS_DISABLED`) while `market.skillsEnabled` is off - including the allowlist path through `lib/rules.js` (the skill tool names contain no deny-substring; adding a name to `SAFE_TOOL_ALLOWLIST` stays a deliberate review act). The dashboard `/market` page guides all seven tools in its `Skill market` panel: reads stay available to allowed seats, writes need an operator seat and review/confirm, and listing sends `context.consentGiven: true`. For guests, `market_skill_list` is write-class (needs `canWrite`), and `market_skill_gate` is admin-class: both reads and sets refuse with `E_GUEST_ADMIN` at the door and `PERMISSION_DENIED` in the handler.
 
 ## 6. Timeout automation + evidence rules (U6.6)
 
