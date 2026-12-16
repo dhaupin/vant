@@ -1582,7 +1582,9 @@ const BACKUP_CHILD = `${CHILD_STDOUT_GUARD}
 const TMPSPACE_CHILD = `${CHILD_STDOUT_GUARD}
 (async () => {
     delete require.cache[require.resolve('./lib/brain.js')];
-    try { require('./lib/sandbox').defaultSandbox.setCapabilities({ canRead: true, canWrite: true, canSpawn: true, canNetwork: true }); } catch (e0) {}
+    // (round 183) round 177 put tmp delete/clear behind canDelete; the probe
+    // grades those legs, so the child must grant the capability it exercises.
+    try { require('./lib/sandbox').defaultSandbox.setCapabilities({ canRead: true, canWrite: true, canDelete: true, canSpawn: true, canNetwork: true }); } catch (e0) {}
     const brain = require('./lib/brain.js');
     const tmp = require('./lib/tmp.js');
     const sudo = require('./lib/sudo.js');
@@ -1591,7 +1593,9 @@ const TMPSPACE_CHILD = `${CHILD_STDOUT_GUARD}
         regStream: null, regMessage: null, handlersRead: null, handlersCleared: null,
         handlersNullAfter: null, ok: true };
     try {
-        sudo.createTask('ct-tmp', ['read', 'write', 'exec']);
+        // (round 183) tmp delete/clear answer EPERM unless the task carries
+        // the delete scope; round 177 closed the space set and kept the gate.
+        sudo.createTask('ct-tmp', ['read', 'write', 'delete', 'exec']);
         tmp.setTaskId('ct-tmp');
         try { await tmp.put('shared', '../evil-x', 'c'); out.hostilePut = { threw: false }; }
         catch (e5) { out.hostilePut = { threw: true, code: e5 && e5.code }; }
@@ -3516,7 +3520,10 @@ const API_CENSUS_CHILD = `${CHILD_STDOUT_GUARD}
     const pathMod = require('path');
     const out = { family: 'api-object', ok: true, bail: null };
     try {
-        try { require('./lib/sandbox').defaultSandbox.setCapabilities({ canRead: true, canWrite: true }); } catch (e0) {}
+        // (round 183) the shared-handoff leg deletes what it put, and round 177
+        // put tmp delete behind canDelete - grant it or the round trip reads
+        // as a broken door.
+        try { require('./lib/sandbox').defaultSandbox.setCapabilities({ canRead: true, canWrite: true, canDelete: true }); } catch (e0) {}
         const freshApi = () => {
             delete require.cache[require.resolve('./lib/api.js')];
             return require('./lib/api.js');
@@ -3627,7 +3634,7 @@ const CIRCUIT_CHILD = `${CHILD_STDOUT_GUARD}
         out.nullFeedImmune = brain.getLoadCircuitStatus().failures === 0;
         // 2. the seed (for the half-open probe's SUCCESS leg: null returns
         // never record success, so the probe must answer real content)
-        brain.updateMyStuff('circuit-seed', 'seed content');
+        await brain.writeTo({ name: brain.getCurrentBrain(), type: 'private' }, 'circuit-seed', 'seed content');
         // 3. the REAL wedge: a poisoned CRITICAL pipeline handler (vaf) —
         // the documented failure path #1. DI threshold 2 makes the OPEN
         // transition reachable in-test.
@@ -3754,7 +3761,7 @@ const REMOTE_CHILD = `${CHILD_STDOUT_GUARD}
         brain.setRemoteURL('');
         out.urlRestore = brain.getRemoteURL() !== undefined;
         // 3. the cache laws over a REAL seed
-        brain.updateMyStuff('cache-census', 'V1');
+        await brain.writeTo({ name: brain.getCurrentBrain(), type: 'private' }, 'cache-census', 'V1');
         const a = await brain.load('cache-census');
         const b = await brain.load('cache-census');
         out.cacheHitLaw = !!(a && a.content === 'V1' && b && b.content === 'V1' && brain.getMetrics().cacheHits > 0);
