@@ -10,6 +10,10 @@
       "title": "the base tip's own gates were red",
       "sections": [
         {
+          "name": "Round 183: Full live dashboard walk in guest, operator, and admin modes; proto loading, Chain probe, and directory reads",
+          "items": []
+        },
+        {
           "name": "Round 182: Live preview write walk for guests, lander, and market; canTrade grant; fs census",
           "items": []
         },
