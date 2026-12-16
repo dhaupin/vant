@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { ApiError, exec } from "../../api";
-import { NotConnected } from "../../frame/conn";
+import { NotConnected, useOperatorSeat, useToolsQuery, toolsByPrefix } from "../../frame/conn";
 import { Refusal } from "../../frame/Refusal";
 import { EmptyState, PanelSkeleton, Progress } from "../../frame/ui";
 
@@ -761,6 +761,7 @@ function DetailPanel({
   detail,
   summary,
   defaultAgentId,
+  canVote,
   onRetry,
   onVoted,
 }: {
@@ -768,6 +769,7 @@ function DetailPanel({
   detail: DetailState;
   summary: TopicSummary | undefined;
   defaultAgentId: string;
+  canVote: boolean;
   onRetry: () => void;
   onVoted: (topic: string, agentId: string, outcome: string) => void;
 }) {
@@ -1132,7 +1134,11 @@ function DetailPanel({
       ) : null}
 
       {votingOpen ? (
-        ballot.length > 0 ? (
+        !canVote ? (
+          <p className="mt-4 rounded-md border border-line bg-paper/50 px-3 py-2 text-xs text-ink-soft">
+            Voting needs an operator seat. You can still read the topic and its count.
+          </p>
+        ) : ballot.length > 0 ? (
           <VoteForm
             key={`${topic}:${defaultAgentId}`}
             topic={topic}
@@ -1375,6 +1381,16 @@ function CreateTopicForm({ onCreated }: { onCreated: (topic: string) => void }) 
 /* ------------------------------------------------------------------ page */
 
 export default function Consensus() {
+  const operatorSeat = useOperatorSeat();
+  const toolsQ = useToolsQuery();
+  const caps = toolsQ.isSuccess ? toolsByPrefix(toolsQ.data, "consensus_").filter((c) => c.allowed !== false) : [];
+  const usable = (name: string): boolean =>
+    caps.some((c) => c.name === name && (operatorSeat || c.guestClass === "read"));
+  const canReadList = usable("consensus_list");
+  const canReadDetail = usable("consensus_get");
+  const canTally = operatorSeat && caps.some((c) => c.name === "consensus_tally");
+  const canCreate = operatorSeat && caps.some((c) => c.name === "consensus_create");
+  const canVote = operatorSeat && caps.some((c) => c.name === "consensus_vote");
   const [viewerInput, setViewerInput] = useState("");
   const [viewer, setViewer] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
@@ -1386,7 +1402,12 @@ export default function Consensus() {
   const [actionNotice, setActionNotice] = useState("");
 
   useEffect(() => {
+    if (!toolsQ.isSuccess) return;
     let cancelled = false;
+    if (!canReadList) {
+      setList({ s: "down", error: { message: "This account cannot read consensus topics on this pod." } });
+      return;
+    }
     setList({ s: "loading" });
 
     const load = async () => {
@@ -1425,13 +1446,14 @@ export default function Consensus() {
     return () => {
       cancelled = true;
     };
-  }, [viewer, reloadKey]);
+  }, [viewer, reloadKey, toolsQ.isSuccess, canReadList]);
 
   useEffect(() => {
     if (!selectedTopic) {
       setDetail({ s: "idle" });
       return;
     }
+    if (!toolsQ.isSuccess) return;
     let cancelled = false;
     setDetail({ s: "loading" });
 
@@ -1440,8 +1462,10 @@ export default function Consensus() {
         const args: Record<string, unknown> = { topic: selectedTopic };
         if (viewer) args.viewerId = viewer;
         const [ledgerRaw, tallyRaw] = await Promise.all([
-          exec("consensus_get", args),
-          exec("consensus_tally", { topic: selectedTopic }),
+          canReadDetail
+            ? exec("consensus_get", args)
+            : Promise.resolve({ error: "This account cannot read topic details on this pod." }),
+          canTally ? exec("consensus_tally", { topic: selectedTopic }) : Promise.resolve(null),
         ]);
         if (cancelled) return;
 
@@ -1499,7 +1523,7 @@ export default function Consensus() {
     return () => {
       cancelled = true;
     };
-  }, [selectedTopic, viewer, reloadKey]);
+  }, [selectedTopic, viewer, reloadKey, toolsQ.isSuccess, canReadDetail, canTally]);
 
   const topics = list.s === "ok" ? list.topics : [];
   const statusOptions = ["all", "open", "quorum", "passed", "rejected", "expired"];
@@ -1746,13 +1770,27 @@ export default function Consensus() {
             detail={detail}
             summary={selectedSummary}
             defaultAgentId={viewer}
+            canVote={canVote}
             onRetry={() => setReloadKey((key) => key + 1)}
             onVoted={handleVoted}
           />
         </div>
       </div>
 
-      <CreateTopicForm onCreated={handleCreated} />
+      {canCreate ? (
+        <CreateTopicForm onCreated={handleCreated} />
+      ) : (
+        <section
+          className="mt-6 rounded-lg border border-line bg-surface p-4 text-sm"
+          data-testid="consensus-operator-gate"
+        >
+          <p className="font-medium">Creating topics and voting need an operator seat</p>
+          <p className="mt-1 text-ink-soft">
+            You can read topics and their vote counts. Sign in with an admin
+            account and bind an operator seat in Settings to create topics or vote.
+          </p>
+        </section>
+      )}
     </div>
   );
 }

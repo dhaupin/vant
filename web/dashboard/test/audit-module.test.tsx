@@ -3,11 +3,12 @@ import { describe, expect, it, vi } from "vitest";
 import { ApiError } from "../src/api";
 
 const mockTools = vi.hoisted(() => ({
+  operatorSeat: true,
   tools: [
-    { name: "vant_audit_list", description: "Read the audit ledger" },
-    { name: "vant_audit_log", description: "Append an entry to the audit ledger" },
-    { name: "audit_extra", description: "Extra audit surface" },
-  ] as Array<{ name: string; description?: string }>,
+    { name: "vant_audit_list", description: "Read the audit ledger", guestClass: "read" },
+    { name: "vant_audit_log", description: "Append an entry to the audit ledger", guestClass: "write" },
+    { name: "audit_extra", description: "Extra audit surface", guestClass: "write" },
+  ] as Array<{ name: string; description?: string; guestClass?: string }>,
 }));
 
 vi.mock("../src/frame/conn", async (importOriginal) => {
@@ -15,7 +16,7 @@ vi.mock("../src/frame/conn", async (importOriginal) => {
   return {
     ...actual,
     useDoorOpen: () => true,
-    useOperatorSeat: () => true,
+    useOperatorSeat: () => mockTools.operatorSeat,
     useToolsQuery: () => ({
       isSuccess: true,
       isPending: false,

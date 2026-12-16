@@ -96,7 +96,7 @@ export default function Chat() {
     );
   }
 
-  const hasList = caps.some((c) => c.name === "msg_list");
+  const hasList = caps.some((c) => c.name === "msg_list" && (operatorSeat || c.guestClass === "read"));
   const hasSend = operatorSeat && caps.some((c) => c.name === "msg_send");
 
   const openChannel = (c: string) => {

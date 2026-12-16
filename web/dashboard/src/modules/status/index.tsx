@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { health, tools, breakers, exec, ApiError } from "../../api";
+import { useOperatorSeat } from "../../frame/conn";
 
 /**
  * Module: status (catalog #3). Checks for this app, the bridge, and the
@@ -227,6 +228,7 @@ function PipelineScanCard() {
 }
 
 export default function Status() {
+  const operatorSeat = useOperatorSeat();
   const healthProbe = useProbe("pod health", health);
   const toolsProbe = useProbe("pod actions", tools);
   const edgeProbe = useEdgeBreakers();
@@ -252,7 +254,20 @@ export default function Status() {
         <Card name="Pod actions" kind={toolsProbe} />
       </div>
       <div className="mt-2 space-y-2">
-        <PipelineScanCard />
+        {operatorSeat ? (
+          <PipelineScanCard />
+        ) : (
+          <div
+            className="rounded-lg border border-line bg-surface px-3 py-3 text-sm"
+            data-testid="status-pipeline-gate"
+          >
+            <p className="font-medium">Safety check needs an operator seat</p>
+            <p className="mt-1 text-xs text-ink-soft">
+              Reading the pod safety report is an admin action. Sign in with an
+              admin account and bind an operator seat in Settings to view it.
+            </p>
+          </div>
+        )}
       </div>
       <p className="mt-3 text-xs text-ink-soft">
         A red card means the check could not run, or the pod did not allow it.

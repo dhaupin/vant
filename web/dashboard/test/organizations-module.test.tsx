@@ -11,10 +11,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mock = vi.hoisted(() => ({
   tools: [] as string[],
   doorOpen: true,
+  operatorSeat: true,
 }));
 
 vi.mock("../src/frame/conn", () => ({
   useDoorOpen: () => mock.doorOpen,
+  useOperatorSeat: () => mock.operatorSeat,
   useToolsQuery: () => ({
     isSuccess: true,
     isPending: false,
@@ -69,6 +71,7 @@ const TEAM_TOOLS = [
 beforeEach(() => {
   mock.tools = [...TEAM_TOOLS];
   mock.doorOpen = true;
+  mock.operatorSeat = true;
 });
 
 describe("organization tool argument builders", () => {

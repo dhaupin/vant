@@ -818,7 +818,9 @@ export default function Nature() {
 
   const names = new Set(
     toolsQ.isSuccess
-      ? (toolsQ.data?.tools ?? []).filter((tool) => tool.allowed !== false).map((tool) => tool.name)
+      ? (toolsQ.data?.tools ?? [])
+          .filter((tool) => tool.allowed !== false && (operatorSeat || tool.guestClass === "read"))
+          .map((tool) => tool.name)
       : [],
   );
   const canNature = names.has("nature_status");

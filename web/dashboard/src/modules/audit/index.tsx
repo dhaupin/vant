@@ -287,7 +287,9 @@ export default function Audit() {
   const all = toolsQ.data?.tools ?? [];
   const podCaps = podAuditTools(all);
   const other = otherAuditTools(all);
-  const hasLedgerTool = podCaps.some((cap) => cap.name === "vant_audit_list");
+  const hasLedgerTool = podCaps.some(
+    (cap) => cap.name === "vant_audit_list" && cap.allowed !== false && (operatorSeat || cap.guestClass === "read"),
+  );
 
   return (
     <div>

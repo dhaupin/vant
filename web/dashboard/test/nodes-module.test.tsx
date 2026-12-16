@@ -13,6 +13,7 @@ vi.mock("../src/frame/conn", async (importOriginal) => {
   return {
     ...actual,
     useDoorOpen: () => true,
+    useOperatorSeat: () => true,
     useToolsQuery: () => ({
       isPending: false,
       isError: false,
@@ -20,12 +21,12 @@ vi.mock("../src/frame/conn", async (importOriginal) => {
       isFetching: false,
       data: {
         tools: [
-          { name: "nodes_list", description: "List known peer nodes" },
-          { name: "agora_nodes", description: "List crew-bus peers" },
-          { name: "agora_sync_status", description: "Sync surface status" },
-          { name: "nodes_probe", description: "Extra node probe" },
-          { name: "registry_stats", description: "Extra registry stats" },
-          { name: "agent_list", description: "Unrelated tool" },
+          { name: "nodes_list", description: "List known peer nodes", guestClass: "read" },
+          { name: "agora_nodes", description: "List crew-bus peers", guestClass: "write" },
+          { name: "agora_sync_status", description: "Sync surface status", guestClass: "read" },
+          { name: "nodes_probe", description: "Extra node probe", guestClass: "write" },
+          { name: "registry_stats", description: "Extra registry stats", guestClass: "write" },
+          { name: "agent_list", description: "Unrelated tool", guestClass: "read" },
         ],
       },
       refetch: vi.fn(),

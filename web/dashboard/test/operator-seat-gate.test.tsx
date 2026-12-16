@@ -59,9 +59,9 @@ describe("admin-only page gates", () => {
     actions.setAccount({ role: "viewer" }, ["local"], []);
 
     const pairing = plain(renderToString(<Pairing />));
-    expect(pairing).toContain("Creating a voucher needs admin access");
+    expect(pairing).toContain("Pairing vouchers need an operator seat");
     expect(pairing).not.toContain("Create pairing voucher");
-    expect(pairing).toContain("Redeem a voucher");
+    expect(pairing).not.toContain("Redeem a voucher");
 
     const guests = plain(renderToString(<Guests />));
     expect(guests).toContain("Managing guests needs admin access");
@@ -92,7 +92,7 @@ describe("admin-only page gates", () => {
     actions.setAccount({ role: "admin" }, ["local"], []);
 
     const pairing = plain(renderToString(<Pairing />));
-    expect(pairing).toContain("Creating a voucher needs admin access");
+    expect(pairing).toContain("Pairing vouchers need an operator seat");
     expect(pairing).not.toContain("Create pairing voucher");
 
     const guests = plain(renderToString(<Guests />));
@@ -121,7 +121,7 @@ describe("admin-only page gates", () => {
 
     const pairing = plain(renderToString(<Pairing />));
     expect(pairing).toContain("Create pairing voucher");
-    expect(pairing).not.toContain("Creating a voucher needs admin access");
+    expect(pairing).not.toContain("Pairing vouchers need an operator seat");
     expect(pairing).toContain("Redeem voucher");
 
     const guests = plain(renderToString(<Guests />));

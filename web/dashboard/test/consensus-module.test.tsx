@@ -1,5 +1,32 @@
 import { renderToString } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+
+const mock = vi.hoisted(() => ({
+  operatorSeat: true,
+  tools: [
+    { name: "consensus_list", guestClass: "read" },
+    { name: "consensus_get", guestClass: "read" },
+    { name: "consensus_create", guestClass: "write" },
+    { name: "consensus_vote", guestClass: "write" },
+    { name: "consensus_tally", guestClass: "write" },
+  ] as Array<{ name: string; guestClass?: string; allowed?: boolean }>,
+}));
+
+vi.mock("../src/frame/conn", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../src/frame/conn")>();
+  return {
+    ...actual,
+    useOperatorSeat: () => mock.operatorSeat,
+    useToolsQuery: () => ({
+      isSuccess: true,
+      isPending: false,
+      isError: false,
+      data: { tools: mock.tools },
+      refetch: vi.fn(),
+    }),
+  };
+});
+
 import Consensus, {
   ballotError,
   consensusCreateArgs,
@@ -242,5 +269,18 @@ describe("consensus module rendering", () => {
     expect(html).toContain("Public (no scope owner)");
     expect(html).toContain("the visibility choice applies only when you set a scope owner");
     expect(html).toContain("Trust-weighted votes");
+  });
+
+  it("hides create and vote controls for a guest while keeping read-class topics", () => {
+    mock.operatorSeat = false;
+    try {
+      const html = renderToString(<Consensus />);
+      expect(html).toContain('data-testid="consensus-operator-gate"');
+      expect(html).toContain("Creating topics and voting need an operator seat");
+      expect(html).not.toContain('data-testid="consensus-create-form"');
+      expect(html).not.toContain("Create topic");
+    } finally {
+      mock.operatorSeat = true;
+    }
   });
 });
