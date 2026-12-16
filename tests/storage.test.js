@@ -427,6 +427,7 @@ asyncTest('FileStorage has()/read() verdicts unchanged, one existence probe', as
                 s.has('linkdir/x.md') === false,
                 s.read('sub/a.md') === 'A',
                 s.read('sub/missing.md') === null,
+                s.read('sub') === null,
                 throws(() => s.read('sub/link.md')),
                 throws(() => s.read('sub/dangling.md')),
                 throws(() => s.read('linkdir/x.md'))
