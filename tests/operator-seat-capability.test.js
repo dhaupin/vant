@@ -359,6 +359,8 @@ async function withDoor(fn) {
         });
 
         await check('D3e /tools and /mcp/tools label each tool for the operator seat', async () => {
+            const nodePath = require('path');
+            const guests = require(nodePath.join(ROOT, 'lib', 'guests'));
             for (const path of ['/tools', '/mcp/tools']) {
                 const r = await get(tokens.seat, path);
                 assert.strictEqual(r.status, 200, path + ' status ' + r.status + ': ' + r.body.slice(0, 200));
@@ -368,6 +370,22 @@ async function withDoor(fn) {
                 const byName = new Map(rows.map((row) => [row.name, row]));
                 assert.strictEqual(byName.get('cron_schedule') && byName.get('cron_schedule').allowed, true, path + ' did not mark cron_schedule allowed');
                 assert.strictEqual(byName.get('vant_config_set') && byName.get('vant_config_set').allowed, false, path + ' did not mark vant_config_set refused');
+                for (const [name, cls] of [
+                    ['brain_read', 'read'],
+                    ['brain_stack', 'write'],
+                    ['vant_brain_my_list', 'read'],
+                    ['vant_brain_backups', 'write'],
+                    ['vant_memory_recall', 'write'],
+                    ['vant_search', 'read'],
+                    ['vant_search_semantic', 'write']
+                ]) {
+                    const row = byName.get(name);
+                    assert.ok(row, path + ' missing ' + name);
+                    assert.strictEqual(row.guestClass, cls, path + ' ' + name + ' guestClass ' + row.guestClass + ' != ' + cls);
+                }
+                for (const row of rows) {
+                    assert.strictEqual(row.guestClass, guests.classifyTool(row.name), path + ' guestClass drift for ' + row.name);
+                }
             }
         });
 

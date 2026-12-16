@@ -6,10 +6,11 @@ import { actionErrorText, actionResult, type ActionResult } from "../../lib/acti
 /**
  * Guided C3 brain files and backups controls (all 18 vant_brain_* tools).
  *
- * Reads:
+ * Read-class at the guest door (the only tools non-operator guests see):
+ *   vant_brain_my_get { name }, vant_brain_my_list {}
+ * Write-class read-labeled tools (operator-only at the guest door):
  *   vant_brain_backups {}, vant_brain_my_stuff {}, vant_brain_your_stuff {},
- *   vant_brain_handlers {}, vant_brain_my_get { name }, vant_brain_my_list {},
- *   vant_brain_get_file { name }, vant_brain_list_files {}
+ *   vant_brain_handlers {}, vant_brain_get_file { name }, vant_brain_list_files {}
  * Writes (operator-only, review/confirm):
  *   vant_brain_backup { path, password? }, vant_brain_restore { path, password? },
  *   vant_brain_stash { data: object }, vant_brain_clear {},
@@ -292,18 +293,23 @@ function fileFieldLabel(action: BrainAdminAction): string {
 export function BrainAdminPanel({
   caps,
 }: {
-  caps: Array<{ name: string; allowed?: boolean; description?: string }>;
+  caps: Array<{ name: string; allowed?: boolean; description?: string; guestClass?: string }>;
 }) {
   const operatorSeat = useOperatorSeat();
   const allowed = new Set(
     caps.filter((cap) => cap.allowed !== false).map((cap) => cap.name),
   );
+  const guestReads = new Set(
+    caps.filter((cap) => cap.allowed !== false && cap.guestClass === "read").map((cap) => cap.name),
+  );
+  const lockedForGuest = (item: (typeof BRAIN_ADMIN_ACTIONS)[number]) =>
+    item.write || !guestReads.has(item.tool);
   const hasLockedWrite = !operatorSeat && BRAIN_ADMIN_ACTIONS.some(
-    (item) => item.write && allowed.has(item.tool),
+    (item) => allowed.has(item.tool) && lockedForGuest(item),
   );
   const available = BRAIN_ADMIN_ACTIONS.filter((item) => {
     if (!allowed.has(item.tool)) return false;
-    if (item.write) return operatorSeat;
+    if (!operatorSeat && lockedForGuest(item)) return false;
     return true;
   });
   const initial = available[0]?.action ?? "backups";
@@ -325,7 +331,7 @@ export function BrainAdminPanel({
 
   const run = async () => {
     if (!active) return;
-    if (!operatorSeat && isBrainAdminWrite(active.action)) {
+    if (!operatorSeat && lockedForGuest(active)) {
       setOut({ text: "Brain files and backups need an operator seat.", bad: true });
       setConfirm(false);
       return;
@@ -379,9 +385,8 @@ export function BrainAdminPanel({
     >
       <h2 className="text-sm font-semibold">Brain files and backups</h2>
       <p className="mt-1 text-xs text-ink-soft">
-        Read backups, personal files, dropbox files, temp stash, and handlers.
-        Backup, restore, drop, delete, clear, and update actions need an operator
-        seat and review.
+        Read-safe private file tools stay open. Other brain admin reads, plus backup,
+        restore, drop, delete, clear, and update actions, need an operator seat and review.
       </p>
 
       {hasLockedWrite ? (
@@ -391,10 +396,10 @@ export function BrainAdminPanel({
         >
           <p className="font-medium text-ink">Brain files and backups need an operator seat</p>
           <p className="mt-1">
-            You can read backups, personal files, temp stash, handlers, and dropbox
-            file lists here. Sign in with an admin account and bind an operator seat
-            in Settings to run backup, restore, drop, delete, clear, and update
-            actions.
+            Read-safe private file tools stay available here. Backups, personal files,
+            temp stash, handlers, and dropbox reads are write-class at the guest door.
+            Sign in with an admin account and bind an operator seat in Settings to use
+            them and to run backup, restore, drop, delete, clear, and update actions.
           </p>
         </div>
       ) : null}

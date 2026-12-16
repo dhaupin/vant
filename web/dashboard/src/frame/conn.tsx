@@ -57,10 +57,12 @@ export interface ToolCap {
   name: string;
   description?: string;
   allowed?: boolean;
+  /** The door's guest classification: only `read` works for a non-operator guest. */
+  guestClass?: "read" | "write" | "admin";
 }
 
 export function toolsByPrefix(
-  data: { tools?: Array<{ name: string; description?: string; allowed?: boolean }> } | undefined,
+  data: { tools?: Array<{ name: string; description?: string; allowed?: boolean; guestClass?: "read" | "write" | "admin" }> } | undefined,
   prefix: string,
 ): ToolCap[] {
   if (!data || !Array.isArray(data.tools)) return [];

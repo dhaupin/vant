@@ -6,12 +6,12 @@ import { actionErrorText, actionResult, type ActionResult } from "../../lib/acti
 /**
  * Guided C3 note controls for the existing Brains page.
  *
- * Reads:
+ * Read-class at the guest door:
  *   brain_read   { name }
  *   brain_list   {}
- *   brain_corpus {}
  *   brain_load   { brains: note name string | string[], type?: 'private' | 'public' }
- * Writes (operator-only, review/confirm):
+ * Write-class (operator-only, review/confirm):
+ *   brain_corpus {}                          reads all notes but is write-class at the guest door
  *   brain_save   { name, content }           markdown only
  *   brain_remove { name }                    removes a brain from the active stack (files stay on disk)
  */
@@ -245,17 +245,26 @@ const FIELD_LABEL = "mt-3 block text-xs font-medium text-ink-soft";
 const FIELD_INPUT =
   "mt-1 w-full rounded border border-line bg-paper px-2 py-1.5 text-sm text-ink outline-none focus:border-accent";
 
-export function NoteFilesPanel({ caps }: { caps: Array<{ name: string; allowed?: boolean }> }) {
+export function NoteFilesPanel({
+  caps,
+}: {
+  caps: Array<{ name: string; allowed?: boolean; guestClass?: string }>;
+}) {
   const operatorSeat = useOperatorSeat();
   const allowed = new Set(
     caps.filter((cap) => cap.allowed !== false).map((cap) => cap.name),
   );
+  const guestReads = new Set(
+    caps.filter((cap) => cap.allowed !== false && cap.guestClass === "read").map((cap) => cap.name),
+  );
+  const lockedForGuest = (item: (typeof NOTE_ACTIONS)[number]) =>
+    requiresOperator(item.action) || !guestReads.has(item.tool);
   const hasLockedWrite = !operatorSeat && NOTE_ACTIONS.some(
-    (item) => requiresOperator(item.action) && allowed.has(item.tool),
+    (item) => allowed.has(item.tool) && lockedForGuest(item),
   );
   const available = NOTE_ACTIONS.filter((item) => {
     if (!allowed.has(item.tool)) return false;
-    if (requiresOperator(item.action)) return operatorSeat;
+    if (!operatorSeat && lockedForGuest(item)) return false;
     return true;
   });
   const initial =
@@ -278,7 +287,7 @@ export function NoteFilesPanel({ caps }: { caps: Array<{ name: string; allowed?:
 
   const run = async () => {
     if (!active) return;
-    if (!operatorSeat && requiresOperator(active.action)) {
+    if (!operatorSeat && lockedForGuest(active)) {
       setOut({ text: "Note changes and the full corpus need an operator seat.", bad: true });
       setConfirm(false);
       return;

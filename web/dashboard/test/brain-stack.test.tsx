@@ -22,7 +22,17 @@ vi.mock("../src/api", async (importOriginal) => {
 });
 
 const api = await import("../src/api");
-const ALL_BRAIN_STACK_TOOLS = BRAIN_STACK_ACTIONS.map((row) => ({ name: row.tool }));
+const STACK_GUEST_READ = new Set([
+  "brain_state",
+  "brain_migration_status",
+  "brain_geo_list",
+  "brain_geo_load",
+  "brain_evolution_status",
+]);
+const ALL_BRAIN_STACK_TOOLS = BRAIN_STACK_ACTIONS.map((row) => ({
+  name: row.tool,
+  guestClass: STACK_GUEST_READ.has(row.tool) ? "read" : "write",
+}));
 
 beforeEach(() => {
   mock.operatorSeat = true;
@@ -483,15 +493,23 @@ describe("brain stack panel SSR", () => {
     );
   });
 
-  it("hides writes and shows the operator gate for a non-operator while keeping reads", () => {
+  it("shows non-operators only door read-class tools and gates write-class reads and writes", () => {
     mock.operatorSeat = false;
     const html = renderToString(<BrainStackPanel caps={ALL_BRAIN_STACK_TOOLS} />);
     expect(html).toContain("Brain stack and evolution actions need an operator seat");
     expect(html).toContain("Sign in with an admin account");
-    expect(html).toContain("Read the brain stack");
-    expect(html).toContain("Read current brain");
-    expect(html).toContain("Read evolution history");
-    expect(html).toContain("Discover who knows a topic");
+    expect(html).toContain("Read neuron state");
+    expect(html).toContain("Check brain migration status");
+    expect(html).toContain("List geometry storage for a brain");
+    expect(html).toContain("Load geometry data by barcode");
+    expect(html).toContain("Read evolution session status");
+    expect(html).not.toContain("Read the brain stack");
+    expect(html).not.toContain("Read current brain");
+    expect(html).not.toContain("List brains with geometry storage");
+    expect(html).not.toContain("Read evolution history");
+    expect(html).not.toContain("Discover who knows a topic");
+    expect(html).not.toContain("Read synapse connections");
+    expect(html).not.toContain("Read connected concepts");
     expect(html).not.toContain("Switch the current brain");
     expect(html).not.toContain("Push a brain onto the stack");
     expect(html).not.toContain("Set attention score");
@@ -500,6 +518,13 @@ describe("brain stack panel SSR", () => {
     expect(html).not.toContain("Start an evolution session");
     expect(html).not.toContain("End the evolution session");
     expect(html).not.toContain("Review switch");
+
+    const writeClassReadOnly = renderToString(
+      <BrainStackPanel caps={[{ name: "brain_current", guestClass: "write" }]} />,
+    );
+    expect(writeClassReadOnly).toContain('data-testid="brain-stack-operator-gate"');
+    expect(writeClassReadOnly).not.toContain("Read current brain");
+    expect(writeClassReadOnly).not.toContain("<select");
   });
 
   it("shows the gate card when a non-operator only has write tools", () => {

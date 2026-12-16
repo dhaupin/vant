@@ -6,10 +6,11 @@ import { actionErrorText, actionResult, type ActionResult } from "../../lib/acti
 /**
  * Guided C3 brain stack, geometry, and evolution controls.
  *
- * Reads:
- *   brain_stack, brain_state, brain_current, brain_migration_status,
- *   brain_geo_brains, brain_geo_list, brain_geo_load,
- *   brain_evolution_status, brain_evolution_history,
+ * Read-class at the guest door (the only tools non-operator guests see):
+ *   brain_state, brain_migration_status, brain_geo_list, brain_geo_load,
+ *   brain_evolution_status
+ * Write-class read-labeled tools (operator-only at the guest door):
+ *   brain_stack, brain_current, brain_geo_brains, brain_evolution_history,
  *   brain_discover, brain_synapses, brain_connections
  * Writes (operator-only, review/confirm):
  *   brain_switch, brain_push, brain_attend, brain_link, brain_share,
@@ -469,18 +470,23 @@ const FIELD_INPUT =
 export function BrainStackPanel({
   caps,
 }: {
-  caps: Array<{ name: string; allowed?: boolean }>;
+  caps: Array<{ name: string; allowed?: boolean; guestClass?: string }>;
 }) {
   const operatorSeat = useOperatorSeat();
   const allowed = new Set(
     caps.filter((cap) => cap.allowed !== false).map((cap) => cap.name),
   );
+  const guestReads = new Set(
+    caps.filter((cap) => cap.allowed !== false && cap.guestClass === "read").map((cap) => cap.name),
+  );
+  const lockedForGuest = (item: (typeof BRAIN_STACK_ACTIONS)[number]) =>
+    isBrainStackWrite(item.action) || !guestReads.has(item.tool);
   const hasLockedWrite = !operatorSeat && BRAIN_STACK_ACTIONS.some(
-    (item) => isBrainStackWrite(item.action) && allowed.has(item.tool),
+    (item) => allowed.has(item.tool) && lockedForGuest(item),
   );
   const available = BRAIN_STACK_ACTIONS.filter((item) => {
     if (!allowed.has(item.tool)) return false;
-    if (isBrainStackWrite(item.action)) return operatorSeat;
+    if (!operatorSeat && lockedForGuest(item)) return false;
     return true;
   });
   const initial =
@@ -503,7 +509,7 @@ export function BrainStackPanel({
 
   const run = async () => {
     if (!active) return;
-    if (!operatorSeat && isBrainStackWrite(active.action)) {
+    if (!operatorSeat && lockedForGuest(active)) {
       setOut({ text: "Brain stack and evolution actions need an operator seat.", bad: true });
       setConfirm(false);
       return;
@@ -545,9 +551,9 @@ export function BrainStackPanel({
     >
       <h2 className="text-sm font-semibold">Brain stack and evolution</h2>
       <p className="mt-1 text-xs text-ink-soft">
-        Read the brain stack, neuron state, geometry, synapse, and evolution views. Switching
-        brains, pushing the stack, attention, links, shares, geometry writes, and evolution
-        changes need an operator seat and review.
+        Read-safe state, migration, geometry load/list, and evolution status views stay
+        open. Other stack views and switch, push, attention, link, share, geometry store,
+        and evolution actions need an operator seat and review.
       </p>
 
       {hasLockedWrite ? (
@@ -559,10 +565,12 @@ export function BrainStackPanel({
             Brain stack and evolution actions need an operator seat
           </p>
           <p className="mt-1">
-            You can read stack, state, current brain, migration, geometry, evolution, discovery,
-            synapse, and connection views here. Sign in with an admin account and bind an
-            operator seat in Settings to switch or push brains, change attention, link or share,
-            store geometry data, or change an evolution session.
+            Read-safe state, migration, geometry load/list, and evolution status views stay
+            available here. Other stack, geometry, evolution, discovery, synapse, and
+            connection views are write-class at the guest door. Sign in with an admin
+            account and bind an operator seat in Settings to use them and to switch or push
+            brains, change attention, link or share, store geometry data, or change an
+            evolution session.
           </p>
         </div>
       ) : null}

@@ -16,7 +16,7 @@ import { SEARCH_ACTIONS } from "../src/modules/brains/search-actions";
 const mock = vi.hoisted(() => ({
   doorOpen: true,
   operatorSeat: true,
-  tools: [] as Array<{ name: string; allowed?: boolean; description?: string }>,
+  tools: [] as Array<{ name: string; allowed?: boolean; description?: string; guestClass?: string }>,
 }));
 
 vi.mock("../src/frame/conn", () => ({
@@ -36,7 +36,7 @@ vi.mock("../src/frame/conn", () => ({
     refetch: vi.fn(),
   }),
   toolsByPrefix: (
-    data: { tools?: Array<{ name: string; allowed?: boolean; description?: string }> } | undefined,
+    data: { tools?: Array<{ name: string; allowed?: boolean; description?: string; guestClass?: string }> } | undefined,
     prefix: string,
   ) => (data?.tools ?? []).filter((tool) => tool.name.startsWith(prefix)),
 }));
@@ -56,7 +56,11 @@ vi.mock("../src/api", async (importOriginal) => {
 });
 
 const api = await import("../src/api");
-const ALL_NOTE_TOOLS = NOTE_ACTIONS.map((row) => ({ name: row.tool }));
+const NOTE_GUEST_WRITE = new Set(["brain_corpus", "brain_save", "brain_remove"]);
+const ALL_NOTE_TOOLS = NOTE_ACTIONS.map((row) => ({
+  name: row.tool,
+  guestClass: NOTE_GUEST_WRITE.has(row.tool) ? "write" : "read",
+}));
 
 beforeEach(() => {
   mock.doorOpen = true;
@@ -281,16 +285,22 @@ describe("note files panel SSR", () => {
     expect(html).not.toContain("Review note");
     expect(html).not.toContain("Review remove");
 
-    const savedOnly = renderToString(<NoteFilesPanel caps={[{ name: "brain_save" }]} />);
+    const savedOnly = renderToString(
+      <NoteFilesPanel caps={[{ name: "brain_save", guestClass: "write" }]} />,
+    );
     expect(savedOnly).toContain("Note changes and the full corpus need an operator seat");
     expect(savedOnly).toContain("Sign in with an admin account");
     expect(savedOnly).not.toContain("Save a markdown note");
 
-    const corpusOnly = renderToString(<NoteFilesPanel caps={[{ name: "brain_corpus" }]} />);
+    const corpusOnly = renderToString(
+      <NoteFilesPanel caps={[{ name: "brain_corpus", guestClass: "write" }]} />,
+    );
     expect(corpusOnly).toContain("Note changes and the full corpus need an operator seat");
     expect(corpusOnly).not.toContain("Read the brain corpus");
 
-    const readsOnly = renderToString(<NoteFilesPanel caps={[{ name: "brain_read" }]} />);
+    const readsOnly = renderToString(
+      <NoteFilesPanel caps={[{ name: "brain_read", guestClass: "read" }]} />,
+    );
     expect(readsOnly).toContain("Read a note");
     expect(readsOnly).not.toContain("Note changes and the full corpus need an operator seat");
   });
