@@ -360,7 +360,7 @@ Slice 1 verdict: the five pins measure REFUSED on the real seams with `tests/sta
 
 | Attack | What it shakes | Status |
 |---|---|---|
-| `carriers-roster-honesty` | nsc9/stone/svg/json available, png DECLARED-ABSENT with a named blocker, qr real, the roster overstates nothing | validated - REFUSED |
+| `carriers-roster-honesty` | nsc9/stone/svg/json/qr/png available, png unblocked, every absent lane named, the roster overstates nothing | validated - REFUSED |
 | `carriers-nsc9-frame-law` | the 12-digit Lane B shape, deterministic marks, matches() self-authenticates (wrong mark false, malformed facility typed E_CARRIER_SHAPE, malformed decode typed) | validated - REFUSED |
 | `carriers-nsc9-giai-readthrough` | giai() yields the AI-8004 form, fromGiai() strips back to the SAME frame, hostile GIAI typed | validated - REFUSED |
 | `carriers-stone-two-walls` | VSTN:1: grammar, byte-for-byte round-trip, seal damage refuses E_CARRIER_TAMPER with the CARRIER wording (not the packet wall's), resealed forgery typed TAMPER too, nonsense grammar SHAPE — two DISTINCT walls | validated - REFUSED |
@@ -859,7 +859,7 @@ Retirement note (2026-10-27): with all the day's batteries landed (spine slices 
 - **persistence append-only** — the packet body lands BY ADDRESS under the brain-scoped store and verifies at re-load, and a same-id re-persist refuses typed (the ledger never re-writes)
 - **schema rizer** — tr/0 migrates forward WITH its stamp and the migration rides the ledger (an appended rize step); a future tr/7 refuses typed E_TRAVELER_SCHEMA (never guesses)
 - **audit verbatim** — the auditor copy names clause 8.5.2, carries one numbered line per station, and states VERIFIED
-- **door verbs carried** — traveler_open/hop/status/audit hold their contracts, traveler_carry routes the template (built + walk ok) and a template REORDER refuses typed E_CARRIER_TEMPLATE (the bill of stations is the boulder), traveler_replay walks landing rows read-class, and carriers_list serves the honesty roster (nsc9/stone/ svg/json/qr up; png named-absent with its blocker)
+- **door verbs carried** — traveler_open/hop/status/audit hold their contracts, traveler_carry routes the template (built + walk ok) and a template REORDER refuses typed E_CARRIER_TEMPLATE (the bill of stations is the boulder), traveler_replay walks landing rows read-class, and carriers_list serves the honesty roster (nsc9/stone/svg/json/qr/png up; live lanes unblocked)
 - **OS integration** — the security-pipeline scanner sees traveler WIRED through the wall layers with audit adjacency informational, refusals are typed VantErrors (zero raw throws), persistence is audible on the shared event bus, the QoS door lane rate-limits typed (E_TRAVELER_RATE past the bounded 6200-burst), and crew/team attribution rides the ledger
 - **identity + durability** — a scoped mint stamps the canonical RLS lineage (outside landing refuses typed, owned rides), privileged hops demand a live approval, a minted approval id authorizes exactly ONE hop (single-use, #204, disk-coherent), the .sha256 pin verifies the on-disk index (atomic contract), and the traveler:* channels are catalogued with their family + emitters
 
