@@ -10,6 +10,10 @@
       "title": "the base tip's own gates were red",
       "sections": [
         {
+          "name": "Round 150: remaining admin-only page controls gated for guest seats",
+          "items": []
+        },
+        {
           "name": "Round 149: operator-seat gate pin for Pairing and Guests, and review cleanup",
           "items": []
         },
