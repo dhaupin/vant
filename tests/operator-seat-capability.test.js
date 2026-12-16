@@ -190,6 +190,7 @@ async function withDoor(fn) {
             'teams_assign', 'teams_hasPermission',
             'consensus_list', 'consensus_get', 'consensus_tally', 'consensus_create', 'consensus_vote',
             'nodes_list', 'agora_nodes', 'agora_sync_status',
+            'agora_pull', 'agora_push', 'agora_vote',
             'vant_audit_list', 'vant_audit_log',
             'governance_stats', 'governance_history',
             'era_current', 'era_list', 'era_trace', 'era_start', 'era_close',

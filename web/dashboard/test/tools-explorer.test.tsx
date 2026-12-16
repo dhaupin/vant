@@ -1,5 +1,5 @@
 import { renderToString } from "react-dom/server";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
  * Tools explorer pins: tools group by family, search filters by name or
@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
  */
 
 const mock = vi.hoisted(() => ({
-  tools: [] as Array<{ name: string; description?: string; allowed?: boolean }>,
+  tools: [] as Array<{ name: string; description?: string; allowed?: boolean; guestClass?: string }>,
   doorOpen: true,
   operatorSeat: true,
 }));
@@ -37,6 +37,17 @@ const {
   groupToolsByFamily,
   seatCounts,
   ToolsExplorer,
+  toolFromHash,
+  toolRisk,
+  parseStoredNames,
+  parseRecentRuns,
+  loadFavorites,
+  saveFavorites,
+  loadRecentRuns,
+  saveRecentRuns,
+  recordRecentRun,
+  FAVORITES_KEY,
+  RECENT_KEY,
 } = await import("../src/modules/tools");
 
 const plain = (html: string) => html.replace(/<!-- -->/g, "");
@@ -56,6 +67,10 @@ beforeEach(() => {
   mock.tools = [...SAMPLE];
   mock.doorOpen = true;
   mock.operatorSeat = true;
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
 });
 
 describe("tools explorer helpers", () => {
@@ -121,6 +136,86 @@ describe("tools explorer helpers", () => {
     expect(found).toContain("traveler_hop");
     expect(found).toContain("traveler_carry");
     expect(found).not.toContain("market_list");
+  });
+
+  it("parses tool hashes and classifies risk labels", () => {
+    expect(toolFromHash("#traveler_hop")).toBe("traveler_hop");
+    expect(toolFromHash("vant_audit_list")).toBe("vant_audit_list");
+    expect(toolFromHash("#")).toBe("");
+    expect(toolRisk("vant_shell_exec")).toBe("exec");
+    expect(toolRisk("vant_audit_list", "read")).toBe("read");
+    expect(toolRisk("market_list", "write")).toBe("write");
+    expect(toolRisk("guest_list", "admin")).toBe("admin");
+    expect(toolRisk("agent_spawn")).toBe("write");
+    expect(toolRisk("vant_audit_list")).toBe("read");
+  });
+
+  it("stores favorites and recent runs safely", () => {
+    const data = new Map<string, string>();
+    const storage = {
+      getItem: (key: string) => data.get(key) ?? null,
+      setItem: (key: string, value: string) => {
+        data.set(key, value);
+      },
+    };
+    saveFavorites(["a", "a", "b"], storage);
+    expect(loadFavorites(storage)).toEqual(["a", "b"]);
+    const runs = recordRecentRun(recordRecentRun([], "a", true, 1), "b", false, 2);
+    saveRecentRuns(runs, storage);
+    expect(loadRecentRuns(storage)).toEqual([
+      { name: "b", at: 2, ok: false },
+      { name: "a", at: 1, ok: true },
+    ]);
+    expect(parseStoredNames("not json")).toEqual([]);
+    expect(parseRecentRuns("{}")).toEqual([]);
+    expect(loadFavorites(null)).toEqual([]);
+    expect(loadRecentRuns(null)).toEqual([]);
+  });
+
+  it("renders family jump controls, risk labels, favorites, and copy controls", () => {
+    const html = plain(renderToString(<ToolsExplorer tools={SAMPLE} initialQuery="traveler" />));
+    expect(html).toContain('data-testid="tools-family-jump"');
+    expect(html).toContain('data-testid="tools-jump-traveler"');
+    expect(html).toContain('data-testid="tools-expand-all"');
+    expect(html).toContain('data-testid="tools-collapse-all"');
+    expect(html).toContain('data-testid="tool-risk-traveler_hop"');
+    expect(html).toContain("admin");
+    expect(html).toContain("Review action");
+    expect(html).toContain('data-testid="tool-favorite-traveler_hop"');
+    expect(html).toContain('data-testid="tool-copy-request-traveler_hop"');
+  });
+
+  it("opens and highlights a deep-linked tool from the hash", () => {
+    const html = plain(renderToString(<ToolsExplorer tools={SAMPLE} initialHash="#traveler_hop" />));
+    expect(html).toContain('id="traveler_hop"');
+    expect(html).toContain('data-highlighted="true"');
+    expect(html).toContain("traveler_hop");
+    expect(html).toContain("traveler_carry");
+    expect(html).not.toContain("market_list");
+  });
+
+  it("renders favorites and recent runs from localStorage", () => {
+    const data = new Map<string, string>();
+    const storage = {
+      getItem: (key: string) => data.get(key) ?? null,
+      setItem: (key: string, value: string) => {
+        data.set(key, value);
+      },
+    };
+    data.set(FAVORITES_KEY, JSON.stringify(["traveler_hop"]));
+    data.set(RECENT_KEY, JSON.stringify([{ name: "agent_list", at: 1, ok: true }]));
+    vi.stubGlobal("window", {
+      localStorage: storage,
+      location: { hash: "" },
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    });
+    const html = plain(renderToString(<ToolsExplorer tools={SAMPLE} />));
+    expect(html).toContain('data-testid="tools-favorites"');
+    expect(html).toContain("traveler_hop");
+    expect(html).toContain('data-testid="tools-recent"');
+    expect(html).toContain("agent_list");
+    expect(html).toContain("ok");
   });
 });
 
