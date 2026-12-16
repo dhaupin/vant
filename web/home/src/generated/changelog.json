@@ -10,6 +10,10 @@
       "title": "the base tip's own gates were red",
       "sections": [
         {
+          "name": "Round 168: Agents proto reads available to guests",
+          "items": []
+        },
+        {
           "name": "Round 167: Dashboard guest gates follow guestClass everywhere",
           "items": []
         },

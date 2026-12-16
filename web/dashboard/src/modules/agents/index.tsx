@@ -1074,11 +1074,14 @@ export function AgentActions({
   onChanged: () => void;
 }) {
   if (!canSpawn && !canKill && !canProtoList && !canProtoLoad) return null;
+  const hasWrites = canSpawn || canKill;
   return (
     <section className="mt-6" data-testid="agent-actions">
       <h2 className="text-sm font-semibold">Manage agents</h2>
       <p className="mt-1 text-xs text-ink-soft">
-        These actions change the pod. The door checks each one and shows its answer.
+        {hasWrites
+          ? "These actions change the pod. The door checks each one and shows its answer."
+          : "List the protos this pod offers and load one to read its definition. The door checks each call and shows its answer."}
       </p>
       {canSpawn ? <SpawnPanel onChanged={onChanged} /> : null}
       {canKill ? <KillPanel onChanged={onChanged} /> : null}
@@ -1089,7 +1092,13 @@ export function AgentActions({
   );
 }
 
-function OperatorAgentActions({ onChanged }: { onChanged: () => void }) {
+function AgentActionsPanel({
+  operatorSeat,
+  onChanged,
+}: {
+  operatorSeat: boolean;
+  onChanged: () => void;
+}) {
   const toolsQ = useToolsQuery();
   if (toolsQ.isPending) return <PanelSkeleton rows={2} />;
   if (toolsQ.isError) {
@@ -1099,14 +1108,28 @@ function OperatorAgentActions({ onChanged }: { onChanged: () => void }) {
       </div>
     );
   }
-  const names = new Set(
-    (toolsQ.data?.tools ?? []).filter((tool) => tool.allowed !== false).map((tool) => tool.name),
-  );
-  const canSpawn = names.has("agent_spawn");
-  const canKill = names.has("agent_kill");
-  const canProtoList = names.has("agent_proto_list");
-  const canProtoLoad = names.has("agent_proto_load");
-  if (!canSpawn && !canKill && !canProtoList && !canProtoLoad) {
+  const caps = (toolsQ.data?.tools ?? []).filter((tool) => tool.allowed !== false);
+  const names = new Set(caps.map((tool) => tool.name));
+  const capFor = (name: string) => caps.find((tool) => tool.name === name);
+  const isReadable = (name: string) => {
+    const cap = capFor(name);
+    return !!cap && (operatorSeat || cap.guestClass === "read");
+  };
+  const canSpawn = operatorSeat && names.has("agent_spawn");
+  const canKill = operatorSeat && names.has("agent_kill");
+  const canProtoList = isReadable("agent_proto_list");
+  const canProtoLoad = isReadable("agent_proto_load");
+  const hasLockedSpawnKill =
+    !operatorSeat && (names.has("agent_spawn") || names.has("agent_kill"));
+  const hasLockedProto =
+    !operatorSeat &&
+    ["agent_proto_list", "agent_proto_load"].some((name) => {
+      const cap = capFor(name);
+      return !!cap && cap.guestClass !== "read";
+    });
+  const hasLocked = hasLockedSpawnKill || hasLockedProto;
+  const anyAction = canSpawn || canKill || canProtoList || canProtoLoad;
+  if (!anyAction && !hasLocked) {
     return (
       <section
         className="mt-6 rounded-lg border border-line bg-surface p-4 text-sm"
@@ -1120,13 +1143,31 @@ function OperatorAgentActions({ onChanged }: { onChanged: () => void }) {
     );
   }
   return (
-    <AgentActions
-      canSpawn={canSpawn}
-      canKill={canKill}
-      canProtoList={canProtoList}
-      canProtoLoad={canProtoLoad}
-      onChanged={onChanged}
-    />
+    <>
+      {hasLocked ? (
+        <section
+          className="mt-6 rounded-lg border border-line bg-surface p-4 text-sm"
+          data-testid="agent-actions-gate"
+        >
+          <p className="font-medium">Managing agents needs an operator seat</p>
+          <p className="mt-1 text-ink-soft">
+            Your current seat can read the roster
+            {canProtoList || canProtoLoad ? " and list or load agent protos" : ""}
+            {" "}but cannot spawn or kill agents. Sign in with an admin account
+            and bind an operator seat in Settings to manage agents.
+          </p>
+        </section>
+      ) : null}
+      {anyAction ? (
+        <AgentActions
+          canSpawn={canSpawn}
+          canKill={canKill}
+          canProtoList={canProtoList}
+          canProtoLoad={canProtoLoad}
+          onChanged={onChanged}
+        />
+      ) : null}
+    </>
   );
 }
 
@@ -1216,21 +1257,7 @@ export default function Agents() {
         )}
       </div>
 
-      {operatorSeat ? (
-        <OperatorAgentActions onChanged={refresh} />
-      ) : (
-        <section
-          className="mt-6 rounded-lg border border-line bg-surface p-4 text-sm"
-          data-testid="agent-actions-gate"
-        >
-          <p className="font-medium">Managing agents needs an operator seat</p>
-          <p className="mt-1 text-ink-soft">
-            Your current seat can read the roster but cannot spawn, kill, or load
-            agent protos. Sign in with an admin account and bind an operator seat
-            in Settings to manage agents.
-          </p>
-        </section>
-      )}
+      <AgentActionsPanel operatorSeat={operatorSeat} onChanged={refresh} />
     </div>
   );
 }
