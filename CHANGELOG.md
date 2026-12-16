@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.8.6] - the base tip's own gates were red
 
+### Round 149: operator-seat gate pin for Pairing and Guests, and review cleanup
+
+**Reviewed commit `c125d535` with fresh eyes and added a focused gate test.** Moved the shared Refusal doc comment back onto the Refusal component so the new `isPermissionError` helper sits above it, and kept Guests' tool-list derivation after the access checks. New `web/dashboard/test/operator-seat-gate.test.tsx` pins that both a viewer guest seat and an admin account without an operator seat see the admin-access notices and no Create voucher, guest list, or guest invite controls, while an admin with an active operator seat sees those controls. Checks: dashboard typecheck, 435 tests across 61 files, build, web lint, changelog/docs/surface lints.
+
 ### Round 148: operator-seat gates for Pairing and Guests, and review cleanup
 
 **Reviewed commit `309860e0` with fresh eyes and checked Pairing and Guests as a guest seat.** Shared `isPermissionError` now powers the permission checks in Refusal, Governance, and Organizations instead of three local copies, and the Live board bridge effect has one cleanup path instead of two. New `useOperatorSeat` gates admin-only controls on the active pod: a guest seat sees a plain `admin access` notice on Guests and no Create voucher panel on Pairing, while the redeem panel stays available; an admin with an operator seat still sees the guest list, Create guest, Remove access, and Create pairing voucher. Removed the now-dead admin-only notes inside those operator-only panels. Preview checks: guest Pairing hides Create pairing voucher and keeps Redeem voucher, guest Guests hides the roster and create/remove controls, and the admin operator still sees both. Checks: dashboard typecheck, 432 tests across 60 files, build, web lint, changelog/docs/surface lints.
