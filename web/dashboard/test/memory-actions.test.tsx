@@ -22,7 +22,8 @@ vi.mock("../src/api", async (importOriginal) => {
 });
 
 const api = await import("../src/api");
-const ALL_MEMORY_TOOLS = MEMORY_ACTIONS.map((row) => ({ name: row.tool }));
+// Every memory tool is write-class at the guest door, including read-named tools.
+const ALL_MEMORY_TOOLS = MEMORY_ACTIONS.map((row) => ({ name: row.tool, guestClass: "write" }));
 
 beforeEach(() => {
   mock.operatorSeat = true;
@@ -245,7 +246,7 @@ describe("memory panel SSR", () => {
     expect(html).toContain("Store memory state");
     expect(html).toContain("Clear all memory");
     expect(html).toContain("Recall state");
-    expect(html).not.toContain("Memory changes need an operator seat");
+    expect(html).not.toContain("Memory tools need an operator seat");
   });
 
   it("shows review copy and warnings for writes", () => {
@@ -275,28 +276,33 @@ describe("memory panel SSR", () => {
     expect(clear).toContain("Learned markdown");
   });
 
-  it("hides writes from a non-operator and keeps reads", () => {
+  it("shows only the operator gate to a non-operator guest because every memory tool is write-class", () => {
     mock.operatorSeat = false;
     const html = renderToString(<MemoryPanel caps={ALL_MEMORY_TOOLS} />);
     expect(html).toContain('data-testid="memory-operator-gate"');
-    expect(html).toContain("Memory changes need an operator seat");
-    expect(html).toContain("Recall state by key");
-    expect(html).toContain("Query a learned document");
-    expect(html).toContain("Locate by geometric address");
-    expect(html).toContain("Read memory statistics");
+    expect(html).toContain("Memory tools need an operator seat");
+    expect(html).toContain("Sign in with an admin account");
+    expect(html).not.toContain("Recall state by key");
+    expect(html).not.toContain("Query a learned document");
+    expect(html).not.toContain("Locate by geometric address");
+    expect(html).not.toContain("Read memory statistics");
     expect(html).not.toContain("Store at a geometric address");
     expect(html).not.toContain("Learn a document");
     expect(html).not.toContain("Store memory state");
     expect(html).not.toContain("Clear all memory");
     expect(html).not.toContain("Review memory");
     expect(html).not.toContain("Review clear");
+    expect(html).not.toContain("<select");
 
-    const readsOnly = renderToString(<MemoryPanel caps={[{ name: "vant_memory_stats" }]} />);
-    expect(readsOnly).toContain("Read memory statistics");
-    expect(readsOnly).not.toContain("Memory changes need an operator seat");
+    const readsOnly = renderToString(
+      <MemoryPanel caps={[{ name: "vant_memory_stats", guestClass: "write" }]} />,
+    );
+    expect(readsOnly).toContain('data-testid="memory-operator-gate"');
+    expect(readsOnly).not.toContain("Read memory statistics");
+    expect(readsOnly).not.toContain("<select");
 
     const writeOnly = renderToString(<MemoryPanel caps={[{ name: "vant_memory_learn" }]} />);
-    expect(writeOnly).toContain("Memory changes need an operator seat");
+    expect(writeOnly).toContain("Memory tools need an operator seat");
     expect(writeOnly).toContain("Sign in with an admin account");
     expect(writeOnly).not.toContain("Learn a document");
   });

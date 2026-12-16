@@ -49,6 +49,7 @@ export const ToolsOut = z.object({
         name: z.string(),
         description: z.string().optional(),
         allowed: z.boolean().optional(),
+        guestClass: z.enum(["read", "write", "admin"]).optional(),
       }).passthrough(),
     )
     .optional(),

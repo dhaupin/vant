@@ -1,11 +1,13 @@
 import { useState } from "react";
 import { exec } from "../../api";
+import { useOperatorSeat } from "../../frame/conn";
 import { actionErrorText, actionResult, type ActionResult } from "../../lib/action-result";
 
 /**
  * Guided C3 search-depth controls for the Brains page.
  *
- * All eight tools are reads:
+ * All eight tools are read-named; only vant_search is read-class at the guest door,
+ * while the other seven are write-class and operator-only for non-operator guests:
  *   vant_search             { query, limit? }
  *   vant_search_hybrid      { query, topK? }
  *   vant_search_hyde        { query, topK? }
@@ -208,20 +210,30 @@ function queryPlaceholder(action: SearchAction): string {
 export function SearchDepthPanel({
   caps,
 }: {
-  caps: Array<{ name: string; allowed?: boolean }>;
+  caps: Array<{ name: string; allowed?: boolean; guestClass?: string }>;
 }) {
+  const operatorSeat = useOperatorSeat();
   const allowed = new Set(
     caps.filter((cap) => cap.allowed !== false).map((cap) => cap.name),
   );
-  const available = SEARCH_ACTIONS.filter((item) => allowed.has(item.tool));
+  const guestReads = new Set(
+    caps.filter((cap) => cap.allowed !== false && cap.guestClass === "read").map((cap) => cap.name),
+  );
+  const hasLockedDepth = !operatorSeat && SEARCH_ACTIONS.some(
+    (item) => allowed.has(item.tool) && !guestReads.has(item.tool),
+  );
+  const available = SEARCH_ACTIONS.filter((item) => {
+    if (!allowed.has(item.tool)) return false;
+    return operatorSeat || guestReads.has(item.tool);
+  });
   const initial = available.find((item) => item.action === "search")?.action ?? available[0]?.action ?? "search";
   const [action, setAction] = useState<SearchAction>(initial);
   const [fields, setFields] = useState<SearchActionFields>({});
   const [busy, setBusy] = useState(false);
   const [out, setOut] = useState<ActionResult | null>(null);
 
-  if (available.length === 0) return null;
-  const active = available.find((item) => item.action === action) ?? available[0];
+  if (available.length === 0 && !hasLockedDepth) return null;
+  const active = available.find((item) => item.action === action) ?? (available[0] ?? null);
 
   const setField = (key: keyof SearchActionFields, value: string | boolean) => {
     setFields((previous) => ({ ...previous, [key]: value }));
@@ -229,6 +241,7 @@ export function SearchDepthPanel({
   };
 
   const run = async () => {
+    if (!active) return;
     const built = buildSearchAction(active.action, fields);
     if (!built.ok) {
       setOut({ text: built.error, bad: true });
@@ -243,16 +256,20 @@ export function SearchDepthPanel({
     }
   };
 
-  const usesQuery =
-    active.action === "search" ||
-    active.action === "hybrid" ||
-    active.action === "hyde" ||
-    active.action === "multiquery" ||
-    active.action === "semantic" ||
-    active.action === "rerank";
-  const usesLimit = active.action === "search" || active.action === "semantic";
-  const usesTopK =
-    active.action === "hybrid" || active.action === "hyde" || active.action === "multiquery";
+  const usesQuery = active
+    ? active.action === "search" ||
+      active.action === "hybrid" ||
+      active.action === "hyde" ||
+      active.action === "multiquery" ||
+      active.action === "semantic" ||
+      active.action === "rerank"
+    : false;
+  const usesLimit = active
+    ? active.action === "search" || active.action === "semantic"
+    : false;
+  const usesTopK = active
+    ? active.action === "hybrid" || active.action === "hyde" || active.action === "multiquery"
+    : false;
 
   return (
     <section
@@ -266,6 +283,23 @@ export function SearchDepthPanel({
         fail-closed and only plots validated projections. Refusals stay visible.
       </p>
 
+      {hasLockedDepth ? (
+        <div
+          className="mt-3 rounded border border-line bg-paper p-3 text-xs text-ink-soft"
+          data-testid="search-depth-operator-gate"
+        >
+          <p className="font-medium text-ink">Search depth tools need an operator seat</p>
+          <p className="mt-1">
+            Basic brain search stays available when the door marks it read-safe. Hybrid,
+            HyDE, multi-query, semantic, embed, similarity, and rerank tools are
+            write-class at the guest door. Sign in with an admin account and bind an
+            operator seat in Settings to use them.
+          </p>
+        </div>
+      ) : null}
+
+      {active ? (
+        <>
       <label className={FIELD_LABEL}>
         Action
         <select
@@ -408,6 +442,8 @@ export function SearchDepthPanel({
         >
           {out.text}
         </pre>
+      ) : null}
+        </>
       ) : null}
     </section>
   );

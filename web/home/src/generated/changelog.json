@@ -10,6 +10,10 @@
       "title": "the base tip's own gates were red",
       "sections": [
         {
+          "name": "Round 166: C3 guest gates follow the door classification",
+          "items": []
+        },
+        {
           "name": "Round 165: C3 brain admin, stack, memory, and search depth controls",
           "items": []
         },
