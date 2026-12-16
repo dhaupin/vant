@@ -10,6 +10,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mock = vi.hoisted(() => ({
   tools: [] as string[],
+  denied: [] as string[],
   doorOpen: true,
   operatorSeat: true,
 }));
@@ -21,7 +22,7 @@ vi.mock("../src/frame/conn", () => ({
     isSuccess: true,
     isPending: false,
     isError: false,
-    data: { tools: mock.tools.map((name) => ({ name })) },
+    data: { tools: mock.tools.map((name) => ({ name, ...(mock.denied.includes(name) ? { allowed: false } : {}) })) },
     refetch: vi.fn(),
   }),
   NotConnected: ({ why }: { why: string }) => (
@@ -54,6 +55,7 @@ const TOOLS = ["resolution_status", "vant_citations_list", "vant_citations_forma
 
 beforeEach(() => {
   mock.tools = [...TOOLS];
+  mock.denied = [];
   mock.doorOpen = true;
   mock.operatorSeat = true;
 });
@@ -402,14 +404,25 @@ describe("Resolution page gate", () => {
     expect(html).not.toContain("Refreshing");
   });
 
-  it("renders the read-only page shell for an operator seat", () => {
+  it("renders the page shell and source actions for an operator seat", () => {
+    mock.tools = [...TOOLS, "vant_citations_add", "vant_resolution_track"];
     const html = plain(renderToString(<ResolutionModule />));
     expect(html).toContain("<h1");
     expect(html).toContain("Resolution");
-    expect(html).toContain("This page only reads");
+    expect(html).toContain("operator writes are below");
     expect(html).toContain("Refreshing…");
     expect(html).toContain("resolution-loading");
     expect(html).toContain("Citation sources");
+    expect(html).toContain("Source actions");
+    expect(html).toContain("Review action");
     expect(html).not.toContain("Viewing resolution records needs admin access");
+  });
+
+  it("hides source actions when the door marks their tools refused", () => {
+    mock.tools = [...TOOLS, "vant_citations_add", "vant_resolution_track"];
+    mock.denied = ["vant_citations_add", "vant_resolution_track"];
+    const html = plain(renderToString(<ResolutionModule />));
+    expect(html).not.toContain("Source actions");
+    expect(html).not.toContain("Review action");
   });
 });

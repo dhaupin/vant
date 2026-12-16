@@ -233,7 +233,7 @@ The shell is NOT a module: nav + property switcher (3.4) + help layer (10) + foo
 
 ### 4.3 The missions modules (owner directive, 2026-10-16; phase P3+ unless noted)
 
-Eight more door-backed surfaces the catalog grows into - each is ONE pod truth already in the runtime, rendered honestly. Registered in the same module-frame contract (3.3) exactly like the catalog above; every module renders door tools + not-invented shapes. Phases stay soft until build starts:
+More door-backed surfaces the catalog grows into - each is ONE pod truth already in the runtime, rendered honestly. Registered in the same module-frame contract (3.3) exactly like the catalog above; every module renders door tools + not-invented shapes. Phases stay soft until build starts:
 
 | # | module | route | tiers | phase | UI overview |
 |---|--------|-------|-------|-------|-------------|
@@ -252,6 +252,7 @@ Eight more door-backed surfaces the catalog grows into - each is ONE pod truth a
 | 33 | rules | `/rules` | O A S | P4 | the rule engine surface: active rules list, evaluation posture (lib/rules reality), governance wiring status - read-only MVP, writes stay the pod CLI's |
 | 34 | objects | `/objects` | O A H S | P4 | THE CONTAINER (see 4.4): router-OS-style definable object that appends anything - agents, tools, files, services, relays, other objects; the definable spine of an enterprise deployment |
 | 35 | tools | `/tools` | S (operator seat) | P4 | Operator-only Tools explorer (round 156): every pod tool grouped by family, searchable by name or description, with the shared ToolCall args/result panel; other seats see a plain operator-seat notice. Full coverage plan in §12 |
+| 36 | agora | `/agora` | O A S | P4 | Agora mesh page (new idea, round 157): node map visualizer plus sync and vote analytics from `agora_nodes` and `agora_sync_status`; pull, push, and vote actions stay behind the operator seat once those three tools are allowlisted. No invented nodes, links, or votes |
 
 - Extras rationale (owner asked for anything else worth adding): settlements (27) gives escrow's WRITE history its own surface beyond budgets' read-first card set; origins (28) turns the succession/horcrux ceremony into a browsable record. Both ride the same honest-rules as the catalog. Any future additions come through the frame contract - register, tiers, families, lazy load; NO nav redesign per module (the sidebar model below carries them all).
 
@@ -512,27 +513,29 @@ Checkboxes: `[x]` shipped, `[ ]` not built, `[~]` partially built or policy ques
 
 **C0 - Tools explorer (operator-only)**
 - [x] `/tools` route, grouped by tool family, family counts, search by name or description, shared `ToolCall` args/result panel, operator-seat notice for all other seats, empty/no-match/error states.
+- [x] Per-tool Allowed or Refused label from the operator seat allowlist; seat counts at the top; unlabeled tools say the pod did not report seat labels.
 - [ ] Family jump list / collapse all; deep link to one tool (`/tools#vant...`) from other pages.
 - [ ] Argument forms from the tool schema (today: raw JSON args); risk labels and confirmation for writes/admin/exec tools.
 - [ ] Recent runs / favorites / copy request and result.
 
 **C1 - Guided controls on existing read-only pages**
-- [ ] **Schedules** (`/schedules`): `cron_schedule`, `cron_cancel`, `cron_run` (create/cancel/run job; show one-shot caveat and typed result).
-- [ ] **Streams** (`/streams`): `stream_create`, `stream_enqueue`, `stream_lease`, `stream_poll`, `stream_complete`, `stream_fail`, `stream_release`, `stream_delete`, `stream_watch` (queue create/push/lease/complete/fail/release/delete/watch).
-- [ ] **Forum** (`/forum`): `forum_vote`, `forum_castVote`, `forum_decisions`, `forum_message`, `forum_enter`, `forum_thread_links` (decision threads, votes, thread links).
-- [ ] **Habitats / RLS** (`/habitats`, `/rls`): `vant_habitat_createWorkspace`, `setWorkspace`, `addRole`, `setPolicy`, `mintToken`, `revokeToken`, `verifyToken`, `check`, `getUserRoles` (workspace provisioning, roles, policy, token lifecycle).
-- [ ] **Security / Trust / Governance** (`/security`, `/trust`, `/governance`): `vant_sudo_createTask`, `vant_sudo_grant`, `vant_sudo_revoke`, `vant_sudo_escalate`, `vant_sudo_can`, `vant_sudo_getTask`, `vant_sudo_suggest`, `sudo_*` aliases (decide which alias surface is canonical), `trust_record`, `trust_setRequired`, `lineage_record`, `governance_decide`, `governance_isAllowed`.
-- [ ] **Agents** (`/agents`): `agent_spawn`, `agent_kill`, `agent_proto_load`, `agent_proto_list`; agent detail drawer (capabilities, budgets, last-seen) as PRD §4 #2 asks.
-- [ ] **Resolution / Sources** (`/resolution`, `/sources`): `vant_citations_add`, `vant_resolution_track`; decide if writes stay CLI-only or get guided forms.
-- [ ] **Chat** (`/chat`): confirm `msg_subscribe` live tail or add refresh/stream behavior; keep tenant refusal copy.
-- [ ] **Config** (`/config`): safe keys stay read-only for now; decide whether non-secret `vant_config_set` gets a guarded form or stays host-only (record the decision).
-- [ ] **Organizations** (`/organizations`): `teams_getOrg` detail panel; keep all 11 existing actions.
-- [ ] **Nature** (`/nature`): no MCP read/write verbs exist for nature/leisure/tempo/consciousness yet; track as a door gap first, then add the §4.3 #24 console when the verbs land.
+- [x] Before each C1 batch, add its tools to `OPERATOR_TOOLS` and update `tests/operator-seat-capability.test.js`; a page control that the door refuses is not done.
+- [x] **Schedules** (`/schedules`): `cron_schedule`, `cron_cancel`, `cron_run` (create a log-only timer with a clear warning; cancel/run existing jobs; show one-shot caveat and typed result). Real job creation stays on the pod host CLI.
+- [x] **Streams** (`/streams`): `stream_create`, `stream_enqueue`, `stream_lease`, `stream_poll`, `stream_complete`, `stream_fail`, `stream_release`, `stream_delete`, `stream_watch` (queue create/push/lease/complete/fail/release/delete/watch).
+- [x] **Forum** (`/forum`): `forum_vote`, `forum_castVote`, `forum_decisions`, `forum_message`, `forum_enter`, `forum_thread_links` (operator-only panel for enter, create vote, cast vote, message, decision trail, and thread links).
+- [x] **Habitats / RLS** (`/habitats`, `/rls`): shared operator-only Habitat actions panel for `vant_habitat_createWorkspace`, `setWorkspace`, `addRole`, `getUserRoles`, `setPolicy`, `mintToken`, `revokeToken`, `verifyToken`, `check` (workspace provisioning, roles, policy, token lifecycle).
+- [x] **Security / Trust / Governance** (`/security`, `/trust`, `/governance`): canonical `vant_sudo_*` controls for createTask, grant, revoke, escalate, can, getTask, suggest (legacy `sudo_*` aliases stay CLI-only), plus `trust_record`, `trust_setRequired`, `lineage_record`, `governance_decide`, `governance_isAllowed`.
+- [x] **Agents** (`/agents`): `agent_spawn`, `agent_kill`, `agent_proto_load`, `agent_proto_list` shipped; per-agent detail panel calls `agent_get` and shows capabilities, runtime budget, and tracked last-seen (operator-gated).
+- [x] **Resolution / Sources** (`/resolution`, `/sources`): guided forms for `vant_citations_add` and `vant_resolution_track` on both pages, with operator gating and typed refusals.
+- [x] **Chat** (`/chat`): safe 5-second polling tail with Start/Stop and channel validation; no `msg_subscribe` live stream. `msg_send` stays operator-only and tenant refusal copy stays visible.
+- [x] **Config** (`/config`): safe keys stay read-only; `vant_config_set` stays host-only by owner decision, and refused reads are hidden.
+- [x] **Organizations** (`/organizations`): read-only `teams_getOrg` detail panel; all 11 existing actions kept.
+- [x] **Nature** (`/nature`): operator console reads `nature_status`, `leisure_status`, `tempo_status`, `tempo_receipts`, and `consciousness_status`; confirmed actions send `nature_flick` and `leisure_autoPursue` (default OFF, never flips config).
 
 **C2 - Escrow, settlements, and market guided flows**
-- [ ] **Escrow** (`/settlements`, `/budgets`): guided `escrow_create`, `escrow_status`, `escrow_canSpend`, `escrow_hold`, `escrow_release`, `escrow_getWorkspacePool`, `escrow_listWorkspacePools`, `escrow_setWorkspaceBudget`, `escrow_setWorkspaceMemberLimit`, `escrow_workspaceCanSpend`, `escrow_workspaceRecordSpend`.
-- [ ] **Settlements**: keep history read-only or add settlement actions if the door exposes them; keep anchors and citations visible.
-- [ ] **Market** (`/market`): guided `market_list`, `market_search`, `market_get`, `market_bid`, `market_trade`, `market_cancelTrade`, `market_getTrade`, `market_getBids`, `market_stats`; keep the consent flag (`context.consentGiven: true`) and plain refusal copy.
+- [x] **Escrow** (`/settlements`, `/budgets`): shared operator-only panel for `escrow_create`, `escrow_status`, `escrow_canSpend`, `escrow_hold`, `escrow_release`, `escrow_getWorkspacePool`, `escrow_listWorkspacePools`, `escrow_setWorkspaceBudget`, `escrow_setWorkspaceMemberLimit`, `escrow_workspaceCanSpend`, `escrow_workspaceRecordSpend`.
+- [x] **Settlements**: history stays read-only; anchors and citations stay visible, and `/settlements` shares the operator escrow panel.
+- [x] **Market** (`/market`): guided reads (`market_search`, `market_get`, `market_stats`, `market_getTrade`, `market_getBids`) and confirmed operator writes (`market_list`, `market_bid`, `market_trade`, `market_cancelTrade`); the consent flag (`context.consentGiven: true`) stays on every write and refusals stay plain.
 - [ ] **Skill market**: guided `market_skill_list`, `market_skill_buy`, `market_skill_deliver`, `market_skill_settle`, `market_skill_status`, `market_skill_sweep`, `market_skill_gate`.
 
 **C3 - Brains, memory, search, and knowledge**
@@ -562,13 +565,19 @@ Checkboxes: `[x]` shipped, `[ ]` not built, `[~]` partially built or policy ques
 - [ ] Preview every changed page as operator and guest, with populated rows, before closing the batch.
 - [ ] Consider route aliases `/login` → sign-in gate and `/cron` → `/schedules` only if a caller depends on the PRD path names.
 
+**C7 - Agora page (new idea)**
+- [ ] `/agora` page: node map visualizer (known nodes, reachability, last seen, sync state) from `agora_nodes` and `agora_sync_status`; analytics cards for node count, sync freshness, vote totals, and pull/push activity; no invented data.
+- [ ] Actions: `agora_pull`, `agora_push`, `agora_vote` behind the operator seat; add them to `OPERATOR_TOOLS` and tests first. `agora_nodes` and `agora_sync_status` are already allowlisted.
+- [ ] Visualizer reads real node and sync rows only; empty and stale states say so; typed refusals stay visible.
+
 ### 12.4 Suggested order
 
 1. C1 + C2 guided controls that close the read-only gaps first: Schedules, Streams, Forum, Habitats/RLS, Security, Agents, Escrow, Market skill flow.
 2. C3 Brains/memory depth, starting with note editing and memory search/recall.
-3. C6 coverage map/check script so the remaining long tail cannot be forgotten.
-4. C4 long-tail policy pass (risk labels and confirmations in `/tools`, guided pages only where valuable).
-5. C5 Workbench once the platform controls and coverage map are stable.
+3. C7 Agora page (node map plus analytics) once its three write tools are allowlisted.
+4. C6 coverage map/check script so the remaining long tail cannot be forgotten.
+5. C4 long-tail policy pass (risk labels and confirmations in `/tools`, guided pages only where valuable).
+6. C5 Workbench once the platform controls and coverage map are stable.
 
 ### 12.5 Known policy questions for the owner
 
@@ -583,6 +592,7 @@ Checkboxes: `[x]` shipped, `[ ]` not built, `[~]` partially built or policy ques
 ## 13. Other dashboard ideas and future plans
 
 - **Tools explorer upgrades:** schema-driven forms from each tool's input schema, risk labels (read / write / admin / exec), a confirm step for risky calls, favorites and recent tools, copy-request/copy-result, saved argument presets, and deep links from every module's action panel to the exact tool.
+- **Agora page:** a node map plus sync and vote analytics, with operator-only pull, push, and vote actions; planned as C7.
 - **Command palette:** search pages, tool names, and common actions from one box; show the route and permission needed before opening.
 - **Coverage status card:** an operator-only card on Status or Security that shows the tool count, guided-page count, explorer-only count, CLI-only count, and the last preview walk date.
 - **Cross-links:** every page footer or action panel links to related pages and to the exact `/tools` family entry; `/tools` links back to the guided page for a family when one exists.

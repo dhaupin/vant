@@ -40,6 +40,8 @@ const {
   assignArgs,
   editAssignArgs,
   recordName,
+  getOrgArgs,
+  OrgDetailPanel,
   RolesSection,
   AssignmentsSection,
   buildHierarchy,
@@ -51,6 +53,7 @@ const {
 
 const TEAM_TOOLS = [
   "teams_listOrgs",
+  "teams_getOrg",
   "teams_listDepts",
   "teams_listTeams",
   "teams_listRoles",
@@ -157,6 +160,11 @@ describe("organization tool argument builders", () => {
     expect(recordName("", records)).toBeNull();
     expect(recordName(undefined, records)).toBeNull();
   });
+
+  it("builds exact teams_getOrg args and rejects a blank id", () => {
+    expect(getOrgArgs(" org_1 ")).toEqual({ ok: true, args: { id: "org_1" } });
+    expect(getOrgArgs("   ")).toEqual({ ok: false, error: "Choose an organization to load." });
+  });
 });
 
 describe("hierarchy construction and filtering", () => {
@@ -255,6 +263,27 @@ describe("permission verdicts and tool refusals", () => {
       allowed: null,
       text: "The pod did not return a permission result.",
     });
+  });
+});
+
+describe("organization detail panel", () => {
+  it("renders the read-only lookup when teams_getOrg is allowed", () => {
+    const html = renderToString(
+      <OrgDetailPanel orgs={[{ id: "o1", name: "Acme" }]} enabled />,
+    );
+    expect(html).toContain("Organization detail");
+    expect(html).toContain("Acme");
+    expect(html).toContain("o1");
+    expect(html).toContain("Load organization");
+    expect(html).not.toContain("cannot load organization details");
+  });
+
+  it("says plainly when teams_getOrg is unavailable", () => {
+    const html = renderToString(
+      <OrgDetailPanel orgs={[{ id: "o1", name: "Acme" }]} enabled={false} />,
+    );
+    expect(html).toContain("This account cannot load organization details on this pod.");
+    expect(html).not.toContain("Load organization");
   });
 });
 

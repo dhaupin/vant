@@ -4,6 +4,7 @@ import { Refusal } from "../../frame/Refusal";
 import { NotConnected, useDoorOpen, useOperatorSeat, useToolsQuery, toolsByPrefix } from "../../frame/conn";
 import { EmptyState, PanelSkeleton } from "../../frame/ui";
 import { ToolCall } from "../../frame/ToolCall";
+import { ESCROW_ACTIONS, EscrowActions } from "../settlements/escrow-actions";
 
 /**
  * Module: budgets (catalog #15, Tier S). The pod's escrow status is the
@@ -396,7 +397,9 @@ export default function Budgets() {
   const [attempt, setAttempt] = useState(0);
 
   const caps = toolsQ.isSuccess
-    ? [...toolsByPrefix(toolsQ.data, "escrow_"), ...toolsByPrefix(toolsQ.data, "budget_")]
+    ? [...toolsByPrefix(toolsQ.data, "escrow_"), ...toolsByPrefix(toolsQ.data, "budget_")].filter(
+        (cap) => cap.allowed !== false,
+      )
     : [];
   const hasStatus = caps.some((cap) => cap.name === "escrow_status");
 
@@ -452,8 +455,12 @@ export default function Budgets() {
     return <p className="text-sm text-ink-soft">Loading budget actions…</p>;
   }
 
+  // The guided Escrow actions panel owns every escrow_* tool it covers. Keep
+  // the raw panel only for any extra tools the pod lists.
+  const guidedTools = new Set(ESCROW_ACTIONS.map((item) => item.tool));
+  const moreCaps = caps.filter((cap) => !guidedTools.has(cap.name));
   const writeHint = /(create|hold|release|set|record|update|write)/i;
-  const changes = caps.filter((cap) => writeHint.test(cap.name)).length;
+  const changes = moreCaps.filter((cap) => writeHint.test(cap.name)).length;
 
   return (
     <div>
@@ -494,29 +501,33 @@ export default function Budgets() {
         </p>
       ) : null}
 
-      <details className="mt-6 rounded-lg border border-line bg-surface p-4" data-testid="budget-actions">
-        <summary className="cursor-pointer text-sm font-semibold">More budget actions</summary>
-        <p className="mt-2 text-xs text-ink-soft">
-          {changes > 0
-            ? `${changes} of these actions change a budget or hold. The pod checks each one and shows its answer.`
-            : "These actions only read budget details."}
-        </p>
-        <p className="mt-1 text-xs text-ink-soft">
-          Open an action, enter its values, and run it. If the pod says no, its code
-          and message appear here.
-        </p>
-        {caps.map((cap) => (
-          <ToolCall
-            key={cap.name}
-            name={cap.name}
-            description={
-              writeHint.test(cap.name)
-                ? `${cap.description ?? ""} (Changes a budget or hold. Check it first.)`.trim()
-                : cap.description
-            }
-          />
-        ))}
-      </details>
+      <EscrowActions caps={caps} onChanged={() => setAttempt((n) => n + 1)} />
+
+      {moreCaps.length > 0 ? (
+        <details className="mt-6 rounded-lg border border-line bg-surface p-4" data-testid="budget-actions">
+          <summary className="cursor-pointer text-sm font-semibold">More budget actions</summary>
+          <p className="mt-2 text-xs text-ink-soft">
+            {changes > 0
+              ? `${changes} of these actions change a budget or hold. The pod checks each one and shows its answer.`
+              : "These actions only read budget details."}
+          </p>
+          <p className="mt-1 text-xs text-ink-soft">
+            Open an action, enter its values, and run it. If the pod says no, its code
+            and message appear here.
+          </p>
+          {moreCaps.map((cap) => (
+            <ToolCall
+              key={cap.name}
+              name={cap.name}
+              description={
+                writeHint.test(cap.name)
+                  ? `${cap.description ?? ""} (Changes a budget or hold. Check it first.)`.trim()
+                  : cap.description
+              }
+            />
+          ))}
+        </details>
+      ) : null}
     </div>
   );
 }

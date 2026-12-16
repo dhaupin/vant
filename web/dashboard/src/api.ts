@@ -48,6 +48,7 @@ export const ToolsOut = z.object({
       z.object({
         name: z.string(),
         description: z.string().optional(),
+        allowed: z.boolean().optional(),
       }).passthrough(),
     )
     .optional(),

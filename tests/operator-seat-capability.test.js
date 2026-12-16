@@ -67,6 +67,15 @@ async function withDoor(fn) {
                     process.send({ type: 'tokens', seat: seat.token, guest: guest.token });
                     return;
                 }
+                if (msg.type === 'get') {
+                    try {
+                        const headers = {};
+                        if (msg.token) headers.authorization = 'Bearer ' + msg.token;
+                        const res = await fetch('http://127.0.0.1:' + port + msg.path, { headers });
+                        process.send({ type: 'result', id: msg.id, status: res.status, body: await res.text() });
+                    } catch (e) { process.send({ type: 'result', id: msg.id, error: e.message }); }
+                    return;
+                }
                 if (msg.type !== 'call') return;
                 try {
                     const headers = { 'content-type': 'application/json' };
@@ -114,7 +123,20 @@ async function withDoor(fn) {
             child.on('message', onMsg);
             child.send({ type: 'call', id, token, tool, args });
         });
-        return await fn(call, tokens);
+        const get = (token, path) => new Promise((resolve, reject) => {
+            const id = Math.random();
+            const t = setTimeout(() => reject(new Error('get timeout')), 20000);
+            const onMsg = (m) => {
+                if (m && m.type === 'result' && m.id === id) {
+                    clearTimeout(t);
+                    child.off('message', onMsg);
+                    resolve({ status: m.status, body: m.body || '', error: m.error });
+                }
+            };
+            child.on('message', onMsg);
+            child.send({ type: 'get', id, token, path });
+        });
+        return await fn(call, tokens, get);
     } finally {
         child.kill();
         try { require('./scratch-brain').reapScratchBrain(BRAIN); } catch (e) { /* best effort */ }
@@ -131,8 +153,10 @@ async function withDoor(fn) {
             'context_heartbeat', 'vant_config_get', 'brain_current', 'brain_write', 'brain_corpus',
             'vant_search_semantic', 'vant_geometry_recall', 'vant_geometry_knows', 'vant_memory_locate',
             'relay_ride', 'work_assign', 'agent_list',
+            'agent_spawn', 'agent_kill', 'agent_proto_list', 'agent_proto_load',
             'msg_send', 'msg_list',
             'forum_status', 'forum_list', 'forum_publish',
+            'forum_vote', 'forum_castVote', 'forum_decisions', 'forum_message', 'forum_enter', 'forum_thread_links',
             'carrier_lane_list', 'carrier_encode',
             'traveler_list', 'traveler_status', 'traveler_audit', 'traveler_stamp',
             'traveler_hop', 'traveler_carry',
@@ -154,8 +178,10 @@ async function withDoor(fn) {
             'era_current', 'era_list', 'era_trace', 'era_start', 'era_close',
             'vant_succession_info',
             'trust_leaderboard', 'trust_getScore', 'trust_can', 'lineage_stats', 'lineage_trace',
-            'cron_list',
+            'cron_list', 'cron_schedule', 'cron_cancel', 'cron_run',
             'stream_stats', 'stream_list', 'stream_info', 'stream_peek',
+            'stream_create', 'stream_enqueue', 'stream_poll', 'stream_lease',
+            'stream_complete', 'stream_fail', 'stream_release', 'stream_delete', 'stream_watch',
             'vant_citations_list', 'vant_citations_format', 'vant_resolution_list',
             'vant_sandbox_status', 'vant_framework_status',
             'vant_sudo_getLayerStatus', 'vant_sudo_getScopes', 'vant_sudo_listTasks',
@@ -167,7 +193,19 @@ async function withDoor(fn) {
             'compute_status', 'compute_list',
             'object_list', 'object_get', 'object_define', 'object_attach',
             'object_detach', 'object_delete',
-            'resolution_status', 'settlements_list', 'vant_habitat_agentContext'
+            'resolution_status', 'settlements_list', 'vant_habitat_agentContext',
+            'vant_habitat_createWorkspace', 'vant_habitat_setWorkspace',
+            'vant_habitat_addRole', 'vant_habitat_getUserRoles',
+            'vant_habitat_setPolicy', 'vant_habitat_mintToken',
+            'vant_habitat_revokeToken', 'vant_habitat_verifyToken',
+            'vant_habitat_check',
+            'vant_sudo_createTask', 'vant_sudo_grant', 'vant_sudo_revoke',
+            'vant_sudo_escalate', 'vant_sudo_suggest',
+            'trust_record', 'trust_setRequired', 'lineage_record',
+            'governance_decide', 'governance_isAllowed',
+            'vant_citations_add', 'vant_resolution_track', 'teams_getOrg',
+            'agent_get', 'nature_status', 'nature_flick', 'leisure_status',
+            'leisure_autoPursue', 'tempo_status', 'tempo_receipts', 'consciousness_status'
         ].sort();
         assert.deepStrictEqual(operatorSeat.OPERATOR_TOOLS.slice().sort(), expected);
     });
@@ -230,7 +268,7 @@ async function withDoor(fn) {
         assert.ok(verified && verified.seat.name === 'cli-seat', 'CLI token did not verify');
     });
 
-    await withDoor(async (call, tokens) => {
+    await withDoor(async (call, tokens, get) => {
         await check('D1 operator seat satisfies requireKey and calls guest_list', async () => {
             const r = await call(tokens.seat, 'guest_list', {});
             const body = JSON.parse(r.body || '{}');
@@ -255,12 +293,14 @@ async function withDoor(fn) {
                 ['msg_list', { channel: 'seat-smoke', limit: 1 }],
                 ['forum_status', {}],
                 ['forum_list', {}],
+                ['forum_thread_links', {}],
                 ['carrier_lane_list', {}],
                 ['escrow_status', {}],
                 ['governance_stats', {}],
                 ['resolution_status', {}],
                 ['settlements_list', {}],
                 ['vant_habitat_agentContext', { agentId: 'seat-smoke-agent' }],
+                ['vant_habitat_getUserRoles', { workspaceId: 'default', userId: 'seat-smoke-user' }],
             ]) {
                 const r = await call(tokens.seat, tool, args);
                 assert.strictEqual(r.status, 200, tool + ' status ' + r.status + ': ' + r.body.slice(0, 200));
@@ -298,6 +338,19 @@ async function withDoor(fn) {
                 const r = await call(tokens.seat, tool, {});
                 assert.notStrictEqual(r.status, 403, tool + ' was denied: ' + r.body.slice(0, 200));
                 assert.ok(!/E_OPERATOR_TOOL_DENIED/.test(r.body), tool + ' was denied: ' + r.body.slice(0, 200));
+            }
+        });
+
+        await check('D3e /tools and /mcp/tools label each tool for the operator seat', async () => {
+            for (const path of ['/tools', '/mcp/tools']) {
+                const r = await get(tokens.seat, path);
+                assert.strictEqual(r.status, 200, path + ' status ' + r.status + ': ' + r.body.slice(0, 200));
+                const parsed = JSON.parse(r.body || '{}');
+                const rows = Array.isArray(parsed) ? parsed : parsed.tools;
+                assert.ok(Array.isArray(rows), path + ' did not return a tool list');
+                const byName = new Map(rows.map((row) => [row.name, row]));
+                assert.strictEqual(byName.get('cron_schedule') && byName.get('cron_schedule').allowed, true, path + ' did not mark cron_schedule allowed');
+                assert.strictEqual(byName.get('vant_config_set') && byName.get('vant_config_set').allowed, false, path + ' did not mark vant_config_set refused');
             }
         });
 

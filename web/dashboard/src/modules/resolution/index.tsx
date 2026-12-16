@@ -3,6 +3,8 @@ import { ApiError, exec } from "../../api";
 import { Refusal } from "../../frame/Refusal";
 import { NotConnected, useDoorOpen, useOperatorSeat, useToolsQuery } from "../../frame/conn";
 import { EmptyState, PanelSkeleton } from "../../frame/ui";
+import { actionFailure } from "../../lib/action-result";
+import { SourceActions } from "../sources";
 
 /**
  * Module: resolution. Read-only view of the pod's thought-resolution ledger
@@ -10,7 +12,7 @@ import { EmptyState, PanelSkeleton } from "../../frame/ui";
  *   resolution_status    -> resolutions + layer status (lib/resolution.js)
  *   vant_citations_list  -> citation sources (lib/citations.js)
  *   vant_citations_format -> explicit verify of one commit hash
- * Writes (resolution track, citation add) stay on the pod host CLI.
+ * Operator-only SourceActions forms handle citation add and resolution track.
  */
 
 const TOOLS = {
@@ -20,7 +22,7 @@ const TOOLS = {
 } as const;
 
 const INTRO =
-  "See the decisions this pod recorded and the commits it cites as sources. This page only reads; changes to either ledger stay on the pod host.";
+  "See the decisions this pod recorded and the commits it cites as sources. An operator seat can add citations and track decision changes below.";
 
 export interface ResolutionRow {
   file: string;
@@ -108,8 +110,10 @@ function timeText(value: unknown): string | null {
 }
 
 function answerError(raw: unknown): string | null {
+  const failure = actionFailure(raw);
+  if (failure) return `refused — ${failure.code ? `${failure.code}: ` : ""}${failure.message}`;
   if (!isRecord(raw)) return null;
-  return text(raw.error);
+  return text(raw.error) || null;
 }
 
 function errorMessage(error: unknown): string {
@@ -308,8 +312,8 @@ export function ResolutionView({
       <div className="mt-4 flex flex-wrap items-start justify-between gap-3">
         <p className="min-w-0 flex-1 text-xs text-ink-soft">
           Resolutions come from the pod&apos;s resolution ledger. Citations are
-          the commits the pod records as sources. Neither list is written from
-          this page.
+          the commits the pod records as sources. The ledgers are read here;
+          operator writes are below.
         </p>
         <button
           type="button"
@@ -558,10 +562,10 @@ export function ResolutionView({
       </section>
 
       <section className="mt-6 min-w-0 rounded-lg border border-line bg-surface p-4 text-sm">
-        <h2 className="font-semibold">Read-only view</h2>
+        <h2 className="font-semibold">Pod host CLI remains available</h2>
         <p className="mt-1 text-ink-soft">
-          Adding citations or changing resolution status stays on the pod host
-          command line. This page only reads both ledgers.
+          Citation and resolution writes are available above to an operator
+          seat. The pod host command line remains an alternative.
         </p>
       </section>
     </div>
@@ -571,9 +575,11 @@ export function ResolutionView({
 function ResolutionBody({
   hasCitations,
   canVerify,
+  caps,
 }: {
   hasCitations: boolean;
   canVerify: boolean;
+  caps: Array<{ name: string; allowed?: boolean }>;
 }) {
   const [attempt, setAttempt] = useState(0);
   const [ledger, setLedger] = useState<Load<ResolutionLedger>>({ s: "loading" });
@@ -649,17 +655,20 @@ function ResolutionBody({
   const refresh = () => setAttempt((n) => n + 1);
 
   return (
-    <ResolutionView
-      ledger={ledger}
-      citations={citations}
-      canVerify={canVerify}
-      commit={commit}
-      verifyState={verifyState}
-      refreshing={ledger.s === "loading" || citations.s === "loading"}
-      onCommitChange={setCommit}
-      onVerify={() => void checkCitation()}
-      onRefresh={refresh}
-    />
+    <>
+      <ResolutionView
+        ledger={ledger}
+        citations={citations}
+        canVerify={canVerify}
+        commit={commit}
+        verifyState={verifyState}
+        refreshing={ledger.s === "loading" || citations.s === "loading"}
+        onCommitChange={setCommit}
+        onVerify={() => void checkCitation()}
+        onRefresh={refresh}
+      />
+      <SourceActions caps={caps} onChanged={refresh} />
+    </>
   );
 }
 
@@ -728,9 +737,10 @@ export default function ResolutionModule() {
     );
   }
 
-  const names = (toolsQ.data?.tools ?? [])
-    .map((tool) => tool.name)
-    .filter((name): name is string => typeof name === "string");
+  const caps = (toolsQ.data?.tools ?? []).filter(
+    (tool) => tool.allowed !== false && typeof tool.name === "string",
+  );
+  const names = caps.map((tool) => tool.name);
 
   if (!names.includes(TOOLS.ledger)) {
     return (
@@ -749,6 +759,7 @@ export default function ResolutionModule() {
       <ResolutionBody
         hasCitations={names.includes(TOOLS.citations)}
         canVerify={names.includes(TOOLS.format)}
+        caps={caps}
       />
     </div>
   );

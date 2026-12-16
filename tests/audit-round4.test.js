@@ -362,8 +362,11 @@ test('R4-5: traveler move handlers repeat the operator-seat refusal', () => {
     const src = fs.readFileSync(path.join(ROOT, 'lib', 'mcp.js'), 'utf8');
     const hop = /_assertNotGuestAuthority\('traveler_hop', TRAVELER_MOVE_REFUSAL\)/.test(src);
     const carry = /_assertNotGuestAuthority\('traveler_carry', TRAVELER_MOVE_REFUSAL\)/.test(src);
-    const text = /TRAVELER_MOVE_REFUSAL = 'traveler moves need an operator seat/.test(src);
-    return { success: hop && carry && text, why: hop && carry && text ? '' : 'traveler handler guard missing the operator-seat reason' };
+    const text = /const TRAVELER_MOVE_REFUSAL = require\('\.\/guests'\)\.TRAVELER_MOVE_REFUSAL;/.test(src);
+    const owner = /const TRAVELER_MOVE_REFUSAL = 'traveler moves need an operator seat/.test(
+        fs.readFileSync(path.join(ROOT, 'lib', 'guests.js'), 'utf8'),
+    );
+    return { success: hop && carry && text && owner, why: hop && carry && text && owner ? '' : 'traveler handler guard missing the operator-seat reason' };
 });
 
 asyncTest('R4-5: guest door refusal for traveler moves names the operator seat', async () => {

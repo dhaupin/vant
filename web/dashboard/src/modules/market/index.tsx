@@ -1,17 +1,32 @@
 import { useState } from "react";
-import { exec, ApiError } from "../../api";
+import { ApiError, exec } from "../../api";
 import { Refusal } from "../../frame/Refusal";
-import { NotConnected, useDoorOpen, useToolsQuery, toolsByPrefix } from "../../frame/conn";
+import {
+  NotConnected,
+  useDoorOpen,
+  useOperatorSeat,
+  useToolsQuery,
+  toolsByPrefix,
+} from "../../frame/conn";
 import { useEvents } from "../../frame/events";
 import { toolLabel } from "../../frame/ToolCall";
+import {
+  actionErrorText,
+  actionFailure,
+  actionResult,
+  type ActionResult,
+} from "../../lib/action-result";
 
 /**
  * Module: market (catalog #10, P2 depth). Wired to the door's REAL set
  * (schemas probed live 2026-10-15): market_search { query?, type?, tags? }
  * is the BROWSE (market_list is the write/listing tool — it demands
  * type+title+price and answers MCP_INPUT_INVALID without them);
- * market_get { listingId } opens one listing. Results render verbatim
- * below the search form; typed refusals surface as-is.
+ * market_get { listingId } opens one listing.
+ *
+ * Guided reads cover search, get, stats, getTrade, and getBids. Guided writes
+ * cover list, bid, trade, and cancelTrade behind the operator seat and a
+ * review/confirm step. Every write keeps the market consent flag.
  */
 
 interface Listing {
@@ -25,18 +40,202 @@ interface Listing {
   [k: string]: unknown;
 }
 
+const MARKET_TYPES = ["knowledge", "insight", "memory", "favor"] as const;
+type MarketType = (typeof MARKET_TYPES)[number];
+
+export type MarketAction = "list" | "bid" | "trade" | "cancelTrade";
+
+export interface MarketActionFields {
+  type?: string;
+  title?: string;
+  summary?: string;
+  price?: string;
+  description?: string;
+  tags?: string;
+  reward?: string;
+  listingId?: string;
+  buyerId?: string;
+  tradeId?: string;
+  agentId?: string;
+}
+
+export const MARKET_WRITE_ACTIONS: ReadonlyArray<{
+  action: MarketAction;
+  tool: string;
+  label: string;
+}> = [
+  { action: "list", tool: "market_list", label: "Place a listing" },
+  { action: "bid", tool: "market_bid", label: "Place a bid" },
+  { action: "trade", tool: "market_trade", label: "Execute a trade" },
+  { action: "cancelTrade", tool: "market_cancelTrade", label: "Cancel a trade" },
+];
+
+const GUIDED_MARKET_TOOLS = new Set([
+  "market_list",
+  "market_search",
+  "market_get",
+  "market_bid",
+  "market_trade",
+  "market_cancelTrade",
+  "market_getTrade",
+  "market_getBids",
+  "market_stats",
+]);
+
+const EMPTY_TEXT: Record<MarketAction, string> = {
+  list: "Listing accepted. The pod returned no listing details.",
+  bid: "Bid accepted. The pod returned no bid details.",
+  trade: "Trade accepted. The pod returned no trade details.",
+  cancelTrade: "Trade cancelled. The pod returned no cancellation details.",
+};
+
+function parseTags(raw: string): string[] {
+  const out: string[] = [];
+  for (const part of raw.split(",")) {
+    const clean = part.trim();
+    if (clean && !out.includes(clean)) out.push(clean);
+  }
+  return out;
+}
+
+export function buildMarketAction(
+  action: MarketAction,
+  fields: MarketActionFields,
+):
+  | { ok: true; action: MarketAction; tool: string; args: Record<string, unknown> }
+  | { ok: false; error: string } {
+  const clean = (value?: string) => (value ?? "").trim();
+  if (action === "list") {
+    const type = clean(fields.type) || "knowledge";
+    if (!MARKET_TYPES.includes(type as MarketType)) {
+      return { ok: false, error: "Choose a listing type: knowledge, insight, memory, or favor." };
+    }
+    const title = clean(fields.title);
+    if (!title) return { ok: false, error: "Enter a listing title." };
+    return {
+      ok: true,
+      action,
+      tool: "market_list",
+      args: listingArgs(type, title, fields.summary ?? "", fields.price ?? ""),
+    };
+  }
+  if (action === "bid") {
+    const title = clean(fields.title);
+    if (!title) return { ok: false, error: "Enter a bid title." };
+    const args: Record<string, unknown> = { title };
+    const description = clean(fields.description);
+    const tags = parseTags(fields.tags ?? "");
+    const reward = clean(fields.reward);
+    if (description) args.description = description;
+    if (tags.length > 0) args.tags = tags;
+    if (reward) args.reward = reward;
+    return { ok: true, action, tool: "market_bid", args: withMarketConsent("market_bid", args) };
+  }
+  if (action === "trade") {
+    const listingId = clean(fields.listingId);
+    const buyerId = clean(fields.buyerId);
+    if (!listingId) return { ok: false, error: "Enter a listing ID." };
+    if (!buyerId) return { ok: false, error: "Enter a buyer ID." };
+    return {
+      ok: true,
+      action,
+      tool: "market_trade",
+      args: withMarketConsent("market_trade", { listingId, buyerId }),
+    };
+  }
+  const tradeId = clean(fields.tradeId);
+  const agentId = clean(fields.agentId);
+  if (!tradeId) return { ok: false, error: "Enter a trade ID." };
+  if (!agentId) return { ok: false, error: "Enter the agent ID that cancels the trade." };
+  return {
+    ok: true,
+    action,
+    tool: "market_cancelTrade",
+    args: { tradeId, agentId },
+  };
+}
+
+/** Call one guided market write and apply the shared action-result rule. */
+export async function runMarketAction(
+  action: MarketAction,
+  fields: MarketActionFields,
+): Promise<ActionResult> {
+  const built = buildMarketAction(action, fields);
+  if (!built.ok) return { text: built.error, bad: true };
+  try {
+    const raw = await exec(built.tool, built.args);
+    return actionResult(raw, {
+      emptyText: EMPTY_TEXT[action],
+      ...(action === "cancelTrade" ? { falseFields: ["cancelled"] } : {}),
+    });
+  } catch (err) {
+    return { text: actionErrorText(err), bad: true };
+  }
+}
+
+/** Call one guided market read and apply the shared action-result rule. */
+export async function runMarketRead(
+  tool: string,
+  args: Record<string, unknown>,
+  emptyText: string,
+): Promise<ActionResult> {
+  try {
+    return actionResult(await exec(tool, args), { emptyText });
+  } catch (err) {
+    return { text: actionErrorText(err), bad: true };
+  }
+}
+
+function isRawReadTool(name: string): boolean {
+  return /(_list|_get|_getTrade|_getBids|_stats|_search|_status)$/.test(name);
+}
+
+function ResultView({ result }: { result: ActionResult | null }) {
+  if (!result) return null;
+  return (
+    <pre
+      role={result.bad ? "alert" : "status"}
+      aria-live="polite"
+      className={`mt-3 overflow-auto whitespace-pre-wrap break-words rounded border px-3 py-2 font-mono text-xs ${
+        result.bad ? "border-err/40 text-err" : "border-line"
+      }`}
+    >
+      {result.text}
+    </pre>
+  );
+}
+
 export default function Market() {
   const fan = useEvents();
   const open = useDoorOpen();
+  const operatorSeat = useOperatorSeat();
   const toolsQ = useToolsQuery();
   if (!open) {
     return (
       <NotConnected why="You are not connected yet. Sign in or add a guest token in Settings to use the market." />
     );
   }
-  const caps = toolsQ.isSuccess ? toolsByPrefix(toolsQ.data, "market_") : [];
-  const hasBrowse = caps.some((c) => c.name === "market_search");
-  const moreCaps = caps.filter((c) => !["market_search", "market_get", "market_list"].includes(c.name));
+  const caps = toolsQ.isSuccess
+    ? toolsByPrefix(toolsQ.data, "market_").filter((c) => c.allowed !== false)
+    : [];
+  const names = new Set(caps.map((c) => c.name));
+  const canSearch = names.has("market_search");
+  const canGet = names.has("market_get");
+  const canStats = names.has("market_stats");
+  const canGetTrade = names.has("market_getTrade");
+  const canGetBids = names.has("market_getBids");
+  const canList = operatorSeat && names.has("market_list");
+  const canBid = operatorSeat && names.has("market_bid");
+  const canTrade = operatorSeat && names.has("market_trade");
+  const canCancel = operatorSeat && names.has("market_cancelTrade");
+  const hasLockedWrite =
+    !operatorSeat &&
+    ["market_list", "market_bid", "market_trade", "market_cancelTrade"].some((name) =>
+      names.has(name),
+    );
+  const moreCaps = caps.filter(
+    (c) => !GUIDED_MARKET_TOOLS.has(c.name) && (operatorSeat || isRawReadTool(c.name)),
+  );
 
   const events = fan.ring.filter((e) => e.family === "market").slice(-15).reverse();
 
@@ -63,15 +262,49 @@ export default function Market() {
       {toolsQ.isSuccess && caps.length === 0 ? (
         <NotConnected why="This account cannot use market actions on this pod." />
       ) : null}
-      {hasBrowse ? <BrowsePanel canGet={caps.some((c) => c.name === "market_get")} /> : null}
-      {caps.some((c) => c.name === "market_list") ? <ListPanel /> : null}
+
+      {canSearch ? <BrowsePanel canGet={canGet} /> : null}
+      {!canSearch && canGet ? <GetListingPanel /> : null}
+
+      {canStats || canGetTrade || canGetBids ? (
+        <section className="mt-4 rounded-lg border border-line bg-surface p-4" data-testid="market-reads">
+          <h2 className="text-sm font-semibold">Market lookups</h2>
+          <p className="mt-1 text-xs text-ink-soft">
+            Read market totals, one trade, or the bid list. These calls do not
+            change the market.
+          </p>
+          {canStats ? <StatsPanel /> : null}
+          {canGetTrade ? <TradeLookupPanel /> : null}
+          {canGetBids ? <BidsPanel /> : null}
+        </section>
+      ) : null}
+
+      {hasLockedWrite ? (
+        <section
+          className="mt-4 rounded-lg border border-line bg-surface p-4 text-sm"
+          data-testid="market-operator-gate"
+        >
+          <p className="font-medium">Market actions need an operator seat</p>
+          <p className="mt-1 text-ink-soft">
+            Your current seat can browse the market but cannot place listings,
+            bid, trade, or cancel a trade. Sign in with an admin account and bind
+            an operator seat in Settings to change the market.
+          </p>
+        </section>
+      ) : null}
+
+      {canList ? <ListPanel /> : null}
+      {canBid ? <BidPanel /> : null}
+      {canTrade ? <TradePanel /> : null}
+      {canCancel ? <CancelTradePanel /> : null}
+
       {moreCaps.length > 0 ? (
         <section className="mt-6" data-testid="market-more-actions">
           <h2 className="text-sm font-semibold">More market actions</h2>
           <p className="mt-1 text-xs text-ink-soft">
-            These actions are for advanced use. Open one to see what it needs,
-            enter the values, and choose Run action. The pod returns the result
-            or a refusal.
+            These skills-market actions are for advanced use. Open one to see
+            what it needs, enter the values, and choose Run action. The pod
+            returns the result or a refusal.
           </p>
           {moreCaps.map((cap) => {
             const label = toolLabel(cap.name, cap.description);
@@ -97,6 +330,7 @@ export default function Market() {
           })}
         </section>
       ) : null}
+
       <section className="mt-6" data-testid="market-activity">
         <h2 className="text-sm font-semibold">Recent market activity</h2>
         {events.length === 0 && fan.status === "live" ? (
@@ -184,12 +418,19 @@ function BrowsePanel({ canGet }: { canGet: boolean }) {
     if (q) args.query = q;
     if (type) args.type = type;
     try {
-      const r = (await exec("market_search", args)) as { results?: unknown };
-      const arr = Array.isArray(r?.results) ? r.results as Listing[] : [];
+      const r = (await exec("market_search", args)) as unknown;
+      const failure = actionFailure(r);
+      if (failure) {
+        setErr(actionResult(r).text);
+        setState("err");
+        return;
+      }
+      const results = r && typeof r === "object" ? (r as { results?: unknown }).results : undefined;
+      const arr = Array.isArray(results) ? (results as Listing[]) : [];
       setRows(arr);
       setState("done");
     } catch (e) {
-      setErr(e instanceof ApiError ? e.message : "The search did not reach the pod.");
+      setErr(actionErrorText(e));
       setState("err");
     }
   };
@@ -202,19 +443,19 @@ function BrowsePanel({ canGet }: { canGet: boolean }) {
     setDetail({ id, raw: null, text: "Loading details…", bad: false });
     try {
       const r = await exec("market_get", { listingId: id });
-      setDetail({ id, raw: r, text: JSON.stringify(r, null, 2), bad: false });
+      const result = actionResult(r, { emptyText: "The pod returned no listing details." });
+      if (result.bad) {
+        setDetail({ id, raw: null, text: result.text, bad: true });
+      } else {
+        setDetail({ id, raw: r, text: result.text, bad: false });
+      }
     } catch (e) {
-      setDetail({
-        id,
-        raw: null,
-        text: e instanceof ApiError ? e.message : "Could not load this listing.",
-        bad: true,
-      });
+      setDetail({ id, raw: null, text: actionErrorText(e), bad: true });
     }
   };
 
   return (
-    <div className="mt-4 rounded-lg border border-line bg-surface p-4">
+    <div className="mt-4 rounded-lg border border-line bg-surface p-4" data-testid="market-browse">
       <h2 className="text-sm font-semibold">Browse listings</h2>
       <div className="mt-3 flex flex-col gap-2 sm:flex-row">
         <input
@@ -318,6 +559,161 @@ function BrowsePanel({ canGet }: { canGet: boolean }) {
   );
 }
 
+function GetListingPanel() {
+  const [id, setId] = useState("");
+  const [out, setOut] = useState<ActionResult | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const load = async () => {
+    const listingId = id.trim();
+    if (!listingId) {
+      setOut({ text: "Enter a listing ID.", bad: true });
+      return;
+    }
+    setBusy(true);
+    setOut(null);
+    try {
+      setOut(await runMarketRead("market_get", { listingId }, "The pod returned no listing details."));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <section className="mt-4 rounded-lg border border-line bg-surface p-4" data-testid="market-get">
+      <h2 className="text-sm font-semibold">Open a listing</h2>
+      <p className="mt-1 text-xs text-ink-soft">Read one listing by its ID.</p>
+      <div className="mt-3 flex flex-wrap items-end gap-2">
+        <label className="min-w-0 flex-1 text-xs text-ink-soft">
+          Listing ID
+          <input
+            value={id}
+            onChange={(event) => setId(event.target.value)}
+            placeholder="listing_..."
+            className="mt-1 w-full rounded border border-line bg-paper px-2 py-1.5 text-sm text-ink"
+          />
+        </label>
+        <button
+          type="button"
+          onClick={() => void load()}
+          disabled={busy || !id.trim()}
+          className="rounded border border-line px-2 py-1.5 text-xs hover:bg-ink/5 disabled:opacity-50"
+        >
+          {busy ? "Loading…" : "Open listing"}
+        </button>
+      </div>
+      <ResultView result={out} />
+    </section>
+  );
+}
+
+function StatsPanel() {
+  const [out, setOut] = useState<ActionResult | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const load = async () => {
+    setBusy(true);
+    setOut(null);
+    try {
+      setOut(await runMarketRead("market_stats", {}, "The pod returned no market statistics."));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="mt-3" data-testid="market-stats">
+      <h3 className="text-xs font-semibold">Market totals</h3>
+      <button
+        type="button"
+        onClick={() => void load()}
+        disabled={busy}
+        className="mt-1 rounded border border-line px-2 py-1 text-xs hover:bg-ink/5 disabled:opacity-50"
+      >
+        {busy ? "Loading…" : "Load market stats"}
+      </button>
+      <ResultView result={out} />
+    </div>
+  );
+}
+
+function TradeLookupPanel() {
+  const [tradeId, setTradeId] = useState("");
+  const [out, setOut] = useState<ActionResult | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const load = async () => {
+    const id = tradeId.trim();
+    if (!id) {
+      setOut({ text: "Enter a trade ID.", bad: true });
+      return;
+    }
+    setBusy(true);
+    setOut(null);
+    try {
+      setOut(await runMarketRead("market_getTrade", { tradeId: id }, "The pod returned no trade details."));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="mt-4" data-testid="market-get-trade">
+      <h3 className="text-xs font-semibold">Look up a trade</h3>
+      <div className="mt-1 flex flex-wrap items-end gap-2">
+        <label className="min-w-0 flex-1 text-xs text-ink-soft">
+          Trade ID
+          <input
+            value={tradeId}
+            onChange={(event) => setTradeId(event.target.value)}
+            placeholder="trade_..."
+            className="mt-1 w-full rounded border border-line bg-paper px-2 py-1.5 text-sm text-ink"
+          />
+        </label>
+        <button
+          type="button"
+          onClick={() => void load()}
+          disabled={busy || !tradeId.trim()}
+          className="rounded border border-line px-2 py-1.5 text-xs hover:bg-ink/5 disabled:opacity-50"
+        >
+          {busy ? "Loading…" : "Open trade"}
+        </button>
+      </div>
+      <ResultView result={out} />
+    </div>
+  );
+}
+
+function BidsPanel() {
+  const [out, setOut] = useState<ActionResult | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const load = async () => {
+    setBusy(true);
+    setOut(null);
+    try {
+      setOut(await runMarketRead("market_getBids", {}, "The pod returned no bids."));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="mt-4" data-testid="market-bids">
+      <h3 className="text-xs font-semibold">Open bids</h3>
+      <button
+        type="button"
+        onClick={() => void load()}
+        disabled={busy}
+        className="mt-1 rounded border border-line px-2 py-1 text-xs hover:bg-ink/5 disabled:opacity-50"
+      >
+        {busy ? "Loading…" : "Load bids"}
+      </button>
+      <ResultView result={out} />
+    </div>
+  );
+}
+
 /**
  * The market WRITE verbs ask for consent. market.list/bid/trade call
  * governance with `requiresConsent: true` and read `context.consentGiven`.
@@ -382,37 +778,42 @@ export function listingArgs(type: string, title: string, summary: string, price:
 }
 
 function ListPanel() {
-  const [type, setType] = useState("knowledge");
+  const [type, setType] = useState<string>("knowledge");
   const [title, setTitle] = useState("");
   const [summary, setSummary] = useState("");
   const [price, setPrice] = useState("");
-  const [out, setOut] = useState<string | null>(null);
-  const [bad, setBad] = useState(false);
+  const [confirm, setConfirm] = useState(false);
+  const [out, setOut] = useState<ActionResult | null>(null);
   const [busy, setBusy] = useState(false);
 
   const place = async () => {
+    const built = buildMarketAction("list", { type, title, summary, price });
+    if (!built.ok) {
+      setOut({ text: built.error, bad: true });
+      return;
+    }
+    if (!confirm) {
+      setConfirm(true);
+      setOut(null);
+      return;
+    }
     setBusy(true);
     setOut(null);
-    const args = listingArgs(type, title, summary, price);
     try {
-      const r = (await exec("market_list", args)) as { id?: string; error?: string };
-      if (r && typeof r.error === "string" && r.error) {
-        setOut("The pod did not allow this listing: " + r.error);
-        setBad(true);
-      } else {
-        setOut("Listing posted. ID: " + String(r?.id ?? "not reported"));
-        setBad(false);
-      }
-    } catch (e) {
-      setOut(e instanceof ApiError ? e.message : "The listing did not reach the pod.");
-      setBad(true);
+      setOut(await runMarketAction("list", { type, title, summary, price }));
     } finally {
       setBusy(false);
+      setConfirm(false);
     }
   };
 
+  const set = (setter: (value: string) => void) => (value: string) => {
+    setter(value);
+    setConfirm(false);
+  };
+
   return (
-    <div className="mt-4 rounded-lg border border-line bg-surface p-4">
+    <div className="mt-4 rounded-lg border border-line bg-surface p-4" data-testid="market-list">
       <h2 className="text-sm font-semibold">Place a listing</h2>
       <p className="mt-1 text-xs text-ink-soft">
         By placing a listing, you agree to the market rules. The pod records
@@ -430,76 +831,338 @@ function ListPanel() {
       <div className="mt-3 grid gap-2 sm:grid-cols-2">
         <input
           value={title}
-          onChange={(e) => setTitle(e.target.value)}
+          onChange={(e) => set(setTitle)(e.target.value)}
           placeholder="Title (required)"
           aria-label="Title"
           className="rounded-md border border-line bg-paper px-2 py-1.5 text-sm outline-none focus:border-accent sm:col-span-2"
         />
         <select
           value={type}
-          onChange={(e) => setType(e.target.value)}
+          onChange={(e) => set(setType)(e.target.value)}
           aria-label="Listing type"
           className="rounded-md border border-line bg-paper px-2 py-1.5 text-sm"
         >
-          <option value="knowledge">Knowledge</option>
-          <option value="insight">Insight</option>
-          <option value="memory">Memory</option>
-          <option value="favor">Favor</option>
+          {MARKET_TYPES.map((value) => (
+            <option key={value} value={value}>
+              {value.charAt(0).toUpperCase() + value.slice(1)}
+            </option>
+          ))}
         </select>
         <input
           value={price}
-          onChange={(e) => setPrice(e.target.value)}
+          onChange={(e) => set(setPrice)(e.target.value)}
           placeholder="Price (optional)"
           aria-label="Price"
           className="rounded-md border border-line bg-paper px-2 py-1.5 text-sm outline-none focus:border-accent"
         />
         <input
           value={summary}
-          onChange={(e) => setSummary(e.target.value)}
+          onChange={(e) => set(setSummary)(e.target.value)}
           placeholder="Short summary (optional)"
           aria-label="Summary"
           className="rounded-md border border-line bg-paper px-2 py-1.5 text-sm outline-none focus:border-accent sm:col-span-2"
         />
       </div>
+      <p className="mt-2 rounded border border-err/40 bg-err/10 p-2 text-xs text-err">
+        This changes the market. Review it, then confirm.
+      </p>
       <button
         type="button"
         onClick={() => void place()}
         disabled={busy || !title.trim()}
         className="mt-2 rounded-md bg-accent px-3 py-1.5 text-sm text-paper hover:bg-accent-deep disabled:opacity-50"
       >
-        {busy ? "Posting listing…" : "Place listing"}
+        {busy ? "Posting listing…" : confirm ? "Confirm listing" : "Review listing"}
       </button>
-      {out ? (
-        <p
-          role={bad ? "alert" : "status"}
-          aria-live="polite"
-          className={`mt-3 break-words rounded-md border px-3 py-2 text-xs ${bad ? "border-err/40 bg-err/5 text-err" : "border-line bg-paper text-ink-soft"}`}
-        >
-          {out}
-        </p>
-      ) : null}
+      <ResultView result={out} />
     </div>
+  );
+}
+
+function BidPanel() {
+  const [title, setTitle] = useState("");
+  const [description, setDescription] = useState("");
+  const [tags, setTags] = useState("");
+  const [reward, setReward] = useState("");
+  const [confirm, setConfirm] = useState(false);
+  const [out, setOut] = useState<ActionResult | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const submit = async () => {
+    const built = buildMarketAction("bid", { title, description, tags, reward });
+    if (!built.ok) {
+      setOut({ text: built.error, bad: true });
+      return;
+    }
+    if (!confirm) {
+      setConfirm(true);
+      setOut(null);
+      return;
+    }
+    setBusy(true);
+    setOut(null);
+    try {
+      setOut(await runMarketAction("bid", { title, description, tags, reward }));
+    } finally {
+      setBusy(false);
+      setConfirm(false);
+    }
+  };
+
+  const set = (setter: (value: string) => void) => (value: string) => {
+    setter(value);
+    setConfirm(false);
+  };
+
+  return (
+    <section className="mt-4 rounded-lg border border-line bg-surface p-4" data-testid="market-bid-panel">
+      <h2 className="text-sm font-semibold">Place a bid</h2>
+      <p className="mt-1 text-xs text-ink-soft">
+        Ask for knowledge in trade. By bidding, you agree to the market rules;
+        the page sends <code>context.consentGiven: true</code> with the bid.
+      </p>
+      <div className="mt-3 grid gap-2 sm:grid-cols-2">
+        <label className="text-xs text-ink-soft sm:col-span-2">
+          Title
+          <input
+            value={title}
+            onChange={(e) => set(setTitle)(e.target.value)}
+            placeholder="What do you want?"
+            className="mt-1 w-full rounded border border-line bg-paper px-2 py-1.5 text-sm text-ink"
+          />
+        </label>
+        <label className="text-xs text-ink-soft">
+          Tags (comma-separated, optional)
+          <input
+            value={tags}
+            onChange={(e) => set(setTags)(e.target.value)}
+            placeholder="geometry, haiku"
+            className="mt-1 w-full rounded border border-line bg-paper px-2 py-1.5 text-sm text-ink"
+          />
+        </label>
+        <label className="text-xs text-ink-soft">
+          Reward (optional)
+          <input
+            value={reward}
+            onChange={(e) => set(setReward)(e.target.value)}
+            placeholder="favor:review"
+            className="mt-1 w-full rounded border border-line bg-paper px-2 py-1.5 text-sm text-ink"
+          />
+        </label>
+        <label className="text-xs text-ink-soft sm:col-span-2">
+          Description (optional)
+          <input
+            value={description}
+            onChange={(e) => set(setDescription)(e.target.value)}
+            placeholder="More context"
+            className="mt-1 w-full rounded border border-line bg-paper px-2 py-1.5 text-sm text-ink"
+          />
+        </label>
+      </div>
+      <p className="mt-2 rounded border border-err/40 bg-err/10 p-2 text-xs text-err">
+        This changes the market. Review it, then confirm.
+      </p>
+      <button
+        type="button"
+        onClick={() => void submit()}
+        disabled={busy || !title.trim()}
+        className="mt-2 rounded-md bg-accent px-3 py-1.5 text-sm text-paper hover:bg-accent-deep disabled:opacity-50"
+      >
+        {busy ? "Posting bid…" : confirm ? "Confirm bid" : "Review bid"}
+      </button>
+      <ResultView result={out} />
+    </section>
+  );
+}
+
+function TradePanel() {
+  const [listingId, setListingId] = useState("");
+  const [buyerId, setBuyerId] = useState("");
+  const [confirm, setConfirm] = useState(false);
+  const [out, setOut] = useState<ActionResult | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const submit = async () => {
+    const built = buildMarketAction("trade", { listingId, buyerId });
+    if (!built.ok) {
+      setOut({ text: built.error, bad: true });
+      return;
+    }
+    if (!confirm) {
+      setConfirm(true);
+      setOut(null);
+      return;
+    }
+    setBusy(true);
+    setOut(null);
+    try {
+      setOut(await runMarketAction("trade", { listingId, buyerId }));
+    } finally {
+      setBusy(false);
+      setConfirm(false);
+    }
+  };
+
+  return (
+    <section className="mt-4 rounded-lg border border-line bg-surface p-4" data-testid="market-trade-panel">
+      <h2 className="text-sm font-semibold">Execute a trade</h2>
+      <p className="mt-1 text-xs text-ink-soft">
+        Buy a listing. By trading, you agree to the market rules; the page sends{" "}
+        <code>context.consentGiven: true</code> with the trade. The pod checks
+        escrow, trust, and governance.
+      </p>
+      <div className="mt-3 grid gap-2 sm:grid-cols-2">
+        <label className="text-xs text-ink-soft">
+          Listing ID
+          <input
+            value={listingId}
+            onChange={(e) => {
+              setListingId(e.target.value);
+              setConfirm(false);
+            }}
+            placeholder="listing_..."
+            className="mt-1 w-full rounded border border-line bg-paper px-2 py-1.5 text-sm text-ink"
+          />
+        </label>
+        <label className="text-xs text-ink-soft">
+          Buyer ID
+          <input
+            value={buyerId}
+            onChange={(e) => {
+              setBuyerId(e.target.value);
+              setConfirm(false);
+            }}
+            placeholder="agent or buyer id"
+            className="mt-1 w-full rounded border border-line bg-paper px-2 py-1.5 text-sm text-ink"
+          />
+        </label>
+      </div>
+      <p className="mt-2 rounded border border-err/40 bg-err/10 p-2 text-xs text-err">
+        This moves funds through escrow and changes the market. Review it, then confirm.
+      </p>
+      <button
+        type="button"
+        onClick={() => void submit()}
+        disabled={busy || !listingId.trim() || !buyerId.trim()}
+        className="mt-2 rounded-md bg-accent px-3 py-1.5 text-sm text-paper hover:bg-accent-deep disabled:opacity-50"
+      >
+        {busy ? "Trading…" : confirm ? "Confirm trade" : "Review trade"}
+      </button>
+      <ResultView result={out} />
+    </section>
+  );
+}
+
+function CancelTradePanel() {
+  const [tradeId, setTradeId] = useState("");
+  const [agentId, setAgentId] = useState("");
+  const [confirm, setConfirm] = useState(false);
+  const [out, setOut] = useState<ActionResult | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const submit = async () => {
+    const built = buildMarketAction("cancelTrade", { tradeId, agentId });
+    if (!built.ok) {
+      setOut({ text: built.error, bad: true });
+      return;
+    }
+    if (!confirm) {
+      setConfirm(true);
+      setOut(null);
+      return;
+    }
+    setBusy(true);
+    setOut(null);
+    try {
+      setOut(await runMarketAction("cancelTrade", { tradeId, agentId }));
+    } finally {
+      setBusy(false);
+      setConfirm(false);
+    }
+  };
+
+  return (
+    <section className="mt-4 rounded-lg border border-line bg-surface p-4" data-testid="market-cancel-panel">
+      <h2 className="text-sm font-semibold">Cancel a trade</h2>
+      <p className="mt-1 text-xs text-ink-soft">
+        Cancel a trade and release its escrow hold. The pod checks that the
+        agent is the buyer or the seller.
+      </p>
+      <div className="mt-3 grid gap-2 sm:grid-cols-2">
+        <label className="text-xs text-ink-soft">
+          Trade ID
+          <input
+            value={tradeId}
+            onChange={(e) => {
+              setTradeId(e.target.value);
+              setConfirm(false);
+            }}
+            placeholder="trade_..."
+            className="mt-1 w-full rounded border border-line bg-paper px-2 py-1.5 text-sm text-ink"
+          />
+        </label>
+        <label className="text-xs text-ink-soft">
+          Agent ID (buyer or seller)
+          <input
+            value={agentId}
+            onChange={(e) => {
+              setAgentId(e.target.value);
+              setConfirm(false);
+            }}
+            placeholder="agent id"
+            className="mt-1 w-full rounded border border-line bg-paper px-2 py-1.5 text-sm text-ink"
+          />
+        </label>
+      </div>
+      <p className="mt-2 rounded border border-err/40 bg-err/10 p-2 text-xs text-err">
+        This cancels the trade and releases its escrow hold. Review it, then confirm.
+      </p>
+      <button
+        type="button"
+        onClick={() => void submit()}
+        disabled={busy || !tradeId.trim() || !agentId.trim()}
+        className="mt-2 rounded-md bg-accent px-3 py-1.5 text-sm text-paper hover:bg-accent-deep disabled:opacity-50"
+      >
+        {busy ? "Cancelling…" : confirm ? "Confirm cancel" : "Review cancel"}
+      </button>
+      <ResultView result={out} />
+    </section>
   );
 }
 
 function RawArgsPanel({ name }: { name: string }) {
   const [args, setArgs] = useState("{}");
-  const [out, setOut] = useState<string | null>(null);
-  const [bad, setBad] = useState(false);
+  const [out, setOut] = useState<ActionResult | null>(null);
   const [busy, setBusy] = useState(false);
+  const [confirm, setConfirm] = useState(false);
+  const isWrite = !isRawReadTool(name);
+
   const call = async () => {
-    setBusy(true);
+    let body: Record<string, unknown>;
     try {
-      const result = await exec(name, marketArgs(name, args));
-      setOut(JSON.stringify(result, null, 2));
-      setBad(false);
+      body = marketArgs(name, args);
     } catch (err) {
-      setOut(err instanceof ApiError ? err.message : String(err));
-      setBad(true);
+      setOut({ text: actionErrorText(err), bad: true });
+      return;
+    }
+    if (isWrite && !confirm) {
+      setConfirm(true);
+      setOut(null);
+      return;
+    }
+    setBusy(true);
+    setOut(null);
+    try {
+      const result = await exec(name, body);
+      setOut(actionResult(result, { emptyText: "The pod accepted the action and returned no details." }));
+    } catch (err) {
+      setOut({ text: actionErrorText(err), bad: true });
     } finally {
       setBusy(false);
+      setConfirm(false);
     }
   };
+
   return (
     <div className="mt-2">
       <label className="block text-[10px] font-semibold uppercase tracking-wider text-ink-soft">
@@ -507,7 +1170,10 @@ function RawArgsPanel({ name }: { name: string }) {
         <textarea
           rows={3}
           value={args}
-          onChange={(e) => setArgs(e.target.value)}
+          onChange={(e) => {
+            setArgs(e.target.value);
+            setConfirm(false);
+          }}
           aria-label={`Action values for ${name} as JSON`}
           placeholder={'{"key":"value"}'}
           spellCheck={false}
@@ -519,21 +1185,13 @@ function RawArgsPanel({ name }: { name: string }) {
       </p>
       <button
         type="button"
-        onClick={call}
+        onClick={() => void call()}
         disabled={busy}
         className="mt-2 rounded bg-accent px-2.5 py-1 text-xs text-paper hover:bg-accent-deep disabled:opacity-50"
       >
-        {busy ? "Running…" : "Run action"}
+        {busy ? "Running…" : isWrite && !confirm ? "Review action" : isWrite ? "Confirm action" : "Run action"}
       </button>
-      {out ? (
-        <pre
-          role={bad ? "alert" : "status"}
-          aria-live="polite"
-          className={`mt-2 overflow-auto rounded border p-3 font-mono text-xs ${bad ? "border-err/40" : "border-line"}`}
-        >
-          {out}
-        </pre>
-      ) : null}
+      <ResultView result={out} />
     </div>
   );
 }

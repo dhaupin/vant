@@ -4,9 +4,10 @@ import { Refusal } from "../../frame/Refusal";
 import { NotConnected, useDoorOpen, useOperatorSeat, useToolsQuery, toolsByPrefix } from "../../frame/conn";
 import { AppLink } from "../../frame/AppLink";
 import { EmptyState, PanelSkeleton } from "../../frame/ui";
+import { actionResult, type ActionResult, type ActionResultOptions } from "../../lib/action-result";
 
 /**
- * Module: streams (read-only work queues).
+ * Module: streams (read views + operator queue actions).
  *
  * The pod's real stream surface:
  *   stream_stats {}            -> { streams: { name: counts }, leases, watchers }
@@ -15,8 +16,10 @@ import { EmptyState, PanelSkeleton } from "../../frame/ui";
  *   stream_info { stream }     -> { stream, total, pending, working, completed, failed }
  *   stream_peek { stream }     -> the next pending work item, or null
  *
- * This page only reads. Creating, filling, leasing, completing, or deleting a
- * queue stays on the pod CLI. The operator seat is required because the pod
+ * The read views stay. An operator seat also gets guided actions for creating,
+ * filling, polling, leasing, completing, failing, releasing, and deleting a
+ * queue. stream_watch is one-shot: it reports watchers or explains that an MCP
+ * call cannot hold a callback. The operator seat is required because the pod
  * tools are admin-only.
  */
 
@@ -28,7 +31,7 @@ const TOOLS = {
 } as const;
 
 const INTRO =
-  "See the work queues agents use on this pod. A queue holds tasks that wait for an agent to pick them up. This page only reads the queues; it does not change them.";
+  "See the work queues agents use on this pod. A queue holds tasks that wait for an agent to pick them up. An operator seat can also create and change queues from this page.";
 
 export interface StreamCounts {
   total: number;
@@ -192,12 +195,181 @@ export function formatWhen(value: number | null): string {
   }
 }
 
+export type StreamAction =
+  | "create"
+  | "enqueue"
+  | "poll"
+  | "lease"
+  | "complete"
+  | "fail"
+  | "release"
+  | "delete"
+  | "watch";
+
+export const STREAM_ACTIONS: ReadonlyArray<{
+  action: StreamAction;
+  tool: string;
+  label: string;
+}> = [
+  { action: "create", tool: "stream_create", label: "Create queue" },
+  { action: "enqueue", tool: "stream_enqueue", label: "Enqueue work" },
+  { action: "poll", tool: "stream_poll", label: "Poll queue" },
+  { action: "lease", tool: "stream_lease", label: "Lease work" },
+  { action: "complete", tool: "stream_complete", label: "Complete work" },
+  { action: "fail", tool: "stream_fail", label: "Fail work" },
+  { action: "release", tool: "stream_release", label: "Release lease" },
+  { action: "delete", tool: "stream_delete", label: "Delete queue" },
+  { action: "watch", tool: "stream_watch", label: "Watch info" },
+];
+
+export interface StreamActionFields {
+  stream?: string;
+  taskText?: string;
+  workId?: string;
+  agentId?: string;
+  ttlText?: string;
+  resultText?: string;
+  error?: string;
+  event?: string;
+}
+
+export type JsonObjectResult =
+  | { ok: true; value: Record<string, unknown> }
+  | { ok: false; error: string };
+
+export type StreamActionBuild =
+  | { ok: true; tool: string; args: Record<string, unknown> }
+  | { ok: false; error: string };
+
+/** Parse a required JSON object for a task or result field. */
+export function parseJsonObject(text: string, label = "JSON"): JsonObjectResult {
+  const raw = text.trim();
+  if (!raw) return { ok: false, error: `Enter ${label} as a JSON object.` };
+  try {
+    const value: unknown = JSON.parse(raw);
+    if (!isRecord(value)) return { ok: false, error: `${label} must be a JSON object.` };
+    return { ok: true, value };
+  } catch {
+    return { ok: false, error: `${label} is not valid JSON.` };
+  }
+}
+
+function actionOk(tool: string, args: Record<string, unknown>): StreamActionBuild {
+  return { ok: true, tool, args };
+}
+
+function actionFail(error: string): StreamActionBuild {
+  return { ok: false, error };
+}
+
+/** Build the exact door args for one guided queue action. */
+export function buildStreamAction(
+  action: StreamAction,
+  fields: StreamActionFields,
+): StreamActionBuild {
+  const stream = (fields.stream ?? "").trim();
+  const workId = (fields.workId ?? "").trim();
+  const agentId = (fields.agentId ?? "").trim();
+
+  switch (action) {
+    case "create":
+      return stream ? actionOk("stream_create", { stream }) : actionFail("Enter a queue name.");
+    case "enqueue": {
+      if (!stream) return actionFail("Enter a queue name.");
+      const task = parseJsonObject(fields.taskText ?? "", "Task");
+      if (!task.ok) return task;
+      return actionOk("stream_enqueue", { stream, task: task.value });
+    }
+    case "poll":
+      return stream ? actionOk("stream_poll", { stream }) : actionFail("Enter a queue name.");
+    case "lease": {
+      if (!workId) return actionFail("Enter a work item ID.");
+      if (!agentId) return actionFail("Enter an agent ID.");
+      const ttlText = (fields.ttlText ?? "").trim();
+      let ttl: number | undefined;
+      if (ttlText) {
+        const value = Number(ttlText);
+        if (!Number.isInteger(value) || value < 1000 || value > 86_400_000) {
+          return actionFail("Lease time must be a whole number from 1000 to 86400000 ms.");
+        }
+        ttl = value;
+      }
+      return actionOk("stream_lease", {
+        workId,
+        agentId,
+        ...(ttl !== undefined ? { ttl } : {}),
+      });
+    }
+    case "complete": {
+      if (!workId) return actionFail("Enter a work item ID.");
+      const result = parseJsonObject(fields.resultText ?? "", "Result");
+      if (!result.ok) return result;
+      return actionOk("stream_complete", { id: workId, result: result.value });
+    }
+    case "fail": {
+      if (!workId) return actionFail("Enter a work item ID.");
+      const error = (fields.error ?? "").trim();
+      return error
+        ? actionOk("stream_fail", { id: workId, error })
+        : actionFail("Enter the failure message.");
+    }
+    case "release":
+      return workId ? actionOk("stream_release", { workId }) : actionFail("Enter a work item ID.");
+    case "delete":
+      return stream ? actionOk("stream_delete", { stream }) : actionFail("Enter a queue name.");
+    case "watch": {
+      const event = (fields.event ?? "").trim();
+      return actionOk("stream_watch", event ? { event } : {});
+    }
+    default:
+      return actionFail("Unknown queue action.");
+  }
+}
+
+/** Turn one queue action answer into a plain success or a typed refusal. */
+export function streamResultView(action: StreamAction, raw: unknown): ActionResult {
+  const options: ActionResultOptions = {
+    emptyText:
+      action === "poll"
+        ? "No work is waiting."
+        : action === "lease"
+          ? "Lease accepted. The pod returned no details."
+          : "The pod accepted the action and returned no details.",
+    ...(action === "fail"
+      ? {
+          errorIsSuccess: (value: Record<string, unknown>) =>
+            value.status === "failed" && (typeof value.id === "string" || value.persisted === true),
+        }
+      : {}),
+  };
+  return actionResult(raw, options);
+}
+
 function pretty(value: unknown): string {
   try {
     const text = JSON.stringify(value, null, 2);
     return text === undefined ? String(value) : text;
   } catch {
     return String(value);
+  }
+}
+
+/** Build, call, and classify one queue action. */
+export async function runStreamAction(
+  action: StreamAction,
+  fields: StreamActionFields,
+): Promise<ActionResult & { error?: ApiError }> {
+  const built = buildStreamAction(action, fields);
+  if (!built.ok) return { text: built.error, bad: true };
+  try {
+    const raw = await exec(built.tool, built.args);
+    return streamResultView(action, raw);
+  } catch (err) {
+    return {
+      text: err instanceof ApiError ? err.message : "The pod did not answer.",
+      bad: true,
+      ...(err instanceof ApiError ? { error: err } : {}),
+    };
   }
 }
 
@@ -262,9 +434,11 @@ type StatsState =
 function StatsPanel({
   selected,
   onSelect,
+  refreshKey = 0,
 }: {
   selected: string;
   onSelect: (name: string) => void;
+  refreshKey?: number;
 }) {
   const [state, setState] = useState<StatsState>({ s: "loading" });
   const [attempt, setAttempt] = useState(0);
@@ -289,7 +463,7 @@ function StatsPanel({
     return () => {
       alive = false;
     };
-  }, [attempt]);
+  }, [attempt, refreshKey]);
 
   const entries = state.s === "ok" ? Object.entries(state.stats.streams).sort(([a], [b]) => a.localeCompare(b)) : [];
 
@@ -335,10 +509,9 @@ function StatsPanel({
                 title="No queues yet"
                 detail={
                   <p className="mt-1 text-ink-soft">
-                    Queues appear when an agent enqueues work. Use{" "}
-                    <AppLink to="/work">Work</AppLink> to assign a task, or{" "}
-                    <span className="font-mono">vant stream</span> on the pod host to
-                    create and fill a queue.
+                    Queues appear when an agent enqueues work. Use the queue
+                    actions below when this pod offers them, or{" "}
+                    <AppLink to="/work">Work</AppLink> to assign a task.
                   </p>
                 }
               />
@@ -378,11 +551,13 @@ function StreamLookup({
   canInfo,
   canList,
   canPeek,
+  refreshKey = 0,
 }: {
   selected: string;
   canInfo: boolean;
   canList: boolean;
   canPeek: boolean;
+  refreshKey?: number;
 }) {
   const [name, setName] = useState(selected);
   const [state, setState] = useState<InspectState>({ s: "idle" });
@@ -419,9 +594,10 @@ function StreamLookup({
     if (!selected) return;
     setName(selected);
     void inspect(selected);
-    // inspect is intentionally read from this render; selected is the trigger.
+    // inspect is intentionally read from this render; selected and refreshKey
+    // are the triggers.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selected]);
+  }, [selected, refreshKey]);
 
   return (
     <section className="mt-8" data-testid="streams-lookup">
@@ -566,11 +742,253 @@ function StreamLookup({
   );
 }
 
+export function StreamActionPanel({
+  caps,
+  initialAction,
+  onChanged,
+}: {
+  caps: Array<{ name: string; allowed?: boolean }>;
+  initialAction?: StreamAction;
+  onChanged?: () => void;
+}) {
+  const available = STREAM_ACTIONS.filter((item) =>
+    caps.some((cap) => cap.name === item.tool && cap.allowed !== false),
+  );
+  const [action, setAction] = useState<StreamAction>(
+    initialAction && available.some((item) => item.action === initialAction)
+      ? initialAction
+      : available[0]?.action ?? "create",
+  );
+  const [fields, setFields] = useState<StreamActionFields>({});
+  const [busy, setBusy] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [out, setOut] = useState<{ text: string; bad: boolean; error?: ApiError } | null>(null);
+
+  if (available.length === 0) return null;
+
+  const active = available.find((item) => item.action === action) ?? available[0];
+  const activeAction = active.action;
+  const setField = (key: keyof StreamActionFields, value: string) => {
+    setFields((prev) => ({ ...prev, [key]: value }));
+    setConfirmDelete(false);
+  };
+
+  const needsStream =
+    activeAction === "create" ||
+    activeAction === "enqueue" ||
+    activeAction === "poll" ||
+    activeAction === "delete";
+  const needsWork =
+    activeAction === "lease" ||
+    activeAction === "complete" ||
+    activeAction === "fail" ||
+    activeAction === "release";
+
+  const run = async () => {
+    const built = buildStreamAction(activeAction, fields);
+    if (!built.ok) {
+      setOut({ text: built.error, bad: true });
+      return;
+    }
+    if (activeAction === "delete" && !confirmDelete) {
+      setConfirmDelete(true);
+      return;
+    }
+    setBusy(true);
+    setOut(null);
+    try {
+      const view = await runStreamAction(activeAction, fields);
+      setOut(view);
+      if (!view.bad) onChanged?.();
+    } finally {
+      setBusy(false);
+      setConfirmDelete(false);
+    }
+  };
+
+  return (
+    <section
+      className="mt-8 rounded-lg border border-line bg-surface p-4"
+      data-testid="stream-actions"
+    >
+      <h2 className="text-sm font-semibold">Queue actions</h2>
+      <p className="mt-1 text-xs text-ink-soft">
+        These actions change queues. The pod checks each one and shows its answer.
+      </p>
+
+      <div className="mt-3 grid gap-3 sm:grid-cols-2">
+        <label className="text-xs font-medium">
+          Action
+          <select
+            value={activeAction}
+            onChange={(event) => {
+              setAction(event.target.value as StreamAction);
+              setConfirmDelete(false);
+              setOut(null);
+            }}
+            className="mt-1 w-full rounded border border-line bg-paper px-2 py-1.5 text-sm"
+          >
+            {available.map((item) => (
+              <option key={item.action} value={item.action}>
+                {item.label}
+              </option>
+            ))}
+          </select>
+        </label>
+
+        {needsStream ? (
+          <label className="text-xs font-medium">
+            Stream name
+            <input
+              value={fields.stream ?? ""}
+              onChange={(event) => setField("stream", event.target.value)}
+              placeholder="forumpub"
+              className="mt-1 w-full rounded border border-line bg-paper px-2 py-1.5 font-mono text-xs"
+            />
+          </label>
+        ) : null}
+
+        {needsWork ? (
+          <label className="text-xs font-medium">
+            Work item ID
+            <input
+              value={fields.workId ?? ""}
+              onChange={(event) => setField("workId", event.target.value)}
+              placeholder="work item id"
+              className="mt-1 w-full rounded border border-line bg-paper px-2 py-1.5 font-mono text-xs"
+            />
+          </label>
+        ) : null}
+
+        {activeAction === "lease" ? (
+          <label className="text-xs font-medium">
+            Agent ID
+            <input
+              value={fields.agentId ?? ""}
+              onChange={(event) => setField("agentId", event.target.value)}
+              placeholder="agent id"
+              className="mt-1 w-full rounded border border-line bg-paper px-2 py-1.5 font-mono text-xs"
+            />
+          </label>
+        ) : null}
+
+        {activeAction === "lease" ? (
+          <label className="text-xs font-medium">
+            Lease time (ms, optional)
+            <input
+              value={fields.ttlText ?? ""}
+              onChange={(event) => setField("ttlText", event.target.value)}
+              placeholder="60000"
+              inputMode="numeric"
+              className="mt-1 w-full rounded border border-line bg-paper px-2 py-1.5 font-mono text-xs"
+            />
+          </label>
+        ) : null}
+
+        {activeAction === "enqueue" ? (
+          <label className="text-xs font-medium sm:col-span-2">
+            Task (JSON object)
+            <textarea
+              value={fields.taskText ?? ""}
+              onChange={(event) => setField("taskText", event.target.value)}
+              rows={3}
+              placeholder='{"title":"Check the queue"}'
+              className="mt-1 w-full rounded border border-line bg-paper px-2 py-1.5 font-mono text-xs"
+            />
+          </label>
+        ) : null}
+
+        {activeAction === "complete" ? (
+          <label className="text-xs font-medium sm:col-span-2">
+            Result (JSON object)
+            <textarea
+              value={fields.resultText ?? ""}
+              onChange={(event) => setField("resultText", event.target.value)}
+              rows={3}
+              placeholder='{"ok":true}'
+              className="mt-1 w-full rounded border border-line bg-paper px-2 py-1.5 font-mono text-xs"
+            />
+          </label>
+        ) : null}
+
+        {activeAction === "fail" ? (
+          <label className="text-xs font-medium sm:col-span-2">
+            Failure message
+            <input
+              value={fields.error ?? ""}
+              onChange={(event) => setField("error", event.target.value)}
+              placeholder="Why the work failed"
+              className="mt-1 w-full rounded border border-line bg-paper px-2 py-1.5 text-sm"
+            />
+          </label>
+        ) : null}
+
+        {activeAction === "watch" ? (
+          <label className="text-xs font-medium">
+            Event name (optional)
+            <input
+              value={fields.event ?? ""}
+              onChange={(event) => setField("event", event.target.value)}
+              placeholder="work:assigned"
+              className="mt-1 w-full rounded border border-line bg-paper px-2 py-1.5 font-mono text-xs"
+            />
+          </label>
+        ) : null}
+      </div>
+
+      {activeAction === "watch" ? (
+        <p className="mt-3 rounded border border-line bg-paper p-2 text-xs text-ink-soft">
+          One-shot only: this call reports watchers or explains that a callback
+          cannot be held. Use event_tail for live events.
+        </p>
+      ) : null}
+
+      {activeAction === "delete" ? (
+        <p className="mt-3 rounded border border-err/40 bg-err/10 p-2 text-xs text-err">
+          This deletes the queue. You will confirm before it runs.
+        </p>
+      ) : null}
+
+      <button
+        type="button"
+        onClick={() => void run()}
+        disabled={busy}
+        className="mt-3 rounded bg-accent px-3 py-1.5 text-xs font-medium text-paper hover:bg-accent-deep disabled:opacity-50"
+      >
+        {busy
+          ? "Running…"
+          : activeAction === "delete" && !confirmDelete
+            ? "Review delete"
+            : activeAction === "delete"
+              ? "Delete queue"
+              : "Run action"}
+      </button>
+
+      {out ? (
+        out.error ? (
+          <div className="mt-3">
+            <Refusal error={out.error} />
+          </div>
+        ) : (
+          <pre
+            className={`mt-3 overflow-auto rounded border p-3 font-mono text-xs ${
+              out.bad ? "border-err/40" : "border-line"
+            }`}
+          >
+            {out.text}
+          </pre>
+        )
+      ) : null}
+    </section>
+  );
+}
+
 export default function Streams() {
   const open = useDoorOpen();
   const operatorSeat = useOperatorSeat();
   const toolsQ = useToolsQuery();
   const [selected, setSelected] = useState("");
+  const [refreshKey, setRefreshKey] = useState(0);
 
   if (!open) {
     return (
@@ -605,6 +1023,7 @@ export default function Streams() {
   const hasList = has(TOOLS.list);
   const hasInfo = has(TOOLS.info);
   const hasPeek = has(TOOLS.peek);
+  const hasAnyWrite = STREAM_ACTIONS.some((item) => has(item.tool));
 
   return (
     <div>
@@ -634,14 +1053,20 @@ export default function Streams() {
         </div>
       ) : null}
 
-      {hasStats ? <StatsPanel selected={selected} onSelect={setSelected} /> : null}
+      {hasStats ? (
+        <StatsPanel selected={selected} onSelect={setSelected} refreshKey={refreshKey} />
+      ) : null}
       {hasList || hasInfo || hasPeek ? (
         <StreamLookup
           selected={selected}
           canInfo={hasInfo}
           canList={hasList}
           canPeek={hasPeek}
+          refreshKey={refreshKey}
         />
+      ) : null}
+      {hasAnyWrite ? (
+        <StreamActionPanel caps={caps} onChanged={() => setRefreshKey((n) => n + 1)} />
       ) : null}
     </div>
   );

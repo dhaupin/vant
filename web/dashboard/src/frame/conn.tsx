@@ -40,11 +40,12 @@ export function useToolsQuery() {
   const token = useApp((s) => s.tokens[s.property] ?? null);
   const account = useApp((s) => s.account);
   const bound = useApp((s) => s.boundFor.includes(s.property));
+  const operator = useApp((s) => s.operatorFor.includes(s.property));
   // authed = pasted token OR a live account session (pod tokens bound
   // SERVER-SIDE ride the HttpOnly cookie; prd-web.md 3.5)
   const authed = !!token || (!!account && bound);
   return useQuery({
-    queryKey: ["tools", property, token ? "tokened" : account && bound ? "bound" : "anon"],
+    queryKey: ["tools", property, token ? "tokened" : account && bound ? "bound" : "anon", operator ? "seat" : "noseat"],
     queryFn: tools,
     enabled: authed,
     staleTime: 60_000,
@@ -55,10 +56,11 @@ export function useToolsQuery() {
 export interface ToolCap {
   name: string;
   description?: string;
+  allowed?: boolean;
 }
 
 export function toolsByPrefix(
-  data: { tools?: Array<{ name: string; description?: string }> } | undefined,
+  data: { tools?: Array<{ name: string; description?: string; allowed?: boolean }> } | undefined,
   prefix: string,
 ): ToolCap[] {
   if (!data || !Array.isArray(data.tools)) return [];

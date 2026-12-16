@@ -2,9 +2,9 @@ import { renderToString } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
- * Schedules pins: the page is read-only, a guest seat gets a plain admin
- * notice with no controls, and the pod's cron_list shape is parsed without
- * inventing an interval or next-run time it does not return.
+ * Schedules pins: an operator can create, run, and cancel jobs; a guest seat
+ * gets a plain admin notice with no controls; and the pod's cron_list shape is
+ * parsed without inventing an interval or next-run time it does not return.
  */
 
 const mock = vi.hoisted(() => ({
@@ -37,6 +37,11 @@ const {
   formatWhen,
   authoritySummary,
   leaseSummary,
+  scheduleArgs,
+  jobArgs,
+  actionOutcome,
+  ScheduleForm,
+  JobRow,
 } = await import("../src/modules/schedules");
 
 const plain = (html: string) => html.replace(/<!-- -->/g, "");
@@ -63,6 +68,89 @@ describe("schedules page gate", () => {
     expect(html).toContain("Schedules");
     expect(html).toContain("data-skeleton");
     expect(html).toContain("schedules-refresh");
+  });
+});
+
+describe("schedule action helpers", () => {
+  it("validates the create form before any wire call", () => {
+    expect(scheduleArgs("nightly", "60000", true)).toEqual({
+      ok: true,
+      args: { id: "nightly", interval: 60000, enabled: true },
+    });
+    expect(scheduleArgs("  nightly  ", "1000", false)).toEqual({
+      ok: true,
+      args: { id: "nightly", interval: 1000, enabled: false },
+    });
+    expect(scheduleArgs("", "60000", true)).toMatchObject({ ok: false });
+    expect(scheduleArgs("x".repeat(101), "60000", true)).toMatchObject({ ok: false });
+    expect(scheduleArgs("nightly", "999", true)).toMatchObject({ ok: false });
+    expect(scheduleArgs("nightly", "86400001", true)).toMatchObject({ ok: false });
+    expect(scheduleArgs("nightly", "1.5", true)).toMatchObject({ ok: false });
+    expect(scheduleArgs("nightly", "soon", true)).toMatchObject({ ok: false });
+  });
+
+  it("validates run and cancel ids", () => {
+    expect(jobArgs("nightly")).toEqual({ ok: true, args: { id: "nightly" } });
+    expect(jobArgs("  nightly  ")).toEqual({ ok: true, args: { id: "nightly" } });
+    expect(jobArgs("   ")).toMatchObject({ ok: false });
+  });
+
+  it("turns true, false, and typed errors into plain outcomes", () => {
+    expect(actionOutcome(true, "The job ran now.")).toEqual({
+      text: "The job ran now.",
+      bad: false,
+    });
+    expect(actionOutcome(false)).toEqual({
+      text: "The pod did not find that job.",
+      bad: true,
+    });
+    const refused = actionOutcome({ error: "Task not found", code: "NOT_FOUND" });
+    expect(refused.bad).toBe(true);
+    expect(refused.text).toContain("refused — NOT_FOUND: Task not found");
+    expect(actionOutcome({ id: "nightly" }).bad).toBe(false);
+  });
+
+  it("renders the create form and job controls for an operator", () => {
+    const form = plain(renderToString(<ScheduleForm canSchedule onChanged={() => {}} />));
+    expect(form).toContain("Create a log-only timer");
+    expect(form).toContain("only writes a log line");
+    expect(form).toContain("does not run a command or task");
+    expect(form).toContain("Job ID");
+    expect(form).toContain("Interval (ms)");
+    expect(form).toContain("Start enabled");
+    expect(form).toContain("Create log-only timer");
+    expect(form).not.toContain("The job runs in this pod process");
+
+    const row = plain(
+      renderToString(
+        <JobRow
+          job={{
+            id: "nightly",
+            enabled: true,
+            runs: 0,
+            failures: 0,
+            lastRun: 0,
+            lastOutcome: null,
+            brain: null,
+            skips: 0,
+            lease: null,
+            authority: null,
+            raw: { id: "nightly" },
+          }}
+          canRun
+          canCancel
+          onChanged={() => {}}
+        />,
+      ),
+    );
+    expect(row).toContain("Run now");
+    expect(row).toContain("Cancel job");
+    expect(row).not.toContain("Confirm cancel");
+  });
+
+  it("hides the create form when the pod does not offer cron_schedule", () => {
+    const html = plain(renderToString(<ScheduleForm canSchedule={false} onChanged={() => {}} />));
+    expect(html).toBe("");
   });
 });
 

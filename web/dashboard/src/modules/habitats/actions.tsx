@@ -1,0 +1,533 @@
+import { useState } from "react";
+import { exec } from "../../api";
+import { actionErrorText, actionResult, type ActionResult } from "../../lib/action-result";
+
+/**
+ * Shared C1 controls for /habitats and /rls. Every call goes through the
+ * shared action-result rule so typed refusals and empty answers look the same
+ * on both pages. The panel only shows tools the door lists for this seat.
+ */
+
+export type HabitatAction =
+  | "createWorkspace"
+  | "setWorkspace"
+  | "addRole"
+  | "getUserRoles"
+  | "setPolicy"
+  | "mintToken"
+  | "revokeToken"
+  | "verifyToken"
+  | "check";
+
+export const HABITAT_ACTIONS: ReadonlyArray<{
+  action: HabitatAction;
+  tool: string;
+  label: string;
+}> = [
+  { action: "createWorkspace", tool: "vant_habitat_createWorkspace", label: "Create workspace" },
+  { action: "setWorkspace", tool: "vant_habitat_setWorkspace", label: "Switch workspace" },
+  { action: "addRole", tool: "vant_habitat_addRole", label: "Add role" },
+  { action: "getUserRoles", tool: "vant_habitat_getUserRoles", label: "Read user roles" },
+  { action: "setPolicy", tool: "vant_habitat_setPolicy", label: "Set policy" },
+  { action: "mintToken", tool: "vant_habitat_mintToken", label: "Mint token" },
+  { action: "revokeToken", tool: "vant_habitat_revokeToken", label: "Revoke token" },
+  { action: "verifyToken", tool: "vant_habitat_verifyToken", label: "Verify token" },
+  { action: "check", tool: "vant_habitat_check", label: "Enforce check" },
+];
+
+export interface HabitatActionFields {
+  workspaceId?: string;
+  optionsText?: string;
+  role?: string;
+  userId?: string;
+  resource?: string;
+  policyText?: string;
+  agentId?: string;
+  ttlMs?: string;
+  tokenOrHash?: string;
+  token?: string;
+  mode?: "read" | "write";
+  userCtxText?: string;
+}
+
+export type HabitatActionBuild =
+  | { ok: true; action: HabitatAction; tool: string; args: Record<string, unknown> }
+  | { ok: false; error: string };
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return !!value && typeof value === "object" && !Array.isArray(value);
+}
+
+function parseObject(
+  text: string | undefined,
+  label: string,
+  required: boolean,
+): { ok: true; value?: Record<string, unknown> } | { ok: false; error: string } {
+  const raw = (text ?? "").trim();
+  if (!raw) {
+    return required ? { ok: false, error: `Enter ${label} as a JSON object.` } : { ok: true };
+  }
+  try {
+    const value: unknown = JSON.parse(raw);
+    if (!isRecord(value)) return { ok: false, error: `${label} must be a JSON object.` };
+    return { ok: true, value };
+  } catch {
+    return { ok: false, error: `${label} is not valid JSON.` };
+  }
+}
+
+/** Build the exact door args for one habitat action. */
+export function buildHabitatAction(
+  action: HabitatAction,
+  fields: HabitatActionFields,
+): HabitatActionBuild {
+  const clean = (value?: string) => (value ?? "").trim();
+  const workspaceId = clean(fields.workspaceId);
+  const resource = clean(fields.resource);
+
+  switch (action) {
+    case "createWorkspace": {
+      if (!workspaceId) return { ok: false, error: "Enter a workspace ID." };
+      const options = parseObject(fields.optionsText, "Options", false);
+      if (!options.ok) return options;
+      return {
+        ok: true,
+        action,
+        tool: "vant_habitat_createWorkspace",
+        args: { workspaceId, ...(options.value ? { options: options.value } : {}) },
+      };
+    }
+    case "setWorkspace":
+      if (!workspaceId) return { ok: false, error: "Enter a workspace ID." };
+      return { ok: true, action, tool: "vant_habitat_setWorkspace", args: { workspaceId } };
+    case "addRole": {
+      if (!workspaceId) return { ok: false, error: "Enter a workspace ID." };
+      const role = clean(fields.role);
+      const userId = clean(fields.userId);
+      if (!role) return { ok: false, error: "Enter a role." };
+      if (!userId) return { ok: false, error: "Enter a user or agent ID." };
+      return {
+        ok: true,
+        action,
+        tool: "vant_habitat_addRole",
+        args: { workspaceId, role, userId },
+      };
+    }
+    case "getUserRoles": {
+      if (!workspaceId) return { ok: false, error: "Enter a workspace ID." };
+      const userId = clean(fields.userId);
+      if (!userId) return { ok: false, error: "Enter a user or agent ID." };
+      return {
+        ok: true,
+        action,
+        tool: "vant_habitat_getUserRoles",
+        args: { workspaceId, userId },
+      };
+    }
+    case "setPolicy": {
+      if (!resource) return { ok: false, error: "Enter a resource." };
+      const policy = parseObject(fields.policyText, "Policy", true);
+      if (!policy.ok) return policy;
+      return {
+        ok: true,
+        action,
+        tool: "vant_habitat_setPolicy",
+        args: { resource, policy: policy.value },
+      };
+    }
+    case "mintToken": {
+      const agentId = clean(fields.agentId);
+      if (!agentId) return { ok: false, error: "Enter an agent ID." };
+      const ttlText = clean(fields.ttlMs);
+      let ttlMs: number | undefined;
+      if (ttlText) {
+        const value = Number(ttlText);
+        if (!Number.isInteger(value) || value <= 0) {
+          return { ok: false, error: "Token lifetime must be a positive whole number of milliseconds." };
+        }
+        ttlMs = value;
+      }
+      return {
+        ok: true,
+        action,
+        tool: "vant_habitat_mintToken",
+        args: { agentId, ...(ttlMs !== undefined ? { ttlMs } : {}) },
+      };
+    }
+    case "revokeToken": {
+      const tokenOrHash = clean(fields.tokenOrHash);
+      if (!tokenOrHash) return { ok: false, error: "Enter a token or token hash." };
+      return {
+        ok: true,
+        action,
+        tool: "vant_habitat_revokeToken",
+        args: { tokenOrHash },
+      };
+    }
+    case "verifyToken": {
+      const token = clean(fields.token);
+      if (!token) return { ok: false, error: "Enter a token to verify." };
+      return { ok: true, action, tool: "vant_habitat_verifyToken", args: { token } };
+    }
+    case "check": {
+      if (!resource) return { ok: false, error: "Enter a resource." };
+      const mode = fields.mode ?? "read";
+      if (mode !== "read" && mode !== "write") {
+        return { ok: false, error: "Mode must be read or write." };
+      }
+      const userCtx = parseObject(fields.userCtxText, "User context", false);
+      if (!userCtx.ok) return userCtx;
+      return {
+        ok: true,
+        action,
+        tool: "vant_habitat_check",
+        args: {
+          resource,
+          mode,
+          ...(userCtx.value ? { userCtx: userCtx.value } : {}),
+        },
+      };
+    }
+  }
+}
+
+const EMPTY_TEXT: Record<HabitatAction, string> = {
+  createWorkspace: "Workspace created. The pod returned no details.",
+  setWorkspace: "Workspace switched. The pod returned no details.",
+  addRole: "Role added. The pod returned no details.",
+  getUserRoles: "The pod returned no roles.",
+  setPolicy: "Policy saved. The pod returned no details.",
+  mintToken: "Token minted. The pod returned no token details.",
+  revokeToken: "Token revoked. The pod returned no details.",
+  verifyToken: "The pod returned no verification details.",
+  check: "The pod returned no check details.",
+};
+
+const MUTATING: ReadonlySet<HabitatAction> = new Set([
+  "createWorkspace",
+  "setWorkspace",
+  "addRole",
+  "setPolicy",
+  "mintToken",
+  "revokeToken",
+]);
+
+/** Build, call, and classify one habitat action. */
+export async function runHabitatAction(
+  action: HabitatAction,
+  fields: HabitatActionFields,
+): Promise<ActionResult> {
+  const built = buildHabitatAction(action, fields);
+  if (!built.ok) return { text: built.error, bad: true };
+  try {
+    const raw = await exec(built.tool, built.args);
+    const view = actionResult(raw, { emptyText: EMPTY_TEXT[action] });
+    if (action === "setWorkspace" && isRecord(raw) && raw.switched === false) {
+      return { text: `refused — the pod did not switch workspace.\n\n${view.text}`, bad: true };
+    }
+    if (action === "revokeToken" && isRecord(raw) && raw.revoked === false) {
+      return { text: `refused — the pod did not revoke the token.\n\n${view.text}`, bad: true };
+    }
+    return view;
+  } catch (err) {
+    return { text: actionErrorText(err), bad: true };
+  }
+}
+
+const fieldLabel = "mt-3 block text-xs font-medium text-ink-soft";
+const fieldInput =
+  "mt-1 w-full rounded border border-line bg-paper px-2 py-1.5 text-sm text-ink outline-none focus:border-accent";
+
+export function HabitatActionPanel({
+  caps,
+  defaultAction,
+  onChanged,
+}: {
+  caps: Array<{ name: string; allowed?: boolean }>;
+  defaultAction?: HabitatAction;
+  onChanged?: () => void;
+}) {
+  const available = HABITAT_ACTIONS.filter((item) =>
+    caps.some((cap) => cap.name === item.tool && cap.allowed !== false),
+  );
+  const [action, setAction] = useState<HabitatAction>(
+    defaultAction && available.some((item) => item.action === defaultAction)
+      ? defaultAction
+      : available[0]?.action ?? "createWorkspace",
+  );
+  const [fields, setFields] = useState<HabitatActionFields>({});
+  const [busy, setBusy] = useState(false);
+  const [confirm, setConfirm] = useState(false);
+  const [out, setOut] = useState<ActionResult | null>(null);
+
+  if (available.length === 0) return null;
+
+  const active = available.find((item) => item.action === action) ?? available[0];
+  const activeAction = active.action;
+  const setField = (key: keyof HabitatActionFields, value: string) => {
+    setFields((prev) => ({ ...prev, [key]: value }));
+    setConfirm(false);
+  };
+
+  const run = async () => {
+    const built = buildHabitatAction(activeAction, fields);
+    if (!built.ok) {
+      setOut({ text: built.error, bad: true });
+      return;
+    }
+    if (MUTATING.has(activeAction) && !confirm) {
+      setConfirm(true);
+      return;
+    }
+    setBusy(true);
+    setOut(null);
+    try {
+      const result = await runHabitatAction(activeAction, fields);
+      setOut({ text: result.text, bad: result.bad });
+      if (!result.bad && MUTATING.has(activeAction)) onChanged?.();
+    } finally {
+      setBusy(false);
+      setConfirm(false);
+    }
+  };
+
+  return (
+    <section
+      className="mt-6 rounded-lg border border-line bg-surface p-4"
+      data-testid="habitat-actions"
+    >
+      <h2 className="text-base font-semibold">Habitat actions</h2>
+      <p className="mt-1 text-xs text-ink-soft">
+        Change workspaces, roles, policies, and tokens. The pod checks every call
+        and returns its answer here. CLI commands remain available on the pod host.
+      </p>
+      <label className={fieldLabel}>
+        Action
+        <select
+          value={activeAction}
+          onChange={(event) => {
+            setAction(event.target.value as HabitatAction);
+            setConfirm(false);
+            setOut(null);
+          }}
+          className={fieldInput}
+        >
+          {available.map((item) => (
+            <option key={item.action} value={item.action}>
+              {item.label}
+            </option>
+          ))}
+        </select>
+      </label>
+
+      {activeAction === "createWorkspace" || activeAction === "setWorkspace" ? (
+        <label className={fieldLabel}>
+          Workspace ID
+          <input
+            value={fields.workspaceId ?? ""}
+            onChange={(event) => setField("workspaceId", event.target.value)}
+            placeholder="default"
+            className={fieldInput}
+          />
+        </label>
+      ) : null}
+
+      {activeAction === "createWorkspace" ? (
+        <label className={fieldLabel}>
+          Options (optional JSON object)
+          <textarea
+            value={fields.optionsText ?? ""}
+            onChange={(event) => setField("optionsText", event.target.value)}
+            rows={3}
+            placeholder='{"name":"Team workspace"}'
+            className={`${fieldInput} font-mono text-xs`}
+          />
+        </label>
+      ) : null}
+
+      {activeAction === "addRole" || activeAction === "getUserRoles" ? (
+        <label className={fieldLabel}>
+          Workspace ID
+          <input
+            value={fields.workspaceId ?? ""}
+            onChange={(event) => setField("workspaceId", event.target.value)}
+            placeholder="default"
+            className={fieldInput}
+          />
+        </label>
+      ) : null}
+
+      {activeAction === "addRole" ? (
+        <label className={fieldLabel}>
+          Role
+          <input
+            value={fields.role ?? ""}
+            onChange={(event) => setField("role", event.target.value)}
+            placeholder="editor"
+            className={fieldInput}
+          />
+        </label>
+      ) : null}
+
+      {activeAction === "addRole" || activeAction === "getUserRoles" ? (
+        <label className={fieldLabel}>
+          User or agent ID
+          <input
+            value={fields.userId ?? ""}
+            onChange={(event) => setField("userId", event.target.value)}
+            placeholder="agent-1"
+            className={fieldInput}
+          />
+        </label>
+      ) : null}
+
+      {activeAction === "setPolicy" ? (
+        <label className={fieldLabel}>
+          Resource
+          <input
+            value={fields.resource ?? ""}
+            onChange={(event) => setField("resource", event.target.value)}
+            placeholder="_brain:identity"
+            className={fieldInput}
+          />
+        </label>
+      ) : null}
+
+      {activeAction === "setPolicy" ? (
+        <label className={fieldLabel}>
+          Policy (JSON object)
+          <textarea
+            value={fields.policyText ?? ""}
+            onChange={(event) => setField("policyText", event.target.value)}
+            rows={4}
+            placeholder='{"readableBy":["role:viewer"],"writableBy":["role:admin"]}'
+            className={`${fieldInput} font-mono text-xs`}
+          />
+        </label>
+      ) : null}
+
+      {activeAction === "mintToken" ? (
+        <>
+          <label className={fieldLabel}>
+            Agent ID
+            <input
+              value={fields.agentId ?? ""}
+              onChange={(event) => setField("agentId", event.target.value)}
+              placeholder="agent-1"
+              className={fieldInput}
+            />
+          </label>
+          <label className={fieldLabel}>
+            Lifetime in ms (optional)
+            <input
+              value={fields.ttlMs ?? ""}
+              onChange={(event) => setField("ttlMs", event.target.value)}
+              inputMode="numeric"
+              placeholder="3600000"
+              className={fieldInput}
+            />
+          </label>
+          <p className="mt-2 rounded border border-line bg-paper p-2 text-xs text-ink-soft">
+            The pod shows the raw token once. Copy it now; the page does not save
+            it. Never paste a token into logs or shared notes.
+          </p>
+        </>
+      ) : null}
+
+      {activeAction === "revokeToken" ? (
+        <label className={fieldLabel}>
+          Token or token hash
+          <input
+            type="password"
+            autoComplete="off"
+            value={fields.tokenOrHash ?? ""}
+            onChange={(event) => setField("tokenOrHash", event.target.value)}
+            placeholder="token or hash prefix"
+            className={fieldInput}
+          />
+        </label>
+      ) : null}
+
+      {activeAction === "verifyToken" ? (
+        <label className={fieldLabel}>
+          Token
+          <input
+            type="password"
+            autoComplete="off"
+            value={fields.token ?? ""}
+            onChange={(event) => setField("token", event.target.value)}
+            placeholder="token to verify"
+            className={fieldInput}
+          />
+        </label>
+      ) : null}
+
+      {activeAction === "check" ? (
+        <>
+          <label className={fieldLabel}>
+            Resource
+            <input
+              value={fields.resource ?? ""}
+              onChange={(event) => setField("resource", event.target.value)}
+              placeholder="_brain:identity"
+              className={fieldInput}
+            />
+          </label>
+          <label className={fieldLabel}>
+            Mode
+            <select
+              value={fields.mode ?? "read"}
+              onChange={(event) => setField("mode", event.target.value)}
+              className={fieldInput}
+            >
+              <option value="read">Read</option>
+              <option value="write">Write</option>
+            </select>
+          </label>
+          <label className={fieldLabel}>
+            User context (optional JSON object)
+            <textarea
+              value={fields.userCtxText ?? ""}
+              onChange={(event) => setField("userCtxText", event.target.value)}
+              rows={3}
+              placeholder='{"userId":"agent-1","roles":["viewer"],"workspace":"default"}'
+              className={`${fieldInput} font-mono text-xs`}
+            />
+          </label>
+        </>
+      ) : null}
+
+      {MUTATING.has(activeAction) ? (
+        <p className="mt-3 rounded border border-err/40 bg-err/10 p-2 text-xs text-err">
+          This changes habitat state. Review it, then confirm.
+        </p>
+      ) : null}
+      <button
+        type="button"
+        onClick={() => void run()}
+        disabled={busy}
+        className="mt-3 rounded-md bg-accent px-3 py-1.5 text-xs font-medium text-paper hover:bg-accent-deep disabled:opacity-50"
+      >
+        {busy
+          ? "Running…"
+          : MUTATING.has(activeAction) && !confirm
+            ? "Review action"
+            : MUTATING.has(activeAction)
+              ? "Confirm action"
+              : "Run habitat action"}
+      </button>
+
+      {out ? (
+        <pre
+          role={out.bad ? "alert" : "status"}
+          aria-live="polite"
+          className={`mt-3 overflow-auto whitespace-pre-wrap break-words rounded border px-3 py-2 font-mono text-xs ${
+            out.bad ? "border-err/40 text-err" : "border-line"
+          }`}
+        >
+          {out.text}
+        </pre>
+      ) : null}
+    </section>
+  );
+}

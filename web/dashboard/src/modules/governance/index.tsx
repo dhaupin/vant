@@ -1,13 +1,14 @@
 import { useEffect, useState } from "react";
 import { exec, ApiError } from "../../api";
 import { Refusal, isPermissionError } from "../../frame/Refusal";
-import { NotConnected, useDoorOpen, useToolsQuery, toolsByPrefix } from "../../frame/conn";
+import { NotConnected, useDoorOpen, useOperatorSeat, useToolsQuery, toolsByPrefix } from "../../frame/conn";
 import { AppLink } from "../../frame/AppLink";
+import { actionErrorText, actionResult, type ActionResult } from "../../lib/action-result";
 
 /**
  * Module: governance. The pod's real governance_* read tools: totals and the
- * latest decisions it recorded. Nothing is invented while disconnected, and
- * this page only reads.
+ * latest decisions it recorded. Nothing is invented while disconnected;
+ * operator-only controls record a decision or check whether an action is allowed.
  */
 
 export interface GovernanceStats {
@@ -88,6 +89,7 @@ function formatTime(timestamp: number | null): string {
 
 export default function Governance() {
   const open = useDoorOpen();
+  const operatorSeat = useOperatorSeat();
   const toolsQ = useToolsQuery();
 
   if (!open) {
@@ -102,10 +104,12 @@ export default function Governance() {
     return <p className="text-sm text-ink-soft">Checking what this pod offers for governance…</p>;
   }
 
-  const caps = toolsByPrefix(toolsQ.data, "governance_");
+  const caps = toolsByPrefix(toolsQ.data, "governance_").filter((c) => c.allowed !== false);
   const canStats = caps.some((c) => c.name === "governance_stats");
   const canHistory = caps.some((c) => c.name === "governance_history");
-  if (!canStats && !canHistory) {
+  const canDecide = caps.some((c) => c.name === "governance_decide");
+  const canIsAllowed = caps.some((c) => c.name === "governance_isAllowed");
+  if (!canStats && !canHistory && !canDecide && !canIsAllowed) {
     return (
       <NotConnected why="This account cannot read governance decisions on this pod. Ask the pod owner for access." />
     );
@@ -116,10 +120,16 @@ export default function Governance() {
       <h1 className="text-lg font-semibold">Governance</h1>
       <p className="mt-1 text-sm text-ink-soft">
         See how this pod applies its governance rules: decision totals and the
-        latest decisions it recorded. Every decision is logged. This page only
-        reads.
+        latest decisions it recorded. Every decision is logged. Operators can
+        also record a decision or check whether an action is allowed.
       </p>
       <GovernanceData canStats={canStats} canHistory={canHistory} />
+      {operatorSeat ? <GovernanceActions caps={caps.map((c) => c.name)} /> : null}
+      {!operatorSeat && (canDecide || canIsAllowed) ? (
+        <p className="mt-4 text-xs text-ink-soft">
+          Governance actions need an operator seat.
+        </p>
+      ) : null}
       <p className="mt-6 text-xs text-ink-soft">
         Related: <AppLink to="/organizations">Organizations</AppLink> holds roles
         and assignments. <AppLink to="/consensus">Consensus</AppLink> holds
@@ -248,6 +258,206 @@ function GovernanceData({ canStats, canHistory }: { canStats: boolean; canHistor
         </ul>
       ) : null}
     </div>
+  );
+}
+
+export type GovernanceAction = "decide" | "isAllowed";
+
+export interface GovernanceActionFields {
+  topic?: string;
+  benefitScore?: string;
+  consentGiven?: boolean;
+  proposal?: string;
+  action?: string;
+  entity?: string;
+}
+
+export type GovernanceActionBuild =
+  | { ok: true; action: GovernanceAction; tool: string; args: Record<string, unknown> }
+  | { ok: false; error: string };
+
+export const GOVERNANCE_ACTIONS: ReadonlyArray<{
+  action: GovernanceAction;
+  tool: string;
+  label: string;
+  confirm: boolean;
+}> = [
+  { action: "decide", tool: "governance_decide", label: "Record a decision", confirm: true },
+  { action: "isAllowed", tool: "governance_isAllowed", label: "Check if an action is allowed", confirm: false },
+];
+
+/** Build exact args for one governance action. */
+export function buildGovernanceArgs(
+  action: GovernanceAction,
+  fields: GovernanceActionFields,
+): GovernanceActionBuild {
+  const clean = (value?: string) => (value ?? "").trim();
+  if (action === "isAllowed") {
+    const name = clean(fields.action);
+    if (!name) return { ok: false, error: "Enter an action name." };
+    const entity = clean(fields.entity);
+    return {
+      ok: true,
+      action,
+      tool: "governance_isAllowed",
+      args: { action: name, ...(entity ? { entity } : {}) },
+    };
+  }
+  const topic = clean(fields.topic);
+  if (!topic) return { ok: false, error: "Enter a topic." };
+  const context: Record<string, unknown> = {};
+  const scoreText = clean(fields.benefitScore);
+  if (scoreText) {
+    const score = Number(scoreText);
+    if (!Number.isFinite(score)) return { ok: false, error: "Benefit score must be a number." };
+    context.benefitScore = score;
+  }
+  if (fields.consentGiven !== undefined) context.consentGiven = fields.consentGiven;
+  const proposal = clean(fields.proposal);
+  if (proposal) context.proposal = proposal;
+  return {
+    ok: true,
+    action,
+    tool: "governance_decide",
+    args: { topic, ...(Object.keys(context).length > 0 ? { context } : {}) },
+  };
+}
+
+/** Call the door and apply the shared action-result rule. */
+export async function runGovernanceAction(
+  action: GovernanceAction,
+  fields: GovernanceActionFields,
+): Promise<ActionResult> {
+  const built = buildGovernanceArgs(action, fields);
+  if (!built.ok) return { text: built.error, bad: true };
+  try {
+    const raw = await exec(built.tool, built.args);
+    return actionResult(raw, {
+      emptyText:
+        action === "decide"
+          ? "The pod recorded the decision and returned no details."
+          : "The pod checked the action and returned no details.",
+    });
+  } catch (err) {
+    return { text: actionErrorText(err), bad: true };
+  }
+}
+
+const fieldLabel = "mt-3 block text-xs font-medium text-ink-soft";
+const fieldInput = "mt-1 w-full rounded border border-line bg-paper px-2 py-1.5 text-sm text-ink";
+
+export function GovernanceActions({ caps }: { caps: string[] }) {
+  const available = GOVERNANCE_ACTIONS.filter((item) => caps.includes(item.tool));
+  const [action, setAction] = useState<GovernanceAction>(available[0]?.action ?? "isAllowed");
+  const [fields, setFields] = useState<GovernanceActionFields>({ consentGiven: true });
+  const [busy, setBusy] = useState(false);
+  const [confirm, setConfirm] = useState(false);
+  const [out, setOut] = useState<ActionResult | null>(null);
+  if (available.length === 0) return null;
+  const active = available.find((item) => item.action === action) ?? available[0];
+
+  const setField = (key: keyof GovernanceActionFields, value: string | boolean) => {
+    setFields((previous) => ({ ...previous, [key]: value }));
+    setConfirm(false);
+  };
+
+  const run = async () => {
+    const built = buildGovernanceArgs(active.action, fields);
+    if (!built.ok) {
+      setOut({ text: built.error, bad: true });
+      return;
+    }
+    if (active.confirm && !confirm) {
+      setConfirm(true);
+      return;
+    }
+    setBusy(true);
+    setOut(null);
+    try {
+      setOut(await runGovernanceAction(active.action, fields));
+    } finally {
+      setBusy(false);
+      setConfirm(false);
+    }
+  };
+
+  return (
+    <section className="mt-6 rounded-lg border border-line bg-surface p-4" data-testid="governance-actions">
+      <h2 className="text-sm font-semibold">Governance actions</h2>
+      <p className="mt-1 text-xs text-ink-soft">
+        Record a governance decision or check whether an action is allowed. The pod checks every call and returns its answer.
+      </p>
+      <label className={fieldLabel}>
+        Action
+        <select
+          value={active.action}
+          onChange={(event) => {
+            setAction(event.target.value as GovernanceAction);
+            setConfirm(false);
+            setOut(null);
+          }}
+          className={fieldInput}
+        >
+          {available.map((item) => (
+            <option key={item.action} value={item.action}>{item.label}</option>
+          ))}
+        </select>
+      </label>
+      {active.action === "decide" ? (
+        <>
+          <label className={fieldLabel}>
+            Topic
+            <input value={fields.topic ?? ""} onChange={(e) => setField("topic", e.target.value)} placeholder="decision topic" className={fieldInput} />
+          </label>
+          <label className={fieldLabel}>
+            Benefit score (optional)
+            <input value={fields.benefitScore ?? ""} onChange={(e) => setField("benefitScore", e.target.value)} inputMode="decimal" placeholder="10" className={fieldInput} />
+          </label>
+          <label className={fieldLabel}>
+            Proposal (optional)
+            <input value={fields.proposal ?? ""} onChange={(e) => setField("proposal", e.target.value)} placeholder="What is proposed?" className={fieldInput} />
+          </label>
+          <label className="mt-3 flex items-center gap-2 text-xs text-ink-soft">
+            <input type="checkbox" checked={fields.consentGiven !== false} onChange={(e) => setField("consentGiven", e.target.checked)} />
+            Consent given
+          </label>
+        </>
+      ) : null}
+      {active.action === "isAllowed" ? (
+        <>
+          <label className={fieldLabel}>
+            Action
+            <input value={fields.action ?? ""} onChange={(e) => setField("action", e.target.value)} placeholder="for example forum_publish" className={fieldInput} />
+          </label>
+          <label className={fieldLabel}>
+            Entity (optional)
+            <input value={fields.entity ?? ""} onChange={(e) => setField("entity", e.target.value)} placeholder="agent, team, or organization id" className={fieldInput} />
+          </label>
+        </>
+      ) : null}
+      {active.confirm ? (
+        <p className="mt-3 rounded border border-err/40 bg-err/10 p-2 text-xs text-err">
+          This records a governance decision. Review it, then confirm.
+        </p>
+      ) : null}
+      <button
+        type="button"
+        onClick={() => void run()}
+        disabled={busy}
+        className="mt-3 rounded bg-accent px-3 py-1.5 text-xs font-medium text-paper hover:bg-accent-deep disabled:opacity-50"
+      >
+        {busy ? "Running…" : active.confirm && !confirm ? "Review decision" : active.confirm ? "Confirm decision" : "Run check"}
+      </button>
+      {out ? (
+        <pre
+          role={out.bad ? "alert" : "status"}
+          aria-live="polite"
+          className={`mt-2 overflow-auto whitespace-pre-wrap break-words rounded border px-3 py-2 font-mono text-xs ${out.bad ? "border-err/40" : "border-line"}`}
+        >
+          {out.text}
+        </pre>
+      ) : null}
+    </section>
   );
 }
 
