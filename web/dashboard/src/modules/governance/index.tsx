@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { exec, ApiError } from "../../api";
-import { Refusal } from "../../frame/Refusal";
+import { Refusal, isPermissionError } from "../../frame/Refusal";
 import { NotConnected, useDoorOpen, useToolsQuery, toolsByPrefix } from "../../frame/conn";
 import { AppLink } from "../../frame/AppLink";
 
@@ -168,10 +168,7 @@ function GovernanceData({ canStats, canHistory }: { canStats: boolean; canHistor
     };
   }, [canStats, canHistory, attempt]);
 
-  const permissionDenied =
-    !!err &&
-    ((err instanceof ApiError && err.status === 403) ||
-      /\b(E_GUEST_CAP|E_GUEST_ADMIN|E_FORBIDDEN|PERMISSION_DENIED)\b/.test(err.message));
+  const permissionDenied = !!err && isPermissionError(err);
 
   return (
     <div className="mt-4">

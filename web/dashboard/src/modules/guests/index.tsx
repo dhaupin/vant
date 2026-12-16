@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { exec, ApiError } from "../../api";
 import { Refusal } from "../../frame/Refusal";
-import { NotConnected, useDoorOpen, useToolsQuery, toolsByPrefix } from "../../frame/conn";
+import { NotConnected, useDoorOpen, useOperatorSeat, useToolsQuery, toolsByPrefix } from "../../frame/conn";
 
 /**
  * Module: guests (catalog #12, Tier S) — P3 owner-seat rung.
@@ -12,8 +12,9 @@ import { NotConnected, useDoorOpen, useToolsQuery, toolsByPrefix } from "../../f
  *                honestly forgets it; a reload cannot bring it back)
  *   guest_list   {} -> { guests: [<public projections>] }
  *   guest_revoke { id } (denylist-backed: dead at once in every process)
- * Guest-issue/list/revoke are ADMIN-ONLY at the door; a guest seat sees
- * the typed refusal, rendered verbatim. No sample roster is ever drawn.
+ * Guest-issue/list/revoke are ADMIN-ONLY at the door. The controls show
+ * only with an active operator seat; other seats get a plain notice. Any
+ * pod refusal still renders verbatim. No sample roster is ever drawn.
  */
 
 interface Guest {
@@ -34,6 +35,7 @@ const TRUSTS = ["high", "medium", "low", "none"] as const;
 export default function Guests() {
   const [rosterVersion, setRosterVersion] = useState(0);
   const open = useDoorOpen();
+  const operatorSeat = useOperatorSeat();
   const toolsQ = useToolsQuery();
   const caps = toolsQ.isSuccess ? toolsByPrefix(toolsQ.data, "guest_") : [];
   const has = (n: string) => caps.some((c) => c.name === n);
@@ -41,6 +43,21 @@ export default function Guests() {
   if (!open) {
     return (
       <NotConnected why="You are not connected yet. Sign in or add a guest token in Settings to manage guests." />
+    );
+  }
+  if (!operatorSeat) {
+    return (
+      <div>
+        <h1 className="text-lg font-semibold">Guests</h1>
+        <div className="mt-4 rounded-lg border border-line bg-surface p-4 text-sm">
+          <p className="font-medium">Managing guests needs admin access</p>
+          <p className="mt-1 text-ink-soft">
+            Your current seat cannot view, create, or remove guests. Sign in
+            with an admin account and bind an operator seat in Settings to
+            manage guests.
+          </p>
+        </div>
+      </div>
     );
   }
 
@@ -130,10 +147,6 @@ function Roster({ version }: { version: number }) {
         <p className="mt-0.5 text-xs text-ink-soft">People and agents who can use this pod.</p>
         <div className="mt-2">
           <Refusal error={refusal ?? { message: "The pod did not answer." }} onRetry={() => void load()} />
-          <p className="mt-2 text-xs text-ink-soft">
-            Only a pod admin can view or remove guests. Other accounts see the
-            pod's message here.
-          </p>
         </div>
       </section>
     );
@@ -347,10 +360,6 @@ function IssueForm({ onIssued }: { onIssued?: () => void }) {
           {busy ? "Creating…" : "Create guest"}
         </button>
       </div>
-      <p className="mt-2 text-xs text-ink-soft">
-        Only a pod admin can create guests. Other accounts see the pod's
-        message here.
-      </p>
       {refusal ? (
         <p className="mt-2 break-words rounded-md border border-err/40 bg-err/5 px-3 py-2 text-xs text-err">
           {refusal}
