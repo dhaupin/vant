@@ -3702,3 +3702,9 @@ verified discriminating on the pre-fix module.
   `node scripts/capability-matrix.js` before `capability-matrix.test.js` is green.
 - `git fetch origin` in this sandbox can leave remote-tracking refs stale; use an
   explicit refspec before comparing with a merged PR.
+
+### Round-185d CI lane notes (the gates that red a PR nobody's code broke)
+- **The merge-time row gate** (`scripts/adversarial-row-gate.js`) fails any CHANGED `lib/` module the map does not name (`UNCLASSIFIED`). A sensitive module needs a row whose pack source contains the literal `lib/<name>.js`, or an audited `noRow` (reviewedBy + `YYYY-MM-DD` + why, citing the real pins). `lib/islands.js` is the `noRow` shape: no pack names it, so the annotation cites `tests/islands-truth.test.js` I1..I9.
+- **The cadence gate grades commit SUBJECTS** against `^(agent-<lane>|fix|chore|deps|docs|test|release|promotion|revert):`. A `round 185d: ...` subject reds the `ci` job. Rewriting messages only is safe: `git filter-branch -f --msg-filter ... origin/axolotl..HEAD` keeps every tree and parent (verify `git diff --stat <old> HEAD` is empty), then `git push --force-with-lease`.
+- **`crashtest-base` grades the MERGE BASE's exam** (`tests/` + `packs/` from `axolotl`) against the PR's `lib/`/`bin/`. When the base's own exam is stale it stays red on every PR until the fix lands on the base - it is the lane that refuses a PR which WEAKENS the exam. Prove the direction counterfactually (base tree + base pack = EXPLOITED; base tree + PR pack = REFUSED) and file it as an issue rather than chasing the lane green.
+- **`git add -A` re-adds deliberately deleted files.** `models/skills.json` was removed by the OSS cleanup commit and came back through a `git add -A`; the fix is `git rm --cached` + delete. Diff the staged list before committing a round.
