@@ -9,7 +9,7 @@ nav_order: 122
 
 # Tool capability contract
 
-Tool count: 358 (registry: 358). Generated: 2026-12-15.
+Tool count: 368 (registry: 368). Generated: 2026-12-16.
 
 Three questions per tool, each answered by the function the runtime asks:
 
@@ -148,11 +148,18 @@ Three questions per tool, each answered by the function the runtime asks:
 | `msg_send` | write | write | `canExecute` |
 | `msg_subscribe` | write | write | `canExecute` |
 | `nodes_list` | read | read | `canExecute` |
+| `object_attach` | write | admin | `canExecute` |
+| `object_define` | write | admin | `canExecute` |
+| `object_delete` | write | admin | `canExecute` |
+| `object_detach` | write | admin | `canExecute` |
+| `object_get` | read | read | `canExecute` |
+| `object_list` | read | read | `canExecute` |
 | `pairing_voucher_generate` | write | write | `canExecute` |
 | `pairing_voucher_redeem` | write | write | `canExecute` |
 | `qos_canProceed` | write | write | `canExecute` |
 | `qos_checkQuota` | write | write | `canExecute` |
 | `qos_recordFailure` | write | write | `canExecute` |
+| `qos_status` | read | read | `canExecute` |
 | `qos_withTimeout` | write | write | `canExecute` |
 | `recursion_batch` | write | write | `canExecute` |
 | `recursion_lookup` | write | write | `canExecute` |
@@ -161,6 +168,8 @@ Three questions per tool, each answered by the function the runtime asks:
 | `recursion_traverse` | write | write | `canExecute` |
 | `relay_ride` | write | write | `canExecute` |
 | `relay_status` | read | read | `canExecute` |
+| `rules_evaluate` | write | write | `canExecute` |
+| `rules_list` | read | read | `canExecute` |
 | `security_pipeline_report` | write | write | `canExecute` |
 | `skill_proto_list` | read | read | `canExecute` |
 | `skill_proto_load` | read | read | `canExecute` |
@@ -371,6 +380,7 @@ Three questions per tool, each answered by the function the runtime asks:
 | `vant_universe_snapshot` | write | write | `canExecute` |
 | `vant_universe_status` | read | read | `canExecute` |
 | `vant_update_island_triggers` | write | write | `canExecute` |
+| `vant_vaf_status` | read | read | `canExecute` |
 | `work_assign` | write | write | `canSpawn` |
 | `world_act` | write | write | `canExecute` |
 | `world_connect` | write | write | `canExecute` |
@@ -386,12 +396,12 @@ Three questions per tool, each answered by the function the runtime asks:
 
 | Group | Value | Tools |
 |---|---|---|
-| Door class | read | 64 |
-| Door class | write | 294 |
-| Guest verdict | read | 66 |
-| Guest verdict | write | 264 |
-| Guest verdict | admin | 28 |
-| Delegation capability | `canExecute` | 348 |
+| Door class | read | 69 |
+| Door class | write | 299 |
+| Guest verdict | read | 71 |
+| Guest verdict | write | 265 |
+| Guest verdict | admin | 32 |
+| Delegation capability | `canExecute` | 358 |
 | Delegation capability | `canRead` | 7 |
 | Delegation capability | `canSpawn` | 2 |
 | Delegation capability | `canWrite` | 1 |
@@ -407,7 +417,7 @@ node scripts/tool-contract.js --probe --sample agent_list,compute_list
 ```
 
 The rule: a tool is READ-ONLY when BOTH name-based classifiers answer `read`,
-the door class and the guest verdict. On this tree that is 62 of 358 tools.
+the door class and the guest verdict. On this tree that is 67 of 368 tools.
 
 The probe runs the sample through the real dispatch path, each call in its own
 child process with `VANT_BRAIN` pointed at a fresh temp directory, and

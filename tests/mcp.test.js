@@ -451,13 +451,12 @@ async function asyncTest(name, fn) {
         const gd = (r.lanes || []).find((l) => l.id === 'gdscript');
         const bin = (r.lanes || []).find((l) => l.id === 'binary');
         const hasPlates = Array.isArray(r.plates);
-        const blockers = gd && bin && gd.available === false && bin.available === false
-            && /runner/i.test(gd.blocker || '') && /runner/i.test(bin.blocker || '') && /stego/i.test(png.blocker || '');
-        const ok = ['json', 'nsc9', 'qr', 'stone', 'svg'].every((lane) => ids.includes(lane))
-            && png && png.available === false  // the declared-absent lane NEVER turns green
-            && blockers
+        const lanesLive = png && gd && bin && png.available === true && gd.available === true && bin.available === true
+            && gd.carries === 'code-gdscript' && bin.carries === 'payload-binary' && png.carries === 'full-object';
+        const ok = ['json', 'nsc9', 'qr', 'stone', 'svg', 'png', 'gdscript', 'binary'].every((lane) => ids.includes(lane))
+            && lanesLive
             && hasPlates;
-        return { success: ok, error: JSON.stringify({ lanes: ids, blockers, plates: (r.plates || []).length }).slice(0, 180) };
+        return { success: ok, error: JSON.stringify({ lanes: ids, lanesLive, plates: (r.plates || []).length }).slice(0, 180) };
     });
 
     await asyncTest('carrier_encode: an absent re-verify refuses typed STORAGE_NOT_FOUND (encode carries what exists)', async () => {

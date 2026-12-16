@@ -257,7 +257,7 @@ export async function carrierLaneList(): Promise<unknown> {
 export async function carrierEncode(
   id: string,
   lane: string,
-  opts?: { pointer?: boolean },
+  opts?: { pointer?: boolean; code?: string; base64?: string },
 ): Promise<unknown> {
   return exec("carrier_encode", opts ? { id, lane, opts } : { id, lane });
 }

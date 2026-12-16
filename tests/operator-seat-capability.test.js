@@ -161,7 +161,11 @@ async function withDoor(fn) {
             'vant_sudo_getTask', 'vant_sudo_can',
             'vant_habitat_status', 'vant_habitat_listWorkspaces',
             'vant_habitat_getBoundaries', 'vant_habitat_can',
-            'vant_boot_status', 'vant_universe_status', 'world_status'
+            'vant_boot_status', 'vant_universe_status', 'world_status',
+            'vant_vaf_status', 'qos_status', 'rules_list', 'rules_evaluate',
+            'compute_status', 'compute_list',
+            'object_list', 'object_get', 'object_define', 'object_attach',
+            'object_detach', 'object_delete'
         ].sort();
         assert.deepStrictEqual(operatorSeat.OPERATOR_TOOLS.slice().sort(), expected);
     });
@@ -283,6 +287,8 @@ async function withDoor(fn) {
                 'vant_framework_status', 'vant_sudo_getLayerStatus', 'vant_sudo_getScopes',
                 'vant_sudo_listTasks', 'vant_habitat_status', 'vant_habitat_listWorkspaces',
                 'vant_boot_status', 'vant_universe_status', 'world_status',
+                'vant_vaf_status', 'qos_status', 'rules_list',
+                'compute_status', 'compute_list', 'object_list',
             ]) {
                 const r = await call(tokens.seat, tool, {});
                 assert.notStrictEqual(r.status, 403, tool + ' was denied: ' + r.body.slice(0, 200));

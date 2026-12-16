@@ -1739,7 +1739,7 @@ The ledger's browse face (prd-carrier-share.md §2): names the traveler addresse
 
 ### carrier_lane_list
 
-The roster face (prd-carrier-share.md §2): the carrier lanes THIS pod speaks - built-ins (json/nsc9/png/qr/stone/svg, each with its honest `available` flag and, for declared-absent lanes, the named `blocker`) plus this brain's custom plates (id, carries, frame, note). A UI renders this verbatim; a lane not on the list is not on this pod, and the door never pretends otherwise. Read-class (the `list` tail).
+The roster face (prd-carrier-share.md §2): the carrier lanes THIS pod speaks - built-ins (binary/gdscript/json/nsc9/png/qr/stone/svg, each with its honest `available` flag and, for a declared-absent lane, the named `blocker`) plus this brain's custom plates (id, carries, frame, note). A UI renders this verbatim; a lane not on the list is not on this pod, and the door never pretends otherwise. Read-class (the `list` tail).
 
 **Params:** none
 
@@ -1753,17 +1753,17 @@ The roster face (prd-carrier-share.md §2): the carrier lanes THIS pod speaks - 
 
 ### carrier_encode
 
-Encode an EXISTING packet on a NAMED lane (prd-carrier-share.md §2): the packet `id` (64-hex) must re-verify at this node under the SAME serving wall as `traveler_fetch` - encode carries what exists, mints nothing, and refuses absent bodies typed (`STORAGE_NOT_FOUND`). Lane choice is the CALLER's, never sniffed: unknown lanes refuse typed `E_CARRIER_CARRIER`; over-capacity payloads (e.g. `QR_CAP`) refuse typed pointing at the stone lane. `opts` rides as the lib's third arg (e.g. `{ "pointer": true }` for the extended vant frame on the qr lane). WRITE-class by the pass-267 law (the door wraps the packet gate; a caller encoding a hostile packet must not look read-safe).
+Encode an EXISTING packet on a NAMED lane (prd-carrier-share.md §2): the packet `id` (64-hex) must re-verify at this node under the SAME serving wall as `traveler_fetch` - encode carries what exists, mints nothing, and refuses absent bodies typed (`STORAGE_NOT_FOUND`). Lane choice is the CALLER's, never sniffed: unknown lanes refuse typed `E_CARRIER_CARRIER`; over-capacity payloads (e.g. `QR_CAP`, `PNG_CAP`, `BINARY_CAP`) refuse typed pointing at the stone lane. `opts` rides as the lib's third arg: `{ "pointer": true }` for the extended vant frame on the qr lane, `{ "code": "..." }` for the gdscript lane, `{ "base64": "..." }` for the binary lane, or `{ "password": "..." }` for the encrypted png/svg lanes. The gdscript and binary lanes carry in the VSTN stone text frame and never run the payload; the png lane is a real raster PNG whose stone envelope is hidden in pixel LSBs and is encrypted (an explicit password is honored; otherwise one is minted and returned once). WRITE-class by the pass-267 law (the door wraps the packet gate; a caller encoding a hostile packet must not look read-safe).
 
 **Params:**
 
 | Param | Type | What |
 |-------|------|------|
 | id | string | Required; the FULL 64-hex content address of an existing packet |
-| lane | string | Required; the carrier lane id (`qr`, `stone`, `svg`, `json`, `nsc9`, or a plate id) |
-| opts | object | Optional; lib encode opts (e.g. `{ pointer: true }`) |
+| lane | string | Required; the carrier lane id (`qr`, `stone`, `svg`, `json`, `nsc9`, `png`, `gdscript`, `binary`, or a plate id) |
+| opts | object | Optional; lib encode opts (`{ pointer: true }`, `{ code: "..." }`, `{ base64: "..." }`, `{ password: "..." }`) |
 
-**Returns:** `{ "carrier": "qr", "address": "<64-hex>", "artifact": "VANT:1:<64-hex>", "png": "<base64>", "moduleCount": 29 }` - `artifact` is a string for every lane: the frame for `nsc9`, plates, and pointer `qr`; the stone envelope for `stone` and full-object `qr`; the JSON text for `json`; and the SVG text for `svg`. `png`/`moduleCount` ride only when the lane produces a raster. The `svg` lane also returns `stonePassword` when it minted the pair password (shown once; keep it out-of-band from the SVG).
+**Returns:** `{ "carrier": "qr", "address": "<64-hex>", "artifact": "VANT:1:<64-hex>", "png": "<base64>", "moduleCount": 29 }` - `artifact` is a string for every text lane: the frame for `nsc9`, plates, and pointer `qr`; the stone envelope for `stone`, full-object `qr`, `gdscript`, and `binary`; the JSON text for `json`; and the SVG text for `svg`. `png`/`moduleCount` ride when the lane produces a raster (`qr` and `png`). The `svg` and `png` lanes also return `stonePassword` when they minted the pair password (shown once; keep it out-of-band from the artifact).
 
 ---
 
@@ -1805,11 +1805,142 @@ The artifact door (pass 268) - the OTHER half of the qr lane crosses the mesh to
 
 ### carriers_list
 
-The assimilator carrier roster (pass 258/261): which lanes can carry a traveler - `nsc9` (the Lane B 12-digit address frame + the Lane A GIAI read-through, `stone` (the sealed text packet), `svg` (the encrypted stone through the airgap), `json` (the ERP/EPCIS verbatim form) - and which are declared-absent with named blockers (`qr`, `png`: no symbology renderer in the dependency contract yet). Read-class (the `_list` tail).
+The assimilator carrier roster (pass 258/261): every lane that can carry a traveler - `nsc9` (the Lane B 12-digit address frame + the Lane A GIAI read-through), `stone` (the sealed text packet), `svg` (the encrypted stone through the airgap), `json` (the ERP/EPCIS verbatim form), `qr` (the symbology lane), `png` (the encrypted raster stone over real PNG files), `gdscript` (a GDScript source payload carried as stone text; no code is run), and `binary` (a binary payload in canonical base64 carried as sealed stone text with length and sha256 checks; nothing is run). A lane that needs a payload (`gdscript`, `binary`) refuses typed when the payload is missing; each roster row carries its honest `available` flag. Read-class (the `_list` tail).
 
 **Params:** none.
 
 **Returns:** `{ carriers: [{ id, generation, family, carries, available, note, hint?, blocker? }], version }`
+
+---
+
+### vant_vaf_status
+
+Input-validation (VAF) posture for the dashboard VAF page: the current config limits and live counters from `lib/vaf.js`. Read-only; changes stay on the pod host. Read-class (the `status` tail).
+
+**Params:** none.
+
+**Returns:** `{ "config": { "maxRequestsPerMinute": 60, "maxStringLength": 100000, "maxDepth": 5, "blockedExtensions": [".exe"] }, "state": { "activeIPs": 0, "blockedIPs": 0, "failedAttempts": 0 } }`
+
+---
+
+### qos_status
+
+Quality-of-service posture for the dashboard QoS page: active operations, whether the pod can proceed, circuit breaker state, max input size, and the current limits from `lib/qos.js`. Read-only. Read-class (the `status` tail).
+
+**Params:** none.
+
+**Returns:** `{ "active": 0, "canProceed": true, "circuit": { "open": false, "failures": 0, "lastFailure": 0 }, "maxInputSize": 1048576, "limits": { "maxConcurrent": 3, "failureThreshold": 5, "failureWindowMs": 30000, "defaultTimeoutMs": 30000 } }`
+
+---
+
+### rules_list
+
+List the pod's active rules from `lib/rules.js` with the rules version. Read-only; rule edits stay on the pod host. Read-class (the `list` tail).
+
+**Params:** none.
+
+**Returns:** `{ "rules": [ ... ], "version": "0.8.6" }`
+
+---
+
+### rules_evaluate
+
+Ask the pod's rule engine whether an operation is allowed. Read-only evaluation; it changes no rule and executes nothing. The context, when sent, must be a JSON object.
+
+**Params:**
+
+| Param | Type | What |
+|-------|------|------|
+| operation | string | Required; the operation name to test |
+| context | object | Optional; JSON object context passed to the rule engine |
+
+**Returns:** `{ "allowed": true, "rule": null, "reason": null }`
+
+---
+
+### object_list
+
+List the objects defined on this pod (the router-OS definable containers from prd-web.md 4.4 B). Ports are typed references (`type:target`: agent, tool, file, service, connector, relay, node, object, link, note). Read-only. Read-class (the `list` tail).
+
+**Params:** none.
+
+**Returns:** `{ "objects": [{ "id": "dispatch", "kind": "service", "title": "Dispatch backbone", "attaches": ["agent:agent-1"], "createdAt": 1700000000000, "updatedAt": 1700000000000, "definedBy": "operator" }], "count": 1 }`
+
+---
+
+### object_get
+
+Read one object container by id. An absent or invalid id refuses typed `E_OBJECT_NOT_FOUND`. Read-class (the `get` tail).
+
+**Params:**
+
+| Param | Type | What |
+|-------|------|------|
+| id | string | Required; the object id |
+
+**Returns:** `{ "object": { "id": "dispatch", "kind": "service", "title": "Dispatch backbone", "attaches": [] } }`
+
+---
+
+### object_define
+
+Define an object container (brain-backed, operator-definable). Each port is a typed reference `type:target`; an unknown prefix refuses `E_OBJECT_UNKNOWN_TYPE`, a malformed reference refuses `E_OBJECT_SHAPE`, and an unresolvable target refuses `E_OBJECT_UNRESOLVED`. A duplicate id refuses `E_OBJECT_EXISTS`. Write-class and authority-guarded (guests never author objects).
+
+**Params:**
+
+| Param | Type | What |
+|-------|------|------|
+| id | string | Required; lowercase kebab id (2-48 chars) |
+| kind | string | Required; the object kind |
+| title | string | Required; display title (1-120 chars) |
+| schema | object or string | Optional display hint (never enforced pod-side) |
+| attaches | string[] | Optional typed port references (`type:target`) |
+
+**Returns:** `{ "defined": true, "object": { ... } }`
+
+---
+
+### object_attach
+
+Attach one typed port reference (`type:target`) to an object container. Unknown prefixes, malformed refs, and unresolved targets refuse typed `E_OBJECT_*`; attaching the same ref again is idempotent. Write-class and authority-guarded.
+
+**Params:**
+
+| Param | Type | What |
+|-------|------|------|
+| id | string | Required; the object id |
+| ref | string | Required; a typed reference `type:target` |
+
+**Returns:** `{ "attached": true, "object": { ... } }`
+
+---
+
+### object_detach
+
+Detach one typed port reference from an object container. A ref that is not attached refuses typed `E_OBJECT_UNRESOLVED`. Write-class and authority-guarded.
+
+**Params:**
+
+| Param | Type | What |
+|-------|------|------|
+| id | string | Required; the object id |
+| ref | string | Required; the attached reference to remove |
+
+**Returns:** `{ "detached": true, "object": { ... } }`
+
+---
+
+### object_delete
+
+Delete an object container by id. Refuses typed `E_OBJECT_UNRESOLVED` while another object still attaches `object:<id>`, so no dangling pointer is left. Write-class and authority-guarded.
+
+**Params:**
+
+| Param | Type | What |
+|-------|------|------|
+| id | string | Required; the object id |
+
+**Returns:** `{ "deleted": true, "id": "dispatch" }`
 
 ---
 
