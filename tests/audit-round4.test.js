@@ -333,7 +333,8 @@ test('R4-5: guests.classifyTool marks the authority verbs admin', () => {
         'vant_sudo_grant', 'vant_sudo_revoke', 'vant_sudo_escalate', 'vant_sudo_createTask',
         'vant_habitat_mintToken', 'vant_habitat_revokeToken',
         'vant_habitat_createWorkspace', 'vant_habitat_setWorkspace',
-        'vant_habitat_addRole', 'vant_habitat_setPolicy', 'vant_scenario_crew'
+        'vant_habitat_addRole', 'vant_habitat_setPolicy', 'vant_scenario_crew',
+        'traveler_hop', 'traveler_carry'
     ];
     const wrong = mustBeAdmin.filter((t) => guests.classifyTool(t) !== 'admin');
     return { success: wrong.length === 0, why: wrong.length ? 'not admin: ' + wrong.join(', ') : '' };

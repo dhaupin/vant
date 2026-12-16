@@ -169,7 +169,7 @@ export function normalizeResolution(raw: unknown): ResolutionLedger | null {
       entry,
       status: text(item.status) ?? "unknown",
       reason: text(item.reason),
-      createdAt: timeText(item.createdAt ?? item.created_at ?? item.created),
+      createdAt: timeText(item.createdAt ?? item.created_at ?? item.created ?? item.resolvedAt ?? item.resolved_at),
       expiresAt: timeText(item.expiresAt ?? item.expires_at ?? item.expires),
       raw: item,
     });
