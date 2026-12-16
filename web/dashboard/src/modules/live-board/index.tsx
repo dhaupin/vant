@@ -35,7 +35,7 @@ export default function LiveBoard() {
   const open = useDoorOpen();
   const [attempt, setAttempt] = useState(0);
   const [bridge, setBridge] = useState<
-    { kind: "loading" } | { kind: "ok"; count: number } | { kind: "down"; err: ApiError }
+    { kind: "loading" } | { kind: "ok" } | { kind: "down"; err: ApiError }
   >({ kind: "loading" });
 
   useEffect(() => {
@@ -47,8 +47,8 @@ export default function LiveBoard() {
       };
     }
     tools()
-      .then((t) => {
-        if (alive) setBridge({ kind: "ok", count: t.tools?.length ?? 0 });
+      .then(() => {
+        if (alive) setBridge({ kind: "ok" });
       })
       .catch((e: ApiError) => {
         if (alive) setBridge({ kind: "down", err: e });

@@ -4,16 +4,15 @@ import { actions, useApp } from "../../state";
 import { Help } from "../../frame/Tooltip";
 
 /**
- * Module: onboarding (wave 19.25). THE CONNECT-your-vant walk: four
+ * Module: onboarding (wave 19.25). THE CONNECT-your-vant walk: three
  * typed steps, live verdicts at each — no faked greens anywhere.
  *
- *   1. Launch vant        — the command, the door default
- *   2. Enter your door    — origin + verify-live against /health and
+ *   1. Start your pod     — vant start, address check against /health and
  *                           /mcp/tools (same truth the Settings card pins)
- *   3. Enter your guest   — the vguest_ paste, right here (same bind law
+ *   2. Add a guest token  — the vguest_ paste, right here (same bind law
  *                           as Settings: server-side with a session,
  *                           memory-only without)
- *   4. Open your board    — the live board, already riding the lane
+ *   3. Open your board    — the live board, already riding the lane
  *
  * Nothing here calls a relay or a bridge it did not verify; every
  * refusal names why (the pass-217 honesty directive).
@@ -145,18 +144,20 @@ function TokenStep() {
   const property = useApp((s) => s.property);
   const account = useApp((s) => s.account);
   const boundFor = useApp((s) => s.boundFor);
+  const operatorFor = useApp((s) => s.operatorFor);
   const carried = useApp((s) => s.tokens[property] ?? null);
   const [value, setValue] = useState("");
   const [note, setNote] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
 
   const bound = boundFor.includes(property);
+  const operatorActive = bound && operatorFor.includes(property);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     const pasted = value.trim();
     if (!pasted.startsWith("vguest_")) {
-      setErr("That is not a guest token. It starts with vguest_.");
+      setErr("That does not look like a guest token. Guest tokens start with vguest_.");
       return;
     }
     setErr(null);
@@ -211,11 +212,13 @@ function TokenStep() {
         </button>
       </form>
       <p className="mt-2 text-xs text-ink-soft">
-        {bound
-          ? "A guest token is saved on the server for this session."
-          : carried
-          ? "A guest token is kept for this tab only. It clears when the tab closes."
-          : "No guest token added yet."}
+        {operatorActive
+          ? "An operator seat is saved on the server for this session."
+          : bound
+            ? "A guest token is saved on the server for this session."
+            : carried
+              ? "A guest token is kept for this tab only. It clears when the tab closes."
+              : "No guest token added yet."}
       </p>
       {note ? <p className="mt-2 text-xs text-ink-soft">{note}</p> : null}
       {err ? <p className="mt-2 text-xs text-err">{err}</p> : null}
