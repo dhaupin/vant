@@ -10,11 +10,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mock = vi.hoisted(() => ({
   tools: [] as string[],
   doorOpen: true,
+  operatorSeat: true,
   pending: false,
 }));
 
 vi.mock("../src/frame/conn", () => ({
   useDoorOpen: () => mock.doorOpen,
+  useOperatorSeat: () => mock.operatorSeat,
   useToolsQuery: () => ({
     isSuccess: !mock.pending,
     isPending: mock.pending,
@@ -70,6 +72,7 @@ const ALL_TOOLS = [
 beforeEach(() => {
   mock.tools = [...ALL_TOOLS];
   mock.doorOpen = true;
+  mock.operatorSeat = true;
   mock.pending = false;
 });
 
@@ -575,7 +578,14 @@ describe("security cards rendering", () => {
     expect(refused).toContain("This section could not load");
     expect(refused).toContain("Admin only");
     expect(refused).toContain("E_FORBIDDEN");
-    expect(refused).toContain("Try again");
+    expect(refused).not.toContain("Try again");
+    const transient = renderToString(
+      <EventsCard
+        state={{ s: "down", problem: { message: "Pod busy", status: 500 } }}
+        onRetry={() => undefined}
+      />,
+    );
+    expect(transient).toContain("Try again");
     const offline = renderToString(
       <NodesCard state={{ s: "down", problem: { message: "unreachable", network: true } }} />,
     );

@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { ApiError, exec } from "../../api";
-import { Refusal } from "../../frame/Refusal";
-import { NotConnected, useDoorOpen, useToolsQuery } from "../../frame/conn";
+import { Refusal, isPermissionError } from "../../frame/Refusal";
+import { NotConnected, useDoorOpen, useOperatorSeat, useToolsQuery } from "../../frame/conn";
 import { EmptyState, PanelSkeleton } from "../../frame/ui";
 import { newestFirst, readAuditLedger, type PodAuditEntry } from "../audit";
 
@@ -619,6 +619,10 @@ function ProblemView({
   if (problem.network) {
     return <NotConnected why={whyNetwork} />;
   }
+  const permissionDenied = isPermissionError({
+    message: `${problem.message}${problem.code ? ` ${problem.code}` : ""}`,
+    status: problem.status,
+  });
   return (
     <div
       role="alert"
@@ -630,7 +634,7 @@ function ProblemView({
       {problem.code ? (
         <p className="mt-1 font-mono text-[10px] text-ink-soft">{problem.code}</p>
       ) : null}
-      {onRetry ? (
+      {onRetry && !permissionDenied ? (
         <button
           type="button"
           onClick={onRetry}
@@ -655,9 +659,11 @@ function CountTile({ label, value }: { label: string; value: number | string }) 
 export function PipelineCard({
   state,
   onRetry,
+  adminOnly = false,
 }: {
   state: LoadState<PipelineReport>;
   onRetry?: () => void;
+  adminOnly?: boolean;
 }) {
   return (
     <CardShell
@@ -666,16 +672,22 @@ export function PipelineCard({
       description="See safety checks on outward-facing actions and shared helpers inside the pod."
       source={TOOLS.pipeline}
     >
-      {state.s === "loading" ? <PanelSkeleton rows={2} /> : null}
-      {state.s === "absent" ? <MissingTool tool={state.tool} /> : null}
-      {state.s === "down" ? (
+      {adminOnly ? (
+        <p className="text-sm text-ink-soft">
+          Admin access is needed to read pipeline checks. Sign in with an admin
+          account and bind an operator seat in Settings to view them.
+        </p>
+      ) : null}
+      {!adminOnly && state.s === "loading" ? <PanelSkeleton rows={2} /> : null}
+      {!adminOnly && state.s === "absent" ? <MissingTool tool={state.tool} /> : null}
+      {!adminOnly && state.s === "down" ? (
         <ProblemView
           problem={state.problem}
           whyNetwork="The pod is not reachable, so the check results cannot be shown."
           onRetry={onRetry}
         />
       ) : null}
-      {state.s === "ok" ? (
+      {!adminOnly && state.s === "ok" ? (
         <div data-testid="security-pipeline-counts">
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             <CountTile
@@ -734,10 +746,12 @@ export function GuestsCard({
   state,
   now,
   onRetry,
+  adminOnly = false,
 }: {
   state: LoadState<GuestRecord[]>;
   now?: number;
   onRetry?: () => void;
+  adminOnly?: boolean;
 }) {
   const summary = state.s === "ok" ? summarizeGuests(state.data, now) : null;
   return (
@@ -747,16 +761,22 @@ export function GuestsCard({
       description="Guest tokens with their role, trust level, and permissions."
       source={TOOLS.guests}
     >
-      {state.s === "loading" ? <PanelSkeleton rows={2} /> : null}
-      {state.s === "absent" ? <MissingTool tool={state.tool} /> : null}
-      {state.s === "down" ? (
+      {adminOnly ? (
+        <p className="text-sm text-ink-soft">
+          Admin access is needed to read the guest list. Sign in with an admin
+          account and bind an operator seat in Settings to view it.
+        </p>
+      ) : null}
+      {!adminOnly && state.s === "loading" ? <PanelSkeleton rows={2} /> : null}
+      {!adminOnly && state.s === "absent" ? <MissingTool tool={state.tool} /> : null}
+      {!adminOnly && state.s === "down" ? (
         <ProblemView
           problem={state.problem}
           whyNetwork="The pod is not reachable, so the guest list cannot be shown."
           onRetry={onRetry}
         />
       ) : null}
-      {state.s === "ok" && summary ? (
+      {!adminOnly && state.s === "ok" && summary ? (
         <div data-testid="security-guest-summary">
           <p className="text-xs text-ink-soft">
             Total: {summary.total} · Active: {summary.active} · Revoked: {summary.revoked} ·
@@ -1089,12 +1109,14 @@ export function PeersCard({
 export function SecurityBody({
   caps,
   refreshKey = 0,
+  operatorSeat = true,
 }: {
   caps: string[];
   refreshKey?: number;
+  operatorSeat?: boolean;
 }) {
-  const hasPipeline = caps.includes(TOOLS.pipeline);
-  const hasGuests = caps.includes(TOOLS.guests);
+  const hasPipeline = operatorSeat && caps.includes(TOOLS.pipeline);
+  const hasGuests = operatorSeat && caps.includes(TOOLS.guests);
   const hasAudit = caps.includes(TOOLS.audit);
   const hasNodes = caps.includes(TOOLS.nodes);
   const hasPeers = caps.includes(TOOLS.peers);
@@ -1238,8 +1260,8 @@ export function SecurityBody({
         </p>
       ) : null}
       <div className="mt-4 grid gap-4 lg:grid-cols-2">
-        <PipelineCard state={pipeline} onRetry={retry} />
-        <GuestsCard state={guests} onRetry={retry} />
+        <PipelineCard state={pipeline} onRetry={retry} adminOnly={!operatorSeat} />
+        <GuestsCard state={guests} onRetry={retry} adminOnly={!operatorSeat} />
         <EventsCard state={events} onRetry={retry} />
         <div className="space-y-4">
           <NodesCard state={nodes} onRetry={retry} />
@@ -1252,6 +1274,7 @@ export function SecurityBody({
 
 export default function Security() {
   const open = useDoorOpen();
+  const operatorSeat = useOperatorSeat();
   const toolsQ = useToolsQuery();
   const [refreshKey, setRefreshKey] = useState(0);
 
@@ -1307,7 +1330,7 @@ export default function Security() {
           Refresh
         </button>
       </div>
-      <SecurityBody caps={caps} refreshKey={refreshKey} />
+      <SecurityBody caps={caps} refreshKey={refreshKey} operatorSeat={operatorSeat} />
     </div>
   );
 }

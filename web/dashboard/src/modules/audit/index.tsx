@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { ApiError, breakers, exec } from "../../api";
-import { NotConnected, useDoorOpen, useToolsQuery, type ToolCap } from "../../frame/conn";
+import { NotConnected, useDoorOpen, useOperatorSeat, useToolsQuery, type ToolCap } from "../../frame/conn";
 import { Refusal } from "../../frame/Refusal";
 import { ToolCall } from "../../frame/ToolCall";
 import { Help } from "../../frame/Tooltip";
@@ -277,6 +277,7 @@ export function inboxFailureMessage(data: { error?: string; detail?: string }, s
 export default function Audit() {
   const account = useApp((s) => s.account);
   const open = useDoorOpen();
+  const operatorSeat = useOperatorSeat();
   const toolsQ = useToolsQuery();
 
   // (detection repair, pass 225) The door really registers
@@ -336,7 +337,7 @@ export default function Audit() {
         <PodAuditLedger />
       )}
 
-      {toolsQ.isSuccess && other.length > 0 ? (
+      {operatorSeat && toolsQ.isSuccess && other.length > 0 ? (
         <>
           <h2 className="mt-6 text-sm font-semibold">More audit actions</h2>
           <p className="mt-1 text-xs text-ink-soft">
@@ -622,10 +623,15 @@ export function PodAuditLedger() {
 function Inbox({ account }: { account: { role: "admin" | "viewer" } | null }) {
   const [state, setState] = useState<InboxState>({ s: "idle" });
   const [attempt, setAttempt] = useState(0);
+  const isAdmin = account?.role === "admin";
 
   const load = () => {
     if (!account) {
       setState({ s: "down", msg: "Sign in to read this app's audit events. Anonymous visitors cannot read this inbox." });
+      return;
+    }
+    if (!isAdmin) {
+      setState({ s: "down", msg: inboxFailureMessage({ error: "E_FORBIDDEN" }, 403) });
       return;
     }
     setState({ s: "loading" });
@@ -687,14 +693,16 @@ function Inbox({ account }: { account: { role: "admin" | "viewer" } | null }) {
           </ul>
         )
       ) : null}
-      <button
-        type="button"
-        onClick={() => setAttempt((a) => a + 1)}
-        disabled={state.s === "loading"}
-        className="mt-3 rounded border border-line px-2 py-1 text-xs hover:bg-ink/5 disabled:opacity-50"
-      >
-        Refresh
-      </button>
+      {isAdmin ? (
+        <button
+          type="button"
+          onClick={() => setAttempt((a) => a + 1)}
+          disabled={state.s === "loading"}
+          className="mt-3 rounded border border-line px-2 py-1 text-xs hover:bg-ink/5 disabled:opacity-50"
+        >
+          Refresh
+        </button>
+      ) : null}
     </div>
   );
 }

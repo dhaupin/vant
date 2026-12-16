@@ -15,6 +15,7 @@ vi.mock("../src/frame/conn", async (importOriginal) => {
   return {
     ...actual,
     useDoorOpen: () => true,
+    useOperatorSeat: () => true,
     useToolsQuery: () => ({
       isSuccess: true,
       isPending: false,

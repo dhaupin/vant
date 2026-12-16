@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { ApiError, setUserStatus, users } from "../../api";
 import { Help, Modal } from "../../frame/Tooltip";
+import { useApp } from "../../state";
 
 /**
  * Module: users (catalog #13 at /users, Tier S, phase P3 - now REAL).
@@ -24,6 +25,8 @@ type State =
   | { s: "down"; msg: string };
 
 export default function Users() {
+  const account = useApp((s) => s.account);
+  const isAdmin = account?.role === "admin";
   const [state, setState] = useState<State>({ s: "loading" });
   const [confirm, setConfirm] = useState<{ row: AccountRow; next: "active" | "disabled" } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -41,7 +44,10 @@ export default function Users() {
       );
   };
 
-  useEffect(load, []);
+  useEffect(() => {
+    if (isAdmin) load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isAdmin]);
 
   const applyStatus = async () => {
     if (!confirm) return;
@@ -58,6 +64,28 @@ export default function Users() {
       setBusy(false);
     }
   };
+
+  if (!isAdmin) {
+    return (
+      <div>
+        <h1 className="text-lg font-semibold">Users</h1>
+        <p className="mt-1 text-sm text-ink-soft">
+          Manage accounts for this dashboard. These are separate from pod guests.
+          People sign in with an email code. We show only a short hash of each
+          email address, never the address itself. The first account to sign in
+          becomes an admin.
+        </p>
+        <div className="mt-4 rounded-lg border border-line bg-surface p-4 text-sm">
+          <p className="font-medium">Managing accounts needs admin access</p>
+          <p className="mt-1 text-ink-soft">
+            {account
+              ? "Only dashboard admins can see or change accounts. Ask an operator to make your account an admin, then sign in again."
+              : "Only dashboard admins can see or change accounts. Sign in with the admin account first."}
+          </p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div>
