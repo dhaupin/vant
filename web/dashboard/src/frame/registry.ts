@@ -37,6 +37,7 @@ import {
   ScrollText,
   Terminal,
   Boxes,
+  Wrench,
 } from "lucide-react";
 import type { Tier } from "../state";
 
@@ -568,6 +569,17 @@ export const MODULES = [
     families: [],
     icon: ShieldCheck,
     load: () => import("../modules/rls"),
+  },
+  {
+    id: "tools",
+    title: "Tools",
+    blurb: "Every pod action, grouped by family, for an operator.",
+    route: "/tools",
+    tiers: ["O", "H", "A", "S"],
+    section: "ops",
+    families: [],
+    icon: Wrench,
+    load: () => import("../modules/tools"),
   },
 ] as const satisfies readonly ModuleManifest[];
 
