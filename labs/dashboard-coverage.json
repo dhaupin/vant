@@ -4,8 +4,8 @@
   "generatedFrom": "lib/mcp.js listTools()",
   "lastPreviewWalk": "2026-12-16",
   "counts": {
-    "guided": 239,
-    "explorer-only": 109,
+    "guided": 242,
+    "explorer-only": 106,
     "cli-only": 6
   },
   "classifications": {
@@ -1800,28 +1800,34 @@
       "reason": "Scratch/temp browser deferred; /tools only with path containment and typed refusals."
     },
     "vant_tmp_clear": {
-      "class": "explorer-only",
-      "reason": "Scratch/temp browser deferred; /tools only with path containment and typed refusals."
+      "class": "guided",
+      "module": "files",
+      "page": "/files",
+      "reason": "Operator-only reviewed tmp handoff clear on /files; cache tools stay explorer-only."
     },
     "vant_tmp_delete": {
-      "class": "explorer-only",
-      "reason": "Scratch/temp browser deferred; /tools only with path containment and typed refusals."
+      "class": "guided",
+      "module": "files",
+      "page": "/files",
+      "reason": "Operator-only reviewed tmp handoff delete on /files; cache tools stay explorer-only."
     },
     "vant_tmp_get": {
       "class": "guided",
       "module": "files",
       "page": "/files",
-      "reason": "Operator-only read-only tmp file get on /files; puts, deletes, clears, and cache stay explorer-only."
+      "reason": "Operator-only tmp file get on /files; cache tools stay explorer-only."
     },
     "vant_tmp_list": {
       "class": "guided",
       "module": "files",
       "page": "/files",
-      "reason": "Operator-only read-only tmp space list on /files; puts, deletes, clears, and cache stay explorer-only."
+      "reason": "Operator-only tmp space list on /files; cache tools stay explorer-only."
     },
     "vant_tmp_put": {
-      "class": "explorer-only",
-      "reason": "Scratch/temp browser deferred; /tools only with path containment and typed refusals."
+      "class": "guided",
+      "module": "files",
+      "page": "/files",
+      "reason": "Operator-only reviewed tmp handoff put on /files; cache tools stay explorer-only."
     },
     "vant_universe_diff": {
       "class": "explorer-only",

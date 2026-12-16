@@ -2,10 +2,10 @@
 /**
  * Guest authority classification gate.
  *
- * Every MCP handler that calls `_assertNotGuestAuthority` must also be
- * admin-class in `lib/guests.js`. If a tool is guarded only in its handler,
- * a guest can still reach it through the door; the door and handler must
- * agree on one verdict.
+ * Every MCP handler that calls `_assertNotGuestAuthority` or `_assertNotGuest`
+ * must also be admin-class in `lib/guests.js`. If a tool is guarded only in its
+ * handler, a guest can still reach it through the door; the door and handler
+ * must agree on one verdict.
  *
  * The scan also checks that its known authority family is still detected, so
  * a broken regex or moved helper fails the gate instead of passing empty.
@@ -32,13 +32,16 @@ const KNOWN_AUTHORITY = [
     'teams_assign',
     'auth_create',
     'sudo_grant',
-    'market_skill_gate'
+    'market_skill_gate',
+    'guest_issue',
+    'pairing_voucher_generate',
+    'security_pipeline_report'
 ];
 
 const TOOL_DECL = /_methods\.set\(\s*(['"])([A-Za-z0-9_.:-]+)\1\s*,\s*\{/g;
-const GUARD_CALL = /(?:^|[^a-zA-Z0-9_.$])(_assertNotGuestAuthority)\s*\(/g;
+const GUARD_CALL = /(?:^|[^a-zA-Z0-9_.$])(_assertNotGuestAuthority|_assertNotGuest)\s*\(/g;
 
-/** Find all tool names whose handler body calls _assertNotGuestAuthority. */
+/** Find all tool names whose handler body calls either guest guard. */
 function scanGatedTools(src) {
     const tools = [];
     let match;

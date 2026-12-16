@@ -260,8 +260,17 @@ describe("workbench model helpers", () => {
     expect(parseSyncStatus({ enabled: true, providers: 0 })).toEqual({ enabled: true, providerCount: 0 });
     expect(parseSyncStatus({ enabled: false, providers: 2 })).toEqual({ enabled: false, providerCount: 2 });
     expect(parseSyncStatus({ providers: 3 })).toEqual({ enabled: null, providerCount: 3 });
-    expect(parseSyncStatus({ providers: {} })).toBeNull();
+    expect(parseSyncStatus({ providers: { github: { connected: true }, s3: { connected: false } }, lastSync: null, errors: [] })).toEqual({
+      enabled: null,
+      providerCount: 2,
+    });
+    expect(parseSyncStatus({ providers: { github: { connected: true } } })).toEqual({
+      enabled: null,
+      providerCount: 1,
+    });
+    expect(parseSyncStatus({ providers: {} })).toEqual({ enabled: null, providerCount: 0 });
     expect(parseSyncStatus({ providers: [] })).toBeNull();
+    expect(parseSyncStatus({ providers: "github" })).toBeNull();
   });
 
   it("filters live workbench events and matches tasks only by reported ids", () => {
@@ -591,5 +600,24 @@ describe("workbench rendering and gates", () => {
     expect(empty).toContain("No sync providers configured on this pod.");
     expect(empty).toContain("Guest seat. Write actions are gated behind an operator seat.");
 
+  });
+
+  it("renders the real sync object answer as a provider count without provider names", () => {
+    const html = plain(
+      renderToString(
+        <DeliveryLoop
+          selected={null}
+          taskCount={0}
+          branchState={{ s: "ok", data: [] }}
+          dirtyState={{ s: "ok", data: false }}
+          brainsState={{ s: "ok", data: [] }}
+          syncState={{ s: "ok", data: { enabled: null, providerCount: 2 } }}
+          operatorSeat
+          onRetry={() => undefined}
+        />,
+      ),
+    );
+    expect(html).toContain("Provider count: 2.");
+    expect(html).not.toContain("Sync enabled.");
   });
 });

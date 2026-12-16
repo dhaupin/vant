@@ -3,7 +3,7 @@ import { exec, ApiError } from "../../api";
 import { Refusal, isPermissionError } from "../../frame/Refusal";
 import { NotConnected, useDoorOpen, useOperatorSeat, useToolsQuery, toolsByPrefix } from "../../frame/conn";
 import { AppLink } from "../../frame/AppLink";
-import { actionErrorText, actionResult, type ActionResult } from "../../lib/action-result";
+import { actionErrorText, actionFailure, actionResult, type ActionResult } from "../../lib/action-result";
 
 /**
  * Module: governance. The pod's real governance_* read tools: totals and the
@@ -79,6 +79,14 @@ export function allowShareText(stats: GovernanceStats): string {
   const rate = stats.allowRate ?? stats.allowed / stats.total;
   if (!Number.isFinite(rate)) return "—";
   return `${Math.round(Math.max(0, Math.min(1, rate)) * 100)}%`;
+}
+
+/** Turn a typed governance read refusal into the shared error shape. */
+export function governanceReadFailure(raw: unknown): ApiError | null {
+  const failure = actionFailure(raw);
+  if (!failure) return null;
+  const message = failure.code ? `${failure.code}: ${failure.message}` : failure.message;
+  return new ApiError(message, "refused", undefined, failure.code ? { code: failure.code } : {});
 }
 
 function formatTime(timestamp: number | null): string {
@@ -169,6 +177,8 @@ function GovernanceData({ canStats, canHistory }: { canStats: boolean; canHistor
     if (canStats) {
       jobs.push(
         exec("governance_stats", {}).then((r) => {
+          const failure = governanceReadFailure(r);
+          if (failure) throw failure;
           if (alive) setStats(normalizeStats(r));
         }),
       );
@@ -176,6 +186,8 @@ function GovernanceData({ canStats, canHistory }: { canStats: boolean; canHistor
     if (canHistory) {
       jobs.push(
         exec("governance_history", { limit: 20 }).then((r) => {
+          const failure = governanceReadFailure(r);
+          if (failure) throw failure;
           if (alive) setHistory(normalizeHistory(r));
         }),
       );

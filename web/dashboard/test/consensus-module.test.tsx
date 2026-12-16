@@ -4,6 +4,7 @@ import { ApiError } from "../src/api";
 
 const mock = vi.hoisted(() => ({
   operatorSeat: true,
+  doorOpen: true,
   error: null as unknown,
   tools: [
     { name: "consensus_list", guestClass: "read" },
@@ -18,6 +19,7 @@ vi.mock("../src/frame/conn", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../src/frame/conn")>();
   return {
     ...actual,
+    useDoorOpen: () => mock.doorOpen,
     useOperatorSeat: () => mock.operatorSeat,
     useToolsQuery: () =>
       mock.error
@@ -301,6 +303,19 @@ describe("consensus module rendering", () => {
       expect(html).not.toContain("Create topic");
     } finally {
       mock.operatorSeat = true;
+    }
+  });
+
+  it("shows Not connected instead of a loading skeleton when no seat is signed in", () => {
+    mock.doorOpen = false;
+    try {
+      const html = renderToString(<Consensus />);
+      expect(html).toContain("Not connected");
+      expect(html).toContain("add a guest token in Settings to read consensus topics");
+      expect(html).not.toContain("data-skeleton");
+      expect(html).not.toContain('data-testid="consensus-create-form"');
+    } finally {
+      mock.doorOpen = true;
     }
   });
 

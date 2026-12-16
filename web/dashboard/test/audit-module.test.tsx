@@ -190,6 +190,16 @@ describe("pod audit ledger helpers", () => {
     ]);
   });
 
+  it("excludes refused audit tools from the other-actions list", () => {
+    const caps = [
+      { name: "vant_audit_list" },
+      { name: "vant_audit_log", allowed: false },
+      { name: "audit_other", allowed: true },
+      { name: "ledger_hidden", allowed: false },
+    ];
+    expect(otherAuditTools(caps).map((c) => c.name)).toEqual(["audit_other"]);
+  });
+
   it("keeps the inbox's admin-only typed refusal wording", () => {
     expect(inboxFailureMessage({ error: "E_FORBIDDEN" }, 403)).toContain("admin-only");
     expect(inboxFailureMessage({ error: "E_FORBIDDEN" }, 403)).toContain("BOLETE_ADMIN_ACCOUNT");

@@ -40,6 +40,7 @@ const {
   normalizeStats,
   normalizeHistory,
   allowShareText,
+  governanceReadFailure,
   buildGovernanceArgs,
   runGovernanceAction,
   GOVERNANCE_ACTIONS,
@@ -82,6 +83,17 @@ describe("governance module normalization", () => {
     expect(rows[1]).toMatchObject({ allowed: false, reason: "Consent required" });
     expect(rows[2].checks).toEqual([{ name: "transparency", passed: true, note: "All actions are logged" }]);
     expect(normalizeHistory("junk")).toEqual([]);
+  });
+
+  it("turns a typed governance read refusal into a refusal error, not zero counts", () => {
+    const failure = governanceReadFailure({ code: "E_GUEST_ADMIN", error: "guest refused" });
+    expect(failure).toBeInstanceOf(api.ApiError);
+    expect(failure?.message).toBe("E_GUEST_ADMIN: guest refused");
+    expect(failure?.kind).toBe("refused");
+    expect(failure?.code).toBe("E_GUEST_ADMIN");
+    expect(governanceReadFailure({ error: "not available" })?.message).toBe("not available");
+    expect(governanceReadFailure({ total: 2, allowed: 1 })).toBeNull();
+    expect(governanceReadFailure([])).toBeNull();
   });
 
   it("renders the page shell and ties to related modules", () => {

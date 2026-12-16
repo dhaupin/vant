@@ -8,7 +8,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
  */
 
 const mock = vi.hoisted(() => ({
-  tools: [] as string[],
+  tools: [] as Array<string | { name: string; guestClass?: string; allowed?: boolean }>,
   doorOpen: true,
   pending: false,
   operatorSeat: true,
@@ -21,7 +21,9 @@ vi.mock("../src/frame/conn", () => ({
     isSuccess: !mock.pending,
     isPending: mock.pending,
     isError: false,
-    data: mock.pending ? undefined : { tools: mock.tools.map((name) => ({ name })) },
+    data: mock.pending
+      ? undefined
+      : { tools: mock.tools.map((tool) => (typeof tool === "string" ? { name: tool } : tool)) },
     refetch: vi.fn(),
   }),
   NotConnected: ({ why }: { why: string }) => (
@@ -106,6 +108,25 @@ describe("config module safe reads", () => {
     expect(html).toContain('data-testid="config-safe-unavailable"');
     expect(html).not.toContain("Run action");
     expect(html).not.toContain("Save setting");
+  });
+
+  it("keeps safe reads for a read-class guest and hides them for write-class or refused tools", () => {
+    mock.operatorSeat = false;
+    mock.tools = [{ name: "vant_config_get", guestClass: "read" }];
+    const guest = renderToString(<Config />);
+    expect(guest).toContain('data-testid="config-safe-panel"');
+    expect(guest).not.toContain('data-testid="config-safe-unavailable"');
+
+    mock.tools = [{ name: "vant_config_get", guestClass: "write" }];
+    const writeGuest = renderToString(<Config />);
+    expect(writeGuest).toContain('data-testid="config-safe-unavailable"');
+    expect(writeGuest).not.toContain('data-testid="config-safe-panel"');
+
+    mock.operatorSeat = true;
+    mock.tools = [{ name: "vant_config_get", guestClass: "read", allowed: false }];
+    const refused = renderToString(<Config />);
+    expect(refused).toContain('data-testid="config-safe-unavailable"');
+    expect(refused).not.toContain('data-testid="config-safe-panel"');
   });
 
   it("keeps the disconnected state honest", () => {

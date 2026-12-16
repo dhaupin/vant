@@ -822,7 +822,9 @@ export default function ObjectsModule() {
     );
   }
 
-  const caps = toolsByPrefix(toolsQ.data, "object_").map((cap) => cap.name);
+  const caps = toolsByPrefix(toolsQ.data, "object_")
+    .filter((cap) => cap.allowed !== false)
+    .map((cap) => cap.name);
   if (caps.length === 0) {
     return (
       <div>

@@ -9,6 +9,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mock = vi.hoisted(() => ({
   operatorSeat: false,
+  doorOpen: true,
   tools: [] as Array<{ name: string; allowed?: boolean; guestClass?: string }>,
 }));
 
@@ -16,7 +17,7 @@ vi.mock("../src/frame/conn", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../src/frame/conn")>();
   return {
     ...actual,
-    useDoorOpen: () => true,
+    useDoorOpen: () => mock.doorOpen,
     useOperatorSeat: () => mock.operatorSeat,
     useToolsQuery: () => ({
       isSuccess: true,
@@ -41,6 +42,7 @@ const { default: TravelerModule } = await import("../src/modules/traveler");
 
 beforeEach(() => {
   mock.operatorSeat = false;
+  mock.doorOpen = true;
   mock.tools = [
     { name: "traveler_status", guestClass: "read" },
     { name: "traveler_list", guestClass: "read" },
@@ -83,5 +85,33 @@ describe("Traveler ledger guestClass gating", () => {
     const operator = renderToString(<TravelerModule />);
     expect(operator).toContain("View audit record");
     expect(operator).not.toContain('data-testid="traveler-audit-gate"');
+  });
+
+  it("gates send and write-class history/list controls for a guest", () => {
+    mock.tools = [
+      { name: "traveler_status", guestClass: "write" },
+      { name: "traveler_list", guestClass: "write" },
+      { name: "traveler_audit", guestClass: "write" },
+    ];
+    const html = renderToString(<TravelerModule />);
+    expect(html).toContain('data-testid="traveler-send-gate"');
+    expect(html).toContain("Sending a packet needs an operator seat");
+    expect(html).not.toContain("Create packet");
+    expect(html).not.toContain("Send packet");
+    expect(html).not.toContain("Read history");
+    expect(html).not.toContain("List packets");
+    expect(html).toContain('data-testid="traveler-status-gate"');
+    expect(html).toContain('data-testid="traveler-list-gate"');
+    expect(html).toContain('data-testid="traveler-audit-gate"');
+  });
+
+  it("shows one honest NotConnected card when no seat is open", () => {
+    mock.doorOpen = false;
+    const html = renderToString(<TravelerModule />);
+    expect(html).toContain('data-testid="traveler-not-connected"');
+    expect(html).toContain("Not connected");
+    expect(html).not.toContain("Send packet");
+    expect(html).not.toContain('data-testid="traveler-audit-gate"');
+    expect(html).not.toContain("Checking access");
   });
 });

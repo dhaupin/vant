@@ -1017,7 +1017,9 @@ export default function Streams() {
     );
   }
 
-  const caps = toolsQ.isSuccess ? toolsByPrefix(toolsQ.data, "stream_") : [];
+  const caps = toolsQ.isSuccess
+    ? toolsByPrefix(toolsQ.data, "stream_").filter((cap) => cap.allowed !== false)
+    : [];
   const has = (name: string) => caps.some((cap) => cap.name === name);
   const hasStats = has(TOOLS.stats);
   const hasList = has(TOOLS.list);

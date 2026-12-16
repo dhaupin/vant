@@ -185,22 +185,25 @@ export interface SyncStatusModel {
 }
 
 /**
- * Read the real `vant_sync_status` answer: the pod reports `{ enabled,
- * providers: <count> }`. Missing fields stay null; a shape with provider
- * details is not supported because the pod does not report it.
+ * Read the real `vant_sync_status` answer: `sync.getStatus()` reports
+ * `{ providers: { <name>: <state> }, lastSync, errors }`. Count provider
+ * entries without exposing provider names; a numeric providers count is
+ * tolerated for older/mocked answers, and an `enabled` boolean is read when
+ * the pod includes it. Missing or malformed fields return null.
  */
 export function parseSyncStatus(raw: unknown): SyncStatusModel | null {
   const value = unwrapResult(raw);
   if (!isRecord(value)) return null;
   const enabled = typeof value.enabled === "boolean" ? value.enabled : null;
-  if (
-    typeof value.providers !== "number" ||
-    !Number.isFinite(value.providers) ||
-    value.providers < 0
-  ) {
-    return null;
+  const providers = value.providers;
+  let providerCount: number | null = null;
+  if (typeof providers === "number" && Number.isFinite(providers) && providers >= 0) {
+    providerCount = Math.floor(providers);
+  } else if (isRecord(providers)) {
+    providerCount = Object.keys(providers).length;
   }
-  return { enabled, providerCount: Math.floor(value.providers) };
+  if (providerCount === null) return null;
+  return { enabled, providerCount };
 }
 
 export const WORKBENCH_EVENT_FAMILIES = ["task", "agent", "msg", "audit", "stream"] as const;

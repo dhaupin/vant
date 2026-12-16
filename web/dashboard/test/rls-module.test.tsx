@@ -9,7 +9,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
  */
 
 const mock = vi.hoisted(() => ({
-  tools: [] as string[],
+  tools: [] as Array<string | { name: string; allowed?: boolean }>,
   doorOpen: true,
   operatorSeat: true,
 }));
@@ -21,7 +21,9 @@ vi.mock("../src/frame/conn", () => ({
     isSuccess: true,
     isPending: false,
     isError: false,
-    data: { tools: mock.tools.map((name) => ({ name })) },
+    data: {
+      tools: mock.tools.map((tool) => (typeof tool === "string" ? { name: tool } : tool)),
+    },
     refetch: vi.fn(),
   }),
   NotConnected: ({ why }: { why: string }) => (
@@ -43,6 +45,7 @@ const {
   readCanAnswer,
   parseContextJson,
   buildCanArgs,
+  rlsProblem,
   formatTime,
 } = await import("../src/modules/rls");
 
@@ -245,6 +248,18 @@ describe("rls shape helpers", () => {
     expect(buildCanArgs("_brain:identity", "read", "[1]").ok).toBe(false);
   });
 
+  it("turns returned refusals into typed errors and leaves normal answers alone", () => {
+    const refused = rlsProblem({ error: "workspace store offline", code: "E_HABITAT" });
+    expect(refused?.message).toBe("workspace store offline");
+    expect(refused?.code).toBe("E_HABITAT");
+    expect(refused?.kind).toBe("refused");
+    const enveloped = rlsProblem({ result: { error: "nope" } });
+    expect(enveloped?.message).toBe("nope");
+    expect(enveloped?.kind).toBe("refused");
+    expect(rlsProblem({ workspaces: [] })).toBeNull();
+    expect(rlsProblem(null)).toBeNull();
+  });
+
   it("formats timestamps without inventing a date", () => {
     expect(formatTime(1700000000000)).toContain("2023-11-14");
     expect(formatTime("yesterday")).toBe("yesterday");
@@ -278,6 +293,15 @@ describe("RLS page gate", () => {
     expect(html).toContain("Not connected");
     expect(html).toContain("cannot use row-level security tools");
     expect(html).not.toContain("Workspace registry");
+  });
+
+  it("treats allowed:false RLS tools as unavailable", () => {
+    mock.tools = TOOLS.map((name) => ({ name, allowed: false }));
+    const html = renderToString(<RlsModule />);
+    expect(html).toContain("Not connected");
+    expect(html).toContain("cannot use row-level security tools");
+    expect(html).not.toContain("Workspace registry");
+    expect(html).not.toContain("Habitat actions");
   });
 
   it("renders the read-only sections, proviso, and fail-closed posture for an operator seat", () => {

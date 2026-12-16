@@ -10,6 +10,10 @@
       "title": "the base tip's own gates were red",
       "sections": [
         {
+          "name": "Round 179: Dashboard lane audit for guest, operator, and admin",
+          "items": []
+        },
+        {
           "name": "Round 178: Follow-up hardening for shared handoff, upgrades, and guest authority",
           "items": []
         },

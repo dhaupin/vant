@@ -4,7 +4,7 @@ import { localShape, mintTraveler, TRAVEL_VERSION, TRAVEL_CODES, type Traveler }
 import { Refusal } from "../../frame/Refusal";
 import { Spinner } from "../../frame/ui";
 import { LineageView, idRefusal, readLineage, type TravelerStatusOut } from "./lineage";
-import { useOperatorSeat, useToolsQuery, toolsByPrefix } from "../../frame/conn";
+import { NotConnected, useDoorOpen, useOperatorSeat, useToolsQuery, toolsByPrefix } from "../../frame/conn";
 import { AdvanceTravelerGate } from "./advance";
 
 /**
@@ -28,6 +28,15 @@ type Verdict =
   | { s: "busy" }
   | { s: "ok"; body: string }
   | { s: "refused"; why: string; status?: number };
+
+type TravelGate = "usable" | "locked" | "pending" | "error" | "absent";
+
+function gateNote(tool: string, subject: string, gate: TravelGate): string {
+  if (gate === "locked") return `${subject} needs an operator seat.`;
+  if (gate === "pending") return `Checking access to ${tool}…`;
+  if (gate === "error") return `Access to ${tool} could not be checked because the tools list did not load.`;
+  return `This pod does not offer ${tool}.`;
+}
 
 function lawBadge(): string {
   return "format tr/1, steps match the count, and the ID is a 64-character hex address";
@@ -157,6 +166,23 @@ function SendCard({ onSent }: { onSent: (t: Traveler) => void }) {
   );
 }
 
+function SendGate() {
+  return (
+    <section
+      className="rounded-lg border border-line bg-surface p-4"
+      data-testid="traveler-send-gate"
+    >
+      <h2 className="font-semibold">Create and send a packet</h2>
+      <p className="mt-1 text-sm font-medium">Sending a packet needs an operator seat</p>
+      <p className="mt-1 text-xs text-ink-soft">
+        A sent packet lands in the pod&apos;s record, so only an operator seat may
+        send one from this page. Sign in with an admin account and bind an
+        operator seat in Settings to send.
+      </p>
+    </section>
+  );
+}
+
 /**
  * The read card: the job's recorded lineage, as a lineage.
  *
@@ -174,12 +200,22 @@ function LedgerCard({
   auditLocked,
   auditPending,
   auditError,
+  auditAbsent,
+  canStatus,
+  statusGate,
+  canList,
+  listGate,
 }: {
   prefillId: string | null;
   canAudit: boolean;
   auditLocked: boolean;
   auditPending: boolean;
   auditError: boolean;
+  auditAbsent: boolean;
+  canStatus: boolean;
+  statusGate: TravelGate;
+  canList: boolean;
+  listGate: TravelGate;
 }) {
   const [id, setId] = useState(prefillId ?? "");
   const [verdict, setVerdict] = useState<Verdict>({ s: "idle" });
@@ -275,22 +311,26 @@ function LedgerCard({
           />
         </label>
         <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            onClick={ledger}
-            disabled={verdict.s === "busy"}
-            className="rounded border border-line px-3 py-1 text-sm hover:bg-ink/5 disabled:opacity-40"
-          >
-            Read history
-          </button>
-          <button
-            type="button"
-            onClick={names}
-            disabled={verdict.s === "busy"}
-            className="rounded border border-line px-3 py-1 text-sm hover:bg-ink/5 disabled:opacity-40"
-          >
-            {roster ? "Refresh packet list" : "List packets"}
-          </button>
+          {canStatus ? (
+            <button
+              type="button"
+              onClick={ledger}
+              disabled={verdict.s === "busy"}
+              className="rounded border border-line px-3 py-1 text-sm hover:bg-ink/5 disabled:opacity-40"
+            >
+              Read history
+            </button>
+          ) : null}
+          {canList ? (
+            <button
+              type="button"
+              onClick={names}
+              disabled={verdict.s === "busy"}
+              className="rounded border border-line px-3 py-1 text-sm hover:bg-ink/5 disabled:opacity-40"
+            >
+              {roster ? "Refresh packet list" : "List packets"}
+            </button>
+          ) : null}
           {canAudit ? (
             <button
               type="button"
@@ -302,10 +342,20 @@ function LedgerCard({
             </button>
           ) : null}
         </div>
+        {!canStatus ? (
+          <p className="text-xs text-ink-soft" data-testid="traveler-status-gate">
+            {gateNote("traveler_status", "Reading packet history", statusGate)}
+          </p>
+        ) : null}
+        {!canList ? (
+          <p className="text-xs text-ink-soft" data-testid="traveler-list-gate">
+            {gateNote("traveler_list", "Listing packets", listGate)}
+          </p>
+        ) : null}
         {auditLocked ? (
           <p className="text-xs text-ink-soft" data-testid="traveler-audit-gate">
-            The audit record needs an operator seat. Read history and list packets
-            stay available.
+            The audit record needs an operator seat.
+            {canStatus && canList ? " Read history and list packets stay available." : ""}
           </p>
         ) : null}
         {auditPending ? (
@@ -316,6 +366,11 @@ function LedgerCard({
         {auditError ? (
           <p className="text-xs text-ink-soft" data-testid="traveler-audit-error">
             Audit access could not be checked because the tools list did not load.
+          </p>
+        ) : null}
+        {auditAbsent ? (
+          <p className="text-xs text-ink-soft" data-testid="traveler-audit-absent">
+            This pod does not offer traveler_audit.
           </p>
         ) : null}
       </div>
@@ -392,17 +447,46 @@ function LedgerCard({
 
 export default function TravelerModule() {
   const [prefill, setPrefill] = useState<string | null>(null);
+  const open = useDoorOpen();
   const operatorSeat = useOperatorSeat();
   const toolsQ = useToolsQuery();
-  const auditCap = toolsQ.isSuccess
-    ? toolsByPrefix(toolsQ.data, "traveler_")
-        .filter((cap) => cap.allowed !== false)
-        .find((cap) => cap.name === "traveler_audit")
-    : undefined;
-  const canAudit = operatorSeat || auditCap?.guestClass === "read";
-  const auditLocked = !operatorSeat && !!auditCap && auditCap.guestClass !== "read";
-  const auditPending = !operatorSeat && toolsQ.isPending;
-  const auditError = !operatorSeat && toolsQ.isError;
+  const caps = toolsQ.isSuccess
+    ? toolsByPrefix(toolsQ.data, "traveler_").filter((cap) => cap.allowed !== false)
+    : [];
+  const gateFor = (name: string): TravelGate => {
+    if (operatorSeat) return "usable";
+    if (toolsQ.isPending) return "pending";
+    if (toolsQ.isError) return "error";
+    const cap = caps.find((item) => item.name === name);
+    if (!cap) return "absent";
+    return cap.guestClass === "read" ? "usable" : "locked";
+  };
+  const auditGate = gateFor("traveler_audit");
+  const statusGate = gateFor("traveler_status");
+  const listGate = gateFor("traveler_list");
+  const canAudit = auditGate === "usable";
+  const auditLocked = auditGate === "locked";
+  const auditPending = auditGate === "pending";
+  const auditError = auditGate === "error";
+  const auditAbsent = auditGate === "absent";
+  const canStatus = statusGate === "usable";
+  const canList = listGate === "usable";
+
+  if (!open) {
+    return (
+      <div>
+        <h1 className="text-lg font-semibold">Traveler</h1>
+        <p className="mt-1 text-sm text-ink-soft">
+          Create and send a trackable packet from this tab. Then move a packet
+          the pod holds, and read its history and audit record.
+        </p>
+        <div className="mt-4" data-testid="traveler-not-connected">
+          <NotConnected why="You are not connected yet. Sign in or add a guest token in Settings to use traveler." />
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div>
       <h1 className="text-lg font-semibold">Traveler</h1>
@@ -411,11 +495,15 @@ export default function TravelerModule() {
         the pod holds, and read its history and audit record.
       </p>
       <div className="mt-4 grid gap-4">
-        <SendCard
-          onSent={(t) => {
-            setPrefill(t.id);
-          }}
-        />
+        {operatorSeat ? (
+          <SendCard
+            onSent={(t) => {
+              setPrefill(t.id);
+            }}
+          />
+        ) : (
+          <SendGate />
+        )}
         <AdvanceTravelerGate
           operator={operatorSeat}
           onAdvanced={(newId) => {
@@ -428,6 +516,11 @@ export default function TravelerModule() {
           auditLocked={auditLocked}
           auditPending={auditPending}
           auditError={auditError}
+          auditAbsent={auditAbsent}
+          canStatus={canStatus}
+          statusGate={statusGate}
+          canList={canList}
+          listGate={listGate}
         />
       </div>
     </div>

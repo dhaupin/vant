@@ -140,7 +140,7 @@ export default function Chat() {
           <ChannelRail channels={channels} active={active} onOpen={openChannel} />
           <div className="min-w-0 flex-1">
             {active ? (
-              <ChannelView channel={active} canSend={hasSend} />
+              <ChannelView key={active} channel={active} canSend={hasSend} />
             ) : (
               <p className="text-sm text-ink-soft">
                 Pick a channel, or enter a new name, to start.
@@ -238,6 +238,7 @@ function ChannelView({ channel, canSend }: { channel: string; canSend: boolean }
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
   const [tail, setTail] = useState(false);
+  const [sendError, setSendError] = useState("");
   // the channel on screen NOW: a tail read that answers after the person
   // opened another channel must not paint its messages under the new name
   const shown = useRef(channel);
@@ -275,19 +276,18 @@ function ChannelView({ channel, canSend }: { channel: string; canSend: boolean }
     const content = draft.trim();
     if (!canSend || !content || busy) return;
     setBusy(true);
+    setSendError("");
     try {
       const raw = (await exec("msg_send", { channel, content, from: "dashboard" })) as unknown;
       const failure = messageSendFailure(raw);
       if (failure) {
-        setRefusal(failure);
-        setState("refused");
+        setSendError(failure);
         return;
       }
       setDraft("");
       await load();
     } catch (err) {
-      setRefusal(actionErrorText(err));
-      setState("refused");
+      setSendError(actionErrorText(err));
     } finally {
       setBusy(false);
     }
@@ -349,6 +349,16 @@ function ChannelView({ channel, canSend }: { channel: string; canSend: boolean }
           </ul>
         ) : null}
       </div>
+
+      {sendError ? (
+        <p
+          role="alert"
+          data-testid="chat-send-error"
+          className="mt-3 break-words rounded-md border border-err/40 bg-err/5 px-3 py-2 text-xs text-err"
+        >
+          {sendError}
+        </p>
+      ) : null}
 
       {canSend ? (
         <div className="mt-3 flex gap-2">

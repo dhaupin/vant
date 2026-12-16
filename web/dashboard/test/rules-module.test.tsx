@@ -8,7 +8,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
  */
 
 const mock = vi.hoisted(() => ({
-  tools: [] as string[],
+  tools: [] as Array<string | { name: string; allowed?: boolean }>,
   doorOpen: true,
   operatorSeat: true,
 }));
@@ -20,7 +20,7 @@ vi.mock("../src/frame/conn", () => ({
     isSuccess: true,
     isPending: false,
     isError: false,
-    data: { tools: mock.tools.map((name) => ({ name })) },
+    data: { tools: mock.tools.map((tool) => (typeof tool === "string" ? { name: tool } : tool)) },
     refetch: vi.fn(),
   }),
   NotConnected: ({ why }: { why: string }) => (
@@ -158,5 +158,16 @@ describe("Rules page gate", () => {
     expect(html).toContain("Check operation");
     expect(html).toContain("Changes stay on the pod host");
     expect(html).not.toContain("Viewing rules needs admin access");
+  });
+
+  it("hides rules when the rule tools are marked allowed:false", () => {
+    mock.tools = [
+      { name: "rules_list", allowed: false },
+      { name: "rules_evaluate", allowed: false },
+    ];
+    const html = renderToString(<Rules />);
+    expect(html).toContain("cannot use the pod");
+    expect(html).not.toContain("Rules on this pod");
+    expect(html).not.toContain("Test an operation");
   });
 });

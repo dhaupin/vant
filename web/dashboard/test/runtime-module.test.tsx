@@ -8,7 +8,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
  */
 
 const mock = vi.hoisted(() => ({
-  tools: [] as string[],
+  tools: [] as Array<string | { name: string; allowed?: boolean }>,
   doorOpen: true,
   operatorSeat: true,
 }));
@@ -20,7 +20,7 @@ vi.mock("../src/frame/conn", () => ({
     isSuccess: true,
     isPending: false,
     isError: false,
-    data: { tools: mock.tools.map((name) => ({ name })) },
+    data: { tools: mock.tools.map((tool) => (typeof tool === "string" ? { name: tool } : tool)) },
     refetch: vi.fn(),
   }),
   NotConnected: ({ why }: { why: string }) => (
@@ -104,5 +104,15 @@ describe("Runtime page gate", () => {
     expect(html).toContain("Functions available");
     expect(html).toContain("Running code stays on the pod host");
     expect(html).not.toContain("Viewing runtimes needs admin access");
+  });
+
+  it("hides runtime reads when the compute tools are marked allowed:false", () => {
+    mock.tools = [
+      { name: "compute_status", allowed: false },
+      { name: "compute_list", allowed: false },
+    ];
+    const html = renderToString(<Runtime />);
+    expect(html).toContain("cannot read runtime status");
+    expect(html).not.toContain("Runtime status");
   });
 });

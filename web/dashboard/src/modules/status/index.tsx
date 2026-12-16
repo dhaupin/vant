@@ -2,18 +2,19 @@ import { useEffect, useState } from "react";
 import { health, tools, breakers, exec, ApiError } from "../../api";
 import { useOperatorSeat } from "../../frame/conn";
 import { CoverageStatusCard } from "./coverage-card";
+import {
+  normalizePipelineReport,
+  pipelineGroups,
+  probeFailure,
+  type CardKind,
+  type PipelineReport,
+} from "./model";
 
 /**
  * Module: status (catalog #3). Checks for this app, the bridge, and the
  * selected pod. Every failed card says why it failed: unreachable or not
  * allowed. No card turns green unless its check succeeds.
  */
-
-type CardKind =
-  | { s: "checking" }
-  | { s: "up"; detail: string }
-  | { s: "offline" }
-  | { s: "refused"; status?: number; why: string };
 
 function useProbe(_name: string, fn: () => Promise<unknown>): CardKind {
   const [state, setState] = useState<CardKind>({ s: "checking" });
@@ -23,13 +24,8 @@ function useProbe(_name: string, fn: () => Promise<unknown>): CardKind {
     const t0 = performance.now();
     fn()
       .then(() => alive && setState({ s: "up", detail: `${Math.round(performance.now() - t0)}ms` }))
-      .catch((err: ApiError) => {
-        if (!alive) return;
-        setState(
-          err.kind === "network"
-            ? { s: "offline" }
-            : { s: "refused", status: err.status, why: err.message },
-        );
+      .catch((err: unknown) => {
+        if (alive) setState(probeFailure(err));
       });
     return () => {
       alive = false;
@@ -54,7 +50,9 @@ function useEdgeBreakers(): CardKind {
           setState({ s: "up", detail: `${fails} recent failure${fails === 1 ? "" : "s"}` });
         }
       })
-      .catch(() => alive && setState({ s: "offline" }));
+      .catch((err: unknown) => {
+        if (alive) setState(probeFailure(err));
+      });
     return () => {
       alive = false;
     };
@@ -98,41 +96,6 @@ function Card({
  * wiring and reports the result. This page shows that report only. The
  * action is admin-only, so a guest identity sees its typed refusal here.
  */
-type PipelineGroup = { scanned: number; gated: number; unwired: string[] };
-
-type PipelineReport = {
-  v: number;
-  scanned: number;
-  modules: Array<{ name: string; wired: string[]; role?: string }>;
-  entryPoints?: Partial<PipelineGroup>;
-  helpers?: Partial<PipelineGroup>;
-  unwired: string[];
-  exempt: string[];
-};
-
-function readStatusGroup(raw: Partial<PipelineGroup> | undefined, fallback: PipelineGroup): PipelineGroup {
-  if (!raw) return fallback;
-  return {
-    scanned: typeof raw.scanned === "number" ? raw.scanned : fallback.scanned,
-    gated: typeof raw.gated === "number" ? raw.gated : fallback.gated,
-    unwired: Array.isArray(raw.unwired) ? raw.unwired : fallback.unwired,
-  };
-}
-
-function pipelineGroups(r: PipelineReport): { entryPoints: PipelineGroup; helpers: PipelineGroup } {
-  const summarize = (role: "entry" | "helper"): PipelineGroup => {
-    const rows = (Array.isArray(r.modules) ? r.modules : []).filter((m) =>
-      (m.role === "entry" ? "entry" : "helper") === role,
-    );
-    const unwired = rows.filter((m) => !Array.isArray(m.wired) || m.wired.length === 0).map((m) => m.name);
-    return { scanned: rows.length, gated: rows.length - unwired.length, unwired };
-  };
-  return {
-    entryPoints: readStatusGroup(r.entryPoints, summarize("entry")),
-    helpers: readStatusGroup(r.helpers, summarize("helper")),
-  };
-}
-
 function usePipeline():
   | { s: "checking" }
   | { s: "up"; r: PipelineReport }
@@ -146,16 +109,15 @@ function usePipeline():
     setState({ s: "checking" });
     exec("security_pipeline_report", {})
       .then((raw) => {
-        // The door owns shapes; this cast is the one honest boundary the
-        // typed report crosses (the typed refusal path needs no cast).
-        const r = raw as PipelineReport;
-        if (alive && r && typeof r.scanned === "number" && Array.isArray(r.unwired)) setState({ s: "up", r });
-        else if (alive) setState({ s: "refused", why: "the pod sent an invalid safety report" });
-      })
-      .catch((err: ApiError) => {
+        const r = normalizePipelineReport(raw);
         if (!alive) return;
-        if (err.kind === "network") setState({ s: "offline" });
-        else setState({ s: "refused", why: err.message });
+        if (r) setState({ s: "up", r });
+        else setState({ s: "refused", why: "the pod sent an invalid safety report" });
+      })
+      .catch((err: unknown) => {
+        if (!alive) return;
+        if (err instanceof ApiError && err.kind === "network") setState({ s: "offline" });
+        else setState({ s: "refused", why: err instanceof Error ? err.message : "the pod refused the safety report" });
       });
     return () => {
       alive = false;

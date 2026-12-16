@@ -50,6 +50,7 @@ const {
   FORUM_ACTIONS,
   buildForumArgs,
   parseForumPosts,
+  forumReadFailure,
   runForumAction,
 } = await import("../src/modules/forum");
 
@@ -74,6 +75,15 @@ describe("forum recent posts", () => {
     });
     expect(posts[1].tags).toEqual([]);
     expect(parseForumPosts(null)).toEqual([]);
+  });
+
+  it("names typed forum read refusals instead of treating them as empty data", () => {
+    expect(forumReadFailure({ code: "E_GUEST_ADMIN", error: "guest refused" })).toBe(
+      "E_GUEST_ADMIN: guest refused",
+    );
+    expect(forumReadFailure({ error: "not available" })).toBe("not available");
+    expect(forumReadFailure({ publications: [] })).toBeNull();
+    expect(forumReadFailure([])).toBeNull();
   });
 
   it("renders the recent-posts section and a link to Consensus on the page", () => {

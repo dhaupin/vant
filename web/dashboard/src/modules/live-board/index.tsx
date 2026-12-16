@@ -246,7 +246,7 @@ export function readBudgetSummary(raw: unknown): SummaryParse {
     return { ok: true, value: "No budgets yet", detail: "Create one on Budgets." };
   }
   const details = [plural(holds, "hold"), plural(pools, "pool")];
-  if (cap !== null && spent !== null) details.push(`Daily ${spent}/${cap}`);
+  if (cap !== null && spent !== null && cap > 0) details.push(`Daily ${spent}/${cap}`);
   return { ok: true, value: plural(budgets, "budget"), detail: details.join(" · ") };
 }
 

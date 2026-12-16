@@ -11,7 +11,7 @@ import {
 import { Refusal } from "../../frame/Refusal";
 import CarrierShare from "../../frame/CarrierShare";
 import { AppLink } from "../../frame/AppLink";
-import { NotConnected, useOperatorSeat, useToolsQuery } from "../../frame/conn";
+import { NotConnected, useDoorOpen, useOperatorSeat, useToolsQuery } from "../../frame/conn";
 
 /**
  * Module: carriers (prd-carrier-share.md 3.2, phase P5a). Four surfaces:
@@ -108,6 +108,16 @@ export function laneAvailabilityText(lane: Pick<RosterRow, "available" | "blocke
     return why ? `Declared, not built yet — ${why}` : "Declared, not built yet.";
   }
   return lane.note || null;
+}
+
+/** Every lane the share panel can pick: built-in lanes plus this pod's custom plates.
+ *  The door encodes a plate by its id through the same carrier registry. */
+export function shareLaneOptions(roster: Roster | null): RosterRow[] {
+  const lanes = roster?.lanes ?? [];
+  const plates = (roster?.plates ?? [])
+    .filter((plate) => !lanes.some((lane) => lane.id === plate.id))
+    .map((plate) => ({ ...plate, kind: plate.kind || "plate", available: plate.available !== false }));
+  return [...lanes, ...plates];
 }
 
 export function LaneRow({ lane }: { lane: RosterRow }) {
@@ -285,7 +295,7 @@ function countLabel(n: number, one: string, many: string): string {
 }
 
 function SharePanel({ roster, ids }: { roster: Roster | null; ids: string[] }) {
-  const lanes: RosterRow[] = roster?.lanes ?? [];
+  const laneOptions = shareLaneOptions(roster);
   const [lane, setLane] = useState<string>("");
   const [addr, setAddr] = useState<string>("");
   const [code, setCode] = useState<string>("");
@@ -304,7 +314,7 @@ function SharePanel({ roster, ids }: { roster: Roster | null; ids: string[] }) {
     (payloadNeed === "code" ? code.trim().length > 0 : payloadNeed === "base64" ? base64Valid && base64.trim().length > 0 : true);
 
   const enc = useCallback(() => {
-    if (!lanes.some((l) => l.id === lane)) return;
+    if (!laneOptions.some((l) => l.id === lane)) return;
     setSt({ s: "stub" });
     const opts =
       payloadNeed === "code"
@@ -315,7 +325,7 @@ function SharePanel({ roster, ids }: { roster: Roster | null; ids: string[] }) {
     carrierEncode(addr, lane, opts)
       .then((raw) => setSt({ s: "share", r: raw as ShareOut }))
       .catch((e: ApiError) => setSt({ s: "refused", why: e.message }));
-  }, [addr, base64, code, lane, lanes, payloadNeed]);
+  }, [addr, base64, code, lane, laneOptions, payloadNeed]);
 
   const rosterPlates = roster?.plates ?? [];
   const plate = rosterPlates.find((pl) => pl.id === lane);
@@ -335,7 +345,7 @@ function SharePanel({ roster, ids }: { roster: Roster | null; ids: string[] }) {
             className="mt-1 w-full rounded border border-line bg-surface px-2 py-1 text-xs"
           >
             <option value="">Pick a lane…</option>
-            {lanes.map((l) => (
+            {laneOptions.map((l) => (
               <option key={l.id} value={l.id} disabled={l.available === false}>
                 {l.id} — carries {l.carries}
                 {l.available === false ? " (not built yet)" : ""}
@@ -514,6 +524,7 @@ function SharePanel({ roster, ids }: { roster: Roster | null; ids: string[] }) {
 }
 
 export default function Carriers() {
+  const open = useDoorOpen();
   const operatorSeat = useOperatorSeat();
   const toolsQ = useToolsQuery();
   const offered = toolsQ.isSuccess
@@ -563,6 +574,21 @@ export default function Carriers() {
         );
     }
   }, [toolsQ.isSuccess, canLanes, canTravelers]);
+
+  if (!open) {
+    return (
+      <div>
+        <h1 className="text-lg font-semibold">Carriers</h1>
+        <p className="mt-1 text-sm text-ink-soft">
+          Share a packet on a lane you choose. The lanes, custom plates, packet
+          history, stamps, and share preview all come from this pod.
+        </p>
+        <div className="mt-4" data-testid="carriers-not-connected">
+          <NotConnected why="You are not connected yet. Sign in or add a guest token in Settings to use carriers." />
+        </div>
+      </div>
+    );
+  }
 
   if (toolsQ.isError) {
     const e = toolsQ.error as ApiError;

@@ -612,10 +612,10 @@ export function FilesOperatorBody({ tools }: { tools: AccessTool[] }) {
               className="mt-3 rounded border border-line bg-paper p-3 text-xs text-ink-soft"
               data-testid="files-tmp-write-gate"
             >
-              <p className="font-medium text-ink">Tmp file changes need an operator seat</p>
+              <p className="font-medium text-ink">Some tmp file changes are closed for this seat</p>
               <p className="mt-1">
-                Put, delete, and clear stay closed unless this seat can call all three operator
-                tools. Sign in with an admin account and bind an operator seat in Settings.
+                Each control stays closed unless this seat can call its operator tool. Sign in
+                with an admin account and bind an operator seat in Settings to use all three.
               </p>
               {tmpWriteNotes.map((note) => (
                 <p key={note} className="mt-1 font-mono text-[11px]">
@@ -686,6 +686,7 @@ export function FilesOperatorBody({ tools }: { tools: AccessTool[] }) {
                 onChange={(event) => {
                   setTmpNameInput(event.target.value);
                   setTmpPutError(null);
+                  setPendingTmp(null);
                 }}
                 placeholder="handoff.txt"
                 aria-label="Tmp file name"
@@ -700,6 +701,7 @@ export function FilesOperatorBody({ tools }: { tools: AccessTool[] }) {
                 onChange={(event) => {
                   setTmpContentInput(event.target.value);
                   setTmpPutError(null);
+                  setPendingTmp(null);
                 }}
                 rows={3}
                 placeholder="Text to hand off"

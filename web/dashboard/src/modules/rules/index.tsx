@@ -498,12 +498,13 @@ export default function Rules() {
   }
 
   const caps = (toolsQ.data?.tools ?? [])
-    .map((tool) => tool.name)
     .filter(
-      (name): name is string =>
-        typeof name === "string" &&
-        (name === TOOLS.list || name === TOOLS.evaluate),
-    );
+      (tool): tool is { name: string } =>
+        typeof tool.name === "string" &&
+        tool.allowed !== false &&
+        (tool.name === TOOLS.list || tool.name === TOOLS.evaluate),
+    )
+    .map((tool) => tool.name);
   if (caps.length === 0) {
     return (
       <div>
