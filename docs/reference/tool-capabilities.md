@@ -137,7 +137,7 @@ Three questions per tool, each answered by the function the runtime asks:
 | `market_get` | read | read | `canExecute` |
 | `market_getBids` | write | write | `canExecute` |
 | `market_getTrade` | write | write | `canExecute` |
-| `market_list` | write | read | `canExecute` |
+| `market_list` | write | write | `canExecute` |
 | `market_search` | read | read | `canExecute` |
 | `market_skill_buy` | write | write | `canExecute` |
 | `market_skill_deliver` | write | write | `canExecute` |
@@ -160,7 +160,7 @@ Three questions per tool, each answered by the function the runtime asks:
 | `object_detach` | write | admin | `canExecute` |
 | `object_get` | read | read | `canExecute` |
 | `object_list` | read | read | `canExecute` |
-| `pairing_voucher_generate` | write | write | `canExecute` |
+| `pairing_voucher_generate` | write | admin | `canExecute` |
 | `pairing_voucher_redeem` | write | write | `canExecute` |
 | `qos_canProceed` | write | write | `canExecute` |
 | `qos_checkQuota` | write | write | `canExecute` |
@@ -177,7 +177,7 @@ Three questions per tool, each answered by the function the runtime asks:
 | `resolution_status` | read | read | `canExecute` |
 | `rules_evaluate` | write | write | `canExecute` |
 | `rules_list` | read | read | `canExecute` |
-| `security_pipeline_report` | write | write | `canExecute` |
+| `security_pipeline_report` | write | admin | `canExecute` |
 | `settlements_list` | read | read | `canExecute` |
 | `skill_proto_list` | read | read | `canExecute` |
 | `skill_proto_load` | read | read | `canExecute` |
@@ -384,9 +384,9 @@ Three questions per tool, each answered by the function the runtime asks:
 |---|---|---|
 | Door class | read | 74 |
 | Door class | write | 280 |
-| Guest verdict | read | 71 |
-| Guest verdict | write | 229 |
-| Guest verdict | admin | 54 |
+| Guest verdict | read | 70 |
+| Guest verdict | write | 228 |
+| Guest verdict | admin | 56 |
 | Delegation capability | `canExecute` | 344 |
 | Delegation capability | `canRead` | 7 |
 | Delegation capability | `canSpawn` | 2 |
