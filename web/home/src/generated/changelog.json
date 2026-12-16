@@ -10,6 +10,22 @@
       "title": "the base tip's own gates were red",
       "sections": [
         {
+          "name": "Round 177: Shared handoff tmp space; removed myStuff/yourStuff/dropbox and duplicate brain tools",
+          "items": []
+        },
+        {
+          "name": "Round 176: Storage and tmp operator-only at the door; dashboard private-models setting",
+          "items": []
+        },
+        {
+          "name": "Round 175: Operator-only read-only Files page and shared tool-read helpers",
+          "items": []
+        },
+        {
+          "name": "Round 174: Workbench test pins, preview seed command, and beyond-C5 dashboard polish",
+          "items": []
+        },
+        {
           "name": "Round 173: Workbench task trees, live session stream, and branch/sync cards",
           "items": []
         },

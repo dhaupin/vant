@@ -74,6 +74,7 @@ const {
   parseDirty,
   parseChangedBrains,
   parseSyncStatus,
+  readToolState,
   workbenchEvents,
   eventSummary,
   eventMatchesTask,
@@ -290,6 +291,97 @@ describe("workbench model helpers", () => {
     expect(locked).toContain("needs an operator seat");
     expect(locked).toContain("refused for this seat");
     expect(locked).not.toContain("learnings/");
+  });
+});
+
+describe("workbench async tool-read states", () => {
+  const parseRows = (raw: unknown) => (Array.isArray(raw) ? raw : null);
+
+  it("returns ok for a usable read and parses the pod answer", async () => {
+    const run = vi.fn(async () => ["main", "agent/nova"]);
+    await expect(readToolState("vant_list_branches", "usable", run, parseRows)).resolves.toEqual({
+      s: "ok",
+      data: ["main", "agent/nova"],
+    });
+    expect(run).toHaveBeenCalledTimes(1);
+  });
+
+  it("turns a returned refusal into a down state with its typed code", async () => {
+    const state = await readToolState(
+      "vant_sync_status",
+      "usable",
+      async () => ({ ok: false, code: "E_GUEST_ADMIN", error: "operator seat required" }),
+      () => ({}),
+    );
+    expect(state.s).toBe("down");
+    if (state.s !== "down") throw new Error("expected down");
+    expect(state.err.kind).toBe("refused");
+    expect(state.err.code).toBe("E_GUEST_ADMIN");
+    expect(state.err.message).toContain("E_GUEST_ADMIN: operator seat required");
+  });
+
+  it("names the tool when the pod sends an unexpected shape", async () => {
+    const state = await readToolState(
+      "vant_branch_changed_brains",
+      "usable",
+      async () => ({ brains: "not-an-array" }),
+      parseRows,
+    );
+    expect(state.s).toBe("down");
+    if (state.s !== "down") throw new Error("expected down");
+    expect(state.err.kind).toBe("shape");
+    expect(state.err.message).toBe(
+      "The pod sent vant_branch_changed_brains data in an unexpected shape.",
+    );
+  });
+
+  it("keeps thrown typed and network errors as down states", async () => {
+    const refused = await readToolState(
+      "vant_branch_is_dirty",
+      "usable",
+      async () => {
+        throw new ApiError("The pod refused this request: E_OPERATOR_TOOL_DENIED", "refused", 403, {
+          code: "E_OPERATOR_TOOL_DENIED",
+        });
+      },
+      () => true,
+    );
+    expect(refused.s).toBe("down");
+    if (refused.s !== "down") throw new Error("expected down");
+    expect(refused.err.kind).toBe("refused");
+    expect(refused.err.code).toBe("E_OPERATOR_TOOL_DENIED");
+
+    const offline = await readToolState(
+      "agent_list",
+      "usable",
+      async () => {
+        throw new Error("the pod did not answer");
+      },
+      parseRows,
+    );
+    expect(offline.s).toBe("down");
+    if (offline.s !== "down") throw new Error("expected down");
+    expect(offline.err.kind).toBe("network");
+    expect(offline.err.message).toBe("the pod did not answer");
+  });
+
+  it("never calls the pod for locked, refused, or absent tools", async () => {
+    for (const access of ["locked", "refused", "absent"] as const) {
+      const run = vi.fn(async () => []);
+      await expect(readToolState("work_assign", access, run, parseRows)).resolves.toEqual({ s: access });
+      expect(run).not.toHaveBeenCalled();
+    }
+  });
+
+  it("shows loading states before effects run on the server", () => {
+    const html = plain(renderToString(<Workbench />));
+    expect(html).toContain('data-testid="workbench-tasks-loading"');
+    expect(html).toContain("Reading work tasks from the pod audit ledger…");
+    expect(html).toContain('data-testid="workbench-roster-loading"');
+    expect(html).toContain('data-testid="workbench-branch-loading"');
+    expect(html).toContain('data-testid="workbench-dirty-loading"');
+    expect(html).toContain('data-testid="workbench-brains-loading"');
+    expect(html).toContain('data-testid="workbench-sync-loading"');
   });
 });
 

@@ -48,6 +48,8 @@ const teams = require(path.join(ROOT, 'lib', 'teams'));
 const forum = require(path.join(ROOT, 'lib', 'forum'));
 const islands = require(path.join(ROOT, 'lib', 'islands'));
 const brain = require(path.join(ROOT, 'lib', 'brain'));
+const sudo = require(path.join(ROOT, 'lib', 'sudo'));
+const tmp = require(path.join(ROOT, 'lib', 'tmp'));
 
 let passed = 0, failed = 0;
 const failures = [];
@@ -273,42 +275,23 @@ function assertRefusal(res, code, status, label) {
         }
     });
 
-    // ------------------------------------------------------------------- brain
-    await test('B1: brain tmp-space bad segment -> VAF_PATH_BLOCKED 400', async () => {
-        const a = brain.myDropFile('../evil.txt', 'x');
-        assert.ok(a && /Invalid file name/.test(a.error || ''), 'myDropFile error drift: ' + JSON.stringify(a));
-        assertRefusal(a, 'VAF_PATH_BLOCKED', 400, 'myDropFile');
-        const b = brain.dropFile('sub/evil.txt', 'x');
-        assert.ok(b && /Invalid file name/.test(b.error || ''), 'dropFile error drift: ' + JSON.stringify(b));
-        assertRefusal(b, 'VAF_PATH_BLOCKED', 400, 'dropFile');
-        const c = brain.myDeleteFile('../evil.txt');
-        assertRefusal(c, 'VAF_PATH_BLOCKED', 400, 'myDeleteFile');
-        const d = brain.deleteFile('sub/evil.txt');
-        assertRefusal(d, 'VAF_PATH_BLOCKED', 400, 'deleteFile');
-    });
-
-    await test('B2: brain tmp-space missing file -> NOT_FOUND 404; CONTROL: drop/get/delete work', async () => {
+    // ------------------------------------------------------------------- tmp
+    await test('B1: tmp shared missing file -> NOT_FOUND 404; CONTROL: put/get/delete work', async () => {
+        sudo.createTask('r120-tmp', ['read', 'write', 'exec']);
+        tmp.setTaskId('r120-tmp');
         const miss = 'r120-missing-' + S + '.txt';
-        const g1 = brain.myGetFile(miss);
-        assert.ok(g1 && g1.error === 'not found', 'myGetFile error drift: ' + JSON.stringify(g1));
-        assertRefusal(g1, 'NOT_FOUND', 404, 'myGetFile missing');
-        const g2 = brain.getFile(miss);
-        assert.ok(g2 && g2.error === 'not found', 'getFile error drift: ' + JSON.stringify(g2));
-        assertRefusal(g2, 'NOT_FOUND', 404, 'getFile missing');
+        const g1 = await tmp.get('shared', miss);
+        assert.ok(g1 && g1.error === 'not found', 'tmp shared get error drift: ' + JSON.stringify(g1));
+        assertRefusal(g1, 'NOT_FOUND', 404, 'tmp shared missing');
 
         const fname = 'r120-ok-' + S + '.txt';
-        const dropped = brain.dropFile(fname, 'hello');
-        assert.ok(dropped && dropped.saved === fname, 'CONTROL dropFile failed: ' + JSON.stringify(dropped));
-        const read = brain.getFile(fname);
-        assert.strictEqual(read && read.content, 'hello', 'CONTROL getFile did not read back');
-        brain.deleteFile(fname);
-
-        const myName = 'r120-my-' + S + '.txt';
-        const myDrop = brain.myDropFile(myName, 'world');
-        assert.ok(myDrop && myDrop.saved === myName, 'CONTROL myDropFile failed: ' + JSON.stringify(myDrop));
-        const myRead = brain.myGetFile(myName);
-        assert.strictEqual(myRead && myRead.content, 'world', 'CONTROL myGetFile did not read back');
-        brain.myDeleteFile(myName);
+        const put = await tmp.put('shared', fname, 'hello');
+        assert.ok(put && put.saved === fname, 'CONTROL tmp shared put failed: ' + JSON.stringify(put));
+        const read = await tmp.get('shared', fname);
+        assert.strictEqual(read && read.content, 'hello', 'CONTROL tmp shared get did not read back');
+        await tmp.delete('shared', fname);
+        const gone = await tmp.get('shared', fname);
+        assertRefusal(gone, 'NOT_FOUND', 404, 'tmp shared deleted');
     });
 
     await test('B3: brain brainSaveNeurons(null) -> VALIDATION_FAILED 400', async () => {

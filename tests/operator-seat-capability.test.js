@@ -12,6 +12,13 @@
  *   D1-D6 live door: requireKey accepts the seat, guest_list/guest_issue work,
  *           non-allowlisted tools and vant_call pivot are 403 E_OPERATOR_TOOL_DENIED,
  *           invalid seat token is 401, ordinary guest still gets E_GUEST_ADMIN
+ *   D3f     operator-seat storage reads are confined to models/ (outside paths
+ *           such as package.json, lib/*, ../, /etc/passwd refuse 400 VAF_PATH_BLOCKED)
+ *   D7      every storage/tmp tool is operator-only at the door: guest tokens
+ *           refuse 403 E_GUEST_ADMIN (including vant_call pivots), while the
+ *           operator seat keeps its four allowlisted reads
+ *   D7b     a guest token with an explicit tool allowlist cannot widen access
+ *           to storage/tmp tools; the allowlist still narrows other tools
  *
  * Run: node tests/operator-seat-capability.test.js
  */
@@ -59,12 +66,20 @@ async function withDoor(fn) {
         const mcp = require(P + 'mcp');
         const seat = operatorSeat.issue('door-seat', { expires: '1h' });
         const guest = guests.issue('door-guest', { role: 'human' });
+        const allowGuest = guests.issue('door-allow', {
+            role: 'agent',
+            tools: [
+                'vant_storage_read', 'vant_storage_list',
+                'vant_tmp_get', 'vant_tmp_put', 'vant_tmp_list',
+                'vant_tmp_delete', 'vant_tmp_clear', 'vant_call'
+            ]
+        });
         mcp.start({ port: 0 }).then(({ port }) => {
             console.log('Server on 127.0.0.1:' + port);
             process.on('message', async (msg) => {
                 if (!msg) return;
                 if (msg.type === 'tokens') {
-                    process.send({ type: 'tokens', seat: seat.token, guest: guest.token });
+                    process.send({ type: 'tokens', seat: seat.token, guest: guest.token, allowGuest: allowGuest.token });
                     return;
                 }
                 if (msg.type === 'get') {
@@ -98,6 +113,7 @@ async function withDoor(fn) {
             VANT_MCP_REQUIRE_KEY: 'true',
             VANT_TOOL_TIER: 'all',
         },
+        cwd: ROOT,
         stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
     });
     try {
@@ -150,13 +166,12 @@ async function withDoor(fn) {
         const expected = [
             'guest_issue', 'guest_list', 'guest_revoke',
             'pairing_voucher_generate', 'security_pipeline_report',
-            'context_heartbeat', 'vant_config_get', 'brain_current', 'brain_write', 'brain_corpus',
+            'context_heartbeat', 'context_inspect', 'context_layers', 'vant_get_islands',
+            'vant_remote_listProviders', 'vant_connector_list',
+            'vant_storage_list', 'vant_storage_read', 'vant_tmp_list', 'vant_tmp_get',
+            'vant_config_get', 'brain_current', 'brain_write', 'brain_corpus',
             'brain_read', 'brain_list', 'brain_load', 'brain_save', 'brain_remove',
-            'vant_brain_backup', 'vant_brain_backups', 'vant_brain_restore', 'vant_brain_stash',
-            'vant_brain_my_stuff', 'vant_brain_update_my_stuff', 'vant_brain_your_stuff',
-            'vant_brain_my_drop', 'vant_brain_my_get', 'vant_brain_my_list',
-            'vant_brain_drop_file', 'vant_brain_get_file', 'vant_brain_list_files',
-            'vant_brain_delete_file', 'vant_brain_clear', 'vant_brain_clear_dropbox',
+            'vant_brain_backup', 'vant_brain_backups', 'vant_brain_restore',
             'vant_brain_handlers', 'vant_brain_clear_handlers',
             'brain_stack', 'brain_state', 'brain_migration_status',
             'brain_geo_brains', 'brain_geo_list', 'brain_geo_load', 'brain_geo_store',
@@ -375,7 +390,7 @@ async function withDoor(fn) {
                 for (const [name, cls] of [
                     ['brain_read', 'read'],
                     ['brain_stack', 'write'],
-                    ['vant_brain_my_list', 'read'],
+                    ['vant_brain_handlers', 'write'],
                     ['vant_brain_backups', 'write'],
                     ['vant_memory_recall', 'write'],
                     ['vant_search', 'read'],
@@ -389,6 +404,25 @@ async function withDoor(fn) {
                     assert.strictEqual(row.guestClass, guests.classifyTool(row.name), path + ' guestClass drift for ' + row.name);
                 }
             }
+        });
+
+        await check('D3f operator-seat storage reads are confined to models/', async () => {
+            for (const [tool, args] of [
+                ['vant_storage_read', { path: 'package.json' }],
+                ['vant_storage_read', { path: 'lib/mcp.js' }],
+                ['vant_storage_read', { path: '../package.json' }],
+                ['vant_storage_read', { path: '/etc/passwd' }],
+                ['vant_storage_list', { dir: 'lib/*' }],
+                ['vant_storage_list', { dir: '*' }],
+            ]) {
+                const r = await call(tokens.seat, tool, args);
+                assert.strictEqual(r.status, 400, tool + ' ' + JSON.stringify(args) + ' status ' + r.status + ': ' + r.body.slice(0, 200));
+                assert.ok(/VAF_PATH_BLOCKED|Path blocked/.test(r.body), tool + ' ' + JSON.stringify(args) + ' was not path-blocked: ' + r.body.slice(0, 200));
+            }
+            const list = await call(tokens.seat, 'vant_storage_list', { dir: 'models/public/*' });
+            assert.strictEqual(list.status, 200, 'models/public/* list status ' + list.status + ': ' + list.body.slice(0, 200));
+            const read = await call(tokens.seat, 'vant_storage_read', { path: 'models/public/vant/identity.md' });
+            assert.strictEqual(read.status, 200, 'models/public/vant/identity.md read status ' + read.status + ': ' + read.body.slice(0, 200));
         });
 
         await check('D4 non-allowlisted tools and vant_call pivot are refused 403', async () => {
@@ -413,6 +447,65 @@ async function withDoor(fn) {
             const r = await call(tokens.guest, 'guest_list', {});
             assert.strictEqual(r.status, 403, 'guest_list status ' + r.status + ': ' + r.body.slice(0, 200));
             assert.ok(/E_GUEST_ADMIN/.test(r.body), 'missing E_GUEST_ADMIN: ' + r.body.slice(0, 200));
+        });
+
+        await check('D7 all storage and tmp tools are operator-only at the door', async () => {
+            const guests = require(require('path').join(ROOT, 'lib', 'guests'));
+            const tools = [
+                'vant_storage_read', 'vant_storage_write', 'vant_storage_list',
+                'vant_storage_exists', 'vant_storage_listRecursive', 'vant_storage_rm',
+                'vant_storage_cp', 'vant_storage_mkdir',
+                'vant_tmp_put', 'vant_tmp_get', 'vant_tmp_list',
+                'vant_tmp_delete', 'vant_tmp_clear',
+                'vant_tmp_cacheSet', 'vant_tmp_cacheGet', 'vant_tmp_cacheClear',
+            ];
+            for (const tool of tools) {
+                assert.strictEqual(guests.classifyTool(tool), 'admin', tool + ' was not classified admin');
+                const r = await call(tokens.guest, tool, {});
+                assert.strictEqual(r.status, 403, 'guest ' + tool + ' status ' + r.status + ': ' + r.body.slice(0, 200));
+                assert.ok(/E_GUEST_ADMIN/.test(r.body), 'guest ' + tool + ' missing E_GUEST_ADMIN: ' + r.body.slice(0, 200));
+                assert.ok(/operator seat/.test(r.body), 'guest ' + tool + ' refusal does not name the operator seat: ' + r.body.slice(0, 200));
+                assert.ok(!/guest management/.test(r.body), 'guest ' + tool + ' still says guest management: ' + r.body.slice(0, 200));
+            }
+            for (const [pivot, name, args] of [
+                ['vant_call', 'vant_storage_read', { path: 'models/public/vant/identity.md' }],
+                ['vant_call', 'vant_tmp_get', { space: 'shared', name: 'x' }],
+            ]) {
+                const r = await call(tokens.guest, pivot, { name, args });
+                assert.strictEqual(r.status, 403, 'guest pivot ' + name + ' status ' + r.status + ': ' + r.body.slice(0, 200));
+                assert.ok(/E_GUEST_ADMIN/.test(r.body), 'guest pivot ' + name + ' missing E_GUEST_ADMIN: ' + r.body.slice(0, 200));
+                assert.ok(/operator seat/.test(r.body), 'guest pivot ' + name + ' refusal does not name the operator seat: ' + r.body.slice(0, 200));
+            }
+            const control = await call(tokens.guest, 'brain_read', { name: 'identity' });
+            assert.notStrictEqual(control.status, 403, 'guest read control was refused: ' + control.body.slice(0, 200));
+        });
+
+        await check('D7b a guest allowlist cannot widen storage/tmp access', async () => {
+            const allowToken = tokens.allowGuest;
+            assert.ok(allowToken, 'allowlisted guest token missing');
+            for (const [tool, args] of [
+                ['vant_storage_read', { path: 'models/public/vant/identity.md' }],
+                ['vant_storage_list', { dir: 'models/public/*' }],
+                ['vant_tmp_get', { space: 'shared', name: 'x' }],
+                ['vant_tmp_put', { space: 'shared', name: 'x', content: 'x' }],
+                ['vant_tmp_list', { space: 'shared' }],
+                ['vant_tmp_delete', { space: 'shared', name: 'x' }],
+                ['vant_tmp_clear', { space: 'shared' }],
+            ]) {
+                const r = await call(allowToken, tool, args);
+                assert.strictEqual(r.status, 403, 'allowlisted guest ' + tool + ' status ' + r.status + ': ' + r.body.slice(0, 200));
+                assert.ok(/E_GUEST_ADMIN/.test(r.body), 'allowlisted guest ' + tool + ' missing E_GUEST_ADMIN: ' + r.body.slice(0, 200));
+                assert.ok(/operator seat/.test(r.body), 'allowlisted guest ' + tool + ' refusal does not name the operator seat: ' + r.body.slice(0, 200));
+            }
+            const pivot = await call(allowToken, 'vant_call', {
+                name: 'vant_storage_read',
+                args: { path: 'models/public/vant/identity.md' }
+            });
+            assert.strictEqual(pivot.status, 403, 'allowlisted pivot status ' + pivot.status + ': ' + pivot.body.slice(0, 200));
+            assert.ok(/E_GUEST_ADMIN/.test(pivot.body), 'allowlisted pivot missing E_GUEST_ADMIN: ' + pivot.body.slice(0, 200));
+            const narrowed = await call(allowToken, 'brain_read', { name: 'identity' });
+            assert.strictEqual(narrowed.status, 403, 'allowlist did not narrow brain_read: ' + narrowed.body.slice(0, 200));
+            assert.ok(/E_GUEST_POLICY/.test(narrowed.body), 'allowlist narrowing missing E_GUEST_POLICY: ' + narrowed.body.slice(0, 200));
         });
     });
 

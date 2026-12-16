@@ -1,4 +1,5 @@
 import type { ApiError } from "../api";
+import { PermissionExplainer } from "./PermissionExplainer";
 
 const PERMISSION_CODE_RE =
   /\b(E_GUEST_ADMIN|E_GUEST_CAP|E_FORBIDDEN|E_SELF_DISABLE|E_ADMIN_PROTECTED|E_ACCOUNT_DISABLED|PERMISSION_DENIED|SUDO_DENIED)\b/;
@@ -94,6 +95,7 @@ export function Refusal({
         <span className="font-medium">Message from the pod: </span>
         {error.message}
       </p>
+      {permissionDenied ? <PermissionExplainer testId="refusal-permission-explainer" /> : null}
       {onRetry && !permissionDenied ? (
         <button
           type="button"

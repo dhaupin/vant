@@ -1,8 +1,9 @@
-import { useEffect, useState, type ReactNode } from "react";
-import { ApiError, exec } from "../../api";
-import { actionFailure } from "../../lib/action-result";
+import { useState, type ReactNode } from "react";
+import { ApiError } from "../../api";
 import { NotConnected, useDoorOpen, useOperatorSeat, useToolsQuery } from "../../frame/conn";
+import { useToolRead } from "../../frame/ToolRead";
 import { Refusal } from "../../frame/Refusal";
+import { PermissionExplainer } from "../../frame/PermissionExplainer";
 import { EmptyState, PanelSkeleton } from "../../frame/ui";
 import { AppLink } from "../../frame/AppLink";
 import { useEvents, type BoardEvent } from "../../frame/events";
@@ -26,10 +27,12 @@ import {
   workbenchEvents,
   WORKBENCH_EVENT_FAMILIES,
   type AccessTool,
+  type PodReadState,
   type SyncStatusModel,
-  type ToolAccess,
   type WorkTask,
 } from "./model";
+
+export type { PodReadState } from "./model";
 
 /**
  * Module: workbench (/workbench, prd-web.md C5 / §4.1).
@@ -44,14 +47,6 @@ import {
 const AUDIT_ARGS = { limit: 200 };
 const EMPTY_ARGS = {};
 
-export type PodReadState<T> =
-  | { s: "loading" }
-  | { s: "ok"; data: T }
-  | { s: "locked" }
-  | { s: "refused" }
-  | { s: "absent" }
-  | { s: "down"; err: ApiError };
-
 interface AuditData {
   total: number;
   entries: PodAuditEntry[];
@@ -59,21 +54,6 @@ interface AuditData {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === "object" && !Array.isArray(value);
-}
-
-function asApiError(error: unknown): ApiError {
-  if (error instanceof ApiError) return error;
-  if (isRecord(error)) {
-    const code = typeof error.code === "string" && error.code.trim() ? error.code.trim() : undefined;
-    const message =
-      typeof error.message === "string" && error.message.trim()
-        ? error.message.trim()
-        : typeof error.error === "string" && error.error.trim()
-          ? error.error.trim()
-          : "The pod did not answer.";
-    return new ApiError(code ? `${code}: ${message}` : message, "refused", undefined, code ? { code } : {});
-  }
-  return new ApiError(error instanceof Error ? error.message : String(error), "network");
 }
 
 function parseAudit(raw: unknown): AuditData | null {
@@ -85,57 +65,6 @@ function parseRoster(raw: unknown): RosterAgent[] | null {
   if (Array.isArray(raw)) return extractRoster(raw);
   if (isRecord(raw) && Array.isArray(raw.agents)) return extractRoster(raw);
   return null;
-}
-
-function useToolRead<T>(
-  tool: string,
-  args: Record<string, unknown>,
-  access: ToolAccess,
-  parse: (raw: unknown) => T | null,
-  attempt: number,
-): PodReadState<T> {
-  const [state, setState] = useState<PodReadState<T>>({ s: "loading" });
-
-  useEffect(() => {
-    if (access !== "usable") return;
-    let alive = true;
-    setState({ s: "loading" });
-    exec(tool, args)
-      .then((raw) => {
-        if (!alive) return;
-        const failure = actionFailure(raw);
-        if (failure) {
-          setState({
-            s: "down",
-            err: new ApiError(
-              failure.code ? `${failure.code}: ${failure.message}` : failure.message,
-              "refused",
-              undefined,
-              failure.code ? { code: failure.code } : {},
-            ),
-          });
-          return;
-        }
-        const parsed = parse(raw);
-        if (parsed === null) {
-          setState({
-            s: "down",
-            err: new ApiError(`The pod sent ${tool} data in an unexpected shape.`, "shape"),
-          });
-          return;
-        }
-        setState({ s: "ok", data: parsed });
-      })
-      .catch((error: unknown) => {
-        if (alive) setState({ s: "down", err: asApiError(error) });
-      });
-    return () => {
-      alive = false;
-    };
-  }, [tool, args, access, parse, attempt]);
-
-  if (access !== "usable") return { s: access } as PodReadState<T>;
-  return state;
 }
 
 function Notice({ testId, title, detail }: { testId: string; title: string; detail: ReactNode }) {
@@ -161,7 +90,12 @@ function AccessNotice({
       <Notice
         testId={testId}
         title={`${tool} needs an operator seat`}
-        detail="This tool is not available to guests as a read action. Sign in with an admin account and bind an operator seat in Settings to use it."
+        detail={
+          <>
+            <span>This tool is not available to guests as a read action. Sign in with an admin account and bind an operator seat in Settings to use it.</span>
+            <PermissionExplainer testId={`${testId}-explainer`} />
+          </>
+        }
       />
     );
   }
@@ -170,7 +104,12 @@ function AccessNotice({
       <Notice
         testId={testId}
         title={`${tool} is refused for this seat`}
-        detail={`The pod's seat allowlist refuses ${tool} for this seat.`}
+        detail={
+          <>
+            <span>The pod&apos;s seat allowlist refuses {tool} for this seat.</span>
+            <PermissionExplainer testId={`${testId}-explainer`} />
+          </>
+        }
       />
     );
   }
@@ -833,45 +772,45 @@ export function WorkbenchBody({ tools }: { tools: AccessTool[] }) {
 
   const auditState = useToolRead(
     "vant_audit_list",
-    AUDIT_ARGS,
     toolAccess(tools, "vant_audit_list", operatorSeat),
     parseAudit,
     attempt,
+    AUDIT_ARGS,
   );
   const rosterState = useToolRead(
     "agent_list",
-    EMPTY_ARGS,
     toolAccess(tools, "agent_list", operatorSeat),
     parseRoster,
     attempt,
+    EMPTY_ARGS,
   );
   const branchState = useToolRead(
     "vant_list_branches",
-    EMPTY_ARGS,
     toolAccess(tools, "vant_list_branches", operatorSeat),
     parseBranchList,
     attempt,
+    EMPTY_ARGS,
   );
   const dirtyState = useToolRead(
     "vant_branch_is_dirty",
-    EMPTY_ARGS,
     toolAccess(tools, "vant_branch_is_dirty", operatorSeat),
     parseDirty,
     attempt,
+    EMPTY_ARGS,
   );
   const brainsState = useToolRead(
     "vant_branch_changed_brains",
-    EMPTY_ARGS,
     toolAccess(tools, "vant_branch_changed_brains", operatorSeat),
     parseChangedBrains,
     attempt,
+    EMPTY_ARGS,
   );
   const syncState = useToolRead(
     "vant_sync_status",
-    EMPTY_ARGS,
     toolAccess(tools, "vant_sync_status", operatorSeat),
     parseSyncStatus,
     attempt,
+    EMPTY_ARGS,
   );
 
   const refresh = () => setAttempt((n) => n + 1);
