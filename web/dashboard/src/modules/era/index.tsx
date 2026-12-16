@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { ApiError, exec } from "../../api";
 import { Refusal } from "../../frame/Refusal";
-import { NotConnected, useDoorOpen, useToolsQuery } from "../../frame/conn";
+import { NotConnected, useDoorOpen, useOperatorSeat, useToolsQuery } from "../../frame/conn";
 import { EmptyState, PanelSkeleton } from "../../frame/ui";
 
 /**
@@ -1055,6 +1055,7 @@ function EraBody({ caps }: { caps: string[] }) {
 
 export default function Era() {
   const open = useDoorOpen();
+  const operatorSeat = useOperatorSeat();
   const toolsQ = useToolsQuery();
 
   if (!open) {
@@ -1066,6 +1067,24 @@ export default function Era() {
           left for the next wake.
         </p>
         <NotConnected why="No account is signed in yet. Sign in to see eras and succession." />
+      </div>
+    );
+  }
+  if (!operatorSeat) {
+    return (
+      <div>
+        <h1 className="text-lg font-semibold">Eras</h1>
+        <p className="mt-1 text-sm text-ink-soft">
+          Follow each wake: what it set out to do, what it carried, and the note
+          left for the next wake.
+        </p>
+        <div className="mt-4 rounded-lg border border-line bg-surface p-4 text-sm">
+          <p className="font-medium">Managing eras needs admin access</p>
+          <p className="mt-1 text-ink-soft">
+            Your current seat cannot view or change eras. Sign in with an admin
+            account and bind an operator seat in Settings to view them.
+          </p>
+        </div>
       </div>
     );
   }

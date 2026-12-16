@@ -10,10 +10,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mock = vi.hoisted(() => ({
   tools: [] as string[],
   doorOpen: true,
+  operatorSeat: true,
 }));
 
 vi.mock("../src/frame/conn", () => ({
   useDoorOpen: () => mock.doorOpen,
+  useOperatorSeat: () => mock.operatorSeat,
   useToolsQuery: () => ({
     isSuccess: true,
     isPending: false,
@@ -65,6 +67,7 @@ const ERA_TOOLS = [
 beforeEach(() => {
   mock.tools = [...ERA_TOOLS];
   mock.doorOpen = true;
+  mock.operatorSeat = true;
 });
 
 describe("era argument builders", () => {
