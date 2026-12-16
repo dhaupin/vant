@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ApiError, users } from "../src/api";
+import { ApiError, setUserStatus, users } from "../src/api";
 import { formatCreated } from "../src/modules/users";
 
 /**
@@ -54,5 +54,55 @@ describe("users(): the admin gate's typed refusal reaches the module", () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response("unauthorized", { status: 401 })));
     const err = await refusalOf(users());
     expect(err.message).toBe("The pod refused this sign-in (HTTP 401). Sign in again or paste a fresh access token.");
+  });
+});
+
+describe("setUserStatus(): account refusals keep the dashboard's detail", () => {
+  it("shows the self-disable explanation and typed code", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () =>
+      new Response(
+        JSON.stringify({
+          error: "E_SELF_DISABLE",
+          detail: "You cannot disable your own account. Ask another admin to do it.",
+        }),
+        { status: 400 },
+      ),
+    ));
+    const err = await refusalOf(setUserStatus("a".repeat(32), "disabled"));
+    expect(err.status).toBe(400);
+    expect(err.code).toBe("E_SELF_DISABLE");
+    expect(err.message).toContain("You cannot disable your own account");
+    expect(err.message).toContain("(E_SELF_DISABLE)");
+    expect(err.message).not.toContain("The pod refused");
+  });
+
+  it("shows the protected-admin and unknown-account explanations", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () =>
+      new Response(
+        JSON.stringify({
+          error: "E_ADMIN_PROTECTED",
+          detail: "This account is the main admin set by BOLETE_ADMIN_ACCOUNT, so it cannot be disabled.",
+        }),
+        { status: 409 },
+      ),
+    ));
+    const protectedErr = await refusalOf(setUserStatus("b".repeat(32), "disabled"));
+    expect(protectedErr.message).toContain("main admin set by BOLETE_ADMIN_ACCOUNT");
+    expect(protectedErr.code).toBe("E_ADMIN_PROTECTED");
+
+    vi.stubGlobal("fetch", vi.fn(async () =>
+      new Response(
+        JSON.stringify({ error: "E_NO_ACCOUNT", detail: "No account matches that user. Refresh the list and try again." }),
+        { status: 404 },
+      ),
+    ));
+    const missingErr = await refusalOf(setUserStatus("c".repeat(32), "active"));
+    expect(missingErr.message).toContain("No account matches that user");
+    expect(missingErr.code).toBe("E_NO_ACCOUNT");
+  });
+
+  it("accepts the dashboard's {ok:true} success reply", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ ok: true }), { status: 200 })));
+    await expect(setUserStatus("d".repeat(32), "active")).resolves.toBeUndefined();
   });
 });
