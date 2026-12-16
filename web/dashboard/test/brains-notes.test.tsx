@@ -371,4 +371,19 @@ describe("Brains integration", () => {
     const search = renderToString(<Brains initialTab="search" />);
     expect(search).toContain('data-testid="search-depth-panel"');
   });
+
+  it("tells a guest that brain names are not the note files", () => {
+    mock.operatorSeat = false;
+    mock.tools = [{ name: "brain_list", guestClass: "read" }];
+    try {
+      const html = renderToString(<Brains />);
+      expect(html).toContain("This seat can see the names of brains on this pod");
+      expect(html).not.toContain("Notes are markdown or text files");
+      expect(html.replace(/<!-- -->/g, "")).toContain(
+        "Addresses<span class=\"text-ink-soft\"> (not available)</span>",
+      );
+    } finally {
+      mock.operatorSeat = true;
+    }
+  });
 });
