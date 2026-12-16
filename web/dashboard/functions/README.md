@@ -40,6 +40,13 @@ DELETE /api/session?p=<id>        releases the live account session's
        cookie. Operator seats also expire after 1h (VANT_OPERATOR_SEAT_TTL_SECONDS),
        idle out after 30m (VANT_OPERATOR_SEAT_IDLE_SECONDS), drop on account
        disable, and are cleared when the account row is no longer admin.
+GET    /api/dashboard-settings?p=<id> -> dashboard-wide display settings
+       `{ settings: { showPrivateModels } }` (default false; missing or
+       corrupt rows read as false). PUT `{showPrivateModels: boolean}`
+       saves it and requires an admin account with an active operator seat
+       for that property (typed 401/403 E_OPERATOR_SEAT_REQUIRED/400).
+       The setting is a dashboard display policy; the pod door remains the
+       authority for storage/tmp access.
 GET    /api/audit?limit=50        -> the frontend's OWN ledger (module
        #11): auth outcomes, refusals, session lifecycles; ADMIN-ONLY
        (typed 401/403/503 for unauthenticated/viewer/no-binding)

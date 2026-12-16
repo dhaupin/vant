@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useReducer, useState } from "react";
 import { exec, ApiError, travelerCall, travelerLine } from "../../api";
 import type { Traveler } from "../../lib/travel";
 
@@ -10,11 +10,133 @@ import type { Traveler } from "../../lib/travel";
  * TYPED (E_SPAWN_REFUSED etc.) — the P2 acceptance names this exact case.
  */
 
-interface Out {
+export interface Out {
   text: string;
   bad: boolean;
   detail?: string;
   carrierLine?: string;
+}
+
+export interface AssignDraft {
+  task: string;
+  agentId: string;
+  spawnName: string;
+  budget: string;
+}
+
+export const EMPTY_ASSIGN_DRAFT: AssignDraft = {
+  task: "",
+  agentId: "",
+  spawnName: "",
+  budget: "",
+};
+
+export interface AssignFlowState {
+  draft: AssignDraft;
+  confirming: boolean;
+  busy: boolean;
+  out: Out | null;
+}
+
+export const INITIAL_ASSIGN_FLOW: AssignFlowState = {
+  draft: EMPTY_ASSIGN_DRAFT,
+  confirming: false,
+  busy: false,
+  out: null,
+};
+
+export type AssignFlowAction =
+  | { type: "edit"; field: keyof AssignDraft; value: string }
+  | { type: "review" }
+  | { type: "back" }
+  | { type: "start" }
+  | { type: "finish"; out: Out };
+
+export function budgetBad(draft: Pick<AssignDraft, "budget">): boolean {
+  const text = draft.budget.trim();
+  return text !== "" && !Number.isFinite(Number(text));
+}
+
+export function canSendDraft(draft: AssignDraft): boolean {
+  return draft.task.trim().length > 0 && !budgetBad(draft);
+}
+
+/** Build the real work_assign args from the reviewed draft. */
+export function buildAssignArgs(draft: AssignDraft): Record<string, unknown> {
+  const args: Record<string, unknown> = {};
+  if (draft.task.trim()) args.task = draft.task.trim();
+  if (draft.agentId.trim()) args.agentId = draft.agentId.trim();
+  if (!draft.agentId.trim() && draft.spawnName.trim()) args.name = draft.spawnName.trim();
+  if (draft.budget.trim() && !budgetBad(draft)) args.budget = Number(draft.budget.trim());
+  return args;
+}
+
+/** One-line review summary shown before the human confirms the assignment. */
+export function reviewSummary(draft: AssignDraft): { task: string; agent: string; budget: string | null } {
+  const agent = draft.agentId.trim()
+    ? draft.agentId.trim()
+    : draft.spawnName.trim()
+      ? `new agent "${draft.spawnName.trim()}"`
+      : "new agent";
+  const budget = draft.budget.trim() ? draft.budget.trim() : null;
+  return { task: draft.task.trim(), agent, budget };
+}
+
+/** Review → confirm state transitions. A blank task or bad budget never opens review. */
+export function assignFlowReducer(state: AssignFlowState, action: AssignFlowAction): AssignFlowState {
+  switch (action.type) {
+    case "edit":
+      return {
+        ...state,
+        draft: { ...state.draft, [action.field]: action.value },
+        confirming: false,
+      };
+    case "review":
+      return canSendDraft(state.draft) && !state.busy ? { ...state, confirming: true } : state;
+    case "back":
+      return state.busy ? state : { ...state, confirming: false };
+    case "start":
+      return canSendDraft(state.draft) && state.confirming && !state.busy
+        ? { ...state, busy: true, out: null }
+        : state;
+    case "finish":
+      return { ...state, busy: false, confirming: false, out: action.out };
+  }
+}
+
+/** Send the reviewed assignment through the traveler carrier and format the real answer. */
+export async function submitAssign(
+  draft: AssignDraft,
+  call: typeof travelerCall = travelerCall,
+): Promise<Out> {
+  if (!canSendDraft(draft)) {
+    return { bad: true, text: "Add a task to send." };
+  }
+  try {
+    // (issue #463) The REAL action rides a traveler: the carrier lands on
+    // relay.travel BEFORE the assignment runs, and its content address is
+    // part of the answer the operator sees. A refused carry throws above
+    // and never reaches the door, so no work is issued without its record.
+    const { traveler, answer, carrier } = await call("work_assign", buildAssignArgs(draft), {
+      title: "issue work",
+    });
+    const view = workAnswerView(answer);
+    const carrierLine = traveler
+      ? travelerLine(traveler)
+      : carrier === "unavailable"
+        ? "This dashboard has no relay route, so no packet record was saved. The work action still ran."
+        : "";
+    return { bad: view.bad, text: view.text, detail: view.detail, carrierLine };
+  } catch (err) {
+    // A refusal AFTER the carry landed still names the carrier: the record
+    // exists, and the operator must be able to read it.
+    const carried = err instanceof ApiError ? (err as ApiError & { traveler?: Traveler }).traveler : undefined;
+    return {
+      bad: true,
+      text: err instanceof ApiError ? err.message : "The request did not reach the pod.",
+      carrierLine: carried ? travelerLine(carried) : undefined,
+    };
+  }
 }
 
 /**
@@ -46,13 +168,8 @@ export function workAnswerView(answer: unknown): { text: string; bad: boolean; d
 }
 
 export function AssignForm() {
-  const [task, setTask] = useState("");
-  const [agentId, setAgentId] = useState("");
-  const [spawnName, setSpawnName] = useState("");
-  const [budget, setBudget] = useState("");
-  const [out, setOut] = useState<Out | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [confirming, setConfirming] = useState(false);
+  const [flow, dispatch] = useReducer(assignFlowReducer, INITIAL_ASSIGN_FLOW);
+  const { draft, out, busy, confirming } = flow;
   const [roster, setRoster] = useState<Array<{ id: string; name?: string }>>([]);
   const [rosterNote, setRosterNote] = useState<string | null>(null);
 
@@ -75,50 +192,19 @@ export function AssignForm() {
   }, []);
 
   const assign = async () => {
-    setBusy(true);
-    setOut(null);
-    const args: Record<string, unknown> = {};
-    if (task.trim()) args.task = task.trim();
-    if (agentId.trim()) args.agentId = agentId.trim();
-    if (!agentId.trim() && spawnName.trim()) args.name = spawnName.trim();
-    if (budget.trim() && !budgetBad) args.budget = Number(budget.trim());
-    try {
-      // (issue #463) The REAL action rides a traveler: the carrier lands on
-      // relay.travel BEFORE the assignment runs, and its content address is
-      // part of the answer the operator sees. A refused carry throws above
-      // and never reaches the door, so no work is issued without its record.
-      const { traveler, answer, carrier } = await travelerCall("work_assign", args, { title: "issue work" });
-      const r = answer;
-      const view = workAnswerView(r);
-      // No carrier on this deploy (no relay route): say so, never pretend the
-      // action has a record it does not have.
-      const carrierLine = traveler
-        ? travelerLine(traveler)
-        : (carrier === "unavailable" ? "This dashboard has no relay route, so no packet record was saved. The work action still ran." : "");
-      setOut({
-        bad: view.bad,
-        text: view.text,
-        detail: view.detail,
-        carrierLine,
-      });
-    } catch (err) {
-      // A refusal AFTER the carry landed still names the carrier: the record
-      // exists, and the operator must be able to read it.
-      const carried = err instanceof ApiError ? (err as ApiError & { traveler?: Traveler }).traveler : undefined;
-      setOut({
-        bad: true,
-        text: err instanceof ApiError ? err.message : "The request did not reach the pod.",
-        carrierLine: carried ? travelerLine(carried) : undefined,
-      });
-    } finally {
-      setBusy(false);
-      setConfirming(false);
-    }
+    if (!canSend) return;
+    dispatch({ type: "start" });
+    const result = await submitAssign(draft);
+    dispatch({ type: "finish", out: result });
   };
 
-  const budgetText = budget.trim();
-  const budgetBad = budgetText !== "" && !Number.isFinite(Number(budgetText));
-  const canSend = task.trim().length > 0 && !budgetBad && !busy;
+  const task = draft.task;
+  const agentId = draft.agentId;
+  const spawnName = draft.spawnName;
+  const budget = draft.budget;
+  const budgetInvalid = budgetBad(draft);
+  const canSend = canSendDraft(draft) && !busy;
+  const summary = reviewSummary(draft);
 
   return (
     <div className="rounded-lg border border-line bg-surface p-4">
@@ -133,7 +219,7 @@ export function AssignForm() {
         <textarea
           rows={3}
           value={task}
-          onChange={(e) => setTask(e.target.value)}
+          onChange={(e) => dispatch({ type: "edit", field: "task", value: e.target.value })}
           placeholder="Describe what the agent should do…"
           className="mt-1 w-full rounded-md border border-line bg-paper p-2 text-sm outline-none focus:border-accent"
         />
@@ -144,7 +230,7 @@ export function AssignForm() {
           <input
             list="work-roster"
             value={agentId}
-            onChange={(e) => setAgentId(e.target.value)}
+            onChange={(e) => dispatch({ type: "edit", field: "agentId", value: e.target.value })}
             placeholder="Pick an agent or type its ID"
             spellCheck={false}
             className="mt-1 w-full rounded-md border border-line bg-paper px-2 py-1.5 font-mono text-xs outline-none focus:border-accent"
@@ -164,7 +250,7 @@ export function AssignForm() {
           <span className="text-xs text-ink-soft">New agent name (optional)</span>
           <input
             value={spawnName}
-            onChange={(e) => setSpawnName(e.target.value)}
+            onChange={(e) => dispatch({ type: "edit", field: "spawnName", value: e.target.value })}
             placeholder="Name the new agent"
             spellCheck={false}
             className="mt-1 w-full rounded-md border border-line bg-paper px-2 py-1.5 text-xs outline-none focus:border-accent"
@@ -177,7 +263,7 @@ export function AssignForm() {
           <span className="text-xs text-ink-soft">Budget (optional)</span>
           <input
             value={budget}
-            onChange={(e) => setBudget(e.target.value)}
+            onChange={(e) => dispatch({ type: "edit", field: "budget", value: e.target.value })}
             placeholder="e.g. 100"
             spellCheck={false}
             inputMode="numeric"
@@ -188,7 +274,7 @@ export function AssignForm() {
           </span>
         </label>
       </div>
-      {budgetBad ? (
+      {budgetInvalid ? (
         <p role="alert" className="mt-1 text-xs text-err">
           Enter a number for the budget, like 100, or leave it empty.
         </p>
@@ -197,7 +283,7 @@ export function AssignForm() {
       {!confirming ? (
         <button
           type="button"
-          onClick={() => setConfirming(true)}
+          onClick={() => dispatch({ type: "review" })}
           disabled={!canSend}
           className="mt-3 w-full rounded-md bg-accent px-3 py-2 text-sm font-medium text-paper hover:bg-accent-deep disabled:opacity-50 sm:w-auto"
         >
@@ -206,20 +292,15 @@ export function AssignForm() {
       ) : (
         <div className="mt-3 rounded-md border border-line bg-paper p-3" data-testid="work-assign-review">
           <p className="text-sm font-medium">Review before assigning</p>
-          <p className="mt-1 break-words text-xs text-ink-soft">Task: {task.trim()}</p>
+          <p className="mt-1 break-words text-xs text-ink-soft">Task: {summary.task}</p>
           <p className="mt-1 break-words text-xs text-ink-soft">
-            Agent:{" "}
-            {agentId.trim()
-              ? agentId.trim()
-              : spawnName.trim()
-                ? `new agent "${spawnName.trim()}"`
-                : "new agent"}
-            {budgetText ? ` · Budget: ${budgetText} units` : ""}
+            Agent: {summary.agent}
+            {summary.budget ? ` · Budget: ${summary.budget} units` : ""}
           </p>
           <div className="mt-2 flex flex-wrap gap-2">
             <button
               type="button"
-              onClick={() => setConfirming(false)}
+              onClick={() => dispatch({ type: "back" })}
               disabled={busy}
               className="rounded border border-line px-3 py-1.5 text-xs hover:bg-ink/5 disabled:opacity-50"
             >

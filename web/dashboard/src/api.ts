@@ -11,6 +11,11 @@ import {
   mintTraveler,
   type Traveler,
 } from "./lib/travel";
+import {
+  classifyActionError,
+  classifyActionResult,
+  recordBrowserAction,
+} from "./lib/action-trail";
 
 /**
  * The ONE typed client every module uses (prd-web.md 3.3 resp. 4). It
@@ -128,6 +133,19 @@ function headers(json: boolean): HeadersInit {
  * recorded, never silent — so the dashboard still works. The lane that
  * actually answered is named in state.lastRoute (the /chain badge). */
 export async function exec(tool: string, args: Record<string, unknown> = {}): Promise<unknown> {
+  try {
+    const raw = await routeExec(tool, args);
+    const outcome = classifyActionResult(raw);
+    recordBrowserAction(tool, outcome.ok, outcome.code);
+    return raw;
+  } catch (error) {
+    const outcome = classifyActionError(error);
+    recordBrowserAction(tool, false, outcome.code);
+    throw error;
+  }
+}
+
+async function routeExec(tool: string, args: Record<string, unknown> = {}): Promise<unknown> {
   const s = getState();
   // (wave 19.25) THE USER'S OWN DOOR FIRST: when a pod endpoint is set
   // and verified, door calls go BROWSER-DIRECT to that origin's

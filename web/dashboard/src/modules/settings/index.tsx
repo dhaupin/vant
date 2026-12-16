@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 import { actions, useApp, useAppRaw } from "../../state";
+import { useOperatorSeat } from "../../frame/conn";
+import { loadDashboardSettings, saveDashboardSettings } from "../../lib/dashboard-settings";
 import { Help } from "../../frame/Tooltip";
 import { ConfirmationModal } from "./confirm";
 import { readRelayPosture } from "./relay-posture";
@@ -885,6 +887,14 @@ export default function Settings() {
         <RelayPosture />
       </Section>
 
+      {app.account?.role === "admin" ? (
+        <Section title="Dashboard display">
+          <Help text="Dashboard-wide display settings. Changing this needs an admin account with an active operator seat for this pod.">
+            <DashboardDisplayCard />
+          </Help>
+        </Section>
+      ) : null}
+
       {/* (wave 19.28, owner) the OSS lander setting: the admin's own HTML
           and/or markdown becomes the signed-out landing page. Admin-only
           read+write by the route's gate (the ONE admin gate); the built-in
@@ -1309,6 +1319,89 @@ function LanderCard() {
       </div>
       {note ? <p className="text-xs text-moss">{note}</p> : null}
       {err ? <p className="text-xs text-err">{err}</p> : null}
+    </div>
+  );
+}
+
+/**
+ * Dashboard-wide display setting (Round 176): Show private models. The saved
+ * value lives in the dashboard's KV and applies to the Files page's private
+ * model paths. Saving needs an admin account with an active operator seat;
+ * the server enforces the seat gate too.
+ */
+function DashboardDisplayCard() {
+  const property = useApp((s) => s.property);
+  const operatorSeat = useOperatorSeat();
+  const [showPrivateModels, setShowPrivateModels] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    loadDashboardSettings(property).then((settings) => {
+      if (alive) setShowPrivateModels(settings.showPrivateModels);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [property]);
+
+  const change = async (next: boolean) => {
+    if (!operatorSeat || busy) return;
+    setErr(null);
+    setNote(null);
+    const previous = showPrivateModels;
+    setShowPrivateModels(next);
+    setBusy(true);
+    try {
+      const saved = await saveDashboardSettings(property, { showPrivateModels: next });
+      setShowPrivateModels(saved.showPrivateModels);
+      setNote(
+        saved.showPrivateModels
+          ? "Saved. The dashboard may show private models."
+          : "Saved. Private models are hidden on the dashboard.",
+      );
+    } catch (e) {
+      setShowPrivateModels(previous);
+      setErr(e instanceof Error ? e.message : "The server did not save this dashboard setting.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="text-sm" data-testid="dashboard-display-card">
+      <label className="flex items-start gap-2">
+        <input
+          type="checkbox"
+          data-testid="show-private-models-toggle"
+          checked={showPrivateModels}
+          disabled={!operatorSeat || busy}
+          onChange={(event) => void change(event.target.checked)}
+          className="mt-0.5"
+        />
+        <span>
+          <span className="font-medium text-ink">Show private models</span> on the dashboard
+          Files page
+        </span>
+      </label>
+      <p className="mt-2 text-xs text-ink-soft">
+        Off hides private model paths and entries on the Files page. On lets an operator-seat
+        user browse models/private. The pod door still requires an operator seat for every
+        storage and tmp call.
+      </p>
+      {!operatorSeat ? (
+        <p className="mt-2 text-xs text-ink-soft" data-testid="dashboard-display-seat-note">
+          Bind an operator seat for this pod to change this setting.
+        </p>
+      ) : null}
+      {note ? <p className="mt-2 text-xs text-moss">{note}</p> : null}
+      {err ? (
+        <p role="alert" className="mt-2 text-xs text-err" data-testid="dashboard-display-error">
+          {err}
+        </p>
+      ) : null}
     </div>
   );
 }

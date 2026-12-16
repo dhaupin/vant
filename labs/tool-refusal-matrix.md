@@ -17,18 +17,19 @@ Limits: the class is one hop of static reading, not a proof of what a tool retur
 
 | Class | Tools |
 |-------|-------|
-| RETURNS | 52 |
-| THROWS | 16 |
+| RETURNS | 60 |
+| THROWS | 17 |
 | BOTH | 2 |
-| UNKNOWN | 288 |
-| **Total** | **358** |
+| UNKNOWN | 275 |
+| **Total** | **354** |
 
-Digest (sha256 of `name<TAB>class` lines, sorted by name): `ac10207ce76355eab7ef4574dbeff3c55293396d16195bb8764dcc9061ffcbe7`
+Digest (sha256 of `name<TAB>class` lines, sorted by name): `542ed00c91665ce80c2ba21e1cd6907e39a451c328c2b8155c9ccf2af725bcee`
 
 ## Matrix
 
 | Tool | Class | Modules the handler requires |
 |------|-------|------------------------------|
+| `agent_get` | RETURNS | `agents` |
 | `agent_kill` | UNKNOWN | `agents` |
 | `agent_list` | UNKNOWN | `agents` |
 | `agent_proto_list` | UNKNOWN | `agents` |
@@ -79,6 +80,7 @@ Digest (sha256 of `name<TAB>class` lines, sorted by name): `ac10207ce76355eab7ef
 | `compute_invoke` | THROWS | `sudo` |
 | `compute_list` | UNKNOWN | - |
 | `compute_status` | UNKNOWN | - |
+| `consciousness_status` | RETURNS | `consciousness` |
 | `consensus_create` | UNKNOWN | - |
 | `consensus_get` | UNKNOWN | - |
 | `consensus_list` | UNKNOWN | - |
@@ -131,6 +133,8 @@ Digest (sha256 of `name<TAB>class` lines, sorted by name): `ac10207ce76355eab7ef
 | `guest_list` | UNKNOWN | `guests` |
 | `guest_revoke` | UNKNOWN | `guests` |
 | `islands_canAccess` | UNKNOWN | `habitat` |
+| `leisure_autoPursue` | RETURNS | `leisure` |
+| `leisure_status` | RETURNS | `leisure` |
 | `lineage_record` | UNKNOWN | - |
 | `lineage_stats` | UNKNOWN | - |
 | `lineage_trace` | UNKNOWN | - |
@@ -153,12 +157,21 @@ Digest (sha256 of `name<TAB>class` lines, sorted by name): `ac10207ce76355eab7ef
 | `msg_list` | UNKNOWN | - |
 | `msg_send` | UNKNOWN | - |
 | `msg_subscribe` | UNKNOWN | - |
+| `nature_flick` | RETURNS | - |
+| `nature_status` | RETURNS | - |
 | `nodes_list` | UNKNOWN | - |
+| `object_attach` | UNKNOWN | `objects`, `traveler` |
+| `object_define` | UNKNOWN | `objects`, `traveler` |
+| `object_delete` | UNKNOWN | `objects`, `traveler` |
+| `object_detach` | UNKNOWN | `objects`, `traveler` |
+| `object_get` | UNKNOWN | `objects`, `traveler` |
+| `object_list` | UNKNOWN | `objects`, `traveler` |
 | `pairing_voucher_generate` | RETURNS | `guests` |
 | `pairing_voucher_redeem` | RETURNS | `config`, `guests` |
 | `qos_canProceed` | UNKNOWN | - |
 | `qos_checkQuota` | UNKNOWN | - |
 | `qos_recordFailure` | UNKNOWN | - |
+| `qos_status` | UNKNOWN | `qos` |
 | `qos_withTimeout` | RETURNS | - |
 | `recursion_batch` | UNKNOWN | `recursion` |
 | `recursion_lookup` | UNKNOWN | `recursion` |
@@ -167,7 +180,11 @@ Digest (sha256 of `name<TAB>class` lines, sorted by name): `ac10207ce76355eab7ef
 | `recursion_traverse` | UNKNOWN | `recursion` |
 | `relay_ride` | UNKNOWN | `api` |
 | `relay_status` | UNKNOWN | `api` |
+| `resolution_status` | UNKNOWN | `resolution` |
+| `rules_evaluate` | THROWS | `rules` |
+| `rules_list` | UNKNOWN | `rules` |
 | `security_pipeline_report` | UNKNOWN | `audit`, `config`, `security-pipeline` |
+| `settlements_list` | UNKNOWN | `settlement` |
 | `skill_proto_list` | UNKNOWN | - |
 | `skill_proto_load` | RETURNS | - |
 | `stream_complete` | UNKNOWN | - |
@@ -200,6 +217,8 @@ Digest (sha256 of `name<TAB>class` lines, sorted by name): `ac10207ce76355eab7ef
 | `teams_listOrgs` | UNKNOWN | - |
 | `teams_listRoles` | UNKNOWN | - |
 | `teams_listTeams` | UNKNOWN | - |
+| `tempo_receipts` | RETURNS | `tempo` |
+| `tempo_status` | RETURNS | `tempo` |
 | `traveler_audit` | THROWS | `traveler` |
 | `traveler_carry` | THROWS | `carriers`, `traveler` |
 | `traveler_fetch` | UNKNOWN | - |
@@ -224,22 +243,9 @@ Digest (sha256 of `name<TAB>class` lines, sorted by name): `ac10207ce76355eab7ef
 | `vant_boot_status` | UNKNOWN | `boot` |
 | `vant_brain_backup` | UNKNOWN | - |
 | `vant_brain_backups` | UNKNOWN | - |
-| `vant_brain_clear` | UNKNOWN | - |
-| `vant_brain_clear_dropbox` | UNKNOWN | - |
 | `vant_brain_clear_handlers` | UNKNOWN | - |
-| `vant_brain_delete_file` | UNKNOWN | - |
-| `vant_brain_drop_file` | UNKNOWN | - |
-| `vant_brain_get_file` | UNKNOWN | - |
 | `vant_brain_handlers` | UNKNOWN | - |
-| `vant_brain_list_files` | UNKNOWN | - |
-| `vant_brain_my_drop` | UNKNOWN | - |
-| `vant_brain_my_get` | UNKNOWN | - |
-| `vant_brain_my_list` | UNKNOWN | - |
-| `vant_brain_my_stuff` | UNKNOWN | - |
 | `vant_brain_restore` | UNKNOWN | - |
-| `vant_brain_stash` | UNKNOWN | - |
-| `vant_brain_update_my_stuff` | UNKNOWN | - |
-| `vant_brain_your_stuff` | UNKNOWN | - |
 | `vant_branch_auto` | UNKNOWN | `branch` |
 | `vant_branch_changed_brains` | UNKNOWN | `branch` |
 | `vant_branch_is_dirty` | UNKNOWN | `branch` |
@@ -354,22 +360,11 @@ Digest (sha256 of `name<TAB>class` lines, sorted by name): `ac10207ce76355eab7ef
 | `vant_tmp_cacheClear` | UNKNOWN | `tmp` |
 | `vant_tmp_cacheGet` | UNKNOWN | `tmp` |
 | `vant_tmp_cacheSet` | UNKNOWN | `tmp` |
-| `vant_tmp_dropboxClear` | UNKNOWN | `tmp` |
-| `vant_tmp_dropboxDelete` | UNKNOWN | `tmp` |
-| `vant_tmp_dropboxGet` | UNKNOWN | `tmp` |
-| `vant_tmp_dropboxList` | UNKNOWN | `tmp` |
-| `vant_tmp_dropboxPut` | UNKNOWN | `tmp` |
+| `vant_tmp_clear` | UNKNOWN | `tmp` |
+| `vant_tmp_delete` | UNKNOWN | `tmp` |
 | `vant_tmp_get` | UNKNOWN | `tmp` |
 | `vant_tmp_list` | UNKNOWN | `tmp` |
-| `vant_tmp_myStuffDelete` | UNKNOWN | `tmp` |
-| `vant_tmp_myStuffGet` | UNKNOWN | `tmp` |
-| `vant_tmp_myStuffList` | UNKNOWN | `tmp` |
-| `vant_tmp_myStuffPut` | UNKNOWN | `tmp` |
 | `vant_tmp_put` | UNKNOWN | `tmp` |
-| `vant_tmp_yourStuffDelete` | UNKNOWN | `tmp` |
-| `vant_tmp_yourStuffGet` | UNKNOWN | `tmp` |
-| `vant_tmp_yourStuffList` | UNKNOWN | `tmp` |
-| `vant_tmp_yourStuffPut` | UNKNOWN | `tmp` |
 | `vant_universe_diff` | RETURNS | - |
 | `vant_universe_fork` | RETURNS | - |
 | `vant_universe_record` | RETURNS | - |
@@ -377,7 +372,8 @@ Digest (sha256 of `name<TAB>class` lines, sorted by name): `ac10207ce76355eab7ef
 | `vant_universe_snapshot` | RETURNS | - |
 | `vant_universe_status` | UNKNOWN | - |
 | `vant_update_island_triggers` | UNKNOWN | - |
-| `work_assign` | RETURNS | `agents`, `era`, `escrow` |
+| `vant_vaf_status` | UNKNOWN | `vaf` |
+| `work_assign` | RETURNS | `agents`, `audit`, `era`, `escrow` |
 | `world_act` | UNKNOWN | - |
 | `world_connect` | UNKNOWN | - |
 | `world_coord` | UNKNOWN | - |
