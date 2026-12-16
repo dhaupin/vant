@@ -73,6 +73,7 @@ function main() {
         assert.strictEqual(caps.canWrite, true, 'canWrite changed');
         assert.strictEqual(caps.canSpawn, true, 'canSpawn changed');
         assert.strictEqual(caps.canDelete, true, 'legacy grant was not upgraded with canDelete');
+        assert.strictEqual(caps.canTrade, true, 'legacy grant was not upgraded with canTrade');
         assert.deepStrictEqual(upgraded.keepMe, legacy.keepMe, 'unrelated config field was changed');
         assert.ok(fs.existsSync(path.join(tmp, 'config.ini')), 'init did not write config.ini');
 
@@ -91,6 +92,7 @@ function main() {
                 const after = await mcp.execute('vant_tmp_list', { space: 'shared' });
                 console.log('LIVE=' + JSON.stringify({
                     canDelete: sandbox.can('canDelete'),
+                    canTrade: sandbox.can('canTrade'),
                     put, listed, del, cleared,
                     left: after && after.files ? after.files.length : -1
                 }));
@@ -110,6 +112,7 @@ function main() {
         assert.ok(m, 'live child did not report LIVE line: ' + (live.stdout || '').slice(0, 500));
         const got = JSON.parse(m[1]);
         assert.strictEqual(got.canDelete, true, 'boot did not hydrate canDelete: ' + JSON.stringify(got));
+        assert.strictEqual(got.canTrade, true, 'boot did not hydrate canTrade: ' + JSON.stringify(got));
         assert.strictEqual(got.put && got.put.saved, 'legacy-live.txt', 'tmp put failed: ' + JSON.stringify(got.put));
         assert.ok(got.listed && Array.isArray(got.listed.files) && got.listed.files.some((f) => f.name === 'legacy-live.txt'),
             'tmp list missed the shared file: ' + JSON.stringify(got.listed));

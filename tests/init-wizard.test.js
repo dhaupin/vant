@@ -95,6 +95,9 @@ console.log('\n🧙 INIT WIZARD PINS (issue #182)\n');
         if (saved.orgchart && saved.orgchart.operatorCapabilities && saved.orgchart.operatorCapabilities.canDelete === true)
             ok('legacy init rerun persists canDelete:true');
         else bad('legacy init canDelete persisted', JSON.stringify(saved.orgchart && saved.orgchart.operatorCapabilities));
+        if (saved.orgchart && saved.orgchart.operatorCapabilities && saved.orgchart.operatorCapabilities.canTrade === true)
+            ok('legacy init rerun persists canTrade:true');
+        else bad('legacy init canTrade persisted', JSON.stringify(saved.orgchart && saved.orgchart.operatorCapabilities));
         if (/operator capabilities upgraded/.test(out)) ok('legacy init rerun reports the capability upgrade');
         else bad('legacy init upgrade output', out.slice(-160));
         if (saved.ui && saved.ui.theme === 'keep-me' && saved.orgchart.customField === 'keep-this-too'
@@ -111,7 +114,7 @@ console.log('\n🧙 INIT WIZARD PINS (issue #182)\n');
             const deny = {
                 orgchart: {
                     operatorScopes: ['read', 'write', 'spawn', 'execute'],
-                    operatorCapabilities: { canRead: true, canWrite: true, canSpawn: true, canDelete: false }
+                    operatorCapabilities: { canRead: true, canWrite: true, canSpawn: true, canDelete: false, canTrade: false }
                 }
             };
             fs.writeFileSync(denyPath, JSON.stringify(deny, null, 2));
@@ -123,6 +126,9 @@ console.log('\n🧙 INIT WIZARD PINS (issue #182)\n');
             if (rd.status === 0 && savedDeny.orgchart.operatorCapabilities.canDelete === false)
                 ok('legacy init rerun preserves explicit canDelete:false');
             else bad('legacy init explicit canDelete false', rd.status + ': ' + JSON.stringify(savedDeny.orgchart.operatorCapabilities));
+            if (rd.status === 0 && savedDeny.orgchart.operatorCapabilities.canTrade === false)
+                ok('legacy init rerun preserves explicit canTrade:false');
+            else bad('legacy init explicit canTrade false', rd.status + ': ' + JSON.stringify(savedDeny.orgchart.operatorCapabilities));
         } finally {
             fs.rmSync(denyDir, { recursive: true, force: true });
         }

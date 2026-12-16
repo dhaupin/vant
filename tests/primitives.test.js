@@ -74,6 +74,7 @@ test('contract: primitives.js requires ZERO Vant modules (node builtins only, ev
 test('contract: primitives exports the documented primitives', () => {
     const p = require(PRIM_PATH);
     if (typeof p.atomicWriteFile !== 'function') return { success: false, error: 'atomicWriteFile missing' };
+    if (typeof p.readFileSync !== 'function') return { success: false, error: 'readFileSync missing' };
     if (typeof p.sleep !== 'function') return { success: false, error: 'sleep missing' };
     return true;
 });
@@ -102,6 +103,24 @@ test('atomicWriteFile: temp + rename, no leftovers, nested dirs, buffers', () =>
         if (fs.readFileSync(nested, 'utf8') !== 'nested') return { success: false, error: 'nested write failed' };
         atomicWriteFile(path.join(dir, 'buf.bin'), Buffer.from([1, 2, 3]));
         if (fs.readFileSync(path.join(dir, 'buf.bin')).length !== 3) return { success: false, error: 'buffer write failed' };
+        return true;
+    } finally {
+        fs.rmSync(dir, { recursive: true, force: true });
+    }
+});
+
+test('readFileSync: reads text and buffers and keeps ENOENT', () => {
+    const { atomicWriteFile, readFileSync } = require(PRIM_PATH);
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vant-prim-read-'));
+    try {
+        const target = path.join(dir, 'read.txt');
+        atomicWriteFile(target, 'hello-read');
+        if (readFileSync(target, 'utf8') !== 'hello-read') return { success: false, error: 'text mismatch' };
+        const buf = readFileSync(target);
+        if (!Buffer.isBuffer(buf) || buf.toString('utf8') !== 'hello-read') return { success: false, error: 'buffer mismatch' };
+        let code = null;
+        try { readFileSync(path.join(dir, 'absent.txt'), 'utf8'); } catch (e) { code = e.code; }
+        if (code !== 'ENOENT') return { success: false, error: 'ENOENT lost: ' + code };
         return true;
     } finally {
         fs.rmSync(dir, { recursive: true, force: true });

@@ -219,6 +219,38 @@ async function main() {
         assert(JSON.parse(m[1]).canDelete === false, 'explicit canDelete:false must stay false: ' + m[1]);
     });
 
+    await test('legacy operatorCapabilities without canTrade upgrades on cold boot', () => {
+        // Existing installs persisted only canRead/canWrite/canSpawn. Boot must
+        // hydrate canTrade so dashboard market trades stop refusing.
+        const existing = config.loadBrainConfig(SCRATCH_BRAIN) || {};
+        const merged = { ...existing, orgchart: { ...(existing.orgchart || {}), operatorCapabilities: { canRead: true, canWrite: true, canSpawn: true } } };
+        assert(config.saveBrainConfig(SCRATCH_BRAIN, merged), 'saveBrainConfig failed');
+        const out = coldRun(`
+            require(${JSON.stringify(lib('boot'))}).init({ taskId: 'trade-upgrade', scopes: ['read','write'], debug: false });
+            const sb = require(${JSON.stringify(lib('sandbox'))});
+            console.log('TRADE=' + JSON.stringify({ canTrade: sb.can('canTrade'), canDelete: sb.can('canDelete') }));
+        `, 'canTrade upgrade');
+        const m = out.match(/TRADE=(\{.*\})/);
+        assert(m, 'trade line missing: ' + out.slice(0, 300));
+        const got = JSON.parse(m[1]);
+        assert(got.canTrade === true, 'legacy canTrade must hydrate true: ' + m[1]);
+        assert(got.canDelete === true, 'legacy canDelete must also hydrate true: ' + m[1]);
+    });
+
+    await test('explicit canTrade:false is not widened by the upgrade rule', () => {
+        const existing = config.loadBrainConfig(SCRATCH_BRAIN) || {};
+        const merged = { ...existing, orgchart: { ...(existing.orgchart || {}), operatorCapabilities: { canRead: true, canWrite: true, canSpawn: true, canDelete: true, canTrade: false } } };
+        assert(config.saveBrainConfig(SCRATCH_BRAIN, merged), 'saveBrainConfig failed');
+        const out = coldRun(`
+            require(${JSON.stringify(lib('boot'))}).init({ taskId: 'explicit-trade-deny', scopes: ['read','write'], debug: false });
+            const sb = require(${JSON.stringify(lib('sandbox'))});
+            console.log('EXPLICIT_TRADE=' + JSON.stringify({ canTrade: sb.can('canTrade') }));
+        `, 'explicit canTrade false');
+        const m = out.match(/EXPLICIT_TRADE=(\{.*\})/);
+        assert(m, 'explicit trade line missing: ' + out.slice(0, 300));
+        assert(JSON.parse(m[1]).canTrade === false, 'explicit canTrade:false must stay false: ' + m[1]);
+    });
+
     await test('widen-only: boot never NARROWS a host-configured sandbox', () => {
         const out = coldRun(`
             const sb = require(${JSON.stringify(lib('sandbox'))});
