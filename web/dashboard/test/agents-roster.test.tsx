@@ -6,6 +6,7 @@ import Agents, {
   RosterView,
   formatAgentTime,
   parseAgentDetail,
+  rosterRefusal,
   extractRoster,
   filterRoster,
   killArgs,
@@ -59,6 +60,15 @@ describe("extractRoster", () => {
     expect(extractRoster(null)).toEqual([]);
     expect(extractRoster({})).toEqual([]);
     expect(extractRoster({ agents: "nope" })).toEqual([]);
+  });
+
+  it("keeps a returned agent_list refusal typed instead of an empty roster", () => {
+    const err = rosterRefusal({ code: "E_GUEST_ADMIN", error: "agent_list refused" });
+    expect(err).toBeInstanceOf(Error);
+    expect(err?.message).toBe("agent_list refused");
+    expect(err?.code).toBe("E_GUEST_ADMIN");
+    expect(err?.kind).toBe("refused");
+    expect(rosterRefusal({ agents: [], count: 0 })).toBeNull();
   });
 });
 
@@ -231,8 +241,6 @@ describe("RosterView rendering", () => {
       state: "idle",
       brain: "vant",
       workspace: "default",
-      team: null,
-      parent: null,
       capabilities: ["canRead", "canWrite"],
       created: 1000,
       lastSeen: 5000,

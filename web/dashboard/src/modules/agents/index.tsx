@@ -308,12 +308,19 @@ export interface AgentDetail {
   state?: string;
   brain?: string | null;
   workspace?: string | null;
-  team?: string | null;
-  parent?: string | null;
   capabilities: string[] | null;
   created: number | null;
   lastSeen: number | null;
   budget: AgentBudget | null;
+}
+
+/** Returned agent_list refusal as a typed ApiError, else null. */
+export function rosterRefusal(result: unknown): ApiError | null {
+  const failure = actionFailure(result);
+  if (!failure) return null;
+  return new ApiError(failure.message, "refused", undefined, {
+    ...(failure.code ? { code: failure.code } : {}),
+  });
 }
 
 function finiteOrNull(value: unknown): number | null {
@@ -351,8 +358,6 @@ export function parseAgentDetail(raw: unknown): AgentDetail | null {
     ...(typeof row.state === "string" && row.state.trim() ? { state: row.state.trim() } : {}),
     brain: typeof row.brain === "string" && row.brain.trim() ? row.brain.trim() : null,
     workspace: typeof row.workspace === "string" && row.workspace.trim() ? row.workspace.trim() : null,
-    team: typeof row.team === "string" && row.team.trim() ? row.team.trim() : null,
-    parent: typeof row.parent === "string" && row.parent.trim() ? row.parent.trim() : null,
     capabilities,
     created: finiteOrNull(row.created),
     lastSeen: finiteOrNull(row.lastSeen),
@@ -1143,6 +1148,11 @@ export default function Agents() {
     exec("agent_list")
       .then((r) => {
         if (!alive) return;
+        const refused = rosterRefusal(r);
+        if (refused) {
+          setProbe({ kind: "down", err: refused });
+          return;
+        }
         setProbe({ kind: "ok", items: extractRoster(r) });
       })
       .catch((err: unknown) => {
