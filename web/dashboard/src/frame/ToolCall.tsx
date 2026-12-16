@@ -100,21 +100,76 @@ export function toolLabel(name: string, description?: string): string | null {
   return first.charAt(0).toUpperCase() + first.slice(1);
 }
 
-export function ToolCall({ name, description, allowed }: { name: string; description?: string; allowed?: boolean }) {
+export type ToolRisk = "read" | "write" | "admin" | "exec";
+
+export function isRiskyRisk(risk: ToolRisk): boolean {
+  return risk !== "read";
+}
+
+/** Text copied by the explorer's "Copy request" button. */
+export function requestCopyText(name: string, args: string): string {
+  try {
+    return JSON.stringify({ tool: name, args: JSON.parse(args || "{}") }, null, 2);
+  } catch {
+    return `${name} ${args}`;
+  }
+}
+
+export function ToolCall({
+  name,
+  description,
+  allowed,
+  id,
+  risk,
+  highlighted = false,
+  favorite,
+  onToggleFavorite,
+  onRun,
+  showToolsLink = true,
+}: {
+  name: string;
+  description?: string;
+  allowed?: boolean;
+  id?: string;
+  risk?: ToolRisk;
+  highlighted?: boolean;
+  favorite?: boolean;
+  onToggleFavorite?: () => void;
+  onRun?: (ok: boolean) => void;
+  showToolsLink?: boolean;
+}) {
   const [args, setArgs] = useState("{}");
   const label = toolLabel(name, description);
   const [out, setOut] = useState<{ text: string; bad: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  const [copyNote, setCopyNote] = useState("");
   const argsId = useId();
+  const risky = risk ? isRiskyRisk(risk) : false;
 
-  const call = async () => {
+  const copy = async (text: string) => {
+    try {
+      if (typeof navigator === "undefined" || !navigator.clipboard?.writeText) {
+        setCopyNote("Clipboard is not available.");
+        return;
+      }
+      await navigator.clipboard.writeText(text);
+      setCopyNote("Copied.");
+    } catch {
+      setCopyNote("Copy failed.");
+    }
+  };
+
+  const run = async () => {
     setBusy(true);
     try {
       const result = await exec(name, JSON.parse(args || "{}") as Record<string, unknown>);
       // (round 115) A returned refusal keeps HTTP 200 (decision, round 114).
       // Read the result shape so the panel shows the refusal, not a success;
       // (round 124) an array answer is classified row by row.
-      setOut(resultView(result));
+      const view = resultView(result);
+      setOut(view);
+      onRun?.(!view.bad);
     } catch (err) {
       const waitNote = err instanceof ApiError && typeof err.retryAfterSeconds === "number" && err.retryAfterSeconds >= 1
         ? `\nretry after ${Math.ceil(err.retryAfterSeconds)}s` : "";
@@ -126,16 +181,40 @@ export function ToolCall({ name, description, allowed }: { name: string; descrip
             : String(err),
         bad: true,
       });
+      onRun?.(false);
     } finally {
       setBusy(false);
+      setConfirming(false);
     }
   };
 
+  const onRunClick = () => {
+    if (risky && !confirming) {
+      setConfirming(true);
+      return;
+    }
+    void run();
+  };
+
   return (
-    <details className="mt-3 rounded-lg border border-line bg-surface p-3 text-sm">
+    <details
+      id={id}
+      data-highlighted={highlighted ? "true" : undefined}
+      className={`mt-3 rounded-lg border bg-surface p-3 text-sm ${
+        highlighted ? "border-accent ring-1 ring-accent" : "border-line"
+      }`}
+    >
       <summary className="flex cursor-pointer flex-wrap items-baseline gap-2 text-xs font-medium">
         <span>{label ?? name}</span>
         {label ? <span className="font-mono text-[10px] font-normal text-ink-soft">· {name}</span> : null}
+        {risk ? (
+          <span
+            data-testid={`tool-risk-${name}`}
+            className="rounded-full border border-line bg-paper px-2 py-0.5 text-[10px] font-normal text-ink-soft"
+          >
+            {risk}
+          </span>
+        ) : null}
         {typeof allowed === "boolean" ? (
           <span
             data-testid={`tool-seat-${name}`}
@@ -148,6 +227,32 @@ export function ToolCall({ name, description, allowed }: { name: string; descrip
             {allowed ? "Allowed" : "Refused"}
           </span>
         ) : null}
+        {onToggleFavorite ? (
+          <button
+            type="button"
+            aria-pressed={favorite === true}
+            aria-label={favorite ? `Remove ${name} from favorites` : `Add ${name} to favorites`}
+            data-testid={`tool-favorite-${name}`}
+            onClick={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              onToggleFavorite();
+            }}
+            className="rounded border border-line px-1.5 py-0.5 text-[10px] font-normal text-ink-soft hover:bg-ink/5"
+          >
+            {favorite ? "★" : "☆"}
+          </button>
+        ) : null}
+        {showToolsLink ? (
+          <a
+            href={`/tools#${encodeURIComponent(name)}`}
+            data-testid={`tool-link-${name}`}
+            onClick={(e) => e.stopPropagation()}
+            className="text-[10px] font-normal text-accent hover:underline"
+          >
+            Open in Tools
+          </a>
+        ) : null}
       </summary>
       {description ? <p className="mt-1 text-xs text-ink-soft">{description}</p> : null}
       <label htmlFor={argsId} className="mt-2 block text-xs font-medium text-ink-soft">
@@ -157,18 +262,67 @@ export function ToolCall({ name, description, allowed }: { name: string; descrip
         id={argsId}
         rows={3}
         value={args}
-        onChange={(e) => setArgs(e.target.value)}
+        onChange={(e) => {
+          setArgs(e.target.value);
+          setConfirming(false);
+        }}
         spellCheck={false}
         className="mt-1 w-full rounded border border-line bg-paper p-2 font-mono text-xs"
       />
-      <button
-        type="button"
-        onClick={call}
-        disabled={busy}
-        className="mt-2 rounded bg-accent px-2.5 py-1 text-xs text-paper hover:bg-accent-deep disabled:opacity-50"
-      >
-        {busy ? "Running…" : "Run action"}
-      </button>
+      <div className="mt-2 flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          onClick={() => void copy(requestCopyText(name, args))}
+          data-testid={`tool-copy-request-${name}`}
+          className="rounded border border-line px-2 py-1 text-xs hover:bg-ink/5"
+        >
+          Copy request
+        </button>
+        {out ? (
+          <button
+            type="button"
+            onClick={() => void copy(out.text)}
+            data-testid={`tool-copy-result-${name}`}
+            className="rounded border border-line px-2 py-1 text-xs hover:bg-ink/5"
+          >
+            Copy result
+          </button>
+        ) : null}
+        {copyNote ? (
+          <span role="status" className="text-xs text-ink-soft">
+            {copyNote}
+          </span>
+        ) : null}
+      </div>
+      {risky && confirming ? (
+        <p
+          role="alert"
+          data-testid={`tool-confirm-note-${name}`}
+          className="mt-2 rounded border border-err/40 bg-err/5 px-2 py-1.5 text-xs text-err"
+        >
+          This is a {risk} action. Review the arguments, then confirm to run it.
+        </p>
+      ) : null}
+      <div className="mt-2 flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          onClick={onRunClick}
+          disabled={busy}
+          data-testid={`tool-run-${name}`}
+          className="rounded bg-accent px-2.5 py-1 text-xs text-paper hover:bg-accent-deep disabled:opacity-50"
+        >
+          {busy ? "Running…" : risky ? (confirming ? "Confirm run" : "Review action") : "Run action"}
+        </button>
+        {risky && confirming ? (
+          <button
+            type="button"
+            onClick={() => setConfirming(false)}
+            className="rounded border border-line px-2 py-1 text-xs hover:bg-ink/5"
+          >
+            Cancel
+          </button>
+        ) : null}
+      </div>
       {out ? (
         <div aria-live="polite">
           <p className="mt-3 text-xs font-medium text-ink-soft">Result</p>

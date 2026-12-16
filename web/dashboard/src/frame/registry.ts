@@ -325,6 +325,17 @@ export const MODULES = [
     load: () => import("../modules/nodes"),
   },
   {
+    id: "agora",
+    title: "Agora",
+    blurb: "Crew-bus node map, sync state, and remote votes.",
+    route: "/agora",
+    tiers: ["O", "A", "S"],
+    section: "observe",
+    families: [],
+    icon: Network,
+    load: () => import("../modules/agora"),
+  },
+  {
     // (prd-carrier-share.md 3.2 P5a) the carriers module: lane roster,
     // letter ledger, stamp gallery, share panel, plates roster. Every
     // surface renders what the door really answers; the share panel's

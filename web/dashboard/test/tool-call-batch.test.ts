@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { resultView } from "../src/frame/ToolCall";
+import { requestCopyText, resultView } from "../src/frame/ToolCall";
 
 /**
  * (round 124) The tool-call panel uses classifyRows for array answers.
@@ -69,5 +69,12 @@ describe("ToolCall batch/array result view (round 124)", () => {
     const view = resultView(result);
     expect(view.bad).toBe(false);
     expect(view.text).toBe(JSON.stringify(result, null, 2));
+  });
+
+  it("builds copy request text with the tool name and parsed args", () => {
+    expect(requestCopyText("market_list", '{"title":"x"}')).toBe(
+      JSON.stringify({ tool: "market_list", args: { title: "x" } }, null, 2),
+    );
+    expect(requestCopyText("market_list", "not json")).toBe("market_list not json");
   });
 });
