@@ -410,6 +410,17 @@ export function expiredOpenTopic(
   );
 }
 
+/** Status shown on cards and detail: an expired open topic reads Expired when tally is blocked. */
+export function displayedTopicStatus(
+  status: string | undefined,
+  deadline: number | undefined,
+  canTally: boolean,
+  now: number = Date.now(),
+): string {
+  const base = status ?? "unknown";
+  return !canTally && expiredOpenTopic(base, deadline, now) ? "expired" : base;
+}
+
 async function fetchLedger(topic: string, viewer: string): Promise<ConsensusLedger | null> {
   try {
     const args: Record<string, unknown> = { topic };
@@ -557,13 +568,16 @@ function TopicCard({
   summary,
   selected,
   onSelect,
+  canTally,
 }: {
   summary: TopicSummary;
   selected: boolean;
   onSelect: () => void;
+  canTally: boolean;
 }) {
-  const status = topicStatus(summary);
   const ledger = summary.ledger ?? null;
+  const deadline = ledger?.deadline ?? summary.deadline;
+  const status = displayedTopicStatus(topicStatus(summary), deadline, canTally);
   const ballot = Array.isArray(ledger?.ballot)
     ? ledger.ballot.filter((c): c is string => typeof c === "string")
     : [];
@@ -574,7 +588,6 @@ function TopicCard({
         ? Object.keys(ledger.votes).length
         : null;
   const quorum = typeof ledger?.minQuorum === "number" ? ledger.minQuorum : null;
-  const deadline = ledger?.deadline ?? summary.deadline;
   const scoped = !!summary.scoped || !!ledger?.scope;
   const scopeLabel = ledger?.scope?.owner
     ? `${ledger.scope.owner}${ledger.scope.visibility ? ` (${ledger.scope.visibility})` : ""}`
@@ -770,6 +783,7 @@ function DetailPanel({
   defaultAgentId,
   canVote,
   voteLocked,
+  canTally,
   tallyLocked,
   onRetry,
   onVoted,
@@ -780,6 +794,7 @@ function DetailPanel({
   defaultAgentId: string;
   canVote: boolean;
   voteLocked: boolean;
+  canTally: boolean;
   tallyLocked: boolean;
   onRetry: () => void;
   onVoted: (topic: string, agentId: string, outcome: string) => void;
@@ -904,7 +919,13 @@ function DetailPanel({
   const tally = detail.tally;
   const tallyError = detail.tallyError;
   const topic = typeof ledger.topic === "string" && ledger.topic ? ledger.topic : selectedTopic;
-  const status = tally?.status ?? ledger.status ?? summary?.status ?? "unknown";
+  const deadline =
+    typeof ledger.deadline === "number" ? ledger.deadline : summary?.deadline;
+  const status = displayedTopicStatus(
+    tally?.status ?? ledger.status ?? summary?.status,
+    deadline,
+    canTally,
+  );
   const ballot = Array.isArray(ledger.ballot)
     ? ledger.ballot.filter((c): c is string => typeof c === "string")
     : [];
@@ -918,8 +939,6 @@ function DetailPanel({
     typeof ledger.minQuorum === "number" && Number.isFinite(ledger.minQuorum)
       ? ledger.minQuorum
       : null;
-  const deadline =
-    typeof ledger.deadline === "number" ? ledger.deadline : summary?.deadline;
   const trustWeight =
     typeof tally?.useTrustWeight === "boolean"
       ? tally.useTrustWeight
@@ -1588,12 +1607,18 @@ export default function Consensus() {
   }
 
   const topics = list.s === "ok" ? list.topics : [];
+  const displayStatusOf = (summary: TopicSummary) =>
+    displayedTopicStatus(
+      topicStatus(summary),
+      summary.ledger?.deadline ?? summary.deadline,
+      canTally,
+    );
   const statusOptions = ["all", "open", "quorum", "passed", "rejected", "expired"];
   for (const summary of topics) {
-    const st = topicStatus(summary);
+    const st = displayStatusOf(summary);
     if (st && !statusOptions.includes(st)) statusOptions.push(st);
   }
-  const filtered = filterTopics(topics, statusFilter, search, topicStatus);
+  const filtered = filterTopics(topics, statusFilter, search, displayStatusOf);
   const selectedSummary = selectedTopic
     ? topics.find((summary) => summary.topic === selectedTopic)
     : undefined;
@@ -1717,15 +1742,15 @@ export default function Consensus() {
           <Fact label="Topics" value={topics.length} />
           <Fact
             label="Open"
-            value={topics.filter((s) => ["open", "quorum"].includes(topicStatus(s))).length}
+            value={topics.filter((s) => ["open", "quorum"].includes(displayStatusOf(s))).length}
           />
           <Fact
             label="Passed"
-            value={topics.filter((s) => topicStatus(s) === "passed").length}
+            value={topics.filter((s) => displayStatusOf(s) === "passed").length}
           />
           <Fact
             label="Rejected / expired"
-            value={topics.filter((s) => ["rejected", "expired"].includes(topicStatus(s))).length}
+            value={topics.filter((s) => ["rejected", "expired"].includes(displayStatusOf(s))).length}
           />
         </div>
       ) : null}
@@ -1819,6 +1844,7 @@ export default function Consensus() {
                     summary={summary}
                     selected={selectedTopic === summary.topic}
                     onSelect={() => selectTopic(summary.topic)}
+                    canTally={canTally}
                   />
                 ))}
               </ul>
@@ -1834,6 +1860,7 @@ export default function Consensus() {
             defaultAgentId={viewer}
             canVote={canVote}
             voteLocked={voteLocked}
+            canTally={canTally}
             tallyLocked={tallyLocked}
             onRetry={() => setReloadKey((key) => key + 1)}
             onVoted={handleVoted}

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { deepLink } from "../src/modules/pairing";
 import {
+  corpusNamesOnly,
   filterNoteResults,
   isAddressReadTool,
   isNoteSearchTool,
@@ -57,6 +58,12 @@ describe("brains notes, search, and address tool selection", () => {
       { name: "brain_corpus" },
     ]);
     expect(picked?.name).toBe("brain_corpus");
+  });
+
+  it("flags a brain_list-only Notes view as brain names, not note files", () => {
+    expect(corpusNamesOnly([{ name: "brain_list" }])).toBe(true);
+    expect(corpusNamesOnly([{ name: "brain_list" }, { name: "brain_corpus" }])).toBe(false);
+    expect(corpusNamesOnly([])).toBe(false);
   });
 
   it("parses brain_corpus rows and keeps the source visible", () => {

@@ -77,6 +77,11 @@ export function pickCorpusTool(caps: ToolCap[]): ToolCap | undefined {
   );
 }
 
+/** True when the only usable notes tool is brain_list, which names brains, not notes. */
+export function corpusNamesOnly(caps: ToolCap[]): boolean {
+  return pickCorpusTool(caps)?.name === "brain_list";
+}
+
 /** Note search tools only: market_search is not a notes search. */
 export function isNoteSearchTool(name: string): boolean {
   return /search/i.test(name) && !/^market_|^compute_|^carrier_/.test(name);
@@ -115,6 +120,7 @@ export default function Brains({ initialTab = "corpus" }: { initialTab?: Tab } =
   const usable = (cap: ToolCap): boolean =>
     cap.allowed !== false && (operatorSeat || cap.guestClass === "read");
   const corpusCaps = [...toolsByPrefix(toolsQ.data, "brain_"), ...toolsByPrefix(toolsQ.data, "corpus_")].filter(usable);
+  const corpusNames = corpusNamesOnly(corpusCaps);
   // (P4) The search tab detects REAL search tools by name - the door's
   // semantic searcher is `vant_search_semantic`, and a `brain_search`
   // prefix alone would have missed it. A semantic-named tool is preferred
@@ -168,17 +174,25 @@ export default function Brains({ initialTab = "corpus" }: { initialTab?: Tab } =
             }`}
           >
             {t.label}
-            {!t.ok ? <span className="ml-1 text-ink-soft">(not available)</span> : null}
+            {!t.ok ? <span className="text-ink-soft">{" "}(not available)</span> : null}
           </button>
         ))}
       </div>
       <div className="mt-6">
         {tab === "corpus" ? (
           <>
-            <p className="mb-3 text-xs text-ink-soft">
-              Notes are markdown or text files in this pod&apos;s brain. Open
-              one to read it. JSON state files are left out.
-            </p>
+            {corpusNames ? (
+              <p className="mb-3 text-xs text-ink-soft">
+                This seat can see the names of brains on this pod, but not the
+                note files. Open Note files to read a note by name, or bind an
+                operator seat to list every note.
+              </p>
+            ) : (
+              <p className="mb-3 text-xs text-ink-soft">
+                Notes are markdown or text files in this pod&apos;s brain. Open
+                one to read it. JSON state files are left out.
+              </p>
+            )}
             <Corpus caps={corpusCaps} />
           </>
         ) : null}
@@ -270,6 +284,7 @@ export function nscLike(key: string): boolean {
 
 function Corpus({ caps }: { caps: ToolCap[] }) {
   const listTool = pickCorpusTool(caps);
+  const namesOnly = listTool?.name === "brain_list";
   const [type, setType] =
     useState<"idle" | "loading" | "ok" | "refused">("idle");
   const [rows, setRows] = useState<Row[]>([]);
@@ -308,6 +323,11 @@ function Corpus({ caps }: { caps: ToolCap[] }) {
   return (
     <div>
       {type === "loading" ? <p className="text-sm text-ink-soft">Loading notes…</p> : null}
+      {type === "ok" && namesOnly && rows.length > 0 ? (
+        <p className="mb-2 text-xs text-ink-soft">
+          Brain names from this pod, not note files.
+        </p>
+      ) : null}
       {type === "ok" && rows.length > 0 ? (
         <ul className="space-y-1.5">
           {rows.map((row, i) => {
@@ -339,7 +359,9 @@ function Corpus({ caps }: { caps: ToolCap[] }) {
         <p className="text-sm text-ink-soft">
           {opaque
             ? "The pod sent an answer, but this page could not read any notes. The pod's answer is below."
-            : "The pod returned no notes yet."}
+            : namesOnly
+              ? "The pod returned no brain names."
+              : "The pod returned no notes yet."}
         </p>
       ) : null}
       {type === "ok" && opaque && rows.length === 0 ? (

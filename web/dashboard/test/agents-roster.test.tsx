@@ -16,6 +16,7 @@ import Agents, {
   resultFailed,
   resultText,
   rosterStats,
+  rosterTenantFiltered,
   runAgentKill,
   runAgentProtoList,
   runAgentProtoLoad,
@@ -175,6 +176,18 @@ describe("filterRoster", () => {
   });
 });
 
+describe("agent_list tenant filter detection", () => {
+  it("reads the pod's tenantFilter.applied flag only when it is truly applied", () => {
+    expect(
+      rosterTenantFiltered({ agents: [], count: 0, tenantFilter: { applied: true, failed: false } }),
+    ).toBe(true);
+    expect(rosterTenantFiltered({ agents: [], tenantFilter: { applied: false } })).toBe(false);
+    expect(rosterTenantFiltered({ agents: [] })).toBe(false);
+    expect(rosterTenantFiltered([])).toBe(false);
+    expect(rosterTenantFiltered(null)).toBe(false);
+  });
+});
+
 describe("RosterView rendering", () => {
   const items: RosterAgent[] = [
     { agentId: "a1", name: "Ada", role: "builder", state: "running", mcp: true },
@@ -218,6 +231,21 @@ describe("RosterView rendering", () => {
     expect(html).toContain(">0<");
     expect(html).not.toContain("Showing ");
     expect(html).not.toContain("Search agents");
+  });
+
+  it("says when the empty roster is filtered for this seat", () => {
+    const html = renderToString(
+      <RosterView
+        items={[]}
+        query=""
+        stateFilter="all"
+        emptyTitle="No agents visible to this seat"
+        emptyDetail="The pod filtered the agent roster for this guest."
+      />,
+    );
+    expect(html).toContain("No agents visible to this seat");
+    expect(html).toContain("The pod filtered the agent roster for this guest.");
+    expect(html).not.toContain("No agents are registered on this pod yet");
   });
 
   it("renders the agent detail panel and loads extra door fields when allowed", () => {
