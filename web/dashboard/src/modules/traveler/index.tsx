@@ -4,7 +4,7 @@ import { localShape, mintTraveler, TRAVEL_VERSION, TRAVEL_CODES, type Traveler }
 import { Refusal } from "../../frame/Refusal";
 import { Spinner } from "../../frame/ui";
 import { LineageView, idRefusal, readLineage, type TravelerStatusOut } from "./lineage";
-import { useOperatorSeat } from "../../frame/conn";
+import { useOperatorSeat, useToolsQuery, toolsByPrefix } from "../../frame/conn";
 import { AdvanceTravelerGate } from "./advance";
 
 /**
@@ -168,7 +168,15 @@ function SendCard({ onSent }: { onSent: (t: Traveler) => void }) {
  * PLACE, unreadable bodies counted, and the verbatim answer still available
  * one disclosure down.
  */
-function LedgerCard({ prefillId }: { prefillId: string | null }) {
+function LedgerCard({
+  prefillId,
+  canAudit,
+  auditLocked,
+}: {
+  prefillId: string | null;
+  canAudit: boolean;
+  auditLocked: boolean;
+}) {
   const [id, setId] = useState(prefillId ?? "");
   const [verdict, setVerdict] = useState<Verdict>({ s: "idle" });
   const [status, setStatus] = useState<TravelerStatusOut | null>(null);
@@ -219,6 +227,7 @@ function LedgerCard({ prefillId }: { prefillId: string | null }) {
   }
 
   async function copy(): Promise<void> {
+    if (!canAudit) return;
     const bad = idRefusal(id);
     if (bad) {
       setVerdict({ s: "refused", why: bad });
@@ -278,15 +287,23 @@ function LedgerCard({ prefillId }: { prefillId: string | null }) {
           >
             {roster ? "Refresh packet list" : "List packets"}
           </button>
-          <button
-            type="button"
-            onClick={copy}
-            disabled={verdict.s === "busy"}
-            className="rounded border border-line px-3 py-1 text-sm hover:bg-ink/5 disabled:opacity-40"
-          >
-            View audit record
-          </button>
+          {canAudit ? (
+            <button
+              type="button"
+              onClick={copy}
+              disabled={verdict.s === "busy"}
+              className="rounded border border-line px-3 py-1 text-sm hover:bg-ink/5 disabled:opacity-40"
+            >
+              View audit record
+            </button>
+          ) : null}
         </div>
+        {auditLocked ? (
+          <p className="text-xs text-ink-soft" data-testid="traveler-audit-gate">
+            The audit record needs an operator seat. Read history and list packets
+            stay available.
+          </p>
+        ) : null}
       </div>
 
       {verdict.s === "busy" && (
@@ -362,6 +379,14 @@ function LedgerCard({ prefillId }: { prefillId: string | null }) {
 export default function TravelerModule() {
   const [prefill, setPrefill] = useState<string | null>(null);
   const operatorSeat = useOperatorSeat();
+  const toolsQ = useToolsQuery();
+  const auditCap = toolsQ.isSuccess
+    ? toolsByPrefix(toolsQ.data, "traveler_")
+        .filter((cap) => cap.allowed !== false)
+        .find((cap) => cap.name === "traveler_audit")
+    : undefined;
+  const canAudit = operatorSeat || auditCap?.guestClass === "read";
+  const auditLocked = !operatorSeat && !!auditCap && auditCap.guestClass !== "read";
   return (
     <div>
       <h1 className="text-lg font-semibold">Traveler</h1>
@@ -381,7 +406,7 @@ export default function TravelerModule() {
             setPrefill(newId);
           }}
         />
-        <LedgerCard prefillId={prefill} />
+        <LedgerCard prefillId={prefill} canAudit={canAudit} auditLocked={auditLocked} />
       </div>
     </div>
   );

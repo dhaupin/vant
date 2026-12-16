@@ -105,11 +105,21 @@ export default function Governance() {
   }
 
   const caps = toolsByPrefix(toolsQ.data, "governance_").filter((c) => c.allowed !== false);
-  const canStats = caps.some((c) => c.name === "governance_stats");
-  const canHistory = caps.some((c) => c.name === "governance_history");
-  const canDecide = caps.some((c) => c.name === "governance_decide");
-  const canIsAllowed = caps.some((c) => c.name === "governance_isAllowed");
-  if (!canStats && !canHistory && !canDecide && !canIsAllowed) {
+  const readable = (name: string) => {
+    const cap = caps.find((row) => row.name === name);
+    return !!cap && (operatorSeat || cap.guestClass === "read");
+  };
+  const canStats = readable("governance_stats");
+  const canHistory = readable("governance_history");
+  const hasLocked =
+    !operatorSeat &&
+    caps.some(
+      (c) =>
+        c.guestClass !== "read" ||
+        c.name === "governance_decide" ||
+        c.name === "governance_isAllowed",
+    );
+  if (caps.length === 0) {
     return (
       <NotConnected why="This account cannot read governance decisions on this pod. Ask the pod owner for access." />
     );
@@ -123,11 +133,14 @@ export default function Governance() {
         latest decisions it recorded. Every decision is logged. Operators can
         also record a decision or check whether an action is allowed.
       </p>
-      <GovernanceData canStats={canStats} canHistory={canHistory} />
+      {(canStats || canHistory) && (
+        <GovernanceData canStats={canStats} canHistory={canHistory} />
+      )}
       {operatorSeat ? <GovernanceActions caps={caps.map((c) => c.name)} /> : null}
-      {!operatorSeat && (canDecide || canIsAllowed) ? (
-        <p className="mt-4 text-xs text-ink-soft">
-          Governance actions need an operator seat.
+      {hasLocked ? (
+        <p className="mt-4 text-xs text-ink-soft" data-testid="governance-gate">
+          Governance actions need an operator seat. You cannot read governance
+          decisions with this seat.
         </p>
       ) : null}
       <p className="mt-6 text-xs text-ink-soft">

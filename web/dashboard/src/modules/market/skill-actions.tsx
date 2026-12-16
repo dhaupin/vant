@@ -52,14 +52,6 @@ export const SKILL_ACTIONS: ReadonlyArray<{
   { action: "gate", tool: "market_skill_gate", label: "Read or change the skills gate", short: "gate" },
 ];
 
-const SKILL_WRITE_TOOLS = [
-  "market_skill_list",
-  "market_skill_buy",
-  "market_skill_deliver",
-  "market_skill_settle",
-  "market_skill_sweep",
-];
-
 const EMPTY_TEXT: Record<SkillAction, string> = {
   status: "The pod returned no skill status.",
   list: "Skill listing accepted. The pod returned no listing details.",
@@ -248,21 +240,22 @@ function warningFor(action: SkillAction, fields: SkillActionFields): string | nu
 export function SkillMarketPanel({
   caps,
 }: {
-  caps: Array<{ name: string; allowed?: boolean; description?: string }>;
+  caps: Array<{ name: string; allowed?: boolean; description?: string; guestClass?: string }>;
 }) {
   const operatorSeat = useOperatorSeat();
-  const allowed = new Set(
-    caps.filter((cap) => cap.allowed !== false).map((cap) => cap.name),
-  );
-  const hasLockedWrite = !operatorSeat && SKILL_WRITE_TOOLS.some((name) => allowed.has(name));
+  const allowedCaps = caps.filter((cap) => cap.allowed !== false);
+  const isUsable = (name: string) => {
+    const cap = allowedCaps.find((row) => row.name === name);
+    return !!cap && (operatorSeat || cap.guestClass === "read");
+  };
+  const hasLockedWrite =
+    !operatorSeat &&
+    allowedCaps.some(
+      (cap) => SKILL_ACTIONS.some((item) => item.tool === cap.name) && cap.guestClass !== "read",
+    );
   const actionLabel = (item: (typeof SKILL_ACTIONS)[number]) =>
     item.action === "gate" && !operatorSeat ? "Read the skills gate" : item.label;
-  const available = SKILL_ACTIONS.filter((item) => {
-    if (!allowed.has(item.tool)) return false;
-    if (item.action === "status") return true;
-    if (item.action === "gate") return true; // read-only for non-operators
-    return operatorSeat;
-  });
+  const available = SKILL_ACTIONS.filter((item) => isUsable(item.tool));
   const initial = available.find((item) => item.action === "status")?.action ?? available[0]?.action ?? "status";
   const [action, setAction] = useState<SkillAction>(initial);
   const [fields, setFields] = useState<SkillActionFields>({ gateMode: "read", payloadKind: "text", decision: "confirm" });
@@ -283,8 +276,14 @@ export function SkillMarketPanel({
 
   const run = async () => {
     if (!active) return;
-    if (!operatorSeat && active.action !== "status" && !(active.action === "gate" && gateMode === "read")) {
+    const activeCap = allowedCaps.find((cap) => cap.name === active.tool);
+    if (!operatorSeat && activeCap?.guestClass !== "read") {
       setOut({ text: "Skill market actions need an operator seat.", bad: true });
+      setConfirm(false);
+      return;
+    }
+    if (!operatorSeat && active.action === "gate" && gateMode !== "read") {
+      setOut({ text: "Changing the skills gate needs an operator seat.", bad: true });
       setConfirm(false);
       return;
     }

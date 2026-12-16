@@ -1304,9 +1304,11 @@ export function NodesCard({
 export function PeersCard({
   state,
   onRetry,
+  adminOnly = false,
 }: {
   state: LoadState<PeerRoster>;
   onRetry?: () => void;
+  adminOnly?: boolean;
 }) {
   const self = state.s === "ok" ? state.data.self : null;
   const peers = state.s === "ok" ? state.data.peers : [];
@@ -1325,16 +1327,23 @@ export function PeersCard({
       description="This node's name and the peers it can see in the mesh."
       source={TOOLS.peers}
     >
-      {state.s === "loading" ? <PanelSkeleton rows={2} /> : null}
-      {state.s === "absent" ? <MissingTool tool={state.tool} /> : null}
-      {state.s === "down" ? (
+      {adminOnly ? (
+        <p className="text-sm text-ink-soft">
+          Admin access is needed to read mesh peers. The mesh peer tool is
+          write-class at the guest door; sign in with an admin account and bind
+          an operator seat in Settings to view them.
+        </p>
+      ) : null}
+      {!adminOnly && state.s === "loading" ? <PanelSkeleton rows={2} /> : null}
+      {!adminOnly && state.s === "absent" ? <MissingTool tool={state.tool} /> : null}
+      {!adminOnly && state.s === "down" ? (
         <ProblemView
           problem={state.problem}
           whyNetwork="The pod is not reachable, so mesh peers cannot be shown."
           onRetry={onRetry}
         />
       ) : null}
-      {state.s === "ok" ? (
+      {!adminOnly && state.s === "ok" ? (
         <div data-testid="security-peers-summary">
           {self ? (
             <p className="text-xs text-ink-soft">
@@ -1793,18 +1802,23 @@ export function SudoActions({ caps }: { caps: string[] }) {
 
 export function SecurityBody({
   caps,
+  guestReadCaps,
   refreshKey = 0,
   operatorSeat = true,
 }: {
   caps: string[];
+  guestReadCaps?: string[];
   refreshKey?: number;
   operatorSeat?: boolean;
 }) {
+  const canRead = (name: string) =>
+    operatorSeat ? caps.includes(name) : (guestReadCaps ?? []).includes(name);
   const hasPipeline = operatorSeat && caps.includes(TOOLS.pipeline);
   const hasGuests = operatorSeat && caps.includes(TOOLS.guests);
-  const hasAudit = caps.includes(TOOLS.audit);
-  const hasNodes = caps.includes(TOOLS.nodes);
-  const hasPeers = caps.includes(TOOLS.peers);
+  const hasAudit = canRead(TOOLS.audit);
+  const hasNodes = canRead(TOOLS.nodes);
+  const hasPeers = canRead(TOOLS.peers);
+  const peersAdminOnly = !operatorSeat && caps.includes(TOOLS.peers) && !hasPeers;
 
   const [attempt, setAttempt] = useState(0);
   const [pipeline, setPipeline] = useState<LoadState<PipelineReport>>(
@@ -1952,7 +1966,7 @@ export function SecurityBody({
         <EventsCard state={events} onRetry={retry} />
         <div className="space-y-4">
           <NodesCard state={nodes} onRetry={retry} />
-          <PeersCard state={peers} onRetry={retry} />
+          <PeersCard state={peers} onRetry={retry} adminOnly={peersAdminOnly} />
         </div>
       </div>
       <AccessPosture caps={caps} operatorSeat={operatorSeat} refreshKey={refreshKey} />
@@ -1999,8 +2013,12 @@ export default function Security() {
     );
   }
 
-  const caps = (toolsQ.data?.tools ?? [])
-    .filter((t) => t.allowed !== false)
+  const usableTools = (toolsQ.data?.tools ?? []).filter((t) => t.allowed !== false);
+  const caps = usableTools
+    .map((t) => t.name)
+    .filter((name): name is string => typeof name === "string");
+  const guestReadCaps = usableTools
+    .filter((t) => t.guestClass === "read")
     .map((t) => t.name)
     .filter((name): name is string => typeof name === "string");
 
@@ -2020,7 +2038,7 @@ export default function Security() {
           Refresh
         </button>
       </div>
-      <SecurityBody caps={caps} refreshKey={refreshKey} operatorSeat={operatorSeat} />
+      <SecurityBody caps={caps} guestReadCaps={guestReadCaps} refreshKey={refreshKey} operatorSeat={operatorSeat} />
     </div>
   );
 }
