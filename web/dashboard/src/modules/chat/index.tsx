@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { exec, ApiError } from "../../api";
 import { actionErrorText, actionFailure, actionResult } from "../../lib/action-result";
 import { Refusal } from "../../frame/Refusal";
+import { AppLink } from "../../frame/AppLink";
 import { NotConnected, useDoorOpen, useOperatorSeat, useToolsQuery, toolsByPrefix } from "../../frame/conn";
 
 /**
@@ -149,6 +150,10 @@ export default function Chat() {
         </div>
       ) : null}
 
+      <p className="mt-6 text-xs text-ink-soft">
+        Related: <AppLink to="/workbench">Workbench</AppLink> keeps the task tree, run logs, and live
+        session events beside this chat. <AppLink to="/work">Work</AppLink> assigns work to agents.
+      </p>
     </div>
   );
 }

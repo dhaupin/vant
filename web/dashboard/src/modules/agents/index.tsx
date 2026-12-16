@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { exec, ApiError } from "../../api";
 import { useOperatorSeat, useToolsQuery } from "../../frame/conn";
 import { Refusal } from "../../frame/Refusal";
+import { AppLink } from "../../frame/AppLink";
 import { EmptyState, PanelSkeleton } from "../../frame/ui";
 import { Help } from "../../frame/Tooltip";
 import { actionErrorText, actionFailure, actionResult, unwrapResult, type ActionResult } from "../../lib/action-result";
@@ -1258,6 +1259,11 @@ export default function Agents() {
       </div>
 
       <AgentActionsPanel operatorSeat={operatorSeat} onChanged={refresh} />
+
+      <p className="mt-6 text-xs text-ink-soft">
+        Related: <AppLink to="/workbench">Workbench</AppLink> shows each agent&apos;s seat on a task tree
+        with live session events. <AppLink to="/work">Work</AppLink> assigns work orders.
+      </p>
     </div>
   );
 }

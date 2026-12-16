@@ -592,6 +592,17 @@ export const MODULES = [
     icon: Wrench,
     load: () => import("../modules/tools"),
   },
+  {
+    id: "workbench",
+    title: "Workbench",
+    blurb: "Task trees, live session streams, run logs, branch cards, and human approvals.",
+    route: "/workbench",
+    tiers: ["O", "H", "A", "S"],
+    section: "work",
+    families: ["task", "agent", "msg", "audit", "stream"],
+    icon: ListTree,
+    load: () => import("../modules/workbench"),
+  },
 ] as const satisfies readonly ModuleManifest[];
 
 /** Route fallback comes from the registry too - the 404 page is frame-owned. */

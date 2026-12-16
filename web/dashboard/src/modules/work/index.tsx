@@ -73,7 +73,8 @@ export default function Work() {
         </div>
       ) : null}
       <p className="mt-6 text-xs text-ink-soft">
-        Related: <AppLink to="/agents">Agents</AppLink> shows the crew roster.{" "}
+        Related: <AppLink to="/workbench">Workbench</AppLink> shows task trees, live session events, and run logs.{" "}
+        <AppLink to="/agents">Agents</AppLink> shows the crew roster.{" "}
         <AppLink to="/audit">Audit</AppLink> shows each assignment record.{" "}
         <AppLink to="/consensus">Consensus</AppLink> holds votes.{" "}
         <AppLink to="/governance">Governance</AppLink> shows the pod&apos;s decision log.

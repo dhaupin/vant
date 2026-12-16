@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { ApiError, breakers, exec } from "../../api";
 import { NotConnected, useDoorOpen, useOperatorSeat, useToolsQuery, type ToolCap } from "../../frame/conn";
 import { Refusal } from "../../frame/Refusal";
+import { AppLink } from "../../frame/AppLink";
 import { ToolCall } from "../../frame/ToolCall";
 import { Help } from "../../frame/Tooltip";
 import { EmptyState } from "../../frame/ui";
@@ -350,6 +351,11 @@ export default function Audit() {
           ))}
         </>
       ) : null}
+
+      <p className="mt-6 text-xs text-ink-soft">
+        Related: <AppLink to="/workbench">Workbench</AppLink> builds task trees and run logs from the
+        work:assigned and work:refused rows in this ledger.
+      </p>
     </div>
   );
 }
