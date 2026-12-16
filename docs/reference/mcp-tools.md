@@ -224,12 +224,29 @@ Everything after this point is grouped by domain. Params listed are the **requir
 ### Agents (Vant-to-Vant spawns)
 
 ```bash
+agent_get(id="agent_x")           # one record: capabilities, budget, lastSeen (operator seat)
 agent_kill(id="x")                # terminate a spawned agent
 agent_list()                       # active agents
 agent_proto_list()                 # agent templates
 agent_proto_load(name="x")
 agent_spawn(name="A", role="Asst") # runtime spawn (agents.maxAgents quota)
 ```
+
+### Nature console (Round 162)
+
+Reads return the real module shapes; writes are typed requests and never flip config.
+
+```bash
+nature_status()                    # momentum, threshold, decay, clock, last spark, cosmic entropy
+nature_flick(amount=1)             # add chaos to the real flywheel (0.1..1000, operator seat)
+leisure_status()                   # open wants, pursuits, suggestion, recent history
+leisure_autoPursue()               # default-OFF gate request; refuses typed, never flips leisure.autoPursue (operator seat)
+tempo_status()                     # active budget, budgets, slices, remaining time
+tempo_receipts(limit=20)           # latest tempo slice/end receipt lines
+consciousness_status()             # identity, awareness, focus, values, active intentions
+```
+
+All seven reads/writes are on the operator-seat allowlist. `agent_get`, `nature_flick`, and `leisure_autoPursue` are admin-class for guests (`GUEST_ADMIN_TOOLS`).
 
 ### Work orders (pass 212, #185 H4)
 
@@ -350,6 +367,8 @@ cron_schedule(id="nightly", interval=3600000)              # ms interval: 1s..1d
 cron_schedule(id="nightly", interval=3600000, enabled=false)  # created paused; no timer until cron enable
 cron_list(); cron_run(id="nightly"); cron_cancel(id="nightly")
 ```
+
+`cron_schedule` is a log-only timer: it writes one log line and does not run a command or task. Use `vant cron add` for a real job.
 
 ### Embeddings
 

@@ -3,11 +3,12 @@ import { ApiError, exec } from "../../api";
 import { Refusal } from "../../frame/Refusal";
 import { NotConnected, useDoorOpen, useOperatorSeat, useToolsQuery } from "../../frame/conn";
 import { EmptyState, PanelSkeleton } from "../../frame/ui";
+import { HABITAT_ACTIONS, HabitatActionPanel } from "./actions";
 
 /**
- * Module: habitats. Read-only view of the pod's habitat workspaces,
- * row-level access boundaries, and a live access check. Workspace creation,
- * role grants, and policy changes stay on the pod host CLI.
+ * Module: habitats. Read view of the pod's habitat workspaces, row-level
+ * access boundaries, and a live access check, plus operator-only controls
+ * for workspace provisioning, roles, policies, and token lifecycle.
  */
 
 const TOOLS = {
@@ -18,8 +19,11 @@ const TOOLS = {
 } as const;
 
 const INTRO =
-  "Workspaces keep data and roles apart. This page shows the workspaces, the access boundaries, and a read-only access check.";
-const HABITAT_TOOL_NAMES = new Set<string>(Object.values(TOOLS));
+  "Workspaces keep data and roles apart. This page shows workspaces and access boundaries, and gives an operator seat guided controls for workspaces, roles, policies, and tokens.";
+const HABITAT_TOOL_NAMES = new Set<string>([
+  ...Object.values(TOOLS),
+  ...HABITAT_ACTIONS.map((item) => item.tool),
+]);
 
 export interface HabitatWorkspace {
   id: string;
@@ -367,8 +371,8 @@ function AccessCheck({ enabled }: { enabled: boolean }) {
   );
 }
 
-function HabitatsBody({ caps }: { caps: string[] }) {
-  const has = (name: string) => caps.includes(name);
+function HabitatsBody({ caps }: { caps: Array<{ name: string; allowed?: boolean }> }) {
+  const has = (name: string) => caps.some((cap) => cap.name === name && cap.allowed !== false);
   const [attempt, setAttempt] = useState(0);
   const [status, setStatus] = useState<Load<HabitatStatus>>(
     has(TOOLS.status) ? { s: "loading" } : { s: "absent" },
@@ -452,7 +456,7 @@ function HabitatsBody({ caps }: { caps: string[] }) {
           <div className="mt-2">
             <EmptyState
               title="No workspaces yet"
-              detail={<p className="mt-1 text-ink-soft">Create one on the pod host with <span className="font-mono">vant habitat init &lt;id&gt;</span>.</p>}
+              detail={<p className="mt-1 text-ink-soft">Create one with the Habitat actions below, or on the pod host with <span className="font-mono">vant habitat init &lt;id&gt;</span>.</p>}
             />
           </div>
         ) : null}
@@ -487,11 +491,13 @@ function HabitatsBody({ caps }: { caps: string[] }) {
 
       <AccessCheck enabled={has(TOOLS.can)} />
 
+      <HabitatActionPanel caps={caps} onChanged={() => setAttempt((n) => n + 1)} />
+
       <section className="mt-6 rounded-lg border border-line bg-surface p-4 text-sm">
-        <h2 className="font-semibold">Changes stay on the pod host</h2>
+        <h2 className="font-semibold">Pod host CLI remains available</h2>
         <p className="mt-1 text-ink-soft">
-          This page only reads. Create workspaces, grant roles, and change policies
-          on the pod host:
+          Workspace, role, policy, and token changes are available above to an
+          operator seat. The pod host CLI remains an alternative:
         </p>
         <ul className="mt-2 space-y-1 font-mono text-[11px] text-ink-soft">
           <li>vant habitat init &lt;id&gt;</li>
@@ -556,10 +562,11 @@ export default function Habitats() {
     );
   }
 
-  const caps = (toolsQ.data?.tools ?? [])
-    .map((tool) => tool.name)
-    .filter((name): name is string => typeof name === "string" && HABITAT_TOOL_NAMES.has(name));
-  if (caps.length === 0) {
+  const caps = (toolsQ.data?.tools ?? []).filter(
+    (tool): tool is { name: string; description?: string; allowed?: boolean } =>
+      typeof tool.name === "string" && HABITAT_TOOL_NAMES.has(tool.name),
+  );
+  if (!caps.some((cap) => cap.allowed !== false)) {
     return (
       <div>
         <h1 className="text-lg font-semibold">Habitats</h1>

@@ -32,6 +32,7 @@ vi.mock("../src/frame/conn", () => ({
   ),
 }));
 
+const { HABITAT_ACTIONS } = await import("../src/modules/habitats/actions");
 const {
   default: RlsModule,
   normalizeWorkspaces,
@@ -51,6 +52,7 @@ const TOOLS = [
   "vant_habitat_getBoundaries",
   "vant_habitat_agentContext",
   "vant_habitat_can",
+  ...HABITAT_ACTIONS.map((item) => item.tool),
 ];
 
 beforeEach(() => {
@@ -290,7 +292,10 @@ describe("RLS page gate", () => {
     expect(html).toContain("Check access");
     expect(html).toContain("Fail-closed posture");
     expect(html).toContain("An empty rule list means nobody matches, not everyone.");
-    expect(html).toContain("Changes stay on the pod host");
+    expect(html).toContain("Habitat actions");
+    expect(html).toContain("Review action");
+    expect(html).toContain("Pod host CLI remains available");
+    expect(html).not.toContain("Changes stay on the pod host");
     expect(html).toContain("Refresh");
     expect(html).not.toContain("Viewing row-level security needs admin access");
   });

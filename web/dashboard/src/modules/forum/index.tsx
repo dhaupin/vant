@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 import { exec, ApiError } from "../../api";
-import { NotConnected, useDoorOpen, useToolsQuery, toolsByPrefix } from "../../frame/conn";
+import { NotConnected, useDoorOpen, useOperatorSeat, useToolsQuery, toolsByPrefix, type ToolCap } from "../../frame/conn";
 import { Refusal } from "../../frame/Refusal";
 import { AppLink } from "../../frame/AppLink";
+import { actionResult, type ActionResult } from "../../lib/action-result";
 
 interface StatusShape {
   publications?: number;
@@ -55,10 +56,14 @@ function formatPostTime(createdAt?: number): string {
 
 export default function Forum() {
   const open = useDoorOpen();
+  const operatorSeat = useOperatorSeat();
   const toolsQ = useToolsQuery();
   const caps = toolsQ.isSuccess ? toolsByPrefix(toolsQ.data, "forum_") : [];
-  const hasPublish = caps.some((c) => c.name === "forum_publish");
-  const hasList = caps.some((c) => c.name === "forum_list");
+  const usableCaps = caps.filter((c) => c.allowed !== false);
+  const usable = (name: string) => caps.some((c) => c.name === name && c.allowed !== false);
+  const hasPublish = usable("forum_publish");
+  const hasList = usable("forum_list");
+  const hasActions = usableCaps.some((c) => FORUM_ACTIONS.some((item) => item.tool === c.name));
   const [refresh, setRefresh] = useState(0);
 
   if (!open) {
@@ -83,7 +88,7 @@ export default function Forum() {
             : <Refusal error={e} onRetry={() => toolsQ.refetch()} />;
         })()
       ) : null}
-      {toolsQ.isSuccess && caps.length === 0 ? (
+      {toolsQ.isSuccess && usableCaps.length === 0 ? (
         <NotConnected why="This account cannot use the forum on this pod." />
       ) : null}
       {hasPublish ? <PublishPanel onPosted={() => setRefresh((v) => v + 1)} /> : null}
@@ -95,6 +100,14 @@ export default function Forum() {
         />
       ) : null}
       {caps.some((c) => c.name === "forum_status") ? <StatusCard refreshKey={refresh} /> : null}
+      {operatorSeat && hasActions ? (
+        <ForumActionPanel caps={caps} onChanged={() => setRefresh((v) => v + 1)} />
+      ) : null}
+      {!operatorSeat && hasActions ? (
+        <p className="mt-4 text-xs text-ink-soft">
+          Voting, messaging, and decision controls need an operator seat.
+        </p>
+      ) : null}
       <p className="mt-6 text-xs text-ink-soft">
         Votes linked to posts live in <AppLink to="/consensus">Consensus</AppLink>.
       </p>
@@ -296,6 +309,276 @@ function PublishPanel({ onPosted }: { onPosted: () => void }) {
         </p>
       ) : null}
     </div>
+  );
+}
+
+export type ForumAction = "enter" | "vote" | "cast" | "message" | "decisions" | "links";
+
+export const FORUM_ACTIONS: ReadonlyArray<{ action: ForumAction; tool: string; label: string }> = [
+  { action: "enter", tool: "forum_enter", label: "Enter forum space" },
+  { action: "vote", tool: "forum_vote", label: "Create a vote" },
+  { action: "cast", tool: "forum_castVote", label: "Cast a vote" },
+  { action: "message", tool: "forum_message", label: "Message an agent" },
+  { action: "decisions", tool: "forum_decisions", label: "Read decision trail" },
+  { action: "links", tool: "forum_thread_links", label: "List thread links" },
+];
+
+export interface ForumActionFields {
+  proposal?: string;
+  options?: string;
+  minQuorum?: string;
+  useTrustWeight?: boolean;
+  deadline?: string;
+  thread?: string;
+  scopeOwner?: string;
+  scopeVisibility?: string;
+  voteId?: string;
+  choice?: string;
+  agentId?: string;
+  agent?: string;
+  content?: string;
+}
+
+export type ForumActionBuild =
+  | { ok: true; action: ForumAction; tool: string; args: Record<string, unknown> }
+  | { ok: false; error: string };
+
+/** Build the exact door args for one Forum action. */
+export function buildForumArgs(action: ForumAction, fields: ForumActionFields): ForumActionBuild {
+  const clean = (value?: string) => (value ?? "").trim();
+  switch (action) {
+    case "enter":
+      return { ok: true, action, tool: "forum_enter", args: {} };
+    case "links":
+      return { ok: true, action, tool: "forum_thread_links", args: {} };
+    case "vote": {
+      const proposal = clean(fields.proposal);
+      if (!proposal) return { ok: false, error: "Enter a proposal." };
+      const args: Record<string, unknown> = { proposal };
+      const options = (fields.options ?? "")
+        .split(",")
+        .map((value) => value.trim())
+        .filter(Boolean);
+      if (options.length > 0) args.options = options;
+      if (clean(fields.minQuorum)) {
+        const value = Number(clean(fields.minQuorum));
+        if (!Number.isInteger(value) || value < 0) {
+          return { ok: false, error: "Min quorum must be a whole number of 0 or more." };
+        }
+        args.minQuorum = value;
+      }
+      if (fields.useTrustWeight) args.useTrustWeight = true;
+      if (clean(fields.deadline)) {
+        const value = Number(clean(fields.deadline));
+        if (!Number.isInteger(value) || value <= 0) {
+          return { ok: false, error: "Deadline must be a positive whole number in milliseconds." };
+        }
+        args.deadline = value;
+      }
+      if (clean(fields.thread)) args.thread = clean(fields.thread);
+      const scopeOwner = clean(fields.scopeOwner);
+      const scopeVisibility = clean(fields.scopeVisibility);
+      if (scopeVisibility && scopeVisibility !== "scope" && scopeVisibility !== "public") {
+        return { ok: false, error: "Scope visibility must be scope or public." };
+      }
+      if (scopeOwner || scopeVisibility) {
+        args.scope = {
+          ...(scopeOwner ? { owner: scopeOwner } : {}),
+          ...(scopeVisibility ? { visibility: scopeVisibility } : {}),
+        };
+      }
+      return { ok: true, action, tool: "forum_vote", args };
+    }
+    case "cast": {
+      const voteId = clean(fields.voteId);
+      const choice = clean(fields.choice);
+      if (!voteId) return { ok: false, error: "Enter the vote ID." };
+      if (!choice) return { ok: false, error: "Enter a choice." };
+      const args: Record<string, unknown> = { voteId, choice };
+      if (clean(fields.agentId)) args.agentId = clean(fields.agentId);
+      return { ok: true, action, tool: "forum_castVote", args };
+    }
+    case "message": {
+      const agent = clean(fields.agent);
+      const content = clean(fields.content);
+      if (!agent) return { ok: false, error: "Enter the agent name." };
+      if (!content) return { ok: false, error: "Enter a message." };
+      return { ok: true, action, tool: "forum_message", args: { agent, content } };
+    }
+    case "decisions": {
+      const thread = clean(fields.thread);
+      if (!thread) return { ok: false, error: "Enter a thread ID." };
+      return { ok: true, action, tool: "forum_decisions", args: { thread } };
+    }
+  }
+}
+
+const FORUM_EMPTY_TEXT: Record<ForumAction, string> = {
+  enter: "Entered the forum space. The pod returned no details.",
+  vote: "Vote created. The pod returned no details.",
+  cast: "Vote cast. The pod returned no details.",
+  message: "Message sent. The pod returned no details.",
+  decisions: "The pod returned no decision trail.",
+  links: "The pod returned no thread links.",
+};
+
+/** Build, call, and classify one Forum action. */
+export async function runForumAction(action: ForumAction, fields: ForumActionFields): Promise<ActionResult> {
+  const built = buildForumArgs(action, fields);
+  if (!built.ok) return { text: built.error, bad: true };
+  try {
+    const raw = await exec(built.tool, built.args);
+    return actionResult(raw, { emptyText: FORUM_EMPTY_TEXT[action] });
+  } catch (err) {
+    return { text: err instanceof ApiError ? err.message : "The pod did not answer.", bad: true };
+  }
+}
+
+export function ForumActionPanel({ caps, onChanged }: { caps: ToolCap[]; onChanged: () => void }) {
+  const available = FORUM_ACTIONS.filter((item) =>
+    caps.some((cap) => cap.name === item.tool && cap.allowed !== false),
+  );
+  const [action, setAction] = useState<ForumAction>(available[0]?.action ?? "enter");
+  const [fields, setFields] = useState<ForumActionFields>({});
+  const [busy, setBusy] = useState(false);
+  const [out, setOut] = useState<ActionResult | null>(null);
+  if (available.length === 0) return null;
+  const active = available.find((item) => item.action === action) ?? available[0];
+  const setField = (key: keyof ForumActionFields, value: string | boolean) => {
+    setFields((previous) => ({ ...previous, [key]: value }));
+  };
+  const run = async () => {
+    setBusy(true);
+    setOut(null);
+    try {
+      const result = await runForumAction(active.action, fields);
+      setOut(result);
+      if (!result.bad && active.action !== "decisions" && active.action !== "links") onChanged();
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <section className="mt-4 rounded-lg border border-line bg-surface p-4" data-testid="forum-actions">
+      <h2 className="text-sm font-semibold">Forum actions</h2>
+      <p className="mt-1 text-xs text-ink-soft">
+        Enter the space, create and cast votes, message agents, and read decision trails. The pod checks each action and shows its answer.
+      </p>
+      <label className={fieldLabel}>
+        Action
+        <select
+          value={active.action}
+          onChange={(event) => {
+            setAction(event.target.value as ForumAction);
+            setOut(null);
+          }}
+          className={fieldInput}
+        >
+          {available.map((item) => (
+            <option key={item.action} value={item.action}>{item.label}</option>
+          ))}
+        </select>
+      </label>
+      {active.action === "vote" ? (
+        <>
+          <label className={fieldLabel}>
+            Proposal
+            <input value={fields.proposal ?? ""} onChange={(e) => setField("proposal", e.target.value)} placeholder="What should we decide?" className={fieldInput} />
+          </label>
+          <label className={fieldLabel}>
+            Options (comma-separated, optional)
+            <input value={fields.options ?? ""} onChange={(e) => setField("options", e.target.value)} placeholder="yes, no" className={fieldInput} />
+          </label>
+          <label className={fieldLabel}>
+            Min quorum (optional)
+            <input value={fields.minQuorum ?? ""} onChange={(e) => setField("minQuorum", e.target.value)} inputMode="numeric" placeholder="2" className={fieldInput} />
+          </label>
+          <label className={fieldLabel}>
+            Deadline in ms (optional)
+            <input value={fields.deadline ?? ""} onChange={(e) => setField("deadline", e.target.value)} inputMode="numeric" placeholder="1735689600000" className={fieldInput} />
+          </label>
+          <label className={fieldLabel}>
+            Thread ID (optional)
+            <input value={fields.thread ?? ""} onChange={(e) => setField("thread", e.target.value)} placeholder="PUB-..." className={fieldInput} />
+          </label>
+          <label className={fieldLabel}>
+            Scope owner (optional)
+            <input value={fields.scopeOwner ?? ""} onChange={(e) => setField("scopeOwner", e.target.value)} placeholder="org:acme" className={fieldInput} />
+          </label>
+          <label className={fieldLabel}>
+            Scope visibility (optional)
+            <select value={fields.scopeVisibility ?? ""} onChange={(e) => setField("scopeVisibility", e.target.value)} className={fieldInput}>
+              <option value="">Any</option>
+              <option value="scope">Scope only</option>
+              <option value="public">Public</option>
+            </select>
+          </label>
+          <label className="mt-3 flex items-center gap-2 text-xs text-ink-soft">
+            <input type="checkbox" checked={!!fields.useTrustWeight} onChange={(e) => setField("useTrustWeight", e.target.checked)} />
+            Weight votes by trust
+          </label>
+        </>
+      ) : null}
+      {active.action === "cast" ? (
+        <>
+          <label className={fieldLabel}>
+            Vote ID
+            <input value={fields.voteId ?? ""} onChange={(e) => setField("voteId", e.target.value)} placeholder="vote id returned by Create a vote" className={fieldInput} />
+          </label>
+          <label className={fieldLabel}>
+            Choice
+            <input value={fields.choice ?? ""} onChange={(e) => setField("choice", e.target.value)} placeholder="yes" className={fieldInput} />
+          </label>
+          <label className={fieldLabel}>
+            Agent ID (optional)
+            <input value={fields.agentId ?? ""} onChange={(e) => setField("agentId", e.target.value)} placeholder="agent-id" className={fieldInput} />
+          </label>
+        </>
+      ) : null}
+      {active.action === "message" ? (
+        <>
+          <label className={fieldLabel}>
+            Agent name
+            <input value={fields.agent ?? ""} onChange={(e) => setField("agent", e.target.value)} placeholder="agent name" className={fieldInput} />
+          </label>
+          <label className={fieldLabel}>
+            Message
+            <textarea rows={3} value={fields.content ?? ""} onChange={(e) => setField("content", e.target.value)} placeholder="Write a message…" className={fieldInput} />
+          </label>
+          <p className="mt-2 text-xs text-ink-soft">
+            This needs an existing intersection with the agent. A fresh pod has none, so the door returns NOT_FOUND until one exists.
+          </p>
+        </>
+      ) : null}
+      {active.action === "decisions" ? (
+        <label className={fieldLabel}>
+          Thread ID
+          <input value={fields.thread ?? ""} onChange={(e) => setField("thread", e.target.value)} placeholder="PUB-..." className={fieldInput} />
+        </label>
+      ) : null}
+      {active.action === "enter" || active.action === "links" ? (
+        <p className="mt-3 text-xs text-ink-soft">
+          {active.action === "enter" ? "Enter the geometric forum space." : "List forum threads with linked consensus votes."}
+        </p>
+      ) : null}
+      <button
+        type="button"
+        onClick={() => void run()}
+        disabled={busy}
+        className="mt-3 w-full rounded-md bg-accent px-3 py-2 text-sm font-medium text-paper hover:bg-accent-deep disabled:opacity-50 sm:w-auto"
+      >
+        {busy ? "Running…" : "Run forum action"}
+      </button>
+      {out ? (
+        <pre
+          role={out.bad ? "alert" : "status"}
+          aria-live="polite"
+          className={`mt-2 overflow-auto whitespace-pre-wrap break-words rounded border px-3 py-2 font-mono text-xs ${out.bad ? "border-err/40 text-err" : "border-line"}`}
+        >
+          {out.text}
+        </pre>
+      ) : null}
+    </section>
   );
 }
 

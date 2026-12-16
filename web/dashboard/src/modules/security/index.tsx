@@ -3,6 +3,7 @@ import { ApiError, exec } from "../../api";
 import { Refusal, isPermissionError } from "../../frame/Refusal";
 import { NotConnected, useDoorOpen, useOperatorSeat, useToolsQuery } from "../../frame/conn";
 import { EmptyState, PanelSkeleton } from "../../frame/ui";
+import { actionErrorText, actionResult, type ActionResult } from "../../lib/action-result";
 import { newestFirst, readAuditLedger, type PodAuditEntry } from "../audit";
 
 /**
@@ -15,7 +16,7 @@ import { newestFirst, readAuditLedger, type PodAuditEntry } from "../audit";
  *   agora_nodes               mesh peers
  *   vant_sandbox_status       sandbox counters and uptime
  *   vant_framework_status     framework, brain, and action count
- *   vant_sudo_*               sudo layer, tasks, and scopes (read-only)
+ *   vant_sudo_*               sudo layer, tasks, scopes, and guided actions
  *   vant_habitat_status       workspaces and row-level boundaries
  * Every card handles missing tools, refusals, empty lists, and loading on its
  * own. Pure helpers stay exported so tests pin the parsing and filtering.
@@ -1513,7 +1514,7 @@ export function AccessPosture({
         <CardShell
           testId="security-sudo"
           title="Sudo access"
-          description="Tasks, scopes, and the sudo layer. This view only reads."
+          description="Tasks, scopes, and the sudo layer. This card only reads; use Sudo actions below to change them."
           source={`${POSTURE_TOOLS.sudoLayer} · ${POSTURE_TOOLS.sudoTasks} · ${POSTURE_TOOLS.sudoScopes}`}
         >
           <PostureBody state={sudoLayer} onRetry={retry}>
@@ -1597,6 +1598,193 @@ export function AccessPosture({
         Request validation, rate limits, and rules have no read action on this pod
         yet. Use the pod CLI to inspect them.
       </p>
+    </section>
+  );
+}
+
+export type SudoAction = "createTask" | "grant" | "revoke" | "escalate" | "can" | "getTask" | "suggest";
+
+export interface SudoActionFields {
+  taskId?: string;
+  scope?: string;
+  scopes?: string;
+  reason?: string;
+}
+
+export type SudoActionBuild =
+  | { ok: true; action: SudoAction; tool: string; args: Record<string, unknown> }
+  | { ok: false; error: string };
+
+export const SUDO_ACTIONS: ReadonlyArray<{
+  action: SudoAction;
+  tool: string;
+  label: string;
+  confirm: boolean;
+}> = [
+  { action: "can", tool: "vant_sudo_can", label: "Check if a task can use a scope", confirm: false },
+  { action: "getTask", tool: "vant_sudo_getTask", label: "Read a sudo task", confirm: false },
+  { action: "suggest", tool: "vant_sudo_suggest", label: "Suggest scopes", confirm: false },
+  { action: "createTask", tool: "vant_sudo_createTask", label: "Create a sudo task", confirm: true },
+  { action: "grant", tool: "vant_sudo_grant", label: "Grant a scope", confirm: true },
+  { action: "revoke", tool: "vant_sudo_revoke", label: "Revoke a scope", confirm: true },
+  { action: "escalate", tool: "vant_sudo_escalate", label: "Request escalation", confirm: true },
+];
+
+/** Build exact args for one sudo action. The canonical surface is vant_sudo_*. */
+export function buildSudoArgs(action: SudoAction, fields: SudoActionFields): SudoActionBuild {
+  const clean = (value?: string) => (value ?? "").trim();
+  const taskId = clean(fields.taskId);
+  const scope = clean(fields.scope);
+  if (action === "createTask") {
+    const scopes = clean(fields.scopes).split(",").map((item) => item.trim()).filter(Boolean);
+    return {
+      ok: true,
+      action,
+      tool: "vant_sudo_createTask",
+      args: { ...(taskId ? { taskId } : {}), ...(scopes.length > 0 ? { scopes } : {}) },
+    };
+  }
+  if (action === "grant" || action === "revoke" || action === "can") {
+    if (!scope) return { ok: false, error: "Enter a permission scope." };
+    const tool = action === "grant" ? "vant_sudo_grant" : action === "revoke" ? "vant_sudo_revoke" : "vant_sudo_can";
+    return { ok: true, action, tool, args: { ...(taskId ? { taskId } : {}), scope } };
+  }
+  if (action === "escalate") {
+    if (!scope) return { ok: false, error: "Enter a permission scope." };
+    const reason = clean(fields.reason);
+    return {
+      ok: true,
+      action,
+      tool: "vant_sudo_escalate",
+      args: { ...(taskId ? { taskId } : {}), scope, ...(reason ? { reason } : {}) },
+    };
+  }
+  const tool = action === "getTask" ? "vant_sudo_getTask" : "vant_sudo_suggest";
+  return { ok: true, action, tool, args: taskId ? { taskId } : {} };
+}
+
+/** Call the door and apply the shared action-result rule. */
+export async function runSudoAction(action: SudoAction, fields: SudoActionFields): Promise<ActionResult> {
+  const built = buildSudoArgs(action, fields);
+  if (!built.ok) return { text: built.error, bad: true };
+  try {
+    const raw = await exec(built.tool, built.args);
+    return actionResult(raw, {
+      emptyText:
+        action === "can"
+          ? "The pod checked the scope and returned no verdict."
+          : "The pod accepted the sudo action and returned no details.",
+    });
+  } catch (err) {
+    return { text: actionErrorText(err), bad: true };
+  }
+}
+
+const sudoFieldLabel = "mt-3 block text-xs font-medium text-ink-soft";
+const sudoFieldInput = "mt-1 w-full rounded border border-line bg-paper px-2 py-1.5 text-sm text-ink";
+
+export function SudoActions({ caps }: { caps: string[] }) {
+  const available = SUDO_ACTIONS.filter((item) => caps.includes(item.tool));
+  const [action, setAction] = useState<SudoAction>(available[0]?.action ?? "can");
+  const [fields, setFields] = useState<SudoActionFields>({});
+  const [busy, setBusy] = useState(false);
+  const [confirm, setConfirm] = useState(false);
+  const [out, setOut] = useState<ActionResult | null>(null);
+  if (available.length === 0) return null;
+  const active = available.find((item) => item.action === action) ?? available[0];
+
+  const setField = (key: keyof SudoActionFields, value: string) => {
+    setFields((previous) => ({ ...previous, [key]: value }));
+    setConfirm(false);
+  };
+
+  const run = async () => {
+    const built = buildSudoArgs(active.action, fields);
+    if (!built.ok) {
+      setOut({ text: built.error, bad: true });
+      return;
+    }
+    if (active.confirm && !confirm) {
+      setConfirm(true);
+      return;
+    }
+    setBusy(true);
+    setOut(null);
+    try {
+      setOut(await runSudoAction(active.action, fields));
+    } finally {
+      setBusy(false);
+      setConfirm(false);
+    }
+  };
+
+  const needsScope = active.action === "grant" || active.action === "revoke" || active.action === "escalate" || active.action === "can";
+  return (
+    <section className="mt-6 rounded-lg border border-line bg-surface p-4" data-testid="security-sudo-actions">
+      <h2 className="text-sm font-semibold">Sudo actions</h2>
+      <p className="mt-1 text-xs text-ink-soft">
+        Use the canonical <span className="font-mono">vant_sudo_*</span> tools to check tasks, grant or revoke scopes, and request escalation. Legacy <span className="font-mono">sudo_*</span> aliases stay CLI-only. The pod checks each call and returns its answer.
+      </p>
+      <label className={sudoFieldLabel}>
+        Action
+        <select
+          value={active.action}
+          onChange={(event) => {
+            setAction(event.target.value as SudoAction);
+            setConfirm(false);
+            setOut(null);
+          }}
+          className={sudoFieldInput}
+        >
+          {available.map((item) => (
+            <option key={item.action} value={item.action}>{item.label}</option>
+          ))}
+        </select>
+      </label>
+      <label className={sudoFieldLabel}>
+        Task id (optional)
+        <input value={fields.taskId ?? ""} onChange={(e) => setField("taskId", e.target.value)} placeholder="default" className={sudoFieldInput} />
+      </label>
+      {active.action === "createTask" ? (
+        <label className={sudoFieldLabel}>
+          Scopes (optional, comma separated)
+          <input value={fields.scopes ?? ""} onChange={(e) => setField("scopes", e.target.value)} placeholder="read, write" className={sudoFieldInput} />
+        </label>
+      ) : null}
+      {needsScope ? (
+        <label className={sudoFieldLabel}>
+          Scope
+          <input value={fields.scope ?? ""} onChange={(e) => setField("scope", e.target.value)} placeholder="read, write, exec, network, spawn, admin" className={sudoFieldInput} />
+        </label>
+      ) : null}
+      {active.action === "escalate" ? (
+        <label className={sudoFieldLabel}>
+          Reason (optional)
+          <input value={fields.reason ?? ""} onChange={(e) => setField("reason", e.target.value)} placeholder="Why is this needed?" className={sudoFieldInput} />
+        </label>
+      ) : null}
+      {active.confirm ? (
+        <p className="mt-3 rounded border border-err/40 bg-err/10 p-2 text-xs text-err">
+          This changes sudo permissions. Review it, then confirm.
+        </p>
+      ) : null}
+      <button
+        type="button"
+        onClick={() => void run()}
+        disabled={busy}
+        className="mt-3 rounded border border-line px-3 py-1.5 text-xs hover:bg-ink/5 disabled:opacity-50"
+      >
+        {busy ? "Running…" : active.confirm && !confirm ? "Review action" : active.confirm ? "Confirm action" : "Run action"}
+      </button>
+      {out ? (
+        <pre
+          role={out.bad ? "alert" : "status"}
+          aria-live="polite"
+          className={`mt-2 overflow-auto whitespace-pre-wrap break-words rounded border px-3 py-2 font-mono text-xs ${out.bad ? "border-err/40" : "border-line"}`}
+        >
+          {out.text}
+        </pre>
+      ) : null}
     </section>
   );
 }
@@ -1747,7 +1935,8 @@ export function SecurityBody({
 
   const retry = () => setAttempt((n) => n + 1);
   const hasPosture = operatorSeat && POSTURE_TOOL_NAMES.some((tool) => caps.includes(tool));
-  const anyAvailable = hasPipeline || hasGuests || hasAudit || hasNodes || hasPeers || hasPosture;
+  const hasSudoActions = operatorSeat && SUDO_ACTIONS.some((item) => caps.includes(item.tool));
+  const anyAvailable = hasPipeline || hasGuests || hasAudit || hasNodes || hasPeers || hasPosture || hasSudoActions;
 
   return (
     <div>
@@ -1767,6 +1956,7 @@ export function SecurityBody({
         </div>
       </div>
       <AccessPosture caps={caps} operatorSeat={operatorSeat} refreshKey={refreshKey} />
+      {operatorSeat ? <SudoActions caps={caps} /> : null}
     </div>
   );
 }
@@ -1810,6 +2000,7 @@ export default function Security() {
   }
 
   const caps = (toolsQ.data?.tools ?? [])
+    .filter((t) => t.allowed !== false)
     .map((t) => t.name)
     .filter((name): name is string => typeof name === "string");
 

@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
  */
 
 const mock = vi.hoisted(() => ({
-  tools: [] as Array<{ name: string; description?: string }>,
+  tools: [] as Array<{ name: string; description?: string; allowed?: boolean }>,
   doorOpen: true,
   operatorSeat: true,
 }));
@@ -35,6 +35,7 @@ const {
   familyOfTool,
   filterTools,
   groupToolsByFamily,
+  seatCounts,
   ToolsExplorer,
 } = await import("../src/modules/tools");
 
@@ -48,6 +49,7 @@ const SAMPLE = [
   { name: "traveler_hop", description: "Hop a traveler" },
   { name: "traveler_carry", description: "Carry a traveler" },
   { name: "vant_audit_list", description: "Read the pod audit ledger" },
+  { name: "vant_storage_rm", description: "Remove a stored file" },
 ];
 
 beforeEach(() => {
@@ -71,12 +73,32 @@ describe("tools explorer helpers", () => {
 
   it("groups tools by family with sorted names and counts", () => {
     const groups = groupToolsByFamily(SAMPLE);
-    expect(groups.map((group) => group.family)).toEqual(["agent", "audit", "market", "traveler"]);
+    expect(groups.map((group) => group.family)).toEqual(["agent", "audit", "market", "storage", "traveler"]);
     expect(groups.find((group) => group.family === "agent")?.tools.map((tool) => tool.name)).toEqual([
       "agent_list",
       "agent_spawn",
     ]);
     expect(groups.find((group) => group.family === "traveler")?.tools).toHaveLength(2);
+  });
+
+  it("counts allowed, refused, and unlabeled seat verdicts", () => {
+    expect(seatCounts(SAMPLE)).toEqual({ allowed: 0, refused: 0, unlabeled: SAMPLE.length });
+    expect(
+      seatCounts([
+        { name: "a", allowed: true },
+        { name: "b", allowed: false },
+        { name: "c" },
+      ]),
+    ).toEqual({ allowed: 1, refused: 1, unlabeled: 1 });
+  });
+
+  it("labels each tool allowed or refused when the pod reports seat labels", () => {
+    const labeled = SAMPLE.map((tool, index) => ({ ...tool, allowed: index % 2 === 0 }));
+    const html = plain(renderToString(<ToolsExplorer tools={labeled} initialQuery="traveler" />));
+    expect(html).toContain("Seat: 4 allowed · 4 refused.");
+    expect(html).toContain('data-testid="tool-seat-traveler_hop"');
+    expect(html).toContain("Allowed");
+    expect(html).toContain("Refused");
   });
 
   it("filters by tool name or description, and keeps all tools for a blank query", () => {
@@ -89,13 +111,13 @@ describe("tools explorer helpers", () => {
 
   it("renders collapsed families, then expands matching tools while searching", () => {
     const collapsed = plain(renderToString(<ToolsExplorer tools={SAMPLE} />));
-    expect(collapsed).toContain("7 actions in 4 families");
+    expect(collapsed).toContain("8 actions in 5 families");
     expect(collapsed).toContain("agent");
     expect(collapsed).toContain("traveler");
     expect(collapsed).not.toContain("traveler_hop");
 
     const found = plain(renderToString(<ToolsExplorer tools={SAMPLE} initialQuery="traveler" />));
-    expect(found).toContain("2 of 7 actions match");
+    expect(found).toContain("2 of 8 actions match");
     expect(found).toContain("traveler_hop");
     expect(found).toContain("traveler_carry");
     expect(found).not.toContain("market_list");
@@ -125,7 +147,16 @@ describe("Tools page gate", () => {
     const html = plain(renderToString(<ToolsModule />));
     expect(html).toContain("Tools");
     expect(html).toContain("Find a tool");
-    expect(html).toContain("7 actions in 4 families");
+    expect(html).toContain("8 actions in 5 families");
+    expect(html).toContain("door decides");
     expect(html).not.toContain("The tool explorer needs an operator seat");
+  });
+
+  it("shows a non-allowlisted tool and says the door decides, not that it can run", () => {
+    const html = plain(renderToString(<ToolsExplorer tools={SAMPLE} initialQuery="storage" />));
+    expect(html).toContain("vant_storage_rm");
+    expect(html).toContain("Allowed means the operator seat allowlist permits the tool");
+    expect(html).toContain("Refused actions return their code.");
+    expect(html).toContain("The pod did not report seat labels for these actions.");
   });
 });

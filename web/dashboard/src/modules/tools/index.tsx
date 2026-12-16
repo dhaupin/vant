@@ -14,14 +14,15 @@ import { ToolCall } from "../../frame/ToolCall";
 /**
  * Module: tools (/tools, operator-only).
  *
- * Every door-registered tool can be seen and run from here, grouped by its
- * family. The page uses the shared ToolCall panel for each action, so the
- * arguments and the pod's real result or typed refusal stay visible. Only an
- * operator seat sees the tool list or the controls.
+ * Every door-registered tool can be seen from here, grouped by its family.
+ * The page uses the shared ToolCall panel for each action, so the arguments
+ * and the pod's real result or typed refusal stay visible. The list is the
+ * pod's full catalog; the door decides whether the operator seat may run each
+ * action. Only an operator seat sees the tool list or the controls.
  */
 
 const INTRO =
-  "Browse every action this pod offers, grouped by family. This page can run actions; only an operator seat sees it.";
+  "Browse every action this pod reports, grouped by family. The door decides whether your operator seat may run each one; a refused call shows its code.";
 
 // Merge obvious plural duplicates (for example agent_* and vant_agents_*) into one family.
 const FAMILY_ALIASES: Record<string, string> = {
@@ -58,6 +59,19 @@ export function groupToolsByFamily(tools: ToolCap[]): ToolFamily[] {
       tools: [...familyTools.values()].sort((a, b) => a.name.localeCompare(b.name)),
     }))
     .sort((a, b) => a.family.localeCompare(b.family));
+}
+
+/** Count the operator seat verdicts the pod reported. */
+export function seatCounts(tools: ToolCap[]): { allowed: number; refused: number; unlabeled: number } {
+  let allowed = 0;
+  let refused = 0;
+  let unlabeled = 0;
+  for (const tool of tools) {
+    if (tool.allowed === true) allowed += 1;
+    else if (tool.allowed === false) refused += 1;
+    else unlabeled += 1;
+  }
+  return { allowed, refused, unlabeled };
 }
 
 /** Filter tools by name or description (case-insensitive). */
@@ -99,7 +113,12 @@ function FamilySection({ group, forceOpen }: { group: ToolFamily; forceOpen: boo
           data-testid={`tool-family-list-${group.family}`}
         >
           {group.tools.map((tool) => (
-            <ToolCall key={tool.name} name={tool.name} description={tool.description} />
+            <ToolCall
+              key={tool.name}
+              name={tool.name}
+              description={tool.description}
+              allowed={tool.allowed}
+            />
           ))}
         </div>
       ) : null}
@@ -120,6 +139,8 @@ export function ToolsExplorer({
   const allGroups = useMemo(() => groupToolsByFamily(tools), [tools]);
   const filtered = useMemo(() => filterTools(tools, query), [tools, query]);
   const groups = useMemo(() => groupToolsByFamily(filtered), [filtered]);
+  const counts = useMemo(() => seatCounts(tools), [tools]);
+  const labeled = counts.allowed + counts.refused > 0;
   const searching = query.trim().length > 0;
 
   return (
@@ -152,6 +173,15 @@ export function ToolsExplorer({
             </button>
           ) : null}
         </div>
+        <p className="mt-2 text-xs text-ink-soft" data-testid="tools-seat-note">
+          Allowed means the operator seat allowlist permits the tool; the door can
+          still refuse a specific call. Refused actions return their code.
+        </p>
+        <p className="mt-1 text-xs text-ink-soft" data-testid="tools-seat-counts">
+          {labeled
+            ? `Seat: ${counts.allowed} allowed · ${counts.refused} refused${counts.unlabeled ? ` · ${counts.unlabeled} not reported` : ""}.`
+            : "The pod did not report seat labels for these actions."}
+        </p>
       </div>
 
       {tools.length === 0 ? (
@@ -210,6 +240,7 @@ function ToolsLoaded() {
     .map((tool) => ({
       name: tool.name,
       ...(typeof tool.description === "string" ? { description: tool.description } : {}),
+      ...(typeof tool.allowed === "boolean" ? { allowed: tool.allowed } : {}),
     }));
 
   return <ToolsExplorer tools={tools} onRefresh={() => void toolsQ.refetch()} />;

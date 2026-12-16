@@ -3,9 +3,10 @@ import { ApiError, exec } from "../../api";
 import { Refusal } from "../../frame/Refusal";
 import { NotConnected, useDoorOpen, useOperatorSeat, useToolsQuery, toolsByPrefix } from "../../frame/conn";
 import { EmptyState, PanelSkeleton } from "../../frame/ui";
+import { actionErrorText, actionResult, type ActionResult } from "../../lib/action-result";
 
 /**
- * Module: trust. Read-only trust and lineage views:
+ * Module: trust. Trust and lineage views, plus operator-only actions:
  *   trust_leaderboard  -> highest trust scores
  *   trust_getScore     -> one entity's score and karma
  *   trust_can          -> whether an entity may do an action
@@ -203,6 +204,248 @@ function EntryRow({ entry }: { entry: LineageEntry }) {
   );
 }
 
+export type TrustAction = "record" | "setRequired" | "lineage";
+
+export interface TrustActionFields {
+  entityId?: string;
+  type?: string;
+  positive?: boolean;
+  value?: string;
+  note?: string;
+  permission?: string;
+  minTrust?: string;
+  event?: string;
+  data?: string;
+  parent?: string;
+}
+
+export type TrustActionBuild =
+  | { ok: true; action: TrustAction; tool: string; args: Record<string, unknown> }
+  | { ok: false; error: string };
+
+export const TRUST_ACTIONS: ReadonlyArray<{
+  action: TrustAction;
+  tool: string;
+  label: string;
+  confirm: boolean;
+}> = [
+  { action: "record", tool: "trust_record", label: "Record a trust interaction", confirm: true },
+  { action: "setRequired", tool: "trust_setRequired", label: "Set required trust", confirm: true },
+  { action: "lineage", tool: "lineage_record", label: "Record a lineage event", confirm: true },
+];
+
+function parseOptionalObject(input: string): { ok: true; value?: Record<string, unknown> } | { ok: false; error: string } {
+  const raw = input.trim();
+  if (!raw) return { ok: true };
+  try {
+    const value: unknown = JSON.parse(raw);
+    if (!isRecord(value)) return { ok: false, error: "Data must be a JSON object." };
+    return { ok: true, value };
+  } catch {
+    return { ok: false, error: "Data is not valid JSON. Use a JSON object." };
+  }
+}
+
+/** Build exact args for one trust or lineage action. */
+export function buildTrustArgs(action: TrustAction, fields: TrustActionFields): TrustActionBuild {
+  const clean = (value?: string) => (value ?? "").trim();
+  if (action === "record") {
+    const entityId = clean(fields.entityId);
+    const type = clean(fields.type);
+    if (!entityId) return { ok: false, error: "Enter an entity id." };
+    if (!type) return { ok: false, error: "Enter an interaction type." };
+    const args: Record<string, unknown> = { entityId, type, positive: fields.positive !== false };
+    const valueText = clean(fields.value);
+    if (valueText) {
+      const value = Number(valueText);
+      if (!Number.isFinite(value)) return { ok: false, error: "Value must be a number." };
+      args.value = value;
+    }
+    const note = clean(fields.note);
+    if (note) args.note = note;
+    return { ok: true, action, tool: "trust_record", args };
+  }
+  if (action === "setRequired") {
+    const permission = clean(fields.permission);
+    if (!permission) return { ok: false, error: "Enter a permission name." };
+    const text = clean(fields.minTrust);
+    if (!text) return { ok: false, error: "Enter a minimum trust score from 0 to 1." };
+    const minTrust = Number(text);
+    if (!Number.isFinite(minTrust) || minTrust < 0 || minTrust > 1) {
+      return { ok: false, error: "Minimum trust must be a number from 0 to 1." };
+    }
+    return { ok: true, action, tool: "trust_setRequired", args: { permission, minTrust } };
+  }
+  const event = clean(fields.event);
+  if (!event) return { ok: false, error: "Enter a lineage event name." };
+  const data = parseOptionalObject(fields.data ?? "");
+  if (!data.ok) return data;
+  const parent = clean(fields.parent);
+  return {
+    ok: true,
+    action,
+    tool: "lineage_record",
+    args: { event, ...(data.value ? { data: data.value } : {}), ...(parent ? { parent } : {}) },
+  };
+}
+
+/** Call the door and apply the shared action-result rule. */
+export async function runTrustAction(action: TrustAction, fields: TrustActionFields): Promise<ActionResult> {
+  const built = buildTrustArgs(action, fields);
+  if (!built.ok) return { text: built.error, bad: true };
+  try {
+    const raw = await exec(built.tool, built.args);
+    return actionResult(raw, {
+      emptyText:
+        action === "record"
+          ? "The pod recorded the trust interaction and returned no details."
+          : action === "setRequired"
+            ? "The pod saved the required trust score and returned no details."
+            : "The pod recorded the lineage event and returned no details.",
+    });
+  } catch (err) {
+    return { text: actionErrorText(err), bad: true };
+  }
+}
+
+const fieldLabel = "mt-3 block text-xs font-medium text-ink-soft";
+const fieldInput = "mt-1 w-full rounded border border-line bg-paper px-2 py-1.5 text-sm text-ink";
+
+export function TrustActions({ caps }: { caps: string[] }) {
+  const available = TRUST_ACTIONS.filter((item) => caps.includes(item.tool));
+  const [action, setAction] = useState<TrustAction>(available[0]?.action ?? "record");
+  const [fields, setFields] = useState<TrustActionFields>({ positive: true });
+  const [busy, setBusy] = useState(false);
+  const [confirm, setConfirm] = useState(false);
+  const [out, setOut] = useState<ActionResult | null>(null);
+  if (available.length === 0) return null;
+  const active = available.find((item) => item.action === action) ?? available[0];
+
+  const setField = (key: keyof TrustActionFields, value: string | boolean) => {
+    setFields((previous) => ({ ...previous, [key]: value }));
+    setConfirm(false);
+  };
+
+  const run = async () => {
+    const built = buildTrustArgs(active.action, fields);
+    if (!built.ok) {
+      setOut({ text: built.error, bad: true });
+      return;
+    }
+    if (active.confirm && !confirm) {
+      setConfirm(true);
+      return;
+    }
+    setBusy(true);
+    setOut(null);
+    try {
+      setOut(await runTrustAction(active.action, fields));
+    } finally {
+      setBusy(false);
+      setConfirm(false);
+    }
+  };
+
+  return (
+    <section className="mt-4 rounded-lg border border-line bg-surface p-4" data-testid="trust-actions">
+      <h2 className="text-sm font-semibold">Trust and lineage actions</h2>
+      <p className="mt-1 text-xs text-ink-soft">
+        Record a trust interaction, set a required trust level, or record a lineage event. The pod checks each call and returns its answer.
+      </p>
+      <label className={fieldLabel}>
+        Action
+        <select
+          value={active.action}
+          onChange={(event) => {
+            setAction(event.target.value as TrustAction);
+            setConfirm(false);
+            setOut(null);
+          }}
+          className={fieldInput}
+        >
+          {available.map((item) => (
+            <option key={item.action} value={item.action}>{item.label}</option>
+          ))}
+        </select>
+      </label>
+      {active.action === "record" ? (
+        <>
+          <label className={fieldLabel}>
+            Entity id
+            <input value={fields.entityId ?? ""} onChange={(e) => setField("entityId", e.target.value)} placeholder="agent, team, or organization id" className={fieldInput} />
+          </label>
+          <label className={fieldLabel}>
+            Interaction type
+            <input value={fields.type ?? ""} onChange={(e) => setField("type", e.target.value)} placeholder="for example task_completed" className={fieldInput} />
+          </label>
+          <label className={fieldLabel}>
+            Value (optional)
+            <input value={fields.value ?? ""} onChange={(e) => setField("value", e.target.value)} inputMode="decimal" placeholder="0.5" className={fieldInput} />
+          </label>
+          <label className={fieldLabel}>
+            Note (optional)
+            <input value={fields.note ?? ""} onChange={(e) => setField("note", e.target.value)} placeholder="short note" className={fieldInput} />
+          </label>
+          <label className="mt-3 flex items-center gap-2 text-xs text-ink-soft">
+            <input type="checkbox" checked={fields.positive !== false} onChange={(e) => setField("positive", e.target.checked)} />
+            Positive interaction
+          </label>
+        </>
+      ) : null}
+      {active.action === "setRequired" ? (
+        <>
+          <label className={fieldLabel}>
+            Permission
+            <input value={fields.permission ?? ""} onChange={(e) => setField("permission", e.target.value)} placeholder="for example write_brain" className={fieldInput} />
+          </label>
+          <label className={fieldLabel}>
+            Minimum trust (0 to 1)
+            <input value={fields.minTrust ?? ""} onChange={(e) => setField("minTrust", e.target.value)} inputMode="decimal" placeholder="0.5" className={fieldInput} />
+          </label>
+        </>
+      ) : null}
+      {active.action === "lineage" ? (
+        <>
+          <label className={fieldLabel}>
+            Event
+            <input value={fields.event ?? ""} onChange={(e) => setField("event", e.target.value)} placeholder="for example note_saved" className={fieldInput} />
+          </label>
+          <label className={fieldLabel}>
+            Parent record id (optional)
+            <input value={fields.parent ?? ""} onChange={(e) => setField("parent", e.target.value)} placeholder="record id" className={fieldInput} />
+          </label>
+          <label className={fieldLabel}>
+            Data (optional JSON object)
+            <textarea value={fields.data ?? ""} onChange={(e) => setField("data", e.target.value)} rows={3} placeholder='{"key":"value"}' className={fieldInput} />
+          </label>
+        </>
+      ) : null}
+      {active.confirm ? (
+        <p className="mt-3 rounded border border-err/40 bg-err/10 p-2 text-xs text-err">
+          This writes a trust or lineage record. Review it, then confirm.
+        </p>
+      ) : null}
+      <button
+        type="button"
+        onClick={() => void run()}
+        disabled={busy}
+        className="mt-3 rounded bg-accent px-3 py-1.5 text-xs font-medium text-paper hover:bg-accent-deep disabled:opacity-50"
+      >
+        {busy ? "Running…" : active.confirm && !confirm ? "Review action" : active.confirm ? "Confirm action" : "Run action"}
+      </button>
+      {out ? (
+        <pre
+          role={out.bad ? "alert" : "status"}
+          aria-live="polite"
+          className={`mt-2 overflow-auto whitespace-pre-wrap break-words rounded border px-3 py-2 font-mono text-xs ${out.bad ? "border-err/40" : "border-line"}`}
+        >
+          {out.text}
+        </pre>
+      ) : null}
+    </section>
+  );
+}
+
 export default function Trust() {
   const open = useDoorOpen();
   const operatorSeat = useOperatorSeat();
@@ -227,38 +470,49 @@ export default function Trust() {
   const [traceError, setTraceError] = useState<string | null>(null);
   const [traceBusy, setTraceBusy] = useState(false);
 
-  const hasTrustCaps =
-    toolsQ.isSuccess &&
-    (toolsByPrefix(toolsQ.data, "trust_").length > 0 ||
-      toolsByPrefix(toolsQ.data, "lineage_").length > 0);
+  const trustCaps = toolsQ.isSuccess
+    ? [...toolsByPrefix(toolsQ.data, "trust_"), ...toolsByPrefix(toolsQ.data, "lineage_")].filter(
+        (c) => c.allowed !== false,
+      )
+    : [];
+  const hasTrustCaps = trustCaps.length > 0;
+  const canLeaderboard = trustCaps.some((c) => c.name === "trust_leaderboard");
+  const canLineageStats = trustCaps.some((c) => c.name === "lineage_stats");
+  const canScore = trustCaps.some((c) => c.name === "trust_getScore");
+  const canCan = trustCaps.some((c) => c.name === "trust_can");
+  const canTrace = trustCaps.some((c) => c.name === "lineage_trace");
 
   useEffect(() => {
     if (!open || !operatorSeat || !hasTrustCaps) return;
     let alive = true;
-    setLeaderboard({ s: "loading" });
-    setLineage({ s: "loading" });
+    if (canLeaderboard) setLeaderboard({ s: "loading" });
+    if (canLineageStats) setLineage({ s: "loading" });
     Promise.allSettled([
-      exec("trust_leaderboard", { limit: 20 }),
-      exec("lineage_stats", {}),
+      canLeaderboard ? exec("trust_leaderboard", { limit: 20 }) : Promise.resolve(null),
+      canLineageStats ? exec("lineage_stats", {}) : Promise.resolve(null),
     ]).then(([leaderResult, lineageResult]) => {
       if (!alive) return;
-      if (leaderResult.status === "fulfilled") {
-        setLeaderboard({ s: "ok", data: parseLeaderboard(leaderResult.value) });
-      } else {
-        setLeaderboard({ s: "down", message: errorText(leaderResult.reason) });
+      if (canLeaderboard) {
+        if (leaderResult.status === "fulfilled") {
+          setLeaderboard({ s: "ok", data: parseLeaderboard(leaderResult.value) });
+        } else {
+          setLeaderboard({ s: "down", message: errorText(leaderResult.reason) });
+        }
       }
-      if (lineageResult.status === "fulfilled") {
-        const parsed = parseLineageStats(lineageResult.value);
-        if (parsed) setLineage({ s: "ok", data: parsed });
-        else setLineage({ s: "down", message: "The pod sent a lineage summary this page could not read." });
-      } else {
-        setLineage({ s: "down", message: errorText(lineageResult.reason) });
+      if (canLineageStats) {
+        if (lineageResult.status === "fulfilled") {
+          const parsed = parseLineageStats(lineageResult.value);
+          if (parsed) setLineage({ s: "ok", data: parsed });
+          else setLineage({ s: "down", message: "The pod sent a lineage summary this page could not read." });
+        } else {
+          setLineage({ s: "down", message: errorText(lineageResult.reason) });
+        }
       }
     });
     return () => {
       alive = false;
     };
-  }, [attempt, hasTrustCaps, open, operatorSeat]);
+  }, [attempt, canLeaderboard, canLineageStats, hasTrustCaps, open, operatorSeat]);
 
   if (!open) {
     return (
@@ -310,10 +564,7 @@ export default function Trust() {
     );
   }
 
-  const caps = [
-    ...toolsByPrefix(toolsQ.data, "trust_"),
-    ...toolsByPrefix(toolsQ.data, "lineage_"),
-  ];
+  const caps = trustCaps;
   if (caps.length === 0) {
     return (
       <div>
@@ -324,7 +575,9 @@ export default function Trust() {
     );
   }
 
-  const refreshing = leaderboard.s === "loading" || lineage.s === "loading";
+  const refreshing =
+    (canLeaderboard && leaderboard.s === "loading") ||
+    (canLineageStats && lineage.s === "loading");
 
   const checkScore = async () => {
     const id = entityId.trim();
@@ -400,13 +653,16 @@ export default function Trust() {
         <p className="mt-1 text-xs text-ink-soft">
           The entities with the highest trust scores on this pod.
         </p>
-        {leaderboard.s === "loading" ? <PanelSkeleton rows={2} /> : null}
-        {leaderboard.s === "down" ? (
+        {!canLeaderboard ? (
+          <p className="mt-2 text-sm text-ink-soft">This pod does not offer a trust leaderboard.</p>
+        ) : null}
+        {canLeaderboard && leaderboard.s === "loading" ? <PanelSkeleton rows={2} /> : null}
+        {canLeaderboard && leaderboard.s === "down" ? (
           <p role="alert" className="mt-2 text-sm text-ink-soft">
             {leaderboard.message}
           </p>
         ) : null}
-        {leaderboard.s === "ok" && leaderboard.data.length === 0 ? (
+        {canLeaderboard && leaderboard.s === "ok" && leaderboard.data.length === 0 ? (
           <div className="mt-3">
             <EmptyState
               title="No trust scores yet"
@@ -414,7 +670,7 @@ export default function Trust() {
             />
           </div>
         ) : null}
-        {leaderboard.s === "ok" && leaderboard.data.length > 0 ? (
+        {canLeaderboard && leaderboard.s === "ok" && leaderboard.data.length > 0 ? (
           <ol className="mt-3 space-y-1.5">
             {leaderboard.data.map((row, index) => (
               <li key={row.id} className="flex flex-wrap items-baseline gap-x-3 gap-y-1 rounded-md border border-line bg-paper px-3 py-2 text-xs">
@@ -432,30 +688,34 @@ export default function Trust() {
         <section className="rounded-lg border border-line bg-surface p-4" data-testid="trust-score">
           <h2 className="text-sm font-semibold">Check a trust score</h2>
           <p className="mt-1 text-xs text-ink-soft">Enter an entity id to read its score and karma.</p>
-          <form
-            className="mt-3 flex flex-wrap items-end gap-2"
-            onSubmit={(event) => {
-              event.preventDefault();
-              void checkScore();
-            }}
-          >
-            <label className="min-w-0 flex-1 text-xs text-ink-soft">
-              Entity id
-              <input
-                value={entityId}
-                onChange={(event) => setEntityId(event.target.value)}
-                placeholder="agent, team, or organization id"
-                className="mt-1 w-full rounded border border-line bg-paper px-2 py-1.5 text-sm text-ink"
-              />
-            </label>
-            <button
-              type="submit"
-              disabled={scoreBusy || !entityId.trim()}
-              className="rounded border border-line px-2 py-1.5 text-xs hover:bg-ink/5 disabled:opacity-50"
+          {canScore ? (
+            <form
+              className="mt-3 flex flex-wrap items-end gap-2"
+              onSubmit={(event) => {
+                event.preventDefault();
+                void checkScore();
+              }}
             >
-              {scoreBusy ? "Checking…" : "Check score"}
-            </button>
-          </form>
+              <label className="min-w-0 flex-1 text-xs text-ink-soft">
+                Entity id
+                <input
+                  value={entityId}
+                  onChange={(event) => setEntityId(event.target.value)}
+                  placeholder="agent, team, or organization id"
+                  className="mt-1 w-full rounded border border-line bg-paper px-2 py-1.5 text-sm text-ink"
+                />
+              </label>
+              <button
+                type="submit"
+                disabled={scoreBusy || !entityId.trim()}
+                className="rounded border border-line px-2 py-1.5 text-xs hover:bg-ink/5 disabled:opacity-50"
+              >
+                {scoreBusy ? "Checking…" : "Check score"}
+              </button>
+            </form>
+          ) : (
+            <p className="mt-3 text-sm text-ink-soft">This pod does not offer a trust score lookup.</p>
+          )}
           {scoreError ? (
             <p role="alert" className="mt-3 break-words text-sm text-ink-soft">{scoreError}</p>
           ) : null}
@@ -474,39 +734,43 @@ export default function Trust() {
           <p className="mt-1 text-xs text-ink-soft">
             See whether an entity meets the trust level for an action.
           </p>
-          <form
-            className="mt-3 space-y-2"
-            onSubmit={(event) => {
-              event.preventDefault();
-              void checkPermission();
-            }}
-          >
-            <label className="block text-xs text-ink-soft">
-              Entity id
-              <input
-                value={checkEntity}
-                onChange={(event) => setCheckEntity(event.target.value)}
-                placeholder="agent, team, or organization id"
-                className="mt-1 w-full rounded border border-line bg-paper px-2 py-1.5 text-sm text-ink"
-              />
-            </label>
-            <label className="block text-xs text-ink-soft">
-              Action
-              <input
-                value={checkAction}
-                onChange={(event) => setCheckAction(event.target.value)}
-                placeholder="for example write_brain"
-                className="mt-1 w-full rounded border border-line bg-paper px-2 py-1.5 text-sm text-ink"
-              />
-            </label>
-            <button
-              type="submit"
-              disabled={checkBusy || !checkEntity.trim() || !checkAction.trim()}
-              className="rounded border border-line px-2 py-1.5 text-xs hover:bg-ink/5 disabled:opacity-50"
+          {canCan ? (
+            <form
+              className="mt-3 space-y-2"
+              onSubmit={(event) => {
+                event.preventDefault();
+                void checkPermission();
+              }}
             >
-              {checkBusy ? "Checking…" : "Check permission"}
-            </button>
-          </form>
+              <label className="block text-xs text-ink-soft">
+                Entity id
+                <input
+                  value={checkEntity}
+                  onChange={(event) => setCheckEntity(event.target.value)}
+                  placeholder="agent, team, or organization id"
+                  className="mt-1 w-full rounded border border-line bg-paper px-2 py-1.5 text-sm text-ink"
+                />
+              </label>
+              <label className="block text-xs text-ink-soft">
+                Action
+                <input
+                  value={checkAction}
+                  onChange={(event) => setCheckAction(event.target.value)}
+                  placeholder="for example write_brain"
+                  className="mt-1 w-full rounded border border-line bg-paper px-2 py-1.5 text-sm text-ink"
+                />
+              </label>
+              <button
+                type="submit"
+                disabled={checkBusy || !checkEntity.trim() || !checkAction.trim()}
+                className="rounded border border-line px-2 py-1.5 text-xs hover:bg-ink/5 disabled:opacity-50"
+              >
+                {checkBusy ? "Checking…" : "Check permission"}
+              </button>
+            </form>
+          ) : (
+            <p className="mt-3 text-sm text-ink-soft">This pod does not offer a permission check.</p>
+          )}
           {checkError ? (
             <p role="alert" className="mt-3 break-words text-sm text-ink-soft">{checkError}</p>
           ) : null}
@@ -529,11 +793,14 @@ export default function Trust() {
         <p className="mt-1 text-xs text-ink-soft">
           Where records on this pod came from and how many links they have.
         </p>
-        {lineage.s === "loading" ? <PanelSkeleton rows={2} /> : null}
-        {lineage.s === "down" ? (
+        {!canLineageStats ? (
+          <p className="mt-2 text-sm text-ink-soft">This pod does not offer a lineage summary.</p>
+        ) : null}
+        {canLineageStats && lineage.s === "loading" ? <PanelSkeleton rows={2} /> : null}
+        {canLineageStats && lineage.s === "down" ? (
           <p role="alert" className="mt-2 text-sm text-ink-soft">{lineage.message}</p>
         ) : null}
-        {lineage.s === "ok" ? (
+        {canLineageStats && lineage.s === "ok" ? (
           lineage.data.total === 0 ? (
             <div className="mt-3">
               <EmptyState
@@ -558,34 +825,38 @@ export default function Trust() {
       <section className="mt-4 rounded-lg border border-line bg-surface p-4" data-testid="trust-trace">
         <h2 className="text-sm font-semibold">Trace lineage</h2>
         <p className="mt-1 text-xs text-ink-soft">Enter a record id to see its entry and ancestors.</p>
-        <form
-          className="mt-3 flex flex-wrap items-end gap-2"
-          onSubmit={(event) => {
-            event.preventDefault();
-            void checkTrace();
-          }}
-        >
-          <label className="min-w-0 flex-1 text-xs text-ink-soft">
-            Record id
-            <input
-              value={traceId}
-              onChange={(event) => setTraceId(event.target.value)}
-              placeholder="record id"
-              className="mt-1 w-full rounded border border-line bg-paper px-2 py-1.5 text-sm text-ink"
-            />
-          </label>
-          <button
-            type="submit"
-            disabled={traceBusy || !traceId.trim()}
-            className="rounded border border-line px-2 py-1.5 text-xs hover:bg-ink/5 disabled:opacity-50"
+        {canTrace ? (
+          <form
+            className="mt-3 flex flex-wrap items-end gap-2"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void checkTrace();
+            }}
           >
-            {traceBusy ? "Tracing…" : "Trace lineage"}
-          </button>
-        </form>
-        {traceError ? (
+            <label className="min-w-0 flex-1 text-xs text-ink-soft">
+              Record id
+              <input
+                value={traceId}
+                onChange={(event) => setTraceId(event.target.value)}
+                placeholder="record id"
+                className="mt-1 w-full rounded border border-line bg-paper px-2 py-1.5 text-sm text-ink"
+              />
+            </label>
+            <button
+              type="submit"
+              disabled={traceBusy || !traceId.trim()}
+              className="rounded border border-line px-2 py-1.5 text-xs hover:bg-ink/5 disabled:opacity-50"
+            >
+              {traceBusy ? "Tracing…" : "Trace lineage"}
+            </button>
+          </form>
+        ) : (
+          <p className="mt-3 text-sm text-ink-soft">This pod does not offer lineage tracing.</p>
+        )}
+        {canTrace && traceError ? (
           <p role="alert" className="mt-3 break-words text-sm text-ink-soft">{traceError}</p>
         ) : null}
-        {trace ? (
+        {canTrace && trace ? (
           <div className="mt-3">
             <ul className="space-y-1.5">
               <EntryRow entry={trace.entry} />
@@ -613,6 +884,7 @@ export default function Trust() {
           </div>
         ) : null}
       </section>
+      <TrustActions caps={caps.map((c) => c.name)} />
     </div>
   );
 }

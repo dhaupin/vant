@@ -3,16 +3,17 @@ import { ApiError, exec } from "../../api";
 import { Refusal } from "../../frame/Refusal";
 import { NotConnected, useDoorOpen, useOperatorSeat, useToolsQuery } from "../../frame/conn";
 import { EmptyState, PanelSkeleton } from "../../frame/ui";
+import { HABITAT_ACTIONS, HabitatActionPanel } from "../habitats/actions";
 
 /**
- * Module: rls. Read-only row-level-security view (prd-web.md modules 25/32):
+ * Module: rls. Row-level-security view (prd-web.md modules 25/32):
  *   vant_habitat_status      -> workspaces, current workspace, counts
  *   vant_habitat_listWorkspaces -> the workspace registry
  *   vant_habitat_getBoundaries  -> the boundary policy rows
  *   vant_habitat_agentContext   -> an agent's registry-verified RLS subject
  *   vant_habitat_can            -> an explicit access ask (allowed/denied)
- * The page never writes: workspaces, roles, policies, and provisioning stay
- * on the pod host. A returned {error, code} is shown as a refusal verbatim.
+ * The read view and operator-only habitat actions share the habitat action panel.
+ * A returned {error, code} is shown as a refusal verbatim.
  */
 
 const TOOLS = {
@@ -23,10 +24,13 @@ const TOOLS = {
   can: "vant_habitat_can",
 } as const;
 
-const RLS_TOOL_NAMES = new Set<string>(Object.values(TOOLS));
+const RLS_TOOL_NAMES = new Set<string>([
+  ...Object.values(TOOLS),
+  ...HABITAT_ACTIONS.map((item) => item.tool),
+]);
 
 const INTRO =
-  "Row-level security decides which workspaces and records a user or agent can read or write. This page shows the pod's real workspace registry, boundary rules, and read-only access checks.";
+  "Row-level security decides which workspaces and records a user or agent can read or write. This page shows the pod's real workspace registry and boundary rules, plus operator-only controls for workspaces, roles, policies, tokens, and checks.";
 
 export interface RlsWorkspace {
   id: string;
@@ -666,8 +670,8 @@ function AccessCheck({ enabled }: { enabled: boolean }) {
   );
 }
 
-function RlsBody({ caps }: { caps: string[] }) {
-  const has = (name: string) => caps.includes(name);
+function RlsBody({ caps }: { caps: Array<{ name: string; allowed?: boolean }> }) {
+  const has = (name: string) => caps.some((cap) => cap.name === name && cap.allowed !== false);
   const [attempt, setAttempt] = useState(0);
   const [status, setStatus] = useState<Load<RlsStatus>>(
     has(TOOLS.status) ? { s: "loading" } : { s: "absent" },
@@ -775,7 +779,7 @@ function RlsBody({ caps }: { caps: string[] }) {
               title="No workspaces yet"
               detail={
                 <p className="mt-1 text-ink-soft">
-                  Create one on the pod host with{" "}
+                  Create one with the Habitat actions below, or on the pod host with{" "}
                   <span className="font-mono">vant habitat init &lt;id&gt;</span>.
                 </p>
               }
@@ -859,6 +863,8 @@ function RlsBody({ caps }: { caps: string[] }) {
       <AgentLookup enabled={has(TOOLS.agentContext)} />
       <AccessCheck enabled={has(TOOLS.can)} />
 
+      <HabitatActionPanel caps={caps} onChanged={() => setAttempt((n) => n + 1)} />
+
       <section
         className="mt-6 min-w-0 rounded-lg border border-line bg-surface p-4 text-sm"
         data-testid="rls-fail-closed"
@@ -883,10 +889,10 @@ function RlsBody({ caps }: { caps: string[] }) {
       </section>
 
       <section className="mt-6 rounded-lg border border-line bg-surface p-4 text-sm">
-        <h2 className="font-semibold">Changes stay on the pod host</h2>
+        <h2 className="font-semibold">Pod host CLI remains available</h2>
         <p className="mt-1 text-ink-soft">
-          This page only reads workspaces, rules, and contexts. Provision agents
-          and change policies on the pod host:
+          Workspace, role, policy, and token changes are available above to an
+          operator seat. The pod host CLI remains an alternative:
         </p>
         <ul className="mt-2 space-y-1 font-mono text-[11px] text-ink-soft">
           <li>vant habitat init &lt;id&gt;</li>
@@ -968,13 +974,11 @@ export default function RlsModule() {
     );
   }
 
-  const caps = (toolsQ.data?.tools ?? [])
-    .map((tool) => tool.name)
-    .filter(
-      (name): name is string =>
-        typeof name === "string" && RLS_TOOL_NAMES.has(name),
-    );
-  if (caps.length === 0) {
+  const caps = (toolsQ.data?.tools ?? []).filter(
+    (tool): tool is { name: string; description?: string; allowed?: boolean } =>
+      typeof tool.name === "string" && RLS_TOOL_NAMES.has(tool.name),
+  );
+  if (!caps.some((cap) => cap.allowed !== false)) {
     return (
       <div>
         <h1 className="text-lg font-semibold">RLS</h1>

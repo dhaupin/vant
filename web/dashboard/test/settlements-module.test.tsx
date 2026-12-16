@@ -9,7 +9,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
  */
 
 const mock = vi.hoisted(() => ({
-  tools: [] as string[],
+  tools: [] as Array<string | { name: string; allowed?: boolean }>,
   doorOpen: true,
   operatorSeat: true,
 }));
@@ -21,11 +21,13 @@ vi.mock("../src/frame/conn", () => ({
     isSuccess: true,
     isPending: false,
     isError: false,
-    data: { tools: mock.tools.map((name) => ({ name })) },
+    data: {
+      tools: mock.tools.map((tool) => (typeof tool === "string" ? { name: tool } : tool)),
+    },
     refetch: vi.fn(),
   }),
   toolsByPrefix: (
-    data: { tools?: Array<{ name: string; description?: string }> } | undefined,
+    data: { tools?: Array<{ name: string; description?: string; allowed?: boolean }> } | undefined,
     prefix: string,
   ) => (data?.tools ?? []).filter((tool) => tool.name.startsWith(prefix)),
   NotConnected: ({ why }: { why: string }) => (
@@ -388,6 +390,7 @@ describe("settlements page gate", () => {
     expect(html).not.toContain("Refreshing");
     expect(html).not.toContain("Settlement summary");
     expect(html).not.toContain("Where this data comes from");
+    expect(html).not.toContain("Escrow actions");
   });
 
   it("shows Not connected when no account is signed in", () => {
@@ -407,11 +410,26 @@ describe("settlements page gate", () => {
     expect(live).toContain("Where this data comes from");
     expect(live).toContain("settlements_list");
     expect(live).toContain("escrow_status");
+    expect(live).toContain("Escrow actions");
+    expect(live).toContain("Read escrow status");
     expect(live).not.toContain("Settlements need admin access");
 
     mock.tools = ["escrow_status"];
     const partial = plain(renderToString(<SettlementsModule />));
     expect(partial).toContain("This pod does not offer settlement records.");
     expect(partial).not.toContain("This pod does not offer escrow status.");
+  });
+
+  it("hides refused escrow reads and keeps allowed escrow actions", () => {
+    mock.tools = [
+      { name: "escrow_status", allowed: false },
+      { name: "escrow_hold", allowed: true },
+      { name: "settlements_list", allowed: true },
+    ];
+    const html = plain(renderToString(<SettlementsModule />));
+    expect(html).toContain("This pod does not offer escrow status.");
+    expect(html).toContain("Escrow actions");
+    expect(html).toContain("Place a hold");
+    expect(html).not.toContain("Read escrow status");
   });
 });

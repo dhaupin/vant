@@ -3,6 +3,7 @@ import { exec, ApiError } from "../../api";
 import { Refusal, isPermissionError } from "../../frame/Refusal";
 import { NotConnected, useDoorOpen, useToolsQuery } from "../../frame/conn";
 import { EmptyState, PanelSkeleton } from "../../frame/ui";
+import { actionErrorText, actionResult, type ActionResult } from "../../lib/action-result";
 
 /**
  * Module: organizations (orgs -> departments -> teams -> roles -> assignments).
@@ -190,6 +191,112 @@ export function recordName(
   const clean = (id ?? "").trim();
   if (!clean) return null;
   return records.find((r) => r.id === clean)?.name ?? clean;
+}
+
+/** Build the exact teams_getOrg args; the id is required. */
+export function getOrgArgs(idInput: string):
+  | { ok: true; args: { id: string } }
+  | { ok: false; error: string } {
+  const id = idInput.trim();
+  if (!id) return { ok: false, error: "Choose an organization to load." };
+  return { ok: true, args: { id } };
+}
+
+/** Load one organization through the door and show the shared result. */
+export function OrgDetailPanel({
+  orgs,
+  enabled,
+}: {
+  orgs: OrgRecord[];
+  enabled: boolean;
+}) {
+  const [selected, setSelected] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [out, setOut] = useState<ActionResult | null>(null);
+  const selectedId = selected || orgs[0]?.id || "";
+
+  const load = async () => {
+    const built = getOrgArgs(selectedId);
+    if (!built.ok) {
+      setOut({ text: built.error, bad: true });
+      return;
+    }
+    setBusy(true);
+    setOut(null);
+    try {
+      const raw = await exec("teams_getOrg", built.args);
+      if (raw === undefined || raw === null) {
+        setOut({ text: "not found — The pod has no organization with that ID.", bad: true });
+        return;
+      }
+      setOut(actionResult(raw, { emptyText: "The pod returned no organization details." }));
+    } catch (err) {
+      setOut({ text: actionErrorText(err), bad: true });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <section
+      className="mt-6 rounded-lg border border-line bg-surface p-4"
+      data-testid="org-detail"
+    >
+      <h2 className="text-sm font-semibold">Organization detail</h2>
+      <p className="mt-1 text-xs text-ink-soft">
+        Load one organization by ID from the pod. This is a read-only lookup.
+      </p>
+      {!enabled ? (
+        <p className="mt-2 text-sm text-ink-soft">
+          This account cannot load organization details on this pod.
+        </p>
+      ) : (
+        <>
+          <label className={labelClass}>
+            Organization
+            <select
+              value={selectedId}
+              onChange={(event) => {
+                setSelected(event.target.value);
+                setOut(null);
+              }}
+              disabled={orgs.length === 0}
+              className={inputClass}
+            >
+              {orgs.length === 0 ? <option value="">No organizations yet</option> : null}
+              {orgs.map((org) => (
+                <option key={org.id} value={org.id}>
+                  {org.name} ({org.id})
+                </option>
+              ))}
+            </select>
+          </label>
+          {orgs.length === 0 ? (
+            <p className="mt-2 text-xs text-ink-soft">
+              Create an organization first, then load its detail here.
+            </p>
+          ) : null}
+          <button
+            type="button"
+            onClick={() => void load()}
+            disabled={busy || !selectedId}
+            className="mt-3 rounded border border-line px-2 py-1 text-xs hover:bg-ink/5 disabled:opacity-50"
+          >
+            {busy ? "Loading…" : "Load organization"}
+          </button>
+          {out ? (
+            <pre
+              role={out.bad ? "alert" : "status"}
+              aria-live="polite"
+              className={`mt-3 overflow-auto whitespace-pre-wrap break-words rounded border px-3 py-2 font-mono text-xs ${out.bad ? "border-err/40 text-err" : "border-line"}`}
+            >
+              {out.text}
+            </pre>
+          ) : null}
+        </>
+      )}
+    </section>
+  );
 }
 
 function unwrapEnvelope(result: unknown): unknown {
@@ -777,7 +884,12 @@ export default function Organizations() {
 
   const allTools = toolsQ.data?.tools ?? [];
   const caps = allTools
-    .filter((t) => typeof t.name === "string" && t.name.startsWith("teams_"))
+    .filter(
+      (t) =>
+        typeof t.name === "string" &&
+        t.name.startsWith("teams_") &&
+        t.allowed !== false,
+    )
     .map((t) => t.name);
   if (caps.length === 0) {
     return (
@@ -1044,6 +1156,8 @@ function OrganizationsBody({ caps }: { caps: string[] }) {
         </div>
       </section>
 
+      <OrgDetailPanel orgs={orgs} enabled={caps.includes("teams_getOrg")} />
+
       <RolesSection
         roles={roles}
         teams={teams}
@@ -1181,9 +1295,11 @@ function ActionPanel({
     setBanner(null);
     try {
       const raw = await exec(tool, args);
-      const refusal = toolRefusalText(raw);
-      if (refusal) {
-        setBanner({ kind: "err", text: `The pod refused this change: ${refusal}` });
+      const result = actionResult(raw, {
+        emptyText: "The pod accepted the change and returned no details.",
+      });
+      if (result.bad) {
+        setBanner({ kind: "err", text: `The pod refused this change: ${result.text}` });
         return;
       }
       setBanner({ kind: "ok", text: typeof success === "function" ? success(raw) : success });
