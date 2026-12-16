@@ -52,6 +52,7 @@ import Consensus, {
   enrichTopic,
   ballotError,
   consensusCreateArgs,
+  displayedTopicStatus,
   expiredOpenTopic,
   extractTopicSummaries,
   filterTopics,
@@ -229,6 +230,15 @@ describe("consensus pure helpers", () => {
     expect(expiredOpenTopic("passed", 1_000, 2_000)).toBe(false);
     expect(expiredOpenTopic("open", undefined, 2_000)).toBe(false);
     expect(expiredOpenTopic("open", Number.NaN, 2_000)).toBe(false);
+  });
+
+  it("shows expired open topics as Expired when this seat cannot tally", () => {
+    expect(displayedTopicStatus("open", 1_000, false, 2_000)).toBe("expired");
+    expect(displayedTopicStatus("quorum", 1_000, false, 2_000)).toBe("expired");
+    expect(displayedTopicStatus("open", 3_000, false, 2_000)).toBe("open");
+    expect(displayedTopicStatus("open", 1_000, true, 2_000)).toBe("open");
+    expect(displayedTopicStatus("rejected", 1_000, false, 2_000)).toBe("rejected");
+    expect(displayedTopicStatus(undefined, 1_000, false, 2_000)).toBe("unknown");
   });
 
   it("tallyRows follows ballot order, merges counts, and marks void outcomes", () => {

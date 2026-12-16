@@ -290,6 +290,16 @@ export interface RosterViewProps {
   onStateFilterChange?: (value: string) => void;
   onClearFilters?: () => void;
   canGetDetail?: boolean;
+  emptyTitle?: string;
+  emptyDetail?: string;
+}
+
+/** True when the pod applied a tenant filter to the agent_list answer. */
+export function rosterTenantFiltered(result: unknown): boolean {
+  if (!result || typeof result !== "object" || Array.isArray(result)) return false;
+  const filter = (result as { tenantFilter?: unknown }).tenantFilter;
+  if (!filter || typeof filter !== "object" || Array.isArray(filter)) return false;
+  return (filter as { applied?: unknown }).applied === true;
 }
 
 /** Runtime budget reported by agent_get. */
@@ -603,6 +613,8 @@ export function RosterView({
   onStateFilterChange,
   onClearFilters,
   canGetDetail = true,
+  emptyTitle = "No agents yet",
+  emptyDetail,
 }: RosterViewProps) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const stats = rosterStats(items);
@@ -690,11 +702,11 @@ export function RosterView({
       <div className="mt-4">
         {items.length === 0 ? (
           <EmptyState
-            title="No agents yet"
+            title={emptyTitle}
             detail={
               <p className="mt-1 text-ink-soft">
-                No agents are registered on this pod yet. When a crew member joins,
-                it will show up here.
+                {emptyDetail ??
+                  "No agents are registered on this pod yet. When a crew member joins, it will show up here."}
               </p>
             }
           />
@@ -1176,7 +1188,7 @@ function AgentActionsPanel({
 
 type Probe =
   | { kind: "loading" }
-  | { kind: "ok"; items: RosterAgent[] }
+  | { kind: "ok"; items: RosterAgent[]; filtered: boolean }
   | { kind: "down"; err: ApiError };
 
 export default function Agents() {
@@ -1199,7 +1211,11 @@ export default function Agents() {
           setProbe({ kind: "down", err: refused });
           return;
         }
-        setProbe({ kind: "ok", items: extractRoster(r) });
+        setProbe({
+          kind: "ok",
+          items: extractRoster(r),
+          filtered: rosterTenantFiltered(r),
+        });
       })
       .catch((err: unknown) => {
         if (!alive) return;
@@ -1266,6 +1282,12 @@ export default function Agents() {
                 onStateFilterChange={setStateFilter}
                 onClearFilters={clearFilters}
                 canGetDetail={operatorSeat}
+                emptyTitle={probe.filtered ? "No agents visible to this seat" : undefined}
+                emptyDetail={
+                  probe.filtered
+                    ? "The pod filtered the agent roster for this guest, so no agents are visible here. Sign in with an admin account and bind an operator seat to see every agent on this pod."
+                    : undefined
+                }
               />
             )}
           </div>

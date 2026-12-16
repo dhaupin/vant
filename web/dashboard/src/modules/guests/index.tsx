@@ -32,6 +32,49 @@ interface Guest {
 const ROLES = ["observer", "human", "agent"] as const;
 const TRUSTS = ["high", "medium", "low", "none"] as const;
 
+export type GuestRowStatus = "active" | "expired" | "removed";
+
+/** Status for one guest row; removed wins over expired, expired wins over active. */
+export function guestRowStatus(
+  guest: Pick<Guest, "revokedAt" | "expiresAt">,
+  now: number = Date.now(),
+): GuestRowStatus {
+  if (guest.revokedAt) return "removed";
+  if (
+    typeof guest.expiresAt === "number" &&
+    Number.isFinite(guest.expiresAt) &&
+    guest.expiresAt <= now
+  ) {
+    return "expired";
+  }
+  return "active";
+}
+
+export function guestSummary(rows: Guest[], now: number = Date.now()) {
+  let active = 0;
+  let expired = 0;
+  let removed = 0;
+  for (const row of rows) {
+    const status = guestRowStatus(row, now);
+    if (status === "removed") removed += 1;
+    else if (status === "expired") expired += 1;
+    else active += 1;
+  }
+  return { total: rows.length, active, expired, removed };
+}
+
+/** One-line guest list summary that keeps expired guests apart from active ones. */
+export function guestSummaryText(rows: Guest[], now: number = Date.now()): string {
+  const counts = guestSummary(rows, now);
+  const base = `${counts.total} ${counts.total === 1 ? "guest" : "guests"} on this pod`;
+  if (counts.expired === 0 && counts.removed === 0) return base;
+  return (
+    `${base} · ${counts.active} active` +
+    (counts.expired > 0 ? `, ${counts.expired} expired` : "") +
+    (counts.removed > 0 ? `, ${counts.removed} removed` : "")
+  );
+}
+
 export default function Guests() {
   const [rosterVersion, setRosterVersion] = useState(0);
   const open = useDoorOpen();
@@ -164,15 +207,13 @@ function Roster({ version }: { version: number }) {
     );
   }
 
-  const removed = rows.filter((g) => Boolean(g.revokedAt)).length;
   return (
     <section className="mt-6">
       <div className="flex flex-wrap items-end justify-between gap-2">
         <div>
           <h2 className="text-base font-semibold">Guest list</h2>
           <p className="mt-0.5 text-xs text-ink-soft">
-            {rows.length} {rows.length === 1 ? "guest" : "guests"} on this pod
-            {removed > 0 ? ` · ${rows.length - removed} active, ${removed} removed` : ""}.
+            {guestSummaryText(rows)}.
           </p>
         </div>
         <button type="button" onClick={() => void load()} className="text-xs text-ink-soft underline hover:text-ink">
@@ -193,7 +234,9 @@ function Roster({ version }: { version: number }) {
         <p className="mt-2 text-sm text-ink-soft">No guests yet. Invite one below and it will appear here.</p>
       ) : (
         <ul className="mt-2 divide-y divide-line rounded-lg border border-line bg-surface">
-          {rows.map((g) => (
+          {rows.map((g) => {
+            const status = guestRowStatus(g);
+            return (
             <li key={g.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-sm">
               <span className="font-medium">{g.name ?? g.id}</span>
               <span className="rounded-full border border-line px-2 py-0.5 text-[10px] uppercase tracking-wide text-ink-soft">
@@ -205,9 +248,13 @@ function Roster({ version }: { version: number }) {
               {g.scopeOwner ? (
                 <span className="font-mono text-[10px] text-accent">Scope: {g.scopeOwner}</span>
               ) : null}
-              {g.revokedAt ? (
+              {status === "removed" ? (
                 <span className="text-[10px] text-err">
                   Removed {typeof g.revokedAt === "number" ? new Date(g.revokedAt).toLocaleString() : g.revokedAt}
+                </span>
+              ) : status === "expired" ? (
+                <span className="text-[10px] text-err">
+                  Expired {new Date(g.expiresAt as number).toLocaleString()}
                 </span>
               ) : g.expiresAt ? (
                 <span className="text-[10px] text-ink-soft">Expires {new Date(g.expiresAt).toLocaleString()}</span>
@@ -220,7 +267,7 @@ function Roster({ version }: { version: number }) {
               <span className="text-[10px] text-ink-soft" title={g.id}>
                 ID <span className="break-all font-mono">{g.id}</span>
               </span>
-              {!g.revokedAt ? (
+              {status === "active" ? (
                 confirmId === g.id ? (
                   <span className="ml-auto flex flex-wrap items-center gap-1">
                     <span className="text-[10px] text-ink-soft">Remove access?</span>
@@ -253,7 +300,8 @@ function Roster({ version }: { version: number }) {
                 )
               ) : null}
             </li>
-          ))}
+            );
+          })}
         </ul>
       )}
     </section>
