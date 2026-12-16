@@ -358,6 +358,30 @@ export async function users() {
   return readJson("/api/users", UsersOut);
 }
 
+/** Keep the dashboard account route's plain detail and typed code (E_SELF_DISABLE,
+ *  E_ADMIN_PROTECTED, E_NO_ACCOUNT) instead of flattening it to a bare code. */
+async function accountStatusRefusal(res: Response): Promise<ApiError> {
+  const body = (await res.json().catch(() => null)) as
+    | { error?: unknown; detail?: unknown; message?: unknown; code?: unknown }
+    | null;
+  const rawCode = typeof body?.code === "string"
+    ? body.code
+    : typeof body?.error === "string"
+      ? body.error
+      : "";
+  const code = rawCode && DOOR_CODE_SHAPE.test(rawCode) ? rawCode : undefined;
+  const detail = [body?.detail, body?.message]
+    .filter((value): value is string => typeof value === "string" && value.trim().length > 0)
+    .map((value) => value.trim())
+    .join(" ");
+  const message = detail
+    ? `${detail}${code ? ` (${code})` : ""}`
+    : code
+      ? `The dashboard refused this request: ${code} (HTTP ${res.status}).`
+      : `The dashboard refused this request (HTTP ${res.status}).`;
+  return new ApiError(message, "refused", res.status, code ? { code } : {});
+}
+
 /** POST /api/users/set-status - activate|disable an account (admin-only;
  *  self-disable is refused with E_SELF_DISABLE by the door). */
 export async function setUserStatus(emailHash: string, status: "active" | "disabled") {
@@ -371,7 +395,7 @@ export async function setUserStatus(emailHash: string, status: "active" | "disab
   } catch {
     throw new ApiError("The dashboard could not reach the pod. Check that the pod is running, then try again.", "network");
   }
-  if (!res.ok) throw await doorRefusal(res);
+  if (!res.ok) throw await accountStatusRefusal(res);
   const parsed = ExecOut.safeParse(await res.json().catch(() => null));
   if (!parsed.success) throw new ApiError("The pod sent a reply this page could not read. Check that the pod is running, then try again.", "shape");
   if (parsed.data.error) throw doorRpcError(parsed.data.error);
