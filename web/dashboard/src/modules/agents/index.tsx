@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { exec, ApiError } from "../../api";
 import { Refusal } from "../../frame/Refusal";
 import { EmptyState, PanelSkeleton } from "../../frame/ui";
+import { Help } from "../../frame/Tooltip";
 
 /**
  * Module: agents (/agents). Reads the pod's agent roster through the shared
@@ -150,7 +151,14 @@ export function RosterView({
         <StatCard label="Total" value={stats.total} />
         <StatCard label="Active" value={stats.active} />
         <StatCard label="Idle" value={stats.idle} />
-        <StatCard label="MCP ready" value={stats.mcp} />
+        <StatCard
+          label={
+            <Help text="MCP is the tool protocol agents use to call pod actions. This counts agents set up to use it.">
+              <span>MCP ready</span>
+            </Help>
+          }
+          value={stats.mcp}
+        />
       </div>
 
       {stats.states.length > 0 ? (
@@ -266,7 +274,10 @@ export function RosterView({
                     </span>
                   ) : null}
                   {a.mcp ? (
-                    <span className="rounded-full border border-accent/40 bg-accent/10 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-accent">
+                    <span
+                      title="Can use MCP actions"
+                      className="rounded-full border border-accent/40 bg-accent/10 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-accent"
+                    >
                       MCP
                     </span>
                   ) : null}
@@ -280,7 +291,7 @@ export function RosterView({
   );
 }
 
-function StatCard({ label, value }: { label: string; value: number }) {
+function StatCard({ label, value }: { label: React.ReactNode; value: number }) {
   return (
     <div className="rounded-lg border border-line bg-surface p-3">
       <p className="text-[10px] font-semibold uppercase tracking-wider text-ink-soft">
@@ -328,11 +339,7 @@ export default function Agents() {
     };
   }, [attempt]);
 
-  const refresh = () => {
-    setQuery("");
-    setStateFilter("all");
-    setAttempt((a) => a + 1);
-  };
+  const refresh = () => setAttempt((a) => a + 1);
 
   const clearFilters = () => {
     setQuery("");
