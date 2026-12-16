@@ -52,6 +52,7 @@ export function AssignForm() {
   const [budget, setBudget] = useState("");
   const [out, setOut] = useState<Out | null>(null);
   const [busy, setBusy] = useState(false);
+  const [confirming, setConfirming] = useState(false);
   const [roster, setRoster] = useState<Array<{ id: string; name?: string }>>([]);
   const [rosterNote, setRosterNote] = useState<string | null>(null);
 
@@ -111,6 +112,7 @@ export function AssignForm() {
       });
     } finally {
       setBusy(false);
+      setConfirming(false);
     }
   };
 
@@ -192,14 +194,48 @@ export function AssignForm() {
         </p>
       ) : null}
       {rosterNote ? <p className="mt-2 text-xs text-ink-soft">{rosterNote}</p> : null}
-      <button
-        type="button"
-        onClick={assign}
-        disabled={!canSend}
-        className="mt-3 w-full rounded-md bg-accent px-3 py-2 text-sm font-medium text-paper hover:bg-accent-deep disabled:opacity-50 sm:w-auto"
-      >
-        {busy ? "Sending…" : "Assign work"}
-      </button>
+      {!confirming ? (
+        <button
+          type="button"
+          onClick={() => setConfirming(true)}
+          disabled={!canSend}
+          className="mt-3 w-full rounded-md bg-accent px-3 py-2 text-sm font-medium text-paper hover:bg-accent-deep disabled:opacity-50 sm:w-auto"
+        >
+          Review work order
+        </button>
+      ) : (
+        <div className="mt-3 rounded-md border border-line bg-paper p-3" data-testid="work-assign-review">
+          <p className="text-sm font-medium">Review before assigning</p>
+          <p className="mt-1 break-words text-xs text-ink-soft">Task: {task.trim()}</p>
+          <p className="mt-1 break-words text-xs text-ink-soft">
+            Agent:{" "}
+            {agentId.trim()
+              ? agentId.trim()
+              : spawnName.trim()
+                ? `new agent "${spawnName.trim()}"`
+                : "new agent"}
+            {budgetText ? ` · Budget: ${budgetText} units` : ""}
+          </p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => setConfirming(false)}
+              disabled={busy}
+              className="rounded border border-line px-3 py-1.5 text-xs hover:bg-ink/5 disabled:opacity-50"
+            >
+              Back
+            </button>
+            <button
+              type="button"
+              onClick={assign}
+              disabled={!canSend}
+              className="rounded-md bg-accent px-3 py-1.5 text-xs font-medium text-paper hover:bg-accent-deep disabled:opacity-50"
+            >
+              {busy ? "Sending…" : "Confirm and assign work"}
+            </button>
+          </div>
+        </div>
+      )}
       {!task.trim() && !busy ? (
         <p className="mt-1 text-xs text-ink-soft">Add a task to send.</p>
       ) : null}
