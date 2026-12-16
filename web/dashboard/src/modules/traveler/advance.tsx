@@ -278,8 +278,8 @@ export function AdvanceVerdictView({
 /**
  * The move card: list the packets on this pod's pin ledger, then hop one
  * landing or carry one station. Both actions are explicit and send only the
- * form values the caller typed. The door's operator seat and guest gate stay
- * the authority — a refusal (guest seat, missing tool, absent packet) is
+ * form values the caller typed. The door's own gate stays the authority —
+ * a refusal (seat without permission, missing tool, absent packet) is
  * rendered as-is.
  */
 export function AdvanceTravelerCard({
@@ -343,11 +343,11 @@ export function AdvanceTravelerCard({
       <h2 className="font-semibold">Move a traveler</h2>
       <p className="mt-1 text-xs text-ink-soft">
         Record a station landing (hop) or route one station (carry) on a packet
-        that this pod&apos;s pin ledger holds. Both actions need an operator
-        seat and the door&apos;s permission; if the door refuses, the refusal
-        shows below. A packet sent from this browser through the send card is
-        stored by the pod bridge, not the pin ledger, so it may not appear in
-        this list.
+        that this pod&apos;s pin ledger holds. Both actions are explicit writes:
+        the door decides whether your seat may do them. If the door refuses, the
+        refusal shows below. A packet sent from this browser through the send
+        card is stored by the pod bridge, not the pin ledger, so it may not
+        appear in this list.
       </p>
 
       <div className="mt-3 grid gap-2">
