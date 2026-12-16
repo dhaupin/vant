@@ -139,8 +139,10 @@ export default function Governance() {
       {operatorSeat ? <GovernanceActions caps={caps.map((c) => c.name)} /> : null}
       {hasLocked ? (
         <p className="mt-4 text-xs text-ink-soft" data-testid="governance-gate">
-          Governance actions need an operator seat. You cannot read governance
-          decisions with this seat.
+          Governance actions need an operator seat.{" "}
+          {canStats || canHistory
+            ? "You can still read the governance data this seat allows."
+            : "You cannot read governance decisions with this seat."}
         </p>
       ) : null}
       <p className="mt-6 text-xs text-ink-soft">

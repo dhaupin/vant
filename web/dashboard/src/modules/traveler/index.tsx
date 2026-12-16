@@ -172,10 +172,14 @@ function LedgerCard({
   prefillId,
   canAudit,
   auditLocked,
+  auditPending,
+  auditError,
 }: {
   prefillId: string | null;
   canAudit: boolean;
   auditLocked: boolean;
+  auditPending: boolean;
+  auditError: boolean;
 }) {
   const [id, setId] = useState(prefillId ?? "");
   const [verdict, setVerdict] = useState<Verdict>({ s: "idle" });
@@ -304,6 +308,16 @@ function LedgerCard({
             stay available.
           </p>
         ) : null}
+        {auditPending ? (
+          <p className="text-xs text-ink-soft" data-testid="traveler-audit-checking">
+            Checking audit access…
+          </p>
+        ) : null}
+        {auditError ? (
+          <p className="text-xs text-ink-soft" data-testid="traveler-audit-error">
+            Audit access could not be checked because the tools list did not load.
+          </p>
+        ) : null}
       </div>
 
       {verdict.s === "busy" && (
@@ -387,6 +401,8 @@ export default function TravelerModule() {
     : undefined;
   const canAudit = operatorSeat || auditCap?.guestClass === "read";
   const auditLocked = !operatorSeat && !!auditCap && auditCap.guestClass !== "read";
+  const auditPending = !operatorSeat && toolsQ.isPending;
+  const auditError = !operatorSeat && toolsQ.isError;
   return (
     <div>
       <h1 className="text-lg font-semibold">Traveler</h1>
@@ -406,7 +422,13 @@ export default function TravelerModule() {
             setPrefill(newId);
           }}
         />
-        <LedgerCard prefillId={prefill} canAudit={canAudit} auditLocked={auditLocked} />
+        <LedgerCard
+          prefillId={prefill}
+          canAudit={canAudit}
+          auditLocked={auditLocked}
+          auditPending={auditPending}
+          auditError={auditError}
+        />
       </div>
     </div>
   );
