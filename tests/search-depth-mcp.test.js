@@ -168,6 +168,21 @@ async function main() {
         }
     });
 
+    await test('vant_rerank treats plain string documents as content rows', async () => {
+        const out = await mcp.execute('vant_rerank', {
+            query: 'cobalt',
+            docs: ['Compost and soil for the garden.', 'Cobalt blue paint mixes from ultramarine and cyan.']
+        });
+        assert(out && Array.isArray(out.results) && out.results.length === 2,
+            'string rerank results shape wrong: ' + JSON.stringify(out));
+        assert(out.results[0].content === 'Cobalt blue paint mixes from ultramarine and cyan.',
+            'string rerank did not place the relevant doc first: ' + JSON.stringify(out.results));
+        assert(typeof out.results[0].rerankScore === 'number' && Number.isFinite(out.results[0].rerankScore),
+            'string rerank row has no finite score: ' + JSON.stringify(out.results[0]));
+        assert(!Object.prototype.hasOwnProperty.call(out.results[0], '0'),
+            'string rerank row was spread into characters: ' + JSON.stringify(out.results[0]));
+    });
+
     await test('schema refusals stay typed through the door', async () => {
         const missingQuery = await mcp.execute('vant_search', {});
         assert(missingQuery && missingQuery.isError === true && missingQuery.error === 'MCP_INPUT_INVALID',
