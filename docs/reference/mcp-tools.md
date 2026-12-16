@@ -1944,6 +1944,26 @@ Delete an object container by id. Refuses typed `E_OBJECT_UNRESOLVED` while anot
 
 ---
 
+### resolution_status
+
+Read the resolution ledger (prd-web.md module #22): the recorded resolutions plus the resolution layer's own status. Read-only; resolution writes stay on the pod host. Read-class (the `status` tail).
+
+**Params:** none.
+
+**Returns:** `{ "resolutions": [{ "file": "notes.md", "entry": "old claim", "status": "resolved", "reason": "..." }], "layer": { "name": "Resolution", "type": "storage", "enabled": true, "config": {}, "state": { "uptime": 0 } } }`
+
+---
+
+### settlements_list
+
+List the settlement records held by this node plus their aggregate counts (prd-web.md module #27). The settlement records come from `lib/settlement.js`; settlement writes stay on the pod host. Read-only. Read-class (the `list` tail).
+
+**Params:** none.
+
+**Returns:** `{ "settlements": [{ "settlementId": "...", "role": "owner-claim", "listingId": "...", "settledAt": 1700000000000 }], "status": { "count": 1, "ownerClaims": 1, "partnerPaid": 0, "pending": 0 } }`
+
+---
+
 ### carrier_plate_define
 
 Define a carrier plate (pass 262, the mycelium touch): YOUR OWN carrier lane as pure data. The built-in stone seal and packet-address walls ride your frame by construction - the definer owns the marker, the lib owns the crypto. Persisted brain-scoped and hydrated in every later process (define once, everywhere). Write-class (a persistent brain mutation).

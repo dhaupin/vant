@@ -135,6 +135,7 @@ async function withDoor(fn) {
             'forum_status', 'forum_list', 'forum_publish',
             'carrier_lane_list', 'carrier_encode',
             'traveler_list', 'traveler_status', 'traveler_audit', 'traveler_stamp',
+            'traveler_hop', 'traveler_carry',
             'market_list', 'market_bid', 'market_search', 'market_trade', 'market_stats',
             'market_get', 'market_getTrade', 'market_getBids', 'market_cancelTrade',
             'market_skill_list', 'market_skill_buy', 'market_skill_deliver',
@@ -165,7 +166,8 @@ async function withDoor(fn) {
             'vant_vaf_status', 'qos_status', 'rules_list', 'rules_evaluate',
             'compute_status', 'compute_list',
             'object_list', 'object_get', 'object_define', 'object_attach',
-            'object_detach', 'object_delete'
+            'object_detach', 'object_delete',
+            'resolution_status', 'settlements_list', 'vant_habitat_agentContext'
         ].sort();
         assert.deepStrictEqual(operatorSeat.OPERATOR_TOOLS.slice().sort(), expected);
     });
@@ -256,6 +258,9 @@ async function withDoor(fn) {
                 ['carrier_lane_list', {}],
                 ['escrow_status', {}],
                 ['governance_stats', {}],
+                ['resolution_status', {}],
+                ['settlements_list', {}],
+                ['vant_habitat_agentContext', { agentId: 'seat-smoke-agent' }],
             ]) {
                 const r = await call(tokens.seat, tool, args);
                 assert.strictEqual(r.status, 200, tool + ' status ' + r.status + ': ' + r.body.slice(0, 200));

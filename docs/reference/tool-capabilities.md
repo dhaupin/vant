@@ -9,7 +9,7 @@ nav_order: 122
 
 # Tool capability contract
 
-Tool count: 368 (registry: 368). Generated: 2026-12-16.
+Tool count: 370 (registry: 370). Generated: 2026-12-16.
 
 Three questions per tool, each answered by the function the runtime asks:
 
@@ -168,9 +168,11 @@ Three questions per tool, each answered by the function the runtime asks:
 | `recursion_traverse` | write | write | `canExecute` |
 | `relay_ride` | write | write | `canExecute` |
 | `relay_status` | read | read | `canExecute` |
+| `resolution_status` | read | read | `canExecute` |
 | `rules_evaluate` | write | write | `canExecute` |
 | `rules_list` | read | read | `canExecute` |
 | `security_pipeline_report` | write | write | `canExecute` |
+| `settlements_list` | read | read | `canExecute` |
 | `skill_proto_list` | read | read | `canExecute` |
 | `skill_proto_load` | read | read | `canExecute` |
 | `stream_complete` | write | write | `canExecute` |
@@ -396,12 +398,12 @@ Three questions per tool, each answered by the function the runtime asks:
 
 | Group | Value | Tools |
 |---|---|---|
-| Door class | read | 69 |
+| Door class | read | 71 |
 | Door class | write | 299 |
-| Guest verdict | read | 71 |
+| Guest verdict | read | 73 |
 | Guest verdict | write | 265 |
 | Guest verdict | admin | 32 |
-| Delegation capability | `canExecute` | 358 |
+| Delegation capability | `canExecute` | 360 |
 | Delegation capability | `canRead` | 7 |
 | Delegation capability | `canSpawn` | 2 |
 | Delegation capability | `canWrite` | 1 |
@@ -417,7 +419,7 @@ node scripts/tool-contract.js --probe --sample agent_list,compute_list
 ```
 
 The rule: a tool is READ-ONLY when BOTH name-based classifiers answer `read`,
-the door class and the guest verdict. On this tree that is 67 of 368 tools.
+the door class and the guest verdict. On this tree that is 69 of 370 tools.
 
 The probe runs the sample through the real dispatch path, each call in its own
 child process with `VANT_BRAIN` pointed at a fresh temp directory, and
