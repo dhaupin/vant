@@ -1848,7 +1848,7 @@
       "class": "guided",
       "module": "workbench",
       "page": "/workbench",
-      "reason": "Guided sync provider status on /workbench (read-class; provider connection only, no sync writes)."
+      "reason": "Guided sync provider count on /workbench (read-class; count only, no sync writes)."
     },
     "vant_tmp_cacheClear": {
       "class": "explorer-only",
