@@ -85,6 +85,21 @@ function Section({
   );
 }
 
+/** Payload lanes carry extra caller text: gdscript needs source, binary needs base64. */
+export function needsSharePayload(lane: string): "code" | "base64" | null {
+  if (lane === "gdscript") return "code";
+  if (lane === "binary") return "base64";
+  return null;
+}
+
+/** Loose check for a standard base64 body (whitespace allowed, padding optional). */
+export function isValidBase64(value: string): boolean {
+  const clean = value.replace(/\s+/g, "");
+  if (!clean) return false;
+  if (clean.length % 4 === 1) return false;
+  return /^[A-Za-z0-9+/]+={0,2}$/.test(clean);
+}
+
 /** Declared-absent lanes are not errors: they are waiting on a named blocker. */
 export function laneAvailabilityText(lane: Pick<RosterRow, "available" | "blocker" | "note">): string | null {
   if (lane.available === false) {
@@ -266,20 +281,34 @@ function SharePanel({ roster, ids }: { roster: Roster | null; ids: string[] }) {
   const lanes: RosterRow[] = roster?.lanes ?? [];
   const [lane, setLane] = useState<string>("");
   const [addr, setAddr] = useState<string>("");
+  const [code, setCode] = useState<string>("");
+  const [base64, setBase64] = useState<string>("");
   const [st, setSt] = useState<
     | { s: "idle" }
     | { s: "stub" }
     | { s: "share"; r: ShareOut }
     | { s: "refused"; why: string }
   >({ s: "idle" });
+  const payloadNeed = needsSharePayload(lane);
+  const base64Valid = payloadNeed !== "base64" || isValidBase64(base64);
+  const canBuild =
+    lane !== "" &&
+    ADDRESS_RE.test(addr) &&
+    (payloadNeed === "code" ? code.trim().length > 0 : payloadNeed === "base64" ? base64Valid && base64.trim().length > 0 : true);
 
   const enc = useCallback(() => {
     if (!lanes.some((l) => l.id === lane)) return;
     setSt({ s: "stub" });
-    carrierEncode(addr, lane)
+    const opts =
+      payloadNeed === "code"
+        ? { code }
+        : payloadNeed === "base64"
+          ? { base64: base64.replace(/\s+/g, "") }
+          : undefined;
+    carrierEncode(addr, lane, opts)
       .then((raw) => setSt({ s: "share", r: raw as ShareOut }))
       .catch((e: ApiError) => setSt({ s: "refused", why: e.message }));
-  }, [addr, lane, lanes]);
+  }, [addr, base64, code, lane, lanes, payloadNeed]);
 
   const rosterPlates = roster?.plates ?? [];
   const plate = rosterPlates.find((pl) => pl.id === lane);
@@ -312,7 +341,10 @@ function SharePanel({ roster, ids }: { roster: Roster | null; ids: string[] }) {
           <input
             id="share-address"
             value={addr}
-            onChange={(e) => setAddr(e.target.value)}
+            onChange={(e) => {
+              setAddr(e.target.value);
+              setSt({ s: "idle" });
+            }}
             placeholder="64-character packet address"
             aria-label="Packet content address"
             spellCheck={false}
@@ -320,10 +352,55 @@ function SharePanel({ roster, ids }: { roster: Roster | null; ids: string[] }) {
           />
         </label>
       </div>
+      {payloadNeed === "code" ? (
+        <label className="mt-2 block text-xs text-ink-soft" htmlFor="share-code">
+          GDScript source
+          <textarea
+            id="share-code"
+            value={code}
+            onChange={(e) => {
+              setCode(e.target.value);
+              setSt({ s: "idle" });
+            }}
+            rows={4}
+            spellCheck={false}
+            placeholder="extends Node\n\nfunc _ready():\n    pass"
+            className="mt-1 w-full min-w-0 rounded border border-line bg-surface px-2 py-1 font-mono text-xs"
+          />
+          <span className="mt-1 block text-[11px] text-ink-soft">
+            The gdscript lane carries this source in the packet frame. It does not run it.
+          </span>
+        </label>
+      ) : null}
+      {payloadNeed === "base64" ? (
+        <label className="mt-2 block text-xs text-ink-soft" htmlFor="share-base64">
+          Binary payload (base64)
+          <textarea
+            id="share-base64"
+            value={base64}
+            onChange={(e) => {
+              setBase64(e.target.value);
+              setSt({ s: "idle" });
+            }}
+            rows={3}
+            spellCheck={false}
+            placeholder="AAECAw=="
+            className="mt-1 w-full min-w-0 rounded border border-line bg-surface px-2 py-1 font-mono text-xs"
+          />
+          {base64.trim() && !base64Valid ? (
+            <span className="mt-1 block text-[11px] text-err">
+              Enter valid base64 using only A–Z, a–z, 0–9, +, /, and = padding.
+            </span>
+          ) : null}
+          <span className="mt-1 block text-[11px] text-ink-soft">
+            The binary lane seals these bytes with the packet in the frame. It does not run them.
+          </span>
+        </label>
+      ) : null}
       <button
         type="button"
         onClick={enc}
-        disabled={!lane || !ADDRESS_RE.test(addr)}
+        disabled={!canBuild}
         className="mt-2 w-full rounded border border-line px-2 py-1 text-xs hover:bg-ink/5 disabled:opacity-40 sm:w-auto"
       >
         Build share preview
@@ -340,8 +417,59 @@ function SharePanel({ roster, ids }: { roster: Roster | null; ids: string[] }) {
       ) : null}
       {st.s === "stub" ? <p className="mt-1 text-ink-soft">Building preview…</p> : null}
       {st.s === "refused" ? <Refusal error={{ message: podReply(st.why) }} /> : null}
-      {st.s === "share" ? (
-        <div className="mt-2">
+      {st.s === "share" && lane === "png" ? (
+        <div className="mt-2 min-w-0 rounded-lg border border-line bg-surface p-3 text-sm">
+          <p className="font-medium">Share on the png lane</p>
+          {st.r.png ? (
+            <img
+              src={`data:image/png;base64,${st.r.png}`}
+              alt="PNG carrier raster"
+              className="mt-2 h-auto max-w-full rounded border border-line bg-white p-1"
+            />
+          ) : (
+            <p className="mt-1 text-xs text-ink-soft">The pod did not return a PNG image.</p>
+          )}
+          <p className="mt-3 text-xs text-ink-soft">
+            Recipient: decode this PNG with carriers.decode on the png lane. The
+            pod checks the carrier seal and the packet address again. Any change
+            is refused.
+          </p>
+          {st.r.stonePassword ? (
+            <div
+              className="mt-2 rounded border border-line bg-paper p-2 text-xs"
+              data-testid="share-password"
+            >
+              <p className="font-medium">Pair password, shown once</p>
+              <code className="mt-1 block break-all font-mono text-[11px]">
+                {st.r.stonePassword}
+              </code>
+              <p className="mt-1 text-ink-soft">
+                Save this with the PNG. The recipient needs it to decode the PNG.
+                The pod will not show it again.
+              </p>
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+      {st.s === "share" && (lane === "gdscript" || lane === "binary") ? (
+        <div className="mt-2 min-w-0 rounded-lg border border-line bg-surface p-3 text-sm">
+          <p className="font-medium">Share on the {lane} lane</p>
+          {st.r.artifact ? (
+            <pre className="mt-2 overflow-x-auto whitespace-pre-wrap break-all rounded border border-line bg-ink/5 p-2 font-mono text-[11px]">
+              {st.r.artifact}
+            </pre>
+          ) : (
+            <p className="mt-1 text-xs text-ink-soft">The pod did not return an artifact.</p>
+          )}
+          <p className="mt-3 text-xs text-ink-soft">
+            {lane === "gdscript"
+              ? "Recipient: decode this text with carriers.decode on the gdscript lane. The lane carries the source and the packet; it does not run the code."
+              : "Recipient: decode this text with carriers.decode on the binary lane. The lane carries the bytes and the packet; it does not run them."}
+          </p>
+        </div>
+      ) : null}
+      {st.s === "share" && lane !== "png" && lane !== "gdscript" && lane !== "binary" ? (
+        <div className="mt-2 min-w-0">
           <CarrierShare
             lane={lane}
             artifact={st.r.artifact}
