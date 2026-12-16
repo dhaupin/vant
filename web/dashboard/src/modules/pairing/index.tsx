@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import { exec, ApiError } from "../../api";
 import { Refusal } from "../../frame/Refusal";
-import { NotConnected, useDoorOpen, useToolsQuery, toolsByPrefix } from "../../frame/conn";
+import { NotConnected, useDoorOpen, useOperatorSeat, useToolsQuery, toolsByPrefix } from "../../frame/conn";
 import { useApp, actions as stateActions } from "../../state";
 
 /**
@@ -15,8 +15,8 @@ import { useApp, actions as stateActions } from "../../state";
  *     { ok:false, reason } — single-use, timing-safe compare, 24h expiry.
  * The redeem view is the deep-link target: /pairing?code=vhpair-…
  * redeeming a scanned voucher lands EXACTLY here, typed refusal states
- * rendered verbatim (a guest seat answers the admin-only refusal for
- * generate — by design, never a fake mint).
+ * rendered verbatim. Admin-only generate controls show only with an active
+ * operator seat; other seats get a plain notice and can still redeem.
  */
 
 interface RedeemResult {
@@ -66,6 +66,7 @@ function PairingQR({ link }: { link: string }) {
 
 export default function Pairing() {
   const open = useDoorOpen();
+  const operatorSeat = useOperatorSeat();
   const toolsQ = useToolsQuery();
   const caps = toolsQ.isSuccess ? toolsByPrefix(toolsQ.data, "pairing_voucher_") : [];
   const hasGenerate = caps.some((c) => c.name === "pairing_voucher_generate");
@@ -119,7 +120,16 @@ export default function Pairing() {
         />
       ) : null}
 
-      {hasGenerate ? <IssuePanel /> : null}
+      {toolsQ.isSuccess && hasGenerate && !operatorSeat ? (
+        <div className="mt-4 rounded-lg border border-line bg-surface p-4 text-sm">
+          <p className="font-medium">Creating a voucher needs admin access</p>
+          <p className="mt-1 text-ink-soft">
+            Your current seat cannot create vouchers. Sign in with an admin
+            account and bind an operator seat in Settings to create vouchers.
+          </p>
+        </div>
+      ) : null}
+      {operatorSeat && hasGenerate ? <IssuePanel /> : null}
       {hasRedeem ? <RedeemPanel prefill={linkedCode} /> : null}
     </div>
   );
@@ -177,10 +187,6 @@ function IssuePanel() {
       >
         {busy ? "Creating…" : "Create pairing voucher"}
       </button>
-      <p className="mt-2 text-xs text-ink-soft">
-        Only a pod admin can create a voucher. Other accounts see the pod's
-        message here.
-      </p>
       {refusal ? (
         <p role="alert" className="mt-2 break-words rounded-md border border-err/40 bg-err/5 px-3 py-2 text-xs text-err">
           {refusal}

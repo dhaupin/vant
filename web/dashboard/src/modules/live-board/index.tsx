@@ -39,14 +39,11 @@ export default function LiveBoard() {
   useEffect(() => {
     let alive = true;
     setBridgeError(null);
-    if (!open) {
-      return () => {
-        alive = false;
-      };
+    if (open) {
+      tools().catch((e: ApiError) => {
+        if (alive) setBridgeError(e);
+      });
     }
-    tools().catch((e: ApiError) => {
-      if (alive) setBridgeError(e);
-    });
     return () => {
       alive = false;
     };

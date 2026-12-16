@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { exec, ApiError } from "../../api";
-import { Refusal } from "../../frame/Refusal";
+import { Refusal, isPermissionError } from "../../frame/Refusal";
 import { NotConnected, useDoorOpen, useToolsQuery } from "../../frame/conn";
 import { EmptyState, PanelSkeleton } from "../../frame/ui";
 
@@ -697,13 +697,6 @@ function isNetworkFailure(failure: Failure): boolean {
   return failure instanceof ApiError && failure.kind === "network";
 }
 
-function isPermissionFailure(failure: Failure): boolean {
-  return (
-    (failure instanceof ApiError && failure.status === 403) ||
-    /\b(E_GUEST_CAP|E_GUEST_ADMIN|E_FORBIDDEN|PERMISSION_DENIED)\b/.test(failure.message || "")
-  );
-}
-
 function extractList<T>(raw: unknown, key: string): T[] {
   const obj = unwrapEnvelope(raw);
   if (Array.isArray(obj)) return obj as T[];
@@ -884,7 +877,7 @@ function OrganizationsBody({ caps }: { caps: string[] }) {
     void loadHierarchy();
   }, [loadHierarchy]);
 
-  if (!loading && failure && isPermissionFailure(failure)) {
+  if (!loading && failure && isPermissionError(failure)) {
     return (
       <div>
         <h1 className="text-lg font-semibold">Organizations</h1>

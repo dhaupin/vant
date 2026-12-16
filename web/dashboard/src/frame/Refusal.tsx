@@ -11,6 +11,14 @@ import type { ApiError } from "../api";
  * modes now carry a CONCRETE cause + the actual next action; the raw
  * upstream message still prints below for the operator, never erases.
  */
+const PERMISSION_CODE_RE =
+  /\b(E_GUEST_ADMIN|E_GUEST_CAP|E_FORBIDDEN|E_SELF_DISABLE|E_ADMIN_PROTECTED|E_ACCOUNT_DISABLED|PERMISSION_DENIED|SUDO_DENIED)\b/;
+
+/** The pod answered with a permission refusal, not a dead token or outage. */
+export function isPermissionError(error: { message?: string; status?: number }): boolean {
+  return error.status === 403 || PERMISSION_CODE_RE.test(error.message ?? "");
+}
+
 export function Refusal({
   error,
   detail,
@@ -35,15 +43,14 @@ export function Refusal({
   // token itself still works for every allowed surface. Keep the token-dead
   // mode for 401/token/identity rejections, and give permission refusals their
   // own honest mode below.
-  const permissionCode =
-    /\b(E_GUEST_ADMIN|E_GUEST_CAP|E_FORBIDDEN|E_SELF_DISABLE|E_ADMIN_PROTECTED|E_ACCOUNT_DISABLED|PERMISSION_DENIED|SUDO_DENIED)\b/.test(error.message);
+  const permissionCode = PERMISSION_CODE_RE.test(error.message);
   const tokenDead =
     !permissionCode &&
     (error.status === 401 ||
       msg.includes("identity not valid") ||
       msg.includes("token") ||
       msg.includes("unauthorized"));
-  const permissionDenied = !tokenDead && (error.status === 403 || permissionCode);
+  const permissionDenied = !tokenDead && isPermissionError(error);
   const throttled = error.status === 429 || msg.includes("throttl");
   const configMissing = msg.includes("is not configured");
   const bridgeDown = msg.includes("unreachable") || msg.includes("e_bridge") || kind === "network";
