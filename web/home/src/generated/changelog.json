@@ -10,6 +10,10 @@
       "title": "the base tip's own gates were red",
       "sections": [
         {
+          "name": "Round 167: Dashboard guest gates follow guestClass everywhere",
+          "items": []
+        },
+        {
           "name": "Round 166: C3 guest gates follow the door classification",
           "items": []
         },

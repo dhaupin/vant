@@ -8,7 +8,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
  */
 
 const mock = vi.hoisted(() => ({
-  tools: [] as Array<string | { name: string; allowed?: boolean }>,
+  tools: [] as Array<string | { name: string; allowed?: boolean; guestClass?: string }>,
   doorOpen: true,
   operatorSeat: true,
   pending: false,
@@ -684,6 +684,22 @@ describe("security posture", () => {
     expect(html).toContain("Admin access is needed to read sandbox, sudo, and habitat status");
     expect(html).not.toContain('data-testid="security-sandbox"');
     expect(html).not.toContain('data-testid="security-posture-refresh"');
+  });
+
+  it("gates write-class mesh peers for a guest and keeps read-class cards", () => {
+    mock.operatorSeat = false;
+    mock.tools = [
+      { name: "vant_audit_list", guestClass: "read" },
+      { name: "nodes_list", guestClass: "read" },
+      { name: "agora_nodes", guestClass: "write" },
+    ];
+    const html = renderToString(<Security />);
+    expect(html).toContain("Recent security events");
+    expect(html).toContain("Registered nodes");
+    expect(html).toContain("Mesh peers");
+    expect(html).toContain("Admin access is needed to read mesh peers");
+    expect(html).not.toContain('You cannot use <span class="font-mono">agora_nodes</span>');
+    expect(html).not.toContain("No mesh peers");
   });
 
   it("renders the posture cards for an operator seat", () => {

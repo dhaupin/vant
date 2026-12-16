@@ -194,8 +194,15 @@ export async function runMarketRead(
   }
 }
 
-function isRawReadTool(name: string): boolean {
-  return /(_list|_get|_getTrade|_getBids|_stats|_search|_status)$/.test(name);
+const MARKET_OPERATOR_GATED = new Set([
+  ...MARKET_WRITE_ACTIONS.map((row) => row.tool),
+  "market_stats",
+  "market_getTrade",
+  "market_getBids",
+]);
+
+function isGuestReadCap(cap: { guestClass?: string }): boolean {
+  return cap.guestClass === "read";
 }
 
 function ResultView({ result }: { result: ActionResult | null }) {
@@ -227,22 +234,23 @@ export default function Market() {
     ? toolsByPrefix(toolsQ.data, "market_").filter((c) => c.allowed !== false)
     : [];
   const names = new Set(caps.map((c) => c.name));
-  const canSearch = names.has("market_search");
-  const canGet = names.has("market_get");
-  const canStats = names.has("market_stats");
-  const canGetTrade = names.has("market_getTrade");
-  const canGetBids = names.has("market_getBids");
+  const usableRead = (name: string) => {
+    const cap = caps.find((row) => row.name === name);
+    return !!cap && (operatorSeat || isGuestReadCap(cap));
+  };
+  const canSearch = usableRead("market_search");
+  const canGet = usableRead("market_get");
+  const canStats = usableRead("market_stats");
+  const canGetTrade = usableRead("market_getTrade");
+  const canGetBids = usableRead("market_getBids");
   const canList = operatorSeat && names.has("market_list");
   const canBid = operatorSeat && names.has("market_bid");
   const canTrade = operatorSeat && names.has("market_trade");
   const canCancel = operatorSeat && names.has("market_cancelTrade");
   const hasLockedWrite =
-    !operatorSeat &&
-    ["market_list", "market_bid", "market_trade", "market_cancelTrade"].some((name) =>
-      names.has(name),
-    );
+    !operatorSeat && caps.some((c) => MARKET_OPERATOR_GATED.has(c.name) && !isGuestReadCap(c));
   const moreCaps = caps.filter(
-    (c) => !GUIDED_MARKET_TOOLS.has(c.name) && (operatorSeat || isRawReadTool(c.name)),
+    (c) => !GUIDED_MARKET_TOOLS.has(c.name) && (operatorSeat || isGuestReadCap(c)),
   );
 
   const events = fan.ring.filter((e) => e.family === "market").slice(-15).reverse();
@@ -295,8 +303,9 @@ export default function Market() {
           <p className="font-medium">Market actions need an operator seat</p>
           <p className="mt-1 text-ink-soft">
             Your current seat can browse the market but cannot place listings,
-            bid, trade, or cancel a trade. Sign in with an admin account and bind
-            an operator seat in Settings to change the market.
+            bid, trade, or cancel a trade, or read market totals, trade details,
+            or bids. Sign in with an admin account and bind an operator seat in
+            Settings to change the market.
           </p>
         </section>
       ) : null}
@@ -334,7 +343,7 @@ export default function Market() {
                     false in the values.
                   </p>
                 ) : null}
-                <RawArgsPanel name={cap.name} />
+                <RawArgsPanel name={cap.name} isWrite={!isGuestReadCap(cap)} />
               </details>
             );
           })}
@@ -1140,12 +1149,11 @@ function CancelTradePanel() {
   );
 }
 
-function RawArgsPanel({ name }: { name: string }) {
+function RawArgsPanel({ name, isWrite }: { name: string; isWrite: boolean }) {
   const [args, setArgs] = useState("{}");
   const [out, setOut] = useState<ActionResult | null>(null);
   const [busy, setBusy] = useState(false);
   const [confirm, setConfirm] = useState(false);
-  const isWrite = !isRawReadTool(name);
 
   const call = async () => {
     let body: Record<string, unknown>;

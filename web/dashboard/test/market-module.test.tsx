@@ -18,7 +18,7 @@ import Market, {
  */
 
 const mock = vi.hoisted(() => ({
-  tools: [] as Array<string | { name: string; allowed?: boolean; description?: string }>,
+  tools: [] as Array<string | { name: string; allowed?: boolean; description?: string; guestClass?: string }>,
   doorOpen: true,
   operatorSeat: true,
 }));
@@ -42,7 +42,7 @@ vi.mock("../src/frame/conn", () => ({
     refetch: vi.fn(),
   }),
   toolsByPrefix: (
-    data: { tools?: Array<{ name: string; allowed?: boolean; description?: string }> } | undefined,
+    data: { tools?: Array<{ name: string; allowed?: boolean; description?: string; guestClass?: string }> } | undefined,
     prefix: string,
   ) => (data?.tools ?? []).filter((tool) => tool.name.startsWith(prefix)),
 }));
@@ -73,15 +73,15 @@ function renderPage() {
 
 beforeEach(() => {
   mock.tools = [
-    "market_search",
-    "market_get",
-    "market_list",
-    "market_bid",
-    "market_trade",
-    "market_cancelTrade",
-    "market_getTrade",
-    "market_getBids",
-    "market_stats",
+    { name: "market_search", guestClass: "read" },
+    { name: "market_get", guestClass: "read" },
+    { name: "market_list", guestClass: "write" },
+    { name: "market_bid", guestClass: "write" },
+    { name: "market_trade", guestClass: "write" },
+    { name: "market_cancelTrade", guestClass: "write" },
+    { name: "market_getTrade", guestClass: "write" },
+    { name: "market_getBids", guestClass: "write" },
+    { name: "market_stats", guestClass: "write" },
   ];
   mock.doorOpen = true;
   mock.operatorSeat = true;
@@ -219,5 +219,33 @@ describe("market page gating and confirmation copy", () => {
     expect(html).not.toContain('data-testid="market-browse"');
     expect(html).not.toContain('data-testid="market-list"');
     expect(html).toContain('data-testid="market-stats"');
+  });
+
+  it("hides read-labeled write-class lookups from a guest and gates them", () => {
+    mock.operatorSeat = false;
+    mock.tools = [
+      { name: "market_search", guestClass: "read" },
+      { name: "market_get", guestClass: "read" },
+      { name: "market_list", guestClass: "write" },
+      { name: "market_stats", guestClass: "write" },
+      { name: "market_getTrade", guestClass: "write" },
+      { name: "market_getBids", guestClass: "write" },
+    ];
+    const html = renderPage();
+    expect(html).toContain('data-testid="market-browse"');
+    expect(html).not.toContain('data-testid="market-reads"');
+    expect(html).not.toContain('data-testid="market-stats"');
+    expect(html).not.toContain("Market lookups");
+    expect(html).toContain("Market actions need an operator seat");
+    expect(html).toContain("read market totals, trade details");
+  });
+
+  it("fails closed when a guest lookup has no guestClass", () => {
+    mock.operatorSeat = false;
+    mock.tools = [{ name: "market_search" }, { name: "market_stats" }];
+    const html = renderPage();
+    expect(html).not.toContain('data-testid="market-browse"');
+    expect(html).not.toContain('data-testid="market-reads"');
+    expect(html).toContain("Market actions need an operator seat");
   });
 });
