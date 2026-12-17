@@ -191,10 +191,14 @@ test('the vant tree passes: every declared knob is read or allow-listed', () => 
     assert.strictEqual(report.counts.unread, 0);
 });
 
-test('the three recorded GAPS are named in the report (a fix must delete its entry)', () => {
+test('the recorded GAP is named in the report (a fix must delete its entry)', () => {
     const report = scan({ target: ROOT });
     const gaps = (report.gaps || []).map((g) => g.key).sort();
-    assert.deepStrictEqual(gaps, ['escrow.persistBudgets', 'msg.maxPublishDepth', 'test.mode'],
+    // Round 186 closed two of the three: escrow.persistBudgets was WIRED
+    // (lib/escrow.js now resolves it from config), and msg.maxPublishDepth was
+    // a FALSE gap (lib/msg.js _publishMaxDepth() reads it; the entry is now an
+    // allow naming the consumer). test.mode is the one honest gap left.
+    assert.deepStrictEqual(gaps, ['test.mode'],
         'the recorded gap list changed: wire the knob and delete its allow entry, or record why: ' + JSON.stringify(gaps));
 });
 
