@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.8.6] - the base tip's own gates were red
 
+### Round 186: The knob census told two lies, in opposite directions
+
+**Walked the declared-knob scan (`scripts/scan-config-readers.js`) against the two knobs it was reporting as GAPs, and both answers were wrong — one knob really did gate nothing, the other gated a publish loop the scan could not see.**
+
+`escrow.persistBudgets` / `VANT_ESCROW_PERSIST` was the real one. The knob is declared in the ENV registry and the settings table, defaults to `true`, and is documented as the switch that keeps budget rows out of the brain — and the `Escrow` constructor never consulted it: `persistBudgets: options.persistBudgets !== false`. An operator running an ephemeral or read-only install set the knob and still got a disk write on every spend. It is the same miss round 394 fixed for `escrow.defaultBudget` one line above it, and the same law: a declared knob with no reader is a lie. The constructor now resolves it from config by presence (so an explicit `false` is a posture, not an absence), and a caller's explicit value still wins.
+
+`msg.maxPublishDepth` was the false one. The census said "no consumer names the depth" while `lib/msg.js _publishMaxDepth()` passes it as the guard override on every publish, and `tests/depth-limit-truth.test.js` already pinned both directions. The scan could not see the read because it is a section read (`config.get('msg')`), not a key-name read, so the entry is now an allow that names the consumer and the pins behind it. A census that cries wolf trains its reader to ignore it — the same failure `bin/sweep.sh` had in round 10.
+
+Measured after the fix: `node scripts/scan-config-readers.js` reports 96 declared, 81 read (was 80), 15 allow-listed, 0 unread, and one honest GAP left (`test.mode`, whose `isTest()` still gates nothing). Pins: `tests/escrow-persist-knob.test.js` (5) — the knob reaching the constructor and answering memory-only, an explicit caller value winning, the untouched default still persisting, the census naming neither knob as a gap, and the depth knob blocking a nested publish (the corroboration that the removed GAP was false); the two knob pins are red against the pre-fix module. `tests/scan-config-readers.test.js` keeps the recorded GAP list honest (`['test.mode']`).
+
 ### Round 185: The egress filter could not see the shape a request actually has
 
 **Started as round 183; the dashboard lane took 183 and 184 on the base while this was in review, so the entries are renumbered here.**
