@@ -760,3 +760,9 @@ Closed from the issue queue (#190/#192/#193/#194) with live probes:
 
 - `AGENTS.md` carries the Agent time policy (railyard#125) near the top, before "Your Job". Prose policy, not a battery check.
 - Gates: `npm test`, `npm run check`, `lint:docs`, `lint:changelog` green.
+
+---
+
+## Status note (2026-12-16)
+
+This is the working pass ledger through pass 354 (2026-10-25). Newer work is recorded in git history and `CHANGELOG.md` until the next ledger update. The archive pointer near the top is canonical for pre-pass-170 history. Entries are preserved as written; this note sits at the end so the open-item line census stays stable.

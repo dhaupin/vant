@@ -9,12 +9,9 @@ nav_order: 78
 
 # Doctor security
 
-`vant health` answers "does this runtime work". This answers a different
-question: "is it safe to leave running as configured". A green health line has
-never implied a hardened install, and the two checks read different things.
+`vant health` answers "does this runtime work". This answers a different question: "is it safe to leave running as configured". A green health line has never implied a hardened install, and the two checks read different things.
 
-The code is `lib/doctor-security.js`; the door is `bin/doctor.js`, routed as
-`vant doctor`.
+The code is `lib/doctor-security.js`; the door is `bin/doctor.js`, routed as `vant doctor`.
 
 ```bash
 vant doctor --security            # human report, one block per check
@@ -30,32 +27,20 @@ Exit codes:
 | 1 | fail | The install cannot do what it claims. |
 | 2 | unknown | A check could not read its input. This is not a pass. |
 
-The two non-zero codes are different on purpose. `vant health` folds `unknown`
-into 1 because a person or `vant start` reads it; a script that automates a
-posture gate needs to tell "bad" from "blind". The ranking is the one
-`lib/health-verdict.js` already owns: fail > unknown > warn > ok. This module
-calls that classifier instead of copying it.
+The two non-zero codes are different on purpose. `vant health` folds `unknown` into 1 because a person or `vant start` reads it; a script that automates a posture gate needs to tell "bad" from "blind". The ranking is the one `lib/health-verdict.js` already owns: fail > unknown > warn > ok. This module calls that classifier instead of copying it.
 
 ## Version pins it prints
 
-Three facts print above the checks, because each can drift silently and none
-is a hardening verdict on its own: the brain layout the tree was written for,
-the Node support verdict, and the mycelium pin.
+Three facts print above the checks, because each can drift silently and none is a hardening verdict on its own: the brain layout the tree was written for, the Node support verdict, and the mycelium pin.
 
 ```text
 mycelium: pinned fb451ee  bytes: MYCS3 (reads MYCS1/MYCS2/MYCS3) / MYCD3 (reads MYCD1/MYCD2)  wire: contract 2
 sidecar: not contacted (doctor opens no sockets) - a vector search reads its live contract
 ```
 
-The commit comes from `lib/vendor/mycelium/VENDOR.json`; the wire contract is
-`MyceliumConnector.SUPPORTED_CONTRACT`, the same number `connect()` enforces.
-The `--json` report carries the same facts under `mycelium` (`commit`,
-`snapshot`, `delta`, `contract`, `vendoredAt`).
+The commit comes from `lib/vendor/mycelium/VENDOR.json`; the wire contract is `MyceliumConnector.SUPPORTED_CONTRACT`, the same number `connect()` enforces. The `--json` report carries the same facts under `mycelium` (`commit`, `snapshot`, `delta`, `contract`, `vendoredAt`).
 
-Doctor does not call the sidecar: this door opens no sockets by design, so a
-live sidecar version is read by a vector search, not by doctor. A vendor
-manifest that cannot be read prints `mycelium: pin unreadable - <reason>`
-rather than an empty pass.
+Doctor does not call the sidecar: this door opens no sockets by design, so a live sidecar version is read by a vector search, not by doctor. A vendor manifest that cannot be read prints `mycelium: pin unreadable - <reason>` rather than an empty pass.
 
 ## The checks
 
@@ -72,34 +57,20 @@ rather than an empty pass.
 | `uncapped-surfaces` | low | `limits.UNCAPPED` | Not a fail: names the payload surfaces that carry no cap |
 | `known-gaps-page` | low | row count of `docs/security/known-gaps.md` | Not reachable: a missing or shortened page is `unknown` or `warn` |
 
-Only five rows can reach `fail`. The rest are findings on a working install,
-which is why they answer `warn`: turning them into failures would fail every
-first boot, the same call `lib/health-verdict.js` documents for `vant health`.
+Only five rows can reach `fail`. The rest are findings on a working install, which is why they answer `warn`: turning them into failures would fail every first boot, the same call `lib/health-verdict.js` documents for `vant health`.
 
 ## What unknown means here
 
-Every fact is collected in its own `try`. A module that throws, a config that
-answers nothing, a ledger that cannot be read: the check that needed it answers
-`unknown` with a remedy, and the overall status rises to `unknown`. There is no
-path where a missing input renders as `ok`. The script never prints a pass line
-while an `unknown` is present; it prints `COULD NOT MEASURE` and names the rows.
+Every fact is collected in its own `try`. A module that throws, a config that answers nothing, a ledger that cannot be read: the check that needed it answers `unknown` with a remedy, and the overall status rises to `unknown`. There is no path where a missing input renders as `ok`. The script never prints a pass line while an `unknown` is present; it prints `COULD NOT MEASURE` and names the rows.
 
 ## What it does not check
 
-- **Anything that needs a network call.** No provider probe, no certificate
-  expiry, no DNS. A doctor that reaches out is a doctor an attacker can point
-  somewhere else.
-- **The brain's content.** Injection-shaped text in memory is
-  `security.checkBrainHealth()` and the crashtest packs, not this.
-- **A docker posture.** `docs/operations/docker-hardening.md` covers the
-  container flags; this module reads the install from inside the process, so it
-  cannot see a read-only root or a dropped capability.
-- **Remediation.** Every row carries a remedy, and nothing here runs it. A
-  self-check that changes the tree cannot be trusted to grade it.
+- **Anything that needs a network call.** No provider probe, no certificate expiry, no DNS. A doctor that reaches out is a doctor an attacker can point somewhere else.
+- **The brain's content.** Injection-shaped text in memory is `security.checkBrainHealth()` and the crashtest packs, not this.
+- **A docker posture.** `docs/operations/docker-hardening.md` covers the container flags; this module reads the install from inside the process, so it cannot see a read-only root or a dropped capability.
+- **Remediation.** Every row carries a remedy, and nothing here runs it. A self-check that changes the tree cannot be trusted to grade it.
 - **Per-tenant or per-agent posture.** This grades one install.
 
 ## Wiring
 
-The module is self-contained and read-only. The route is `vant doctor` in
-`bin/vant.js`'s command table, dispatching to `bin/doctor.js`; the script in
-`scripts/` is a wrapper for a checkout that has no CLI on the PATH.
+The module is self-contained and read-only. The route is `vant doctor` in `bin/vant.js`'s command table, dispatching to `bin/doctor.js`; the script in `scripts/` is a wrapper for a checkout that has no CLI on the PATH.

@@ -64,7 +64,7 @@ With a multi-brain stack (e.g. your dialect brain layered over the shared vant b
 const baseline = await brain.read('manifesto', { stackFallback: true });
 if (baseline && baseline.viaStack) {
     // resolved from brain 'baseline.brain' at stack position
-    // 'baseline.viaStackPosition' — cite the provenance, not your own name
+    // 'baseline.viaStackPosition' - cite the provenance, not your own name
 }
 ```
 
@@ -87,18 +87,20 @@ brain.invalidateCorpusCache();
 
 ## Writing
 
-Brain writes go through the memory surface so the security chain, atomic writes, and events stay engaged. From the CLI:
+Category documents go through the memory surface so the security chain, atomic writes, and events stay engaged. A key is `<category>/<name>` and lands at `<category>/<name>.md` under the active brain root. From the CLI:
 
 ```bash
-vant memory learn lessons "Use exit codes, not tail text, to judge test suites."
+vant memory learn lessons/sync-race "Use exit codes, not tail text, to judge test suites."
 ```
 
 From code:
 
 ```javascript
 const { memory } = require('./lib/memory');
-await memory.learn('lessons', 'Use exit codes, not tail text, to judge test suites.');
+await memory.learn('lessons/sync-race', 'Use exit codes, not tail text, to judge test suites.');
 ```
+
+Core root files (`identity.md`, `goals.md`, `lessons.md`) are read with `brain.read('lessons')` and are not category documents. Edit them directly or write them with `brain.writeTo({ name, type }, 'lessons.md', content)` from code.
 
 ## Growth, size and compaction
 
@@ -145,7 +147,7 @@ The report names what the quarantine contains: island definitions, executable-ad
 
 Promotion is explicit and audited. `vant brain adopt` refuses a target that already exists, needs `--yes` when the report found anything, moves the tree into place, and appends `brain:import:adopt` (source, importer, digest, findings) to the audit chain. If that row cannot be written, the move is rolled back and the adoption refuses.
 
-One limit stays named. `MemstructAdapter.importStore()` is the low-level record writer this door uses, and it now refuses the ACTIVE brain by default (`E_MEMSTRUCT_ACTIVE_WRITE`), so a library caller cannot import over the brain the runtime loads. `allowActive: true` is the deliberate override for a caller that means it. The legacy `vant migrate` import still lands in the named brain: it is the user's own pre-multibrain tree on this machine, and `vant start` boots from that path in the same run.
+One limit stays named. `MemstructAdapter.importStore()` is the low-level record writer this door uses, and it now refuses the ACTIVE brain by default (`E_MEMSTRUCT_ACTIVE_WRITE`), so a library caller cannot import over the brain the runtime loads. `allowActive: true` is the deliberate override for a caller that means it. The legacy `vant migrate --apply` import still lands in the named brain: it is the user's own pre-multibrain tree on this machine, and `vant start` boots from that path in the same run.
 
 ## Island definitions are data
 

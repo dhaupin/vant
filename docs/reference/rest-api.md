@@ -118,10 +118,10 @@ route tables).
 | Face | Started by | Module | Default port | Serves |
 |------|-----------|--------|--------------|--------|
 | `api` | `api.startREST()` / `api.startAll()`, **programmatic only** | `lib/api.js` onto `lib/server.js` | 3456 | the built-ins below **plus** every REST row (brain, streams, trust, market) |
-| `server` | `vant server` | `lib/server.js` bare | 3456 | the built-ins below only |
+| `server` | `vant server`; bare `vant api` via `startFull({ mode: 'api' })` | `lib/server.js` bare | 3456 | the built-ins below only |
 | `mcp` | `vant mcp`; `api.startMCP()` | `lib/mcp.js` (its own http server); `lib/server.js` + `/mcp/tools`,`/mcp/exec` when started by `startMCP()` | 3457 | `/tools`, `/mcp/tools`, `/mcp/exec`, `/mcp/events`, `/health` |
 
-`vant api` is **not** a server starter: it is a utility CLI (`status`, `routes`, `call`) over the MCP registry. The REST rows are armed programmatically (`api.startREST`, see [RPC](/vant/advanced/rpc)); `vant server` is the bare face.
+`vant api` has two forms. Bare `vant api` starts the bare server face through `startFull({ mode: 'api' })` (the built-ins below, no REST rows). `vant api status|routes|tools|call|docs` runs the utility CLI in `bin/api.js`. The REST rows are armed programmatically (`api.startREST` or `api.startAll`, see [RPC](/vant/advanced/rpc)); `vant server` is the bare face. `vant all` starts the MCP door plus the bare server face; it does not arm the REST rows.
 
 Every face's `/health` names the face it answered from, so a client that hit
 the wrong port can see it:
@@ -253,5 +253,5 @@ serve the REST rows. Its full surface:
 
 - [RPC](/vant/advanced/rpc) - the wire map: MCP door, REST, crew bus
 - [MCP Server](/vant/runtime/mcp) - running and securing the tool door
-- [CLI Reference](/vant/reference/cli) - the `vant api` utility CLI
+- [CLI Reference](/vant/reference/cli) - `vant api` and the `bin/api.js` utility CLI
 - [Docker](/vant/integrations/docker) - containerized deployment of the server

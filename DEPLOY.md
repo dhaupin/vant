@@ -24,7 +24,7 @@ Vant is a Node.js process whose entire state is your repository: markdown brain 
 
 | Requirement | Version | Notes |
 |-------------|---------|-------|
-| Node.js | 18+ | `engines.node >= 18` in package.json; LTS recommended |
+| Node.js | 20.19+ (below 27) | `engines.node` is `>=20.19.0 <27.0.0`; Node 22 is the supported LTS line |
 | npm | 9+ | Ships with Node |
 | Git | 2.20+ | Brain sync works through git; branch awareness built in |
 | GitHub PAT | - | `repo` scope, set as `GITHUB_TOKEN` (env var, never in config). PRIVATE: treat it like a password - it lives only in `.env` (gitignored) or your shell exports, never a config file, a commit, or a public panel field |
@@ -77,15 +77,15 @@ vant sync --status
 `vant health` also warns on an old single-brain layout. If it does:
 
 ```bash
-vant migrate --status             # What would move
-vant migrate --dry-run            # Preview, touch nothing
-vant migrate                      # Import (default brain name: vant)
-vant migrate --brain-name mybrain # Or name it explicitly
+vant migrate --status                      # What would move
+vant migrate --dry-run                     # Preview, touch nothing
+vant migrate --apply                       # Import (default brain name: vant)
+vant migrate --apply --brain-name mybrain  # Import and name it explicitly
 ```
 
 ---
 
-## 2. Brain Layout (v0.9 Multi-Brain)
+## 2. Brain Layout (Multi-Brain)
 
 Since the axolotl line, brains live in per-brain directories with the active stack in `models/state.json`:
 
@@ -98,7 +98,7 @@ models/
 ```
 
 - The active brain resolves from `VANT_BRAIN` (env), then `models/state.json`, then the default brain `vant`.
-- Legacy flat layouts (`models/public/*.md`, no per-brain dirs) migrate automatically on `vant start` via `lib/migrations.js`. Detection is content-based, idempotent, and never fires on an already-multi-brain tree. Do not hand-move brain files; use `vant migrate`.
+- Legacy flat layouts (`models/public/*.md`, no per-brain dirs) migrate automatically on `vant start` via `lib/migrations.js`. Detection is content-based, idempotent, and never fires on an already-multi-brain tree. Do not hand-move brain files; use `vant migrate --apply`.
 - Per-brain runtime config lives in `models/private/<brain>/config.json`; `vant config get|set` reads and writes it.
 
 Run `vant migrate --status` (or `vant health`) any time you are unsure which layout a tree is on.
@@ -333,7 +333,7 @@ There is no distributed-locking service to deploy. Brain locking is local file-m
 | `Config not set. Run vant setup first.` | Missing `GITHUB_REPO` | `vant setup`, set `GITHUB_TOKEN` in env |
 | `E_SANDBOX` on a teams write | Deny-by-default caps | `vant org status`, then `vant org grant --scopes ...` |
 | `Agent quota reached (max N)` | MCP crew full (N is the configured `agents.maxAgents`) | Terminate idle agents (`agents.terminate(id)`) or raise `agents.maxAgents` |
-| Old-layout warning on every command | Legacy brain tree | `vant migrate` (see section 2) |
+| Old-layout warning on every command | Legacy brain tree | `vant migrate --apply` (see section 2) |
 | Stranded `<file>.<uuid>` temps | Crash during write | `vant health --sweep` |
 | `circuit OPEN` in logs | Provider failing repeatedly | Check token/network; breaker resets after timeout |
 
@@ -371,7 +371,7 @@ node -e "console.log(require('./lib/sandbox').canRead())"   # Direct sandbox pro
 
 ## 12. Frontends on Cloudflare Pages (set up YOUR dashboard now)
 
-The web frontends (see `labs/prd-web.md`) deploy to Cloudflare Pages. Each frontend is its OWN Pages project with its OWN subdomain. Three of them exist: the home site (`vant.creadev.org`, source in `web/home/` as a React + prestruct app — build with `npm run build:home`, artifact `web/home/dist/` (gitignored by the `web/*/dist/` rule); the old checked-in lander survives as the design reference `web/home/index.bak.html`), the dashboard (`brain.creadev.org`, this section), and the relay (its own P6 project).
+The web frontends (see `labs/prd-web.md`) deploy to Cloudflare Pages. Each frontend is its OWN Pages project with its OWN subdomain. Three of them exist: the home site (`vant.creadev.org`, source in `web/home/` as a React + prestruct app - build with `npm run build:home`, artifact `web/home/dist/`, gitignored by the `web/*/dist/` rule), the dashboard (`brain.creadev.org`, this section), and the relay (its own P6 project).
 
 ### 12.0 The home site setup (vant.creadev.org — the self-contained easy one)
 
@@ -382,7 +382,7 @@ The project to create in the CF dashboard: connect this repo, production branch 
 | Framework preset | Vite | sensible defaults only — the command below owns the real pipeline |
 | Root directory | `web/home` | the frontend is fully self-contained (own package.json + committed package-lock.json) |
 | Install command | `npm ci` | lockfile-pinned resolution — `^` ranges never drift on the builder |
-| Build command | `node scripts/parse-changelog.mjs && npx prestruct build` | mirrors `npm run build:home` minus the `cd`: regenerate `src/generated/changelog.json` from CHANGELOG.md BEFORE the prestruct build (the parity law), then the full pipeline runs — vite build → inject-brand (OG/Twitter/canonical/keywords + the four-node `{ @context, @graph }` JSON-LD per page) → prerender 8/8 routes + sitemap + robots + noindex 404. The build EXITS (serving is Pages' job) |
+| Build command | `node scripts/parse-changelog.mjs && npx prestruct build` | mirrors `npm run build:home` minus the `cd`: regenerate `src/generated/changelog.json` from CHANGELOG.md BEFORE the prestruct build (the parity law), then the full pipeline runs: vite build, inject-brand (OG/Twitter/canonical/keywords plus the four-node `{ @context, @graph }` JSON-LD per page), then prerender all 12 routes plus sitemap, robots, and noindex 404. The build EXITS (serving is Pages' job) |
 | Build output directory | `dist` | `web/home/dist/`, gitignored by the standing `web/*/dist/` rule — nothing to commit |
 | Node version | 20+ (`NODE_VERSION=20` if the panel asks) | matches the `web/home` engines; the build is plain node tooling |
 | Functions | deploy automatically with the project | `web/home/functions/` = the `/status` monitor API (`GET /api/status/summary`, the x-admin-key admin door, the `onScheduled` cron sweep). Zero wrangler strings — same law as the dashboard project |
@@ -393,7 +393,7 @@ The project to create in the CF dashboard: connect this repo, production branch 
 
 | Binding / var | Where | Value | Notes |
 |----------|-------|-------|-------|
-| D1 database bound as `DB` | Settings → Bindings → Add → D1 database bindings | database **`vant-pub`** | the history store. Tables self-create on first read and the six owner-named endpoints self-seed; `npx wrangler d1 migrations apply vant-pub --remote` (source: `web/home/migrations/0001_status_monitor.sql`) applies the schema deliberately instead. Both paths land on the same truth |
+| D1 database bound as `DB` | Settings → Bindings → Add → D1 database bindings | database **`vant-pub`** | the history store. Tables self-create on first read and twelve owner-named endpoints self-seed (six Vant surfaces plus six sibling family sites); `npx wrangler d1 migrations apply vant-pub --remote` (source: `web/home/migrations/0001_status_monitor.sql`) applies the schema deliberately instead. Both paths land on the same truth |
 | `STATUS_ADMIN_KEY` | Settings → Variables and Secrets (Production AND Preview), added as type **Secret** | random secret ≥ 8 chars (`openssl rand -hex 24`) | guards POST `/api/status/admin` (alert set/clear, endpoints add/remove/reset, forced sweeps). PRIVATE: write-once, the panel never shows it again. Missing/short = the door answers 503 with the fix, fail-closed |
 | `STATUS_SWEEP_SECONDS` | Settings → Variables and Secrets, type **Text** (plain, not a secret) | optional, default `600` | minimum age of a sweep before a public GET triggers a fresh one - the anti-hammer throttle |
 | `STATUS_MAX_ENDPOINTS` | Settings → Variables and Secrets, type **Text** (plain, not a secret) | optional, default `24` | the endpoint COST WALL: every cold public GET probes every endpoint, so an unlimited table turns one compromised admin key into an unbounded edge-egress hammer. Measured as a real finding and fixed the same turn by the crashtest pack `vant-home/flood-cost-cap` (2026-10-23) |
@@ -408,9 +408,9 @@ The full flip, in order:
 2. Confirm the monitor answers for real: `GET /api/status/summary` returns 200 (not the 503 fix line).
 3. Settings → Build → Build environment variables: set `VITE_STATUS_LIVE=1`. Redeploy again: the status stop joins the menu, the walk hops include it, and the D1 board replaces the maintenance line on /status.
 
-Whatever lands ships pre-gated: `web/home/test/config.test.mjs` (rides test.yml) pins the JSON-LD/route contract at source level, `src/walk.mjs`'s tour/footer contract stays pinned by `test/walk.test.mjs` (every walk stop must exist as a shipped route), and `test/status-math.test.mjs` pins the monitor's pure core (defaults, day buckets, uptime math, alert pick, admin-key compare - 35 tests total across the three suites). `npm run lint:home` sweeps every built page for link/fiction/stat truth.
+Whatever lands ships pre-gated: `web/home/test/config.test.mjs` (rides test.yml) pins the JSON-LD/route contract at source level, `src/walk.mjs`'s tour/footer contract stays pinned by `test/walk.test.mjs` (every walk stop must exist as a shipped route), and `test/status-math.test.mjs` pins the monitor's pure core (defaults, day buckets, uptime math, alert pick, admin-key compare). `npm run lint:home` sweeps every built page for link/fiction/stat truth.
 
-### 12.1 Setup walkthrough (dashboard, do this while code lands)
+### 12.1 Setup walkthrough (dashboard)
 
 0. **Run the local half first:** `npm run pilot:pages` (`scripts/pilot-pages-deploy.js`) proves everything certifiable from this repo - both flavor builds, the checksummed kit, and the env-var surface you are about to set reconciled against the vars the functions actually read - and prints the checklist fresh. It exits 1 on any drift; fix before touching the panel.
 1. **Create the Pages project** in the CF dashboard: connect this git repo, production branch `axolotl` (or `main` after merge).
@@ -477,7 +477,7 @@ vant config set mcp.serveWeb web/dashboard   # or env VANT_MCP_SERVE_WEB
 
 Honest mechanics (pins: `tests/pod-serve-web.test.js`):
 
-- The value is a frontend DIRECTORY (e.g. `web/dashboard`) whose `dist/` build stays OFF with a loud warning - the door serves nothing it did not build. (Example: `VANT_MCP_SERVE_WEB=web/dashboard` serves the dashboard build. The home frontend ships its static index.html checked in with no build, so the door never serves it - point serveWeb at a built frontend.)
+- The value is a frontend DIRECTORY (e.g. `web/dashboard`) whose `dist/` build stays OFF with a loud warning - the door serves nothing it did not build. Build the frontend first (for example `npm --prefix web/dashboard run build` or `npm run build:home`); if `dist/` is absent, the door serves nothing and warns.
 - The MCP door keeps every owned route: `/mcp/exec`, `/mcp/events`, `/mcp/tools`, `/health`, and tool routes all answer first. Static GETs only; POSTs unknown to the door keep the same 404 JSON as before.
 - Static GETs ride the door's OWN deny chain: the DNS-rebinding Host guard, the cross-origin POST/origin guard, and the EW4 per-client rate budget all apply - serving is not a second, weaker surface. Auth on `/mcp/exec` is UNCHANGED: requireKey and guest tokens gate exec exactly as they do in Mode A.
 - Path guards: dot-led segments (`.env`, `.git`) and anything that would resolve outside the bundle are refused 403; client-side routes fall back to `index.html` (the dashboard router owns its own 404 pages).
@@ -508,30 +508,32 @@ Four honest postures, each fully supported, off by default:
 | DASHBOARD PIGGYBACK (dashboard-relay flavor) | Pages settings: `VANT_RELAY_ENABLED=1` + `VANT_RELAY_GATE_KEY=<256-bit hex, mint with `vant relay gate`>` | the dashboard's OWN functions serve the same gated Mode R contract (vendored kit, parity-pinned - no separate Pages project; it rides this deploy) |
 | SOLO relay (solo-relay flavor) | its OWN Pages project rooted at `web/relay/` (same two env keys, read at request time) | the PURE live endpoint: chain hops only, no admin surfaces by construction, no default profile pin; exec + the R1 SSE stream-through (`GET /api/r/events`) |
 
-Fail-closed in every posture: enabled without a gate key serves NOTHING (hops answer `E_RELAY_GATE_REQUIRED`); hop bodies are encrypted envelopes ONLY (plaintext refuses, no downgrade); the gate header is spent at the gate, never forwarded.
+Fail-closed in every posture: enabled without a gate key reports `gateReady: false` on `/api/r/capabilities` and refuses hops and streams with 503 (`E_RELAY_GATE_REQUIRED`); no traffic is forwarded. Hop bodies are encrypted envelopes ONLY (plaintext refuses, no downgrade); the gate header is spent at the gate, never forwarded.
 
 **Using relays is the USER'S side** and never env-side: dashboard Settings #4 carries a **Use relays** toggle (reach pod through relay hops / direct, persisted) plus the operator's run-a-relay posture card that reads `/api/r/capabilities` and states the truth. Under the corrected arc (pass 233) the dashboard also RUNS WITH a relay as a setting: **Run with a relay (web/relay endpoint)** takes the relay's origin and verifies it live against that relay's public caps page. The full operational walkthrough lives in the [relay playbook](/vant/operations/relay-playbook) (serving, hosting the solo flavor, piggybacking, using, verifying); the mechanism spec is [labs/prd-relay.md](labs/prd-relay.md) and the operations page is [docs/operations/relay.md](docs/operations/relay.md).
 
-### 12.5 Provider mode (the community face — members pair their OWN pods)
+### 12.5 Provider mode (defined, not built; the community face)
 
-**What it is:** the dashboard-relay flavor gains a registration face — members sign in with an email one-time code (NO passwords exist), mint a single-use pairing voucher, and redeem it on THEIR OWN pod (`vant guest pair --code vhpair-...`). The pod dials OUT (Mode A, prd-relay.md) and a provider property slot mints itself as `g<guest id hex>` (kebab-safe; minted, never typed). The member then reaches their own pod through the sealed-ride lane — exactly the ride face prd-relay.md already built. Spec: [labs/prd-provider-mode.md](labs/prd-provider-mode.md). Nothing in provider mode opens edge-forwarding to user-named origins — the bridge stays env-origin-only.
+**What it is (planned):** the dashboard-relay flavor is designed to gain a registration face - members sign in with an email one-time code (NO passwords exist), mint a single-use pairing voucher, and redeem it on THEIR OWN pod (`vant guest pair --code vhpair-...`). The pod dials OUT (Mode A, prd-relay.md) and a provider property slot mints itself as `g<guest id hex>` (kebab-safe; minted, never typed). The member then reaches their own pod through the sealed-ride lane - exactly the ride face prd-relay.md already built. Spec: [labs/prd-provider-mode.md](labs/prd-provider-mode.md). Nothing in provider mode opens edge-forwarding to user-named origins - the bridge stays env-origin-only.
 
 **Status (2026-12-04):** the gate, the `provider: "offering"` caps line, the email-code account lane (Resend connector) and the sovereign profile transport are live and pinned. The voucher -> slot flow, the slot caps + reap rails, the registration panel and the Purelymail SMTP connector are DEFINED and **not built**: with `VANT_RELAY_PROVIDER_MODE=1` today the caps line is advertised and there is no registration surface behind it yet. Ordered plan and pins: `labs/prd-provider-mode.md` §10 (first remaining slice = PM2, voucher -> slot).
 
-**The envelope (all in PAGES SETTINGS, Production AND Preview; Text unless marked **Secret**):**
+**The planned envelope (all in PAGES SETTINGS, Production AND Preview; Text unless marked **Secret**):**
 
 | Variable | Value | Notes |
 |----------|-------|-------|
-| `VANT_RELAY_PROVIDER_MODE` | `1` | Text. The ONLY posture key. Unset = today's dashboard byte-for-byte (no panel, no provider surface). Set it on the dashboard-relay flavor only |
-| `VANT_RELAY_PROVIDER_SLOTS` | `32` (default); the community face runs `100` | Text, optional. The install-wide ceiling of LIVE member slots — registration refuses typed at the cap, and the cap SELF-CLEANS (a pod that stops dialing past the grace window frees its slot, §3.6 of the spec) |
-| `VANT_RELAY_PROVIDER_SLOTS_PER_USER` | `1` (default) | Text, optional. Per-account ceiling. One pod per verified account; operators may raise it per-deploy |
-| `VANT_RELAY_PROVIDER_GRACE_HOURS` | `48` (default) | Text, optional. The reap grace: a slot whose newest keepalive write is older than this is reaped against BOTH caps (the §12.1 P2 namespace's slot-row rewrite gates to 12h intervals, so 48h tolerates four missed windows — the flapping-safe zone). Owner-ruled (prd-provider-mode.md ruling 15) |
-| `BOLETE_KV` | (KV namespace binding) | **REQUIRED under provider mode.** Slot rows, vouchers, accounts and code rows all ride this namespace (the one from the §12.1 P2 step — no second binding). Gate set without the binding = caps say `provider: "offering"` but registration answers the typed `E_STORE_UNCONFIGURED` refusal — honest, never a silent dead button |
-| `VANT_RELAY_MAIL_CONNECTORS` | `purelymail, resend` | Text, optional; the ordered connector chain for the code mails — tried in order, fall through on failure, and after the LAST connector the member gets the typed "code could not be sent" (a fake "sent" stays banned) |
+| `VANT_RELAY_PROVIDER_MODE` | `1` | Text. The ONLY posture key. Unset = today's dashboard byte-for-byte (no provider capability block). Set it on the dashboard-relay flavor only. Today it adds the capability block; the registration surface is not built yet |
+| `VANT_RELAY_PROVIDER_SLOTS` | `32` (default); the community face plans `100` | Text, optional. Advertised install-wide slot count. Slot enforcement and reaping are not built yet |
+| `VANT_RELAY_PROVIDER_SLOTS_PER_USER` | `1` (default) | Text, optional. Advertised per-account slot count. Enforcement is not built yet |
+| `VANT_RELAY_PROVIDER_GRACE_HOURS` | `48` (default) | Text, optional. Advertised reap grace in hours. Reaping is not built yet |
+| `BOLETE_KV` | (KV namespace binding) | Required for accounts, sessions, and code rows. Provider-mode slot rows and vouchers are not built yet; without this binding the account routes answer `E_STORE_UNCONFIGURED` |
+| `VANT_RELAY_MAIL_CONNECTORS` | `purelymail, resend` | Declared in `web/dashboard/functions/lib/provider.ts`, but no route reads it yet. Leave unset until the registration mail lane ships |
 | `BOLETE_ADMIN_ACCOUNT` | `hello@creadev.org` (the operator's own address) | **Recommended: type Secret** — the value is hashed server-side (VANT_EMAIL_SALT), never echoed to any client, so a Secret is free. Wave 19.16: makes admin DETERMINISTIC — the named email verifies straight to admin (no first-sign-in race) and is promoted if the account already exists; the roster route then REFUSES to disable it (`E_ADMIN_PROTECTED`). Unset = the today-law bootstrap (first verified account wins admin, race resolved to one writer) |
 | `EMAIL_SUPPORT` | `hello@creadev.org` (the member-facing help mailbox) | Text. Wave 19.16: the verbose-refusal face — rendered by JS into the login error line (clickable mailto), the disabled-account message, typed 401/403 gate refusals, and the caps provider line (`supportEmail`, key ABSENT when unset, never empty). Unset = refusals keep the plain generic copy |
 
-**The mail connectors (credentials are Secrets; the From/admin faces are Text):**
+**Mail connector env keys (planned registration lane; credentials are Secrets, From/admin faces are Text):**
+
+`EMAIL_FROM`, `RESEND_API_KEY`, and `VANT_EMAIL_SALT` are live today for account sign-in. `EMAIL_ADMIN_TO` and the two `PURELYMAIL_*` keys are declared in `web/dashboard/functions/lib/provider.ts` but no route reads them yet. Leave them unset.
 
 | Variable | Notes |
 |----------|-------|
@@ -542,9 +544,9 @@ Fail-closed in every posture: enabled without a gate key serves NOTHING (hops an
 | `RESEND_API_KEY` | **PRIVATE: add as type Secret.** Connector #2 (the §12.1 P2 var — REUSED). The HTTP fallback; `api.resend.com/emails`, plain fetch, no SDK |
 | `VANT_EMAIL_SALT` | (the §12.1 P2 var — REUSED) | hashes codes; unset = unsalted hash — set it |
 
-Connector receipts (verified live, spec §3.9): Purelymail ALLOWS transactional mail (ToS bans marketing/unsolicited, not OTP) but has NO HTTP send API — connector #1 speaks SMTP (`smtp.purelymail.com:465`, implicit TLS) inside the Worker via `cloudflare:sockets` `connect()` (officially supported runtime API; Pages Functions run the same runtime — port 465 `secureTransport: "on"` is the reliable shape, the STARTTLS-on-587 path has an open flakiness issue in workerd). Purelymail's rate ceiling is ~3,000 external sends/day — orders of magnitude above the OTP volume a family of slots can generate. Resend = plain `fetch()`; free tier 3,000/mo but 100/day — a fine BACKUP, thin as a permanent primary.
+Design notes from spec §3.9 (planned; not wired yet): Purelymail allows transactional mail (ToS bans marketing/unsolicited, not OTP) but has NO HTTP send API - connector #1 speaks SMTP (`smtp.purelymail.com:465`, implicit TLS) inside the Worker via `cloudflare:sockets` `connect()` (officially supported runtime API; Pages Functions run the same runtime - port 465 `secureTransport: "on"` is the reliable shape, the STARTTLS-on-587 path has an open flakiness issue in workerd). Purelymail's rate ceiling is ~3,000 external sends/day - orders of magnitude above the OTP volume a family of slots can generate. Resend = plain `fetch()`; free tier 3,000/mo but 100/day - a fine BACKUP, thin as a permanent primary.
 
-**Member-facing quickstart (copy-paste for panel copy):** sign in with your email → type the 6-digit code → mint a pairing voucher → run `vant guest pair --code vhpair-...` on YOUR pod → your pod appears in the property switcher as `g<hex>`. Slot caps, squatters, forgotten setups: a slot lives only while the pod keeps dialing (grace-window reap, edge-side only — the pod keeps its ledger); the panel lists YOUR slots with a detach action.
+**Planned member flow (not built; from the PRD):** sign in with your email → type the 6-digit code → mint a pairing voucher → run `vant guest pair --code vhpair-...` on YOUR pod → your pod appears in the property switcher as `g<hex>`. Slot caps, squatters, forgotten setups: a slot lives only while the pod keeps dialing (grace-window reap, edge-side only - the pod keeps its ledger); the panel lists YOUR slots with a detach action.
 
 **Self-check (run from anywhere):** `GET /api/r/capabilities` answers `{"provider":"offering"}` when the gate is set (and OMITS the key when unset — an OFF posture has no surface); `GET /api/auth/session` answers a session or the typed store refusal, never a spin.
 
@@ -607,11 +609,11 @@ Environment determinism is a release gate, not a nicety. The wall must be green 
 
 ```bash
 # posture A - an operator install (models/state.json exists, any active brain)
-node tests/run-all.js          # 257 suites, 0 failed
+node tests/run-all.js          # full wall, 0 failed
 
 # posture B - a fresh clone (no models/state.json at all)
 mv models/state.json /tmp/state.bak
-node tests/run-all.js          # 257 suites, 0 failed
+node tests/run-all.js          # full wall, 0 failed
 mv /tmp/state.bak models/state.json
 ```
 

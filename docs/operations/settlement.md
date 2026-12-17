@@ -9,10 +9,7 @@ description: Cross-node payment - the buyer's escrow debits where the budget liv
 
 # Settlement
 
-> How money crosses org boundaries without anyone holding anyone
-> else's money: the buyer's escrow debits on the buyer's own node, and
-> the seller's node records a claim. Local escrow guards budgets;
-> settlement extends that guard across the mesh.
+> How money crosses org boundaries without anyone holding anyone else's money: the buyer's escrow debits on the buyer's own node, and the seller's node records a claim. Local escrow guards budgets; settlement extends that guard across the mesh.
 
 ## On this page
 

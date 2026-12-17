@@ -725,7 +725,7 @@ function E2eKeyCard() {
       <p className="mt-2 text-xs text-ink-soft">
         Removes the linked key from this tab and saved profile. It does{" "}
         <span className="font-medium text-ink">not</span> change the pod&apos;s
-        key — rotation stays operator-side. To link again, redeem a new
+        key. Rotation stays operator-side. To link again, redeem a new
         voucher at <span className="font-mono">/pairing</span> to get the pod&apos;s
         current key.
       </p>
@@ -951,7 +951,7 @@ export default function Settings() {
 
 /**
  * One clear Pod seat card (admin-aware): shows the active seat kind for the
- * current property, whether it is server-bound or a memory-only tab token,
+ * current property, whether it is server-bound or a tab-only token,
  * how to leave it, and the admin-only short-lived operator seat. Viewer
  * accounts never see operator bind controls (the server enforces it too).
  */
@@ -1006,7 +1006,7 @@ function PodSeatCard() {
         setErr(`The guest seat was not saved. ${why}`);
         return;
       }
-      setNote("No signed-in session on this tab. The token stays in this tab only and is not stored or logged.");
+      setNote("No signed-in session on this tab. The token stays in this tab's session storage and clears when the tab closes. It is never logged.");
       actions.setToken(property, pasted);
     } catch {
       if (account) {
@@ -1110,9 +1110,9 @@ function PodSeatCard() {
           </>
         ) : carried ? (
           <>
-            <span className="font-medium text-ink">Memory-only guest token</span> in this
-            tab for pod <span className="font-mono text-ink">{property}</span>. It clears
-            when the tab closes and is not saved on the server.
+            <span className="font-medium text-ink">Tab-only guest token</span> in this
+            tab for pod <span className="font-mono text-ink">{property}</span>. It is kept
+            in this tab's session storage, clears when the tab closes, and is not saved on the server.
           </>
         ) : (
           <>
@@ -1191,7 +1191,7 @@ function PodSeatCard() {
         </button>
       </form>
       <p className="mt-2 text-xs text-ink-soft">
-        Create a guest token on the pod with <span className="font-mono">vant guest issue</span>.
+        Create a guest token on the pod with <span className="font-mono">vant guest issue --name &lt;seat&gt;</span>.
         Guest tokens stay guest-only. Using one replaces an operator seat.
       </p>
 
@@ -1340,7 +1340,7 @@ function LanderCard() {
       <textarea
         aria-label="Lander markdown"
         className="h-24 w-full rounded-md border border-line bg-paper px-2 py-1.5 font-mono text-xs outline-none focus:border-accent"
-        placeholder={"## Your own heading\n\nYour own words in markdown — **bold**, `code`, [links](https://…), lists"}
+        placeholder={"## Your own heading\n\nYour own words in markdown - **bold**, `code`, [links](https://...), lists"}
         value={md ?? ""}
         onChange={(e) => {
           setMd(e.target.value);

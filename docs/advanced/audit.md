@@ -20,9 +20,10 @@ Audit logging for compliance - two real surfaces, both always on.
 
 Nothing to flip: logging is on by default (verified against `lib/audit.js`).
 
-- **Logger** (`lib/audit.js`) writes `[LEVEL] message {details}` lines to stdout and mirrors them into the event system as `audit:info`, `audit:warn`, and `audit:error`. Want a file? Route it yourself:
+- **Logger** (`lib/audit.js`) writes `[LEVEL] message {details}` lines to stderr and mirrors them into the event system as `audit:info`, `audit:warn`, and `audit:error`. Diagnostics go to stderr so stdout stays clean for JSON and the MCP stdio wire. Want a file? Route it yourself:
 
 ```javascript
+const fs = require('fs');
 const audit = require('./lib/audit');
 audit.setOutput(fs.createWriteStream('.log/my-audit.log'));
 ```
@@ -36,7 +37,8 @@ What you can actually hook (verified signatures on both surfaces):
 | Event | Where |
 |-------|-------|
 | `audit:info` / `audit:warn` / `audit:error` | event system, every logger line |
-| `island:hydrate` / `stego:snapshot` / `raid:sync` | ledger actions (`logHydrate`/`logStego`/`logSync`) |
+| `island:hydrated` | event system when an island hydrates; the ledger action is `island:hydrate` (`logHydrate`) |
+| `stego:snapshot` / `raid:sync` | ledger actions (`logStego` / `logSync`) |
 | `webhook:registered` / `webhook:<eventType>` | inbound webhook intake (`lib/webhooks.js`) |
 
 ## Compliance
@@ -52,7 +54,7 @@ Meet compliance requirements with audit logs.
 
 ### Access Control
 
-Who may approve what is governed by the succession trust levels (`high` / `medium` / `low` / `none` - see [Trust & Succession](/vant/multi-agent/succession)), not by a role table. Agent autonomy scales with trust; `none` waits for instructions before anything acts.
+Who may approve what is governed by sandbox capabilities, row-level security, and the succession trust levels (`high` / `medium` / `low` / `none` - see [Trust & Succession](/vant/multi-agent/succession)). Agent autonomy scales with trust; `none` waits for instructions before anything acts.
 
 ### Audit Trail
 
@@ -91,29 +93,21 @@ vant audit --json
 - Rate limit usage
 
 ## SIEM Integration
-Connect to external monitoring systems.
+
+Vant does not ship a Splunk, Datadog, or Elastic app. Export audit data and forward it through your existing collector.
 
 ### Export Logs
-Export audit logs for analysis.
+Export audit logs for analysis:
 
 ```bash
-# JSON format
+# JSON format for collectors
 vant audit --json
 
-# Markdown format
+# Markdown report for people
 vant audit
 ```
 
-### Integration Example
-Example integration code.
-
-```yaml
-# Splunk
-[indexer]
-type = syslog
-host = splunk.example.com
-port = 514
-```
+The live ledger is `models/private/<brain>/.audit.json`; `vant audit --json` is the supported machine-readable export. Your collector owns forwarding, retention, and SIEM field mapping.
 
 ## Compliance Checklist
 
@@ -174,10 +168,7 @@ Exit status follows the verdict: `0` passed/printed, `1` refused, `2` usage erro
 
 ### Recovery: a torn ledger
 
-A ledger that no longer parses is a refusal, not an empty trail: every read
-throws `E_AUDIT_LEDGER_CORRUPT` and the bytes are kept as
-`.audit.json.corrupt-<timestamp>` evidence next to the ledger. `vant validate
---ledger` names that and exits 1.
+A ledger that no longer parses is a refusal, not an empty trail: every read throws `E_AUDIT_LEDGER_CORRUPT` and the bytes are kept as `.audit.json.corrupt-<timestamp>` evidence next to the ledger. `vant validate --ledger` names that and exits 1.
 
 The way out is explicit:
 
@@ -186,15 +177,7 @@ const r = audit.recoverLedger();
 // { recovered: true, salvaged: 0, quarantinedBytes: 2080, evidence: '.audit.json.corrupt-…', entries: 1 }
 ```
 
-`recoverLedger()` copies the torn bytes to their `.corrupt-*` evidence file
-first, then reopens a writable trail whose first entry is
-`audit:ledger-quarantined` (carrying the evidence name, byte count and reason).
-It refuses to act on a readable ledger (`reason: 'readable'`) or on one whose
-tail the next `log()` can still salvage (`reason: 'salvageable'`); pass
-`{ force: true }` to override. A killed process is also survivable: the ledger
-write is an atomic replace, so the file is the previous complete ledger or the
-new one - and the ledger lock's wait now outlives its own stale window, so the
-next `log()` reclaims a dead holder's lock instead of timing out.
+`recoverLedger()` copies the torn bytes to their `.corrupt-*` evidence file first, then reopens a writable trail whose first entry is `audit:ledger-quarantined` (carrying the evidence name, byte count and reason). It refuses to act on a readable ledger (`reason: 'readable'`) or on one whose tail the next `log()` can still salvage (`reason: 'salvageable'`); pass `{ force: true }` to override. A killed process is also survivable: the ledger write is an atomic replace, so the file is the previous complete ledger or the new one - and the ledger lock's wait now outlives its own stale window, so the next `log()` reclaims a dead holder's lock instead of timing out.
 
 ### Hash Chain
 

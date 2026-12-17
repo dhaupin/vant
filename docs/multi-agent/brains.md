@@ -49,7 +49,7 @@ const priv = await brain.read('notes', { type: 'private' });     // private only
 A legacy single-brain tree imports as one named brain covering both scopes:
 
 ```bash
-vant migrate --brain-name nova
+vant migrate --apply --brain-name nova
 ```
 
 Names are segment-validated. Migration is content-detected and idempotent; the [Migration Guide](/vant/getting-started/migration) has the full contract.

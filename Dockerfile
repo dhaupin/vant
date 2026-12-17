@@ -97,10 +97,9 @@ RUN addgroup -S vant && adduser -S -G vant vant \
     && chown -R vant:vant /app
 USER vant
 
-# Healthcheck: the REST server answers /health (lib/server.js). A bare
-# container (default CMD) exits 0 after checks by design - do not mark the
-# default command container "unhealthy" for that; HEALTHCHECK applies to
-# server-mode containers (see docker-compose.yml).
+# Healthcheck: the REST server answers /health (lib/server.js). The default
+# CMD runs all mode (MCP + REST), so a healthy container answers this probe;
+# startup needs a brief grace period while both servers bind.
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
   CMD node -e "require('http').get('http://127.0.0.1:3456/health', r => process.exit(r.statusCode === 200 ? 0 : 1)).on('error', () => process.exit(1))"
 

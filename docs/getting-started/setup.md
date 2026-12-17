@@ -12,13 +12,16 @@ nav_order: 14
 
 ## Quick Setup
 
-```bash
-# Interactive setup
-vant setup
+Use `vant init` for the first five minutes. It writes `config.ini` and `.env` scaffolding, persists the operator grant, and runs non-interactively when stdin is not a terminal:
 
-# Non-interactive
-export GITHUB_TOKEN=your_token
-vant start
+```bash
+vant init
+```
+
+`vant setup` remains the interactive wizard for entering sync and transport details:
+
+```bash
+vant setup
 ```
 
 ## Upgrading an old (single-brain) install
@@ -28,10 +31,10 @@ Vant (the axolotl line, v0.8.6) stores brains in per-brain directories (`models/
 Manual control:
 
 ```bash
-vant migrate --status              # what's pending / layout version
-vant migrate --dry-run             # preview the moves, touch nothing
-vant migrate --brain-name mybrain  # choose the imported brain's name
-vant migrate                       # apply (import name: --brain-name > VANT_BRAIN > "vant")
+vant migrate --status                       # what's pending / layout version
+vant migrate --dry-run                      # preview the moves, touch nothing
+vant migrate --apply --brain-name mybrain   # apply and choose the imported brain's name
+vant migrate --apply                        # apply (import name: --brain-name > VANT_BRAIN > "vant")
 ```
 
 Detection is content-based and idempotent, safe to run any time, no-op on already-multi-brain trees. `vant start --no-migrate` skips the auto-import. MCP clients can check via the `brain_migration_status` tool. The full contract, naming rules, and troubleshooting are in the [Migration Guide](/vant/getting-started/migration).
@@ -69,7 +72,8 @@ This page lists the vars most installs touch. The full registry (every `VANT_*` 
 | `VANT_AUTH_KEY` | API key for the REST/MCP doors (the canonical secret; `VANT_API_KEY` and `VANT_MCP_API_KEY` still work as deprecated aliases) |
 | `VANT_TOKEN_SECRET` | Secret for signing auth tokens (required for multi-instance) |
 | `VANT_MCP_REQUIRE_KEY` | `true` forces key auth on MCP POSTs |
-| `VANT_MODE` / `VANT_API_KEY` | headless/api mode + door key for server runs |
+| `VANT_MODE` | Force `cli`, `mcp`, or `headless` mode |
+| `VANT_API_KEY` | Deprecated alias for `VANT_AUTH_KEY` |
 
 ### Optional - AI
 
@@ -84,7 +88,7 @@ This page lists the vars most installs touch. The full registry (every `VANT_*` 
 | Variable | Description | Default |
 |----------|------------|---------|
 | `MODEL_PATH` / `VANT_BRAIN_PATH` | Brain root / override (multibrain sits under `models/<type>/<brain>/` inside it) | models/private |
-| `VANT_BRAIN` | Active brain name (also the `vant migrate` import fallback) | `vant` |
+| `VANT_BRAIN` | Active brain name (also the `vant migrate --apply` import fallback) | `vant` |
 | `VANT_STORAGE_PATH` | State-store path | models/private |
 | `VANT_STORAGE_ENCRYPT` / `VANT_STORAGE_KEY` | At-rest encryption for the file store | off / - |
 | `VANT_MCP_PORT` / `VANT_MCP_BIND` | MCP server port / bind | 3457 / 127.0.0.1 |
@@ -127,30 +131,21 @@ vant server --cert /etc/letsencrypt/live/yourdomain.com/fullchain.pem \
 
 ## Docker Setup
 
-Match the real image env contract (see the repo `Dockerfile`):
+Use the repo `Dockerfile` directly. It pins Node 26 Alpine, installs production dependencies with `npm ci --omit=dev`, runs as a non-root `vant` user, exposes ports 3456 and 3457, and starts `node bin/vant.js all`.
 
-```dockerfile
-FROM node:20-alpine
+The shipped compose file starts the same runtime:
 
-WORKDIR /app
-COPY package.json ./
-RUN npm install --omit=dev
-
-COPY . .
-
-ENV GITHUB_TOKEN=your_token
-ENV GITHUB_REPO=your-username/your-brain-repo
-
-EXPOSE 3456
-
-CMD ["vant", "server"]
+```bash
+docker compose up -d
 ```
+
+Inside the image the binds default to `0.0.0.0` so Docker port mapping works. Restrict exposure at the host edge by publishing on `127.0.0.1` or putting a TLS reverse proxy in front. The authoritative image contract is the [Deploy guide](/vant/getting-started/deploy) and repo `DEPLOY.md`.
 
 ## Security Checklist
 
 - [ ] Set `GITHUB_TOKEN`
 - [ ] Use TLS in production
-- [ ] Set `VANT_API_KEY` for server auth
+- [ ] Set `VANT_AUTH_KEY` for server auth (`VANT_API_KEY` is a deprecated alias)
 - [ ] Bind to localhost in development
 - [ ] Review firewall rules
 - [ ] Enable rate limiting

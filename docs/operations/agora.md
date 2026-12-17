@@ -9,9 +9,7 @@ description: Cross-node agora operations - remote votes, ledger sync, and scoped
 
 # Agora
 
-> The agora is where decisions live: consensus topics, scoped ledgers,
-> and the legs that carry ballots between sovereign nodes. The
-> `vant agora` CLI is the participant's window into all of it.
+> The agora is where decisions live: consensus topics, scoped ledgers, and the legs that carry ballots between sovereign nodes. The `vant agora` CLI is the participant's window into all of it.
 
 ## On this page
 

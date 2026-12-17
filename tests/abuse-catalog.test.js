@@ -91,12 +91,12 @@ function mutate(from, to) {
 
     // ------------------------------------------------------------------ A7 --
     const badGap = mutate(
-        'gap: #699 - a deterministic GCM counter nonce needs a durable single-writer sequence first.',
+        'gap: #634 - metering is unverified; escrow debits are not reconciled against provider usage.',
         'gap: no issue tracked - we know about it.'
     );
     const bg = gate.validate(badGap, { checkModules: false });
     ok('A7 an accepted gap with no issue number is refused',
-        bg.ok === false && problemHas(bg, 'crypto', 'D', 'evidence must be'));
+        bg.ok === false && problemHas(bg, 'escrow-authority', 'R', 'evidence must be'));
 
     // ------------------------------------------------------------------ A8 --
     const blankAbuse = mutate(

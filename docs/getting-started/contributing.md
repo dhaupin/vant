@@ -66,7 +66,7 @@ Contribute code to the project.
 2. Create a branch: git checkout -b feature/your-feature
 3. Make changes
 4. Add tests if applicable
-5. Commit: git commit -m 'Add feature'
+5. Commit: git commit -m 'fix: describe the change'
 6. Push: git push origin feature/your-feature
 7. Open a PR
 ```
@@ -75,21 +75,20 @@ Contribute code to the project.
 
 Docs live in `docs/`. Just edit and PR!
 
-Two lint gates run over every docs change, so run them before you push:
+The docs gate chain runs on every docs change, so run it before you push:
 
 ```bash
-# Voice/format gate: fence language tags, heading order, em dashes,
-# emoji in prose, pipe-table shape, trailing whitespace
+# Style, links, frontmatter, language, and truthfulness checks
 npm run lint:docs
 ```
 
-Both scripts live in `scripts/` and pass silently when clean:
+The scripts live in `scripts/` and print one summary line when clean. Run one gate alone when iterating:
 
 ```bash
-# Style gate only
+# Style check: fence languages, heading order, dashes, tables, whitespace
 node scripts/check-docs-style.js
 
-# Link gate only: every internal link must resolve to a real page
+# Link check: every internal link resolves to a real page
 node scripts/check-docs-links.js
 ```
 
@@ -115,8 +114,8 @@ Get your local development environment ready.
 git clone https://github.com/dhaupin/vant.git
 cd vant
 
-# Install deps
-npm install
+# Install deps (lockfile-pinned)
+npm ci
 
 # Test
 npm test
@@ -134,19 +133,19 @@ node bin/vant.js
 
 ## Commit Messages
 
-Format: `type: description` (this is the canonical commit format; agent-crew work on `agent-<name>` branches uses the `agent-name: did thing X` pass format instead. Both are documented, neither is accidental)
+Format: `type: description` for human PRs; agent-crew work on `agent-<name>` branches uses the `agent-name: did thing X` pass format instead. The PR cadence gate accepts these prefixes: `agent-<name>:`, `fix:`, `chore:`, `deps:`, `docs:`, `test:`, `release:`, `promotion:`, and `revert:`. `feat:` and `refactor:` are not accepted by that gate; use `fix:`, `chore:`, or an `agent-<name>:` prefix.
 
 Types:
-- `feat`: New feature
-- `fix`: Bug fix
+- `fix`: Bug fix or behavioral change
+- `chore`: Maintenance or cleanup
 - `docs`: Documentation
-- `refactor`: Code cleanup
 - `test`: Adding tests
+- `deps`: Dependency update
 
 Examples:
 ```yaml
-feat: Add multi-agent lock timeout
-fix: Handle missing brain repo gracefully
+fix: Add multi-agent lock timeout
+chore: Handle missing brain repo gracefully
 docs: Update CLI reference
 ```
 

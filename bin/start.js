@@ -343,7 +343,7 @@ function main() {
             const icons = { fresh: '🌱', legacy: '⏳', current: '🧠' };
             console.log(`[Start] Install: ${icons[install.state] || '•'} ${install.state} — brain: ${install.brain.files} files`);
             if (install.state === 'legacy') {
-                console.log('        Run "vant migrate" — your brain is on the old layout and invisible to the loader.');
+                console.log('        Run "vant migrate --apply" - your brain is on the old layout and invisible to the loader.');
             }
         } catch (e) { /* install status is cosmetic; startup continues */ }
     };
@@ -406,15 +406,14 @@ function main() {
                     console.log('╚═══════════════════════════════════════════════════╝');
                     console.log(`  Your old-style brain was imported${imported != null ? ` (${imported} files)` : ''} as brain "${brainName}".`);
                     console.log(`  Files now live in models/public/${brainName}/ and models/private/${brainName}/.`);
-                    console.log('  Nothing was lost — verify with: vant migrate --status');
-                    console.log(`  Prefer a different name? vant migrate --brain-name <name>${brainName === 'vant' && process.env.VANT_BRAIN ? ' (note: VANT_BRAIN=' + process.env.VANT_BRAIN + ' is set; the import used it as the default name)' : ''}`);
+                    console.log('  Nothing was lost - verify with: vant migrate --status');
                     console.log('');
                 }
             } else if (/could not verify/.test(migOut)) {
                 console.log('');
                 console.log('⚠  Brain layout migration ran but could NOT verify your brain is readable.');
                 console.log('   Your files were moved but the layout was not marked migrated.');
-                console.log('   Inspect models/{public,private}/ and re-run `vant migrate`.');
+                console.log('   Inspect models/{public,private}/ and re-run `vant migrate --apply`.');
                 console.log('');
             }
         } else {

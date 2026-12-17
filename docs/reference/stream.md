@@ -3,7 +3,7 @@ version: 0.8.6
 permalink: /reference/stream
 layout: default
 title: Stream API
-description: The stream API - live event streaming surfaces for browsers and tools.
+description: The stream API - async named work queues, job leases, and stream events.
 nav_order: 132
 ---
 
@@ -15,18 +15,20 @@ Async queues and streaming jobs.
 
 | Function | What |
 |----------|------|
-| `enqueue(job)` | Add to queue |
-| `poll()` | Get next job |
-| `complete(id)` | Mark done |
-| `fail(id, err)` | Mark failed |
-| `list()` | All jobs |
-| `info(id)` | Job details |
-| `peek(queue)` | Peek without dequeue |
-| `stats()` | Queue stats |
-| `lease(id)` | Lease job |
-| `release(id)` | Release lease |
-| `watch(queue)` | Watch for changes |
-| `unwatch(queue)` | Stop watching |
+| `enqueue(streamName, task)` | Add a task to a named stream (auto-creates the stream) |
+| `poll(streamName, options?)` | Get the next job from a stream |
+| `complete(workId, result)` | Mark done |
+| `fail(workId, error)` | Mark failed |
+| `list(streamName, options?)` | List jobs in a stream |
+| `info(streamName)` | Stream details |
+| `peek(streamName)` | Peek without dequeue |
+| `stats()` | Stream stats |
+| `lease(workId, agentId, ttlMs?)` | Lease a job (default TTL 60000 ms) |
+| `release(workId)` | Release lease |
+| `watch(event, callback)` | Subscribe to a stream event |
+| `unwatch(event, callback)` | Unsubscribe |
+| `create(streamName, options?)` / `deleteStream(streamName)` | Stream lifecycle |
+| `init()` / `load(streamName)` / `checkLease(workId)` | Rehydrate and lease checks |
 
 ## Usage
 
@@ -41,8 +43,8 @@ await stream.enqueue('tasks', { type: 'task', data: { x: 1 } });
 // Poll the next job from that stream
 const job = await stream.poll('tasks');
 
-// Lease (for distributed workers)
-const leased = await stream.lease(id, 5000);
+// Lease (for distributed workers; workId, agentId, ttlMs)
+const leased = stream.lease(id, 'worker-1', 5000);
 
 // Complete
 await stream.complete(id);
@@ -52,7 +54,7 @@ const s = await stream.stats();
 // → { pending: 5, processing: 2, completed: 100 }
 ```
 
-There is no hard `init()` gate: `enqueue` auto-creates a stream by an unknown name, and the optional `stream.init()` just rehydrates previously persisted streams from the brain corpus into memory (call it if you need pre-existing streams before your own enqueues). Also exported: `create`/`deleteStream` (stream lifecycle), `peek`, `checkLease`, `load`, `info`, `watch(event, callback)`/`unwatch` (subscribe to stream events), and the multibrain `listStack`/`getStackStreamInfo`/ `getStackStats`.
+There is no hard `init()` gate: `enqueue` auto-creates a stream by an unknown name, and the optional `stream.init()` just rehydrates previously persisted streams from the brain corpus into memory (call it if you need pre-existing streams before your own enqueues). Also exported: `emit`, and the multibrain `listStack`/`getStackStreamInfo`/`getStackStats`.
 
 ## Job States
 
