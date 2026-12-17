@@ -1,0 +1,5391 @@
+{
+  "schema": 1,
+  "note": "Dashboard issue census (scripts/dashboard-issues.js). One issue per (module, check). An OPEN issue must be listed in labs/issues/dashboard-baseline.json or the gate fails.",
+  "lanes": [
+    "observe",
+    "ops",
+    "work"
+  ],
+  "counts": {
+    "modules": 47,
+    "folders": 47,
+    "issues": 517,
+    "open": 21,
+    "byLane": {
+      "observe": {
+        "issues": 154,
+        "open": 5
+      },
+      "ops": {
+        "issues": 209,
+        "open": 9
+      },
+      "work": {
+        "issues": 154,
+        "open": 7
+      }
+    },
+    "byTeam": {
+      "agents": {
+        "issues": 11,
+        "open": 0
+      },
+      "agora": {
+        "issues": 11,
+        "open": 0
+      },
+      "brains": {
+        "issues": 11,
+        "open": 0
+      },
+      "chain": {
+        "issues": 11,
+        "open": 0
+      },
+      "context": {
+        "issues": 11,
+        "open": 0
+      },
+      "era": {
+        "issues": 11,
+        "open": 0
+      },
+      "forum": {
+        "issues": 11,
+        "open": 0
+      },
+      "live-board": {
+        "issues": 11,
+        "open": 0
+      },
+      "market": {
+        "issues": 11,
+        "open": 0
+      },
+      "nature": {
+        "issues": 11,
+        "open": 0
+      },
+      "nodes": {
+        "issues": 11,
+        "open": 1
+      },
+      "origins": {
+        "issues": 11,
+        "open": 1
+      },
+      "struct-audit": {
+        "issues": 11,
+        "open": 3
+      },
+      "trust": {
+        "issues": 11,
+        "open": 0
+      },
+      "audit": {
+        "issues": 11,
+        "open": 1
+      },
+      "budgets": {
+        "issues": 11,
+        "open": 1
+      },
+      "carriers": {
+        "issues": 11,
+        "open": 0
+      },
+      "config": {
+        "issues": 11,
+        "open": 1
+      },
+      "connections": {
+        "issues": 11,
+        "open": 0
+      },
+      "files": {
+        "issues": 11,
+        "open": 0
+      },
+      "guests": {
+        "issues": 11,
+        "open": 0
+      },
+      "onboarding": {
+        "issues": 11,
+        "open": 2
+      },
+      "pairing": {
+        "issues": 11,
+        "open": 1
+      },
+      "qos": {
+        "issues": 11,
+        "open": 1
+      },
+      "rls": {
+        "issues": 11,
+        "open": 0
+      },
+      "runtime": {
+        "issues": 11,
+        "open": 0
+      },
+      "schedules": {
+        "issues": 11,
+        "open": 1
+      },
+      "security": {
+        "issues": 11,
+        "open": 0
+      },
+      "settings": {
+        "issues": 11,
+        "open": 0
+      },
+      "status": {
+        "issues": 11,
+        "open": 0
+      },
+      "tools": {
+        "issues": 11,
+        "open": 0
+      },
+      "users": {
+        "issues": 11,
+        "open": 1
+      },
+      "vaf": {
+        "issues": 11,
+        "open": 0
+      },
+      "chat": {
+        "issues": 11,
+        "open": 1
+      },
+      "consensus": {
+        "issues": 11,
+        "open": 0
+      },
+      "governance": {
+        "issues": 11,
+        "open": 1
+      },
+      "habitats": {
+        "issues": 11,
+        "open": 1
+      },
+      "objects": {
+        "issues": 11,
+        "open": 1
+      },
+      "organizations": {
+        "issues": 11,
+        "open": 1
+      },
+      "resolution": {
+        "issues": 11,
+        "open": 0
+      },
+      "rules": {
+        "issues": 11,
+        "open": 0
+      },
+      "settlements": {
+        "issues": 11,
+        "open": 1
+      },
+      "sources": {
+        "issues": 11,
+        "open": 1
+      },
+      "streams": {
+        "issues": 11,
+        "open": 0
+      },
+      "traveler": {
+        "issues": 11,
+        "open": 0
+      },
+      "work": {
+        "issues": 11,
+        "open": 0
+      },
+      "workbench": {
+        "issues": 11,
+        "open": 0
+      }
+    }
+  },
+  "issues": [
+    {
+      "id": "agents:crashtest",
+      "module": "agents",
+      "lane": "observe",
+      "team": "agents",
+      "check": "crashtest",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "6 door verb(s), each named by a shipped pack"
+    },
+    {
+      "id": "agents:docs",
+      "module": "agents",
+      "lane": "observe",
+      "team": "agents",
+      "check": "docs",
+      "severity": "minor",
+      "verdict": "pass",
+      "evidence": "a docs page names /agents"
+    },
+    {
+      "id": "agents:door-verb",
+      "module": "agents",
+      "lane": "observe",
+      "team": "agents",
+      "check": "door-verb",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "6 door verb(s), all registered"
+    },
+    {
+      "id": "agents:empty-state",
+      "module": "agents",
+      "lane": "observe",
+      "team": "agents",
+      "check": "empty-state",
+      "severity": "minor",
+      "verdict": "pass",
+      "evidence": "has an explicit empty state"
+    },
+    {
+      "id": "agents:guided-honoured",
+      "module": "agents",
+      "lane": "observe",
+      "team": "agents",
+      "check": "guided-honoured",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "6 guided tool(s), every one referenced"
+    },
+    {
+      "id": "agents:manifest",
+      "module": "agents",
+      "lane": "observe",
+      "team": "agents",
+      "check": "manifest",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "registry row + folder web/dashboard/src/modules/agents"
+    },
+    {
+      "id": "agents:no-raw-fetch",
+      "module": "agents",
+      "lane": "observe",
+      "team": "agents",
+      "check": "no-raw-fetch",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "every door call goes through exec()"
+    },
+    {
+      "id": "agents:pin",
+      "module": "agents",
+      "lane": "observe",
+      "team": "agents",
+      "check": "pin",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "a vitest pin imports the module"
+    },
+    {
+      "id": "agents:refusal",
+      "module": "agents",
+      "lane": "observe",
+      "team": "agents",
+      "check": "refusal",
+      "severity": "minor",
+      "verdict": "pass",
+      "evidence": "renders the refusal it receives"
+    },
+    {
+      "id": "agents:route",
+      "module": "agents",
+      "lane": "observe",
+      "team": "agents",
+      "check": "route",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "route /agents"
+    },
+    {
+      "id": "agents:seat",
+      "module": "agents",
+      "lane": "observe",
+      "team": "agents",
+      "check": "seat",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "declares its operator/guest seat"
+    },
+    {
+      "id": "agora:crashtest",
+      "module": "agora",
+      "lane": "observe",
+      "team": "agora",
+      "check": "crashtest",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "2 door verb(s), each named by a shipped pack"
+    },
+    {
+      "id": "agora:docs",
+      "module": "agora",
+      "lane": "observe",
+      "team": "agora",
+      "check": "docs",
+      "severity": "minor",
+      "verdict": "pass",
+      "evidence": "a docs page names /agora"
+    },
+    {
+      "id": "agora:door-verb",
+      "module": "agora",
+      "lane": "observe",
+      "team": "agora",
+      "check": "door-verb",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "2 door verb(s), all registered"
+    },
+    {
+      "id": "agora:empty-state",
+      "module": "agora",
+      "lane": "observe",
+      "team": "agora",
+      "check": "empty-state",
+      "severity": "minor",
+      "verdict": "pass",
+      "evidence": "has an explicit empty state"
+    },
+    {
+      "id": "agora:guided-honoured",
+      "module": "agora",
+      "lane": "observe",
+      "team": "agora",
+      "check": "guided-honoured",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "5 guided tool(s), every one referenced"
+    },
+    {
+      "id": "agora:manifest",
+      "module": "agora",
+      "lane": "observe",
+      "team": "agora",
+      "check": "manifest",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "registry row + folder web/dashboard/src/modules/agora"
+    },
+    {
+      "id": "agora:no-raw-fetch",
+      "module": "agora",
+      "lane": "observe",
+      "team": "agora",
+      "check": "no-raw-fetch",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "every door call goes through exec()"
+    },
+    {
+      "id": "agora:pin",
+      "module": "agora",
+      "lane": "observe",
+      "team": "agora",
+      "check": "pin",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "a vitest pin imports the module"
+    },
+    {
+      "id": "agora:refusal",
+      "module": "agora",
+      "lane": "observe",
+      "team": "agora",
+      "check": "refusal",
+      "severity": "minor",
+      "verdict": "pass",
+      "evidence": "renders the refusal it receives"
+    },
+    {
+      "id": "agora:route",
+      "module": "agora",
+      "lane": "observe",
+      "team": "agora",
+      "check": "route",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "route /agora"
+    },
+    {
+      "id": "agora:seat",
+      "module": "agora",
+      "lane": "observe",
+      "team": "agora",
+      "check": "seat",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "declares its operator/guest seat"
+    },
+    {
+      "id": "brains:crashtest",
+      "module": "brains",
+      "lane": "observe",
+      "team": "brains",
+      "check": "crashtest",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "0 door verb(s), each named by a shipped pack"
+    },
+    {
+      "id": "brains:docs",
+      "module": "brains",
+      "lane": "observe",
+      "team": "brains",
+      "check": "docs",
+      "severity": "minor",
+      "verdict": "pass",
+      "evidence": "a docs page names /brain"
+    },
+    {
+      "id": "brains:door-verb",
+      "module": "brains",
+      "lane": "observe",
+      "team": "brains",
+      "check": "door-verb",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "0 door verb(s), all registered"
+    },
+    {
+      "id": "brains:empty-state",
+      "module": "brains",
+      "lane": "observe",
+      "team": "brains",
+      "check": "empty-state",
+      "severity": "minor",
+      "verdict": "pass",
+      "evidence": "has an explicit empty state"
+    },
+    {
+      "id": "brains:guided-honoured",
+      "module": "brains",
+      "lane": "observe",
+      "team": "brains",
+      "check": "guided-honoured",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "50 guided tool(s), every one referenced"
+    },
+    {
+      "id": "brains:manifest",
+      "module": "brains",
+      "lane": "observe",
+      "team": "brains",
+      "check": "manifest",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "registry row + folder web/dashboard/src/modules/brains"
+    },
+    {
+      "id": "brains:no-raw-fetch",
+      "module": "brains",
+      "lane": "observe",
+      "team": "brains",
+      "check": "no-raw-fetch",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "every door call goes through exec()"
+    },
+    {
+      "id": "brains:pin",
+      "module": "brains",
+      "lane": "observe",
+      "team": "brains",
+      "check": "pin",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "a vitest pin imports the module"
+    },
+    {
+      "id": "brains:refusal",
+      "module": "brains",
+      "lane": "observe",
+      "team": "brains",
+      "check": "refusal",
+      "severity": "minor",
+      "verdict": "pass",
+      "evidence": "renders the refusal it receives"
+    },
+    {
+      "id": "brains:route",
+      "module": "brains",
+      "lane": "observe",
+      "team": "brains",
+      "check": "route",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "route /brain"
+    },
+    {
+      "id": "brains:seat",
+      "module": "brains",
+      "lane": "observe",
+      "team": "brains",
+      "check": "seat",
+      "severity": "major",
+      "verdict": "n/a",
+      "evidence": "read-only: no write verb to gate"
+    },
+    {
+      "id": "chain:crashtest",
+      "module": "chain",
+      "lane": "observe",
+      "team": "chain",
+      "check": "crashtest",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "0 door verb(s), each named by a shipped pack"
+    },
+    {
+      "id": "chain:docs",
+      "module": "chain",
+      "lane": "observe",
+      "team": "chain",
+      "check": "docs",
+      "severity": "minor",
+      "verdict": "pass",
+      "evidence": "a docs page names /chain"
+    },
+    {
+      "id": "chain:door-verb",
+      "module": "chain",
+      "lane": "observe",
+      "team": "chain",
+      "check": "door-verb",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "0 door verb(s), all registered"
+    },
+    {
+      "id": "chain:empty-state",
+      "module": "chain",
+      "lane": "observe",
+      "team": "chain",
+      "check": "empty-state",
+      "severity": "minor",
+      "verdict": "pass",
+      "evidence": "has an explicit empty state"
+    },
+    {
+      "id": "chain:guided-honoured",
+      "module": "chain",
+      "lane": "observe",
+      "team": "chain",
+      "check": "guided-honoured",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "1 guided tool(s), every one referenced"
+    },
+    {
+      "id": "chain:manifest",
+      "module": "chain",
+      "lane": "observe",
+      "team": "chain",
+      "check": "manifest",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "registry row + folder web/dashboard/src/modules/chain"
+    },
+    {
+      "id": "chain:no-raw-fetch",
+      "module": "chain",
+      "lane": "observe",
+      "team": "chain",
+      "check": "no-raw-fetch",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "every door call goes through exec()"
+    },
+    {
+      "id": "chain:pin",
+      "module": "chain",
+      "lane": "observe",
+      "team": "chain",
+      "check": "pin",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "a vitest pin imports the module"
+    },
+    {
+      "id": "chain:refusal",
+      "module": "chain",
+      "lane": "observe",
+      "team": "chain",
+      "check": "refusal",
+      "severity": "minor",
+      "verdict": "pass",
+      "evidence": "renders the refusal it receives"
+    },
+    {
+      "id": "chain:route",
+      "module": "chain",
+      "lane": "observe",
+      "team": "chain",
+      "check": "route",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "route /chain"
+    },
+    {
+      "id": "chain:seat",
+      "module": "chain",
+      "lane": "observe",
+      "team": "chain",
+      "check": "seat",
+      "severity": "major",
+      "verdict": "n/a",
+      "evidence": "read-only: no write verb to gate"
+    },
+    {
+      "id": "context:crashtest",
+      "module": "context",
+      "lane": "observe",
+      "team": "context",
+      "check": "crashtest",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "0 door verb(s), each named by a shipped pack"
+    },
+    {
+      "id": "context:docs",
+      "module": "context",
+      "lane": "observe",
+      "team": "context",
+      "check": "docs",
+      "severity": "minor",
+      "verdict": "pass",
+      "evidence": "a docs page names /context"
+    },
+    {
+      "id": "context:door-verb",
+      "module": "context",
+      "lane": "observe",
+      "team": "context",
+      "check": "door-verb",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "0 door verb(s), all registered"
+    },
+    {
+      "id": "context:empty-state",
+      "module": "context",
+      "lane": "observe",
+      "team": "context",
+      "check": "empty-state",
+      "severity": "minor",
+      "verdict": "pass",
+      "evidence": "has an explicit empty state"
+    },
+    {
+      "id": "context:guided-honoured",
+      "module": "context",
+      "lane": "observe",
+      "team": "context",
+      "check": "guided-honoured",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "3 guided tool(s), every one referenced"
+    },
+    {
+      "id": "context:manifest",
+      "module": "context",
+      "lane": "observe",
+      "team": "context",
+      "check": "manifest",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "registry row + folder web/dashboard/src/modules/context"
+    },
+    {
+      "id": "context:no-raw-fetch",
+      "module": "context",
+      "lane": "observe",
+      "team": "context",
+      "check": "no-raw-fetch",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "every door call goes through exec()"
+    },
+    {
+      "id": "context:pin",
+      "module": "context",
+      "lane": "observe",
+      "team": "context",
+      "check": "pin",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "a vitest pin imports the module"
+    },
+    {
+      "id": "context:refusal",
+      "module": "context",
+      "lane": "observe",
+      "team": "context",
+      "check": "refusal",
+      "severity": "minor",
+      "verdict": "pass",
+      "evidence": "renders the refusal it receives"
+    },
+    {
+      "id": "context:route",
+      "module": "context",
+      "lane": "observe",
+      "team": "context",
+      "check": "route",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "route /context"
+    },
+    {
+      "id": "context:seat",
+      "module": "context",
+      "lane": "observe",
+      "team": "context",
+      "check": "seat",
+      "severity": "major",
+      "verdict": "n/a",
+      "evidence": "read-only: no write verb to gate"
+    },
+    {
+      "id": "era:crashtest",
+      "module": "era",
+      "lane": "observe",
+      "team": "era",
+      "check": "crashtest",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "4 door verb(s), each named by a shipped pack"
+    },
+    {
+      "id": "era:docs",
+      "module": "era",
+      "lane": "observe",
+      "team": "era",
+      "check": "docs",
+      "severity": "minor",
+      "verdict": "pass",
+      "evidence": "a docs page names /era"
+    },
+    {
+      "id": "era:door-verb",
+      "module": "era",
+      "lane": "observe",
+      "team": "era",
+      "check": "door-verb",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "4 door verb(s), all registered"
+    },
+    {
+      "id": "era:empty-state",
+      "module": "era",
+      "lane": "observe",
+      "team": "era",
+      "check": "empty-state",
+      "severity": "minor",
+      "verdict": "pass",
+      "evidence": "has an explicit empty state"
+    },
+    {
+      "id": "era:guided-honoured",
+      "module": "era",
+      "lane": "observe",
+      "team": "era",
+      "check": "guided-honoured",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "5 guided tool(s), every one referenced"
+    },
+    {
+      "id": "era:manifest",
+      "module": "era",
+      "lane": "observe",
+      "team": "era",
+      "check": "manifest",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "registry row + folder web/dashboard/src/modules/era"
+    },
+    {
+      "id": "era:no-raw-fetch",
+      "module": "era",
+      "lane": "observe",
+      "team": "era",
+      "check": "no-raw-fetch",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "every door call goes through exec()"
+    },
+    {
+      "id": "era:pin",
+      "module": "era",
+      "lane": "observe",
+      "team": "era",
+      "check": "pin",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "a vitest pin imports the module"
+    },
+    {
+      "id": "era:refusal",
+      "module": "era",
+      "lane": "observe",
+      "team": "era",
+      "check": "refusal",
+      "severity": "minor",
+      "verdict": "pass",
+      "evidence": "renders the refusal it receives"
+    },
+    {
+      "id": "era:route",
+      "module": "era",
+      "lane": "observe",
+      "team": "era",
+      "check": "route",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "route /era"
+    },
+    {
+      "id": "era:seat",
+      "module": "era",
+      "lane": "observe",
+      "team": "era",
+      "check": "seat",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "declares its operator/guest seat"
+    },
+    {
+      "id": "forum:crashtest",
+      "module": "forum",
+      "lane": "observe",
+      "team": "forum",
+      "check": "crashtest",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "3 door verb(s), each named by a shipped pack"
+    },
+    {
+      "id": "forum:docs",
+      "module": "forum",
+      "lane": "observe",
+      "team": "forum",
+      "check": "docs",
+      "severity": "minor",
+      "verdict": "pass",
+      "evidence": "a docs page names /forum"
+    },
+    {
+      "id": "forum:door-verb",
+      "module": "forum",
+      "lane": "observe",
+      "team": "forum",
+      "check": "door-verb",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "3 door verb(s), all registered"
+    },
+    {
+      "id": "forum:empty-state",
+      "module": "forum",
+      "lane": "observe",
+      "team": "forum",
+      "check": "empty-state",
+      "severity": "minor",
+      "verdict": "pass",
+      "evidence": "has an explicit empty state"
+    },
+    {
+      "id": "forum:guided-honoured",
+      "module": "forum",
+      "lane": "observe",
+      "team": "forum",
+      "check": "guided-honoured",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "9 guided tool(s), every one referenced"
+    },
+    {
+      "id": "forum:manifest",
+      "module": "forum",
+      "lane": "observe",
+      "team": "forum",
+      "check": "manifest",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "registry row + folder web/dashboard/src/modules/forum"
+    },
+    {
+      "id": "forum:no-raw-fetch",
+      "module": "forum",
+      "lane": "observe",
+      "team": "forum",
+      "check": "no-raw-fetch",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "every door call goes through exec()"
+    },
+    {
+      "id": "forum:pin",
+      "module": "forum",
+      "lane": "observe",
+      "team": "forum",
+      "check": "pin",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "a vitest pin imports the module"
+    },
+    {
+      "id": "forum:refusal",
+      "module": "forum",
+      "lane": "observe",
+      "team": "forum",
+      "check": "refusal",
+      "severity": "minor",
+      "verdict": "pass",
+      "evidence": "renders the refusal it receives"
+    },
+    {
+      "id": "forum:route",
+      "module": "forum",
+      "lane": "observe",
+      "team": "forum",
+      "check": "route",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "route /forum"
+    },
+    {
+      "id": "forum:seat",
+      "module": "forum",
+      "lane": "observe",
+      "team": "forum",
+      "check": "seat",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "declares its operator/guest seat"
+    },
+    {
+      "id": "live-board:crashtest",
+      "module": "live-board",
+      "lane": "observe",
+      "team": "live-board",
+      "check": "crashtest",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "0 door verb(s), each named by a shipped pack"
+    },
+    {
+      "id": "live-board:docs",
+      "module": "live-board",
+      "lane": "observe",
+      "team": "live-board",
+      "check": "docs",
+      "severity": "minor",
+      "verdict": "pass",
+      "evidence": "a docs page names /"
+    },
+    {
+      "id": "live-board:door-verb",
+      "module": "live-board",
+      "lane": "observe",
+      "team": "live-board",
+      "check": "door-verb",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "0 door verb(s), all registered"
+    },
+    {
+      "id": "live-board:empty-state",
+      "module": "live-board",
+      "lane": "observe",
+      "team": "live-board",
+      "check": "empty-state",
+      "severity": "minor",
+      "verdict": "pass",
+      "evidence": "has an explicit empty state"
+    },
+    {
+      "id": "live-board:guided-honoured",
+      "module": "live-board",
+      "lane": "observe",
+      "team": "live-board",
+      "check": "guided-honoured",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "0 guided tool(s), every one referenced"
+    },
+    {
+      "id": "live-board:manifest",
+      "module": "live-board",
+      "lane": "observe",
+      "team": "live-board",
+      "check": "manifest",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "registry row + folder web/dashboard/src/modules/live-board"
+    },
+    {
+      "id": "live-board:no-raw-fetch",
+      "module": "live-board",
+      "lane": "observe",
+      "team": "live-board",
+      "check": "no-raw-fetch",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "every door call goes through exec()"
+    },
+    {
+      "id": "live-board:pin",
+      "module": "live-board",
+      "lane": "observe",
+      "team": "live-board",
+      "check": "pin",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "a vitest pin imports the module"
+    },
+    {
+      "id": "live-board:refusal",
+      "module": "live-board",
+      "lane": "observe",
+      "team": "live-board",
+      "check": "refusal",
+      "severity": "minor",
+      "verdict": "pass",
+      "evidence": "renders the refusal it receives"
+    },
+    {
+      "id": "live-board:route",
+      "module": "live-board",
+      "lane": "observe",
+      "team": "live-board",
+      "check": "route",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "route /"
+    },
+    {
+      "id": "live-board:seat",
+      "module": "live-board",
+      "lane": "observe",
+      "team": "live-board",
+      "check": "seat",
+      "severity": "major",
+      "verdict": "n/a",
+      "evidence": "read-only: no write verb to gate"
+    },
+    {
+      "id": "market:crashtest",
+      "module": "market",
+      "lane": "observe",
+      "team": "market",
+      "check": "crashtest",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "2 door verb(s), each named by a shipped pack"
+    },
+    {
+      "id": "market:docs",
+      "module": "market",
+      "lane": "observe",
+      "team": "market",
+      "check": "docs",
+      "severity": "minor",
+      "verdict": "pass",
+      "evidence": "a docs page names /market"
+    },
+    {
+      "id": "market:door-verb",
+      "module": "market",
+      "lane": "observe",
+      "team": "market",
+      "check": "door-verb",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "2 door verb(s), all registered"
+    },
+    {
+      "id": "market:empty-state",
+      "module": "market",
+      "lane": "observe",
+      "team": "market",
+      "check": "empty-state",
+      "severity": "minor",
+      "verdict": "pass",
+      "evidence": "has an explicit empty state"
+    },
+    {
+      "id": "market:guided-honoured",
+      "module": "market",
+      "lane": "observe",
+      "team": "market",
+      "check": "guided-honoured",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "16 guided tool(s), every one referenced"
+    },
+    {
+      "id": "market:manifest",
+      "module": "market",
+      "lane": "observe",
+      "team": "market",
+      "check": "manifest",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "registry row + folder web/dashboard/src/modules/market"
+    },
+    {
+      "id": "market:no-raw-fetch",
+      "module": "market",
+      "lane": "observe",
+      "team": "market",
+      "check": "no-raw-fetch",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "every door call goes through exec()"
+    },
+    {
+      "id": "market:pin",
+      "module": "market",
+      "lane": "observe",
+      "team": "market",
+      "check": "pin",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "a vitest pin imports the module"
+    },
+    {
+      "id": "market:refusal",
+      "module": "market",
+      "lane": "observe",
+      "team": "market",
+      "check": "refusal",
+      "severity": "minor",
+      "verdict": "pass",
+      "evidence": "renders the refusal it receives"
+    },
+    {
+      "id": "market:route",
+      "module": "market",
+      "lane": "observe",
+      "team": "market",
+      "check": "route",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "route /market"
+    },
+    {
+      "id": "market:seat",
+      "module": "market",
+      "lane": "observe",
+      "team": "market",
+      "check": "seat",
+      "severity": "major",
+      "verdict": "n/a",
+      "evidence": "read-only: no write verb to gate"
+    },
+    {
+      "id": "nature:crashtest",
+      "module": "nature",
+      "lane": "observe",
+      "team": "nature",
+      "check": "crashtest",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "2 door verb(s), each named by a shipped pack"
+    },
+    {
+      "id": "nature:docs",
+      "module": "nature",
+      "lane": "observe",
+      "team": "nature",
+      "check": "docs",
+      "severity": "minor",
+      "verdict": "pass",
+      "evidence": "a docs page names /nature"
+    },
+    {
+      "id": "nature:door-verb",
+      "module": "nature",
+      "lane": "observe",
+      "team": "nature",
+      "check": "door-verb",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "2 door verb(s), all registered"
+    },
+    {
+      "id": "nature:empty-state",
+      "module": "nature",
+      "lane": "observe",
+      "team": "nature",
+      "check": "empty-state",
+      "severity": "minor",
+      "verdict": "pass",
+      "evidence": "has an explicit empty state"
+    },
+    {
+      "id": "nature:guided-honoured",
+      "module": "nature",
+      "lane": "observe",
+      "team": "nature",
+      "check": "guided-honoured",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "7 guided tool(s), every one referenced"
+    },
+    {
+      "id": "nature:manifest",
+      "module": "nature",
+      "lane": "observe",
+      "team": "nature",
+      "check": "manifest",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "registry row + folder web/dashboard/src/modules/nature"
+    },
+    {
+      "id": "nature:no-raw-fetch",
+      "module": "nature",
+      "lane": "observe",
+      "team": "nature",
+      "check": "no-raw-fetch",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "every door call goes through exec()"
+    },
+    {
+      "id": "nature:pin",
+      "module": "nature",
+      "lane": "observe",
+      "team": "nature",
+      "check": "pin",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "a vitest pin imports the module"
+    },
+    {
+      "id": "nature:refusal",
+      "module": "nature",
+      "lane": "observe",
+      "team": "nature",
+      "check": "refusal",
+      "severity": "minor",
+      "verdict": "pass",
+      "evidence": "renders the refusal it receives"
+    },
+    {
+      "id": "nature:route",
+      "module": "nature",
+      "lane": "observe",
+      "team": "nature",
+      "check": "route",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "route /nature"
+    },
+    {
+      "id": "nature:seat",
+      "module": "nature",
+      "lane": "observe",
+      "team": "nature",
+      "check": "seat",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "declares its operator/guest seat"
+    },
+    {
+      "id": "nodes:crashtest",
+      "module": "nodes",
+      "lane": "observe",
+      "team": "nodes",
+      "check": "crashtest",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "3 door verb(s), each named by a shipped pack"
+    },
+    {
+      "id": "nodes:docs",
+      "module": "nodes",
+      "lane": "observe",
+      "team": "nodes",
+      "check": "docs",
+      "severity": "minor",
+      "verdict": "open",
+      "evidence": "no docs page names /nodes"
+    },
+    {
+      "id": "nodes:door-verb",
+      "module": "nodes",
+      "lane": "observe",
+      "team": "nodes",
+      "check": "door-verb",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "3 door verb(s), all registered"
+    },
+    {
+      "id": "nodes:empty-state",
+      "module": "nodes",
+      "lane": "observe",
+      "team": "nodes",
+      "check": "empty-state",
+      "severity": "minor",
+      "verdict": "pass",
+      "evidence": "has an explicit empty state"
+    },
+    {
+      "id": "nodes:guided-honoured",
+      "module": "nodes",
+      "lane": "observe",
+      "team": "nodes",
+      "check": "guided-honoured",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "1 guided tool(s), every one referenced"
+    },
+    {
+      "id": "nodes:manifest",
+      "module": "nodes",
+      "lane": "observe",
+      "team": "nodes",
+      "check": "manifest",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "registry row + folder web/dashboard/src/modules/nodes"
+    },
+    {
+      "id": "nodes:no-raw-fetch",
+      "module": "nodes",
+      "lane": "observe",
+      "team": "nodes",
+      "check": "no-raw-fetch",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "every door call goes through exec()"
+    },
+    {
+      "id": "nodes:pin",
+      "module": "nodes",
+      "lane": "observe",
+      "team": "nodes",
+      "check": "pin",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "a vitest pin imports the module"
+    },
+    {
+      "id": "nodes:refusal",
+      "module": "nodes",
+      "lane": "observe",
+      "team": "nodes",
+      "check": "refusal",
+      "severity": "minor",
+      "verdict": "pass",
+      "evidence": "renders the refusal it receives"
+    },
+    {
+      "id": "nodes:route",
+      "module": "nodes",
+      "lane": "observe",
+      "team": "nodes",
+      "check": "route",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "route /nodes"
+    },
+    {
+      "id": "nodes:seat",
+      "module": "nodes",
+      "lane": "observe",
+      "team": "nodes",
+      "check": "seat",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "declares its operator/guest seat"
+    },
+    {
+      "id": "origins:crashtest",
+      "module": "origins",
+      "lane": "observe",
+      "team": "origins",
+      "check": "crashtest",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "4 door verb(s), each named by a shipped pack"
+    },
+    {
+      "id": "origins:docs",
+      "module": "origins",
+      "lane": "observe",
+      "team": "origins",
+      "check": "docs",
+      "severity": "minor",
+      "verdict": "open",
+      "evidence": "no docs page names /origins"
+    },
+    {
+      "id": "origins:door-verb",
+      "module": "origins",
+      "lane": "observe",
+      "team": "origins",
+      "check": "door-verb",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "4 door verb(s), all registered"
+    },
+    {
+      "id": "origins:empty-state",
+      "module": "origins",
+      "lane": "observe",
+      "team": "origins",
+      "check": "empty-state",
+      "severity": "minor",
+      "verdict": "pass",
+      "evidence": "has an explicit empty state"
+    },
+    {
+      "id": "origins:guided-honoured",
+      "module": "origins",
+      "lane": "observe",
+      "team": "origins",
+      "check": "guided-honoured",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "4 guided tool(s), every one referenced"
+    },
+    {
+      "id": "origins:manifest",
+      "module": "origins",
+      "lane": "observe",
+      "team": "origins",
+      "check": "manifest",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "registry row + folder web/dashboard/src/modules/origins"
+    },
+    {
+      "id": "origins:no-raw-fetch",
+      "module": "origins",
+      "lane": "observe",
+      "team": "origins",
+      "check": "no-raw-fetch",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "every door call goes through exec()"
+    },
+    {
+      "id": "origins:pin",
+      "module": "origins",
+      "lane": "observe",
+      "team": "origins",
+      "check": "pin",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "a vitest pin imports the module"
+    },
+    {
+      "id": "origins:refusal",
+      "module": "origins",
+      "lane": "observe",
+      "team": "origins",
+      "check": "refusal",
+      "severity": "minor",
+      "verdict": "pass",
+      "evidence": "renders the refusal it receives"
+    },
+    {
+      "id": "origins:route",
+      "module": "origins",
+      "lane": "observe",
+      "team": "origins",
+      "check": "route",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "route /origins"
+    },
+    {
+      "id": "origins:seat",
+      "module": "origins",
+      "lane": "observe",
+      "team": "origins",
+      "check": "seat",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "declares its operator/guest seat"
+    },
+    {
+      "id": "struct-audit:crashtest",
+      "module": "struct-audit",
+      "lane": "observe",
+      "team": "struct-audit",
+      "check": "crashtest",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "0 door verb(s), each named by a shipped pack"
+    },
+    {
+      "id": "struct-audit:docs",
+      "module": "struct-audit",
+      "lane": "observe",
+      "team": "struct-audit",
+      "check": "docs",
+      "severity": "minor",
+      "verdict": "open",
+      "evidence": "no docs page names /struct-audit"
+    },
+    {
+      "id": "struct-audit:door-verb",
+      "module": "struct-audit",
+      "lane": "observe",
+      "team": "struct-audit",
+      "check": "door-verb",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "0 door verb(s), all registered"
+    },
+    {
+      "id": "struct-audit:empty-state",
+      "module": "struct-audit",
+      "lane": "observe",
+      "team": "struct-audit",
+      "check": "empty-state",
+      "severity": "minor",
+      "verdict": "open",
+      "evidence": "no empty state: an absent pod can render as blank"
+    },
+    {
+      "id": "struct-audit:guided-honoured",
+      "module": "struct-audit",
+      "lane": "observe",
+      "team": "struct-audit",
+      "check": "guided-honoured",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "0 guided tool(s), every one referenced"
+    },
+    {
+      "id": "struct-audit:manifest",
+      "module": "struct-audit",
+      "lane": "observe",
+      "team": "struct-audit",
+      "check": "manifest",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "registry row + folder web/dashboard/src/modules/struct-audit"
+    },
+    {
+      "id": "struct-audit:no-raw-fetch",
+      "module": "struct-audit",
+      "lane": "observe",
+      "team": "struct-audit",
+      "check": "no-raw-fetch",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "every door call goes through exec()"
+    },
+    {
+      "id": "struct-audit:pin",
+      "module": "struct-audit",
+      "lane": "observe",
+      "team": "struct-audit",
+      "check": "pin",
+      "severity": "major",
+      "verdict": "open",
+      "evidence": "no web/dashboard/test pin imports the module"
+    },
+    {
+      "id": "struct-audit:refusal",
+      "module": "struct-audit",
+      "lane": "observe",
+      "team": "struct-audit",
+      "check": "refusal",
+      "severity": "minor",
+      "verdict": "pass",
+      "evidence": "renders the refusal it receives"
+    },
+    {
+      "id": "struct-audit:route",
+      "module": "struct-audit",
+      "lane": "observe",
+      "team": "struct-audit",
+      "check": "route",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "route /struct-audit"
+    },
+    {
+      "id": "struct-audit:seat",
+      "module": "struct-audit",
+      "lane": "observe",
+      "team": "struct-audit",
+      "check": "seat",
+      "severity": "major",
+      "verdict": "n/a",
+      "evidence": "read-only: no write verb to gate"
+    },
+    {
+      "id": "trust:crashtest",
+      "module": "trust",
+      "lane": "observe",
+      "team": "trust",
+      "check": "crashtest",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "5 door verb(s), each named by a shipped pack"
+    },
+    {
+      "id": "trust:docs",
+      "module": "trust",
+      "lane": "observe",
+      "team": "trust",
+      "check": "docs",
+      "severity": "minor",
+      "verdict": "pass",
+      "evidence": "a docs page names /trust"
+    },
+    {
+      "id": "trust:door-verb",
+      "module": "trust",
+      "lane": "observe",
+      "team": "trust",
+      "check": "door-verb",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "5 door verb(s), all registered"
+    },
+    {
+      "id": "trust:empty-state",
+      "module": "trust",
+      "lane": "observe",
+      "team": "trust",
+      "check": "empty-state",
+      "severity": "minor",
+      "verdict": "pass",
+      "evidence": "has an explicit empty state"
+    },
+    {
+      "id": "trust:guided-honoured",
+      "module": "trust",
+      "lane": "observe",
+      "team": "trust",
+      "check": "guided-honoured",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "8 guided tool(s), every one referenced"
+    },
+    {
+      "id": "trust:manifest",
+      "module": "trust",
+      "lane": "observe",
+      "team": "trust",
+      "check": "manifest",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "registry row + folder web/dashboard/src/modules/trust"
+    },
+    {
+      "id": "trust:no-raw-fetch",
+      "module": "trust",
+      "lane": "observe",
+      "team": "trust",
+      "check": "no-raw-fetch",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "every door call goes through exec()"
+    },
+    {
+      "id": "trust:pin",
+      "module": "trust",
+      "lane": "observe",
+      "team": "trust",
+      "check": "pin",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "a vitest pin imports the module"
+    },
+    {
+      "id": "trust:refusal",
+      "module": "trust",
+      "lane": "observe",
+      "team": "trust",
+      "check": "refusal",
+      "severity": "minor",
+      "verdict": "pass",
+      "evidence": "renders the refusal it receives"
+    },
+    {
+      "id": "trust:route",
+      "module": "trust",
+      "lane": "observe",
+      "team": "trust",
+      "check": "route",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "route /trust"
+    },
+    {
+      "id": "trust:seat",
+      "module": "trust",
+      "lane": "observe",
+      "team": "trust",
+      "check": "seat",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "declares its operator/guest seat"
+    },
+    {
+      "id": "audit:crashtest",
+      "module": "audit",
+      "lane": "ops",
+      "team": "audit",
+      "check": "crashtest",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "1 door verb(s), each named by a shipped pack"
+    },
+    {
+      "id": "audit:docs",
+      "module": "audit",
+      "lane": "ops",
+      "team": "audit",
+      "check": "docs",
+      "severity": "minor",
+      "verdict": "pass",
+      "evidence": "a docs page names /audit"
+    },
+    {
+      "id": "audit:door-verb",
+      "module": "audit",
+      "lane": "ops",
+      "team": "audit",
+      "check": "door-verb",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "1 door verb(s), all registered"
+    },
+    {
+      "id": "audit:empty-state",
+      "module": "audit",
+      "lane": "ops",
+      "team": "audit",
+      "check": "empty-state",
+      "severity": "minor",
+      "verdict": "pass",
+      "evidence": "has an explicit empty state"
+    },
+    {
+      "id": "audit:guided-honoured",
+      "module": "audit",
+      "lane": "ops",
+      "team": "audit",
+      "check": "guided-honoured",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "2 guided tool(s), every one referenced"
+    },
+    {
+      "id": "audit:manifest",
+      "module": "audit",
+      "lane": "ops",
+      "team": "audit",
+      "check": "manifest",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "registry row + folder web/dashboard/src/modules/audit"
+    },
+    {
+      "id": "audit:no-raw-fetch",
+      "module": "audit",
+      "lane": "ops",
+      "team": "audit",
+      "check": "no-raw-fetch",
+      "severity": "blocker",
+      "verdict": "open",
+      "evidence": "calls fetch() directly instead of exec()"
+    },
+    {
+      "id": "audit:pin",
+      "module": "audit",
+      "lane": "ops",
+      "team": "audit",
+      "check": "pin",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "a vitest pin imports the module"
+    },
+    {
+      "id": "audit:refusal",
+      "module": "audit",
+      "lane": "ops",
+      "team": "audit",
+      "check": "refusal",
+      "severity": "minor",
+      "verdict": "pass",
+      "evidence": "renders the refusal it receives"
+    },
+    {
+      "id": "audit:route",
+      "module": "audit",
+      "lane": "ops",
+      "team": "audit",
+      "check": "route",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "route /audit"
+    },
+    {
+      "id": "audit:seat",
+      "module": "audit",
+      "lane": "ops",
+      "team": "audit",
+      "check": "seat",
+      "severity": "major",
+      "verdict": "n/a",
+      "evidence": "read-only: no write verb to gate"
+    },
+    {
+      "id": "budgets:crashtest",
+      "module": "budgets",
+      "lane": "ops",
+      "team": "budgets",
+      "check": "crashtest",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "1 door verb(s), each named by a shipped pack"
+    },
+    {
+      "id": "budgets:docs",
+      "module": "budgets",
+      "lane": "ops",
+      "team": "budgets",
+      "check": "docs",
+      "severity": "minor",
+      "verdict": "open",
+      "evidence": "no docs page names /budgets"
+    },
+    {
+      "id": "budgets:door-verb",
+      "module": "budgets",
+      "lane": "ops",
+      "team": "budgets",
+      "check": "door-verb",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "1 door verb(s), all registered"
+    },
+    {
+      "id": "budgets:empty-state",
+      "module": "budgets",
+      "lane": "ops",
+      "team": "budgets",
+      "check": "empty-state",
+      "severity": "minor",
+      "verdict": "pass",
+      "evidence": "has an explicit empty state"
+    },
+    {
+      "id": "budgets:guided-honoured",
+      "module": "budgets",
+      "lane": "ops",
+      "team": "budgets",
+      "check": "guided-honoured",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "0 guided tool(s), every one referenced"
+    },
+    {
+      "id": "budgets:manifest",
+      "module": "budgets",
+      "lane": "ops",
+      "team": "budgets",
+      "check": "manifest",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "registry row + folder web/dashboard/src/modules/budgets"
+    },
+    {
+      "id": "budgets:no-raw-fetch",
+      "module": "budgets",
+      "lane": "ops",
+      "team": "budgets",
+      "check": "no-raw-fetch",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "every door call goes through exec()"
+    },
+    {
+      "id": "budgets:pin",
+      "module": "budgets",
+      "lane": "ops",
+      "team": "budgets",
+      "check": "pin",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "a vitest pin imports the module"
+    },
+    {
+      "id": "budgets:refusal",
+      "module": "budgets",
+      "lane": "ops",
+      "team": "budgets",
+      "check": "refusal",
+      "severity": "minor",
+      "verdict": "pass",
+      "evidence": "renders the refusal it receives"
+    },
+    {
+      "id": "budgets:route",
+      "module": "budgets",
+      "lane": "ops",
+      "team": "budgets",
+      "check": "route",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "route /budgets"
+    },
+    {
+      "id": "budgets:seat",
+      "module": "budgets",
+      "lane": "ops",
+      "team": "budgets",
+      "check": "seat",
+      "severity": "major",
+      "verdict": "n/a",
+      "evidence": "read-only: no write verb to gate"
+    },
+    {
+      "id": "carriers:crashtest",
+      "module": "carriers",
+      "lane": "ops",
+      "team": "carriers",
+      "check": "crashtest",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "0 door verb(s), each named by a shipped pack"
+    },
+    {
+      "id": "carriers:docs",
+      "module": "carriers",
+      "lane": "ops",
+      "team": "carriers",
+      "check": "docs",
+      "severity": "minor",
+      "verdict": "pass",
+      "evidence": "a docs page names /carriers"
+    },
+    {
+      "id": "carriers:door-verb",
+      "module": "carriers",
+      "lane": "ops",
+      "team": "carriers",
+      "check": "door-verb",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "0 door verb(s), all registered"
+    },
+    {
+      "id": "carriers:empty-state",
+      "module": "carriers",
+      "lane": "ops",
+      "team": "carriers",
+      "check": "empty-state",
+      "severity": "minor",
+      "verdict": "pass",
+      "evidence": "has an explicit empty state"
+    },
+    {
+      "id": "carriers:guided-honoured",
+      "module": "carriers",
+      "lane": "ops",
+      "team": "carriers",
+      "check": "guided-honoured",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "3 guided tool(s), every one referenced"
+    },
+    {
+      "id": "carriers:manifest",
+      "module": "carriers",
+      "lane": "ops",
+      "team": "carriers",
+      "check": "manifest",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "registry row + folder web/dashboard/src/modules/carriers"
+    },
+    {
+      "id": "carriers:no-raw-fetch",
+      "module": "carriers",
+      "lane": "ops",
+      "team": "carriers",
+      "check": "no-raw-fetch",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "every door call goes through exec()"
+    },
+    {
+      "id": "carriers:pin",
+      "module": "carriers",
+      "lane": "ops",
+      "team": "carriers",
+      "check": "pin",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "a vitest pin imports the module"
+    },
+    {
+      "id": "carriers:refusal",
+      "module": "carriers",
+      "lane": "ops",
+      "team": "carriers",
+      "check": "refusal",
+      "severity": "minor",
+      "verdict": "pass",
+      "evidence": "renders the refusal it receives"
+    },
+    {
+      "id": "carriers:route",
+      "module": "carriers",
+      "lane": "ops",
+      "team": "carriers",
+      "check": "route",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "route /carriers"
+    },
+    {
+      "id": "carriers:seat",
+      "module": "carriers",
+      "lane": "ops",
+      "team": "carriers",
+      "check": "seat",
+      "severity": "major",
+      "verdict": "n/a",
+      "evidence": "read-only: no write verb to gate"
+    },
+    {
+      "id": "config:crashtest",
+      "module": "config",
+      "lane": "ops",
+      "team": "config",
+      "check": "crashtest",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "1 door verb(s), each named by a shipped pack"
+    },
+    {
+      "id": "config:docs",
+      "module": "config",
+      "lane": "ops",
+      "team": "config",
+      "check": "docs",
+      "severity": "minor",
+      "verdict": "pass",
+      "evidence": "a docs page names /config"
+    },
+    {
+      "id": "config:door-verb",
+      "module": "config",
+      "lane": "ops",
+      "team": "config",
+      "check": "door-verb",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "1 door verb(s), all registered"
+    },
+    {
+      "id": "config:empty-state",
+      "module": "config",
+      "lane": "ops",
+      "team": "config",
+      "check": "empty-state",
+      "severity": "minor",
+      "verdict": "open",
+      "evidence": "no empty state: an absent pod can render as blank"
+    },
+    {
+      "id": "config:guided-honoured",
+      "module": "config",
+      "lane": "ops",
+      "team": "config",
+      "check": "guided-honoured",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "1 guided tool(s), every one referenced"
+    },
+    {
+      "id": "config:manifest",
+      "module": "config",
+      "lane": "ops",
+      "team": "config",
+      "check": "manifest",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "registry row + folder web/dashboard/src/modules/config"
+    },
+    {
+      "id": "config:no-raw-fetch",
+      "module": "config",
+      "lane": "ops",
+      "team": "config",
+      "check": "no-raw-fetch",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "every door call goes through exec()"
+    },
+    {
+      "id": "config:pin",
+      "module": "config",
+      "lane": "ops",
+      "team": "config",
+      "check": "pin",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "a vitest pin imports the module"
+    },
+    {
+      "id": "config:refusal",
+      "module": "config",
+      "lane": "ops",
+      "team": "config",
+      "check": "refusal",
+      "severity": "minor",
+      "verdict": "pass",
+      "evidence": "renders the refusal it receives"
+    },
+    {
+      "id": "config:route",
+      "module": "config",
+      "lane": "ops",
+      "team": "config",
+      "check": "route",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "route /config"
+    },
+    {
+      "id": "config:seat",
+      "module": "config",
+      "lane": "ops",
+      "team": "config",
+      "check": "seat",
+      "severity": "major",
+      "verdict": "n/a",
+      "evidence": "read-only: no write verb to gate"
+    },
+    {
+      "id": "connections:crashtest",
+      "module": "connections",
+      "lane": "ops",
+      "team": "connections",
+      "check": "crashtest",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "0 door verb(s), each named by a shipped pack"
+    },
+    {
+      "id": "connections:docs",
+      "module": "connections",
+      "lane": "ops",
+      "team": "connections",
+      "check": "docs",
+      "severity": "minor",
+      "verdict": "pass",
+      "evidence": "a docs page names /connections"
+    },
+    {
+      "id": "connections:door-verb",
+      "module": "connections",
+      "lane": "ops",
+      "team": "connections",
+      "check": "door-verb",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "0 door verb(s), all registered"
+    },
+    {
+      "id": "connections:empty-state",
+      "module": "connections",
+      "lane": "ops",
+      "team": "connections",
+      "check": "empty-state",
+      "severity": "minor",
+      "verdict": "pass",
+      "evidence": "has an explicit empty state"
+    },
+    {
+      "id": "connections:guided-honoured",
+      "module": "connections",
+      "lane": "ops",
+      "team": "connections",
+      "check": "guided-honoured",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "2 guided tool(s), every one referenced"
+    },
+    {
+      "id": "connections:manifest",
+      "module": "connections",
+      "lane": "ops",
+      "team": "connections",
+      "check": "manifest",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "registry row + folder web/dashboard/src/modules/connections"
+    },
+    {
+      "id": "connections:no-raw-fetch",
+      "module": "connections",
+      "lane": "ops",
+      "team": "connections",
+      "check": "no-raw-fetch",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "every door call goes through exec()"
+    },
+    {
+      "id": "connections:pin",
+      "module": "connections",
+      "lane": "ops",
+      "team": "connections",
+      "check": "pin",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "a vitest pin imports the module"
+    },
+    {
+      "id": "connections:refusal",
+      "module": "connections",
+      "lane": "ops",
+      "team": "connections",
+      "check": "refusal",
+      "severity": "minor",
+      "verdict": "pass",
+      "evidence": "renders the refusal it receives"
+    },
+    {
+      "id": "connections:route",
+      "module": "connections",
+      "lane": "ops",
+      "team": "connections",
+      "check": "route",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "route /connections"
+    },
+    {
+      "id": "connections:seat",
+      "module": "connections",
+      "lane": "ops",
+      "team": "connections",
+      "check": "seat",
+      "severity": "major",
+      "verdict": "n/a",
+      "evidence": "read-only: no write verb to gate"
+    },
+    {
+      "id": "files:crashtest",
+      "module": "files",
+      "lane": "ops",
+      "team": "files",
+      "check": "crashtest",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "0 door verb(s), each named by a shipped pack"
+    },
+    {
+      "id": "files:docs",
+      "module": "files",
+      "lane": "ops",
+      "team": "files",
+      "check": "docs",
+      "severity": "minor",
+      "verdict": "pass",
+      "evidence": "a docs page names /files"
+    },
+    {
+      "id": "files:door-verb",
+      "module": "files",
+      "lane": "ops",
+      "team": "files",
+      "check": "door-verb",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "0 door verb(s), all registered"
+    },
+    {
+      "id": "files:empty-state",
+      "module": "files",
+      "lane": "ops",
+      "team": "files",
+      "check": "empty-state",
+      "severity": "minor",
+      "verdict": "pass",
+      "evidence": "has an explicit empty state"
+    },
+    {
+      "id": "files:guided-honoured",
+      "module": "files",
+      "lane": "ops",
+      "team": "files",
+      "check": "guided-honoured",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "7 guided tool(s), every one referenced"
+    },
+    {
+      "id": "files:manifest",
+      "module": "files",
+      "lane": "ops",
+      "team": "files",
+      "check": "manifest",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "registry row + folder web/dashboard/src/modules/files"
+    },
+    {
+      "id": "files:no-raw-fetch",
+      "module": "files",
+      "lane": "ops",
+      "team": "files",
+      "check": "no-raw-fetch",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "every door call goes through exec()"
+    },
+    {
+      "id": "files:pin",
+      "module": "files",
+      "lane": "ops",
+      "team": "files",
+      "check": "pin",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "a vitest pin imports the module"
+    },
+    {
+      "id": "files:refusal",
+      "module": "files",
+      "lane": "ops",
+      "team": "files",
+      "check": "refusal",
+      "severity": "minor",
+      "verdict": "pass",
+      "evidence": "renders the refusal it receives"
+    },
+    {
+      "id": "files:route",
+      "module": "files",
+      "lane": "ops",
+      "team": "files",
+      "check": "route",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "route /files"
+    },
+    {
+      "id": "files:seat",
+      "module": "files",
+      "lane": "ops",
+      "team": "files",
+      "check": "seat",
+      "severity": "major",
+      "verdict": "n/a",
+      "evidence": "read-only: no write verb to gate"
+    },
+    {
+      "id": "guests:crashtest",
+      "module": "guests",
+      "lane": "ops",
+      "team": "guests",
+      "check": "crashtest",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "0 door verb(s), each named by a shipped pack"
+    },
+    {
+      "id": "guests:docs",
+      "module": "guests",
+      "lane": "ops",
+      "team": "guests",
+      "check": "docs",
+      "severity": "minor",
+      "verdict": "pass",
+      "evidence": "a docs page names /guests"
+    },
+    {
+      "id": "guests:door-verb",
+      "module": "guests",
+      "lane": "ops",
+      "team": "guests",
+      "check": "door-verb",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "0 door verb(s), all registered"
+    },
+    {
+      "id": "guests:empty-state",
+      "module": "guests",
+      "lane": "ops",
+      "team": "guests",
+      "check": "empty-state",
+      "severity": "minor",
+      "verdict": "pass",
+      "evidence": "has an explicit empty state"
+    },
+    {
+      "id": "guests:guided-honoured",
+      "module": "guests",
+      "lane": "ops",
+      "team": "guests",
+      "check": "guided-honoured",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "3 guided tool(s), every one referenced"
+    },
+    {
+      "id": "guests:manifest",
+      "module": "guests",
+      "lane": "ops",
+      "team": "guests",
+      "check": "manifest",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "registry row + folder web/dashboard/src/modules/guests"
+    },
+    {
+      "id": "guests:no-raw-fetch",
+      "module": "guests",
+      "lane": "ops",
+      "team": "guests",
+      "check": "no-raw-fetch",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "every door call goes through exec()"
+    },
+    {
+      "id": "guests:pin",
+      "module": "guests",
+      "lane": "ops",
+      "team": "guests",
+      "check": "pin",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "a vitest pin imports the module"
+    },
+    {
+      "id": "guests:refusal",
+      "module": "guests",
+      "lane": "ops",
+      "team": "guests",
+      "check": "refusal",
+      "severity": "minor",
+      "verdict": "pass",
+      "evidence": "renders the refusal it receives"
+    },
+    {
+      "id": "guests:route",
+      "module": "guests",
+      "lane": "ops",
+      "team": "guests",
+      "check": "route",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "route /guests"
+    },
+    {
+      "id": "guests:seat",
+      "module": "guests",
+      "lane": "ops",
+      "team": "guests",
+      "check": "seat",
+      "severity": "major",
+      "verdict": "n/a",
+      "evidence": "read-only: no write verb to gate"
+    },
+    {
+      "id": "onboarding:crashtest",
+      "module": "onboarding",
+      "lane": "ops",
+      "team": "onboarding",
+      "check": "crashtest",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "0 door verb(s), each named by a shipped pack"
+    },
+    {
+      "id": "onboarding:docs",
+      "module": "onboarding",
+      "lane": "ops",
+      "team": "onboarding",
+      "check": "docs",
+      "severity": "minor",
+      "verdict": "open",
+      "evidence": "no docs page names /onboarding"
+    },
+    {
+      "id": "onboarding:door-verb",
+      "module": "onboarding",
+      "lane": "ops",
+      "team": "onboarding",
+      "check": "door-verb",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "0 door verb(s), all registered"
+    },
+    {
+      "id": "onboarding:empty-state",
+      "module": "onboarding",
+      "lane": "ops",
+      "team": "onboarding",
+      "check": "empty-state",
+      "severity": "minor",
+      "verdict": "open",
+      "evidence": "no empty state: an absent pod can render as blank"
+    },
+    {
+      "id": "onboarding:guided-honoured",
+      "module": "onboarding",
+      "lane": "ops",
+      "team": "onboarding",
+      "check": "guided-honoured",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "0 guided tool(s), every one referenced"
+    },
+    {
+      "id": "onboarding:manifest",
+      "module": "onboarding",
+      "lane": "ops",
+      "team": "onboarding",
+      "check": "manifest",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "registry row + folder web/dashboard/src/modules/onboarding"
+    },
+    {
+      "id": "onboarding:no-raw-fetch",
+      "module": "onboarding",
+      "lane": "ops",
+      "team": "onboarding",
+      "check": "no-raw-fetch",
+      "severity": "blocker",
+      "verdict": "justified",
+      "evidence": "pre-connection probe of an unbound origin (exec() cannot address it yet)"
+    },
+    {
+      "id": "onboarding:pin",
+      "module": "onboarding",
+      "lane": "ops",
+      "team": "onboarding",
+      "check": "pin",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "a vitest pin imports the module"
+    },
+    {
+      "id": "onboarding:refusal",
+      "module": "onboarding",
+      "lane": "ops",
+      "team": "onboarding",
+      "check": "refusal",
+      "severity": "minor",
+      "verdict": "pass",
+      "evidence": "renders the refusal it receives"
+    },
+    {
+      "id": "onboarding:route",
+      "module": "onboarding",
+      "lane": "ops",
+      "team": "onboarding",
+      "check": "route",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "route /onboarding"
+    },
+    {
+      "id": "onboarding:seat",
+      "module": "onboarding",
+      "lane": "ops",
+      "team": "onboarding",
+      "check": "seat",
+      "severity": "major",
+      "verdict": "n/a",
+      "evidence": "read-only: no write verb to gate"
+    },
+    {
+      "id": "pairing:crashtest",
+      "module": "pairing",
+      "lane": "ops",
+      "team": "pairing",
+      "check": "crashtest",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "2 door verb(s), each named by a shipped pack"
+    },
+    {
+      "id": "pairing:docs",
+      "module": "pairing",
+      "lane": "ops",
+      "team": "pairing",
+      "check": "docs",
+      "severity": "minor",
+      "verdict": "open",
+      "evidence": "no docs page names /pairing"
+    },
+    {
+      "id": "pairing:door-verb",
+      "module": "pairing",
+      "lane": "ops",
+      "team": "pairing",
+      "check": "door-verb",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "2 door verb(s), all registered"
+    },
+    {
+      "id": "pairing:empty-state",
+      "module": "pairing",
+      "lane": "ops",
+      "team": "pairing",
+      "check": "empty-state",
+      "severity": "minor",
+      "verdict": "pass",
+      "evidence": "has an explicit empty state"
+    },
+    {
+      "id": "pairing:guided-honoured",
+      "module": "pairing",
+      "lane": "ops",
+      "team": "pairing",
+      "check": "guided-honoured",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "2 guided tool(s), every one referenced"
+    },
+    {
+      "id": "pairing:manifest",
+      "module": "pairing",
+      "lane": "ops",
+      "team": "pairing",
+      "check": "manifest",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "registry row + folder web/dashboard/src/modules/pairing"
+    },
+    {
+      "id": "pairing:no-raw-fetch",
+      "module": "pairing",
+      "lane": "ops",
+      "team": "pairing",
+      "check": "no-raw-fetch",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "every door call goes through exec()"
+    },
+    {
+      "id": "pairing:pin",
+      "module": "pairing",
+      "lane": "ops",
+      "team": "pairing",
+      "check": "pin",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "a vitest pin imports the module"
+    },
+    {
+      "id": "pairing:refusal",
+      "module": "pairing",
+      "lane": "ops",
+      "team": "pairing",
+      "check": "refusal",
+      "severity": "minor",
+      "verdict": "pass",
+      "evidence": "renders the refusal it receives"
+    },
+    {
+      "id": "pairing:route",
+      "module": "pairing",
+      "lane": "ops",
+      "team": "pairing",
+      "check": "route",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "route /pairing"
+    },
+    {
+      "id": "pairing:seat",
+      "module": "pairing",
+      "lane": "ops",
+      "team": "pairing",
+      "check": "seat",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "declares its operator/guest seat"
+    },
+    {
+      "id": "qos:crashtest",
+      "module": "qos",
+      "lane": "ops",
+      "team": "qos",
+      "check": "crashtest",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "0 door verb(s), each named by a shipped pack"
+    },
+    {
+      "id": "qos:docs",
+      "module": "qos",
+      "lane": "ops",
+      "team": "qos",
+      "check": "docs",
+      "severity": "minor",
+      "verdict": "pass",
+      "evidence": "a docs page names /qos"
+    },
+    {
+      "id": "qos:door-verb",
+      "module": "qos",
+      "lane": "ops",
+      "team": "qos",
+      "check": "door-verb",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "0 door verb(s), all registered"
+    },
+    {
+      "id": "qos:empty-state",
+      "module": "qos",
+      "lane": "ops",
+      "team": "qos",
+      "check": "empty-state",
+      "severity": "minor",
+      "verdict": "open",
+      "evidence": "no empty state: an absent pod can render as blank"
+    },
+    {
+      "id": "qos:guided-honoured",
+      "module": "qos",
+      "lane": "ops",
+      "team": "qos",
+      "check": "guided-honoured",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "1 guided tool(s), every one referenced"
+    },
+    {
+      "id": "qos:manifest",
+      "module": "qos",
+      "lane": "ops",
+      "team": "qos",
+      "check": "manifest",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "registry row + folder web/dashboard/src/modules/qos"
+    },
+    {
+      "id": "qos:no-raw-fetch",
+      "module": "qos",
+      "lane": "ops",
+      "team": "qos",
+      "check": "no-raw-fetch",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "every door call goes through exec()"
+    },
+    {
+      "id": "qos:pin",
+      "module": "qos",
+      "lane": "ops",
+      "team": "qos",
+      "check": "pin",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "a vitest pin imports the module"
+    },
+    {
+      "id": "qos:refusal",
+      "module": "qos",
+      "lane": "ops",
+      "team": "qos",
+      "check": "refusal",
+      "severity": "minor",
+      "verdict": "pass",
+      "evidence": "renders the refusal it receives"
+    },
+    {
+      "id": "qos:route",
+      "module": "qos",
+      "lane": "ops",
+      "team": "qos",
+      "check": "route",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "route /qos"
+    },
+    {
+      "id": "qos:seat",
+      "module": "qos",
+      "lane": "ops",
+      "team": "qos",
+      "check": "seat",
+      "severity": "major",
+      "verdict": "n/a",
+      "evidence": "read-only: no write verb to gate"
+    },
+    {
+      "id": "rls:crashtest",
+      "module": "rls",
+      "lane": "ops",
+      "team": "rls",
+      "check": "crashtest",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "0 door verb(s), each named by a shipped pack"
+    },
+    {
+      "id": "rls:docs",
+      "module": "rls",
+      "lane": "ops",
+      "team": "rls",
+      "check": "docs",
+      "severity": "minor",
+      "verdict": "pass",
+      "evidence": "a docs page names /rls"
+    },
+    {
+      "id": "rls:door-verb",
+      "module": "rls",
+      "lane": "ops",
+      "team": "rls",
+      "check": "door-verb",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "0 door verb(s), all registered"
+    },
+    {
+      "id": "rls:empty-state",
+      "module": "rls",
+      "lane": "ops",
+      "team": "rls",
+      "check": "empty-state",
+      "severity": "minor",
+      "verdict": "pass",
+      "evidence": "has an explicit empty state"
+    },
+    {
+      "id": "rls:guided-honoured",
+      "module": "rls",
+      "lane": "ops",
+      "team": "rls",
+      "check": "guided-honoured",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "1 guided tool(s), every one referenced"
+    },
+    {
+      "id": "rls:manifest",
+      "module": "rls",
+      "lane": "ops",
+      "team": "rls",
+      "check": "manifest",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "registry row + folder web/dashboard/src/modules/rls"
+    },
+    {
+      "id": "rls:no-raw-fetch",
+      "module": "rls",
+      "lane": "ops",
+      "team": "rls",
+      "check": "no-raw-fetch",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "every door call goes through exec()"
+    },
+    {
+      "id": "rls:pin",
+      "module": "rls",
+      "lane": "ops",
+      "team": "rls",
+      "check": "pin",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "a vitest pin imports the module"
+    },
+    {
+      "id": "rls:refusal",
+      "module": "rls",
+      "lane": "ops",
+      "team": "rls",
+      "check": "refusal",
+      "severity": "minor",
+      "verdict": "pass",
+      "evidence": "renders the refusal it receives"
+    },
+    {
+      "id": "rls:route",
+      "module": "rls",
+      "lane": "ops",
+      "team": "rls",
+      "check": "route",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "route /rls"
+    },
+    {
+      "id": "rls:seat",
+      "module": "rls",
+      "lane": "ops",
+      "team": "rls",
+      "check": "seat",
+      "severity": "major",
+      "verdict": "n/a",
+      "evidence": "read-only: no write verb to gate"
+    },
+    {
+      "id": "runtime:crashtest",
+      "module": "runtime",
+      "lane": "ops",
+      "team": "runtime",
+      "check": "crashtest",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "0 door verb(s), each named by a shipped pack"
+    },
+    {
+      "id": "runtime:docs",
+      "module": "runtime",
+      "lane": "ops",
+      "team": "runtime",
+      "check": "docs",
+      "severity": "minor",
+      "verdict": "pass",
+      "evidence": "a docs page names /runtime"
+    },
+    {
+      "id": "runtime:door-verb",
+      "module": "runtime",
+      "lane": "ops",
+      "team": "runtime",
+      "check": "door-verb",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "0 door verb(s), all registered"
+    },
+    {
+      "id": "runtime:empty-state",
+      "module": "runtime",
+      "lane": "ops",
+      "team": "runtime",
+      "check": "empty-state",
+      "severity": "minor",
+      "verdict": "pass",
+      "evidence": "has an explicit empty state"
+    },
+    {
+      "id": "runtime:guided-honoured",
+      "module": "runtime",
+      "lane": "ops",
+      "team": "runtime",
+      "check": "guided-honoured",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "2 guided tool(s), every one referenced"
+    },
+    {
+      "id": "runtime:manifest",
+      "module": "runtime",
+      "lane": "ops",
+      "team": "runtime",
+      "check": "manifest",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "registry row + folder web/dashboard/src/modules/runtime"
+    },
+    {
+      "id": "runtime:no-raw-fetch",
+      "module": "runtime",
+      "lane": "ops",
+      "team": "runtime",
+      "check": "no-raw-fetch",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "every door call goes through exec()"
+    },
+    {
+      "id": "runtime:pin",
+      "module": "runtime",
+      "lane": "ops",
+      "team": "runtime",
+      "check": "pin",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "a vitest pin imports the module"
+    },
+    {
+      "id": "runtime:refusal",
+      "module": "runtime",
+      "lane": "ops",
+      "team": "runtime",
+      "check": "refusal",
+      "severity": "minor",
+      "verdict": "pass",
+      "evidence": "renders the refusal it receives"
+    },
+    {
+      "id": "runtime:route",
+      "module": "runtime",
+      "lane": "ops",
+      "team": "runtime",
+      "check": "route",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "route /runtime"
+    },
+    {
+      "id": "runtime:seat",
+      "module": "runtime",
+      "lane": "ops",
+      "team": "runtime",
+      "check": "seat",
+      "severity": "major",
+      "verdict": "n/a",
+      "evidence": "read-only: no write verb to gate"
+    },
+    {
+      "id": "schedules:crashtest",
+      "module": "schedules",
+      "lane": "ops",
+      "team": "schedules",
+      "check": "crashtest",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "4 door verb(s), each named by a shipped pack"
+    },
+    {
+      "id": "schedules:docs",
+      "module": "schedules",
+      "lane": "ops",
+      "team": "schedules",
+      "check": "docs",
+      "severity": "minor",
+      "verdict": "open",
+      "evidence": "no docs page names /schedules"
+    },
+    {
+      "id": "schedules:door-verb",
+      "module": "schedules",
+      "lane": "ops",
+      "team": "schedules",
+      "check": "door-verb",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "4 door verb(s), all registered"
+    },
+    {
+      "id": "schedules:empty-state",
+      "module": "schedules",
+      "lane": "ops",
+      "team": "schedules",
+      "check": "empty-state",
+      "severity": "minor",
+      "verdict": "pass",
+      "evidence": "has an explicit empty state"
+    },
+    {
+      "id": "schedules:guided-honoured",
+      "module": "schedules",
+      "lane": "ops",
+      "team": "schedules",
+      "check": "guided-honoured",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "4 guided tool(s), every one referenced"
+    },
+    {
+      "id": "schedules:manifest",
+      "module": "schedules",
+      "lane": "ops",
+      "team": "schedules",
+      "check": "manifest",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "registry row + folder web/dashboard/src/modules/schedules"
+    },
+    {
+      "id": "schedules:no-raw-fetch",
+      "module": "schedules",
+      "lane": "ops",
+      "team": "schedules",
+      "check": "no-raw-fetch",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "every door call goes through exec()"
+    },
+    {
+      "id": "schedules:pin",
+      "module": "schedules",
+      "lane": "ops",
+      "team": "schedules",
+      "check": "pin",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "a vitest pin imports the module"
+    },
+    {
+      "id": "schedules:refusal",
+      "module": "schedules",
+      "lane": "ops",
+      "team": "schedules",
+      "check": "refusal",
+      "severity": "minor",
+      "verdict": "pass",
+      "evidence": "renders the refusal it receives"
+    },
+    {
+      "id": "schedules:route",
+      "module": "schedules",
+      "lane": "ops",
+      "team": "schedules",
+      "check": "route",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "route /schedules"
+    },
+    {
+      "id": "schedules:seat",
+      "module": "schedules",
+      "lane": "ops",
+      "team": "schedules",
+      "check": "seat",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "declares its operator/guest seat"
+    },
+    {
+      "id": "security:crashtest",
+      "module": "security",
+      "lane": "ops",
+      "team": "security",
+      "check": "crashtest",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "0 door verb(s), each named by a shipped pack"
+    },
+    {
+      "id": "security:docs",
+      "module": "security",
+      "lane": "ops",
+      "team": "security",
+      "check": "docs",
+      "severity": "minor",
+      "verdict": "pass",
+      "evidence": "a docs page names /security"
+    },
+    {
+      "id": "security:door-verb",
+      "module": "security",
+      "lane": "ops",
+      "team": "security",
+      "check": "door-verb",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "0 door verb(s), all registered"
+    },
+    {
+      "id": "security:empty-state",
+      "module": "security",
+      "lane": "ops",
+      "team": "security",
+      "check": "empty-state",
+      "severity": "minor",
+      "verdict": "pass",
+      "evidence": "has an explicit empty state"
+    },
+    {
+      "id": "security:guided-honoured",
+      "module": "security",
+      "lane": "ops",
+      "team": "security",
+      "check": "guided-honoured",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "13 guided tool(s), every one referenced"
+    },
+    {
+      "id": "security:manifest",
+      "module": "security",
+      "lane": "ops",
+      "team": "security",
+      "check": "manifest",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "registry row + folder web/dashboard/src/modules/security"
+    },
+    {
+      "id": "security:no-raw-fetch",
+      "module": "security",
+      "lane": "ops",
+      "team": "security",
+      "check": "no-raw-fetch",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "every door call goes through exec()"
+    },
+    {
+      "id": "security:pin",
+      "module": "security",
+      "lane": "ops",
+      "team": "security",
+      "check": "pin",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "a vitest pin imports the module"
+    },
+    {
+      "id": "security:refusal",
+      "module": "security",
+      "lane": "ops",
+      "team": "security",
+      "check": "refusal",
+      "severity": "minor",
+      "verdict": "pass",
+      "evidence": "renders the refusal it receives"
+    },
+    {
+      "id": "security:route",
+      "module": "security",
+      "lane": "ops",
+      "team": "security",
+      "check": "route",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "route /security"
+    },
+    {
+      "id": "security:seat",
+      "module": "security",
+      "lane": "ops",
+      "team": "security",
+      "check": "seat",
+      "severity": "major",
+      "verdict": "n/a",
+      "evidence": "read-only: no write verb to gate"
+    },
+    {
+      "id": "settings:crashtest",
+      "module": "settings",
+      "lane": "ops",
+      "team": "settings",
+      "check": "crashtest",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "0 door verb(s), each named by a shipped pack"
+    },
+    {
+      "id": "settings:docs",
+      "module": "settings",
+      "lane": "ops",
+      "team": "settings",
+      "check": "docs",
+      "severity": "minor",
+      "verdict": "pass",
+      "evidence": "a docs page names /settings"
+    },
+    {
+      "id": "settings:door-verb",
+      "module": "settings",
+      "lane": "ops",
+      "team": "settings",
+      "check": "door-verb",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "0 door verb(s), all registered"
+    },
+    {
+      "id": "settings:empty-state",
+      "module": "settings",
+      "lane": "ops",
+      "team": "settings",
+      "check": "empty-state",
+      "severity": "minor",
+      "verdict": "pass",
+      "evidence": "has an explicit empty state"
+    },
+    {
+      "id": "settings:guided-honoured",
+      "module": "settings",
+      "lane": "ops",
+      "team": "settings",
+      "check": "guided-honoured",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "0 guided tool(s), every one referenced"
+    },
+    {
+      "id": "settings:manifest",
+      "module": "settings",
+      "lane": "ops",
+      "team": "settings",
+      "check": "manifest",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "registry row + folder web/dashboard/src/modules/settings"
+    },
+    {
+      "id": "settings:no-raw-fetch",
+      "module": "settings",
+      "lane": "ops",
+      "team": "settings",
+      "check": "no-raw-fetch",
+      "severity": "blocker",
+      "verdict": "justified",
+      "evidence": "pre-connection probe of an unbound origin (exec() cannot address it yet)"
+    },
+    {
+      "id": "settings:pin",
+      "module": "settings",
+      "lane": "ops",
+      "team": "settings",
+      "check": "pin",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "a vitest pin imports the module"
+    },
+    {
+      "id": "settings:refusal",
+      "module": "settings",
+      "lane": "ops",
+      "team": "settings",
+      "check": "refusal",
+      "severity": "minor",
+      "verdict": "pass",
+      "evidence": "renders the refusal it receives"
+    },
+    {
+      "id": "settings:route",
+      "module": "settings",
+      "lane": "ops",
+      "team": "settings",
+      "check": "route",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "route /settings"
+    },
+    {
+      "id": "settings:seat",
+      "module": "settings",
+      "lane": "ops",
+      "team": "settings",
+      "check": "seat",
+      "severity": "major",
+      "verdict": "n/a",
+      "evidence": "read-only: no write verb to gate"
+    },
+    {
+      "id": "status:crashtest",
+      "module": "status",
+      "lane": "ops",
+      "team": "status",
+      "check": "crashtest",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "1 door verb(s), each named by a shipped pack"
+    },
+    {
+      "id": "status:docs",
+      "module": "status",
+      "lane": "ops",
+      "team": "status",
+      "check": "docs",
+      "severity": "minor",
+      "verdict": "pass",
+      "evidence": "a docs page names /status"
+    },
+    {
+      "id": "status:door-verb",
+      "module": "status",
+      "lane": "ops",
+      "team": "status",
+      "check": "door-verb",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "1 door verb(s), all registered"
+    },
+    {
+      "id": "status:empty-state",
+      "module": "status",
+      "lane": "ops",
+      "team": "status",
+      "check": "empty-state",
+      "severity": "minor",
+      "verdict": "pass",
+      "evidence": "has an explicit empty state"
+    },
+    {
+      "id": "status:guided-honoured",
+      "module": "status",
+      "lane": "ops",
+      "team": "status",
+      "check": "guided-honoured",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "0 guided tool(s), every one referenced"
+    },
+    {
+      "id": "status:manifest",
+      "module": "status",
+      "lane": "ops",
+      "team": "status",
+      "check": "manifest",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "registry row + folder web/dashboard/src/modules/status"
+    },
+    {
+      "id": "status:no-raw-fetch",
+      "module": "status",
+      "lane": "ops",
+      "team": "status",
+      "check": "no-raw-fetch",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "every door call goes through exec()"
+    },
+    {
+      "id": "status:pin",
+      "module": "status",
+      "lane": "ops",
+      "team": "status",
+      "check": "pin",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "a vitest pin imports the module"
+    },
+    {
+      "id": "status:refusal",
+      "module": "status",
+      "lane": "ops",
+      "team": "status",
+      "check": "refusal",
+      "severity": "minor",
+      "verdict": "pass",
+      "evidence": "renders the refusal it receives"
+    },
+    {
+      "id": "status:route",
+      "module": "status",
+      "lane": "ops",
+      "team": "status",
+      "check": "route",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "route /status"
+    },
+    {
+      "id": "status:seat",
+      "module": "status",
+      "lane": "ops",
+      "team": "status",
+      "check": "seat",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "declares its operator/guest seat"
+    },
+    {
+      "id": "tools:crashtest",
+      "module": "tools",
+      "lane": "ops",
+      "team": "tools",
+      "check": "crashtest",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "0 door verb(s), each named by a shipped pack"
+    },
+    {
+      "id": "tools:docs",
+      "module": "tools",
+      "lane": "ops",
+      "team": "tools",
+      "check": "docs",
+      "severity": "minor",
+      "verdict": "pass",
+      "evidence": "a docs page names /tools"
+    },
+    {
+      "id": "tools:door-verb",
+      "module": "tools",
+      "lane": "ops",
+      "team": "tools",
+      "check": "door-verb",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "0 door verb(s), all registered"
+    },
+    {
+      "id": "tools:empty-state",
+      "module": "tools",
+      "lane": "ops",
+      "team": "tools",
+      "check": "empty-state",
+      "severity": "minor",
+      "verdict": "pass",
+      "evidence": "has an explicit empty state"
+    },
+    {
+      "id": "tools:guided-honoured",
+      "module": "tools",
+      "lane": "ops",
+      "team": "tools",
+      "check": "guided-honoured",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "0 guided tool(s), every one referenced"
+    },
+    {
+      "id": "tools:manifest",
+      "module": "tools",
+      "lane": "ops",
+      "team": "tools",
+      "check": "manifest",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "registry row + folder web/dashboard/src/modules/tools"
+    },
+    {
+      "id": "tools:no-raw-fetch",
+      "module": "tools",
+      "lane": "ops",
+      "team": "tools",
+      "check": "no-raw-fetch",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "every door call goes through exec()"
+    },
+    {
+      "id": "tools:pin",
+      "module": "tools",
+      "lane": "ops",
+      "team": "tools",
+      "check": "pin",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "a vitest pin imports the module"
+    },
+    {
+      "id": "tools:refusal",
+      "module": "tools",
+      "lane": "ops",
+      "team": "tools",
+      "check": "refusal",
+      "severity": "minor",
+      "verdict": "pass",
+      "evidence": "renders the refusal it receives"
+    },
+    {
+      "id": "tools:route",
+      "module": "tools",
+      "lane": "ops",
+      "team": "tools",
+      "check": "route",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "route /tools"
+    },
+    {
+      "id": "tools:seat",
+      "module": "tools",
+      "lane": "ops",
+      "team": "tools",
+      "check": "seat",
+      "severity": "major",
+      "verdict": "n/a",
+      "evidence": "read-only: no write verb to gate"
+    },
+    {
+      "id": "users:crashtest",
+      "module": "users",
+      "lane": "ops",
+      "team": "users",
+      "check": "crashtest",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "0 door verb(s), each named by a shipped pack"
+    },
+    {
+      "id": "users:docs",
+      "module": "users",
+      "lane": "ops",
+      "team": "users",
+      "check": "docs",
+      "severity": "minor",
+      "verdict": "open",
+      "evidence": "no docs page names /users"
+    },
+    {
+      "id": "users:door-verb",
+      "module": "users",
+      "lane": "ops",
+      "team": "users",
+      "check": "door-verb",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "0 door verb(s), all registered"
+    },
+    {
+      "id": "users:empty-state",
+      "module": "users",
+      "lane": "ops",
+      "team": "users",
+      "check": "empty-state",
+      "severity": "minor",
+      "verdict": "pass",
+      "evidence": "has an explicit empty state"
+    },
+    {
+      "id": "users:guided-honoured",
+      "module": "users",
+      "lane": "ops",
+      "team": "users",
+      "check": "guided-honoured",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "0 guided tool(s), every one referenced"
+    },
+    {
+      "id": "users:manifest",
+      "module": "users",
+      "lane": "ops",
+      "team": "users",
+      "check": "manifest",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "registry row + folder web/dashboard/src/modules/users"
+    },
+    {
+      "id": "users:no-raw-fetch",
+      "module": "users",
+      "lane": "ops",
+      "team": "users",
+      "check": "no-raw-fetch",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "every door call goes through exec()"
+    },
+    {
+      "id": "users:pin",
+      "module": "users",
+      "lane": "ops",
+      "team": "users",
+      "check": "pin",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "a vitest pin imports the module"
+    },
+    {
+      "id": "users:refusal",
+      "module": "users",
+      "lane": "ops",
+      "team": "users",
+      "check": "refusal",
+      "severity": "minor",
+      "verdict": "pass",
+      "evidence": "renders the refusal it receives"
+    },
+    {
+      "id": "users:route",
+      "module": "users",
+      "lane": "ops",
+      "team": "users",
+      "check": "route",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "route /users"
+    },
+    {
+      "id": "users:seat",
+      "module": "users",
+      "lane": "ops",
+      "team": "users",
+      "check": "seat",
+      "severity": "major",
+      "verdict": "n/a",
+      "evidence": "read-only: no write verb to gate"
+    },
+    {
+      "id": "vaf:crashtest",
+      "module": "vaf",
+      "lane": "ops",
+      "team": "vaf",
+      "check": "crashtest",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "0 door verb(s), each named by a shipped pack"
+    },
+    {
+      "id": "vaf:docs",
+      "module": "vaf",
+      "lane": "ops",
+      "team": "vaf",
+      "check": "docs",
+      "severity": "minor",
+      "verdict": "pass",
+      "evidence": "a docs page names /vaf"
+    },
+    {
+      "id": "vaf:door-verb",
+      "module": "vaf",
+      "lane": "ops",
+      "team": "vaf",
+      "check": "door-verb",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "0 door verb(s), all registered"
+    },
+    {
+      "id": "vaf:empty-state",
+      "module": "vaf",
+      "lane": "ops",
+      "team": "vaf",
+      "check": "empty-state",
+      "severity": "minor",
+      "verdict": "pass",
+      "evidence": "has an explicit empty state"
+    },
+    {
+      "id": "vaf:guided-honoured",
+      "module": "vaf",
+      "lane": "ops",
+      "team": "vaf",
+      "check": "guided-honoured",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "1 guided tool(s), every one referenced"
+    },
+    {
+      "id": "vaf:manifest",
+      "module": "vaf",
+      "lane": "ops",
+      "team": "vaf",
+      "check": "manifest",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "registry row + folder web/dashboard/src/modules/vaf"
+    },
+    {
+      "id": "vaf:no-raw-fetch",
+      "module": "vaf",
+      "lane": "ops",
+      "team": "vaf",
+      "check": "no-raw-fetch",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "every door call goes through exec()"
+    },
+    {
+      "id": "vaf:pin",
+      "module": "vaf",
+      "lane": "ops",
+      "team": "vaf",
+      "check": "pin",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "a vitest pin imports the module"
+    },
+    {
+      "id": "vaf:refusal",
+      "module": "vaf",
+      "lane": "ops",
+      "team": "vaf",
+      "check": "refusal",
+      "severity": "minor",
+      "verdict": "pass",
+      "evidence": "renders the refusal it receives"
+    },
+    {
+      "id": "vaf:route",
+      "module": "vaf",
+      "lane": "ops",
+      "team": "vaf",
+      "check": "route",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "route /vaf"
+    },
+    {
+      "id": "vaf:seat",
+      "module": "vaf",
+      "lane": "ops",
+      "team": "vaf",
+      "check": "seat",
+      "severity": "major",
+      "verdict": "n/a",
+      "evidence": "read-only: no write verb to gate"
+    },
+    {
+      "id": "chat:crashtest",
+      "module": "chat",
+      "lane": "work",
+      "team": "chat",
+      "check": "crashtest",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "2 door verb(s), each named by a shipped pack"
+    },
+    {
+      "id": "chat:docs",
+      "module": "chat",
+      "lane": "work",
+      "team": "chat",
+      "check": "docs",
+      "severity": "minor",
+      "verdict": "open",
+      "evidence": "no docs page names /chat"
+    },
+    {
+      "id": "chat:door-verb",
+      "module": "chat",
+      "lane": "work",
+      "team": "chat",
+      "check": "door-verb",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "2 door verb(s), all registered"
+    },
+    {
+      "id": "chat:empty-state",
+      "module": "chat",
+      "lane": "work",
+      "team": "chat",
+      "check": "empty-state",
+      "severity": "minor",
+      "verdict": "pass",
+      "evidence": "has an explicit empty state"
+    },
+    {
+      "id": "chat:guided-honoured",
+      "module": "chat",
+      "lane": "work",
+      "team": "chat",
+      "check": "guided-honoured",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "2 guided tool(s), every one referenced"
+    },
+    {
+      "id": "chat:manifest",
+      "module": "chat",
+      "lane": "work",
+      "team": "chat",
+      "check": "manifest",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "registry row + folder web/dashboard/src/modules/chat"
+    },
+    {
+      "id": "chat:no-raw-fetch",
+      "module": "chat",
+      "lane": "work",
+      "team": "chat",
+      "check": "no-raw-fetch",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "every door call goes through exec()"
+    },
+    {
+      "id": "chat:pin",
+      "module": "chat",
+      "lane": "work",
+      "team": "chat",
+      "check": "pin",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "a vitest pin imports the module"
+    },
+    {
+      "id": "chat:refusal",
+      "module": "chat",
+      "lane": "work",
+      "team": "chat",
+      "check": "refusal",
+      "severity": "minor",
+      "verdict": "pass",
+      "evidence": "renders the refusal it receives"
+    },
+    {
+      "id": "chat:route",
+      "module": "chat",
+      "lane": "work",
+      "team": "chat",
+      "check": "route",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "route /chat"
+    },
+    {
+      "id": "chat:seat",
+      "module": "chat",
+      "lane": "work",
+      "team": "chat",
+      "check": "seat",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "declares its operator/guest seat"
+    },
+    {
+      "id": "consensus:crashtest",
+      "module": "consensus",
+      "lane": "work",
+      "team": "consensus",
+      "check": "crashtest",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "5 door verb(s), each named by a shipped pack"
+    },
+    {
+      "id": "consensus:docs",
+      "module": "consensus",
+      "lane": "work",
+      "team": "consensus",
+      "check": "docs",
+      "severity": "minor",
+      "verdict": "pass",
+      "evidence": "a docs page names /consensus"
+    },
+    {
+      "id": "consensus:door-verb",
+      "module": "consensus",
+      "lane": "work",
+      "team": "consensus",
+      "check": "door-verb",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "5 door verb(s), all registered"
+    },
+    {
+      "id": "consensus:empty-state",
+      "module": "consensus",
+      "lane": "work",
+      "team": "consensus",
+      "check": "empty-state",
+      "severity": "minor",
+      "verdict": "pass",
+      "evidence": "has an explicit empty state"
+    },
+    {
+      "id": "consensus:guided-honoured",
+      "module": "consensus",
+      "lane": "work",
+      "team": "consensus",
+      "check": "guided-honoured",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "5 guided tool(s), every one referenced"
+    },
+    {
+      "id": "consensus:manifest",
+      "module": "consensus",
+      "lane": "work",
+      "team": "consensus",
+      "check": "manifest",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "registry row + folder web/dashboard/src/modules/consensus"
+    },
+    {
+      "id": "consensus:no-raw-fetch",
+      "module": "consensus",
+      "lane": "work",
+      "team": "consensus",
+      "check": "no-raw-fetch",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "every door call goes through exec()"
+    },
+    {
+      "id": "consensus:pin",
+      "module": "consensus",
+      "lane": "work",
+      "team": "consensus",
+      "check": "pin",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "a vitest pin imports the module"
+    },
+    {
+      "id": "consensus:refusal",
+      "module": "consensus",
+      "lane": "work",
+      "team": "consensus",
+      "check": "refusal",
+      "severity": "minor",
+      "verdict": "pass",
+      "evidence": "renders the refusal it receives"
+    },
+    {
+      "id": "consensus:route",
+      "module": "consensus",
+      "lane": "work",
+      "team": "consensus",
+      "check": "route",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "route /consensus"
+    },
+    {
+      "id": "consensus:seat",
+      "module": "consensus",
+      "lane": "work",
+      "team": "consensus",
+      "check": "seat",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "declares its operator/guest seat"
+    },
+    {
+      "id": "governance:crashtest",
+      "module": "governance",
+      "lane": "work",
+      "team": "governance",
+      "check": "crashtest",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "2 door verb(s), each named by a shipped pack"
+    },
+    {
+      "id": "governance:docs",
+      "module": "governance",
+      "lane": "work",
+      "team": "governance",
+      "check": "docs",
+      "severity": "minor",
+      "verdict": "open",
+      "evidence": "no docs page names /governance"
+    },
+    {
+      "id": "governance:door-verb",
+      "module": "governance",
+      "lane": "work",
+      "team": "governance",
+      "check": "door-verb",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "2 door verb(s), all registered"
+    },
+    {
+      "id": "governance:empty-state",
+      "module": "governance",
+      "lane": "work",
+      "team": "governance",
+      "check": "empty-state",
+      "severity": "minor",
+      "verdict": "pass",
+      "evidence": "has an explicit empty state"
+    },
+    {
+      "id": "governance:guided-honoured",
+      "module": "governance",
+      "lane": "work",
+      "team": "governance",
+      "check": "guided-honoured",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "4 guided tool(s), every one referenced"
+    },
+    {
+      "id": "governance:manifest",
+      "module": "governance",
+      "lane": "work",
+      "team": "governance",
+      "check": "manifest",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "registry row + folder web/dashboard/src/modules/governance"
+    },
+    {
+      "id": "governance:no-raw-fetch",
+      "module": "governance",
+      "lane": "work",
+      "team": "governance",
+      "check": "no-raw-fetch",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "every door call goes through exec()"
+    },
+    {
+      "id": "governance:pin",
+      "module": "governance",
+      "lane": "work",
+      "team": "governance",
+      "check": "pin",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "a vitest pin imports the module"
+    },
+    {
+      "id": "governance:refusal",
+      "module": "governance",
+      "lane": "work",
+      "team": "governance",
+      "check": "refusal",
+      "severity": "minor",
+      "verdict": "pass",
+      "evidence": "renders the refusal it receives"
+    },
+    {
+      "id": "governance:route",
+      "module": "governance",
+      "lane": "work",
+      "team": "governance",
+      "check": "route",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "route /governance"
+    },
+    {
+      "id": "governance:seat",
+      "module": "governance",
+      "lane": "work",
+      "team": "governance",
+      "check": "seat",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "declares its operator/guest seat"
+    },
+    {
+      "id": "habitats:crashtest",
+      "module": "habitats",
+      "lane": "work",
+      "team": "habitats",
+      "check": "crashtest",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "0 door verb(s), each named by a shipped pack"
+    },
+    {
+      "id": "habitats:docs",
+      "module": "habitats",
+      "lane": "work",
+      "team": "habitats",
+      "check": "docs",
+      "severity": "minor",
+      "verdict": "open",
+      "evidence": "no docs page names /habitats"
+    },
+    {
+      "id": "habitats:door-verb",
+      "module": "habitats",
+      "lane": "work",
+      "team": "habitats",
+      "check": "door-verb",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "0 door verb(s), all registered"
+    },
+    {
+      "id": "habitats:empty-state",
+      "module": "habitats",
+      "lane": "work",
+      "team": "habitats",
+      "check": "empty-state",
+      "severity": "minor",
+      "verdict": "pass",
+      "evidence": "has an explicit empty state"
+    },
+    {
+      "id": "habitats:guided-honoured",
+      "module": "habitats",
+      "lane": "work",
+      "team": "habitats",
+      "check": "guided-honoured",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "13 guided tool(s), every one referenced"
+    },
+    {
+      "id": "habitats:manifest",
+      "module": "habitats",
+      "lane": "work",
+      "team": "habitats",
+      "check": "manifest",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "registry row + folder web/dashboard/src/modules/habitats"
+    },
+    {
+      "id": "habitats:no-raw-fetch",
+      "module": "habitats",
+      "lane": "work",
+      "team": "habitats",
+      "check": "no-raw-fetch",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "every door call goes through exec()"
+    },
+    {
+      "id": "habitats:pin",
+      "module": "habitats",
+      "lane": "work",
+      "team": "habitats",
+      "check": "pin",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "a vitest pin imports the module"
+    },
+    {
+      "id": "habitats:refusal",
+      "module": "habitats",
+      "lane": "work",
+      "team": "habitats",
+      "check": "refusal",
+      "severity": "minor",
+      "verdict": "pass",
+      "evidence": "renders the refusal it receives"
+    },
+    {
+      "id": "habitats:route",
+      "module": "habitats",
+      "lane": "work",
+      "team": "habitats",
+      "check": "route",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "route /habitats"
+    },
+    {
+      "id": "habitats:seat",
+      "module": "habitats",
+      "lane": "work",
+      "team": "habitats",
+      "check": "seat",
+      "severity": "major",
+      "verdict": "n/a",
+      "evidence": "read-only: no write verb to gate"
+    },
+    {
+      "id": "objects:crashtest",
+      "module": "objects",
+      "lane": "work",
+      "team": "objects",
+      "check": "crashtest",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "0 door verb(s), each named by a shipped pack"
+    },
+    {
+      "id": "objects:docs",
+      "module": "objects",
+      "lane": "work",
+      "team": "objects",
+      "check": "docs",
+      "severity": "minor",
+      "verdict": "open",
+      "evidence": "no docs page names /objects"
+    },
+    {
+      "id": "objects:door-verb",
+      "module": "objects",
+      "lane": "work",
+      "team": "objects",
+      "check": "door-verb",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "0 door verb(s), all registered"
+    },
+    {
+      "id": "objects:empty-state",
+      "module": "objects",
+      "lane": "work",
+      "team": "objects",
+      "check": "empty-state",
+      "severity": "minor",
+      "verdict": "pass",
+      "evidence": "has an explicit empty state"
+    },
+    {
+      "id": "objects:guided-honoured",
+      "module": "objects",
+      "lane": "work",
+      "team": "objects",
+      "check": "guided-honoured",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "6 guided tool(s), every one referenced"
+    },
+    {
+      "id": "objects:manifest",
+      "module": "objects",
+      "lane": "work",
+      "team": "objects",
+      "check": "manifest",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "registry row + folder web/dashboard/src/modules/objects"
+    },
+    {
+      "id": "objects:no-raw-fetch",
+      "module": "objects",
+      "lane": "work",
+      "team": "objects",
+      "check": "no-raw-fetch",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "every door call goes through exec()"
+    },
+    {
+      "id": "objects:pin",
+      "module": "objects",
+      "lane": "work",
+      "team": "objects",
+      "check": "pin",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "a vitest pin imports the module"
+    },
+    {
+      "id": "objects:refusal",
+      "module": "objects",
+      "lane": "work",
+      "team": "objects",
+      "check": "refusal",
+      "severity": "minor",
+      "verdict": "pass",
+      "evidence": "renders the refusal it receives"
+    },
+    {
+      "id": "objects:route",
+      "module": "objects",
+      "lane": "work",
+      "team": "objects",
+      "check": "route",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "route /objects"
+    },
+    {
+      "id": "objects:seat",
+      "module": "objects",
+      "lane": "work",
+      "team": "objects",
+      "check": "seat",
+      "severity": "major",
+      "verdict": "n/a",
+      "evidence": "read-only: no write verb to gate"
+    },
+    {
+      "id": "organizations:crashtest",
+      "module": "organizations",
+      "lane": "work",
+      "team": "organizations",
+      "check": "crashtest",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "7 door verb(s), each named by a shipped pack"
+    },
+    {
+      "id": "organizations:docs",
+      "module": "organizations",
+      "lane": "work",
+      "team": "organizations",
+      "check": "docs",
+      "severity": "minor",
+      "verdict": "open",
+      "evidence": "no docs page names /organizations"
+    },
+    {
+      "id": "organizations:door-verb",
+      "module": "organizations",
+      "lane": "work",
+      "team": "organizations",
+      "check": "door-verb",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "7 door verb(s), all registered"
+    },
+    {
+      "id": "organizations:empty-state",
+      "module": "organizations",
+      "lane": "work",
+      "team": "organizations",
+      "check": "empty-state",
+      "severity": "minor",
+      "verdict": "pass",
+      "evidence": "has an explicit empty state"
+    },
+    {
+      "id": "organizations:guided-honoured",
+      "module": "organizations",
+      "lane": "work",
+      "team": "organizations",
+      "check": "guided-honoured",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "12 guided tool(s), every one referenced"
+    },
+    {
+      "id": "organizations:manifest",
+      "module": "organizations",
+      "lane": "work",
+      "team": "organizations",
+      "check": "manifest",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "registry row + folder web/dashboard/src/modules/organizations"
+    },
+    {
+      "id": "organizations:no-raw-fetch",
+      "module": "organizations",
+      "lane": "work",
+      "team": "organizations",
+      "check": "no-raw-fetch",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "every door call goes through exec()"
+    },
+    {
+      "id": "organizations:pin",
+      "module": "organizations",
+      "lane": "work",
+      "team": "organizations",
+      "check": "pin",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "a vitest pin imports the module"
+    },
+    {
+      "id": "organizations:refusal",
+      "module": "organizations",
+      "lane": "work",
+      "team": "organizations",
+      "check": "refusal",
+      "severity": "minor",
+      "verdict": "pass",
+      "evidence": "renders the refusal it receives"
+    },
+    {
+      "id": "organizations:route",
+      "module": "organizations",
+      "lane": "work",
+      "team": "organizations",
+      "check": "route",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "route /organizations"
+    },
+    {
+      "id": "organizations:seat",
+      "module": "organizations",
+      "lane": "work",
+      "team": "organizations",
+      "check": "seat",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "declares its operator/guest seat"
+    },
+    {
+      "id": "resolution:crashtest",
+      "module": "resolution",
+      "lane": "work",
+      "team": "resolution",
+      "check": "crashtest",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "0 door verb(s), each named by a shipped pack"
+    },
+    {
+      "id": "resolution:docs",
+      "module": "resolution",
+      "lane": "work",
+      "team": "resolution",
+      "check": "docs",
+      "severity": "minor",
+      "verdict": "pass",
+      "evidence": "a docs page names /resolution"
+    },
+    {
+      "id": "resolution:door-verb",
+      "module": "resolution",
+      "lane": "work",
+      "team": "resolution",
+      "check": "door-verb",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "0 door verb(s), all registered"
+    },
+    {
+      "id": "resolution:empty-state",
+      "module": "resolution",
+      "lane": "work",
+      "team": "resolution",
+      "check": "empty-state",
+      "severity": "minor",
+      "verdict": "pass",
+      "evidence": "has an explicit empty state"
+    },
+    {
+      "id": "resolution:guided-honoured",
+      "module": "resolution",
+      "lane": "work",
+      "team": "resolution",
+      "check": "guided-honoured",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "1 guided tool(s), every one referenced"
+    },
+    {
+      "id": "resolution:manifest",
+      "module": "resolution",
+      "lane": "work",
+      "team": "resolution",
+      "check": "manifest",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "registry row + folder web/dashboard/src/modules/resolution"
+    },
+    {
+      "id": "resolution:no-raw-fetch",
+      "module": "resolution",
+      "lane": "work",
+      "team": "resolution",
+      "check": "no-raw-fetch",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "every door call goes through exec()"
+    },
+    {
+      "id": "resolution:pin",
+      "module": "resolution",
+      "lane": "work",
+      "team": "resolution",
+      "check": "pin",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "a vitest pin imports the module"
+    },
+    {
+      "id": "resolution:refusal",
+      "module": "resolution",
+      "lane": "work",
+      "team": "resolution",
+      "check": "refusal",
+      "severity": "minor",
+      "verdict": "pass",
+      "evidence": "renders the refusal it receives"
+    },
+    {
+      "id": "resolution:route",
+      "module": "resolution",
+      "lane": "work",
+      "team": "resolution",
+      "check": "route",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "route /resolution"
+    },
+    {
+      "id": "resolution:seat",
+      "module": "resolution",
+      "lane": "work",
+      "team": "resolution",
+      "check": "seat",
+      "severity": "major",
+      "verdict": "n/a",
+      "evidence": "read-only: no write verb to gate"
+    },
+    {
+      "id": "rules:crashtest",
+      "module": "rules",
+      "lane": "work",
+      "team": "rules",
+      "check": "crashtest",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "0 door verb(s), each named by a shipped pack"
+    },
+    {
+      "id": "rules:docs",
+      "module": "rules",
+      "lane": "work",
+      "team": "rules",
+      "check": "docs",
+      "severity": "minor",
+      "verdict": "pass",
+      "evidence": "a docs page names /rules"
+    },
+    {
+      "id": "rules:door-verb",
+      "module": "rules",
+      "lane": "work",
+      "team": "rules",
+      "check": "door-verb",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "0 door verb(s), all registered"
+    },
+    {
+      "id": "rules:empty-state",
+      "module": "rules",
+      "lane": "work",
+      "team": "rules",
+      "check": "empty-state",
+      "severity": "minor",
+      "verdict": "pass",
+      "evidence": "has an explicit empty state"
+    },
+    {
+      "id": "rules:guided-honoured",
+      "module": "rules",
+      "lane": "work",
+      "team": "rules",
+      "check": "guided-honoured",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "2 guided tool(s), every one referenced"
+    },
+    {
+      "id": "rules:manifest",
+      "module": "rules",
+      "lane": "work",
+      "team": "rules",
+      "check": "manifest",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "registry row + folder web/dashboard/src/modules/rules"
+    },
+    {
+      "id": "rules:no-raw-fetch",
+      "module": "rules",
+      "lane": "work",
+      "team": "rules",
+      "check": "no-raw-fetch",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "every door call goes through exec()"
+    },
+    {
+      "id": "rules:pin",
+      "module": "rules",
+      "lane": "work",
+      "team": "rules",
+      "check": "pin",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "a vitest pin imports the module"
+    },
+    {
+      "id": "rules:refusal",
+      "module": "rules",
+      "lane": "work",
+      "team": "rules",
+      "check": "refusal",
+      "severity": "minor",
+      "verdict": "pass",
+      "evidence": "renders the refusal it receives"
+    },
+    {
+      "id": "rules:route",
+      "module": "rules",
+      "lane": "work",
+      "team": "rules",
+      "check": "route",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "route /rules"
+    },
+    {
+      "id": "rules:seat",
+      "module": "rules",
+      "lane": "work",
+      "team": "rules",
+      "check": "seat",
+      "severity": "major",
+      "verdict": "n/a",
+      "evidence": "read-only: no write verb to gate"
+    },
+    {
+      "id": "settlements:crashtest",
+      "module": "settlements",
+      "lane": "work",
+      "team": "settlements",
+      "check": "crashtest",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "0 door verb(s), each named by a shipped pack"
+    },
+    {
+      "id": "settlements:docs",
+      "module": "settlements",
+      "lane": "work",
+      "team": "settlements",
+      "check": "docs",
+      "severity": "minor",
+      "verdict": "open",
+      "evidence": "no docs page names /settlements"
+    },
+    {
+      "id": "settlements:door-verb",
+      "module": "settlements",
+      "lane": "work",
+      "team": "settlements",
+      "check": "door-verb",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "0 door verb(s), all registered"
+    },
+    {
+      "id": "settlements:empty-state",
+      "module": "settlements",
+      "lane": "work",
+      "team": "settlements",
+      "check": "empty-state",
+      "severity": "minor",
+      "verdict": "pass",
+      "evidence": "has an explicit empty state"
+    },
+    {
+      "id": "settlements:guided-honoured",
+      "module": "settlements",
+      "lane": "work",
+      "team": "settlements",
+      "check": "guided-honoured",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "12 guided tool(s), every one referenced"
+    },
+    {
+      "id": "settlements:manifest",
+      "module": "settlements",
+      "lane": "work",
+      "team": "settlements",
+      "check": "manifest",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "registry row + folder web/dashboard/src/modules/settlements"
+    },
+    {
+      "id": "settlements:no-raw-fetch",
+      "module": "settlements",
+      "lane": "work",
+      "team": "settlements",
+      "check": "no-raw-fetch",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "every door call goes through exec()"
+    },
+    {
+      "id": "settlements:pin",
+      "module": "settlements",
+      "lane": "work",
+      "team": "settlements",
+      "check": "pin",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "a vitest pin imports the module"
+    },
+    {
+      "id": "settlements:refusal",
+      "module": "settlements",
+      "lane": "work",
+      "team": "settlements",
+      "check": "refusal",
+      "severity": "minor",
+      "verdict": "pass",
+      "evidence": "renders the refusal it receives"
+    },
+    {
+      "id": "settlements:route",
+      "module": "settlements",
+      "lane": "work",
+      "team": "settlements",
+      "check": "route",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "route /settlements"
+    },
+    {
+      "id": "settlements:seat",
+      "module": "settlements",
+      "lane": "work",
+      "team": "settlements",
+      "check": "seat",
+      "severity": "major",
+      "verdict": "n/a",
+      "evidence": "read-only: no write verb to gate"
+    },
+    {
+      "id": "sources:crashtest",
+      "module": "sources",
+      "lane": "work",
+      "team": "sources",
+      "check": "crashtest",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "0 door verb(s), each named by a shipped pack"
+    },
+    {
+      "id": "sources:docs",
+      "module": "sources",
+      "lane": "work",
+      "team": "sources",
+      "check": "docs",
+      "severity": "minor",
+      "verdict": "open",
+      "evidence": "no docs page names /sources"
+    },
+    {
+      "id": "sources:door-verb",
+      "module": "sources",
+      "lane": "work",
+      "team": "sources",
+      "check": "door-verb",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "0 door verb(s), all registered"
+    },
+    {
+      "id": "sources:empty-state",
+      "module": "sources",
+      "lane": "work",
+      "team": "sources",
+      "check": "empty-state",
+      "severity": "minor",
+      "verdict": "pass",
+      "evidence": "has an explicit empty state"
+    },
+    {
+      "id": "sources:guided-honoured",
+      "module": "sources",
+      "lane": "work",
+      "team": "sources",
+      "check": "guided-honoured",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "5 guided tool(s), every one referenced"
+    },
+    {
+      "id": "sources:manifest",
+      "module": "sources",
+      "lane": "work",
+      "team": "sources",
+      "check": "manifest",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "registry row + folder web/dashboard/src/modules/sources"
+    },
+    {
+      "id": "sources:no-raw-fetch",
+      "module": "sources",
+      "lane": "work",
+      "team": "sources",
+      "check": "no-raw-fetch",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "every door call goes through exec()"
+    },
+    {
+      "id": "sources:pin",
+      "module": "sources",
+      "lane": "work",
+      "team": "sources",
+      "check": "pin",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "a vitest pin imports the module"
+    },
+    {
+      "id": "sources:refusal",
+      "module": "sources",
+      "lane": "work",
+      "team": "sources",
+      "check": "refusal",
+      "severity": "minor",
+      "verdict": "pass",
+      "evidence": "renders the refusal it receives"
+    },
+    {
+      "id": "sources:route",
+      "module": "sources",
+      "lane": "work",
+      "team": "sources",
+      "check": "route",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "route /sources"
+    },
+    {
+      "id": "sources:seat",
+      "module": "sources",
+      "lane": "work",
+      "team": "sources",
+      "check": "seat",
+      "severity": "major",
+      "verdict": "n/a",
+      "evidence": "read-only: no write verb to gate"
+    },
+    {
+      "id": "streams:crashtest",
+      "module": "streams",
+      "lane": "work",
+      "team": "streams",
+      "check": "crashtest",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "0 door verb(s), each named by a shipped pack"
+    },
+    {
+      "id": "streams:docs",
+      "module": "streams",
+      "lane": "work",
+      "team": "streams",
+      "check": "docs",
+      "severity": "minor",
+      "verdict": "pass",
+      "evidence": "a docs page names /streams"
+    },
+    {
+      "id": "streams:door-verb",
+      "module": "streams",
+      "lane": "work",
+      "team": "streams",
+      "check": "door-verb",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "0 door verb(s), all registered"
+    },
+    {
+      "id": "streams:empty-state",
+      "module": "streams",
+      "lane": "work",
+      "team": "streams",
+      "check": "empty-state",
+      "severity": "minor",
+      "verdict": "pass",
+      "evidence": "has an explicit empty state"
+    },
+    {
+      "id": "streams:guided-honoured",
+      "module": "streams",
+      "lane": "work",
+      "team": "streams",
+      "check": "guided-honoured",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "13 guided tool(s), every one referenced"
+    },
+    {
+      "id": "streams:manifest",
+      "module": "streams",
+      "lane": "work",
+      "team": "streams",
+      "check": "manifest",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "registry row + folder web/dashboard/src/modules/streams"
+    },
+    {
+      "id": "streams:no-raw-fetch",
+      "module": "streams",
+      "lane": "work",
+      "team": "streams",
+      "check": "no-raw-fetch",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "every door call goes through exec()"
+    },
+    {
+      "id": "streams:pin",
+      "module": "streams",
+      "lane": "work",
+      "team": "streams",
+      "check": "pin",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "a vitest pin imports the module"
+    },
+    {
+      "id": "streams:refusal",
+      "module": "streams",
+      "lane": "work",
+      "team": "streams",
+      "check": "refusal",
+      "severity": "minor",
+      "verdict": "pass",
+      "evidence": "renders the refusal it receives"
+    },
+    {
+      "id": "streams:route",
+      "module": "streams",
+      "lane": "work",
+      "team": "streams",
+      "check": "route",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "route /streams"
+    },
+    {
+      "id": "streams:seat",
+      "module": "streams",
+      "lane": "work",
+      "team": "streams",
+      "check": "seat",
+      "severity": "major",
+      "verdict": "n/a",
+      "evidence": "read-only: no write verb to gate"
+    },
+    {
+      "id": "traveler:crashtest",
+      "module": "traveler",
+      "lane": "work",
+      "team": "traveler",
+      "check": "crashtest",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "5 door verb(s), each named by a shipped pack"
+    },
+    {
+      "id": "traveler:docs",
+      "module": "traveler",
+      "lane": "work",
+      "team": "traveler",
+      "check": "docs",
+      "severity": "minor",
+      "verdict": "pass",
+      "evidence": "a docs page names /traveler"
+    },
+    {
+      "id": "traveler:door-verb",
+      "module": "traveler",
+      "lane": "work",
+      "team": "traveler",
+      "check": "door-verb",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "5 door verb(s), all registered"
+    },
+    {
+      "id": "traveler:empty-state",
+      "module": "traveler",
+      "lane": "work",
+      "team": "traveler",
+      "check": "empty-state",
+      "severity": "minor",
+      "verdict": "pass",
+      "evidence": "has an explicit empty state"
+    },
+    {
+      "id": "traveler:guided-honoured",
+      "module": "traveler",
+      "lane": "work",
+      "team": "traveler",
+      "check": "guided-honoured",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "5 guided tool(s), every one referenced"
+    },
+    {
+      "id": "traveler:manifest",
+      "module": "traveler",
+      "lane": "work",
+      "team": "traveler",
+      "check": "manifest",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "registry row + folder web/dashboard/src/modules/traveler"
+    },
+    {
+      "id": "traveler:no-raw-fetch",
+      "module": "traveler",
+      "lane": "work",
+      "team": "traveler",
+      "check": "no-raw-fetch",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "every door call goes through exec()"
+    },
+    {
+      "id": "traveler:pin",
+      "module": "traveler",
+      "lane": "work",
+      "team": "traveler",
+      "check": "pin",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "a vitest pin imports the module"
+    },
+    {
+      "id": "traveler:refusal",
+      "module": "traveler",
+      "lane": "work",
+      "team": "traveler",
+      "check": "refusal",
+      "severity": "minor",
+      "verdict": "pass",
+      "evidence": "renders the refusal it receives"
+    },
+    {
+      "id": "traveler:route",
+      "module": "traveler",
+      "lane": "work",
+      "team": "traveler",
+      "check": "route",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "route /traveler"
+    },
+    {
+      "id": "traveler:seat",
+      "module": "traveler",
+      "lane": "work",
+      "team": "traveler",
+      "check": "seat",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "declares its operator/guest seat"
+    },
+    {
+      "id": "work:crashtest",
+      "module": "work",
+      "lane": "work",
+      "team": "work",
+      "check": "crashtest",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "1 door verb(s), each named by a shipped pack"
+    },
+    {
+      "id": "work:docs",
+      "module": "work",
+      "lane": "work",
+      "team": "work",
+      "check": "docs",
+      "severity": "minor",
+      "verdict": "pass",
+      "evidence": "a docs page names /work"
+    },
+    {
+      "id": "work:door-verb",
+      "module": "work",
+      "lane": "work",
+      "team": "work",
+      "check": "door-verb",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "1 door verb(s), all registered"
+    },
+    {
+      "id": "work:empty-state",
+      "module": "work",
+      "lane": "work",
+      "team": "work",
+      "check": "empty-state",
+      "severity": "minor",
+      "verdict": "pass",
+      "evidence": "has an explicit empty state"
+    },
+    {
+      "id": "work:guided-honoured",
+      "module": "work",
+      "lane": "work",
+      "team": "work",
+      "check": "guided-honoured",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "1 guided tool(s), every one referenced"
+    },
+    {
+      "id": "work:manifest",
+      "module": "work",
+      "lane": "work",
+      "team": "work",
+      "check": "manifest",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "registry row + folder web/dashboard/src/modules/work"
+    },
+    {
+      "id": "work:no-raw-fetch",
+      "module": "work",
+      "lane": "work",
+      "team": "work",
+      "check": "no-raw-fetch",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "every door call goes through exec()"
+    },
+    {
+      "id": "work:pin",
+      "module": "work",
+      "lane": "work",
+      "team": "work",
+      "check": "pin",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "a vitest pin imports the module"
+    },
+    {
+      "id": "work:refusal",
+      "module": "work",
+      "lane": "work",
+      "team": "work",
+      "check": "refusal",
+      "severity": "minor",
+      "verdict": "pass",
+      "evidence": "renders the refusal it receives"
+    },
+    {
+      "id": "work:route",
+      "module": "work",
+      "lane": "work",
+      "team": "work",
+      "check": "route",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "route /work"
+    },
+    {
+      "id": "work:seat",
+      "module": "work",
+      "lane": "work",
+      "team": "work",
+      "check": "seat",
+      "severity": "major",
+      "verdict": "n/a",
+      "evidence": "read-only: no write verb to gate"
+    },
+    {
+      "id": "workbench:crashtest",
+      "module": "workbench",
+      "lane": "work",
+      "team": "workbench",
+      "check": "crashtest",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "0 door verb(s), each named by a shipped pack"
+    },
+    {
+      "id": "workbench:docs",
+      "module": "workbench",
+      "lane": "work",
+      "team": "workbench",
+      "check": "docs",
+      "severity": "minor",
+      "verdict": "pass",
+      "evidence": "a docs page names /workbench"
+    },
+    {
+      "id": "workbench:door-verb",
+      "module": "workbench",
+      "lane": "work",
+      "team": "workbench",
+      "check": "door-verb",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "0 door verb(s), all registered"
+    },
+    {
+      "id": "workbench:empty-state",
+      "module": "workbench",
+      "lane": "work",
+      "team": "workbench",
+      "check": "empty-state",
+      "severity": "minor",
+      "verdict": "pass",
+      "evidence": "has an explicit empty state"
+    },
+    {
+      "id": "workbench:guided-honoured",
+      "module": "workbench",
+      "lane": "work",
+      "team": "workbench",
+      "check": "guided-honoured",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "4 guided tool(s), every one referenced"
+    },
+    {
+      "id": "workbench:manifest",
+      "module": "workbench",
+      "lane": "work",
+      "team": "workbench",
+      "check": "manifest",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "registry row + folder web/dashboard/src/modules/workbench"
+    },
+    {
+      "id": "workbench:no-raw-fetch",
+      "module": "workbench",
+      "lane": "work",
+      "team": "workbench",
+      "check": "no-raw-fetch",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "every door call goes through exec()"
+    },
+    {
+      "id": "workbench:pin",
+      "module": "workbench",
+      "lane": "work",
+      "team": "workbench",
+      "check": "pin",
+      "severity": "major",
+      "verdict": "pass",
+      "evidence": "a vitest pin imports the module"
+    },
+    {
+      "id": "workbench:refusal",
+      "module": "workbench",
+      "lane": "work",
+      "team": "workbench",
+      "check": "refusal",
+      "severity": "minor",
+      "verdict": "pass",
+      "evidence": "renders the refusal it receives"
+    },
+    {
+      "id": "workbench:route",
+      "module": "workbench",
+      "lane": "work",
+      "team": "workbench",
+      "check": "route",
+      "severity": "blocker",
+      "verdict": "pass",
+      "evidence": "route /workbench"
+    },
+    {
+      "id": "workbench:seat",
+      "module": "workbench",
+      "lane": "work",
+      "team": "workbench",
+      "check": "seat",
+      "severity": "major",
+      "verdict": "n/a",
+      "evidence": "read-only: no write verb to gate"
+    }
+  ]
+}
