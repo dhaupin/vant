@@ -69,4 +69,4 @@ vant hybrid --set github private  # Classify a provider
 - [Sync](/vant/operations/sync) - multi-provider sync and rewrite protection
 - [Providers](/vant/integrations/providers) - provider setup and capabilities
 - [GitHub](/vant/integrations/github) - GitHub setup
-- [Untrusted Remote](/vant/advanced/nsc9-spec) - the transport this trust model wraps
+- [Configuration](/vant/reference/config) - sync and provider keys

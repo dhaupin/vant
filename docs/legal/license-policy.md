@@ -70,4 +70,4 @@ The policy is reviewed with the release, and `reviewed` is the date of the last 
 
 ## Wiring
 
-The real-tree pin (`tests/license-policy.test.js` P13) grades the committed SBOM on every test run, so a dependency change that brings a refused class fails the wall. A dedicated step beside the existing `scripts/sbom.js --check` line in `.github/workflows/test.yml` would name the failure sooner; that line is owned by the CI lane and is not added here.
+The real-tree pin (`tests/license-policy.test.js` P13) grades the committed SBOM on every test run, so a dependency change that brings a refused class fails the wall. CI also runs `node scripts/license-policy.js` right after `node scripts/sbom.js --check` in the Structural scans step of `.github/workflows/test.yml`, so a refused class or stale exception fails the job directly.

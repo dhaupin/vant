@@ -10,6 +10,16 @@
       "title": "the base tip's own gates were red",
       "sections": [
         {
+          "name": "Docs once-over: complete nav, reference truth, and onboarding accuracy",
+          "items": [
+            "Added a nav coverage gate (`scripts/check-docs-nav.js`) so every docs page appears in the manual nav once and every `/vant` nav link resolves.",
+            "Linked the 42 published pages missing from the manual nav, including health, recovery runbooks, release, assurance, and security reference pages.",
+            "Fixed reference drift in CLI, MCP, config, storage, and tool-capability docs; refreshed security and operations counts, ADR evidence, and getting-started setup, sync, and onboarding steps.",
+            "Fixed generator drift in `scripts/tool-contract.js` and broken relative links in `.github/SECURITY.md`; refreshed the stale schema path in `models/public/vant/schema/transport-protocol.md`.",
+            "Trimmed historical and internal-only sections from public docs (automation, bulkheads, web headers, storage, and the NSC9 industrial seed) and recorded page-level removal candidates in the docs review."
+          ]
+        },
+        {
           "name": "Round 187: Shared frontend request guard, edge throttle and breaker hardening, and full-suite fixes",
           "items": []
         },

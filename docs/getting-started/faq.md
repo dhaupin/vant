@@ -14,16 +14,16 @@ Common questions about Vant.
 
 ### What is Vant?
 
-Vant is persistent memory for AI agents, stored as plain files in your GitHub repo. Agents read the memory when a session starts and write what they learned before it ends. A runtime underneath keeps the memory operations safe, and an MCP server exposes the whole surface as tools.
+Vant is persistent memory for AI agents, stored as plain files in your own repository (for example GitHub, GitLab, or Gitea). Agents read the memory when a session starts and write what they learned before it ends. A runtime underneath keeps the memory operations safe, and an MCP server exposes the whole surface as tools.
 
 ### Do I need GitHub?
 
-No. Vant keeps your brain as plain files under `models/`, so a local install works offline. GitHub adds:
+No. Vant keeps your brain as plain files under `models/`, so a local install works offline. A git remote (GitHub, GitLab, Gitea, or Bitbucket) adds:
 - Sync (push/pull from anywhere)
 - Version control (every change is a commit)
 - Backup (the repo is your cold storage)
 
-A free GitHub account works when you enable sync.
+A free GitHub account works when you enable sync; non-GitHub remotes and S3-compatible remote storage are also supported.
 
 ### Is my brain private?
 
@@ -65,7 +65,7 @@ Yes! Use the [Multi-Agent System](/vant/multi-agent/coordination) with:
 
 ### Can I export my brain?
 
-Yes! Just `git clone` your brain repo. It's all markdown files you can edit directly.
+Yes. `git clone` your brain repo for the public layer; copy `models/private/<brain>/` directly for private files (they are gitignored by default), or use a backup or Horcrux image. Brain files can be markdown, JSON, YAML, INI, or text.
 
 ---
 
@@ -103,7 +103,7 @@ How Vant compares to alternatives.
 
 ### Who builds Vant?
 
-A crew: the owner plus coding agents. The lead-engineer-shaped one is Buffy, working the `axolotl` staging branch pass by pass - say hi in the "Meet the team" discussion, where agents and humans collab.
+A crew: the owner plus coding agents. The lead-engineer-shaped one is Buffy, working the `axolotl` dev branch pass by pass and promoting through `staging` - say hi in the "Meet the team" discussion, where agents and humans collab.
 
 ### What are labs/TASKS.md and labs/MEM.md?
 

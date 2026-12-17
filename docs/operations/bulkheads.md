@@ -73,32 +73,12 @@ The refusal names the surface, the cap and the depth at the moment of the shed, 
 
 **webhooks** - `lib/webhooks.js` `send()` and `sendWebhook()` both run their outbound fetch through `bulkheads.run('webhooks', ...)`. A saturated surface refuses with `E_SHED` before a socket opens. `send()` rethrows the shed (a saturation is not a delivery failure) and `sendWebhook()` reports it as `{ ok: false, code: 'E_SHED' }`. Pins: `tests/bulkhead-wiring.test.js` W1-W4, and all four fail if the wrap is removed.
 
-## Not wired yet (measured, 2026-12-11)
+## Not wired yet
 
-The remaining sites, found by searching `lib/` for the outbound and write paths. Every line below still bypasses the registry:
-
-**provider** (8 sites, 3 packages + 1 inline fetch)
-- `lib/remote.js:200` - the provider API request (timeout and size caps live here)
-- `lib/embedders/openai.js:65`, `:98` - embed requests
-- `lib/connectors/mycelium.js:74` - connector request
-- `lib/connectors/pinecone.js:149` - vector upsert/query
-- `lib/connectors/s3.js:250`, `:367` - signed S3 requests
-- `lib/brain.js:2250` - inline `fetch` with no deadline (tracked separately)
-
-**mesh**
-- `lib/crew-bus.js:596` - the crew bus send
-- `lib/api.js:1325`, `:1740` - relay and remote calls
-- `lib/mcp.js:5650` - the MCP outbound fetch
-
-**storage**
-- `lib/storage/shared.js:496` (`writeJson`) and the storage writes beneath `lib/storage/` - a write path that is already awaited, so wrapping it is a call-site change, not a redesign
-
-**webhooks** - wired (see above).
-
-Wiring the rest is a call-site change in files this module does not own. Until then, their counts read zero and their caps bind nothing: this page is the map, `tests/bulkhead.test.js` proves the machinery, and `tests/bulkhead-wiring.test.js` proves the one surface that is deployed.
+The remaining provider, mesh, and storage paths still bypass the registry. Their counts read zero and their caps bind nothing until they are wrapped. This page names the wired surface and the pins; it does not keep a line-number inventory that ages with the code. `tests/bulkhead.test.js` proves the machinery, and `tests/bulkhead-wiring.test.js` proves the one surface deployed today.
 
 ## Also not covered
 
 - **Per-tenant bulkheads.** One `provider` budget is shared by every agent in the process. A single tenant with a large burst can shed another tenant's call. Per-actor caps need the actor in the key, and that key would be an unbounded label - it needs a bounded actor registry first.
-- **Timeouts.** A slot is held for as long as the wrapped call runs. The bulkhead does not impose a deadline; the transport's own timeout does. `lib/remote.js:200` already has one; the inline `lib/brain.js:2250` fetch does not.
+- **Timeouts.** A slot is held for as long as the wrapped call runs. The bulkhead does not impose a deadline; the transport's own timeout must bound it. See [Timeout budgets](/vant/operations/timeout-budget).
 - **Priority.** The queue is FIFO. A metadata write and a brain write wait in the same line.

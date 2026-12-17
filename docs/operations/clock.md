@@ -3,23 +3,23 @@ version: 0.8.6
 permalink: /operations/clock
 layout: default
 title: Clock
-description: Wall time, monotonic time, the skew budget, and the freshness sites that still opt out.
+description: Wall time, monotonic time, the skew budget, and the freshness decisions that refuse while the clock is untrusted.
 nav_order: 74
 ---
 
 # The clock: wall time, monotonic time, and the trust budget
 
-> Status: the primitives and the guard are landed and pinned (`vant#637`). The guard has **no caller yet**: no subsystem samples it and no freshness decision refuses through it. The sites to rewire are named by function at the end. Nothing in this page claims those sites are protected today.
+> Status: the primitives and the guard are landed and pinned (`vant#637`). Eight modules now ask the guard before answering a freshness question: `sudo`, `qos`, `api`, `escrow`, `persistent-grants`, `habitat`, `memory` and `network`. A decision refuses with `E_CLOCK_UNTRUSTED` while the clock is untrusted.
 
 ## The problem
 
-Vant reads `Date.now()` in **1037 executed places across 147 modules** (measured; `node tests/clock.test.js` prints the live number). Wall time is correct for an absolute stamp and wrong for a duration, because a wall clock can move:
+Vant reads `Date.now()` in **1039 executed places across 147 modules** (measured on 2026-12-17; `node tests/clock.test.js` prints the live number). Wall time is correct for an absolute stamp and wrong for a duration, because a wall clock can move:
 
 - an NTP correction steps it;
 - a suspended VM resumes with a stale clock;
 - an operator with root sets it.
 
-Two failures follow, and neither is logged today:
+Two failures follow if a freshness answer trusts wall time alone:
 
 | Jump | What breaks | How it looks |
 |---|---|---|
@@ -67,10 +67,10 @@ guard.isBefore(holdTimeoutWall);       // hold liveness: true | false | refuse
 guard.isTrusted();
 ```
 
-`observe()` compares `wallDelta - monoDelta`. Ordinary time moves both, so the difference is zero; a step leaves the jump behind, signed. A jump beyond the budget:
+`assertTrusted()` samples the clocks on every call, so a decision cannot answer through a jump and a caller does not have to remember to sample first. `observe()` compares `wallDelta - monoDelta`. Ordinary time moves both, so the difference is zero; a step leaves the jump behind, signed. A jump beyond the budget:
 
 - marks the clock **untrusted**;
-- emits one `security:clock` row carrying `jump_ms`, `direction` and `budget_ms`;
+- builds one conforming `security:clock` row carrying `jump_ms`, `direction` and `budget_ms` and passes it to the caller's `emit` when one was supplied;
 - makes every freshness decision **refuse** with `E_CLOCK_UNTRUSTED`, naming the decision, the jump and the budget.
 
 Refusing is the point. Answering "still fresh" after a backward jump re-admits a replay; answering "expired" after a forward jump voids a live hold. Guessing is not available.
@@ -78,6 +78,23 @@ Refusing is the point. Answering "still fresh" after a backward jump re-admits a
 Trust returns after `SETTLE_MS = 60_000` of **monotonic** time with no further jump. The window is monotonic, so the clock cannot shorten it, and a second jump restarts it (pin C9b).
 
 The event conforms to `vant.security-event/1` (`lib/security-event.js`) and is built through `create()`, so it is a closed, frozen, bounded row that `toJSONL()`/`fromJSONL()` round-trips (pin C6). It is deliberately **not** built through `fromBusEvent()`: that adapter would derive the code `SECURITY_EVENT_UNCLASSIFIED` from the payload, and a clock jump is exactly the row an aggregator must be able to count.
+
+## The callers
+
+Eight modules ask the guard before answering a freshness question. Each decision names itself in the call, so a refusal names the check that refused.
+
+| Module | Decision that asks the guard |
+|---|---|
+| `lib/sudo.js` `can()` | is a TTL escalation grant still live? |
+| `lib/qos.js` `RateLimiter.check()` | is this client inside its rate window? |
+| `lib/api.js` `_rideReplayDecision()` | was this ride nonce seen inside its TTL? |
+| `lib/escrow.js` | hold timeout, load-time hold prune, approval window, spend-rate window |
+| `lib/persistent-grants.js` `list({ activeOnly })` | is a durable grant still live? |
+| `lib/habitat.js` `verifyToken()` and `context()` | is a token or cached identity still live? |
+| `lib/memory.js` `_isExpired()` | has a TTL row expired? |
+| `lib/network.js` `isExpired()` | is this stamp older than its window? |
+
+The guard is created lazily per module and re-created when the clock source changes, so a test that installs `clock.fake()` takes a fresh baseline instead of seeing an apparent jump on its first decision. Caller suites are `tests/clock-callers.test.js` and `tests/clock-callers-wave2.test.js`.
 
 ## What is proven
 
@@ -99,16 +116,16 @@ The 5s budget and the 60s settle are the only two constants; both are in `lib/cl
 
 ## The opt-out census
 
-Measured on this tree, executed `Date.now()` calls outside `lib/vendor` (comments and prose are not counted):
+Measured on 2026-12-17, executed `Date.now()` calls outside `lib/vendor` (comments and prose are not counted):
 
-**1037 sites in 147 modules.** The worst offenders:
+**1039 sites in 147 modules.** The worst offenders:
 
 | Module | Sites | Why it is not a defect by itself |
 |---|---|---|
-| `lib/escrow.js` | 68 | mostly `timestamp:` on bus events and store rows (wall stamps - correct) |
+| `lib/escrow.js` | 70 | mostly `timestamp:` on bus events and store rows (wall stamps - correct) |
 | `lib/cron.js` | 35 | schedule arithmetic (wall by design) |
 | `lib/network.js` | 29 | retry/backoff bookkeeping and `isExpired()` |
-| `lib/qos.js` | 29 | rate-limit windows (durations - the real rewiring candidates) |
+| `lib/qos.js` | 29 | rate-limit windows (a duration; the guard gates the answer, not the arithmetic) |
 | `lib/teams.js` | 27 | row stamps |
 | `lib/brain.js` | 26 | row stamps |
 | `lib/audit.js` | 25 | ledger stamps (must stay wall) |
@@ -117,34 +134,17 @@ Measured on this tree, executed `Date.now()` calls outside `lib/vendor` (comment
 | `lib/consensus.js` | 22 | vote windows |
 | `lib/msg.js` | 22 | row stamps |
 | `lib/lock.js` | 19 | stale-lock age (file mtime - wall by design, see below) |
-| `lib/sudo.js` | 19 | grant TTL expiry (the real rewiring candidates) |
-| `lib/memory.js` | 18 | memory row TTL |
+| `lib/sudo.js` | 19 | grant TTL expiry (the decision asks the guard) |
+| `lib/memory.js` | 18 | memory row TTL (the decision asks the guard) |
 
 Two families are **not** defects and should not be "fixed":
 
 - **Row stamps.** A ledger row, an audit row, a bus payload's `timestamp:` is an absolute instant a human reads after a restart. Wall time is the right answer.
 - **File-age decisions.** `lib/lock.js` decides staleness from a lockfile's mtime, which is wall time on disk. A monotonic clock cannot answer a question about a file another process wrote. The grace window (`staleMs + graceMs`) is the existing mitigation.
 
-## The sites to rewire (not done)
+## What is still not wired
 
-These answer a **freshness** question from wall time. Each needs `guard.observe()` at a sampling point (a timer, or the top of the call) and the decision routed through `guard.withinWindow()` / `guard.isBefore()`:
-
-| Site | Decision |
-|---|---|
-| `lib/api.js` `_relayNonceTouched()` | ride nonce replay window (`RIDE_NONCE_TTL_MS` = 10 min, cap 4096) |
-| `lib/api.js` `rideAnswer()` | the refusal that answers "this nonce was already used" |
-| `lib/escrow.js` `_checkHold()` | `Date.now() > hold.timeout` - a forward jump voids a live hold |
-| `lib/escrow.js` `load()` prune | the same comparison at load, so expired holds do not hydrate |
-| `lib/habitat.js` `verifyToken()` | `Date.now() > record.expiresAt` - bearer token expiry |
-| `lib/sudo.js` TTL grant paths | grant expiry and revalidation |
-| `lib/persistent-grants.js` listing | `g.expires_at > now` - durable grant listing |
-| `lib/memory.js` `_isExpired()` | memory row TTL |
-| `lib/network.js` `isExpired()` | the generic age helper every caller inherits |
-
-Rewiring is a behaviour change with an operator consequence: a process that has just seen a clock jump will **refuse** these decisions for 60s instead of answering. That is the intended posture, but it belongs to an operator decision, not to a silent landing. Until then this page is the honest record: the guard is proven, the call sites are not protected.
-
-## Not wired
-
-- No timer samples the shared guard (`require('./clock-guard').shared()` is built but nobody calls `observe()`).
-- No `security:clock` row reaches the audit ledger or `lib/event-wiring.js`.
-- `lib/qos.js` rate-limit windows still measure with `Date.now()`: a backward jump widens a window, a forward jump empties it. Same class, separate issue.
+- **No timer samples the shared guard.** `require('./clock-guard').shared()` exists, but no subsystem calls `observe()` on it. Each caller module keeps its own guard, and its decision samples the clocks when it runs.
+- **No `security:clock` row reaches the ledger or event wiring.** The caller guards call `createGuard()` without an emitter. The row shape is built and pinned, but nothing subscribes it to `lib/event-wiring.js` or `lib/audit.js` yet.
+- **Rate windows still compute ages with `Date.now()`.** The guard decides whether an answer is allowed; a skew inside the 5-second budget can still move a window edge by up to that drift. Moving the arithmetic to monotonic deadlines is separate work.
+- **Freshness paths still compute in wall time.** The callers above ask the guard, then use `Date.now()` for the arithmetic. Where those numbers are durations, the monotonic helpers are the next step.

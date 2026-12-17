@@ -126,6 +126,8 @@ Retry `act` with exponential backoff.
 await vant.actWithRetry(() => doWork(), { retries: 3, backoff: 1000 })
 ```
 
+This wrapper retries only when `act` throws. The normal operation-failure paths in `act` return `{ error, code: 'ERROR' }` instead of throwing, so a returned refusal ends the loop on the first try; only an unexpected throw reaches `retries`.
+
 | Param | Type | Default | What |
 |-------|------|---------|------|
 | retries | number | `3` | Number of retries after the first attempt |

@@ -100,6 +100,8 @@ async function basicExample() {
 
 ### Persistent Agent Loop
 
+This assumes `getNextTask()` and `processTask()` are defined by your workload:
+
 ```javascript
 const { memory } = require('./lib/memory');
 const execSync = require('child_process').execSync;
@@ -125,33 +127,24 @@ async function agentLoop() {
 
 ### With Locking (Multi-Agent Safe)
 
+Hold the brain lease while writing so two local agents do not overlap. Private memory files stay local and are gitignored by default; use backup or Horcrux for those, and commit tracked public files when you need them in git. For git branch isolation, see [Branches](/vant/multi-agent/branches).
+
 ```javascript
 const brainLock = require('./lib/brain-lock');
-const branch = require('./lib/branch');
+const { memory } = require('./lib/memory');
 
-async function safeWrite(agentId, content) {
-  // 1. Acquire lock
+async function safeWrite(agentId, lesson) {
+  // 1. Acquire the brain lease
   const token = await brainLock.acquireBrainLock(agentId);
   if (!token) {
     throw new Error('Brain is locked by another agent');
   }
-  
+
   try {
-    // 2. Switch to your branch
-    await branch.checkout(agentId);
-    
-    // 3. Do work (plain fs under your agent's brain dir)
-    const fs = require('fs');
-    const lessonsPath = `models/private/${agentId}/lessons.md`;
-    let lessons = fs.existsSync(lessonsPath) ? fs.readFileSync(lessonsPath, 'utf8') : '';
-    lessons += `\n${content}\n`;
-    fs.writeFileSync(lessonsPath, lessons);
-    
-    // 4. Commit
-    await branch.commit(agentId, `Agent ${agentId}: ${content}`);
-    
+    // 2. Write through the memory surface (security chain + atomic write)
+    await memory.learn('lessons/shared-note', lesson);
   } finally {
-    // 5. Always release
+    // 3. Always release the lease
     await brainLock.releaseBrainLock(agentId, token);
   }
 }
@@ -189,7 +182,11 @@ async function addLesson(lesson) {
   await memory.learn(key, `## ${timestamp}\n\n${lesson}\n`);
 }
 
-await addLesson('Remember to always test edge cases');
+async function main() {
+  await addLesson('Remember to always test edge cases');
+}
+
+main();
 ```
 
 ### MCP Server Integration
@@ -254,9 +251,10 @@ defaultEvent.on('sync:push:complete', (info) => {
   console.log(`Synced across ${info.providers} provider(s)`);
 });
 
-// 2. Or register an outbound webhook - an HTTP endpoint gets POSTed
-//    (server refuses to bind without VANT_WEBHOOK_SECRET set)
-//    CLI: vant webhooks add <url> <event>
+// 2. Or send outbound HTTP webhooks in code with lib/webhooks:
+//    await webhooks.sendWebhook(url, payload) (the server refuses to bind
+//    without VANT_WEBHOOK_SECRET set; the `vant webhooks add` CLI is refused
+//    because there is no persistent registry).
 ```
 
 ### Version & Succession
@@ -315,9 +313,7 @@ function customBrainExample() {
 
 ## Share Your Project
 
-1. Fork the repo
-2. Add your example to the wiki
-3. Open an issue to share
+Open a pull request with your example, or open an issue with the link and a short note on what it demonstrates.
 
 ## Related
 

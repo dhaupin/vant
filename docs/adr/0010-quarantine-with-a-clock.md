@@ -42,8 +42,8 @@ The cost is discipline: a skip costs a person's name and a date, so a small inve
 
 ## Evidence
 
-- `scripts/test-quarantine.js` line 53: the 31-day default window; line 55 the ten-character reason floor; line 327 `EXPIRED`; line 341 `UNREGISTERED_SKIP`; line 354 `STALE_ENTRY`.
+- `scripts/test-quarantine.js` line 53: the 31-day default window; line 55 the ten-character reason floor; line 323 `EXPIRED`; line 337 `UNREGISTERED_SKIP`; line 350 `STALE_ENTRY`; line 207 `INVALID_ENTRY`.
 - `tests/quarantine.json`: the register, which is an empty array on this tree.
-- `.github/workflows/test.yml` line 120: the "Test quarantine gate" step, which runs `npm run lint:quarantine` at line 127.
-- `tests/quarantine-policy.test.js` pin Q12: reads the workflow and the script name, so the wiring itself is graded.
+- `.github/workflows/test.yml` line 156: the "Test quarantine gate" step, which runs `npm run lint:quarantine` at line 163.
+- `tests/quarantine-policy.test.js` pin Q12 at line 259: reads the workflow and the script name, so the wiring itself is graded.
 - `docs/testing/quarantine.md`: the review clock and the CI section, for an operator who has to open an entry.

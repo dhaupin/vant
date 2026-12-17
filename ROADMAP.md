@@ -12,6 +12,7 @@ The current line ships and maintains:
 
 - **The brain**: multi-brain layout under `models/public/<brain>/` and `models/private/<brain>/`, a persisted stack in `models/state.json`, automatic legacy import with snapshot and rollback, and markdown, JSON, YAML, INI, and text formats.
 - **Memory and retrieval**: key-value and document memory with TTL, geometric addressing, keyword and semantic search, rerank, citations, and memory pruning.
+- **Context assembly**: prompt-cache-aware layers (`context_build`, `context_layers`, `context_cache`) with deterministic ordering and a cache heartbeat.
 - **Boot and continuity**: `vant start`, wake and sleep loops, succession trust levels, eras, and Horcrux backup and restore.
 - **Security and storage**: sandbox capabilities, input validation, rate limits, escrow, an HMAC-anchored audit chain, a write-ahead journal, atomic writes, locks, encryption, guest identities, and operator seats.
 - **Doors**: the MCP door, the REST sidecar, the webhook and relay surface, the headless pod, and the traveler and carrier lanes.
@@ -37,7 +38,6 @@ These are ideas with no committed release date. Open an issue or a discussion be
 
 ### Memory and context
 
-- Prompt-cache-aware context assembly with deterministic layer ordering.
 - Parallel brain stacking with explicit per-operation brain selection and graph routing.
 - Category or semantic-address storage for brain files.
 - Embeddable default seed for airgapped boot when `models/` is missing.
@@ -51,7 +51,7 @@ These are ideas with no committed release date. Open an issue or a discussion be
 ### Transports and media
 
 - Video, audio, and container steganography for larger carrier payloads.
-- Versioned Horcrux migration and metadata inspection.
+- Versioned Horcrux migration.
 - Full-corpus public and private Horcrux backups.
 
 ### Integrations and operations

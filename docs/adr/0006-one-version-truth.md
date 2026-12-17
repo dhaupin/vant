@@ -39,8 +39,8 @@ A bump is one edit plus a regeneration, and the wall names the file that still c
 ## Evidence
 
 - `package.json` line 3: the one hand-written version.
-- `lib/version.js` line 1: the module reads `package.json` rather than repeating the number.
-- `tests/version.test.js` line 44: `checkVersionTruth` and its list of living claims, plus the two negative controls below it.
+- `lib/version.js` line 51: the module reads `package.json` rather than repeating the number.
+- `tests/version.test.js` line 57: `checkVersionTruth` and its list of living claims, plus the negative controls below it.
 - `Dockerfile` line 30: the build argument that must match.
-- `.github/workflows/release.yml` line 122: the publish gate constant that a stale copy would exempt.
-- `models/public/vant/meta.json` line 1: the shipped template metadata.
+- `.github/workflows/release.yml` line 138: the publish gate constant that a stale copy would exempt.
+- `models/public/vant/meta.json` line 3: the shipped template metadata version.

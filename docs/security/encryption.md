@@ -244,7 +244,8 @@ A successful recovery appends `key:recover` to the audit chain (set id, threshol
 | Variable | Purpose |
 |----------|---------|
 | `VANT_TOKEN_SECRET` | Secret for signing auth tokens |
-| `VANT_API_KEY` | Server authentication |
+| `VANT_AUTH_KEY` | Canonical shared auth key for the HTTP doors |
+| `VANT_API_KEY`, `VANT_MCP_API_KEY` | Deprecated aliases for `VANT_AUTH_KEY` |
 | `VANT_MSG_ENCRYPTED` | Enable message encryption (default: true) |
 | `VANT_KEYCHAIN` | Use the OS keychain for the transport key (default: false) |
 | `VANT_STORAGE_KEY` | Key for at-rest storage and brain encryption (no default) |

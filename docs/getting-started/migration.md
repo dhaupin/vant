@@ -56,10 +56,10 @@ vant start --no-migrate                     # start without the auto-import (adv
 The imported brain needs a name, chosen in this order:
 
 1. `--brain-name <name>` if you pass it
-2. the brain-name environment variable, if your environment sets one
+2. `VANT_BRAIN`, if your environment sets one
 3. the default: `vant`
 
-Names are segment-validated. A hostile or invalid name falls back to the default instead of failing the import. Whatever name wins, the banner on `vant start` and `vant migrate --status` tell you which one was used and why.
+Names are segment-validated. A hostile or invalid name falls back to the default instead of failing the import. The `vant migrate --apply` output and the `vant start` banner name the brain they imported; `vant migrate --status` shows whether layout work is still pending.
 
 ## The safety contract
 
@@ -85,7 +85,15 @@ MCP clients can ask the same question with the `brain_migration_status` tool, li
 
 ## Docker installs
 
-Pull the new image and start it as usual: the migration runs inside the container on first start, against your mounted `models/` volume, with the same guarantees. Nothing about your volume layout needs to change by hand. Deployment details, ports, and the image env contract are in the [Deploy guide](/vant/getting-started/deploy) and the repo's `DEPLOY.md`.
+Pull the new image and start it as usual. The default container command is `node bin/vant.js all`, which does not run the layout migration. On a mounted `models/` volume from an older release, run the migration once inside the container:
+
+```bash
+docker exec vant node bin/vant.js migrate --status
+docker exec vant node bin/vant.js migrate --dry-run
+docker exec vant node bin/vant.js migrate --apply
+```
+
+The migration uses the same snapshot and verification guarantees as a local run. Nothing about your volume layout needs to change by hand. Deployment details, ports, and the image env contract are in the [Deploy guide](/vant/getting-started/deploy) and the repo's `DEPLOY.md`.
 
 ## Troubleshooting
 

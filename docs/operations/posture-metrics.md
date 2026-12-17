@@ -9,12 +9,15 @@ nav_order: 76
 
 # Posture metrics
 
-`lib/posture-metrics.js` counts what the audit ledger already records: refusals by code, by module and by actor, over a time window, plus the chain-witness ratio. `scripts/metrics-report.js` prints it. There is no second trail: the ledger in `lib/audit.js` is the only source.
+`lib/posture-metrics.js` counts what the audit ledger already records: refusals by code, by module and by actor, over a time window, plus the chain-witness ratio. `vant security metrics` prints it; `scripts/metrics-report.js` is the same entry point for a checkout without the CLI route. There is no second trail: the ledger in `lib/audit.js` is the only source.
 
 ```bash
-node scripts/metrics-report.js --since 7d
-node scripts/metrics-report.js --since 24h --json
-node scripts/metrics-report.js --since 30d --prometheus
+vant security metrics --since 7d
+vant security metrics --since 24h --json
+vant security metrics --since 30d --prometheus
+
+# same entry point without the CLI route
+node scripts/metrics-report.js --since 7d --json
 ```
 
 Exit codes: `0` report printed (whatever the verdict), `1` a bad window or usage, `2` the ledger exists but could not be read. A torn ledger is a refusal, never an empty report.
@@ -44,23 +47,23 @@ Zero refusals is not success. A gate that stops refusing is a gate that stopped 
 
 The posture also depends on the pins behind each module. `npm run lint:coverage-floor` measures function coverage for nine security-critical modules from V8 process coverage and fails when one drops under its measured floor:
 
-| Module | Coverage | Floor |
+| Module | Measured | Floor |
 | --- | --- | --- |
-| `lib/delegation.js` | 100.0% | 80 |
-| `lib/taint.js` | 96.4% | 77 |
-| `lib/memory.js` | 84.4% | 67 |
-| `lib/escrow.js` | 53.8% | 43 |
-| `lib/network.js` | 50.8% | 40 |
-| `lib/audit.js` | 39.7% | 31 |
-| `lib/server.js` | 26.3% | 21 |
-| `lib/sandbox.js` | 21.6% | 17 |
-| `lib/mcp.js` | 9.5% | 7 |
+| `lib/delegation.js` | 100.0% | 98% |
+| `lib/taint.js` | 96.4% | 94.4% |
+| `lib/memory.js` | 85.3% | 83.3% |
+| `lib/escrow.js` | 59.2% | 57.2% |
+| `lib/network.js` | 49.2% (CI runner; 55.4% local) | 47.2% |
+| `lib/audit.js` | 36.9% | 34.9% |
+| `lib/server.js` | 26.3% | 24.3% |
+| `lib/sandbox.js` | 21.6% | 19.6% |
+| `lib/mcp.js` | 9.5% | 7.5% |
 
-The floor is the measured number less 20 percent, so a refactor that removes a covered path fails instead of passing quietly. The margin is a ratio because the function count V8 reports for a file moves between node majors: `lib/network.js` measures 50.8 percent on Node 24 and 43.9 percent on Node 22. The gate, the metric and the limit are on [the coverage floor page](/testing/coverage-floor).
+The floor is the recorded measurement less two points, so a refactor that removes a covered path fails instead of passing quietly. A floor looser than that allowance is refused as `FLOOR_TOO_LOOSE`. The gate, the metric and the current numbers are on [the coverage floor page](/testing/coverage-floor).
 
 ## JSON shape
 
-`--json` prints the frozen report from `aggregate()` plus `source` and label counts:
+`--json` prints the frozen report from `aggregate()` plus `source` and label counts. The values below show the shape; they are from an earlier window:
 
 ```json
 {
@@ -114,25 +117,23 @@ vant_security_posture_suspicious 0
 
 **No HTTP route serves this.** `vant#610` asks for an optional `/metrics`, and that route is an operator decision, not a library default: a metrics door is an unauthenticated read of your security posture, so it must be off by default, loopback-bound, and opened deliberately. The text is here; the door is yours to hang. The REST door already binds loopback by default (`VANT_SERVER_BIND`), and `lib/server.js` refuses plaintext on a non-loopback bind - use those rules if you serve it.
 
-## What this checkout measures today
+## A measured snapshot
 
-7-day window, 2026-12-11:
+7-day window, 2026-12-17 on this checkout:
 
 | metric | value |
 | --- | --- |
-| ledger rows | 1762 |
-| rows in window | 1741 |
-| refusals | 244 |
+| rows in window | 128 |
+| refusals | 2 |
 | verdict | `live` |
-| coded refusals | 29 (`STATE_LOCK_HELD`) |
-| uncoded refusals | 215 |
-| chain witness | 1741/1741 digests, 455 name a predecessor |
+| coded refusals | 2 (`STATE_LOCK_HELD`) |
+| uncoded refusals | 0 |
+| chain witness | 128/128 digests, 128 name a predecessor |
 | actor labels | 1 (`unknown` - no row in the window names an actor) |
 
-The finding: **88% of the refusals in this window carry no machine code.** A denial that cannot be aggregated by code is not alertable, which is the same gap `vant#606` names for shipped rows. The counts are honest about it (`UNCODED` is a bucket), and the fix is to attach a code at the refusing site, not to make the report guess one.
+The numbers move with use; rerun the report for the current window. `UNCODED` stays a bucket because a refusal without a machine code is still a refusal: attach a code at the refusing site instead of making the report guess one.
 
 ## Not done here
 
-- No CLI verb. Wiring `vant security metrics` into `bin/vant.js` is a one-line dispatch in the parent command's case block.
 - No CI job. The report exits 0 on any verdict on purpose; a gate that fails on `suspicious` would fail every quiet week. If it is gated, gate the `suspicious`-on-a-busy-window case only.
 - No per-tenant breakdown: the ledger is per brain, and multi-brain aggregation reads several ledgers (not attempted).

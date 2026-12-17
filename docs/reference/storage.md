@@ -40,9 +40,10 @@ Storage (abstract base)
 ├── VectorStorage  (vector embeddings)
 ├── StateStorage   (state management)
 ├── ConfigStorage (configuration)
-├── LockStorage   (file-based locks)
 ├── SchemaStorage (JSON schemas)
-└── IslandStorage (brain islands)
+├── IslandStorage (brain islands)
+├── ReposStorage  (mounted repositories)
+└── RemoteStorage (S3-compatible remote store)
 ```
 
 Connectors are a sibling of the storage tier, not a child of it: the shipped
@@ -152,21 +153,11 @@ config.set('features.autoSync', true);
 const all = config.getAll();
 ```
 
-### Lock Storage
+### Locks (not storage)
 
-```js
-const lock = Storage.get('lock');
-
-// Acquire lock
-const token = lock.acquire('resource_id', { ttl: 60000 });
-
-// Check/renew
-lock.has('resource_id');
-lock.renew('resource_id', { ttl: 60000 });
-
-// Release
-lock.release('resource_id', token);
-```
+File-based locks live in `lib/lock.js` (cross-process mutex) and
+`lib/brain-lock.js` (authorization lease), not in the storage factory.
+See [Locks API](/vant/reference/locks).
 
 ---
 
@@ -249,33 +240,6 @@ See [GitHub Terms of Service](https://docs.github.com/en/github/site-policy/gith
 
 ---
 
-## Migration from v0.8.4
-
-**Warning**: This is a clean-slate refactor. No backward compatibility provided.
-
-### Files Merged into the Factory
-
-- `lib/vector-store.js` -> `Storage.get('vector')` (VectorStorage)
-- `lib/repos.js` -> `Storage.get('repos')` (ReposStorage)
-- `lib/state.js` -> `Storage.get('state')` (StateStorage)
-
-`lib/brain.js` was NOT deleted - it remains the core brain router.
-
-### Migration Example
-
-```js
-// OLD (v0.8.4)
-const brain = require('./brain');
-const content = await brain.get('identity', 'lessons.md');
-
-// NEW (v0.8.6)
-const Storage = require('./storage');
-const brain = Storage.get('brain');
-const content = brain.get('identity', 'lessons.md');
-```
-
----
-
 ## API Reference
 
 ### Storage.get(type, options)
@@ -284,7 +248,7 @@ Factory method to get storage instance.
 
 | Parameter | Type | Description |
 |-----------|------|-------------|
-| type | string | Storage type: 'file', 'brain', 'vector', 'state', 'config', 'lock', 'schema', 'island' |
+| type | string | Storage type: 'file', 'brain', 'vector', 'state', 'config', 'schema', 'island', 'repos', 'remote' |
 | options | object | Connector config, etc |
 
 Returns: Storage instance
@@ -343,14 +307,7 @@ Returns: Storage instance
 | save() | Save to disk |
 | load() | Load from disk |
 
-### LockStorage
-
-| Method | Description |
-|--------|-------------|
-| acquire(id, options) | Acquire lock |
-| has(id) | Check lock exists |
-| renew(id, options) | Renew lock |
-| release(id, token) | Release lock |
+Locks are not part of the storage factory; use the [Locks API](/vant/reference/locks).
 
 ---
 

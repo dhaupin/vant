@@ -7,11 +7,12 @@
  * without parsing it, and a summary that names a COUNT cannot say which file
  * failed without a reader scraping the lines above it.
  *
- * SCOPE, and why this one. `npm run lint:docs` chains five gates:
+ * SCOPE, and why this one. `npm run lint:docs` chains six gates:
  *
  *   scripts/check-docs-style.js          -> gate `docs-style`
  *   scripts/check-docs-links.js          -> gate `docs-links`
  *   scripts/check-docs-frontmatter.js    -> gate `docs-frontmatter`
+ *   scripts/check-docs-nav.js            -> gate `docs-nav`
  *   scripts/check-language.js            -> gate `language`
  *   scripts/check-docs-truthfulness.js   -> gate `docs-truthfulness`
  *
@@ -62,6 +63,7 @@ const GATE_IDS = Object.freeze([
     'docs-style',
     'docs-links',
     'docs-frontmatter',
+    'docs-nav',
     'language',
     'docs-truthfulness',
     'fiction-signatures'
