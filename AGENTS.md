@@ -3857,3 +3857,41 @@ Two flakes seen while promoting, neither a content regression:
   simultaneous VANT CI runs of one SHA**; one of the three had its `floor (N)`
   jobs fail while the other two were green. Wait for the last run, or space the
   branch pushes out.
+
+## Discovery: 2026-12-17 - Round 186e (the dashboard read as a backlog: lanes, teams, 517 issues)
+
+### The model (`scripts/dashboard-issues.js`)
+One issue per (module, check), twelve checks, deterministic. The registry's
+`sections` are the LANES (a dept in the teams vocabulary), each module is a
+TEAM, each issue is a work item. `--seat` builds that chart through `lib/teams`
+in a scratch brain (org `vant-dashboard`, 3 depts, 47 teams) - idempotent, so a
+re-run reuses the org instead of refusing "Org already exists".
+
+Checks: `manifest`, `route`, `door-verb`, `guided-honoured`, `pin`,
+`crashtest`, `refusal`, `no-raw-fetch`, `seat`, `empty-state`, `docs`.
+Gate: `npm run lint:dashboard-issues` (`--check`) against
+`labs/issues/dashboard-baseline.json` - a NEW open issue fails, a fixed one must
+be removed in the same change (the crashtest known-findings shape).
+
+### Three heuristic lessons (each cost a false positive)
+- **A literal scan is not a call graph.** `agora` dispatches through a table
+  (`exec(AGORA_ACTION_TOOLS[action], ...)`), so its guided tools have no literal
+  call site. The census now answers `unproven` when it sees a dispatch table
+  instead of guessing "open".
+- **A shared component is a refusal surface.** `context` never says "error" but
+  renders `ToolReadCard state={...}`, which handles loading/refusal. Match the
+  shared renderer (`ToolReadCard|state={|PodReadState`), not the word.
+- **A pre-connection probe cannot use the shared client.** `onboarding` and
+  `settings` `fetch(origin + "/health")` before a session exists; `exec()` cannot
+  address an unbound origin. Those are `justified`, with the reason in the row.
+  `audit`'s `fetch("/api/audit?limit=50")` is the real one: it bypasses the
+  property scope and the build stamp.
+
+### The measured backlog (517 issues, 21 open)
+15 routes no docs page names, `struct-audit` with no pin, `audit`'s raw fetch,
+five modules with no empty state. The team-vs-T read the round was asked for:
+`organizations` 10/11 (docs gap), `traveler` 11/11.
+
+### Testing law
+Grade a gate through a CHILD process with a temp baseline (I6): a gate that
+always exits 0 cannot pass a pin that asserts exit 1 on a hidden open issue.

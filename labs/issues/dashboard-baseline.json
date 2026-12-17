@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "note": "The accepted dashboard backlog. An open issue not listed here fails `node scripts/dashboard-issues.js --check`; a listed issue that is fixed must be removed in the same change.",
+  "accepted": [
+    "audit:no-raw-fetch",
+    "budgets:docs",
+    "chat:docs",
+    "config:empty-state",
+    "governance:docs",
+    "habitats:docs",
+    "nodes:docs",
+    "objects:docs",
+    "onboarding:docs",
+    "onboarding:empty-state",
+    "organizations:docs",
+    "origins:docs",
+    "pairing:docs",
+    "qos:empty-state",
+    "schedules:docs",
+    "settlements:docs",
+    "sources:docs",
+    "struct-audit:docs",
+    "struct-audit:empty-state",
+    "struct-audit:pin",
+    "users:docs"
+  ]
+}
