@@ -1,4 +1,5 @@
 import * as React from "react";
+import { safeExternalUrl } from "../lib/safe-url";
 
 /**
  * StructAudit — the combined STRUCT audit data contract + adapter stubs
@@ -352,6 +353,7 @@ export function StructAuditBoard({ feeds, cap = 3 }: StructAuditBoardProps): Rea
           );
         }
         const verdict = verdictOf(feed);
+        const sourceHref = safeExternalUrl(feed.sourceHref);
         return (
           <div key={feed.source} className="rounded-lg border border-line bg-surface p-4">
             <div className="flex flex-wrap items-center gap-2">
@@ -395,9 +397,13 @@ export function StructAuditBoard({ feeds, cap = 3 }: StructAuditBoardProps): Rea
             </div>
             {feed.sourceHref ? (
               <p className="mt-2 text-[11px] text-ink-soft">
-                <a className="underline decoration-line hover:decoration-ink-soft" href={feed.sourceHref} target="_blank" rel="noopener noreferrer">
-                  {feed.sourceHref}
-                </a>
+                {sourceHref ? (
+                  <a className="underline decoration-line hover:decoration-ink-soft" href={sourceHref} target="_blank" rel="noopener noreferrer">
+                    {feed.sourceHref}
+                  </a>
+                ) : (
+                  <span>{feed.sourceHref}</span>
+                )}
               </p>
             ) : null}
           </div>
