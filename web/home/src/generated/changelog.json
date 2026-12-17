@@ -10,6 +10,10 @@
       "title": "the base tip's own gates were red",
       "sections": [
         {
+          "name": "Round 187: Shared frontend request guard, edge throttle and breaker hardening, and full-suite fixes",
+          "items": []
+        },
+        {
           "name": "Round 185: Guest brain state leak fix, verified guest binds, refusal details, fetch timeouts, chat tail safety",
           "items": []
         },

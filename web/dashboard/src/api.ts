@@ -16,6 +16,7 @@ import {
   classifyActionResult,
   recordBrowserAction,
 } from "./lib/action-trail";
+import { RequestGuardError, requestGuard, stableKey } from "./lib/request-guard";
 
 /**
  * The ONE typed client every module uses (prd-web.md 3.3 resp. 4). It
@@ -97,6 +98,20 @@ export class ApiError extends Error {
   }
 }
 
+async function guarded<T>(key: string, fn: () => Promise<T>): Promise<T> {
+  try {
+    return await requestGuard.run(key, fn);
+  } catch (error) {
+    if (error instanceof RequestGuardError) {
+      throw new ApiError(error.message, "refused", 429, {
+        code: error.code,
+        retryAfterSeconds: error.retryAfterSeconds,
+      });
+    }
+    throw error;
+  }
+}
+
 const POD_FETCH_TIMEOUT_MS = 15_000;
 
 /** Browsers fail closed on a hanging fetch; keep the same promise for tests. */
@@ -112,6 +127,18 @@ function timedOut(err: unknown): boolean {
 
 function token(): string | undefined {
   return getState().tokens[getState().property];
+}
+
+/** Include the active route and credentials so an in-flight call never
+ *  answers a later call made under another seat or lane. */
+function guardIdentity(): string {
+  const s = getState();
+  const lane = s.podEndpoint
+    ? `door:${s.podEndpoint}`
+    : s.relayUsage && s.channelKeys[s.property]
+      ? `sealed:${s.channelKeys[s.property]}`
+      : "edge";
+  return `${s.property}:${lane}:${token() ?? ""}`;
 }
 
 /** The bridge picks the pod per request from ?p= (functions/lib/bridge.ts
@@ -146,14 +173,25 @@ function headers(json: boolean): HeadersInit {
  * recorded, never silent — so the dashboard still works. The lane that
  * actually answered is named in state.lastRoute (the /chain badge). */
 export async function exec(tool: string, args: Record<string, unknown> = {}): Promise<unknown> {
+  const key = `exec:${guardIdentity()}:${tool}:${stableKey(args)}`;
   try {
-    const raw = await routeExec(tool, args);
-    const outcome = classifyActionResult(raw);
-    recordBrowserAction(tool, outcome.ok, outcome.code);
-    return raw;
+    return await guarded(key, async () => {
+      try {
+        const raw = await routeExec(tool, args);
+        const outcome = classifyActionResult(raw);
+        recordBrowserAction(tool, outcome.ok, outcome.code);
+        return raw;
+      } catch (error) {
+        const outcome = classifyActionError(error);
+        recordBrowserAction(tool, false, outcome.code);
+        throw error;
+      }
+    });
   } catch (error) {
-    const outcome = classifyActionError(error);
-    recordBrowserAction(tool, false, outcome.code);
+    if (error instanceof ApiError && error.code === "E_CLIENT_THROTTLED") {
+      const outcome = classifyActionError(error);
+      recordBrowserAction(tool, false, outcome.code);
+    }
     throw error;
   }
 }
@@ -490,19 +528,21 @@ export async function relayCaps(origin: string): Promise<RelayCaps> {
 }
 
 async function readJson<S extends z.ZodTypeAny>(path: string, schema: S): Promise<z.infer<S>> {
-  let res: Response;
-  try {
-    res = await fetch(withBuildStamp(path), { headers: headers(false), signal: timeoutSignal() });
-  } catch (err) {
-    if (timedOut(err)) {
-      throw new ApiError("The pod did not answer in time. Check that it is running, then try again.", "network");
+  return guarded(`get:${path}:${guardIdentity()}`, async () => {
+    let res: Response;
+    try {
+      res = await fetch(withBuildStamp(path), { headers: headers(false), signal: timeoutSignal() });
+    } catch (err) {
+      if (timedOut(err)) {
+        throw new ApiError("The pod did not answer in time. Check that it is running, then try again.", "network");
+      }
+      throw new ApiError("The dashboard could not reach the pod. Check that the pod is running, then try again.", "network");
     }
-    throw new ApiError("The dashboard could not reach the pod. Check that the pod is running, then try again.", "network");
-  }
-  if (!res.ok) throw await doorRefusal(res);
-  const parsed = schema.safeParse(await res.json().catch(() => null));
-  if (!parsed.success) throw new ApiError("The pod sent a reply this page could not read. Check that the pod is running, then try again.", "shape");
-  return parsed.data;
+    if (!res.ok) throw await doorRefusal(res);
+    const parsed = schema.safeParse(await res.json().catch(() => null));
+    if (!parsed.success) throw new ApiError("The pod sent a reply this page could not read. Check that the pod is running, then try again.", "shape");
+    return parsed.data;
+  });
 }
 
 // (round 122) A door refusal code is an uppercase identifier. The door's JSON
