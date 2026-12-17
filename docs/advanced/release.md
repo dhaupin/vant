@@ -47,9 +47,10 @@ vant bump minor --yes   # minor
 vant bump major --yes   # major
 ```
 
-This updates `package.json` and creates the annotated tag `v<version>`. Commit the version change, move it through the normal branch promotion flow to `main`, then push the tag from the promoted commit:
+This updates `package.json` and creates the annotated tag `v<version>` at the current HEAD. The command does not commit the version change. Commit the new `package.json`, move it through the normal branch promotion flow to `main`, and make sure the tag points at the promoted commit before pushing it:
 
 ```bash
+git tag -fa v<version> -m "Release v<version>"   # move the tag to the promoted commit
 git push origin v<version>
 ```
 
@@ -78,10 +79,11 @@ vant bump major --yes
 
 ## Git Tags
 
-`vant bump ... --yes` creates the annotated tag. List tags and push the one for the promoted release:
+`vant bump ... --yes` creates the annotated tag at the current HEAD. List tags, move the release tag to the promoted commit if you bumped before committing, then push it:
 
 ```bash
 git tag -l
+git tag -fa v<version> -m "Release v<version>"
 git push origin v<version>
 ```
 

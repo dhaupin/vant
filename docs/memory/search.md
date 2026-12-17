@@ -68,7 +68,7 @@ const fused = await vant.search.hybrid('authentication');
 const hyde = await vant.search.hyde('herbalism plants');
 ```
 
-LTC helpers: `search.getLTC()` (cached) and `search.freshLTC()` (bypasses the cache); `search.getSummary()` reports whether LTC exists and what it holds. Query length is capped at 500 characters.
+LTC helpers: `search.getLTC()` reads the current LTC text (`start.md` when present, otherwise the first three corpus documents), and `search.freshLTC()` calls the same read. `search.getSummary()` returns module metadata: modes, version, current commit, and exported helpers. Query length is capped at 500 characters.
 
 Embeddings power the scoring. The provider is pluggable:
 
@@ -112,7 +112,7 @@ The full list lives in [MCP Tools Reference](/vant/reference/mcp-tools).
 
 ## RAG mode and rehydration
 
-RAG mode matches the corpus and prepends the LTC summary - the distilled core pruning generates at `_core.json` in the brain root (legacy `<version>/_core.json` is still read) - as optional context, then assembles a bounded context from the matching documents. The tuning keys (`REHYDRATE_MAX_SIZE`, `COMPRESSION_THRESHOLD`, `RAG_LIMIT_MAX`) are LIVE as of pass 194: `lib/config.js` exposes `ragRehydrateMaxSize`/`ragCompressionThreshold`/`ragLimitMax` and `lib/search.js` enforces them (a hard rehydrate bound, compress default budget, limit clamps in `queryBrain`/`semanticSearch`, and bin/search.js's limit ceiling). Bare names are accepted legacy env aliases; canonical env vars are `VANT_RAG_REHYDRATE_MAX_SIZE`, `VANT_RAG_COMPRESSION_THRESHOLD`, `VANT_RAG_LIMIT_MAX`, brain-config keys `rag.rehydrateMaxSize` etc.
+RAG mode matches the corpus and prepends the LTC text as optional context: `getLTC()` reads the brain's `start.md` (the template or private override) and falls back to the first three corpus documents when `start.md` is absent. It then assembles a bounded context from the matching documents. The tuning keys (`REHYDRATE_MAX_SIZE`, `COMPRESSION_THRESHOLD`, `RAG_LIMIT_MAX`) are LIVE as of pass 194: `lib/config.js` exposes `ragRehydrateMaxSize`/`ragCompressionThreshold`/`ragLimitMax` and `lib/search.js` enforces them (a hard rehydrate bound, compress default budget, limit clamps in `queryBrain`/`semanticSearch`, and bin/search.js's limit ceiling). Bare names are accepted legacy env aliases; canonical env vars are `VANT_RAG_REHYDRATE_MAX_SIZE`, `VANT_RAG_COMPRESSION_THRESHOLD`, `VANT_RAG_LIMIT_MAX`, brain-config keys `rag.rehydrateMaxSize` etc.
 
 | Setting | Example default | Purpose |
 |---------|-----------------|---------|
@@ -198,4 +198,4 @@ The architecture, LTC freshness, and the settlement model behind the search inde
 - [RAG with Vant](/vant/memory/rag) - worked retrieval example
 - [Citations](/vant/memory/citations) - git-backed grounding
 - [MCP Tools Reference](/vant/reference/mcp-tools) - the agent-facing surface
-- [Pruning](/vant/memory/prune) - generates the LTC index search reads
+- [Pruning](/vant/memory/prune) - keeps the corpus lean and writes the `_core.json` summary

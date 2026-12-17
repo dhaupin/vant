@@ -37,8 +37,8 @@ Every path below comes from code that writes it. If a path is not on this list a
 | Path | Who writes it | Covered by |
 |------|---------------|------------|
 | `/app/models/private/<brain>/**` | brain files (`lib/brain.js` -> `primitives.atomicWriteFile`), the file store (`VANT_STORAGE_PATH`, default `models/private`, `lib/config.js`), and the infrastructure dirs named in `lib/boot.js` (`state`, `orgchart`, `bus`, `boot`, `stream`, `sessions`, `tmp`, `cache`) | `vant-models` volume |
-| `/app/models/private/<brain>/.locks/` | lease files for the brain, habitat, and escrow (`lib/brain-lock.js` `LOCK_DIR`, `lib/habitat.js`, `lib/escrow.js`) | `vant-models` volume |
-| `/app/models/private/.locks/.lock-<brain>.json` | the mutex root one level above the per-brain dirs (`lib/brain-lock.js`) | `vant-models` volume |
+| `/app/models/private/<brain>/.locks/` | mutex lock files for the brain, habitat, and escrow (`lib/lock.js` `LOCK_DIR`, `lib/habitat.js`, `lib/escrow.js`) | `vant-models` volume |
+| `/app/models/private/.locks/.lock-<brain>.json` | the authorization lease root one level above the per-brain dirs (`lib/brain-lock.js` `LOCK_DIR`) | `vant-models` volume |
 | `/app/models/state.json` | the brain stack pointer and receipts (`lib/brain.js`) | `vant-models` volume |
 | `/app/models/tmp-space/{workspace,shared}` | the tmp spaces (`lib/tmp.js` `_getPath()`, anchored at the brain storage base path; `shared` is the handoff area) | `vant-models` volume |
 | `/tmp/vant-events/` | the event spool (`lib/event.js`) | tmpfs `/tmp` |

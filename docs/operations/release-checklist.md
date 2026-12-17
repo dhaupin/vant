@@ -17,8 +17,8 @@ A release is cut once. A step that is skipped leaves no trace afterwards, and th
 
 | # | Step | Proof | Where it runs |
 |---|------|-------|---------------|
-| 1 | The tag equals the packaged version | `node -p "require('./package.json').version"` must print `v<tag>` without its `v` | `release.yml` publish gate (refuses a tag that lies) |
-| 2 | The changelog has a section for this version | `node scripts/check-changelog-parity.js` | the `ci` job, and `prepublishOnly` |
+| 1 | The tag equals the packaged version | `node -p "require('./package.json').version"` must print the version without the leading `v` (tag `v0.8.6` prints `0.8.6`) | `release.yml` publish gate (refuses a tag that lies) |
+| 2 | The changelog has a section for this version | `node scripts/check-changelog-parity.js` | the `ci` job (`npm run lint:changelog`) |
 | 3 | The release notes extract is not empty | `node scripts/release-notes.js 0.8.6` | `release.yml` release job (an empty extraction refuses the cut) |
 | 4 | The battery is green | `npm run check:battery` | `prepublishOnly`; a red battery cannot mint a tarball |
 | 5 | The SBOM matches the lockfile | `node scripts/sbom.js --check` | the `ci` job |

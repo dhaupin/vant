@@ -155,7 +155,7 @@ An island's definition lives in the brain manifest (`models/private/islands.json
 
 The source is a closed list, and `runtime` is a closed table. `lib/islands.js` holds both as frozen data (`ISLAND_SOURCES`, `RUNTIME_ISLANDS`), and a module path is read from that table, never from a definition. A definition that declares an unknown source refuses with `E_ISLAND_SOURCE_UNKNOWN`; one that claims `runtime` under a name the table does not list refuses with `E_ISLAND_RUNTIME_UNKNOWN`. Both are typed `VantError`s, so a gather records the island as an error row instead of reporting it empty.
 
-A definition with NO source is different, and stays legal: it is a declared slot with nothing wired yet (`bitbucket`, `linear`, and `evolution`). Those load as `null`, and callers read that as "no data for this slot", not as a failure.
+A definition with NO source is different, and stays legal: it is a declared slot with nothing wired yet (`bitbucket` and `linear`). The runtime table also lists `evolution` with no module, so it loads as `null` too. Those slots load as `null`, and callers read that as "no data for this slot", not as a failure.
 
 Why the rule exists: the runtime branch used to be a ternary chain, and an unlisted value fell through to `null`. "The manifest named a source this runtime does not have" and "the slot is empty" gave the same answer. The pins are in `tests/island-source-allowlist.test.js`.
 

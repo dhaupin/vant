@@ -100,7 +100,7 @@ Content rules in short:
 - Pipe tables: every row starts and ends with `|`
 - Version-specific claims (ports, paths, APIs) get checked against `lib/` and `bin/` before you commit
 
-Release announcements follow the family convention when a version ships: one file per released version named `docs/discussions/announcing-vX.Y.Z.md`, drafted against a shipped version only. See the [crashtest convention](https://github.com/dhaupin/crashtest/blob/main/docs/discussions/index.md) for the format; posting mechanics belong in the discussion, not in the post.
+Release announcements follow the family convention when a version ships: one markdown file per released version, named `announcing-vX.Y.Z.md`, drafted against a shipped version only, then posted to GitHub Discussions. See the [crashtest convention](https://github.com/dhaupin/crashtest/blob/main/docs/discussions/index.md) for the format and posting mechanics.
 
 ### 5. Share
 

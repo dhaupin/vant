@@ -22,7 +22,7 @@ All store operations run through the memory command:
 vant memory state <key> <value>
 ```
 
-Sets a key-value pair. Pairs live in a TTL cache, so this is the right home for session-scoped facts:
+Sets a key-value pair. The value is cached in memory and written to the brain as `state/<key>.json`, so it survives a restart. The default TTL is 7 days unless you pass `ttl` or `expiresAt`; durable rows never expire.
 
 ```bash
 vant memory recall <key>
@@ -37,7 +37,7 @@ vant memory query <category>/<name>
 
 The key is a `category/name` pair. It writes `<category>/<name>.md` under the active brain root, not the core root brain files.
 
-List what exists:
+Show memory statistics:
 
 ```bash
 vant memory list

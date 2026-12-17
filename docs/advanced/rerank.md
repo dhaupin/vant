@@ -25,8 +25,8 @@ This is distinct from search (keyword BM25 by default, embeddings via the semant
 vant rerank "lessons learned"
 vant rerank "security fixes" -k 10
 
-# Compress a file to token budget
-vant rerank compress lessons.md -t 2000
+# Compress reranked brain memories to a token budget
+vant rerank compress -t 2000
 
 # Refine: rerank + compress
 vant rerank refine "security fixes" -k 10 -t 2000
@@ -35,7 +35,7 @@ vant rerank refine "security fixes" -k 10 -t 2000
 vant rerank -s
 ```
 
-(There is no `vant rerank pipeline` CLI verb - the pipeline shape lives in the lib as rerank-then-compress.)
+(There is no `vant rerank pipeline` CLI verb - the pipeline shape lives in the lib as rerank-then-compress. The CLI loads memories from the fixed note files in `models/public/vant` (`lessons.md`, `errors.md`, `goals.md`, `fears.md`, `identity.md`, `creed.md`), so `compress` takes no file path.)
 
 ### Options
 
