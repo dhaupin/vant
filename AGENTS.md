@@ -3953,3 +3953,48 @@ resolution both ways, forwarded-options both ways, every team carries all 13 row
 live tree has no open red-team finding, and the 16 bounded sites still carry a signal.
 R7/R8 verified red against the pre-fix tree (`git stash push web/dashboard`).
 Dashboard Vitest 105 files / 939 tests green; `DASHBOARD ISSUES: PASS (21 open, 0 new)`.
+
+## Discovery: 2026-12-02 - Round 186g (a vendored component edited in place reads as twelve findings)
+
+The crashtest phase-B finding was `request-shape flood broke 15 probe(s) across
+18 route(s) - first: kit-vendor-ring duplicate key (2x): 500`. The query was
+innocent: the route runs `scripts/vendor-relay-kit.js --check`, and that check
+had been failing since `f127e6e1` ("hardening" commit), so EVERY shape on that
+route returned 500 and the harness blamed the shape.
+
+### The defect
+The hardened commit added a `safeExternalUrl` guard for the STRUCT feed's
+`sourceHref` href to the VENDORED copy (`web/dashboard/src/frame/StructAudit.tsx`)
+and imported `../lib/safe-url` there. Two laws broke:
+1. The kit HEAD (`web/kit/components/struct-audit.tsx`) never got the guard, so
+   the fix lived only in a generated file.
+2. A vendored copy may not import a frame-local path: `vendor-relay-kit.js`
+   regenerates it from the kit head and would silently REVERT the guard — a
+   security fix that disappears on the next vendor run.
+
+### The law
+- A vendored file is generated, not edited. Fix the kit head, then
+  `node scripts/vendor-relay-kit.js` (which restamps every `.sha256`).
+- A kit component must stand alone: only `import * as React`. A helper it
+  needs is INLINED in the kit file (that is why `safeExternalUrl` is a local
+  function there, duplicated on purpose).
+- A 500 from a harness route that ignores the query is almost never about the
+  query. Read the route before believing the probe's label.
+- The ring had no direct suite, so a broken ring surfaced as a flood of 500s
+  instead of a file name. `tests/kit-vendor-ring.test.js` (6 pins: script clean,
+  byte parity, sidecar names its bytes, pin discriminates, no frame-local
+  import, href only through the guard) — 5 of 6 red against the pre-fix tree.
+
+### Inherited red on the axolotl tip (fixed on the way through, all generated)
+`b9f84fbb` was red for artifacts the dependency merges (#761/#762) left stale:
+`scripts/sbom.js --check` (serial is content-derived), `NOTICE.md`
+(`npm run gen:attributions`), and the prestruct pin gate (the shipped
+`prestruct@1.7.0` needs the header-only re-vendor of `web/home/src/islands.js`;
+engine body byte-identical, only the `prestruct@x.y.z` header line moves).
+Restamp these three in the same change as any dependency bump, or the whole
+`ci` job and two sweep shards go red for everyone.
+
+### Note on local walls
+Running two `run-all.js --shard=N/6` in the SAME tree corrupts `slate`'s
+capture/restore (`ENOENT ... models/public/vant/skills/...`) and CPU-throttles
+timing pins. One shard at a time, or separate checkouts.
