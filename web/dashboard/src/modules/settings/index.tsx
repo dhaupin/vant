@@ -7,7 +7,7 @@ import { Help } from "../../frame/Tooltip";
 import { ConfirmationModal } from "./confirm";
 import { readRelayPosture } from "./relay-posture";
 import { DOOR_DENIED_COPY, DOOR_DOWN_COPY, classifyDoorFailure } from "./door-probe";
-import { relayCaps, E2E_LAW, ApiError, type RelayCaps as ApiRelayCaps } from "../../api";
+import { relayCaps, E2E_LAW, ApiError, timeoutSignal, type RelayCaps as ApiRelayCaps } from "../../api";
 import { exportProfile, importProfile } from "../../lib/profile";
 
 /**
@@ -133,7 +133,7 @@ function PodEndpointCard() {
     }
     const origin = parsed.origin;
     setState({ kind: "checking" });
-    fetch(origin + "/health")
+    fetch(origin + "/health", { signal: timeoutSignal(8_000) })
       .then((r) => (r.ok ? r.json().then((j: { status?: unknown }) => j) : undefined))
       .then(async (health) => {
         if (!health || health.status !== "ok") {
@@ -141,7 +141,7 @@ function PodEndpointCard() {
           return;
         }
         try {
-          const t = await fetch(origin + "/mcp/tools");
+          const t = await fetch(origin + "/mcp/tools", { signal: timeoutSignal(8_000) });
           const j: unknown = await t.json().catch(() => null);
           const n = readToolsCount(t.ok, j);
           if (n === null) {
@@ -567,6 +567,7 @@ function SovereignProfileCard() {
 function DeviceProfileLane({ onNote }: { onNote: (m: string) => void }) {
   const device = useApp((s) => s.deviceProfile);
   const [busy, setBusy] = useState(false);
+  const [confirmForget, setConfirmForget] = useState(false);
   return (
     <div className="mt-3 rounded-md border border-line bg-surface p-2">
       <p className="text-xs font-semibold uppercase tracking-wider text-ink-soft">This device (encrypted copy)</p>
@@ -612,21 +613,44 @@ function DeviceProfileLane({ onNote }: { onNote: (m: string) => void }) {
         >
           Restore from this device
         </button>
-        <button
-          onClick={async () => {
-            setBusy(true);
-            try {
-              await actions.forgetDeviceProfile();
-              onNote("Removed the stored copy and its key from this device.");
-            } catch (e) {
-              onNote(e instanceof Error ? e.message : "Could not clear this device.");
-            } finally { setBusy(false); }
-          }}
-          disabled={busy}
-          className="rounded border border-err/30 px-2 py-1 text-xs text-err hover:bg-err/5 disabled:opacity-50"
-        >
-          Forget this device
-        </button>
+        {confirmForget ? (
+          <span className="flex flex-wrap items-center gap-2 rounded border border-err/30 px-2 py-1 text-xs text-err">
+            <span>Remove the saved copy and its key from this device?</span>
+            <button
+              onClick={async () => {
+                setBusy(true);
+                try {
+                  await actions.forgetDeviceProfile();
+                  onNote("Removed the stored copy and its key from this device.");
+                } catch (e) {
+                  onNote(e instanceof Error ? e.message : "Could not clear this device.");
+                } finally {
+                  setConfirmForget(false);
+                  setBusy(false);
+                }
+              }}
+              disabled={busy}
+              className="rounded bg-err px-2 py-0.5 text-xs text-paper hover:opacity-90 disabled:opacity-50"
+            >
+              Yes, forget
+            </button>
+            <button
+              onClick={() => setConfirmForget(false)}
+              disabled={busy}
+              className="rounded border border-line px-2 py-0.5 text-xs text-ink-soft hover:bg-ink/5 disabled:opacity-50"
+            >
+              Cancel
+            </button>
+          </span>
+        ) : (
+          <button
+            onClick={() => setConfirmForget(true)}
+            disabled={busy}
+            className="rounded border border-err/30 px-2 py-1 text-xs text-err hover:bg-err/5 disabled:opacity-50"
+          >
+            Forget this device
+          </button>
+        )}
         <button
           onClick={async () => {
             setBusy(true);
@@ -964,6 +988,7 @@ function PodSeatCard() {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ token: pasted }),
+          signal: timeoutSignal(10_000),
         });
         const data = (await res.json().catch(() => ({}))) as {
           bound?: boolean;
@@ -977,15 +1002,17 @@ function PodSeatCard() {
           setGuestValue("");
           return;
         }
-        const why = data.detail ?? data.error;
-        setNote(
-          `The server did not allow this bind${why ? ` (${why})` : ""}. The token stays in this tab only.`,
-        );
-      } else {
-        setNote("No signed-in session on this tab. The token stays in this tab only and is not stored or logged.");
+        const why = data.detail ?? data.error ?? "The server did not accept this token.";
+        setErr(`The guest seat was not saved. ${why}`);
+        return;
       }
+      setNote("No signed-in session on this tab. The token stays in this tab only and is not stored or logged.");
       actions.setToken(property, pasted);
     } catch {
+      if (account) {
+        setErr("The server is not reachable. The guest seat was not saved. Try again.");
+        return;
+      }
       setNote("The server is not reachable. The token stays in this tab only.");
       actions.setToken(property, pasted);
     } finally {
@@ -1008,6 +1035,7 @@ function PodSeatCard() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ token: pasted, seat: "operator" }),
+        signal: timeoutSignal(10_000),
       });
       const data = (await res.json().catch(() => ({}))) as {
         bound?: boolean;
@@ -1015,7 +1043,7 @@ function PodSeatCard() {
         error?: string;
         detail?: string;
       };
-              if (res.ok && data.bound && data.operator) {
+      if (res.ok && data.bound && data.operator) {
         actions.setToken(property, null);
         actions.markBound(property, true);
         setNote(
@@ -1037,7 +1065,10 @@ function PodSeatCard() {
     setNote(null);
     setBusy("release");
     try {
-      const res = await fetch(`/api/session?p=${encodeURIComponent(property)}`, { method: "DELETE" });
+      const res = await fetch(`/api/session?p=${encodeURIComponent(property)}`, {
+        method: "DELETE",
+        signal: timeoutSignal(10_000),
+      });
       const data = (await res.json().catch(() => ({}))) as { error?: string; detail?: string };
       if (res.ok) {
         actions.clearSeat(property);
@@ -1179,16 +1210,22 @@ function PodSeatCard() {
             at any time.
           </div>
           <form onSubmit={bindOperator} className="mt-3 flex flex-wrap items-end gap-2">
-            <input
-              data-testid="operator-token-input"
-              type="password"
-              autoComplete="off"
-              spellCheck={false}
-              value={operatorValue}
-              onChange={(e) => setOperatorValue(e.target.value)}
-              placeholder="vopcap_..."
-              className="block w-64 max-w-full rounded-md border border-line bg-paper px-2 py-1 font-mono text-xs outline-none focus:border-accent"
-            />
+            <div className="min-w-0 flex-1">
+              <label htmlFor="pod-seat-operator-token" className="text-xs font-medium text-ink-soft">
+                Operator token
+              </label>
+              <input
+                id="pod-seat-operator-token"
+                data-testid="operator-token-input"
+                type="password"
+                autoComplete="off"
+                spellCheck={false}
+                value={operatorValue}
+                onChange={(e) => setOperatorValue(e.target.value)}
+                placeholder="vopcap_..."
+                className="mt-1 block w-64 max-w-full rounded-md border border-line bg-paper px-2 py-1 font-mono text-xs outline-none focus:border-accent"
+              />
+            </div>
             <button
               type="submit"
               data-testid="operator-bind-button"
@@ -1201,8 +1238,8 @@ function PodSeatCard() {
         </div>
       ) : null}
 
-      {note ? <p className="mt-3 text-xs text-moss">{note}</p> : null}
-      {err ? <p className="mt-3 text-xs text-err">{err}</p> : null}
+      {note ? <p role="status" className="mt-3 text-xs text-moss">{note}</p> : null}
+      {err ? <p role="alert" className="mt-3 text-xs text-err">{err}</p> : null}
     </div>
   );
 }

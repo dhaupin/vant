@@ -34,6 +34,7 @@ const {
   POD_AUDIT_TOOL_RE,
   auditActions,
   auditDataSummary,
+  auditDetailText,
   auditEntryTime,
   auditLedgerArgs,
   filterAuditEntries,
@@ -160,6 +161,7 @@ describe("pod audit ledger helpers", () => {
     expect(auditDataSummary([1, 2])).toBe("[1,2]");
     expect(auditDataSummary({ env: "prod", count: 2 })).toContain("env:");
     expect(auditDataSummary({ env: "prod", count: 2 })).toContain("prod");
+    expect(auditDataSummary({ env: "prod", count: 2 })).not.toContain('"prod"');
     expect(auditDataSummary({ a: 1, b: 2, c: 3, d: 4, e: 5 })).toContain("+1 more");
   });
 
@@ -198,6 +200,15 @@ describe("pod audit ledger helpers", () => {
       { name: "ledger_hidden", allowed: false },
     ];
     expect(otherAuditTools(caps).map((c) => c.name)).toEqual(["audit_other"]);
+  });
+
+  it("turns app audit details into plain words, not JSON snippets", () => {
+    expect(auditDetailText({ property: "local", reason: "pod_refused" })).toBe(
+      "Property: local · Reason: pod refused",
+    );
+    expect(auditDetailText({ reason: "user_release" })).toBe("Reason: user release");
+    expect(auditDetailText({})).toBe("No extra details.");
+    expect(auditDetailText({ property: "local" })).not.toContain("{");
   });
 
   it("keeps the inbox's admin-only typed refusal wording", () => {

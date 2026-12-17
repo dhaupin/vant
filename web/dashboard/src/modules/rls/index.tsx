@@ -3,6 +3,7 @@ import { ApiError, exec } from "../../api";
 import { Refusal } from "../../frame/Refusal";
 import { NotConnected, useDoorOpen, useOperatorSeat, useToolsQuery } from "../../frame/conn";
 import { EmptyState, PanelSkeleton } from "../../frame/ui";
+import { plainGeometryAddress } from "../../lib/plain-display";
 import { HABITAT_ACTIONS, HabitatActionPanel } from "../habitats/actions";
 
 /**
@@ -346,6 +347,7 @@ function SummaryTile({ label, value }: { label: string; value: string | number }
 
 function WorkspaceCard({ workspace }: { workspace: RlsWorkspace }) {
   const policy = isRecord(workspace.policy) ? workspace.policy : null;
+  const address = workspace.geometry ? plainGeometryAddress(workspace.geometry) : null;
   return (
     <li className="rounded-lg border border-line bg-surface p-3 text-sm">
       <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
@@ -367,12 +369,9 @@ function WorkspaceCard({ workspace }: { workspace: RlsWorkspace }) {
           {text(policy.container) ? ` · Container: ${text(policy.container)}` : ""}
         </p>
       ) : null}
-      {workspace.geometry ? (
+      {address ? (
         <p className="mt-1 break-words font-mono text-[10px] text-ink-soft">
-          Address:{" "}
-          {typeof workspace.geometry === "string"
-            ? workspace.geometry
-            : JSON.stringify(workspace.geometry)}
+          Address: {address}
         </p>
       ) : null}
       <details className="mt-2 text-[10px] text-ink-soft">

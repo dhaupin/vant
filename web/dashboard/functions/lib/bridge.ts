@@ -196,6 +196,41 @@ async function verifyOperatorToken(
   }
 }
 
+/** Verify a guest token against the pod with a safe read call. A pod 401
+ *  means the token is invalid/expired/revoked; a JSON 200, 403, or 429 (valid
+ *  token, tool not allowed for its allowlist) prove the pod accepted the
+ *  identity. A non-JSON 200 (a proxy page) is not proof of anything. */
+async function verifyGuestToken(
+  origin: string,
+  token: string,
+): Promise<{ ok: true } | { ok: false; kind: "refused" | "unreachable" }> {
+  try {
+    const res = await fetch(`${origin}/mcp/exec`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ tool: "brain_list", args: {} }),
+      signal: AbortSignal.timeout(5_000),
+    });
+    if (res.status === 401) return { ok: false, kind: "refused" };
+    if (res.status === 403 || res.status === 429) return { ok: true };
+    if (res.status === 200) {
+      let body: unknown = null;
+      try {
+        body = await res.json();
+      } catch {
+        body = null;
+      }
+      if (body && typeof body === "object" && !Array.isArray(body)) return { ok: true };
+    }
+    return { ok: false, kind: "unreachable" };
+  } catch {
+    return { ok: false, kind: "unreachable" };
+  }
+}
+
 /** Token intake: ACCOUNT-bound sessions store the pasted token
  *  SERVER-SIDE (prd-web.md 3.5 session binding); the raw-token cookie
  *  path remains the unbound MVP fallback for installs without an
@@ -335,6 +370,40 @@ export async function establishSession(
         return json({ error: "E_ACCOUNT_DISABLED", detail: "This account is disabled. An admin must turn it back on." }, 403);
       }
       if (session) {
+        const origin = podOriginFor(ctx, property);
+        if (!origin) {
+          await auditSeat(ctx, "auth.seat.guest.refused", { property, reason: "origin_missing" });
+          return json(
+            {
+              error: "E_GUEST_VERIFY_FAILED",
+              detail: `${originKeyFor(property)} is not configured, so this site cannot check the guest token`,
+            },
+            503,
+          );
+        }
+        const verify = await verifyGuestToken(origin, token);
+        if (!verify.ok) {
+          await auditSeat(ctx, "auth.seat.guest.refused", {
+            property,
+            reason: verify.kind === "refused" ? "pod_refused" : "pod_unreachable",
+          });
+          if (verify.kind === "refused") {
+            return json(
+              {
+                error: "E_GUEST_REFUSED",
+                detail: "The pod refused this guest token. Create a new one with `vant guest issue` and try again.",
+              },
+              400,
+            );
+          }
+          return json(
+            {
+              error: "E_GUEST_VERIFY_FAILED",
+              detail: "The pod did not answer the guest token check. Check that the pod is running, then try again.",
+            },
+            503,
+          );
+        }
         const hadOperator = session.seatKinds?.[property] === "operator";
         // guest bind replaces any previous seat kind (an operator key is
         // never kept behind a guest token's seat label)
@@ -345,6 +414,7 @@ export async function establishSession(
             reason: "guest_bind",
           });
         }
+        await auditSeat(ctx, "auth.seat.guest.bound", { property });
         return json({ ok: true, bound: true });
       }
     } catch {

@@ -9,6 +9,7 @@ import { EmptyState } from "../../frame/ui";
 import { useApp } from "../../state";
 import { PermissionExplainer } from "../../frame/PermissionExplainer";
 import { DashboardActionTrail } from "./action-trail-panel";
+import { plainDetail, plainValueText } from "../../lib/plain-display";
 
 /**
  * Module: audit (/audit). Four sections:
@@ -237,7 +238,7 @@ export function auditDataSummary(data: unknown): string {
     const parts = pairs.slice(0, 4).map(([key, value]) => {
       let shown: string;
       if (value === null) shown = "null";
-      else if (typeof value === "string") shown = JSON.stringify(truncate(value, 48));
+      else if (typeof value === "string") shown = truncate(plainValueText(value), 48);
       else if (typeof value === "number" || typeof value === "boolean") shown = String(value);
       else if (Array.isArray(value)) shown = `[${value.length}]`;
       else shown = "{…}";
@@ -266,6 +267,11 @@ function prettyJson(data: unknown): string {
   } catch {
     return String(data);
   }
+}
+
+/** Readable app-audit detail line, kept pure for pins. */
+export function auditDetailText(detail: unknown): string {
+  return plainDetail(detail, "No extra details.", true);
 }
 
 /** The typed-error inbox's refusal wording, kept as a pure helper for pins. */
@@ -711,8 +717,8 @@ function Inbox({ account }: { account: { role: "admin" | "viewer" } | null }) {
                     </span>
                     <span className="min-w-0 break-words font-medium">{e.kind}</span>
                   </div>
-                  <span className="min-w-0 break-words font-mono text-[10px] text-ink-soft [overflow-wrap:anywhere] sm:ml-auto sm:text-right">
-                    {JSON.stringify(e.detail)}
+                  <span className="min-w-0 break-words text-[10px] text-ink-soft [overflow-wrap:anywhere] sm:ml-auto sm:text-right">
+                    {auditDetailText(e.detail)}
                   </span>
                 </div>
               </li>
