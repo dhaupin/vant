@@ -3,182 +3,135 @@ version: 0.8.6
 permalink: /integrations/github
 layout: default
 title: GitHub Integration
-description: The GitHub integration - sync, releases, Actions status, and the gates each pull rides.
+description: The GitHub integration - repository setup, tokens, explicit sync, rate limits, and branch safety.
 nav_order: 81
 ---
+
 # GitHub Integration
 
-Deep dive on Vant's GitHub integration.
+Vant uses GitHub as one possible brain storage and sync backend. The brain is a set of files in a git repository, so a clone is a complete copy of the memory.
 
-## Overview
+## Required setup
 
-Vant uses GitHub as the brain storage and sync backend. Each brain file is a commit.
-
-## Required Setup
-
-Set up GitHub for brain storage.
-
-### 1. Create Repository
-
-Create a new GitHub repository:
+### 1. Create the repository
 
 ```bash
-# Via GitHub CLI
 gh repo create vant-brain --private
-
-# Or via web: https://github.com/new
 ```
 
-### 2. Generate Token
+Or create it in the GitHub web UI.
 
-1. Go to: https://github.com/settings/tokens
-2. Click "Generate new token (classic)"
-3. Select scopes: - `repo` (full control): required
-4. Copy token
+### 2. Generate a token
+
+1. Go to https://github.com/settings/tokens.
+2. Create a classic token with the `repo` scope, or create a fine-grained token with read and write access to the contents of the brain repository.
+3. Copy the token into your environment or secret store.
 
 ### 3. Configure
-
-Set environment variables:
 
 ```bash
 export GITHUB_TOKEN=ghp_xxxxxxxxxxxx
 export GITHUB_REPO=your-username/vant-brain
 ```
 
-## Token Scopes
+Set the repository remote too:
+
+```bash
+git remote add origin https://github.com/your-username/vant-brain.git
+```
+
+Vant never writes the token into config files or git helpers.
+
+## Token scopes
 
 | Scope | Required | Description |
 |-------|----------|-------------|
-| `repo` | Yes | Full repository control |
-| `read:user` | No | Read user profile |
-| `delete_repo` | No | Delete repository |
+| `repo` | Yes for a classic token on a private repository | Full repository access, including contents and pull requests |
+| Fine-grained contents read/write | Alternative to `repo` | Scoped to the brain repository |
+| `read:user` | No | Read the user profile |
+| `delete_repo` | No | Delete a repository |
 
-> Minimum required: `repo` for private brain storage.
+For a private brain repository, the token must be able to read and write repository contents.
 
-## Rate Limits
-Understand rate limits and quotas.
+## Rate limits
 
-### Understanding Limits
+GitHub API limits depend on the token and endpoint. Typical REST limits are 5,000 requests per hour for an authenticated user and 60 per hour unauthenticated. Git operations over HTTPS have separate limits.
 
-| Plan Requests/Hour |
-|------|---------------|
-| Authenticated 5,000 |
-| Unauthenticated 60 |
-
-### Managing Limits
-View and wait for rate limits.
-
-Check current limit:
+`vant rate` shows Vant's local QoS rate limiter, not GitHub's API quota. To check GitHub's quota, use GitHub's rate-limit endpoint or GitHub CLI:
 
 ```bash
-# Check current limit
-vant rate
-
-# Wait until reset
-vant rate reset
+gh api rate_limit
 ```
 
-### Best Practices
+`vant rate reset <clientId>` clears one local rate-limiter client. It does not reset a GitHub limit.
 
-| Practice Description |
-|----------|-------------|
-| Batch commits | Combine multiple changes into one commit |
-| Skip auto-push | Use `AUTO_PUSH=false` for testing |
-| Cache brain | Load once, use locally |
-| Limit sync frequency | Don't sync every message |
+## Best practices
 
-## Sync Strategies
-Optimize GitHub sync strategy.
+- Batch changes and push deliberately. `vant sync --push` commits the current changes and pushes the current branch.
+- Do not schedule auto-commits or tight polling loops. GitHub's terms discourage using repositories as a database, and repeated polling spends API quota.
+- Keep the repository private unless you intend to publish the brain.
+- Rotate tokens after a suspected exposure and keep `.env` out of version control.
 
-### Full Sync
-Push and pull all changes.
+## Sync strategies
+
+`vant sync` is git-based and explicit. Its default action is a fast-forward pull.
 
 ```bash
-vant sync  # Pull + push
+# Pull the current branch (default, fast-forward only)
+vant sync
+
+# Pull explicitly
+vant sync --pull
+
+# Commit and push the current branch
+vant sync --push "brain update"
+
+# Show git status
+vant sync --status
 ```
 
-### Pull Only
-Pull changes without pushing.
+Branch behavior:
+
+- Sync works on the current branch. It never switches to a hard-coded branch.
+- `main` and `master` are protected. A pull that would reset them is refused unless you pass `--branch <name>` explicitly.
+- `--reset` or `--force` is an explicit destructive option that hard-resets the branch to the remote. It is never the default.
+- Multi-provider push and pull are library calls in `lib/sync.js`. See [Sync](/vant/operations/sync).
+
+## Branching strategy
+
+Keep the production brain on `main` and use short-lived branches for experiments or agent work.
 
 ```bash
-vant sync --pull  # Get latest
-```
-
-### Push Only
-Push changes without pulling.
-
-```bash
-vant sync --push  # Push local changes
-```
-
-## Best Practices
-Recommended approaches.
-
-### Manual Sync
-
-Always sync manually when ready:
-
-```bash
-vant sync --push  # Push local changes
-```
-
-> **Do not use cron or auto-sync with GitHub.com**: GitHub.com Terms of Service prohibit automated polling. Self-hosted GitLab/Gitea is fine.
-
-## Branching Strategy
-Manage Git branches for brain versions.
-
-### Default Branch
-Main production branch.
-
-```text
-main - Production brain
-```
-
-### Experiment Branches
-Try changes safely.
-
-```text
-main
-├── agent-1-experiment/
-├── personality-test/
-└── feature-xyz/
-```
-
-### Workflow
-Recommended workflow.
-
-```bash
-# Create experiment branch
 git checkout -b experiment-feature
-
-# Work on branch
-# ... make changes ...
-
-# Push branch
-git push origin experiment-feature
-
-# Create PR on GitHub for review
-# Merge to main when ready
+# Make changes.
+git push -u origin experiment-feature
+# Open a PR and merge when ready.
 ```
 
-| Issue Solution |
-|-------|----------|
-| 403 Forbidden Check token scopes |
-| 404 Not Found | Verify GITHUB_REPO |
-| Rate limit exceeded | Wait or use different token |
-| Merge conflict | Pull latest, resolve manually |
+For agent work, use an `agent-<name>` branch and commit with the `agent-<name>:` prefix. See [Multi-Agent](/vant/multi-agent/agents).
+
+## Troubleshooting
+
+| Symptom | Fix |
+|---------|-----|
+| `403 Forbidden` | Check the token scopes and that the token is not expired |
+| `404 Not Found` | Verify `GITHUB_REPO`, the remote URL, and repository access |
+| Rate limit exceeded | Wait for the reset or use a different token or provider |
+| Merge conflict | Pull the latest branch and resolve conflicts manually before pushing |
+| Protected branch refused | Work on a feature branch or pass `--branch <name>` deliberately |
 
 ## Security
 
-| Practice Description |
+| Practice | Description |
 |----------|-------------|
-| Never commit .env Add to .gitignore |
-| Use private repo Keep brain private |
-| Rotate tokens Refresh periodically |
-| Use fine-grained tokens Restrict to brain repo only |
+| Never commit `.env` | Add `.env` to `.gitignore` |
+| Use a private repository | Keep brain contents private unless publication is intended |
+| Rotate tokens | Refresh tokens after exposure or staff changes |
+| Use fine-grained tokens | Restrict the token to the brain repository when possible |
 
 ## Related
 
-- [Troubleshooting](/vant/advanced/troubleshooting) - Problem solving
-- [Multi-Agent](/vant/multi-agent/agents) - Branch workflow
-- [CLI Reference](/vant/reference/cli) - All commands
+- [Troubleshooting](/vant/advanced/troubleshooting) - problem solving
+- [Multi-Agent](/vant/multi-agent/agents) - branch workflow
+- [Providers](/vant/integrations/providers) - GitLab, Bitbucket, Gitea, and failover
+- [CLI Reference](/vant/reference/cli) - all commands

@@ -43,12 +43,12 @@ import Changelog        from './pages/Changelog.jsx'
 // the SPA (template hook usePageMeta contract, minimized for five routes).
 const META = {
     '/':        { title: 'Vant - The memory-first agent OS', description: 'Vant is the memory-first agent OS: a brain of markdown memory files in your own repository, plus the transports, governance and runtime agents around it.' },
-    '/install': { title: 'Install - Vant', description: 'Install Vant: clone and npm ci (the canon path), or docker pull dhaupin/vant for production. Node 18+, git, nothing else.' },
+    '/install': { title: 'Install - Vant', description: 'Install Vant: clone and npm ci (the canon path), or docker pull dhaupin/vant for production. Node 20.19+, git, nothing else.' },
     '/security':{ title: 'Security - Vant', description: 'Report a vulnerability through a private GitHub advisory. The fail-closed chain: sandbox capabilities, input validation, rate budgets, escrow.' },
     '/showcase':{ title: 'Showcase - Vant', description: 'Real Vant installs: case studies and a portfolio of what agent fleets solve, with the submit door for yours.' },
     '/brain':   { title: 'Brain - Vant', description: 'The Brain is the dashboard side of Vant: a browser window into a running install. Sessions live, agent rosters, carrier packets, budgets, ledgers, decisions.' },
     '/terms':   { title: 'Terms of Use - Vant', description: 'Terms of use for the Vant project and this site: open source software provided without warranty; you are responsible for everything your AI does.' },
-    '/privacy': { title: 'Privacy - Vant', description: 'Vant privacy: your brain is your repo. This site collects nothing: plain static files, no accounts, no tracking, no cookies.' },
+    '/privacy': { title: 'Privacy - Vant', description: 'Vant privacy: your brain is your repo. This site collects no personal data: no accounts, no tracking, no cookies; public status data is aggregate.' },
     '/status':  { title: 'Status - Vant', description: 'Vant surfaces status: every public asset swept from the edge with 35 days of uptime history, an ongoing-issue alert spot, and an honest fallback.' },
     '/contact': { title: 'Contact - Vant', description: 'Reach the Vant project: compose a GitHub issue from the browser, or use the docs and dashboard doors.' },
     '/ailments':{ title: 'Ailment checker - Vant', description: 'Paste vant CLI output, get the known-issue rows back: what it means, how bad it is, where it is tracked. Client-side matcher, nothing leaves the paste box.' },

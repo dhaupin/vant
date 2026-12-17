@@ -3,172 +3,92 @@ version: 0.8.6
 permalink: /essential/onboard
 layout: default
 title: Knowledge Base Browser
-description: vant onboard - interactively browse every brain file an island can load.
+description: vant onboard - read-only browser and search over every brain file, plus install status and wake briefings.
 nav_order: 39
 ---
+
 # Knowledge Base Browser
 
-Browse and search your Vant brain.
+`vant onboard` is the read-only command-line browser over your Vant brain. It reports the install state, lists brain files, reads one file, searches filenames and content, and prints a wake briefing. It does not prompt interactively.
 
-```text
-┌─────────────────────────────────────────────┐
-│          Vant Onboard CLI                     │
-│                                              │
-│  $ vant onboard                              │
-│  ════════════════════                        │
-│                                              │
-│  1. identity.md                             │
-│  2. goals.md                                │
-│  3. lessons.md                              │
-│  4. style.md           [preview]            │
-│  5. rules.md                                │
-│                                              │
-│  > _                                        │
-└─────────────────────────────────────────────┘
-```
+## Commands
 
-## What It Does
-
-Onboard provides:
-- Interactive brain browser
-- Search across all files
-- Read content with preview
-- Navigate by category
-- Find related learnings
-
-## Why
-
-When you wake up (start a session):
-- Read identity to know who you are
-- Read goals to know what to do
-- Read lessons to learn from past you
-
-## Running
-
-### Non-Interactive Verbs
-
-The routed `onboard` command exposes a small verb set (verified on the real CLI): `status`, `wake`, `summary`, `files`, `read <file>`, `search <term>`, `system`, `help`.
+The routed `onboard` command exposes a small fixed verb set:
 
 ```bash
-# Install state + brain summary + next steps (the wake loop anchor)
+# Install state + next steps (the wake-loop anchor)
 vant onboard status
 
-# Start-of-session ceremony
+# Start-of-session ceremony: install status + brain summary
 vant onboard wake
 
-# One-screen session stats
+# One-screen session stats (bare `vant onboard` prints the same summary)
 vant onboard summary
 
-# List + read brain files
+# List and read brain files
 vant onboard files
 vant onboard read identity.md
 
-# Full-text search across the brain (matches filenames + content)
+# Full-text search across the brain (matches filenames and content)
 vant onboard search goals
 
-# Diagnostics + verb help
+# Diagnostics and help
 vant onboard system
 vant onboard help
 ```
 
-For interactive browsing use `vant onboard` bare (the browser) or `cat` brain files directly:
+## Core files
 
-## Interactive Commands
-
-In browse mode:
-
-| Command | What |
-|---------|------|
-| 1-5 | Select file |
-| /search | Search brain |
-| /all | Show all files |
-| /category | Filter by category |
-| /back | Go back |
-| /quit | Exit |
-
-## Files
-
-### Core Files
-
-Must read when starting:
+Start with these brain files when waking up:
 
 | File | Importance | What It Tells You |
-|------|------------|------------------|
+|------|------------|-------------------|
 | identity.md | Critical | Who you are |
 | goals.md | Critical | What to do |
 | lessons.md | High | What you've learned |
 | preferences.md | Medium | How you like to work |
 | boundaries.md | High | What you won't do |
 
-### Category Files
+Additional files cover decisions, style, and system state. Use `vant onboard files` for the live list in the active brain, and `vant onboard system` for internal system files.
 
-| Category | What |
-|----------|------|
-| identity/ | Who you are |
-| goals/ | What you're working on |
-| learnings/ | What you've learned |
-| decisions/ | Important decisions |
-| style/ | Your preferences |
+## Search
 
-### Search
+`vant onboard search <term>` matches filenames and file content without scoring embeddings. It returns matching files with their titles and a preview.
 
 ```bash
-# Full-text search across the brain
 vant onboard search "authentication"
-
-# Try a second term
 vant onboard search "python"
 ```
 
-Results list matching brain files with their titles (filename match and content match, one line each). For scored hybrid/RAG search use `vant search` instead (see [Search](/vant/memory/search)).
+For scored BM25 or hybrid retrieval, use `vant search` instead (see [Brain Search](/vant/memory/search)).
 
-## Use Cases
+## Use cases
 
-### New Session
+When a session opens, check the install state and print the brain summary:
 
 ```bash
-# When you wake up
-vant onboard
-
-# 1. Read identity
-# 2. Read goals
-# 3. Start working
+vant onboard status
+vant onboard wake
 ```
 
-### Find Something
+To find a past learning without loading a large prompt, search the brain first:
 
 ```bash
-# "What do I know about X?"
 vant onboard search "python"
-
-# See what you've learned
-cat models/private/vant/lessons.md
 ```
 
-### Review Work
+Review the brain directly:
 
 ```bash
-# Review the session summary
-vant onboard summary
-
-# Review decisions
-cat models/private/vant/decisions.md
+vant onboard read lessons.md
 ```
-
-## CLI Quick
-
-```bash
-# One-liner
-cat models/private/vant/identity.md
-```
-
----
 
 ## Related
 
-- [Brain](/vant/memory/brain) - Brain structure
-- [Getting Started/getting-started/index) - Getting started guide
-- [Hybrid Sync](/vant/integrations/hybrid) - public/private brain split sync
+- [Brain](/vant/memory/brain) - Brain structure and file layout
+- [Getting Started](/vant/getting-started/) - First install and setup
+- [Hybrid Sync](/vant/integrations/hybrid) - Public/private brain split sync
+- [Islands](/vant/essential/islands) - Lazy-loading integrations
 
 ## Next
 

@@ -25,7 +25,7 @@ the npm tarball, so their notices are an obligation of the published artifact.
 
 ## Build and test only
 
-`npm install vant` does not install these. They run linters, gates, generators and
+`npm install vant-os` does not install these. They run linters, gates, generators and
 the test wall, and their obligations apply to this repository, not to the consumer.
 
 | Package | Version | License |

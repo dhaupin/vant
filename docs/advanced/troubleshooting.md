@@ -36,9 +36,10 @@ Error:
 Error: Config file not found
 ```
 
-Run setup wizard:
+Run first-run setup, or the interactive wizard:
 
 ```bash
+vant init
 vant setup
 ```
 
@@ -97,7 +98,7 @@ Error: Cannot load brain
 ```
 
 **Fix**:
-1. Check models/private/ exists
+1. Check `models/private/<brain>/` exists (and run `vant migrate --status` on an old tree)
 2. Verify brain files are valid markdown
 3. Run `vant health`
 
@@ -113,8 +114,8 @@ Debug common issues.
 ### MCP not responding
 
 **Fix**:
-1. Check port isn't in use
-2. Restart node: `vant node --mcp`
+1. Check port `VANT_MCP_PORT` (default 3457) is not in use
+2. Restart the MCP server: `vant mcp`
 
 ### Connection refused
 
@@ -202,8 +203,8 @@ Error: Content blocked: /\n/
 ```
 
 **Fix**:
-- Write multi-line content directly to `models/private/vant/filename.md`
-- Don't pass newlines via MCP `setMemory`
+- Write multi-line content directly to `models/private/<brain>/filename.md`
+- Don't pass newlines through MCP `vant_set_memory`
 
 ### Blocked: Path Traversal
 Handle blocked requests.

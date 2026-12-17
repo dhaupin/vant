@@ -9,7 +9,7 @@ import { actions, useApp } from "../../state";
  * SERVER-SIDE session is destroyed (best-effort; the cookie is cleared
  * by the response either way) and bound tokens drop with it - the
  * session WAS their server home. The pasted-token-fallback mode keeps
- * its old memory-only sign-out.
+ * its old tab-only sign-out.
  */
 export function ConfirmationModal() {
   const [open, setOpen] = useState(false);

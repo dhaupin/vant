@@ -1,6 +1,5 @@
 'use strict';
-// Pure text/document pins: no brain tree is touched, nothing is spawned except
-// `git show HEAD:<path>` for the untouched-sync-page control.
+// Pure text/document pins: no brain tree is touched and nothing is spawned.
 
 /**
  * Round 43 — the docs still sold a fusion the code does not run.
@@ -16,8 +15,8 @@
  * Pins: R43-1 no page claims a live fusion (discriminating, 16 HEAD hits -> 0),
  * R43-2 the real
  * semantic path is still documented (control against deleting a capability),
- * R43-3 the `vant hybrid` SYNC page is untouched (the same word, a different
- * feature), R43-4 docs agree with the code's own reported labels, R43-5 the
+ * R43-3 the `vant hybrid` SYNC page still describes sync, not search (the
+ * same word, a different feature), R43-4 docs agree with the code's own reported labels, R43-5 the
  * surrounding factual content survives (no fix-by-deletion).
  *
  * Run: node tests/audit-round43-docstruth.test.js
@@ -25,7 +24,6 @@
 
 const fs = require('fs');
 const path = require('path');
-const { execFileSync } = require('child_process');
 
 const REPO = path.resolve(__dirname, '..');
 const DOCS = path.join(REPO, 'docs');
@@ -129,18 +127,35 @@ const FUSION_CLAIMS = [
         'search.md does not report the mode/fusion labels the code returns');
 }
 
-// ---- R43-3: the `vant hybrid` SYNC page is untouched (control) ----------
+// ---- R43-3: the `vant hybrid` SYNC page still describes sync (control) ---
 {
-    // Bounded by default: a house-law child never runs without a deadline
-    // (tests/child-bounds). `git show` of one page is instant; 15 s is room.
-    const head = execFileSync('git', ['show', `HEAD:${SYNC_PAGE}`], {
-        cwd: REPO, encoding: 'utf8', timeout: 15000,
-    });
+    // Later docs passes may improve this page, but this control still grades
+    // the whole sync contract: split rule, API, CLI flags, failure behavior and
+    // links. It must not pass if key semantics are deleted.
     const now = read(SYNC_PAGE);
-    check('R43-3 the public/private Hybrid Sync page is byte-identical to HEAD',
-        head === now, `${SYNC_PAGE} changed`);
+    const required = [
+        ['provider-level split', /This is a provider-level split, not a per-file split/],
+        ['sync module import', /const hybrid = require\('\.\/lib\/sync'\)/],
+        ['setPrivacy example', /hybrid\.setPrivacy\('github', 'private'\)/],
+        ['public push API', /await hybrid\.pushPublic\(\)/],
+        ['private push API', /await hybrid\.pushPrivate\(\)/],
+        ['push-all API', /await hybrid\.pushAll\(\)/],
+        ['summary shape', /publicRepos: \['gitlab'\], privateRepos: \['github'\]/],
+        ['provider matching rule', /matched against a configured provider's `getType\(\)` name/],
+        ['CLI public flag', /vant hybrid --public/],
+        ['CLI private flag', /vant hybrid --private/],
+        ['CLI classify flag', /vant hybrid --set github private/],
+        ['CLI failure contract', /fail with a config error when no provider is classified/],
+        ['sync link', /\[Sync\]\(\/vant\/operations\/sync\)/],
+        ['API section', /^## API$/m],
+        ['CLI section', /^## CLI$/m],
+        ['use-cases table', /\| `gitea` \| private \|/]
+    ];
+    const missing = required.filter(([, re]) => !re.test(now)).map(([label]) => label);
+    check('R43-3 the public/private Hybrid Sync page keeps its sync contract',
+        missing.length === 0, `${SYNC_PAGE} lost: ${missing.join(', ')}`);
     check('R43-3b the sync page still describes sync, not search',
-        /Hybrid Sync/.test(now) && /pushPublic\(\)/.test(now) && !/BM25/.test(now),
+        /Hybrid Sync/.test(now) && !/BM25|\bRRF\b|vant_search_hybrid/.test(now),
         'the sync page drifted into search claims');
 
     // Two pages linked to that sync page with a SEARCH label (`- Hybrid

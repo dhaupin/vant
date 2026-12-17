@@ -1,6 +1,8 @@
 # Vant Web — Dashboard & Frontend Architecture — Product Requirements Document
 
-**Version:** 0.3 (planning draft - build starts P1) **Branch:** axolotl **Date:** 2026-10-13 **Status:** Draft v0.3 (owner-approved direction + directive rounds 1, 2, 3; round 3: Base UI is the only primitive base - zero occurrences of the old library name in this document - themed error/404 pages required)
+**Version:** 0.3 **Branch:** axolotl **Date:** 2026-10-13 **Status:** ACTIVE — architecture contract for the implemented frontends. The dashboard, relay, and home apps now live under `web/`; module/tool coverage is checked by `scripts/check-dashboard-coverage.js` against `labs/dashboard-coverage.json`. Check the code for current module status; the owner-approved direction and directive rounds still govern design.
+
+> **Status update (2026-12-16):** this PRD is no longer a pre-build draft. The P1/P2/P3 modules listed below are implemented in `web/dashboard`, and the relay lane is implemented in `web/relay`. Treat the build-phase checklists as historical design intent, not as a current command list.
 
 ---
 
@@ -227,7 +229,7 @@ The shell is NOT a module: nav + property switcher (3.4) + help layer (10) + foo
 | 15 | budgets | `/budgets` | S | P3 | workspace/escrow budget views, read-budget knobs display, auth-posture line |
 | 16 | config | `/config` | S | P3 | config + posture views, read-only MVP (the pod CLI owns writes) |
 | 17 | nodes | `/nodes` | O A S | P3 | node registry + mesh status through pod tools; later: mesh discovery feeding property attach (3.4) |
-| 18 | brains | `/brain` | O A S | P3 | corpus browser (brain read/list/search tools); TWO visualizations: the semantic memory map (NOW consuming the pod's REAL vectors - `vant_search_semantic` withProjection answers a deterministic seeded 2D embedding projection, query-anchored, consumed fail-closed; neighborhood zoom stays on the path) and the NSC9 view (automation-addressed storage keys per [nsc9-spec](/advanced/nsc9-spec) - deterministic self-authenticating addresses); both read-only |
+| 18 | brains | `/brain` | O A S | P3 | corpus browser (brain read/list/search tools); TWO visualizations: the semantic memory map (NOW consuming the pod's REAL vectors - `vant_search_semantic` withProjection answers a deterministic seeded 2D embedding projection, query-anchored, consumed fail-closed; neighborhood zoom stays on the path) and the NSC9 view (automation-addressed storage keys per [nsc9-spec](../docs/advanced/nsc9-spec.md) - deterministic self-authenticating addresses); both read-only |
 | 20 | chain | `/chain` | ALL | P6 | the relay chain card (prd-relay.md 3.3): hops + probe verdicts per property, the ACTIVE hop named; settings holds the editor, this route reads it; the e2e/plain badge per hop as the e2e core rung lands (prd-relay.md v0.2 1.1.2) |
 | 19 | era | side panel | O A S | P1 | era list/close with the `next` sentence (the horcrux hand-off) lives as the live-board side panel + an S-tier action, not its own route |
 

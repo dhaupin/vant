@@ -97,7 +97,7 @@ const breaker = new CircuitBreaker({
 | CLOSED | Normal operation |
 | OPEN | Failing - calls are refused until the timeout elapses |
 
-After the timeout passes, the circuit closes again and failure counting restarts. (`mode: 'full'` adds per-provider state with exponential backoff and optional persistence.)
+In the default mode, an OPEN breaker stays open until `recordSuccess(key)` or `reset(key)` closes it. `mode: 'full'` adds per-provider state with exponential backoff, optional persistence, and a retry once the backoff expires; a successful call then closes that provider's breaker.
 
 ### Record Outcomes
 
@@ -152,7 +152,7 @@ const result = await bulkhead.run(async () => {
 });
 ```
 
-There is no `execute()` method or `BULKHEAD_REJECTED` rejection: calls beyond `concurrency` wait in the queue until a slot frees up.
+There is no `execute()` method or `BULKHEAD_REJECTED` rejection: calls beyond `concurrency` wait in the queue until a slot frees up. The queue has no depth cap here. For the bounded per-surface registry with typed `E_SHED` refusals, see [Bulkheads](/vant/operations/bulkheads).
 
 ### Options
 

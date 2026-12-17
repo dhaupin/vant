@@ -3,7 +3,7 @@ version: 0.8.6
 permalink: /memory/tempo
 layout: default
 title: Tempo
-nav_order: 30
+nav_order: 31
 description: The time-dilation keeper - agent attention sampled across a stated wall-clock window, not dumped at T+0.
 ---
 

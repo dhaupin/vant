@@ -9,9 +9,7 @@ description: The disaster runbook for a corrupted brain - name the damage, grade
 
 # Disaster runbook: corrupted brain
 
-> A brain that parses but lies is worse than one that refuses. Every step here
-> reads before it writes, and the last step is the only one that changes the
-> record of what the damage was.
+> A brain that parses but lies is worse than one that refuses. Every step here reads before it writes, and the last step is the only one that changes the record of what the damage was.
 
 ## When this applies
 

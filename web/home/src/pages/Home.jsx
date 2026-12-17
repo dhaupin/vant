@@ -19,7 +19,7 @@ import stats from '../generated/stats.json'
 const FAQ = [
     ['What is a brain in Vant?', 'A set of markdown files in models/ that store identity, goals, lessons, errors, and preferences. The agent reads them when a session starts and writes what it learned before it ends. The next session inherits everything.', 'https://docs.creadev.org/vant/memory/brain'],
     ['Where does the memory live?', 'In your own repository, as plain files. Vant never puts your memory in someone else\'s database. If you stop using Vant, the memory is still there, readable with cat.', null],
-    ['Do I need GitHub?', 'A Git host is needed for sync, and any provider works: GitHub, GitLab, Bitbucket, or self-hosted. Without sync, Vant still runs fully on local files.', 'https://docs.creadev.org/vant/integrations/'],
+    ['Do I need GitHub?', 'A Git host is needed for sync. GitHub, GitLab, Bitbucket, Gitea, and self-hosted providers work. Without sync, Vant still runs fully on local files.', 'https://docs.creadev.org/vant/integrations/'],
     ['Is my brain private?', 'Yes. Use a private repository and only you and the agents you authorize can access it. There is no external service holding a copy.', null],
     ['How do agents connect?', 'Through MCP: start the server with vant mcp and it auto-wires the module surface into JSON-RPC tools. Agents can also use the CLI, the REST API, or read the brain files directly.', 'https://docs.creadev.org/vant/runtime/mcp'],
     ['Can multiple agents share one install?', 'Yes. Each agent gets a branch and a named brain context, so concurrent work stays isolated and shared memory merges by pull request.', 'https://docs.creadev.org/vant/multi-agent/agents'],

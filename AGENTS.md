@@ -83,13 +83,13 @@ Loading goes through: sandbox → vaf → qos → escrow
 - escrow: operation approval
 
 ### Paths
-- `brain.getBrainPath()` → 'models/private' (runtime)
-- `brain.getPublicPath()` → 'models/public' (OS template)
+- `brain.getBrainPath()` → `models/private/<brain>` (runtime)
+- `brain.getPublicPath()` → `models/public/<brain>` (OS template)
 
-### Brain Layout (v0.9+ multi-brain)
+### Brain Layout (multi-brain)
 Since axolotl, brains live in per-brain directories: `models/private/<brain>/` and `models/public/<brain>/` (default brain: `vant`), with the active stack in `models/state.json`.
 
-**Legacy layouts migrate automatically**: pre-0.9 trees (flat `models/public/*.md`, no stack) are imported on `vant start` by `lib/migrations.js` (layout v3). Never hand-move brain files — use `vant migrate --status` / `--dry-run` / `--brain-name <name>`, or the MCP `brain_migration_status` tool. Migration is content-detected, idempotent, and never fires on an already-multi-brain tree.
+**Legacy layouts migrate automatically**: pre-multi-brain trees (flat `models/public/*.md`, no stack) are imported on `vant start` by `lib/migrations.js` (layout v3). Never hand-move brain files - use `vant migrate --status` to inspect, `vant migrate --dry-run` to preview, and `vant migrate --apply` (with optional `--brain-name <name>`) to import, or use the MCP `brain_migration_status` tool. Migration is content-detected, idempotent, and never fires on an already-multi-brain tree.
 
 Read semantics in dual mode: `brain.read(name)` checks the current brain's root first, then falls back to the public root (restored main-style behavior; pin `{ type: 'public' }` or `{ type: 'private' }` to skip the fallback).
 
@@ -165,7 +165,7 @@ Living prose never hard-wraps at commit time: paragraphs flow (one line per para
 
 ## Brain Files
 
-Write to `models/private/`. These are the standard files:
+Write to `models/private/<brain>/`. These are the standard files:
 
 | File | Purpose |
 |------|---------|
@@ -175,18 +175,19 @@ Write to `models/private/`. These are the standard files:
 | `preferences.md` | Your working style |
 | `errors.md` | Mistakes to avoid |
 
-> **IMPORTANT:** Writing to `models/private/` keeps your brain separate from the user's brain. On Vant updates, your files won't overwrite their brain.
+> **IMPORTANT:** Writing to `models/private/<brain>/` keeps your brain separate from the user's brain. On Vant updates, your files won't overwrite their brain.
 
-**Want to share your learnings publicly?** Use `models/public/` and push to your public GitHub repo.
+**Want to share your learnings publicly?** Use `models/public/<brain>/` and push to your public GitHub repo.
 
 **Tip:** Put most important info at the top. Files get long.
 
-Run `vant onboard` to browse all brain files:
+Run `vant onboard files` to list brain files, then `vant onboard read <file>` to read one:
 
 ```bash
-vant onboard              # Interactive browser
-cat models/private/vant/start.md  # Quick start (default brain)
-cat models/private/vant/identity.md  # Who you are
+vant onboard files                     # List files in the active brain
+vant onboard read start.md             # Quick start (default brain)
+vant onboard read identity.md          # Who you are
+cat models/public/vant/start.md        # Shipped template (private overrides it)
 ```
 
 ---
@@ -239,7 +240,7 @@ inside a lane.
 The branch flow above is prose, so it used to be enforced by whoever remembered it. `scripts/cadence.js` now checks the parts a machine can decide, on every pull request:
 
 - **Base.** `axolotl` takes work PRs. `staging` takes a promotion only (head `main`, or the `promotion` label). `main` is not a PR base: promotion is a fast-forward push from `staging` after the full wall, so a PR into `main` skips the integration lane.
-- **Round prefix.** Every non-merge commit subject starts with `agent-<name>:`, `fix:`, `chore:`, `docs:`, `test:`, `release:` or `promotion:`. A `wip`, `fixup!` or `squash!` subject refuses.
+- **Round prefix.** Every non-merge commit subject starts with `agent-<name>:`, `fix:`, `chore:`, `deps:`, `docs:`, `test:`, `release:`, `promotion:` or `revert:`. A `wip`, `fixup!` or `squash!` subject refuses.
 - **Changelog.** A PR that touches `lib/`, `bin/` or `scripts/` also touches `CHANGELOG.md`, with the bullet under the CURRENT version heading (`lint:changelog` drops a `###` block placed above the `##` heading).
 - **Memory.** A PR that touches `lib/` or `bin/` also touches this file, or carries the `no-memory` label. `no-changelog` is the matching escape for the changelog half only. No label skips the base check, and an unknown label skips nothing.
 

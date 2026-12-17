@@ -9,22 +9,24 @@ description: Connecting Vant to external services - GitHub, Telegram, Docker, LL
 
 # Integrations
 
-Vant talks to the outside world through a small set of well-worn doors. Some have a full guide below; others are config-only connectors that ship inside `lib/connectors/` and activate from `config.ini` or `config.get` keys.
+Vant talks to the outside world through a small set of doors. Some have a full guide below. Others are config-only connectors that ship inside `lib/connectors/` and activate from `config.ini`, environment variables, or `config.get` keys.
 
 ## With a guide
 
 | Page | Job |
 |------|-----|
-| [GitHub](/vant/integrations/github) | Brain storage, sync, and the GitHub API |
-| [Repos](/vant/integrations/repos) | Mounting external repositories |
-| [Telegram Bot](/vant/integrations/telegram-bot) | Control and query Vant over Telegram |
-| [Providers](/vant/integrations/providers) | LLM provider configuration |
-| [Agent Skills](/vant/integrations/agent-skills) | Skill packages agents can load |
-| [Hybrid Sync](/vant/integrations/hybrid) | Public/private brain split sync |
-| [Git Vector Mode](/vant/integrations/git-vector-mode) | Keep the vector index in git as a base plus a mergeable delta |
-| [Fleet Boundary](/vant/integrations/fleet-boundary) | What Vant takes from the family, and how a connector adapts railyard's contract |
+| [GitHub](/vant/integrations/github) | Brain repository setup, tokens, sync, and rate limits |
+| [Repos](/vant/integrations/repos) | Registering external repositories and pulling local checkouts |
+| [Telegram Bot](/vant/integrations/telegram-bot) | Running the bot and extending its handlers |
+| [Providers](/vant/integrations/providers) | Git provider detection, capabilities, and failover posture |
+| [Agents](/vant/integrations/agents) | Programmatic agent spawn, list, pause, and terminate |
+| [Agent Skills](/vant/integrations/agent-skills) | Shipping skill packages to agent tools |
+| [Hybrid Sync](/vant/integrations/hybrid) | Public/private repo split sync |
+| [Git Vector Mode](/vant/integrations/git-vector-mode) | Keeping a vector store in git as a base plus mergeable delta |
+| [Fleet Boundary](/vant/integrations/fleet-boundary) | What Vant takes from the struct family and how a connector adapts to railyard's contract |
+| [Docker](/vant/integrations/docker) | Image, Compose, volumes, ports, and container operations |
 
-Sync is not GitHub-only. The sync layer auto-detects the host from the remote URL, so GitLab, Bitbucket, Gitea, and self-hosted Git work with the same `vant sync` door (see [Sync](/vant/operations/sync)).
+Sync is not GitHub-only. The sync layer detects the host from the remote URL, so GitLab, Bitbucket, Gitea, and self-hosted Git work with the same provider interface. See [Sync](/vant/operations/sync) and [Providers](/vant/integrations/providers).
 
 ## Config-only connectors
 
@@ -32,40 +34,38 @@ These ship in the box and are enabled through configuration rather than a separa
 
 | Connector | Activates via | Notes |
 |-----------|--------------|-------|
-| GitLab / Bitbucket / Gitea / self-hosted Git | provider auto-detected from the remote URL (env tokens: `GITLAB_TOKEN`, `GITEA_TOKEN`, `BITBUCKET_TOKEN`) | Same brain storage + sync doors as GitHub; see [Sync](/vant/operations/sync) |
-| S3-compatible object storage (AWS S3, Cloudflare R2, MinIO, B2) | `getStorage('remote', { provider, bucket, ... })` / `VANT_REMOTE_*` env, CLI `vant s3` | SigV4 wire client behind [RemoteStorage](/vant/reference/storage) |
-| Pinecone vector store | `PINECONE_API_KEY` / `PINECONE_ENV` / `PINECONE_INDEX` env, CLI `vant connector` | Optional remote vector index for [search](/vant/memory/search) |
+| GitLab / Bitbucket / Gitea / self-hosted Git | provider auto-detected from the remote URL; tokens: `GITLAB_TOKEN`, `GITEA_TOKEN`, `BITBUCKET_TOKEN` | Same provider and sync interface as GitHub; see [Providers](/vant/integrations/providers) |
+| S3-compatible object storage (AWS S3, Cloudflare R2, MinIO, B2) | `getStorage('remote', { provider, bucket, ... })` or `VANT_REMOTE_*` environment variables; CLI `vant s3` | SigV4 client behind [RemoteStorage](/vant/reference/storage) |
+| Pinecone vector store | `PINECONE_API_KEY` / `PINECONE_ENV` / `PINECONE_INDEX`; CLI `vant connector` | Optional remote vector index for [search](/vant/memory/search) |
 | Language sidecars (rust, julia, python, go, ruby, php, node) | `vant compute` | See [Compute](/vant/reference/compute) |
-| Hermes connector | `require('./connectors').hermes(config)` | Read/write brain format for hermes-agent installs |
-| CrewAI connector | `require('./connectors').crewai(config)` | Multi-agent brain format interop |
+| Hermes connector | `require('./lib/connectors').hermes(config)` | Read/write brain format for hermes-agent installs |
+| CrewAI connector | `require('./lib/connectors').crewai(config)` | Multi-agent brain format interop |
 
-The `qdrant` and `weaviate` connector factories exist in `lib/connectors/index.js` but their backing modules are not shipped yet (same stub situation as Linear).
-
-## Deployment, not integration
-
-[Docker](/vant/integrations/docker) is about running Vant in containers - heads there when you want the container story.
+The `qdrant` and `weaviate` factories exist in `lib/connectors/index.js`, but their backing modules are not shipped yet. Calling those factories fails until the modules land.
 
 ## Not integrated (on purpose, for now)
 
-[Linear](/vant/integrations/linear) is a manifest stub only: the page exists, no connector is wired. It stays listed so nobody mistakes it for a shipped door.
+[Linear](/vant/integrations/linear) is a manifest stub only. The page exists so nobody mistakes it for a shipped door. It has no client code, no CLI, and no MCP tools.
 
 ## Elsewhere in the docs
 
-[MCP](/vant/runtime/mcp) is the tool surface for AI clients, [Embed](/vant/reference/embed) covers embedding providers, and [Node Registry](/vant/reference/node-registry) covers peer discovery.
+[MCP](/vant/runtime/mcp) is the tool surface for AI clients. [Embed](/vant/reference/embed) covers embedding providers. [Node Registry](/vant/reference/node-registry) covers peer discovery.
 
 ## Where to start
 
-Storing your brain: [GitHub](/vant/integrations/github). Driving Vant from chat: [Telegram Bot](/vant/integrations/telegram-bot). Tool-calling agents: [MCP](/vant/runtime/mcp).
+Storing your brain: [GitHub](/vant/integrations/github). Driving Vant from chat: [Telegram Bot](/vant/integrations/telegram-bot). Tool-calling agents: [MCP](/vant/runtime/mcp). Running in a container: [Docker](/vant/integrations/docker).
 
 ## One example
 
 ```bash
-vant repos add my-notes https://github.com/you/notes.git
-vant repos sync my-notes
+vant repos --register my-notes https://github.com/you/notes.git
+vant repos --list
 ```
+
+`vant repos --pull` needs a local checkout path on the registration and `storage.autoSync=true`. See [Repos](/vant/integrations/repos) for the full flow.
 
 ## Related
 
 - [Agents API](/vant/integrations/agents) - the programmatic crew surface other stacks call
-- [Telegram bot](/vant/integrations/telegram-bot) - command your install's brain from any chat
-- [Hybrid Sync](/vant/integrations/hybrid) - split public/private brain between repos
+- [Telegram bot](/vant/integrations/telegram-bot) - command your install from chat
+- [Hybrid Sync](/vant/integrations/hybrid) - split public and private repos

@@ -69,9 +69,9 @@ export const NO_SURFACE = "none - this relay reports no mounted routes";
 export const COPY = {
     loading: "Reading this relay's public capabilities...",
     down: "The edge is unreachable - the relay posture cannot be read right now.",
-    off: "No /api/r surface is mounted here: this deploy is NOT a relay. Software sets it with two Pages-settings env vars:",
-    offConfig: "VANT_RELAY_ENABLED=1\nVANT_RELAY_GATE_KEY=<256-bit hex>\n(the vant relay gate family: mint yours with `vant relay gate`)",
-    offNote: "Without the key the surface serves NOTHING (fail-closed).",
+    off: "No /api/r surface is mounted here: this deploy is NOT a relay. Set this in the Pages project settings with two variables:",
+    offConfig: "VANT_RELAY_ENABLED=1\nVANT_RELAY_GATE_KEY=<256-bit hex, at least 16 chars>\n(mint one with `vant relay gate`)",
+    offNote: "Without the key, hop and stream calls refuse with 503 (fail-closed). The capabilities route still reports gateReady false.",
 } as const;
 
 function nonEmpty(v: unknown): string | null {

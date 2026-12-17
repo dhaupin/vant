@@ -11,8 +11,8 @@ info:
 
     | x-face   | started by     | module                        | default port |
     |----------|----------------|-------------------------------|--------------|
-    | `api`    | `api.startREST()` / `api.startAll()` (programmatic — no bin starts it today; `vant api` is a utility CLI for status/routes/call, not a server) | `lib/api.js` onto `lib/server.js` | 3456 |
-    | `server` | `vant server`  | `lib/server.js` bare          | 3456         |
+    | `api`    | `api.startREST()` / `api.startAll()` (programmatic only - no CLI arms the REST rows today) | `lib/api.js` onto `lib/server.js` | 3456 |
+    | `server` | `vant server`; bare `vant api` (`startFull({ mode: 'api' })`); `vant all` | `lib/server.js` bare          | 3456         |
     | `mcp`    | `vant mcp`; `api.startMCP()` | `lib/mcp.js` (its own http server); `lib/server.js` + the two MCP rows when started by `startMCP()` | 3457 |
 
     The api face IS a `lib/server.js` instance with the REST table armed and

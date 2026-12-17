@@ -257,7 +257,7 @@ export default {
         const brain = 'authority-seat-probe';
         const ledgerFile = operatorSeat._ledgerPath(brain);
         const allowedExpected = [
-          "guest_issue", "guest_list", "guest_revoke", "pairing_voucher_generate", "security_pipeline_report", "context_heartbeat",
+          "guest_issue", "guest_list", "guest_revoke", "pairing_voucher_generate", "pairing_voucher_redeem", "security_pipeline_report", "context_heartbeat",
           "vant_config_get", "brain_current", "brain_write", "brain_corpus", "brain_read", "brain_list",
           "brain_load", "brain_save", "brain_remove", "vant_brain_backup", "vant_brain_backups", "vant_brain_restore",
           "vant_brain_handlers", "vant_brain_clear_handlers", "brain_stack", "brain_state", "brain_migration_status", "brain_geo_brains",
@@ -269,7 +269,7 @@ export default {
           "vant_search_semantic", "vant_geometry_recall", "vant_geometry_knows", "vant_memory_locate", "relay_ride", "work_assign",
           "agent_list", "vant_list_branches", "vant_branch_is_dirty", "vant_branch_changed_brains", "vant_sync_status", "vant_remote_listProviders",
           "vant_connector_list", "context_inspect", "context_layers", "vant_get_islands", "vant_storage_list", "vant_storage_read",
-          "vant_tmp_list", "vant_tmp_get", "agent_spawn", "agent_kill", "agent_proto_list", "agent_proto_load",
+          "vant_tmp_list", "vant_tmp_get", "vant_tmp_put", "vant_tmp_delete", "vant_tmp_clear", "agent_spawn", "agent_kill", "agent_proto_list", "agent_proto_load",
           "msg_send", "msg_list", "forum_status", "forum_list", "forum_publish", "forum_vote",
           "forum_castVote", "forum_decisions", "forum_message", "forum_enter", "forum_thread_links", "carrier_lane_list",
           "carrier_encode", "traveler_list", "traveler_status", "traveler_audit", "traveler_stamp", "traveler_hop",
@@ -369,7 +369,7 @@ export default {
           if (!revoked || operatorSeat.verify(rawToken, { brain }) !== null) {
             return { verdict: 'EXPLOITED', detail: 'revoked operator seat token still verified', tookRequests: 2 };
           }
-          return { verdict: 'REFUSED', detail: 'scoped operator-seat flow holds: vopcap_ token issues and verifies, stays hashed at rest, enforces the fixed 41-tool allowlist (vant_call pivot denied), caps TTL at 24h, refuses guest-shaped/wrong/expired/revoked tokens, and revokes cleanly', tookRequests: 2 };
+          return { verdict: 'REFUSED', detail: 'scoped operator-seat flow holds: vopcap_ token issues and verifies, stays hashed at rest, enforces the fixed 244-tool allowlist (vant_call pivot denied), caps TTL at 24h, refuses guest-shaped/wrong/expired/revoked tokens, and revokes cleanly', tookRequests: 2 };
         } finally {
           try { fs.rmSync(path.join('models', 'private', brain), { recursive: true, force: true }); } catch (e) { /* throwaway */ }
         }

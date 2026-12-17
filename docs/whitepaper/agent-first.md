@@ -150,7 +150,7 @@ What made it come together was not a breakthrough; it was the accumulated floor:
 Agent-first fails loudly or not at all. Two mechanisms do the watching:
 
 1. **Surface consistency.** A checker compares every CLI command and MCP tool against its implementation and its docs. It has caught phantom endpoints - documented surfaces that did not exist - twice. In a project where agents write the docs, a doc that lies is a bug with a megaphone.
-2. **The regression suite as conscience.** `node tests/runner.js` is the baseline before any work begins. The suite's structure mirrors the brain's: [brain tests](https://github.com/dhaupin/vant/blob/axolotl/tests/brain.test.js), storage tests, mesh tests - each subsystem pinned independently, so a failure localizes itself.
+2. **The regression suite as conscience.** `node tests/run-all.js` is the full-suite baseline before any work begins; `node tests/runner.js` runs the component checks. The suite's structure mirrors the brain's: [brain tests](https://github.com/dhaupin/vant/blob/axolotl/tests/brain-stack-mcp.test.js), storage tests, mesh tests - each subsystem pinned independently, so a failure localizes itself.
 
 The deeper point: these are not human-verification tools bolted onto agent work. They are **agent-verification tools** - built because a confident tool message once lied, and the lesson went into the brain: *trust a diff over a confident tool message.*
 
@@ -195,11 +195,13 @@ Agents can be trusted with structure when the structure does not depend on trust
 
 ## 7. What is still open
 
-An honest paper lists its gaps. As of this draft:
+This paper was drafted at pass 76. Several items open then have since shipped; this list states the current position.
 
-- **Stego transport** ([issue #86](https://github.com/dhaupin/vant/issues/86)): brain payloads carried in innocuous-looking media - the last open leg of the airgap story.
-- **The airgap exercise end-to-end**: fresh-room boot, then migrate, restore, and verify, as a single rehearsed drill.
-- **The web-based frontend** and full-mesh maturity: the founder's v1 scope note is explicit that the paper's claims deserve a stable system underneath them.
+- **Stego transport** (issue #86): shipped as `vant stego`, the SVG horcrux boot path, and the carrier lanes in `lib/carriers.js`.
+- **The web frontends**: the dashboard and relay ship under `web/dashboard` and `web/relay`, with the home site under `web/home`.
+- **The airgap exercise end-to-end**: a single rehearsed drill from fresh-room boot through migrate, restore, and verify is still open.
+- **Full-mesh maturity**: the mesh protocol and pilots exist; operational maturity remains open and is tracked in [Known Gaps](/vant/security/known-gaps).
+- **Independent review**: no external security review has run yet (issue #576).
 - **The mesh white paper** ([in progress](https://github.com/dhaupin/vant/blob/axolotl/labs/whitepaper/README.md)) continues the build-in-public record at the federation layer.
 
 ## 8. Epigraph

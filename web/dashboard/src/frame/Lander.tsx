@@ -132,7 +132,7 @@ function ThemeButton({ theme }: { theme: string }) {
       onClick={() => actions.setTheme(next as "light" | "dark")}
       className="rounded-md border border-line px-2 py-1.5 text-xs text-ink-soft hover:bg-ink/5"
     >
-      {theme === "dark" ? "☀" : "☾"}
+      {theme === "dark" ? "Light" : "Dark"}
     </button>
   );
 }
@@ -150,7 +150,7 @@ function BuiltInGloss() {
       </h1>
       <p className="mt-2 max-w-2xl text-sm text-ink-soft">
         Sign in to see your running Vant pod at a glance: sessions, crews,
-        packets, and records. When signed out, only this page shows — plus any
+        packets, and records. When signed out, only this page shows, plus any
         text you add in settings.
       </p>
       <div className="mt-8 grid gap-3 sm:grid-cols-3">

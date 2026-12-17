@@ -9,8 +9,7 @@ description: Governance scenario crews - one shared escrow pool, quarantine has 
 
 # Scenario Playbook
 
-> Untrusted multi-agent scenarios where escrow + consensus are the REAL
-> gates - not a demo rubber stamp. (Wave U3, `labs/prd-universe.md`.)
+> Untrusted multi-agent scenarios where escrow + consensus are the REAL gates - not a demo rubber stamp. (Wave U3, `labs/prd-universe.md`.)
 
 A **scenario crew** is N agents drawing from ONE shared escrow budget pool. A **scenario task** is one delegated piece of work that must pass three live gates before anything is signed off:
 

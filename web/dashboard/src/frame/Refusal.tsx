@@ -59,7 +59,7 @@ export function Refusal({
   let title = "This action did not go through";
   let hint = "The pod said no to this request. The message below has the details.";
   if (breakerOpen) {
-    title = "The pod keeps refusing — give it a moment";
+    title = "The pod keeps refusing: give it a moment";
     hint = "Several calls failed in a row, so the dashboard paused new attempts for about 15 seconds. Usually the pod is unreachable or the access token was rejected. Look at the last error below, then try again when the pause ends.";
   } else if (configMissing) {
     title = "This property is not attached yet";
