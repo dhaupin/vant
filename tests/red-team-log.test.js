@@ -5,8 +5,7 @@
  * THE CLAIM the page makes: every published finding has a fix commit and a
  * pin. This suite grades the gate that checks it, and proves the gate refuses
  * each way a row can go stale - a renamed test, a dead SHA, an unknown status,
- * a pin id that left the file, a round with no rows, and a credit with no
- * receipt.
+ * a pin id that left the file, and a round with no rows.
  *
  * The CONTROL is L1: the real page passes. A gate that only refuses is not a
  * gate; it must also let the shipped evidence through.
@@ -33,17 +32,14 @@ const ok = (name, cond, extra) => {
 
 const HEADER = '| ID | Finding | Issue | Status | Fix commit | Pin |\n|---|---|---|---|---|---|\n';
 const GOOD_ROW = '| R99-1 | A real finding with enough text to identify it | #695 | fixed | 9a0fbadc | `tests/tls-policy.test.js` T1 |\n';
-const HALL_EMPTY = '## Credits\n\nNo external credit is published yet.\n';
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'rt-log-'));
 
-function fixture(logBody, hallBody = HALL_EMPTY) {
+function fixture(logBody) {
     const dir = fs.mkdtempSync(path.join(tmp, 'case-'));
     const logPath = path.join(dir, 'log.md');
-    const hallPath = path.join(dir, 'hall.md');
     fs.writeFileSync(logPath, logBody);
-    fs.writeFileSync(hallPath, hallBody);
-    return { root: ROOT, logPath, hallPath };
+    return { root: ROOT, logPath };
 }
 
 const errText = (r) => r.errors.map((e) => e.where + ': ' + e.message).join(' | ');
@@ -97,21 +93,6 @@ const emptyRoundOut = lint(emptyRound);
 ok('L7 a round with no finding rows is refused',
     emptyRoundOut.ok === false && /has no finding rows/.test(errText(emptyRoundOut)), errText(emptyRoundOut));
 
-// ------------------------------------------------------------------ L8 ---
-// A credit row with no receipt.
-const credit = fixture('## Round 99\n\n' + HEADER + GOOD_ROW,
-    '## Credits\n\n| Reporter | Receipt |\n|---|---|\n| @someone | docs/security/no-such-page.md |\n');
-const creditOut = lint(credit);
-ok('L8 a credit row that cites a missing page is refused',
-    creditOut.ok === false && /credit cites a missing page/.test(errText(creditOut)), errText(creditOut));
-
-// ------------------------------------------------------------------ L9 ---
-// An empty hall of fame must SAY it is empty; silence is not an empty state.
-const silentHall = fixture('## Round 99\n\n' + HEADER + GOOD_ROW, '## Credits\n\n');
-const silentHallOut = lint(silentHall);
-ok('L9 a hall of fame with no credits and no explicit sentence is refused',
-    silentHallOut.ok === false && /No external credit is published yet/.test(errText(silentHallOut)), errText(silentHallOut));
-
 // ----------------------------------------------------------------- L10 ---
 // A depth-1 clone cannot answer "does this commit exist". The gate must
 // report that as UNVERIFIED, not invent a dead SHA - and the same log on a
@@ -134,14 +115,14 @@ execFileSync('git', ['clone', '-q', '--depth', '1', 'file://' + srcRepo, shallow
 fs.mkdirSync(path.join(shallowDir, 'tests'), { recursive: true });
 fs.copyFileSync(path.join(ROOT, 'tests', 'tls-policy.test.js'), path.join(shallowDir, 'tests', 'tls-policy.test.js'));
 const shallowLog = fixture('## Round 99\n\n' + HEADER + GOOD_ROW.replace('9a0fbadc', oldSha.slice(0, 8)));
-const shallowOut = lint({ root: shallowDir, logPath: shallowLog.logPath, hallPath: shallowLog.hallPath });
+const shallowOut = lint({ root: shallowDir, logPath: shallowLog.logPath });
 ok('L10 a shallow clone reports the unresolvable commit as unverified, not dead',
     shallowOut.ok === true && shallowOut.shallow === true && shallowOut.unverified === 1
     && shallowOut.commits === 1,
     JSON.stringify({ ok: shallowOut.ok, shallow: shallowOut.shallow, unverified: shallowOut.unverified, errors: shallowOut.errors.slice(0, 2) }));
 fs.mkdirSync(path.join(srcRepo, 'tests'), { recursive: true });
 fs.copyFileSync(path.join(ROOT, 'tests', 'tls-policy.test.js'), path.join(srcRepo, 'tests', 'tls-policy.test.js'));
-const fullOut = lint({ root: srcRepo, logPath: shallowLog.logPath, hallPath: shallowLog.hallPath });
+const fullOut = lint({ root: srcRepo, logPath: shallowLog.logPath });
 ok('L11 control: the same log on a full clone is VERIFIED (no blanket unverified pass)',
     fullOut.ok === true && fullOut.shallow === false && fullOut.unverified === 0
     && fullOut.commits === 1,

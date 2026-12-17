@@ -81,9 +81,7 @@ description: The Vant security chain, controls, evidence, and operating guides -
 | [Advisories](/vant/security/advisories) | How a report becomes an advisory, the severity ladder, and the response clocks |
 | [Red-Team Charter](/vant/security/red-team-charter) | Who may test which install, rules of engagement, and disclosure window |
 | [Red-team log](/vant/security/red-team-log) | The last two rounds, with fix commits and pins |
-| [Hall of Fame](/vant/security/hall-of-fame) | Opt-in credit for external reports |
 | [Adversarial rounds](/vant/security/rounds) | Quarterly round schedule, receipt template, and open gaps |
-| [Tabletop 2026-12](/vant/security/tabletop-2026-12) | A recorded incident tabletop against the response runbook |
 | [Workflow Injection](/vant/security/workflow-injection) | Why PR text never reaches a `run:` block, and the safe pattern |
 | [Workflow Permissions](/vant/security/workflow-permissions) | Every workflow declares its token scope; write scopes are named |
 | [Dependency Admission](/vant/security/dependency-admission) | What a new dependency must prove, the ledger row template, and size budgets |

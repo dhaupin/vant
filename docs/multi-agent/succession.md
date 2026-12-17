@@ -108,4 +108,4 @@ Editing the public template by hand does not change an install that has a privat
 
 - [Multi-Agent](/vant/multi-agent/agents) - Workflow
 - [Brain](/vant/memory/brain) - Files
-- [Branch](/vant/multi-agent/branches) - Branch workflow
+- [Agent Branch Workflow](/vant/multi-agent/agents#branch-api) - Branch workflow

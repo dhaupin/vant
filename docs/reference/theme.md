@@ -32,6 +32,10 @@ Also exported: `default` (a `Theme` in `cli` mode), `status` helpers, `success`/
 
 The default theme runs in `cli` mode; an `mcp` mode exists for the MCP result-shape helpers (`applyToMCP` with status/icon/color). There is no `json`/`html` enforcement - `create(mode)` just stores the mode string.
 
+## MCP theme status
+
+`lib/theme.js` ships the helpers and CLI output uses them today (health, help, lock, config), but the MCP server returns plain JSON and does not decorate responses with `_theme` yet. The planned `_theme` object has optional `status`, `icon`, `format`, `color`, and `priority` fields. Clients must ignore unknown fields, and servers can adopt the helpers incrementally. The design RFC is `labs/rfc-mcp-theme.md`; `lib/theme.js` exports `STATUS_ICONS`, `applyToMCP`, and the `mcp.success`, `mcp.error`, `mcp.warn`, `mcp.loading`, and `mcp.info` response builders.
+
 ## Usage
 
 ```javascript

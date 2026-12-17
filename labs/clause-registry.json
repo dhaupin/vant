@@ -36,7 +36,7 @@
             "id": "A.5.24",
             "title": "Information security incident management planning",
             "mechanism": { "kind": "doc", "path": "docs/operations/incident-response.md" },
-            "evidence": { "kind": "doc", "path": "docs/security/tabletop-2026-12.md" },
+            "evidence": { "kind": "doc", "path": "labs/archives/docs/tabletop-2026-12.md" },
             "note": "The runbook is written, and a dated tabletop walked it."
         },
         {

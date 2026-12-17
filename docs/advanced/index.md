@@ -4,7 +4,7 @@ permalink: /advanced/
 layout: default
 title: Advanced
 nav_order: 90
-description: Deep dives - search architecture, rerank, NSC9 geometry, RPC, style, and troubleshooting.
+description: Deep dives - search architecture, rerank, NSC9 geometry, style, and troubleshooting.
 ---
 
 # Advanced
@@ -16,7 +16,6 @@ description: Deep dives - search architecture, rerank, NSC9 geometry, RPC, style
 | [Search Architecture](/vant/advanced/search-architecture) | How hybrid search and indexing work |
 | [Rerank](/vant/advanced/rerank) | The rerank pipeline and model |
 | [NSC9 Spec](/vant/advanced/nsc9-spec) | Quasicrystal addressing format |
-| [RPC](/vant/advanced/rpc) | RPC layer details |
 | [Schema](/vant/reference/schema) | Brain schema validation |
 | [Troubleshooting](/vant/advanced/troubleshooting) | Field guide to common failures |
 | [Audit](/vant/advanced/audit) | The audit report generator |
@@ -40,5 +39,4 @@ vant search "quasicrystal addressing" --mode rag -r
 ## Related
 
 - [Troubleshooting](/vant/advanced/troubleshooting) - when a deep cut breaks
-- [RPC](/vant/advanced/rpc) - the transport layer under the tools
 - [Audit](/vant/advanced/audit) - the ledger deep services publish to

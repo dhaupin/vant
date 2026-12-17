@@ -127,7 +127,7 @@ async function agentLoop() {
 
 ### With Locking (Multi-Agent Safe)
 
-Hold the brain lease while writing so two local agents do not overlap. Private memory files stay local and are gitignored by default; use backup or Horcrux for those, and commit tracked public files when you need them in git. For git branch isolation, see [Branches](/vant/multi-agent/branches).
+Hold the brain lease while writing so two local agents do not overlap. Private memory files stay local and are gitignored by default; use backup or Horcrux for those, and commit tracked public files when you need them in git. For git branch isolation, see [Agent Branch Workflow](/vant/multi-agent/agents#branch-api).
 
 ```javascript
 const brainLock = require('./lib/brain-lock');
@@ -318,6 +318,6 @@ Open a pull request with your example, or open an issue with the link and a shor
 ## Related
 
 - [Build Agent Tutorial](/vant/getting-started/agent-onboarding)
-- [Multi-Agent Tutorial](/vant/multi-agent/coordination)
+- [Multi-Agent Tutorial](/vant/multi-agent/agents#coordination-in-code)
 - [Telegram Bot Tutorial](/vant/integrations/telegram-bot)
 - [GitHub](https://github.com/dhaupin/vant) - star us!
