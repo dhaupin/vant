@@ -21,7 +21,7 @@
  * DISCRIMINATION, stated honestly: P1–P12 grade the decision table with
  * fixtures, and each one fails against the pre-fix tree by ABSENCE (the module
  * and the policy did not exist). P13 is the real-tree control: the shipped
- * policy passes the committed 184-component SBOM, so the gate cannot pass by
+ * policy passes the committed SBOM, so the gate cannot pass by
  * refusing everything. P12 exercises the CLI exit code, not just the library.
  *
  * Run: node tests/license-policy.test.js
@@ -259,7 +259,10 @@ function fault(over) {
     );
     ok('P13 CONTROL: the shipped policy passes the committed SBOM', report.findings.length === 0
         && report.stale.length === 0, JSON.stringify(report.findings.concat(report.stale)));
-    ok('P13b ... and it graded every component (184 today)', report.components === 184 && report.allowed === 184,
+    // The property is "graded EVERY component", not "graded 184": a literal
+    // count turns every dependency bump into a red suite. The floor keeps a
+    // gutted SBOM from passing by having nothing to grade.
+    ok('P13b ... and it graded every component', report.components >= 150 && report.allowed === report.components,
         report.components + ' components, ' + report.allowed + ' allowed');
     ok('P13c the policy is dated and every exception carries a reason',
         (() => {
