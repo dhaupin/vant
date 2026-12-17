@@ -620,6 +620,21 @@
     "E_NO_WORK": {
       "status": 404
     },
+    "E_OBJECT_EXISTS": {
+      "status": 409
+    },
+    "E_OBJECT_NOT_FOUND": {
+      "status": 404
+    },
+    "E_OBJECT_SHAPE": {
+      "status": 400
+    },
+    "E_OBJECT_UNKNOWN_TYPE": {
+      "status": 400
+    },
+    "E_OBJECT_UNRESOLVED": {
+      "status": 400
+    },
     "E_PLATE_DUPLICATE": {
       "status": 409
     },

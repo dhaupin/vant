@@ -3657,3 +3657,54 @@ Ten follow-ups ran as seven agents. One prep step moved the literal rows out of 
 - **`vant_rerank` must normalize plain string docs.** The dashboard Rerank documents form sends `docs: [line, ...]`; `search.rerank` spreads each string into an object with numeric character keys (`"0"`, `"1"`, ...) and zero scores. The MCP handler now maps string docs to `{ content }` rows (and non-object docs to content strings) while preserving object docs. Pins: `tests/search-depth-mcp.test.js`.
 - **Runtime dotfiles are not brain corpus documents.** `brain.readDir` read `.audit.json` / `.audit-head.json` as JSON corpus rows. As the audit ledger grew past ~200 KiB, the search context/LTC alone exceeded the guest 256 KiB response cap, so every guest `vant_search` (even with zero results) returned `E_GUEST_RESPONSE_CAPPED`. `readDir` now skips names starting with `.`, matching the connector corpus rule and the Notes page; search no longer returns audit state files and guest Search brain works again. Pins: `tests/brain-notes-mcp.test.js`.
 - **Operator multi-option panels now have live coverage for their remaining options.** Streams lifecycle: lease, release, re-lease, complete, fail, delete. Budgets/Settlements: all read actions (escrow status, can-spend, workspace pool, list pools, member spend) and empty-form review validation for writes. Security/sudo: read task, suggest scopes, verify/enforce, and write-form validation. Brains: all 8 search-depth modes, note files, brain admin, stack/evolution reads plus write reviews, memory reads plus write reviews. Tools: Review action -> Confirm run works and shows the result. Guest: Brains tabs, Consensus status filters and agent view, Market type filters/details, Workbench task detail, Traveler invalid history refusal, Onboarding invalid token refusal.
+
+## Discovery: 2026-12-02 - Round 185d (the base tip's four red suites: two classes, one dangling pointer)
+
+Merging the base (`56deb90a`) into `security` and running its wall showed SIX red
+suites, none of them from the round's own work: the tarball ceiling (702 > 700),
+two drifted generated files, a threat-model anchor, and two real defects.
+
+### The null-for-a-directory class (`FileStorage.read()` -> `null`)
+The base's Files-UI fix made `read()` return `null` for a directory instead of
+throwing EISDIR. Correct for a viewer, wrong for every writer that treats `null`
+as "no rows to merge": the escrow store handed out the DEFAULT budget over rows
+nobody could read (and `save()` only refused at the rename, with `EISDIR`), and
+the islands manifest REPLACED a path it could not read. Fix shape: ask `has()`
+before calling a `null` read "absent" - a path that EXISTS and answers no
+content is unreadable. Three sites: `lib/escrow.js` `_readEscrowResult` +
+`_saveEscrow`, `lib/islands.js` `_readManifestRaw`.
+- The base's own pins caught it: `audit-round47-escrowcorrupt` E6 and
+  `islands-truth` I7. Both were red on the base tip, not on this branch.
+- When a storage-layer convenience returns `null` for a second reason, grep the
+  READ-THEN-WRITE consumers, not the readers: a reader that treats null as
+  "fresh" only misreports; a merge-writer that does destroys rows.
+
+### A pin that pinned an address
+`tests/deadlines.test.js` D8 pinned the four deadline-free calls by `file:line`,
+so ANY unrelated edit above a call turned the census red. It now pins identity
+(`file :: call`). A line pin on a call site is churn; pin what the call IS.
+
+### The dangling stack pointer (issue #112's own law)
+`removeBrain()` spliced the stack and persisted it but never retargeted
+`currentBrain`, so `models/state.json` named a brain the stack no longer held -
+exactly what "the stack contains its active brain" forbids. A suite that
+pushes a scratch brain and pops it left the operator's tree with
+`currentBrain: 'rb-brain-stack'`, and every later read resolved a brain outside
+the stack. Fix: the pop retargets the pointer to the new head BEFORE
+`loadStack` persists it (the same order law as `switchBrain`, #227/#228), and
+both hydrate paths heal a drifted file. Pin in `tests/brain-stack-mcp.test.js`;
+verified discriminating on the pre-fix module.
+
+### Round-185d gate notes
+- Wall: 819 passed / 1 failed -> the returned-refusal census baseline (two new
+  escrow refusals, 180 -> 182). `node scripts/returned-refusal-census.js --write`.
+- The capability matrix is generated from `lib/`: any `lib/` edit needs
+  `node scripts/capability-matrix.js` before `capability-matrix.test.js` is green.
+- `git fetch origin` in this sandbox can leave remote-tracking refs stale; use an
+  explicit refspec before comparing with a merged PR.
+
+### Round-185d CI lane notes (the gates that red a PR nobody's code broke)
+- **The merge-time row gate** (`scripts/adversarial-row-gate.js`) fails any CHANGED `lib/` module the map does not name (`UNCLASSIFIED`). A sensitive module needs a row whose pack source contains the literal `lib/<name>.js`, or an audited `noRow` (reviewedBy + `YYYY-MM-DD` + why, citing the real pins). `lib/islands.js` is the `noRow` shape: no pack names it, so the annotation cites `tests/islands-truth.test.js` I1..I9.
+- **The cadence gate grades commit SUBJECTS** against `^(agent-<lane>|fix|chore|deps|docs|test|release|promotion|revert):`. A `round 185d: ...` subject reds the `ci` job. Rewriting messages only is safe: `git filter-branch -f --msg-filter ... origin/axolotl..HEAD` keeps every tree and parent (verify `git diff --stat <old> HEAD` is empty), then `git push --force-with-lease`.
+- **`crashtest-base` grades the MERGE BASE's exam** (`tests/` + `packs/` from `axolotl`) against the PR's `lib/`/`bin/`. When the base's own exam is stale it stays red on every PR until the fix lands on the base - it is the lane that refuses a PR which WEAKENS the exam. Prove the direction counterfactually (base tree + base pack = EXPLOITED; base tree + PR pack = REFUSED) and file it as an issue rather than chasing the lane green.
+- **`git add -A` re-adds deliberately deleted files.** `models/skills.json` was removed by the OSS cleanup commit and came back through a `git add -A`; the fix is `git rm --cached` + delete. Diff the staged list before committing a round.
