@@ -78,7 +78,53 @@ const CHECKS = [
     { id: 'no-raw-fetch', severity: 'blocker' },
     { id: 'seat', severity: 'major' },
     { id: 'empty-state', severity: 'minor' },
-    { id: 'docs', severity: 'minor' }
+    { id: 'docs', severity: 'minor' },
+    // Red-team group (round 186f): the sinks and disciplines that matter when
+    // the dashboard is the thing under attack rather than the thing rendering.
+    { id: 'html-injection', severity: 'blocker' },
+    { id: 'blank-rel', severity: 'minor' },
+    { id: 'storage-namespace', severity: 'major' },
+    { id: 'event-source-url', severity: 'major' },
+    { id: 'fetch-signal', severity: 'major' },
+    { id: 'query-param-trust', severity: 'major' },
+    { id: 'secret-client', severity: 'blocker' },
+    { id: 'token-log', severity: 'major' },
+    { id: 'cookie-flags', severity: 'major' },
+    { id: 'cors-star', severity: 'major' },
+    { id: 'destructive-confirm', severity: 'major' },
+    { id: 'error-leak', severity: 'minor' },
+    { id: 'sanitizer-wired', severity: 'blocker' }
+];
+
+const REDTEAM = new Set([
+    'html-injection', 'blank-rel', 'storage-namespace', 'event-source-url', 'fetch-signal',
+    'query-param-trust', 'secret-client', 'token-log', 'cookie-flags', 'cors-star',
+    'destructive-confirm', 'error-leak', 'sanitizer-wired'
+]);
+
+/** Client infrastructure is a team too: the frame, the shared libs and the edge
+ *  are where a module's trust is actually decided, so a red-team census that
+ *  stopped at modules/ would grade the drawing and not the wall. */
+const EDGE_TEAMS = [
+    { id: 'edge-auth', lane: 'edge', files: ['functions/api/auth/request-otp.ts', 'functions/api/auth/session.ts', 'functions/api/auth/verify-otp.ts', 'functions/api/session.ts', 'functions/lib/auth_guard.ts'] },
+    { id: 'edge-mcp', lane: 'edge', files: ['functions/api/mcp/exec.ts', 'functions/api/mcp/events.ts', 'functions/api/mcp/tools.ts'] },
+    { id: 'edge-bridge', lane: 'edge', files: ['functions/lib/bridge.ts', 'functions/lib/provider.ts', 'functions/lib/kv.ts'] },
+    { id: 'edge-relay', lane: 'edge', files: ['functions/api/r/relay.ts', 'functions/api/r/capabilities.ts'] },
+    { id: 'edge-properties', lane: 'edge', files: ['functions/api/properties.ts', 'functions/api/users/index.ts', 'functions/api/users/set-status.ts'] },
+    { id: 'edge-lander', lane: 'edge', files: ['functions/api/lander.ts', 'functions/lib/lander.ts'] },
+    { id: 'edge-misc', lane: 'edge', files: ['functions/api/audit.ts', 'functions/api/breakers.ts', 'functions/api/build.ts', 'functions/api/dashboard-settings.ts', 'functions/api/health.ts', 'functions/lib/accounts.ts', 'functions/lib/email.ts', 'functions/lib/ledger.ts', 'functions/lib/dashboard-settings.ts'] },
+    { id: 'frame-auth', lane: 'frame', files: ['src/frame/AuthGate.tsx', 'src/frame/conn.tsx'] },
+    { id: 'frame-events', lane: 'frame', files: ['src/frame/events.ts'] },
+    { id: 'frame-lander', lane: 'frame', files: ['src/frame/Lander.tsx'] },
+    { id: 'frame-shell', lane: 'frame', files: ['src/frame/Frame.tsx', 'src/frame/Footer.tsx', 'src/frame/Refusal.tsx', 'src/frame/ToolRead.tsx', 'src/frame/ErrorBoundary.tsx', 'src/frame/Modal.tsx', 'src/frame/Properties.tsx'] },
+    { id: 'frame-ops', lane: 'frame', files: ['src/frame/CommandPalette.tsx', 'src/frame/CarrierShare.tsx', 'src/frame/StructAudit.tsx', 'src/frame/ToolCall.tsx', 'src/frame/ToolPage.tsx', 'src/frame/ui.tsx'] },
+    { id: 'lib-api', lane: 'lib', files: ['src/api.ts'] },
+    { id: 'lib-state', lane: 'lib', files: ['src/state.ts'] },
+    { id: 'lib-read', lane: 'lib', files: ['src/lib/tool-read.ts', 'src/lib/action-result.ts', 'src/lib/action-trail.ts'] },
+    { id: 'lib-display', lane: 'lib', files: ['src/lib/plain-display.ts', 'src/lib/lilmd.ts', 'src/lib/error-status.ts', 'src/lib/status-result.ts'] },
+    { id: 'lib-travel', lane: 'lib', files: ['src/lib/travel.ts', 'src/lib/seal.ts'] },
+    { id: 'lib-profile', lane: 'lib', files: ['src/lib/profile.ts', 'src/lib/profile-store.ts', 'src/lib/dashboard-settings.ts', 'src/lib/build.ts'] },
+    { id: 'app-entry', lane: 'app', files: ['src/main.tsx', 'src/frame/registry.ts', 'src/frame/nav.ts', 'src/frame/uistate.ts', 'src/frame/public-pages.ts'] }
 ];
 
 function parseArgs(argv) {
@@ -234,6 +280,182 @@ function laneOf(mod) {
     return mod.navCategory || mod.section || 'unfiled';
 }
 
+const SANITIZER = /\b(renderMarkdown|sanitize|sanitizeHtml|escapeHtml|DOMPurify|plainDisplay)\b/;
+const TOKEN_SHAPE = /\b(ghp_[A-Za-z0-9]{8,}|gho_[A-Za-z0-9]{8,}|sk-[A-Za-z0-9]{12,}|AKIA[0-9A-Z]{12,}|xox[baprs]-[A-Za-z0-9-]{8,})/;
+const DESTRUCTIVE = /\bexec\(\s*"([a-zA-Z0-9_]*(?:kill|delete|remove|revoke|purge|reset|wipe|destroy|drop)[a-zA-Z0-9_]*)"/gi;
+
+/** The red-team group, applied to one source blob. Returns {check: {verdict,
+ *  evidence}} so a module and an edge team are graded by the same code. */
+function redteamChecks(source, opts = {}) {
+    const helperSource = opts.helperSource || null;
+    const out = {};
+
+    // 1. An HTML sink is safe only when the value is a literal or passes a
+    //    named sanitizer/renderer in the same expression.
+    const sinks = [];
+    const sinkRe = /dangerouslySetInnerHTML=\{\{\s*__html:\s*([^}]+)\}\}/g;
+    let m;
+    while ((m = sinkRe.exec(source))) {
+        const expr = m[1].trim();
+        const literal = /^(["'`])[^"'`]*\1$/.test(expr);
+        if (!literal && !SANITIZER.test(expr)) sinks.push(expr.slice(0, 60));
+    }
+    // A sink fed by the server's sanitized lane is a CONTRACT, not a defect -
+    // but only while the server keeps sanitizing, so the evidence names it.
+    const byServer = sinks.length && opts.serverSanitizes && sinks.every((x) => /\.html\b/.test(x));
+    out['html-injection'] = !sinks.length
+        ? { verdict: 'pass', evidence: 'no unguarded HTML sink' }
+        : (byServer
+            ? { verdict: 'justified', evidence: 'the html lane is sanitized at write (functions/lib/lander.ts sanitizeOwnedHtml)' }
+            : { verdict: 'open', evidence: 'unsanitized __html: ' + sinks.join(' | ') });
+
+    // 2. target="_blank" without rel=noopener hands the opener to the target.
+    const blanks = [];
+    const tagRe = /<a\b[\s\S]{0,400}?<\/a>/g;
+    while ((m = tagRe.exec(source))) {
+        const tag = m[0];
+        if (!/target="_blank"/.test(tag)) continue;
+        if (!/rel="[^"]*noopener/.test(tag)) blanks.push((tag.match(/href=["'{][^"'}]*/) || ['<a>'])[0]);
+    }
+    out['blank-rel'] = blanks.length
+        ? { verdict: 'open', evidence: 'target=_blank without rel=noopener: ' + blanks.slice(0, 3).join(', ') }
+        : { verdict: 'pass', evidence: 'every new-tab link carries rel=noopener' };
+
+    // 3. A storage key without the house namespace collides across properties.
+    const keys = [];
+    const keyRe = /localStorage\.setItem\(\s*([^,]+),/g;
+    while ((m = keyRe.exec(source))) {
+        const key = m[1].trim();
+        const literalKey = /^["'`](.*)["'`]$/.exec(key);
+        if (literalKey) {
+            if (!/^(bolete|vant)[-:]/.test(literalKey[1])) keys.push(literalKey[1]);
+        } else if (!/KEY\b/.test(key)) keys.push(key);
+    }
+    out['storage-namespace'] = keys.length
+        ? { verdict: 'open', evidence: 'unnamespaced storage key: ' + [...new Set(keys)].slice(0, 3).join(', ') }
+        : { verdict: 'pass', evidence: 'storage keys are namespaced (bolete-*)' };
+
+    // 4. An EventSource URL that is not a literal must be protocol-guarded.
+    const es = [...source.matchAll(/new EventSource\(\s*([^)]*)\)/g)].map((x) => x[1].trim());
+    const guarded = /protocol|startsWith\("http|startsWith\('http|\/\^\[a-z\]\+/.test(source);
+    const esOpen = es.filter((e) => !/^["'`]/.test(e) && !/https?:\/\//.test(e) && !guarded);
+    out['event-source-url'] = esOpen.length
+        ? { verdict: 'open', evidence: 'EventSource URL not literal and no protocol guard: ' + esOpen[0].slice(0, 60) }
+        : { verdict: 'pass', evidence: es.length ? es.length + ' EventSource URL(s), guarded' : 'no EventSource' };
+
+    // 5. A raw fetch without a signal can hang the UI on a wedged pod. The
+    //    call is read to its own closing paren (depth-aware), and a forwarded
+    //    options object counts only when the file actually threads a signal.
+    const fetches = [];
+    const fetchRe = /\bfetch\(/g;
+    while ((m = fetchRe.exec(source))) {
+        let depth = 0;
+        let end = m.index;
+        for (let i = m.index + 5; i < source.length; i++) {
+            if (source[i] === '(') depth++;
+            else if (source[i] === ')') { depth--; if (depth === 0) { end = i; break; } }
+        }
+        const call = source.slice(m.index, end + 1);
+        const forwarded = /,\s*(init|opts|options|config)\s*\)/.test(call);
+        if (!/signal\s*:/.test(call) && !(forwarded && /signal/.test(source))) {
+            fetches.push(call.split('\n')[0].trim().slice(0, 60));
+        }
+    }
+    out['fetch-signal'] = fetches.length
+        ? { verdict: 'open', evidence: fetches.length + ' fetch call(s) without signal: ' + fetches[0] }
+        : { verdict: 'pass', evidence: 'every fetch carries a signal' };
+
+    // 6. A query parameter is attacker-controlled input; it needs a validator.
+    const readsSearch = /location\.search/.test(source);
+    const validates = /(ALLOWED|PROPERTIES|includes\(|\.test\(|isValid|safeProperty|sanitize|encodeURIComponent)/.test(source);
+    out['query-param-trust'] = !readsSearch
+        ? { verdict: 'n/a', evidence: 'no query-string read' }
+        : (validates ? { verdict: 'pass', evidence: 'query value validated before use' }
+            : { verdict: 'open', evidence: 'reads location.search with no validator in the file' });
+
+    // 7. A secret in the client bundle is a secret on the internet.
+    const envSecret = source.match(/VITE_[A-Z_]*(?:SECRET|API_KEY|TOKEN)[A-Z_]*/);
+    const shape = source.match(TOKEN_SHAPE);
+    out['secret-client'] = (envSecret || shape)
+        ? { verdict: 'open', evidence: 'client bundle carries a secret: ' + (envSecret || shape)[0] }
+        : { verdict: 'pass', evidence: 'no secret-shaped value in client source' };
+
+    // 8. A credential written to a console is a credential in a support bundle.
+    const logs = [];
+    const logRe = /console\.(?:log|error|warn|info)\(([^\n]*)/g;
+    while ((m = logRe.exec(source))) {
+        if (/token|secret|password|apiKey|api_key|bearer/i.test(m[1])) logs.push(m[1].trim().slice(0, 60));
+    }
+    out['token-log'] = logs.length
+        ? { verdict: 'open', evidence: 'credential in a log line: ' + logs[0] }
+        : { verdict: 'pass', evidence: 'no credential logged' };
+
+    // 9. A session cookie without the three flags is a cookie a script can
+    //    read. A cookie built by a named helper is graded where the helper
+    //    lives (helperSource), so one audited builder covers every caller.
+    const cookies = [];
+    const cookieRe = /Set-Cookie["']?\s*:\s*([\s\S]{0,300})/g;
+    while ((m = cookieRe.exec(source))) {
+        const v = m[1];
+        if (/Max-Age=0/.test(v.slice(0, 120))) continue; // a clear is not a session
+        const head = v.slice(0, 200);
+        const helper = head.match(/^\s*([A-Za-z_$][\w$]*)\s*\(/);
+        if (helper && typeof helperSource === 'function') {
+            const body = helperSource(helper[1]);
+            if (body === null) { cookies.push(helper[1] + '(unresolved)'); continue; }
+            const miss = ['HttpOnly', 'Secure', 'SameSite'].filter((f) => !body.includes(f));
+            if (miss.length) cookies.push(helper[1] + ' missing ' + miss.join('+'));
+            continue;
+        }
+        const missing = ['HttpOnly', 'Secure', 'SameSite'].filter((f) => !head.includes(f));
+        if (missing.length) cookies.push(missing.join('+'));
+    }
+    out['cookie-flags'] = cookies.length
+        ? { verdict: 'open', evidence: 'cookie missing ' + [...new Set(cookies)].join(', ') }
+        : { verdict: 'pass', evidence: 'every session cookie carries HttpOnly+Secure+SameSite' };
+
+    // 10. A wildcard CORS header lets any page read the answer.
+    const cors = [];
+    const corsRe = /Access-Control-Allow-Origin["']?\s*[:,]\s*["'`]?\*["'`]?/g;
+    while ((m = corsRe.exec(source))) cors.push(m[0].slice(0, 40));
+    out['cors-star'] = cors.length
+        ? { verdict: 'open', evidence: 'wildcard CORS: ' + cors[0] }
+        : { verdict: 'pass', evidence: 'no wildcard CORS header' };
+
+    // 11. A destructive verb needs a confirm affordance in the same module.
+    const destructive = [];
+    let d;
+    while ((d = DESTRUCTIVE.exec(source))) destructive.push(d[1]);
+    const confirms = /confirm\(|window\.confirm|confirming|Confirm |\bModal\b/.test(source);
+    out['destructive-confirm'] = !destructive.length
+        ? { verdict: 'n/a', evidence: 'no destructive verb' }
+        : (confirms ? { verdict: 'pass', evidence: destructive.length + ' destructive verb(s), all behind a confirm' }
+            : { verdict: 'open', evidence: 'destructive without confirm: ' + [...new Set(destructive)].slice(0, 3).join(', ') });
+
+    // 12. A raw error object in the tree is how a stack or an internal URL leaks.
+    const leaks = [];
+    const leakRe = /(?:err|error|e)\.stack|\{JSON\.stringify\((?:err|error|e)\)\}/g;
+    while ((m = leakRe.exec(source))) leaks.push(m[0]);
+    out['error-leak'] = leaks.length
+        ? { verdict: 'open', evidence: 'raw error rendered: ' + leaks[0] }
+        : { verdict: 'pass', evidence: 'errors rendered through the plain-text helpers' };
+
+    // 13. The one HTML sink the client trusts is the operator's lander lane.
+    //     The trust holds only while the SERVER strips it at write, so this
+    //     check grades the write path, not the render.
+    const definesSanitizer = /function sanitizeOwnedHtml|sanitizeOwnedHtml\s*=/.test(source);
+    if (!definesSanitizer && !/sanitizeOwnedHtml\(/.test(source)) {
+        out['sanitizer-wired'] = { verdict: 'n/a', evidence: 'no owned-html lane in this team' };
+    } else {
+        const wired = /html:\s*sanitizeOwnedHtml\(/.test(source) || /content:\s*\{\s*html:\s*sanitizeOwnedHtml\(/.test(source);
+        out['sanitizer-wired'] = wired
+            ? { verdict: 'pass', evidence: 'the html lane is stripped on the write path' }
+            : { verdict: 'open', evidence: 'sanitizeOwnedHtml exists but the write path does not call it' };
+    }
+
+    return out;
+}
+
 function build(root) {
     const registry = readRegistry(root);
     if (registry.error) return { error: registry.error };
@@ -243,6 +465,26 @@ function build(root) {
     const packSrc = readPackRows(root);
     const docs = readDocs(root);
     const coverage = readCoverage(root);
+    // A cookie builder and the lander sanitizer live in other teams, so the
+    // checks resolve them by definition rather than by file adjacency.
+    const functionsSrc = [];
+    const walkFns = (d) => {
+        let entries = [];
+        try { entries = fs.readdirSync(d, { withFileTypes: true }); } catch { return; }
+        for (const e of entries) {
+            const f = path.join(d, e.name);
+            if (e.isDirectory()) walkFns(f);
+            else if (/\.ts$/.test(e.name)) functionsSrc.push(read(f) || '');
+        }
+    };
+    walkFns(path.join(root, 'web/dashboard/functions'));
+    const fnCorpus = functionsSrc.join('\n');
+    const helperSource = (name) => {
+        const re = new RegExp('function\\s+' + name + '\\s*\\([^)]*\\)\\s*(?::[^{]{0,80})?\\{([\\s\\S]{0,800})');
+        const hit = re.exec(fnCorpus);
+        return hit ? hit[1] : null;
+    };
+    const serverSanitizes = /html:\s*sanitizeOwnedHtml\(/.test(fnCorpus);
     const byModule = new Map();
     for (const m of registry.modules) byModule.set(m.id, m);
     const registryDirs = new Set(registry.modules.map((m) => m.dir).filter(Boolean));
@@ -353,6 +595,21 @@ function build(root) {
         const documented = Boolean(mod.route) && docs.includes(mod.route);
         add(mod.id, lane, 'docs', documented ? 'pass' : 'open',
             documented ? 'a docs page names ' + mod.route : 'no docs page names ' + (mod.route || '(no route)'));
+
+        for (const [check, row] of Object.entries(redteamChecks(source, { helperSource, serverSanitizes }))) {
+            add(mod.id, lane, check, row.verdict, row.evidence);
+        }
+    }
+
+    // The client infrastructure: the frame, the shared libs and the edge. A
+    // module's trust is decided here, so the same red-team group grades it.
+    for (const team of EDGE_TEAMS) {
+        const source = team.files.map((f) => read(path.join(root, 'web/dashboard', f))).filter(Boolean).join('\n');
+        const missing = team.files.filter((f) => !fs.existsSync(path.join(root, 'web/dashboard', f)));
+        for (const [check, row] of Object.entries(redteamChecks(source, { helperSource, serverSanitizes }))) {
+            add(team.id, team.lane, check, missing.length ? 'open' : row.verdict,
+                missing.length ? 'file(s) named but absent: ' + missing.join(', ') : row.evidence);
+        }
     }
 
     issues.sort((a, b) => (a.lane + '/' + a.module + ':' + a.check).localeCompare(b.lane + '/' + b.module + ':' + b.check));
@@ -524,4 +781,4 @@ function main() {
 
 if (require.main === module) main();
 
-module.exports = { build, readRegistry, doorCalls, CHECKS, laneOf };
+module.exports = { build, readRegistry, doorCalls, CHECKS, laneOf, _redteamChecks: redteamChecks, INFRA_LANES: [...new Set(EDGE_TEAMS.map((t) => t.lane))] };

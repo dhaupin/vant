@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ApiError, breakers, exec } from "../../api";
+import { ApiError, breakers, exec, timeoutSignal } from "../../api";
 import { NotConnected, useDoorOpen, useOperatorSeat, useToolsQuery, type ToolCap } from "../../frame/conn";
 import { Refusal } from "../../frame/Refusal";
 import { AppLink } from "../../frame/AppLink";
@@ -668,7 +668,7 @@ function Inbox({ account }: { account: { role: "admin" | "viewer" } | null }) {
       return;
     }
     setState({ s: "loading" });
-    fetch("/api/audit?limit=50")
+    fetch("/api/audit?limit=50", { signal: timeoutSignal() })
       .then(async (res) => {
         const data = (await res.json().catch(() => ({}))) as { events?: AuditEvent[]; error?: string; detail?: string };
         if (res.ok && Array.isArray(data.events)) {

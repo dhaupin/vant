@@ -60,11 +60,14 @@ pin('I2 every issue carries a lane, a team, a check and a severity', () => {
     }
 });
 
-pin('I3 the lanes are the registry sections', () => {
+pin('I3 every lane is a registry section or a declared infrastructure lane', () => {
     const sections = new Set(model.readRegistry(ROOT).modules.map((m) => model.laneOf(m)));
+    const infra = new Set(model.INFRA_LANES);
     for (const lane of report.lanes) {
-        assert.ok(lane === 'unfiled' || sections.has(lane), 'lane ' + lane + ' is not a registry section');
+        assert.ok(lane === 'unfiled' || sections.has(lane) || infra.has(lane),
+            'lane ' + lane + ' is neither a registry section nor declared in EDGE_TEAMS');
     }
+    for (const lane of infra) assert.ok(report.lanes.includes(lane), 'declared infra lane ' + lane + ' has no team');
 });
 
 pin('I4 the census is deterministic (two builds agree)', () => {

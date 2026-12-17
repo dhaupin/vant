@@ -16,6 +16,7 @@ import { closeBoard, setDesiredProperty } from "./events";
 import { BUILD_STAMP, stampsAgree, withBuildStamp } from "../lib/build";
 import { useProperties } from "./Properties";
 import { CommandPalette } from "./CommandPalette";
+import { timeoutSignal } from "../api";
 
 /**
  * The frame (prd-web.md 3.3): nav + routes render FROM the module
@@ -127,7 +128,7 @@ function DeployCheck({ children }: { children: React.ReactNode }) {
   const [staleApi, setStaleApi] = useState<string | null>(null);
   useEffect(() => {
     let live = true;
-    fetch(withBuildStamp("/api/build"), { headers: { accept: "application/json" } })
+    fetch(withBuildStamp("/api/build"), { headers: { accept: "application/json" }, signal: timeoutSignal() })
       .then((r) => (r.ok ? r.json() : null))
       .then((body: unknown) => {
         if (!live || !body || typeof body !== "object") return;

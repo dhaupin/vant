@@ -238,7 +238,7 @@ function RelayEndpoint() {
       return;
     }
     setState({ kind: "checking" });
-    fetch(parsed.origin + "/api/r/capabilities")
+    fetch(parsed.origin + "/api/r/capabilities", { signal: timeoutSignal(8_000) })
       .then((r) => {
         if (r.status === 404) {
           setState({ kind: "bad", why: "This address answered, but it is not a relay." });
@@ -1261,7 +1261,7 @@ function LanderCard() {
   useEffect(() => {
     let alive = true;
     setBusy(true);
-    fetch("/api/lander")
+    fetch("/api/lander", { signal: timeoutSignal() })
       .then(async (res) => {
         const data = (await res.json().catch(() => null)) as
           | { custom?: { html?: string; md?: string } | null }
@@ -1288,6 +1288,7 @@ function LanderCard() {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ html: html ?? "", md: md ?? "" }),
+        signal: timeoutSignal(15_000),
       });
       const data = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string; detail?: string };
       if (res.ok && data.ok) {
@@ -1307,7 +1308,7 @@ function LanderCard() {
     setNote(null);
     setBusy(true);
     try {
-      const res = await fetch("/api/lander", { method: "DELETE" });
+      const res = await fetch("/api/lander", { method: "DELETE", signal: timeoutSignal(15_000) });
       const data = (await res.json().catch(() => ({}))) as { error?: string; detail?: string };
       if (res.ok) {
         setHtml(null);
