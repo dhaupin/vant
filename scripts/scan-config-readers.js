@@ -72,12 +72,6 @@ const ALLOW_LIST = [
             'to choose the file it parses, so no other module can read it'
     },
     {
-        keys: ['escrow.persistBudgets'],
-        gap: true,
-        reason: 'GAP: nothing passes the declared value to new Escrow(); lib/escrow.js defaults to true ' +
-            'and lib/teams.js hardcodes false, so VANT_ESCROW_PERSIST changes nothing today'
-    },
-    {
         keys: ['test.mode'],
         gap: true,
         reason: 'GAP: config.isTest() reads VANT_TEST but no lib or bin module calls isTest(), so the ' +
@@ -85,9 +79,10 @@ const ALLOW_LIST = [
     },
     {
         keys: ['msg.maxPublishDepth'],
-        gap: true,
-        reason: 'GAP: declared and read by config.load(), but no consumer names the depth; lib/msg.js ' +
-            'bounds publish through its own depth guard instead'
+        reason: 'read by lib/msg.js _publishMaxDepth(), which passes it as the guard override on every ' +
+            'publish; tests/depth-limit-truth.test.js pins both directions (depth 1 blocks a nested ' +
+            'publish, the declared default allows it). The scan cannot see the read because it is a ' +
+            'section read (`config.get(\'msg\')`), not a key-name read - an allow entry, not a gap'
     },
 ];
 

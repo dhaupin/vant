@@ -3708,3 +3708,69 @@ verified discriminating on the pre-fix module.
 - **The cadence gate grades commit SUBJECTS** against `^(agent-<lane>|fix|chore|deps|docs|test|release|promotion|revert):`. A `round 185d: ...` subject reds the `ci` job. Rewriting messages only is safe: `git filter-branch -f --msg-filter ... origin/axolotl..HEAD` keeps every tree and parent (verify `git diff --stat <old> HEAD` is empty), then `git push --force-with-lease`.
 - **`crashtest-base` grades the MERGE BASE's exam** (`tests/` + `packs/` from `axolotl`) against the PR's `lib/`/`bin/`. When the base's own exam is stale it stays red on every PR until the fix lands on the base - it is the lane that refuses a PR which WEAKENS the exam. Prove the direction counterfactually (base tree + base pack = EXPLOITED; base tree + PR pack = REFUSED) and file it as an issue rather than chasing the lane green.
 - **`git add -A` re-adds deliberately deleted files.** `models/skills.json` was removed by the OSS cleanup commit and came back through a `git add -A`; the fix is `git rm --cached` + delete. Diff the staged list before committing a round.
+
+## Discovery: 2026-12-02 - Round 186 (the knob census told two lies, in opposite directions)
+
+Walked `scripts/scan-config-readers.js` (the declared-knob census) against the two
+knobs it reported as GAPs. Both answers were wrong, one in each direction - which
+is the more useful lesson: a census can under-report AND over-report, and the
+over-report is the one that trains operators to ignore it.
+
+### R186-1 (medium, real): `escrow.persistBudgets` was a declared knob nothing read
+`lib/escrow.js` constructor: `persistBudgets: options.persistBudgets !== false`.
+The knob is declared in `lib/config.js` (ENV registry + settings table, fallback
+true) and documented as the switch that keeps budget rows out of the brain, and
+the constructor never consulted it - so an ephemeral/read-only install still wrote
+on every spend. Same class as round 394's `escrow.defaultBudget`, one line above.
+Fix: resolve from config by PRESENCE (`_cfgPersistBudgets` + `_persistDefault`),
+caller's explicit value still wins.
+
+### R186-2 (low, false alarm): `msg.maxPublishDepth` was reported unread and is read
+`lib/msg.js _publishMaxDepth()` reads `config.get('msg').maxPublishDepth` and
+passes it as the guard override on every publish; `tests/depth-limit-truth.test.js`
+already pins both directions. The scan cannot see it because it is a SECTION read,
+not a key-name read. The allow-list entry now names the consumer instead of
+claiming a gap.
+
+### Testing laws learned this round
+- A census's allow-list needs the same scrutiny as its findings: an entry marked
+  `gap: true` that is not a gap is worse than no entry, because the scan is the
+  receipt operators trust. Check each GAP against the code before believing it.
+- `tests/scan-config-readers.test.js` pins the RECORDED gap list by exact array.
+  Closing a gap is a two-part change: wire the knob (or true the entry) AND update
+  the expected list - the pin's own message says so ("wire the knob and delete its
+  allow entry").
+- To pin "the knob reaches the constructor", spawn a child with the env var and
+  read `e.options.persistBudgets` plus a `setBudget` answer (`memoryOnly:true`,
+  `persisted:false`). Stashing the constructor change fails those two pins and
+  leaves the three controls green - the discriminating shape.
+- Blast radius for an escrow-constructor change: 23 escrow suites
+  (audit-round23/36/47/48/51/67, daily-cap, hold-clock, kernel, reconcile,
+  save-lock-truth, truth, zero-budget, escrow, forum-msg, key-escrow,
+  market-escrow-truth) all green.
+
+### Lane note: the promotion PR needs the `promotion` label
+`scripts/cadence.js` (the commit-subject / promotion gate) refuses a PR whose base
+is `staging` unless its head is `main` OR it carries the `promotion` label. The
+repo had NO such label, so `promote/axolotl-to-staging` -> `staging` reds the `ci`
+job until one exists: create the label once, then apply it per promotion PR.
+
+### R186-3 (high for the lane): the row gate blocked the house's own promotion
+The gate diffs a PR against its OWN base, so a promotion PR (axolotl -> staging,
+302 commits) reported ~40 `UNCLASSIFIED lib/<module>.js` + one
+`SENSITIVE-GAP-TOUCHED` for modules that landed, reviewed, months ago. A gate the
+canonical flow can never satisfy. Fix (`.github/workflows/test.yml`): a `staging`
+or `main` PR diffs against `origin/axolotl` (the reviewed tip), guarded by
+`git merge-base --is-ancestor origin/axolotl HEAD`; every other PR keeps its base,
+and a hotfix promotion (axolotl not an ancestor) falls back to the base = the
+conservative direction. Pin: `tests/promotion-row-gate.test.js` (4) - three
+workflow-shape pins (red when the step is reverted) and one throwaway-repo pin
+grading the git semantics both ways (identical promotion diffs empty; a post-tip
+module still shows).
+
+### Lane note: a new test file drifts the home stats feed
+`web/home/src/generated/stats.json` counts the suites. Adding a test file reds
+BOTH the `ci` job's stats leg and `sweep`'s `gen-stats-check` with
+`STATS: DRIFT (testSuites: committed=N computed=N+1)`. Fix: `node
+web/home/scripts/gen-stats.mjs` in the same commit as the new test, then
+`--check` to prove it.
