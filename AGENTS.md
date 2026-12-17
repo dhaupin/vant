@@ -3798,3 +3798,21 @@ promotion pin is red pre-fix, `cadence-gate` 22/22 unchanged).
 `staging`/`main` lag by hundreds of commits. Walk every gate that takes
 `origin/$BASE_REF` before opening a promotion, and give each one the reviewed-tip
 rule. Expect the next promotion to surface one more.
+
+### R186-5: the third gate, and the class pin that stops the fourth
+`crashtest-base` materialises the MERGE BASE's packs/tests and overlays the PR's
+lib/bin. For a promotion the merge base predates the code entirely, so the exam
+was noise. Fixed the same way (tip via `origin/axolotl`, ancestry-guarded, both
+refs printed: `exam tree: <sha> (merge base was <sha>)`).
+The class is now pinned, not the instances: `tests/promotion-gates.test.js` scans
+every workflow step that reads `BASE_REF` and grades (git diff / merge-base /
+git log / cadence.js / adversarial-row-gate.js) and requires a promotion branch
+plus an ancestry guard (in the step OR in the script it runs); an informational
+allowlist (the job-summary diff) must stay honest. Two of four pins flip when the
+pre-round workflow is restored.
+
+**Operational law: `git reset --hard` on a branch silently discards uncommitted
+edits and un-moves committed work.** Two of this round's edits were made while
+HEAD sat on the promote branch and were lost by a `git reset --hard
+origin/axolotl`; check `git branch --show-current` before every edit batch, and
+`git status` before any reset.

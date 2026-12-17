@@ -913,7 +913,19 @@ jobs:
           set -euo pipefail
           git fetch --no-tags origin "+refs/heads/$BASE_REF:refs/remotes/origin/base"
           BASE=$(git merge-base origin/base HEAD)
-          echo "merge base: $BASE"
+          # A PROMOTION grades against the reviewed tip, not the merge base
+          # (round 186): `staging` is 302 commits behind, so the merge base's
+          # packs and expectations predate the code under test and the exam
+          # cannot answer a question about it. The tip IS the reviewed tree, so
+          # the exam stays meaningful - it grades whatever the promotion adds on
+          # top of axolotl, which for a clean promotion is nothing.
+          if [ "$BASE_REF" = "staging" ] || [ "$BASE_REF" = "main" ]; then
+            git fetch --no-tags origin "+refs/heads/axolotl:refs/remotes/origin/axolotl"
+            if git merge-base --is-ancestor origin/axolotl HEAD; then
+              BASE=$(git rev-parse origin/axolotl)
+            fi
+          fi
+          echo "exam tree: $BASE (merge base was $(git merge-base origin/base HEAD))"
           mkdir -p "$RUNNER_TEMP/base"
           git archive "$BASE" | tar -x -C "$RUNNER_TEMP/base"
           # The exam stays the base's: packs/, tests/ and scripts/ are the merge
