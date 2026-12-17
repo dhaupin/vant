@@ -3664,3 +3664,119 @@ Ten follow-ups ran as seven agents. One prep step moved the literal rows out of 
 - **Verify account-bound guest tokens against the pod before binding.** `POST /api/session` used a shape-only check (`vguest_`, <=512), so a fake token showed a saved guest seat. The account path now calls the pod (`brain_list`; 401 = refused, a JSON 200 / 403 / 429 accepted, a proxy HTML 200 not accepted) and returns `E_GUEST_REFUSED` or `E_GUEST_VERIFY_FAILED`; Settings and Onboarding show the error and keep no token in the tab on failure. Audit kinds: `auth.seat.guest.bound|refused`. Pins: `web/dashboard/test/operator-seat.test.ts`.
 - **Keep door refusal details and bound browser fetches.** `shortRefusal` dropped the door's plain detail whenever a code was present, so users lost the fixable reason; it now keeps both without double punctuation and adds friendly 429 wait wording. Core pod/relay fetches use the shared fallback-safe `timeoutSignal` helper (15s, 10s caps, 8s address checks) with clear timeout messages. Chat tail skips hidden tabs, guards in-flight reads per channel with a lock object, and preserves messages on a failed silent poll. Settings labels the operator token input, confirms Forget this device, and shows errors via alerts. Pins: `web/dashboard/test/users-typed-refusal.test.ts`, `web/dashboard/test/pod-seat-ui.test.tsx`.
 - **Live guest/admin/operator walk coverage.** All 49 routes were crawled in the fresh guest lane, an admin lane (unbound), and an operator-bound admin lane on the rebuilt frontend with no console errors, page errors, failed requests, API errors, or state leaks; guest Search brain for "preview" shows `preview-goals`/`preview-lessons`/`preview-note`/`welcome` and no runtime state, and Note files reading `operator-seats` shows the `E_BRAIN_RUNTIME_STATE` refusal with no hashes; an invalid guest bind shows "The guest seat was not saved" and leaves the current seat active in both Settings and Onboarding; Forget this device confirms and cancels cleanly; Chat tail shows its refresh note on a failed poll, keeps loaded content, and clears the note when polling recovers. Visible Audit inbox details, Context island rows, Habitats/RLS workspace addresses, Market results and refusal text, and Workbench refusal text now use plain wording (no raw JSON snippets or typed codes); raw JSON stays only under collapsed Details blocks. A live slow-pod pass (held `/api/mcp/exec` past 15s) showed the Chat timeout refusal, and hidden-tab tail sent zero polls while hidden and one poll after returning visible.
+## Discovery: 2026-12-02 - Round 185d (the base tip's four red suites: two classes, one dangling pointer)
+
+Merging the base (`56deb90a`) into `security` and running its wall showed SIX red
+suites, none of them from the round's own work: the tarball ceiling (702 > 700),
+two drifted generated files, a threat-model anchor, and two real defects.
+
+### The null-for-a-directory class (`FileStorage.read()` -> `null`)
+The base's Files-UI fix made `read()` return `null` for a directory instead of
+throwing EISDIR. Correct for a viewer, wrong for every writer that treats `null`
+as "no rows to merge": the escrow store handed out the DEFAULT budget over rows
+nobody could read (and `save()` only refused at the rename, with `EISDIR`), and
+the islands manifest REPLACED a path it could not read. Fix shape: ask `has()`
+before calling a `null` read "absent" - a path that EXISTS and answers no
+content is unreadable. Three sites: `lib/escrow.js` `_readEscrowResult` +
+`_saveEscrow`, `lib/islands.js` `_readManifestRaw`.
+- The base's own pins caught it: `audit-round47-escrowcorrupt` E6 and
+  `islands-truth` I7. Both were red on the base tip, not on this branch.
+- When a storage-layer convenience returns `null` for a second reason, grep the
+  READ-THEN-WRITE consumers, not the readers: a reader that treats null as
+  "fresh" only misreports; a merge-writer that does destroys rows.
+
+### A pin that pinned an address
+`tests/deadlines.test.js` D8 pinned the four deadline-free calls by `file:line`,
+so ANY unrelated edit above a call turned the census red. It now pins identity
+(`file :: call`). A line pin on a call site is churn; pin what the call IS.
+
+### The dangling stack pointer (issue #112's own law)
+`removeBrain()` spliced the stack and persisted it but never retargeted
+`currentBrain`, so `models/state.json` named a brain the stack no longer held -
+exactly what "the stack contains its active brain" forbids. A suite that
+pushes a scratch brain and pops it left the operator's tree with
+`currentBrain: 'rb-brain-stack'`, and every later read resolved a brain outside
+the stack. Fix: the pop retargets the pointer to the new head BEFORE
+`loadStack` persists it (the same order law as `switchBrain`, #227/#228), and
+both hydrate paths heal a drifted file. Pin in `tests/brain-stack-mcp.test.js`;
+verified discriminating on the pre-fix module.
+
+### Round-185d gate notes
+- Wall: 819 passed / 1 failed -> the returned-refusal census baseline (two new
+  escrow refusals, 180 -> 182). `node scripts/returned-refusal-census.js --write`.
+- The capability matrix is generated from `lib/`: any `lib/` edit needs
+  `node scripts/capability-matrix.js` before `capability-matrix.test.js` is green.
+- `git fetch origin` in this sandbox can leave remote-tracking refs stale; use an
+  explicit refspec before comparing with a merged PR.
+
+### Round-185d CI lane notes (the gates that red a PR nobody's code broke)
+- **The merge-time row gate** (`scripts/adversarial-row-gate.js`) fails any CHANGED `lib/` module the map does not name (`UNCLASSIFIED`). A sensitive module needs a row whose pack source contains the literal `lib/<name>.js`, or an audited `noRow` (reviewedBy + `YYYY-MM-DD` + why, citing the real pins). `lib/islands.js` is the `noRow` shape: no pack names it, so the annotation cites `tests/islands-truth.test.js` I1..I9.
+- **The cadence gate grades commit SUBJECTS** against `^(agent-<lane>|fix|chore|deps|docs|test|release|promotion|revert):`. A `round 185d: ...` subject reds the `ci` job. Rewriting messages only is safe: `git filter-branch -f --msg-filter ... origin/axolotl..HEAD` keeps every tree and parent (verify `git diff --stat <old> HEAD` is empty), then `git push --force-with-lease`.
+- **`crashtest-base` grades the MERGE BASE's exam** (`tests/` + `packs/` from `axolotl`) against the PR's `lib/`/`bin/`. When the base's own exam is stale it stays red on every PR until the fix lands on the base - it is the lane that refuses a PR which WEAKENS the exam. Prove the direction counterfactually (base tree + base pack = EXPLOITED; base tree + PR pack = REFUSED) and file it as an issue rather than chasing the lane green.
+- **`git add -A` re-adds deliberately deleted files.** `models/skills.json` was removed by the OSS cleanup commit and came back through a `git add -A`; the fix is `git rm --cached` + delete. Diff the staged list before committing a round.
+
+## Discovery: 2026-12-02 - Round 186 (the knob census told two lies, in opposite directions)
+
+Walked `scripts/scan-config-readers.js` (the declared-knob census) against the two
+knobs it reported as GAPs. Both answers were wrong, one in each direction - which
+is the more useful lesson: a census can under-report AND over-report, and the
+over-report is the one that trains operators to ignore it.
+
+### R186-1 (medium, real): `escrow.persistBudgets` was a declared knob nothing read
+`lib/escrow.js` constructor: `persistBudgets: options.persistBudgets !== false`.
+The knob is declared in `lib/config.js` (ENV registry + settings table, fallback
+true) and documented as the switch that keeps budget rows out of the brain, and
+the constructor never consulted it - so an ephemeral/read-only install still wrote
+on every spend. Same class as round 394's `escrow.defaultBudget`, one line above.
+Fix: resolve from config by PRESENCE (`_cfgPersistBudgets` + `_persistDefault`),
+caller's explicit value still wins.
+
+### R186-2 (low, false alarm): `msg.maxPublishDepth` was reported unread and is read
+`lib/msg.js _publishMaxDepth()` reads `config.get('msg').maxPublishDepth` and
+passes it as the guard override on every publish; `tests/depth-limit-truth.test.js`
+already pins both directions. The scan cannot see it because it is a SECTION read,
+not a key-name read. The allow-list entry now names the consumer instead of
+claiming a gap.
+
+### Testing laws learned this round
+- A census's allow-list needs the same scrutiny as its findings: an entry marked
+  `gap: true` that is not a gap is worse than no entry, because the scan is the
+  receipt operators trust. Check each GAP against the code before believing it.
+- `tests/scan-config-readers.test.js` pins the RECORDED gap list by exact array.
+  Closing a gap is a two-part change: wire the knob (or true the entry) AND update
+  the expected list - the pin's own message says so ("wire the knob and delete its
+  allow entry").
+- To pin "the knob reaches the constructor", spawn a child with the env var and
+  read `e.options.persistBudgets` plus a `setBudget` answer (`memoryOnly:true`,
+  `persisted:false`). Stashing the constructor change fails those two pins and
+  leaves the three controls green - the discriminating shape.
+- Blast radius for an escrow-constructor change: 23 escrow suites
+  (audit-round23/36/47/48/51/67, daily-cap, hold-clock, kernel, reconcile,
+  save-lock-truth, truth, zero-budget, escrow, forum-msg, key-escrow,
+  market-escrow-truth) all green.
+
+### Lane note: the promotion PR needs the `promotion` label
+`scripts/cadence.js` (the commit-subject / promotion gate) refuses a PR whose base
+is `staging` unless its head is `main` OR it carries the `promotion` label. The
+repo had NO such label, so `promote/axolotl-to-staging` -> `staging` reds the `ci`
+job until one exists: create the label once, then apply it per promotion PR.
+
+### R186-3 (high for the lane): the row gate blocked the house's own promotion
+The gate diffs a PR against its OWN base, so a promotion PR (axolotl -> staging,
+302 commits) reported ~40 `UNCLASSIFIED lib/<module>.js` + one
+`SENSITIVE-GAP-TOUCHED` for modules that landed, reviewed, months ago. A gate the
+canonical flow can never satisfy. Fix (`.github/workflows/test.yml`): a `staging`
+or `main` PR diffs against `origin/axolotl` (the reviewed tip), guarded by
+`git merge-base --is-ancestor origin/axolotl HEAD`; every other PR keeps its base,
+and a hotfix promotion (axolotl not an ancestor) falls back to the base = the
+conservative direction. Pin: `tests/promotion-row-gate.test.js` (4) - three
+workflow-shape pins (red when the step is reverted) and one throwaway-repo pin
+grading the git semantics both ways (identical promotion diffs empty; a post-tip
+module still shows).
+
+### Lane note: a new test file drifts the home stats feed
+`web/home/src/generated/stats.json` counts the suites. Adding a test file reds
+BOTH the `ci` job's stats leg and `sweep`'s `gen-stats-check` with
+`STATS: DRIFT (testSuites: committed=N computed=N+1)`. Fix: `node
+web/home/scripts/gen-stats.mjs` in the same commit as the new test, then
+`--check` to prove it.

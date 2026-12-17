@@ -65,6 +65,35 @@ test('a tracked AWS key fails', () => {
     assert.ok(ids(report).includes('aws-access-key'));
 });
 
+test('an assignment is caught in the shape a real file uses (JSON and ini)', () => {
+    // The pattern demanded `key[:=]"value"` - quotes around the VALUE and none
+    // around the KEY - which is only the YAML spelling. A JSON key's closing
+    // quote (`"api_key": "..."`) never matched, and an ini/env line
+    // (`API_KEY=...`) has no quotes at all, so the two shapes a real config
+    // actually uses were invisible to the scanner that answers "is the brain
+    // still private?".
+    const dir = sandbox();
+    fs.writeFileSync(path.join(dir, 'conf.json'), JSON.stringify({ api_key: 'abcdefghijklmnop' }) + '\n');
+    fs.writeFileSync(path.join(dir, 'conf.ini'), 'OPENAI_API_KEY=sk-proj-Ab3xK9mQ2pL7vR4t\n');
+    execFileSync('git', ['add', 'conf.json', 'conf.ini'], { timeout: 30000, cwd: dir });
+    const { report } = scan(dir);
+    const hits = (report.findings || []).filter((f) => f.id === 'secret-assign').map((f) => f.file);
+    assert.ok(hits.includes('conf.json'), 'a JSON-quoted assignment was not seen: ' + JSON.stringify(report.findings));
+    assert.ok(hits.includes('conf.ini'), 'an ini/env assignment was not seen: ' + JSON.stringify(report.findings));
+});
+
+test('an identifier expression is not an assignment secret (no false positive)', () => {
+    const dir = sandbox();
+    fs.writeFileSync(path.join(dir, 'expr.js'),
+        "const token = process.env.GITHUB_TOKEN;\n"
+        + "const secret = process.env.VANT_MESH_SECRET || 'vant-mesh';\n"
+        + "password = config.resolveFilenamePassword(target);\n");
+    execFileSync('git', ['add', 'expr.js'], { timeout: 30000, cwd: dir });
+    const { code, report } = scan(dir);
+    assert.ok(!ids(report).includes('secret-assign'), 'a variable reference is not a literal: ' + JSON.stringify(report.findings));
+    assert.strictEqual(code, 0);
+});
+
 test('a PEM header CONSTANT alone is not a key (no false positive)', () => {
     const dir = sandbox();
     fs.writeFileSync(path.join(dir, 'keys.js'), "const H = '-----BEGIN PRIVATE KEY-----';\nmodule.exports = H;\n");
