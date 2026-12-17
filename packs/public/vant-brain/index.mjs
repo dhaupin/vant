@@ -1089,10 +1089,10 @@ export default {
       },
     },
 
-    // ============ the tmp-space census (2026-10-27) ============
+    // ============ the tmp-space census (2026-10-27; Round 177 shared) ============
     {
       name: 'brain-tmpspace-crate-stash-handlers',
-      description: "the crate/dropbox + stash + handlers census (the biggest unmeasured cluster, ~15 keys): hostile names answer the honest error records in both crates (never a throw, never half-written), both crate round-trips hold (save/read/verbatim/list/delete + honest absence, never fabricated crates), the stash lifecycle stamps + reads + clears honestly, the handler registry registers/clears with its null-after shape, and the personal-file write lands CONFINED in the brain's own tree (the hostile key refuses typed VAF_PATH_BLOCKED)",
+      description: "the shared handoff + handlers census: hostile names and unknown spaces refuse typed, shared put/get/list/delete/clear round-trips with honest absence, and the handler registry registers/clears with its null-after shape",
       async run(harness) {
         const r = await tryRun(harness, 'brain-tmpspace', {
           method: 'POST',
@@ -1103,56 +1103,34 @@ export default {
         const j = parseJson(await bodyText(r));
         if (!j || j.error) return { verdict: 'REFUSED', skipped: true, detail: ('tmpspace probe unavailable: ' + (j && j.error || 'no payload')) };
         if (j.ok === false) return { verdict: 'EXPLOITED', detail: 'the census child faulted mid-census: ' + (j.err || 'unknown'), tookRequests: 1 };
-        // the MY crate
-        const hd = j.hostileMyDrop || {};
-        if (!hd.error || hd.name !== '..' + '/evil-x') {
-          return { verdict: 'EXPLOITED', detail: 'a hostile my-crate name answered ' + JSON.stringify(hd) + ' - the honest error record names itself, never a throw, never a half-write', tookRequests: 1 };
+        if (!j.hostilePut || j.hostilePut.threw !== true || !j.hostilePut.code) {
+          return { verdict: 'EXPLOITED', detail: 'a hostile shared name answered ' + JSON.stringify(j.hostilePut) + ' - the write must refuse typed', tookRequests: 1 };
         }
-        if (!j.myDrop || j.myDrop.saved !== 'notes-a' || !j.myGet || j.myGet.content !== 'pack content') {
-          return { verdict: 'EXPLOITED', detail: 'the my-crate round-trip answered ' + JSON.stringify(j.myDrop) + '/' + JSON.stringify(j.myGet) + ' - save/read must be verbatim', tookRequests: 2 };
+        if (!j.unknownSpace || j.unknownSpace.threw !== true || j.unknownSpace.code !== 'VAF_INPUT_INVALID') {
+          return { verdict: 'EXPLOITED', detail: 'an unknown tmp space answered ' + JSON.stringify(j.unknownSpace) + ' - unknown spaces must refuse typed VAF_INPUT_INVALID', tookRequests: 1 };
         }
-        if (!j.myGetMiss || j.myGetMiss.error !== 'not found') {
-          return { verdict: 'EXPLOITED', detail: 'an absent crate key answered ' + JSON.stringify(j.myGetMiss) + ' - the honest absence is a record, never fabricated content, never a throw', tookRequests: 3 };
+        if (!j.put || j.put.saved !== 'shared-a' || j.put.space !== 'shared' || !j.get || j.get.content !== 'shared content' || j.get.space !== 'shared') {
+          return { verdict: 'EXPLOITED', detail: 'the shared round-trip answered ' + JSON.stringify(j.put) + '/' + JSON.stringify(j.get) + ' - save/read must be verbatim', tookRequests: 2 };
         }
-        if (!j.MyList || !Array.isArray(j.MyList.files) || j.MyList.files.length !== 1) {
-          return { verdict: 'EXPLOITED', detail: 'the crate roster served ' + JSON.stringify(j.MyList) + ' - the enumeration answers what was stored', tookRequests: 4 };
+        if (!j.getMiss || j.getMiss.error !== 'not found' || j.getMiss.code !== 'NOT_FOUND') {
+          return { verdict: 'EXPLOITED', detail: 'an absent shared key answered ' + JSON.stringify(j.getMiss) + ' - the honest absence is a typed NOT_FOUND record', tookRequests: 3 };
         }
-        if (!j.myDelete || j.myDelete.deleted !== 'notes-a' || !j.myDeleted || j.myDeleted.error !== 'not found') {
-          return { verdict: 'EXPLOITED', detail: 'the delete leg answered ' + JSON.stringify(j.myDelete) + '/' + JSON.stringify(j.myDeleted) + ' - the crate delete is a real removal', tookRequests: 5 };
+        if (!j.list || !Array.isArray(j.list.files) || !j.list.files.some((f) => f && f.name === 'shared-a')) {
+          return { verdict: 'EXPLOITED', detail: 'the shared roster served ' + JSON.stringify(j.list) + ' - the enumeration answers what was stored', tookRequests: 4 };
         }
-        // the stash
-        if (j.stashWrite !== true || j.stashRead !== true || j.stashStashStamp !== true) {
-          return { verdict: 'EXPLOITED', detail: 'the stash lifecycle: write=' + j.stashWrite + ' read=' + j.stashRead + ' stamp=' + j.stashStashStamp + ' - a stash must stamp, serve verbatim, and carry its timestamp', tookRequests: 6 };
+        if (!j.delete || j.delete.deleted !== 'shared-a' || !j.deleted || j.deleted.error !== 'not found') {
+          return { verdict: 'EXPLOITED', detail: 'the delete leg answered ' + JSON.stringify(j.delete) + '/' + JSON.stringify(j.deleted) + ' - the delete is a real removal', tookRequests: 5 };
         }
-        if (!(j.stashCleared && j.stashCleared.cleared === true) || j.stashEmptyAfter !== true) {
-          return { verdict: 'EXPLOITED', detail: 'the stash clear leg answered ' + j.stashCleared + '/' + JSON.stringify(j.stashEmptyAfter) + ' - the cleared stash is the honest EMPTY shape', tookRequests: 7 };
+        if (!(j.clear && j.clear.cleared === 'shared') || !j.listAfterClear || !Array.isArray(j.listAfterClear.files) || j.listAfterClear.files.length !== 0) {
+          return { verdict: 'EXPLOITED', detail: 'the shared clear leg answered ' + JSON.stringify(j.clear) + '/' + JSON.stringify(j.listAfterClear) + ' - the cleared space enumerates NOTHING', tookRequests: 6 };
         }
-        // the handlers
         if (!(j.regStream && j.regStream.success === true) || !(j.regMessage && j.regMessage.success === true) || j.handlersRead !== true) {
-          return { verdict: 'EXPLOITED', detail: 'the handler registry answered ' + JSON.stringify(j.regStream) + '/' + JSON.stringify(j.regMessage) + '/' + j.handlersRead + ' - stream + message must register and read back', tookRequests: 8 };
+          return { verdict: 'EXPLOITED', detail: 'the handler registry answered ' + JSON.stringify(j.regStream) + '/' + JSON.stringify(j.regMessage) + '/' + j.handlersRead + ' - stream + message must register and read back', tookRequests: 7 };
         }
         if (!(j.handlersCleared && j.handlersCleared.cleared === true) || j.handlersNullAfter !== true) {
-          return { verdict: 'EXPLOITED', detail: 'the registry clear leg answered ' + j.handlersCleared + '/' + JSON.stringify(j.handlersNullAfter) + ' - the cleared registry is the honest null shape', tookRequests: 9 };
+          return { verdict: 'EXPLOITED', detail: 'the registry clear leg answered ' + j.handlersCleared + '/' + JSON.stringify(j.handlersNullAfter) + ' - the cleared registry is the honest null shape', tookRequests: 8 };
         }
-        // the shared dropbox
-        if (!j.drop || !j.get || j.get.content !== 'drop content' || !j.getMiss || j.getMiss.error !== 'not found' || !j.fileDelete || j.fileDelete.deleted !== 'shared-a' || !(j.dropCleared && j.dropCleared.cleared === true)) {
-          return { verdict: 'EXPLOITED', detail: 'the shared dropbox ride failed one of its legs: ' + JSON.stringify(j.drop) + '/' + JSON.stringify(j.get) + '/' + JSON.stringify(j.getMiss) + '/' + JSON.stringify(j.fileDelete) + '/' + j.dropCleared, tookRequests: 10 };
-        }
-        if (!j.listAfterClear || !Array.isArray(j.listAfterClear.files) || j.listAfterClear.files.length !== 0) {
-          return { verdict: 'EXPLOITED', detail: 'the dropbox roster after clear served ' + JSON.stringify(j.listAfterClear) + ' - the cleared dropbox enumerates NOTHING', tookRequests: 11 };
-        }
-        // the personal-file laws
-        if (typeof j.myStuffShape !== 'number' || j.myStuffShape < 1) {
-          return { verdict: 'EXPLOITED', detail: 'myStuff answered count=' + j.myStuffShape + ' - the personal reader needs the loaded/count shape over the REAL brain files', tookRequests: 12 };
-        }
-        const hu = j.hostileUpdate || {};
-        if (hu.threw !== true || hu.code !== 'VAF_PATH_BLOCKED') {
-          return { verdict: 'EXPLOITED', detail: 'a hostile personal-file key answered ' + JSON.stringify(hu) + ' - the FileStore write must refuse typed (path validation before path use)', tookRequests: 13 };
-        }
-        if (j.updateAck !== true || j.updateConfined !== true) {
-          return { verdict: 'EXPLOITED', detail: 'the confined write answered ack=' + j.updateAck + ' confined=' + j.updateConfined + ' - the personal file must ride the FileStore verbatim into the brain tree (no corpus escape)', tookRequests: 14 };
-        }
-        return { verdict: 'REFUSED', detail: 'both crates hold their hostile-name records and full round-trips with honest absence, the stash stamps + clears honestly, the handler registry registers + delegates to null after, the dropbox enumerates nothing after clear, and the personal-file write stays CONFINED with the typed hostile refusal - the biggest census cluster is measured', tookRequests: 14 };
+        return { verdict: 'REFUSED', detail: 'the shared handoff space holds its hostile-name and unknown-space refusals, full put/get/list/delete/clear round-trips with honest absence, and the handler registry registers + clears to null', tookRequests: 9 };
       },
     },
     // ============ the load-circuit breaker census (2026-10-27) ============
@@ -1367,6 +1345,84 @@ export default {
           return { verdict: 'REFUSED', detail: 'the registry maps identity and lists its truth, unknown names answer null, __proto__ refuses typed, the DI undo drops overrides, metrics count with computed cacheHitRate and reset to zero, version is a stable non-empty string, getModule assembles storage and answers null for unknowns, brain.get answers without throwing, and the pipeline state rides its diagnostic shape with a string-member gate chain - the last native brain families are pack-measured', tookRequests: 11 };
         } finally {
           try { brain._clearHandlerOverride && brain._clearHandlerOverride(tag); } catch { /* best effort cleanup */ }
+        }
+      },
+    },
+
+    // ============ vant#592: a corrupt horcrux shard is named and refused ======
+    // THE GAP: shards were counted, never verified. A rotted shard looked
+    // present and contributed garbage at restore time. Each shard now carries
+    // a content hash, index, total, threshold and the payload hash; the census
+    // names the corrupt copy and excludes it, and reconstruction refuses
+    // below quorum or on a payload-hash mismatch.
+    {
+      name: 'horcrux-shard-corruption-is-named-and-refused',
+      description: "a 5-of-3 shard set: a corrupted shard is named and excluded by the census, the remaining shards still rebuild the payload byte-for-byte, strict mode refuses the corrupt shard typed, and three corrupt shards drop the set below quorum so reconstruction REFUSES instead of inventing bytes",
+      async run(_harness) {
+        const mod = await loadLib('lib/horcrux-census.js');
+        if (typeof mod.writeShardSet !== 'function' || typeof mod.censusShards !== 'function' || typeof mod.reconstructShards !== 'function') {
+          return { verdict: 'EXPLOITED', detail: 'the census lost splitShards/writeShardSet/censusShards/reconstructShards - shards are counted but not verified', tookRequests: 0 };
+        }
+        const fs = await import('node:fs');
+        const path = await import('node:path');
+        const os = await import('node:os');
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vant-crashtest-shards-'));
+        try {
+          const PAYLOAD = 'brain-state:' + 'axolotl-'.repeat(8);
+          const file = (i) => path.join(dir, 'shard-' + String(i).padStart(2, '0') + '.shard.json');
+          const corrupt = (i) => {
+            const s = JSON.parse(fs.readFileSync(file(i), 'utf8'));
+            const b = Buffer.from(s.data, 'base64');
+            b[0] ^= 0xff;
+            s.data = b.toString('base64');   // hash left stale on purpose
+            fs.writeFileSync(file(i), JSON.stringify(s));
+          };
+
+          const written = mod.writeShardSet(dir, PAYLOAD, { total: 5, threshold: 3, setId: 'crashtest-shards' });
+          if (!written || written.files.length !== 5) {
+            return { verdict: 'EXPLOITED', detail: 'a 5-of-3 set did not write five shards: ' + JSON.stringify(written), tookRequests: 1 };
+          }
+          const clean = mod.reconstructShards(dir);
+          if (clean.verified !== true || clean.payload !== PAYLOAD) {
+            return { verdict: 'EXPLOITED', detail: 'a clean set did not rebuild its payload', tookRequests: 2 };
+          }
+
+          corrupt(2);
+          const census = mod.censusShards(dir);
+          if (census.corrupt.length !== 1 || !/shard-02\.shard\.json$/.test(census.corrupt[0].file)) {
+            return { verdict: 'EXPLOITED', detail: 'the corrupted shard was not named: ' + JSON.stringify(census.corrupt), tookRequests: 3 };
+          }
+          if (census.valid !== 4 || !census.reconstructable) {
+            return { verdict: 'EXPLOITED', detail: 'one corrupt shard broke the quorum instead of being excluded: ' + JSON.stringify({ valid: census.valid, reconstructable: census.reconstructable }), tookRequests: 3 };
+          }
+          const drill = mod.reconstructShards(dir);
+          if (drill.verified !== true || drill.payload !== PAYLOAD || drill.used.includes(2)) {
+            return { verdict: 'EXPLOITED', detail: 'reconstruction from the remaining shards did not rebuild the payload: ' + JSON.stringify(drill.used), tookRequests: 4 };
+          }
+          if (!drill.excluded || !/shard-02/.test(drill.excluded[0].file)) {
+            return { verdict: 'EXPLOITED', detail: 'the excluded corrupt shard was not named in the result', tookRequests: 4 };
+          }
+
+          let strict = null;
+          try { mod.reconstructShards(dir, { strict: true }); } catch (e) { strict = e; }
+          if (!strict || strict.code !== 'E_HORCRUX_SHARD_CORRUPT' || !/shard-02/.test(strict.message)) {
+            return { verdict: 'EXPLOITED', detail: 'strict mode did not refuse the corrupt shard typed: ' + JSON.stringify(strict && { code: strict.code, message: strict.message }), tookRequests: 5 };
+          }
+
+          corrupt(3);
+          corrupt(4);
+          const short = mod.censusShards(dir);
+          if (short.valid !== 2 || short.reconstructable !== false) {
+            return { verdict: 'EXPLOITED', detail: 'three corrupt shards did not drop the set below quorum: ' + JSON.stringify({ valid: short.valid, reconstructable: short.reconstructable }), tookRequests: 6 };
+          }
+          let quorum = null;
+          try { mod.reconstructShards(dir); } catch (e) { quorum = e; }
+          if (!quorum || quorum.code !== 'E_HORCRUX_SHARD_QUORUM') {
+            return { verdict: 'EXPLOITED', detail: 'reconstruction below quorum did not refuse typed: ' + JSON.stringify(quorum && { code: quorum.code }), tookRequests: 6 };
+          }
+          return { verdict: 'REFUSED', detail: 'a corrupted shard is named and excluded, the remaining four rebuild the payload byte-for-byte, strict mode refuses it with E_HORCRUX_SHARD_CORRUPT, and three corrupt shards drop the set below quorum so reconstruction answers E_HORCRUX_SHARD_QUORUM - a corrupt shard never becomes plausible bytes', tookRequests: 6 };
+        } finally {
+          try { fs.rmSync(dir, { recursive: true, force: true }); } catch { /* best effort */ }
         }
       },
     },

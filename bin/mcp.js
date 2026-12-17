@@ -114,6 +114,7 @@ try {
 }
 
 const mcp = require('../lib/mcp');
+const errors = require('../lib/error');
 const format = require('../lib/format');
 const toolPayload = require('../lib/tool-payload');
 
@@ -155,7 +156,21 @@ if (mode === 'stdio') {
             // Method names in tools map have prefixes (brain_, context_, etc.)
             // Don't strip prefixes - use method name as-is
             if (!tools.has(method)) {
-                console.log(JSON.stringify({ jsonrpc: '2.0', error: { code: -32601, message: 'Method not found: ' + method }, id }));
+                // (round 116) the unknown-method refusal carries isError: true like every
+                // other returned refusal (round 115). The JSON-RPC error shape stays:
+                // -32601, the same message and the same id.
+                console.log(JSON.stringify({ jsonrpc: '2.0', error: { code: -32601, message: 'Method not found: ' + method, isError: true }, id }));
+                return;
+            }
+
+            // (vant#684) The stdio lane is an external face, so it answers the
+            // exposed surface only. A hidden tool gets EXACTLY the unknown
+            // answer - no forbidden/unknown split (no existence oracle).
+            if (typeof mcp.isToolExposed === 'function' && !mcp.isToolExposed(method)) {
+                // (round 116) the hidden-tool answer is a returned refusal, so it carries
+                // isError: true. The body is still EXACTLY the unknown answer (vant#684):
+                // error: 'not found' and the tool name, no forbidden/unknown split.
+                console.log(JSON.stringify({ jsonrpc: '2.0', result: { error: 'not found', tool: method, isError: true }, id }));
                 return;
             }
 
@@ -167,14 +182,35 @@ if (mode === 'stdio') {
             const result = await mcp.execute(method, params);
             console.log(JSON.stringify({ jsonrpc: '2.0', result, id }));
         } catch (e) {
-            // A refused payload is a JSON-RPC parse error (-32700), the same
-            // answer the HTTP door gives; any other failure keeps -32603.
+            // (round 116) A refused payload is a JSON-RPC parse error (-32700),
+            // the same answer the HTTP door gives; the typed code rides `reason`.
+            const idOut = id === undefined ? null : id;
             const refusal = e && typeof e.code === 'string' && e.code.indexOf('E_TOOL_PAYLOAD_') === 0;
-            const error = { code: refusal ? -32700 : -32603, message: e.message };
-            // The HTTP door publishes the typed code as `reason`; the stdio lane
-            // must answer the same shape or a client has to read prose.
-            if (refusal) error.reason = e.code;
-            console.log(JSON.stringify({ jsonrpc: '2.0', error, id: id === undefined ? null : id }));
+            if (refusal) {
+                console.log(JSON.stringify({ jsonrpc: '2.0', error: { code: -32700, message: e.message, reason: e.code, isError: true }, id: idOut }));
+                return;
+            }
+            // (round 119) Any OTHER thrown error is classified by the ONE status
+            // table, like the HTTP doors. A classified 4xx refusal answers
+            // JSON-RPC -32000 (the implementation-defined server error range)
+            // with the typed code as `reason`, the status in `data` and
+            // isError: true; a message from the catalogue, never raw internals.
+            // A 5xx/unclassified fault answers -32603 with a generic message and
+            // NO code (the raw detail stays off the stdio wire).
+            const status = errors.httpStatusFor(e);
+            const code = e && typeof e.code === 'string' ? e.code : null;
+            if (status >= 400 && status < 500) {
+                const error = {
+                    code: -32000,
+                    message: errors.doorMessageFor(code, status),
+                    data: { code, status },
+                    isError: true
+                };
+                if (code) error.reason = code;
+                console.log(JSON.stringify({ jsonrpc: '2.0', error, id: idOut }));
+                return;
+            }
+            console.log(JSON.stringify({ jsonrpc: '2.0', error: { code: -32603, message: 'Internal error' }, id: idOut }));
         }
     });
 } else {

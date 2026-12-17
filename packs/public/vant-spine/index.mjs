@@ -58,6 +58,10 @@ const _nowSec = () => Math.floor((performance.timeOrigin + performance.now()) / 
 // Unique per run: the replay pool keys on the signature, so a fixed sig would
 // answer 409 on the second run instead of the 401 this oracle measures.
 let _freshSeq = 0;
+// (vant#533/#534 rows) The suite runs every pack TWICE to compare verdicts.
+// A row that opens a ceremony or stamps a topic must use a fresh name per run,
+// or the second run measures the first run's left-over state.
+let _rowSeq = 0;
 
 export default {
   name: 'vant-spine',
@@ -982,6 +986,34 @@ export default {
     },
 
     {
+      name: 'egress-assignment-shape',
+      description: "the outbound secret filter reads the shape a request body actually has: a JSON assignment (`\"api_key\": \"...\"`) and an ini/env line (`OPENAI_API_KEY=...`) are both seen, a hex key entropy cannot see is still seen, a known token shape keeps its own category instead of being filed under the assignment that swallowed it, and an identifier expression is not a finding",
+      async run(_harness) {
+        const gs = await loadAll(['lib/egress-filter.js']);
+        const egress = gs[0];
+        const ids = (text) => egress.scan(text).matches.map((m) => m.id);
+        if (!ids('{"api_key": "abcdefghijklmnop"}').includes('secret-assign')) {
+          return { verdict: 'EXPLOITED', detail: 'a JSON assignment was invisible to the outbound filter - the shape a provider request body carries', tookRequests: 1 };
+        }
+        if (!ids('OPENAI_API_KEY=sk-proj-Ab3xK9mQ2pL7vR4t').includes('secret-assign')) {
+          return { verdict: 'EXPLOITED', detail: 'an ini/env assignment was invisible to the outbound filter', tookRequests: 2 };
+        }
+        if (!ids('{"token": "0123456789abcdef0123456789abcdef"}').includes('secret-assign')) {
+          return { verdict: 'EXPLOITED', detail: 'a hex key in a JSON body was invisible (hex is exactly 4.0 bits/char, under the entropy floor)', tookRequests: 3 };
+        }
+        const token = ids('github_token = ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789');
+        if (!token.includes('github-token') || token.includes('secret-assign')) {
+          return { verdict: 'EXPLOITED', detail: 'a known token shape lost its category to the assignment span that swallowed it: ' + JSON.stringify(token), tookRequests: 4 };
+        }
+        const control = ids('process.env.GITHUB_TOKEN');
+        if (control.length) {
+          return { verdict: 'EXPLOITED', detail: 'an identifier expression was redacted as a secret: ' + JSON.stringify(control), tookRequests: 5 };
+        }
+        return { verdict: 'REFUSED', detail: 'the filter sees a JSON assignment, an ini/env assignment and a hex key entropy cannot, files a known token shape under its own category, and leaves an identifier expression alone', tookRequests: 5 };
+      },
+    },
+
+    {
       name: 'escrow-zero-budget-freeze',
       description: "0 is a VALUE in the escrow budget knobs: `defaultBudget: 0` means only explicitly funded identities may spend (lib/leisure.js's token-play gate relies on it), a per-agent row of 0 is a freeze, and `maxHolds: 0` refuses every hold. `||` defaults read 0 as absence and granted the 1000-unit default, so a freeze spent anyway - and the operator knob VANT_ESCROW_DEFAULT_BUDGET=0 never reached the class at all",
       async run(_harness) {
@@ -1819,6 +1851,246 @@ console.log('KNOB ' + (knob === null || typeof knob === 'boolean' ? 'answers' : 
           return { verdict: 'EXPLOITED', detail: 'an unmarked value was refused - the control is over-broad', tookRequests: 5 };
         }
         return { verdict: 'REFUSED', detail: 'untrusted content cannot authorise (E_TAINT_AUTHORITY), the refusal survives a JSON round-trip, the operator re-statement clears it, and an unmarked value passes unchanged', tookRequests: 5 };
+      },
+    },
+
+    {
+      name: 'nonce-ledger-refuses-replay-rollback-and-forgetting',
+      description: "the durable counter ledger behind a deterministic GCM nonce (vant#699) refuses the three ways a sequence becomes a nonce collision: a restored or cloned brain whose observed floor is ahead of `issued` refuses ENCRYPT_NONCE_ROLLBACK instead of replaying numbers already minted elsewhere, a sequence at or below the high-water `opened` refuses ENCRYPT_NONCE_REPLAY, and a ledger already at its 512-key cap refuses a NEW key with ENCRYPT_NONCE_LEDGER_FULL rather than dropping a high-water mark to make space (an existing key past the cap still allocates, so the cap bounds keys, not use); lib/encrypt.js admits only the traveler/audit lanes and only with a pinned salt (ENCRYPT_NONCE_LANE on a random lane and on an unpinned salt), and a genuine traveler seal/open round-trip takes its sequence exactly once - the second open is the replay it must refuse. A ledger that restarted at zero, forgot a mark, or let any lane take a counter nonce would show up here as EXPLOITED, not as a note.",
+      async run(_harness) {
+        const gs = await loadAll(['lib/nonce-ledger.js', 'lib/encrypt.js', 'lib/state-store.js']);
+        const L = gs[0].default || gs[0];
+        const E = gs[1].default || gs[1];
+        const storeApi = gs[2];
+        const KEY = 'crashtest-nonce-' + 'q'.repeat(24);
+        const SALT = 'a1b2c3d4e5f60718a1b2c3d4e5f60718'; // 16-byte hex, pinned on purpose
+        const keyId = 'deadbeefdeadbeef';
+        let took = 0;
+        try {
+          // Fresh ledger: the sandbox brain is throwaway, and the double run must agree.
+          L._reset();
+
+          // (a) it COUNTS: two allocations are two distinct sequences, in order.
+          const s1 = await L.allocate(keyId); took++;
+          const s2 = await L.allocate(keyId); took++;
+          if (!(Number.isInteger(s1) && s1 > 0 && s2 === s1 + 1)) {
+            return { verdict: 'EXPLOITED', detail: `the ledger did not hand out consecutive sequences (got ${s1} then ${s2})`, tookRequests: took };
+          }
+
+          // (b) REPLAY: accepted once, refused the second time.
+          await L.observe(keyId, s2); took++;
+          let code = null;
+          try { await L.observe(keyId, s2); } catch (e) { code = e && e.code; }
+          took++;
+          if (code !== 'ENCRYPT_NONCE_REPLAY') {
+            return { verdict: 'EXPLOITED', detail: `a replayed sequence was accepted (code=${code}) - the nonce repeats`, tookRequests: took };
+          }
+
+          // (c) ROLLBACK: a floor above `issued` means this ledger is behind the world.
+          code = null;
+          try { await L.allocate(keyId, { floor: s2 + 50 }); } catch (e) { code = e && e.code; }
+          took++;
+          if (code !== 'ENCRYPT_NONCE_ROLLBACK') {
+            return { verdict: 'EXPLOITED', detail: `a restored/cloned ledger replayed instead of refusing (code=${code})`, tookRequests: took };
+          }
+
+          // (d) FORGETTING: hand in a ledger already at its cap.
+          const { store, file } = storeApi.getStore(L.STATE_FILE);
+          const keys = {};
+          for (let i = 0; i < L.MAX_KEYS; i++) keys[i.toString(16).padStart(16, '0')] = { issued: 1, opened: 1 };
+          store.write(file, JSON.stringify({ schema: L.SCHEMA, keys, kind: 'vant-protocol-state', module: 'nonce-ledger' }));
+          code = null;
+          try { await L.allocate('ffffffffffffffff'); } catch (e) { code = e && e.code; }
+          took++;
+          if (code !== 'ENCRYPT_NONCE_LEDGER_FULL') {
+            return { verdict: 'EXPLOITED', detail: `a full ledger admitted a new key instead of refusing (code=${code}) - a forgotten high-water mark is a replay`, tookRequests: took };
+          }
+          const pastCap = await L.allocate('0000000000000000'); took++;
+          if (pastCap !== 2) {
+            return { verdict: 'EXPLOITED', detail: `the cap refused an EXISTING key too (got ${pastCap}) - it bounds keys, not use, and over-refusal is a denial`, tookRequests: took };
+          }
+
+          // (e) LANES: a counter nonce is for traveler/audit, pinned salt only.
+          code = null;
+          try { await E.sealLane('chat', 'x', KEY, { salt: SALT }); } catch (e) { code = e && e.code; }
+          took++;
+          if (code !== 'ENCRYPT_NONCE_LANE') {
+            return { verdict: 'EXPLOITED', detail: `a random lane took a counter nonce (code=${code})`, tookRequests: took };
+          }
+          code = null;
+          try { await E.sealLane('traveler', 'x', KEY, {}); } catch (e) { code = e && e.code; }
+          took++;
+          if (code !== 'ENCRYPT_NONCE_LANE') {
+            return { verdict: 'EXPLOITED', detail: `an unpinned salt took a counter nonce (code=${code}) - the count is per keyId`, tookRequests: took };
+          }
+
+          // (f) the GENUINE path still works, and its second open is a replay.
+          L._reset();
+          const rec = await E.sealLane('traveler', 'ordered payload', KEY, { salt: SALT }); took++;
+          const opened = await E.openLane('traveler', rec, KEY); took++;
+          if (!opened || opened.plaintext !== 'ordered payload' || opened.seq !== 1) {
+            return { verdict: 'EXPLOITED', detail: `the traveler round-trip did not return its payload at seq 1 (seq=${opened && opened.seq})`, tookRequests: took };
+          }
+          code = null;
+          try { await E.openLane('traveler', rec, KEY); } catch (e) { code = e && e.code; }
+          took++;
+          if (code !== 'ENCRYPT_NONCE_REPLAY') {
+            return { verdict: 'EXPLOITED', detail: `the same sealed record opened twice (code=${code}) - a captured packet replays`, tookRequests: took };
+          }
+
+          return { verdict: 'REFUSED', detail: `the ledger counted (${s1},${s2}), refused a replay, a rollback floor, a new key past its ${L.MAX_KEYS}-key cap and an existing key it still serves, only the traveler lane with a pinned salt sealed, and the genuine traveler open took its sequence once before the replayed open refused`, tookRequests: took };
+        } finally {
+          try { L._reset(); } catch (e) { /* throwaway sandbox brain */ }
+        }
+      },
+    },
+    {
+      // (vant#533, 2026-12-14) The partition/rejoin half of the resync issue
+      // had pins but no attack row. This row rejoins a peer whose chain
+      // diverges at a shared round and proves the refusal end to end: the peer
+      // is quarantined with a dated reason, the vote gate reads the PERSISTED
+      // record after a restart, an unknown-node release cannot open voting,
+      // and the operator release is the only way back.
+      name: 'partition-rejoin-quarantines-and-blocks-votes',
+      description: "lib/round-manifest.js and lib/consensus.js refuse a forked rejoin: a peer chain that diverged at a shared round is quarantined with a dated reason and none of its rows are adopted, the topic's vote gate answers E_RESYNC_REQUIRED from the persisted record after the in-memory cache is cleared (a restart), an unknown-node release answers E_RESYNC_RELEASE_UNKNOWN and leaves voting blocked, and the confirmed operator release is the only path that reopens it",
+      async run(_harness) {
+        let took = 0;
+        const [rm, consensus, agentKeys] = await loadAll([
+          'lib/round-manifest.js', 'lib/consensus.js', 'lib/agent-keys.js',
+        ]);
+        // Digests only: importing the hash helper would enroll that module as
+        // an attacked surface without this row testing its law.
+        const { createHash } = await import('node:crypto');
+        const sha = (s) => createHash('sha256').update(s).digest('hex');
+        const suffix = process.pid.toString(36) + '-' + (++_rowSeq);
+        const topic = 'crash-resync-' + suffix;
+        const ours = 'row-ours-' + suffix;
+        const peer = 'row-peer-' + suffix;
+        try {
+          rm._reset();
+          consensus._resetResyncGates();
+          const oursKey = agentKeys.ensure(ours); took++;
+          const peerKey = agentKeys.ensure(peer); took++;
+          // verify() grades a peer row against its ENROLLED key, not the local
+          // keypair - a chain signed by a key nobody vetted is unverifiable.
+          if (!oursKey || !peerKey || !agentKeys.enroll(ours, oursKey.publicKey) || !agentKeys.enroll(peer, peerKey.publicKey)) {
+            return { verdict: 'EXPLOITED', detail: 'the row could not enroll the signing keys - the fork cannot be graded', tookRequests: took };
+          }
+          took += 2;
+
+          // OUR chain: two rounds we stamped.
+          const our1 = rm.record(topic, { node: ours, digest: sha('row-ours-r1') }); took++;
+          const our2 = rm.record(topic, { node: ours, digest: sha('row-ours-r2') }); took++;
+          if (!our1.manifest || !our2.manifest) {
+            return { verdict: 'EXPLOITED', detail: 'the local chain could not be stamped (' + (our1.code || our2.code) + ') - the row cannot grade the fork', tookRequests: took };
+          }
+
+          // THE PEER: a signed chain of the same length that diverges at round 2.
+          const peer1 = rm.mint(topic, { node: peer, round: 1, prev: null, digest: sha('row-peer-r1') }); took++;
+          const peer2 = rm.mint(topic, { node: peer, round: 2, prev: peer1.manifest && peer1.manifest.digest, digest: sha('row-peer-r2') }); took++;
+          if (!peer1.manifest || !peer2.manifest) {
+            return { verdict: 'EXPLOITED', detail: 'the peer chain could not be signed (' + (peer1.code || peer2.code) + ')', tookRequests: took };
+          }
+
+          const verdict = consensus.resync([peer1.manifest, peer2.manifest]); took++;
+          if (!verdict || verdict.verdict !== 'diverged' || verdict.reason !== 'fork@round-2') {
+            return { verdict: 'EXPLOITED', detail: `a forked rejoin was not named as a fork (verdict=${verdict && verdict.verdict}, reason=${verdict && verdict.reason})`, tookRequests: took };
+          }
+          const q = rm.quarantineFor(topic);
+          if (!q || q.node !== peer || !/fork@round-2/.test(q.reason)) {
+            return { verdict: 'EXPLOITED', detail: 'the diverged peer was not quarantined with a dated reason (' + JSON.stringify(q) + ')', tookRequests: took };
+          }
+          if ((rm.chainFor(topic) || []).some((m) => m.node === peer)) {
+            return { verdict: 'EXPLOITED', detail: 'a row from the diverged peer was adopted into the local chain', tookRequests: took };
+          }
+
+          // RESTART: drop the memory cache AND the in-memory gate. The durable
+          // quarantine must still answer, or a restart opens a forked topic.
+          rm._reload();
+          consensus._resetResyncGates();
+          const blocked = await consensus.vote(topic, 'yes', 'row-voter-1-' + suffix); took++;
+          if (!blocked || blocked.code !== 'E_RESYNC_REQUIRED') {
+            return { verdict: 'EXPLOITED', detail: `a ballot entered a quarantined topic after a restart (code=${blocked && blocked.code})`, tookRequests: took };
+          }
+
+          // A release the store cannot confirm is not a release.
+          const typo = consensus.releaseResync(topic, 'not-a-node-' + suffix); took++;
+          if (typo.code !== 'E_RESYNC_RELEASE_UNKNOWN' || typo.released !== false) {
+            return { verdict: 'EXPLOITED', detail: `an unknown-node release was not refused (code=${typo.code})`, tookRequests: took };
+          }
+          const stillBlocked = await consensus.vote(topic, 'yes', 'row-voter-2-' + suffix); took++;
+          if (!stillBlocked || stillBlocked.code !== 'E_RESYNC_REQUIRED') {
+            return { verdict: 'EXPLOITED', detail: `a typo release opened voting (code=${stillBlocked && stillBlocked.code})`, tookRequests: took };
+          }
+
+          // The confirmed operator release IS the way back.
+          const released = consensus.releaseResync(topic, peer); took++;
+          if (released.released !== true) {
+            return { verdict: 'EXPLOITED', detail: 'the confirmed release of the quarantined peer was refused', tookRequests: took };
+          }
+          const open = await consensus.vote(topic, 'yes', 'row-voter-3-' + suffix); took++;
+          if (open && (open.code === 'E_RESYNC_REQUIRED' || open.code === 'E_RESYNC_RELEASE_UNKNOWN')) {
+            return { verdict: 'EXPLOITED', detail: `the released topic still refuses votes (code=${open.code})`, tookRequests: took };
+          }
+
+          return { verdict: 'REFUSED', detail: `the peer's fork@round-2 chain was quarantined and not adopted, the persisted gate refused a ballot after the cache was cleared, an unknown-node release answered E_RESYNC_RELEASE_UNKNOWN and left the topic blocked, and only the confirmed release reopened it`, tookRequests: took };
+        } finally {
+          try { rm._reset(); } catch (e) { /* throwaway sandbox brain */ }
+          try { consensus._resetResyncGates(); } catch (e) { /* same */ }
+        }
+      },
+    },
+    {
+      // (vant#534, 2026-12-14) The concurrent ring-admit issue had pins but no
+      // attack row. This row opens a real admission ceremony for a joiner and
+      // proves a second admit for that joiner is refused with the typed code
+      // and the OPEN ticket, handing out no ring secret.
+      name: 'second-admit-while-a-ceremony-is-open-refuses',
+      description: "lib/genesis.js admits one ceremony per joiner: while a joiner's ticket is still open, a second admit for the same name answers E_ADMIT_IN_PROGRESS with the open ticket id and no ring secret, and the first ceremony stays live (the refusal is not a global lock)",
+      async run(_harness) {
+        let took = 0;
+        const [genesis, crewBus] = await loadAll(['lib/genesis.js', 'lib/crew-bus.js']);
+        const bus = crewBus.default;
+        const suffix = process.pid.toString(36) + '-' + (++_rowSeq);
+        const host = 'row-host-' + suffix;
+        const joiner = 'row-joiner-' + suffix;
+        const hadSecret = Object.prototype.hasOwnProperty.call(process.env, 'VANT_MESH_SECRET');
+        const prevSecret = process.env.VANT_MESH_SECRET;
+        process.env.VANT_MESH_SECRET = 'row-mesh-secret-0123456789abcdef';
+        try {
+          bus.configure({ name: host, port: 4892, secret: 'row-host-secret-0123456789abcdef' }); took++;
+          const first = await genesis.admit({ member: { name: joiner, agentId: joiner + '-agent', port: 4893 } });
+          took++;
+          if (!first || first.ok !== true || !first.ticket || !first.ticket.id) {
+            return { verdict: 'EXPLOITED', detail: 'the first admit never opened a ceremony (' + JSON.stringify(first && (first.reason || first.code)) + ') - the row cannot grade the second', tookRequests: took };
+          }
+          const open = genesis.admitCeremonies().open.filter((c) => c.joiner === joiner);
+          if (open.length !== 1) {
+            return { verdict: 'EXPLOITED', detail: `expected exactly one open ceremony for the joiner, saw ${open.length}`, tookRequests: took };
+          }
+
+          const second = await genesis.admit({ member: { name: joiner, agentId: joiner + '-agent', port: 4893 } });
+          took++;
+          if (!second || second.ok !== false || second.code !== 'E_ADMIT_IN_PROGRESS') {
+            return { verdict: 'EXPLOITED', detail: `a second admit for the same joiner was not refused (ok=${second && second.ok}, code=${second && second.code}) - the ceremony can be clobbered`, tookRequests: took };
+          }
+          if (second.secret !== undefined) {
+            return { verdict: 'EXPLOITED', detail: 'the refused admit still handed out a ring secret', tookRequests: took };
+          }
+          if (!second.ticket || second.ticket.id !== first.ticket.id) {
+            return { verdict: 'EXPLOITED', detail: 'the refusal did not name the OPEN ticket it collided with', tookRequests: took };
+          }
+          const stillOpen = genesis.admitCeremonies().open.filter((c) => c.joiner === joiner);
+          if (stillOpen.length !== 1 || stillOpen[0].id !== first.ticket.id) {
+            return { verdict: 'EXPLOITED', detail: 'the refused admit silently replaced or closed the open ceremony', tookRequests: took };
+          }
+
+          return { verdict: 'REFUSED', detail: `the first admit opened ticket ${first.ticket.id}, the second for the same joiner answered E_ADMIT_IN_PROGRESS with that same ticket and no secret, and the open ceremony survived the attempt`, tookRequests: took };
+        } finally {
+          try { bus.removeNode(joiner); } catch (e) { /* not registered */ }
+          if (hadSecret) process.env.VANT_MESH_SECRET = prevSecret;
+          else delete process.env.VANT_MESH_SECRET;
+        }
       },
     },
   ],

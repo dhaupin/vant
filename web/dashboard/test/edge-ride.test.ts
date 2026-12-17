@@ -18,9 +18,13 @@ const forwardMock = vi.fn(async (_context: unknown, _req: Request) => {
   }), { status: 200 });
 });
 
-vi.doMock("../functions/lib/bridge", () => ({
-  forward: (context: unknown, req: Request) => forwardMock(context, req),
-}));
+vi.doMock("../functions/lib/bridge", async () => {
+  const actual = await vi.importActual<typeof import("../functions/lib/bridge")>("../functions/lib/bridge");
+  return {
+    ...actual,
+    forward: (context: unknown, req: Request) => forwardMock(context, req),
+  };
+});
 
 type RelayHandler = (context: { env: Record<string, string>; request: Request; }) => Promise<Response>;
 

@@ -1,9 +1,14 @@
 import { useEffect, useState } from "react";
 import { actions, useApp, useAppRaw } from "../../state";
+import { readToolsCount } from "../onboarding";
+import { useOperatorSeat } from "../../frame/conn";
+import { loadDashboardSettings, saveDashboardSettings } from "../../lib/dashboard-settings";
 import { Help } from "../../frame/Tooltip";
 import { ConfirmationModal } from "./confirm";
-import { relayCaps, E2E_LAW, ApiError, type RelayCaps as ApiRelayCaps } from "../../api";
-import { exportProfile, importProfile, PROFILE_FILENAME } from "../../lib/profile";
+import { readRelayPosture } from "./relay-posture";
+import { DOOR_DENIED_COPY, DOOR_DOWN_COPY, classifyDoorFailure } from "./door-probe";
+import { relayCaps, E2E_LAW, ApiError, timeoutSignal, type RelayCaps as ApiRelayCaps } from "../../api";
+import { exportProfile, importProfile } from "../../lib/profile";
 
 /**
  * Relay posture (prd-relay.md 4.0 - "participate as a relay" lives in
@@ -20,6 +25,19 @@ type Caps = {
   e2e: string;
   events: string;
 };
+
+/** Turn the edge's one long event sentence into short, plain clauses.
+ *  Unknown event strings pass through unchanged so the page never hides
+ *  what a different relay reports. */
+function plainRelayEvents(events: string): string {
+  if (
+    events ===
+    "bridge families served: relay.sync (ingest), relay.lost (beacon), relay.call (api bridge); relay.hop forwards; rides decode at the pod"
+  ) {
+    return "sync (relay.sync), activity signals (relay.lost), and API bridge calls (relay.call). It forwards hops (relay.hop); the pod decodes rides.";
+  }
+  return events;
+}
 
 /** the usage side (prd-relay.md 6.1): the USER'S own reach choice -
  *  persisted, theirs alone. LIVE since the P6b rung: with an e2e key
@@ -39,17 +57,17 @@ function RelayUsage() {
           className="mt-0.5"
         />
         <span>
-          reach this pod <span className="font-medium text-ink">through the chain</span> when
-          available (off = direct Mode A/B)
+          Reach this pod <span className="font-medium text-ink">through the relay route</span> when
+          one is set up (off = connect directly)
         </span>
       </label>
       <p className="mt-2 text-ink-soft">
         {on
-          ? "Saved to your profile. LIVE lane: " +
+          ? "Saved to your profile. " +
             (boundKey
-              ? "an e2e key is bound — door calls seal to the pod's channel key and ride the edge's relay.ride family; any sealed-lane refusal fails over to the direct pod bridge, recorded in /chain's route record."
-              : "no e2e key bound yet — bind once at /pairing (the redeem's one-time reply) and door calls will ride SEALED; without it traffic stays on the direct pod bridge, honestly.")
-          : "Direct reach (Mode A/B). Turn on when you want your door calls to ride the sealed e2e lane instead."}
+              ? "An encryption key is set, so requests are sealed with the pod's key and sent through this site's relay. If that fails, they go straight to the pod. The Chain page shows which route ran."
+              : "No encryption key is set yet. Get one on the Pairing page to seal requests. Until then, requests go straight to the pod.")
+          : "Direct connection. Turn this on to send sealed requests through a relay when one is ready."}
       </p>
     </div>
   );
@@ -83,6 +101,9 @@ type RelayCaps = {
  * verify; clear = empty, and every reach returns to the edge bridge.
  */
 function PodEndpointCard() {
+  // (2026-12-14) a CORS refusal and an outage both read as "Failed to fetch";
+  // the classifier names the real one before the card does.
+
   const saved = useApp((s) => s.podEndpoint);
   const [draft, setDraft] = useState(saved);
   const [state, setState] = useState<
@@ -96,48 +117,55 @@ function PodEndpointCard() {
     const ep = draft.trim().replace(/\/+$/, "");
     if (!ep) {
       actions.setPodEndpoint("");
-      setState({ kind: "bad", why: "Cleared - every reach returns to this deploy's edge bridge." });
+      setState({ kind: "bad", why: "Cleared. Connections now use this site's shared connection." });
       return;
     }
     let parsed: URL;
     try {
       parsed = new URL(ep);
     } catch {
-      setState({ kind: "bad", why: "Not a usable origin (scheme + host required)." });
+      setState({ kind: "bad", why: "Enter the full address, starting with http:// or https://." });
       return;
     }
     if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
-      setState({ kind: "bad", why: "http(s) only - the door speaks plain origins." });
+      setState({ kind: "bad", why: "Use http:// or https:// for the pod address." });
       return;
     }
     const origin = parsed.origin;
     setState({ kind: "checking" });
-    fetch(origin + "/health")
+    fetch(origin + "/health", { signal: timeoutSignal(8_000) })
       .then((r) => (r.ok ? r.json().then((j: { status?: unknown }) => j) : undefined))
       .then(async (health) => {
         if (!health || health.status !== "ok") {
-          setState({ kind: "bad", why: "Answered but not as a vant door (no ok /health) - refusing to save, never guessing." });
+          setState({ kind: "bad", why: "This address answered, but it does not look like a Vant pod. Nothing was saved." });
           return;
         }
         try {
-          const t = await fetch(origin + "/mcp/tools");
-          const j = (await t.json().catch(() => ({}))) as { tools?: unknown[] };
-          const n = Array.isArray(j.tools) ? j.tools.length : 0;
+          const t = await fetch(origin + "/mcp/tools", { signal: timeoutSignal(8_000) });
+          const j: unknown = await t.json().catch(() => null);
+          const n = readToolsCount(t.ok, j);
+          if (n === null) {
+            setState({ kind: "bad", why: "The pod health check worked, but its actions list did not answer correctly. Nothing was saved." });
+            return;
+          }
           actions.setPodEndpoint(origin);
           setState({ kind: "ok", origin, tools: n });
         } catch {
-          setState({ kind: "bad", why: "/health answered but /mcp/tools did not - the door surface is not reachable from this browser." });
+          setState({ kind: "bad", why: "The pod health check worked, but this browser cannot reach its actions list. Check the pod's cross-origin rules." });
         }
       })
-      .catch(() => {
-        setState({ kind: "bad", why: "Unreachable from THIS browser (down, wrong origin, or mixed-content blocked - a https page may only reach http://localhost, never http://other-LAN hosts)." });
+      .catch(async () => {
+        // One bare "Failed to fetch" covers two different causes. Ask which
+        // one this is before naming it (door refused the origin vs no answer).
+        const failure = await classifyDoorFailure(origin);
+        setState({ kind: "bad", why: failure === "denied" ? DOOR_DENIED_COPY : DOOR_DOWN_COPY });
       });
   };
 
   return (
     <div className="text-sm">
       <label className="block">
-        <span className="text-ink-soft">your vant door origin:</span>
+        <span className="text-ink-soft">Pod address:</span>
         <div className="mt-1 flex gap-2">
           <input
             type="url"
@@ -149,30 +177,31 @@ function PodEndpointCard() {
           />
           <button
             onClick={verify}
-            className="shrink-0 rounded-md border border-line px-2 py-1 text-xs hover:bg-ink/5"
+            disabled={state.kind === "checking"}
+            className="shrink-0 rounded-md border border-line px-2 py-1 text-xs hover:bg-ink/5 disabled:opacity-50"
           >
-            verify live
+            {state.kind === "checking" ? "Checking…" : "Check and save"}
           </button>
         </div>
       </label>
       <p className="mt-2 text-ink-soft">
-        {state.kind === "checking" && <span>Reading the door's /health and /mcp/tools...</span>}
+        {state.kind === "checking" && <span>Checking the pod address...</span>}
         {state.kind === "idle" && saved && (
           <span>
-            Saved <span className="font-mono text-ink">{saved}</span> - door calls and the board stream ride it BROWSER-DIRECT
-            (unverified this visit; verify live re-reads the door).
+            Saved <span className="font-mono text-ink">{saved}</span>. Requests and live events go
+            straight to this pod. Not checked on this visit; choose Check and save to test it again.
           </span>
         )}
         {state.kind === "idle" && !saved && (
-          <span>No endpoint entered - the dashboard rides this deploy's edge bridge (the operator's Pages-env property registry).</span>
+          <span>No pod address saved. This dashboard uses this site's shared connection.</span>
         )}
         {state.kind === "bad" && <span className="text-accent">✗ {state.why}</span>}
         {state.kind === "ok" && (
           <span>
-            ✓ verified live: the door at <span className="font-mono text-ink">{state.origin}</span> answers
-            ({state.tools} tool{state.tools === 1 ? "" : "s"} registered). Calls now ride it directly - the
-            lane is named in /chain's route record. A keyed door (mcp.requireKey) may refuse the browser's
-            Bearer across origins - that door's gates, stated plainly, not guessed.
+            ✓ Verified. The pod at <span className="font-mono text-ink">{state.origin}</span> answers
+            with {state.tools} action{state.tools === 1 ? "" : "s"}. Requests now go straight there;
+            the Chain page shows this route. If the pod requires a key, this browser may still be
+            refused; the pod's own rules apply.
           </span>
         )}
       </p>
@@ -194,47 +223,47 @@ function RelayEndpoint() {
     const ep = draft.trim().replace(/\/+$/, "");
     if (!ep) {
       actions.setRelayEndpoint("");
-      setState({ kind: "bad", why: "Empty endpoint - every reach stays direct until one is entered and verified." });
+      setState({ kind: "bad", why: "Cleared. Connections stay direct until you save a relay." });
       return;
     }
     let parsed: URL;
     try {
       parsed = new URL(ep);
     } catch {
-      setState({ kind: "bad", why: "Not a usable URL (protocol + host required)." });
+      setState({ kind: "bad", why: "Enter the full address, starting with https://." });
       return;
     }
     if (parsed.protocol !== "https:") {
-      setState({ kind: "bad", why: "https only - a relay run in the public posture is never http." });
+      setState({ kind: "bad", why: "Use https:// for a public relay." });
       return;
     }
     setState({ kind: "checking" });
     fetch(parsed.origin + "/api/r/capabilities")
       .then((r) => {
         if (r.status === 404) {
-          setState({ kind: "bad", why: "Answered but exposes no /api/r surface: this deploy is NOT a relay." });
+          setState({ kind: "bad", why: "This address answered, but it is not a relay." });
           return undefined;
         }
         if (r.ok) return r.json().then((c: RelayCaps) => c);
-        setState({ kind: "bad", why: `Answered outside posture (HTTP ${r.status}).` });
+        setState({ kind: "bad", why: `The relay answered with an error (HTTP ${r.status}).` });
         return undefined;
       })
       .then((caps) => {
         if (!caps) return;
         if (caps.relay !== "r/2" || caps.e2e !== "envelope-required") {
-          setState({ kind: "bad", why: `Caps exist but are not contract r/2 envelope-required - this dashboard speaks r/2 only.` });
+          setState({ kind: "bad", why: "This relay is not compatible. This dashboard needs relay r/2 and requires encryption." });
           return;
         }
         actions.setRelayEndpoint(parsed.origin);
         setState({ kind: "ok", caps });
       })
-      .catch(() => setState({ kind: "bad", why: "Unreachable - the relay answered nothing (down, or the URL is wrong)." }));
+      .catch(() => setState({ kind: "bad", why: "No answer from this relay. Check the URL or try again later." }));
   };
 
   return (
     <div className="text-sm">
       <label className="block">
-        <span className="text-ink-soft">relay endpoint (a /web/relay origin):</span>
+        <span className="text-ink-soft">Relay address:</span>
         <div className="mt-1 flex gap-2">
           <input
             type="url"
@@ -247,29 +276,29 @@ function RelayEndpoint() {
             onClick={verify}
             className="shrink-0 rounded-md border border-line px-2 py-1 text-xs hover:bg-ink/5"
           >
-            verify live
+            Check and save
           </button>
         </div>
       </label>
       <p className="mt-2 text-ink-soft">
-        {state.kind === "checking" && <span>Reading the relay's public capabilities...</span>}
-        {state.kind === "idle" && saved && <span>Saved endpoint <span className="font-mono text-ink">{saved}</span> (unverified this visit - verify live to re-read its posture).</span>}
-        {state.kind === "idle" && !saved && <span>No relay endpoint set - the dashboard reaches its pod directly (Mode A/B) with nothing riding a hop.</span>}
+        {state.kind === "checking" && <span>Checking the relay...</span>}
+        {state.kind === "idle" && saved && <span>Saved relay <span className="font-mono text-ink">{saved}</span>. Not checked on this visit; choose Check and save to test it again.</span>}
+        {state.kind === "idle" && !saved && <span>No relay saved. This dashboard reaches its pod directly.</span>}
         {state.kind === "bad" && <span className="text-accent">✗ {state.why}</span>}
         {state.kind === "ok" && (
           <span>
-            ✓ verified live: <span className="font-mono text-ink">{state.caps.flavor}</span>, caps{" "}
-            <span className="font-mono text-ink">{state.caps.relay}</span>, gated (HMAC route secret), gate ready{" "}
-            <span className="text-ink">{String(state.caps.gateReady)}</span>, stream {state.caps.events}
+            ✓ Verified: <span className="font-mono text-ink">{state.caps.flavor}</span>, relay{" "}
+            <span className="font-mono text-ink">{state.caps.relay}</span> - request signatures{" "}
+            {state.caps.gated ? "required" : "not required"}, shared secret{" "}
+            {state.caps.gateReady ? "set" : "missing"}. What it carries:{" "}
+            {plainRelayEvents(state.caps.events)}
           </span>
         )}
       </p>
       <p className="mt-2 text-ink-soft">
-        Today's truth, stated plainly: the endpoint is verified live
-        (caps r/2, envelope-required). Upstream relays carry ciphertext only
-        (envelope-required caps); a paired profile's e2e channel binds at
-        /pairing and rides through the dashboard edge — this endpoint is a
-        hop partner, never a key holder (prd-relay.md §5).
+        Relays carry encrypted data only. Your profile's encryption key is set
+        on the Pairing page and stays in this browser. This relay is one hop; it
+        never holds your key.
       </p>
     </div>
   );
@@ -295,11 +324,11 @@ function ChainEditor() {
   const add = async () => {
     const origin = draft.trim().replace(/\/+$/, "");
     if (!origin) {
-      setState({ kind: "bad", why: "Empty origin — nothing to probe." });
+      setState({ kind: "bad", why: "Enter a relay address." });
       return;
     }
     if (!/^https:\/\//.test(origin)) {
-      setState({ kind: "bad", why: "https only — a hop is never plain http in the public posture." });
+      setState({ kind: "bad", why: "Use an HTTPS address. Relays cannot use HTTP." });
       return;
     }
     setState({ kind: "checking" });
@@ -309,7 +338,7 @@ function ChainEditor() {
       setState({ kind: "added", origin: origin.replace(/\/+$/, ""), flavor: caps.flavor, e2e: caps.e2e ?? E2E_LAW });
       setDraft("");
     } catch (e) {
-      const why = e instanceof ApiError ? e.message : "the origin answered nothing";
+      const why = e instanceof ApiError ? e.message : "No answer from this address.";
       setState({ kind: "bad", why });
     }
   };
@@ -317,7 +346,7 @@ function ChainEditor() {
   return (
     <div className="text-sm">
       <label className="block">
-        <span className="text-ink-soft">add a hop (an https origin serving r/2 envelope-required caps):</span>
+        <span className="text-ink-soft">Relay address (HTTPS; must support relay version r/2 with encryption):</span>
         <div className="mt-1 flex gap-2">
           <input
             type="url"
@@ -332,24 +361,25 @@ function ChainEditor() {
             disabled={state.kind === "checking" || !draft.trim()}
             className="shrink-0 rounded-md border border-line px-2 py-1 text-xs hover:bg-ink/5 disabled:opacity-50"
           >
-            {state.kind === "checking" ? "probing…" : "probe & add"}
+            {state.kind === "checking" ? "Checking…" : "Check and add"}
           </button>
         </div>
       </label>
       <p className="mt-2 text-xs text-ink-soft">
         {state.kind === "added" && (
           <span className="text-moss">
-            ✓ added from its own caps read: {state.flavor}, e2e {state.e2e}
-            {state.e2e !== E2E_LAW ? " — NOT envelope-required: refused at exec time" : ""}
+            ✓ Relay checked and added: {state.flavor}, encryption{" "}
+            {state.e2e === E2E_LAW ? "required" : "not required"}.
+            {state.e2e !== E2E_LAW ? " Calls through this relay will be refused because it does not require encryption." : ""}
           </span>
         )}
         {state.kind === "bad" && <span className="text-accent">✗ {state.why}</span>}
-        {state.kind === "checking" && <span>Reading the origin's public capabilities…</span>}
-        {state.kind === "idle" && <span>Order matters for the riders that hold each hop's gate (CLI/agent lanes). YOUR browser lane rides this deploy's own edge: sealed calls go browser → dashboard edge → pod with the edge relay-blind (§5); the saved hops stay upstream partners — carried ciphertext, never holders of your e2e key.</span>}
+        {state.kind === "checking" && <span>Checking the relay…</span>}
+        {state.kind === "idle" && <span>Order matters for command-line and agent routes. Sealed requests from this browser go from the browser to this site's relay and then to the pod; saved relays carry encrypted data and never hold your key.</span>}
       </p>
       <div className="mt-3 space-y-2">
         {chain.length === 0 ? (
-          <p className="text-xs text-ink-soft">No hops yet — the chain is the direct pod bridge alone.</p>
+          <p className="text-xs text-ink-soft">No relays yet. Traffic goes straight to the pod.</p>
         ) : (
           chain.map((hop, i) => (
             <div key={hop.id} className="flex flex-wrap items-center gap-2 rounded border border-line bg-paper px-2 py-1">
@@ -357,6 +387,7 @@ function ChainEditor() {
               <span className="min-w-0 flex-1 truncate font-mono text-xs">{hop.origin}</span>
               <span className="text-[10px] text-ink-soft">{hop.flavor}</span>
               <span
+                title={hop.e2e}
                 className={
                   "rounded border px-1.5 py-0.5 text-[10px] " +
                   (hop.e2e === E2E_LAW
@@ -364,13 +395,13 @@ function ChainEditor() {
                     : "border-err/40 bg-err/5 text-err")
                 }
               >
-                e2e {hop.e2e}
+                {hop.e2e === E2E_LAW ? "encryption required" : "encryption not required"}
               </span>
               <button
                 onClick={() => actions.moveHop(hop.id, -1)}
                 disabled={i === 0}
                 className="rounded border border-line px-1.5 py-0.5 text-[10px] hover:bg-ink/5 disabled:opacity-30"
-                aria-label="move hop earlier"
+                aria-label="move relay up"
               >
                 ↑
               </button>
@@ -378,7 +409,7 @@ function ChainEditor() {
                 onClick={() => actions.moveHop(hop.id, 1)}
                 disabled={i === chain.length - 1}
                 className="rounded border border-line px-1.5 py-0.5 text-[10px] hover:bg-ink/5 disabled:opacity-30"
-                aria-label="move hop later"
+                aria-label="move relay down"
               >
                 ↓
               </button>
@@ -386,7 +417,7 @@ function ChainEditor() {
                 onClick={() => actions.removeHop(hop.id)}
                 className="rounded border border-err/30 px-1.5 py-0.5 text-[10px] text-err hover:bg-err/5"
               >
-                remove
+                Remove
               </button>
             </div>
           ))
@@ -407,6 +438,10 @@ function ChainEditor() {
 // (wave 19.25) the pod door origin rides the seal too — it is a route
 // pref owned by the same profile (tokens + keys + hops + reach + door).
  */
+function plural(n: number, one: string, many: string): string {
+  return `${n} ${n === 1 ? one : many}`;
+}
+
 function SovereignProfileCard() {
   const app = useAppRaw();
   const [expPass, setExpPass] = useState("");
@@ -431,10 +466,10 @@ function SovereignProfileCard() {
       a.download = out.filename;
       a.click();
       URL.revokeObjectURL(url);
-      setNote(`exported ${out.filename} — ${carrying.length} identit${carrying.length === 1 ? "y" : "ies"}, ${Object.keys(app.channelKeys).length} key(s), ${app.chain.length} hop(s)${app.podEndpoint ? ", your door endpoint" : ""}. The file opens with THIS passphrase only; nothing plaintext ever left this tab.`);
+      setNote(`Exported ${out.filename}: ${plural(carrying.length, "pod access token", "pod access tokens")}, ${plural(Object.keys(app.channelKeys).length, "encryption key", "encryption keys")}, ${plural(app.chain.length, "relay", "relays")}${app.podEndpoint ? ", and your pod address" : ""}. Only this passphrase opens the file. Nothing readable leaves this tab.`);
       setExpPass("");
     } catch (e) {
-      setNote(e instanceof Error ? e.message : "the export refused");
+      setNote(e instanceof Error ? e.message : "Export failed.");
     }
   };
 
@@ -453,23 +488,28 @@ function SovereignProfileCard() {
       }
       if (p.relayUsage && !app.relayUsage) actions.setRelayUsage(true);
       if (p.podEndpoint && !app.podEndpoint) actions.setPodEndpoint(p.podEndpoint);
-      setNote(`imported: ${tok} identit${tok === 1 ? "y" : "ies"} bound, ${key} key(s) bound, ${hop} hop(s) added${p.podEndpoint && !app.podEndpoint ? ", your door endpoint landed" : ""} — held where it already existed, untouched. The profile is yours from here on (§2.2).`);
+      setNote(`Imported: ${plural(tok, "pod access token", "pod access tokens")}, ${plural(key, "encryption key", "encryption keys")}, and ${plural(hop, "relay", "relays")} added${p.podEndpoint && !app.podEndpoint ? ", plus your pod address" : ""}. Existing entries stay unchanged.`);
       setImpPass("");
     } catch (e) {
-      setNote(e instanceof Error ? e.message : "the import refused");
+      setNote(e instanceof Error ? e.message : "Import failed.");
     }
   };
 
   return (
     <div className="text-sm">
-      <p className="text-xs text-ink-soft">
-        carries: {carrying.length || 0} pod identit{carrying.length === 1 ? "y" : "ies"}{" "}
-        {carrying.length ? <span className="font-mono text-ink">({carrying.join(", ")})</span> : null}, {" "}
-        {Object.keys(app.channelKeys).length} e2e key(s), {app.chain.length} chain hop(s), reach {app.relayUsage ? "on" : "direct"}.
+            <p className="text-xs text-ink-soft">
+        {`Includes: ${plural(carrying.length, "pod access token", "pod access tokens")}`}
+        {carrying.length ? (
+          <>
+            {" "}
+            <span className="font-mono text-ink">({carrying.join(", ")})</span>
+          </>
+        ) : null}
+        {`, ${plural(Object.keys(app.channelKeys).length, "encryption key", "encryption keys")}, ${plural(app.chain.length, "relay", "relays")}, relay use ${app.relayUsage ? "on" : "off"}.`}
       </p>
       <div className="mt-2 flex flex-wrap items-end gap-2">
         <label className="block">
-          <span className="text-[10px] uppercase tracking-wider text-ink-soft">passphrase (8+)</span>
+          <span className="text-[10px] uppercase tracking-wider text-ink-soft">Export passphrase (8+ characters)</span>
           <input
             type="password"
             value={expPass}
@@ -482,22 +522,12 @@ function SovereignProfileCard() {
           disabled={expPass.length < 8}
           className="rounded-md border border-line px-2 py-1 text-xs hover:bg-ink/5 disabled:opacity-50"
         >
-          export {PROFILE_FILENAME}
+          Export profile
         </button>
       </div>
       <div className="mt-2 flex flex-wrap items-end gap-2">
-        <input
-          type="file"
-          accept=".enc,.txt"
-          onChange={(e) => {
-            const f = e.target.files?.[0];
-            if (!f) return;
-            f.text().then((data) => void doImport(data));
-          }}
-          className="w-40 text-xs"
-        />
         <label className="block">
-          <span className="text-[10px] uppercase tracking-wider text-ink-soft">passphrase</span>
+          <span className="text-[10px] uppercase tracking-wider text-ink-soft">Import passphrase</span>
           <input
             type="password"
             value={impPass}
@@ -505,7 +535,21 @@ function SovereignProfileCard() {
             className="block w-40 rounded-md border border-line bg-surface px-2 py-1 text-xs"
           />
         </label>
+        <input
+          type="file"
+          accept=".enc,.txt"
+          aria-label="Profile file to restore"
+          onChange={(e) => {
+            const f = e.target.files?.[0];
+            if (!f) return;
+            f.text().then((data) => void doImport(data));
+          }}
+          className="w-44 text-xs"
+        />
       </div>
+      <p className="mt-1 text-[10px] text-ink-soft">
+        To restore, enter the file&apos;s passphrase first, then pick the profile file.
+      </p>
       {note ? <p className="mt-2 text-xs text-ink-soft">{note}</p> : null}
       <DeviceProfileLane onNote={(m) => setNote(m)} />
     </div>
@@ -523,16 +567,19 @@ function SovereignProfileCard() {
 function DeviceProfileLane({ onNote }: { onNote: (m: string) => void }) {
   const device = useApp((s) => s.deviceProfile);
   const [busy, setBusy] = useState(false);
+  const [confirmForget, setConfirmForget] = useState(false);
   return (
     <div className="mt-3 rounded-md border border-line bg-surface p-2">
-      <p className="text-xs font-semibold uppercase tracking-wider text-ink-soft">this device (IndexedDB, non-extractable key)</p>
+      <p className="text-xs font-semibold uppercase tracking-wider text-ink-soft">This device (encrypted copy)</p>
       <p className="mt-1 text-xs text-ink-soft">
         {device?.sealed ? (
           <span>
-            stored: {device.tokens} identit{device.tokens === 1 ? "y" : "ies"}, {device.keys} key(s), {device.hops} hop(s) — sealed to this device's own key (a page can use it, never export it)
+            Saved here: {plural(device.tokens, "access token", "access tokens")},{" "}
+            {plural(device.keys, "encryption key", "encryption keys")},{" "}
+            {plural(device.hops, "relay", "relays")}. Encrypted with this device. This site can use it but cannot export the key.
           </span>
         ) : (
-          <span>nothing stored on this device yet</span>
+          <span>Nothing saved on this device yet.</span>
         )}
       </p>
       <div className="mt-2 flex flex-wrap gap-2">
@@ -541,60 +588,83 @@ function DeviceProfileLane({ onNote }: { onNote: (m: string) => void }) {
             setBusy(true);
             try {
               await actions.storeDeviceProfile();
-              onNote("stored on this device — the profile now survives tab resets (possession is the unlock, §2.2)");
+              onNote("Saved on this device. Your profile now survives tab resets.");
             } catch (e) {
-              onNote(e instanceof Error ? e.message : "the device store refused");
+              onNote(e instanceof Error ? e.message : "Could not save to this device.");
             } finally { setBusy(false); }
           }}
           disabled={busy}
           className="rounded border border-line px-2 py-1 text-xs hover:bg-ink/5 disabled:opacity-50"
-        >
-          store on this device
+                  >
+          Store on this device
         </button>
         <button
           onClick={async () => {
             setBusy(true);
             try {
               const landed = await actions.restoreDeviceProfile();
-              onNote(landed ? "restored from this device (bound only empty seats)" : "nothing new to bind — the device copy is already held here");
+              onNote(landed ? "Restored from this device. Empty slots were filled; existing ones stayed." : "Nothing new to restore. This tab already holds the saved copy.");
             } catch (e) {
-              onNote(e instanceof Error ? e.message : "the device read refused");
+              onNote(e instanceof Error ? e.message : "Could not read from this device.");
             } finally { setBusy(false); }
           }}
           disabled={busy}
           className="rounded border border-line px-2 py-1 text-xs hover:bg-ink/5 disabled:opacity-50"
         >
-          restore now
+          Restore from this device
         </button>
-        <button
-          onClick={async () => {
-            setBusy(true);
-            try {
-              await actions.forgetDeviceProfile();
-              onNote("forgotten: this device's stored copy (and its key) wiped");
-            } catch (e) {
-              onNote(e instanceof Error ? e.message : "the wipe refused");
-            } finally { setBusy(false); }
-          }}
-          disabled={busy}
-          className="rounded border border-err/30 px-2 py-1 text-xs text-err hover:bg-err/5 disabled:opacity-50"
-        >
-          forget this device
-        </button>
+        {confirmForget ? (
+          <span className="flex flex-wrap items-center gap-2 rounded border border-err/30 px-2 py-1 text-xs text-err">
+            <span>Remove the saved copy and its key from this device?</span>
+            <button
+              onClick={async () => {
+                setBusy(true);
+                try {
+                  await actions.forgetDeviceProfile();
+                  onNote("Removed the stored copy and its key from this device.");
+                } catch (e) {
+                  onNote(e instanceof Error ? e.message : "Could not clear this device.");
+                } finally {
+                  setConfirmForget(false);
+                  setBusy(false);
+                }
+              }}
+              disabled={busy}
+              className="rounded bg-err px-2 py-0.5 text-xs text-paper hover:opacity-90 disabled:opacity-50"
+            >
+              Yes, forget
+            </button>
+            <button
+              onClick={() => setConfirmForget(false)}
+              disabled={busy}
+              className="rounded border border-line px-2 py-0.5 text-xs text-ink-soft hover:bg-ink/5 disabled:opacity-50"
+            >
+              Cancel
+            </button>
+          </span>
+        ) : (
+          <button
+            onClick={() => setConfirmForget(true)}
+            disabled={busy}
+            className="rounded border border-err/30 px-2 py-1 text-xs text-err hover:bg-err/5 disabled:opacity-50"
+          >
+            Forget this device
+          </button>
+        )}
         <button
           onClick={async () => {
             setBusy(true);
             try {
               await actions.bindPrfKey();
-              onNote("bound: a PRF-capable passkey now seals this profile — the unlock lane (b) is live (assert it to open)");
+              onNote("Passkey created. Choose Unlock with passkey to open your profile.");
             } catch (e) {
-              onNote(e instanceof Error ? e.message : "the passkey binding refused");
+              onNote(e instanceof Error ? e.message : "Could not bind the passkey.");
             } finally { setBusy(false); }
           }}
           disabled={busy}
           className="rounded border border-line px-2 py-1 text-xs hover:bg-ink/5 disabled:opacity-50"
         >
-          bind a passkey (PRF seal)
+          Create a passkey
         </button>
         <button
           onClick={async () => {
@@ -602,23 +672,21 @@ function DeviceProfileLane({ onNote }: { onNote: (m: string) => void }) {
             try {
               const landed = await actions.restorePrfProfile();
               onNote(landed
-                ? "unlocked with the passkey's PRF (bound only empty seats)"
-                : "no PRF binding is stored on this device yet — bind one first");
+                ? "Unlocked with your passkey. Empty slots were filled; existing ones stayed."
+                : "No passkey on this device yet. Create one first.");
             } catch (e) {
-              onNote(e instanceof Error ? e.message : "the PRF attempt refused");
+              onNote(e instanceof Error ? e.message : "Passkey unlock failed.");
             } finally { setBusy(false); }
           }}
           disabled={busy}
           className="rounded border border-line px-2 py-1 text-xs text-ink-soft hover:bg-ink/5 disabled:opacity-50"
         >
-          try passkey unlock (PRF)
+          Unlock with passkey
         </button>
       </div>
       <p className="mt-1 text-[10px] text-ink-soft">
-        unlock lanes: (a) the passphrase file (export above), (b) passkey PRF
-        (bind here, then assert — the KEK derives from the passkey's PRF
-        output deterministically; nothing unlockable lives without the
-        authenticator's key material).
+        Unlock with the profile file and passphrase above, or with a passkey
+        created here. The passkey's secret stays on your device.
       </p>
     </div>
   );
@@ -640,26 +708,26 @@ function E2eKeyCard() {
   if (!bound) {
     return (
       <p className="text-sm text-ink-soft">
-        No e2e channel key is bound to this property yet — bind once at{" "}
+        No encryption key is linked for this site yet. To get it, bind once at{" "}
         <a href="/pairing" className="font-mono text-accent underline">
           /pairing
         </a>{" "}
-        (the redeem reply carries it exactly once). Until then door calls ride the direct pod bridge, honestly.
+        (the reply shows the key once). Until then, requests go straight to the pod.
       </p>
     );
   }
   return (
     <div className="text-sm">
       <p>
-        bound: <span className="font-mono text-ink">{bound.slice(0, 4)}…{bound.slice(-2)}</span>{" "}
-        <span className="text-ink-soft">({bound.length} chars, held in this tab only — never re-displayed, never handed out by any door or caps surface)</span>
+        Linked: <span className="font-mono text-ink">{bound.slice(0, 4)}…{bound.slice(-2)}</span>{" "}
+        <span className="text-ink-soft">(held in this tab only; never shown again or handed out)</span>
       </p>
       <p className="mt-2 text-xs text-ink-soft">
-        unbind clears this profile's copy (memory + the tab's sessionStorage).
-        It does <span className="font-medium text-ink">not</span> rotate the pod's
-        channel key — rotation stays operator-side. To re-bind, redeem a fresh
-        voucher at <span className="font-mono">/pairing</span>: the redeem is
-        the binding moment and delivers the pod's CURRENT key again.
+        Removes the linked key from this tab and saved profile. It does{" "}
+        <span className="font-medium text-ink">not</span> change the pod&apos;s
+        key — rotation stays operator-side. To link again, redeem a new
+        voucher at <span className="font-mono">/pairing</span> to get the pod&apos;s
+        current key.
       </p>
       <div className="mt-2 flex gap-2">
         {confirming ? (
@@ -668,13 +736,13 @@ function E2eKeyCard() {
               onClick={() => { actions.unbindChannelKey(property); setConfirming(false); }}
               className="rounded border border-err/50 bg-err/10 px-2 py-1 text-xs text-err hover:bg-err/20"
             >
-              unbind for real
+              Unbind key
             </button>
             <button
               onClick={() => setConfirming(false)}
               className="rounded border border-line px-2 py-1 text-xs hover:bg-ink/5"
             >
-              keep it
+              Keep key
             </button>
           </>
         ) : (
@@ -697,17 +765,14 @@ function RelayPosture() {
 
   // the read is cheap and PUBLIC (no pod token involved); a recheck button
   // exists because operators flip the env mid-session - the card must not
-  // stale-cache its own conclusion
+  // stale-cache its own conclusion. Every answer SETTLES (relay-posture.ts):
+  // a 200 that is not a caps page reads as down, never as a stuck "reading"
+  // (vite dev and static-only hosts answer /api/r/capabilities with HTML).
   const read = () => {
     setState({ kind: "loading" });
     let alive = true;
-    fetch("/api/r/capabilities")
-      .then((r) => {
-        if (!alive) return;
-        if (r.status === 404) setState({ kind: "off" });
-        else if (r.ok) r.json().then((c: Caps) => { if (alive) setState({ kind: "on", caps: c }); });
-        else setState({ kind: "down" });
-      })
+    readRelayPosture<Caps>()
+      .then((verdict) => { if (alive) setState(verdict); })
       .catch(() => { if (alive) setState({ kind: "down" }); });
     return () => { alive = false; };
   };
@@ -715,26 +780,25 @@ function RelayPosture() {
   useEffect(() => read(), []);
 
   if (state.kind === "loading") {
-    return <p className="text-sm text-ink-soft">Reading this deploy's relay posture...</p>;
+    return <p className="text-sm text-ink-soft">Checking whether this site can act as a relay...</p>;
   }
   if (state.kind === "down") {
-    return <p className="text-sm text-ink-soft">The edge is unreachable, so the relay posture cannot be read right now.</p>;
+    return <p className="text-sm text-ink-soft">This site's relay settings cannot be read right now.</p>;
   }
   if (state.kind === "off") {
     return (
       <div className="text-sm text-ink-soft">
         <p>
-          This deploy is <span className="font-medium text-ink">not a relay</span> (no /api/r
-          surface is mounted). To piggyback it as a relay, the operator sets two
-          Pages-settings vars (both edge-posture keys, never code strings):
+          This site does <span className="font-medium text-ink">not act as a relay</span>. To turn
+          it on, the site owner sets two variables in the hosting panel:
         </p>
         <ul className="mt-2 list-disc pl-5">
-          <li><span className="font-mono">VANT_RELAY_ENABLED=1</span> - mount the gated /api/r surface</li>
-          <li><span className="font-mono">VANT_RELAY_GATE_KEY=&lt;256-bit hex&gt;</span> - the hop gate credential (mint one with <span className="font-mono">vant relay gate</span>)</li>
+          <li><span className="font-mono">VANT_RELAY_ENABLED=1</span> - turn on the protected relay route</li>
+          <li><span className="font-mono">VANT_RELAY_GATE_KEY=&lt;256-bit hex&gt;</span> - the shared secret for relays (create one with <span className="font-mono">vant relay gate</span>)</li>
         </ul>
         <p className="mt-2">
-          Without the key the surface serves nothing (fail-closed). Hops are
-          encrypted-pipes only; plaintext bodies refuse.
+          Without the secret, every relay request is refused. Relays carry
+          encrypted data only and refuse plaintext.
         </p>
       </div>
     );
@@ -746,18 +810,18 @@ function RelayPosture() {
         onClick={read}
         className="mb-2 rounded-md border border-line px-2 py-0.5 text-xs text-ink-soft hover:bg-ink/5"
       >
-        re-read posture
+        Check again
       </button>
       <p>
-        This deploy <span className="font-medium text-accent">piggybacks as a relay</span> ({c.flavor},
-        caps <span className="font-mono">{c.relay}</span>). The toggle lives in
-        Pages settings - the browser cannot flip it, so this row is a read, not a control.
+        This site <span className="font-medium text-accent">acts as a relay</span> ({c.flavor},
+        relay version <span className="font-mono">{c.relay}</span>). The site owner sets this
+        in the hosting panel. This page only reports it.
       </p>
       <ul className="mt-2 list-disc pl-5 text-ink-soft">
-        <li>gated: <span className="text-ink">{String(c.gated)}</span> (the gate IS the route HMAC secret: <span className="font-mono">X-Signature-256</span>)</li>
-        <li>gate ready: <span className="text-ink">{String(c.gateReady)}</span>{c.gateReady ? "" : " - no key set: hops refuse until VANT_RELAY_GATE_KEY lands in Pages settings"}</li>
-        <li>e2e posture: <span className="font-mono">{c.e2e}</span> - encrypted pipes only, no plaintext hops</li>
-        <li>hop events/stream: {c.events}</li>
+        <li>Request signatures: <span className="text-ink">{c.gated ? "required" : "not required"}</span> (checked with the <span className="font-mono">X-Signature-256</span> header)</li>
+        <li>Shared secret: <span className="text-ink">{c.gateReady ? "set" : "not set"}</span>{c.gateReady ? "" : " - relays are blocked until VANT_RELAY_GATE_KEY is set in the hosting panel"}</li>
+        <li>Encryption: <span className="text-ink">{c.e2e === "envelope-required" ? "required" : c.e2e}</span> - encrypted relays only</li>
+        <li>What it carries: <span className="text-ink">{plainRelayEvents(c.events)}</span></li>
       </ul>
     </div>
   );
@@ -775,31 +839,31 @@ export default function Settings() {
     <div>
       <h1 className="text-lg font-semibold">Settings</h1>
       <p className="mt-1 text-sm text-ink-soft">
-        Everything here is frame-level; modules never ship their own
-        settings plumbing.
+        Choose how this dashboard connects, saves your profile, and looks.
       </p>
 
-      {/* (wave 19.25, owner) CONNECT FIRST: the vguest identity card moved
-          to the top of Settings — binding a pod identity is the most
-          common action here, so it no longer sits below the relay cards. */}
-      <Section title="Connect your pod (your identity)">
-        <PodTokenCard />
+      {/* One clear Pod seat card: active seat kind, property, release and
+          the admin-only short-lived operator seat live in ONE place. */}
+      <Section title="Pod access (who you are)">
+        <PodSeatCard />
       </Section>
 
-      <Section title="Pod endpoint (browser-direct lane)">
-        <Help text="wave 19.25: enter your own vant door origin and the dashboard connects BROWSER-DIRECT — exec and the board stream ride the pod door's own posture instead of this deploy's edge bridge">
+      <Section title="Pod address (direct connection)">
+        <Help text="Enter your pod's web address to connect this browser straight to it. Leave it empty to use this site's shared connection.">
           <PodEndpointCard />
         </Help>
       </Section>
 
       <Section title="Theme">
-        <Help text="Light and dark ship from day one (prd-web.md 2.6); tokens are CSS vars so the brand carries across both.">
+        <Help text="Choose light, dark, or follow your system theme.">
           <div className="flex gap-2">
             {(["light", "dark", "system"] as const).map((t) => (
               <button
                 key={t}
+                type="button"
+                aria-pressed={app.theme === t}
                 onClick={() => actions.setTheme(t)}
-                className={`rounded-md border px-3 py-1.5 text-sm ${
+                className={`rounded-md border px-3 py-1.5 text-sm capitalize ${
                   app.theme === t ? "border-accent bg-accent/10 font-medium" : "border-line hover:bg-ink/5"
                 }`}
               >
@@ -810,66 +874,74 @@ export default function Settings() {
         </Help>
       </Section>
 
-      <Section title="Help layer">
-        <Help text="Tooltips on confusing controls, inputs, and surfaces. Off removes the ? markers without changing behavior.">
+      <Section title="Help markers">
+        <Help text="Show small ? hints beside some controls. Turning them off changes nothing else.">
           <label className="flex items-center gap-2 text-sm">
             <input
               type="checkbox"
               checked={app.help}
               onChange={(e) => actions.toggleHelp(e.target.checked)}
             />
-            show help markers everywhere
+            Show help markers
           </label>
         </Help>
       </Section>
 
-      <Section title="Use relays (your reach)">
+      <Section title="Relay use (how you reach the pod)">
         <RelayUsage />
       </Section>
 
-      <Section title="e2e channel key (this profile)">
-        <Help text="prd-relay.md §5: the pairing-time key binding. The key was shown exactly once at the redeem; this card never re-shows it.">
+      <Section title="Encryption key (this profile)">
+        <Help text="The encryption key from Pairing (also called the link key or e2e channel key). It is shown once when you redeem a voucher; this page never shows it again.">
           <E2eKeyCard />
         </Help>
       </Section>
 
-      <Section title="Sovereign profile (export / import)">
-        <Help text="prd-relay.md §2.2: the whole profile rides one passphrase-sealed file. The passphrase is never sent anywhere; a wrong one refuses typed.">
+      <Section title="Profile backup (save and restore)">
+        <Help text="Save or restore your profile in one encrypted file. Your passphrase never leaves this page; a wrong one shows an error.">
           <SovereignProfileCard />
         </Help>
       </Section>
 
-      <Section title="The chain (your hops, in order)">
-        <Help text="prd-relay.md 3.3: chains are hand-curated. Every hop lands only after its own live caps read verifies; the e2e badge comes from that same read.">
+      <Section title="Relay route (your relays, in order)">
+        <Help text="Relays are added by hand. A relay is saved only after its public check passes.">
           <ChainEditor />
         </Help>
       </Section>
 
-      <Section title="Run with a relay (web/relay endpoint)">
+      <Section title="Connect through a relay">
         <RelayEndpoint />
       </Section>
 
-      <Section title="Run a relay (piggyback)">
+      <Section title="Let this site act as a relay">
         <RelayPosture />
       </Section>
+
+      {app.account?.role === "admin" ? (
+        <Section title="Dashboard display">
+          <Help text="Dashboard-wide display settings. Changing this needs an admin account with an active operator seat for this pod.">
+            <DashboardDisplayCard />
+          </Help>
+        </Section>
+      ) : null}
 
       {/* (wave 19.28, owner) the OSS lander setting: the admin's own HTML
           and/or markdown becomes the signed-out landing page. Admin-only
           read+write by the route's gate (the ONE admin gate); the built-in
           gloss stays the default until the admin writes something. */}
       {app.account?.role === "admin" ? (
-        <Section title="Lander content (the signed-out page)">
-          <Help text="wave 19.28: your own words become the signed-out landing page. The html lane is sanitized at save (no script/iframe/on* — pasted widgets stay tame); the markdown lane is parsed by the repo's own lilmd renderer (escaped-everything). The combo: html renders, then the markdown block below it.">
+        <Section title="Signed-out page content">
+          <Help text="Your text and markup become the page people see before they sign in. HTML is cleaned when you save it (no scripts, frames, or event attributes). Markdown follows the HTML block.">
             <LanderCard />
           </Help>
         </Section>
       ) : null}
 
-      <Section title="Session & properties">
+      <Section title="Session and saved pods">
         <p className="text-sm text-ink-soft">
-          Property <span className="font-mono text-ink">{app.property}</span>;
-          attach more via the Pages env registry
-          (<span className="font-mono">VANT_PROPERTY_&lt;ID&gt;_* in Pages settings, prd-web.md 3.4</span>).
+          Current site: <span className="font-mono text-ink">{app.property}</span>.
+          Add more sites with <span className="font-mono">VANT_PROPERTY_&lt;ID&gt;_*</span> in
+          the hosting settings.
         </p>
         <ConfirmationModal />
       </Section>
@@ -878,100 +950,296 @@ export default function Settings() {
 }
 
 /**
- * Wave 19.17 (owner): the pod-identity paste lives INSIDE the dashboard
- * now - email+code is the entry (prd-web.md 3.5 primary flow), and the
- * vguest_ token is added here, from Settings, once that identity is
- * verified. The login gate keeps a paste only for deploys with no
- * email/store config. Same bind contract as the old gate card: with a
- * live account session the token binds SERVER-SIDE (the browser never
- * holds it, prd-web.md 3.5); with no session it stays memory-only for
- * this tab, wiped on close, never stored and never logged.
+ * One clear Pod seat card (admin-aware): shows the active seat kind for the
+ * current property, whether it is server-bound or a memory-only tab token,
+ * how to leave it, and the admin-only short-lived operator seat. Viewer
+ * accounts never see operator bind controls (the server enforces it too).
  */
-function PodTokenCard() {
+function PodSeatCard() {
   const property = useApp((s) => s.property);
   const account = useApp((s) => s.account);
   const boundFor = useApp((s) => s.boundFor);
+  const operatorFor = useApp((s) => s.operatorFor);
   const carried = useApp((s) => s.tokens[property] ?? null);
-  const [value, setValue] = useState("");
+  const [guestValue, setGuestValue] = useState("");
+  const [operatorValue, setOperatorValue] = useState("");
+  const [busy, setBusy] = useState<"guest" | "operator" | "release" | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
 
   const bound = boundFor.includes(property);
+  const operatorActive = bound && operatorFor.includes(property);
+  const guestBound = bound && !operatorActive;
+  const isAdmin = account?.role === "admin";
 
-  const submit = async (e: React.FormEvent) => {
+  const bindGuest = async (e: React.FormEvent) => {
     e.preventDefault();
-    const pasted = value.trim();
-    if (!pasted.startsWith("vguest_")) {
+    const pasted = guestValue.trim();
+    if (!pasted.startsWith("vguest_") || pasted.length > 512) {
       setErr("That is not a guest token. It starts with vguest_.");
       return;
     }
     setErr(null);
-    if (account) {
-      // live account session: bind the pod token SERVER-SIDE; the
-      // browser never holds it (prd-web.md 3.5 session binding)
-      try {
+    setNote(null);
+    setBusy("guest");
+    try {
+      if (account) {
         const res = await fetch(`/api/session?p=${encodeURIComponent(property)}`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ token: pasted }),
+          signal: timeoutSignal(10_000),
         });
-        const data = (await res.json().catch(() => ({}))) as { bound?: boolean };
+        const data = (await res.json().catch(() => ({}))) as {
+          bound?: boolean;
+          error?: string;
+          detail?: string;
+        };
         if (res.ok && data.bound) {
+          actions.setToken(property, null);
           actions.markBound(property);
-          setNote("Bound server-side to your session - the browser holds no copy.");
-          setValue("");
+          setNote("Guest seat saved on the server for this session. The browser holds no copy.");
+          setGuestValue("");
           return;
         }
-        setNote("Functions refused the bind - carrying it memory-only for this tab.");
-      } catch {
-        setNote("Functions not reachable - keeping the token memory-only for this tab.");
+        const why = data.detail ?? data.error ?? "The server did not accept this token.";
+        setErr(`The guest seat was not saved. ${why}`);
+        return;
       }
-    } else {
-      setNote("No email session on this tab - kept memory-only, never stored or logged.");
+      setNote("No signed-in session on this tab. The token stays in this tab only and is not stored or logged.");
+      actions.setToken(property, pasted);
+    } catch {
+      if (account) {
+        setErr("The server is not reachable. The guest seat was not saved. Try again.");
+        return;
+      }
+      setNote("The server is not reachable. The token stays in this tab only.");
+      actions.setToken(property, pasted);
+    } finally {
+      setBusy(null);
     }
-    actions.setToken(property, pasted);
+  };
+
+  const bindOperator = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const pasted = operatorValue.trim();
+    if (!pasted.startsWith("vopcap_") || pasted.length > 512) {
+      setErr("That is not an operator seat token. Mint one with `vant guest seat --name dashboard`; it starts with vopcap_.");
+      return;
+    }
+    setErr(null);
+    setNote(null);
+    setBusy("operator");
+    try {
+      const res = await fetch(`/api/session?p=${encodeURIComponent(property)}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token: pasted, seat: "operator" }),
+        signal: timeoutSignal(10_000),
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        bound?: boolean;
+        operator?: boolean;
+        error?: string;
+        detail?: string;
+      };
+      if (res.ok && data.bound && data.operator) {
+        actions.setToken(property, null);
+        actions.markBound(property, true);
+        setNote(
+          "Operator seat saved on the server for this admin session. The browser holds no copy. It is short-lived and can be released below.",
+        );
+        setOperatorValue("");
+        return;
+      }
+      setErr(data.detail ?? data.error ?? "The server did not allow the operator seat.");
+    } catch {
+      setErr("The server is not reachable. The operator seat was not turned on.");
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const releaseSeat = async () => {
+    setErr(null);
+    setNote(null);
+    setBusy("release");
+    try {
+      const res = await fetch(`/api/session?p=${encodeURIComponent(property)}`, {
+        method: "DELETE",
+        signal: timeoutSignal(10_000),
+      });
+      const data = (await res.json().catch(() => ({}))) as { error?: string; detail?: string };
+      if (res.ok) {
+        actions.clearSeat(property);
+        setNote("Pod seat released. Neither this tab nor the server session holds it now.");
+      } else {
+        setErr(data.detail ?? data.error ?? "The server did not release the seat.");
+      }
+    } catch {
+      setErr("The server is not reachable. The seat was not released.");
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const clearCarried = () => {
+    actions.setToken(property, null);
+    setNote(
+      bound
+        ? "Old tab token cleared. The seat saved on the server stays active."
+        : "Old tab token cleared.",
+    );
   };
 
   return (
-    <div className="text-sm">
-      <p className="text-ink-soft">
-        {carried || bound ? (
+    <div className="text-sm" data-testid="pod-seat-card">
+      <p className="text-ink-soft" data-testid="pod-seat-status">
+        {operatorActive ? (
           <>
-            This tab already carries an identity for pod{" "}
-            <span className="font-mono text-ink">{property}</span> -{" "}
-            {bound
-              ? "bound server-side to your session."
-              : "memory-only: this tab's scope, wiped on close."}{" "}
-            Paste again to replace it.
+            <span className="font-medium text-ink">Active seat: operator</span> for pod{" "}
+            <span className="font-mono text-ink">{property}</span>, saved on the
+            server for this admin session. Admin actions use this short-lived seat.
+            You can release it below.
+          </>
+        ) : guestBound ? (
+          <>
+            <span className="font-medium text-ink">Active seat: guest</span> for pod{" "}
+            <span className="font-mono text-ink">{property}</span>, saved on the
+            server for this session. Guest rules apply; admin actions stay blocked.
+          </>
+        ) : carried ? (
+          <>
+            <span className="font-medium text-ink">Memory-only guest token</span> in this
+            tab for pod <span className="font-mono text-ink">{property}</span>. It clears
+            when the tab closes and is not saved on the server.
           </>
         ) : (
           <>
-            No identity carried yet for pod{" "}
-            <span className="font-mono text-ink">{property}</span>. Paste the
-            guest token for this pod below - issued with{" "}
-            <span className="font-mono">vant guest issue</span> on the pod.
+            <span className="font-medium text-ink">No pod access set</span> for pod{" "}
+            <span className="font-mono text-ink">{property}</span>.
           </>
         )}
       </p>
-      <form onSubmit={submit} className="mt-3 flex flex-wrap items-end gap-2">
-        <input
-          type="password"
-          autoComplete="off"
-          spellCheck={false}
-          value={value}
-          onChange={(e) => setValue(e.target.value)}
-          placeholder="vguest_..."
-          className="block w-56 rounded-md border border-line bg-paper px-2 py-1 font-mono text-xs outline-none focus:border-accent"
-        />
+
+      {carried && (bound || operatorActive) ? (
+        <div className="mt-3 rounded-md border border-line bg-paper p-3 text-xs text-ink-soft">
+          <p>
+            This tab also has a saved guest token. Clear it so this session uses the
+            seat on the server instead of the old tab token.
+          </p>
+          <button
+            type="button"
+            data-testid="clear-tab-token-button"
+            onClick={clearCarried}
+            className="mt-2 rounded border border-line px-2 py-1 text-xs hover:bg-ink/5"
+          >
+            Clear saved tab token
+          </button>
+        </div>
+      ) : carried ? (
+        <div className="mt-3">
+          <button
+            type="button"
+            data-testid="clear-tab-token-button"
+            onClick={clearCarried}
+            className="rounded border border-line px-2 py-1 text-xs hover:bg-ink/5"
+          >
+            Clear saved tab token
+          </button>
+        </div>
+      ) : null}
+
+      {bound || carried ? (
+        <div className="mt-3">
+          <button
+            type="button"
+            data-testid="seat-release-button"
+            disabled={busy !== null}
+            onClick={() => void releaseSeat()}
+            className="rounded-md border border-line px-3 py-1.5 text-xs text-ink-soft hover:bg-ink/5 disabled:opacity-50"
+          >
+            {busy === "release" ? "Releasing…" : "Release seat"}
+          </button>
+        </div>
+      ) : null}
+
+      <form onSubmit={bindGuest} className="mt-4 flex flex-wrap items-end gap-2">
+        <div className="min-w-0 flex-1">
+          <label htmlFor="pod-seat-guest-token" className="text-xs font-medium text-ink-soft">
+            Guest token
+          </label>
+          <input
+            id="pod-seat-guest-token"
+            data-testid="guest-token-input"
+            type="password"
+            autoComplete="off"
+            spellCheck={false}
+            value={guestValue}
+            onChange={(e) => setGuestValue(e.target.value)}
+            placeholder="vguest_..."
+            className="mt-1 block w-64 max-w-full rounded-md border border-line bg-paper px-2 py-1 font-mono text-xs outline-none focus:border-accent"
+          />
+        </div>
         <button
           type="submit"
-          className="rounded-md bg-accent px-3 py-1.5 text-xs font-medium text-paper hover:bg-accent-deep"
+          data-testid="guest-bind-button"
+          disabled={busy !== null}
+          className="rounded-md bg-accent px-3 py-1.5 text-xs font-medium text-paper hover:bg-accent-deep disabled:opacity-50"
         >
-          Bind identity
+          {busy === "guest" ? "Binding…" : "Bind guest seat"}
         </button>
       </form>
-      {note ? <p className="mt-2 text-xs text-ink-soft">{note}</p> : null}
-      {err ? <p className="mt-2 text-xs text-err">{err}</p> : null}
+      <p className="mt-2 text-xs text-ink-soft">
+        Create a guest token on the pod with <span className="font-mono">vant guest issue</span>.
+        Guest tokens stay guest-only. Using one replaces an operator seat.
+      </p>
+
+      {isAdmin ? (
+        <div className="mt-5 border-t border-line pt-4">
+          <p className="text-xs font-semibold uppercase tracking-wider text-ink-soft">
+            Operator seat (admin access)
+          </p>
+          <div className="mt-2 rounded-md border border-err/40 bg-err/5 p-3 text-xs text-ink">
+            <span className="font-medium text-err">Warning:</span> This turns on an
+            operator seat for pod <span className="font-mono">{property}</span> for this
+            admin session. It allows admin actions such as guest access, pairing
+            vouchers, and the security report. The token is short-lived and limited.
+            Create it on the pod with <span className="font-mono">vant guest seat --name dashboard</span>.
+            The server stores it; the browser holds no copy. You can release it below
+            at any time.
+          </div>
+          <form onSubmit={bindOperator} className="mt-3 flex flex-wrap items-end gap-2">
+            <div className="min-w-0 flex-1">
+              <label htmlFor="pod-seat-operator-token" className="text-xs font-medium text-ink-soft">
+                Operator token
+              </label>
+              <input
+                id="pod-seat-operator-token"
+                data-testid="operator-token-input"
+                type="password"
+                autoComplete="off"
+                spellCheck={false}
+                value={operatorValue}
+                onChange={(e) => setOperatorValue(e.target.value)}
+                placeholder="vopcap_..."
+                className="mt-1 block w-64 max-w-full rounded-md border border-line bg-paper px-2 py-1 font-mono text-xs outline-none focus:border-accent"
+              />
+            </div>
+            <button
+              type="submit"
+              data-testid="operator-bind-button"
+              disabled={busy !== null}
+              className="rounded-md bg-accent px-3 py-1.5 text-xs font-medium text-paper hover:bg-accent-deep disabled:opacity-50"
+            >
+              {busy === "operator" ? "Binding…" : "Bind operator seat"}
+            </button>
+          </form>
+        </div>
+      ) : null}
+
+      {note ? <p role="status" className="mt-3 text-xs text-moss">{note}</p> : null}
+      {err ? <p role="alert" className="mt-3 text-xs text-err">{err}</p> : null}
     </div>
   );
 }
@@ -988,6 +1256,7 @@ function LanderCard() {
   const [note, setNote] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [confirmReset, setConfirmReset] = useState(false);
 
   useEffect(() => {
     let alive = true;
@@ -1022,12 +1291,12 @@ function LanderCard() {
       });
       const data = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string; detail?: string };
       if (res.ok && data.ok) {
-        setNote("Saved — the signed-out page now carries it. Open the dashboard signed out to read it.");
+        setNote("Saved. The signed-out page now shows this content. Sign out to see it.");
       } else {
-        setErr(data.error ?? data.detail ?? "the save was refused");
+        setErr(data.error ?? data.detail ?? "The server did not save this.");
       }
     } catch {
-      setErr("Functions not reachable (undeployed or offline).");
+      setErr("The server is not reachable right now.");
     } finally {
       setBusy(false);
     }
@@ -1039,15 +1308,17 @@ function LanderCard() {
     setBusy(true);
     try {
       const res = await fetch("/api/lander", { method: "DELETE" });
+      const data = (await res.json().catch(() => ({}))) as { error?: string; detail?: string };
       if (res.ok) {
         setHtml(null);
         setMd(null);
-        setNote("Reset — the built-in gloss is back.");
+        setConfirmReset(false);
+        setNote("Reset. The built-in page is back.");
       } else {
-        setErr("the reset was refused");
+        setErr(data.error ?? data.detail ?? "The server did not reset this.");
       }
     } catch {
-      setErr("Functions not reachable (undeployed or offline).");
+      setErr("The server is not reachable right now.");
     } finally {
       setBusy(false);
     }
@@ -1059,41 +1330,162 @@ function LanderCard() {
       <textarea
         aria-label="Lander HTML"
         className="h-24 w-full rounded-md border border-line bg-paper px-2 py-1.5 font-mono text-xs outline-none focus:border-accent"
-        placeholder="<p>Your own opening line(s), raw html</p>"
+        placeholder="<p>Your own opening line</p>"
         value={html ?? ""}
-        onChange={(e) => setHtml(e.target.value)}
+        onChange={(e) => {
+          setHtml(e.target.value);
+          setConfirmReset(false);
+        }}
       />
       <textarea
         aria-label="Lander markdown"
         className="h-24 w-full rounded-md border border-line bg-paper px-2 py-1.5 font-mono text-xs outline-none focus:border-accent"
         placeholder={"## Your own heading\n\nYour own words in markdown — **bold**, `code`, [links](https://…), lists"}
         value={md ?? ""}
-        onChange={(e) => setMd(e.target.value)}
+        onChange={(e) => {
+          setMd(e.target.value);
+          setConfirmReset(false);
+        }}
       />
       <p className="text-xs text-ink-soft">
-        Combo: the html block renders, then the markdown block below it. Caps:
-        12k chars each; the html lane is sanitized at save.
+        The HTML block appears first, then the Markdown block below it. Each
+        block can hold up to 12,000 characters. HTML is cleaned when you save.
       </p>
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
         <button
           type="button"
           disabled={busy}
           onClick={() => void save()}
-          className="rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-paper hover:bg-accent-deep disabled:opacity-50"
+          className="whitespace-nowrap rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-paper hover:bg-accent-deep disabled:opacity-50"
         >
-          Save lander
+          Save page content
         </button>
-        <button
-          type="button"
-          disabled={busy || pristine}
-          onClick={() => void reset()}
-          className="rounded-md border border-line px-3 py-1.5 text-sm text-ink-soft hover:bg-ink/5 disabled:opacity-50"
-        >
-          Reset to built-in
-        </button>
+        {confirmReset ? null : (
+          <button
+            type="button"
+            disabled={busy || pristine}
+            onClick={() => setConfirmReset(true)}
+            className="whitespace-nowrap rounded-md border border-line px-3 py-1.5 text-sm text-ink-soft hover:bg-ink/5 disabled:opacity-50"
+          >
+            Use built-in page
+          </button>
+        )}
       </div>
+      {confirmReset ? (
+        <div
+          className="rounded-md border border-err/40 bg-err/5 p-3 text-xs text-ink"
+          data-testid="lander-reset-confirm"
+        >
+          <p role="alert">
+            This removes your custom page content and restores the built-in page. This cannot
+            be undone.
+          </p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void reset()}
+              data-testid="lander-reset-confirm-button"
+              className="rounded border border-err/50 bg-err/10 px-2 py-1 text-xs text-err hover:bg-err/20 disabled:opacity-50"
+            >
+              Confirm built-in page
+            </button>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => setConfirmReset(false)}
+              className="rounded border border-line px-2 py-1 text-xs hover:bg-ink/5 disabled:opacity-50"
+            >
+              Keep custom page
+            </button>
+          </div>
+        </div>
+      ) : null}
       {note ? <p className="text-xs text-moss">{note}</p> : null}
       {err ? <p className="text-xs text-err">{err}</p> : null}
+    </div>
+  );
+}
+
+/**
+ * Dashboard-wide display setting (Round 176): Show private models. The saved
+ * value lives in the dashboard's KV and applies to the Files page's private
+ * model paths. Saving needs an admin account with an active operator seat;
+ * the server enforces the seat gate too.
+ */
+function DashboardDisplayCard() {
+  const property = useApp((s) => s.property);
+  const operatorSeat = useOperatorSeat();
+  const [showPrivateModels, setShowPrivateModels] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    loadDashboardSettings(property).then((settings) => {
+      if (alive) setShowPrivateModels(settings.showPrivateModels);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [property]);
+
+  const change = async (next: boolean) => {
+    if (!operatorSeat || busy) return;
+    setErr(null);
+    setNote(null);
+    const previous = showPrivateModels;
+    setShowPrivateModels(next);
+    setBusy(true);
+    try {
+      const saved = await saveDashboardSettings(property, { showPrivateModels: next });
+      setShowPrivateModels(saved.showPrivateModels);
+      setNote(
+        saved.showPrivateModels
+          ? "Saved. The dashboard may show private models."
+          : "Saved. Private models are hidden on the dashboard.",
+      );
+    } catch (e) {
+      setShowPrivateModels(previous);
+      setErr(e instanceof Error ? e.message : "The server did not save this dashboard setting.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="text-sm" data-testid="dashboard-display-card">
+      <label className="flex items-start gap-2">
+        <input
+          type="checkbox"
+          data-testid="show-private-models-toggle"
+          checked={showPrivateModels}
+          disabled={!operatorSeat || busy}
+          onChange={(event) => void change(event.target.checked)}
+          className="mt-0.5"
+        />
+        <span>
+          <span className="font-medium text-ink">Show private models</span> on the dashboard
+          Files page
+        </span>
+      </label>
+      <p className="mt-2 text-xs text-ink-soft">
+        Off hides private model paths and entries on the Files page. On lets an operator-seat
+        user browse models/private. The pod door still requires an operator seat for every
+        storage and tmp call.
+      </p>
+      {!operatorSeat ? (
+        <p className="mt-2 text-xs text-ink-soft" data-testid="dashboard-display-seat-note">
+          Bind an operator seat for this pod to change this setting.
+        </p>
+      ) : null}
+      {note ? <p className="mt-2 text-xs text-moss">{note}</p> : null}
+      {err ? (
+        <p role="alert" className="mt-2 text-xs text-err" data-testid="dashboard-display-error">
+          {err}
+        </p>
+      ) : null}
     </div>
   );
 }

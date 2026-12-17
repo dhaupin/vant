@@ -4,6 +4,8 @@ import { localShape, mintTraveler, TRAVEL_VERSION, TRAVEL_CODES, type Traveler }
 import { Refusal } from "../../frame/Refusal";
 import { Spinner } from "../../frame/ui";
 import { LineageView, idRefusal, readLineage, type TravelerStatusOut } from "./lineage";
+import { NotConnected, useDoorOpen, useOperatorSeat, useToolsQuery, toolsByPrefix } from "../../frame/conn";
+import { AdvanceTravelerGate } from "./advance";
 
 /**
  * Module: traveler (the enterprise router object's front end, prd-web.md
@@ -27,10 +29,17 @@ type Verdict =
   | { s: "ok"; body: string }
   | { s: "refused"; why: string; status?: number };
 
+type TravelGate = "usable" | "locked" | "pending" | "error" | "absent";
+
+function gateNote(tool: string, subject: string, gate: TravelGate): string {
+  if (gate === "locked") return `${subject} needs an operator seat.`;
+  if (gate === "pending") return `Checking access to ${tool}…`;
+  if (gate === "error") return `Access to ${tool} could not be checked because the tools list did not load.`;
+  return `This pod does not offer ${tool}.`;
+}
+
 function lawBadge(): string {
-  return `tr/1 (ledger append-only, seq == length, opaque hex id) — refusal family: ${Object.values(
-    TRAVEL_CODES,
-  ).join(", ")}`;
+  return "format tr/1, steps match the count, and the ID is a 64-character hex address";
 }
 
 /** The mint + send card: the browser IS the sender; the door lands it. */
@@ -48,10 +57,10 @@ function SendCard({ onSent }: { onSent: (t: Traveler) => void }) {
       setMinted(t);
       setVerdict({
         s: "ok",
-        body: `minted (content address ${t.id}, seq ${t.seq}) — not on the wire yet. Check the law verdict, then send as a pin.`,
+        body: `Created packet ${t.id} (step ${t.seq}). It is ready to send.`,
       });
     } catch (e) {
-      setVerdict({ s: "refused", why: e instanceof Error ? e.message : "mint failed" });
+      setVerdict({ s: "refused", why: e instanceof Error ? e.message : "Could not create the packet." });
     }
   }
 
@@ -68,58 +77,60 @@ function SendCard({ onSent }: { onSent: (t: Traveler) => void }) {
       if (reply.ok) {
         setVerdict({
           s: "ok",
-          body: `letter landed ack: event ${reply.event ?? "relay.travel"}, dispatched ${
-            reply.dispatched ?? "?"
-          } — the door's answer: ${JSON.stringify(reply.answer ?? null)}`,
+          body: `Packet sent. The pod accepted it${reply.event ? ` as ${reply.event}` : ""}.`,
         });
         onSent(minted);
       } else {
-        setVerdict({ s: "refused", why: bridgeRefusal(reply) ?? "the travel refused" });
+        setVerdict({ s: "refused", why: bridgeRefusal(reply) ?? "The pod did not accept the send." });
       }
     } catch (e) {
-      const msg = e instanceof ApiError ? e.message : e instanceof Error ? e.message : "send failed";
+      const msg = e instanceof ApiError ? e.message : e instanceof Error ? e.message : "Could not send the packet.";
       setVerdict({ s: "refused", why: msg });
     }
   }
 
   return (
     <section className="rounded-lg border border-line bg-surface p-4">
-      <h2 className="font-semibold">Open a traveler (mint + send as a pin)</h2>
+      <h2 className="font-semibold">Create and send a packet</h2>
       <p className="mt-1 text-xs text-ink-soft">
-        The mint rides THIS tab (sha-256 over the canonical {`{from, slots, steps}`} body); the send
-        crosses the bridge lane <span className="font-mono">relay.travel</span> — the edge translates
-        it onto the door's brain_write slot. Plaintext never rides a blind hop.
+        This page builds the packet in your browser and gives it a content ID
+        from its fields. When you send it, the pod stores it and keeps its
+        history.
       </p>
       <div className="mt-3 grid gap-2">
         <label className="text-sm">
-          From (sender label)
+          From
           <input
             className="mt-1 w-full rounded border px-2 py-1 text-sm"
             value={from}
             onChange={(e) => setFrom(e.target.value)}
-            placeholder="bolete-browser"
+            placeholder="Your name or agent name"
           />
+          <span className="mt-1 block text-[11px] text-ink-soft">
+            Leave blank to use bolete-browser as the sender.
+          </span>
         </label>
         <label className="text-sm">
-          Title (what carries)
+          Title
           <input
             className="mt-1 w-full rounded border px-2 py-1 text-sm"
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            placeholder="the job pin travels as data"
+            placeholder="Short title for this packet"
           />
         </label>
         <label className="text-sm">
-          Note (optional slot)
+          Note (optional)
           <input
             className="mt-1 w-full rounded border px-2 py-1 text-sm"
             value={note}
             onChange={(e) => setNote(e.target.value)}
+            placeholder="Add a short note for the record"
           />
         </label>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <button type="button" onClick={mint} className="rounded border border-line px-3 py-1 text-sm hover:bg-ink/5">
-            mint
+            Create packet
           </button>
           <button
             type="button"
@@ -127,21 +138,47 @@ function SendCard({ onSent }: { onSent: (t: Traveler) => void }) {
             disabled={verdict.s === "busy" || minted === null}
             className="rounded border border-line px-3 py-1 text-sm disabled:opacity-40"
           >
-            send as a pin
+            {verdict.s === "busy" ? "Sending…" : "Send packet"}
           </button>
+          {!minted ? (
+            <span className="text-xs text-ink-soft">Create a packet first, then send it.</span>
+          ) : null}
         </div>
       </div>
       {verdict.s === "ok" && (
-        <pre className="mt-3 whitespace-pre-wrap rounded bg-surface p-2 text-xs">{verdict.body}</pre>
+        <p className="mt-3 rounded border border-moss/40 bg-moss/10 p-2 text-xs text-moss">
+          {verdict.body}
+        </p>
       )}
       {verdict.s === "refused" && (
         <p className="mt-3 rounded border border-err/40 bg-err/5 p-2 text-xs text-err">{verdict.why}</p>
       )}
       {minted && (
-        <p className="mt-2 text-xs text-ink-soft">
-          law: {lawBadge()} — packet law checked locally against the vendored kit before any wire.
-        </p>
+        <details className="mt-2 text-xs text-ink-soft">
+          <summary className="cursor-pointer">Packet check before you send</summary>
+          <p className="mt-1">
+            Checked in this tab: {lawBadge()}. Error codes:{" "}
+            {Object.values(TRAVEL_CODES).join(", ")}.
+          </p>
+        </details>
       )}
+    </section>
+  );
+}
+
+function SendGate() {
+  return (
+    <section
+      className="rounded-lg border border-line bg-surface p-4"
+      data-testid="traveler-send-gate"
+    >
+      <h2 className="font-semibold">Create and send a packet</h2>
+      <p className="mt-1 text-sm font-medium">Sending a packet needs an operator seat</p>
+      <p className="mt-1 text-xs text-ink-soft">
+        A sent packet lands in the pod&apos;s record, so only an operator seat may
+        send one from this page. Sign in with an admin account and bind an
+        operator seat in Settings to send.
+      </p>
     </section>
   );
 }
@@ -157,7 +194,29 @@ function SendCard({ onSent }: { onSent: (t: Traveler) => void }) {
  * PLACE, unreadable bodies counted, and the verbatim answer still available
  * one disclosure down.
  */
-function LedgerCard({ prefillId }: { prefillId: string | null }) {
+function LedgerCard({
+  prefillId,
+  canAudit,
+  auditLocked,
+  auditPending,
+  auditError,
+  auditAbsent,
+  canStatus,
+  statusGate,
+  canList,
+  listGate,
+}: {
+  prefillId: string | null;
+  canAudit: boolean;
+  auditLocked: boolean;
+  auditPending: boolean;
+  auditError: boolean;
+  auditAbsent: boolean;
+  canStatus: boolean;
+  statusGate: TravelGate;
+  canList: boolean;
+  listGate: TravelGate;
+}) {
   const [id, setId] = useState(prefillId ?? "");
   const [verdict, setVerdict] = useState<Verdict>({ s: "idle" });
   const [status, setStatus] = useState<TravelerStatusOut | null>(null);
@@ -191,7 +250,7 @@ function LedgerCard({ prefillId }: { prefillId: string | null }) {
       setVerdict({ s: "idle" });
     } catch (e) {
       setStatus(null);
-      refuse(e, "traveler_status failed");
+      refuse(e, "Could not read the packet history.");
     }
   }
 
@@ -203,11 +262,12 @@ function LedgerCard({ prefillId }: { prefillId: string | null }) {
       setRoster(ids);
       setVerdict({ s: "idle" });
     } catch (e) {
-      refuse(e, "traveler_list failed");
+      refuse(e, "Could not list packets.");
     }
   }
 
   async function copy(): Promise<void> {
+    if (!canAudit) return;
     const bad = idRefusal(id);
     if (bad) {
       setVerdict({ s: "refused", why: bad });
@@ -228,60 +288,96 @@ function LedgerCard({ prefillId }: { prefillId: string | null }) {
       setAudit(report);
       setVerdict({ s: "idle" });
     } catch (e) {
-      refuse(e, "traveler_audit failed");
+      refuse(e, "Could not read the audit record.");
     }
   }
 
   return (
     <section className="rounded-lg border border-line bg-surface p-4">
-      <h2 className="font-semibold">The job&apos;s ledger (the lineage read)</h2>
+      <h2 className="font-semibold">Packet history</h2>
       <p className="mt-1 text-xs text-ink-soft">
-        The door&apos;s own lineage (<span className="font-mono">traveler_status</span> with{" "}
-        <span className="font-mono">lineage:true</span>): every landing THIS brain verified for the job, in
-        seq order, with gaps shown as gaps. The roster NAMES, the status VERIFIES — nothing shown that the
-        pod did not hand over.
+        Read a packet&apos;s history on the pod: every stop it verified, in
+        order, with missing steps shown where they belong. Only data from the
+        pod is shown.
       </p>
       <div className="mt-3 grid gap-2">
         <label className="text-sm">
-          Traveler id (64-hex content address)
+          Packet ID (64-character hex address)
           <input
             className="mt-1 w-full rounded border border-line px-2 py-1 font-mono text-xs"
             value={id}
             onChange={(e) => setId(e.target.value)}
-            placeholder="the id the send card just landed"
+            placeholder="Paste or pick a packet ID"
           />
         </label>
         <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            onClick={ledger}
-            disabled={verdict.s === "busy"}
-            className="rounded border border-line px-3 py-1 text-sm hover:bg-ink/5 disabled:opacity-40"
-          >
-            read ledger (traveler_status + lineage)
-          </button>
-          <button
-            type="button"
-            onClick={names}
-            disabled={verdict.s === "busy"}
-            className="rounded border border-line px-3 py-1 text-sm hover:bg-ink/5 disabled:opacity-40"
-          >
-            roster (traveler_list)
-          </button>
-          <button
-            type="button"
-            onClick={copy}
-            disabled={verdict.s === "busy"}
-            className="rounded border border-line px-3 py-1 text-sm hover:bg-ink/5 disabled:opacity-40"
-          >
-            audit copy (traveler_audit)
-          </button>
+          {canStatus ? (
+            <button
+              type="button"
+              onClick={ledger}
+              disabled={verdict.s === "busy"}
+              className="rounded border border-line px-3 py-1 text-sm hover:bg-ink/5 disabled:opacity-40"
+            >
+              Read history
+            </button>
+          ) : null}
+          {canList ? (
+            <button
+              type="button"
+              onClick={names}
+              disabled={verdict.s === "busy"}
+              className="rounded border border-line px-3 py-1 text-sm hover:bg-ink/5 disabled:opacity-40"
+            >
+              {roster ? "Refresh packet list" : "List packets"}
+            </button>
+          ) : null}
+          {canAudit ? (
+            <button
+              type="button"
+              onClick={copy}
+              disabled={verdict.s === "busy"}
+              className="rounded border border-line px-3 py-1 text-sm hover:bg-ink/5 disabled:opacity-40"
+            >
+              View audit record
+            </button>
+          ) : null}
         </div>
+        {!canStatus ? (
+          <p className="text-xs text-ink-soft" data-testid="traveler-status-gate">
+            {gateNote("traveler_status", "Reading packet history", statusGate)}
+          </p>
+        ) : null}
+        {!canList ? (
+          <p className="text-xs text-ink-soft" data-testid="traveler-list-gate">
+            {gateNote("traveler_list", "Listing packets", listGate)}
+          </p>
+        ) : null}
+        {auditLocked ? (
+          <p className="text-xs text-ink-soft" data-testid="traveler-audit-gate">
+            The audit record needs an operator seat.
+            {canStatus && canList ? " Read history and list packets stay available." : ""}
+          </p>
+        ) : null}
+        {auditPending ? (
+          <p className="text-xs text-ink-soft" data-testid="traveler-audit-checking">
+            Checking audit access…
+          </p>
+        ) : null}
+        {auditError ? (
+          <p className="text-xs text-ink-soft" data-testid="traveler-audit-error">
+            Audit access could not be checked because the tools list did not load.
+          </p>
+        ) : null}
+        {auditAbsent ? (
+          <p className="text-xs text-ink-soft" data-testid="traveler-audit-absent">
+            This pod does not offer traveler_audit.
+          </p>
+        ) : null}
       </div>
 
       {verdict.s === "busy" && (
         <p className="mt-3 flex items-center gap-2 text-xs text-ink-soft">
-          <Spinner label="reading the door" /> reading the door…
+          <Spinner label="reading the pod" /> Reading from the pod…
         </p>
       )}
       {verdict.s === "refused" && (
@@ -295,11 +391,13 @@ function LedgerCard({ prefillId }: { prefillId: string | null }) {
       {roster && (
         <div className="mt-3 rounded-lg border border-line p-2">
           <p className="text-xs text-ink-soft">
-            {roster.length} address{roster.length === 1 ? "" : "es"} in this brain&apos;s pin ledger (newest
-            first). Pick one to read its lineage.
+            {roster.length} packet ID{roster.length === 1 ? "" : "s"} on this pod (newest first).
+            Pick one to read its history.
           </p>
           {roster.length === 0 ? (
-            <p className="mt-1 font-mono text-xs text-ink-soft">— the ledger is empty</p>
+            <p className="mt-1 text-sm text-ink-soft">
+              No packets yet. Create one above or use the pod CLI to add one.
+            </p>
           ) : (
             <div className="mt-1 flex flex-wrap gap-1">
               {roster.slice(0, 12).map((rid) => (
@@ -330,7 +428,7 @@ function LedgerCard({ prefillId }: { prefillId: string | null }) {
       {audit && (
         <div className="mt-3">
           <p className="text-xs text-ink-soft">
-            the auditor&apos;s copy (verbatim ISO 9001 8.5.2 record, as the door wrote it)
+            Audit record from the pod. Shown as the pod wrote it.
           </p>
           <pre className="mt-1 max-h-80 overflow-auto whitespace-pre-wrap rounded bg-surface p-2 font-mono text-[11px]">
             {audit}
@@ -340,7 +438,7 @@ function LedgerCard({ prefillId }: { prefillId: string | null }) {
 
       {verdict.s === "idle" && !status && !audit && !roster && (
         <p className="mt-2 text-xs text-ink-soft">
-          pinned to the {TRAVEL_VERSION} kit law by the vendored contract.
+          Packet format: {TRAVEL_VERSION}.
         </p>
       )}
     </section>
@@ -349,20 +447,81 @@ function LedgerCard({ prefillId }: { prefillId: string | null }) {
 
 export default function TravelerModule() {
   const [prefill, setPrefill] = useState<string | null>(null);
+  const open = useDoorOpen();
+  const operatorSeat = useOperatorSeat();
+  const toolsQ = useToolsQuery();
+  const caps = toolsQ.isSuccess
+    ? toolsByPrefix(toolsQ.data, "traveler_").filter((cap) => cap.allowed !== false)
+    : [];
+  const gateFor = (name: string): TravelGate => {
+    if (operatorSeat) return "usable";
+    if (toolsQ.isPending) return "pending";
+    if (toolsQ.isError) return "error";
+    const cap = caps.find((item) => item.name === name);
+    if (!cap) return "absent";
+    return cap.guestClass === "read" ? "usable" : "locked";
+  };
+  const auditGate = gateFor("traveler_audit");
+  const statusGate = gateFor("traveler_status");
+  const listGate = gateFor("traveler_list");
+  const canAudit = auditGate === "usable";
+  const auditLocked = auditGate === "locked";
+  const auditPending = auditGate === "pending";
+  const auditError = auditGate === "error";
+  const auditAbsent = auditGate === "absent";
+  const canStatus = statusGate === "usable";
+  const canList = listGate === "usable";
+
+  if (!open) {
+    return (
+      <div>
+        <h1 className="text-lg font-semibold">Traveler</h1>
+        <p className="mt-1 text-sm text-ink-soft">
+          Create and send a trackable packet from this tab. Then move a packet
+          the pod holds, and read its history and audit record.
+        </p>
+        <div className="mt-4" data-testid="traveler-not-connected">
+          <NotConnected why="You are not connected yet. Sign in or add a guest token in Settings to use traveler." />
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div>
       <h1 className="text-lg font-semibold">Traveler</h1>
       <p className="mt-1 text-sm text-ink-soft">
-        The auditable pin through the workflow (ISO 9001 8.5.2 at the door): mint + send from this
-        tab, and read the ledger back through the door's real tools.
+        Create and send a trackable packet from this tab. Then move a packet
+        the pod holds, and read its history and audit record.
       </p>
       <div className="mt-4 grid gap-4">
-        <SendCard
-          onSent={(t) => {
-            setPrefill(t.id);
+        {operatorSeat ? (
+          <SendCard
+            onSent={(t) => {
+              setPrefill(t.id);
+            }}
+          />
+        ) : (
+          <SendGate />
+        )}
+        <AdvanceTravelerGate
+          operator={operatorSeat}
+          onAdvanced={(newId) => {
+            setPrefill(newId);
           }}
         />
-        <LedgerCard prefillId={prefill} />
+        <LedgerCard
+          prefillId={prefill}
+          canAudit={canAudit}
+          auditLocked={auditLocked}
+          auditPending={auditPending}
+          auditError={auditError}
+          auditAbsent={auditAbsent}
+          canStatus={canStatus}
+          statusGate={statusGate}
+          canList={canList}
+          listGate={listGate}
+        />
       </div>
     </div>
   );

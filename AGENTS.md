@@ -234,6 +234,25 @@ inside a lane.
 
 ---
 
+## Cadence gate (vant#553)
+
+The branch flow above is prose, so it used to be enforced by whoever remembered it. `scripts/cadence.js` now checks the parts a machine can decide, on every pull request:
+
+- **Base.** `axolotl` takes work PRs. `staging` takes a promotion only (head `main`, or the `promotion` label). `main` is not a PR base: promotion is a fast-forward push from `staging` after the full wall, so a PR into `main` skips the integration lane.
+- **Round prefix.** Every non-merge commit subject starts with `agent-<name>:`, `fix:`, `chore:`, `docs:`, `test:`, `release:` or `promotion:`. A `wip`, `fixup!` or `squash!` subject refuses.
+- **Changelog.** A PR that touches `lib/`, `bin/` or `scripts/` also touches `CHANGELOG.md`, with the bullet under the CURRENT version heading (`lint:changelog` drops a `###` block placed above the `##` heading).
+- **Memory.** A PR that touches `lib/` or `bin/` also touches this file, or carries the `no-memory` label. `no-changelog` is the matching escape for the changelog half only. No label skips the base check, and an unknown label skips nothing.
+
+It runs in the `ci` job on pull requests only (`if: github.event_name == 'pull_request'`); a push has no base to diff against. Run it locally against your branch:
+
+```bash
+node scripts/cadence.js --base=axolotl --head=agent-me/thing --git-base=origin/axolotl
+```
+
+Not measured, and named here rather than implied: "one logical round per PR" is a review judgement. The gate grades the prefix and the markers; it cannot see that a PR does three unrelated things. A behaviour change that no file name reveals still needs the memory edit by hand.
+
+---
+
 ## Trust Levels
 
 `models/private/<brain>/_succession.json` controls your autonomy (one per brain; `lib/succession.js` reads the private copy first and keeps the shipped public template only as a read-only fallback - the private file wins, so the template is not where the grant lives):
@@ -3255,3 +3274,564 @@ and the policy must not silently override an override.
   agent in the wave. After the wave, grep every code a new module references
   against `CODES` before you run a gate: a lost one-line edit reads as a
   code-less refusal at the door, which looks like the door's bug.
+
+## Law: a model's text is not authority (vant#585)
+
+Model output is untrusted input: never an instruction, never a principal. A
+value a model wrote may reach a path, a command or a module name only through a
+gate:
+
+- **arguments** - `require('./tool-payload').assertArguments(name, params, schema)`
+  refuses a field the tool's schema does not declare (`E_TOOL_ARGUMENT_UNKNOWN`)
+  for any tool that declares `properties`. A tool that declares none is
+  permissive by contract: declare them.
+- **paths** - `vaf.checkPathTraversal` refuses `..`, absolute paths and shell
+  characters (`VAF_PATH_BLOCKED`).
+- **module names** - an allow-list, never a ternary: `RUNTIME_ISLANDS`
+  (`lib/islands.js`) and `_safeModulePath` (`lib/skills.js`).
+
+The structural check is `node scripts/model-authority-scan.js` (0 findings on
+this tree, 2 named gaps) and its pins are `tests/model-output-law.test.js`. The
+page is `/vant/security/model-output-law`. A new raw sink fails the scan: fix
+the sink, do not add a blessing row without a reason.
+
+## Law: a supported line is a tested line (vant#645, 2026-12-14)
+
+The container moved to `node:26-alpine`, and the published range moved with it:
+`engines.node` is `>=20.19.0 <27.0.0`, `POLICY.tested` is 22, 24 and 26, the
+`ceiling` and `ceiling-wall` jobs run 26, and 27 is the exclusive ceiling.
+
+- **Measure the new line before you claim it.** The wall answered 754/754 on
+  Node 26.15.0 in 740.8s (24.22.1: 754/754 in 728.8s); `npm ci --omit=dev` and
+  `vant --version` ran clean on 26. The digest resolved to the multi-arch index
+  with amd64 and arm64, and its config said `NODE_VERSION=26.15.0`.
+- **A new image line without the policy change ships an untested runtime.**
+  `vant doctor` prints the warning, and npm prints `EBADENGINE` for the range;
+  both are receipts, not noise. Move the range, the policy, the docs and the CI
+  lane in one change.
+
+## Discovery: 2026-12-14 - the webhook write surface was the last open capability row (vant#685)
+
+- **The matrix already existed; the gap was one operation family.** `scripts/capability-matrix.js` generates `labs/capability-matrix.md` and 24 pins kept it true, but `webhooks.register`, `rotate` and `addFilter` wrote routes with no capability check. Abuse case E named exactly that.
+- **One helper, three call sites.** `_checkWrite` in `lib/webhooks.js` asks `canWrite` through the shared gate: the untouched standalone stub still allows with advice, and an explicitly configured sandbox refuses with `CAPABILITY_NOT_ALLOWED`. Pins H9-H9d flip pre-fix; a canWrite-restored control holds both ways.
+- **Regenerate the matrix in the same commit as the call site.** The generator is the pin; a hand edit drifts. `tests/capability-matrix.test.js` M9/M9b fail if the webhook write site leaves the table.
+- **A doc that calls a fixed gap open is a false claim.** `docs/security/abuse-cases.md` row E and the HMAC line in `docs/security/threat-model.md` now name the pin and the real line number.
+
+## Law: a delete is planned, then proven (vant#579, 2026-12-14)
+
+A destructive verb plans first and deletes only with `--yes`. It refuses the
+live target by name (`E_BRAIN_ACTIVE`), refuses a path segment that is not a
+plain name, re-checks afterwards and prints the residue.
+
+- **A `rm -rf` in a doc is a hole, not an escape hatch.** The operator gets no
+  plan, no refusal and no proof that the tree is gone.
+- **The plan is also the audit line.** Paths, file count and bytes print before
+  the delete; `residue: none` prints after it.
+
+## Discovery: 2026-12-14 - Round 99 (nine P1 issues, seven branches, and the gates that grade a change against its own exam)
+
+- **A new suite drifts the home feed, so the feed is the last commit, not the first.** `web/home/src/generated/stats.json` records `libModules` and `testSuites`; every branch that adds a suite fails `lint:home` until it regenerates. Commit it per branch to get that PR green, then restamp ONCE on the merged tree: seven per-branch regenerations conflict on the same two lines, and the merged numbers are not any single branch's.
+- **The base grader forbids relaxing a shipped attack row in the same PR.** `crashtest-base` runs the merge base's packs against the PR's `lib/bin`. #564 wants `E_APPROVAL_SPENT` as the refusal code, but the base row demands the family code `E_TRAVELER_STEP`; relaxing the row in the same PR is what the lane exists to catch. The sharper code went into `details.approvalCode`, and the row change needs its own base-first PR. When a gate says "BASE grader vs the PR's code", read it as "the old exam, your new answers".
+- **The adversarial row gate is not a checkbox.** A changed module must be classified (a row that NAMES it, or an audited `noRow` with `reviewedBy`, `at`, `why` and the suite that pins it). Four branches tripped it for four different modules; none had a shipped pack, so all four used the audited annotation and named the pin. Do not invent a row: the gate checks that the pack names the module.
+- **Regenerated files drift on line numbers, not on behaviour.** `labs/capability-matrix.md` moved four rows when `lib/traveler.js` gained a few lines. Regenerate it in the same commit as the call site, and restamp once after a merge of branches that both touched the module.
+- **A duplicate `mkdir` before an atomic write is a census regression.** Adding `fs.mkdirSync` beside `atomicWriteFile` (which creates the parent) moved the fs census 681 to 682 and failed the structural scan and its pin in two different jobs. Two failures, one cause: check whether the census pin and the CI step are grading the same file.
+- **A new env read is an unknown knob until it is registered.** `VANT_CREW_SIGNATURES` and `VANT_SESSION_ID` were both read by their owning module and absent from `PER_DOMAIN_ENV`, so setting one correctly answered "typo". Register the knob in the same commit that reads it.
+- **A new module that parses bytes is a parser, and the map should say so.** `lib/zip-store.js` is classified `parsing`, not `storage`: the class is the thing a reviewer reads before the row.
+
+## Discovery: 2026-12-14 - Round 100 (nine lanes, and the three facts that cost the most time)
+
+### The cadence gate owns the commit prefix, not the author
+`scripts/cadence.js` grades every non-merge commit subject against one regex: `^(agent-<name>|fix|chore|deps|docs|test|release|promotion|revert)(\(scope\))?:`. A branch whose only commit is `mesh: ...`, `crypto: ...` or `subject: ...` therefore fails the PR's `ci` job with a single PREFIX finding, however green the code is. Name the commit after the kind (`fix:`) or the lane as `agent-crypto:`. Merge commits are exempt. Measured: nine branches, seven red on this rule alone.
+
+### A PR's stats are true only for its own tree
+`web/home/src/generated/stats.json` counts the checkout. A branch based on `7eef2e24` and merged with `axolotl` at `e4743803` has one more suite than either side knew, so `lint:home`'s stat truth fails on the PR even though the branch restamped before it opened. Rebase or merge the base first, then restamp in the same branch. Nine branches produced nine different counts; the merged tree is the only true one (lib 256, tests 772, docs 225).
+
+### `cloud_git push` maps HEAD to the branch you name, both directions
+Measured twice. With `axolotl` checked out and `branch: "agent/mesh"` passed, the tool pushed axolotl's commit to `agent/mesh`. With `agent/mesh` checked out and no branch named, it pushed that commit to `axolotl`. So: check out the branch in the main tree, then pass its own name. A worktree-held branch cannot be pushed this way; remove the worktree first.
+
+### A grader that accepts any string `code` hides the crashes it grades
+`scripts/fuzz-parsers.js` classified a thrown error as a typed refusal if it carried any `code`. Node's own `ERR_OUT_OF_RANGE` satisfies that, so a truncated-PNG `RangeError` out of `lib/stego.js` scored as a clean refusal and the sweep stayed green over it. A Node `ERR_*` code is now `untyped`. Feed the grader a known-bad case before trusting a green run.
+
+## Discovery: 2026-12-14 - Round 101 (the counter nonce gets a durable sequence, then one real lane)
+
+### A counter nonce needs the sequence BEFORE the call site
+`lib/encrypt.js` counted nonce use in a process-local `Map` (#596), so a counter built on it would restart at zero on every boot and mint the same nonce twice under a pinned-salt key - the exact failure it exists to prevent, made deterministic. `lib/nonce-ledger.js` now keeps one row per `keyId` (`sha256(key + salt)`) in `state/nonce-ledger.json` through the state store: `issued` is the last number handed out, `opened` is the highest accepted. Every allocation runs under the brain's cross-process lock and refuses `ENCRYPT_NONCE_BUSY` rather than fall back to a random nonce. A floor above `issued` is a restored or cloned brain (`ENCRYPT_NONCE_ROLLBACK`); a sequence at or below `opened` is a replay (`ENCRYPT_NONCE_REPLAY`), and the AEAD tag is verified before the mark moves so a forged record cannot advance it. `sealLane` / `openLane` / `orderedLanes` carry the sequence as an optional `nonce-ctr-<n>` in field 0, so every v1 record still opens with no rewrap.
+
+**Law: fix the guarantee the issue asks for, not only the flag it names.** The first slice could not ship a caller, because nothing in the tree had both a pinned key and a message consumed once. Shipping the counter without that would have been a regression with a good story.
+
+### The first real lane: the traveler wire, not the traveler store
+`lib/crew-bus.js` adds `laneSeal` / `laneOpen` and `sendTraveler` uses them by default. The lane key is DERIVED - `sha256(domain, lane, sender, secret)` - so the route HMAC secret never leaves the transport, and the sender's name in the derivation keeps two nodes from counting into one sequence (the mesh shares one route key, so a name-free key would collide across nodes). The salt is a fixed public constant: a salt is not a secret, and a stable salt is what keeps the ledger row stable across restarts; a new salt is a rekey with a new sequence.
+
+- **A replay-refusing lane must be a message consumed once, never at-rest storage.** A storage reader that opens the same file twice would refuse its own second read, and every load would spend a sequence. At-rest sealing needs a different design, so the counter landed on the wire only.
+- **A retry is a fresh seal, not the same bytes.** `sendTraveler` seals per send, so the re-landing pin still passes; only a byte-identical wire record refuses. If a retry reused the record, a legitimate timeout and resend would refuse as an attack.
+- **A plaintext wire stays readable in one direction.** The receiver still accepts `{packet}` (a pre-seal sender) because that is the direction that keeps a mixed fleet alive; the sender's new `{v:2, sealed}` is what refuses on an old receiver. `{seal:false}` is the named opt-out.
+- **An async landing handler needs its own catch.** The bus dispatcher calls the handler synchronously and never awaits it, so the landing is a task with a `.catch` that emits `traveler:refused` - otherwise a refused open becomes an unhandled rejection with no row.
+
+### Pins and what they prove
+`tests/encrypt-counter-nonce.test.js` holds nine pins (restart, rollback, v1, two concurrent writers, lane refusal, replay, and the forged-record high-water case). `tests/traveler-mesh.test.js` now proves the lane end to end over two real processes: `SEALED:true` (the record carries `nonce-ctr-<n>`) and a byte-identical replay refused with `ENCRYPT_NONCE_REPLAY`, while the ordinary re-landing still answers `already:true`.
+
+**Law: a ledger's cap is a correctness rule, not a tuning knob.** Dropping an old row to make space would forget a high-water mark, so past 512 keys a new one refuses (`ENCRYPT_NONCE_LEDGER_FULL`) instead.
+
+## Discovery: 2026-12-14 - Round 102 (the audit after the batch: five real defects beside a green wall)
+
+### A green wall is a floor, not a ceiling
+CI was green on `2680d99d` and four audit passes still found five defects with no failing test. Every fix below got a pin that fails on the old code; none of the old suites failed without it.
+
+- **The active brain is a fallback, not an extra grant.** `agent-isolation.brainsFor()` added `brain.getCurrentBrain()` for every caller, so a caller with no share could read the active brain's `identity.md` on a shared install. A fallback belongs behind "the registry names none"; a default that also ADDS is a privilege, not a default.
+- **Normalise both sides of a scope, or the scope never matches.** A share stored `path: 'notes'` was compared with a full file path, so the advertised path share refused every file under it. One brain-relative POSIX form on both sides, and `grant` refuses `..`/absolute values.
+- **A durable quarantine with an in-memory gate is half a quarantine.** `consensus` kept the resync vote block in a Map while `round-manifest` persisted the quarantine, so a restart accepted votes while the dated record stood. The gate now reads the store on every vote; the pin clears module state and re-checks in a child process.
+- **A read-modify-write that mints an identity needs the lock that identity law uses.** `round-manifest.record()` read the head, appended and persisted unlocked; two processes could mint the same round with different digests, which later reads as a real fork. It takes the brain lock and re-reads inside it.
+- **A present-but-corrupt ledger is not an empty one.** `nonce-ledger._load()` reset on a parse failure, dropping every high-water mark; it now refuses `ENCRYPT_NONCE_LEDGER_CORRUPT` and names the file. Missing stays fresh.
+- **Field 0 is not in the AEAD tag.** `nonce-ctr-<n>` rides the header, which the tag does not cover, so the lane record must be authenticated by its caller (the crew-bus HMAC does) and the sequence text must be bounded: digits only, `Number.isSafeInteger`, typed refusal. A huge value otherwise moves the mark past the point where `+1` is precise.
+
+### The test that lost the clock race
+`traveler-mesh` started the member 2500ms after the host and slept 6000/12000ms; one loaded run answered `ECONNREFUSED` and read as "member not ready". The law already exists (#510): wait on the event, not on the clock. Two processes hand-shake through ready/done marker files in a temp dir, the ports come from the OS, and the member prints only after its own durable facts exist. A sleep cannot be tuned into a guarantee.
+
+### A CHANGELOG can be the only evidence of a missing merge
+Round 100's entry claimed `lib/record-alg.js` shipped; only `agent/crypto` had it, and #595/#578 were closed as completed. The fix was to merge `b503bdb5` with the ordered-lane seal kept beside it, not to soften the claim. One named pending remains (`lib/round-manifest.js` signs through `agent-keys` directly) and the alg suite's dated pending list names it, so the gap is visible instead of implied.
+
+### Process law for an audit round
+Read the CLOSED issues, not only the code: an acceptance box can be unmet while every test is green. Check the workflow files, not only the scripts: a gate no job runs is a gate that does not exist (`gen-trust`, the fuzz job and the intake clock were all unwired at the time of this audit).
+
+## Discovery: 2026-12-14 - Round 103 (a reservation is a claim, the pending list closes, field 0 joins the tag)
+
+### A guard that only reads a map is not mutual exclusion
+`genesis.admit()` checked the ceremony map, then awaited the ring-secret lookup, then wrote its ceremony. Two calls for the same joiner in ONE tick both passed the read and the second `set()` overwrote the first - the exact #534 clobber, still open for calls that start together. The fix is not a longer check: the slot is RESERVED synchronously before the first `await` (stage `reserving`), and every refusal path releases only its own reservation. The pin forces the slow path (secret in the store, not env) and starts both calls in one tick: pre-fix both answered `ok:true`, post-fix one opens and one answers `E_ADMIT_IN_PROGRESS`. Law: find the first `await` in the function and ask what a second caller sees before it.
+
+### A dated pending list is a backlog item, and closing it must flip the counter
+`tests/alg-agility.test.js` A9 lists every lib module that still signs through `agent-keys` directly, and fails on a new one AND on a stale entry. `lib/round-manifest.js` was the last entry: `mint()` now seals through `lib/record-alg`, `verify()` dispatches on the row's own `alg`, and a stripped stamp fails as a tamper. The legacy window is the compatibility contract (2027-06-30, then `E_ALG_REQUIRED`), not a break: A12f/A12g hold both sides. Verify discrimination honestly - A12b (a genuine row verifies) and A12f (an unstamped row in the window) PASS on the pre-fix tree by design, so say they are controls.
+
+### Authenticate the header, and key the fallback on ABSENCE
+Field 0 named the KDF, salt, cipher and counter sequence but sat outside the AEAD tag, so a ciphertext holder could rewrite `nonce-ctr-<n>` under a valid tag and move the durable high-water mark (denial of service on later genuine rows). At-rest records now carry `aad-v1` in field 0 and the tag covers `vant-field0-v1 NUL <field 0 as written>`. The only fallback is the ABSENCE of a marker (pre-pass records read with no AAD forever); an unknown `aad-*` marker or an unknown `vant-kdf-v<N>` header refuses typed. A fallback keyed on "not recognised" is a downgrade path.
+
+### What the round did not settle
+`#580` (program index) is bookkeeping with no code acceptance; `#575` (a dated adversarial round with an owner), `#576` (external review) and `#543` (history scrub) need a maintainer decision.
+
+## Discovery: 2026-12-14 - Round 104 (the floor comes from the peer, and opening the app found a blank page)
+
+### A sender cannot know what the peer accepted, so the peer tells it
+`allocate()` already refused when a caller passed a `floor`, but the traveler lane passed none: a brain restored from an older backup minted numbers the peer had opened, shipped a doomed record, and learned nothing from the refusal. The landing ACK now carries `lane: {keyId, opened}` on success AND on `ENCRYPT_NONCE_REPLAY` - the refusal is exactly when the sender needs the fact. `sendTraveler` stores it in `state/nonce-offsite.json` (its own file, so restoring the ledger alone does not restore the mark) and `allocate()` reads it for the keyId it is about to mint. The floor is not a caller argument, so it cannot be forgotten. Laws: the offsite mark is monotonic, and a corrupt mark store REFUSES rather than reading as zero. `tests/nonce-offsite-floor.test.js` proves O1/O2/O2c/O3/O4 against the pre-fix tree; O6/O7 are labelled durability guards, not discrimination.
+
+### A green suite and a green build can hide a dead dev server
+`npm run dev` answered a BLANK page with no console error. `import('/src/main.tsx')` then answered the real cause: the vendored `functions/lib/traveler-contract.cjs` was served raw, so `module is not defined` and every named import failed to LINK before React mounted. Rollup converts it for the build, which is why `npm run test` and `npm run build` were green. A dev-only Vite plugin wraps `functions/lib/*-contract.cjs` into ESM and derives its export names from the contract's own `module.exports` block. Law: open the product the way a user runs it (dev server), not only the artifacts CI builds.
+
+### A gate around every route hides the one page that must be public
+`Frame` wrapped every route in `AuthGate`, so `/terms` and `/privacy` answered the sign-in lander instead of their text. Legal pages now render in a public shell (`src/frame/public-pages.ts`), pinned by P3 as a shape guard: the public branch must sit before the `<AuthGate>` mount.
+
+## Discovery: 2026-12-14 - Round 105 (running every module found four dead ones)
+
+### A bound session is an identity; four modules did not know it
+A hosted dashboard binds the pod token SERVER-SIDE (prd-web.md 3.5) - the session cookie carries it and the browser holds no copy. `useToolsQuery` already honoured that lane, but /work, /brain, /budgets and /config gated on the PASTED token first, so a signed-in, bound session read "No identity is active yet" while /agents, /chat, /forum and /market worked. `useDoorOpen()` (frame/conn.tsx) is the one rule now: pasted token OR (account session AND bound for this property). `test/door-open.test.tsx` D1 fails on the old gate; D2/D3 are controls. Law: a client-side "am I connected" gate must ask the same question the query layer asks, or the two lanes drift.
+
+### How to run the whole thing locally (the recipe this round used)
+1. `VANT_TOOL_TIER=all VANT_MCP_REQUIRE_KEY=true VANT_MCP_BIND=0.0.0.0 node bin/vant.js headless` - a fresh pod exposes the CORE tier only (15 tools); `VANT_TOOL_TIER=all` gives 356.
+2. `node bin/vant.js guest issue --name <n> --role human` - the token to paste in Settings.
+3. `wrangler pages dev dist --port 3001 --ip 0.0.0.0 --kv BOLETE_KV --binding VANT_PROPERTY_LOCAL_ORIGIN=http://127.0.0.1:3457 --binding EMAIL_WEBHOOK_URL=http://127.0.0.1:3998/hook --binding VANT_EMAIL_SALT=local-salt --compatibility-date=2026-01-01` (wrangler installed outside the repo). The functions ARE the bridge: no CORS, no Origin gate, no tunnel.
+4. A local webhook on `EMAIL_WEBHOOK_URL` receives the OTP in its request body - the whole sign-in flow works offline.
+5. Paste the guest token under Settings > Connect your pod.
+
+Measured behaviour, not defects: `agent_list` filters by tenant, so a guest with no workspace sees an empty roster even after `agent_spawn`; the live board's SSE tap says "Connected, no events yet" until the pod does something.
+
+### A gate that names the wrong layer costs an hour
+`market_list` refused with "Governance: listing not allowed". Governance was not the problem: `market.list()` asks it with `requiresConsent: true` and reads `context.consentGiven`, which defaults to false. The refusal names the module, not the missing field. The same call with `context: { consentGiven: true }` lists fine (measured: `listing_2b55f994`). When a refusal names a subsystem, check the FLAGS the caller passed before you read that subsystem's policy, and make the page that hits it say which flag is missing.
+
+### The guest seat, measured (2026-12-14)
+356 tools, 159 callable with no args: 116 ok, 12 refused, 31 business errors, 197 need args. Refused by seat: `guest_list`, `vant_sudo_*` (admin-only), `vant_shell_*` (canExec), `vant_sync_pushAll/pullAny` (egress), `vant_compute_eval`, `brain_corpus` (256 KB guest cap). Writes are allowed until a budget of ~20 per token is spent ("write budget exhausted for this guest"). The Pages bridge caps 120 calls/min per session (`functions/lib/bridge.ts`), so bulk probes go straight at the pod on the same token. Full record: `artifacts/dashboard-walk.md`.
+
+### A page title is a tag, not a style
+Eleven of twelve home pages opened with an `<h2>`; only the lander had an `<h1>`. The fix is the tag plus one scoped rule (`.sec-head h1` keeps the section-head size), not a redesign. The page that hid it was `/status`: its live board is gated off, so the prerender ships the MAINTENANCE stage - a different component - and that stage had the `<h2>`. When a route can render two components, the heading pin must cover both. `web/home/test/page-headings.test.mjs` pins H1/H2/D1/D2; H1, D1 and D2 failed before the fix.
+
+### Two kinds of "failed to fetch" are not one message
+A door that refuses this origin (no `Access-Control-Allow-Origin`) and a host that is down both reach JS as one bare `TypeError: Failed to fetch`. The Settings endpoint card said "unreachable" for both, so a pod that answered in curl read as dead. `settings/door-probe.ts` resolves it with an opaque `mode: "no-cors"` probe: a resolve proves the host answered, so the copy names the door's refusal; a reject keeps "unreachable". Mixed content probes as "down" and the copy says so. Law: when the platform folds two causes into one error, probe for the discriminator before you write the sentence.
+
+### Write flows, walked against a live pod
+The three write paths were run through the dashboard. Pairing redeem works end to end (the pod's `vhpair-` code redeems in /pairing and the human token is shown once). `work_assign` works: the Work form returned `ok`, a workId, a spawned agent, and a held credit budget, plus the carrier line "no traveler - this deploy has no relay route (the work action still ran)" - the 404 fallback from Round 104 doing its job. Guest ISSUE is refused with `E_GUEST_ADMIN`, and that is correct: the dashboard holds a guest seat, and the page states the refusal before you press the button. Issuing a guest is the operator's `vant guest issue` on the host; do not "fix" that gate to make the page look complete.
+
+### Public-surface once-over (dashboard, relay, home)
+Three parallel audits ran the apps' own tests, typecheck and build, then read every route. Fixed and merged: the relay-posture card no longer stays on "loading" when `/api/r/capabilities` answers 200 HTML; a 404/501 from the relay route is now "this deploy has no carrier" so the Work action still runs and says no traveler exists (a typed refusal or a 5xx still stops it); the relay README's retired r/1 generation and invented parity block are corrected with five truth pins; the home `/audit` page got the client meta entry it was missing (it hydrated to a 404 title while serving 200). Reported, NOT fixed: 11 of 12 home pages have no `<h1>` and two meta descriptions are out of range; the relay `events` success path and fan-out 503 have no pin; the solo caps answer advertises `POST /relay` while the deploy mounts `/api/r/relay` - a one-sided fix turns CI red, so it needs a coordinated change across both apps and the crashtest row.
+
+## Discovery: 2026-12-15 - Round 108 (the door owns the default, and a refusal is not a fault)
+
+### A refusal code outside the status table reaches the wire as a server fault
+`security_pipeline_report` and `pairing_voucher_generate` answered `{"code":"INTERNAL","message":"Internal error"}` (HTTP 500) on a guest seat while the admin seat was fine. Measured cause: their handlers guard with `_assertNotGuest`, which threw `API_REQUEST_INVALID`; `httpStatusFor()` had no row for that code, so the class fell through to `500`, and `doorErrorBody()` replaced the refusal with the generic fault body. An admin-only verdict is a PERMISSION verdict (`403`, "This operation is not permitted."), and a bent request is the caller's error (`400`); both rows exist now (`PERMISSION_DENIED` at the guard, `API_REQUEST_INVALID` in the table). **Law: when a door answers "Internal error" for a call that clearly refused, check the THROWN CODE against `httpStatusFor()` before you read the handler.** A code outside the table is a 500 by construction, and the 500 body hides the reason by design.
+
+### The same call was also scanning a directory that does not exist
+`security_pipeline_report` called `pipeline.scan(path.join(__dirname, 'lib'))` from inside `lib/mcp.js`, so it walked `<repo>/lib/lib`, caught the readdir error in the scanner, and answered `{scanned: 0}` as a SUCCESS - the dashboard card read "wired 0/0" and nothing looked broken. `__dirname` already IS the lib tree. A scan that reports zero is worth a second look: a real pod lib has dozens of modules.
+
+### A page-level patch is a clue that the layer below owns the default
+Round 107 fixed the market consent refusal on the `/market` page. The flag belongs to the DOOR: `market_list`, `market_bid` and `market_trade` now accept an optional `context`, and `_marketContext()` states `consentGiven: true` when the caller leaves it out - an explicit `false` still reaches the gate, and `lib/market.js` answers `E_MARKET_CONSENT` with `consent flag missing: <tool> needs context.consentGiven: true`. `market_bid` and `market_trade` had no `context` parameter at all, so no page could send the flag to them. **Law: when every client must repeat a field the server could state once, the server is the missing owner; when a refusal blames a subsystem, check the caller's FLAGS first.** The gate below the door is untouched: a direct `market.list()` call with no flag is still refused, pinned by `tests/market-consent-door.test.js` D3.
+
+## Discovery: 2026-12-15 - Round 109 (a caller's mistake is never a 500)
+
+### The status table is total by FALLBACK, and the fallback is 500
+`httpStatusFor()` ends in `return 500`, and `doorErrorBody()` answers a 5xx with the fixed sentence "Internal error" and no code. So a refusal that throws a code the table does not name is indistinguishable from a crash: the caller loses both the status and the reason. Audited every `throw new errors.VantError(...)` in `lib/mcp.js` and found 14 sites in that shape: `STORAGE_NOT_FOUND` (an unknown traveler id, an address that does not re-verify, an absent packet), `CONFIG_INVALID` (a secret key set through the config door, `config.json` through the storage door), the literal `E_STORAGE_SUDO_REQUIRED` (not in `CODES` at all - a literal cannot be found by a census that searches `CODES.X`), and `BRAIN_LOAD_FAIL` borrowed by the recursion guard. **Law: when you add a refusal, ask `httpStatusFor` what it answers. A refusal code the table does not name ships as a 500 with the reason erased.** `tests/door-status-table.test.js` S1 makes that a build fact: every thrown code in the file must map below 500 or be on a two-entry fault allowlist, each with its reason; S2 catches an `errors.CODES.X` typo (`undefined` code = 500 too).
+
+### A fault specimen can stop being a fault, and the pin then lies
+`tests/error-surface.test.js` E5 and `tests/door-error-honesty.test.js` H4 proved "a genuine fault is 500, generic, with an id" by restoring `/nonexistent/dir/backup.tar`. That path is a MISSING record - a caller naming something the pod does not hold - and once `STORAGE_NOT_FOUND` mapped to 404, both pins went red for a good reason. The property they grade is real; the specimen was wrong. Both now write a junk file and restore that: a present-but-broken image answers `E_BACKUP_CORRUPT` (500), which is the fault surface the pins exist for. **Law: a pin names a property AND a specimen; when the specimen's class changes, change the specimen, not the property.**
+
+### Not every 500 is a mistake to fix
+`INTERNAL_ERROR` (the retry-demo failure) and `CHAIN_WITNESS_FAILED` (a dispatch bypassed `pipeline.run`) keep their 500. A fix that maps every code below 500 would hide the one surface that says "the pod is wrong". The allowlist in S1 is two entries with a reason each, so a third must be argued for in review.
+
+## Discovery: 2026-12-15 - Round 110 (the other door has the same table, and the finding is one layer down)
+
+### `lib/server.js` was clean; the route layer it mounts was not
+A census of `lib/server.js` finds ten throws, all with mapped codes; the single code that maps to 500 (`CONFIG_MISSING`) is the TLS bind refusal, so the server never starts and no request gets a body. **A boot refusal is not a wire status**: it belongs on the allowlist with that reason, not in the table. The refusals a REST caller actually hits are thrown one layer down, in `lib/api.js` and the chain modules, so an audit that stops at the file in the task description misses them. `api.execute` throws `INPUT_VALIDATION_FAILED`, the vaf gate throws it for blocked input, the crew bus and regex safety throw it for bad values - none had a table row, so all answered 500. Auditing a door means auditing every module its catch can see. `RATE_LIMITED` (the pipeline QoS path) was also unmapped -> 429 now.
+
+### Read the whole error for a status, not just the code
+`E_RELAY_GATE_REQUIRED` is a literal string, not in `CODES`, so a census that reads `code:` calls it a 500 by construction. It carries `statusCode: 400` and `httpStatusFor` honours an explicit 4xx, so it was already right. **Law: before you "fix" a 500, check whether the throw states its own status.** The same trap runs the other way: `INPUT_VALIDATION_FAILED` is used for coarse wiring checks too ("bus required"), which are arguably operator faults - the dominant meaning is caller input, so 400 is the right row, but that judgement is why this is a table change and not a code rename.
+
+### A rate limiter answers 429 from the pipeline, not only from the door
+`lib/pipeline.js` throws `RATE_LIMITED` (not `RATE_LIMIT_EXCEEDED`) on the QoS class path. The table knew only the second, so a rate-limited `POST /call` graded as a fault; and `lib/server.js`'s `Retry-After` branch keyed on `RATE_LIMIT_EXCEEDED` alone, so the new 429 would have lost its limiter TTL. When you add a status row for a limiter, add it to the `Retry-After` branch in the same pass. `tests/rest-door-status.test.js` R1-R6 pins the lot (R3/R4 red before the fix); a wider census over `lib/` then still found 36 codes that map to 500; Round 111 classified them.
+
+## Discovery: 2026-12-15 - Round 111 (the table over the whole lib, and what a 5xx cannot say)
+
+### The 5xx body cannot carry a reason, so "keep 500" is a real cost
+`doorErrorBody` answers every status at or above 500 with the fixed sentence "Internal error" and no code. So the fault allowlist is not a bookkeeping exercise: an entry there means the caller loses the reason, the code and the retry hint. That is right for a fault and wrong for everything else. I mapped `NOT_IMPLEMENTED` to 501 first and reverted it - 501 is still at or above 500, so the sentence stayed "Internal error" and the only change was a status that overstates the pod's health. **Law: before you map a code to a 5xx, check `doorMessageFor` - a 5xx is generic whatever the code says.** A busy lock and a moved remote are the same trap from the other side: a 500 erases "retry later", so they are 409 with a sentence, not 503.
+
+### A mixed code is a bug in the code's scope, not in the table
+The table maps a CODE, and one code used for both a caller's mistake and a genuine fault cannot be mapped either way. `UNKNOWN` was the caller's error in `msg.js`, `recursion.js` and `cache.js` and the fault code in `search.js`, `telegram.js` and `transform.js`; `GITHUB_SYNC_FAIL` was a bad privacy value at one site. The fix is at the throw sites: the caller ones now name `INPUT_VALIDATION_FAILED`, the fault ones keep the broad code. **Law: a catch-all code is only honest where the cause is genuinely unknown; when you can name the cause, name it.** The census L3 pin also makes the allowlist self-cleaning: an entry that no longer matches a throw site fails the build, so a fixed code cannot linger as a "fault" forever.
+
+### A literal code can be the right name, and the table can still match it
+`NETWORK_BLOCKED` and `HEALTH_PORT_INVALID` are thrown as strings, not through `CODES`; eight suites and the docs read `NETWORK_BLOCKED` by name, and `CODES` already has `NETWORK_DENIED` for the same class. Adding a `CODES` entry would have created a second name for one thing. The status table matches the literal as a string instead. **Law: a status table keyed by code string can grade a literal; a catalogue keyed by `CODES` value (`DOOR_MESSAGES`, pinned total by E2) cannot, so a literal falls back to its status sentence - choose which one you want before you edit.**
+
+## Discovery: 2026-12-15 - Round 112 (literal codes, and names that lie about their class)
+
+### A literal code is still a code, and the name can lie about its class
+The `E_` prefix is not a class. `E_GRANTS_DENIED` is thrown when the grants ledger cannot be read (a fault); `E_BACKUP_EMPTY` is a backup that landed empty (a fault); `E_BRAIN_SCRATCH` is a refusal to run a service on a throwaway brain (a 409 precondition); `E_TRAVELER_RATE` is a rate limiter (429). Read the throw site and its message, never the name. A census that groups by name prefix would have called `E_GRANTS_DENIED` a 403 and told the caller it was not permitted while the disk was broken. **Law: classify a code by the SITE and the MESSAGE; the identifier is only a label.**
+
+### Three literal throws were already right, and the census must skip them
+`E_RELAY_GATE_REQUIRED`, `E_CREW_KEY_REFUSED` and `E_SIDECAR_QUEUE_FULL` carry `statusCode: 4xx` on the error. `httpStatusFor` honours an explicit 4xx before the code table, so they were already 400/400/429. A census that reads only the `code:` line counts them as 500 and sends you to map codes that need no row. The round-112 script excludes any throw block with `statusCode: 4[0-9][0-9]`. **Law: the same one as round 110 - read the whole throw before you call it a 500.**
+
+### A string table can match a literal; a CODES-keyed catalogue cannot
+The 63 literal codes are not in `CODES` (adding them would duplicate names like `NETWORK_BLOCKED` vs `NETWORK_DENIED`, and `DOOR_MESSAGES` is pinned total over `CODES` values by E2). So the status lives in one `LITERAL_HTTP_STATUS` map matched by string, and a literal's sentence is the status class fallback. That means a 400 literal says "The request is not valid." - less precise than a per-code line but never wrong. If a literal ever needs its own sentence and its own status, the honest move is to add it to `CODES` and `DOOR_MESSAGES` together, not to fork the catalogue.
+
+## Discovery: 2026-12-15 - Round 113 (a returned refusal never meets the catch)
+
+### Three rounds of throw audits cannot see a returned refusal
+`httpStatusFor` is asked in a `catch`. A tool handler that answers `{ error, code }`, `{ ok: false, code }` or a batch row never throws, so the door puts the object in a 200 payload and no code path ever asks the table about it. A census over the door layer (`mcp.js`, `server.js`, `api.js`, `vant.js`) found 37 returned codes, 35 of them unmapped. **Law: a status audit has TWO surfaces - what is thrown and what is RETURNED. Audit the result shapes (`return { ... code: ... }`, `{ ok: false }`, batch rows) in the same pass, or the payload keeps shipping codes the table calls faults.**
+
+### The transport is not the table's business
+A returned refusal rides HTTP 200 by contract: the MCP tool result is `{ result }`, and the REST `/call` and the route table answer the same object. The fix is to CLASS the code, not to change the status of a successful transport. A client that maps the code now gets 429/409/404/403/400; a door that later decides to answer the mapped status has the row it needs. **Law: when the wire shape is a contract, fix the classification first and argue the transport change separately.**
+
+### Feed a live refusal back through the table
+The strongest pin here is not a table row: it is a real tool call whose refusal object is handed to `httpStatusFor`. `work_assign` with no task answers `{ ok: false, code: 'E_TASK_ABSENT' }` before any side effect, and the pin asserts the table maps that code to 400. **Law: a status pin that only reads the table can pass while the door returns a code the table has never seen; take one live refusal and close the loop.**
+
+## Discovery: 2026-12-15 - Round 114 (a returned refusal keeps its 200, and the decision has a pin)
+
+### The #601 law needed one word: RAISES
+`tests/door-error-honesty.test.js` opened with "an HTTP door may never answer 200 for a refusal (#601)". That law was written about a THROW: the door's catch turned every refusal into 200 with the raw message. A refusal a tool RETURNS is a different thing - it is the tool's answer, and the door carries it in the result. The header now says "a refusal it RAISES", with a pointer to the decision. **Law: when a rule was written for one mechanism, name the mechanism; an unqualified rule will be quoted against the other one.**
+
+### A 4xx would delete the answer the caller asked for
+The tempting fix is "map the returned code and answer its status". Measured cost: the 4xx path answers a door error body (`{ code, message, correlationId }`), so the caller loses the workId, the batch rows and the partial result it asked for. A 4xx that kept the payload would be a status the body does not match. And the shapes are not one shape: `{ ok: false }` is a refusal, `{ query, results: [], error }` is a degraded success, a batch row's error is one row's verdict, and the MCP schema gate answers `{ error: 'MCP_INPUT_INVALID' }` where `error` IS the code. **Law: a door can only map a status for a shape it can recognise; when the payload is the product, keep the transport honest and class the code.**
+
+### A decision without a pin is a comment
+The decision lives in `docs/reference/errors.md` (the full reason) and `docs/reference/rest-api.md` (where a REST client reads about `/call`), and `tests/door-returned-status.test.js` D5 READS BOTH files and fails when either sentence is gone. A rule a client needs must sit in the page that client reads, not only in the reference the maintainer reads. D1/D1b/D2 pin the live 200 on both doors, D3 pins the contrast (a thrown refusal is 400), D4 ties the returned code to the table. **Law: a design decision that future work could silently reverse needs a pin that reads the decision, not only a paragraph that states it.**
+
+## Discovery: 2026-12-15 - Round 115 (the gate that now catches what the audits caught by hand)
+
+### A gate is only as wide as its scanner
+The round-115 census gate passed on its first run and missed 59 codes: `census()` read only top-level `lib/*.js` (not `lib/storage/`, `lib/agents/`, `lib/state/`, ...) and did not resolve `const TOO_LARGE = 'E_TOOL_PAYLOAD_TOO_LARGE'` then `code: TOO_LARGE` or `throw _refuse(TOO_LARGE, 413, ...)`. Fixing both added 34 caller rows and 24 fault entries. **Law: before you trust a new gate, ask what it does NOT read - directories, constants, helper-built throws - and pin one example of each in the gate's own tests (G5/G6).**
+
+### The table is data now; the docs are generated from it
+`httpStatusFor` is two data maps (`CODE_HTTP_STATUS`, `INPUT_HTTP_STATUS`) plus the handful of real rules, and `scripts/gen-error-status.js` writes the Status by Code block into `docs/reference/errors.md` (`--check` fails when stale). `tests/error-status-table.test.js` T2/T3 fail if the page disagrees with the table. **Law: a table every door asks and a page every client reads must have one source; generate the page from the table.**
+
+### A code beats a message, and 5xx stays generic
+`message.includes('Unauthorized')` ran before the code checks, so a coded error quoting "Unauthorized" answered 401. The message rule now applies only to a code-less error; the server's auth refusal throws `AUTH_DENIED`. Separately, `E_UPGRADE_NO_SURFACE` mapped 501 with a catalogue sentence that `doorMessageFor` can never reach (every status >= 500 answers "Internal error"); the dead row is removed, the 5xx contract kept. **Law: classify a coded error by its code; do not keep a catalogue row for a status whose body is generic by design.**
+
+### Returned refusals now have a client signal and a helper
+A returned refusal keeps HTTP 200 (round 114), so the MCP door also sets `isError: true` on the refusal result (a degraded answer with data beside the error, and a batch, are not marked). Clients read it with `lib/status-result.js` `statusForResult` (used in `bin/trust.js`; the dashboard mirrors the shape rule in `web/dashboard/src/lib/status-result.ts`). **Law: when the transport keeps 200, give the payload a flag and give clients one helper, not two implementations.**
+
+### Parallel agents need file ownership, not shared edits
+Ten follow-ups ran as seven agents. One prep step moved the literal rows out of `lib/error.js` into `lib/status-literals.js` so the table refactor agent and the census agent never edited the same map; every other agent owned disjoint files. The one cross-file breakage (`lib/server.js` auth code) was reported by an agent and fixed by the parent at integration. **Law: split work by file ownership; agents report cross-file findings and the parent integrates - and re-run the generator after the last row lands.**
+
+## Discovery: 2026-12-15 - Round 116 (the hint and the flag the leftovers asked for)
+
+- **A calendar cap needs a calendar hint.** `E_DAILY_CAP_EXCEEDED` fell to the server's 1s default because it was not one of the known 429 codes. `lib/escrow.js` now computes the next boundary from `escrow.dayReset` (`_nextResetAt`), exposes `secondsUntilDailyReset()`, and carries `resetAt`/`retryAfterSeconds` on the daily window and the cap refusal. The server branch prefers `details.retryAfterSeconds`, else the helper. Do not hard-code a constant for a window that moves: compute it from the same boundary the window uses.
+- **The stdio lane writes two refusals itself.** `bin/mcp.js --stdio` answers an unknown method (`-32601`) and a hidden tool (`result: { error: 'not found', tool }`) without going through `mcp.execute`, so round 115's marking never touched them. Both now carry `isError: true`; the shapes are unchanged (the hidden answer stays identical to the unknown answer, vant#684). When a door has a custom early branch, check that branch when you add a protocol-level rule.
+
+## Discovery: 2026-12-15 - Round 117 (a 429 table without a retry rule invents a countdown)
+
+- **The 429 table is data now, like the status table.** `errors.RETRY_AFTER_RULES` has one rule per 429-mapped code and `errors.retryAfterFor(error, ctx)` resolves it: the thrower's own `details.retryAfterSeconds` wins, then `'limiter'`, `'daily-reset'`, a number of seconds, or `null`. The server's 429 branch is one call to it. R9 in `tests/rest-door-status.test.js` pins the status table and the retry table together: a new code mapped to 429 with no rule fails the test. **Law: every status-mapped class that carries a header needs a rule table, or the door invents a number.**
+- **A hard cap gets no Retry-After, not a false one.** `E_QUOTA`, `E_MAX_LEDGER` and a step/wall-clock `E_AGENT_BUDGET` do not clear by waiting; the door omits the header (`null` rule). Only the per-minute agent budget window carries `retryAfterSeconds`. **Law: `Retry-After` is a claim about time; send it only when the refusal knows its window.**
+- **A rate code must not hide a cap.** `lib/guests.js` threw `RATE_LIMIT_EXCEEDED` for the guest roster cap; it now uses `E_QUOTA`, so the door does not attach a limiter TTL to a cap. **Law: check that a reused code's retry rule is true for the new refusal.**
+- **The limiter has two windows (minute and hour) and per-client lists.** `RateLimiter.retryAfterSeconds(clientId)` now looks at only the windows that are at their limit and returns the longest wait; the QoS refusal carries it in `details`. Throwers that know their window (escrow runaway/quota, agents budget, teams, consensus, vant, msg, cron, hermes, traveler) attach `details.retryAfterSeconds` so the door uses the exact wait, not the code default.
+
+## Discovery: 2026-12-15 - Round 118 (a gate verdict is not a message)
+
+- **A returned refusal keeps the gate's verdict fields.** `gate.checkRateLimit` and `escrow.checkQuota` already name the code and the wait; `lib/msg.js` (escrow quota → `ESCROW_LIMIT` + `retryAfterSeconds`) and `lib/market.js` / `lib/trust.js` (rate limit → `RATE_LIMIT_EXCEEDED` + seconds from `retryAfterMs`; capability → `CAPABILITY_NOT_ALLOWED`) used to rebuild the refusal as `{ error }` and throw those fields away. **Law: when a gate returns a verdict, return its `code` and hint on the refusal; a returned refusal's status can be mapped only if the code survived.**
+- **A capability denial has a code even when `gate.checkCapability` returns none.** A plain denial is `{ allowed: false }` (no code); the refusal spells `CAPABILITY_NOT_ALLOWED` (403), and a broken sandbox's `capability.code` (e.g. `GATE_SANDBOX_UNAVAILABLE`) is passed through. `tests/refusal-code-carry.test.js` pins both the code carry and a restored-sandbox control.
+
+## Discovery: 2026-12-15 - Round 119 (the error object and the other doors must read the same table)
+
+- **A coded VantError's `statusCode` field came from a hard-coded 500, not the table.** `new VantError(msg, { code: CODES.RATE_LIMIT_EXCEEDED })` had `.statusCode === 500` and `toJSON().statusCode === 500` while `httpStatusFor` answered 429. The constructor now derives the field from `httpStatusFor` when no numeric status is passed; an explicit numeric status still wins. **Law: a field that mirrors the table must be read from the table, not kept as a second constant.**
+- **An explicit statusCode must not contradict the code's table row.** `lib/bulkhead.js` passed `statusCode: 503` for `E_SHED` while the table (and both doors) answer 429. The override is gone (field, `toJSON`, door all 429); the old pin in `tests/bulkhead.test.js` was updated with a table-agreement assert. **Law: when a literal override disagrees with the table, fix the override or the row; do not leave two answers.**
+- **Every wire door needs the Retry-After table, not just REST.** The MCP HTTP door's throw catch now uses `errors.retryAfterFor`; the `lib/vaf.js` middleware 429 sends the header plus `code`/`retryAfterSeconds`. The stdio lane (`bin/mcp.js`) classifies thrown errors with `httpStatusFor`: 4xx -> JSON-RPC -32000 with `reason`, `data {code,status}`, `isError: true` and the catalogue sentence; 5xx -> -32603 `Internal error` with no code. **Law: a new door copies the status and retry contract, not only the status code.**
+- **A census that reads only `lib/` misses `bin/`.** Four CLI usage codes mapped 500; the walk now covers `bin/` too. **Law: scope the census to every place that throws or returns a code.**
+- **A generated table without the retry rule lets clients guess.** `scripts/gen-error-status.js` now emits the Retry-After rule per 429 code; T9/T10 pin it against the 429 set. **Law: when a second table governs a wire header, generate it from the same source beside the first.**
+- **`statusForResult` dropped `retryAfterSeconds`.** The helper and its dashboard mirror now carry the hint (explicit numeric >=1, ceil; else null) and `retryAfterSeconds` is a meta key. **Law: when a refusal gains a field, the classifier that reads refusals must know it.**
+
+## Discovery: 2026-12-15 - Round 120 (a returned refusal with no code is invisible to the table)
+
+- **Triage first; most `return { error }` sites are not refusals.** A multiline walk found 371 candidate sites in `lib/` (a single-line grep said 197). Most are degraded successes (data + error), probes (state, connector, lock), partial results, or helper validity answers; only real refusals got a `code`. Round 120 added 161 `code:` lines across 24 `lib/` files and 65 pins in five suites; 213 candidates remain, mostly degraded/probe. Record: `labs/returned-refusal-triage.md`.
+- **A state conflict has a code: `CONFLICT` (409).** The table had specific 409 literals but no generic one; `Already running`, `Vote closed`, `Already voted`, `Listing sold out`, `Trade already completed`, `Not paused` and similar now carry `CONFLICT` (new row in `lib/status-literals.js`, in the generated errors table; 409 needs no Retry-After rule).
+- **Carry the refusal's own code when the source has one.** `holdResult.code`, `budget.code`, `verdict.code`, quota `limit`, a caught `e.code`, or a gate's capability code pass through; only when the source gives none does the refusal name a generic table code (`VALIDATION_FAILED` 400, `PERMISSION_DENIED` 403, `NOT_FOUND` 404, `CONFLICT` 409, `E_QUOTA` 429). **Law: never replace a known code with a generic one.**
+- **Hard caps get `E_QUOTA` (429, no header), not a rate code.** Agent quota reached, recursion depth ceiling, stream `quota_exceeded` (escrow limit carries `ESCROW_LIMIT` + the window) follow the guests roster-cap rule. **Law: check the retry rule is true for the refusal class.**
+- **`checkCapability` catch names the broken sandbox.** `lib/gate.js` catch now returns `code: 'GATE_SANDBOX_UNAVAILABLE'` (500); a plain deny still has no code (callers spell `CAPABILITY_NOT_ALLOWED` or `CAPABILITY_DENIED`).
+- **Found, not fixed (named for the next round):** `lib/forum.js` `save()` calls `vant.islands.save(...)` with no `vant` binding (ReferenceError; catch now answers `E_SAVE_REFUSED` 409). Open real refusals: `lib/stego.js` (7), `lib/sudo.js` (2), `lib/tmp.js`, `lib/legal.js`, `lib/connectors/git-vector.js` delete (2), `lib/stream.js` `escrow_pending` (no honest code yet). `E_TRAVELER_STEP` has no table row (MCP refusal falls back to `STORAGE_ERROR` while its text keeps the prefix). Fixed in Round 121 (below).
+
+## Discovery: 2026-12-15 - Round 121 (the last open returned refusals, and a save() that never saved)
+
+- **A missing binding + an invalid key hid behind a catch.** `lib/forum.js` `save()`/`load()` called `vant.islands.save('forum:' + name, state)`: `vant` was never bound, and `forum:<name>` is not a valid island key (`:` is refused). Fixed with a lazy `lib/islands.js` slot keyed `forum-<safe>`, created on first save; `load()` reads it and restores intersections/publications. Pins: `tests/forum-save-persist.test.js` P1-P5. **Law: a catch that answers `{ saved:false }` can hide a ReferenceError forever; pin the success path, not only the refusal.**
+- **Pending approval and traveler step now have rows.** `E_ESCROW_PENDING: 409` (`lib/stream.js` `escrow_pending`; no Retry-After rule because approval is a human action, not a timed wait) and `E_TRAVELER_STEP: 400` (same class as `E_TRAVELER_ADDRESS`; `lib/mcp.js` traveler catch carries the thrown code or `E_TRAVELER_STEP`, not `STORAGE_ERROR`). Pins: `tests/returned-refusal-carry-pending.test.js` P1-P5.
+- **The helper refusals carry codes.** `lib/stego.js` (`VAF_REQUIRED_FIELD`, `FORMAT_INVALID`, `VALIDATION_FAILED`, decrypt code carry), `lib/sudo.js` (`NOT_FOUND`), `lib/tmp.js` (`get` and `cacheGet` miss -> `NOT_FOUND`), `lib/legal.js` (`FILE_NOT_FOUND` / `NOT_FOUND`), `lib/connectors/git-vector.js` (`delete`/`deleteAsync` miss -> `NOT_FOUND`). Pins: `tests/returned-refusal-carry-helper.test.js` S1-S7, D1-D2, T1-T2, L1-L2, G1-G2.
+- **Left for later:** `E_DECRYPT_FAILED` (carried from `lib/encrypt.js`) has no table row and reaches the 500 fallback; `DECRYPT_FAIL` is the named 500 code. The remaining code-less returns are degraded catches, dashboard gatherers, probes and validity answers (see `labs/returned-refusal-triage.md`).
+
+## Discovery: 2026-12-15 - Round 122 (refusal-contract follow-ups: ratchet, waits, CLI, blocked IP, JSON catalogue)
+
+- **A one-off cleanup needs a ratchet.** `scripts/returned-refusal-census.js` masks comments/strings/templates/regex, reads top-level keys only, treats shorthand `code` as coded, and freezes the remaining per-file count in `labs/returned-refusal-baseline.json` (180 candidates across 42 files). `tests/returned-refusal-census.test.js` R1-R5 fail when a file grows (name the file and how to update) or when a baseline entry is stale; the method and limits are in `labs/returned-refusal-census.md`. Inline `expr || { error }` fallbacks and `bin/` are outside this walk. **Law: a closed refusal class needs a census gate, not only pins for the fixed sites.**
+- **The wait belongs in the body as well as the header.** `errors.doorErrorBody(e, { retryAfterSeconds })` adds `retryAfterSeconds` to a thrown 429 body only when the door sends `Retry-After`; hard caps (null rule) omit both. Both HTTP doors pass the computed wait. CORS exposes `Retry-After, X-Request-Id, X-RateLimit-Limit, X-RateLimit-Remaining` to allowed origins on the REST door; the MCP door has no CORS policy, so none was added. Pins: `tests/door-429-hint.test.js` H1-H7.
+- **A status-table literal row stays 4xx; a 500 fault is a named `CODES` entry plus a census allowlist reason.** `BLOCKED_IP: 403` (not `VAF_BLOCKED`) was used because the `VAF_*` prefix rule in `httpStatusFor` answers 400 before the literal map; `E_DECRYPT_FAILED` went into `errors.CODES` + `scripts/status-census.js` `FAULT_ALLOWLIST` and is census-visible through a per-file `const` and a `throw ... { code: E_DECRYPT_FAILED }` in `lib/encrypt.js`. Pins: `tests/vaf-blocked-contract.test.js` B1-B6.
+- **A CLI that prints a refusal must exit non-zero and name the mapped class.** `formatRefusal(verdict)` in `lib/status-result.js` renders `[CODE STATUS]` / `[no code STATUS]` + ` (retry after Ns)`; `bin/trust.js`, `bin/market.js` and `bin/api.js` use it and exit 1 for returned refusals and thrown errors (`api call` exited 0 before, and `run().catch(console.error)` exited 0 on a throw). Pins: `tests/cli-refusal-status.test.js` X1-X5. Keep the Round 25 `tests/cli-refusal-exit.test.js` (unknown-verb exit 2) untouched; it still passes.
+- **One generated table, two outputs.** `scripts/gen-error-status.js` writes `docs/reference/errors.md` and `docs/reference/errors.json` (`buildCatalogue`), and `--check` fails when either is stale. Pins: `tests/error-status-table.test.js` T11-T12. Update with `node scripts/gen-error-status.js` after any table change.
+- **`isError: true` is a refusal flag even with data keys beside the error.** `statusForResult` and the browser mirror add `isError` to `META_KEYS` and to `flagged`; a data-carrying answer without it stays a degraded success. `market_get`/`market_getTrade` misses now carry `NOT_FOUND` (404). Pins: `tests/status-result.test.js` S19-S20 and `tests/round122-integration.test.js` I2-I3.
+- **Do not reuse an existing test file name.** A subagent wrote its new CLI suite over the tracked `tests/cli-refusal-exit.test.js` (Round 25 pins). The original was restored from HEAD and the new suite moved to `tests/cli-refusal-status.test.js`. **Law: check whether a test path already exists before creating a new suite.**
+- **Left for later:** the separate per-client limiter 429 in `lib/mcp.js` is header-only (no body `retryAfterSeconds`); MCP door has no limiter context parity; `bin/market.js list` sends `seller`, which `market_list` does not declare (E_TOOL_ARGUMENT_UNKNOWN 400, pre-existing); arrays/batch rows are still unclassified by `statusForResult`; returned-refusal wire text hygiene and outbound HTTP 429 `Retry-After` handling in `lib/network.js` remain open.
+- **Bare `node bin/api.js` is a usage door.** With the new exit-1 throw handler, no-arg `node bin/api.js` (the CI smoke invocation) failed `smoke:api` because it defaulted to `status` and threw `AUTH_DENIED` with empty stdout; no-arg now prints the usage screen and exits 0. `vant api` with no subcommand is still handled by `bin/vant.js` as all-mode, so the utility CLI's documented verbs (`status`, `routes`, `tools`, `call`, `docs`) are unchanged.
+
+## Discovery: 2026-12-15 - Round 123 (batch row classification and the last refusal follow-ups)
+
+- **A batch answer keeps its per-row truth.** `statusForResult(array)` stays not-refusal (the array is not one failed call); the new additive `classifyRows(result)` in `lib/status-result.js` returns `{ batch, total, refused, rows }`, classifies every row with the same conservative rules, and gives each refused row its own code, status class, catalogue sentence and retry hint. Mixed arrays keep success rows at 200 and degraded `{ data, error }` rows as not-refusal; a non-array input is one row with `batch: false`. Pins: `tests/status-result.test.js` S21-S24.
+- **A browser copy of the status table must be generated from the one table.** The browser mirror cannot require `lib/error.js`, so `scripts/gen-error-status.js` now also writes `web/dashboard/src/lib/error-status.ts` from the same live `httpStatusFor` table and `--check` fails when it is stale. `refusalOf` returns `status`, and `classifyRows` mirrors the Node shape (`index, refusal, code, status, detail, retryAfterSeconds`). The `.ts` import needs `allowImportingTsExtensions: true` in the dashboard tsconfig so Node type-stripping tests and `tsc` both load it. The dashboard tool-call panel (`web/dashboard/src/frame/ToolCall.tsx`) routes every result through `resultView()`, which uses `classifyRows` for arrays: refused rows make the panel bad and each refused row prints `[CODE STATUS]` plus its retry hint, while a batch with no refused rows stays plain JSON. Pins: `tests/status-result.test.js` S12/S12b, `tests/error-status-table.test.js` T13, `web/dashboard/test/status-result-rows.test.ts`, `web/dashboard/test/tool-call-batch.test.ts` B1-B5.
+- **A door limiter's TTL is reachable without a singleton.** The MCP door limiter lives in `start()` closure state; a `_limiterSeconds(req)` closure helper shares the client-key rule with `_checkRate` and lets the thrown-429 catch pass the real remaining window to `errors.retryAfterFor`. The per-client limiter 429 now carries `error.data { code, message, requestId, correlationId, retryAfterSeconds }` for the dashboard client, and guest budget 429s carry `Retry-After` + `retryAfterSeconds`; the MCP door still has no CORS policy and no expose header. Pins: `tests/mcp-door-429.test.js` L1-L4.
+- **Returned refusals need wire text hygiene too.** A returned refusal keeps HTTP 200 and raw handler text, so `_markRefusalResult` in `lib/mcp.js` sanitizes `error`, `reason`, `message` and string `problems` entries through `lib/term.sanitize` with a 2000-char cap on its copy; ordinary text stays byte-identical, `code`/booleans stay untouched, degraded successes are not rewritten, and the input object is not mutated. Pins: `tests/refusal-wire-hygiene.test.js` W1-W4.
+- **An outbound Retry-After is data, not a guess.** `lib/network.js` parses delta-seconds and HTTP-date `Retry-After` on 429/503 errors (one-day ceiling), attaches `err.retryAfterSeconds` + `details.retryAfterSeconds` only when valid, and `network.retry()` uses the carried wait capped by `maxBackoff`; other statuses and missing/garbage/past headers add no field. Pins: `tests/network-retry-after.test.js` N1-N7.
+- **CLI identity belongs in context when the schema does not declare a seller arg.** `bin/market.js list` used to send `seller` to `market_list`, which the payload gate refused with `E_TOOL_ARGUMENT_UNKNOWN`; the CLI now rides `context.agentId` and `lib/market.js list()` falls back to `context.agentId` when `data.seller` is absent (explicit `data.seller` still wins). The schema stays unchanged and still refuses an undeclared `seller`. Pins: `tests/market-cli-list.test.js` L1-L4.
+
+## Discovery: 2026-12-15 - Round 125 (dashboard walk: bound-session relay, lander sanitizer, honest refusals)
+
+- **A server-bound session must reach the relay's browser lane with a pod token, never its cookie.** `functions/api/r/relay.ts` used to admit only a `Bearer vguest_*` header and `forwardDoorCalls` dropped the credential, so Chain probe, Work Assign and Traveler send refused with "identity not valid". The relay now resolves the browser lane through `podTokenFor` (bearer, bound session token, or raw cookie), requires a `vguest_` token, and forwards only `Authorization: Bearer <resolved pod token>` — never the dashboard cookie — while preserving `?p=`. Pins: `web/dashboard/test/relay-credential.test.ts`; live-verified Chain `relay.lost` and Work Assign `E_SPAWN_REFUSED`. **Law: the edge may resolve a session into a pod token, but the pod never sees the dashboard session.**
+- **A 403 is a permission answer, not automatically a dead token.** `src/frame/Refusal.tsx` now separates permission codes/statuses from 401/token rejections; Guests Roster passes the real `ApiError` and drops its false "No pasted identity" note, and Guests/Pairing hints use `useDoorOpen()` (token or bound session) instead of `!token`. Pins: `refusal-contract.test.tsx` C5b. **Law: render the refusal the door gave, not the one the status number suggests.**
+- **A regex blocklist sanitizer loses to HTML entities and folded schemes.** `functions/lib/lander.ts` now rebuilds allowlisted tags/attributes with a quote-aware tokenizer, drops active elements and `on*` attributes, and checks URL attributes after repeated entity decoding plus control/whitespace folding (so `jav&#x61;script:`, `&#106;avascript:` and `java&#10;script:` fail). Pins: `test/lander.test.tsx`. **Law: for owner HTML, encode the allowlist; do not patch the blocklist.**
+- **Deep links must keep the active property.** Pairing `deepLink` now keeps `?p=` and the adopt button replaces an earlier seat instead of being disabled. Smaller walk gaps fixed: LiveBoard probes the bridge for bound sessions; Forum/Market show loading/error/empty tool-list states; Chain says `gate n/a (direct door)` when `gateReady` is absent; Brains parses string lists (`{brains:["devstage"]}`); Privacy copy matches current token/session behavior. Pins: `test/dashboard-walk.test.ts`, `test/chain-module.test.tsx`.
+- **The preview stack must boot the full door and reap its edge tree.** `scripts/dev-stack.js` defaults `VANT_TOOL_TIER=all`, wraps wrangler's npx/wrangler/workerd in an orphan-guarded process group so shutdown kills all of it, and fails readiness when wrangler exits instead of trusting a stale listener. **Law: a stack script's shutdown must own every process it starts.**
+
+## Discovery: 2026-12-15 - Round 126 (admin-seat walk: guest roster, session restore, seat labels)
+
+- **A timestamp from the door is a number, not a string.** `guest_list` returns `revokedAt` as epoch milliseconds; the Guests roster checked `typeof g.revokedAt === "string"`, so revoked guests displayed `active` and kept a live revoke button. Accept number or string, format both, and hide revoke on revoked rows. **Law: type the door's actual projection; do not narrow timestamps to strings in the view.**
+- **A sibling form must refresh its roster.** Issue showed the token once but left Roster stale until manual refresh; the form now triggers a roster reload on success. Live: the roster count rose from 4 to 5 without pressing refresh.
+- **A restored sessionStorage token must not cancel the account probe.** AuthGate's probe depended on `token`; `restoreToken` changed it and the cleanup discarded the `/api/auth/session` response, losing dashboard role/bound state after a reload with an adopted token. Probe until `account` is known, and label a carried tab token memory-only even when the server session also has a bound seat (the explicit token wins in the bridge). Live: reload with the adopted pairing token kept the admin role and lander editor; the guest seat still got typed `E_GUEST_ADMIN`.
+- **A guard gated on `open` hides the hint forever.** Guests/Pairing render their forms only when `useDoorOpen()` is true, so `adminGuard={!open}` was always false; the admin-only heads-up is now unconditional. **Law: a hint for a rendered control cannot be gated on the same condition that renders it.**
+- **Remaining gap: no admin-role guest.** `lib/guests.js` `ROLES` is observer|human|agent; `authorize()` refuses every guest for admin-class verbs and handlers also refuse `_requestAls` guests. `vant guest issue --role admin` follows the documented fallback to human. The dashboard admin account has no operator pod-seat path in the UI (`/api/session` accepts only `vguest_`), so admin-only pod calls need the host seat; the live walk used the local operator seat for those and the admin account for account disable and lander save/reset.
+
+## Discovery: 2026-12-15 - Round 127 (admin operator-seat binding)
+
+- **The admin pod seat belongs to the dashboard session, not to a guest role.** Do not add an admin guest role or weaken the guest door. `POST /api/session?p=<id>` with `{token, seat: "operator"}` binds the pod's shared operator key only for a live active admin dashboard session, stores it server-side with `seatKinds[property] = "operator"`, and returns `{ok:true, bound:true, operator:true}`. Viewer refuses `403 E_FORBIDDEN`; no session or stale session refuses `401 E_NO_SESSION`; disabled account refuses `403 E_ACCOUNT_DISABLED`; `vguest_` as an operator key refuses `400 E_OPERATOR_TOKEN_INVALID`. Pins: `web/dashboard/test/operator-seat.test.ts`. **Law: a privileged pod seat is an explicit server-side capability bound to an active admin dashboard session; never mint an admin-role guest.**
+- **A privileged bind never falls back to the raw-token cookie.** Only guest-token binding keeps the legacy raw-cookie path for installs without an account store; operator-seat binding fails closed without the account session. A later guest bind replaces the token and clears the operator label, and disabled accounts still drop bound tokens at `podTokenFor`.
+- **Verify the seat on a keyed pod and check the guest refusal on the same pod.** Live: admin dashboard session bound the operator key in Settings (pre-bind admin call 401), then `guest_list`, `security_pipeline_report`, and `pairing_voucher_generate` returned 200 through the bridge; the same calls with a guest Bearer token returned 403 with `E_GUEST_ADMIN` / "guest management is admin-only"; no-session operator bind returned 401 `E_NO_SESSION`; reload kept `operator:true` and the active Settings card.
+
+## Discovery: 2026-12-15 - Round 128 (scoped operator-seat tokens, seat lifecycle, local OTP mailbox, traveler canonical hash)
+
+- **The dashboard admin seat is a short-lived scoped capability token, not the pod master key and not a guest.** Mint with `vant guest seat --name <name> [--expires 1h]` -> `vopcap_<id>_<secret>` (default 1h, 24h cap, SHA-256 hash at rest in `operator-seats.json`). The pod door accepts valid `vopcap_` tokens (including with `VANT_MCP_REQUIRE_KEY=true`) without setting a guest context and enforces a fixed tool allowlist after resolving `vant_call` pivots (`E_OPERATOR_TOOL_DENIED` on every other tool). Keep the guest rule unchanged; never add an admin guest role. Pins: `tests/operator-seat-capability.test.js`, `web/dashboard/test/operator-seat.test.ts`.
+- **Verify an operator token against the pod before binding it server-side.** The dashboard calls `guest_list` with the presented `vopcap_` token; wrong shape refuses `E_OPERATOR_TOKEN_INVALID`, pod refusal `E_OPERATOR_REFUSED`, unreachable pod `E_OPERATOR_VERIFY_FAILED`. Operator seats carry TTL/idle metadata, clear on `DELETE /api/session`, account disable, or loss of admin role, and emit `auth.seat.operator.bound|refused|released` audit rows. A live bound operator seat wins over a carried guest Bearer in `podTokenFor` and relay; the UI shows the conflict and offers `Clear saved tab token`. Live: forged token refused without changing the session, calls passed under operator, config call got `403 E_OPERATOR_TOOL_DENIED`, release cleared session and logged audit, guest switch returned `403 E_GUEST_ADMIN`.
+- **Use the state-store IO lane for new brain-scoped ledgers.** `lib/operator-seat.js` reads/writes `models/private/<brain>/operator-seats.json` through `require('./state-store').getStore(STATE_FILE, brain)` (optional brain argument added to `getStore`) so it adds no raw `fs` call sites. The runtime fs census is a strict ratchet: new `lib/` modules must not grow `fs` file/call counts; never stamp growth away.
+- **Canonical traveler hashing must sort keys inside arrays too.** Browser `canonicalJson` previously used `JSON.stringify` on arrays, leaving step objects in insertion order, so the pod's `encodeJson` derived a different address and refused every new traveler with `E_TRAVELER_ADDRESS`. Recursive key sorting now matches the pod; M3 pins the fixed vector. Live: Traveler send returned `saved:true` via `traveler-store`, Work Assign showed its traveler line plus typed `E_SPAWN_REFUSED`, and `relay.lost`/`relay.call` succeeded under the operator seat.
+- **Dev OTP delivery is a loopback-only sink, never a real provider.** `scripts/dev-mail-sink.js` binds `127.0.0.2:5468`, accepts `POST /otp` `{to,subject,text}`, logs only the recipient, and serves the latest message at `GET /latest`; `dev-stack.js` binds `EMAIL_WEBHOOK_URL` to it and closes it on shutdown. Never log OTP codes or expose the sink beyond loopback. Live: a fresh browser context signed in through the lander OTP modal using the sink, landed as `viewer`, was refused operator bind `403 E_FORBIDDEN` with no cookie, got `403` on `/api/users`, and saw no operator controls in Settings. Pins: `tests/dev-mail-sink.test.js`.
+- **The repeatable browser walk needs a browser binary or a remote WS endpoint.** `scripts/keyed-browser-walk.mjs` uses `puppeteer-core`; set `CHROME_PATH`/`PUPPETEER_EXECUTABLE_PATH` or `WALK_BROWSER_WS`. In this VM no local Chrome/Chromium exists, so the script was syntax-checked but not executed; the same flows were verified in the running preview browser. Preview hosts also require the gateway cookies copied into any fresh browser context; only `bdash_session` separates identities.
+
+## Discovery: 2026-12-16 - Round 182 (live preview write walk 2: guest, lander, market; canTrade grant; fs census)
+
+- **An operator fixture that works in a CLI process breaks in the long-lived pod unless the persisted grant carries the capability.** `vant init` persisted `{canRead, canWrite, canSpawn, canDelete}` and legacy grants did not gain `canTrade`; boot's widen-only hydration therefore left `canTrade` at the deny default, so the dashboard Execute a trade panel refused `CAPABILITY_NOT_ALLOWED` on a fresh pod. Added `canTrade: true` to the `init` operator grant and a version 2 migration rule (`canWrite: true` and `canTrade` absent) in `lib/operator-capabilities.js`; explicit `canTrade: false` is preserved. Existing installs upgrade in memory at boot and persist on an `init` rerun. Live: after restarting the dev pod, market trade completed (`trade_3e2e6dd7`), and skill list/buy/deliver/confirm settle passed (`trade_ec705e36`); the skills gate was restored to off. Pins: `tests/operator-caps.test.js`, `tests/init-wizard.test.js`, `tests/init-upgrade-live.test.js`, `tests/primitives.test.js`.
+- **Move new file-store reads to `lib/primitives.js`, not a new direct `fs` require.** `lib/objects.js` landed with `require('fs')`, taking the runtime fs census from 98 to 99 files and failing `npm run lint` with `E_FS_CENSUS_GROWTH`. Added `readFileSync(filePath, encoding)` beside `atomicWriteFile` in `lib/primitives.js` (still node-builtins only) and switched `lib/objects.js` to it. The census is 98 files / 675 call sites; `node scripts/audit-runtime.js --stamp-fs` lowers the committed baseline to match (P20 requires exact equality). **Law: a new lib module with a file store routes sync reads and writes through an existing fs-owning primitive; never add a 99th direct `fs` file.**
+- **Live walk coverage now includes guest invite and revoke, lander save and reset, market trade, and skill settlement.** Guest invite showed the one-time token, refreshed the roster, and revoke changed the row to `Removed`; lander saved custom HTML/Markdown (visible on a fresh signed-out context) and reset restored the built-in page; market trade and the full skill trade passed with no unexpected API errors. A short-lived operator token expiring between turns returns 401 on `/api/mcp/exec` while `/api/auth/session` still reports `operator: true`; mint a fresh `vant guest seat` token and rebind it in Settings before continuing.
+
+## Discovery: 2026-12-16 - Round 183 (full guest/operator/admin dashboard walk; proto loader, Chain probe, directory reads)
+
+- **A probe card must check for a pod seat before calling the bridge.** With an admin account but no bound operator or guest seat, Chain's Test the connection called `/api/r/relay` and showed a misleading HTTP 401 sign-in refusal. `ProbeCard` now reads `boundFor` and `tokens` from `state.ts`: without a seat it disables the probe and names Settings; a bound or pasted seat still runs the probe normally. Pins: `web/dashboard/test/chain-module.test.tsx`.
+- **Keep `loadProto` roots aligned with `listProtos`.** `listProtos` scans brain-scoped `models/<public|private>/<brain>/agents` plus the legacy `models/public/vant/agents` fallback, but `loadProto` only tried legacy roots; every listed proto such as `engineer` returned `NOT_FOUND`. `loadProto` now searches the same brain stack roots and reads the store plus the bundled package models root when they differ (the dev pod runs from its own cwd). The `tests/agents-split.test.js` pin loads a listed proto. Pins: `tests/agents-split.test.js`.
+- **Reading a directory must return null, not EISDIR.** `FileStorage.read()` passed a directory path to `readFileSync`, which threw EISDIR into the MCP door fence whenever a Files entry named a folder. After the symlink/containment check it now returns null for a directory, matching an absent file. Pins: `tests/storage.test.js`.
+- **The dev pod restart command is `vant headless`.** The preview serves rebuilt `web/dashboard/dist` files automatically after `npm run build`; restart the dev pod with its `VANT_SERVER_PORT`, `VANT_SERVER_BIND`, `VANT_MCP_PORT`, `VANT_MCP_BIND`, and `VANT_TOOL_TIER=all` env values to load lib changes, then rebind the operator seat with a fresh token if needed.
+
+## Discovery: 2026-12-16 - Round 184 (sign-out walk, remaining operator forms and guest reads; rerank strings, dotfile corpus)
+
+- **Sign out can be tested safely on the viewer session while the admin session stays live.** The modal's Stay signed in cancels cleanly. Confirming sends `DELETE /api/auth/session` (200), deletes the `bdash_session` cookie, and renders the signed-out sign-in screen; restoring the separate admin cookie kept the editor admin session and operator seat valid. Never test sign out only on the last valid admin cookie.
+- **`vant_rerank` must normalize plain string docs.** The dashboard Rerank documents form sends `docs: [line, ...]`; `search.rerank` spreads each string into an object with numeric character keys (`"0"`, `"1"`, ...) and zero scores. The MCP handler now maps string docs to `{ content }` rows (and non-object docs to content strings) while preserving object docs. Pins: `tests/search-depth-mcp.test.js`.
+- **Runtime dotfiles are not brain corpus documents.** `brain.readDir` read `.audit.json` / `.audit-head.json` as JSON corpus rows. As the audit ledger grew past ~200 KiB, the search context/LTC alone exceeded the guest 256 KiB response cap, so every guest `vant_search` (even with zero results) returned `E_GUEST_RESPONSE_CAPPED`. `readDir` now skips names starting with `.`, matching the connector corpus rule and the Notes page; search no longer returns audit state files and guest Search brain works again. Pins: `tests/brain-notes-mcp.test.js`.
+- **Operator multi-option panels now have live coverage for their remaining options.** Streams lifecycle: lease, release, re-lease, complete, fail, delete. Budgets/Settlements: all read actions (escrow status, can-spend, workspace pool, list pools, member spend) and empty-form review validation for writes. Security/sudo: read task, suggest scopes, verify/enforce, and write-form validation. Brains: all 8 search-depth modes, note files, brain admin, stack/evolution reads plus write reviews, memory reads plus write reviews. Tools: Review action -> Confirm run works and shows the result. Guest: Brains tabs, Consensus status filters and agent view, Market type filters/details, Workbench task detail, Traveler invalid history refusal, Onboarding invalid token refusal.
+
+## Discovery: 2026-12-16 - Round 185 (guest runtime-state leak, verified guest binds, refusal detail, timeouts, chat tail)
+
+- **Runtime state/config files at the brain root are not corpus notes.** `brain.readDir` skipped dotfiles but still indexed `operator-seats.json` (seat token hashes) and `config.json` (can hold raw secrets), so guest `vant_search` and `brain_corpus` leaked them, and `brain_read('operator-seats')` returned seat hashes. `lib/brain.js` now excludes `config`, `operator-seats`, `nonce-ledger`, `nonce-offsite`, `brain`, `_core`, `skills`, and `islands` from the corpus; `brain_read` refuses those runtime state names (`E_BRAIN_RUNTIME_STATE`) except `config`, which stays redacted; `brain_corpus` redacts secret JSON fields. Pins: `tests/brain-notes-mcp.test.js`.
+- **Verify account-bound guest tokens against the pod before binding.** `POST /api/session` used a shape-only check (`vguest_`, <=512), so a fake token showed a saved guest seat. The account path now calls the pod (`brain_list`; 401 = refused, a JSON 200 / 403 / 429 accepted, a proxy HTML 200 not accepted) and returns `E_GUEST_REFUSED` or `E_GUEST_VERIFY_FAILED`; Settings and Onboarding show the error and keep no token in the tab on failure. Audit kinds: `auth.seat.guest.bound|refused`. Pins: `web/dashboard/test/operator-seat.test.ts`.
+- **Keep door refusal details and bound browser fetches.** `shortRefusal` dropped the door's plain detail whenever a code was present, so users lost the fixable reason; it now keeps both without double punctuation and adds friendly 429 wait wording. Core pod/relay fetches use the shared fallback-safe `timeoutSignal` helper (15s, 10s caps, 8s address checks) with clear timeout messages. Chat tail skips hidden tabs, guards in-flight reads per channel with a lock object, and preserves messages on a failed silent poll. Settings labels the operator token input, confirms Forget this device, and shows errors via alerts. Pins: `web/dashboard/test/users-typed-refusal.test.ts`, `web/dashboard/test/pod-seat-ui.test.tsx`.
+- **Live guest/admin/operator walk coverage.** All 49 routes were crawled in the fresh guest lane, an admin lane (unbound), and an operator-bound admin lane on the rebuilt frontend with no console errors, page errors, failed requests, API errors, or state leaks; guest Search brain for "preview" shows `preview-goals`/`preview-lessons`/`preview-note`/`welcome` and no runtime state, and Note files reading `operator-seats` shows the `E_BRAIN_RUNTIME_STATE` refusal with no hashes; an invalid guest bind shows "The guest seat was not saved" and leaves the current seat active in both Settings and Onboarding; Forget this device confirms and cancels cleanly; Chat tail shows its refresh note on a failed poll, keeps loaded content, and clears the note when polling recovers. Visible Audit inbox details, Context island rows, Habitats/RLS workspace addresses, Market results and refusal text, and Workbench refusal text now use plain wording (no raw JSON snippets or typed codes); raw JSON stays only under collapsed Details blocks. A live slow-pod pass (held `/api/mcp/exec` past 15s) showed the Chat timeout refusal, and hidden-tab tail sent zero polls while hidden and one poll after returning visible.
+## Discovery: 2026-12-02 - Round 185d (the base tip's four red suites: two classes, one dangling pointer)
+
+Merging the base (`56deb90a`) into `security` and running its wall showed SIX red
+suites, none of them from the round's own work: the tarball ceiling (702 > 700),
+two drifted generated files, a threat-model anchor, and two real defects.
+
+### The null-for-a-directory class (`FileStorage.read()` -> `null`)
+The base's Files-UI fix made `read()` return `null` for a directory instead of
+throwing EISDIR. Correct for a viewer, wrong for every writer that treats `null`
+as "no rows to merge": the escrow store handed out the DEFAULT budget over rows
+nobody could read (and `save()` only refused at the rename, with `EISDIR`), and
+the islands manifest REPLACED a path it could not read. Fix shape: ask `has()`
+before calling a `null` read "absent" - a path that EXISTS and answers no
+content is unreadable. Three sites: `lib/escrow.js` `_readEscrowResult` +
+`_saveEscrow`, `lib/islands.js` `_readManifestRaw`.
+- The base's own pins caught it: `audit-round47-escrowcorrupt` E6 and
+  `islands-truth` I7. Both were red on the base tip, not on this branch.
+- When a storage-layer convenience returns `null` for a second reason, grep the
+  READ-THEN-WRITE consumers, not the readers: a reader that treats null as
+  "fresh" only misreports; a merge-writer that does destroys rows.
+
+### A pin that pinned an address
+`tests/deadlines.test.js` D8 pinned the four deadline-free calls by `file:line`,
+so ANY unrelated edit above a call turned the census red. It now pins identity
+(`file :: call`). A line pin on a call site is churn; pin what the call IS.
+
+### The dangling stack pointer (issue #112's own law)
+`removeBrain()` spliced the stack and persisted it but never retargeted
+`currentBrain`, so `models/state.json` named a brain the stack no longer held -
+exactly what "the stack contains its active brain" forbids. A suite that
+pushes a scratch brain and pops it left the operator's tree with
+`currentBrain: 'rb-brain-stack'`, and every later read resolved a brain outside
+the stack. Fix: the pop retargets the pointer to the new head BEFORE
+`loadStack` persists it (the same order law as `switchBrain`, #227/#228), and
+both hydrate paths heal a drifted file. Pin in `tests/brain-stack-mcp.test.js`;
+verified discriminating on the pre-fix module.
+
+### Round-185d gate notes
+- Wall: 819 passed / 1 failed -> the returned-refusal census baseline (two new
+  escrow refusals, 180 -> 182). `node scripts/returned-refusal-census.js --write`.
+- The capability matrix is generated from `lib/`: any `lib/` edit needs
+  `node scripts/capability-matrix.js` before `capability-matrix.test.js` is green.
+- `git fetch origin` in this sandbox can leave remote-tracking refs stale; use an
+  explicit refspec before comparing with a merged PR.
+
+### Round-185d CI lane notes (the gates that red a PR nobody's code broke)
+- **The merge-time row gate** (`scripts/adversarial-row-gate.js`) fails any CHANGED `lib/` module the map does not name (`UNCLASSIFIED`). A sensitive module needs a row whose pack source contains the literal `lib/<name>.js`, or an audited `noRow` (reviewedBy + `YYYY-MM-DD` + why, citing the real pins). `lib/islands.js` is the `noRow` shape: no pack names it, so the annotation cites `tests/islands-truth.test.js` I1..I9.
+- **The cadence gate grades commit SUBJECTS** against `^(agent-<lane>|fix|chore|deps|docs|test|release|promotion|revert):`. A `round 185d: ...` subject reds the `ci` job. Rewriting messages only is safe: `git filter-branch -f --msg-filter ... origin/axolotl..HEAD` keeps every tree and parent (verify `git diff --stat <old> HEAD` is empty), then `git push --force-with-lease`.
+- **`crashtest-base` grades the MERGE BASE's exam** (`tests/` + `packs/` from `axolotl`) against the PR's `lib/`/`bin/`. When the base's own exam is stale it stays red on every PR until the fix lands on the base - it is the lane that refuses a PR which WEAKENS the exam. Prove the direction counterfactually (base tree + base pack = EXPLOITED; base tree + PR pack = REFUSED) and file it as an issue rather than chasing the lane green.
+- **`git add -A` re-adds deliberately deleted files.** `models/skills.json` was removed by the OSS cleanup commit and came back through a `git add -A`; the fix is `git rm --cached` + delete. Diff the staged list before committing a round.
+
+## Discovery: 2026-12-02 - Round 186 (the knob census told two lies, in opposite directions)
+
+Walked `scripts/scan-config-readers.js` (the declared-knob census) against the two
+knobs it reported as GAPs. Both answers were wrong, one in each direction - which
+is the more useful lesson: a census can under-report AND over-report, and the
+over-report is the one that trains operators to ignore it.
+
+### R186-1 (medium, real): `escrow.persistBudgets` was a declared knob nothing read
+`lib/escrow.js` constructor: `persistBudgets: options.persistBudgets !== false`.
+The knob is declared in `lib/config.js` (ENV registry + settings table, fallback
+true) and documented as the switch that keeps budget rows out of the brain, and
+the constructor never consulted it - so an ephemeral/read-only install still wrote
+on every spend. Same class as round 394's `escrow.defaultBudget`, one line above.
+Fix: resolve from config by PRESENCE (`_cfgPersistBudgets` + `_persistDefault`),
+caller's explicit value still wins.
+
+### R186-2 (low, false alarm): `msg.maxPublishDepth` was reported unread and is read
+`lib/msg.js _publishMaxDepth()` reads `config.get('msg').maxPublishDepth` and
+passes it as the guard override on every publish; `tests/depth-limit-truth.test.js`
+already pins both directions. The scan cannot see it because it is a SECTION read,
+not a key-name read. The allow-list entry now names the consumer instead of
+claiming a gap.
+
+### Testing laws learned this round
+- A census's allow-list needs the same scrutiny as its findings: an entry marked
+  `gap: true` that is not a gap is worse than no entry, because the scan is the
+  receipt operators trust. Check each GAP against the code before believing it.
+- `tests/scan-config-readers.test.js` pins the RECORDED gap list by exact array.
+  Closing a gap is a two-part change: wire the knob (or true the entry) AND update
+  the expected list - the pin's own message says so ("wire the knob and delete its
+  allow entry").
+- To pin "the knob reaches the constructor", spawn a child with the env var and
+  read `e.options.persistBudgets` plus a `setBudget` answer (`memoryOnly:true`,
+  `persisted:false`). Stashing the constructor change fails those two pins and
+  leaves the three controls green - the discriminating shape.
+- Blast radius for an escrow-constructor change: 23 escrow suites
+  (audit-round23/36/47/48/51/67, daily-cap, hold-clock, kernel, reconcile,
+  save-lock-truth, truth, zero-budget, escrow, forum-msg, key-escrow,
+  market-escrow-truth) all green.
+
+### Lane note: the promotion PR needs the `promotion` label
+`scripts/cadence.js` (the commit-subject / promotion gate) refuses a PR whose base
+is `staging` unless its head is `main` OR it carries the `promotion` label. The
+repo had NO such label, so `promote/axolotl-to-staging` -> `staging` reds the `ci`
+job until one exists: create the label once, then apply it per promotion PR.
+
+### R186-3 (high for the lane): the row gate blocked the house's own promotion
+The gate diffs a PR against its OWN base, so a promotion PR (axolotl -> staging,
+302 commits) reported ~40 `UNCLASSIFIED lib/<module>.js` + one
+`SENSITIVE-GAP-TOUCHED` for modules that landed, reviewed, months ago. A gate the
+canonical flow can never satisfy. Fix (`.github/workflows/test.yml`): a `staging`
+or `main` PR diffs against `origin/axolotl` (the reviewed tip), guarded by
+`git merge-base --is-ancestor origin/axolotl HEAD`; every other PR keeps its base,
+and a hotfix promotion (axolotl not an ancestor) falls back to the base = the
+conservative direction. Pin: `tests/promotion-row-gate.test.js` (4) - three
+workflow-shape pins (red when the step is reverted) and one throwaway-repo pin
+grading the git semantics both ways (identical promotion diffs empty; a post-tip
+module still shows).
+
+### Lane note: a new test file drifts the home stats feed
+`web/home/src/generated/stats.json` counts the suites. Adding a test file reds
+BOTH the `ci` job's stats leg and `sweep`'s `gen-stats-check` with
+`STATS: DRIFT (testSuites: committed=N computed=N+1)`. Fix: `node
+web/home/scripts/gen-stats.mjs` in the same commit as the new test, then
+`--check` to prove it.
+
+### R186-4: the cadence gate re-graded the whole promotion (the same class, a second gate)
+After the row gate went green, the promotion failed `CADENCE: FAIL (70 findings)` -
+all PREFIX refusals against commits merged months ago. The PREFIX rule grades what
+a PR introduces; a promotion's range is 302 already-graded commits. Fix in
+`scripts/cadence.js`: when the base is `staging`/`main`, the SUBJECTS come from
+`--prefix-base` (default `origin/axolotl`) guarded by `merge-base --is-ancestor`;
+the FILE list stays on the PR base (a promotion's diff is the whole delta, which
+is what the changelog/code-touch rules want); an empty subject range is the
+correct state for a promotion. The workflow now fetches `origin/axolotl` for a
+staging/main PR. Pin: `tests/promotion-cadence.test.js` (4, throwaway repo; the
+promotion pin is red pre-fix, `cadence-gate` 22/22 unchanged).
+
+**The reusable law:** every per-change gate that diffs against the PR base
+(row gate, cadence PREFIX, and any future one) is wrong for a promotion, because
+`staging`/`main` lag by hundreds of commits. Walk every gate that takes
+`origin/$BASE_REF` before opening a promotion, and give each one the reviewed-tip
+rule. Expect the next promotion to surface one more.
+
+### R186-5: the third gate, and the class pin that stops the fourth
+`crashtest-base` materialises the MERGE BASE's packs/tests and overlays the PR's
+lib/bin. For a promotion the merge base predates the code entirely, so the exam
+was noise. Fixed the same way (tip via `origin/axolotl`, ancestry-guarded, both
+refs printed: `exam tree: <sha> (merge base was <sha>)`).
+The class is now pinned, not the instances: `tests/promotion-gates.test.js` scans
+every workflow step that reads `BASE_REF` and grades (git diff / merge-base /
+git log / cadence.js / adversarial-row-gate.js) and requires a promotion branch
+plus an ancestry guard (in the step OR in the script it runs); an informational
+allowlist (the job-summary diff) must stay honest. Two of four pins flip when the
+pre-round workflow is restored.
+
+**Operational law: `git reset --hard` on a branch silently discards uncommitted
+edits and un-moves committed work.** Two of this round's edits were made while
+HEAD sat on the promote branch and were lost by a `git reset --hard
+origin/axolotl`; check `git branch --show-current` before every edit batch, and
+`git status` before any reset.
+
+### R186-6: a red tip is not someone else's problem (the base repair)
+`axolotl` moved to `04b17b53` (a concurrent lane's Round 185) and that tip was RED
+on five jobs. A red tip blocks every promotion, so each gap is fixed at its cause:
+`E_BRAIN_RUNTIME_STATE` (a new refusal at `mcp.js:417`) needed a 400 row in
+`lib/status-literals.js`; two generated matrices (`labs/{capability,tool-refusal}-matrix.md`)
+needed regenerating; and four `vant-dashboard` rows had never passed because a
+property-scoped door needs TWO seats the ride never gave it - the site origin
+(`VANT_PROPERTY_<ID>_ORIGIN`; absent = a documented 503) and the pod's `/mcp/exec`
+seat check (offline = DNS = a correct `E_GUEST_VERIFY_FAILED`).
+- Pack fix: `PROP_ENV` seated on every shape that names a `property:`.
+- Run-root fix: the `dash-auth` arm takes an opt-in `podStub` (stub-miss = typed
+  599, never a hang), mirroring the relay child's `spec.fetchStub` precedent.
+- **A skipped row looks exactly like a green row to the gate.** After the fix,
+  re-run the pack ALONE (`node scripts/crashtest-run.js --pack=vant-dashboard`)
+  and read the verdict text: "not armed" is a skip, not a pass.
+- **Watch the tip while you work.** A concurrent lane can push to `axolotl`
+  mid-session; `git ls-remote origin refs/heads/axolotl` before trusting your base,
+  and expect your PR's CI to inherit the tip's red.

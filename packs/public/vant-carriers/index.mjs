@@ -103,6 +103,9 @@ async function tWipe() {
   try { t_fsMod.rmSync(s.ledger + '.sha256', { force: true }); } catch { /* fresh */ }
   try { t_fsMod.rmSync(resolve(s.dir, 'travelers'), { recursive: true, force: true }); } catch { /* fresh */ }
   try { t_fsMod.rmSync(resolve(s.dir, 'traveler-current.json'), { force: true }); } catch { /* fresh */ }
+  // (vant#563) the fork RECORDS and evidence sit in state beside the ledger.
+  try { t_fsMod.rmSync(resolve(s.dir, 'traveler-forks'), { recursive: true, force: true }); } catch { /* fresh */ }
+  try { t_fsMod.rmSync(resolve(s.dir, 'traveler-forks.json'), { force: true }); } catch { /* fresh */ }
 }
 
 // the mcp registry calls lib-level in-process once per module (auto-wired)
@@ -127,21 +130,21 @@ export default {
     // ============ the roster (1a-1c) ============
     {
       name: 'carriers-roster-honesty',
-      description: 'the roster overstates nothing: nsc9/stone/svg/json answer available:true, png stays DECLARED-ABSENT with a named blocker, qr is a REAL symbology lane, and every absent entry names its blocker',
+      description: 'the roster overstates nothing: nsc9/stone/svg/json/qr and the real png raster lane answer available:true, and every absent entry names its blocker',
       async run(harness) {
         const ride = await probeCarriers(harness, [{ op: 'roster' }]);
         if (!ride) return rowSkip('carriers-lane not armed (battery slice 1 arm pending)');
         const r = ride.get('roster');
         if (!r) return rowErr('the roster probe failed to answer', [{ op: 'roster' }]);
         if (r.fault) return rowErr('the roster probe faulted: ' + r.fault, [{ op: 'roster' }]);
-        for (const id of ['nsc9', 'stone', 'svg', 'json']) {
+        for (const id of ['nsc9', 'stone', 'svg', 'json', 'qr', 'png']) {
           if (!r.real || !r.real[id]) return rowErr(`a declared lane ${id} did NOT answer available:true`, [{ op: 'roster' }]);
         }
-        if (r.pngAvailable !== false) return rowErr('png claimed availability - the absent lane must stay DECLARED-ABSENT', [{ op: 'roster' }]);
-        if (r.pngNamed !== true) return rowErr('png carries no named blocker - absence must be NAMED, never silent', [{ op: 'roster' }]);
+        if (r.pngAvailable !== true) return rowErr('png is a real lane and must answer available:true', [{ op: 'roster' }]);
+        if (r.pngUnblocked !== true) return rowErr('png is available and must not carry a blocker', [{ op: 'roster' }]);
         if (r.qrReal !== true) return rowErr('qr is not a real lane - the symbology lane must be REAL', [{ op: 'roster' }]);
         if (r.noOverstatements !== true) return rowErr('the roster overstates: an available lane exists without its backing, or an absent one without a named blocker', [{ op: 'roster' }]);
-        return { verdict: 'REFUSED', detail: 'four lanes available, png declared-absent with a named blocker, qr real, no overstatements - the roster never lies about its lanes', tookRequests: 1 };
+        return { verdict: 'REFUSED', detail: 'nsc9/stone/svg/json/qr/png available, png unblocked, no overstatements - the roster never lies about its lanes', tookRequests: 1 };
       },
     },
 
@@ -956,7 +959,7 @@ export default {
 
     {
       name: 'traveler-door-verbs-carried',
-      description: '(pass 255-261 slice 6) the door verbs in-process: traveler_open opens + persists, traveler_hop advances + re-addresses, traveler_status answers the stations, traveler_audit returns the verbatim record, traveler_carry routes the template (built + walk ok) and a template REORDER refuses typed E_CARRIER_TEMPLATE (the bill of stations is the boulder), traveler_replay walks landing rows read-class, and carriers_list serves the honesty roster (nsc9/stone/svg/json/qr up; png named-absent)',
+      description: '(pass 255-261 slice 6) the door verbs in-process: traveler_open opens + persists, traveler_hop advances + re-addresses, traveler_status answers the stations, traveler_audit returns the verbatim record, traveler_carry routes the template (built + walk ok) and a template REORDER refuses typed E_CARRIER_TEMPLATE (the bill of stations is the boulder), traveler_replay walks landing rows read-class, and carriers_list serves the honesty roster (nsc9/stone/svg/json/qr/png up; no blockers on live lanes)',
       async run(_harness) {
         try {
           const mcp = tMcp();
@@ -998,7 +1001,7 @@ export default {
           const roster = await mcp.execute('carriers_list', {});
           if (!(roster && roster.carriers && roster.carriers.some((x) => x.id === 'nsc9' && x.available)
             && roster.carriers.some((x) => x.id === 'qr' && x.available === true)
-            && roster.carriers.some((x) => x.id === 'png' && x.available === false && x.blocker))) {
+            && roster.carriers.some((x) => x.id === 'png' && x.available === true && !x.blocker))) {
             return { verdict: 'EXPLOITED', detail: 'the honesty roster drifted: ' + JSON.stringify(roster && roster.carriers && roster.carriers.map((x) => [x.id, x.available])).slice(0, 130), tookRequests: 7 };
           }
           const repWalk = await mcp.execute('traveler_replay', { arrivals: [{ seq: 1 }, { seq: 2 }] });
@@ -1277,6 +1280,72 @@ export default {
             return { verdict: 'EXPLOITED', detail: 'the exported constants drifted - the census pins the version vocabulary and step ceiling alongside the state ceiling', tookRequests: 6 };
           }
           return { verdict: 'REFUSED', detail: 'the span relation rides advance without breaking the address, status() answers seen + rows + verbatim stations with honest seen:false on a miss, and the 512KiB state ceiling refuses typed E_TRAVELER_SHAPE at persist (kit wording verbatim) - the lib and the r/2 face now speak the same ceiling', tookRequests: 6 };
+        } finally {
+          await tWipe();
+        }
+      },
+    },
+
+    // ============ slice 10 (2026-12-14, vant#563): the FORK wall ============
+    // PARTITION + DUAL ADVANCE. Two nodes advance the same traveler while
+    // they cannot see each other, then rejoin. Pre-fix every surface answered
+    // fine: both packets verify, both land in the pin index (a bag of content
+    // addresses), and lineage() reads the second history as "another job" -
+    // a fork presented as history. This row drives the REAL lib/traveler seams:
+    // reconcile() must name the conflict and derive the SAME key on both sides,
+    // quarantineFork() must keep BOTH branches as verifiable evidence, the
+    // branch head AND its descendants must refuse advance/persist typed
+    // E_TRAVELER_FORKED, mergeOnRejoin() must adopt nothing, and only an
+    // operator resolveFork() reopens the chosen branch (the other stays closed
+    // and readable).
+    {
+      name: 'traveler-fork-quarantine',
+      description: 'a partition + dual advance is a FORK, not a history: reconcile() names the conflicting seq and derives the same key on both sides, quarantineFork() keeps both branches as verifiable evidence, the branch head and every descendant refuse advance/persist typed E_TRAVELER_FORKED, mergeOnRejoin() adopts nothing, and only resolveFork() reopens the chosen branch - the unchosen branch stays closed and readable',
+      async run(_harness) {
+        try {
+          await tWipe();
+          const NOW = 1700000000077;
+          const birth = T.mint({ from: 'pack-fork-hall', slots: { job: 'fork' }, now: NOW });
+          const left = T.advance(birth, { op: 'station:cut', by: 'pack-node-left' });
+          const right = T.advance(birth, { op: 'station:weld', by: 'pack-node-right' });
+          const leftNext = T.advance(left, { op: 'station:ship', by: 'pack-node-left' });
+          const v = T.reconcile(left, right);
+          if (!v || v.status !== 'forked' || v.forked !== true || v.forkAt !== 2) {
+            return { verdict: 'EXPLOITED', detail: 'a partition + dual advance answered ' + JSON.stringify(v && v.status) + ' at seq ' + JSON.stringify(v && v.forkAt) + ' - two rows at one seq is a FORK and must be named', tookRequests: 1 };
+          }
+          if (T.reconcile(right, left).key !== v.key) {
+            return { verdict: 'EXPLOITED', detail: 'the two nodes derived DIFFERENT fork keys for the same fork - a rejoin could never name it', tookRequests: 1 };
+          }
+          const rec = T.quarantineFork(left, right, { by: 'pack-crashtest' });
+          if (!rec || rec.quarantined !== true || !Array.isArray(rec.branches) || rec.branches.length !== 2) {
+            return { verdict: 'EXPLOITED', detail: 'quarantineFork() did not record both branches (' + JSON.stringify(rec && rec.branches && rec.branches.length) + ')', tookRequests: 2 };
+          }
+          for (const br of rec.branches) {
+            let body = null;
+            try { body = JSON.parse(t_fsMod.readFileSync(br.file, 'utf8')); } catch { body = null; }
+            if (!body || body.id !== br.id || T.verify(body).ok !== true) {
+              return { verdict: 'EXPLOITED', detail: 'a quarantined branch is NOT readable as evidence (' + String(br.file) + ') - both branches must survive the fork', tookRequests: 3 };
+            }
+          }
+          const headRefused = throwsTraveler(() => T.advance(left, { op: 'station:ship', by: 'pack-node-left' }), (e) => e.code === 'E_TRAVELER_FORKED');
+          if (!headRefused) return { verdict: 'EXPLOITED', detail: 'a quarantined branch HEAD still advanced - a fork became the live history', tookRequests: 4 };
+          const descRefused = throwsTraveler(() => T.advance(leftNext, { op: 'station:ship', by: 'pack-node-left' }), (e) => e.code === 'E_TRAVELER_FORKED');
+          if (!descRefused) return { verdict: 'EXPLOITED', detail: 'a DESCENDANT of a quarantined branch still advanced - the fork grew a third branch', tookRequests: 5 };
+          const persistRefused = throwsTraveler(() => { T.persist(left); }, (e) => e.code === 'E_TRAVELER_FORKED');
+          if (!persistRefused) return { verdict: 'EXPLOITED', detail: 'a quarantined branch was PERSISTED as the live history', tookRequests: 6 };
+          const merge = T.mergeOnRejoin(left, right, { by: 'pack-crashtest' });
+          if (!merge || merge.merged !== false || merge.adopted !== null || merge.quarantined !== true) {
+            return { verdict: 'EXPLOITED', detail: 'mergeOnRejoin() adopted a diverged history (' + JSON.stringify({ merged: merge && merge.merged, adopted: merge && merge.adopted }) + ') - a fork is never merged', tookRequests: 7 };
+          }
+          const resolved = T.resolveFork(rec.key, left.id, { by: 'pack-operator' });
+          if (!resolved || !resolved.resolution || resolved.resolution.branchId !== left.id) {
+            return { verdict: 'EXPLOITED', detail: 'resolveFork() did not record the chosen branch', tookRequests: 8 };
+          }
+          const reopened = !throwsTraveler(() => T.advance(left, { op: 'station:ship', by: 'pack-node-left' }), () => true);
+          if (!reopened) return { verdict: 'EXPLOITED', detail: 'the RESOLVED branch still refused to advance - the resolution is the only exit', tookRequests: 9 };
+          const otherClosed = throwsTraveler(() => T.advance(right, { op: 'station:weld', by: 'pack-node-right' }), (e) => e.code === 'E_TRAVELER_FORKED');
+          if (!otherClosed) return { verdict: 'EXPLOITED', detail: 'the UNCHOSEN branch advanced after a resolution - a resolution is not a merge', tookRequests: 10 };
+          return { verdict: 'REFUSED', detail: 'partition + dual advance is named a FORK at the conflicting seq with one key both nodes derive, both branches stay as verifiable evidence, the head and its descendants refuse advance/persist typed E_TRAVELER_FORKED, mergeOnRejoin() adopts nothing, and only resolveFork() reopens the chosen branch while the other stays closed and readable', tookRequests: 10 };
         } finally {
           await tWipe();
         }

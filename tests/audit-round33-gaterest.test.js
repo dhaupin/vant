@@ -74,7 +74,7 @@ function codeOf(promise) {
     );
 }
 
-const SPACE = 'r33gate';
+const SPACE = 'workspace';
 
 (async () => {
     // TmpSpace is sudo-secured: a bare process (taskId 'default') is refused

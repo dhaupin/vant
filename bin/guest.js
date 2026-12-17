@@ -9,6 +9,7 @@
  *   vant guest list                              Roster (no secrets, ever)
  *   vant guest revoke <id|name>                  Denylist: dead at once, forever
  *   vant guest pair --code <code>                Redeem `vant headless`'s pairing code
+ *   vant guest seat --name <name> [--expires 1h]  Mint a short-lived operator seat token
  *
  * Tokens are `vguest_<id>_<secret>` randoms, hashed at rest (SHA-256); the
  * raw secret prints ONCE at issue time. Roles map onto the sandbox
@@ -19,6 +20,7 @@
 const args = process.argv.slice(2);
 const subcmd = args[0] || 'help';
 const guests = require('../lib/guests');
+const operatorSeats = require('../lib/operator-seat');
 
 if (subcmd === '-h' || subcmd === '--help' || subcmd === 'help') {
     console.log(`
@@ -31,6 +33,10 @@ Usage:
   vant guest list                       Roster (raw tokens never shown)
   vant guest revoke <id|name>           Revoke (denylist: dead now + forever)
   vant guest pair --code <code>         Redeem the headless pairing code
+  vant guest seat --name <name> [--expires 1h] [--brain <name>]
+      Mint a short-lived operator seat token (vopcap_..., default 1h, max 24h).
+      NOT a guest identity: it allows only the admin dashboard tools and the
+      narrow relay/work/traveler tools; every other door tool is refused.
 
 Roles ride the sandbox capability vocabulary (observer: read-only;
 human: +write +spawn — the operator dashboard; agent: +exec). Trust levels
@@ -45,6 +51,28 @@ const flag = (name) => {
     return i >= 0 && args[i + 1] && !args[i + 1].startsWith('-') ? args[i + 1] : undefined;
 };
 const brain = flag('--brain') !== undefined ? flag('--brain') : undefined;
+
+if (subcmd === 'seat' || subcmd === 'operator-seat') {
+    const name = flag('--name');
+    if (!name) {
+        console.error('Usage: vant guest seat --name <name> [--expires 1h] [--brain <name>]');
+        process.exit(2);
+    }
+    try {
+        const issued = operatorSeats.issue(name, {
+            expires: flag('--expires') === undefined ? undefined : flag('--expires'),
+            brain
+        });
+        console.log('🪑 Operator seat issued: ' + issued.seat.id + ' (' + issued.seat.name + ', expires ' + new Date(issued.seat.expiresAt).toISOString() + ')');
+        console.log('   TOKEN (shown ONCE — the ledger stores only its SHA-256 hash):');
+        console.log('   ' + issued.token);
+        console.log('   Use it as a Bearer token for the dashboard admin seat; it is not a guest and cannot manage anything outside the fixed tool allowlist.');
+        process.exit(0);
+    } catch (e) {
+        console.error('❌ ' + e.message);
+        process.exit(1);
+    }
+}
 
 if (subcmd === 'issue' || subcmd === 'i') {
     const name = flag('--name');
@@ -124,5 +152,5 @@ if (subcmd === 'pair') {
     process.exit(1);
 }
 
-console.error('Usage: vant guest <issue|list|revoke|pair> — run `vant guest --help` for the full surface.');
+console.error('Usage: vant guest <issue|list|revoke|pair|seat> — run `vant guest --help` for the full surface.');
 process.exit(2);

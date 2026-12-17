@@ -1,0 +1,68 @@
+name: dependabot security automerge
+
+# (vant#615) THE FAST LANE, MECHANISED.
+#
+# A dependency fix driven by an advisory must not queue behind feature work.
+# `dependabot.yml` already opens the security updates alone (the
+# `applies-to: security-updates` group); this lane is what merges one when the
+# wall is green.
+#
+# WHY `workflow_run` AND NOT `pull_request`: a workflow triggered by a PR from
+# Dependabot gets a READ-ONLY `GITHUB_TOKEN`, so it could not enable a merge at
+# all. `workflow_run` runs the default branch's copy of THIS file, after the
+# named workflow finishes, with the write scope below - and it never checks out
+# or executes PR code, which is what makes the write safe.
+#
+# WHAT IT MERGES: nothing. `gh pr merge --auto` ENABLES auto-merge, and GitHub
+# merges only after the required checks pass. The five rules in
+# `scripts/security-update-gate.js` decide eligibility (Dependabot author,
+# `axolotl` base, the `security` label or an OPEN advisory, no draft/conflict,
+# manifest and lockfile only).
+#
+# OWNER-SIDE, ONCE (documented in SECURITY.md, not a file this lane can set):
+#   - Settings -> General -> "Allow auto-merge" ON,
+#   - a required-check set on `axolotl` (the wall jobs),
+#   - this file must exist on the DEFAULT branch for `workflow_run` to fire, so
+#     the lane goes live when `axolotl` is promoted, not when it merges here.
+# Until those are set the gate reports AUTO-MERGE-UNAVAILABLE and leaves the PR
+# for a maintainer - the documented manual step, not a silent no-op.
+on:
+  workflow_run:
+    workflows: ['VANT CI']
+    types: [completed]
+
+permissions:
+  contents: read
+
+jobs:
+  gate:
+    # Only a green PR run is worth gating on, and only a PR run at all.
+    if: >-
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write   # enable auto-merge on the PR; GitHub does the merge
+    timeout-minutes: 5
+    steps:
+      # A checkout of the DEFAULT branch (workflow_run never carries PR code);
+      # the gate script lives here, so the lane runs the reviewed copy.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: enable auto-merge for an eligible security update
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+        run: |
+          set -e
+          # The completed run names its PRs; that is the only link the token can
+          # read from a workflow_run payload, and it is data, never a code path.
+          PRS="$(gh api "repos/$REPO/actions/runs/$RUN_ID/pull_requests" --jq '.[].number')"
+          if [ -z "$PRS" ]; then
+            echo "dependabot-automerge: run $RUN_ID carries no PR - nothing to gate"
+            exit 0
+          fi
+          for N in $PRS; do
+            node scripts/security-update-gate.js --repo "$REPO" --pr "$N" --apply
+          done

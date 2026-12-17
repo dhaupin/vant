@@ -26,6 +26,7 @@ const SCRATCH_BRAIN = require('./scratch-brain').scratchBrain('op-test-' + Date.
 
 const path = require('path');
 const fs = require('fs');
+const os = require('os');
 const { spawnSync } = require('child_process');
 const ROOT = path.resolve(__dirname, '..');
 
@@ -47,11 +48,11 @@ function assert(cond, msg) { if (!cond) throw new Error(msg || 'assertion failed
 function lib(name) { return path.join(ROOT, 'lib', name); }
 
 /** Run a node snippet as a REAL child process sharing the scratch brain. */
-function coldRun(script, label) {
+function coldRun(script, label, extraEnv = {}) {
     const r = spawnSync('node', ['-e', script], { timeout: 30000,
         cwd: ROOT,
         encoding: 'utf8',
-        env: { ...process.env, VANT_BRAIN: SCRATCH_BRAIN }
+        env: { ...process.env, VANT_BRAIN: SCRATCH_BRAIN, ...extraEnv }
     });
     if (r.status !== 0) throw new Error(label + ' child exit ' + r.status + ': ' + (r.stderr || r.stdout).slice(0, 400));
     return r.stdout;
@@ -171,6 +172,83 @@ async function main() {
         `, 'positive');
         assert(/SPAWN=\{"id":"agent_/.test(out), 'spawn must succeed in cold child with persisted caps: ' + out.slice(0, 300));
         assert(/FLUSHED/.test(out), 'flush must complete');
+    });
+
+    await test('legacy operatorCapabilities without canDelete upgrades on cold boot (Round 177 path)', () => {
+        // Existing installs persisted only canRead/canWrite/canSpawn. Boot must
+        // hydrate canDelete so shared tmp delete/clear stop refusing.
+        const existing = config.loadBrainConfig(SCRATCH_BRAIN) || {};
+        const merged = { ...existing, orgchart: { ...(existing.orgchart || {}), operatorCapabilities: { canRead: true, canWrite: true, canSpawn: true } } };
+        assert(config.saveBrainConfig(SCRATCH_BRAIN, merged), 'saveBrainConfig failed');
+        const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'vant-opcaps-'));
+        try {
+            const out = coldRun(`
+                process.env.VANT_TMP_ROOT = ${JSON.stringify(tmpRoot)};
+                (async () => {
+                    require(${JSON.stringify(lib('boot'))}).init({ taskId: 'upgrade', scopes: ['read','write'], debug: false });
+                    const sb = require(${JSON.stringify(lib('sandbox'))});
+                    const tmp = require(${JSON.stringify(lib('tmp'))});
+                    const put = await tmp.put('shared', 'legacy-upgrade.txt', 'x');
+                    const del = await tmp.delete('shared', 'legacy-upgrade.txt');
+                    const listed = await tmp.list('shared');
+                    console.log('UPGRADE=' + JSON.stringify({ canDelete: sb.can('canDelete'), saved: put.saved, deleted: del.deleted, files: listed.files.length }));
+                })().catch(e => console.log('UPGRADE-ERR=' + (e.code || e.name) + ':' + e.message));
+            `, 'canDelete upgrade');
+            const m = out.match(/UPGRADE=(\{.*\})/);
+            assert(m, 'upgrade line missing: ' + out.slice(0, 300));
+            const got = JSON.parse(m[1]);
+            assert(got.canDelete === true, 'legacy canDelete must hydrate true: ' + m[1]);
+            assert(got.saved === 'legacy-upgrade.txt' && got.deleted === 'legacy-upgrade.txt' && got.files === 0,
+                'tmp shared put/delete must work after upgrade: ' + m[1]);
+        } finally {
+            fs.rmSync(tmpRoot, { recursive: true, force: true });
+        }
+    });
+
+    await test('explicit canDelete:false is not widened by the upgrade rule', () => {
+        const existing = config.loadBrainConfig(SCRATCH_BRAIN) || {};
+        const merged = { ...existing, orgchart: { ...(existing.orgchart || {}), operatorCapabilities: { canRead: true, canWrite: true, canSpawn: true, canDelete: false } } };
+        assert(config.saveBrainConfig(SCRATCH_BRAIN, merged), 'saveBrainConfig failed');
+        const out = coldRun(`
+            require(${JSON.stringify(lib('boot'))}).init({ taskId: 'explicit-deny', scopes: ['read','write'], debug: false });
+            const sb = require(${JSON.stringify(lib('sandbox'))});
+            console.log('EXPLICIT=' + JSON.stringify({ canDelete: sb.can('canDelete') }));
+        `, 'explicit canDelete false');
+        const m = out.match(/EXPLICIT=(\{.*\})/);
+        assert(m, 'explicit line missing: ' + out.slice(0, 200));
+        assert(JSON.parse(m[1]).canDelete === false, 'explicit canDelete:false must stay false: ' + m[1]);
+    });
+
+    await test('legacy operatorCapabilities without canTrade upgrades on cold boot', () => {
+        // Existing installs persisted only canRead/canWrite/canSpawn. Boot must
+        // hydrate canTrade so dashboard market trades stop refusing.
+        const existing = config.loadBrainConfig(SCRATCH_BRAIN) || {};
+        const merged = { ...existing, orgchart: { ...(existing.orgchart || {}), operatorCapabilities: { canRead: true, canWrite: true, canSpawn: true } } };
+        assert(config.saveBrainConfig(SCRATCH_BRAIN, merged), 'saveBrainConfig failed');
+        const out = coldRun(`
+            require(${JSON.stringify(lib('boot'))}).init({ taskId: 'trade-upgrade', scopes: ['read','write'], debug: false });
+            const sb = require(${JSON.stringify(lib('sandbox'))});
+            console.log('TRADE=' + JSON.stringify({ canTrade: sb.can('canTrade'), canDelete: sb.can('canDelete') }));
+        `, 'canTrade upgrade');
+        const m = out.match(/TRADE=(\{.*\})/);
+        assert(m, 'trade line missing: ' + out.slice(0, 300));
+        const got = JSON.parse(m[1]);
+        assert(got.canTrade === true, 'legacy canTrade must hydrate true: ' + m[1]);
+        assert(got.canDelete === true, 'legacy canDelete must also hydrate true: ' + m[1]);
+    });
+
+    await test('explicit canTrade:false is not widened by the upgrade rule', () => {
+        const existing = config.loadBrainConfig(SCRATCH_BRAIN) || {};
+        const merged = { ...existing, orgchart: { ...(existing.orgchart || {}), operatorCapabilities: { canRead: true, canWrite: true, canSpawn: true, canDelete: true, canTrade: false } } };
+        assert(config.saveBrainConfig(SCRATCH_BRAIN, merged), 'saveBrainConfig failed');
+        const out = coldRun(`
+            require(${JSON.stringify(lib('boot'))}).init({ taskId: 'explicit-trade-deny', scopes: ['read','write'], debug: false });
+            const sb = require(${JSON.stringify(lib('sandbox'))});
+            console.log('EXPLICIT_TRADE=' + JSON.stringify({ canTrade: sb.can('canTrade') }));
+        `, 'explicit canTrade false');
+        const m = out.match(/EXPLICIT_TRADE=(\{.*\})/);
+        assert(m, 'explicit trade line missing: ' + out.slice(0, 300));
+        assert(JSON.parse(m[1]).canTrade === false, 'explicit canTrade:false must stay false: ' + m[1]);
     });
 
     await test('widen-only: boot never NARROWS a host-configured sandbox', () => {

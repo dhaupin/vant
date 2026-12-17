@@ -29,30 +29,29 @@ export default function Terms() {
   return (
     <Page title="Terms of use">
       <P>
-        Vant, and this dashboard (codename Bolete), are open-source
-        software. This dashboard is a window onto YOUR OWN Vant pod: it
-        displays and forwards requests to systems you operate.
+        Vant and this dashboard (called Bolete) are open-source software.
+        This dashboard is a view into your own Vant pod. It shows and
+        forwards requests to systems you run.
       </P>
       <P>
-        NO WARRANTY: the software is provided as-is, without any
+        <strong>No warranty.</strong> The software comes as is, with no
         guarantee of fitness, availability, or correctness. Data can be
-        lost. Use at your own risk.
+        lost. Use it at your own risk.
       </P>
       <P>
-        NO LIABILITY: we are not responsible for data loss, PII leaks, or
-        anything the agents on your pods do. Agents act autonomously
-        according to the boundaries you configure; you approve their
-        writes.
+        <strong>No liability.</strong> We are not responsible for data
+        loss, personal data leaks, or anything the agents on your pods
+        do. Agents act on their own within the boundaries you set; you
+        approve their writes.
       </P>
       <P>
-        NO DATA COLLECTION BY THE PROJECT: the dashboard does not ship
-        your tokens or your brain data anywhere. What your pod and your
-        infra do is governed by your own deployment.
+        <strong>No data collection by the project.</strong> The dashboard
+        does not send your tokens or your brain data anywhere. Your pod
+        and your own infrastructure are governed by your own deployment.
       </P>
       <P>
-        The upstream license and its supplemental terms live in the
-        repo's LEGAL.md. This page is an honest summary, not legal
-        advice.
+        The upstream license and its supplemental terms are in the repo's
+        LEGAL.md. This page is a plain summary, not legal advice.
       </P>
     </Page>
   );

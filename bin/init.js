@@ -211,15 +211,26 @@ async function main() {
         if (org.operatorScopes && org.operatorScopes.includes('write')) {
             ok('operator grant already persisted (orgchart.operatorScopes includes write)');
             if (org.operatorCapabilities && org.operatorCapabilities.canWrite) {
-                ok('operator capabilities already persisted (canWrite)');
+                const previous = org.operatorCapabilities;
+                const migrated = require('../lib/operator-capabilities').migrateOperatorCapabilities(previous);
+                if (migrated.changed) {
+                    const gained = [];
+                    if (migrated.capabilities.canDelete === true && previous.canDelete !== true) gained.push('canDelete for tmp delete/clear');
+                    if (migrated.capabilities.canTrade === true && previous.canTrade !== true) gained.push('canTrade for market trade');
+                    org.operatorCapabilities = migrated.capabilities;
+                    config.saveBrainConfig(brain, Object.assign({}, existing, { orgchart: org }));
+                    ok('operator capabilities upgraded (added ' + gained.join(', ') + ')');
+                } else {
+                    ok('operator capabilities already persisted (canWrite)');
+                }
             } else {
-                org.operatorCapabilities = Object.assign({}, org.operatorCapabilities, { canRead: true, canWrite: true, canSpawn: true });
+                org.operatorCapabilities = Object.assign({}, org.operatorCapabilities, { canRead: true, canWrite: true, canSpawn: true, canDelete: true, canTrade: true });
                 config.saveBrainConfig(brain, Object.assign({}, existing, { orgchart: org }));
-                ok('operator capabilities persisted (canRead,canWrite,canSpawn — was missing canWrite)');
+                ok('operator capabilities persisted (canRead,canWrite,canSpawn,canDelete,canTrade — was missing canWrite)');
             }
         } else {
             org.operatorScopes = ['read', 'write', 'spawn', 'execute'];
-            org.operatorCapabilities = { canRead: true, canWrite: true, canSpawn: true };
+            org.operatorCapabilities = { canRead: true, canWrite: true, canSpawn: true, canDelete: true, canTrade: true };
             const saved = config.saveBrainConfig(brain, Object.assign({}, existing, { orgchart: org }));
             if (!saved) warn('operator grant NOT persisted (brain config write failed) — run `vant org config --set-operator-scopes read,write,spawn,execute`');
             else ok('operator grant persisted (scopes read,write,spawn,execute + canWrite — fresh write processes no longer bounce)');

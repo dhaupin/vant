@@ -19,6 +19,7 @@ They follow one shape, the same one `scripts/scan-bounds.js` uses:
 node scripts/audit-runtime.js          # human output, exit 1 on a finding
 node scripts/audit-runtime.js --json   # machine output
 node scripts/audit-runtime.js --target <dir>   # scan another tree
+node scripts/audit-runtime.js --stamp-fs       # lower the fs ceiling, in the commit that earned it
 ```
 
 A ledger row is a decision, not a silence. A row that matches nothing fails
@@ -48,14 +49,22 @@ One measured bypass is printed every run: `lib/context.js` runs
 fixed and carries no caller data, but it is a shell string that hides its own
 failure; `execFile` is the fix.
 
-### What does not gate, and why that is not a blessing
+### What is a ratchet, not a gate
 
-`fs`. Measured at 0.8.6: **81 files** under `lib/` call the `fs` built-in
-directly, at **511 call sites**. A gate that is red on every run for 81 files
-is a gate that gets disabled in a week, and routing state IO through
-`lib/storage/*` is its own piece of work. So the scan prints the census
-(file count, call sites, examples) on every run and exits 0 on it. The number
-is in the output of every CI run: a new one shows up in the diff.
+`fs`. At this cut **98 files** under `lib/` call the `fs` built-in directly, at
+**681 call sites**. A gate that is red on every run for 98 files is a gate that
+gets disabled in a week, and routing state IO through `lib/storage/*` is its
+own piece of work. So the census is a ceiling, not a verdict on today's tree:
+
+- `scripts/runtime-fs-baseline.json` records `files` and `calls`.
+- A tree above either number fails with `E_FS_CENSUS_GROWTH`. This is the
+  issue's own example made mechanical: the present 98 files pass, a 99th
+  `require('fs')` does not, and the finding names the file and line.
+- A tree at or below the ceiling passes and prints the headroom.
+- `--stamp-fs` lowers the ceiling, and only in the commit that earned it: it
+  refuses to raise it, so growth can never be stamped away.
+- A missing or unreadable baseline fails the repo run (`E_FS_BASELINE_MISSING`),
+  so deleting the file cannot disarm the check.
 
 ## Dispatch: a handler reached without pipeline.run
 

@@ -1,0 +1,5 @@
+{
+  "version": 1,
+  "note": "One row per security report: { id, severity, reported, acknowledged }. The id is VANT-SEC-<year>-<nnn>; the advisory id (GHSA-...) is added when one is published. Zero rows today means no report has been recorded, which is not a claim about responsiveness.",
+  "intake": []
+}

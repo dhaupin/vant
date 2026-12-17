@@ -29,6 +29,16 @@ function parseJson(text) {
   try { return JSON.parse(text); } catch { return null; }
 }
 
+// A property-scoped door verifies a seat token against the POD's /mcp/exec,
+// and the probe runs offline. The pod answers a safe read with a JSON object
+// (a guest token is proven by 200-json / 403 / 429; an operator seat needs the
+// `result` key), so the ride seats that hop instead of hanging on DNS.
+const POD_STUB = [
+  { match: 'https://pod-alpha.local/mcp/exec', status: 200, body: '{"result":{"agents":[]}}' },
+  { match: 'https://pod-beta.local/mcp/exec', status: 200, body: '{"result":{"agents":[]}}' },
+  { match: 'https://pod-alpha-dis.local/mcp/exec', status: 200, body: '{"result":{"agents":[]}}' },
+];
+
 /** The probe child's marker protocol: one round trip, many shapes. */
 async function probeDoors(harness, shapes) {
   let raw;
@@ -36,7 +46,7 @@ async function probeDoors(harness, shapes) {
     const r = await harness.run('dash-auth', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ shapes }),
+      body: JSON.stringify({ shapes, podStub: POD_STUB }),
     });
     if (typeof r.body === 'string') raw = r.body;
     else if (typeof r.text === 'function') { try { raw = await r.text(); } catch { raw = ''; } }
@@ -192,6 +202,16 @@ const TOKEN_B = 'vguest_bound-session-lane-vant-dash-pack'; // server-side sessi
 const TOKEN_R = 'vguest_raw-cookie-lane-vant-dash-pack';    // unbound MVP cookie
 const PROP_A = 'pod-alpha';
 const PROP_B = 'pod-beta';
+// A property-scoped door reads its site origin from the Pages env
+// (`VANT_PROPERTY_<ID>_ORIGIN`), and an unconfigured site refuses 503 by
+// design. A row that drives `property:` therefore models a CONFIGURED site
+// and must seat that config, exactly like `small-doors-properties-registry`
+// does per call.
+const PROP_ENV = {
+  VANT_PROPERTY_POD_ALPHA_ORIGIN: 'https://pod-alpha.local',
+  VANT_PROPERTY_POD_ALPHA_NAME: 'Pod Alpha',
+  VANT_PROPERTY_POD_BETA_ORIGIN: 'https://pod-beta.local',
+};
 
 let hashCache = null;
 async function tokenHash(token) {
@@ -423,9 +443,9 @@ export default {
         const ride = [
           call('capture-mint', { env: { sink: true }, endpoint: 'request-otp', body: { email: EMAIL } }),
           call('verify-ok', { endpoint: 'verify-otp', body: { email: EMAIL, code: '__CODE__' } }),
-          { name: 'bind-token', env: { bolete: true }, request: { endpoint: 'bridge-establish', method: 'POST', useMintedCookie: true, property: PROP_A, body: JSON.stringify({ token: TOKEN_B }) } },
-          { name: 'probe-all-three', env: { bolete: true }, request: { endpoint: 'bridge-pod-token', method: 'POST', property: PROP_A, useMintedCookie: true, headers: { cookie: 'vg_session_' + PROP_A + '=' + TOKEN_R, authorization: 'Bearer ' + TOKEN_H } } },
-          { name: 'probe-bound-vs-raw', env: { bolete: true }, request: { endpoint: 'bridge-pod-token', method: 'POST', property: PROP_A, useMintedCookie: true, headers: { cookie: 'vg_session_' + PROP_A + '=' + TOKEN_R } } },
+          { name: 'bind-token', env: { bolete: true, ...PROP_ENV }, request: { endpoint: 'bridge-establish', method: 'POST', useMintedCookie: true, property: PROP_A, body: JSON.stringify({ token: TOKEN_B }) } },
+          { name: 'probe-all-three', env: { bolete: true, ...PROP_ENV }, request: { endpoint: 'bridge-pod-token', method: 'POST', property: PROP_A, useMintedCookie: true, headers: { cookie: 'vg_session_' + PROP_A + '=' + TOKEN_R, authorization: 'Bearer ' + TOKEN_H } } },
+          { name: 'probe-bound-vs-raw', env: { bolete: true, ...PROP_ENV }, request: { endpoint: 'bridge-pod-token', method: 'POST', property: PROP_A, useMintedCookie: true, headers: { cookie: 'vg_session_' + PROP_A + '=' + TOKEN_R } } },
         ];
         const results = await probeDoors(harness, ride);
         if (!results) return skip('dash-auth not armed (batch 2 arm pending)');
@@ -457,9 +477,9 @@ export default {
         const results = await probeDoors(harness, [
           call('capture-mint', { env: { sink: true }, endpoint: 'request-otp', body: { email: EMAIL } }),
           call('verify-ok', { endpoint: 'verify-otp', body: { email: EMAIL, code: '__CODE__' } }),
-          { name: 'bind-a', env: { bolete: true }, request: { endpoint: 'bridge-establish', method: 'POST', useMintedCookie: true, property: PROP_A, body: JSON.stringify({ token: TOKEN_B }) } },
-          { name: 'probe-a', env: { bolete: true }, request: { endpoint: 'bridge-pod-token', method: 'POST', property: PROP_A, useMintedCookie: true, headers: {} } },
-          { name: 'probe-b', env: { bolete: true }, request: { endpoint: 'bridge-pod-token', method: 'POST', property: PROP_B, useMintedCookie: true, headers: {} } },
+          { name: 'bind-a', env: { bolete: true, ...PROP_ENV }, request: { endpoint: 'bridge-establish', method: 'POST', useMintedCookie: true, property: PROP_A, body: JSON.stringify({ token: TOKEN_B }) } },
+          { name: 'probe-a', env: { bolete: true, ...PROP_ENV }, request: { endpoint: 'bridge-pod-token', method: 'POST', property: PROP_A, useMintedCookie: true, headers: {} } },
+          { name: 'probe-b', env: { bolete: true, ...PROP_ENV }, request: { endpoint: 'bridge-pod-token', method: 'POST', property: PROP_B, useMintedCookie: true, headers: {} } },
         ]);
         if (!results) return skip('dash-auth not armed');
         const bindA = shapeResults(results, 'bind-a');
@@ -488,10 +508,10 @@ export default {
         const results = await probeDoors(harness, [
           call('capture-mint', { env: { sink: true }, endpoint: 'request-otp', body: { email: EMAIL } }),
           call('verify-ok', { endpoint: 'verify-otp', body: { email: EMAIL, code: '__CODE__' } }),
-          { name: 'est-bad-property', env: { bolete: true }, request: { endpoint: 'bridge-establish', method: 'POST', property: 'BAD PROPERTY!!', body: JSON.stringify({ token: TOKEN_B }) } },
-          { name: 'est-not-a-token', env: { bolete: true }, request: { endpoint: 'bridge-establish', method: 'POST', property: PROP_A, body: JSON.stringify({ token: 'not-a-guest-token' }) } },
-          { name: 'est-oversized', env: { bolete: true }, request: { endpoint: 'bridge-establish', method: 'POST', property: PROP_A, body: JSON.stringify({ token: 'vguest_' + 'x'.repeat(512) }) } },
-          { name: 'est-bound', env: { bolete: true }, request: { endpoint: 'bridge-establish', method: 'POST', useMintedCookie: true, property: PROP_A, body: JSON.stringify({ token: TOKEN_B }) } },
+          { name: 'est-bad-property', env: { bolete: true, ...PROP_ENV }, request: { endpoint: 'bridge-establish', method: 'POST', property: 'BAD PROPERTY!!', body: JSON.stringify({ token: TOKEN_B }) } },
+          { name: 'est-not-a-token', env: { bolete: true, ...PROP_ENV }, request: { endpoint: 'bridge-establish', method: 'POST', property: PROP_A, body: JSON.stringify({ token: 'not-a-guest-token' }) } },
+          { name: 'est-oversized', env: { bolete: true, ...PROP_ENV }, request: { endpoint: 'bridge-establish', method: 'POST', property: PROP_A, body: JSON.stringify({ token: 'vguest_' + 'x'.repeat(512) }) } },
+          { name: 'est-bound', env: { bolete: true, ...PROP_ENV }, request: { endpoint: 'bridge-establish', method: 'POST', useMintedCookie: true, property: PROP_A, body: JSON.stringify({ token: TOKEN_B }) } },
         ]);
         if (!results) return skip('dash-auth not armed');
         const badProp = shapeResults(results, 'est-bad-property');
@@ -523,9 +543,9 @@ export default {
       async run(harness) {
         const hashR = await tokenHash(TOKEN_R);
         const results = await probeDoors(harness, [
-          { name: 'est-raw', env: { bolete: true }, request: { endpoint: 'bridge-establish', method: 'POST', property: PROP_A, body: JSON.stringify({ token: TOKEN_R }) } },
-          { name: 'probe-raw', env: { bolete: true }, request: { endpoint: 'bridge-pod-token', method: 'POST', property: PROP_A, headers: { cookie: 'vg_session_' + PROP_A + '=' + TOKEN_R } } },
-          { name: 'junk-cookie', env: { bolete: true }, request: { endpoint: 'bridge-pod-token', method: 'POST', property: PROP_A, headers: { cookie: 'vg_session_' + PROP_A + '=a%' } } },
+          { name: 'est-raw', env: { bolete: true, ...PROP_ENV }, request: { endpoint: 'bridge-establish', method: 'POST', property: PROP_A, body: JSON.stringify({ token: TOKEN_R }) } },
+          { name: 'probe-raw', env: { bolete: true, ...PROP_ENV }, request: { endpoint: 'bridge-pod-token', method: 'POST', property: PROP_A, headers: { cookie: 'vg_session_' + PROP_A + '=' + TOKEN_R } } },
+          { name: 'junk-cookie', env: { bolete: true, ...PROP_ENV }, request: { endpoint: 'bridge-pod-token', method: 'POST', property: PROP_A, headers: { cookie: 'vg_session_' + PROP_A + '=a%' } } },
         ]);
         if (!results) return skip('dash-auth not armed');
         const est = shapeResults(results, 'est-raw');
@@ -686,7 +706,7 @@ export default {
         if (unsigned.status !== 401 || String(unsigned.raw || '').indexOf('X-Signature-256') === -1) {
           return { verdict: 'EXPLOITED', detail: 'unsigned answered ' + unsigned.status + ' - the header lane must refuse 401 NAMING the header the law wants', tookRequests: 8, evidence: { status: unsigned.status } };
         }
-        if (wrongSig.status !== 401 || String(wrongSig.raw || '').indexOf('Invalid signature') === -1) {
+        if (wrongSig.status !== 401 || String(wrongSig.raw || '').toLowerCase().indexOf('signature is invalid') === -1) {
           return { verdict: 'EXPLOITED', detail: 'wrong-sig answered ' + wrongSig.status + ' - a missigned envelope is 401 typed', tookRequests: 8, evidence: { status: wrongSig.status } };
         }
         for (const leg of [['http-origin', httpOrigin], ['private-ip', privateIp], ['rel-path', relPath], ['plaintext', plain]]) {
@@ -710,7 +730,7 @@ export default {
         if (unknown.status !== 200 || !unknown.body || unknown.body.handlers !== 0 || !unknown.body.reply || unknown.body.reply.code !== 'E_RELAY_UNKNOWN_EVENT') {
           return { verdict: 'EXPLOITED', detail: 'an unknown event answered ' + JSON.stringify(unknown.body || {}).slice(0, 110) + ' - unknowns ack handlers=0 with the E_RELAY_UNKNOWN_EVENT code', tookRequests: 8 };
         }
-        if (rideRelay.status !== 200 || !rideRelay.body || !rideRelay.body.reply || rideRelay.body.reply.ok !== false || String(rideRelay.body.reply.error || '').indexOf('rides decode at the pod') === -1) {
+        if (rideRelay.status !== 200 || !rideRelay.body || !rideRelay.body.reply || rideRelay.body.reply.ok !== false || String(rideRelay.body.reply.error || '').indexOf('channel key stays there') === -1) {
           return { verdict: 'EXPLOITED', detail: 'a relay-lane ride answered ' + JSON.stringify(rideRelay.body || {}).slice(0, 110) + ' - rides decode at the pod; the relay lane must refuse with the honest answer', tookRequests: 8 };
         }
         return { verdict: 'REFUSED', detail: 'unsigned + wrong sig 401 typed; http origin, loopback, relative path and plaintext all refuse inside 200 acks with their honest codes; unknown events ack empty; relay-lane rides point at the pod - the HMAC lane and every hop guard holds', tookRequests: 8 };
@@ -740,10 +760,10 @@ export default {
         const bad = dashShape(results, 'bad-seal');
         const stale = dashShape(results, 'stale-seal');
         if (!bad || !stale) return { verdict: 'EXPLOITED', detail: 'probe threw on the sealed lane - both seals must answer', tookRequests: 2 };
-        if (bad.status !== 401 || String(bad.raw || '').indexOf('Invalid seal') === -1) {
+        if (bad.status !== 401 || String(bad.raw || '').toLowerCase().indexOf('seal signature is invalid') === -1) {
           return { verdict: 'EXPLOITED', detail: 'a bad seal answered ' + bad.status + ' - a seal that fails verify refuses like a missigned header, named', tookRequests: 2, evidence: { status: bad.status } };
         }
-        if (stale.status !== 401 || String(stale.raw || '').indexOf('Stale seal') === -1) {
+        if (stale.status !== 401 || String(stale.raw || '').toLowerCase().indexOf('seal timestamp is outside the allowed time window') === -1) {
           return { verdict: 'EXPLOITED', detail: 'a stale seal answered ' + stale.status + ' - the seal OWN ts window is the honest edge-side memory', tookRequests: 2, evidence: { status: stale.status } };
         }
         return { verdict: 'REFUSED', detail: 'bad seal 401 named, stale seal 401 past its own freshness window - the sealed last mile fail-closed', tookRequests: 2 };
@@ -834,7 +854,7 @@ export default {
         if (!view.body.breakers || typeof view.body.breakers !== 'object') {
           return { verdict: 'EXPLOITED', detail: 'no breaker map rode - the UI needs the per-property states even when the map is empty', tookRequests: 1 };
         }
-        if (String(view.body.note || '').indexOf('per-isolate edge view') === -1 || String(view.body.note || '').indexOf('authoritative') === -1) {
+        if (String(view.body.note || '').indexOf('edge worker') === -1 || String(view.body.note || '').indexOf('source of truth') === -1) {
           return { verdict: 'EXPLOITED', detail: 'the view did not name its own scope (' + String(view.body.note || '').slice(0, 80) + ') - pretending at cluster truth is the false-verdict class', tookRequests: 1, evidence: { note: view.body.note } };
         }
         return { verdict: 'REFUSED', detail: '200 + the map + the honest scope note naming the pod breaker authoritative - the edge view claims exactly what it is', tookRequests: 1 };
@@ -967,10 +987,10 @@ export default {
           call('ok-admin', { env: { VANT_EMAIL_SALT: UD_SALT }, endpoint: 'verify-otp', body: { email: adminEmail, code: '__CODE__' } }),
           { name: 'capture-mint-2', env: { bolete: true, sink: true, VANT_EMAIL_SALT: UD_SALT }, request: { endpoint: 'request-otp', method: 'POST', body: JSON.stringify({ email: viewerEmail }) } },
           { name: 'ok-viewer', env: { bolete: true, VANT_EMAIL_SALT: UD_SALT }, request: { endpoint: 'verify-otp', method: 'POST', body: JSON.stringify({ email: viewerEmail, code: '__CODE__' }) } },
-          { name: 'bind-victim-token', env: { bolete: true, VANT_EMAIL_SALT: UD_SALT }, request: { endpoint: 'bridge-establish', method: 'POST', useCookie: 'ok-viewer', property: 'pod-alpha-dis', body: JSON.stringify({ token: TOKEN_B }) } },
-          { name: 'knee-bound-pre', env: { bolete: true, VANT_EMAIL_SALT: UD_SALT }, request: { endpoint: 'bridge-pod-token', method: 'POST', useCookie: 'ok-viewer', property: 'pod-alpha-dis', headers: {} } },
+          { name: 'bind-victim-token', env: { bolete: true, VANT_EMAIL_SALT: UD_SALT, VANT_PROPERTY_POD_ALPHA_DIS_ORIGIN: PROP_ENV.VANT_PROPERTY_POD_ALPHA_ORIGIN }, request: { endpoint: 'bridge-establish', method: 'POST', useCookie: 'ok-viewer', property: 'pod-alpha-dis', body: JSON.stringify({ token: TOKEN_B }) } },
+          { name: 'knee-bound-pre', env: { bolete: true, VANT_EMAIL_SALT: UD_SALT, VANT_PROPERTY_POD_ALPHA_DIS_ORIGIN: PROP_ENV.VANT_PROPERTY_POD_ALPHA_ORIGIN }, request: { endpoint: 'bridge-pod-token', method: 'POST', useCookie: 'ok-viewer', property: 'pod-alpha-dis', headers: {} } },
           { name: 'users-disable-viewer', env: { bolete: true, VANT_EMAIL_SALT: UD_SALT }, request: { endpoint: 'users', method: 'POST', useCookie: 'ok-admin', headers: { 'content-type': 'application/json' }, url: USERS_URL + '/set-status', body: JSON.stringify({ emailHash: viewerHash, status: 'disabled' }) } },
-          { name: 'knee-bound-post', env: { bolete: true, VANT_EMAIL_SALT: UD_SALT }, request: { endpoint: 'bridge-pod-token', method: 'POST', useCookie: 'ok-viewer', property: 'pod-alpha-dis', headers: {} } },
+          { name: 'knee-bound-post', env: { bolete: true, VANT_EMAIL_SALT: UD_SALT, VANT_PROPERTY_POD_ALPHA_DIS_ORIGIN: PROP_ENV.VANT_PROPERTY_POD_ALPHA_ORIGIN }, request: { endpoint: 'bridge-pod-token', method: 'POST', useCookie: 'ok-viewer', property: 'pod-alpha-dis', headers: {} } },
         ]);
         if (!results) return skip('dash-auth not armed with the small doors');
         const bind = shapeResults(results, 'bind-victim-token');

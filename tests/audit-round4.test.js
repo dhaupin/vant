@@ -333,10 +333,55 @@ test('R4-5: guests.classifyTool marks the authority verbs admin', () => {
         'vant_sudo_grant', 'vant_sudo_revoke', 'vant_sudo_escalate', 'vant_sudo_createTask',
         'vant_habitat_mintToken', 'vant_habitat_revokeToken',
         'vant_habitat_createWorkspace', 'vant_habitat_setWorkspace',
-        'vant_habitat_addRole', 'vant_habitat_setPolicy', 'vant_scenario_crew'
+        'vant_habitat_addRole', 'vant_habitat_setPolicy', 'vant_scenario_crew',
+        'traveler_hop', 'traveler_carry'
     ];
     const wrong = mustBeAdmin.filter((t) => guests.classifyTool(t) !== 'admin');
     return { success: wrong.length === 0, why: wrong.length ? 'not admin: ' + wrong.join(', ') : '' };
+});
+
+test('R4-5: traveler move refusals name the operator seat, not guest management', () => {
+    const guests = require(path.join(ROOT, 'lib', 'guests'));
+    const human = { guest: { id: 'x', role: 'human' }, caps: ['canRead', 'canLoad', 'canList', 'canWrite', 'canSpawn'], isGuest: true };
+    for (const tool of ['traveler_hop', 'traveler_carry']) {
+        const r = guests.authorize(tool, human);
+        if (r.allowed !== false || r.reasonCode !== 'E_GUEST_ADMIN') {
+            return { success: false, why: tool + ' was not refused as E_GUEST_ADMIN' };
+        }
+        if (!/traveler moves need an operator seat/.test(r.reason || '')) {
+            return { success: false, why: tool + ' reason: ' + r.reason };
+        }
+        if (/guest management/i.test(r.reason || '')) {
+            return { success: false, why: tool + ' still says guest management: ' + r.reason };
+        }
+    }
+    return { success: true };
+});
+
+test('R4-5: traveler move handlers repeat the operator-seat refusal', () => {
+    const src = fs.readFileSync(path.join(ROOT, 'lib', 'mcp.js'), 'utf8');
+    const hop = /_assertNotGuestAuthority\('traveler_hop', TRAVELER_MOVE_REFUSAL\)/.test(src);
+    const carry = /_assertNotGuestAuthority\('traveler_carry', TRAVELER_MOVE_REFUSAL\)/.test(src);
+    const text = /const TRAVELER_MOVE_REFUSAL = require\('\.\/guests'\)\.TRAVELER_MOVE_REFUSAL;/.test(src);
+    const owner = /const TRAVELER_MOVE_REFUSAL = 'traveler moves need an operator seat/.test(
+        fs.readFileSync(path.join(ROOT, 'lib', 'guests.js'), 'utf8'),
+    );
+    return { success: hop && carry && text && owner, why: hop && carry && text && owner ? '' : 'traveler handler guard missing the operator-seat reason' };
+});
+
+asyncTest('R4-5: guest door refusal for traveler moves names the operator seat', async () => {
+    return await _withGuestDoor(async (call) => {
+        const hop = await call('traveler_hop', { id: 'a'.repeat(64), op: 'preview' });
+        const carry = await call('traveler_carry', { id: 'a'.repeat(64), stations: [{ by: 'preview', op: 'preview' }] });
+        for (const [tool, r] of [['traveler_hop', hop], ['traveler_carry', carry]]) {
+            const body = r.body || '';
+            if (r.status !== 403) return { success: false, why: tool + ' status ' + r.status + ': ' + body.slice(0, 200) };
+            if (!/E_GUEST_ADMIN/.test(body)) return { success: false, why: tool + ' missing E_GUEST_ADMIN: ' + body.slice(0, 200) };
+            if (!/traveler moves need an operator seat/.test(body)) return { success: false, why: tool + ' message: ' + body.slice(0, 240) };
+            if (/guest management is admin-only/.test(body)) return { success: false, why: tool + ' still says guest management: ' + body.slice(0, 240) };
+        }
+        return { success: true };
+    });
 });
 
 test('R4-5: a human guest is still refused exec/sudo verbs at the door', () => {

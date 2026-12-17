@@ -66,6 +66,12 @@ const REST_PORT = (() => {
 })();
 const PROPERTY = 'local';                 // DEPLOY.md §12 canonical local property id
 const ORIGIN = `http://${POD_HOST}:${POD_PORT}`;
+// Local OTP mailbox (dev only): the edge's EMAIL_WEBHOOK_URL points here so
+// sign-in works on the preview stack without a real email provider.
+const MAIL_HOST = '127.0.0.2';
+const MAIL_PORT = Number(process.env.VANT_DEV_MAIL_PORT || 5468);
+const MAIL_ORIGIN = `http://${MAIL_HOST}:${MAIL_PORT}`;
+const { startMailSink } = require('./dev-mail-sink');
 
 const wantProbe = process.argv.includes('--probe');
 
@@ -82,12 +88,27 @@ function log(...a) { console.log('[dev-stack]', ...a); }
 /** Scratch install: its own cwd so the state-stack brain resolves to
  *  devstage every process (door, CLI, boots) — the real repo state.json
  *  stack (the operator's brains) is NEVER touched. */
+function ensureSeedNotes() {
+    const dir = path.join(DEV_CWD, 'models', 'private', BRAIN);
+    fs.mkdirSync(dir, { recursive: true });
+    const notes = {
+        'welcome.md': '# Welcome to the preview brain\n\nThis is a sample note in the throwaway preview brain. It exists so the Brains page has something to show and search while you test the preview.\n\n- Notes are plain markdown files in this pod\'s brain.\n- JSON state files stay out of the Notes tab.\n- You can edit these notes in .agent_tmp/devpod/models/private/devstage.\n',
+        'preview-goals.md': '# Preview goals\n\n1. Read notes on the Brains page.\n2. Search notes and check the map.\n3. Inspect carrier lanes and the security pipeline report.\n4. Confirm the Config page shows only safe settings.\n',
+        'preview-lessons.md': '# Sample lessons\n\n- Secrets stay on the pod host and never appear in config reads.\n- Declared carrier lanes name their own gaps instead of pretending.\n- Security checks are wired module by module, and the report lists every gap honestly.\n',
+    };
+    for (const [name, body] of Object.entries(notes)) {
+        const file = path.join(dir, name);
+        if (!fs.existsSync(file)) fs.writeFileSync(file, body);
+    }
+}
+
 function ensureScratchCwd() {
     fs.mkdirSync(path.join(DEV_CWD, 'models', 'private'), { recursive: true });
     const stateFile = path.join(DEV_CWD, 'models', 'state.json');
     if (!fs.existsSync(stateFile)) {
         fs.writeFileSync(stateFile, JSON.stringify({ stack: [BRAIN] }, null, 2) + '\n');
     }
+    ensureSeedNotes();
     return DEV_CWD;
 }
 
@@ -97,6 +118,10 @@ function podEnv() {
         VANT_MCP_BIND: POD_HOST,
         VANT_SERVER_PORT: String(REST_PORT),
         VANT_SERVER_BIND: POD_HOST,
+        // The preview stack exists to exercise the dashboard: its modules
+        // need the full door surface, not the core tier (which left market,
+        // forum, guests, pairing and more as empty "no tools" states).
+        VANT_TOOL_TIER: process.env.VANT_TOOL_TIER || 'all',
     });
 }
 
@@ -169,6 +194,30 @@ const POD_WRAPPER = [
     'child.on("exit", (c) => process.exit(c === null ? 0 : c));',
 ].join("\n");
 
+/* The edge wrapper solves the same orphan problem for wrangler. `npx`
+ * spawns node/wrangler which spawns workerd; killing only the direct npx
+ * child left node+workerd holding the port (measured: Address already in
+ * use on the next boot). Run npx in its own process group, kill the WHOLE
+ * group on shutdown, and self-reap when the parent disappears. */
+const EDGE_WRAPPER = [
+    'const { spawn } = require("child_process");',
+    'const npx = process.argv[1], args = JSON.parse(process.argv[2] || "[]");',
+    'const child = spawn(npx, args, {',
+    '  stdio: ["ignore", "inherit", "inherit"], env: process.env,',
+    '  detached: process.platform !== "win32",',
+    '});',
+    'const rel = () => {',
+    '  try {',
+    '    if (process.platform !== "win32" && child.pid) process.kill(-child.pid, "SIGTERM");',
+    '    else child.kill("SIGTERM");',
+    '  } catch (e) {}',
+    '  setTimeout(() => process.exit(0), 1500);',
+    '};',
+    'process.on("SIGTERM", rel); process.on("SIGINT", rel);',
+    'setInterval(() => { if (process.ppid === 1) rel(); }, 400);',
+    'child.on("exit", (c) => process.exit(c === null ? 0 : c));',
+].join("\n");
+
 function bootPod(token) {
     ensureScratchCwd();
     pod = spawn(process.execPath, ['-e', POD_WRAPPER,
@@ -203,11 +252,18 @@ async function waitReady(ms) {
  *  public face by design; bind it FIRST and let the pod follow. */
 async function waitEdgeReady(ms) {
     const deadline = Date.now() + (ms || 45000);
+    const edgeDead = () => wranglerGone || !!(wrangler && wrangler.exitCode !== null);
     while (Date.now() < deadline) {
+        if (edgeDead()) throw new Error('dashboard edge exited before it became ready on ' + EDGE_PORT);
+        let answered = false;
         try {
             await get(`http://127.0.0.1:${EDGE_PORT}/`);
-            return true; // any HTTP answer = the listener is up
+            answered = true; // any HTTP answer = a listener is up
         } catch (e) { /* compiling / not bound yet */ }
+        // A stale server on the port can answer even when THIS wrangler just
+        // died with "Address already in use": never treat that as ready.
+        if (edgeDead()) throw new Error('dashboard edge exited before it became ready on ' + EDGE_PORT);
+        if (answered) return true;
         await new Promise(res => setTimeout(res, 500));
     }
     throw new Error('dashboard edge did not become ready on ' + EDGE_PORT);
@@ -255,6 +311,8 @@ async function probe() {
 /* ---------------- run (preview) ---------------- */
 
 let wrangler = null;
+let wranglerGone = false;
+let mailSink = null;
 
 function bootWrangler() {
     const args = [
@@ -266,6 +324,10 @@ function bootWrangler() {
         '-k', 'BOLETE_KV',
         '-b', `VANT_PROPERTY_${PROPERTY.toUpperCase()}_ORIGIN=${ORIGIN}`,
         '-b', `VANT_PROPERTY_${PROPERTY.toUpperCase()}_NAME=Devstage pod (test)`,
+        // local dev OTP delivery: the email sender's webhook contract posts
+        // to the loopback sink started in run(); dev-only, never a real key.
+        '-b', `EMAIL_WEBHOOK_URL=${MAIL_ORIGIN}/otp`,
+        '-b', 'EMAIL_FROM=dev@local.test',
         // test-scope posture opt-in: rides the same EDGE_ENV_KEYS.enabled
         // contract the kit vendors. In production this stays OFF until the
         // operator opts in via Pages settings — this is preview-only.
@@ -276,11 +338,14 @@ function bootWrangler() {
         '-b', 'VANT_RELAY_ENABLED=1',
         '-b', `VANT_RELAY_GATE_KEY=${RELAY_GATE_KEY}`,
     ];
-    wrangler = spawn(process.platform === 'win32' ? 'npx.cmd' : 'npx', args, {
+    const npx = process.platform === 'win32' ? 'npx.cmd' : 'npx';
+    wranglerGone = false;
+    wrangler = spawn(process.execPath, ['-e', EDGE_WRAPPER, npx, JSON.stringify(args)], {
         cwd: path.join(ROOT, 'web', 'dashboard'),
         stdio: ['ignore', 'inherit', 'inherit'],
         env: process.env,
     });
+    wrangler.on('exit', () => { wranglerGone = true; });
     wrangler.on('error', e => {
         log('wrangler failed to launch:', e.message);
         log('(needs network on first run to fetch wrangler; retry)');
@@ -294,6 +359,10 @@ function shutdown() {
         if (child && child.exitCode === null) {
             try { child.kill('SIGTERM'); } catch (e) { /* best effort */ }
         }
+    }
+    if (mailSink) {
+        try { void mailSink.close(); } catch (e) { /* best effort */ }
+        mailSink = null;
     }
 }
 
@@ -310,6 +379,10 @@ process.on('SIGTERM', onSignal);
 process.on('exit', shutdown);
 
 async function run() {
+    // Start the loopback OTP mailbox before wrangler so request-otp can mail
+    // its code on the preview stack. --probe never takes this branch.
+    mailSink = await startMailSink({ host: MAIL_HOST, port: MAIL_PORT });
+    log(`local email sink ready on ${mailSink.url} (POST /otp, GET /latest)`);
     bootWrangler();
     await waitEdgeReady(60000);
     // The managed preview publishes the port of the FIRST `http://localhost:<port>`
@@ -340,5 +413,6 @@ async function run() {
 })().catch(e => {
     console.error('[dev-stack] fatal:', e.message);
     killPod();
-    process.exit(1);
+    shutdown();
+    setTimeout(() => process.exit(1), 1800);
 });

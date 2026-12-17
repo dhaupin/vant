@@ -5,7 +5,7 @@
  */
 export function Footer() {
   return (
-    <footer className="mt-8 border-t border-line px-4 py-4 text-xs text-ink-soft">
+    <footer aria-label="Site links and disclaimer" className="mt-8 border-t border-line px-4 py-4 text-xs text-ink-soft">
       <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-4 gap-y-2">
         <a
           href="https://creadev.org"
