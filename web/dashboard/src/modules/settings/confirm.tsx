@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Modal } from "../../frame/Tooltip";
 import { actions, useApp } from "../../state";
+import { timeoutSignal } from "../../api";
 
 /**
  * The ONE modal system in use (Base UI Dialog behind the frame, 10):
@@ -19,7 +20,7 @@ export function ConfirmationModal() {
   const signOut = async () => {
     if (account) {
       try {
-        await fetch("/api/auth/session", { method: "DELETE" });
+        await fetch("/api/auth/session", { method: "DELETE", signal: timeoutSignal(10_000) });
       } catch {
         // store unreachable: the local state still clears; the server
         // session expires on its own TTL
