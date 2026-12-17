@@ -114,7 +114,6 @@ const SELF = 'tests/cross-platform.test.js';
 
 // Reviewed: correct BY CONTRACT. Keyed by file, with the reason a reviewer needs.
 const ALLOW = new Map([
-    ['lib/brain.js', "a brain-relative KEY, not an OS path: line 145 refuses any backslash, so '/' is the only separator it can carry"],
     ['lib/vaf.js', 'the receiver is POSIX-normalised before the compare (replace(/\\\\/g, "/"))'],
     ['scripts/crashtest-run.js', 'state TREE keys (/trust/...), not filesystem paths'],
     ['scripts/ship-from-download.cjs', 'a Termux/Android guard: /storage and /sdcard exist only on that POSIX host, and path.resolve there yields /-prefixed paths (inert elsewhere, which is correct)'],
