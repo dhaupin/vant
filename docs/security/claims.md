@@ -49,15 +49,11 @@ Every row carries a reason, and a row that outlives its claim **fails**:
 
 Known gaps print on every run. Nothing is blessed silently.
 
-## Measured today
+## What the gate prints
 
-From a run on this tree:
+The gate prints its current census on every run: the prose files scanned, test paths named, bound pin claims, how many resolve directly, and each known gap with its reason. The three ledgers above are the stable part; the counts move as docs and tests change, so this page does not copy them. `node scripts/check-claims-tests.js` is the source of truth for the current numbers.
 
-- 527 prose files, 912 test paths named.
-- 72 bound pin claims, 70 resolving directly (the other two are the printed gaps: `H1` and `U6`, both non-pins).
-- 9 known gaps: 1 placeholder, 6 retired or not-yet-built files, 2 non-pin tags, each printed with its reason.
-
-The count of bound claims is small because most docs name a file without a parenthesised pin. That is the honest coverage: this gate grades the sentences that make a checkable promise, not every mention of a test.
+The bound-claim count is usually small because most docs name a file without a parenthesised pin. That is the honest coverage: this gate grades the sentences that make a checkable promise, not every mention of a test.
 
 ## What this gate cannot see
 

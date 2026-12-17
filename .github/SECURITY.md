@@ -125,7 +125,7 @@ For any deployment that is more than a laptop:
 6. Treat `models/` as the crown jewels: it is plain markdown in your repository, so repository permissions are brain permissions.
 7. Keep Node on a supported major and upgrade Vant within the supported line.
 
-`DEPLOY.md` carries the full runbook; `docs/operations/` carries the per-lane playbooks, including the three disaster runbooks ([corrupted brain](docs/operations/runbook-brain-corruption.md), [lost key](docs/operations/runbook-key-loss.md), [mesh split](docs/operations/runbook-mesh-split.md)).
+`DEPLOY.md` carries the full runbook; `docs/operations/` carries the per-lane playbooks, including the three disaster runbooks ([corrupted brain](../docs/operations/runbook-brain-corruption.md), [lost key](../docs/operations/runbook-key-loss.md), [mesh split](../docs/operations/runbook-mesh-split.md)).
 
 ## Security testing
 
@@ -219,7 +219,7 @@ A private key found in a *fixture* is downgraded to `info` by the scanner; a rea
 ## When an incident happens
 
 A leaked secret is one kind of incident. The general runbook is
-[docs/operations/incident-response.md](docs/operations/incident-response.md):
+[docs/operations/incident-response.md](../docs/operations/incident-response.md):
 the severity ladder above, who decides, and the five phases - detect, contain,
 eradicate, recover, review. Two rules in it decide the worst outcome:
 

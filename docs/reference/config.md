@@ -48,7 +48,7 @@ Persist runtime settings with `vant config set <key> <value>` or an environment 
 `lib/config.js` registers two inventories:
 
 - `ENV_REGISTRY`: 96 general runtime env vars, with key mapping, type, fallback, and secret flag. This powers `vant config list env`, `vant config get`, and typo detection.
-- `PER_DOMAIN_ENV`: 76 module-owned vars (for example `VANT_SUDO_*`, `VANT_REMOTE_*`, `VANT_STORAGE_*`, and `VANT_MESH_*`). The owning module is the reader of record.
+- `PER_DOMAIN_ENV`: 77 module-owned vars (for example `VANT_SUDO_*`, `VANT_REMOTE_*`, `VANT_STORAGE_*`, and `VANT_MESH_*`). The owning module is the reader of record.
 
 `vant config list env` prints the live resolved values (secrets masked by default). The counts above describe this release; the command output is the source of truth for an installed tree.
 
@@ -84,7 +84,7 @@ Provider tokens are registered so `vant config list env` reports them as known v
 | `VANT_MCP_PORT` | No | MCP server port (default `3457`). |
 | `VANT_MCP_BIND` | No | MCP bind address (default `127.0.0.1`). |
 | `VANT_MCP_REQUIRE_KEY` | No | Require an API key on the MCP door (`true`/`false`). Equivalent to brain config `mcp.requireKey`. |
-| `VANT_MCP_API_KEY` | No | API key for MCP authentication. Equivalent to brain config `mcp.apiKey`. |
+| `VANT_MCP_API_KEY` | No | API key for MCP authentication (registered as `mcp.apiKey`); the door auth resolver also treats it as a deprecated alias for `VANT_AUTH_KEY`. |
 | `VANT_MCP_SERVE_WEB` | No | Directory of a built dashboard for Mode B static serving (`mcp.serveWeb`). |
 | `VANT_MCP_RATE_LIMIT` | No | Per-client MCP door rate limit. |
 | `VANT_MCP_TRUST_PROXY` | No | Trust proxy forwarding headers for rate-limit identity. |

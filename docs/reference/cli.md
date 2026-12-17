@@ -747,7 +747,7 @@ These commands support development and CI. Most users will not need them.
 
 | Command | Description |
 |---------|-------------|
-| `vant test` | Test runner (`smoke`, `core`, `full` modes) |
+| `vant test` | Legacy test runner (`smoke`, `core`, `full` modes; see note below) |
 | `vant spawn` | Agent spawning utility (routes bin/agent-spawner.js) |
 | `vant telegram` | Telegram bot (bin/bot.js; needs TELEGRAM_BOT_TOKEN) |
 | `vant hybrid` | Split sync (routes bin/hybrid-sync) |
@@ -755,9 +755,9 @@ These commands support development and CI. Most users will not need them.
 | `vant test-all` | 17-check self-test (health/search/islands/lib exports) |
 
 ```bash
-vant test          # Smoke tests (default)
+vant test          # Smoke tests via bin/test-core.js (legacy runner)
 vant test core     # Brain, storage, core modules
-vant test full     # All tests (~1,800 declared cases across 200+ /test suites)
+vant test full     # Full mode of the legacy runner; use node tests/run-all.js for the wall
 
 vant test-all      # 17 self-checks across health/search/islands/lib exports
                    # (routes bin/test-all.js; cwd-independent: runs from any directory)
@@ -767,6 +767,8 @@ vant spawn --help  # Agent spawner usage
 vant build-test    # Build verification (cwd-independent)
 vant format-test   # format.js test suite (cwd-independent)
 ```
+
+`bin/test-core.js` still looks for a top-level `test/` directory, so its modes currently report no test files. The maintained sweep is `node tests/run-all.js` (`npm run sweep`), which runs the 820 suites under `tests/`.
 
 Some dev tools are invoked with node directly rather than through the `vant` dispatcher:
 

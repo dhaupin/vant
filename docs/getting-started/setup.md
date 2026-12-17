@@ -24,6 +24,8 @@ vant init
 vant setup
 ```
 
+If `vant` is not on your PATH yet, run the same commands as `node bin/vant.js init` and `node bin/vant.js setup` from the repo root.
+
 ## Upgrading an old (single-brain) install
 
 Vant (the axolotl line, v0.8.6) stores brains in per-brain directories (`models/public/<brain>/`, `models/private/<brain>/`) plus a brain stack in `models/state.json`. If your install predates this (files sitting flat in `models/public/`), **`vant start` migrates you automatically** on first run and shows a confirmation banner, your brain name defaults to `vant`.
@@ -41,15 +43,17 @@ Detection is content-based and idempotent, safe to run any time, no-op on alread
 
 ## Environment Variables
 
-This page lists the vars most installs touch. The full registry (every `VANT_*` var mapped to its config key, ~100 entries including RAG, prune, marking, webhook, and QoS knobs) lives in the [Config Reference](/vant/reference/config): `config.get`, the ini dialect, and the env registry are the same source of truth.
+This page lists the vars most installs touch. The full registry (every `VANT_*` var mapped to its config key, including RAG, prune, marking, webhook, and QoS knobs) lives in the [Config Reference](/vant/reference/config): `config.get`, the ini dialect, and the env registry are the same source of truth.
 
-### Required
+Vant reads the process environment, not a `.env` file automatically. `vant init` writes `.env` with a generated `VANT_TOKEN_SECRET`; load it with `set -a; . ./.env; set +a` or export vars directly. Docker's `--env-file` performs that injection for a container.
+
+### Required for sync
 
 | Variable | Description | How to Get |
 |----------|------------|------------|
-| `GITHUB_TOKEN` | GitHub API token (or `VANT_GITHUB_TOKEN`) | [Create token](https://github.com/settings/tokens) |
+| `GITHUB_TOKEN` | GitHub API token for `vant sync` (export it in the environment; Vant does not auto-load `.env`) | [Create token](https://github.com/settings/tokens) |
 
-`GITHUB_TOKEN` is only required when you use sync / the GitHub API. A local, sync-less install runs fine with no token at all.
+`GITHUB_TOKEN` is only required when you use sync / the GitHub API. A local, sync-less install runs fine with no token at all. `vant sync` reads the repository from `GITHUB_REPO` in `config.ini`; `VANT_GITHUB_TOKEN` is accepted by the wider config layer and connectors, not by `vant sync`.
 
 ### Optional - Server
 
@@ -70,7 +74,7 @@ This page lists the vars most installs touch. The full registry (every `VANT_*` 
 | Variable | Description |
 |----------|------------|
 | `VANT_AUTH_KEY` | API key for the REST/MCP doors (the canonical secret; `VANT_API_KEY` and `VANT_MCP_API_KEY` still work as deprecated aliases) |
-| `VANT_TOKEN_SECRET` | Secret for signing auth tokens (required for multi-instance) |
+| `VANT_TOKEN_SECRET` | Signing key for auth tokens and signed audit/delete receipts; without it, tokens are ephemeral per process and do not survive a restart. `vant init` mints one into `.env`. |
 | `VANT_MCP_REQUIRE_KEY` | `true` forces key auth on MCP POSTs |
 | `VANT_MODE` | Force `cli`, `mcp`, or `headless` mode |
 | `VANT_API_KEY` | Deprecated alias for `VANT_AUTH_KEY` |
@@ -97,10 +101,12 @@ This page lists the vars most installs touch. The full registry (every `VANT_*` 
 
 | Variable | Description | Default |
 |----------|------------|---------|
-| `VANT_GITHUB_REPO` | GitHub repo for storage/sync | dhaupin/vant |
+| `VANT_GITHUB_REPO` | Config-layer/connector GitHub repo (not read by `vant sync`) | dhaupin/vant |
 | `GITLAB_TOKEN` + `_URL` / `GITEA_TOKEN` + `_URL` / `BITBUCKET_TOKEN` | Sync credentials per non-GitHub host (provider auto-detected from the remote URL) | - |
 | `VANT_REMOTE_PROVIDER` (+ `VANT_REMOTE_*` family) | S3-compatible remote store (S3, R2, MinIO, B2); CLI `vant s3` | - |
 | `VANT_MESH_SECRET` | Sealed-carrier mesh secret for distributed installs | - |
+
+For `vant sync`, put `GITHUB_REPO=owner/repo` in `config.ini` (interactive `vant init` or `vant setup` asks for it). `vant sync` targets the current git branch unless you pass `--branch <name>`.
 
 ## TLS Setup
 
@@ -139,11 +145,11 @@ The shipped compose file starts the same runtime:
 docker compose up -d
 ```
 
-Inside the image the binds default to `0.0.0.0` so Docker port mapping works. Restrict exposure at the host edge by publishing on `127.0.0.1` or putting a TLS reverse proxy in front. The authoritative image contract is the [Deploy guide](/vant/getting-started/deploy) and repo `DEPLOY.md`.
+Inside the image the binds default to `0.0.0.0` so Docker port mapping works. Restrict exposure at the host edge by publishing on `127.0.0.1` or putting a TLS reverse proxy in front. The authoritative image contract is the [Deploy guide](/vant/getting-started/deploy) and repo `DEPLOY.md`. The default container command is `node bin/vant.js all`, which does not run the layout migration; on a legacy `models/` volume, run `docker exec vant node bin/vant.js migrate --apply` once.
 
 ## Security Checklist
 
-- [ ] Set `GITHUB_TOKEN`
+- [ ] Set `GITHUB_TOKEN` (only if you sync) and export it in the shell
 - [ ] Use TLS in production
 - [ ] Set `VANT_AUTH_KEY` for server auth (`VANT_API_KEY` is a deprecated alias)
 - [ ] Bind to localhost in development
@@ -158,7 +164,7 @@ Set `GITHUB_TOKEN` environment variable.
 
 ### "Connection refused"
 
-Check server is running: `vant health`
+Check the server process and port; `vant health` reports local state, not whether a server process is listening.
 
 ### "TLS certificate error"
 

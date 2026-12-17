@@ -11,7 +11,7 @@ nav_order: 149
 
 ## Status
 
-Accepted. Four seams are marked and four are not, and the unmarked ones are named on the taint page rather than left to a reader's guess.
+Accepted. Three seams are marked and five are not, and the unmarked ones are named on the taint page rather than left to a reader's guess.
 
 ## Context
 
@@ -29,7 +29,7 @@ A marker that lives only in memory fails the moment a value is serialised, and a
 
 ## Consequences
 
-A caller that receives a tainted value must decide what to do with it, and the shape tells it why. The cost is that a tainted payload is not the shape the caller expected: it is a carrier, and code that reads `result.foo` must read `result.value.foo` when the answer is tainted. Four seams are still unmarked (webhooks, crew relay, tool arguments and the text a memory write learns from), so the rule bites where provenance is known and nowhere else. That limit is on the page.
+A caller that receives a tainted value must decide what to do with it, and the shape tells it why. The cost is that a tainted payload is not the shape the caller expected: it is a carrier, and code that reads `result.foo` must read `result.value.foo` when the answer is tainted. Five seams are still unmarked (webhooks, crew relay, tool arguments, text that `memory.learn()` writes, and raw `network.fetch` bodies), so the rule bites where provenance is known and nowhere else. That limit is on the page.
 
 ## Alternatives rejected
 
@@ -39,8 +39,8 @@ A caller that receives a tainted value must decide what to do with it, and the s
 
 ## Evidence
 
-- `lib/taint.js` line 62: the symbol marker; line 65 the own-property carrier key; line 202 `markInPlace`; line 228 `verify`; line 295 `fromFetch`.
-- `lib/mcp.js` line 6765: `_carryTaint` wraps a tainted tool result; line 6782 builds the carrier, and line 6736 applies it at the door.
-- `lib/memory.js` line 66: `_attachTaint` re-attaches the marker on a read; line 417 records provenance on a remember; line 683 records it on a state write.
-- `tests/taint-authority.test.js`: the pins, including the in-place deletion pin and the wire pin.
-- `docs/security/taint.md` line 63: the four unmarked seams, stated as a gap.
+- `lib/taint.js` line 62: the symbol marker; line 65 the own-property carrier key; line 222 `markInPlace`; line 248 `verify`; line 315 `fromFetch`.
+- `lib/mcp.js` line 7072: `_carryTaint` wraps a tainted tool result; line 7089 builds the carrier, and line 7043 applies it at the door.
+- `lib/memory.js` line 111: `_attachTaint` re-attaches the marker on a read; line 591 records provenance on a remember; line 1046 records it on a state write.
+- `tests/taint-authority.test.js`: the pins, including the in-place deletion pin (T5) and the wire pin (T12).
+- `docs/security/taint.md` line 87: the five unmarked seams, stated as a gap (the list starts at line 89).

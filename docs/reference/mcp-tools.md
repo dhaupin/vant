@@ -19,11 +19,11 @@ A fresh install registers every tool but exposes only the **core** tier on the M
 
 | Tier | Who gets it | How |
 |------|-------------|-----|
-| `core` | every install, always | the 15 tools listed below (all read-only operations) |
+| `core` | every install, always | the 15 tools listed below |
 | `extended` | opt-in per brain | `vant tools enable <name>`, or `VANT_TOOL_TIER=extended` for the whole tier |
 | `admin` | explicit grant | `vant tools enable --grant <name>`; every verb `lib/guests` classifies admin is this tier too |
 
-The core tier: `brain_read`, `brain_list`, `brain_current`, `brain_stack`, `brain_load`, `brain_migration_status`, `vant_health`, `vant_boot_status`, `vant_sandbox_status`, `vant_island_status`, `vant_framework_status`, `vant_config_get`, `vant_sync_status`, `escrow_status`, `compute_status`.
+The core tier: `brain_read`, `brain_list`, `brain_current`, `brain_stack`, `brain_load`, `brain_migration_status`, `vant_health`, `vant_boot_status`, `vant_sandbox_status`, `vant_island_status`, `vant_framework_status`, `vant_config_get`, `vant_sync_status`, `escrow_status`, `compute_status`. Four of these (`brain_current`, `brain_stack`, `vant_boot_status`, and `vant_sync_status`) are classified `write` by the door name classifier, so core is a small default surface, not a read-only guarantee.
 
 ```bash
 vant tools                    # the effective surface: name, tier, exposed

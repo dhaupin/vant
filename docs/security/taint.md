@@ -98,11 +98,12 @@ quarantined row cannot be laundered into a trusted one by exporting it.
 ## Pins
 
 `tests/taint-authority.test.js` (15 pins) grades the value-level law, and
-`tests/memory-provenance.test.js` (9 pins) grades the row-level half: the
-quarantine flag at rest, `provenance`, `distrust`, the CLI exit codes and the
-memstruct round trip. Removing the `quarantined` write in `remember()` flips
-P1; removing the rule check in `_isQuarantined` flips P4 and P6. Replacing only
-the `assertAuthority` early return turns six refusal pins red and leaves the
-four controls green. T10 and T11 grade the memory row round trip, and T12 grades the
-MCP carrier at four levels of nesting. The crashtest row `taint-authority`
-grades the refusal, the JSON survival and the operator re-statement.
+`tests/memory-provenance.test.js` (13 pins) grades the row-level half: the
+quarantine flag at rest, `provenance`, `distrust`, the CLI exit codes, the
+memstruct round trip, the module facade, workspace naming and `clearType()`.
+Removing the `quarantined` write in `remember()` flips P1; removing the rule
+check in `_isQuarantined` flips P4 and P6. Replacing only the `assertAuthority`
+early return turns six refusal pins red and leaves the four controls green.
+T10 and T11 grade state and remembered rows, and T12 grades the MCP carrier at
+four levels of nesting. The crashtest row `taint-authority` grades the refusal,
+the JSON survival and the operator re-statement.
