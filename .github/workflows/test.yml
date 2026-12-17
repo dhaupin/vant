@@ -412,12 +412,30 @@ jobs:
         # A changed lib module must be classified, and a sensitive one must
         # cite a pack row (or an audited no-row, or a named gap). Pull requests
         # only: a push has no base to diff against.
+        #
+        # A PROMOTION diffs against the reviewed tip, not against its own base
+        # (round 186). `staging`/`main` lag `axolotl` by hundreds of commits, so
+        # diffing a promotion against them lists every module in the tree and
+        # the gate demands a row for modules that landed, reviewed, months ago -
+        # a gate the house's own promotion flow could never satisfy. The
+        # question the gate asks is "what does this CHANGE introduce", and for a
+        # promotion that is what `axolotl` does not already carry. When
+        # `origin/axolotl` is not an ancestor of HEAD (a hotfix promotion) the
+        # step falls back to the PR base, which is the conservative direction.
         if: github.event_name == 'pull_request'
         env:
           BASE_REF: ${{ github.base_ref }}
         run: |
           git fetch --no-tags origin "+refs/heads/$BASE_REF:refs/remotes/origin/$BASE_REF"
-          git diff --name-only "origin/$BASE_REF...HEAD" -- 'lib/*.js' > changed-lib.txt
+          DIFF_BASE="origin/$BASE_REF"
+          if [ "$BASE_REF" = "staging" ] || [ "$BASE_REF" = "main" ]; then
+            git fetch --no-tags origin "+refs/heads/axolotl:refs/remotes/origin/axolotl"
+            if git merge-base --is-ancestor origin/axolotl HEAD; then
+              DIFF_BASE=origin/axolotl
+            fi
+          fi
+          echo "row gate: diffing $DIFF_BASE...HEAD (base $BASE_REF)"
+          git diff --name-only "$DIFF_BASE...HEAD" -- 'lib/*.js' > changed-lib.txt
           node scripts/adversarial-row-gate.js --files-from changed-lib.txt
 
       - name: CVE fix-target clock (vant#546 - the ledger is graded against the policy)
