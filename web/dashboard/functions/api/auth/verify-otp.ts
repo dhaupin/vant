@@ -45,7 +45,7 @@ export const onRequestPost: Handler = async (context: PagesContext) => {
     if (typeof body.email === "string") email = body.email;
     if (typeof body.code === "string") code = body.code;
   } catch {
-    return json({ error: "E_BAD_BODY", detail: "JSON body with email and code required" }, 400);
+    return json({ error: "E_BAD_BODY", detail: "Send a JSON body with an email address and sign-in code." }, 400);
   }
 
   let store;
@@ -79,10 +79,10 @@ export const onRequestPost: Handler = async (context: PagesContext) => {
     }
     case "invalid":
       await ledger.append("auth.otp.failed", { reason: "invalid_email" });
-      return json({ error: "E_EMAIL_INVALID", detail: "that is not an email address shape" }, 400);
+      return json({ error: "E_EMAIL_INVALID", detail: "That does not look like an email address. Check it and try again." }, 400);
     case "mismatch":
       await ledger.append(verdictKind(verdict));
-      return json({ error: "E_OTP_MISMATCH", detail: "that code is not right (attempts are budgeted)" }, 401);
+      return json({ error: "E_OTP_MISMATCH", detail: "That code is not correct. Check it and try again. Too many wrong tries will lock the code." }, 401);
     case "disabled": {
       await ledger.append("auth.otp.failed", { reason: "account_disabled" });
       const mailbox = support(context);
@@ -98,10 +98,10 @@ export const onRequestPost: Handler = async (context: PagesContext) => {
     }
     case "burned":
       await ledger.append(verdictKind(verdict));
-      return json({ error: "E_OTP_BURNED", detail: "too many attempts; request a fresh code" }, 401);
+      return json({ error: "E_OTP_BURNED", detail: "Too many wrong tries for this code. Request a new sign-in code." }, 401);
     case "expired":
       await ledger.append("auth.otp.failed", { reason: "expired" });
-      return json({ error: "E_OTP_EXPIRED", detail: "no live code for this address; request one" }, 401);
+      return json({ error: "E_OTP_EXPIRED", detail: "No active code exists for this address. Request a new sign-in code." }, 401);
   }
 };
 

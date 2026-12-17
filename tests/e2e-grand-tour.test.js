@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 // Hermetic: this suite owns its brain; the operator's active brain is never touched.
 require('./scratch-brain').scratchBrain('rb-e2e-grand-tour');
+// (vant#684) the tour checks the full /tools catalogue on purpose.
+process.env.VANT_TOOL_TIER = 'all';
 
 /**
  * E2E GRAND TOUR (pass 119) — the whole system, exercised live.

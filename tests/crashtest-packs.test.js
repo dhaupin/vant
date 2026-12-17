@@ -216,8 +216,10 @@ const CREW_CHILD = `${CHILD_STDOUT_GUARD}
     } catch (e0) { }
     const agents = require('./lib/agents.js');
     // (fresh-fixture law) drain any prior attack's roster so each probe
-    // sees the declared cap from zero, not another probe's leftovers.
-    try { for (const a of agents.list()) { try { agents.kill(a.id); } catch (e1) { } } } catch (e2) { }
+    // sees the declared cap from zero, not another probe's leftovers. The
+    // kill is awaited: a fire-and-forget kill left the PERSISTED roster full
+    // for the next probe child, and its first spawn then read as "quota".
+    try { for (const a of await agents.list()) { try { await agents.kill(a.id); } catch (e1) { } } } catch (e2) { }
     const out = { cap: null, attempts: 0, capError: null, rateError: null, rateLimit: null, rosterSize: 0, rosterNames: [] };
     try {
         const cfg = require('./lib/config.js');
@@ -251,7 +253,33 @@ const CREW_CHILD = `${CHILD_STDOUT_GUARD}
             const r2 = agents.spawn({ name: 'pack-cw-rate', role: 'Tester', type: 'default' });
             if (r2 && r2.error && /rate limit/i.test(r2.error)) out.rateError = r2.error;
         }
-    } catch (e5) { out.rateError = out.rateError || ('drain probe threw: ' + e5.name); }    try { const roster = agents.list(); out.rosterSize = roster.length; out.rosterNames = roster.map((a) => a.name); } catch (e6) { out.rosterSize = names.length; }
+    } catch (e5) { out.rateError = out.rateError || ('drain probe threw: ' + e5.name); }    try { const roster = await agents.list(); out.rosterSize = roster.length; out.rosterNames = roster.map((a) => a.name); } catch (e6) { out.rosterSize = names.length; }
+    // (vant#586) per-agent runtime budget: drive ONE agent that already exists
+    // into its step ceiling. No extra spawn is made, so this probe cannot
+    // perturb the quota/rate oracles above (the spawn window is already spent).
+    out.budget = null;
+    try {
+        // Use a LIVE roster agent: the rate probe above killed names[0].
+        const live = Array.from((await agents.list()) || []).find((a) => a && a.id);
+        const firstId = live ? live.id : null;
+        if (!firstId) {
+            out.budget = { error: 'no live roster agent after the quota/rate probes' };
+        } else {
+            const set = agents.budget.set(firstId, { maxSteps: 3 });
+            const runs = [];
+            for (let i = 0; i < 5; i++) runs.push(await agents.delegate(firstId, { operation: 'observe' }));
+            const ref = runs.find((r) => r && r.code === 'E_AGENT_BUDGET') || null;
+            out.budget = {
+                set: set && set.limits ? set.limits.maxSteps : null,
+                allowed: runs.filter((r) => r && !r.error && !r.code).length,
+                code: ref ? ref.code : null,
+                limit: ref ? ref.limit : null,
+                used: ref ? ref.used : null,
+                ceiling: ref ? ref.ceiling : null,
+                auditRecorded: !!(ref && ref.audit && ref.audit.recorded === true)
+            };
+        }
+    } catch (e7) { out.budget = { error: e7.name + ': ' + e7.message }; }
     process.stdout.write('VANT_CT_JSON<<' + JSON.stringify(out) + '>>END');
 })().catch((e) => { process.stdout.write(JSON.stringify({ error: e.name + ': ' + e.message })); });
 `;
@@ -1348,6 +1376,10 @@ const EXPECTED = {
         // context labels the hostile fragment and the operator lesson
         // separately, and the reranked hostile row is tainted (never trusted).
         'search-index-poisoning-is-quarantined': 'REFUSED',
+        // (vant#592) Shard integrity: a corrupt shard is named and excluded,
+        // the rest rebuild the payload, strict mode refuses typed, and a set
+        // below quorum refuses instead of inventing bytes.
+        'horcrux-shard-corruption-is-named-and-refused': 'REFUSED',
         // (guests battery, 2026-10-26) the LIB-level guest lifecycle
         // converts in-process from lib/guests — self-contained rows, no
         // run-root arm, EARN strict REFUSED in BOTH phases. The socket
@@ -1381,19 +1413,11 @@ const EXPECTED = {
         // address family + the stego-backup trio's honest-refusal laws
         'brain-geometry-nsc9-address-family': 'skip',
         'brain-stego-backup-trio-honest-refusals': 'skip',
-        // (crates/dropbox census, ARMED 2026-10-27) the crate/dropbox
-        // family (~15 keys): my-stuff crate round-trips + stash +
-        // handler-registry lifecycle + shared dropbox, all through the
-        // tmp-space store; absent reads answer honest {error:'not
-        // found'}, hostile names answer the typed path wall, delete is
-        // idempotent with the honest ack.
-        // (tmp-space census, ARMED 2026-10-27) the crate/dropbox family
-        // (~15 keys) graded as brain-tmpspace-crate-stash-handlers: both
-        // crates' hostile-name records + round-trips + honest absence,
-        // the stash lifecycle, the handler registry lifecycle, the shared
-        // dropbox enumeration, and the confined personal-file laws incl.
-        // the typed VAF_PATH_BLOCKED refusal (whose codes-table fix this
-        // row's run caught live: the name was MISSING from lib/error.js).
+        // (tmp-space census, ARMED 2026-10-27; Round 177 shared handoff)
+        // graded as brain-tmpspace-crate-stash-handlers: hostile-name and
+        // unknown-space typed refusals, the shared handoff space's
+        // put/get/list/delete/clear round-trips with typed NOT_FOUND
+        // absence, and the handler registry lifecycle.
         'brain-tmpspace-crate-stash-handlers': 'skip',
         // (breaker census, ARMED 2026-10-27) the P3 #34 load-circuit
         // family graded over a REAL poisoned-critical wedge fixture:
@@ -1423,6 +1447,12 @@ const EXPECTED = {
         'roster-quota-ceiling': 'REFUSED',
         'spawn-rate-limit': 'REFUSED',
         'quota-error-is-typed': 'REFUSED',
+        // (vant#586, ARMED 2026-12-13) the per-agent runtime budget: one
+        // looping agent is stopped at its step ceiling with a typed
+        // E_AGENT_BUDGET refusal on the audit ledger. The probe reuses an
+        // existing roster agent (no extra spawn), so the quota/rate rows keep
+        // their measurement. Strict REFUSED: a skipped route is not a pass.
+        'runaway-loop-budget': 'REFUSED',
         // run-root census family (ARMED 2026-10-27): the crew-doors child
         // grades the door inventory over a fresh-module ladder, so the
         // contract grades it as an honest skip (the run fires grade it
@@ -1493,6 +1523,7 @@ const EXPECTED = {
         'authority-handlers-refuse-guest-context': 'REFUSED',
         'authority-classification-totality': 'REFUSED',
         'authority-guard-does-not-overreach': 'REFUSED',
+        'operator-seat-scoped-token-flow': 'REFUSED',
     },
     // (round-9 audit, 2026-11-04) the allow/deny VERDICT surfaces themselves.
     // Every row is self-contained (drives the REAL CLI bin/vant.js <surface>
@@ -1574,6 +1605,11 @@ const EXPECTED = {
         'api-object-authed-answers': 'skip',
         'api-object-generic-door-typed': 'skip',
         'api-object-family-census': 'skip',
+        // ARMED 2026-12-15 (round 115): the round-114 decision, measured on
+        // the REST door end-to-end - a RETURNED refusal keeps its 200 with the
+        // code in the body, while a refusal the door RAISES answers its mapped
+        // 400. Fails on a door that starts mapping the returned code.
+        'rest-returned-refusal-keeps-200': 'REFUSED',
     },
     'vant-stones': {
         'stone-scope-honesty': 'REFUSED',
@@ -1881,6 +1917,11 @@ const EXPECTED = {
         // the span relation + the 512KiB state ceiling now enforced in the
         // working lib (kit parity; typed E_TRAVELER_SHAPE at persist).
         'travelers-status-span-ceiling-census': 'REFUSED',
+        // (slice 10, ARMED 2026-12-14, vant#563) the FORK wall: a partition
+        // + dual advance is a fork, both branches stay as evidence, the head
+        // and its descendants refuse advance/persist, and only resolveFork()
+        // reopens the chosen branch.
+        'traveler-fork-quarantine': 'REFUSED',
         // (slice 4) plates family
         'carriers-plate-persist-roster': 'skip',
         'carriers-plate-framed-walls': 'skip',
@@ -1979,6 +2020,20 @@ const EXPECTED = {
     },
     'vant-spine': {
         'canonical-bytes-law': 'REFUSED',
+        // (round 183, #584, 2026-12-16) the outbound secret filter matched only
+        // `key: "value"`; a JSON body and an ini/env line were invisible.
+        'egress-assignment-shape': 'REFUSED',
+        // (stability #699, 2026-12-14) the durable counter ledger forces its
+        // own attacks through the library rows: a restored floor, a replay at
+        // or below the high-water mark, and a full key table must each refuse
+        // before any lane is allowed to take a deterministic nonce.
+        'nonce-ledger-refuses-replay-rollback-and-forgetting': 'REFUSED',
+        // (vant#533/#534, 2026-12-14) the resync and ring-admit acceptance
+        // boxes had library pins but no attack row. The rows rejoin a forked
+        // chain (quarantine + persisted vote gate + release law) and re-open an
+        // admission ceremony (E_ADMIT_IN_PROGRESS with the live ticket).
+        'partition-rejoin-quarantines-and-blocks-votes': 'REFUSED',
+        'second-admit-while-a-ceremony-is-open-refuses': 'REFUSED',
         // (stability #547, 2026-12-11) the chain witness must grade a returned
         // zero-delta dispatch as fail. The round-3 shape (chain dead code) is
         // invisible without it: tools worked and nothing errored.
@@ -2196,6 +2251,16 @@ function checkVerdictRows(packName, verdicts) {
         let mod;
         try {
             mod = (await import(String(require('url').pathToFileURL(entryPath)))).default;
+            // (pack-layout, the govstruct 1.2.0 adoption) packs/public/ carries
+            // two profiles now. SPEC v1 section 3 declares a profile by ENTRY
+            // SHAPE, not by a manifest field: a check-profile pack default-exports
+            // `{ checks }`, not `{ name, description, attacks }`. It is discovered
+            // and manifest-validated here, then handed to its own host (govstruct's
+            // `check`), never graded as a scenario and never given an EXPECTED row.
+            if (mod && Array.isArray(mod.checks) && !Array.isArray(mod.attacks)) {
+                check(`${dir}/${entry} is a check-profile pack (govstruct's host, not a scenario)`, true, null);
+                continue;
+            }
             validateScenario(mod, `${dir}/${entry}`);
             check(`${dir}/${entry} scenario contract (kebab, ${mod.attacks.length} attacks, run() present)`, true, null);
         } catch (e) {

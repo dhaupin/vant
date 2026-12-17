@@ -17,7 +17,7 @@ describe("CarrierShare (vendored kit copy)", () => {
         <CarrierShare lane={lane} artifact="ART" address={ADDR} />,
       );
       expect(html).toContain(decodeSentence(lane));
-      expect(html).toContain("hash-verified");
+      expect(html).toContain("This address comes from the packet");
       expect(html).toContain(ADDR);
     }
   });
@@ -42,7 +42,7 @@ describe("CarrierShare (vendored kit copy)", () => {
       <CarrierShare lane="pigeon" address={ADDR} />,
     );
     expect(html).toContain("E_CARRIER_SHAPE");
-    expect(html).toContain("The caller names the carrier");
+    expect(html).toContain("is not on this pod");
     // the refusal renders and nothing decorative rides past it
     expect(html).not.toContain("data:image/png");
   });

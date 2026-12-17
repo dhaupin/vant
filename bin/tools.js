@@ -1,0 +1,103 @@
+#!/usr/bin/env node
+/**
+ * vant tools - the effective MCP tool surface (vant#684).
+ *
+ * A fresh install exposes the CORE tier only. The rest of the catalog is
+ * extended (opt-in per brain) or admin (an explicit grant). The MCP HTTP door
+ * lists and runs only the exposed set; a non-exposed tool answers exactly as an
+ * unknown one, so the door carries no existence oracle.
+ *
+ * Usage:
+ *   vant tools                      list the surface (name + tier + exposed)
+ *   vant tools list [--tier]        group by tier
+ *   vant tools list --json          machine output
+ *   vant tools enable <name>        expose an extended tool
+ *   vant tools enable --grant <name>  expose an admin tool (explicit grant)
+ *   vant tools disable <name>       remove an opt-in
+ *
+ * Every enable/disable writes an audit row (tool:tier:enable / :disable).
+ */
+
+'use strict';
+
+const mcp = require('../lib/mcp');
+
+function usage(code = 2) {
+    const line = 'Usage: vant tools [list [--tier] [--json] | enable [--grant] <name> | disable <name>]';
+    if (code === 0) console.log(line);
+    else console.error(line);
+    process.exit(code);
+}
+
+function printList(asJson, byTier) {
+    const surface = mcp.toolSurface();
+    if (asJson) {
+        process.stdout.write(JSON.stringify(surface, null, 2) + '\n');
+        return;
+    }
+    console.log('MCP tool surface: tier=' + surface.tier
+        + '  exposed=' + surface.exposed + '/' + surface.total);
+    console.log('  core=' + surface.counts.core
+        + '  extended=' + surface.counts.extended
+        + '  admin=' + surface.counts.admin);
+    if (byTier) {
+        for (const tier of ['core', 'extended', 'admin']) {
+            const rows = surface.tools.filter((t) => t.tier === tier);
+            console.log('\n' + tier + ' (' + rows.length + '):');
+            for (const t of rows) {
+                console.log('  ' + (t.exposed ? '[x] ' : '[ ] ') + t.name);
+            }
+        }
+        return;
+    }
+    const shown = surface.tools.filter((t) => t.exposed);
+    console.log('\nexposed:');
+    for (const t of shown) console.log('  ' + t.name + '  (' + t.tier + ')');
+}
+
+function main(argv) {
+    // (vant#684) --help is a success (cli-smoke and every other routed CLI).
+    if (argv.includes('--help') || argv.includes('-h')) usage(0);
+    const [sub, ...rest] = argv;
+    const asJson = rest.includes('--json') || argv.includes('--json');
+    const grant = rest.includes('--grant') || argv.includes('--grant');
+    const name = rest.find((a) => !a.startsWith('--'));
+
+    if (!sub || sub === 'list') {
+        printList(asJson, rest.includes('--tier'));
+        return;
+    }
+    if (sub === 'status') {
+        const s = mcp.toolSurface();
+        console.log('tier=' + s.tier + ' exposed=' + s.exposed + '/' + s.total);
+        return;
+    }
+    if (sub === 'enable') {
+        if (!name) usage();
+        const out = mcp.enableTool(name, { grant, actor: 'cli' });
+        console.log('tool ' + out.tool + ': tier=' + out.tier
+            + ' enabled=' + out.enabled + ' granted=' + out.granted
+            + ' exposed=' + out.exposed + ' audited=' + out.audited
+            + (out.already ? ' (core, always exposed)' : ''));
+        if (!out.exposed) {
+            console.log('  still hidden: an admin tool needs --grant');
+        }
+        return;
+    }
+    if (sub === 'disable') {
+        if (!name) usage();
+        const out = mcp.disableTool(name, { actor: 'cli' });
+        console.log('tool ' + out.tool + ': tier=' + out.tier
+            + ' enabled=' + out.enabled + ' exposed=' + out.exposed
+            + ' audited=' + out.audited + (out.core ? ' (core, cannot hide)' : ''));
+        return;
+    }
+    usage();
+}
+
+try {
+    main(process.argv.slice(2));
+} catch (e) {
+    console.error('vant tools: ' + (e && e.message ? e.message : e));
+    process.exit(e && e.code === 'NOT_FOUND' ? 1 : 2);
+}

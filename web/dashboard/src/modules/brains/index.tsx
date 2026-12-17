@@ -1,99 +1,214 @@
 import { useEffect, useRef, useState } from "react";
 import { exec, ApiError } from "../../api";
 import { Refusal } from "../../frame/Refusal";
-import { NotConnected, useToolsQuery, toolsByPrefix, ToolCap } from "../../frame/conn";
+import { NotConnected, useDoorOpen, useOperatorSeat, useToolsQuery, toolsByPrefix, ToolCap } from "../../frame/conn";
 import { ToolCall } from "../../frame/ToolCall";
 import { Help } from "../../frame/Tooltip";
 import { mapProjection } from "./projection";
-import { useApp } from "../../state";
+import { NOTE_ACTIONS, NoteFilesPanel } from "./note-actions";
+import { BRAIN_ADMIN_ACTIONS, BrainAdminPanel } from "./brain-admin-actions";
+import { BRAIN_STACK_ACTIONS, BrainStackPanel } from "./brain-stack-actions";
+import { MEMORY_ACTIONS, MemoryPanel } from "./memory-actions";
+import { SEARCH_ACTIONS, SearchDepthPanel } from "./search-actions";
 
 /**
- * Module: brains (catalog #18 at /brain). Three honest surfaces:
- *   corpus/  the corpus LIST the door really returns (a brain_/corpus_
- *            list tool is auto-called when the door registers one)
- *   search/  real brain_search calls; the map plots rank vs score of
- *            the REAL results - a true embedding-space scatter needs
- *            the pod to return vectors, and until then the page SAYS so
- *            (prd-web.md 4 #18 calls the embedding map the growth path;
- *            this build ships the real-data rank view, honestly labeled)
- *   IDs/     NSC9-style addressing: keys the pod returns are pattern-
- *            matched against the 9-NNNNN-NNNNN-N spec shape and marked
- *            amber in the map; addressing-related tools the door
- *            registers are browsable. Nothing is invented while
- *            disconnected.
+ * Module: brains (catalog #18 at /brain). Seven views:
+ *   notes/   the notes list the pod returns
+ *   search/  real search calls plus guided search-depth tools; the map stays fail-closed
+ *   ids/     NSC9 address keys and the address actions the pod offers
+ *   files/   guided note tools with operator-only save and stack removal
+ *   admin/   guided brain backup, dropbox, stash, and handler tools
+ *   stack/   guided brain stack, geometry, and evolution tools
+ *   memory/  guided memory read, learn, state, address, and clear tools
+ * Nothing is invented while disconnected.
  */
 
-type Tab = "corpus" | "search" | "ids";
+export type Tab = "corpus" | "search" | "ids" | "files" | "admin" | "stack" | "memory";
 
 interface Row {
   key: string;
   text: string;
   score?: number;
+  sub?: string;
+  format?: string;
+  /** Full note text when the pod sends it separately from the title. */
+  content?: string;
 }
 
-export default function Brains() {
-  const token = useApp((s) => s.tokens[s.property] ?? null);
-  const toolsQ = useToolsQuery();
-  const [tab, setTab] = useState<Tab>("corpus");
+/** Notes are markdown/text brain files; JSON state files and stream notes stay out. */
+export function isNoteRow(row: Row): boolean {
+  if (row.format === "json") return false;
+  if (row.key.startsWith("stream/") || row.text.startsWith("stream/")) return false;
+  return true;
+}
 
-  if (!token) {
-    return <NotConnected why="No identity is active yet. Nothing is filled in until the door answers." />;
+/** Keep search hits and map points aligned after the note filter removes state rows. */
+export function filterNoteResults(
+  rows: Row[],
+  projection: unknown,
+): { rows: Row[]; projection: unknown } {
+  const keep = rows.map(isNoteRow);
+  const visible = rows.filter((_, i) => keep[i]);
+  if (visible.length === rows.length) return { rows: visible, projection };
+  if (!projection || typeof projection !== "object") return { rows: visible, projection };
+  const p = projection as Record<string, unknown>;
+  const sourcePoints = Array.isArray(p.points) ? p.points : null;
+  if (!sourcePoints || sourcePoints.length !== rows.length + 1) {
+    return { rows: visible, projection };
+  }
+  const points = [sourcePoints[0], ...sourcePoints.slice(1).filter((_, i) => keep[i])];
+  return { rows: visible, projection: { ...p, points } };
+}
+
+/** Some door search tools return { error } inside a 200; the page shows it as a refusal. */
+export function searchError(result: unknown): string {
+  if (!result || typeof result !== "object") return "";
+  const error = (result as Record<string, unknown>).error;
+  return typeof error === "string" ? error.trim() : "";
+}
+
+/** The notes list tool: corpus returns real note rows; brain_list names brains. */
+export function pickCorpusTool(caps: ToolCap[]): ToolCap | undefined {
+  return (
+    caps.find((c) => c.name === "brain_corpus") ??
+    caps.find((c) => c.name === "brain_list") ??
+    caps.find((c) => c.name.toLowerCase().includes("list") && c.name !== "brain_list") ??
+    caps.find((c) => c.name.toLowerCase().includes("list"))
+  );
+}
+
+/** True when the only usable notes tool is brain_list, which names brains, not notes. */
+export function corpusNamesOnly(caps: ToolCap[]): boolean {
+  return pickCorpusTool(caps)?.name === "brain_list";
+}
+
+/** Note search tools only: market_search is not a notes search. */
+export function isNoteSearchTool(name: string): boolean {
+  return /search/i.test(name) && !/^market_|^compute_|^carrier_/.test(name);
+}
+
+/** Read-only address tools shown on the Addresses tab. */
+const ADDRESS_READ_TOOLS = new Set([
+  "vant_geometry_recall",
+  "vant_geometry_knows",
+  "vant_memory_locate",
+]);
+export function isAddressReadTool(name: string): boolean {
+  if (ADDRESS_READ_TOOLS.has(name)) return true;
+  if (!/geometr|address|nsc9|store_key|memory_store/i.test(name)) return false;
+  return !/init|remember|store|write|create|set|delete|clear|memory_address/i.test(name);
+}
+
+export default function Brains({ initialTab = "corpus" }: { initialTab?: Tab } = {}) {
+  const open = useDoorOpen();
+  const operatorSeat = useOperatorSeat();
+  const toolsQ = useToolsQuery();
+  const [tab, setTab] = useState<Tab>(initialTab);
+
+  if (!open) {
+    return <NotConnected why="You are not connected yet. Sign in or connect a seat to read the notes." />;
   }
   if (toolsQ.isError) {
     const e = toolsQ.error as ApiError;
-    if (e.kind === "network") return <NotConnected why="The bridge is unreachable, so the corpus cannot be listed." />;
+    if (e.kind === "network") return <NotConnected why="The pod cannot be reached right now, so notes cannot load." />;
     return <Refusal error={e} onRetry={() => toolsQ.refetch()} />;
   }
   if (toolsQ.isPending) {
-    return <p className="text-sm text-ink-soft">Asking the door for its tool list...</p>;
+    return <p className="text-sm text-ink-soft">Checking what this pod offers for notes…</p>;
   }
 
-  const corpusCaps = [...toolsByPrefix(toolsQ.data, "brain_"), ...toolsByPrefix(toolsQ.data, "corpus_")];
+  const usable = (cap: ToolCap): boolean =>
+    cap.allowed !== false && (operatorSeat || cap.guestClass === "read");
+  const corpusCaps = [...toolsByPrefix(toolsQ.data, "brain_"), ...toolsByPrefix(toolsQ.data, "corpus_")].filter(usable);
+  const corpusNames = corpusNamesOnly(corpusCaps);
   // (P4) The search tab detects REAL search tools by name - the door's
   // semantic searcher is `vant_search_semantic`, and a `brain_search`
   // prefix alone would have missed it. A semantic-named tool is preferred
   // because it can answer the REAL embedding projection (withProjection).
   const searchCaps = (toolsQ.data?.tools ?? []).filter(
-    (t) => typeof t.name === "string" && /search/i.test(t.name),
+    (t) => typeof t.name === "string" && isNoteSearchTool(t.name) && usable(t),
   );
-  // Addressing side: geometry/memory-store/addressing metadata tools the
-  // door actually registers (nsc9-spec, docs/advanced/nsc9-spec.md).
+  // Addressing side: read-only geometry/memory-store/addressing metadata
+  // tools the door registers (nsc9-spec, docs/advanced/nsc9-spec.md).
   const idCaps: ToolCap[] = (toolsQ.data?.tools ?? []).filter(
-    (t) => typeof t.name === "string" && /geometr|address|nsc9|store_key|memory_store/i.test(t.name),
+    (t) => typeof t.name === "string" && isAddressReadTool(t.name) && usable(t),
   );
+  const allTools: ToolCap[] = toolsQ.data?.tools ?? [];
+  const fileCaps = toolsByPrefix(toolsQ.data, "brain_");
+  const pickCaps = (rows: ReadonlyArray<{ tool: string }>): ToolCap[] =>
+    allTools.filter((tool) => rows.some((row) => row.tool === tool.name));
+  const hasAllowed = (rows: ReadonlyArray<{ tool: string }>): boolean =>
+    rows.some((row) => allTools.some((tool) => tool.name === row.tool && tool.allowed !== false));
+  const adminCaps = pickCaps(BRAIN_ADMIN_ACTIONS);
+  const stackCaps = pickCaps(BRAIN_STACK_ACTIONS);
+  const memoryCaps = pickCaps(MEMORY_ACTIONS);
+  const searchDepthCaps = pickCaps(SEARCH_ACTIONS);
 
   const tabs: Array<{ id: Tab; label: string; ok: boolean }> = [
-    { id: "corpus", label: "corpus", ok: corpusCaps.length > 0 },
-    { id: "search", label: "search + map", ok: searchCaps.length > 0 },
-    { id: "ids", label: "IDs / NSC9", ok: idCaps.length > 0 },
+    { id: "corpus", label: "Notes", ok: corpusCaps.length > 0 },
+    { id: "search", label: "Search and map", ok: searchCaps.length > 0 || hasAllowed(SEARCH_ACTIONS) },
+    { id: "ids", label: "Addresses", ok: idCaps.length > 0 },
+    { id: "files", label: "Note files", ok: hasAllowed(NOTE_ACTIONS) },
+    { id: "admin", label: "Brain admin", ok: hasAllowed(BRAIN_ADMIN_ACTIONS) },
+    { id: "stack", label: "Stack and evolution", ok: hasAllowed(BRAIN_STACK_ACTIONS) },
+    { id: "memory", label: "Memory", ok: hasAllowed(MEMORY_ACTIONS) },
   ];
 
   return (
     <div>
       <h1 className="text-lg font-semibold">Brains</h1>
       <p className="mt-1 text-sm text-ink-soft">
-        The corpus this pod really serves. Every view plots real data from
-        real responses; anything the door does not expose yet is one
-        sentence away, not half-invented. Read-only by design.
+        Read and search the notes on this pod. Every result comes from the pod;
+        saving notes, reading the full corpus, or changing the brain stack needs an
+        operator seat.
       </p>
       <div className="mt-4 flex flex-wrap gap-2">
         {tabs.map((t) => (
           <button
             key={t.id}
+            type="button"
             onClick={() => setTab(t.id)}
+            aria-pressed={tab === t.id}
             className={`rounded-md border px-3 py-1 text-xs ${
               tab === t.id ? "border-accent bg-accent/10 font-medium" : "border-line hover:bg-ink/5"
             }`}
           >
             {t.label}
-            {!t.ok ? <span className="ml-1 text-ink-soft">(no tools yet)</span> : null}
+            {!t.ok ? <span className="text-ink-soft">{" "}(not available)</span> : null}
           </button>
         ))}
       </div>
       <div className="mt-6">
-        {tab === "corpus" ? <Corpus caps={corpusCaps} /> : null}
-        {tab === "search" ? <Search caps={searchCaps} /> : null}
+        {tab === "corpus" ? (
+          <>
+            {corpusNames ? (
+              <p className="mb-3 text-xs text-ink-soft">
+                This seat can see the names of brains on this pod, but not the
+                note files. Open Note files to read a note by name, or bind an
+                operator seat to list every note.
+              </p>
+            ) : (
+              <p className="mb-3 text-xs text-ink-soft">
+                Notes are markdown or text files in this pod&apos;s brain. Open
+                one to read it. JSON state files are left out.
+              </p>
+            )}
+            <Corpus caps={corpusCaps} />
+          </>
+        ) : null}
+        {tab === "search" ? (
+          <>
+            <Search caps={searchCaps} />
+            <div className="mt-6 border-t border-line pt-5">
+              <SearchDepthPanel caps={searchDepthCaps} />
+            </div>
+          </>
+        ) : null}
         {tab === "ids" ? <Ids caps={idCaps} /> : null}
+        {tab === "files" ? <NoteFilesPanel caps={fileCaps} /> : null}
+        {tab === "admin" ? <BrainAdminPanel caps={adminCaps} /> : null}
+        {tab === "stack" ? <BrainStackPanel caps={stackCaps} /> : null}
+        {tab === "memory" ? <MemoryPanel caps={memoryCaps} /> : null}
       </div>
     </div>
   );
@@ -112,7 +227,7 @@ export function parseResults(result: unknown): Parsed {
   }
   const r = result as Record<string, unknown>;
   if (Array.isArray(r)) return parseArray(r as unknown[]);
-  for (const field of ["results", "hits", "brains", "files", "entries", "items"]) {
+  for (const field of ["results", "hits", "corpus", "brains", "files", "entries", "items"]) {
     if (Array.isArray(r[field])) return parseArray(r[field] as unknown[]);
   }
   return { rows: [], opaque: true };
@@ -121,6 +236,20 @@ export function parseResults(result: unknown): Parsed {
 function parseArray(arr: unknown[]): Parsed {
   const rows: Row[] = [];
   for (const item of arr) {
+    // Some door lists are plain name arrays (e.g. { brains: ["devstage"] }):
+    // render them as rows instead of falling back to raw JSON.
+    if (typeof item === "string") {
+      const text = item.trim();
+      if (!text) continue;
+      rows.push({ key: "", text: text.slice(0, 160) });
+      if (rows.length >= 200) break;
+      continue;
+    }
+    if (typeof item === "number" && Number.isFinite(item)) {
+      rows.push({ key: "", text: String(item) });
+      if (rows.length >= 200) break;
+      continue;
+    }
     if (!item || typeof item !== "object") continue;
     const it = item as Record<string, unknown>;
     const key = it.id ?? it.path ?? it.key ?? it.source ?? it.barcode ?? "";
@@ -129,10 +258,24 @@ function parseArray(arr: unknown[]): Parsed {
     const raw = it.score ?? it.similarity ?? it.rank;
     const score =
       typeof raw === "number" ? raw : typeof raw === "string" && raw !== "" && !isNaN(Number(raw)) ? Number(raw) : undefined;
-    rows.push({ key: String(key), text: String(text).slice(0, 160), score });
+    const sub = typeof it.source === "string" && it.source ? it.source : undefined;
+    const format = typeof it.format === "string" ? it.format : undefined;
+    const rawContent = it.content ?? it.text;
+    const content =
+      typeof rawContent === "string" && rawContent.trim() && rawContent !== String(text)
+        ? rawContent.slice(0, 20000)
+        : undefined;
+    rows.push({
+      key: String(key),
+      text: String(text).slice(0, 160),
+      score,
+      ...(sub ? { sub } : {}),
+      ...(format ? { format } : {}),
+      ...(content ? { content } : {}),
+    });
     if (rows.length >= 200) break;
   }
-  return { rows, opaque: rows.length === 0 };
+  return { rows, opaque: arr.length > 0 && rows.length === 0 };
 }
 
 export function nscLike(key: string): boolean {
@@ -140,7 +283,8 @@ export function nscLike(key: string): boolean {
 }
 
 function Corpus({ caps }: { caps: ToolCap[] }) {
-  const listTool = caps.find((c) => c.name.toLowerCase().includes("list"));
+  const listTool = pickCorpusTool(caps);
+  const namesOnly = listTool?.name === "brain_list";
   const [type, setType] =
     useState<"idle" | "loading" | "ok" | "refused">("idle");
   const [rows, setRows] = useState<Row[]>([]);
@@ -155,8 +299,9 @@ function Corpus({ caps }: { caps: ToolCap[] }) {
       .then((result) => {
         if (!alive) return;
         const parsed = parseResults(result);
-        setRows(parsed.rows);
-        setOpaque(parsed.rows.length === 0 ? JSON.stringify(result, null, 2).slice(0, 4000) : "");
+        const notes = parsed.rows.filter(isNoteRow);
+        setRows(notes);
+        setOpaque(notes.length === 0 && parsed.opaque ? JSON.stringify(result, null, 2).slice(0, 4000) : "");
         setType("ok");
       })
       .catch((err: ApiError) => {
@@ -172,39 +317,70 @@ function Corpus({ caps }: { caps: ToolCap[] }) {
 
   if (!listTool || !listTool.name) {
     return (
-      <NotConnected why="The door answered but registers no corpus list tool; the browser renders when this pod exposes one." />
+      <NotConnected why="This account cannot list notes on this pod. Ask the pod owner for access." />
     );
   }
   return (
     <div>
-      {type === "loading" ? <p className="text-sm text-ink-soft">Reading the corpus from the door...</p> : null}
+      {type === "loading" ? <p className="text-sm text-ink-soft">Loading notes…</p> : null}
+      {type === "ok" && namesOnly && rows.length > 0 ? (
+        <p className="mb-2 text-xs text-ink-soft">
+          Brain names from this pod, not note files.
+        </p>
+      ) : null}
       {type === "ok" && rows.length > 0 ? (
         <ul className="space-y-1.5">
-          {rows.map((row, i) => (
-            <li key={`${row.key}-${i}`} className="flex items-center gap-2 rounded-md border border-line bg-surface px-3 py-1.5 text-xs">
-              <span className="min-w-0 flex-1 truncate">{row.text}</span>
-              <span className="font-mono text-[10px] text-ink-soft">{row.key}</span>
-            </li>
-          ))}
+          {rows.map((row, i) => {
+            const side = row.key !== row.text ? row.key : row.sub ?? "";
+            return (
+              <li key={`${row.key}-${i}`} className="rounded-md border border-line bg-surface px-3 py-1.5 text-xs">
+                {row.content ? (
+                  <details>
+                    <summary className="flex cursor-pointer items-center gap-2">
+                      <span className="min-w-0 flex-1 truncate font-medium">{row.text}</span>
+                      <span className="font-mono text-[10px] text-ink-soft">{side ? `· ${side}` : ""}</span>
+                    </summary>
+                    <pre className="mt-2 max-h-72 overflow-auto whitespace-pre-wrap break-words rounded border border-line bg-paper p-2 font-mono text-[11px] text-ink-soft">
+                      {row.content}
+                    </pre>
+                  </details>
+                ) : (
+                  <div className="flex items-center gap-2">
+                    <span className="min-w-0 flex-1 truncate">{row.text}</span>
+                    <span className="font-mono text-[10px] text-ink-soft">{side ? `· ${side}` : ""}</span>
+                  </div>
+                )}
+              </li>
+            );
+          })}
         </ul>
       ) : null}
       {type === "ok" && rows.length === 0 ? (
-        <p className="text-sm text-ink-soft">The door returned a corpus read this identity can see as empty, or a shape this parser does not know. The raw response is shown, not guessed at:</p>
+        <p className="text-sm text-ink-soft">
+          {opaque
+            ? "The pod sent an answer, but this page could not read any notes. The pod's answer is below."
+            : namesOnly
+              ? "The pod returned no brain names."
+              : "The pod returned no notes yet."}
+        </p>
       ) : null}
       {type === "ok" && opaque && rows.length === 0 ? (
-        <pre className="mt-2 overflow-auto rounded border border-line bg-surface p-3 font-mono text-xs">{opaque}</pre>
+        <details className="mt-2">
+          <summary className="cursor-pointer text-xs text-ink-soft">Show the pod's answer</summary>
+          <pre className="mt-2 overflow-auto rounded border border-line bg-surface p-3 font-mono text-xs">{opaque}</pre>
+        </details>
       ) : null}
       {type === "refused" ? (
-        <p className="rounded border border-err/40 bg-err/5 p-3 text-xs text-err">{opaque}</p>
+        <p role="alert" className="break-words rounded border border-err/40 bg-err/5 p-3 text-xs text-err">{opaque}</p>
       ) : null}
       <button
+        type="button"
         onClick={() => setAttempt((a) => a + 1)}
         className="mt-3 rounded border border-line px-2 py-1 text-xs hover:bg-ink/5 disabled:opacity-50"
         disabled={type === "loading"}
       >
-        Re-read
+        Refresh notes
       </button>
-      {type !== "refused" ? <p className="mt-1 text-[11px] text-ink-soft">via {listTool.name}</p> : null}
     </div>
   );
 }
@@ -226,10 +402,22 @@ function Search({ caps }: { caps: ToolCap[] }) {
       const args: Record<string, unknown> = { query: query.trim() };
       if (/semantic/i.test(searchTool.name)) args.withProjection = true;
       const result = await exec(searchTool.name, args);
+      const failure = searchError(result);
+      if (failure) {
+        setRows([]);
+        setProj(null);
+        setMsg(failure);
+        setType("refused");
+        return;
+      }
       const parsed = parseResults(result);
-      setRows(parsed.rows);
-      setProj((result as { projection?: unknown } | null)?.projection ?? null);
-      setMsg(parsed.rows.length === 0 ? "The search returned an empty set for that query - shown as received." : "");
+      const filtered = filterNoteResults(
+        parsed.rows,
+        (result as { projection?: unknown } | null)?.projection ?? null,
+      );
+      setRows(filtered.rows);
+      setProj(filtered.projection);
+      setMsg(filtered.rows.length === 0 ? "No notes match that search." : "");
       setType("ok");
     } catch (err) {
       setRows([]);
@@ -241,7 +429,7 @@ function Search({ caps }: { caps: ToolCap[] }) {
 
   if (!searchTool || !searchTool.name) {
     return (
-      <NotConnected why="The door answered but registers no search tool; retrieval and its map render when this pod exposes one." />
+      <NotConnected why="This account cannot search notes on this pod. Ask the pod owner for access." />
     );
   }
 
@@ -254,16 +442,19 @@ function Search({ caps }: { caps: ToolCap[] }) {
           onKeyDown={(e) => {
             if (e.key === "Enter") void run();
           }}
-          placeholder="query the corpus"
+          placeholder="Search your notes"
+          aria-label="Search your notes"
           className="flex-1 rounded border border-line bg-surface px-3 py-1.5 text-sm outline-none focus:border-accent"
         />
-        <button onClick={() => void run()} disabled={type === "loading"} className="rounded bg-accent px-3 py-1.5 text-sm text-paper hover:bg-accent-deep disabled:opacity-50">
-          {type === "loading" ? "searching..." : "Search"}
+        <button type="button" onClick={() => void run()} disabled={type === "loading" || !query.trim()} className="rounded bg-accent px-3 py-1.5 text-sm text-paper hover:bg-accent-deep disabled:opacity-50">
+          {type === "loading" ? "Searching…" : "Search"}
         </button>
       </div>
-      <p className="mt-1 text-[11px] text-ink-soft">via {searchTool.name}</p>
+      {!query.trim() ? (
+        <p className="mt-1 text-xs text-ink-soft">Enter a word or phrase to search your notes.</p>
+      ) : null}
       {type === "refused" ? (
-        <p className="mt-3 rounded border border-err/40 bg-err/5 p-3 text-xs text-err">{msg}</p>
+        <p role="alert" className="mt-3 break-words rounded border border-err/40 bg-err/5 p-3 text-xs text-err">{msg}</p>
       ) : null}
       {type === "ok" && msg ? <p className="mt-3 text-sm text-ink-soft">{msg}</p> : null}
       {type === "ok" && rows.length > 0 ? <MapAndList rows={rows} projection={proj} /> : null}
@@ -318,7 +509,7 @@ function MapAndList({ rows, projection }: { rows: Row[]; projection: unknown }) 
       }
       ctx.font = "10px monospace";
       ctx.fillStyle = "#6d6152";
-      ctx.fillText("real embedding projection (seeded JL, per pod contract)", 24, 10);
+      ctx.fillText("Meaning map from the pod", 24, 10);
     } else {
       const n = rows.length;
       for (let i = 0; i < n; i++) {
@@ -334,8 +525,8 @@ function MapAndList({ rows, projection }: { rows: Row[]; projection: unknown }) 
       }
       ctx.font = "10px monospace";
       ctx.fillStyle = "#6d6152";
-      ctx.fillText("rank ->  (door's real ordering)", 24, H - 2);
-      ctx.fillText("score (^, real per result)", 24, 10);
+      ctx.fillText("Order from the pod", 24, H - 2);
+      ctx.fillText("Score: higher is nearer, from the pod", 24, 10);
     }
   }, [rows, mapped]);
 
@@ -344,32 +535,42 @@ function MapAndList({ rows, projection }: { rows: Row[]; projection: unknown }) 
     <div>
       <Help
         text={mapped
-          ? "Every dot IS a real embedding: the pod projected its own vectors to 2D (deterministic seeded projection, seed 9) with the query as the ringed anchor. Nearby dots are near each other in embedding space; spokes show query-to-hit geometry. The list below is the pod's ranking of the same results."
-          : "Every dot is a REAL search result: x is its rank in the door's ordering, y is the score the pod returned for it. This pod did not answer the vector projection for that call (or it failed contract checks) - the map shows the honest rank view instead of pretending."
+          ? "Each dot is a real search hit from the pod's map. The ring marks your query. Lines join your query to each hit. Dots that sit close together are close in meaning."
+          : "Each dot is a real search hit. Its left-to-right position is the order the pod returned. Its height is the score the pod gave. This pod did not return a map for this call."
         }
       >
         <p className="text-xs text-ink-soft">
           {mapped
-            ? "embedding-space map - REAL pod vectors, deterministic projection"
-            : "rank vs score - real door data, no vector projection answered"}
+            ? "Meaning map from the pod"
+            : "Search order and score (no map from the pod)"}
         </p>
       </Help>
       <canvas ref={canvasRef} width={640} height={220} className="mt-2 w-full max-w-2xl rounded-lg border border-line bg-surface" />
       <p className="mt-1 text-[11px] text-ink-soft">
-        dots <span className="text-accent">amber</span> = key parses as an NSC9-style address
-        {anyNsc ? "" : " (none in this result set)"}
-        {" | "}gray with no score label = pod returned no score for that hit (rank still real)
+        Amber dot: address key
+        {anyNsc ? "" : " (none in these results)"}
+        {" · "}If a result has no score, the pod did not give one.
       </p>
-      <ul className="mt-3 space-y-1">
+      <ul className="mt-3 space-y-1.5">
         {rows.map((r, i) => (
-          <li key={`${r.key}-${i}`} className="flex items-center gap-2 text-xs">
-            <span className="font-mono text-[10px] text-ink-soft">#{i + 1}</span>
-            <span className="min-w-0 flex-1 truncate">{r.text}</span>
-            {r.score !== undefined ? (
-              <span className="font-mono text-accent">{scoreToText(r.score)}</span>
-            ) : (
-              <span className="text-ink-soft">no score</span>
-            )}
+          <li key={`${r.key}-${i}`} className="rounded-md border border-line bg-surface px-2 py-1.5 text-xs">
+            <div className="flex items-center gap-2">
+              <span className="font-mono text-[10px] text-ink-soft">#{i + 1}</span>
+              <span className="min-w-0 flex-1 truncate">{r.text}</span>
+              {r.score !== undefined ? (
+                <span className="font-mono text-accent">{scoreToText(r.score)}</span>
+              ) : (
+                <span className="text-ink-soft">no score</span>
+              )}
+            </div>
+            {r.content ? (
+              <details className="mt-1 pl-7 text-[11px] text-ink-soft">
+                <summary className="cursor-pointer">Read note text</summary>
+                <pre className="mt-1 max-h-72 overflow-auto whitespace-pre-wrap break-words rounded border border-line bg-paper p-2 font-mono text-[11px]">
+                  {r.content}
+                </pre>
+              </details>
+            ) : null}
           </li>
         ))}
       </ul>
@@ -385,23 +586,22 @@ function Ids({ caps }: { caps: ToolCap[] }) {
   return (
     <div>
       <Help
-        text="NSC-9 automation barcodes (9-facility-sequence-check, docs/advanced/nsc9-spec) are how the memory store addresses entries without a lookup index - deterministic and self-authenticating from the content itself. Keys the pod answers with that parse in that shape show in the map's amber color; this tab lists the addressing-side tools the door actually registers."
+        text="An NSC9 address names a saved note by its content. It needs no lookup index. Amber keys in the map use this shape. This tab lists the address actions you can use."
       >
-        <p className="text-xs text-ink-soft">NSC9 addressing tools + shape detection on what the pod returns.</p>
+        <p className="text-xs text-ink-soft">Address actions and NSC9 keys.</p>
       </Help>
       {caps.length === 0 ? (
         <p className="mt-3 text-sm text-ink-soft">
-          No addressing-related tools are registered for this identity yet (geometry / memory store /
-          addressing metadata). Nothing gets drawn that the pod did not hand over.
+          This account cannot use address actions on this pod. Nothing is shown
+          unless the pod offers it.
         </p>
       ) : (
         caps.map((cap) => <ToolCall key={cap.name} name={cap.name} description={cap.description} />)
       )}
       <p className="mt-4 text-xs text-ink-soft">
-        Keys parsing as 9-NNNNN-NNNNN-N appear amber in the map above (detection on what the pod
-        actually returned - no invented coordinates are ever plotted). When a pod starts serving
-        real addressing metadata through a registered tool, this tab renders it through the shared
-        tool panels below.
+        Keys shaped like 9-NNNNN-NNNNN-N appear in amber in the map. The map
+        only draws values from the pod. Address details appear here when the pod
+        offers them.
       </p>
     </div>
   );

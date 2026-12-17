@@ -39,13 +39,13 @@ vant setup
 ```
 
 ### Requirements
-- Node.js 20.19 or higher, below 25 (see the support policy below)
+- Node.js 20.19 or higher, below 27 (see the support policy below)
 - npm (comes with Node.js)
 - Git
 
 ### Node.js support policy
 
-`engines.node` is the admission range: `>=20.19.0 <25.0.0`. The CI matrix runs the floor, the LTS lines this tree supports, and the tested ceiling: job `floor` on 20.19, jobs `ci` and `sweep` on 22, jobs `ceiling` and `ceiling-wall` on 24 (`.github/workflows/test.yml`).
+`engines.node` is the admission range: `>=20.19.0 <27.0.0`. The CI matrix runs the floor, the LTS lines this tree supports, and the tested ceiling: job `floor` on 20.19, jobs `ci` and `sweep` on 22, jobs `ceiling` and `ceiling-wall` on 26 (`.github/workflows/test.yml`).
 
 | Line | Upstream status | End of life | This tree |
 |------|-----------------|-------------|-----------|
@@ -53,9 +53,9 @@ vant setup
 | 21.x | End-of-Life | 2024-06-01 | Never supported (odd, non-LTS). |
 | 22.x | Maintenance LTS | 2027-04-30 | Supported and tested. |
 | 23.x | End-of-Life | 2025-06-01 | Never supported (odd, non-LTS). |
-| 24.x | Maintenance LTS | 2028-04-30 | Supported; the tested ceiling. |
+| 24.x | Maintenance LTS | 2028-04-30 | Supported and tested. |
 | 25.x | End-of-Life | 2026-06-01 | Never supported (odd, non-LTS). |
-| 26.x | Active LTS | 2029-04-30 | Newer than tested: `vant doctor` warns, and the suite has not run there. |
+| 26.x | Active LTS | 2029-04-30 | Supported; the tested ceiling. |
 
 A newer major is a warning, not a refusal: `vant doctor` prints one `node:` line saying which line you are on and whether this tree has tested it. Only a version below the floor fails that line. The floor moves in a release note, and the `floor` CI job moves with it. Dates follow the [Node.js release schedule](https://nodejs.org/en/about/previous-releases).
 
@@ -65,7 +65,7 @@ Check your Node version:
 
 ```bash
 node --version
-# Should be v20.19.x or higher, below v25
+# Should be v20.19.x or higher, below v27
 ```
 
 If you need to install Node.js, [download it here](https://nodejs.org/) or use a version manager:

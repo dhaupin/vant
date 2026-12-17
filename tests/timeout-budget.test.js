@@ -271,7 +271,11 @@ test('T14 this tree: the measured counts, and the one real gap by name', () => {
     // vant#599) and lib/webhooks.js's ROTATION_WINDOW_MS (24h, the window a
     // rotated webhook secret stays verifiable). Neither nests under an
     // envelope, so the one named gap is unchanged.
-    assert.strictEqual(seen, 105, 'numeric timeout sites in lib/ (a new one changes this number)');
+    // 109, up from 105 (round 100): the security lanes added four numeric
+    // bounds in lib/ (mesh status, traveler reconcile, connectors worker and
+    // the record-algorithm path). None nests under an envelope, so the scan
+    // still finds one nested site and the one named gap is unchanged.
+    assert.strictEqual(seen, 109, 'numeric timeout sites in lib/ (a new one changes this number)');
     assert.strictEqual(rows.length, 1, 'sites nested under an envelope (was 1: lib/remote.js:183)');
     assert.strictEqual(byVerdict('bounded').length, 0, JSON.stringify(byVerdict('bounded')));
     assert.strictEqual(byVerdict('violation').length, 0, 'every violation must carry a decision row');

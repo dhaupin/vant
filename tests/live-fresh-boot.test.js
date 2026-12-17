@@ -28,6 +28,8 @@ const path = require('path');
 const { spawnSync } = require('child_process');
 
 const ROOT = path.resolve(__dirname, '..');
+// (vant#684) the spawned pod must expose the full surface this suite counts.
+process.env.VANT_TOOL_TIER = 'all';
 const BRAIN_DIR = path.join(ROOT, 'models', 'private', SCRATCH_BRAIN);
 const results = { passed: 0, failed: 0 };
 

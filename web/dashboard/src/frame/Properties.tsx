@@ -21,10 +21,6 @@ export function useProperties() {
   });
 }
 
-export function usePropertyList(): Array<{ id: string; name: string }> {
-  return useProperties().data?.properties?.filter((p) => /^[a-z0-9-]{1,40}$/.test(p.id)) ?? [];
-}
-
 export function useActiveProperty(): string {
   return useApp((s) => s.property);
 }

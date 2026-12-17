@@ -4,7 +4,7 @@ permalink: /operations/bulkheads
 layout: default
 title: Bulkheads
 nav_order: 72
-description: The four named bulkheads, the caps and their reasons, the shed policy, and the measured call sites that do not use one yet.
+description: The four named bulkheads, the caps and their reasons, the shed policy, the wired surface, and the measured call sites still to wire.
 ---
 
 # Bulkheads
@@ -46,7 +46,7 @@ try {
     const answer = await bulkheads.run('provider', () => provider.chat(prompt));
 } catch (e) {
     if (e.code === 'E_SHED') {
-        // e.retryable === true, e.statusCode === 503
+        // e.retryable === true, e.statusCode === 429 (status table; Retry-After 1s)
         // e.details = { surface: 'provider', concurrency: 8, queueCap: 32, depth: 32 }
     }
     throw e;
@@ -86,7 +86,7 @@ look too, because it can mean the surface stopped being used at all.
 - **P2** - the caps in code match the table above. A cap change is a policy
   change, and it must move the row.
 - **P3 / P4** - the concurrency cap holds, and the cap+1 waiting call sheds
-  typed (`E_SHED`, `retryable`, `503`, `details.depth === cap`) instead of
+  typed (`E_SHED`, `retryable`, `429`, `details.depth === cap`) instead of
   being accepted.
 - **P5** - three sheds are counted, and after the queue drains the surface
   serves again with `running === 0` and `depth === 0`. A leaked slot wedges the
@@ -97,36 +97,44 @@ look too, because it can mean the surface stopped being used at all.
 - **P10** - the label set is fixed. Anything free-form in a row would be an
   unbounded label.
 
+## Wired (2026-12-13)
+
+**webhooks** - `lib/webhooks.js` `send()` and `sendWebhook()` both run their
+outbound fetch through `bulkheads.run('webhooks', ...)`. A saturated surface
+refuses with `E_SHED` before a socket opens. `send()` rethrows the shed (a
+saturation is not a delivery failure) and `sendWebhook()` reports it as
+`{ ok: false, code: 'E_SHED' }`. Pins: `tests/bulkhead-wiring.test.js` W1-W4,
+and all four fail if the wrap is removed.
+
 ## Not wired yet (measured, 2026-12-11)
 
-The registry exists; **no call site goes through it**. These are the sites that
-should, by surface, found by searching `lib/` for the outbound and write paths:
+The remaining sites, found by searching `lib/` for the outbound and write
+paths. Every line below still bypasses the registry:
 
 **provider** (7 sites, 3 packages + 1 inline fetch)
-- `lib/remote.js:177` - the provider API request (timeout and size caps live here)
+- `lib/remote.js:200` - the provider API request (timeout and size caps live here)
 - `lib/embedders/openai.js:39`, `:70` - embed requests
 - `lib/connectors/mycelium.js:74` - connector request
 - `lib/connectors/pinecone.js:149` - vector upsert/query
 - `lib/connectors/s3.js:250`, `:367` - signed S3 requests
-- `lib/brain.js:2209` - inline `fetch` with no deadline (tracked separately)
+- `lib/brain.js:2250` - inline `fetch` with no deadline (tracked separately)
 
 **mesh**
-- `lib/crew-bus.js:404` - the crew bus send
-- `lib/api.js:1286`, `:1688` - relay and remote calls
-- `lib/mcp.js:5212` - the MCP outbound fetch
+- `lib/crew-bus.js:573` - the crew bus send
+- `lib/api.js:1367`, `:1782` - relay and remote calls
+- `lib/mcp.js:5459` - the MCP outbound fetch
 
 **storage**
 - `lib/storage/shared.js:496` (`writeJson`) and the storage writes beneath
   `lib/storage/` - a write path that is already awaited, so wrapping it is a
   call-site change, not a redesign
 
-**webhooks**
-- `lib/webhooks.js:959` (`send`), `:997` (`sendWebhook`) - both funnel through
-  `network.fetch`, so one wrapper at that seam covers the surface
+**webhooks** - wired (see above).
 
-Wiring these is a call-site change in files this module does not own. Until
-then, the counts read zero and the caps bind nothing: this page is the map, and
-`tests/bulkhead.test.js` proves the machinery, not the deployment.
+Wiring the rest is a call-site change in files this module does not own. Until
+then, their counts read zero and their caps bind nothing: this page is the map,
+`tests/bulkhead.test.js` proves the machinery, and
+`tests/bulkhead-wiring.test.js` proves the one surface that is deployed.
 
 ## Also not covered
 
@@ -136,7 +144,7 @@ then, the counts read zero and the caps bind nothing: this page is the map, and
   unbounded label - it needs a bounded actor registry first.
 - **Timeouts.** A slot is held for as long as the wrapped call runs. The
   bulkhead does not impose a deadline; the transport's own timeout does.
-  `lib/remote.js:186` already has one; the inline `lib/brain.js:2209` fetch
+  `lib/remote.js:200` already has one; the inline `lib/brain.js:2250` fetch
   does not.
 - **Priority.** The queue is FIFO. A metadata write and a brain write wait in
   the same line.

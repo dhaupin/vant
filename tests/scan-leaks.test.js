@@ -36,6 +36,15 @@ function scan(dir) {
     const r = spawnSync(process.execPath, [SCANNER, '--json', '--target', dir], { timeout: 30000, encoding: 'utf8' });
     return { code: r.status, report: JSON.parse(r.stdout) };
 }
+function scanDir(dir) {
+    const r = spawnSync(process.execPath, [SCANNER, '--json', '--dir', dir], { timeout: 30000, encoding: 'utf8' });
+    return { code: r.status, report: JSON.parse(r.stdout) };
+}
+function artifact() {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'scan-leaks-dist-'));
+    fs.mkdirSync(path.join(dir, 'assets'), { recursive: true });
+    return dir;
+}
 const ids = (report) => report.findings.map((f) => f.id);
 
 test('a clean tree with an ignored brain passes', () => {
@@ -54,6 +63,35 @@ test('a tracked AWS key fails', () => {
     const { code, report } = scan(dir);
     assert.strictEqual(code, 1, 'a real key must fail the scan');
     assert.ok(ids(report).includes('aws-access-key'));
+});
+
+test('an assignment is caught in the shape a real file uses (JSON and ini)', () => {
+    // The pattern demanded `key[:=]"value"` - quotes around the VALUE and none
+    // around the KEY - which is only the YAML spelling. A JSON key's closing
+    // quote (`"api_key": "..."`) never matched, and an ini/env line
+    // (`API_KEY=...`) has no quotes at all, so the two shapes a real config
+    // actually uses were invisible to the scanner that answers "is the brain
+    // still private?".
+    const dir = sandbox();
+    fs.writeFileSync(path.join(dir, 'conf.json'), JSON.stringify({ api_key: 'abcdefghijklmnop' }) + '\n');
+    fs.writeFileSync(path.join(dir, 'conf.ini'), 'OPENAI_API_KEY=sk-proj-Ab3xK9mQ2pL7vR4t\n');
+    execFileSync('git', ['add', 'conf.json', 'conf.ini'], { timeout: 30000, cwd: dir });
+    const { report } = scan(dir);
+    const hits = (report.findings || []).filter((f) => f.id === 'secret-assign').map((f) => f.file);
+    assert.ok(hits.includes('conf.json'), 'a JSON-quoted assignment was not seen: ' + JSON.stringify(report.findings));
+    assert.ok(hits.includes('conf.ini'), 'an ini/env assignment was not seen: ' + JSON.stringify(report.findings));
+});
+
+test('an identifier expression is not an assignment secret (no false positive)', () => {
+    const dir = sandbox();
+    fs.writeFileSync(path.join(dir, 'expr.js'),
+        "const token = process.env.GITHUB_TOKEN;\n"
+        + "const secret = process.env.VANT_MESH_SECRET || 'vant-mesh';\n"
+        + "password = config.resolveFilenamePassword(target);\n");
+    execFileSync('git', ['add', 'expr.js'], { timeout: 30000, cwd: dir });
+    const { code, report } = scan(dir);
+    assert.ok(!ids(report).includes('secret-assign'), 'a variable reference is not a literal: ' + JSON.stringify(report.findings));
+    assert.strictEqual(code, 0);
 });
 
 test('a PEM header CONSTANT alone is not a key (no false positive)', () => {
@@ -98,6 +136,31 @@ test('a subdirectory target does not invent an ignore-coverage leak', () => {
     const { code, report } = scan(sub);
     assert.strictEqual(code, 0, 'a subdir target must not fail: ' + JSON.stringify(report.findings));
     assert.ok(!ids(report).includes('ignore-coverage'), 'ignore rules are repo-root rules');
+});
+
+test('a planted token in a build artifact directory fails the dir scan (vant#602)', () => {
+    const dir = artifact();
+    fs.writeFileSync(path.join(dir, 'assets', 'app.js'),
+        "const k = 'AKIA" + 'Q'.repeat(16) + "';\nexport default k;\n");
+    const { code, report } = scanDir(dir);
+    assert.strictEqual(code, 1, 'a planted AWS token in dist/ must fail the scan: ' + JSON.stringify(report.findings));
+    assert.ok(ids(report).includes('aws-access-key'), 'the failure must name aws-access-key');
+    assert.strictEqual(report.mode, 'dir');
+});
+
+test('a clean build artifact directory passes the dir scan', () => {
+    const dir = artifact();
+    fs.writeFileSync(path.join(dir, 'assets', 'app.js'), 'export const ok = 1;\n');
+    const { code, report } = scanDir(dir);
+    assert.strictEqual(code, 0, 'a clean dist/ must pass: ' + JSON.stringify(report.findings));
+    assert.strictEqual(report.counts.fail, 0);
+});
+
+test('a binary file in a build artifact directory is not decoded as text', () => {
+    const dir = artifact();
+    fs.writeFileSync(path.join(dir, 'assets', 'logo.png'), Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x00, 0x41, 0x4b, 0x49, 0x41]));
+    const { code, report } = scanDir(dir);
+    assert.strictEqual(code, 0, 'a binary artifact must not be scanned as text: ' + JSON.stringify(report.findings));
 });
 
 test('the vant tree itself has no fail-severity leak', () => {

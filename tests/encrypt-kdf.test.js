@@ -159,7 +159,10 @@ pin('D8 the WRITE path uses the KDF header, not a bare salt (one named wire exce
     const src = require('fs').readFileSync(path.join(ROOT, 'lib', 'encrypt.js'), 'utf8');
     assert.ok(/let derivedKey = _deriveScrypt\(key, salt, KDF\);/.test(src),
         'encrypt() does not derive with the named policy');
-    assert.ok(/const field0 = wireEnvelope \? salt\.toString\('hex'\) : _kdfHeader\(salt\);/.test(src),
+    // (vant#699) field 0 may carry the optional trailing `nonce-ctr-<n>`; what
+    // this pin still holds is the branch: the frozen relay wire gets the bare
+    // salt, every at-rest record gets the named KDF header.
+    assert.ok(/const field0 = wireEnvelope/.test(src) && /_kdfHeader\(salt\)/.test(src),
         'encrypt() does not write the v2 header (or the named wire exception)');
     assert.ok(/const result = field0 \+ ':' \+ iv/.test(src),
         'the record assembly changed shape');

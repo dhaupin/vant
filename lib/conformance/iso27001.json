@@ -1,0 +1,179 @@
+{
+    "schema": 1,
+    "idPrefix": "A.",
+    "standard": "ISO/IEC 27001:2022 Annex A - the controls this tree can evidence",
+    "law": "A mapping, not a certificate. ISO 27001 certifies an ORGANIZATION; no file in a repository can do that. Each row names the artefact in this tree that does the work, the record a reviewer reads, and the test that walks it. scripts/conformance-registry.js and tests/iso27001-controls.test.js refuse a row whose path, symbol, record or test cannot be found, and refuse a control the test walks but this file does not list. A control this tree cannot evidence lives under `gaps`, never under `clauses`. The clauses here mirror labs/clause-registry.json one for one; a pin in the suite refuses a drift between the two maps.",
+    "clauses": [
+        {
+            "clause": "A.5.1",
+            "title": "Policies for information security",
+            "mechanism": { "path": ".github/SECURITY.md", "contains": "Response targets" },
+            "record": "the published policy, and the response table it states, which the CVE clock reads as data",
+            "test": "tests/iso27001-controls.test.js",
+            "note": "The policy is published. Its response table is parsed by scripts/cve-clock.js, so a promise in prose is graded as a number."
+        },
+        {
+            "clause": "A.5.7",
+            "title": "Threat intelligence",
+            "mechanism": { "path": "scripts/cve-clock.js", "contains": "function parseTargets(" },
+            "record": "the parsed severity table (ack, triage, fix in hours) and the clock verdict per advisory",
+            "test": "tests/iso27001-controls.test.js",
+            "note": "Threat response is a table this tree parses and grades against a ledger, not prose a reader has to remember."
+        },
+        {
+            "clause": "A.5.15",
+            "title": "Access control",
+            "mechanism": { "path": "lib/gate.js", "contains": "function checkCapability(" },
+            "record": "the capability answer for the calling site, and the capability matrix row for every site that asks",
+            "test": "tests/iso27001-controls.test.js",
+            "note": "One function answers a capability question, consulting the static table, a sudo task scope and durable grants. A denied capability refuses; the matrix makes a missing gate visible."
+        },
+        {
+            "clause": "A.5.17",
+            "title": "Authentication information",
+            "mechanism": { "path": "lib/encrypt.js", "contains": "hmacSign(" },
+            "record": "a signed value whose HMAC fails when one byte changes, and a refusal for an empty key",
+            "test": "tests/iso27001-controls.test.js",
+            "note": "Secrets and tokens are signed and verified in one module, and an empty key is refused rather than silently accepted."
+        },
+        {
+            "clause": "A.5.24",
+            "title": "Information security incident management planning",
+            "mechanism": { "path": "docs/operations/incident-response.md" },
+            "record": "the runbook, and the dated tabletop record that walked it",
+            "test": "tests/iso27001-controls.test.js",
+            "note": "The runbook is written, and a dated tabletop exercised it. A plan that was never walked is a plan, not a control."
+        },
+        {
+            "clause": "A.5.28",
+            "title": "Collection of evidence",
+            "mechanism": { "path": "lib/audit.js", "contains": "function verify(" },
+            "record": "a hash-linked audit row, and the verify() verdict that names the first break",
+            "test": "tests/iso27001-controls.test.js",
+            "note": "Rows are hash-linked and anchored, so a clean cut in the middle is detected, not only a torn file."
+        },
+        {
+            "clause": "A.5.33",
+            "title": "Protection of records",
+            "mechanism": { "path": "docs/security/erasure.md" },
+            "record": "the page's list of what is erasable and what stays as evidence, and the tombstone each erase leaves",
+            "test": "tests/iso27001-controls.test.js",
+            "note": "The page states which artefacts are erasable and which are evidence, and the erasure pins hold that line."
+        },
+        {
+            "clause": "A.5.34",
+            "title": "Privacy and protection of personal data",
+            "mechanism": { "path": "lib/redact.js", "contains": "UNSCANNABLE" },
+            "record": "a redacted row where a credential or secret-named key is masked before it reaches a log",
+            "test": "tests/iso27001-controls.test.js",
+            "note": "Known credential shapes and secret-named keys are masked before they reach a log or an audit row."
+        },
+        {
+            "clause": "A.8.2",
+            "title": "Privileged access rights",
+            "mechanism": { "path": "lib/sandbox.js", "contains": "can(cap) {" },
+            "record": "the capability answer a privileged call received: the static table, a sudo task scope or a live durable grant",
+            "test": "tests/iso27001-controls.test.js",
+            "note": "A capability answers only from the static table, a sudo task scope or a live durable grant, so privilege is a decision, not a default."
+        },
+        {
+            "clause": "A.8.8",
+            "title": "Management of technical vulnerabilities",
+            "mechanism": { "path": "scripts/sbom.js" },
+            "record": "the CycloneDX bill of materials for the dependency surface, and the check that refuses a stale copy",
+            "test": "tests/iso27001-controls.test.js",
+            "note": "The dependency surface is emitted as a bill of materials, so a vulnerable package can be found by name instead of hoped about."
+        },
+        {
+            "clause": "A.8.10",
+            "title": "Information deletion",
+            "mechanism": { "path": "lib/erasure.js", "contains": "function subjectRef(" },
+            "record": "the receipt written before the delete, and the tombstone that keeps the chain verifiable",
+            "test": "tests/iso27001-controls.test.js",
+            "note": "A delete writes its receipt first, records a tombstone, and leaves the audit chain verifiable."
+        },
+        {
+            "clause": "A.8.12",
+            "title": "Data leakage prevention",
+            "mechanism": { "path": "scripts/scan-leaks.js" },
+            "record": "a scan finding for a planted secret in a directory, and a clean exit on a directory that holds none",
+            "test": "tests/iso27001-controls.test.js",
+            "note": "A scan looks for the shapes that leave the process, and a planted key is a failure, not a note."
+        },
+        {
+            "clause": "A.8.16",
+            "title": "Monitoring activities",
+            "mechanism": { "path": "scripts/doctor-security.js" },
+            "record": "the posture report the doctor prints for this install",
+            "test": "tests/iso27001-controls.test.js",
+            "note": "One command reports the security posture, so monitoring does not depend on an operator remembering to look."
+        },
+        {
+            "clause": "A.8.24",
+            "title": "Use of cryptography",
+            "mechanism": { "path": "lib/encrypt.js", "contains": "signToken(" },
+            "record": "a token that verifies, a changed token that does not, and the stated nonce budget",
+            "test": "tests/iso27001-controls.test.js",
+            "note": "One module owns hashing, signing and encryption, and the page states the nonce bound and its limits."
+        },
+        {
+            "clause": "A.8.25",
+            "title": "Secure development life cycle",
+            "mechanism": { "path": "scripts/branch-protection.js" },
+            "record": "the required checks the protection script asserts, and the wall workflow that supplies them",
+            "test": "tests/iso27001-controls.test.js",
+            "note": "Protection is asserted from the provider's API, and the wall is the required check it asserts."
+        },
+        {
+            "clause": "A.8.26",
+            "title": "Application security requirements",
+            "mechanism": { "path": "scripts/model-authority-scan.js" },
+            "record": "the scan rows for a model-supplied token that reaches a path or command sink",
+            "test": "tests/iso27001-controls.test.js",
+            "note": "Model output is text, never authority, and a scan looks for a tainted token at a path or command sink."
+        },
+        {
+            "clause": "A.8.28",
+            "title": "Secure coding",
+            "mechanism": { "path": "scripts/audit-runtime.js" },
+            "record": "the fs census for lib/, and a reviewed ledger row for every raw call that is allowed",
+            "test": "tests/iso27001-controls.test.js",
+            "note": "Raw network, process and vm calls in lib/ need a reviewed ledger row, and a row that matches nothing fails."
+        },
+        {
+            "clause": "A.8.32",
+            "title": "Change management",
+            "mechanism": { "path": "scripts/cadence.js", "contains": "function cadenceFindings(" },
+            "record": "the cadence findings for a PR whose base, commit prefix or changelog/memory pair is wrong",
+            "test": "tests/iso27001-controls.test.js",
+            "note": "A change is graded against the branch, the commit prefix and the changelog/memory pair, so a rule is a gate and not a habit."
+        }
+    ],
+    "gaps": [
+        {
+            "clause": "A.5.29",
+            "title": "Information security during disruption",
+            "why": "No tested continuity plan. A single install has no failover path, and no drill proves a recovery time."
+        },
+        {
+            "clause": "A.5.30",
+            "title": "ICT readiness for business continuity",
+            "why": "No recovery objective is stated or measured. Backups are verified for integrity, not for a restore time."
+        },
+        {
+            "clause": "A.6.3",
+            "title": "Information security awareness, education and training",
+            "why": "An organisation trains people. This repository has no training record to point at, so the control has no mechanism here."
+        },
+        {
+            "clause": "A.7.4",
+            "title": "Physical security monitoring",
+            "why": "Physical access is outside what a software tree can show. The hosting provider holds this control."
+        },
+        {
+            "clause": "A.8.14",
+            "title": "Redundancy of information processing facilities",
+            "why": "The shipped posture is one node. The mesh can hold peers, but no pin proves redundancy or a failover."
+        }
+    ]
+}

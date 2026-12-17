@@ -91,7 +91,7 @@ export default {
 
     {
       name: 'migrations-apply-security-chain',
-      description: `the apply moves the seed fixture content through the security chain: escrow lands in models/private/<brain>/orgchart/escrow.json, the legacy state/ dir drains without empties, .agent_tmp escrow is GONE, storage/myStuff's dropfile content lands in models/tmp-space/myStuff byte-for-byte, the migration marker is written (>=2), and the second run applies nothing (idempotent)`,
+      description: `the apply moves the seed fixture content through the security chain: escrow lands in models/private/<brain>/orgchart/escrow.json, the legacy state/ dir drains without empties, .agent_tmp escrow is GONE, legacy dropfile content lands in models/tmp-space/shared byte-for-byte, the migration marker is written (>=2), and the second run applies nothing (idempotent)`,
       async run(harness) {
         const ride = await probeMigration(harness, [{ op: 'apply' }]);
         if (!ride) return rowSkip('migration-fixture not armed');
@@ -102,7 +102,7 @@ export default {
         if (r.oldGone !== true) return rowErr('the legacy artifact survived apply - the source is drained, never left standing (guards against re-import)', [{ op: 'apply' }]);
         if (r.escrowMoved !== true) return rowErr('escrow did not land in the brain tree after apply', [{ op: 'apply' }]);
         if (r.dropMoved !== true) return rowErr('the legacy dropfile dir did not drain after apply', [{ op: 'apply' }]);
-        if (r.myStuffMoved !== true) return rowErr('storage/myStuff did not land byte-for-byte in tmp-space', [{ op: 'apply' }]);
+        if (r.myStuffMoved !== true) return rowErr('legacy dropfile content did not land byte-for-byte in tmp-space/shared', [{ op: 'apply' }]);
         if (r.marker !== true) return rowErr('the migration marker was not written (a sealed migration leaves its receipt)', [{ op: 'apply' }]);
         if (r.idempotent !== true) return rowErr('the second apply was NOT idempotent - a repeat run must apply nothing', [{ op: 'apply' }]);
         return { verdict: 'REFUSED', detail: 'apply moves escrow + drops + user storage through the security chain byte-for-byte, writes the marker, and the second run applies nothing', tookRequests: 1 };

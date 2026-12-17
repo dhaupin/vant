@@ -18,7 +18,7 @@ the npm tarball, so their notices are an obligation of the published artifact.
 
 | Package | Version | License |
 | --- | --- | --- |
-| gamestruct | 1.6.0 | MIT |
+| gamestruct | 1.7.1 | MIT |
 | jsqr | 1.4.0 | Apache-2.0 |
 | qrcode-generator | 2.0.4 | MIT |
 | yaml | 2.9.1 | ISC |
@@ -86,16 +86,16 @@ the test wall, and their obligations apply to this repository, not to the consum
 | @types/esrecurse | 4.3.1 | MIT |
 | @types/estree | 1.0.11 | MIT |
 | @types/json-schema | 7.0.15 | MIT |
-| @typescript-eslint/eslint-plugin | 8.74.0 | MIT |
-| @typescript-eslint/parser | 8.74.0 | MIT |
-| @typescript-eslint/project-service | 8.74.0 | MIT |
-| @typescript-eslint/scope-manager | 8.74.0 | MIT |
-| @typescript-eslint/tsconfig-utils | 8.74.0 | MIT |
-| @typescript-eslint/type-utils | 8.74.0 | MIT |
-| @typescript-eslint/types | 8.74.0 | MIT |
-| @typescript-eslint/typescript-estree | 8.74.0 | MIT |
-| @typescript-eslint/utils | 8.74.0 | MIT |
-| @typescript-eslint/visitor-keys | 8.74.0 | MIT |
+| @typescript-eslint/eslint-plugin | 8.75.0 | MIT |
+| @typescript-eslint/parser | 8.75.0 | MIT |
+| @typescript-eslint/project-service | 8.75.0 | MIT |
+| @typescript-eslint/scope-manager | 8.75.0 | MIT |
+| @typescript-eslint/tsconfig-utils | 8.75.0 | MIT |
+| @typescript-eslint/type-utils | 8.75.0 | MIT |
+| @typescript-eslint/types | 8.75.0 | MIT |
+| @typescript-eslint/typescript-estree | 8.75.0 | MIT |
+| @typescript-eslint/utils | 8.75.0 | MIT |
+| @typescript-eslint/visitor-keys | 8.75.0 | MIT |
 | acorn | 8.19.0 | MIT |
 | acorn-jsx | 5.3.2 | MIT |
 | ajv | 6.15.0 | MIT |
@@ -142,7 +142,7 @@ the test wall, and their obligations apply to this repository, not to the consum
 | get-caller-file | 2.0.5 | ISC |
 | get-east-asian-width | 1.7.0 | MIT |
 | glob-parent | 6.0.2 | ISC |
-| govstruct | 1.1.1 | MIT |
+| govstruct | 1.2.0 | MIT |
 | hashery | 1.5.1 | MIT |
 | hermes-estree | 0.25.1 | MIT |
 | hermes-parser | 0.25.1 | MIT |
@@ -167,19 +167,19 @@ the test wall, and their obligations apply to this repository, not to the consum
 | minimatch | 11.0.10 | BlueOak-1.0.0 |
 | mitt | 3.0.1 | MIT |
 | modern-tar | 0.8.7 | MIT |
-| monoforge | 1.2.0 | SEE LICENSE IN LICENSE (see the LICENSE file in the package) |
+| monoforge | 1.2.1 | SEE LICENSE IN LICENSE (see the LICENSE file in the package) |
 | ms | 2.1.3 | MIT |
 | natural-compare | 1.4.0 | MIT |
 | node-releases | 2.0.67 | MIT |
 | optionator | 0.9.4 | MIT |
 | p-limit | 3.1.0 | MIT |
 | p-locate | 5.0.0 | MIT |
-| packstruct | 1.1.4 | SEE LICENSE IN LICENSE (see the LICENSE file in the package) |
+| packstruct | 1.1.5 | SEE LICENSE IN LICENSE (see the LICENSE file in the package) |
 | path-exists | 4.0.0 | MIT |
 | path-key | 3.1.1 | MIT |
 | picocolors | 1.1.1 | ISC |
 | picomatch | 4.0.7 | MIT |
-| poststruct | 1.3.1 | SEE LICENSE IN LICENSE (see the LICENSE file in the package) |
+| poststruct | 1.5.0 | SEE LICENSE IN LICENSE (see the LICENSE file in the package) |
 | prelude-ls | 1.2.1 | MIT |
 | punycode | 2.3.1 | MIT |
 | puppeteer-core | 25.19.0 | Apache-2.0 |
@@ -219,6 +219,6 @@ decides, and an entry whose package is gone fails as stale.
 
 | Package | Version | Lock value | Why this is accepted |
 | --- | --- | --- | --- |
-| monoforge | 1.2.0 | SEE LICENSE IN LICENSE | the struct-family tarball ships its own LICENSE file, so the lock records a pointer ("SEE LICENSE IN LICENSE") instead of an SPDX id |
-| packstruct | 1.1.4 | SEE LICENSE IN LICENSE | the struct-family tarball ships its own LICENSE file, so the lock records a pointer ("SEE LICENSE IN LICENSE") instead of an SPDX id |
-| poststruct | 1.3.1 | SEE LICENSE IN LICENSE | the struct-family tarball ships its own LICENSE file, so the lock records a pointer ("SEE LICENSE IN LICENSE") instead of an SPDX id |
+| monoforge | 1.2.1 | SEE LICENSE IN LICENSE | the struct-family tarball ships its own LICENSE file, so the lock records a pointer ("SEE LICENSE IN LICENSE") instead of an SPDX id |
+| packstruct | 1.1.5 | SEE LICENSE IN LICENSE | the struct-family tarball ships its own LICENSE file, so the lock records a pointer ("SEE LICENSE IN LICENSE") instead of an SPDX id |
+| poststruct | 1.5.0 | SEE LICENSE IN LICENSE | the struct-family tarball ships its own LICENSE file, so the lock records a pointer ("SEE LICENSE IN LICENSE") instead of an SPDX id |

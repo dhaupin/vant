@@ -9,26 +9,25 @@
  * `node 20.20.2` (EOL 2026-04-30) looked as supported as 24.
  *
  * THE FIX (`lib/node-support.js`): one policy object - floor 20.19.0, tested
- * 22 + 24, exclusive ceiling 25, upstream EOL dates - and one `check()` that
- * grades a version. `engines.node` is `>=20.19.0 <25.0.0`, the workflow's
+ * 22 + 24 + 26, exclusive ceiling 27, upstream EOL dates - and one `check()`
+ * that grades a version. `engines.node` is `>=20.19.0 <27.0.0`, the workflow's
  * floor/ci/ceiling jobs carry the three tested values, `vant doctor` prints a
  * `node:` line plus a `node` field in `--json`, and this suite pins the four
  * against each other.
  *
  * THE PINS
  *   N1  package.json `engines.node` is exactly the policy's admission range
- *   N2  the range admits the floor and rejects 20.18.x and 25.x (both ends)
- *   N3  every line's verdict: 22/24 ok, 20.19 EOL-warn, 26 newer-warn,
- *       21/25 never-supported-warn, 19.9 fail, garbage unknown
+ *   N2  the range admits the floor and rejects 20.18.x and 27.x (both ends)
+ *   N3  every line's verdict: 22/24/26 ok, 20.19 EOL-warn, 28 newer-warn,
+ *       21/25/27 never-supported-warn, 19.9 fail, garbage unknown
  *   N4  only a below-floor version is a failure (a newer major WARNS)
- *   N5  the workflow matrix still runs the floor, 22 and the ceiling, and no
- *       job runs a version outside {20.19, 22, 24}
+ *   N5  the workflow matrix still runs the floor, 22, 24 and the ceiling, and
+ *       no job runs a version outside {20.19, 22, 24, 26}
  *   N6  the install page states the range, the floor, both tested majors, the
  *       20.x EOL date, and no longer claims Node 18
  *   N7  `vant doctor` carries the verdict: one `node` object in --json and one
  *       `node:` line in the human report, for the running version
- *   N8  every supported LTS line has an ISO EOL date, and the current LTS
- *       (26) is declared but not claimed as tested
+ *   N8  every supported LTS line has an ISO EOL date
  *
  * DISCRIMINATION: on the pre-fix tree `lib/node-support.js` did not exist, so
  * N1-N4 and N8 fail with MODULE_NOT_FOUND by absence. N5, N6 and N7 fail on
@@ -90,8 +89,8 @@ test('N1 package.json engines.node is exactly the policy admission range', () =>
 test('N2 the range admits the floor and rejects both ends', () => {
     assert.strictEqual(NS.admits(NS.POLICY.floor), true, 'the floor is not admitted');
     assert.strictEqual(NS.admits('20.18.9'), false, '20.18.x was admitted below the 20.19 floor');
-    assert.strictEqual(NS.admits('25.0.0'), false, '25.x was admitted past the exclusive ceiling');
-    assert.strictEqual(NS.admits('24.99.99'), true, 'the newest tested major is not admitted');
+    assert.strictEqual(NS.admits('27.0.0'), false, '27.x was admitted past the exclusive ceiling');
+    assert.strictEqual(NS.admits('26.99.99'), true, 'the newest tested major is not admitted');
     assert.strictEqual(NS.admits('v22.24.0'), true, 'a v-prefixed LTS version is not admitted');
     assert.strictEqual(NS.admits('not-a-version'), false, 'an unparsable version was admitted');
     return true;
@@ -99,7 +98,7 @@ test('N2 the range admits the floor and rejects both ends', () => {
 
 // ---------------------------------------------------------------- N3 ---
 test('N3 every line gets its honest verdict', () => {
-    const ok = ['22.24.0', '24.22.1'];
+    const ok = ['22.24.0', '24.22.1', '26.15.0'];
     for (const v of ok) {
         const r = NS.check(v);
         assert.strictEqual(r.status, 'ok', v + ' answered ' + r.status + ': ' + r.message);
@@ -109,11 +108,11 @@ test('N3 every line gets its honest verdict', () => {
     assert.match(eolFloor.message, /End-of-Life/);
     assert.match(eolFloor.message, /2026-04-30/);
 
-    const newer = NS.check('26.15.0');
-    assert.strictEqual(newer.status, 'warn', '26 (newer than tested) must warn');
+    const newer = NS.check('28.0.0');
+    assert.strictEqual(newer.status, 'warn', '28 (newer than tested) must warn');
     assert.match(newer.message, /newer than the tested ceiling/);
 
-    for (const v of ['21.7.3', '25.9.0']) {
+    for (const v of ['21.7.3', '25.9.0', '27.0.0']) {
         const r = NS.check(v);
         assert.strictEqual(r.status, 'warn', v + ' (odd line) answered ' + r.status);
         assert.match(r.message, /odd/);
@@ -133,7 +132,8 @@ test('N3 every line gets its honest verdict', () => {
 test('N4 only a below-floor version is a failure - a newer major warns', () => {
     assert.strictEqual(NS.fails('19.9.0'), true);
     assert.strictEqual(NS.fails('20.19.0'), false, 'the admitted EOL floor fails');
-    assert.strictEqual(NS.fails('26.15.0'), false, 'a newer-than-tested major changed the exit code');
+    assert.strictEqual(NS.fails('26.15.0'), false, 'the newest tested major changed the exit code');
+    assert.strictEqual(NS.fails('28.0.0'), false, 'a newer-than-tested major changed the exit code');
     assert.strictEqual(NS.fails('garbage'), false, 'an unknown version changed the exit code');
     return true;
 });
@@ -146,13 +146,13 @@ test('N5 the CI matrix runs the floor, the LTS line and the tested ceiling', () 
     const ceilingWall = NODE_IN(jobBlock('ceiling-wall'));
     assert.deepStrictEqual(floor, ['20.19'], 'the floor job moved: ' + JSON.stringify(floor));
     assert.deepStrictEqual(ci, ['22'], 'the ci job moved: ' + JSON.stringify(ci));
-    assert.deepStrictEqual(ceiling, ['24'], 'the ceiling job moved: ' + JSON.stringify(ceiling));
-    assert.deepStrictEqual(ceilingWall, ['24'], 'the ceiling-wall job moved: ' + JSON.stringify(ceilingWall));
+    assert.deepStrictEqual(ceiling, ['26'], 'the ceiling job moved: ' + JSON.stringify(ceiling));
+    assert.deepStrictEqual(ceilingWall, ['26'], 'the ceiling-wall job moved: ' + JSON.stringify(ceilingWall));
     // The floor job is the engines floor, to the minor.
     assert.strictEqual(floor[0], NS.POLICY.floor.split('.').slice(0, 2).join('.'));
     // No job tests a version the policy does not name.
     const all = NODE_IN(fs.readFileSync(WF, 'utf8'));
-    const allowed = new Set([floor[0], '22', '24'].concat(NS.POLICY.tested.map(String)));
+    const allowed = new Set([floor[0], '22', '26'].concat(NS.POLICY.tested.map(String)));
     const strays = all.filter((v) => !allowed.has(v));
     assert.deepStrictEqual(strays, [], 'jobs run node versions outside the policy: ' + JSON.stringify(strays));
     return true;
@@ -167,7 +167,6 @@ test('N6 the install page states the policy and no longer claims Node 18', () =>
         assert.match(doc, new RegExp('\\| ' + major + '\\.x \\|'), 'the page has no row for ' + major + '.x');
     }
     assert.ok(doc.includes(NS.POLICY.eol[20]), 'the page does not state the 20.x EOL date');
-    assert.ok(doc.includes(String(NS.POLICY.currentLts.major) + '.x'), 'the page does not name the current LTS');
     assert.ok(!/Node\.js 18|nvm install 18|v18\.x/.test(doc), 'the page still claims Node 18');
     return true;
 });
@@ -196,7 +195,7 @@ test('N7 vant doctor carries the verdict in JSON and in the human report', () =>
 });
 
 // ---------------------------------------------------------------- N8 ---
-test('N8 every supported line has an ISO EOL date; the current LTS stays untested', () => {
+test('N8 every supported line has an ISO EOL date', () => {
     const ISO = /^\d{4}-\d{2}-\d{2}$/;
     for (const major of NS.POLICY.tested) {
         assert.ok(NS.POLICY.ltsEol[major], 'no EOL date for supported line ' + major);
@@ -205,9 +204,6 @@ test('N8 every supported line has an ISO EOL date; the current LTS stays unteste
     for (const [major, at] of Object.entries(NS.POLICY.eol)) {
         assert.match(at, ISO, 'EOL for ' + major + ' is not ISO');
     }
-    assert.strictEqual(NS.POLICY.tested.indexOf(NS.POLICY.currentLts.major), -1,
-        'the current LTS is claimed as tested, but no CI job runs it');
-    assert.ok(NS.POLICY.currentLts.eol, 'the current LTS has no EOL date to publish');
     return true;
 });
 

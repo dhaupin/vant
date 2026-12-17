@@ -45,7 +45,7 @@ point: a new write path becomes a crash in a test, not a silent image layer.
 | `/app/models/private/<brain>/.locks/` | lease files for the brain, habitat, and escrow (`lib/brain-lock.js` `LOCK_DIR`, `lib/habitat.js`, `lib/escrow.js`) | `vant-models` volume |
 | `/app/models/private/.locks/.lock-<brain>.json` | the mutex root one level above the per-brain dirs (`lib/brain-lock.js`) | `vant-models` volume |
 | `/app/models/state.json` | the brain stack pointer and receipts (`lib/brain.js`) | `vant-models` volume |
-| `/app/models/tmp-space/{tmp,workspace,myStuff,yourStuff}` | the tmp spaces (`lib/tmp.js` `_getPath()`, anchored at the brain storage base path) | `vant-models` volume |
+| `/app/models/tmp-space/{workspace,shared}` | the tmp spaces (`lib/tmp.js` `_getPath()`, anchored at the brain storage base path; `shared` is the handoff area) | `vant-models` volume |
 | `/tmp/vant-events/` | the event spool (`lib/event.js`) | tmpfs `/tmp` |
 | `/tmp/vant-rust-*`, `/tmp/vant-rust-eval-*` | connector scratch dirs (`lib/connectors/rust.js`) | tmpfs `/tmp` |
 | `/tmp/vant-horcrux-*.svg` | the boot render (`bin/boot.js`) | tmpfs `/tmp` |

@@ -136,13 +136,19 @@ console.log('\n=== deadline scan pins ===\n');
     test('D8 this tree has no unreviewed call, four named gaps, and no stale row', () => {
         const { findings, reviewed } = scan(ROOT, ['lib']);
         assert.strictEqual(findings.length, 0, 'unreviewed: ' + findings.map((f) => f.file + ':' + f.line).join(', '));
-        const gaps = reviewed.filter((r) => r.decision === 'gap').map((r) => r.file + ':' + r.line).sort();
+        // (round 185) The gaps are pinned by IDENTITY (file + call), not by
+        // line: a line pin failed every time an unrelated edit above the call
+        // moved it, while the thing worth pinning - which four calls carry no
+        // deadline - never changed. A new gap, a removed gap or a changed call
+        // still fails; only the address stopped being the assertion.
+        const gaps = reviewed.filter((r) => r.decision === 'gap')
+            .map((r) => r.file + ' :: ' + r.expr.trim()).sort();
         assert.deepStrictEqual(gaps, [
-            'lib/brain.js:2250',   // moved by the layout-write guard (vant#656)
-            'lib/branch.js:88',
-            'lib/embedders/openai.js:46',
-            'lib/embedders/openai.js:78',
-        ], 'the gap list moved: ' + gaps.join(', '));
+            'lib/brain.js :: const res = await fetch(url);',
+            "lib/branch.js :: return execFileSync('git', args, {",
+            'lib/embedders/openai.js :: const response = await fetch(`${this.baseUrl}/embeddings`, {',
+            'lib/embedders/openai.js :: const response = await fetch(`${this.baseUrl}/embeddings`, {',
+        ], 'the gap list moved: ' + gaps.join(' | '));
         const stale = staleAllowEntries(reviewed);
         assert.strictEqual(stale.length, 0, 'stale rows: ' + stale.map((s) => s.file + ' ' + s.call).join(', '));
         // The census is the point: most sites do carry a deadline.

@@ -13,6 +13,8 @@
  *   vant escrow pools                        # List all workspace pools
  *   vant escrow daily [<n>]                  # Show or set the install-wide
  *                                            # daily spend cap (audited)
+ *   vant escrow reconcile [--since 1d]       # Local estimate vs provider usage
+ *                                            # per agent, with the variance
  */
 
 const args = process.argv.slice(2);
@@ -33,6 +35,8 @@ Usage:
   vant escrow pools                     List all workspace pools
   vant escrow daily [<n>]               Show or set the install-wide daily
                                         spend cap (0 = off; setting is audited)
+  vant escrow reconcile [--since 1d]    Local estimate vs provider usage per
+                                        agent, with the variance (--json)
 `);
     process.exit(0);
 }
@@ -184,6 +188,43 @@ async function run() {
         }
         console.log('✓ Daily cap: ' + r.cap + ' (was ' + r.previous + ', by ' + r.by
             + ', audited: ' + (r.audited ? 'yes' : 'unchanged') + ')');
+    } else if (subcmd === 'reconcile') {
+        // (vant#634) The variance report. Reads the audit ledger, the same
+        // source posture metrics counts, so there is no second store.
+        const sinceIdx = args.indexOf('--since');
+        const since = sinceIdx >= 0 ? args[sinceIdx + 1] : '1d';
+        const json = args.includes('--json');
+        if (!since) {
+            console.error('Usage: vant escrow reconcile [--since 1d] [--json]');
+            process.exit(2);
+        }
+        let report;
+        try {
+            report = escrow.reconcile({ since });
+        } catch (e) {
+            console.error('✗ reconcile refused: ' + e.message + ' [' + (e.code || 'E_ESCROW_RECONCILE') + ']');
+            process.exit(1);
+        }
+        if (json) {
+            console.log(JSON.stringify(report, null, 2));
+            return;
+        }
+        console.log('Usage reconciliation (' + report.since + ' .. ' + report.until + '):');
+        if (!report.agents.length) {
+            console.log('  no usage rows in the window');
+            return;
+        }
+        console.log('  agent                      calls  estimate actual   delta    variance   over');
+        for (const a of report.agents) {
+            const pct = a.variance === null ? 'unbounded' : (a.variance * 100).toFixed(1) + '%';
+            console.log('  ' + String(a.agent).padEnd(26) + String(a.calls).padStart(5) + '  '
+                + String(a.estimate).padEnd(8) + String(a.actual).padEnd(8)
+                + String(a.delta).padEnd(8) + pct.padEnd(10) + a.over);
+        }
+        const t = report.totals;
+        console.log('  TOTAL                      ' + String(t.calls).padStart(5) + '  '
+            + String(t.estimate).padEnd(8) + String(t.actual).padEnd(8)
+            + String(t.delta).padEnd(8) + (t.variance === null ? 'unbounded' : (t.variance * 100).toFixed(1) + '%'));
     } else {
         console.log('Usage: vant escrow <command>');
         process.exit(2);

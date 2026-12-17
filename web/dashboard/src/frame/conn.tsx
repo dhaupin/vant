@@ -8,16 +8,44 @@ import { useApp } from "../state";
  * these; nobody invents list-shaped filler while a bridge is down.
  */
 
+/**
+ * The ONE "may I call the door" verdict: a pasted token OR a live account
+ * session whose pod token is bound SERVER-SIDE (prd-web.md 3.5 - the
+ * HttpOnly cookie carries it, the browser holds no copy). `useToolsQuery`
+ * already honours both lanes, so a module that gates on the PASTED token
+ * alone says "Not connected" to a server-bound session while the rest of
+ * the dashboard works. Measured 2026-12-14 on a local pod: /work, /brain,
+ * /budgets and /config refused; /agents, /chat, /forum and /market were
+ * live. Four copies of the wrong gate, one rule.
+ */
+export function useDoorOpen(): boolean {
+  const token = useApp((s) => s.tokens[s.property] ?? null);
+  const account = useApp((s) => s.account);
+  const bound = useApp((s) => s.boundFor.includes(s.property));
+  return !!token || (!!account && bound);
+}
+
+/** Admin-only dashboard controls need an active operator seat for this pod.
+ *  A guest seat or viewer account never counts, even when the pod's tool
+ *  list still advertises admin tools. */
+export function useOperatorSeat(): boolean {
+  const account = useApp((s) => s.account);
+  const bound = useApp((s) => s.boundFor.includes(s.property));
+  const operator = useApp((s) => s.operatorFor.includes(s.property));
+  return !!account && account.role === "admin" && bound && operator;
+}
+
 export function useToolsQuery() {
   const property = useApp((s) => s.property);
   const token = useApp((s) => s.tokens[s.property] ?? null);
   const account = useApp((s) => s.account);
   const bound = useApp((s) => s.boundFor.includes(s.property));
+  const operator = useApp((s) => s.operatorFor.includes(s.property));
   // authed = pasted token OR a live account session (pod tokens bound
   // SERVER-SIDE ride the HttpOnly cookie; prd-web.md 3.5)
   const authed = !!token || (!!account && bound);
   return useQuery({
-    queryKey: ["tools", property, token ? "tokened" : account && bound ? "bound" : "anon"],
+    queryKey: ["tools", property, token ? "tokened" : account && bound ? "bound" : "anon", operator ? "seat" : "noseat"],
     queryFn: tools,
     enabled: authed,
     staleTime: 60_000,
@@ -28,10 +56,13 @@ export function useToolsQuery() {
 export interface ToolCap {
   name: string;
   description?: string;
+  allowed?: boolean;
+  /** The door's guest classification: only `read` works for a non-operator guest. */
+  guestClass?: "read" | "write" | "admin";
 }
 
 export function toolsByPrefix(
-  data: { tools?: Array<{ name: string; description?: string }> } | undefined,
+  data: { tools?: Array<{ name: string; description?: string; allowed?: boolean; guestClass?: "read" | "write" | "admin" }> } | undefined,
   prefix: string,
 ): ToolCap[] {
   if (!data || !Array.isArray(data.tools)) return [];
@@ -46,9 +77,8 @@ export function NotConnected({ why }: { why: string }) {
       <p className="font-medium">Not connected</p>
       <p className="mt-1 text-ink-soft">{why}</p>
       <p className="mt-2 text-xs text-ink-soft">
-        Recoveries: check the status page (bridge healths), re-paste a
-        valid token via settings, or deploy the Worker functions with the
-        pod origin set in Pages settings.
+        What to do next: open Status to check the connection, paste a valid
+        token in Settings, or set the pod address in your hosting settings.
       </p>
     </div>
   );

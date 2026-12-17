@@ -180,6 +180,13 @@ the operation. `verify` is `false` everywhere because no git connector
 implements it; `RemoteTransport.verify()` says so honestly rather than
 answering a pass it cannot prove.
 
+**Scope.** This matrix is the git/sync failover. The tree has no model-provider
+failover today: `lib/embedders/openai.js` is the one live model path, so a
+`strictToolSchema` / `maxContext` / `moderation` downgrade has no second
+provider to select. When a model failover lands, it must declare those
+capabilities the same way and pass through `failoverRefusal()` - the rule is
+not specific to git.
+
 ## Related
 
 - [GitHub](/vant/integrations/github) - GitHub provider
