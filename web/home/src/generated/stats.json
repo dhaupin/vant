@@ -3,9 +3,9 @@
   "_source": "the repo at build time: coverage gates for cli/mcp, file census for lib/docs/tests, package.json for version",
   "memorySystems": 3,
   "cli": 139,
-  "mcp": 358,
-  "libModules": 261,
+  "mcp": 354,
+  "libModules": 263,
   "docPages": 226,
-  "testSuites": 808,
+  "testSuites": 820,
   "version": "0.8.6"
 }

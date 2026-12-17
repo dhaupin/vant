@@ -16,7 +16,7 @@ The census is a candidate list, not a verdict: it over-counts by design. Degrade
 
 | Metric | Count |
 |--------|-------|
-| Uncoded returned refusals (candidate sites) | 180 |
+| Uncoded returned refusals (candidate sites) | 182 |
 | Files with at least one | 42 |
 
 ## Per-file counts
@@ -27,11 +27,11 @@ The census is a candidate list, not a verdict: it over-counts by design. Degrade
 | `lib/subject.js` | 21 |
 | `lib/mcp.js` | 13 |
 | `lib/connectors/pinecone.js` | 7 |
+| `lib/escrow.js` | 7 |
 | `lib/network.js` | 7 |
 | `lib/single-flight.js` | 7 |
 | `lib/format.js` | 6 |
 | `lib/brain.js` | 5 |
-| `lib/escrow.js` | 5 |
 | `lib/market.js` | 5 |
 | `lib/audit-anchor.js` | 4 |
 | `lib/boot.js` | 4 |

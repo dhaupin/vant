@@ -273,6 +273,47 @@ async function main() {
         assert.strictEqual(egress.describe().defaultMode, 'redact');
     });
 
+    await test('E15 an assignment is a credential in the shape a request actually uses (JSON and ini)', async () => {
+        // Pre-fix the pattern demanded `key[:=]"value"`: quotes around the VALUE
+        // and none around the KEY, which is only the YAML spelling. A JSON key's
+        // closing quote never matched, and a 16-char low-entropy value is under
+        // the entropy floor, so `{"api_key":"..."}` was invisible end to end -
+        // and that is the shape every model request body carries.
+        const json = JSON.stringify({ api_key: 'abcdefghijklmnop' });
+        const ini = 'OPENAI_API_KEY=sk-proj-Ab3xK9mQ2pL7vR4t';
+        assert.ok(egress.scan(json).categories.some((c) => c.id === 'secret-assign'),
+            'a JSON assignment was not seen: ' + JSON.stringify(egress.scan(json).categories));
+        assert.ok(egress.scan(ini).categories.some((c) => c.id === 'secret-assign'),
+            'an ini/env assignment was not seen: ' + JSON.stringify(egress.scan(ini).categories));
+    });
+
+    await test('E16 a hex key in a JSON body is seen (entropy cannot: hex is exactly 4.0 bits/char)', async () => {
+        const body = JSON.stringify({ token: '0123456789abcdef0123456789abcdef' });
+        const r = egress.scan(body);
+        assert.ok(r.categories.some((c) => c.id === 'secret-assign'),
+            'a 32-hex secret in JSON was not seen: ' + JSON.stringify(r.categories));
+    });
+
+    await test('E17 a known shape outranks the assignment that swallowed it', async () => {
+        const body = 'config: github_token = ' + GH_TOKEN;
+        const r = egress.scan(body);
+        assert.deepStrictEqual(r.categories.map((c) => c.id), ['github-token'],
+            'the assignment span hid the token it contained: ' + JSON.stringify(r.categories));
+        const out = egress.filterText(body, { mode: 'redact', audit: false });
+        assert.ok(out.text.includes('[REDACTED:github-token]'), 'the token was not redacted under its own category: ' + out.text);
+        assert.ok(!out.text.includes('ghp_'), 'the token prefix survived: ' + out.text);
+    });
+
+    await test('E18 an identifier expression is not an assignment secret (control)', async () => {
+        for (const body of [
+            'const token = process.env.GITHUB_TOKEN;',
+            'password = config.resolveFilenamePassword(target);',
+            'secret: process.env.VANT_MESH_SECRET || "vant-mesh"'
+        ]) {
+            assert.strictEqual(egress.scan(body).total, 0, 'a variable reference was flagged: ' + body);
+        }
+    });
+
     if (savedKey === undefined) delete process.env.OPENAI_API_KEY;
     else process.env.OPENAI_API_KEY = savedKey;
     egress.setAuditSink(null);
