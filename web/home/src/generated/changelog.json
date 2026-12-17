@@ -10,6 +10,10 @@
       "title": "the base tip's own gates were red",
       "sections": [
         {
+          "name": "Round 185: Guest brain state leak fix, verified guest binds, refusal details, fetch timeouts, chat tail safety",
+          "items": []
+        },
+        {
           "name": "Round 184: Sign-out walk, remaining operator multi-option forms and guest read variants; rerank string docs and dotfile corpus leak",
           "items": []
         },

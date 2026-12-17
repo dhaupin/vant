@@ -52,7 +52,31 @@ describe("context page", () => {
   it("parses layers, islands, and context inspect fields only when reported", () => {
     expect(layersFrom({ layers: ["static", "tools"] })).toEqual(["static", "tools"]);
     expect(layersFrom({ layers: "bad" })).toBeNull();
-    expect(islandsFrom({ islands: [{ name: "notes" }] })).toEqual(['{"name":"notes"}']);
+    expect(islandsFrom({ islands: [{ name: "notes" }] })).toEqual(["notes"]);
+    expect(
+      islandsFrom({
+        islands: [
+          {
+            key: "identity",
+            name: "Identity",
+            type: "static",
+            source: "corpus",
+            triggers: [],
+          },
+          {
+            key: "github",
+            name: "GitHub",
+            type: "lazy",
+            source: "storage",
+            triggers: ["github", "pr"],
+          },
+        ],
+      }),
+    ).toEqual([
+      "Identity (static, from corpus)",
+      "GitHub (lazy, from storage) · triggers: github, pr",
+    ]);
+    expect(islandsFrom({ islands: [{ name: "notes" }] })?.[0]).not.toContain("{");
     expect(contextSummary({ cached: true, tokens: 42, cacheStates: [] })).toBe(
       "cached: yes · tokens: 42 · cache states: 0",
     );

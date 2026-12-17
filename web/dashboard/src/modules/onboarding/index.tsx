@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { actions, useApp } from "../../state";
 import { Help } from "../../frame/Tooltip";
+import { timeoutSignal } from "../../api";
 
 /**
  * Module: onboarding (wave 19.25). THE CONNECT-your-vant walk: three
@@ -69,7 +70,7 @@ function DoorStep() {
     }
     const origin = parsed.origin;
     setState({ kind: "checking" });
-    fetch(origin + "/health")
+    fetch(origin + "/health", { signal: timeoutSignal(8_000) })
       .then((r) => (r.ok ? r.json().then((j: { status?: unknown }) => j) : undefined))
       .then(async (health) => {
         if (!health || health.status !== "ok") {
@@ -77,7 +78,7 @@ function DoorStep() {
           return;
         }
         try {
-          const t = await fetch(origin + "/mcp/tools");
+          const t = await fetch(origin + "/mcp/tools", { signal: timeoutSignal(8_000) });
           const j: unknown = await t.json().catch(() => null);
           const n = readToolsCount(t.ok, j);
           if (n === null) {
@@ -179,6 +180,7 @@ function TokenStep() {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ token: pasted }),
+          signal: timeoutSignal(10_000),
         });
         const data = (await res.json().catch(() => ({}))) as {
           bound?: boolean;
@@ -192,14 +194,15 @@ function TokenStep() {
           setValue("");
           return;
         }
-        const why = data.detail ?? data.error;
-        setNote(`The server did not save it${why ? ` (${why})` : ""}. The token is kept for this tab only.`);
+        const why = data.detail ?? data.error ?? "The server did not accept this token.";
+        setErr(`The guest seat was not saved. ${why}`);
+        return;
       } catch {
-        setNote("The server is not reachable. The token is kept for this tab only.");
+        setErr("The server is not reachable. The guest seat was not saved. Try again.");
+        return;
       }
-    } else {
-      setNote("No email session on this tab, so the token stays in memory only. It is not stored or logged.");
     }
+    setNote("No email session on this tab, so the token stays in memory only. It is not stored or logged.");
     actions.setToken(property, pasted);
   };
 
@@ -241,8 +244,8 @@ function TokenStep() {
               ? "A guest token is kept for this tab only. It clears when the tab closes."
               : "No guest token added yet."}
       </p>
-      {note ? <p className="mt-2 text-xs text-ink-soft">{note}</p> : null}
-      {err ? <p className="mt-2 text-xs text-err">{err}</p> : null}
+      {note ? <p role="status" className="mt-2 text-xs text-ink-soft">{note}</p> : null}
+      {err ? <p role="alert" className="mt-2 text-xs text-err">{err}</p> : null}
     </Step>
   );
 }

@@ -87,6 +87,7 @@ describe("unified pod seat card", () => {
     expect(html).toContain('data-testid="pod-seat-status"');
     expect(html).toContain("Active seat: operator");
     expect(html).toContain('data-testid="operator-token-input"');
+    expect(html).toContain("Operator token");
     expect(html).toContain('data-testid="operator-bind-button"');
     expect(html).toContain('data-testid="guest-token-input"');
     expect(html).toContain('data-testid="guest-bind-button"');
