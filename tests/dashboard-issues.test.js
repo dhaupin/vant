@@ -86,7 +86,7 @@ pin('I6 the gate refuses a baseline that hides an open issue', () => {
     fs.writeFileSync(tmp, JSON.stringify({ accepted: baseline.accepted.slice(1) }));
     let code = 0;
     try {
-        execFileSync(process.execPath, [SCRIPT, '--check', '--baseline', tmp], { cwd: ROOT, stdio: 'pipe' });
+        execFileSync(process.execPath, [SCRIPT, '--check', '--baseline', tmp], { cwd: ROOT, stdio: 'pipe', timeout: 120000 });
     } catch (e) {
         code = e.status;
     } finally {
