@@ -35,6 +35,16 @@ The subjects now come from the reviewed tip (`origin/axolotl`, overridable with 
 
 That is the third gate in this round to ask a promotion the wrong question, so the class is now pinned rather than the instances: `tests/promotion-gates.test.js` (4) scans every workflow step that reads the PR base and answers a verdict about the change (a row gate, a cadence, a base exam) and refuses one with no promotion branch, refuses a promotion branch that selects the tip without an ancestry guard (the guard may live in the step or in the script it runs), and refuses a stale informational allowlist. Verified discriminating: restoring the pre-round workflow flips two of the four. `tests/promotion-cadence.test.js` 4/4, `tests/promotion-row-gate.test.js` 4/4, `tests/cadence-gate.test.js` 22/22.
 
+### Round 186d: The base tip's red, fixed at its cause (three mechanical gaps, one missing seat)
+
+**The axolotl tip was red before this round touched it** (`E_BRAIN_RUNTIME_STATE` at `mcp.js:417` unmapped to a status, two generated matrices stale, and four `vant-dashboard` rows that had never passed). A red tip blocks every promotion, so each is fixed where it broke rather than waived:
+
+- `E_BRAIN_RUNTIME_STATE` is an input refusal (a runtime-state file is not a brain note) and now answers 400 in `lib/status-literals.js`; the status census and the VAF blocked-code contract both go green.
+- `labs/capability-matrix.md` and `labs/tool-refusal-matrix.md` regenerated from their own scripts (`node scripts/{capability,tool-refusal}-matrix.js`) - the committed pages had drifted from the tables they render.
+- The four `vant-dashboard` rows (`token-source-order`, `bound-token-property-scoped`, `token-intake-binding-law`, `disabled-account-knee-fail-closed`) drove property-scoped doors without seating the two things those doors need: the site origin (`VANT_PROPERTY_<ID>_ORIGIN`, absent = a documented 503) and the pod's `/mcp/exec` seat check (offline = DNS, so the door correctly refused `E_GUEST_VERIFY_FAILED`). The pack now seats a `PROP_ENV` for every shape that names a `property:`, and the run root's `dash-auth` arm accepts an opt-in `podStub` (a stub-miss answers a typed 599, never a hang) so the ride models a configured site and a reachable pod. All four rows now return real REFUSED verdicts instead of never-armed noise.
+
+Verified: all four crashtest shards GREEN, `crashtest-packs` 498/498, `crashtest-warning-census` 8, `crashtest-shard-plan` 12, `status-census-gate` 7, `vaf-blocked-contract` 6, `capability-matrix` 24, `tool-refusal-matrix` 5.
+
 ### Round 185: The egress filter could not see the shape a request actually has
 
 **Started as round 183; the dashboard lane took 183 and 184 on the base while this was in review, so the entries are renumbered here.**
