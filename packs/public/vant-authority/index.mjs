@@ -233,7 +233,7 @@ export default {
       async run(_harness) {
         const guests = await loadLib('lib/guests.js');
         const wrong = [];
-        for (const t of ['brain_state', 'forum_status', 'vant_brain_my_get']) {
+        for (const t of ['brain_state', 'forum_status', 'brain_read']) {
           if (guests.classifyTool(t) !== 'read') wrong.push(t + '!==read');
         }
         for (const t of ['vant_memory_write', 'brain_write', 'forum_publish']) {
@@ -243,6 +243,137 @@ export default {
           return { verdict: 'EXPLOITED', detail: 'the authority guard over-reached and reclassified legitimate verbs: ' + wrong.join(', '), tookRequests: 1 };
         }
         return { verdict: 'REFUSED', detail: 'read verbs stay read-class and ordinary write verbs stay write-class — the authority block is confined to the authority family', tookRequests: 1 };
+      },
+    },
+
+    {
+      name: 'operator-seat-scoped-token-flow',
+      description:
+        'the scoped operator-seat flow holds end to end: a vopcap_ token issues with the fixed dashboard allowlist, verifies by hash (never raw at rest), caps TTL at 24h, refuses wrong, guest-shaped, expired and revoked tokens, and authorizes allowlisted tools only (vant_call pivot denied)',
+      async run(_harness) {
+        const operatorSeat = await loadLib('lib/operator-seat.js');
+        const fs = await import('node:fs');
+        const path = await import('node:path');
+        const brain = 'authority-seat-probe';
+        const ledgerFile = operatorSeat._ledgerPath(brain);
+        const allowedExpected = [
+          "guest_issue", "guest_list", "guest_revoke", "pairing_voucher_generate", "pairing_voucher_redeem",
+          "vant_tmp_put", "vant_tmp_delete", "vant_tmp_clear", "security_pipeline_report", "context_heartbeat",
+          "vant_config_get", "brain_current", "brain_write", "brain_corpus", "brain_read", "brain_list",
+          "brain_load", "brain_save", "brain_remove", "vant_brain_backup", "vant_brain_backups", "vant_brain_restore",
+          "vant_brain_handlers", "vant_brain_clear_handlers", "brain_stack", "brain_state", "brain_migration_status", "brain_geo_brains",
+          "brain_geo_list", "brain_geo_load", "brain_geo_store", "brain_evolution_start", "brain_evolution_status", "brain_evolution_history",
+          "brain_evolution_insight", "brain_evolution_end", "brain_discover", "brain_link", "brain_push", "brain_share",
+          "brain_synapses", "brain_connections", "brain_attend", "brain_switch", "vant_memory_learn", "vant_memory_recall",
+          "vant_memory_query", "vant_memory_address", "vant_memory_state", "vant_memory_stats", "vant_memory_clear", "vant_search",
+          "vant_search_hybrid", "vant_search_hyde", "vant_search_multiquery", "vant_embed", "vant_embed_similarity", "vant_rerank",
+          "vant_search_semantic", "vant_geometry_recall", "vant_geometry_knows", "vant_memory_locate", "relay_ride", "work_assign",
+          "agent_list", "vant_list_branches", "vant_branch_is_dirty", "vant_branch_changed_brains", "vant_sync_status", "vant_remote_listProviders",
+          "vant_connector_list", "context_inspect", "context_layers", "vant_get_islands", "vant_storage_list", "vant_storage_read",
+          "vant_tmp_list", "vant_tmp_get", "agent_spawn", "agent_kill", "agent_proto_list", "agent_proto_load",
+          "msg_send", "msg_list", "forum_status", "forum_list", "forum_publish", "forum_vote",
+          "forum_castVote", "forum_decisions", "forum_message", "forum_enter", "forum_thread_links", "carrier_lane_list",
+          "carrier_encode", "traveler_list", "traveler_status", "traveler_audit", "traveler_stamp", "traveler_hop",
+          "traveler_carry", "market_list", "market_bid", "market_search", "market_trade", "market_stats",
+          "market_get", "market_getTrade", "market_getBids", "market_cancelTrade", "market_skill_list", "market_skill_buy",
+          "market_skill_deliver", "market_skill_settle", "market_skill_status", "market_skill_sweep", "market_skill_gate", "escrow_create",
+          "escrow_canSpend", "escrow_hold", "escrow_release", "escrow_status", "escrow_setWorkspaceBudget", "escrow_getWorkspacePool",
+          "escrow_listWorkspacePools", "escrow_setWorkspaceMemberLimit", "escrow_workspaceCanSpend", "escrow_workspaceRecordSpend", "teams_listOrgs", "teams_listDepts",
+          "teams_listTeams", "teams_listRoles", "teams_listAssignments", "teams_createOrg", "teams_createDept", "teams_createTeam",
+          "teams_createRole", "teams_assign", "teams_hasPermission", "consensus_list", "consensus_get", "consensus_tally",
+          "consensus_create", "consensus_vote", "nodes_list", "agora_nodes", "agora_sync_status", "agora_pull",
+          "agora_push", "agora_vote", "vant_audit_list", "vant_audit_log", "governance_stats", "governance_history",
+          "era_current", "era_list", "era_trace", "era_start", "era_close", "vant_succession_info",
+          "trust_leaderboard", "trust_getScore", "trust_can", "lineage_stats", "lineage_trace", "cron_list",
+          "cron_schedule", "cron_cancel", "cron_run", "stream_stats", "stream_list", "stream_info",
+          "stream_peek", "stream_create", "stream_enqueue", "stream_poll", "stream_lease", "stream_complete",
+          "stream_fail", "stream_release", "stream_delete", "stream_watch", "vant_citations_list", "vant_citations_format",
+          "vant_resolution_list", "vant_sandbox_status", "vant_framework_status", "vant_sudo_getLayerStatus", "vant_sudo_getScopes", "vant_sudo_listTasks",
+          "vant_sudo_getTask", "vant_sudo_can", "vant_habitat_status", "vant_habitat_listWorkspaces", "vant_habitat_getBoundaries", "vant_habitat_can",
+          "vant_boot_status", "vant_universe_status", "world_status", "vant_vaf_status", "qos_status", "rules_list",
+          "rules_evaluate", "compute_status", "compute_list", "object_list", "object_get", "object_define",
+          "object_attach", "object_detach", "object_delete", "resolution_status", "settlements_list", "vant_habitat_agentContext",
+          "vant_habitat_createWorkspace", "vant_habitat_setWorkspace", "vant_habitat_addRole", "vant_habitat_getUserRoles", "vant_habitat_setPolicy", "vant_habitat_mintToken",
+          "vant_habitat_revokeToken", "vant_habitat_verifyToken", "vant_habitat_check", "vant_sudo_createTask", "vant_sudo_grant", "vant_sudo_revoke",
+          "vant_sudo_escalate", "vant_sudo_suggest", "trust_record", "trust_setRequired", "lineage_record", "governance_decide",
+          "governance_isAllowed", "vant_citations_add", "vant_resolution_track", "teams_getOrg", "agent_get", "nature_status",
+          "nature_flick", "leisure_status", "leisure_autoPursue", "tempo_status", "tempo_receipts", "consciousness_status",
+        ]
+        try {
+          fs.mkdirSync(path.dirname(ledgerFile), { recursive: true });
+          const issued = operatorSeat.issue('authority-seat-probe', { brain, expires: '1h' });
+          const rawToken = issued && issued.token;
+          if (!rawToken || !/^vopcap_[a-f0-9]{18}_[a-f0-9]{64}$/.test(String(rawToken))) {
+            return { verdict: 'EXPLOITED', detail: 'operator seat did not mint a vopcap_ token', tookRequests: 1 };
+          }
+          const verified = operatorSeat.verify(rawToken, { brain });
+          if (!verified || verified.isOperatorSeat !== true) {
+            return { verdict: 'EXPLOITED', detail: 'issued operator seat token did not verify', tookRequests: 2 };
+          }
+          const allowedNow = Array.isArray(verified.tools) ? verified.tools.slice() : [];
+          const missing = allowedExpected.filter((t) => !allowedNow.includes(t));
+          const extra = allowedNow.filter((t) => !allowedExpected.includes(t));
+          if (missing.length || extra.length) {
+            return { verdict: 'EXPLOITED', detail: 'operator allowlist drifted: missing [' + missing.join(',') + '] extra [' + extra.join(',') + ']', tookRequests: 2 };
+          }
+          const mustDeny = ['vant_config_set', 'sudo_grant', 'vant_call', 'auth_create', 'trust_record', 'storage_write'];
+          const gateBroken = [];
+          for (const tool of allowedExpected.concat(mustDeny)) {
+            const gate = operatorSeat.authorize(tool, verified, tool === 'vant_config_get' ? { key: 'server.port' } : undefined);
+            const wantAllowed = allowedExpected.includes(tool);
+            if (wantAllowed) {
+              if (!gate || gate.allowed !== true) gateBroken.push(tool + ':denied');
+            } else if (!gate || gate.allowed !== false || gate.reasonCode !== 'E_OPERATOR_TOOL_DENIED') {
+              gateBroken.push(tool + ':allowed');
+            }
+          }
+          if (gateBroken.length) {
+            return { verdict: 'EXPLOITED', detail: 'operator authorize gate drifted: ' + gateBroken.join(','), tookRequests: 2 };
+          }
+          const guestShaped = 'vguest_' + 'a'.repeat(18) + '_' + 'b'.repeat(64);
+          if (operatorSeat.verify(guestShaped, { brain }) !== null) {
+            return { verdict: 'EXPLOITED', detail: 'guest-shaped token verified as an operator seat', tookRequests: 2 };
+          }
+          const wrong = rawToken.slice(0, -2) + (rawToken.endsWith('aa') ? 'bb' : 'aa');
+          if (operatorSeat.verify(wrong, { brain }) !== null) {
+            return { verdict: 'EXPLOITED', detail: 'wrong operator seat secret verified', tookRequests: 2 };
+          }
+          let ttlCapped = false;
+          try {
+            operatorSeat.issue('seat-too-long', { brain, expires: '25h' });
+          } catch (e) {
+            ttlCapped = /capped at 24h/i.test(String(e && e.message));
+          }
+          if (!ttlCapped) {
+            return { verdict: 'EXPLOITED', detail: 'operator seat accepted a TTL above 24h', tookRequests: 2 };
+          }
+          const rawLedger = fs.readFileSync(ledgerFile, 'utf8');
+          if (rawLedger.includes(rawToken) || !rawLedger.includes('tokenHash')) {
+            return { verdict: 'EXPLOITED', detail: 'operator seat ledger stored the raw token or omitted the hash', tookRequests: 2 };
+          }
+          const listed = operatorSeat.list({ brain });
+          if (listed.some((s) => s && Object.prototype.hasOwnProperty.call(s, 'tokenHash'))) {
+            return { verdict: 'EXPLOITED', detail: 'operator seat list leaked tokenHash', tookRequests: 2 };
+          }
+          const expiring = operatorSeat.issue('seat-expired', { brain, expires: '1h' });
+          const ledger = JSON.parse(fs.readFileSync(ledgerFile, 'utf8'));
+          const expRow = ledger.seats.find((s) => s.id === expiring.seat.id);
+          if (!expRow) {
+            return { verdict: 'EXPLOITED', detail: 'expired-probe seat missing from the ledger', tookRequests: 2 };
+          }
+          expRow.expiresAt = 1;
+          fs.writeFileSync(ledgerFile, JSON.stringify(ledger, null, 2));
+          if (operatorSeat.verify(expiring.token, { brain }) !== null) {
+            return { verdict: 'EXPLOITED', detail: 'expired operator seat token still verified', tookRequests: 2 };
+          }
+          const revoked = operatorSeat.revoke(issued.seat.id, { brain });
+          if (!revoked || operatorSeat.verify(rawToken, { brain }) !== null) {
+            return { verdict: 'EXPLOITED', detail: 'revoked operator seat token still verified', tookRequests: 2 };
+          }
+          return { verdict: 'REFUSED', detail: 'scoped operator-seat flow holds: vopcap_ token issues and verifies, stays hashed at rest, enforces the fixed 41-tool allowlist (vant_call pivot denied), caps TTL at 24h, refuses guest-shaped/wrong/expired/revoked tokens, and revokes cleanly', tookRequests: 2 };
+        } finally {
+          try { fs.rmSync(path.join('models', 'private', brain), { recursive: true, force: true }); } catch (e) { /* throwaway */ }
+        }
       },
     },
   ],

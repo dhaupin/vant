@@ -205,6 +205,25 @@ async function asyncTest(name, fn) {
         return { success: ok, error: JSON.stringify(r).slice(0, 140) + ' roster ' + before + '→' + after };
     });
 
+    await asyncTest('H4: explicit existing agent is reused and recorded in audit', async () => {
+        _sb.setCapabilities({ canRead: true, canWrite: true, canSpawn: true });
+        const mcp = require(path.join(ROOT, 'lib', 'mcp'));
+        const agents = require(path.join(ROOT, 'lib', 'agents'));
+        const audit = require(path.join(ROOT, 'lib', 'audit'));
+        const spawned = agents.spawn({ name: 'ReusePin', role: 'Tester' });
+        try {
+            const r = await mcp.execute('work_assign', { task: 'H4 pin: reuse me', agentId: spawned.id });
+            const ledger = audit.getLedger() || {};
+            const entries = Array.isArray(ledger.entries) ? ledger.entries : [];
+            const row = entries.slice().reverse().find(e => e.action === 'work:assigned');
+            const ok = r && r.ok === true && r.agentId === spawned.id && r.delegated === true
+                && row && row.data && row.data.workId === r.workId && row.data.agentId === spawned.id;
+            return { success: ok, error: JSON.stringify({ r, row }).slice(0, 280) };
+        } finally {
+            try { if (spawned && spawned.id) agents.terminate(spawned.id); } catch (e) { /* already gone */ }
+        }
+    });
+
     await asyncTest('H4: sandbox-denied spawn surfaces verbatim as E_SPAWN_REFUSED', async () => {
         _sb.setCapabilities({ canRead: true, canWrite: true, canSpawn: false });
         const mcp = require(path.join(ROOT, 'lib', 'mcp'));
@@ -429,11 +448,15 @@ async function asyncTest(name, fn) {
         const r = await mcp.execute('carrier_lane_list', {});
         const ids = (r.lanes || []).map((l) => l.id);
         const png = (r.lanes || []).find((l) => l.id === 'png');
+        const gd = (r.lanes || []).find((l) => l.id === 'gdscript');
+        const bin = (r.lanes || []).find((l) => l.id === 'binary');
         const hasPlates = Array.isArray(r.plates);
-        const ok = ['json', 'nsc9', 'qr', 'stone', 'svg'].every((lane) => ids.includes(lane))
-            && png && png.available === false  // the declared-absent lane NEVER turns green
+        const lanesLive = png && gd && bin && png.available === true && gd.available === true && bin.available === true
+            && gd.carries === 'code-gdscript' && bin.carries === 'payload-binary' && png.carries === 'full-object';
+        const ok = ['json', 'nsc9', 'qr', 'stone', 'svg', 'png', 'gdscript', 'binary'].every((lane) => ids.includes(lane))
+            && lanesLive
             && hasPlates;
-        return { success: ok, error: JSON.stringify({ lanes: ids, plates: (r.plates || []).length }).slice(0, 140) };
+        return { success: ok, error: JSON.stringify({ lanes: ids, lanesLive, plates: (r.plates || []).length }).slice(0, 180) };
     });
 
     await asyncTest('carrier_encode: an absent re-verify refuses typed STORAGE_NOT_FOUND (encode carries what exists)', async () => {
@@ -474,6 +497,27 @@ async function asyncTest(name, fn) {
             && r.artifact === 'VANT:1:' + t.id
             && Buffer.from(r.png, 'base64').length > 0 && r.moduleCount > 0;
         return { success: ok, error: JSON.stringify(r).slice(0, 140) };
+    });
+
+    await asyncTest('carrier_encode: json, stone, and svg lanes return their artifact strings (and minted svg password)', async () => {
+        const mcp = require(path.join(ROOT, 'lib', 'mcp'));
+        const carriers = require(path.join(ROOT, 'lib', 'carriers'));
+        const traveler = require(path.join(ROOT, 'lib', 'traveler'));
+        const t = traveler.mint({ from: 'door-pin', slots: { title: 'encode all lanes' } });
+        traveler.persist(t);
+        const json = await mcp.execute('carrier_encode', { id: t.id, lane: 'json' });
+        const stone = await mcp.execute('carrier_encode', { id: t.id, lane: 'stone' });
+        const svg = await mcp.execute('carrier_encode', { id: t.id, lane: 'svg' });
+        const jsonObj = JSON.parse(json.artifact || '{}');
+        const stoneBack = carriers.decode('stone', stone.artifact);
+        const svgBack = carriers.decode('svg', svg.artifact, svg.stonePassword);
+        const ok = jsonObj.id === t.id
+            && typeof stone.artifact === 'string' && stone.artifact.startsWith('VSTN:1:')
+            && stoneBack.traveler && stoneBack.traveler.id === t.id
+            && typeof svg.artifact === 'string' && svg.artifact.includes('<svg')
+            && typeof svg.stonePassword === 'string' && svg.stonePassword.length >= 24
+            && svgBack.traveler && svgBack.traveler.id === t.id;
+        return { success: ok, error: JSON.stringify({ json: !!json.artifact, stone: !!(stoneBack.traveler && stoneBack.traveler.id), svg: typeof svg.artifact, pw: typeof svg.stonePassword }).slice(0, 180) };
     });
 
     await asyncTest('carrier_decode: garbage on the stone lane refuses typed E_CARRIER_SHAPE (decode never fabricates)', async () => {
@@ -556,6 +600,20 @@ async function asyncTest(name, fn) {
         if (!r || r.value === undefined) return 'no value returned';
         if (String(r.value).includes('skVantTEST')) return 'RAW secret crossed the door: ' + String(r.value);
         return r.value === null || /\*\*\*\*/.test(String(r.value));
+    });
+
+    await asyncTest('#205: vant_config_get masks relay gate and channel keys', async () => {
+        const mcp = require(path.join(ROOT, 'lib', 'mcp'));
+        const config = require(path.join(ROOT, 'lib', 'config'));
+        config.set('relay.gateKey', 'relay-gate-secret-pin');
+        config.set('relay.channelKey', 'relay-channel-secret-pin');
+        const gate = await mcp.execute('vant_config_get', { key: 'relay.gateKey' });
+        const channel = await mcp.execute('vant_config_get', { key: 'relay.channelKey' });
+        const text = JSON.stringify([gate, channel]);
+        if (text.includes('relay-gate-secret-pin') || text.includes('relay-channel-secret-pin')) {
+            return 'RAW relay secret crossed the door: ' + text;
+        }
+        return gate && gate.value === '****' && channel && channel.value === '****';
     });
 
     await asyncTest('#205: vant_config_set refuses secret keys (typed E_CONFIG_SECRET_IMMUTABLE, nothing persisted)', async () => {

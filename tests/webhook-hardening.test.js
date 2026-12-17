@@ -224,6 +224,32 @@ function typed(fn) {
         ok('H8c ... and the NEW secret is unaffected', fresh.status === 200, JSON.stringify(fresh));
     }
 
+    // ---------------------------------------------------------------- H9 ---
+    // (vant#685 / abuse case E) A route cannot be created, rotated or widened
+    // by a principal with no write capability. The shared gate enforces once
+    // the sandbox is explicitly configured, and stays standalone otherwise.
+    {
+        const sandbox = require(path.join(ROOT, 'lib', 'sandbox'));
+        const refusal = CODES.CAPABILITY_NOT_ALLOWED;
+        sandbox.defaultSandbox.setCapabilities({ canWrite: false });
+        let reg = 'allowed';
+        try { webhooks.register({ name: tag('h9-refused'), source: 'test', secret: 'x'.repeat(40) }); }
+        catch (e) { reg = e.code; }
+        let rot = 'allowed';
+        try { webhooks.rotate(ROT); } catch (e) { rot = e.code; }
+        let filt = 'allowed';
+        try { webhooks.addFilter(ROT, 'ping', 'icontains(type, "ping")'); } catch (e) { filt = e.code; }
+        sandbox.defaultSandbox.setCapabilities({ canWrite: true });
+        ok('H9 register refuses without canWrite (typed)', reg === refusal, String(reg));
+        ok('H9b rotate refuses without canWrite (typed)', rot === refusal, String(rot));
+        ok('H9c addFilter refuses without canWrite (typed)', filt === refusal, String(filt));
+        let after = null;
+        try { after = webhooks.register({ name: tag('h9-allowed'), source: 'test', secret: 'y'.repeat(40) }); }
+        catch (e) { after = { error: e.code || e.message }; }
+        ok('H9d control: the same register works once canWrite is granted',
+            !!after && after.id === tag('h9-allowed'), JSON.stringify(after));
+    }
+
     server.close();
     await new Promise((r) => server.on('close', r));
 

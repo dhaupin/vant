@@ -1,6 +1,9 @@
 #!/usr/bin/env node
 /**
- * Door honesty: an HTTP door may never answer 200 for a refusal (#601).
+ * Door honesty: an HTTP door may never answer 200 for a refusal it RAISES (#601).
+ * A refusal a tool RETURNS keeps its 200 - that is a result, not a transport
+ * failure, and round 114 decided it with its own pin
+ * (tests/door-returned-status.test.js, docs/reference/errors.md).
  *
  * The MCP door's tool-execution catch was
  *
@@ -36,12 +39,16 @@
 'use strict';
 
 const assert = require('assert');
+const fs = require('fs');
 const http = require('http');
+const os = require('os');
 const path = require('path');
 
 const ROOT = path.resolve(__dirname, '..');
 // A door test must not read or write the operator's brain.
 if (!process.env.VANT_BRAIN) require('./scratch-brain').scratchBrain('door-error-suite');
+// (vant#684) this suite drives non-core tools through the door on purpose.
+process.env.VANT_TOOL_TIER = 'all';
 
 const errors = require(path.join(ROOT, 'lib', 'error.js'));
 const mcp = require(path.join(ROOT, 'lib', 'mcp.js'));
@@ -106,13 +113,19 @@ function post(port, body) {
         assert.strictEqual(missing.json && missing.json.code, 'NOT_FOUND', 'wrong code: ' + missing.body.slice(0, 160));
     });
 
-    const fault = await post(port, { tool: 'vant_brain_restore', args: { path: '/nonexistent/dir/backup.tar' } });
+    // (round 109) A MISSING image is a typed miss now (404, catalogue text);
+    // the fault specimen is a file that EXISTS and is not an image, so this
+    // pin still grades the 5xx surface and not a caller's wrong path.
+    const badImage = path.join(os.tmpdir(), 'r109-bad-image-h4-' + process.pid + '.tar');
+    fs.writeFileSync(badImage, 'not an image');
+    const fault = await post(port, { tool: 'vant_brain_restore', args: { path: badImage } });
     test('H4: a genuine fault answers 500 with a generic body', () => {
         assert.strictEqual(fault.status, 500, 'expected 500, got ' + fault.status + ': ' + fault.body.slice(0, 160));
         assert.strictEqual(fault.json && fault.json.error, 'Internal error', 'the fault body is not generic: ' + fault.body.slice(0, 200));
         assert.ok(fault.json && fault.json.requestId, 'the fault carries no correlation id');
         assert.ok(!/ENOENT|no such file|\/nonexistent|\/workspace/.test(fault.body),
             'the fault body quotes internals: ' + fault.body.slice(0, 200));
+        try { fs.rmSync(badImage, { force: true }); } catch (e) { /* best-effort */ }
     });
 
     const ok = await post(port, { tool: 'brain_list', args: {} });

@@ -62,7 +62,7 @@ export default {
             meta: {
                 title: 'Vant - The memory-first agent OS',
                 description:
-                    'Vant is the memory-first agent OS: the soul is a brain of markdown memory files in your own repository, plus the transports, governance, and runtime agents live inside. Read when a session opens, written before it closes, inherited every time after.',
+                    'Vant is the memory-first agent OS: a brain of markdown memory files in your own repository, plus the transports, governance and runtime agents around it.',
             },
         },
         {
@@ -154,7 +154,7 @@ export default {
                 title: 'Struct audit - Vant',
                 crumbName: 'Struct audit',
                 description:
-                    'The four STRUCT families combined on one page: packstruct conformance, the crashtest packs floor, the eyestruct vision battery, and the poststruct shipped audit. All four cards ride live stamped emits.',
+                    'The five STRUCT families on one page: packstruct conformance, the crashtest packs floor, the eyestruct vision battery, the poststruct audit and the depstruct ledger.',
             },
         },{
 path: '/contact',

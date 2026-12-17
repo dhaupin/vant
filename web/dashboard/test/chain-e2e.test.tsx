@@ -157,8 +157,8 @@ describe("chain module reads the rung honestly (render pins)", () => {
     const html = renderToString(<Chain />);
     // entity/comment-safe assertions: markup splits text nodes (<!-- -->,
     // ' -> &#x27;), so pin load-bearing substrings, not whole sentences
-    expect(html).toContain("e2e lane LIVE");
-    expect(html).toContain("binding at /pairing");
+    expect(html).toContain("encryption key");
+    expect(html).toContain("linked on the Pairing page");
     expect(html).toContain("solo-relay · envelope-required");
     expect(html).toContain("route record");
     if (saved) removeHop(saved.id);

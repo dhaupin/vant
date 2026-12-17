@@ -57,7 +57,7 @@ export const onRequestPut: Handler = async (context: PagesContext) => {
   try {
     body = await context.request.json();
   } catch {
-    return json({ error: "E_LANDER_SHAPE: the save body is not JSON" }, 400);
+    return json({ error: "E_LANDER_SHAPE: the save request must be valid JSON" }, 400);
   }
   const shaped = shapeLander(body);
   if (!shaped.ok) return json({ error: shaped.error }, 400);

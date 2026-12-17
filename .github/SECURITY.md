@@ -12,7 +12,7 @@ Security fixes land on the active development branch and ship in the next releas
 |---------|--------|-------|
 | `0.8.x` | **Supported** | Current line. Fixes ship in the next `0.8.x` release. |
 | `< 0.8` | Unsupported | Upgrade. Pre-0.8 trees predate the multi-brain layout and several security walls. |
-| Node.js `>= 20.19 < 25` | Supported | Declared in `engines.node`. The floor is real: `zlib.crc32` needs 20.15 and ESM pack detection needs 20.19. Node 22 is the supported line; 24 is the tested ceiling. 20.19 is below the supported LTS and gets a warning, not a refusal. See `docs/getting-started/install.md` for the policy. |
+| Node.js `>= 20.19 < 27` | Supported | Declared in `engines.node`. The floor is real: `zlib.crc32` needs 20.15 and ESM pack detection needs 20.19. Node 22 is the supported line; 26 is the tested ceiling. 20.19 is below the supported LTS and gets a warning, not a refusal. See `docs/getting-started/install.md` for the policy. |
 | Linux | Tested platform | CI runs Linux. Other POSIX systems are expected to work but are not part of the tested matrix. |
 
 ## Cryptography
@@ -58,6 +58,8 @@ These are targets for a small maintainer team, not a commercial SLA:
 | Medium (low-cost denial of service, disclosure of non-secret state) | 5 business days | 15 days | 90 days |
 | Low (hardening, defense-in-depth, documentation mismatch) | 10 business days | Best effort | Next minor |
 
+The fix targets are checked by `scripts/cve-clock.js` against the advisory ledger in `labs/security-advisories.json` (it parses this table, so a loosened number loosens nothing silently). It exits 2, not 0, when there is no ledger to grade. CI runs it on every pull request and the weekly cron re-runs that lane, so an overdue advisory fails a job; [Security Advisories](https://docs.creadev.org/vant/security/advisories) states the verdicts and the two clocks.
+
 Every fix follows the project's law: **a reproduction first, the fix second, a pinned test third.** The pin must fail without the fix; a security change that cannot demonstrate that is not finished.
 
 ## Scope
@@ -84,6 +86,8 @@ Every fix follows the project's law: **a reproduction first, the fix second, a p
 ## Trust model and enforcement points
 
 Vant treats the operator as the root of trust and everything below as constrained: agents, guests, peers, and inbound wire traffic. Each boundary has one enforcement point; a bypass is a bug in that module, not a policy debate.
+
+Two published artefacts carry this table: the [threat model](https://docs.creadev.org/vant/security/threat-model) (assets, STRIDE per surface, residual risk, open findings) and the [trust boundaries](https://docs.creadev.org/vant/security/boundaries) (each crossing with its control and the line that enforces it).
 
 | Boundary | What is enforced | Where |
 |----------|------------------|-------|
@@ -134,6 +138,19 @@ The project proves security with tests, not adjectives:
 
 Contributions of new crashtest rows are welcome: a row that demonstrates a refusal becomes a regression test forever.
 
+## Ongoing adversarial work
+
+A report is one event; sustained adversarial work needs scope and a clock. The
+[Red-Team Charter](https://docs.creadev.org/vant/security/red-team-charter)
+states who may test which install (a shared mesh needs every operator's
+permission, not just your own), the rules of engagement, the 90-day disclosure
+window, and the path a finding takes from report to a discriminating pin. It
+does not replace this policy: where the two differ, this page wins.
+
+The fix half of the response clock is measured rather than remembered —
+`node scripts/security-intake-clock.js` grades every open advisory against the
+fix target for its severity and exits non-zero when one is past it.
+
 ## CI and release pipeline posture
 
 The pipeline is a trust boundary in its own right: it holds the repository's write token, and on a release it holds the credentials that publish the artifact. `scripts/ci-workflow-posture.js` runs in the `ci` job and fails the build by rule name when a workflow widens one of these surfaces.
@@ -160,7 +177,13 @@ The `github.token` context the release and staging-sync jobs use is each job's o
 
 **Environment approval is owner-side.** The Docker Hub credentials sit behind the `docker-release` environment: the `build` job declares it, and the protection rule is where the wait lives. Creating that environment with **required reviewers** is a repository setting (Settings → Environments → `docker-release`), not a file in this tree. The gate names the missing declaration and the doc records the requirement, but only the setting enforces the approval; until the reviewers are configured, the job starts as soon as the ref matches.
 
-**Not automated here: merging a security update.** The separate security group makes the advisory PR arrive alone and fast, but auto-merge needs the repository's auto-merge setting and a required-check set this tree cannot verify. That is the governance lane's call (vant#615); until it lands, the group is the fast lane and the merge is a human's.
+**The release credential is an OIDC token, not a stored one.** `release.yml` publishes through npm trusted publishing: the `publish` job mints a short-lived token from its OIDC identity, and no `NPM_TOKEN` secret exists anywhere in the repository. That is narrower than a granular token - it is scoped to this repository, this workflow file and this job, it expires in minutes, and there is nothing to rotate or leak. If a fallback token is ever introduced, it must be a granular token scoped to `vant-os` alone, with 2FA on the account and a rotation date recorded here.
+
+The publishing job also sits behind the `npm-release` environment, so a cut can wait for a named reviewer before it reaches the registry. As with `docker-release`, the wait lives in the environment's protection rule (Settings, Environments, `npm-release`, **required reviewers**), which is a repository setting and not a file here.
+
+**A security update can merge itself when the wall is green.** `dependabot.yml` opens advisory-driven updates alone (the `security-updates` group), and `.github/workflows/dependabot-automerge.yml` enables auto-merge on one after a green `VANT CI` run. Five rules decide it, in `scripts/security-update-gate.js`: the author is Dependabot, the base is `axolotl`, the PR carries the `security` label (or an OPEN advisory state), it is not a draft and has no conflict, and the diff touches only a manifest and its lockfile. A "security bump" that edits `lib/`, a workflow or a test is refused by name and waits for a reviewer. GitHub performs the merge only after the required checks pass, so the lane cannot merge a red tree.
+
+Owner-side, once: **Allow auto-merge** must be on (Settings, General), a required-check set must name the wall jobs, and this workflow file must exist on the **default** branch - `workflow_run` fires the default branch's copy, so the lane goes live when `axolotl` is promoted. Until then the gate reports `AUTO-MERGE-UNAVAILABLE` and leaves the PR for a maintainer; that is the documented manual step, not a silent no-op.
 
 ## Leak gate and remediation runbook
 
@@ -192,6 +215,23 @@ node scripts/scan-leaks.js --json    # full scan, machine output
 4. **Pin it.** Add the pattern or path to `scripts/scan-leaks.js` and a case to `tests/scan-leaks.test.js` (or `tests/scan-leaks-precommit.test.js` for the hook). The scan that caught it once must catch it forever.
 
 A private key found in a *fixture* is downgraded to `info` by the scanner; a real key block never is. If you believe a downgrade is wrong, that is a finding, not a false positive to ignore.
+
+## When an incident happens
+
+A leaked secret is one kind of incident. The general runbook is
+[docs/operations/incident-response.md](docs/operations/incident-response.md):
+the severity ladder above, who decides, and the five phases - detect, contain,
+eradicate, recover, review. Two rules in it decide the worst outcome:
+
+1. **Copy the evidence before you repair it.** The damaged ledger is still
+   readable, so the copy feels optional; it is the one step that makes the
+   repair verifiable afterwards.
+2. **Rotate before you scrub.** A credential that reached a pushed commit is
+   disclosed, even if the commit is gone a minute later.
+
+The review that ends the runbook is a dated nonconformity record, not a
+paragraph. `vant validate --check` and `vant health` are read-only, and they are
+the two commands to run before and after every change in your response.
 
 ## Safe harbor
 

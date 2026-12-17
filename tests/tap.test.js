@@ -108,7 +108,13 @@ async function run() {
         setTimeout(() => eventBus.emit('guest:issued', { id: 'nope', name: 'should-not-board' }), 40);
         setTimeout(() => eventBus.emit('mcp:auth:failed', { n: 1 }), 80);
         setTimeout(() => eventBus.emit('task:queue', { taskId: 'tt-1', status: 'queued' }), 120);
-        setTimeout(() => eventBus.emit('tap.target.done', { marker: true }), 200);
+        const expandedFamilies = ['trust', 'lineage', 'governance', 'stream', 'rls', 'habitat', 'citations', 'resolution', 'consciousness', 'dream', 'nature', 'genesis'];
+        expandedFamilies.forEach((family, i) => {
+            setTimeout(() => eventBus.emit(family + ':test', { name: family }), 130 + i * 4);
+        });
+        setTimeout(() => eventBus.emit('sudo:test', { name: 'should-not-board' }), 190);
+        setTimeout(() => eventBus.emit('config:test', { name: 'should-not-board' }), 194);
+        setTimeout(() => eventBus.emit('tap.target.done', { marker: true }), 260);
         const buf2 = await pumpUntil(res2, 0, 2500);
         const frames = sseFrames(buf2);
         // (dashboard-board fix) Family frames are DEFAULT-message events with
@@ -121,6 +127,14 @@ async function run() {
         assert.ok(!agentFrame.data.includes('SHOULD-NOT-LEAK'), 'unlisted keys NEVER board (sanitation)');
         assert.ok(!frames.some(f => f.data && f.data.includes('"tapType":"guest:issued"')), 'internal guest:* never boards');
         assert.ok(frames.some(f => f.data && f.data.includes('"tapType":"task:queue"')), 'task family rides the board');
+        for (const family of expandedFamilies) {
+            assert.ok(
+                frames.some(f => f.data && f.data.includes('"tapType":"' + family + ':test"')),
+                family + ' family rides the board',
+            );
+        }
+        assert.ok(!frames.some(f => f.data && f.data.includes('"tapType":"sudo:test"')), 'internal sudo:* never boards');
+        assert.ok(!frames.some(f => f.data && f.data.includes('"tapType":"config:test"')), 'internal config:* never boards');
 
         // ---- tap 4: mid-stream revocation kills at the next beat ----
         const revAbort = new AbortController();

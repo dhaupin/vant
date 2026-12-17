@@ -56,6 +56,26 @@ const COMMANDS = {
         usage: 'vant test-all',
         detail: 'Runs from any directory; exit 1 on any failure.\nSee: vant test-all --help'
     },
+    tools: {
+        desc: 'List or change the MCP tool tier (core, extended, admin)',
+        usage: 'vant tools [list [--tier] [--json] | enable [--grant] <name> | disable <name>]',
+        detail: 'A fresh install exposes the core tier only. A hidden tool answers\nexactly as an unknown one (no existence oracle). See: docs/reference/mcp-tools'
+    },
+    key: {
+        desc: 'Split the brain key into recovery shares, or recover it',
+        usage: 'vant key split --shares N --threshold M --out <dir> | vant key recover --share <file> ...',
+        detail: 'Any threshold shares rebuild the key; fewer refuse and reveal nothing.\nA recovery writes a key:recover audit row. See: docs/security/encryption'
+    },
+    verify: {
+        desc: 'Verify a release tarball against its provenance, SBOM and cosign identity',
+        usage: 'vant verify <artifact> --provenance <file> --sbom <file> --bundle <file>',
+        detail: 'Exit 1 on any digest or identity mismatch. See: docs/security/verify'
+    },
+    conform: {
+        desc: 'Build or verify a dated ISO 9001 or ISO 27001 evidence bundle',
+        usage: 'vant conform --profile iso9001|iso27001 [--since YYYY-MM-DD] [--out evidence.zip] | --verify evidence.zip',
+        detail: 'Exit 1 when a clause has no record in the window, or the bundle fails its digest or HMAC. See: docs/conformance/evidence-bundle'
+    },
     changelog: {
         desc: 'View recent changes',
         usage: 'vant changelog'
@@ -185,7 +205,7 @@ See: vant node --help`
     mesh: {
         desc: 'Mesh observability — the coordinator one-command view (Wave F)',
         usage: 'vant mesh status [--json]',
-        detail: 'Peers, topics, decisions, budgets, channels, pending syncs\nfrom ONE node. Read-only; --json for CI.\nSee: vant mesh --help'
+        detail: 'Peers, topics, decisions, budgets, channels, pending syncs\nfrom ONE node. Read-only; --json for CI. Per-peer verdicts\n(verified|stale|revoked); exit 2 when a peer is revoked.\nSee: vant mesh --help'
     },
     config: {
         desc: 'Get/set configuration',
@@ -843,6 +863,11 @@ See: vant traveler --help`
         desc: 'Erase a subject\'s brain files, keep the audit chain and the proof',
         usage: 'vant erase <subject> --file <rel> [--file <rel>] [--apply] [--json] [--brain-root <dir>]',
         detail: 'A dry run unless --apply. The files go, one legal:erase tombstone is\nappended, and a receipt lands in <brain>/legal/erasures/.\nSee: docs/security/erasure.md'
+    },
+    subject: {
+        desc: 'Data subject access: export everything held, delete with a verifiable receipt',
+        usage: 'vant subject export --id <subject> --out <file> | delete --id <subject> [--apply] [--receipt <file>] | verify --receipt <file>',
+        detail: 'An export names four categories (brain, audit, travelers, messages) with a\ncount each. A delete runs through vant erase, then signs a receipt that\nverify recomputes offline with VANT_TOKEN_SECRET.\nSee: docs/legal/subject-access.md'
     },
 };
 

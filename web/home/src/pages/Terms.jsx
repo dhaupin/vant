@@ -12,7 +12,7 @@ export default function Terms() {
     return (
         <section className="legal">
             <div className="container">
-                <div className="sec-head"><span className="sec-idx">01</span><h2>Terms of Use</h2></div>
+                <div className="sec-head"><span className="sec-idx">01</span><h1>Terms of Use</h1></div>
                 <p className="sub">Last meaningful update: v0.8.6. The canonical text lives in <a href="https://github.com/dhaupin/vant/blob/main/LEGAL.md">LEGAL.md</a> in the repository; this page summarizes it and links the full documents.</p>
 
                 <h2>The short version</h2>

@@ -36,6 +36,12 @@ test('connector has getConnector function', () => {
     return { success: typeof connector.getConnector === 'function' };
 });
 
+test('connector has getConnectors registry surface names', () => {
+    const connector = require(path.join(ROOT, 'lib', 'connector'));
+    const names = connector.getConnectors();
+    return { success: Array.isArray(names) && names.includes('hermes') && names.includes('pinecone') && names.includes('s3') && !names.includes('entropy') };
+});
+
 test('connector has VectorConnector class', () => {
     const connector = require(path.join(ROOT, 'lib', 'connector'));
     return { success: !!connector.VectorConnector };

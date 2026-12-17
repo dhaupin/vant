@@ -445,7 +445,9 @@ vant telegram
 | `vant escrow` | Escrow service for operations ([reference](/vant/reference/escrow)) |
 | `vant audit` | Generate an audit report |
 | `vant audit-ledger` | Inspect rotated audit-ledger archives in models/audit-rotate/ (pass 118) |
+| `vant conform` | Build a dated, hashed conformance evidence bundle from what this brain recorded (`--profile iso9001|iso27001 --since <date> --out <file.zip>`), or re-check one (`--verify <file.zip>`); every clause with no record in the window is reported `unevidenced` and exits 1, and a control with no mechanism is listed as a gap ([reference](/vant/conformance/evidence-bundle)) |
 | `vant erase` | Erase a subject's brain files and keep the proof: a dry run unless `--apply`, one `legal:erase` tombstone, a receipt in `<brain>/legal/erasures/` ([reference](/vant/security/erasure)) |
+| `vant subject` | Data subject access: `export --id <subject> --out <file>` writes every category (brain, audit, travelers, messages); `delete --id <subject> --apply` erases through `vant erase` and signs a receipt; `verify --receipt <file>` checks it offline ([reference](/vant/legal/subject-access)) |
 | `vant traveler` | The Traveler pin + certified letter (passes 255-261): open/hop/attach/carry/replay/status/audit/verify/finger the content-addressed job packet (prd-web §11, ISO 8.5.2) |
 | `vant guest` | Per-identity multi-guest auth (issue/list/revoke + pairing redemption; H1 of #185 - [reference](/vant/security/multi-guest-auth)) |
 
@@ -494,6 +496,9 @@ vant audit-ledger                          # list rotated ledger archives
 vant audit-ledger --all                    # dump every archived entry (JSON)
 vant audit-ledger audit-1770000000000.json # dump one archive
 vant audit-ledger --all --action fatal --limit 20  # filter + newest N
+
+vant conform --profile iso9001 --since 2026-11-01 --out evidence.zip
+vant conform --verify evidence.zip
 ```
 
 ## Operations
@@ -504,6 +509,7 @@ vant audit-ledger --all --action fatal --limit 20  # filter + newest N
 | `vant cron` | Cron job scheduler |
 | `vant clean` | Unified cleanup (logs, tmp, cache, prune) |
 | `vant config` | Configuration get/set/list |
+| `vant tools` | MCP tool tiers: `list [--tier]`, `enable [--grant] <name>`, `disable <name>` (each audited) |
 | `vant validate` | Schema, audit, and circuit validation: `--check` (schema + audit + circuits), `--schema` (schema verdict only), `--ledger` (the last 10 audit entries), `--circuits` (circuit breakers as JSON); exits 1 only for a genuine refusal, and a torn ledger names `audit.recoverLedger()` |
 | `vant auth` | Authentication management |
 | `vant update` | Check for new releases (any non-help argument is usage 2) |
@@ -554,6 +560,8 @@ vant clean all
 vant config get <key>
 vant config set <key> <value>
 vant config list
+vant tools list --tier          # the effective external MCP surface, grouped
+vant tools enable brain_write   # opt one extended tool in (audited)
 vant config egress redact openai   # allow|redact|block, per provider (default redact)
 vant config egress block           # global mode: egress.mode
 
@@ -708,6 +716,23 @@ vant canvas spiral [count]
 vant canvas svg [name]
 vant canvas markdown [name]
 vant canvas share [name]
+```
+
+## Release verification and key custody
+
+| Command | Description |
+|---------|-------------|
+| `vant verify <artifact>` | Verify a tarball against its provenance subject digest, SBOM checksum and cosign certificate identity; rc 1 on any mismatch |
+| `vant key split --shares N --threshold M --out <path>` | Split the brain key into Shamir shares, written as 0600 files |
+| `vant key recover --share <path> ...` | Reconstruct the key from a quorum and write a `key:recover` audit row |
+
+```bash
+vant verify vant-0.8.6.tgz --provenance provenance.json \
+  --sbom sbom.json --bundle cosign.bundle
+
+vant key split --shares 5 --threshold 3 --generate --out ./shares
+vant key recover --share ./shares/1.key --share ./shares/3.key \
+  --share ./shares/5.key --out ./recovered.key
 ```
 
 ## Internal

@@ -31,7 +31,7 @@
       "local": "../../adapters/mycelium.js",
       "source": "integrations/vant/lib/adapters/mycelium.js",
       "upstream_sha256": "a4799c649b5ad03bfed60d7a2cf1b789572327c3c3aefd2374c9207a4b9447e5",
-      "local_sha256": "d397a95d4f42e5d0decbef94795b1cfde1c3467a7351dce2645b6ef9134ef4ce"
+      "local_sha256": "27e1bcb962cb8dd6e0354dde8573eeb55e9c61b296782f94b962801c228f0e48"
     }
   ],
   "patches": [

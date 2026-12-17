@@ -673,24 +673,17 @@ await brain.restoreFromImage('./backup.png')   // Decode brain from PNG
 brain.listBackups()                            // List .png backups
 ```
 
-#### Personal Data (`brain.myStuff`)
+#### Shared handoff (`lib/tmp.js`)
 ```javascript
-brain.myStuff()
-// { identity: '...', goals: '...', lessons: '...', loaded: [...], count: 3 }
-
-brain.updateMyStuff('goals', 'New goals content')
-brain.myDropFile('note.txt', 'Private note')
-brain.myGetFile('note.txt')
-brain.myListFiles()
-brain.myDeleteFile('note.txt')
+const tmp = require('./lib/tmp');
+await tmp.put('shared', 'note.txt', 'Shared note')
+await tmp.get('shared', 'note.txt')
+await tmp.list('shared')
+await tmp.delete('shared', 'note.txt')
+await tmp.clear('shared')
 ```
 
-#### Temp Stash (`brain.yourStuff`)
-```javascript
-brain.stashYourStuff({ wip: 'in progress' })
-brain.yourStuff()           // Get stash
-brain.clearYourStuff()
-```
+Tmp spaces are `workspace` and `shared`; `shared` is the pod-wide handoff area at `models/tmp-space/shared`. The old `myStuff`/`yourStuff`/`dropbox` brain methods and tmp aliases were removed in Round 177.
 
 #### Framework Config (v0.9.6)
 ```javascript

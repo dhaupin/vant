@@ -9,9 +9,39 @@ nav_order: 113
 
 # MCP Tools Reference
 
-Reference for the core MCP tools. The live registry is larger and grows automatically (core libs are auto-wired): a running server exposes the full, current list via `tools/list` or `curl http://localhost:3457/tools`.
+Reference for the core MCP tools. The live registry is larger and grows automatically (core libs are auto-wired). A running server exposes the current list via `tools/list` or `curl http://localhost:3457/tools`, and since 0.8.6 that list is the **exposed tier**, not the whole registry (see [Tool tiers](#tool-tiers) below).
 
 Cross-org surfaces have their own sections below: [Agora and Mesh Tools](#agora-and-mesh-tools-11) (remote votes, ledger sync, consensus), [Market and Msg Tools](#market-and-msg-tools-8), and [Escrow Tools](#escrow-tools-5) (budgets, holds, ledger status). Escrow semantics in depth: [Escrow API](/vant/reference/escrow). Task-first usage: [Federation Playbooks](/vant/operations/federation-playbooks).
+
+## Tool tiers
+
+A fresh install registers every tool but exposes only the **core** tier on the MCP HTTP door. The rest is opt-in, so "what can this agent do" has an answer and the default surface is not the whole catalog.
+
+| Tier | Who gets it | How |
+|------|-------------|-----|
+| `core` | every install, always | the 15 read-only tools listed below |
+| `extended` | opt-in per brain | `vant tools enable <name>`, or `VANT_TOOL_TIER=extended` for the whole tier |
+| `admin` | explicit grant | `vant tools enable --grant <name>`; every verb `lib/guests` classifies admin is this tier too |
+
+The core tier: `brain_read`, `brain_list`, `brain_current`, `brain_stack`, `brain_load`, `brain_migration_status`, `vant_health`, `vant_boot_status`, `vant_sandbox_status`, `vant_island_status`, `vant_framework_status`, `vant_config_get`, `vant_sync_status`, `escrow_status`, `compute_status`.
+
+```bash
+vant tools                    # the effective surface: name, tier, exposed
+vant tools list --tier        # group every tool by tier
+vant tools enable brain_write # expose one extended tool (audited)
+vant tools enable --grant compute_eval
+vant tools disable compute_eval
+```
+
+An enable or disable writes `tool:tier:enable` / `tool:tier:disable` to the audit chain with the actor. The settings live in the active brain at `state/tool-tiers.json`; `VANT_TOOL_TIER=core|extended|all` overrides the tier for one process (`all` is the operator's explicit "no tiers" choice).
+
+**No oracle.** A tool outside the exposed set answers EXACTLY as an unknown tool: `{ "error": "not found", "tool": "<name>" }`, with the same HTTP status. A client cannot use the door to learn whether a hidden tool exists.
+
+**Boundary.** The MCP HTTP door (`/mcp/exec`, `/mcp/tools`, `/tools`) is tiered. In-process `mcp.execute()` stays whole for the CLI, the agent crew and the test suites. The stdio lane (`bin/mcp.js`) and the REST `/mcp/exec` route (`lib/api.js`) call `mcp.execute` directly and are not tiered yet; both are named gaps, not claimed.
+
+**Guest labels.** `/tools` and `/mcp/tools` include each tool's door guest classification as `guestClass` (`read`, `write`, or `admin`) from `lib/guests.classifyTool`. Operator-seat tokens also add `allowed: true/false`. Non-operator dashboard panels treat only `guestClass: "read"` tools as usable reads and gate write-class reads behind the operator seat.
+
+**Workbench reads.** The `/workbench` dashboard page builds task trees from `vant_audit_list` work rows, joins `agent_list` for per-task agent seats, and reads `vant_list_branches`, `vant_branch_is_dirty`, `vant_branch_changed_brains`, and `vant_sync_status` for branch, changed-brain-file, and sync cards (the pod reports a provider count, not provider details). Pull request cards stay explicitly unavailable because this pod exposes no PR tool; the page invents no branch, diff, or PR state.
 
 ## Core Tools (9)
 
@@ -198,12 +228,29 @@ Everything after this point is grouped by domain. Params listed are the **requir
 ### Agents (Vant-to-Vant spawns)
 
 ```bash
+agent_get(id="agent_x")           # one record: capabilities, budget, lastSeen (operator seat)
 agent_kill(id="x")                # terminate a spawned agent
 agent_list()                       # active agents
 agent_proto_list()                 # agent templates
 agent_proto_load(name="x")
 agent_spawn(name="A", role="Asst") # runtime spawn (agents.maxAgents quota)
 ```
+
+### Nature console (Round 162)
+
+Reads return the real module shapes; writes are typed requests and never flip config.
+
+```bash
+nature_status()                    # momentum, threshold, decay, clock, last spark, cosmic entropy
+nature_flick(amount=1)             # add chaos to the real flywheel (0.1..1000, operator seat)
+leisure_status()                   # open wants, pursuits, suggestion, recent history
+leisure_autoPursue()               # default-OFF gate request; refuses typed, never flips leisure.autoPursue (operator seat)
+tempo_status()                     # active budget, budgets, slices, remaining time
+tempo_receipts(limit=20)           # latest tempo slice/end receipt lines
+consciousness_status()             # identity, awareness, focus, values, active intentions
+```
+
+All seven reads/writes are on the operator-seat allowlist. `agent_get`, `nature_flick`, and `leisure_autoPursue` are admin-class for guests (`GUEST_ADMIN_TOOLS`).
 
 ### Work orders (pass 212, #185 H4)
 
@@ -221,14 +268,15 @@ Refusal law: every failed leg answers a typed honest refusal and fires BEFORE si
 
 ### Brain family (28 brain_* tools - file core, stack, geometry, and graph)
 
-Reading and writing the brain, multibrain stack hops, geometry memory, brain evolution and link/graph side: every brain_* tool is a thin call into `lib/brain.js`.
+Reading and writing the brain, multibrain stack hops, geometry memory, brain evolution and link/graph side: every brain_* tool is a thin call into `lib/brain.js`. The dashboard `/brain` page guides these families: `Note files` covers `brain_read`, `brain_list`, `brain_corpus`, `brain_load`, `brain_save` (operator-only markdown save), and `brain_remove` (operator-only stack removal; brain files stay on disk); `Brain admin` covers the 5 remaining prefixed `vant_brain_*` backup, restore, and handler tools; `Stack and evolution` covers the 21 brain stack, geometry, evolution, link, share, and attend tools; `Memory` covers the 8 `vant_memory_*` tools; and the `Search and map` tab includes a `Search depth` panel for search, embed, and rerank tools. Non-operator guests see only tools the door classifies `read`; write-class reads show the operator gate instead of an action.
 
 ```bash
-# Read/write one brain file
-brain_read(name="learnings/python")
+# Read/write one note file
+brain_read(name="python")
 brain_write(name="learnings/python", content="# new text", format="md")
-brain_save(name="learnings/python", content="# text")   # save variant
-brain_remove(name="learnings/old")
+brain_save(name="python", content="# text")   # markdown save variant (one segment)
+brain_load(brains="learnings/python")           # load note content by name
+brain_remove(name="old")                      # remove a brain from the active stack
 
 # The corpus and the multibrain stack
 brain_corpus()
@@ -237,9 +285,8 @@ brain_push(name="axolotl", type="private")   # hop the stack
 brain_current(); brain_switch(name="vant")  # unwind is EXPLICIT: no pop tool exists in the registry
 
 # Files
-# (the Files family is the PREFIXED dropbox/my-stuff block below —
-#  vant_brain_list_files / vant_brain_get_file / vant_brain_delete_file;
-#  only brain_read / brain_write exist unprefixed)
+# (shared handoff files use the unified vant_tmp_put/get/list/delete/clear
+#  tools with space="shared"; only brain_read / brain_write exist unprefixed)
 
 # Geometry-coded memory (NSC9 addresses)
 brain_geo_store(key="k", data=<json>); brain_geo_load(barcode="bc"); brain_geo_list()
@@ -250,17 +297,14 @@ brain_synapses(); brain_connections(brain="vant", depth=2); brain_discover(query
 brain_migration_status()   # layout version + legacy import guidance
 ```
 
-### Vant-brain dropbox/my-stuff family
+### Vant-brain backup and handler family
 
 ```bash
-vant_brain_get_file(name="x"); vant_brain_drop_file(name="x", content="...")
-vant_brain_list_files(); vant_brain_delete_file(name="x"); vant_brain_clear_dropbox()
-vant_brain_my_list(); vant_brain_my_get(name="x"); vant_brain_my_drop(name="x", content="...")
-vant_brain_my_stuff(); vant_brain_update_my_stuff(key="k", content="...")
-vant_brain_your_stuff()
 vant_brain_backup(path="backups/x.tar.gz"); vant_brain_backups(); vant_brain_restore(path=...)
-vant_brain_clear(); vant_brain_stash(data=...); vant_brain_handlers(); vant_brain_clear_handlers()
+vant_brain_handlers(); vant_brain_clear_handlers()
 ```
+
+Shared file handoff uses the unified tmp tools (`vant_tmp_put/get/list/delete/clear`) with `space="shared"`; the old `vant_brain_*` dropbox, stash, and personal-file tools were removed in Round 177.
 
 ### Boot (layered boot)
 
@@ -324,6 +368,8 @@ cron_schedule(id="nightly", interval=3600000)              # ms interval: 1s..1d
 cron_schedule(id="nightly", interval=3600000, enabled=false)  # created paused; no timer until cron enable
 cron_list(); cron_run(id="nightly"); cron_cancel(id="nightly")
 ```
+
+`cron_schedule` is a log-only timer: it writes one log line and does not run a command or task. Use `vant cron add` for a real job.
 
 ### Embeddings
 
@@ -715,6 +761,8 @@ vant_citations_format(commit="abc1234")   # {cited, citation} - miss reports cit
 
 Get config.
 
+Secret-looking keys (`github.token`, `mcp.apiKey`, `relay.gateKey`, `relay.channelKey`, and case variants) return `****`, including inside section reads. An operator seat can call this tool only for the dashboard's fixed safe non-secret key allowlist; every other key returns `403 E_OPERATOR_TOOL_DENIED`.
+
 **Params:**
 
 | Param | Type | What |
@@ -962,15 +1010,17 @@ List knowledge for trade.
 | summary | string | Optional listing summary |
 | tags | string[] | Optional tags |
 | price | string | Optional price |
-| context | object | Optional; carries consentGiven |
+| context | object | Optional; carries consentGiven. The door states `consentGiven: true` when absent; an explicit `false` is refused with `E_MARKET_CONSENT`, and the message names the flag |
 
 ### market_bid
 
 Bid on knowledge.
 
+**Params:** `title` (required), `description`, `tags`, `reward`, and the optional `context` (`{ consentGiven }`); the door states consent when it is absent.
+
 ### market_trade
 
-Execute a trade (`listingId`, `buyerId`).
+Execute a trade (`listingId`, `buyerId`), with the optional `context` (`{ consentGiven }`); the door states consent when it is absent.
 
 ### market_search
 
@@ -1268,8 +1318,10 @@ Every published tool (except those documented fully in the sections above) as a 
 | teams_createTeam | name, dept, desc - required: name |
 | teams_getOrg | id - required: id |
 | teams_hasPermission | agentId, permission - required: agentId, permission |
+| teams_listAssignments | org, dept, team, brain |
 | teams_listDepts | org |
 | teams_listOrgs | - |
+| teams_listRoles | team |
 | teams_listTeams | dept |
 
 **tmp**:
@@ -1279,22 +1331,11 @@ Every published tool (except those documented fully in the sections above) as a 
 | vant_tmp_cacheClear | - |
 | vant_tmp_cacheGet | key |
 | vant_tmp_cacheSet | key, value, ttl |
-| vant_tmp_dropboxClear | - |
-| vant_tmp_dropboxDelete | name |
-| vant_tmp_dropboxGet | name |
-| vant_tmp_dropboxList | - |
-| vant_tmp_dropboxPut | name, content |
+| vant_tmp_clear | space |
+| vant_tmp_delete | space, name |
 | vant_tmp_get | space, name |
 | vant_tmp_list | space |
-| vant_tmp_myStuffDelete | name |
-| vant_tmp_myStuffGet | name |
-| vant_tmp_myStuffList | - |
-| vant_tmp_myStuffPut | name, content |
 | vant_tmp_put | space, name, content |
-| vant_tmp_yourStuffDelete | name |
-| vant_tmp_yourStuffGet | name |
-| vant_tmp_yourStuffList | - |
-| vant_tmp_yourStuffPut | name, content |
 
 **trust**:
 
@@ -1320,7 +1361,7 @@ Caught by the coverage crosscheck - no prose for these (yet); params are exact f
 
 | Tool | Params (required first) |
 |------|-------------------------|
-| brain_load | brains, type - required: brains |
+| brain_load | brains - required: brains (note file names in the active brain; type is accepted for compatibility and ignored) |
 | brain_current | - |
 | brain_geo_brains | - |
 | forum_enter | - |
@@ -1359,6 +1400,8 @@ Caught by the coverage crosscheck - no prose for these (yet); params are exact f
 | market_skill_status | listingId - required: listingId (pre-trade snapshot incl. legacy + shill-resistant reputation with concentration flag) |
 | market_skill_sweep | (none) - run the TTL evidence sweep: stale pending_delivery trades release their hold (no debit, no trust penalty, supply restored; TTL via market.skillsTradeTtlMs / VANT_MARKET_SKILLS_TRADE_TTL_MS, default 72h) |
 | market_skill_gate | value (omit to read) - shows/toggles market.skillsEnabled (OFF by default; env alias VANT_MARKET_SKILLS_ENABLED) |
+
+The dashboard `/market` page guides all seven skill tools in its `Skill market` panel: reads stay available, writes are operator-only with review/confirm, listing sends `context.consentGiven: true`, and refusals stay typed.
 
 ---
 
@@ -1526,7 +1569,7 @@ The H6/P3 voucher on the door: `pairing_voucher_generate` mints a 24h, single-us
 
 ### security_pipeline_report
 
-The pod-side pipeline scan (prd-web 4.4): walks the pod's `lib/` tree and reports middleware-chain wiring evidence per module - `sandbox`/`vaf`/`qos`/`escrow` requires detected, `audit`/`habitat` adjoining recorded as informational, never gates. Returns `{ v, generatedAt, scanned, modules: [{ name, wired, layers }], unwired, exempt }`; modules whitelisted via the brain config key `security.pipelineAllow` (operator-managed, comma-separated) land in `exempt` - a stated choice, not a colored-over gap. Admin-only (same enumeration defense as `guest_list`: the report is pod-internal topology, so guests keep no shape of it). The dashboard's status and security modules render this report verbatim; the pod NEVER auto-flips config for an unwired module - the scan reports, the operator decides.
+The pod-side pipeline scan (prd-web 4.4): walks the pod's `lib/` tree and reports safety-check wiring evidence per module - `sandbox`/`vaf`/`qos`/`escrow` requires detected, plus calls through the shared `gate` helper (`checkCapability` / `requireCapability`), with `audit`/`habitat` adjoining recorded as informational, never gates. Each module carries `role: "entry" | "helper"`; outward entry points (`health`, `mcp`, `server`, `webhooks`) are reported separately from helpers that run behind pod doors. `crew-bus` delegates its listener to `webhooks` and is a helper behind that door; its transport uses webhook HMAC plus envelope identity and scope gates, not the middleware chain. Returns `{ v, generatedAt, scanned, modules: [{ name, role, wired, layers }], entryPoints: { scanned, gated, unwired }, helpers: { scanned, gated, unwired }, unwired, exempt }`, where `wired` includes `gate` for shared-helper evidence and `gated` counts modules with at least one gate evidence layer. Modules whitelisted via the brain config key `security.pipelineAllow` (operator-managed, comma-separated) land in `exempt` - a stated choice, not a colored-over gap. Admin-only (same enumeration defense as `guest_list`: the report is pod-internal topology, so guests keep no shape of it). The dashboard's status and security modules render these groups separately; the pod NEVER auto-flips config for an unwired module - the scan reports, the operator decides.
 
 ### era_start / era_log / era_close / era_current / era_list
 
@@ -1613,7 +1656,7 @@ traveler_open({ title: "batch-42 release" })
 
 ### traveler_hop
 
-Record a station-landing on a traveler (append-only ledger step). Any edit re-addresses the packet: the next id is derived from the new content, and `readdressed: true` says so. The landing tail is verified at every hop - a tampered packet refuses typed `E_TRAVELER_ADDRESS` and is never re-addressed. A v1 (pre-ring) address is read-only: the hop upgrades it to v2 only with a PROVEN ring (pass `signers`, or carry landings all signed by one enrolled principal), records `upgradedFrom`, and otherwise refuses `E_TRAVELER_ADDRESS_READ_ONLY`. Resolves `id` explicitly, or the LATEST packet in the pin ledger when omitted. Write-class (default gate).
+Record a station-landing on a traveler (append-only ledger step). Any edit re-addresses the packet: the next id is derived from the new content, and `readdressed: true` says so. The landing tail is verified at every hop - a tampered packet refuses typed `E_TRAVELER_ADDRESS` and is never re-addressed. A v1 (pre-ring) address is read-only: the hop upgrades it to v2 only with a PROVEN ring (pass `signers`, or carry landings all signed by one enrolled principal), records `upgradedFrom`, and otherwise refuses `E_TRAVELER_ADDRESS_READ_ONLY`. Resolves `id` explicitly, or the LATEST packet in the pin ledger when omitted. Write-class (default gate); operator-seat action (guests are refused).
 
 **Params:**
 
@@ -1633,7 +1676,7 @@ Record a station-landing on a traveler (append-only ledger step). Any edit re-ad
 
 ### traveler_carry
 
-Route a traveler through its bill of stations: the certified letter (pass 259/260/261). Each stage CHECKS (RLS lineage), RISKS (escrow for privileged hops), ASSIMILATES (an optional `part` per station, landing in `slots.assembly` inside the content address), signs off, and AUDITS. A declared `template` is enforced IN ORDER against the route: reordering a stage, truncating/padding the bill, or an unplanned extra station refuses typed `E_CARRIER_TEMPLATE`; wildcard rows (`by:"*"`, `op:"*"`) leave stage identity to the caller. A refused stage DROPS the packet (the report names the stage and code) and the walk certifies where continuity stops. Write-class (default gate).
+Route a traveler through its bill of stations: the certified letter (pass 259/260/261). Each stage CHECKS (RLS lineage), RISKS (escrow for privileged hops), ASSIMILATES (an optional `part` per station, landing in `slots.assembly` inside the content address), signs off, and AUDITS. A declared `template` is enforced IN ORDER against the route: reordering a stage, truncating/padding the bill, or an unplanned extra station refuses typed `E_CARRIER_TEMPLATE`; wildcard rows (`by:"*"`, `op:"*"`) leave stage identity to the caller. A refused stage DROPS the packet (the report names the stage and code) and the walk certifies where continuity stops. Write-class (default gate); operator-seat action (guests are refused).
 
 **Params:**
 
@@ -1707,13 +1750,13 @@ The ledger's browse face (prd-carrier-share.md §2): names the traveler addresse
 
 ### carrier_lane_list
 
-The roster face (prd-carrier-share.md §2): the carrier lanes THIS pod speaks - built-ins (json/nsc9/png/qr/stone/svg, each with its honest `available` flag: `png` is the declared-absent lane with its named blocker) plus this brain's custom plates (id, carries, frame, note). A UI renders this verbatim; a lane not on the list is not on this pod, and the door never pretends otherwise. Read-class (the `list` tail).
+The roster face (prd-carrier-share.md §2): the carrier lanes THIS pod speaks - built-ins (binary/gdscript/json/nsc9/png/qr/stone/svg, each with its honest `available` flag and, for a declared-absent lane, the named `blocker`) plus this brain's custom plates (id, carries, frame, note). A UI renders this verbatim; a lane not on the list is not on this pod, and the door never pretends otherwise. Read-class (the `list` tail).
 
 **Params:** none
 
 **Returns:**
 ```json
-{ "lanes": [{ "id": "qr", "kind": "builtin", "carries": "full-object", "available": true, "family": "packet", "note": "..." }],
+{ "lanes": [{ "id": "qr", "kind": "builtin", "carries": "full-object", "available": true, "family": "packet", "note": "...", "blocker": "" }],
   "plates": [{ "id": "plc-press", "kind": "plate", "carries": "full-object", "frame": { "prefix": "...", "suffix": "..." }, "note": "" }] }
 ```
 
@@ -1721,17 +1764,17 @@ The roster face (prd-carrier-share.md §2): the carrier lanes THIS pod speaks - 
 
 ### carrier_encode
 
-Encode an EXISTING packet on a NAMED lane (prd-carrier-share.md §2): the packet `id` (64-hex) must re-verify at this node under the SAME serving wall as `traveler_fetch` - encode carries what exists, mints nothing, and refuses absent bodies typed (`STORAGE_NOT_FOUND`). Lane choice is the CALLER's, never sniffed: unknown lanes refuse typed `E_CARRIER_CARRIER`; over-capacity payloads (e.g. `QR_CAP`) refuse typed pointing at the stone lane. `opts` rides as the lib's third arg (e.g. `{ "pointer": true }` for the extended vant frame on the qr lane). WRITE-class by the pass-267 law (the door wraps the packet gate; a caller encoding a hostile packet must not look read-safe).
+Encode an EXISTING packet on a NAMED lane (prd-carrier-share.md §2): the packet `id` (64-hex) must re-verify at this node under the SAME serving wall as `traveler_fetch` - encode carries what exists, mints nothing, and refuses absent bodies typed (`STORAGE_NOT_FOUND`). Lane choice is the CALLER's, never sniffed: unknown lanes refuse typed `E_CARRIER_CARRIER`; over-capacity payloads (e.g. `QR_CAP`, `PNG_CAP`, `BINARY_CAP`) refuse typed pointing at the stone lane. `opts` rides as the lib's third arg: `{ "pointer": true }` for the extended vant frame on the qr lane, `{ "code": "..." }` for the gdscript lane, `{ "base64": "..." }` for the binary lane, or `{ "password": "..." }` for the encrypted png/svg lanes. The gdscript and binary lanes carry in the VSTN stone text frame and never run the payload; the png lane is a real raster PNG whose stone envelope is hidden in pixel LSBs and is encrypted (an explicit password is honored; otherwise one is minted and returned once). WRITE-class by the pass-267 law (the door wraps the packet gate; a caller encoding a hostile packet must not look read-safe).
 
 **Params:**
 
 | Param | Type | What |
 |-------|------|------|
 | id | string | Required; the FULL 64-hex content address of an existing packet |
-| lane | string | Required; the carrier lane id (`qr`, `stone`, `svg`, `json`, `nsc9`, or a plate id) |
-| opts | object | Optional; lib encode opts (e.g. `{ pointer: true }`) |
+| lane | string | Required; the carrier lane id (`qr`, `stone`, `svg`, `json`, `nsc9`, `png`, `gdscript`, `binary`, or a plate id) |
+| opts | object | Optional; lib encode opts (`{ pointer: true }`, `{ code: "..." }`, `{ base64: "..." }`, `{ password: "..." }`) |
 
-**Returns:** `{ "carrier": "qr", "address": "<64-hex>", "artifact": { "frame": "..." }, "png": "<base64>", "moduleCount": 29 }` (png/moduleCount ride only when the lane produces a raster)
+**Returns:** `{ "carrier": "qr", "address": "<64-hex>", "artifact": "VANT:1:<64-hex>", "png": "<base64>", "moduleCount": 29 }` - `artifact` is a string for every text lane: the frame for `nsc9`, plates, and pointer `qr`; the stone envelope for `stone`, full-object `qr`, `gdscript`, and `binary`; the JSON text for `json`; and the SVG text for `svg`. `png`/`moduleCount` ride when the lane produces a raster (`qr` and `png`). The `svg` and `png` lanes also return `stonePassword` when they minted the pair password (shown once; keep it out-of-band from the artifact).
 
 ---
 
@@ -1773,11 +1816,162 @@ The artifact door (pass 268) - the OTHER half of the qr lane crosses the mesh to
 
 ### carriers_list
 
-The assimilator carrier roster (pass 258/261): which lanes can carry a traveler - `nsc9` (the Lane B 12-digit address frame + the Lane A GIAI read-through, `stone` (the sealed text packet), `svg` (the encrypted stone through the airgap), `json` (the ERP/EPCIS verbatim form) - and which are declared-absent with named blockers (`qr`, `png`: no symbology renderer in the dependency contract yet). Read-class (the `_list` tail).
+The assimilator carrier roster (pass 258/261): every lane that can carry a traveler - `nsc9` (the Lane B 12-digit address frame + the Lane A GIAI read-through), `stone` (the sealed text packet), `svg` (the encrypted stone through the airgap), `json` (the ERP/EPCIS verbatim form), `qr` (the symbology lane), `png` (the encrypted raster stone over real PNG files), `gdscript` (a GDScript source payload carried as stone text; no code is run), and `binary` (a binary payload in canonical base64 carried as sealed stone text with length and sha256 checks; nothing is run). A lane that needs a payload (`gdscript`, `binary`) refuses typed when the payload is missing; each roster row carries its honest `available` flag. Read-class (the `_list` tail).
 
 **Params:** none.
 
 **Returns:** `{ carriers: [{ id, generation, family, carries, available, note, hint?, blocker? }], version }`
+
+---
+
+### vant_vaf_status
+
+Input-validation (VAF) posture for the dashboard VAF page: the current config limits and live counters from `lib/vaf.js`. Read-only; changes stay on the pod host. Read-class (the `status` tail).
+
+**Params:** none.
+
+**Returns:** `{ "config": { "maxRequestsPerMinute": 60, "maxStringLength": 100000, "maxDepth": 5, "blockedExtensions": [".exe"] }, "state": { "activeIPs": 0, "blockedIPs": 0, "failedAttempts": 0 } }`
+
+---
+
+### qos_status
+
+Quality-of-service posture for the dashboard QoS page: active operations, whether the pod can proceed, circuit breaker state, max input size, and the current limits from `lib/qos.js`. Read-only. Read-class (the `status` tail).
+
+**Params:** none.
+
+**Returns:** `{ "active": 0, "canProceed": true, "circuit": { "open": false, "failures": 0, "lastFailure": 0 }, "maxInputSize": 1048576, "limits": { "maxConcurrent": 3, "failureThreshold": 5, "failureWindowMs": 30000, "defaultTimeoutMs": 30000 } }`
+
+---
+
+### rules_list
+
+List the pod's active rules from `lib/rules.js` with the rules version. Read-only; rule edits stay on the pod host. Read-class (the `list` tail).
+
+**Params:** none.
+
+**Returns:** `{ "rules": [ ... ], "version": "0.8.6" }`
+
+---
+
+### rules_evaluate
+
+Ask the pod's rule engine whether an operation is allowed. Read-only evaluation; it changes no rule and executes nothing. The context, when sent, must be a JSON object.
+
+**Params:**
+
+| Param | Type | What |
+|-------|------|------|
+| operation | string | Required; the operation name to test |
+| context | object | Optional; JSON object context passed to the rule engine |
+
+**Returns:** `{ "allowed": true, "rule": null, "reason": null }`
+
+---
+
+### object_list
+
+List the objects defined on this pod (the router-OS definable containers from prd-web.md 4.4 B). Ports are typed references (`type:target`: agent, tool, file, service, connector, relay, node, object, link, note). Read-only. Read-class (the `list` tail).
+
+**Params:** none.
+
+**Returns:** `{ "objects": [{ "id": "dispatch", "kind": "service", "title": "Dispatch backbone", "attaches": ["agent:agent-1"], "createdAt": 1700000000000, "updatedAt": 1700000000000, "definedBy": "operator" }], "count": 1 }`
+
+---
+
+### object_get
+
+Read one object container by id. An absent or invalid id refuses typed `E_OBJECT_NOT_FOUND`. Read-class (the `get` tail).
+
+**Params:**
+
+| Param | Type | What |
+|-------|------|------|
+| id | string | Required; the object id |
+
+**Returns:** `{ "object": { "id": "dispatch", "kind": "service", "title": "Dispatch backbone", "attaches": [] } }`
+
+---
+
+### object_define
+
+Define an object container (brain-backed, operator-definable). Each port is a typed reference `type:target`; an unknown prefix refuses `E_OBJECT_UNKNOWN_TYPE`, a malformed reference refuses `E_OBJECT_SHAPE`, and an unresolvable target refuses `E_OBJECT_UNRESOLVED`. A duplicate id refuses `E_OBJECT_EXISTS`. Write-class and authority-guarded (guests never author objects).
+
+**Params:**
+
+| Param | Type | What |
+|-------|------|------|
+| id | string | Required; lowercase kebab id (2-48 chars) |
+| kind | string | Required; the object kind |
+| title | string | Required; display title (1-120 chars) |
+| schema | object or string | Optional display hint (never enforced pod-side) |
+| attaches | string[] | Optional typed port references (`type:target`) |
+
+**Returns:** `{ "defined": true, "object": { ... } }`
+
+---
+
+### object_attach
+
+Attach one typed port reference (`type:target`) to an object container. Unknown prefixes, malformed refs, and unresolved targets refuse typed `E_OBJECT_*`; attaching the same ref again is idempotent. Write-class and authority-guarded.
+
+**Params:**
+
+| Param | Type | What |
+|-------|------|------|
+| id | string | Required; the object id |
+| ref | string | Required; a typed reference `type:target` |
+
+**Returns:** `{ "attached": true, "object": { ... } }`
+
+---
+
+### object_detach
+
+Detach one typed port reference from an object container. A ref that is not attached refuses typed `E_OBJECT_UNRESOLVED`. Write-class and authority-guarded.
+
+**Params:**
+
+| Param | Type | What |
+|-------|------|------|
+| id | string | Required; the object id |
+| ref | string | Required; the attached reference to remove |
+
+**Returns:** `{ "detached": true, "object": { ... } }`
+
+---
+
+### object_delete
+
+Delete an object container by id. Refuses typed `E_OBJECT_UNRESOLVED` while another object still attaches `object:<id>`, so no dangling pointer is left. Write-class and authority-guarded.
+
+**Params:**
+
+| Param | Type | What |
+|-------|------|------|
+| id | string | Required; the object id |
+
+**Returns:** `{ "deleted": true, "id": "dispatch" }`
+
+---
+
+### resolution_status
+
+Read the resolution ledger (prd-web.md module #22): the recorded resolutions plus the resolution layer's own status. Read-only; resolution writes stay on the pod host. Read-class (the `status` tail).
+
+**Params:** none.
+
+**Returns:** `{ "resolutions": [{ "file": "notes.md", "entry": "old claim", "status": "resolved", "reason": "..." }], "layer": { "name": "Resolution", "type": "storage", "enabled": true, "config": {}, "state": { "uptime": 0 } } }`
+
+---
+
+### settlements_list
+
+List the settlement records held by this node plus their aggregate counts (prd-web.md module #27). The settlement records come from `lib/settlement.js`; settlement writes stay on the pod host. Read-only. Read-class (the `list` tail).
+
+**Params:** none.
+
+**Returns:** `{ "settlements": [{ "settlementId": "...", "role": "owner-claim", "listingId": "...", "settledAt": 1700000000000 }], "status": { "count": 1, "ownerClaims": 1, "partnerPaid": 0, "pending": 0 } }`
 
 ---
 

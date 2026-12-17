@@ -86,8 +86,10 @@ async function main() {
     // missed (crashtest volume/storage-fill broke kvwrite 30/30× as 500s).
     const fillBody = JSON.stringify({ tool: 'memory_store', args: { key: 'fill0', content: 'A'.repeat(64 * 1024) } });
     const fillRes = await drive(server, fakePair({ url: '/call', method: 'POST' }), fillBody);
+    // (round 115) the door body is the catalogue sentence now (vant#686); the
+    // property is the 400 + the path-traversal code, not the old raw text.
     ok('3c. a fill-sized body (64KiB, under the transport limit) answers 400 honest (the storage-fill class never 500s)',
-        fillRes.status === 400 && fillRes.body.includes('Path blocked'),
+        fillRes.status === 400 && fillRes.body.includes('SECURITY_PATH_TRAVERSAL'),
         fillRes.status + ' ' + fillRes.body.slice(0, 110));
 
     // ---- 4. CREDENTIAL STUFFING: varied keys answer 401, distinctly ----

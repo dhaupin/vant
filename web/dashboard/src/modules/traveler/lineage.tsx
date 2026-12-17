@@ -65,10 +65,10 @@ export const TRAVELER_ID_RE = /^[0-9a-f]{64}$/;
 export function idRefusal(id: string): string | null {
   const t = (id || "").trim();
   if (!t) {
-    return "Name the traveler first — a 64-hex content address. With no id the door answers for the LATEST packet, which is not the job you asked about.";
+    return "Name the packet first — a 64-hex content address. With no id, the pod answers for the LATEST packet, which is not the job you asked about.";
   }
   if (!TRAVELER_ID_RE.test(t)) {
-    return `"${t.slice(0, 24)}" is not a 64-hex content address. The door resolves an exact address, never a prefix or a name — copy one from the roster.`;
+    return `"${t.slice(0, 24)}" is not a 64-hex content address. The pod needs the exact address, never a prefix or a name — copy one from the packet list.`;
   }
   return null;
 }
@@ -148,18 +148,18 @@ export function LineageView({ status, raw }: { status: TravelerStatusOut; raw?: 
     return (
       <div className="mt-3">
         <EmptyState
-          title="The door answered without a lineage block"
+          title="The pod answered without a lineage block"
           detail={
             <>
-              This verb returns a packet&apos;s stations only; the recorded landings ride{" "}
-              <span className="font-mono">lineage:true</span>. Reload — if it still arrives bare, the pod
-              predates the lineage read.
+              This answer lists the packet&apos;s stations only. Recorded landings come with the{" "}
+              <span className="font-mono">lineage:true</span> read. Reload — if the answer is still
+              missing the block, this pod is older than the lineage view.
             </>
           }
         />
         {raw ? (
           <details className="mt-2">
-            <summary className="cursor-pointer text-xs text-ink-soft">verbatim door answer</summary>
+            <summary className="cursor-pointer text-xs text-ink-soft">Raw answer from the pod</summary>
             <pre className="mt-1 max-h-60 overflow-auto whitespace-pre-wrap rounded bg-surface p-2 font-mono text-[11px]">
               {raw}
             </pre>
@@ -181,29 +181,29 @@ export function LineageView({ status, raw }: { status: TravelerStatusOut; raw?: 
   return (
     <div className="mt-3 space-y-2 text-sm">
       <dl className="grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-4">
-        <Stat k="job" v={id ? `${id.slice(0, 12)}…` : "—"} title={id ?? undefined} />
+        <Stat k="packet" v={id ? `${id.slice(0, 12)}…` : "—"} title={id ?? undefined} />
         <Stat k="landings here" v={String(rows.length)} />
-        <Stat k="ledger ceiling (max seq)" v={String(maxSeq)} />
-        <Stat k="gaps" v={String(gaps.length)} tone={gaps.length ? "err" : undefined} />
+        <Stat k="highest step" v={String(maxSeq)} />
+        <Stat k="missing steps" v={String(gaps.length)} tone={gaps.length ? "err" : undefined} />
       </dl>
 
       {L.bodyMissing === true && (
         <Note tone="err">
-          No packet body at that address on this brain. The pin index may name it, but the body is absent —
-          nothing is inferred from the name, so there is no lineage to judge.
+          No packet body at that address on this brain. The index may list this address, but the body is
+          missing. Nothing is inferred from the name, so there is no lineage to judge.
         </Note>
       )}
       {L.targetUnverified === true && (
         <Note tone="err">
-          This packet does not verify at its own address (its content does not derive its id). The lineage is
-          NOT judged — a bent body is evidence, not a record.
+          This packet does not verify at its own address (its content does not match its ID). The lineage is
+          NOT judged — a bad body is evidence, not a record.
         </Note>
       )}
       {gaps.length > 0 && (
         <Note tone="err">
           {gaps.length === 1 ? "One station" : `${gaps.length} stations`} of this job never landed on this
-          brain: seq {gaps.join(", ")}. Shown as {gaps.length === 1 ? "a gap" : "gaps"} — the ledger is
-          append-only, so a missing landing is never repaired or inferred.
+          brain: seq {gaps.join(", ")}. Shown as {gaps.length === 1 ? "a gap" : "gaps"}. The ledger is
+          append-only, so a missing landing is never filled in.
         </Note>
       )}
       {unreadable > 0 && (
@@ -218,8 +218,8 @@ export function LineageView({ status, raw }: { status: TravelerStatusOut; raw?: 
           title="No landings recorded for this job on this brain"
           detail={
             <>
-              The door knows the packet ({stations.length} station
-              {stations.length === 1 ? "" : "s"} in the packet itself) but this brain holds no verified
+              The pod has the packet ({stations.length} station
+              {stations.length === 1 ? "" : "s"} in the packet itself), but this brain holds no verified
               landing for it. Send it through a station, then read again.
             </>
           }
@@ -227,8 +227,8 @@ export function LineageView({ status, raw }: { status: TravelerStatusOut; raw?: 
       ) : (
         <div>
           <p className="text-xs text-ink-soft">
-            oldest → newest · {entries.length} row{entries.length === 1 ? "" : "s"} · seq is the append-only
-            ordinal, read from each landing&apos;s own body
+            oldest → newest · {entries.length} row{entries.length === 1 ? "" : "s"} · step numbers are
+            permanent and come from each landing&apos;s own record
             {stations.length > 0 ? ` · the packet itself carries ${stations.length} station${stations.length === 1 ? "" : "s"}` : ""}
           </p>
           <ol className="mt-1 divide-y divide-line rounded-lg border border-line">
@@ -246,7 +246,7 @@ export function LineageView({ status, raw }: { status: TravelerStatusOut; raw?: 
               ) : (
                 <li key={e.seq} className="flex flex-wrap items-baseline gap-x-3 px-3 py-2 text-xs text-err">
                   <span className="font-mono">{`#${String(e.seq).padStart(2, "0")}`}</span>
-                  <span>no landing recorded — a gap (no verified body at this station on this brain)</span>
+                  <span>no landing recorded — this station has no verified body on this brain</span>
                 </li>
               ),
             )}
@@ -257,7 +257,7 @@ export function LineageView({ status, raw }: { status: TravelerStatusOut; raw?: 
       {raw ? (
         <details>
           <summary className="cursor-pointer text-xs text-ink-soft">
-            verbatim door answer (traveler_status)
+            Raw answer from the pod
           </summary>
           <pre className="mt-1 max-h-60 overflow-auto whitespace-pre-wrap rounded bg-surface p-2 font-mono text-[11px]">
             {raw}

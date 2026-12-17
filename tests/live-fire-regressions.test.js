@@ -53,6 +53,8 @@ const fs = require('fs');
 const { spawn } = require('child_process');
 
 const ROOT = path.resolve(__dirname, '..');
+// (vant#684) the door pins call non-core tools; opt into the full surface.
+process.env.VANT_TOOL_TIER = 'all';
 const { brainPath, activeBrainName } = require('./brain-path');
 // Hermetic: this suite owns its brain; it never reads or writes the operator's.
 require('./scratch-brain').scratchBrain('rb-live-fire-regressions');
@@ -448,12 +450,17 @@ async function main() {
         if (msg.clearState) msg.clearState();
     });
 
-    // ---------- 14: market governance consent gate (by-design, pinned) ----------
+    // ---------- 14: market consent gate (by-design, pinned) ----------
     await test('market: listing-create refuses without consent, allows with consent', async () => {
         if (market.clearState) await market.clearState();
         const noConsent = await market.list('knowledge', { title: 'pin item', summary: 's' }, { agentId: 'pin-anon', consentGiven: false });
-        assert(noConsent && noConsent.error === 'Governance: listing not allowed',
-            'no-consent must hit governance gate, got ' + JSON.stringify(noConsent).slice(0, 120));
+        // (round 108) The gate still refuses; the refusal now NAMES the missing
+        // flag instead of blaming governance for a field the caller left out.
+        assert(noConsent && noConsent.code === 'E_MARKET_CONSENT',
+            'no-consent must be the named consent refusal, got ' + JSON.stringify(noConsent).slice(0, 160));
+        assert(/consent flag missing/.test(noConsent.error || '') && /consentGiven/.test(noConsent.error || ''),
+            'no-consent refusal must name the flag, got ' + JSON.stringify(noConsent).slice(0, 160));
+        assert(noConsent.error !== 'Governance: listing not allowed', 'the refusal still blames governance');
         const consented = await market.list('knowledge', { title: 'pin item', summary: 's' }, { agentId: 'pin-anon', consentGiven: true });
         assert(consented && !consented.error && consented.id, 'consented must create listing, got ' + JSON.stringify(consented).slice(0, 120));
         if (market.clearState) await market.clearState();

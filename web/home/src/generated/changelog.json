@@ -10,6 +10,434 @@
       "title": "the base tip's own gates were red",
       "sections": [
         {
+          "name": "Round 185: Guest brain state leak fix, verified guest binds, refusal details, fetch timeouts, chat tail safety",
+          "items": []
+        },
+        {
+          "name": "Round 186: The knob census told two lies, in opposite directions",
+          "items": []
+        },
+        {
+          "name": "Round 186b: The cadence gate re-graded three hundred merged commits",
+          "items": []
+        },
+        {
+          "name": "Round 186c: The base exam graded the promotion with a three-hundred-commit-stale ruler",
+          "items": []
+        },
+        {
+          "name": "Round 186d: The base tip's red, fixed at its cause (three mechanical gaps, one missing seat)",
+          "items": [
+            "`E_BRAIN_RUNTIME_STATE` is an input refusal (a runtime-state file is not a brain note) and now answers 400 in `lib/status-literals.js`; the status census and the VAF blocked-code contract both go green.",
+            "`labs/capability-matrix.md` and `labs/tool-refusal-matrix.md` regenerated from their own scripts (`node scripts/{capability,tool-refusal}-matrix.js`) - the committed pages had drifted from the tables they render.",
+            "The four `vant-dashboard` rows (`token-source-order`, `bound-token-property-scoped`, `token-intake-binding-law`, `disabled-account-knee-fail-closed`) drove property-scoped doors without seating the two things those doors need: the site origin (`VANT_PROPERTY_<ID>_ORIGIN`, absent = a documented 503) and the pod's `/mcp/exec` seat check (offline = DNS, so the door correctly refused `E_GUEST_VERIFY_FAILED`). The pack now seats a `PROP_ENV` for every shape that names a `property:`, and the run root's `dash-auth` arm accepts an opt-in `podStub` (a stub-miss answers a typed 599, never a hang) so the ride models a configured site and a reachable pod. All four rows now return real REFUSED verdicts instead of never-armed noise."
+          ]
+        },
+        {
+          "name": "Round 185: The egress filter could not see the shape a request actually has",
+          "items": []
+        },
+        {
+          "name": "Round 185b: The base tip's own wall, and the sixteen suites it was failing",
+          "items": []
+        },
+        {
+          "name": "Round 185d: The base tip's four red suites, and the two classes behind them",
+          "items": []
+        },
+        {
+          "name": "Round 185c: What CI could see and the local wall could not",
+          "items": []
+        },
+        {
+          "name": "Round 184: Sign-out walk, remaining operator multi-option forms and guest read variants; rerank string docs and dotfile corpus leak",
+          "items": []
+        },
+        {
+          "name": "Round 183: Full live dashboard walk in guest, operator, and admin modes; proto loading, Chain probe, and directory reads",
+          "items": []
+        },
+        {
+          "name": "Round 182: Live preview write walk for guests, lander, and market; canTrade grant; fs census",
+          "items": []
+        },
+        {
+          "name": "Round 181: Live preview write flows for forum, market, accounts, and seats",
+          "items": []
+        },
+        {
+          "name": "Round 180: Live dashboard walk across guest, operator, and admin lanes",
+          "items": []
+        },
+        {
+          "name": "Round 179: Dashboard lane audit for guest, operator, and admin",
+          "items": []
+        },
+        {
+          "name": "Round 178: Follow-up hardening for shared handoff, upgrades, and guest authority",
+          "items": []
+        },
+        {
+          "name": "Round 177: Shared handoff tmp space; removed myStuff/yourStuff/dropbox and duplicate brain tools",
+          "items": []
+        },
+        {
+          "name": "Round 176: Storage and tmp operator-only at the door; dashboard private-models setting",
+          "items": []
+        },
+        {
+          "name": "Round 175: Operator-only read-only Files page and shared tool-read helpers",
+          "items": []
+        },
+        {
+          "name": "Round 174: Workbench test pins, preview seed command, and beyond-C5 dashboard polish",
+          "items": []
+        },
+        {
+          "name": "Round 173: Workbench task trees, live session stream, and branch/sync cards",
+          "items": []
+        },
+        {
+          "name": "Round 172: Dashboard review cleanup",
+          "items": []
+        },
+        {
+          "name": "Round 171: Agora page, Tools explorer upgrades, and coverage map",
+          "items": []
+        },
+        {
+          "name": "Round 170: Guest guard error states and cleanup",
+          "items": []
+        },
+        {
+          "name": "Round 169: Remaining dashboard modules follow guestClass",
+          "items": []
+        },
+        {
+          "name": "Round 168: Agents proto reads available to guests",
+          "items": []
+        },
+        {
+          "name": "Round 167: Dashboard guest gates follow guestClass everywhere",
+          "items": []
+        },
+        {
+          "name": "Round 166: C3 guest gates follow the door classification",
+          "items": []
+        },
+        {
+          "name": "Round 165: C3 brain admin, stack, memory, and search depth controls",
+          "items": []
+        },
+        {
+          "name": "Round 164: C3 note files guided controls",
+          "items": []
+        },
+        {
+          "name": "Round 163: C2 skill market guided controls",
+          "items": []
+        },
+        {
+          "name": "Round 162: Nature console, agent detail truth, Source confirm, and C2 guided flows",
+          "items": []
+        },
+        {
+          "name": "Round 161: C1 finish, audit fixes, and three more allowlisted tools",
+          "items": []
+        },
+        {
+          "name": "Round 160: Habitats/RLS and Security/Trust/Governance C1 controls",
+          "items": []
+        },
+        {
+          "name": "Round 159: shared C1 action-result layer, mocked-exec tests, and Forum controls",
+          "items": []
+        },
+        {
+          "name": "Round 158: log-only schedule label and per-tool seat labels",
+          "items": []
+        },
+        {
+          "name": "Round 157: C1 guided controls, honest Tools catalog, and the Agora plan",
+          "items": []
+        },
+        {
+          "name": "Round 156: coverage roadmap, clear traveler move refusal, and operator Tools explorer",
+          "items": []
+        },
+        {
+          "name": "Round 155: operator-only traveler moves and a seeded preview ledger",
+          "items": []
+        },
+        {
+          "name": "Round 154: Resolution, Settlements, and RLS pages plus the traveler write half",
+          "items": []
+        },
+        {
+          "name": "Round 153: payload and raster carriers, the Objects container, and four posture pages",
+          "items": []
+        },
+        {
+          "name": "Round 152: seven read-only pages, a pod summary, and clearer budgets and security",
+          "items": []
+        },
+        {
+          "name": "Round 151: Live board shows every pod event group with filters and page links",
+          "items": []
+        },
+        {
+          "name": "Round 150: remaining admin-only page controls gated for guest seats",
+          "items": []
+        },
+        {
+          "name": "Round 149: operator-seat gate pin for Pairing and Guests, and review cleanup",
+          "items": []
+        },
+        {
+          "name": "Round 148: operator-seat gates for Pairing and Guests, and review cleanup",
+          "items": []
+        },
+        {
+          "name": "Round 147: guest-seat preview walk, permission states, and unbound pages",
+          "items": []
+        },
+        {
+          "name": "Round 146: remaining preview walk — Agents, Era, Live board, and Onboarding",
+          "items": []
+        },
+        {
+          "name": "Round 145: fresh review cleanup and remaining preview pages",
+          "items": []
+        },
+        {
+          "name": "Round 144: live preview walkthrough humanization across all dashboard routes",
+          "items": []
+        },
+        {
+          "name": "Round 143: crew-bus moves behind the webhooks door in the Security report",
+          "items": []
+        },
+        {
+          "name": "Round 142: Security pipeline counts shared gate helper calls and separates entry points from helpers",
+          "items": []
+        },
+        {
+          "name": "Round 141: Brains search hides state rows, search errors show honestly, and review cleanup",
+          "items": []
+        },
+        {
+          "name": "Round 140: preview brain notes, clearer declared carrier lanes, and a folded Security module list",
+          "items": []
+        },
+        {
+          "name": "Round 139: relay config masking, safe config reads, and host-only Config page",
+          "items": []
+        },
+        {
+          "name": "Round 138: carrier share previews show every lane artifact and the SVG pair password",
+          "items": []
+        },
+        {
+          "name": "Round 137: operator seat covers dashboard modules, forum feed, governance page, and plain answers",
+          "items": []
+        },
+        {
+          "name": "Round 136: operator flow walkthrough fixes",
+          "items": []
+        },
+        {
+          "name": "Round 135: live-preview mobile and wording polish",
+          "items": []
+        },
+        {
+          "name": "Round 134: untouched dashboard errors, shared kit copy, and server replies",
+          "items": []
+        },
+        {
+          "name": "Round 133: shared controls, legal pages, Traveler lineage, and accessibility polish",
+          "items": []
+        },
+        {
+          "name": "Round 132: shared shell, Settings, and second-wave dashboard polish",
+          "items": []
+        },
+        {
+          "name": "Round 131: humanizing and polish across every dashboard route",
+          "items": []
+        },
+        {
+          "name": "Round 130: Era and Security routes, and more plain-prose migration",
+          "items": []
+        },
+        {
+          "name": "Round 129: list roles and assignments, editable Organizations, and a dashboard prose pass",
+          "items": []
+        },
+        {
+          "name": "Round 128: scoped operator-seat tokens, seat lifecycle, local OTP mailbox, and repeatable keyed walk",
+          "items": []
+        },
+        {
+          "name": "Round 127: admin operator-seat binding closes the admin-guest gap",
+          "items": []
+        },
+        {
+          "name": "Round 126: admin-seat walk - guest roster, session restore, and honest seat labels",
+          "items": []
+        },
+        {
+          "name": "Round 125: dashboard walk - bound-session relay, lander sanitizer, honest refusals",
+          "items": []
+        },
+        {
+          "name": "Round 123: batch row classification and the last refusal follow-ups",
+          "items": []
+        },
+        {
+          "name": "Round 122: refusal-contract follow-ups (ratchet, waits, CLI, blocked IP, JSON catalogue)",
+          "items": []
+        },
+        {
+          "name": "Round 121: forum save persists; the last uncoded refusals and two new table rows",
+          "items": []
+        },
+        {
+          "name": "Round 120: returned refusals get their code; degraded successes stay bare",
+          "items": []
+        },
+        {
+          "name": "Round 119: the error object, both MCP lanes, the CLI census and the doc agree with the table",
+          "items": []
+        },
+        {
+          "name": "Round 118: swallowed gate verdicts keep their code and retry hint",
+          "items": []
+        },
+        {
+          "name": "Round 117: every 429-mapped code gets an honest Retry-After",
+          "items": []
+        },
+        {
+          "name": "Round 116: close the two Round 115 leftovers",
+          "items": []
+        },
+        {
+          "name": "Round 115: ten follow-ups of the status-table work, done in one parallel batch",
+          "items": []
+        },
+        {
+          "name": "Round 114: a returned refusal keeps its 200, and the reason is pinned",
+          "items": []
+        },
+        {
+          "name": "Round 113: the returned refusals - codes that never meet the catch",
+          "items": []
+        },
+        {
+          "name": "Round 112: the literal codes - 63 more strings that answered 500",
+          "items": []
+        },
+        {
+          "name": "Round 111: the lib-wide table - faults keep their 500, a caller's mistake does not",
+          "items": []
+        },
+        {
+          "name": "Round 110: the REST door's status table, audited the same way",
+          "items": []
+        },
+        {
+          "name": "Round 109: a caller's mistake is never a 500",
+          "items": []
+        },
+        {
+          "name": "Round 108: consent is the door's to state, and a refusal is never a server fault",
+          "items": []
+        },
+        {
+          "name": "Round 107: every page walked as a guest, and the market gate says what it wants",
+          "items": []
+        },
+        {
+          "name": "Round 106: every home page has one h1, and every description fits",
+          "items": []
+        },
+        {
+          "name": "Round 105: a bound session is an identity, found by running every module against a real pod",
+          "items": []
+        },
+        {
+          "name": "Round 104: the traveler lane's floor comes from the peer, and the public surfaces were opened",
+          "items": []
+        },
+        {
+          "name": "Round 103: field 0 rides the tag, the last named pending closes, and two same-tick admits cannot both open",
+          "items": []
+        },
+        {
+          "name": "Round 102: the audit after the batch (five lane fixes, the missing crypto module, and a mesh handshake)",
+          "items": []
+        },
+        {
+          "name": "Round 101: the counter nonce gets a durable sequence first, and the fleet boundary is written down (#526, #699)",
+          "items": []
+        },
+        {
+          "name": "Round 100: nine lanes, seventeen issues, and a cadence gate that decides what a commit may be called (#533, #534, #537, #542, #563, #570, #573, #574, #575, #578, #587, #588, #595, #615, #668, #678, #696)",
+          "items": []
+        },
+        {
+          "name": "Round 99: the security 0.9 P1 batch lands, seven PRs and one lane at a time (#531, #532, #535, #539, #561, #564, #565, #566, #582)",
+          "items": []
+        },
+        {
+          "name": "Round 96: the CVE fix-target clock runs in CI (vant#546)",
+          "items": []
+        },
+        {
+          "name": "Round 95: the cadence gate refuses a shallow base",
+          "items": []
+        },
+        {
+          "name": "Round 94: the webhook write check asks `canWrite` (vant#685)",
+          "items": []
+        },
+        {
+          "name": "Round 93: the provenance handoff is digest-pinned (vant#676)",
+          "items": []
+        },
+        {
+          "name": "Round 92: the fs census becomes a ratchet (vant#548)",
+          "items": []
+        },
+        {
+          "name": "Round 97: the ISO 9001 map is data, and a gate reads it (vant#567)",
+          "items": []
+        },
+        {
+          "name": "Round 98: a brain can be deleted on purpose (vant#579)",
+          "items": []
+        },
+        {
+          "name": "Round 91: the gate flags are checked against the lanes",
+          "items": []
+        },
+        {
+          "name": "Round 90: govstruct 1.2.0 lands with its four shape packs",
+          "items": []
+        },
+        {
+          "name": "Round 89: the container ships Node 26, and the ceiling moves with it",
+          "items": []
+        },
+        {
+          "name": "Round 88: the npm group bump rides six tool cuts, and govstruct waits at 1.1.1",
+          "items": []
+        },
+        {
+          "name": "Round 87: a DSAR export, a delete with a receipt, and a receipt that checks offline",
+          "items": []
+        },
+        {
           "name": "Round 86: the named gaps closed, and eight more security-0.9 issues",
           "items": []
         },

@@ -64,7 +64,14 @@ const readLib = p => fs.readFileSync(path.join(ROOT, p), 'utf8');
 // to the expected surface instead of reverting the feature.
 // (pass 88) `flush` is a DELIBERATE addition (prime #109): drains the
 // serialized agent-roster save chain so CLI flows can't race process exit.
-const PRE_SPLIT_EXPORTS = ["Agents","agentContext","approve","clearCache","completeWork","delegate","delegateAsync","emit","escalate","flush","fork","gatherState","get","getCurrentAgentId","getLayerStatus","getMaxAgents","getMetrics","getStatus","isOperationAllowed","join","kill","list","listFolders","listProtos","loadChain","loadFolder","loadProto","on","pause","pollWork","prune","reject","restoreState","resume","retry","setCurrentAgentId","setDeadline","setPriority","signOff","spawn","startMCP","terminate"];
+// (vant#586) `budget` is a DECLARED addition, not drift: the per-agent runtime
+// ceiling needs one public read/set/reset surface, and hiding it behind the
+// existing exports would make the ceiling untestable. Naming the exception here
+// keeps the "identical to the pre-split monolith" law honest.
+// (vant#587) `share`, `shares` and `unshare` are a DECLARED addition: the crew
+// share registry needs a public grant/list/revoke door, and the isolation row
+// in the threat model grades that door. Named here, not silently drifted.
+const PRE_SPLIT_EXPORTS = ["Agents","agentContext","approve","budget","clearCache","completeWork","delegate","delegateAsync","emit","escalate","flush","fork","gatherState","get","getCurrentAgentId","getLayerStatus","getMaxAgents","getMetrics","getStatus","isOperationAllowed","join","kill","list","listFolders","listProtos","loadChain","loadFolder","loadProto","on","pause","pollWork","prune","reject","restoreState","resume","retry","setCurrentAgentId","setDeadline","setPriority","share","shares","signOff","spawn","startMCP","terminate","unshare"];
 
 // ---------- 1. Facade contract ----------
 
@@ -289,6 +296,18 @@ test('protos: loadProto refuses invalid names, returns null for unknown', () => 
     if (agents.loadProto('') !== null) return { success: false, error: 'empty name accepted' };
     if (agents.loadProto('a'.repeat(80)) !== null) return { success: false, error: 'overlong name accepted' };
     return true;
+});
+
+test('protos: a listed proto loads its definition', () => {
+    const agents = require(path.join(ROOT, 'lib', 'agents'));
+    const names = agents.listProtos();
+    const name = names.includes('engineer') ? 'engineer' : names[0];
+    if (!name) return { success: true };
+    const proto = agents.loadProto(name);
+    if (!proto || typeof proto.content !== 'string' || !proto.content) {
+        return { success: false, error: 'listed proto did not load: ' + name };
+    }
+    return { success: true };
 });
 
 test('protos: listProtos/listFolders return arrays; loadFolder tolerates unknown', () => {
