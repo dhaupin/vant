@@ -136,7 +136,7 @@ export const MODULES = [
   {
     id: "settings",
     title: "Settings",
-    blurb: "Theme, help, account, and saved connections.",
+    blurb: "Theme, help, pod access, relays, and saved profile.",
     route: "/settings",
     tiers: ["O", "H", "A", "S"],
     section: "ops",
@@ -213,7 +213,7 @@ export const MODULES = [
   {
     id: "market",
     title: "Market",
-    blurb: "Browse listings and offers on the pod.",
+    blurb: "Browse listings and offers, and trade on the pod.",
     route: "/market",
     tiers: ["O", "H", "S"],
     section: "observe",
@@ -224,7 +224,7 @@ export const MODULES = [
   {
     id: "brains",
     title: "Brains",
-    blurb: "Read notes, search memories, and see addresses.",
+    blurb: "Read notes, search memories, manage brains, and see addresses.",
     route: "/brain",
     tiers: ["O", "A", "S"],
     section: "observe",
@@ -290,7 +290,7 @@ export const MODULES = [
   {
     id: "audit",
     title: "Audit",
-    blurb: "This app's event history and safety checks.",
+    blurb: "This app's event history, connection breakers, and pod audit ledger.",
     route: "/audit",
     tiers: ["S"],
     section: "ops",
@@ -585,7 +585,7 @@ export const MODULES = [
   {
     id: "tools",
     title: "Tools",
-    blurb: "Every pod action, grouped by family, for an operator.",
+    blurb: "Every pod action the door exposes, grouped by family.",
     route: "/tools",
     tiers: ["O", "H", "A", "S"],
     section: "ops",
@@ -629,7 +629,7 @@ export const MODULES = [
   {
     id: "files",
     title: "Files",
-    blurb: "Read files under models and in tmp scratch spaces with an operator seat.",
+    blurb: "Browse models and tmp files, and edit tmp scratch files with an operator seat.",
     route: "/files",
     tiers: ["O", "H", "A", "S"],
     section: "ops",

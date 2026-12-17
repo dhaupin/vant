@@ -23,10 +23,10 @@ There is no cron-expression scheduler; for fixed system-time schedules ("daily a
 
 ## Schedule
 
-`lib/cron.js` exposes a scheduler backed by interval timers (not cron expressions). `vant.cron` returns it:
+`lib/cron.js` exposes a scheduler backed by interval timers (not cron expressions). The package root does not export `cron` in v0.8.6; require the module directly:
 
 ```javascript
-const cron = require('vant-os').cron;
+const cron = require('./lib/cron');
 
 // Interval scheduling: interval is milliseconds (1000 - 86400000, 1 day max)
 const id = cron.schedule({

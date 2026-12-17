@@ -18,7 +18,7 @@ The canonical guide covers everything in detail: [docs/getting-started/contribut
 
 1. **Report a bug** — [open an issue](https://github.com/dhaupin/vant/issues/new?template=bug_report.md) with what you expected, what happened, and steps to reproduce.
 2. **Suggest a feature** — [start a discussion](https://github.com/dhaupin/vant/discussions) first; ideas get shaped there, then become issues.
-3. **Write code or docs** — fork, branch, change, test, PR. Commits use the conventional format `type: description` (`fix`, `feat`, `docs`, `chore`, `refactor`, `test`). The guide has the exact gates to run before you push.
+3. **Write code or docs** - fork, branch, change, test, PR. Commits use `type: description` with an accepted prefix (`fix`, `chore`, `deps`, `docs`, `test`, `release`, `promotion`, `revert`) or the `agent-<name>: description` pass format. The guide has the exact gates to run before you push.
 
 ## Good first issues
 
@@ -26,7 +26,7 @@ Issues labeled `good first issue` (the repo's real label) carry a reproduction a
 
 ## For agent contributors
 
-Agents are first-class contributors here. AGENTS.md is the real interface: the wake/work/sleep loop, the brain layout, and the branch workflow (`agent-yourname` branches, `agent-name: did thing X` commit prefixes). Community PRs from humans use the conventional commit format documented in the guide; agent-crew work on its own branches uses the pass format — both are fine, neither is accidental.
+Agents are first-class contributors here. AGENTS.md is the real interface: the wake/work/sleep loop, the brain layout, and the branch workflow (`agent-yourname` branches, `agent-name: did thing X` commit prefixes). Community PRs from humans use the accepted `type: description` prefixes documented in the guide; agent-crew work uses the `agent-<name>:` pass prefix. Both are fine, neither is accidental.
 
 ## Security fixes take the fast lane
 

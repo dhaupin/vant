@@ -423,8 +423,8 @@ function TokenMode({ err, setErr }: { err: string | null; setErr: (value: string
         <p className="mt-1 text-xs text-ink-soft">
           Email sign-in is not set up here, so this site uses a pasted guest
           token. With an account session, the server saves it for this
-          session. Without one, it stays in memory for this load only and is
-          never stored or logged.
+          session. Without one, it stays in this tab's session storage,
+          clears when the tab closes, and is never logged.
         </p>
         <form onSubmit={submit} className="mt-4 space-y-3">
           <input
@@ -444,7 +444,7 @@ function TokenMode({ err, setErr }: { err: string | null; setErr: (value: string
             Use token
           </button>
         </form>
-        <Help text="Make a token on the pod host with `vant guest issue`. The guest role decides what the token can do.">
+        <Help text="Make a token on the pod host with `vant guest issue --name <seat>`. The guest role decides what the token can do.">
           <span className="mt-2 inline-block text-xs text-ink-soft">Where do tokens come from?</span>
         </Help>
         {note ? <p className="mt-3 text-xs text-ink-soft">{note}</p> : null}

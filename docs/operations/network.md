@@ -20,7 +20,7 @@ The network layer handles HTTP/HTTPS communication:
 - Domain whitelist (`setAllowedDomains` / `isDomainAllowed`)
 - Online state (`isOnline`, `checkOnline`)
 
-Circuit breaking lives in `lib/qos.js` (`CircuitBreaker`), not here; there is no response cache in this module.
+Circuit breaking lives in `lib/qos.js` (`CircuitBreaker`). This module keeps its own in-memory GET response cache (`network.cache` is on by default; TTL comes from `network.cacheTTL`, default 60 seconds). Credential-bearing requests bypass the cache.
 
 ## Quick Start
 

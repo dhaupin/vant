@@ -3,198 +3,209 @@ version: 0.8.6
 permalink: /reference/api-runtime
 layout: default
 title: Runtime API Reference
-description: The runtime API reference - init, learn, remember, agents, and sync, with signatures and returns.
+description: The runtime API reference - init, think, learn, remember, act, and state, with signatures and returns.
 nav_order: 119
 ---
 
 # Runtime API Reference
 
-Complete API reference for lib/vant.js.
+Programmatic API for `lib/vant.js`.
 
-## Main Exports
+## Main Export
 
 ```javascript
 const vant = require('vant-os');
 ```
+
+The package entry point is `lib/vant.js`. The module name is `vant-os`; the plain `vant` package on npm is unrelated.
 
 ## Functions
 
 ### init(options)
 
-Initialize agent.
+Initialize the agent and its security, habitat, and brain layers.
 
 ```javascript
-await vant.init({ name, role, id })
+await vant.init({ name, role, id, debug })
 ```
-
-**Options:**
 
 | Param | Type | Default | What |
 |-------|------|---------|------|
-| name | string | 'Vant' | Agent name |
-| role | string | 'AI Agent' | Agent role |
+| name | string | `'Vant'` | Agent name (the brain identity can override it) |
+| role | string | `'AI Agent'` | Agent role (the brain identity can override it) |
 | id | string | auto | Agent ID |
+| debug | boolean | `false` | Print startup diagnostics |
 
-**Returns:** `{ id, name, role, version, session }`
+**Returns:** the agent state object (`id`, `name`, `role`, `version`, `session`, `context`, `goals`, `memory`, `tools`, `enabled`, `status`) or `{ error: 'Already <status>', state, code: 'CONFLICT' }` when the runtime is not stopped.
 
 ---
 
 ### think(query, opts)
 
-Query brain.
+Query the brain and hydrate matching islands.
 
 ```javascript
-await vant.think(query, { topK, maxTokens })
+await vant.think(query, { topK, maxTokens, verbose })
 ```
-
-**Options:**
 
 | Param | Type | Default | What |
 |-------|------|---------|------|
 | query | string | required | Search query |
-| topK | number | 10 | Results count |
-| maxTokens | number | 2000 | Max tokens |
+| topK | number | `10` | Results count |
+| maxTokens | number | `2000` | Token budget passed to the brain search |
+| verbose | boolean | `false` | Return the result object instead of text |
 
-**Returns:** `{ query, insights, memories, islands, tokens, agent }`
+**Returns:** `{ query, triggers, insights, memories, islands, tokens, agent }` when `verbose` is true. Otherwise returns a readable summary string.
 
 ---
 
-### learn(key, content)
+### learn(key, content, options?)
 
-Store to brain.
+Store a learned document and memoize it.
 
 ```javascript
-await vant.learn(key, content)
+await vant.learn(key, content, { ttl, expiresAt })
 ```
-
-**Params:**
 
 | Param | Type | What |
 |-------|------|------|
-| key | string | category/filename |
+| key | string | `category/filename` (no slash: the key is the category and `default.md` is the file) |
 | content | string | Content to store |
+| options.ttl | number | TTL in milliseconds (clamped to 1 minute through 100 years) |
+| options.expiresAt | Date | Absolute expiry; overrides `ttl` |
 
-**Returns:** `{ success: true, key }`
+**Returns:** `{ success: true, key, ttl }`.
 
 ---
 
-### remember(key, content?)
+### remember(key, content?, options?)
 
-Persist across sessions.
+Store or recall a memory value.
 
 ```javascript
-// Store
-await vant.remember(key, content)
-
-// Recall
-await vant.remember(key)
+await vant.remember(key, content)   // store
+await vant.remember(key)            // recall
 ```
-
-**Params:**
 
 | Param | Type | What |
 |-------|------|------|
 | key | string | Memory key |
-| content | string? | Content (optional) |
+| content | string? | Omit to recall |
+| options.ttl | number | TTL in milliseconds |
+| options.expiresAt | Date | Absolute expiry |
 
-**Returns:** Stored content or `{ error }`
+**Store returns:** `{ success: true, key, content, ttl }` and writes `memory/<key>.md`.
+**Recall returns:** the cached or brain-stored content string, or `undefined` on a miss.
 
 ---
 
 ### act(operation, opts)
 
-Execute with lock + audit.
+Run an operation through the security chain and the lease serializer.
 
 ```javascript
-await vant.act(operation, { timeout, retries })
+await vant.act(() => doWork(), { validation })
 ```
-
-**Options:**
 
 | Param | Type | Default | What |
 |-------|------|---------|------|
-| operation | function | required | Operation to execute |
-| timeout | number | 30000 | Max time (ms) |
-| retries | number | 0 | Retry count |
+| operation | function or value | required | Work to run (a value is returned as-is) |
+| validation.schema | object | none | Optional VAF schema checked before execution |
 
-**Returns:** `{ success, result, duration }` or `{ error, code }`
+**Returns:** `{ success: true, result, duration }`, or `{ error, code }` where `code` is `VAF_DENIED`, `RATE_LIMIT`, `ESCROW_LIMIT`, `LOCKED`, or `ERROR`. Rate and escrow refusals can also carry `retryAfterSeconds`.
+
+The legacy `_timeout` and `_retries` option names are accepted but are not enforced by `act`. Use `actWithRetry` for retries.
 
 ---
 
 ### actWithRetry(operation, opts)
 
-Execute with retries.
+Retry `act` with exponential backoff.
 
 ```javascript
-await vant.actWithRetry(operation, { retries, backoff })
+await vant.actWithRetry(() => doWork(), { retries: 3, backoff: 1000 })
 ```
-
-**Options:**
 
 | Param | Type | Default | What |
 |-------|------|---------|------|
-| retries | number | 3 | Retry count |
-| backoff | number | 1000 | Backoff multiplier |
+| retries | number | `3` | Number of retries after the first attempt |
+| backoff | number | `1000` | Base delay in milliseconds (`backoff * 2^i`) |
+
+**Returns:** the `act` result, or `{ error, code: 'RETRY_EXHAUSTED' }`.
 
 ---
 
 ### getState()
 
-Get agent state.
+Get the current agent state.
 
 ```javascript
 vant.getState()
 ```
 
-**Returns:** `{ id, name, role, session, uptime, ... }`
+**Returns:** the agent state fields plus `uptime`, `memoizeSize`, and `lockStatus`.
 
 ---
 
 ### getStatus()
 
-Get system status.
+Get a summary of the runtime status.
 
 ```javascript
 vant.getStatus()
 ```
 
-**Returns:** `{ agent, version, brain, search, islands, config }`
+**Returns:** `{ agent, version, enabled, brain, search, islands, mcp: { enabled, tools }, config }`.
 
 ---
 
-## Sub-Modules
+## Lazy modules
+
+The runtime exposes lazy accessors. Property getters return the module object; function exports must be called.
 
 ```javascript
 const vant = require('vant-os');
 
-// Lazy-loaded modules
-vant.getBrain()      // Storage
-vant.getSearch()    // Search
-vant.getIslands()   // Islands
-vant.getLock()      // Lock
-vant.getAudit()     // Audit
-vant.getConfig()   // Config
-vant.getMemoize()  // Cache
+vant.brain        // Brain module (getter)
+vant.storage      // Storage module (getter)
+vant.search       // Search module (getter)
+vant.islands      // Islands module (getter)
+vant.mcp          // MCP module (getter)
+vant.agents       // Agents module (getter)
+vant.msg          // Messaging module (getter)
+vant.audit        // Audit module object
+
+vant.config()     // Config module
+vant.cache()      // In-process cache (memoize)
+vant.memoize()    // Memoization helper
+vant.lock()       // Brain-lock module
+vant.sync()       // Sync module
+vant.pipeline()   // Pipeline module
+vant.habitat()    // Shared habitat instance (after init)
+vant.nature()     // Shared nature instance (after init)
 ```
 
----
+There are no `getBrain()`, `getSearch()`, `getIslands()`, `getLock()`, `getAudit()`, `getConfig()`, or `getMemoize()` exports. The properties and functions above are the public surface.
 
-## Constants
+## Constants and state
 
 ```javascript
-vant.AGENT_STATE   // Agent state object
-vant.VERSION      // Version string
+vant.version              // version string (for example '0.8.6')
+vant.getState().status    // stopped | starting | running | dreaming | sleeping | stopping
 ```
 
----
+There is no exported `VANT` version constant and no exported `AGENT_STATE` object. Use `vant.version` and `vant.getState()`.
 
-## Error Codes
+## Error codes
 
 | Code | What |
 |------|------|
-| LOCKED | Brain is locked |
-| ERROR | Operation error |
-| RETRY_EXHAUSTED | No more retries |
+| `LOCKED` | Another agent holds the brain lease |
+| `ERROR` | The operation threw inside `act` |
+| `RETRY_EXHAUSTED` | `actWithRetry` used all retries |
+| `VAF_DENIED` | Input validation refused the operation |
+| `RATE_LIMIT` | QoS rate limit refused the operation |
+| `ESCROW_LIMIT` | Escrow quota refused the operation |
 
 ---
 

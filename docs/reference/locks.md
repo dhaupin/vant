@@ -74,10 +74,13 @@ Drives the **lease** (`lib/brain-lock.js`). The token from `acquire` is saved to
 
 | Command | Description |
 |---------|-------------|
-| `vant lock acquire [agentId]` | Acquire the lease; prints and saves the token |
+| `vant lock acquire [agentId]` | Acquire the lease; prints and saves the token (identity: `VANT_AGENT_ID`, `--agent <id>`, or `agent-<pid>`) |
 | `vant lock release [token]` | Token-verified release; exits non-zero and keeps the token file when denied |
 | `vant lock status` | Current brain + whole-stack lease status |
 | `vant lock force` | Force release (admin): deletes the lock file unconditionally |
+| `vant lock install` | Show the install lock the write entry points take |
+| `vant lock install --force` | Take a live install lock and record the takeover |
+| `vant lock install --release` | Remove this process's own install lock |
 
 (Short forms `acq`, `rel`, `stat` work. The MCP tool has a separate `stack` action returning the same whole-stack view `status` prints.)
 

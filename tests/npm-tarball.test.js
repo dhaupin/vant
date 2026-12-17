@@ -79,6 +79,11 @@ const SHIPPING_ROWS = [
         match: (p) => /^web\/[^/]+\/(index\.html|vite\.config\.(js|mjs|ts)|ssr\.config\.js|tsconfig\.json|postcss\.config\.(js|mjs)|tailwind\.config\.(js|cjs|mjs)|eslint\.config\.(js|mjs)|package\.json|README\.md|wrangler\.(toml|jsonc?)|_headers|_redirects|robots\.txt|favicon\.(svg|ico|png))$/.test(p),
         why: 'a frontend is a repo of its own; these files are its build inputs and its hosting config',
     },
+    {
+        id: 'web-docs',
+        match: (p) => /^web\/[^/]+\/docs\//.test(p),
+        why: 'public API docs linked from the frontend README; the README ships, so its linked docs travel with it',
+    },
 ];
 
 /** Paths the issue names as "never ship", with the class that makes them a finding. */

@@ -15,7 +15,7 @@ description: The content-addressed state tree, seed chain, anchors, and checkpoi
 
 ## The one-paragraph mental model
 
-Protocol state (who is trusted, who won the vote, where the org chart points) used to live in plain JSON blobs: correct but unverifiable - you could not tell tampered from stale from fresh. The state spine (`lib/state/`, 13 modules) gives every piece of protocol state a **root hash**: state files stay plain and human-readable on disk, but a content-addressed mirror lets anything compare, diff, snapshot, verify, and dedupe state with one hex string.
+Protocol state (who is trusted, who won the vote, where the org chart points) used to live in plain JSON blobs: correct but unverifiable - you could not tell tampered from stale from fresh. The state spine (`lib/state/`, 14 modules) gives every piece of protocol state a **root hash**: state files stay plain and human-readable on disk, but a content-addressed mirror lets anything compare, diff, snapshot, verify, and dedupe state with one hex string.
 
 The building blocks, in the order they stack:
 

@@ -32,8 +32,9 @@ Memory is layer zero: the brain files every other layer reads when a session ope
 │       │              │              │              │            │
 │       │              ▼              ▼              ▼            │
 │       │         ┌─────────────────────────────────────────┐    │
-│       │         │         models/public/ (Brain)           │    │
-│       │         │  identity.md goals.md lessons.md ...   │    │
+│       │         │ models/public/<brain>/ and              │    │
+│       │         │ models/private/<brain>/ (Brain)          │    │
+│       │         │ identity.md goals.md lessons.md ...     │    │
 │       │         └─────────────────────────────────────────┘    │
 │       │                                                   │
 │       ◀───────────────────────────────────────────────────   │
@@ -43,15 +44,17 @@ Memory is layer zero: the brain files every other layer reads when a session ope
 
 ## Core Design
 
-Vant uses **Git for persistence** + ** Islands for lazy-loading** + **Branches for isolation**.
+Vant uses **Git for persistence**, **islands for lazy loading**, and **branches for isolation**.
 
 ### Data Flow
 
+`vant start` runs layout migration, the first-run seed, and health checks but does not sync automatically. Sync is explicit (`vant sync --pull` or `vant sync --push`).
+
 ```text
-Start → Sync from GitHub → Load brain → Think/Learn → Commit → Push to GitHub
-  │           │              │         │          │         │
-  ▼           ▼              ▼         ▼          ▼         ▼
-[Agent]    [Network]    [Storage]  [Search]  [Output]  [Network]
+Start → Check layout + health → Load brain → Think/Learn → Commit → Push when asked
+  │             │                   │            │            │            │
+  ▼             ▼                   ▼            ▼            ▼            ▼
+[Agent]     [Storage]           [Storage]     [Search]     [Git]       [Network]
 ```
 
 ## Components
@@ -71,22 +74,22 @@ Start → Sync from GitHub → Load brain → Think/Learn → Commit → Push to
 
 | Module | Purpose | Key Functions |
 |--------|---------|-------------|
-| vant.js | Runtime | init(), think(), learn() |
-| brain.js | Storage | read(), write(), loadCorpus() |
-| storage.js | Abstraction | getStorage(), FileStorage (read/write/has) |
-| islands.js | Lazy-load | load(), hydrate() |
-| branch.js | Isolation | create(), checkout() |
-| lock.js | Coordination | acquire(), release() |
+| vant.js | Runtime facade | init(), think(), learn(), remember(), act() |
+| brain.js | Brain read and corpus | read(), loadCorpus(), invalidateCorpusCache() |
+| storage.js | Storage facade | getStorage(), FileStorage, BrainStorage |
+| islands.js | Lazy-load | load(), hydrate(), getAvailable() |
+| branch.js | Isolation | checkout(), commit(), status() |
+| brain-lock.js | Coordination | acquireBrainLock(), releaseBrainLock() |
 | sync.js | GitHub sync | pushAll(), pullAny() |
-| sandbox.js | Security | canRead(), canWrite() |
-| qos.js | Rate limit | limit(), breaker() |
-| search.js | Search | query(), hybrid() |
+| sandbox.js | Security | canRead(), canWrite(), setCapabilities() |
+| qos.js | Rate limit and breaker | rate limiter and circuit breaker state |
+| search.js | Search | queryBrain(), hybrid(), semantic(), rerank() |
 | state-store.js | Protocol-state persistence | hydrate(), persist(), persistMerged() |
 | state/tree.js | Content-addressed state tree (#145) | get(), put(), rootHash(), diff() |
 
 ### Models Structure
 
-The multi-brain layout (the axolotl line, v0.8.6): per-brain directories plus the active stack in `models/state.json`. Legacy flat trees are imported by `vant migrate` (see the [Migration Guide](/vant/getting-started/migration)).
+The multi-brain layout (the axolotl line, v0.8.6): per-brain directories plus the active stack in `models/state.json`. Legacy flat trees are imported by `vant migrate --apply` (see the [Migration Guide](/vant/getting-started/migration)).
 
 ```text
 models/
@@ -96,7 +99,7 @@ models/
 │   ├── lessons.md     # What you learned
 │   └── ...
 ├── private/<brain>/   # Private tree the agent owns
-└── state.json         # { "stack": [...], ... }
+└── state.json         # The active brain stack
 ```
 
 ## Execution Flow
@@ -104,15 +107,16 @@ models/
 ### New Session
 
 ```javascript
-// 1. Pull from GitHub (lib/sync.js)
-const sync = require('vant/lib/sync');
+// 1. Pull from GitHub when this session should sync (lib/sync.js)
+const sync = require('./lib/sync');
 await sync.pullAny();
 
-// 2. Load brain
-// await vant.load(); // automatic in init()
+// 2. Initialize the runtime (loads the brain and security layers)
+const vant = require('./lib/vant');
+await vant.init();
 
-// 3. Read identity (unified read; private-first with public fallback)
-const identity = await vant.brain().read('identity');
+// 3. Read identity (private-first with public fallback)
+const identity = await vant.brain.read('identity');
 
 // 4. Think with context
 const result = await vant.think('What should I do?');
@@ -121,7 +125,7 @@ const result = await vant.think('What should I do?');
 await vant.learn('key', 'content');
 
 // 6. Commit (via branch module)
-const { commit } = require('vant/lib/branch');
+const { commit } = require('./lib/branch');
 await commit('MyAgent', 'Did work');
 
 // 7. Push to GitHub
@@ -134,17 +138,19 @@ await sync.pushAll();
 HTTP Request (MCP)
     │
     ▼
-┌─────────────┐
-│  bin/mcp.js │───▶ Parse JSON-RPC
-└─────────────┘
+┌──────────────┐
+│  lib/mcp.js  │───▶ Validate request and tool payload
+└──────────────┘
     │
     ▼
-┌─────────────┐
-│   lib/vant  │───▶ Execute tool
-└─────────────┘
+┌──────────────────────────────┐
+│ sandbox → vaf → qos → escrow │───▶ capability and policy gates
+└──────────────────────────────┘
     │
     ▼
-Response
+┌──────────────┐
+│ tool handler │───▶ Execute and return plain JSON
+└──────────────┘
 ```
 
 ## Security Layers
@@ -161,65 +167,61 @@ See [Sandbox](/vant/security/sandbox) and [VAF](/vant/security/vaf) for details.
 
 | State | Where | Purpose |
 |-------|-------|---------|
-| Agent ID | memory | Current agent |
-| Session | vant.js | Runtime context |
-| Brain | models/private/<brain>/ | Persistent |
-| Lock | models/private/.locks/ | Coordination (lease + mutex, see [Locks](/vant/operations/locks)) |
+| Agent ID | runtime state | Current agent |
+| Session | runtime | Context for this process |
+| Brain | models/private/<brain>/ | Persistent memory |
+| Lock | models/private/.locks/ (lease) and models/private/<brain>/.locks/ (write mutex) | Coordination (see [Locks](/vant/operations/locks)) |
 
 ---
 
 ## The API surface
 
-Everything above is served through one source of truth - `lib/vant.js` - with thin interfaces on top:
+Everything above is served through one source of truth, `lib/vant.js`, with thin interfaces on top:
 
 ```text
-lib/vant.js  <- SOURCE OF TRUTH (common calls)
+lib/vant.js  <- runtime facade for common calls
     |
-    +-- Brain: { load, save, list, search, corpus, state }
-    +-- Islands: { list, get, create, update, delete }
-    +-- Search: { semantic, hybrid, rerank }
-    +-- Storage: { read, write, list, exists }
-    +-- Stream: { enqueue, poll, complete, fail }
-    +-- Config: { get, set }
-    +-- Audit: { log, list }
-    +-- ... shared logic
+    +-- Lazy accessors: brain, storage, search, islands, mcp, agents, msg,
+    |                   config, audit, lock
+    +-- Core calls: init(), think(), learn(), remember(), act(), shutdown()
+    +-- Tool calls: getTools(), executeTool()
     |
-    +-> lib/mcp.js   (agent tools over JSON-RPC)
-    +-> lib/api.js   (REST endpoints for web tools)
-    +-> CLI          (stdin/stdout)
+    +-> lib/mcp.js   (tool door for agents and the dashboard)
+    +-> lib/api.js   (REST routes for embedders)
+    +-> bin/vant.js  (CLI)
 ```
 
 ### Ownership model
 
 The tool surface is split by ownership - shared calls live in `lib/vant.js` and are delegated to; interface-specific calls live at the edge:
 
-- **Vant-owned (source of truth):** brain, branches, islands, citations, connectors, framework status, config, audit, search, storage, stream, network, tmp, boot, backup, embed.
+- **Vant-owned (source of truth):** brain, branches, islands, citations, connectors, config, audit, search, storage, stream, network, tmp, boot, backup, embed.
 - **MCP-unique (agent tools):** agent spawn/list/kill, agent and skill protos, delegation, sudo, shell, stego, resolution tracking.
-- **REST-unique (web tools):** file ops (drop/get/list/delete), execute, hooks (onBeforeExecute/onAfterExecute/onError), auth (setSecret/requireAuth/authenticate), mode detection, MCP start, tool call.
+- **REST-unique (web tools):** thin route proxies onto MCP tools, plus the server built-ins (`/health`, `/call`).
 
 ### Spec alignment
 
 | Interface | Spec | Notes |
 |-----------|------|-------|
-| MCP | JSON-RPC 2.0 | the full tool catalog |
-| REST | OpenAPI 3.x | Subset for web tools |
-| Embed | OpenAI-compatible | `/v1/embeddings` |
+| MCP | Flat `{ tool, args }` or JSON-RPC-style `{ method, params }` | Plain JSON responses; the full tool catalog |
+| REST | OpenAPI 3.x | Subset for embedders |
+| Embed | Provider-backed embeddings | Provider selected by config |
 | Search | RAG-ready | Hybrid + rerank |
-| Auth | JWT + API keys | Gate all endpoints |
-| Streaming | SSE | Real-time agent updates |
+| Auth | HMAC-signed tokens + API keys | Guest tokens for the MCP door |
+| Streaming | SSE | `/mcp/events` event tap |
 
 ### Implementation pattern
 
-Each subsystem is accessed through the runtime object:
+Each subsystem is accessed through the runtime object or its module directly:
 
 ```javascript
 const vant = require('./lib/vant');
 
-const brain = vant.brain();
-await brain.load('identity');
+const brain = vant.brain;
+await brain.read('identity');
 
-const islands = vant.islands();
-await islands.list();
+const islands = vant.islands;
+const available = islands.getAvailable();
 ```
 
 MCP and REST handlers currently import modules directly; the runtime object is the intended delegation target as the surface consolidates.

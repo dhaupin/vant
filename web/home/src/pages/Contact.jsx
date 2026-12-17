@@ -36,10 +36,10 @@ export default function Contact() {
                     </div>
                 </div>
 
-                <h3 style={{ margin: '40px 0 6px', color: 'var(--ink)', fontSize: '1.15rem' }}>Compose an issue without an account in the repo UI first</h3>
+                <h3 style={{ margin: '40px 0 6px', color: 'var(--ink)', fontSize: '1.15rem' }}>Compose an issue, then submit it on GitHub</h3>
                 <p className="contact-note">
-                    Fill this in, review it, then press submit on GitHub. The form runs entirely in your browser; it builds
-                    the issue link locally; nothing is POSTed from this site, and this page stores nothing.
+                    Fill this in, review it, then press submit on GitHub. The form runs entirely in your browser and builds
+                    the issue link locally. Nothing is posted from this site, and this page stores nothing.
                 </p>
                 <pre-island data-pre-island="contact-form" data-pre-load="eager">
                     <p className="island-loading">Loading the issue composer…</p>

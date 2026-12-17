@@ -9,13 +9,7 @@ description: Serve a relay from the pod, piggyback the dashboard, host the pure 
 
 # The Relay Playbook
 
-> The relay is a connection layer of vant, not an app
-> ([prd-relay.md](https://github.com/dhaupin/vant/blob/axolotl/labs/prd-relay.md)):
-> encrypted pipes connecting installs - and each other - gated so not just
-> anyone flows. This page is the DO-IT recipes; the mechanism lives in
-> [relay.md](/vant/operations/relay). Everything below is the **r/2
-> webhook-native** face (pass 236 ruling: no `lib/relay` module - the
-> face composes the webhook/door transports).
+> The relay is a connection layer of vant, not an app ([prd-relay.md](https://github.com/dhaupin/vant/blob/axolotl/labs/prd-relay.md)): encrypted pipes connecting installs - and each other - gated so not just anyone flows. This page is the DO-IT recipes; the mechanism lives in [relay.md](/vant/operations/relay). Everything below is the **r/2 webhook-native** face (pass 236 ruling: no `lib/relay` module - the face composes the webhook/door transports).
 
 The two-sided rule first (prd-relay.md 6.1): **serving** a relay is the operator's posture (env/config, fail-closed); **using** relays is the user's choice in dashboard Settings. They never blur.
 
@@ -27,6 +21,8 @@ vant relay gate                       # the HMAC secret (shown ONCE) - the GATE
 vant relay channel                    # the e2e channel key (shown ONCE)
 vant server                           # (or all / headless) - the boot mounts the face
 ```
+
+To stop serving, set `vant config set relay.enabled false` and restart the boot. This build has no `vant relay off` verb.
 
 Verify - all three must hold:
 
@@ -47,7 +43,7 @@ curl -s -o /dev/null -w '%{http_code}\n' -X POST http://127.0.0.1:3467/relay \
 How to sign (node, the same rule anywhere - WebCrypto on the edge):
 
 ```javascript
-const Encrypt = require('./vant/lib/encrypt').default; // HMAC-SHA256 canon
+const Encrypt = require('./lib/encrypt'); // run from the Vant repo root
 const raw = JSON.stringify({
     event: 'relay.hop', from: 'me', ts: Date.now(),
     nonce: require('crypto').randomBytes(16).toString('hex'),
@@ -129,7 +125,7 @@ node scripts/vendor-relay-kit.js --check   # the checksummed contract
 | reply `E_RIDE_DECODE` | wrong/stale channel key (or bent inner payload) | re-envelope with the CURRENT pairing key; rotate if needed |
 | reply `E_RIDE_REPLAY` | same inner nonce inside the TTL window | a fresh nonce per ride (rung 2) |
 | reply `E_RELAY_NEEDS_ENVELOPE` | plaintext `ct` | the pipe is encrypted-only: encrypt with the pairing-time key (`relay.envelope(payload, key)`) |
-| reply `E_RELAY_BAD_ORIGIN` | private/loopback/metadata target, or http scheme | explicit public https origins only (the lab escape `relay.allowPrivateOrigins` widens scheme + IP wall together) |
+| reply `E_RELAY_BAD_ORIGIN` | The target fails the current origin posture | Default posture accepts public https origins only. `relay.intranetOrigins` admits loopback, RFC1918, and IPv6 ULA over http; cloud metadata stays refused. `relay.allowPrivateOrigins` is the lab escape |
 | reply `E_RELAY_UPST` | hop target unreachable | check the origin is live and public |
 | settings card says the deploy is not a relay | this deploy has no relay surface (correct for OFF) | Recipe 2 to piggyback, or leave OFF (first-class posture) |
 | verify fails `not contract r/2` | caps non-contract (old deploy) | the dashboard speaks r/2 only; redeploy that relay from this repo |

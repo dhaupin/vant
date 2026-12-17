@@ -4,6 +4,10 @@
 > **Status: prepared, not cut.** Nothing in this memo was tagged, published,
 > promoted, or version-bumped. Every command below was run from a clean
 > worktree of `7c1cc5e9`; receipts are in §7.
+>
+> **Historical snapshot (2026-12-16):** measured at `7c1cc5e9`. Re-run each
+> receipt before relying on it; commits after that point may change counts,
+> gates, or blockers.
 
 The short version: the *release* checkpoint (an `v0.8.6` tag) cannot succeed
 today from any commit, for two independent mechanical reasons — the registry

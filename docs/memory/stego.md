@@ -12,7 +12,7 @@ description: The steganography mechanism - hide data, and whole brains, in image
 > Hide data in images. The mechanism underneath [horcrux](/vant/memory/horcrux), also
 > usable on its own for brain snapshots and recovery.
 
-Vant can encode an entire brain (memory, learnings, decisions) into an image using LSB (Least Significant Bit) steganography. The pipeline is: serialize the brain to JSON, compress with zlib (about 70 percent smaller), optionally encrypt with AES-256-GCM, then hide the payload in the image's low bits. Decoding reverses the process.
+Vant can encode an entire brain (memory, learnings, decisions) into an image using LSB (Least Significant Bit) steganography. The pipeline is: serialize the brain to JSON, optionally encrypt with AES-256-GCM, then hide the payload in the image's low bits. Decoding reverses the process.
 
 ## What it is for
 
@@ -50,19 +50,14 @@ vant stego capacity --image=avatar.png
 ```javascript
 const stego = require('./lib/stego');
 
-// Encode a brain into an image
-stego.encodeBrain('input.png', 'output.png', { encrypt: 'optional-password' });
+// Encode a message into a PNG carrier
+stego.encodeBrain(JSON.stringify(brainData), 'input.png', 'output.png', { password: 'optional-password' });
 
-// Decode it back
-const brainData = stego.decodeBrain('output.png', { decrypt: 'optional-password' });
+// Decode it back; the password is required for an encrypted payload
+const decoded = stego.decodeBrain('output.png', { password: 'optional-password' });
 ```
 
-Large brains can span several images:
-
-```javascript
-const outputs = stego.encodeBrainChunked(['img1.png', 'img2.png', 'img3.png']);
-const brainData = stego.decodeBrainChunked(outputs);
-```
+`stego.encodeBrainChunked(paths)` returns each image's capacity in bytes for planning a split payload; it does not write encoded chunks. Split the payload yourself and call `encodeBrain` for each carrier.
 
 The same module carries the SVG variant that horcrux uses (`encodeSvg` / `decodeSvg`) plus the manifest functions behind [horcrux](/vant/memory/horcrux) boot-from-image.
 

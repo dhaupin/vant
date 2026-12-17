@@ -33,7 +33,7 @@ There is no automatic HTTP conditional-get layer in the connectors today: if a G
 `lib/embed.js` batches vectorization instead of one call per item, and stack-wide reindexing is a single call:
 
 ```javascript
-const embed = require('vant/lib/embed');
+const embed = require('./lib/embed');
 
 await embed.generateBatch([textA, textB, textC]);  // one batch, embed:batch events
 await embed.generateBatchStack(texts);            // batch across the whole brain stack
@@ -52,7 +52,7 @@ await embed.generateBatchStack(texts);            // batch across the whole brai
 
 ## Startup: what actually happens
 
-`vant start` runs migrate, then health, then ready - and by design it does NOT sync automatically (pass 121 ruling):
+`vant start` runs layout migration, the first-run brain seed, then the health check, then reports ready - and by design it does NOT sync automatically (pass 121 ruling):
 
 - `--no-migrate` skips the layout migration check
 - `--sync` opts INTO pulling/pushing (otherwise use `vant sync` when you want it)

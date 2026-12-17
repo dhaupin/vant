@@ -1,9 +1,14 @@
 # Vant OSS — Convergence and Consistency Through the Frames — PRD
 
-> **Status: PROPOSED (v0.1).** The public layer of vant gets the same
+> **Status: IMPLEMENTED (wired; updated 2026-12-16).** The public layer of vant gets the same
 > discipline its internals already have: every surface names its source
 > of truth, every claim maps to a real, testable endpoint, and
-> consistency is enforced by checkers — not by hope.
+> consistency is enforced by checkers — not by hope. Waves OSS-A through
+> OSS-E are in the tree: `scripts/check-surface-consistency.js` and the
+> docs gates check the claims, `CONTRIBUTING.md` and
+> `docs/getting-started/contributing.md` name canonical sources, and
+> `.github/SUPPORT.md` / `.github/SECURITY.md` route to real doors. The
+> wave notes below are kept as the original plan.
 >
 > Hosted by Buffy Labs. Companion frames: [frame.md](frame.md) (the
 > Commons), [prd-mesh.md](prd-mesh.md) (federation), the

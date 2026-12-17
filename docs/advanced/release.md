@@ -3,13 +3,13 @@ version: 0.8.6
 permalink: /advanced/release
 layout: default
 title: Release Process
-description: The release process - gates, stones, and the ordered steps a version rides.
+description: The release process - versioning, the bump gate, tags, and the branch rules a version rides.
 nav_order: 106
-
 ---
+
 # Release Process
 
-How to release a new version of Vant.
+How to release a new version of Vant. Promotion follows the branch flow in `AGENTS.md`: work lands on `axolotl`, promotes to `staging`, and reaches `main` through the promotion lane. Do not push `main` directly from a work branch.
 
 ## Versioning
 
@@ -17,7 +17,7 @@ Vant uses [Semantic Versioning](https://semver.org/):
 
 ```text
 MAJOR.MINOR.PATCH
-v0.8.6
+0.8.6
 ```
 
 | Type | Example | When |
@@ -32,28 +32,30 @@ Steps for a successful release.
 
 ### 1. Pre-Release
 
-- [ ] All tests pass
+- [ ] All tests pass (`npm run check:battery`, or the full sweep `node tests/run-all.js`)
 - [ ] No lint errors
-- [ ] Update CHANGELOG.md
-- [ ] Bump the version in package.json (the source of truth; `lib/version.js` reads it dynamically and emits on every read)
+- [ ] Update `CHANGELOG.md` under the current version heading
+- [ ] Bump the version in `package.json` through `vant bump` (it is the source of truth; `lib/version.js` reads it dynamically)
 
 ### 2. Release
 
-Bump version and tag:
+`vant bump` needs an explicit bump type and `--yes`. Without both it prints what it would do and writes nothing:
 
 ```bash
-# Bump version
-vant bump         # patch
-vant bump minor   # minor
-vant bump major  # major
+vant bump patch --yes   # patch
+vant bump minor --yes   # minor
+vant bump major --yes   # major
+```
 
-# Tag and push
-git push origin main --tags
+This updates `package.json` and creates the annotated tag `v<version>`. Commit the version change, move it through the normal branch promotion flow to `main`, then push the tag from the promoted commit:
+
+```bash
+git push origin v<version>
 ```
 
 ### 3. Post-Release
 
-- [ ] Verify CI passes
+- [ ] Verify CI passes on the promoted commit
 - [ ] Update GitHub release notes
 - [ ] Announce (if applicable)
 
@@ -62,31 +64,30 @@ git push origin main --tags
 Use the bump command to increment versions:
 
 ```bash
-# Patch release (example: 1.2.3 → 1.2.4)
-vant bump
+# Patch release (example: 1.2.3 -> 1.2.4)
+vant bump patch --yes
 
-# Minor release (0.8.6 → 0.9.0)
-vant bump minor
+# Minor release (example: 0.8.6 -> 0.9.0)
+vant bump minor --yes
 
-# Major release (0.8.6 → 1.0.0)
-vant bump major
+# Major release (example: 0.8.6 -> 1.0.0)
+vant bump major --yes
 ```
+
+`-p`/`--patch`, `-m`/`--minor`, and `-M`/`--major` are accepted as aliases for the positional type.
 
 ## Git Tags
 
-Tags are created automatically:
+`vant bump ... --yes` creates the annotated tag. List tags and push the one for the promoted release:
 
 ```bash
-# List tags
 git tag -l
-
-# Push tags
-git push origin main --tags
+git push origin v<version>
 ```
 
 ## GitHub Releases
 
-After pushing tags:
+After pushing the tag:
 
 1. Go to [Releases](https://github.com/dhaupin/vant/releases)
 2. Click "Draft a new release"
@@ -95,19 +96,19 @@ After pushing tags:
 5. Publish
 
 ## Docker Tags
-Deploy Vant in a container for consistent environments.
+
+Build and push the released version from the repository root. The repo `Dockerfile` supports amd64 and arm64:
 
 ```bash
-# Build and push (example: v0.9.0)
-docker build -t dhaupin/vant:v0.9.0 .
-docker push dhaupin/vant:v0.9.0
-
-# Latest tag
-docker tag dhaupin/vant:v0.9.0 dhaupin/vant:latest
-docker push dhaupin/vant:latest
+VERSION=$(node -p "require('./package.json').version")
+docker buildx build --platform linux/amd64,linux/arm64 \
+  -t dhaupin/vant:v$VERSION --push .
 ```
+
+Promote the `latest` tag after the versioned image is verified.
 
 ## Related
 
 - [CLI Reference](/vant/reference/cli) - All commands
 - [Docker](/vant/integrations/docker) - Container build
+- [CI](/vant/operations/ci) - CI gates and promotion checks

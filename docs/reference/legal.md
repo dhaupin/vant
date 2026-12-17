@@ -55,10 +55,10 @@ The essentials you need to know.
 
 ### GitHub Terms
 
-- Automate politely - polling is fine but rate-limited (`vant watch` respects the API limits)
-- Don't use a repo as an unlimited raw database
-- API limits apply
-- Token can be revoked
+- Sync manually on GitHub.com with `vant sync`; do not poll it
+- Do not use a repo as an unlimited raw database; rate limits still apply
+- Opt-in background polling (`vant watch`, `vant node --enable-polling`) is intended for self-hosted GitLab/Gitea
+- Tokens can be revoked
 
 ---
 

@@ -8,11 +8,11 @@ import { timeoutSignal } from "../../api";
  * Module: onboarding (wave 19.25). THE CONNECT-your-vant walk: three
  * typed steps, live verdicts at each — no faked greens anywhere.
  *
- *   1. Start your pod     — vant start, address check against /health and
+ *   1. Start the pod door — vant mcp, address check against /health and
  *                           /mcp/tools (same truth the Settings card pins)
  *   2. Add a guest token  — the vguest_ paste, right here (same bind law
  *                           as Settings: server-side with a session,
- *                           memory-only without)
+ *                           tab storage without)
  *   3. Open your board    — the live board, already riding the lane
  *
  * Nothing here calls a relay or a bridge it did not verify; every
@@ -97,14 +97,16 @@ function DoorStep() {
   };
 
   return (
-    <Step n={1} title="Start your pod and enter its address">
+    <Step n={1} title="Start the MCP door and enter its address">
       <p className="text-sm text-ink-soft">
-        Run Vant on the computer that hosts your pod, then enter its address
-        below. The usual local address is{" "}
+        Run the MCP door on the computer that hosts your pod, then enter its
+        address below. The default local address is{" "}
         <span className="font-mono text-ink">http://localhost:3457</span>.
+        The <span className="font-mono text-ink">vant all</span> command also
+        serves the REST API on 3456.
       </p>
       <pre className="mt-2 overflow-x-auto rounded-md border border-line bg-paper px-3 py-2 font-mono text-xs text-ink">
-        vant start
+        vant mcp
       </pre>
       <label className="mt-3 block">
         <span className="text-xs text-ink-soft">Pod address</span>
@@ -202,7 +204,7 @@ function TokenStep() {
         return;
       }
     }
-    setNote("No email session on this tab, so the token stays in memory only. It is not stored or logged.");
+    setNote("No email session on this tab, so the token stays in this tab's session storage. It clears when the tab closes and is not logged.");
     actions.setToken(property, pasted);
   };
 

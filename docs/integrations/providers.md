@@ -60,6 +60,14 @@ export BITBUCKET_WORKSPACE=workspace
 export BITBUCKET_REPO=repo
 ```
 
+### Gitea
+
+```bash
+export GITEA_URL=https://gitea.example.com
+export GITEA_REPO=owner/repo
+export GITEA_TOKEN=xxx
+```
+
 ## Usage in Code
 
 ```javascript
@@ -106,7 +114,7 @@ const pr = await branch.createPR({
 
 ### GitProvider Methods
 
-| Method Description |
+| Method | Description |
 |-------|-------------|
 | `getType()` | Returns provider name |
 | `isConfigured()` | Check if token is set |
@@ -127,15 +135,9 @@ If no provider token is configured, Vant falls back to generic git CLI commands.
 
 ## Failover and the safety posture (vant#636)
 
-`sync.pullAny()` walks the configured providers in order (the `preference`
-option moves one to the front) and stops at the first that works. That is a
-posture decision: the remote-move guard (`vant#628`) needs four git reads, and a
-provider that lacks them answers **`unsupported`** - the pull proceeds and the
-rewrite protection is gone.
+`sync.pullAny()` walks the configured providers in order (the `provider` option moves one to the front) and stops at the first that works. That is a posture decision: the remote-move guard (`vant#628`) needs three git reads, and a provider that lacks them answers **`unsupported`** - the pull proceeds and the rewrite protection is gone.
 
-So a provider DECLARES what it can guarantee. The declaration is derived, not
-hand-listed: a connector that implements a method has the capability, and one
-that inherits the base refusal does not.
+So a provider DECLARES what it can guarantee. The declaration is derived, not hand-listed: a connector that implements a method has the capability, and one that inherits the base refusal does not.
 
 ```javascript
 const remote = require('./lib/remote');
@@ -150,17 +152,13 @@ remote.failoverRefusal(primary, fallback);
 //   required: ['remoteMoveGuard'], missing: ['remoteMoveGuard'], message: '...' }
 ```
 
-The rule is **a fallback may not drop a safety capability the primary held**.
-The primary (after an explicit preference) is the baseline. A single provider
-is never refused for being what it is - nothing was downgraded.
+The rule is **a fallback may not drop a safety capability the primary held**. The primary (after an explicit preference) is the baseline. A single provider is never refused for being what it is - nothing was downgraded.
 
 When a fallback is refused, `pullAny()`:
 
-- never calls it, and records `{success:false, code:'PROVIDER_CAPABILITY_MISSING',
-  missing:[...]}` in its per-provider result;
+- never calls it, and records `{success:false, code:'PROVIDER_CAPABILITY_MISSING', missing:[...]}` in its per-provider result;
 - names it in the thrown failure's `refusedFallbacks`, not only in the log;
-- returns `servedBy` and `servedFallback` on success, and appends one
-  `sync:pull:served` audit row naming the provider that actually served.
+- returns `servedBy` and `servedFallback` on success, and appends one `sync:pull:served` audit row naming the provider that actually served.
 
 The capability matrix, read from `capabilities()` on this tree:
 
@@ -171,21 +169,11 @@ The capability matrix, read from `capabilities()` on this tree:
 | Bitbucket | yes | yes | yes | yes | no |
 | Gitea | no | no | no | yes | no |
 | Self-hosted | yes | yes | yes | yes | no |
-| Any test double / bare connector | method shape | method shape | method shape | four git reads | method shape |
+| Any test double / bare connector | method shape | method shape | method shape | three git reads | method shape |
 
-Read the Gitea row as the derivation working, not as a policy: its connector
-implements the HTTP surface (`createPullRequest`, file APIs) but not the
-git-CLI `push`/`pull`/`createPR` methods, so a sync through it fails loudly at
-the operation. `verify` is `false` everywhere because no git connector
-implements it; `RemoteTransport.verify()` says so honestly rather than
-answering a pass it cannot prove.
+Read the Gitea row as the derivation working, not as a policy: its connector implements the HTTP surface (`createPullRequest`, file APIs) but not the git-CLI `push`/`pull`/`createPR` methods, so a sync through it fails loudly at the operation. `verify` is `false` everywhere because no git connector implements it; `RemoteTransport.verify()` says so honestly rather than answering a pass it cannot prove.
 
-**Scope.** This matrix is the git/sync failover. The tree has no model-provider
-failover today: `lib/embedders/openai.js` is the one live model path, so a
-`strictToolSchema` / `maxContext` / `moderation` downgrade has no second
-provider to select. When a model failover lands, it must declare those
-capabilities the same way and pass through `failoverRefusal()` - the rule is
-not specific to git.
+**Scope.** This matrix is the git/sync failover. The tree has no model-provider failover today: `lib/embedders/openai.js` is the one live model path, so a `strictToolSchema` / `maxContext` / `moderation` downgrade has no second provider to select. When a model failover lands, it must declare those capabilities the same way and pass through `failoverRefusal()` - the rule is not specific to git.
 
 ## Related
 

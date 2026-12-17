@@ -9,9 +9,7 @@ description: The disaster runbook for a lost key - name which key it is first, b
 
 # Disaster runbook: lost key
 
-> The most damaging move here is the fast one: generating a new key and
-> carrying on. Name the key first. One class of key cannot be regenerated,
-> and two can be rotated without losing a byte.
+> The most damaging move here is the fast one: generating a new key and carrying on. Name the key first. One class of key cannot be regenerated, and two can be rotated without losing a byte.
 
 ## When this applies
 

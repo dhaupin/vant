@@ -1,6 +1,6 @@
 # Vant Content Restructure — Product Requirements Document
 
-**Version:** 1.0 **Branch:** axolotl **Date:** 2026-09-23 **Status:** Approved by dhaupin, pending implementation **Companion:** prd-brand.md (voice, naming, banned list)
+**Version:** 1.0 **Branch:** axolotl **Date:** 2026-09-23 **Status:** Approved; docs IA, frontmatter gate, and content standards shipped (updated 2026-12-16). The lander is now a React + prestruct app under `web/home/`, so the old single-file lander step is historical. **Companion:** prd-brand.md (voice, naming, banned list)
 
 ---
 

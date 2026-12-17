@@ -1,79 +1,103 @@
-# functions/ - the Pages Worker bridge (prd-web.md 3.1)
+# functions/: the Pages Worker bridge
 
-This folder ships the Cloudflare Pages **Worker functions** that make the dashboard SAME-ORIGIN with the pod bridge. Contract (Mode A - primary reach):
+This folder ships the Cloudflare Pages **Worker functions** that make the dashboard same-origin with the pod bridge. All routes are `/api/*` on the dashboard's own Pages host. The pod remains the authority for pod data, permissions, and policy.
 
-```
-GET/POST /api/mcp/exec    -> pod POST /mcp/exec   (auth header forwarded)
-GET      /api/mcp/events  -> pod GET  /mcp/events (SSE streamed through)
-GET      /api/mcp/tools   -> pod GET  /tools
-GET      /api/health      -> pod /health
-```
+## Route map
 
-The P2 ACCOUNT layer (prd-web.md 3.5, email-OTP - this is dashboard auth, NOT pod auth; the pod door remains the data authority):
+### Bridge routes
 
-```
-POST   /api/auth/request-otp  {email}  -> mint + EMAIL a 6-digit
-       single-use code (hashed sha-256 + per-code salt, ~10-min TTL,
-       60s per-address cooldown; typed errors: E_EMAIL_INVALID 400,
-       E_OTP_COOLDOWN 429, E_STORE_UNCONFIGURED/E_EMAIL_UNCONFIGURED
-       503, E_EMAIL_DELIVERY 502)
-POST   /api/auth/verify-otp   {email, code} -> single-use verify;
-       5 attempts then the code burns; success sets an HttpOnly
-       `bdash_session` cookie and creates the account (FIRST account
-       on a deployment bootstraps admin, later ones viewer)
-GET    /api/auth/session          -> {role, bound, operator} or 401 E_NO_SESSION
-DELETE /api/auth/session          -> destroy the session server-side
-POST   /api/session?p=<id>        (existing paste intake) binds the
-       vguest_ token SERVER-SIDE when a live account session exists;
-       without one it stays the MVP raw-token cookie fallback. With
-       {token, seat: "operator"} an active ADMIN account session binds
-       a scoped short-lived vopcap_ token (minted by `vant guest seat`, <=512
-       chars) server-side. The Worker verifies it against the pod with a
-       safe guest_list read before storing; wrong prefixes / pod refusals /
-       unreachable pod / viewer / no-session / stale / disabled accounts
-       refuse typed (E_OPERATOR_TOKEN_INVALID / E_OPERATOR_REFUSED /
-       E_OPERATOR_VERIFY_FAILED / E_FORBIDDEN / E_NO_SESSION /
-       E_ACCOUNT_DISABLED). A later guest bind clears the operator seat.
-       Guest tokens stay guest-only at the pod door.
-DELETE /api/session?p=<id>        releases the live account session's
-       bound seat server-side (guest or operator) and clears the raw
-       cookie. Operator seats also expire after 1h (VANT_OPERATOR_SEAT_TTL_SECONDS),
-       idle out after 30m (VANT_OPERATOR_SEAT_IDLE_SECONDS), drop on account
-       disable, and are cleared when the account row is no longer admin.
-GET    /api/dashboard-settings?p=<id> -> dashboard-wide display settings
-       `{ settings: { showPrivateModels } }` (default false; missing or
-       corrupt rows read as false). PUT `{showPrivateModels: boolean}`
-       saves it and requires an admin account with an active operator seat
-       for that property (typed 401/403 E_OPERATOR_SEAT_REQUIRED/400).
-       The setting is a dashboard display policy; the pod door remains the
-       authority for storage/tmp access.
-GET    /api/audit?limit=50        -> the frontend's OWN ledger (module
-       #11): auth outcomes, refusals, session lifecycles; ADMIN-ONLY
-       (typed 401/403/503 for unauthenticated/viewer/no-binding)
-GET    /api/users                 -> the dashboard ACCOUNT roster
-       (module #13, admin-only): {emailHash, role, status, created}s,
-       newest-first, capped 200 at the store
-POST   /api/users/set-status      {emailHash, status: active|disabled}
-       -> admin-only flip. Disabled accounts die at EVERY gate
-       (verify, identity probe, bridge bound tokens, audit) through
-       accountActive(); self-disable is refused (E_SELF_DISABLE)
-```
+| Route | Auth | What it does |
+|-------|------|--------------|
+| `POST /api/mcp/exec` | Pod token from the session, a guest Bearer token, or the bound session cookie | Forwards the JSON body to the pod's `POST /mcp/exec` and returns its answer. |
+| `GET /api/mcp/events` | Same token resolution; the HttpOnly session cookie is enough | Forwards the pod's SSE stream (`GET /mcp/events`). The fixed upstream timeout does not apply to the stream. |
+| `GET /api/mcp/tools` | Same token resolution | Forwards to the pod's `GET /tools`. |
+| `GET /api/health` | Same token resolution | Forwards to the pod's `GET /health`. |
+| `GET /api/build` | Public | Returns `{ stamp }` from `VANT_BUILD_STAMP`, then `CF_PAGES_COMMIT_SHA`, or `null`. Never cached. |
+| `GET /api/breakers` | Public | Returns this edge Worker's per-property breaker states and failure counts. The pod's own breaker remains the source of truth. |
+| `GET /api/properties` | Public | Lists configured property `id` and `name` values from `VANT_PROPERTY_<ID>_ORIGIN` and optional `_NAME` variables. Origins never leave the server. |
 
-The app's own audit ledger (functions/lib/ledger.ts) records PII-free rows (kind + safe detail, NO emails/tokens/session ids) under `aud:<zero-padded-ts>:<rand>` with a two-week KV TTL as the cap. Operator-seat changes write `auth.seat.operator.bound`, `auth.seat.operator.refused` (reason/property only), and `auth.seat.operator.released` (release, guest-bind replacement, account disable). Writes are BEST-EFFORT by design: a ledger failure never fails the request it observes. Malformed keys under the prefix cannot eat read-cap slots (the reader shape-gates names before capping).
+The bridge resolves the property from `?p=<id>` (default `local`) and looks up `VANT_PROPERTY_<ID>_ORIGIN`. The upstream path keeps other query parameters but strips `p` and `h`. The bridge forwards the caller's `Authorization` value or uses the server-side bound token. It sets `Content-Type: application/json` on POSTs so the pod accepts the body. `VANT_EDGE_RATE_PER_MIN` (default 120) limits requests per client IP and scope. `VANT_BRIDGE_TIMEOUT_MS` (default 10000) bounds non-stream upstream calls. A per-property breaker opens after 5 consecutive failures for 15 seconds, then allows a half-open probe; 4xx answers count as a reachable pod.
 
-Account-store rules:
+### Dashboard account and session routes
 
-- Bindings/settings only: the KV namespace binds as `BOLETE_KV`; the sender reads `RESEND_API_KEY` + `EMAIL_FROM` (first-party Resend, fetch-only, no SDK) or the generic `EMAIL_WEBHOOK_URL` [+ `EMAIL_WEBHOOK_TOKEN`]; `VANT_EMAIL_SALT` hashes the email. Missing pieces are TYPED states (503), never fake successes.
-- Tokens bound to a session live ONLY records-side; the browser holds the opaque session id in an HttpOnly cookie (prd-web.md 3.5 session binding). The bridge resolves Authorization upstream; tokens are still never logged. An active bound operator seat wins over an old tab's carried guest Bearer token; the relay browser lane accepts both `vguest_` and `vopcap_` seat tokens.
-- Deployment override knobs: `VANT_EDGE_RATE_PER_MIN` (edge budget, applies to auth routes too); `VANT_BUILD_STAMP` (optional deploy identity the shell and `GET /api/build` must agree on - it overrides `CF_PAGES_COMMIT_SHA`, and an unset/`dev` stamp is treated as unverifiable so a dev build never raises a false stale-deploy alarm). No atomic KV ops in the minimal shape: the bootstrap-admin race resolves last-writer-wins (single-operator boot pattern, stated in the PRD).
+The account layer uses the `BOLETE_KV` binding. Missing bindings or settings return typed errors, never fake successes. The first verified account bootstraps as admin; later accounts are viewers. `BOLETE_ADMIN_ACCOUNT` pins a deterministic admin instead of relying on that race.
 
-Hard rules (prd-web.md 3.1, 3.6):
+| Route | Auth | What it does |
+|-------|------|--------------|
+| `POST /api/auth/request-otp` | Public, with the edge rate limit | Takes `{ email }`. Mints a 6-digit single-use code hashed with a per-code salt, valid for 10 minutes, with a 60-second per-address cooldown. Sends it through Resend or the email webhook. Errors: `E_BAD_BODY` 400, `E_EMAIL_INVALID` 400, `E_OTP_COOLDOWN` 429, `E_STORE_UNCONFIGURED` / `E_EMAIL_UNCONFIGURED` 503, `E_EMAIL_DELIVERY` 502. |
+| `POST /api/auth/verify-otp` | Public, with the edge rate limit | Takes `{ email, code }`. Single-use verify with 5 attempts; too many wrong tries burn the code. Success sets the HttpOnly `bdash_session` cookie and creates or promotes the account. Errors include `E_OTP_MISMATCH`, `E_OTP_BURNED`, `E_OTP_EXPIRED`, `E_ACCOUNT_DISABLED`. |
+| `GET /api/auth/session?p=<id>` | Account session cookie | Returns `{ role, bound, operator }` for the live session and named property, or 401 `E_NO_SESSION`. A disabled account gets 401 `E_ACCOUNT_DISABLED`; no KV binding gets 503 `E_STORE_UNCONFIGURED`. |
+| `DELETE /api/auth/session` | Account session cookie if present | Destroys the server-side session and clears the cookie. An empty or expired session still answers `{ ok: true }`. |
+| `POST /api/session?p=<id>` | Account session for server-side binding; otherwise the raw-token fallback | Takes `{ token }` for a `vguest_` token. With a live account session, stores the token server-side and returns `{ ok: true, bound: true }`. Without an account session, sets the `vg_session_<property>` HttpOnly cookie and returns `bound: false`. With `{ token, seat: "operator" }`, an active admin session binds a short-lived `vopcap_` token minted by `vant guest seat`; the Worker verifies it against the pod with a safe `guest_list` read first. Wrong prefixes, viewers, missing sessions, stale seats, and disabled accounts refuse with typed codes (`E_OPERATOR_TOKEN_INVALID`, `E_OPERATOR_REFUSED`, `E_OPERATOR_VERIFY_FAILED`, `E_FORBIDDEN`, `E_NO_SESSION`, `E_ACCOUNT_DISABLED`). A later guest bind clears the operator seat. |
+| `DELETE /api/session?p=<id>` | Account session if present | Releases the bound seat (guest or operator) for that property and clears the raw-token cookie. Operator seats also expire after 1 hour, idle out after 30 minutes, drop when the account is disabled, and clear when the account is no longer admin. |
+| `GET /api/dashboard-settings?p=<id>` | Public read | Returns `{ settings: { showPrivateModels } }`. Missing or corrupt rows read as `false`. Without `BOLETE_KV`, returns defaults plus `E_STORE_UNCONFIGURED`. |
+| `PUT /api/dashboard-settings?p=<id>` | Admin account plus active operator seat for that property | Saves `{ showPrivateModels: boolean }` and returns `{ ok: true, settings }`. Refuses typed with `E_OPERATOR_SEAT_REQUIRED` (403), `E_DASHBOARD_SETTINGS_SHAPE` (400), or the admin gate's 401/403/503. This is a display policy only; the pod door still gates storage and tmp access. |
+| `GET /api/audit?limit=50` | Admin account | Reads this dashboard's own audit ledger. `limit` is clamped to 1-200. Returns `{ events, prefix, count }`. Errors: 401/403/503 from the admin gate. |
+| `GET /api/users` | Admin account | Returns the dashboard account roster `{ users, count }` with `{ emailHash, role, status, created }`, newest first, capped at 200. |
+| `POST /api/users/set-status` | Admin account | Takes `{ emailHash, status: "active" \| "disabled" }`. Disabled accounts fail at every gate through `accountActive()`. Self-disable is refused (`E_SELF_DISABLE`); disabling the pinned admin is refused (`E_ADMIN_PROTECTED`). `POST /api/users` delegates to the same handler. |
+| `GET /api/lander` | Public | Returns `{ custom: null }` or `{ custom: { html, md } }` for the signed-out page. Without KV, returns `{ custom: null, error: "E_STORE_UNCONFIGURED" }`. |
+| `PUT /api/lander` | Admin account | Saves `{ html?, md? }`. HTML is cleaned at write; each block is capped at 12,000 characters. Returns typed `E_LANDER_*` refusals. |
+| `DELETE /api/lander` | Admin account | Removes custom lander content and restores the built-in page. |
 
-- NO token logic, NO tenant logic, NO rate-limit logic HERE: the pod is the source of all of it. The Worker forwards and streams.
-- The token is forwarded, NEVER logged.
-- Property origins come from Pages settings env vars (`VANT_PROPERTY_<ID>_ORIGIN`), never from strings in code (prd-web.md 3.7).
-- Per-session rate budget + request caps + the per-property circuit breaker live in these functions (prd-web.md 3.6).
+### Optional relay mount
 
-Status: **implemented** - the bridge (`lib/bridge.ts`) forwards auth (Bearer header, or the HttpOnly session cookie for the SSE stream - browsers' EventSource cannot send headers), streams POST bodies, and per-property resolves origins ONLY from Pages settings env vars (`VANT_PROPERTY_<ID>_ORIGIN`). Edge owes: per-session rate budget (`VANT_EDGE_RATE_PER_MIN`, default 120/min), a per-property circuit breaker (opens after 5 consecutive failures, 15s cooldown, half-open probe; `GET /api/breakers` exposes states for the status module), and `VANT_BRIDGE_TIMEOUT_MS` (default 10s) on every upstream call. The pod remains the authority for everything else.
+These routes exist only when `VANT_RELAY_ENABLED` is `1` or `true`. They are the dashboard-relay flavor of the r/2 contract, not the standalone `web/relay` app.
 
-Not yet deployed: these functions require a real Pages project with property origins in settings; until then the frontend renders its honest offline/dead states rather than faking data (prd-web.md 6).
+| Route | Auth | What it does |
+|-------|------|--------------|
+| `GET /api/r/capabilities` | Public, same origin | Returns the public capability shape for the `dashboard-relay` flavor, plus a `provider` block when provider mode is on. Returns 404 when the relay is off. If enabled without a gate key it still reports `gateReady: false`. |
+| `POST /api/r/relay` | Browser seat token (no signature header) or the relay gate (`X-Signature-256` over the raw body, or a complete sealed payload) | Browser lane: accepts a guest or operator seat token from `Authorization`, the bound session cookie, or the fallback property cookie, and forwards `relay.hop`, `relay.sync`, `relay.lost`, `relay.call`, `relay.travel`, and `relay.ride` through the pod bridge. Relay lane: requires `VANT_RELAY_GATE_KEY`; accepts `relay.hop`, `relay.sync`, `relay.lost`, `relay.call`, and `relay.travel`, and refuses `relay.ride`. Hop frames carry `{ origin, path, ct }` with an AES-256-GCM envelope, an https-only origin, private and metadata IP-literal refusal, and a 10-minute freshness window. Body cap is 1 MiB. `GET` answers 405 `E_METHOD_NOT_ALLOWED`. |
+
+## Environment variables and bindings
+
+All values are set in Pages project settings for both Production and Preview.
+
+### Pod and account setup
+
+| Name | Type | What it does |
+|------|------|--------------|
+| `VANT_PROPERTY_<ID>_ORIGIN` | Text, required per pod | Pod origin for a property. `VANT_PROPERTY_WORK_ORIGIN` maps to `?p=work`. |
+| `VANT_PROPERTY_<ID>_NAME` | Text, optional | Label shown in the property switcher. Defaults to the property id. |
+| `BOLETE_KV` | KV namespace binding | Accounts, sessions, binding tokens, dashboard settings, lander content, and this dashboard's audit ledger. |
+| `RESEND_API_KEY` | Secret | First-party Resend sender key. Uses plain `fetch`, no SDK. Pair with `EMAIL_FROM`. |
+| `EMAIL_FROM` | Text | Verified sender address for Resend. |
+| `EMAIL_WEBHOOK_URL` | Text, optional | Generic email sender endpoint. Receives JSON `{ to, subject, text }`. |
+| `EMAIL_WEBHOOK_TOKEN` | Secret, optional | Bearer token for `EMAIL_WEBHOOK_URL`. |
+| `VANT_EMAIL_SALT` | Secret, recommended | Salt for email and code hashes. Unset means an unsalted hash; set a long random value. |
+| `BOLETE_ADMIN_ACCOUNT` | Text or Secret, optional | Pins one email as admin. The account is promoted on its next verify and cannot be disabled through the UI route. |
+| `EMAIL_SUPPORT` | Text, optional | Support mailbox added to some refusal messages and the provider capability line. |
+
+### Edge, seats, and deploy stamp
+
+| Name | Default | What it does |
+|------|---------|--------------|
+| `VANT_EDGE_RATE_PER_MIN` | `120` | Per-client-IP and per-scope edge request budget. Applies to auth routes too. |
+| `VANT_BRIDGE_TIMEOUT_MS` | `10000` | Upstream timeout for non-stream bridge calls. |
+| `VANT_OPERATOR_SEAT_TTL_SECONDS` | `3600` | Absolute lifetime of a bound operator seat. |
+| `VANT_OPERATOR_SEAT_IDLE_SECONDS` | `1800` | Idle timeout for a bound operator seat. |
+| `VANT_BUILD_STAMP` | `CF_PAGES_COMMIT_SHA` | Deploy identity compared between the shell and `GET /api/build`. An unset or `dev` value is treated as unverifiable, so a dev build never raises a stale-deploy alarm. |
+
+### Relay mount
+
+| Name | Type | What it does |
+|------|------|--------------|
+| `VANT_RELAY_ENABLED` | Text, optional | Set to `1` or `true` to mount `/api/r/capabilities` and `/api/r/relay`. Off means the routes answer 404. |
+| `VANT_RELAY_GATE_KEY` | Secret, required for the relay lane | Shared HMAC key for relay requests. Must be at least 16 characters; mint a 256-bit hex value with `vant relay gate`. Without it, the relay lane refuses with 503 and capabilities reports `gateReady: false`. |
+| `VANT_RELAY_PROVIDER_MODE` | Text, optional | Set to `1` or `true` to add the `provider` block to `/api/r/capabilities`. Off omits the key entirely. |
+| `VANT_RELAY_PROVIDER_SLOTS` | Text, optional | Advertised install-wide slot count. Default `32`. |
+| `VANT_RELAY_PROVIDER_SLOTS_PER_USER` | Text, optional | Advertised per-account slot count. Default `1`. |
+| `VANT_RELAY_PROVIDER_GRACE_HOURS` | Text, optional | Advertised reap grace in hours. Default `48`. |
+
+Provider mode currently reports capability data only; this folder mounts no slot or registration API. The `storeReady` field reflects whether `BOLETE_KV` is attached. The env table in `lib/provider.ts` also declares `VANT_RELAY_MAIL_CONNECTORS`, `EMAIL_ADMIN_TO`, `PURELYMAIL_SMTP_USER`, and `PURELYMAIL_SMTP_APP_PASSWORD`. No route in this folder reads them yet; leave them unset.
+
+## Store rules
+
+- Bindings and settings live in Pages settings only. The repo ships no Wrangler file. Missing pieces return typed states (503), never fake successes.
+- Tokens bound to an account session live on the server side only. The browser holds the opaque session id in an HttpOnly cookie. Tokens are forwarded upstream and never logged.
+- Ledger rows contain a kind and safe detail only: no emails, tokens, or session ids. Writes are best-effort by design; a ledger failure never fails the request it observes. Rows expire after two weeks in KV.
+- An active bound operator seat wins over an old tab's guest token. A later guest bind clears the operator seat. Viewer accounts never see operator controls, and the server enforces the same rule.
+- No atomic KV operations exist in this shape. When `BOLETE_ADMIN_ACCOUNT` is unset, concurrent first verifies resolve last-writer-wins to one bootstrap admin, as stated in the PRD. Set `BOLETE_ADMIN_ACCOUNT` for a deterministic admin.
+
+## Deployment state
+
+These functions require a real Pages project with property origins in Pages settings. Until the project is configured, the frontend renders honest offline and disconnected states instead of fake data.
