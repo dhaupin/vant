@@ -22,6 +22,10 @@
           "items": []
         },
         {
+          "name": "Round 186g: A vendored component was edited in place, and the crashtest harness caught it as a \"shape flood\"",
+          "items": []
+        },
+        {
           "name": "Round 186f: The sign-in lane was the one door with no clock, and the census learned to attack",
           "items": []
         },
