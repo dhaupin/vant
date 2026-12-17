@@ -1130,6 +1130,25 @@ const DASH_CHILD = `
     try { spec = JSON.parse(raw || '{}'); } catch (e) { spec = {}; }
     const shapes = Array.isArray(spec.shapes) ? spec.shapes : [];
     const dir = String(spec.handlerDir || '').slice(0, 400);
+    // (round 186) the property-scoped doors verify a seat token against the
+    // POD's /mcp/exec; offline determinism stubs that hop here. A stub-missed
+    // URL answers a typed 599 so a row never hangs on DNS. Opt-in: a ride that
+    // does not seat a pod keeps Node's real fetch.
+    if (Array.isArray(spec.podStub) && spec.podStub.length) {
+        const podStubs = spec.podStub.slice(0, 12);
+        globalThis.fetch = (u, init) => {
+            const url = String(u);
+            for (const st of podStubs) {
+                if (url.indexOf(String(st.match)) !== -1) {
+                    return Promise.resolve(new Response(String(st.body == null ? '{"result":{}}' : st.body), {
+                        status: Number(st.status || 200),
+                        headers: { 'content-type': 'application/json' },
+                    }));
+                }
+            }
+            return Promise.resolve(new Response('{"error":"pod-stub-missed"}', { status: 599, headers: { 'content-type': 'application/json' } }));
+        };
+    }
     const results = [];
     let handlers = null;
     let libBridge = null;
@@ -4780,7 +4799,7 @@ const LIFECYCLE_CHILD = `${CHILD_STDOUT_GUARD}
         if (!shapes) return jsonRes({ error: 'shapes array required' }, 400);
         try {
             const out = execFileSync(process.execPath, ['--experimental-strip-types', '--import', pathToFileURL(DASH_REGISTER_FILE).href, DASH_CHILD_FILE], {
-                input: JSON.stringify({ shapes, handlerDir: path.join(ROOT, 'web', 'dashboard', 'functions', 'api', 'auth') }),
+                input: JSON.stringify({ shapes, podStub: (j && Array.isArray(j.podStub)) ? j.podStub.slice(0, 12) : null, handlerDir: path.join(ROOT, 'web', 'dashboard', 'functions', 'api', 'auth') }),
                 encoding: 'utf8', timeout: 120000,
             });
             const m = out.match(/VANT_CT_JSON<<([\s\S]*?)>>END/);
