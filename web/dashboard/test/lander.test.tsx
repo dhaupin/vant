@@ -2,7 +2,7 @@ import { renderToString } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { Lander } from "../src/frame/Lander";
 import { Modal } from "../src/frame/Modal";
-import { AuthGate } from "../src/frame/AuthGate";
+import { AuthGate, isOnboardingPath } from "../src/frame/AuthGate";
 import { getState } from "../src/state";
 import { readLander, sanitizeOwnedHtml, shapeLander } from "../functions/lib/lander";
 
@@ -20,6 +20,15 @@ describe("the lander (the signed-out page, wave 19.28)", () => {
     expect(html).toContain(">Sign in</button>");
     // the built-in gloss is the default until custom content exists
     expect(html).toContain("Your agent OS, watched live.");
+    expect(html).toContain('href="/onboarding"');
+  });
+
+  it("only /onboarding opens before sign-in", () => {
+    expect(isOnboardingPath("/onboarding")).toBe(true);
+    expect(isOnboardingPath("/onboarding/")).toBe(true);
+    expect(isOnboardingPath("/")).toBe(false);
+    expect(isOnboardingPath("/settings")).toBe(false);
+    expect(isOnboardingPath("/onboarding/extra")).toBe(false);
   });
 
   it("the gate keeps its swap law: children ride when a session/bit exists", () => {
