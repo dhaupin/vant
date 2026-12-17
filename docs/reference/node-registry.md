@@ -18,7 +18,7 @@ Peer discovery system for distributed Vant nodes.
 | `register(node)` | Register peer (`{id, name, host, port}` - id = principal, name = node) |
 | `discover(filter)` | Find peers |
 | `heartbeat(nodeId)` | Keepalive |
-| `refresh(nodeId)` | Refresh peer record |
+| `refresh({ force }?)` | Re-read persisted peers and merge unknown ids (throttled 2s; `force: true` bypasses) |
 | `unregister(id)` | Remove peer |
 | `get(id)` | Get peer info |
 | `list()` | All peers |

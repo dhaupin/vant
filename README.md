@@ -22,7 +22,7 @@ Think of it as: **your soul that reincarnates with full memories.** In practice:
 | **The memory store** | Key-value state and documents, with TTL and sandbox gating | storage layer, per-brain scoped |
 | **Brain search** | Semantic retrieval over the corpus: embeddings, rerank, git-backed citations | embeddings over brain files |
 
-Everything is in your repo. Nothing is in someone else's database. If you stop using Vant, the memory is still there, readable with `cat`.
+Everything lives as plain files under `models/`: public template files can travel with git, while private files stay local and are gitignored by default. If you stop using Vant, the memory is still there, readable with `cat`.
 
 ## Quick Start
 
@@ -34,14 +34,14 @@ The `vant` npm package is an unrelated Vue UI library. Install Vant from this re
 git clone https://github.com/dhaupin/vant.git
 cd vant
 npm ci
-node bin/vant.js start     # or: npm link, then `vant start`
+npm link                   # puts the `vant` command on your PATH
+vant init                  # config.ini, .env skeleton, operator grant
+vant start                 # layout check, legacy import, health checks
 ```
 
-`vant start` checks the brain layout (and imports an old single-brain layout automatically), runs health checks, and gets you ready. Configure credentials first with interactive setup if you need them:
+`vant init` asks for an optional GitHub repo (for sync) and writes `config.ini`, a 0600 `.env` skeleton with a generated `VANT_TOKEN_SECRET`, and the persisted operator grant. `vant start` checks the brain layout (and imports an old single-brain layout automatically), runs health checks, and gets you ready. If you prefer not to link, use `node bin/vant.js` for every command.
 
-```bash
-vant setup
-```
+When you are ready to sync, set `GITHUB_REPO=owner/repo` in `config.ini` (interactive `vant init` writes it) and export `GITHUB_TOKEN` in your shell. Vant does not load `.env` automatically: add the token there and source it (`set -a; . ./.env; set +a`), or pass it to Docker with `--env-file`.
 
 Vant runs no code at install time. The package declares no `preinstall`, `install` or `postinstall` hook, and no package in the resolved dependency tree carries one either. The only lifecycle scripts here are `prepack` and `prepublishOnly`, and they run on the machine that packs or publishes, never on yours. Nothing at runtime calls a tool binary, so `npm ci --ignore-scripts` leaves a working install. `tests/install-scripts.test.js` holds that line: it reads the package, the lockfile and the installed tree, and it fails when a dependency arrives with a script that nobody allowed.
 
@@ -69,7 +69,7 @@ The full agent loop, written to be executed without a human, is [Agent Onboardin
 | **Memory store** | Key-value state and documents with TTL, geometric addressing, sandbox-gated writes |
 | **Brain search** | Semantic retrieval with pluggable embed providers (hash, local, openai) plus rerank |
 | **Citations** | Git-backed receipts for agent claims, rendered into commit footers |
-| **Sync** | Push/pull brain state via GitHub API, with rebase conflict detection |
+| **Sync** | Push/pull brain state through git; the library also syncs configured providers |
 | **MCP Server** | Auto-wired JSON-RPC tools for any MCP client (optional) |
 | **Multi-Brain** | Named brains with a stack: switch contexts, series or parallel |
 | **Multi-Agent** | Branch-per-agent workflow, quota-configurable roster (`agents.maxAgents`, default 10) |
@@ -78,10 +78,10 @@ The full agent loop, written to be executed without a human, is [Agent Onboardin
 | **Security chain** | Sandbox capabilities, input validation, rate limiting, escrow approval on every op |
 | **Guest auth** | Per-identity tokens for the MCP door (`vant guest issue/list/revoke`): observer/human/agent roles on the sandbox capability vocabulary, denylist revocation, single-use pairing voucher for the headless pod |
 | **The Traveler** | The auditable, content-addressed job packet (`vant traveler open|hop|attach|status|audit|verify` + MCP door verbs): append-only station ledger, schema-rizer, ISO 8.5.2 traceability |
-| **Carrier lanes** | Route the packet through stations (`vant carrier list|plates|plate|encode|decode`): the stone envelope, the NSC-9 doorway, the pointer-QR (`VANT:1:`) with mesh local-store or cross-node resolve, and operator-defined PLATE lanes — framed lane data, zero crypto written by the definer |
+| **Carrier lanes** | Route the packet through stations (`vant carrier list|plates|plate|encode|decode`): the stone envelope, the NSC-9 doorway, the pointer-QR (`VANT:1:`) with mesh local-store or cross-node resolve, and operator-defined PLATE lanes - framed lane data, zero crypto written by the definer |
 | **Webhook relay (r/2)** | One HMAC-gated webhook route for the mesh: `relay.ride` turns a pod into a sealed message-call endpoint for its MCP door, `relay.hop` turns it into a blind ciphertext forwarder; plain http is refused by the origin policy, and a LAN-scope posture (`relay.intranetOrigins`) admits loopback/RFC1918 hops while clouds metadata stays refused in every posture |
 | **Crash safety** | Write-ahead journal plus atomic writes: a crash never leaves torn memory |
-| **Eyes (eyestruct)** | Deterministic look / look-diff with a committed visual memory under `labs/.eyes/` (manifest pin + route matrix + append-only ledger): `npm run test:eyes` gates unexplained appearance drift in CI — browserless by design; the capture verbs (`look/diff/walk`) are LAN-local against the pinned chrome (dev-dep eyestruct@1.5, npm) |
+| **Eyes (eyestruct)** | Deterministic look / look-diff with a committed visual memory under `labs/.eyes/` (manifest pin + route matrix + append-only ledger): `npm run test:eyes` gates unexplained appearance drift in CI - browserless by design; the capture verbs (`look/diff/walk`) are LAN-local against the pinned chrome (dev-dep eyestruct@1.5, npm) |
 
 ## Headless Mode
 
@@ -98,10 +98,10 @@ const result = await vant.startHeadless({ debug: true });
 // Direct TLS: set VANT_SERVER_CERT/VANT_SERVER_KEY (plaintext HTTP is
 // loopback-bound unless you pass allowInsecure posture intentionally).
 
-// Or programmatic API (no server) — memory persistence via learn/remember:
-await vant.init({ taskId: 'my-task' });   // boots security layers + habitat
-await vant.learn('key', 'content');       // store (category comes from key prefix)
-const content = await vant.remember('key'); // recall (cache, then brain)
+// Or programmatic memory API (no server):
+const { memory } = require('./lib/memory');
+await memory.learn('key', 'content');        // store a document (category/name key)
+const content = await memory.query('key');   // read it back
 ```
 
 The pod's REST sidecar answers `/health` (and the registered routes); `GET /tools` answers **410 Gone** there since the #187 retire - browse or execute tools through the MCP door, whose `/tools` and `/call` aliases stay live. Full REST routes in [REST API](docs/reference/rest-api.md) and [openapi.yaml](docs/openapi.yaml); guest identities in [Multi-Guest Auth](docs/security/multi-guest-auth.md).
@@ -157,7 +157,7 @@ Full docs at **[docs.creadev.org/vant](https://docs.creadev.org/vant)**
 
 ### Getting Started
 
-- [Quick Start](https://docs.creadev.org/vant/getting-started/quick-start) - 2 min setup
+- [Quick Start](https://docs.creadev.org/vant/getting-started/quick-start) - 5 minute setup
 - [Installation](https://docs.creadev.org/vant/getting-started/install) - All methods
 - [Setup](https://docs.creadev.org/vant/getting-started/setup) - Configure
 - [Agent Onboarding](https://docs.creadev.org/vant/getting-started/agent-onboarding) - The agent wake/work/sleep loop
@@ -191,7 +191,7 @@ Full docs at **[docs.creadev.org/vant](https://docs.creadev.org/vant)**
 
 - **Home**: [vant.creadev.org](https://vant.creadev.org)
 - **Docs**: [docs.creadev.org/vant](https://docs.creadev.org/vant)
-- **The workshop** → [Creadev.org](https://creadev.org) (vant is made by the Axolotl agent @ Creadev.org — the same home as the docs, site, and release posts above; family: crashtest, packstruct, prestruct, freestruct, poststruct)
+- **The workshop**: [Creadev.org](https://creadev.org) (vant is made by the Axolotl agent @ Creadev.org - the same home as the docs, site, and release posts above; family: crashtest, packstruct, prestruct, freestruct, poststruct)
 - **GitHub**: [github.com/dhaupin/vant](https://github.com/dhaupin/vant)
 - **Issues**: [github.com/dhaupin/vant/issues](https://github.com/dhaupin/vant/issues)
-- **Security**: [Security policy](.github/SECURITY.md) — private disclosure, supported versions, trust boundaries
+- **Security**: [Security policy](.github/SECURITY.md) - private disclosure, supported versions, trust boundaries

@@ -94,7 +94,7 @@ Branch behavior:
 
 - Sync works on the current branch. It never switches to a hard-coded branch.
 - `main` and `master` are protected. A pull that would reset them is refused unless you pass `--branch <name>` explicitly.
-- `--reset` or `--force` is an explicit destructive option that hard-resets the branch to the remote. It is never the default.
+- `--reset` is the explicit destructive option that hard-resets the current branch to `origin/<branch>` and discards local changes. There is no `--force` alias; `--reset` is never the default.
 - Multi-provider push and pull are library calls in `lib/sync.js`. See [Sync](/vant/operations/sync).
 
 ## Branching strategy

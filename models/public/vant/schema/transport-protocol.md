@@ -74,7 +74,7 @@ Chain: v1 → v2 → v3 → v4 → ...
 
 ## MEMORY FILES (THE CARGO)
 
-See `models/public/schema/memory-files.md` for full list.
+See `models/public/vant/schema/memory-files.md` for full list.
 
 ### Core Cargo (5 files)
 - identity.json - uuid, name, generation, parent_uuid

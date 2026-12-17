@@ -17,14 +17,16 @@ Styling utility for CLI/UI output.
 
 | Export | What |
 |--------|------|
-| `create(options)` | Create theme |
-| `Theme` | Theme class |
+| `create(mode)` | Create a `Theme` with a mode string (default `'cli'`) |
+| `Theme` | Theme class (`new Theme({ mode, prefix })`) |
 | `vant` | Styled VANT brand |
 | `vantHeader` | Bracket style |
 | `ok` | `✓` green check |
 | `fail` | `✗` red X |
 | `warn` | `⚠` yellow |
 | `info(text)` | Blue info shortcut - shares its name with the `ℹ` icon and shadows it in the export list (JS last-key-wins) |
+
+Also exported: `default` (a `Theme` in `cli` mode), `status` helpers, `success`/`error`/`warning`/`primary`/`dim`/`bold`, `sanitize`, `chalk`, `mcp` helpers, `applyToMCP`, `STATUS_ICONS`, `STATUS_COLORS`, and the multibrain `getBrainThemeConfig`/`setBrainThemeConfig`/`getStackThemeConfigs`.
 
 ## Modes
 
@@ -39,8 +41,9 @@ console.log(theme.vant);     // VANT (cyan bold)
 console.log(theme.ok);       // ✓
 console.log(theme.fail);     // ✗
 
-const myTheme = theme.create({ mode: 'cli', prefix: '[MYAPP]' });
+const myTheme = new theme.Theme({ mode: 'cli', prefix: '[MYAPP]' });
 console.log(myTheme.status('ok', 'done'));
+const plainTheme = theme.create('cli'); // mode string only; default prefix
 ```
 
 ---

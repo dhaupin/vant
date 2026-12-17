@@ -3,7 +3,7 @@ version: 0.8.6
 permalink: /operations/doctor-security
 layout: default
 title: Doctor Security
-description: An operator self-check of the hardening posture - ten checks that read real state, each with a remedy, and an honest unknown when a check cannot measure.
+description: An operator self-check of the hardening posture - eleven checks that read real state, each with a remedy, and an honest unknown when a check cannot measure.
 nav_order: 78
 ---
 
@@ -55,9 +55,10 @@ Doctor does not call the sidecar: this door opens no sockets by design, so a liv
 | `audit-anchor` | medium | `audit.readHead()` | The head anchor exists but its MAC does not verify |
 | `sandbox-posture` | medium | `sandbox.capabilityPosture()` | Not a fail: allow-by-default is a warning, because it is the documented default |
 | `uncapped-surfaces` | low | `limits.UNCAPPED` | Not a fail: names the payload surfaces that carry no cap |
+| `brain-at-rest` | high | `VANT_STORAGE_ENCRYPT`, `VANT_STORAGE_KEY`, the prefix of one brain file | Encryption is requested without a key, or encryption is on while a brain file is still plaintext |
 | `known-gaps-page` | low | row count of `docs/security/known-gaps.md` | Not reachable: a missing or shortened page is `unknown` or `warn` |
 
-Only five rows can reach `fail`. The rest are findings on a working install, which is why they answer `warn`: turning them into failures would fail every first boot, the same call `lib/health-verdict.js` documents for `vant health`.
+Seven rows can reach `fail`: `rest-bind-exposure`, `rest-plaintext`, `auth-door`, `secret-file-permissions`, `audit-chain`, `audit-anchor` and `brain-at-rest`. The rest are findings on a working install, which is why they answer `warn`: turning them into failures would fail every first boot, the same call `lib/health-verdict.js` documents for `vant health`.
 
 ## What unknown means here
 

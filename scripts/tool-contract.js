@@ -150,6 +150,8 @@ function stamp(rows, date) {
 
 function renderPage(rows, date) {
     const readOnly = rows.filter((r) => r.door === 'read' && r.guest === 'read').length;
+    const spawnCap = (rows.find((r) => r.tool === 'agent_spawn') || {}).capability || 'canSpawn';
+    const workCap = (rows.find((r) => r.tool === 'work_assign') || {}).capability || spawnCap;
     return `---
 version: 0.8.6
 permalink: ${PERMALINK}
@@ -215,7 +217,7 @@ prints how many ran and how many were skipped.
 The probe sees the brain tree only. A write to a log outside it, to another
 directory, or over the network is invisible to the snapshot. It also grades one
 call per tool, so a write that fires on the second call, or only under a flag,
-is out of reach. The read-only class is 62 tools; the sample is 13.
+is out of reach. The read-only class is ${readOnly} of ${rows.length} tools; the sample is ${PROBE_SAMPLE.length}.
 
 ## What this proves
 
@@ -237,17 +239,15 @@ new tool that lands without a row is a red gate.
   missing row is not a hole; it is the stricter class.
 - **A read row is measured, not assumed.** The probe above grades a sample of
   the read-only class against a temp brain and refuses a write. It is evidence
-  for those tools, not a proof for all 62. A domain verb that reads like a read
+  for those tools, not a proof for all ${readOnly}. A domain verb that reads like a read
   verb needs an explicit override (\`vant_memory_state\` and \`market_list\` carry
   one), and a tool that mutates under a read name is a defect in the classifier
   that the probe reports as a write.
 - **The delegation capability is a default, not a declaration.** It maps the tool
   name to a capability; a task may state its own \`capability\` and that value wins.
-- **Spawn-class tools map to \`canExecute\`.** \`lib/delegation.js\`
-  \`TOOL_CAPABILITIES\` lists no \`agent_*\` verb, so \`agent_spawn\` and
-  \`work_assign\` ask for \`canExecute\` rather than \`canSpawn\`. The sandbox gate
-  still demands \`canSpawn\` when the crew is minted, but this column alone does
-  not, and the table shows what the function answers today.
+- **Spawn-class tools map to \`${spawnCap}\`.** \`capabilityFor()\` answers
+  \`${spawnCap}\` for \`agent_spawn\` and \`${workCap}\` for \`work_assign\`, as the
+  table above shows. The sandbox gate also demands \`${spawnCap}\` when the crew is minted.
 - **This page says nothing about arguments.** It does not grade an input schema,
   an origin, an egress rule or a taint record. Those are separate gates.
 

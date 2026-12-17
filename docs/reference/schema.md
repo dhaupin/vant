@@ -71,7 +71,6 @@ Files in your brain folder (default: the `vant` brain):
 | File | Description |
 |------|-------------|
 | `succession.md` | Version history, changelog |
-| `_succession.json` | Serialized state, timestamps (written to the private brain) |
 | `schedule.md` | Task schedule, reminders |
 
 ## Runtime State
@@ -80,12 +79,12 @@ Runtime state lives in code (config cache, memory store, locks under `models/pri
 
 ## Schema / Cargo
 
-Internal schema in `models/public/schema/`:
+Internal schema in `models/public/<brain>/schema/` (shipped template: `models/public/vant/schema/`):
 
 | File | Description |
 |------|-------------|
 | `memory-files.md` | Required + optional cargo definition |
-| `transport-protocol.txt` | Instance transport protocol |
+| `transport-protocol.md` | Instance transport protocol |
 
 ### Required Cargo
 
@@ -93,7 +92,7 @@ These MUST exist in every Vant instance:
 
 | File | Description |
 |------|-------------|
-| `identity.json` | uuid, name, generation, parent_uuid |
+| `identity.md` | Self-definition, identity |
 | `ego.md` | Self-worth, what makes me valuable |
 | `fears.md` | What scares me |
 | `anger.md` | What frustrates me |

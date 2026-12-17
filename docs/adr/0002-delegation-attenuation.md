@@ -51,6 +51,6 @@ A caller that holds a set must name a real parent to widen it, so a deputy canno
 ## Evidence
 
 - `lib/delegation.js` line 124: `attenuate` is the intersection, and it never returns a union.
-- `lib/delegation.js` line 217: `childCaps` refuses an explicit request whose parent is not in the registry.
-- `lib/mcp.js` line 2595: the `agent_spawn` door records the refusal, and line 2600 answers `E_DELEGATION_PARENT_UNKNOWN`.
-- `tests/delegation-attenuation.test.js` line 6: the suite that grades the law and the door.
+- `lib/delegation.js` line 217: `childCaps` refuses an explicit request whose parent is not in the registry (the refusal code is at line 225).
+- `lib/mcp.js` line 2634: the `agent_spawn` door; lines 2653 to 2679 record the refusal and answer `E_DELEGATION_PARENT_UNKNOWN`.
+- `tests/delegation-attenuation.test.js` line 67: the suite's first attenuation pin (A1); the door refusal pins follow in groups B and E.

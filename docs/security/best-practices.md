@@ -46,9 +46,11 @@ export GITHUB_REPO=https://github.com/user/repo
 ### Firewall
 
 ```bash
-# Block non-essential ports
+# Block incoming traffic; allow only loopback doors you use
 ufw default deny incoming
-ufw allow 3456/tcp  # Vant only
+ufw allow from 127.0.0.1 to any port 3456 proto tcp  # REST sidecar
+ufw allow from 127.0.0.1 to any port 3457 proto tcp  # MCP door
+# Add 3467 for webhooks and 3468 for health when you use them
 ```
 
 ## Sandbox
@@ -70,7 +72,7 @@ const s = sandbox.create({
 });
 ```
 
-(An untouched sandbox ALLOWS with a warning - the moment you pass `capabilities`, everything not granted is denied. See [Sandbox](/vant/security/sandbox).)
+(An untouched sandbox allows with a warning. Passing `capabilities` marks it explicitly configured, so the gate enforces the merged table: dangerous capabilities default to false, read defaults stay true. See [Sandbox](/vant/security/sandbox).)
 
 ## VAF
 

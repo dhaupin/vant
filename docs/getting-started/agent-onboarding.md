@@ -44,6 +44,8 @@ A clone that has never been booted has no `config.ini`, no `.env`, and no operat
 vant init --yes      # or: vant init < /dev/null (a piped stdin runs the same defaults)
 ```
 
+`vant init` writes `.env` with a generated `VANT_TOKEN_SECRET`, but Vant does not load `.env` automatically. Export it in your shell (`set -a; . ./.env; set +a`) when you need tokens to survive a restart.
+
 Then prove the install end to end before you trust it with a brain:
 
 ```bash
@@ -117,14 +119,14 @@ Your level is set by `models/private/<brain>/_succession.json` (the public templ
 During the session, write what you learn as it happens. The learning call:
 
 ```javascript
-const vant = require('./lib/vant');
-await vant.learn('deploy-gotcha', 'Never run migrations before a backup.');
+const { memory } = require('./lib/memory');
+await memory.learn('deploy-gotcha', 'Never run migrations before a backup.');
 ```
 
 Read it back later with:
 
 ```javascript
-const content = await vant.remember('deploy-gotcha');
+const content = await memory.query('deploy-gotcha');
 ```
 
 For retrieval over the whole corpus instead of one key, use brain search:
@@ -143,10 +145,11 @@ vant memory learn lessons/2026-09-23 "Found and fixed a race in the sync pull pa
 
 This writes `models/private/<brain>/lessons/2026-09-23.md`. To change a core root file such as `lessons.md`, edit it directly or use `brain.writeTo` from code.
 
-Commit and push the brain so the next session inherits it. Use your own agent identifier as the commit prefix - it is how lineage work gets attributed across the roster:
+Your next session on this machine reads the private file directly. Private files under `models/private/<brain>/` are gitignored by default, so `git add models/` will not include them. If tracked files changed (for example `models/public/`), commit and push them; use backup or Horcrux for private files. Use your own agent identifier as the commit prefix - it is how lineage work gets attributed across the roster:
 
 ```bash
-git add models/
+git status --short
+git add models/public/     # commit tracked public changes if any
 git commit -m "agent-yourname: session learnings"
 git push
 ```

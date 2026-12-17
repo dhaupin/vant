@@ -13,18 +13,26 @@ description: What `vant health` checks, the --json contract, strict mode, the ca
 
 ## The checks
 
-| Check | What it answers |
-|-------|-----------------|
-| Model / Brain | Does the active brain exist, and where did its path come from (`VANT_BRAIN`, `models/state.json`, or the default)? |
-| Config / Environment | Is `config.ini` present? Is `.env` present (secrets live there)? |
-| Directories | Are `models/`, the active brain, and the install root (`lib/`, `bin/`) reachable? |
-| Capabilities | Is the sandbox enforcing or allow-by-default? Names the capabilities when configured. |
-| Lock | Which lease holds the brain, if any? A lease that exists but cannot be read is a WARN naming its state, never "the brain is free". |
-| Brain integrity | Does the brain content still match its last anchor (`.brain-anchor.jsonl`)? |
-| Backup staleness | When did each brain in the stack last get a backup receipt? |
-| Audit archives | Are the archives under `models/audit-rotate/` inside the file and byte ceilings? See [Log Bounds](/vant/operations/logs). |
-| Write debris | Are there stranded `<file>.<uuid>` temps left by a crash? |
-| State writes | Has any module state write been refused in this process, and why (`locked`, `read-denied`, `disk-corrupt`, `merge-failed`, `write-failed`, `unavailable`, `capability-denied`, or a hydrate refusal)? A refusal protects the file, so this is a WARN, not a break, but it means that module's state is not being saved. |
+| Check id | What it answers |
+|----------|-----------------|
+| `brain` | Does the active brain exist and have content, and where did its path come from (`VANT_BRAIN`, `models/state.json`, the default, or a legacy escape)? |
+| `brain-size` | Does the brain fit its soft and hard byte ceilings? Over soft warns; over hard fails and writes refuse. Names `vant brain compact`. |
+| `brain-integrity` | Does the brain content still match its last anchor (`.brain-anchor.jsonl`)? |
+| `backup` | When did each brain in the stack last get a backup receipt? |
+| `config` | Is `config.ini` present? |
+| `env` | Is `.env` present (secrets live there)? |
+| `dirs` | Are `models/`, the active brain, and the install root (`lib/`, `bin/`) reachable? |
+| `sandbox` | Is the sandbox enforcing or allow-by-default? Names the capabilities when configured. |
+| `lock` | Which lease holds the brain, if any? A lease that exists but cannot be read is a WARN naming its state, never "the brain is free". |
+| `install-lock` | Does an install-level lock exist over the models root, and who holds it? A stale or unreadable lock is a WARN. |
+| `debris` | Are there stranded `<file>.<uuid>` temps left by a crash? |
+| `migration` | Is the brain layout current, or is a migration pending? A corrupt marker or a newer layout is a fail. |
+| `state` | Has any module state write been refused in this process, and why (`locked`, `read-denied`, `disk-corrupt`, `merge-failed`, `write-failed`, `unavailable`, `capability-denied`, or a hydrate refusal)? A refusal protects the file, so this is a WARN, not a break, but it means that module's state is not being saved. |
+| `audit-ledger` | Does the audit ledger match its own digests and chain? Torn, salvaged, truncated or unreadable trails are reported. |
+| `audit-archives` | Are the archives under `models/audit-rotate/` inside the file and byte ceilings? See [Log Bounds](/vant/operations/logs). |
+| `escrow-budget` | Is the escrow ledger readable, and are its budget rows well-formed and within their limits? |
+| `chain-witness` | Did every settled MCP tool call in this process ride the security chain? |
+| `keys` | Are purpose keys separated, so one secret is not serving more than one purpose? |
 
 ## State write refusals
 
@@ -61,13 +69,20 @@ Prints ONE JSON object on stdout and nothing else, so a container healthcheck or
 
 ```json
 {
-  "ok": true,
+  "ok": false,
+  "status": "fail",
+  "exitCode": 1,
+  "strict": false,
+  "unknowns": [],
   "version": "0.8.6",
   "generatedAt": "2026-12-04T04:00:00.000Z",
   "brainPath": "models/private/vant",
   "brainSource": "models/state.json",
+  "brainDetail": "currentBrain=vant",
+  "brainPinned": false,
+  "brainConflicts": [],
   "checks": [
-    { "id": "brain", "status": "ok", "detail": "Brain has 112 content file(s) at models/private/vant" },
+    { "id": "brain", "status": "ok", "detail": "Brain exists at models/private/vant" },
     { "id": "brain-integrity", "status": "fail", "detail": "DIVERGED from the last anchor: ..." }
   ]
 }
@@ -89,11 +104,14 @@ Once capabilities are configured, granted, and persisted, the line reads `ENFORC
 
 ## The brain path, and why it is that one
 
-Six inputs used to compete. The important ones are:
+Six inputs used to compete. The resolver order is:
 
-- `VANT_BRAIN` or `--brain` pins the brain for this process. The libraries consult it first.
+- `VANT_BRAIN` (or the dispatcher's `--brain` pin) decides first.
 - `models/state.json` `currentBrain` decides otherwise.
-- `MODEL_PATH`, `VANT_BRAIN_PATH`, and `VANT_STORAGE_PATH` are legacy escapes that only a few bins read. When one is set and disagrees with the resolved brain, health prints a `CONFLICT:` line naming both values instead of silently measuring a different tree than the libraries write to.
+- The default brain (`vant`) applies when neither is set.
+- `MODEL_PATH`, `VANT_BRAIN_PATH`, and `VANT_STORAGE_PATH` are legacy escapes that only a few bins read; the resolver obeys one only when `VANT_BRAIN` is unset.
+
+When a legacy value is set and disagrees with the resolved brain, health prints a `CONFLICT:` line naming both values (and puts them in `brainConflicts` in JSON) instead of silently measuring a different tree than the libraries write to.
 
 ## The REST deep door
 

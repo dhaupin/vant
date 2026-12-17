@@ -54,7 +54,7 @@ Every kind of input has a real door, and the doors are checked against reality:
 | Security vulnerability | [Private advisory](https://github.com/dhaupin/vant/security/advisories/new) - never a public issue | Impact, reproduction, which surface |
 | Documentation gap | [Issues](https://github.com/dhaupin/vant/issues) with the `documentation` label | The page, the claim, what reality says |
 
-Labels that exist on the tracker: `bug`, `documentation`, `enhancement`, `good first issue`, `help wanted`, `question`, plus project tags (`announcement`, `exploration`, `roadmap`, `testing`, `api`, `encryption`, `recursion`, `nova`). If a guide mentions a label that does not exist, that is a bug: the doors are part of the surface.
+Common labels include `bug`, `documentation`, `enhancement`, `good first issue`, `help wanted`, `question`, `security`, and the lane and priority tags (`lane:*`, `priority:P1`, `priority:P2`, `priority:P3`). Browse the [labels page](https://github.com/dhaupin/vant/labels) for the current set. If a guide mentions a label that does not exist, that is a bug: the doors are part of the surface.
 
 Security handling is credited and private per the project's [security policy](https://github.com/dhaupin/vant/blob/axolotl/.github/SECURITY.md); support routing lives in [SUPPORT.md](https://github.com/dhaupin/vant/blob/axolotl/.github/SUPPORT.md).
 
@@ -63,12 +63,12 @@ Contribute code to the project.
 
 ```text
 1. Fork the repo
-2. Create a branch: git checkout -b feature/your-feature
+2. Create a branch from axolotl: git checkout -b fix/your-fix axolotl
 3. Make changes
 4. Add tests if applicable
 5. Commit: git commit -m 'fix: describe the change'
-6. Push: git push origin feature/your-feature
-7. Open a PR
+6. Push: git push origin fix/your-fix
+7. Open a PR against axolotl (the dev branch)
 ```
 
 ### 4. Improve Docs
@@ -117,11 +117,14 @@ cd vant
 # Install deps (lockfile-pinned)
 npm ci
 
-# Test
+# Build smoke checks
 npm test
 
+# Full test suite
+node tests/run-all.js
+
 # Run locally
-node bin/vant.js
+node bin/vant.js start
 ```
 
 ## Coding Standards
@@ -151,13 +154,14 @@ docs: Update CLI reference
 
 ## PR Process
 
-1. **Open early** - Gets feedback quickly
-2. **Keep small** - Smaller = faster to review
-3. **Respond to feedback** - Iterate until merged
+1. **Target `axolotl`** - Open pull requests against the dev branch, not `main`
+2. **Open early** - Gets feedback quickly
+3. **Keep small** - Smaller = faster to review
+4. **Respond to feedback** - Iterate until merged
 
 ## Recognition
 
-Contributors get added to README. Thanks for making Vant better!
+Contributors are visible in the GitHub contributor graph and release history. Thanks for making Vant better!
 
 ---
 

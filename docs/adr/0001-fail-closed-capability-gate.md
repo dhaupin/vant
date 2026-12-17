@@ -39,6 +39,6 @@ A partial build or a broken dependency stops traffic instead of running open. Th
 ## Evidence
 
 - `lib/gate.js` line 169: `checkCapability` answers a verdict, and line 178 refuses when the sandbox module is present but unusable.
-- `lib/gate.js` line 379: `getSandbox()` hands back a refusing stand-in that carries `_sandboxUnavailable`, never `null`, for that case.
-- `lib/security.js` line 47: the security layer routes its read and write probes through `gate.checkCapability` instead of probing the sandbox directly.
-- `tests/security-hardening.test.js` line 53: the regression suite that keeps the configured-sandbox hole closed.
+- `lib/gate.js` line 379: `getSandbox()` hands back `_unavailableSandbox()` (line 352) that carries `_sandboxUnavailable` (line 356), never `null`, for that case.
+- `lib/security.js` line 49: the security layer routes its read and write probes (lines 49 and 56) through `gate.checkCapability` instead of probing the sandbox directly.
+- `tests/security-hardening.test.js` line 234: the regression block that keeps the configured-sandbox hole closed (pins at lines 239, 248 and 258).
