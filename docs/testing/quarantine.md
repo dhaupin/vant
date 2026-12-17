@@ -50,7 +50,7 @@ node scripts/test-quarantine.js --json   # machine report
 node scripts/test-quarantine.js --root DIR
 ```
 
-The gate reads `tests/**/*.test.js` and looks for literal skip forms:
+The gate walks `tests/` for test files and looks for literal skip forms:
 
 - `describe.skip(`, `suite.skip(`, `context.skip(` (`SUITE_SKIP`)
 - `it.skip(`, `test.skip(`, `spec.skip(` (`TEST_SKIP`)
@@ -58,7 +58,7 @@ The gate reads `tests/**/*.test.js` and looks for literal skip forms:
 - a `skip: true` option (`SKIP_OPTION`)
 - a `SKIP` comment marker (`SKIP_COMMENT`)
 
-It then refuses, with exit 1, on any of four problems:
+It then refuses, with exit 1, on any of five problems:
 
 | Code | Meaning |
 |---|---|

@@ -8,7 +8,7 @@
  * Setup contract (owner law, pass 355): the D1 database is bound as `DB`
  * in the PAGES PROJECT SETTINGS (Settings > Bindings > Add > D1 database
  * bindings) - no wrangler file ships here. Tables create themselves on
- * first read; the six owner-named endpoints seed themselves on first boot.
+ * first read; the twelve owner-named endpoints seed themselves on first boot.
  *
  * The sweep is throttled through status_meta + the STATUS_SWEEP_SECONDS
  * Pages env var (default 10 minutes), so a public GET can never be turned

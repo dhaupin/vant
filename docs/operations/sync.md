@@ -63,6 +63,8 @@ const status = await sync.getStatus();
 
 `pullAny` returns the pulled corpus plus per-provider results; a provider that fails is skipped and the next is tried. Also exported: `rebase(provider)`, `diffCorpus()`, `scanConflictMarkers()`, `getConfiguredProviders()`, plus the round-trip verify seams `verifyProvider(name)` / `verifyAllProviders()`.
 
+The `vant sync` CLI operates on the current git branch and the configured origin. The multi-provider `pushAll()` and `pullAny()` calls above are library calls over the configured provider tokens. See [GitHub](/vant/integrations/github) for the CLI flags.
+
 ## Remote history rewrites (vant#628)
 
 A sync must tell "the remote advanced" from "the remote was rewritten". Each successful sync records the remote tip it accepted, per branch, in the provider's `.providers.json` row (`tips`). The next sync fetches the branch and asks one question: is the last accepted tip an ancestor of the new one?

@@ -69,7 +69,8 @@ citations.clear();
 Citations are metadata about brain content, not a memory system of their own. They live with the claims they support, and pruning the corpus does not silently orphan them: generate a receipts file before a prune if you want a point-in-time record:
 
 ```javascript
-citations.generateReceipts();
+// Pass an array of { commit, path } rows, such as search results
+citations.generateReceipts(results);
 ```
 
 ## Related

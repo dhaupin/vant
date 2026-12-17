@@ -110,7 +110,7 @@ function generateAutomationBarcode(content) {
 ## Compatibility Notes
 
 - NSC-9 barcodes **look like** invalid UPCs to standard scanners
-- Physical product scanners will reject/not recognizethem
+- Physical product scanners will reject or not recognize them
 - This is INTENTIONAL, marks as automation-only
 - Can still be scanned as raw numeric strings
 
@@ -149,7 +149,7 @@ The NSC-9 frame is the ADDRESSING and the schema; workflow assimilation rides it
 - **Airgapped by design.** The payload crosses air gaps the way the boot stone already does: on physical media, offline, no network path, no credential reach. The encryption-at-rest story (the stone) IS the industrial-transport story; docs/security/airgap-propagation is the discipline doc.
 - **Identity-bearing.** Every router object carries its part's identity (the NSC-9 address -> quasicrystal lattice point) plus the workflow state it accumulated. Each edit is a NEW address generation (the deterministic re-hash contract above) - identity by content.
 
-Full product requirements, honest truth-states, and the phase gates (P0 record-only -> P1 schema -> P2 sim PoC -> P3 pilot-line) live in **[labs/prd-automation.md](../../labs/prd-automation.md)** - this section is the seed it begins with. NOTHING IS BUILT YET per the owner's ruling; the red team's "destroy vant first, then make it real" order stands.
+Full product requirements, honest truth-states, and the phase gates (P0 record-only -> P1 schema -> P2 sim PoC -> P3 pilot-line) live in **[labs/prd-automation.md](../../labs/prd-automation.md)** - this section is the seed it begins with. The carrier primitives above are built; the manufacturing pilot line is not built yet. Per the owner's ruling, the red team's "destroy vant first, then make it real" order stands.
 
 ## Future Considerations
 

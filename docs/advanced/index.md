@@ -22,6 +22,7 @@ description: Deep dives - search architecture, rerank, NSC9 geometry, RPC, style
 | [Audit](/vant/advanced/audit) | The audit report generator |
 | [Efficiency](/vant/advanced/efficiency) | Token and storage efficiency |
 | [Release](/vant/advanced/release) | Release process |
+| [Voice & Style](/vant/advanced/style) | Writing rules the docs gates enforce |
 | [Agent Contributors](/vant/advanced/agent-contributors) | How agents author Vant: the loop, the pins, the record |
 
 ## Where to start
@@ -29,6 +30,8 @@ description: Deep dives - search architecture, rerank, NSC9 geometry, RPC, style
 Retrieval returning noise: [Brain Search](/vant/memory/search) and [Rerank](/vant/advanced/rerank). Building against internals: [Architecture](/vant/essential/architecture) first. A crash you cannot explain: [Troubleshooting](/vant/advanced/troubleshooting).
 
 ## One example
+
+Search the RAG lane with reranking enabled:
 
 ```bash
 vant search "quasicrystal addressing" --mode rag -r

@@ -17,7 +17,9 @@ Manage git branches programmatically:
 
 - Create/checkout branches
 - List branches
-- Switch branches## Get Current Branch
+- Switch branches
+
+## Get Current Branch
 
 Branches live in `lib/branch.js` (there is no `vant.branch` getter - `vant.agents` covers the runtime crew):
 

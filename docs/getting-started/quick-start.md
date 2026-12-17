@@ -12,7 +12,7 @@ description: Install Vant, configure GitHub sync, and run your first start in ab
 
 ## 1. Install
 
-Vant is not on npm (the `vant` package there is an unrelated Vue UI library). Clone and install:
+The `vant` npm package is an unrelated Vue UI library. Clone and install Vant from this repo:
 
 ```bash
 git clone https://github.com/dhaupin/vant.git
@@ -50,10 +50,10 @@ Nine end-to-end round-trips (memory, sync status, governance, forum, encrypt, ho
 Start Vant to load your brain and begin:
 
 ```bash
-vant start     # Full startup (migrate, health, sync, load, run)
-vant health    # Verify system setup
-vant load      # Load brain from previous session
-vant sync      # Push brain changes to GitHub
+vant start             # Layout migration, first-run seed, and health check
+vant health            # Verify system setup
+vant load              # Load brain from previous session
+vant sync --push "msg" # Commit and push brain changes to GitHub
 ```
 
 ## Next

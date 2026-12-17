@@ -9,14 +9,14 @@ nav_order: 40
 
 # Extensibility
 
-Vant's brain system follows a **public/private pattern** - defaults live in `models/public/`, your customizations go in `models/private/`.
+Vant's brain system follows a **public/private pattern** - defaults live in `models/public/<brain>/`, your customizations go in `models/private/<brain>/`.
 
 ## Brain Locations
 
 | Path | Purpose |
 |------|---------|
-| `models/public/` | Vant's default brain files |
-| `models/private/` | Your customizations (overrides public) |
+| `models/public/<brain>/` | Vant's default brain files |
+| `models/private/<brain>/` | Your customizations (overrides public) |
 
 When loading, Vant checks **private first** -> falls back to **public**.
 
@@ -35,8 +35,8 @@ To customize an agent:
 # 1. Copy to your private brain
 cp -r models/public/vant/agents/vant-agent-assistant models/private/vant/agents/my-assistant
 
-# 2. Edit the definitions
-edit models/private/vant/agents/my-assistant/AGENT.md
+# 2. Edit the definition in your editor
+${EDITOR:-vi} models/private/vant/agents/my-assistant/AGENT.md
 ```
 
 ### Included Agents
@@ -69,8 +69,8 @@ To customize a skill:
 # 1. Copy to your private brain
 cp -r models/public/vant/skills/vant-skill-git models/private/vant/skills/my-git
 
-# 2. Edit the definitions
-edit models/private/vant/skills/my-git/SKILL.md
+# 2. Edit the definition in your editor
+${EDITOR:-vi} models/private/vant/skills/my-git/SKILL.md
 ```
 
 ### Included Skills

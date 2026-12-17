@@ -4,191 +4,190 @@ permalink: /runtime/runtime
 layout: default
 title: Runtime API
 nav_order: 32
-description: The programmatic API - init, learn, remember, think, agents, sync.
+description: The programmatic API - init, think, learn, remember, act, memory, events, discovery, and the module surface.
 ---
 
 # Runtime API
 
-> Programmatic Vant usage - quick intro. For full API, see [API Reference](/vant/reference/api-runtime).
+> Programmatic Vant usage. For exact signatures and options, see [API Reference](/vant/reference/api-runtime).
+
+## Loading the runtime
+
+From a packed package or a linked checkout:
+
+```javascript
+const pkg = require('vant-os');
+const vant = pkg.vant;  // the full runtime object from lib/vant
+```
+
+From a source checkout without `npm link`:
+
+```javascript
+const pkg = require('./index');
+const vant = pkg.vant;
+```
+
+The package root also exports `init`, `think`, `learn`, `remember`, `start`, `shutdown`, `getStatus`, and the main module objects (`brain`, `search`, `islands`, `agents`, `mcp`, `storage`, `memory`, `sandbox`, `qos`, `escrow`, and others). `pkg.vant` carries the full `lib/vant` surface, including `act`, `getState`, `discover`, `buildRegistry`, and the lazy module accessors.
 
 ## Quick Start
 
 ```javascript
-const vant = require('vant-os');
-
-// Initialize
 await vant.init({ name: 'MyAgent' });
 
-// Think - query brain for context
-const result = await vant.think('What should I do?');
+// Query the brain. The default return is a readable string.
+const answer = await vant.think('What should I do?');
 
-// Learn - store new information
-await vant.learn('key', 'value');
+// Ask for the structured object.
+const detail = await vant.think('What should I do?', { verbose: true, topK: 10 });
 
-// Commit - save to brain via git (use branch module)
-// const { commit } = require('vant/lib/branch');
-// await commit('MyAgent', 'Did work');
+// Store a learning in the brain. The key is category/file.
+await vant.learn('learnings/notes', 'A durable note');
+
+// Store and recall a memory across sessions.
+await vant.remember('last-task', 'Check the tests');
+const recalled = await vant.remember('last-task');
 ```
 
 ## Core Functions
 
-| Function | What |
-|----------|------|
-| `vant.init()` | Initialize agent |
-| `vant.think()` | Query brain for context |
-| `vant.learn()` | Store to brain (memory) |
-| `vant.remember()` | Store persistent (never expire) |
-| `vant.act()` | Execute with lock |
-| `vant.getState()` | Get agent state |
-| `vant.search()` | Search brain |
-| `vant.islands()` | Lazy-load integrations |
-| `vant.lock()` | Acquire/release lock |
-| `vant.audit()` | Log operations |
-| `vant.shutdown()` | Graceful shutdown |
+All functions below live on `pkg.vant` (`lib/vant.js`).
 
-> **Note**: Git operations (commit, sync) via `require('vant/lib/branch')`
+| Function | What it does |
+|----------|--------------|
+| `vant.init(options)` | Initialize the runtime, boot the security layers, and load identity |
+| `vant.think(query, opts)` | Query brain context. Returns a string by default, or an object with `{ verbose: true }` |
+| `vant.learn(key, content, opts)` | Write to the brain and cache a copy. Returns `{ success, key, ttl }` |
+| `vant.remember(key, content?, opts)` | Store a memory (`memory/<key>.md` plus cache) or recall it. Returns the stored result, the value, or `undefined` on a miss |
+| `vant.act(operation, opts)` | Run an operation through validation, rate limit, escrow, and the brain lease; returns `{ success, result, duration }` or `{ error, code }` |
+| `vant.getState()` | Current agent state |
+| `vant.getStatus()` | Runtime status summary |
+| `vant.discover(filter)` | List modules discovered under `lib/`, optionally filtered by capability or status |
+| `vant.findByCapability(cap)` | Names of discovered modules tagged with one capability |
+| `vant.buildRegistry()` | Build and return the discovery registry |
+| `vant.shutdown(opts)` | Graceful shutdown |
+
+`learn()` and `remember()` accept `{ ttl }` or `{ expiresAt }` options. The default TTL comes from the brain config (`learn.ttl`, `memory.ttl`), with the runtime bounds applied. A missing `remember()` key returns `undefined`, not a thrown error.
 
 ## Memory API (NSC9)
 
-Vant includes a unified memory system with geometric addressing:
+The unified memory API lives in `lib/api.js`:
 
 ```javascript
-const api = require('vant/lib/api');
+const api = require('vant-os/lib/api');  // or require('./lib/api') from a checkout
 
-// State (key-value with TTL)
+// State (key-value with optional TTL)
 await api.memoryState('key', 'value', { ttl: 60000 });
 const value = await api.memoryRecall('key');
 
 // Documents (markdown)
-await api.memoryLearn('doc-key', '# Title
-
-Content', { ttl: 3600000 });
+const content = ['# Title', '', 'Content'].join('\n');
+await api.memoryLearn('doc-key', content, { ttl: 3600000 });
 const doc = await api.memoryQuery('doc-key');
 
-// NSC9 Geometric Addressing
+// NSC9 geometric addressing
 const barcode = await api.memoryAddress({ test: 'data' });
-const data = await api.memoryLocate(barcode);
+const located = await api.memoryLocate(barcode);
 
-// Stats & Clear
+// Stats and clear
 const stats = api.memoryStats();
 await api.memoryClear();
 ```
 
 | Method | Description |
 |--------|-------------|
-| `memoryState(key, value, opts)` | Store key-value with optional TTL |
-| `memoryRecall(key)` | Retrieve value by key |
-| `memoryLearn(key, content, opts)` | Store markdown document |
-| `memoryQuery(key)` | Retrieve document by key |
-| `memoryAddress(data)` | Generate NSC9 barcode for data |
-| `memoryLocate(barcode)` | Retrieve data from barcode |
+| `memoryState(key, value, opts)` | Store key-value data with an optional TTL |
+| `memoryRecall(key)` | Retrieve a value by key |
+| `memoryLearn(key, content, opts)` | Store a markdown document |
+| `memoryQuery(key)` | Retrieve a document by key |
+| `memoryAddress(data, opts)` | Generate an NSC9 barcode for data |
+| `memoryLocate(barcode)` | Retrieve data from a barcode |
 | `memoryStats()` | Get memory statistics |
 | `memoryClear()` | Clear all memory |
 
-> Also available via MCP: `vant_memory_state`, `vant_memory_recall`, etc.
+The same memory surface is available over MCP as `vant_memory_state`, `vant_memory_recall`, `vant_memory_learn`, and the rest of the `vant_memory_*` family. Those tools are in the extended tier and need `vant tools enable <name>` before the MCP HTTP door exposes them.
 
 ## Submodules
 
-Access via `vant.<submodule>()`:
+These accessors live on `pkg.vant`. Some return a module object directly; others are factory functions and need `()`.
 
-| Submodule | What | Key Methods |
-|----------|------|------------|
-| `vant.brain` | Persistent memory | load(), save(), search() |
-| `vant.storage` | Storage layer | put(), get(), del() |
-| `vant.islands` | Lazy-loaded modules | load(), list(), hydrate() |
-| `vant.agents` | Agent management | spawn(), list(), kill() |
-| `vant.msg` | Agent messaging | send(), broadcast(), receive() |
-| `vant.citations` | Git-backed grounding | addSource(), getAll(), verify() |
-| `vant.mcp` | MCP server | start(), stop(), handlers() |
-| `vant.embed` | Vector embeddings | embed(), similarity() |
-| `vant.compute` | Code execution | execute(), sandbox() |
-| `vant.nodeRegistry` | Peer discovery | discover(), list(), announce() |
-| `vant.system` | OS status | cpu(), mem(), disk() |
-| `vant.metrics` | Performance stats | gauge(), counter(), histogram() |
-| `vant.lock` | Distributed lock | acquire(), release() |
-| `vant.cache` | Memoization | memoize(), clear() |
-| `vant.config` | Configuration | get(), set(), load() |
+| Accessor | Returns | Key methods |
+|----------|---------|-------------|
+| `vant.brain` | Brain module | `read()`, `write()`, `loadCorpus()` |
+| `vant.storage` | Storage facade | `get()`, `read()`, `write()`, `delete()` |
+| `vant.search` | Search module | `queryBrain()`, `hybrid()`, `semantic()`, `indexDocument()` |
+| `vant.islands` | Islands module | `load()`, `hydrate()`, `status()` |
+| `vant.agents` | Agents module | `spawn()`, `list()`, `kill()`, `delegate()` |
+| `vant.msg` | Messaging module | `send()`, `list()`, `channelMessages()` |
+| `vant.mcp` | MCP door module | `start()`, `stop()`, `listTools()`, `toolSurface()` |
+| `vant.audit` | Audit module | `log()`, `getLedger()`, `verify()`, `healthCheck()` |
+| `vant.event` | Event bus | `on()`, `emit()` |
+| `vant.citations()` | Citations module | `addSource()`, `getAll()`, `verify()` |
+| `vant.lock()` | Brain lock module | `acquireBrainLock()`, `releaseBrainLock()`, `brainLockStatus()` |
+| `vant.embed()` | Embedding module | `generate()`, `cosineSimilarity()` |
+| `vant.compute()` | Compute module | `invoke()`, `evaluate()`, `status()` |
+| `vant.config()` | Config module | `get()`, `set()`, `getAll()` |
+| `vant.nodeRegistry()` | Node registry module | `register()`, `discover()`, `list()` |
+| `vant.system()` | System module | `status()`, `healthy()` |
+| `vant.metrics()` | Metrics module | `inc()`, `setGauge()`, `observe()`, `snapshot()` |
+
+The root package also exports `brain`, `search`, `islands`, `agents`, `mcp`, `storage`, `sandbox`, `qos`, `escrow`, `network`, `server`, `stream`, `memory`, `api`, `boot`, `pipeline`, `format`, and `legal` directly.
 
 ## Event System and Discovery
 
-### Event System (AI-first)
+### Event System
 
-Vant emits events during operations, subscribe for reactive behavior:
+Vant emits events during operations. Subscribe with the runtime's `event` object:
 
-```js
-const event = require('./lib/event');
+```javascript
+const event = vant.event;
 
-// Subscribe
 event.on('agent:initialized', (agent) => { /* agent started */ });
 event.on('think:complete', (result) => { /* thought completed */ });
 event.on('learn:saved', (data) => { /* new learning */ });
-
-// Trigger: vant.init() → 'agent:initialized'
-// Trigger: vant.think() → 'think:complete'
-// Trigger: vant.learn() → 'learn:saved'
 ```
 
 | Event | When | Data |
 |-------|------|------|
-| `agent:initialized` | vant.init() complete | `{ id, name, role }` |
-| `think:complete` | vant.think() done | `{ query, insights, memories }` |
-| `learn:saved` | vant.learn() done | `{ key, category }` |
-| `module:discovered` | registry built | `{ count, capabilities }` |
-| `act:*` | operation lifecycle | `{ opKey, duration }` |
+| `agent:initialized` | `vant.init()` completes | `{ id, name, role }` |
+| `think:complete` | `vant.think()` completes | `{ query, insights, memories }` where `insights` and `memories` are counts |
+| `learn:saved` | `vant.learn()` completes | `{ key, category, contentLength }` |
+| `module:discovered` | Registry built | `{ count, capabilities }` |
+| `act:executing`, `act:completed`, `act:failed`, `act:blocked` | Operation lifecycle | `{ opKey, ... }` plus `duration` or `error` where applicable |
+
+The event bus works across modules. Many security and storage modules also emit their own families such as `vaf:*`, `sandbox:*`, `storage:*`, `network:*`, and `mcp:*`.
 
 ### Discovery Registry
 
-Auto-discover modules at runtime:
+`buildRegistry()` scans `lib/*.js` and tags each module by filename for discovery and tooling:
 
-```js
-// Scan all lib/*.js files
+```javascript
 const reg = vant.buildRegistry();
-// → { modules: Map(63), byCapability: Map(10) }
+// { version, built, modules: Map, byCapability: Map }
 
-// Filter by capability
 const memMods = vant.discover({ capability: 'memory' });
-const secMods = vant.discover({ capability: 'security' });
-
-// Find modules with capability
-const memNames = vant.findByCapability('memory'); 
-// → ['brain', 'islands', 'storage']
+const secNames = vant.findByCapability('security');
 ```
+
+The registry indexes module names and capability tags. It does not import or execute the modules it lists, and it is not a plugin loader.
 
 ### User Extensibility
 
-3 ways to extend without touching core:
-
-| Way | How |
-|-----|-----|
-| Add to `lib/` | Drop `.js` -> auto-discovered |
-| Add to `lib/connectors/` | Drop language connector -> auto-loaded |
-| Event subscriptions | Subscribe/emit anytime, no file needed |
-
-```js
-// Example: Listen to agent lifecycle
-const event = require('./lib/event');
-
-event.on('agent:initialized', async (agent) => {
-    // Custom setup when agent starts
-    await doMySetup(agent.id);
-});
-```
+| Way | What happens |
+|-----|--------------|
+| Add a module under `lib/` | `buildRegistry()` lists it and derives capability tags from its filename |
+| Add a language connector under `lib/connectors/` | The compute module auto-loads supported connectors |
+| Subscribe to events | React to runtime, security, and storage events without adding a core module |
 
 ## Full Reference
 
-See [API Reference](/vant/reference/api-runtime) for complete documentation:
-
-- All methods with examples
-- Error handling
-- Options reference
-- Type definitions
+See [API Reference](/vant/reference/api-runtime) for the full method list, options, and error codes.
 
 ---
 
 ## Related
 
 - [CLI Reference](/vant/reference/cli) - Command-line interface
-- [MCP Server](/vant/runtime/mcp) - MCP server tools
+- [MCP Server](/vant/runtime/mcp) - HTTP tool door and tool tiers
 - [Islands](/vant/essential/islands) - Lazy-loading integrations
 
 ## Next

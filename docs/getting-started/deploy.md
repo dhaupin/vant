@@ -24,7 +24,7 @@ Four listeners, all loopback-bound by default, all env-overridable. The map avoi
 | Webhook receiver (`lib/webhooks.js`) | 3467 | `VANT_WEBHOOK_PORT` | `VANT_WEBHOOK_BIND` |
 | Metrics/health HTTP (`lib/health.js`) | 3468 | `VANT_HEALTH_PORT` | `VANT_HEALTH_BIND` |
 | Mesh crew bus (`lib/genesis.js`) | 4890-4892 | per-call `port` opt | - |
-| Headless mode | follows 3456 | `VANT_SERVER_PORT` | `VANT_SERVER_BIND` |
+| Headless pod | MCP 3457 + REST 3456 | `VANT_MCP_PORT` / `VANT_SERVER_PORT` | `VANT_SERVER_BIND` |
 
 Before 0.8.6 (pass 127): the webhook receiver defaulted to the REST port (3456 - a guaranteed collision), the mesh node runner defaulted its MCP door to 3456 too, islands fell back to 3100 (Loki's port), headless hardcoded port 3000, and the health HTTP server was the one listener that bound all interfaces.
 

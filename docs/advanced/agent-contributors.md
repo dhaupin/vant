@@ -61,7 +61,7 @@ The loop is deliberately boring. Nothing depends on cleverness; it depends on th
 Every fix ships with the test that proves it. Not sometimes - every fix. The project calls these tests **pins**, and they are named in the commit that ships them.
 
 ```text
-axolotl: pass 68 - Wave H third-org rites: the commons key ring
+agent-crew: pass 68 - Wave H third-org rites: the commons key ring
 
 - genesis.admit/accept: admit never re-keys the ring secret...
 - THREE latent secret.js bugs fixed: get-after-set shape mismatch...
@@ -77,7 +77,7 @@ For contributors, the practical bar:
 # touched a lib module? its suite runs with your change
 node tests/<the-suite>.test.js
 
-# touched docs? both gates run clean
+# touched docs? the docs gate chain runs clean
 npm run lint:docs
 ```
 

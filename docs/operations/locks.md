@@ -9,9 +9,7 @@ description: The two lock types (authorization lease and cross-process mutex), t
 
 # Locks
 
-> Two lock types, deliberately separate: the **lease** answers "who may write
-> to this brain", the **mutex** answers "not at the same time". Neither
-> substitutes for the other.
+> Two lock types, deliberately separate: the **lease** answers "who may write to this brain", the **mutex** answers "not at the same time". Neither substitutes for the other.
 
 ## The two types
 

@@ -37,19 +37,19 @@ vant migrate --dry-run    # what would move, touches nothing
 vant migrate --status     # layout version, pending steps, detection evidence
 ```
 
-Already-multi-brain trees are a no-op: `vant migrate` reports up to date and changes nothing. `vant health` also tells you when a tree is still legacy.
+Already-multi-brain trees are a no-op: `vant migrate --status` reports up to date and changes nothing. `vant health` also tells you when a tree is still legacy.
 
 ## The manual path
 
 ```bash
-vant migrate --status              # what's pending and why
-vant migrate --dry-run             # preview the moves, no changes
-vant migrate --brain-name mybrain  # choose the imported brain's name
-vant migrate                       # apply the import
-vant start --no-migrate            # start without the auto-import (advanced)
+vant migrate --status                       # what's pending and why
+vant migrate --dry-run                      # preview the moves, no changes
+vant migrate --apply --brain-name mybrain   # choose the name and apply the import
+vant migrate --apply                        # apply the import
+vant start --no-migrate                     # start without the auto-import (advanced)
 ```
 
-`vant start` runs the same migration as `vant migrate`; both accept the same naming options. The full flag list is in the [CLI Reference](/vant/reference/cli).
+`vant start` runs the same migration automatically with `--apply`; `--no-migrate` skips it. The full flag list is in the [CLI Reference](/vant/reference/cli).
 
 ## How your brain gets named
 
@@ -72,7 +72,7 @@ Names are segment-validated. A hostile or invalid name falls back to the default
 | Marked honestly | If verification fails, the success marker is withheld and the next run retries |
 | Idempotent    | Re-runs are no-ops; a missing marker falls back to content detection for crash recovery |
 
-In practice this means a broken import never reports success, and running `vant migrate` twice cannot corrupt anything.
+In practice this means a broken import never reports success, and running `vant migrate --apply` twice cannot corrupt anything.
 
 ## Verify after the import
 
@@ -89,8 +89,8 @@ Pull the new image and start it as usual: the migration runs inside the containe
 
 ## Troubleshooting
 
-- **The import says a step is pending forever.** Run `vant migrate` to apply it, then `vant migrate --status`. If verification failed, the marker was withheld on purpose: your content was moved, the layout was not marked done, and the next run retries. Inspect `models/public/<brain>/` and `models/private/<brain>/` if it keeps failing.
-- **The brain got the wrong name.** Re-run is a no-op on a settled tree, so choose the name during the first import: `vant migrate --brain-name <name>`.
+- **The import says a step is pending forever.** Run `vant migrate --apply` to apply it, then `vant migrate --status`. If verification failed, the marker was withheld on purpose: your content was moved, the layout was not marked done, and the next run retries. Inspect `models/public/<brain>/` and `models/private/<brain>/` if it keeps failing.
+- **The brain got the wrong name.** Re-run is a no-op on a settled tree, so choose the name during the first import: `vant migrate --apply --brain-name <name>`.
 - **Something looks stale.** `vant migrate --dry-run` is always safe and shows exactly what the detection sees, with per-step evidence.
 
 ---

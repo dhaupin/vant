@@ -11,7 +11,7 @@ nav_order: 124
 
 Vector embeddings for brain search and similarity.
 
-> Requires AI provider (OpenAI, Anthropic, etc.)
+Three providers are shipped: `hash` (default, always works, no network), `local` (optional `@xenova/transformers`), and `openai` (needs `OPENAI_API_KEY`). There is no Anthropic embedding provider in this module.
 
 ## Functions
 
@@ -25,7 +25,7 @@ Vector embeddings for brain search and similarity.
 | `listProviders()` | List available |
 | `getProviderInfo()` | Active provider info |
 
-Also exported: `project2d(vectors, options)` (the seeded Johnson- Lindenstrauss 2D projection the dashboard semantic map consumes) and the `EMBED_DIM: 384` constant.
+Also exported: `getProvider()`, `getStatus()`, `project2d(vectors, options)` (the seeded Johnson-Lindenstrauss 2D projection the dashboard semantic map consumes), and the `EMBED_DIM: 384` constant.
 
 ## Usage
 

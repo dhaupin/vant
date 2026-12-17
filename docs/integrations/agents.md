@@ -63,8 +63,8 @@ const agent = agents.get('agent_abc123');
 ## Pause and Resume
 
 ```javascript
-agents.pause('agent_abc123');
-agents.resume('agent_abc123');
+await agents.pause('agent_abc123');
+await agents.resume('agent_abc123');
 ```
 
 ## Prune Stale Agents

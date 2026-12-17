@@ -47,7 +47,9 @@ A four-line driver does the merge. It appends the other branch's records and dro
 
 ```sh
 #!/bin/sh
-# scripts/merge-myc-delta.sh - %O %A %B -> base, current, other
+# Example only: this repository does not ship the script. Save it at
+# scripts/merge-myc-delta.sh if you use this merge driver.
+# %O %A %B -> base, current, other
 { cat "$2"; tail -c +7 "$3"; } > "$2.tmp" && mv "$2.tmp" "$2"
 ```
 
@@ -73,15 +75,9 @@ The driver is not shipped upstream yet. See [mycelium #49](https://github.com/dh
 
 ## The pinned reader and wire
 
-Vant does not track mycelium `main`. The Node reader is copied in at one commit:
-`lib/vendor/mycelium/` holds `mycelium-snapshot.js` and `codec-core.js`, and
-`VENDOR.json` records the commit (`fb451ee`), the upstream and local sha256 of
-every declared file, the container versions the reader was vendored for
-(`MYCS3` / `MYCD3`), and each `[vant-vendor]` patch.
+Vant does not track mycelium `main`. The Node reader is copied in at one commit: `lib/vendor/mycelium/` holds `mycelium-snapshot.js` and `codec-core.js`, and `VENDOR.json` records the commit (`fb451ee`), the upstream and local sha256 of every declared file, the container versions the reader was vendored for (`MYCS3` / `MYCD3`), and each `[vant-vendor]` patch.
 
-`tests/mycelium-pin.test.js` fails when a declared file no longer matches its
-recorded hash, and the failure names the remedy: re-vendor from the recorded
-commit and re-run the format tests.
+`tests/mycelium-pin.test.js` fails when a declared file no longer matches its recorded hash, and the failure names the remedy: re-vendor from the recorded commit and re-run the format tests.
 
 A newer container is refused by name, never parsed best-effort:
 
@@ -91,9 +87,7 @@ A newer container is refused by name, never parsed best-effort:
 | `MYCS4` or `MYCD4` | `E_MYCELIUM_FORMAT_UNSUPPORTED` (re-vendor deliberately) |
 | a different sidecar `contract` | `E_MYCELIUM_CONTRACT_UNSUPPORTED` |
 
-`vant doctor` prints the pinned commit, the container versions and the wire
-contract on one line. It does not contact the sidecar (the doctor opens no
-sockets), so a live health answer comes from a vector search, not from doctor.
+`vant doctor` prints the pinned commit, the container versions and the wire contract on one line. It does not contact the sidecar (the doctor opens no sockets), so a live health answer comes from a vector search, not from doctor.
 
 ## Limits you should know
 

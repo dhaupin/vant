@@ -53,12 +53,13 @@ The server listens on `127.0.0.1:3457`. Full client setup lives in [MCP](/vant/r
 
 ## The map
 
-Ten sections, in the order most people need them:
+Core sections, in the order most people need them:
 
 | Section | The one-line tour | The door |
 |---------|-------------------|----------|
 | [Getting started](/vant/getting-started/) | Install, configure, first run, agent habits | [Open](/vant/getting-started/) |
 | [Memory](/vant/memory/) | Brain files, memory store, search, horcrux, stego | [Open](/vant/memory/) |
+| [Brain](/vant/brain/memory-conflicts) | Conflict refusal, revisions, retrieval trust grades | [Open](/vant/brain/memory-conflicts) |
 | [Runtime](/vant/runtime/) | The programmatic API, MCP server, headless REST | [Open](/vant/runtime/) |
 | [Essential](/vant/essential/) | Architecture, boot, islands, extensibility | [Open](/vant/essential/) |
 | [Multi-agent](/vant/multi-agent/) | Brains, branches, crews, succession, federation | [Open](/vant/multi-agent/) |
@@ -67,6 +68,9 @@ Ten sections, in the order most people need them:
 | [Integrations](/vant/integrations/) | Git providers, Docker, Telegram, agent skills | [Open](/vant/integrations/) |
 | [Reference](/vant/reference/) | Every CLI door, config keys, MCP tools, errors | [Open](/vant/reference/) |
 | [Advanced](/vant/advanced/) | Search internals, efficiency, style, release rules | [Open](/vant/advanced/) |
+| [Conformance](/vant/conformance/evidence-bundle) | ISO 9001 and ISO 27001 evidence bundles | [Open](/vant/conformance/evidence-bundle) |
+| [Architecture decisions](/vant/adr) | Security decisions with code evidence | [Open](/vant/adr) |
+| [About and legal](/vant/about/trust) | Trust claims, data minimization, license, subject access | [Open](/vant/about/trust) |
 
 ## Why files in git, in one breath
 
