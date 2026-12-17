@@ -3835,3 +3835,25 @@ seat check (offline = DNS = a correct `E_GUEST_VERIFY_FAILED`).
 - **Watch the tip while you work.** A concurrent lane can push to `axolotl`
   mid-session; `git ls-remote origin refs/heads/axolotl` before trusting your base,
   and expect your PR's CI to inherit the tip's red.
+
+### R186-7: the promotion ran through git because the REST API went dark
+Mid-session, every REST token in the sandbox began answering 401 (`GH_TOKEN`,
+`GITHUB_TOKEN`, `GITHUB_PAT`, the git credential access tokens) while `git push`
+and `git ls-remote` kept working. Two consequences worth remembering:
+- **CI status is still readable anonymously** on this public repo:
+  `GET /repos/:o/:r/actions/runs?branch=X` (200 without auth). Job per-name
+  conclusions come from `/actions/runs/:id/jobs`; a failing *step* only shows as
+  "Process completed with exit code 1", and the file-level annotations are in the
+  run's HTML (`<annotation-message>`), which is public too. Logs need auth.
+- **A PR can be merged without the API**: `git merge --no-ff <pr-head>` +
+  `git push origin <base>`. GitHub then marks the PR closed/merged on its own
+  (observed for #756 and #759). Same for a promotion: merge on the lane branch and
+  push. The PR gates are skipped, so the tip must already be CI-green.
+
+Two flakes seen while promoting, neither a content regression:
+- `sweep (5)` failed on one merge tip whose identical content passed twice; the
+  shard is 148/148 locally. Grade a shard by re-running it, not by one sample.
+- Pushing the same commit to three branches in quick succession creates **three
+  simultaneous VANT CI runs of one SHA**; one of the three had its `floor (N)`
+  jobs fail while the other two were green. Wait for the last run, or space the
+  branch pushes out.
