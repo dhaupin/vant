@@ -43,7 +43,7 @@ Vant comes with built-in islands (`DEFAULT_ISLANDS` in `lib/islands.js`):
 
 ### Step 1: Extend Islands
 
-The no-fork path is `islands.createIsland(name, { type, triggers })` from `lib/islands.js` (shown under [Island Manifest](#island-manifest) below); editing `DEFAULT_ISLANDS` in `lib/islands.js` is the fork-and-ship alternative:
+The no-fork path is `islands.createIsland(name, { type, triggers, source })` from `lib/islands.js` (shown under [Island Manifest](#island-manifest) below); editing `DEFAULT_ISLANDS` in `lib/islands.js` is the fork-and-ship alternative:
 
 ```javascript
 const DEFAULT_ISLANDS = {
@@ -66,9 +66,9 @@ const islands = require('./lib/islands');
 const available = islands.getAvailable();
 // [{ key: 'identity', name: 'Identity', type: 'static' }, ...]
 
-// Find triggers in prompt
-const triggers = islands.findTriggers('What herbs help with sleep?');
-// ['herb', 'plant', 'medicine'] once an herbalism island is registered
+// Find islands whose triggers match the prompt
+const matches = islands.findTriggers('What herbs help with sleep?');
+// ['herbalism'] once an herbalism island is registered
 
 // Auto-hydrate from prompt
 await islands.autoHydrate('I need to work with GitHub PRs');
@@ -130,6 +130,7 @@ const islands = require('./lib/islands');
 
 islands.createIsland('herbalism', {
     type: 'lazy',
+    source: 'storage',
     triggers: ['herb', 'plant']
 });
 // -> { name: 'herbalism', type: 'lazy', source: 'storage', triggers: ['herb', 'plant'] }

@@ -35,9 +35,9 @@ This gate is deliberate and shared with every other CLI input path; do not file 
 
 ## How It Works
 
-### 1. Windowed Entropy Scan
+### 1. Fixed-Chunk Entropy Scan
 
-The algorithm scans data with a sliding window (default 8 bytes), calculating Shannon entropy for each position:
+The algorithm splits data into consecutive fixed-size chunks (default 8 bytes) and calculates Shannon entropy for each chunk:
 
 ```text
 Input: "aaaaaaaaXYaabcdefg..."
@@ -50,8 +50,8 @@ Output: [stable][spike][stable][spike]...
 H = -Σ P(x) log₂ P(x)  (normalized 0-1)
 ```
 
-- `H < 0.5` = predictable, repetitive (stable)
-- `H > 0.85` = unique, random-looking (spike)
+- `H < threshold` (default `0.85`) = predictable, repetitive (stable)
+- `H >= threshold` = unique, random-looking (spike)
 
 ### 2. Stable vs Spike
 
@@ -133,7 +133,7 @@ vant compress <file> -t 0.9       # Custom threshold
 vant compress <file.vpatch> -d     # -d / --decompress
 ```
 
-(The older `--output` long spelling is accepted too; `-o` and `--output` are the same flag, as are `-d` and `--decompress`.)
+`-o` and `--output` set the output directory (default `models/latent`); `-d` and `--decompress` restore a `.vpatch` file.
 
 ## API Reference
 
@@ -145,7 +145,7 @@ const entropy = require('./lib/entropy-patch');
 
 ### scan()
 
-Windowed entropy scan (the classifier behind everything else):
+Fixed-chunk entropy scan (the classifier behind everything else):
 
 ```javascript
 const scanned = entropy.scan(buffer, { windowSize: 8, threshold: 0.85 });
@@ -168,7 +168,7 @@ Lossless: segments store the ORIGINAL bytes verbatim (base64 in the envelope); `
 
 ```javascript
 const result = entropy.compress(bufferOrPath, outputDir, { windowSize, threshold });
-// { path: '<out>/<name>.vpatch', latentSeed: <sha256 of ORIGINAL>, metadata }
+// { path: '<out>/<name>.vpatch', latentSeed: <sha256 of ORIGINAL>, metadata, segments }
 
 const back = entropy.decompress(vpatchPath, outputPath);
 // { path, byteCount } - original byte length restored exactly
@@ -188,7 +188,7 @@ entropy.shannonEntropy(buffer); // H(bytes), normalized 0-1
 
 | Parameter | Default | Range | Description |
 |-----------|---------|-------|-------------|
-| `windowSize` | 8 | 1-1024 | Bytes per sliding window |
+| `windowSize` | 8 | 1-1024 | Bytes per chunk |
 | `threshold` | 0.85 | 0-1 | Entropy cutoff (H below = stable) |
 
 ### Adaptive Mode
@@ -202,13 +202,12 @@ const patch = entropy.createAdaptivePatch(buffer, { sensitivity: 1.5, windowSize
 // patch.metadata: spike/stable counts at the calibrated threshold
 ```
 
-**Algorithm:** `threshold = μ + k × σ` (rolling mean + k × standard deviation)
+**Algorithm:** `threshold = μ + k × σ` (mean + k × standard deviation of the file's chunk entropies, clamped to 0.01-0.99)
 
 | Option | Default | Range | Description |
 |--------|---------|-------|-------------|
 | `sensitivity` | 1.5 | 0.1-10 | k-factor for threshold (lower = more spikes) |
-| `windowSize` | 64 | 1-1024 | Bytes per sliding window |
-| `historyLimit` | 1000 | 10-10000 | Max entropy history to track |
+| `windowSize` | 8 | 1-1024 | Bytes per chunk |
 
 **CLI Usage:**
 ```bash

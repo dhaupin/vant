@@ -188,7 +188,7 @@ The TTL clamp is also dual-path now: `market.skillsTradeTtlMs` is clamped to 60s
 | **QC self-buy refused** at buy time | same (QC pass-204) |
 | **QC settle identity** (third-party/anonymous refused; debit lands on the real buyer exactly once) | same (QC pass-204) |
 | **QC expired-hold prune** (starvation regress) | `tests/escrow.test.js` (QC pass-204) |
-| grand tour door count 311 to 317 | `tests/e2e-grand-tour.test.js` gate B |
+| gate B door floor (`/tools >= 328`) | `tests/e2e-grand-tour.test.js` gate B |
 
 ---
 

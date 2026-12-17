@@ -131,7 +131,7 @@ async function ragAgent(question) {
 
 ```javascript
 const result = await search.hybrid('question', { limit: 5 });
-// result.fused is the BM25-ranked result list (identical to result.results)
+// result.fused is the returned result list (identical to result.results)
 const semantic = await search.semantic('question', { limit: 5 });
 ```
 

@@ -26,7 +26,7 @@ Default definitions live in `lib/islands.js` (`DEFAULT_ISLANDS`). `models/privat
 | linear | lazy | declared slot (loads null) | linear, project, issue, tracker |
 | trust | lazy | runtime (`lib/trust`) | trust, reputation, score |
 | market | lazy | runtime (`lib/market`) | market, trade, listing, bid |
-| evolution | lazy | declared slot (loads null) | evolution, session, insight, learning |
+| evolution | lazy | runtime slot with no module (loads null) | evolution, session, insight, learning |
 
 A definition may name one of the closed source list (`corpus`, `storage`, `runtime`), or no source at all for a declared slot with nothing wired. An unknown source refuses with `E_ISLAND_SOURCE_UNKNOWN`; an unlisted runtime name refuses with `E_ISLAND_RUNTIME_UNKNOWN`.
 
