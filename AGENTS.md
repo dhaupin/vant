@@ -3780,3 +3780,21 @@ BOTH the `ci` job's stats leg and `sweep`'s `gen-stats-check` with
 `STATS: DRIFT (testSuites: committed=N computed=N+1)`. Fix: `node
 web/home/scripts/gen-stats.mjs` in the same commit as the new test, then
 `--check` to prove it.
+
+### R186-4: the cadence gate re-graded the whole promotion (the same class, a second gate)
+After the row gate went green, the promotion failed `CADENCE: FAIL (70 findings)` -
+all PREFIX refusals against commits merged months ago. The PREFIX rule grades what
+a PR introduces; a promotion's range is 302 already-graded commits. Fix in
+`scripts/cadence.js`: when the base is `staging`/`main`, the SUBJECTS come from
+`--prefix-base` (default `origin/axolotl`) guarded by `merge-base --is-ancestor`;
+the FILE list stays on the PR base (a promotion's diff is the whole delta, which
+is what the changelog/code-touch rules want); an empty subject range is the
+correct state for a promotion. The workflow now fetches `origin/axolotl` for a
+staging/main PR. Pin: `tests/promotion-cadence.test.js` (4, throwaway repo; the
+promotion pin is red pre-fix, `cadence-gate` 22/22 unchanged).
+
+**The reusable law:** every per-change gate that diffs against the PR base
+(row gate, cadence PREFIX, and any future one) is wrong for a promotion, because
+`staging`/`main` lag by hundreds of commits. Walk every gate that takes
+`origin/$BASE_REF` before opening a promotion, and give each one the reviewed-tip
+rule. Expect the next promotion to surface one more.
