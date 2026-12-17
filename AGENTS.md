@@ -3754,3 +3754,16 @@ claiming a gap.
 is `staging` unless its head is `main` OR it carries the `promotion` label. The
 repo had NO such label, so `promote/axolotl-to-staging` -> `staging` reds the `ci`
 job until one exists: create the label once, then apply it per promotion PR.
+
+### R186-3 (high for the lane): the row gate blocked the house's own promotion
+The gate diffs a PR against its OWN base, so a promotion PR (axolotl -> staging,
+302 commits) reported ~40 `UNCLASSIFIED lib/<module>.js` + one
+`SENSITIVE-GAP-TOUCHED` for modules that landed, reviewed, months ago. A gate the
+canonical flow can never satisfy. Fix (`.github/workflows/test.yml`): a `staging`
+or `main` PR diffs against `origin/axolotl` (the reviewed tip), guarded by
+`git merge-base --is-ancestor origin/axolotl HEAD`; every other PR keeps its base,
+and a hotfix promotion (axolotl not an ancestor) falls back to the base = the
+conservative direction. Pin: `tests/promotion-row-gate.test.js` (4) - three
+workflow-shape pins (red when the step is reverted) and one throwaway-repo pin
+grading the git semantics both ways (identical promotion diffs empty; a post-tip
+module still shows).
