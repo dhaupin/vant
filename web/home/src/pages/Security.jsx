@@ -15,7 +15,7 @@ export default function Security() {
     return (
         <section>
             <div className="container">
-                <div className="sec-head"><span className="sec-idx">01</span><h2>Security</h2></div>
+                <div className="sec-head"><span className="sec-idx">01</span><h1>Security</h1></div>
                 <p className="sub">The design law everywhere in Vant is <strong>fail-closed</strong>: a missing key, a hostile input, or a dead dependency refuses loudly, it never half-writes state.</p>
 
                 <div className="dual-cta" style={{ maxWidth: 'none' }}>

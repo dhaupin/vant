@@ -6,9 +6,9 @@
  * refusal is countersigned typed too, and a template row may make its
  * record BINDING (record: 'required' — a route that skips it is not
  * built, exactly like a reordered stage); (§2) custom-code payload lanes —
- * gdscript and binary are DECLARED-ABSENT on the roster (the roster names
- * its own holes; encode/decode refuse typed until a runner exists — the
- * qr/png precedent verbatim); (§3) party routes — `by` accepts a peer set
+ * gdscript and binary (plus the png raster lane) are real available lanes:
+ * each round-trips its payload beside the verified packet and refuses bad
+ * input typed, and none of them executes carried code; (§3) party routes — `by` accepts a peer set
  * (a pod): the hold rides the pod, the identity stays individual
  * (`actingBy` acts), the bill declares the hold WHOLE (pod↔pod, solo↔solo).
  *
@@ -45,26 +45,27 @@ async function main() {
 
     // ---------------- §2 the declared-absent payload lanes -------------------
 
-    await pin('FLIP: the roster names its payload holes — gdscript + binary declared, encode/decode refuse typed', () => {
+    await pin('FLIP: the payload lanes are real — gdscript + binary available, round-trip, and refuse bad input typed', () => {
         const lanes = carriers.list();
         const gd = lanes.find((l) => l.id === 'gdscript');
         const bin = lanes.find((l) => l.id === 'binary');
         assert.ok(gd && bin, 'both lanes on the roster');
-        assert.strictEqual(gd.available, false);
+        assert.strictEqual(gd.available, true);
         assert.strictEqual(gd.family, 'payload');
         assert.strictEqual(gd.carries, 'code-gdscript');
-        assert.ok(/runner/i.test(gd.blocker), 'the blocker names the missing runner (nothing pretends)');
+        assert.strictEqual(bin.available, true);
         assert.strictEqual(bin.family, 'payload');
         assert.strictEqual(bin.carries, 'payload-binary');
-        // the refusal is typed, verbal and honest on every verb
-        for (const lane of ['gdscript', 'binary']) {
-            assert.throws(() => carriers.encode(travel.mint({ to: 'x', from: 'y', body: {} }), lane),
-                (e) => e.code === 'E_CARRIER_CARRIER' && /runner|absent/i.test(e.message));
-            assert.throws(() => carriers.get(lane).decode('AAAA'),
-                (e) => e.code === 'E_CARRIER_CARRIER');
-            assert.throws(() => carriers.get(lane).matches(travel.mint({ to: 'x', from: 'y', body: {} })),
-                (e) => e.code === 'E_CARRIER_CARRIER');
-        }
+        const t = travel.mint({ to: 'x', from: 'y', body: { n: 1 } });
+        const gdArt = carriers.encode(t, 'gdscript', { code: 'extends Node\n' });
+        assert.strictEqual(carriers.decode('gdscript', gdArt).code, 'extends Node\n');
+        const binArt = carriers.encode(t, 'binary', { bytes: Buffer.from([1, 2, 3]) });
+        assert.strictEqual(carriers.decode('binary', binArt).base64, Buffer.from([1, 2, 3]).toString('base64'));
+        // Bad input still refuses typed (no raw throw, no silent pass).
+        assert.throws(() => carriers.encode(t, 'gdscript'), (e) => e.code === 'E_CARRIER_SHAPE');
+        assert.throws(() => carriers.encode(t, 'binary'), (e) => e.code === 'E_CARRIER_SHAPE');
+        assert.throws(() => carriers.get('gdscript').decode('AAAA'), (e) => e.code === 'E_CARRIER_SHAPE');
+        assert.throws(() => carriers.get('binary').decode('AAAA'), (e) => e.code === 'E_CARRIER_SHAPE');
     });
 
     await pin('the roster stays honest BESIDE the new lanes (built-ins untouched, no over-reach)', () => {
@@ -74,7 +75,7 @@ async function main() {
         assert.ok(lanes.some((l) => l.id === 'svg' && l.available));
         assert.ok(lanes.some((l) => l.id === 'json' && l.available));
         assert.ok(lanes.some((l) => l.id === 'qr' && l.available));
-        assert.ok(lanes.some((l) => l.id === 'png' && !l.available), 'png still absent');
+        assert.ok(lanes.some((l) => l.id === 'png' && l.available), 'png raster lane is real');
         void lanes;
     });
 

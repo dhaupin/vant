@@ -43,37 +43,42 @@ export default function StructAudit() {
     <div>
       <h1 className="text-lg font-semibold">Struct audit</h1>
       <p className="mt-1 text-sm text-ink-soft">
-        The five STRUCT families' findings, combined. All five cards ride
-        their live stamped feeds (the crashtest verdict ledger, the
-        packstruct dual emit, the eyestruct gate, the poststruct shipped
-        audit over the baked home dist, and depstruct's dependency ledger
-        census) — nothing here is fetched or graded beyond what a stamp
-        measured.
+        Saved reports from five checks: packstruct, crashtest, eyestruct,
+        poststruct, and depstruct. Each card shows what its check found. This
+        page only reads saved results. It does not run checks.
       </p>
 
-      <Help text="The kit's contract: a feed is { source, ok, version?, generatedAt?, counts?, findings?, mock?, error? }; verdicts derive pure — PASS / FINDINGS / ABSENT (there is no DRIFT band until a feed carries drift semantics); an unknown source is a typed E_STRUCT_SOURCE refusal, never a guess. poststruct's adapter parses the landed package's real --json emit ({ schema: 1, counts: { fail, warn }, findings: [{ page, id, level, message }] }), refusing shape drift typed.">
+      <Help text="Each card shows one saved report and one result: PASS, FINDINGS, or ABSENT. A missing or invalid report shows an error instead of a pass, and an unknown check name is rejected.">
         <p className="mb-3 mt-4 text-xs font-semibold uppercase tracking-wider text-ink-soft">
-          The STRUCT families
+          Saved check reports
         </p>
       </Help>
 
-      <StructAuditBoard feeds={FEEDS} />
+      <div className="min-w-0 [overflow-wrap:anywhere]">
+        <StructAuditBoard feeds={FEEDS} />
+      </div>
 
       <div className="mt-6 rounded-lg border border-line bg-surface p-4 text-sm text-ink-soft">
-        <p className="font-medium text-ink">The honest guarantees of this page</p>
+        <p className="font-medium text-ink">How to read these reports</p>
         <p className="mt-1">
-          1. Every stamped card shows its stamp's own date and provenance
-          (the _stamp receipt) — there is no unlanded card left; the skeleton
-          epoch closed when poststruct's npm package landed (2026-11-02).
-          2. The poststruct card renders what the baked-dist audit measured:
-          warns state themselves (dash-class rides demoted per the repo
-          config — this site's copy writes dashes by design); a FAIL verdict
-          shows FINDINGS and fails the CI audit gate.
+          Each card shows the date and source of its saved report. All five
+          checks have live reports.
+        </p>
+        <p className="mt-1">
+          The poststruct card shows what the site check measured. Warnings stay
+          warnings. A failed result shows FINDINGS and fails the build check.
         </p>
         <p className="mt-2">
-          If a card ever shows a verdict without its underlying emit, that is
-          a bug in this module — file it against the STRUCT page, not the
-          tools themselves.
+          If a card shows a result without a report behind it, that is a bug on
+          this page. Report it on the{" "}
+          <a
+            href="https://github.com/dhaupin/vant/issues"
+            rel="noopener"
+            className="text-accent underline hover:no-underline"
+          >
+            project issue tracker
+          </a>
+          .
         </p>
       </div>
       {/* the typed refusal stays exported + reachable so callers of the

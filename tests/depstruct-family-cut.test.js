@@ -117,7 +117,11 @@ test('this repo declares every family engine at its recorded cut', () => {
     const drift = Object.entries(pins)
         .filter(([name]) => deps[name])
         .filter(([name, pin]) => {
-            const m = /^\^(\d+)\.(\d+)\./.exec(deps[name]);
+            // An exact pin (`"1.4.0"`) is a valid declaration: the family
+            // cut is compared in the minor, and the CI job that caught this
+            // (`sweep (5)` on f4284af7) read `crashtest declares 1.4.0 but
+            // the cut is 1.4.0` because only a caret range matched.
+            const m = /^(?:\^|~|>=|=|v)?(\d+)\.(\d+)\./.exec(deps[name]);
             const w = /^(\d+)\.(\d+)\./.exec(pin);
             return !m || m[1] !== w[1] || m[2] !== w[2];
         })

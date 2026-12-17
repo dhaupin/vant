@@ -1,0 +1,7 @@
+{
+  "schemaVersion": 1,
+  "name": "lane-shapes",
+  "description": "The lane-shapes compliance check pack (govstruct PRD section 11, issue #43). A packstruct SPEC v1 check-profile pack: pure-reading verifiers over govstruct.config.json and the committed workflows. It keeps the gate claims honest - a gate declared true with no CI lane refuses by name, and a lane that runs a tool the config marks false is drift.",
+  "version": "0.1.0",
+  "entry": "index.mjs"
+}

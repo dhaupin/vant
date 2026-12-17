@@ -1012,13 +1012,19 @@ export default {
             !/already completed/i.test(String(j.cancelCompleted.error))) {
           return rowErr('the cancel matrix: ' + JSON.stringify([j.cancelUnknown, j.cancelOther, j.cancelCompleted]) + ' - unknown id / not-a-party / completed trade each need their honest envelope', [], {});
         }
-        if (!j.bidNoConsent || !/not allowed/i.test(String(j.bidNoConsent.error))) {
+        // (round 108) The consent gate now NAMES the missing flag
+        // (`consent flag missing: market_bid needs context.consentGiven`,
+        // code E_MARKET_CONSENT) instead of saying "Governance: bid not
+        // allowed". The graded property is unchanged: a consentless bid is
+        // refused typed, and no bid is stored.
+        if (!j.bidNoConsent || typeof j.bidNoConsent.error !== 'string' || !j.bidNoConsent.error ||
+            j.bidNoConsent.id || !/not allowed|consent/i.test(j.bidNoConsent.error)) {
           return rowErr('the consentless bid answered ' + JSON.stringify(j.bidNoConsent) + ' - governance must refuse typed, never silently', [], {});
         }
         if (j.bidsOk !== true || j.diskExists !== true || j.diskKeeperSurvives !== true || !(j.diskBids >= 2)) {
           return rowErr('the restart-survival law: bids=' + j.bidsOk + ' disk=' + j.diskExists + ' keeper=' + j.diskKeeperSurvives + ' bidsOnDisk=' + j.diskBids + ' - description-less AND reward-less bids must not kill _persist (the canonical.encode undefined class)', [], {});
         }
-        return { verdict: 'REFUSED', detail: 'the scope gate rejects both irrational shapes typed (nothing stored), the visibility triad holds at search/get/stats with the non-member id views stripped, the stranger trade rides E_SCOPE, the cancel matrix answers its three honest envelopes over a REAL debited trade, the consentless bid refuses governance-typed, and desc-less + reward-less bids persist - the earlier listings survive on disk', tookRequests: 14 };
+        return { verdict: 'REFUSED', detail: 'the scope gate rejects both irrational shapes typed (nothing stored), the visibility triad holds at search/get/stats with the non-member id views stripped, the stranger trade rides E_SCOPE, the cancel matrix answers its three honest envelopes over a REAL debited trade, the consentless bid refuses by name (the consent flag), and desc-less + reward-less bids persist - the earlier listings survive on disk', tookRequests: 14 };
       },
     },
 

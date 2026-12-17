@@ -43,6 +43,9 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'vant-r71tf-'));
 process.env.VANT_GATE_QUIET = '1';
 process.env.VANT_GUESTS_MAX = '500';
 process.env.VANT_TMP_ROOT = path.join(tmp, 'tmp-space');
+// (vant#684) this suite drives agent_list through the door; opt into the full
+// surface so the default core tier does not hide the roster tool.
+process.env.VANT_TOOL_TIER = 'all';
 
 const BRAIN = require('./scratch-brain').scratchBrain('r71tenant');
 

@@ -33,6 +33,8 @@ function flagVal(flag) {
 
 const market = require('../lib/market');
 const config = require('../lib/config');
+const errors = require('../lib/error');
+const { statusForResult, formatRefusal } = require('../lib/status-result');
 
 function callerId() {
     // The CLI process identity: explicit flag > VANT_AGENT_ID > 'cli'
@@ -40,9 +42,30 @@ function callerId() {
     return viaFlag || process.env.VANT_AGENT_ID || 'cli';
 }
 
+// (round 122) One verdict shape for both refusal paths: statusForResult gives
+// the table class, formatRefusal the '[CODE STATUS] (retry after Ns)' tail.
+function _verdictFor(r) {
+    const v = statusForResult(r);
+    if (v.refusal) return v;
+    // Legacy contract: a returned object with `error` is a refusal even when
+    // extra data fields sit beside it; flag it so the helper classifies it.
+    if (r && typeof r === 'object' && r.error) {
+        return statusForResult(Object.assign({}, r, { ok: false }));
+    }
+    return v;
+}
+
+function _refusalLine(r) {
+    const v = _verdictFor(r);
+    const raw = r && typeof r.error === 'string' ? r.error : null;
+    const detail = v.detail
+        || (raw && raw !== v.code ? raw : null)
+        || v.message || 'refused';
+    return detail + ' ' + formatRefusal(v);
+}
+
 function _fail(r) {
-    console.error('Market refused: ' + (r.error || 'unknown'));
-    if (r.code) console.error('  code: ' + r.code);
+    console.error('Market refused: ' + _refusalLine(r));
     process.exit(1);
 }
 
@@ -53,8 +76,7 @@ function _fail(r) {
 function _printVerdict(out) {
     console.log(JSON.stringify(out, null, 2));
     if (out && typeof out === 'object' && out.error) {
-        console.error('Market refused: ' + out.error);
-        if (out.code) console.error('  code: ' + out.code);
+        console.error('Market refused: ' + _refusalLine(out));
         process.exit(1);
     }
     return out;
@@ -76,10 +98,13 @@ require('../lib/sandbox').defaultSandbox.setCapabilities({
             const param1 = args[1], param2 = args[2];
             if (action === 'list') {
                 if (!param1 || !param2) { console.error('Usage: vant market list <type> <title>'); process.exit(2); }
+                // (round 123) Identity rides only through `context.agentId`:
+                // `market_list` does not declare a `seller` argument, and an
+                // undeclared field is refused before the handler runs.
                 _printVerdict(await mcp.execute('market_list', {
                     type: param1, title: param2,
                     summary: args.slice(3).join(' ') || 'Listed via CLI',
-                    seller: callerId(), tags: ['cli'], context: ctx
+                    tags: ['cli'], context: ctx
                 }));
             } else if (action === 'bid') {
                 if (!param1) { console.error('Usage: vant market bid <title>'); process.exit(2); }
@@ -283,6 +308,11 @@ Exit codes: 0 ok · 1 typed lib error · 2 usage · 3 skill gate off`);
         }
     }
 })().catch(e => {
-    console.error('Error:', e.message);
+    // (round 122) a THROWN refusal maps through the same status + retry table.
+    const code = e && typeof e.code === 'string' && e.code ? e.code : null;
+    const status = errors.httpStatusFor(e);
+    const retryAfterSeconds = status === 429 ? errors.retryAfterFor(e, {}) : null;
+    console.error('Error: ' + (e && e.message ? e.message : String(e)) + ' ' +
+        formatRefusal({ code, status, retryAfterSeconds }));
     process.exit(1);
 });

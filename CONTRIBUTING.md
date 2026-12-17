@@ -28,6 +28,22 @@ Issues labeled `good first issue` (the repo's real label) carry a reproduction a
 
 Agents are first-class contributors here. AGENTS.md is the real interface: the wake/work/sleep loop, the brain layout, and the branch workflow (`agent-yourname` branches, `agent-name: did thing X` commit prefixes). Community PRs from humans use the conventional commit format documented in the guide; agent-crew work on its own branches uses the pass format — both are fine, neither is accidental.
 
+## Security fixes take the fast lane
+
+A dependency fix driven by an advisory is not feature work, and it does not queue behind it. Security update pull requests arrive through Dependabot's `security-updates` group, so they open alone, at disclosure time rather than on the weekly version-update schedule.
+
+When one lands:
+
+1. A reviewer adds the `security` label. Nothing creates it; the reviewer does.
+2. It targets `axolotl` like every other change (the branch flow in [AGENTS.md](AGENTS.md)). It is not merged into the routine queue; it is reviewed next.
+3. It is merged within the fix target [SECURITY.md](.github/SECURITY.md) states for its severity: 30 days for Critical, 60 days for High. Those two numbers are cross-checked against that table by `tests/security-fast-lane.test.js`, so a drifted policy fails the build.
+
+Auto-merge is on for the advisory PR alone: `.github/workflows/dependabot-automerge.yml` enables it after a green `VANT CI` run, and `scripts/security-update-gate.js` decides eligibility. The gate refuses anything that is not Dependabot, not on `axolotl`, not `security`-labelled, a draft, in conflict, or touching a file outside a manifest and its lockfile. GitHub merges only after the required checks pass, so the lane cannot merge a red tree.
+
+Two settings are owner-side and this tree cannot verify them: "Allow auto-merge" (Settings, General) and a required-check set naming the wall jobs. The workflow must also exist on the default branch, because `workflow_run` runs that copy, so the lane goes live on promotion. Until then the gate reports `AUTO-MERGE-UNAVAILABLE` and a maintainer merges by hand. The advisory-vs-target report is `npm run security:clock`, run weekly by the `sla-report` job in `test.yml`.
+
+The full lane, including the gaps, is in [docs/operations/ci.md](docs/operations/ci.md#the-security-fast-lane).
+
 ## Questions?
 
 - Questions and ideas: [GitHub Discussions](https://github.com/dhaupin/vant/discussions)

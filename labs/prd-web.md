@@ -233,7 +233,7 @@ The shell is NOT a module: nav + property switcher (3.4) + help layer (10) + foo
 
 ### 4.3 The missions modules (owner directive, 2026-10-16; phase P3+ unless noted)
 
-Eight more door-backed surfaces the catalog grows into - each is ONE pod truth already in the runtime, rendered honestly. Registered in the same module-frame contract (3.3) exactly like the catalog above; every module renders door tools + not-invented shapes. Phases stay soft until build starts:
+More door-backed surfaces the catalog grows into - each is ONE pod truth already in the runtime, rendered honestly. Registered in the same module-frame contract (3.3) exactly like the catalog above; every module renders door tools + not-invented shapes. Phases stay soft until build starts:
 
 | # | module | route | tiers | phase | UI overview |
 |---|--------|-------|-------|-------|-------------|
@@ -251,6 +251,8 @@ Eight more door-backed surfaces the catalog grows into - each is ONE pod truth a
 | 32 | rls-view | `/rls` | O A S | P4 | row-level-security truth: workspace registry, agent provisioning rows, the RLS identity proviso stated on-page (agents register via provisionAgent, humans via grant), grant/verifier lineage; the door's fail-closed posture rendered verbatim |
 | 33 | rules | `/rules` | O A S | P4 | the rule engine surface: active rules list, evaluation posture (lib/rules reality), governance wiring status - read-only MVP, writes stay the pod CLI's |
 | 34 | objects | `/objects` | O A H S | P4 | THE CONTAINER (see 4.4): router-OS-style definable object that appends anything - agents, tools, files, services, relays, other objects; the definable spine of an enterprise deployment |
+| 35 | tools | `/tools` | S (operator seat) | P4 | Operator-only Tools explorer (round 156): every pod tool grouped by family, searchable by name or description, with the shared ToolCall args/result panel; other seats see a plain operator-seat notice. Full coverage plan in §12 |
+| 36 | agora | `/agora` | O A S | P4 | Agora mesh page (new idea, round 157): node map visualizer plus sync and vote analytics from `agora_nodes` and `agora_sync_status`; pull, push, and vote actions stay behind the operator seat once those three tools are allowlisted. No invented nodes, links, or votes |
 
 - Extras rationale (owner asked for anything else worth adding): settlements (27) gives escrow's WRITE history its own surface beyond budgets' read-first card set; origins (28) turns the succession/horcrux ceremony into a browsable record. Both ride the same honest-rules as the catalog. Any future additions come through the frame contract - register, tiers, families, lazy load; NO nav redesign per module (the sidebar model below carries them all).
 
@@ -464,7 +466,7 @@ The same application, different carriers - the carrier is a local interface of t
 | MCP door verbs | **IN CODE** (traveler_open/hop/status/audit — verified end-to-end through mcp.execute) |
 | ISO 9001 (8.5.2) mapping | **IN CODE** (auditReport clause-named record; tamper-refuse-never-rewrite; retention via pin+body files) — frontlined in §11.5 |
 | frontends emitting travelers | **IN CODE** - the dashboard's traveler module mints client-side (`src/lib/travel.ts`, WebCrypto content address) and emits through the bridge lane (`api.ts` `travelerSend` -> `relay.travel`); the minted id is shown in the UI. Pin `web/dashboard/test/traveler.test.ts` (M1/M2/L1/W1/M3) |
-| UI surface for travelers | **PARTIAL** - the read half is IN CODE: `src/modules/traveler/lineage.tsx` renders the door's `traveler_status {lineage:true}` answer as a typed ledger - timestamped rows with stage names, a GAP row rendered in place (never repaired), an unreadable row refused judgment, and an empty state that names why. Pin `web/dashboard/test/traveler-lineage.test.tsx` (R1-R5, 12 pins, `npx vitest run` green). **REMAINING: the write half (T3)** - `traveler_hop` / `traveler_carry` behind an explicit action |
+| UI surface for travelers | **BUILT** - the read half is IN CODE (`src/modules/traveler/lineage.tsx`): `traveler_status {lineage:true}` renders as a typed ledger with gaps in place, unreadable rows refused, and an empty state that names why (`web/dashboard/test/traveler-lineage.test.tsx`, 12 pins). The write half (T3) is IN CODE (`src/modules/traveler/advance.tsx`): `traveler_hop` / `traveler_carry` behind an explicit action, gated to the operator seat (round 155). Guest refusals say `traveler moves need an operator seat` (round 156) |
 | future schema generations | the rizer contract accepts them by ADDING to TRAVEL_KNOWN truthfully, never by guessing |
 
 **The DEFINED rows, sliced (status checked against the tree 2026-12-04):**
@@ -473,6 +475,165 @@ The same application, different carriers - the carrier is a local interface of t
 |---|---|---|---|
 | T1 - emit | One real dashboard action mints a traveler client-side and emits it through the bridge, with the id visible | `web/dashboard/test/traveler.test.ts` (mint passes the kit's shape law; identity moves on edit; the send pre-flight refuses bent shapes before the wire; `relay.travel` envelope + typed refusals) | **BUILT** |
 | T2 - typed ledger frame | Rows with timestamps + stage names, a gap row naming the missing stage, and an empty ledger that says empty | `web/dashboard/test/traveler-lineage.test.tsx` (R2: a gap renders in place, named as a gap; R4b: a complete lineage lists every landing with no gap copy; R4: empty and lineage-less are distinct and neither invents a row) | **BUILT** (issue #463) |
-| T3 - push/advance from the UI | The write half (`traveler_hop` / `traveler_carry`) behind an explicit action | follow-up pin with T3 | **DEFINED, later** |
+| T3 - push/advance from the UI | The write half (`traveler_hop` / `traveler_carry`) behind an explicit action | `web/dashboard/test/traveler-write.test.tsx` (validation, hop/carry sends, typed refusals, operator-seat gate); `tests/audit-round4.test.js` (guest refusal message) | **BUILT** (round 154; operator-only in round 155; refusal message pinned in round 156) |
 
-Open question for the owner (do not invent it): T1 and T2 are built, so the issue's "start with one real action" now means naming the SECOND real action - which is exactly what T3 needs before it can be written. T3 (the write half) is the first remaining slice.
+T1, T2, and T3 are built. The remaining dashboard work is the full coverage plan in §12 and the ideas in §13.
+
+---
+
+## 12. Full coverage plan: Vant ↔ dashboard (round 156)
+
+**Owner goal (2026-12-16):** Vant and the dashboard should have full coverage. No pod surface should be forgotten, and no page should pretend a write stays on the CLI when a door verb already exists.
+
+### 12.1 Baseline (checked 2026-12-16)
+
+- **Catalog pages:** all §4 catalog modules now have routes. The registry holds 46 modules after `/tools`, `/agora`, `/workbench`, `/connections`, `/context`, and `/files` (was 41); Terms, Privacy, and the sign-in gate are frame-owned. Path notes: sign-in is the AuthGate overlay (not a `/login` route); the cron manager route is `/schedules` (PRD §4.3 called it `/cron`).
+- **Pod tool catalog:** 378 tools registered in `lib/mcp.js` and reported by `/tools` on the live pod.
+- **Coverage map:** `labs/dashboard-coverage.json` classifies every reported tool as guided, explorer-only, or cli-only; `scripts/check-dashboard-coverage.js` verifies it against the live `lib/mcp.js` catalog, and `npm run lint:coverage` runs the check.
+- **Direct use today:** about 106 tool names are called directly from dashboard modules; raw "More actions" JSON panels cover some families on Budgets/Audit/Market/Work/Nodes/Brains.
+- **Tools explorer (Round 156):** `/tools` lists all reported tools, grouped by family, searchable, operator-only, with the shared `ToolCall` panel. This makes every tool visible and runnable by an operator; it does not replace guided pages.
+
+### 12.2 Coverage law (how we call a tool covered)
+
+Every door verb must have exactly one classification in a checked coverage map:
+
+1. **Guided page** - a dedicated module renders the tool's data and actions with plain labels, loading/empty/down/refusal states, and an operator-seat gate when it writes or reads admin data.
+2. **Explorer only** - the tool is intentionally available through `/tools` only; the coverage map gives a one-line reason (advanced/low-level/host-only/rare).
+3. **Host CLI only** - the dashboard intentionally does not expose the tool; the coverage map names the CLI command and the owner decision. No silent gap.
+
+Rules:
+- The pod is the source of truth. Pages never invent state; a refusal stays a refusal with its code and message.
+- A page that offers a write must say so, gate it on the operator seat, and keep the shared typed-refusal behavior. A read-only page must not stay read-only while a door write verb exists unless the map records an owner decision.
+- New door verbs update the map and get a guided action or an explicit explorer/CLI classification.
+- A coverage check (C6) reads the door `/tools` catalog and the dashboard module calls/classification file, then fails when a tool is missing from both.
+- Every new page gets: pure logic tests, gate tests, loading/empty/error/refusal tests, build/typecheck, and a seeded preview check as operator and guest.
+
+### 12.3 Workstream checklist
+
+Checkboxes: `[x]` shipped, `[ ]` not built, `[~]` partially built or policy question open.
+
+**C0 - Tools explorer (operator-only)**
+- [x] `/tools` route, grouped by tool family, family counts, search by name or description, shared `ToolCall` args/result panel, operator-seat notice for all other seats, empty/no-match/error states.
+- [x] Per-tool Allowed or Refused label from the operator seat allowlist; seat counts at the top; unlabeled tools say the pod did not report seat labels.
+- [x] Family jump list / collapse all; deep link to one tool (`/tools#vant...`) from other pages, with shared `ToolCall` panels linking to their tool page.
+- [x] Risk labels (`read`/`write`/`admin`/`exec`) and two-step confirmation for writes/admin/exec tools; raw JSON arguments stay editable.
+- [x] Recent runs / favorites / copy request and copy result, stored in localStorage with a safe fallback.
+
+**C1 - Guided controls on existing read-only pages**
+- [x] Before each C1 batch, add its tools to `OPERATOR_TOOLS` and update `tests/operator-seat-capability.test.js`; a page control that the door refuses is not done.
+- [x] **Schedules** (`/schedules`): `cron_schedule`, `cron_cancel`, `cron_run` (create a log-only timer with a clear warning; cancel/run existing jobs; show one-shot caveat and typed result). Real job creation stays on the pod host CLI.
+- [x] **Streams** (`/streams`): `stream_create`, `stream_enqueue`, `stream_lease`, `stream_poll`, `stream_complete`, `stream_fail`, `stream_release`, `stream_delete`, `stream_watch` (queue create/push/lease/complete/fail/release/delete/watch).
+- [x] **Forum** (`/forum`): `forum_vote`, `forum_castVote`, `forum_decisions`, `forum_message`, `forum_enter`, `forum_thread_links` (operator-only panel for enter, create vote, cast vote, message, decision trail, and thread links; guests keep read-class `forum_list` and `forum_status` while `forum_publish` and the write-class action tools stay hidden/gated).
+- [x] **Habitats / RLS** (`/habitats`, `/rls`): shared operator-only Habitat actions panel for `vant_habitat_createWorkspace`, `setWorkspace`, `addRole`, `getUserRoles`, `setPolicy`, `mintToken`, `revokeToken`, `verifyToken`, `check` (workspace provisioning, roles, policy, token lifecycle).
+- [x] **Security / Trust / Governance** (`/security`, `/trust`, `/governance`): canonical `vant_sudo_*` controls for createTask, grant, revoke, escalate, can, getTask, suggest (legacy `sudo_*` aliases stay CLI-only), plus `trust_record`, `trust_setRequired`, `lineage_record`, `governance_decide`, `governance_isAllowed`. Guests see only read-class security cards: write-class `agora_nodes` mesh peers show an admin note, and all four write-class governance tools keep governance data and actions behind the operator gate.
+- [x] **Agents** (`/agents`): `agent_spawn`, `agent_kill`, `agent_proto_load`, `agent_proto_list` shipped; non-operator guests can use door read-class `agent_proto_list` and `agent_proto_load` while `agent_spawn` and `agent_kill` stay behind the operator gate, and write-class or missing-class proto tools fail closed; per-agent detail panel calls `agent_get` and shows capabilities, runtime budget, and tracked last-seen (operator-gated).
+- [x] **Resolution / Sources** (`/resolution`, `/sources`): guided forms for `vant_citations_add` and `vant_resolution_track` on both pages, with operator gating and typed refusals.
+- [x] **Chat** (`/chat`): safe 5-second polling tail with Start/Stop and channel validation; no `msg_subscribe` live stream. `msg_list` is read-class and fails closed when missing or write-class; `msg_send` stays operator-only and tenant refusal copy stays visible.
+- [x] **Config** (`/config`): safe keys stay read-only and require read-class `vant_config_get` for non-operator guests; `vant_config_set` stays host-only by owner decision, and refused reads are hidden.
+- [x] **Organizations** (`/organizations`): read-only `teams_getOrg` detail panel; all 11 existing actions kept, with all `teams_*` admin/write actions behind the operator gate for non-operator guests.
+- [x] **Nature** (`/nature`): operator console reads `nature_status`, `leisure_status`, `tempo_status`, `tempo_receipts`, and `consciousness_status` (read-class for guests); confirmed actions send `nature_flick` and `leisure_autoPursue` (default OFF, never flips config).
+
+**C2 - Escrow, settlements, and market guided flows**
+- [x] **Escrow** (`/settlements`, `/budgets`): shared operator-only panel for `escrow_create`, `escrow_status`, `escrow_canSpend`, `escrow_hold`, `escrow_release`, `escrow_getWorkspacePool`, `escrow_listWorkspacePools`, `escrow_setWorkspaceBudget`, `escrow_setWorkspaceMemberLimit`, `escrow_workspaceCanSpend`, `escrow_workspaceRecordSpend`.
+- [x] **Settlements**: history stays read-only; anchors and citations stay visible, and `/settlements` shares the operator escrow panel.
+- [x] **Market** (`/market`): guided reads (`market_search`, `market_get`, `market_stats`, `market_getTrade`, `market_getBids`) and confirmed operator writes (`market_list`, `market_bid`, `market_trade`, `market_cancelTrade`); non-operator guests see only door read-class `market_search` and `market_get`, while write-class `market_stats`, `market_getTrade`, `market_getBids`, and raw write-class actions stay hidden/gated; the consent flag (`context.consentGiven: true`) stays on every write and refusals stay plain.
+- [x] **Skill market**: guided `market_skill_list`, `market_skill_buy`, `market_skill_deliver`, `market_skill_settle`, `market_skill_status`, `market_skill_sweep`, `market_skill_gate` on `/market`; non-operator guests see only door read-class `market_skill_status` and the gate read (`market_skill_list` is write-class and hidden behind the gate), writes are operator-only with review/confirm, listing sends `context.consentGiven: true`, and the default-OFF `market.skillsEnabled` gate is named with its `E_SKILLS_DISABLED` refusal.
+
+**C3 - Brains, memory, search, and knowledge**
+- [x] **Notes/files**: `brain_save`, `brain_read`, `brain_remove`, `brain_load`, `brain_list`, `brain_corpus`; guided `Note files` tab on `/brain` with door read-class reads open to non-operator guests, operator-only full corpus and save/remove review/confirm, safe path rules, markdown saves, JSON reads with secret redaction, and `brain_load` named as loading note files by name (not brain directories). Note create/edit is covered here; note delete is not exposed by these six tools (shared handoff file delete lives under `/files` via `vant_tmp_delete`).
+- [x] **Brain admin/files**: `vant_brain_backup`, `vant_brain_backups`, `vant_brain_restore`, `vant_brain_handlers`, `vant_brain_clear_handlers`; guided `Brain admin` tab on `/brain` covers all 5 remaining prefixed tools. All five are write-class at the guest door, so non-operator guests see the operator gate only; operators get review/confirm with precise backup/restore/clear warnings. The duplicate dropbox, stash, and personal-file tools were removed in Round 177; shared file handoff uses the unified tmp tools on `/files`.
+- [x] **Brain switching/geometry/evolution**: `brain_switch`, `brain_stack`, `brain_state`, `brain_current`, `brain_migration_status`, `brain_geo_brains`, `brain_geo_list`, `brain_geo_load`, `brain_geo_store`, `brain_evolution_start`, `brain_evolution_status`, `brain_evolution_history`, `brain_evolution_insight`, `brain_evolution_end`, `brain_discover`, `brain_link`, `brain_push`, `brain_share`, `brain_synapses`, `brain_connections`, `brain_attend`; guided `Stack and evolution` tab on `/brain` with non-operator guests limited to door read-class `brain_state`, `brain_migration_status`, `brain_geo_list`, `brain_geo_load`, and `brain_evolution_status`, write-class reads behind the operator gate, and operator-only review/confirm writes for switch, push, attend, link, share, geo store, and evolution start/insight/end.
+- [x] **Memory**: `vant_memory_learn`, `vant_memory_recall`, `vant_memory_query`, `vant_memory_address`, `vant_memory_state`, `vant_memory_stats`, `vant_memory_clear`, `vant_memory_locate`; guided `Memory` tab on `/brain` with all eight tools write-class at the guest door, so non-operator guests see the operator gate only; operators get reads and review/confirm writes for learn, state, geometric address, and clear.
+- [x] **Search depth**: `vant_search`, `vant_search_hybrid`, `vant_search_hyde`, `vant_search_multiquery`, `vant_search_semantic`, `vant_embed`, `vant_embed_similarity`, `vant_rerank`; guided `Search depth` panel in the `/brain` Search and map tab keeps typed results/refusals visible, gives non-operator guests only door read-class `vant_search` while the seven write-class depth tools show the operator gate, and keeps the existing real projection map fail-closed.
+- [x] **Context/recursion/islands**: `context_build`, `context_cache`, `context_inspect`, `context_layers`, `context_refresh`, `context_heartbeat`; `recursion_batch`, `recursion_lookup`, `recursion_register`, `recursion_retry`, `recursion_traverse`; island lifecycle (`vant_create_island`, `vant_create_branch`, `vant_bulk_create_islands`, `vant_delete_island`, `vant_enable_island`, `vant_disable_island`, `vant_load_island`, `vant_island_status`, `vant_list_branches`, `vant_export_islands`, `vant_find_islands_by_trigger`, `vant_update_island_triggers`, `vant_get_island`, `vant_get_islands`, `vant_get_memory`, `islands_canAccess`); **policy:** `/context` is a guided read-only page for `context_inspect`, `context_layers`, and `vant_get_islands` (guests see read-class `context_inspect`; write-class `context_layers` and `vant_get_islands` need the operator seat), `vant_list_branches` is guided read-only on `/workbench`, and the remaining context, recursion, and island lifecycle writes stay explorer-only in `/tools` pending reviewed forms.
+
+**C4 - Operator long tail and safety policy**
+- [x] **Storage/tmp/files**: `vant_storage_*` (8), `vant_tmp_*` (8: `put`, `get`, `list`, `delete`, `clear`, and 3 cache tools): `/files` is an operator-only guided page for `vant_storage_list`, `vant_storage_read`, `vant_tmp_list`, and `vant_tmp_get`, plus operator tmp handoff controls for `vant_tmp_put`, `vant_tmp_delete`, and `vant_tmp_clear` (put/delete/clear use review/confirm; non-operator guests see the permission gate instead of data). Every storage and tmp tool is admin-class at the MCP door, so guest tokens refuse `403 E_GUEST_ADMIN`; the operator seat keeps its four allowlisted storage/tmp reads and three reviewed tmp handoff writes (`put`, `delete`, `clear`). Storage paths stay relative to `models/`, the pod door confines storage read/list/exists to the `models/` root instead of the process working directory (outside paths refuse `VAF_PATH_BLOCKED`), previews cap at 4000 characters, and secret-looking JSON fields rely on the pod door's redaction. Tmp spaces are `workspace` and `shared`; `shared` is the pod-wide handoff area at `models/tmp-space/shared`. The dashboard-wide `Show private models` setting (default off) is stored in the dashboard KV and can be changed only by an admin account with an active operator seat; when off, `/files` hides private model entries and refuses private paths in the page. Storage writes, deletes, clears, and `vant_storage_exists`/`vant_storage_listRecursive` stay explorer-only, as do the cache tools and per-guest tmp isolation (a separate pod decision).
+- [x] **Exec/compute/network** (high risk): `vant_shell_exec`, `vant_shell_capture`, `vant_shell_spawn`, `compute_eval`, `compute_invoke`, `vant_compute_eval`, `vant_compute_invoke`, `vant_compute_status`, `vant_network_fetch`, `vant_network_fetchJson`, `vant_network_online`: classified explorer-only with explicit risk confirmation in `/tools`.
+- [x] **Connections/sync/scenarios**: `vant_remote_addProvider`, `vant_remote_removeProvider`, `vant_remote_listProviders`, `vant_remote_call`, `vant_connector_connect`, `vant_connector_list`, `vant_sync_pushAll`, `vant_sync_pullAny`, `vant_sync_rebase`, `vant_sync_status`, `vant_sync`, `vant_scenario_crew`, `vant_scenario_status`, `vant_scenario_task`, `vant_agents_broadcast`, `vant_agents_delegate_mcp`, `skill_proto_list`, `skill_proto_load`, `relay_ride`, `relay_status`: `/connections` is a guided read-only page for `vant_remote_listProviders`, `vant_connector_list`, and `vant_sync_status` (write-class provider reads need the operator seat; sync status is read-class); the remaining connection, sync, and scenario writes are classified explorer-only in the coverage map pending reviewed forms.
+- [x] **World/events/auth/branches/misc**: `world_act`, `world_connect`, `world_coord`, `world_events`, `world_observe`, `world_see`, `world_turn`, `world_wait`, `world_status`; `event_tail`, `event_sink_enable`, `event_sink_stats`; `auth_create`, `auth_require`, `auth_verify`; `vant_branch_auto`, `vant_branch_changed_brains`, `vant_branch_is_dirty`, `vant_switch_branch`; `vant_stego_encode`, `vant_stego_decode`, `vant_lock`, `vant_call`, `vant_commit`, `vant_boot_init`, `vant_boot_reset`, `vant_universe_diff`, `vant_universe_fork`, `vant_universe_record`, `vant_universe_resume`, `vant_universe_snapshot`, `vant_resolution_list`, `vant_resolution_track`, `vant_health`, `vant_help`: classified guided or explorer-only in the coverage map; `vant_branch_is_dirty` and `vant_branch_changed_brains` are guided operator-seat reads on `/workbench`, while the other branch writes stay explorer-only; legacy `sudo_*` aliases and `vant_config_set` remain cli-only.
+
+**C5 - P5 workbench (explicitly last in §4.1)**
+- [x] Task trees with live session streams and per-task agent seat: `/workbench` builds tasks from `work:assigned`/`work:refused` audit rows, joins the real `agent_list` roster for each agent seat, and shows live `task`/`agent`/`msg`/`audit`/`stream` events from the frame fanout plus a run log and refusal log per task; per-task live events match only a reported work or task ID.
+- [x] GitHub-connected loop (bounded by pod tools): issue (work order text) → assign (`work_assign` with review/confirm) → branch/changed brain files (`vant_list_branches`, `vant_branch_is_dirty`, `vant_branch_changed_brains`) → sync provider count (`vant_sync_status`; count only, no provider names); pull request and review-queue cards say no pod tool is registered instead of inventing state. The pod has no GitHub issue/PR MCP verbs yet.
+- [x] Artifact views: diff card (changed brain files, workspace-level), run log, live session events, and PR card (explicit unavailable state); approvals stay with the human seat and writes ask for review before confirm.
+- [x] Wire into Work, Chat, Agents, and Audit: each page links to `/workbench`; `/workbench` links back to all four plus Tools. No state the pod does not report is shown.
+
+**C6 - Coverage checks, docs, and preview**
+- [x] Create `labs/dashboard-coverage.json` and `scripts/check-dashboard-coverage.js`; the script reads the live `lib/mcp.js` catalog, validates classifications, and fails on missing or unknown tools. `npm run lint:coverage` runs it.
+- [x] Pin every new guided page with gate, success, empty, refused, and error tests; Agora pins cover helpers, actions, operator/guest gates, populated/empty rows, refusals, and the tools-query error.
+- [x] Update `docs/reference/mcp-tools.md`, `docs/security/multi-guest-auth.md`, CHANGELOG, generated changelog JSON, and this PRD with each batch.
+- [x] Preview every changed page as operator and guest, with populated rows, before closing the batch. Round 171 previewed on the devstage fixture: `/tools` showed 378 actions in 84 families as operator and its gate as guest; `/agora` showed the operator action forms and guest gates. The fixture has no crew-bus peers or sync buses, so populated `/agora` node/sync rows were not available. Round 173 previewed `/workbench` as operator and guest: operator saw the task tree from the audit ledger, populated agent seats, run/refusal logs, branch/diff/sync cards, live events, and review-first assignment (review then confirm assigned a real work item); guest saw the read-class task ledger and sync status with operator gates for branch reads and assignment. For the guest tenant the pod's `agent_list` returned no roster rows, so the task seat stayed audit-only instead of inventing roster data.
+- [x] Consider route aliases `/login` → sign-in gate and `/cron` → `/schedules`: no caller depends on those paths, so no aliases were added.
+- [x] Round 174 follow-up pins: Workbench async tool-read states (`readToolState` model helper) and the review-to-confirm assignment flow (`assignFlowReducer` + `submitAssign`) are pinned in `web/dashboard/test/workbench-module.test.tsx` and `web/dashboard/test/work-assign.test.ts`; `npm run preview:seed:workbench` seeds real agents and work rows idempotently through the pod door.
+
+**C7 - Agora page (new idea)**
+- [x] `/agora` page: node map visualizer (known nodes, reachability, last seen, sync state) from `agora_nodes` and `agora_sync_status`; analytics cards for node count, sync freshness, vote totals, and pull/push activity; no invented data.
+- [x] Actions: `agora_pull`, `agora_push`, `agora_vote` behind the operator seat; added to `OPERATOR_TOOLS` and pinned in `tests/operator-seat-capability.test.js`. `agora_nodes` and `agora_sync_status` stay allowlisted.
+- [x] Visualizer reads real node and sync rows only; empty and stale states say so; typed refusals stay visible. Non-operator guests see read-class sync data with gates for write-class nodes and actions. The current pod `agora_nodes` returns peer names only and `agora_sync_status` returns bus counts only, so reachability, last-seen, vote, and pull/push cards say "Not reported" unless the pod reports those fields; no synthetic values are shown.
+
+### 12.4 Suggested order
+
+1. C1 + C2 guided controls that close the read-only gaps first: Schedules, Streams, Forum, Habitats/RLS, Security, Agents, Escrow, Market skill flow.
+2. C3 Brains/memory depth, starting with note editing and memory search/recall.
+3. C7 Agora page (node map plus analytics) once its three write tools are allowlisted.
+4. C6 coverage map/check script so the remaining long tail cannot be forgotten.
+5. C4 long-tail policy pass (risk labels and confirmations in `/tools`, guided pages only where valuable).
+6. C5 Workbench once the platform controls and coverage map are stable.
+
+### 12.5 Known policy questions for the owner
+
+- Should `vant_config_set` get a guarded dashboard form for non-secret keys, or stay host-only?
+- Should sudo/trust/governance writes be operator-seat dashboard controls or host CLI only?
+- Should shell/exec/compute/network tools be callable from `/tools` with a confirmation step, or explorer-visible but CLI-only?
+- Should Resolution/Citations stay read-only (CLI writes) or get guided add/track forms?
+- Does Nature need new MCP verbs before the §4.3 #24 console can be built?
+
+---
+
+## 13. Other dashboard ideas and future plans
+
+- **Tools explorer upgrades:** schema-driven forms from each tool's input schema, risk labels (read / write / admin / exec), a confirm step for risky calls, favorites and recent tools, copy-request/copy-result, saved argument presets, and deep links from every module's action panel to the exact tool.
+- **Agora page:** a node map plus sync and vote analytics, with operator-only pull, push, and vote actions; planned as C7.
+- **Command palette:** search pages, tool names, and common actions from one box; show the route and permission needed before opening.
+- **Coverage status card:** an operator-only card on Status or Security that shows the tool count, guided-page count, explorer-only count, CLI-only count, and the last preview walk date.
+- **Cross-links:** every page footer or action panel links to related pages and to the exact `/tools` family entry; `/tools` links back to the guided page for a family when one exists.
+- **Preview fixture packs:** a repeatable scratch-pod seed command for each page (samples for resolutions, citations, settlements, escrow already seeded; add streams, forum votes, market skills, brain notes, habitats roles). Fixtures stay operator-only and never ship as fake production data.
+- **Workbench follow-ups:** task session follow view, branch/diff summary cards, queue of waiting approvals, and a plain refusal log per task.
+- **Live-board depth:** saved filters, per-family pause/resume, and jump links to the page that owns the event family.
+- **Permission explainer:** when a page or tool says no, show the current seat, the needed seat or capability, and the one-step path to fix it (Settings bind, admin account, operator seat).
+- **Audit trail for dashboard actions:** an operator-only list of tool calls made from the browser (tool name, time, outcome code) so raw `/tools` runs are easy to review.
+- **Mobile and accessibility polish:** verify new tables/forms at 320px and 1280px, keyboard navigation for family sections, and clear focus states.
+- **Docs and discovery:** generate a dashboard guide page from the registry and coverage map, keep PRD §4 and §12 in sync, and add a short "what this page can do" line to every module blurb.
+
+---
+
+## 14. Beyond C5 — recorded ideas and Round 174 build
+
+Round 174 recorded the beyond-C5 ideas from the Workbench review and built the dashboard-level ones. The table is the source of truth for what is shipped and what stays recorded for the next slice.
+
+### 14.1 Built in Round 174
+
+| Idea | Shipped | Pins |
+|---|---|---|
+| Workbench async tool-read states | `readToolState` resolves ok, returned refusal (typed code kept), unexpected shape (names the tool), thrown typed/network errors, and locked/refused/absent without calling the pod; `useToolRead` calls it. | `web/dashboard/test/workbench-module.test.tsx` async read-errors block |
+| Workbench review-to-confirm assignment | `assignFlowReducer` and `submitAssign` pin review only for a valid draft, back keeping the draft, one confirm at a time, bad-budget blocking, exact `work_assign` args, success/refusal/carrier answers, and blank-task refusal. | `web/dashboard/test/work-assign.test.ts` |
+| Repeatable Workbench preview seed | `node scripts/seed-preview-workbench.js` / `npm run preview:seed:workbench -- --origin <url> --token-file <path>` reuses agents by name via `agent_list`, spawns missing `atlas`/`nova` via `agent_spawn`, reads `vant_audit_list`, assigns sample tasks via `work_assign`, and skips tasks already present in a `work:assigned` row. Refusals stay typed; no fixture state is invented. | Verified on a clean scratch pod and a second run; module helpers exported for pins |
+| Command palette | Frame search button and Ctrl/Cmd+K open a palette over pages (from the registry), common actions, and pod tool names. Every result shows its route and the permission needed before opening; links keep `?p=`. | `web/dashboard/test/command-palette.test.tsx` |
+| Coverage status card | Operator-only card on `/status` shows total pod tools, guided/explorer-only/CLI-only counts, and the last preview walk date from the generated summary `web/dashboard/src/generated/dashboard-coverage-status.json`. `lint:coverage` checks the summary against `labs/dashboard-coverage.json` (`lastPreviewWalk` lives in the map). | `web/dashboard/test/coverage-status.test.tsx`; `scripts/gen-dashboard-coverage-status.js --check` |
+| Permission explainer | Shared `PermissionExplainer` names the current seat, the needed seat or capability, and one step to fix it (Settings bind, admin account, operator seat). Used in `Refusal` permission denials, Workbench access notices, and the Audit trail gate. | `web/dashboard/test/permission-explainer.test.tsx` |
+| Dashboard action trail | Browser tool calls record tool name, time, success flag, and outcome code (never arguments or results) in `localStorage` with a safe fallback and a 50-entry cap. Operator-only panel on `/audit` with refresh/clear; guests see the permission gate. | `web/dashboard/test/action-trail.test.tsx` |
+| Guided connections/sync page | Read-only `/connections` page for `vant_remote_listProviders`, `vant_connector_list`, and `vant_sync_status`; non-operator guests see only read-class answers and gates for write-class provider reads; connection and sync writes stay on `/tools` with links. `vant_remote_listProviders` and `vant_connector_list` added to `OPERATOR_TOOLS`. | `web/dashboard/test/connections.test.tsx`; allowlist pin |
+| Guided context/islands page | Read-only `/context` page for `context_inspect`, `context_layers`, and `vant_get_islands`; non-operator guests see read-class `context_inspect` and gates for write-class reads; context builds, refreshes, heartbeat controls, and island writes stay on `/tools` with links. Three reads added to `OPERATOR_TOOLS`. | `web/dashboard/test/context.test.tsx`; allowlist pin |
+| Guided files page | Operator-only `/files` page for `vant_storage_list`, `vant_storage_read`, `vant_tmp_list`, and `vant_tmp_get`, plus reviewed tmp handoff controls for `vant_tmp_put`, `vant_tmp_delete`, and `vant_tmp_clear` (shared is the default handoff space). Non-operator guests see the permission gate and no file data. All storage and tmp tools are admin-class at the MCP door (guest tokens refuse `403 E_GUEST_ADMIN`); storage paths are confined to relative `models/` paths, and the pod door confines storage read/list/exists to the `models/` root (outside paths refuse `VAF_PATH_BLOCKED`); tmp offers `workspace` and `shared` (`shared` is the handoff area); previews cap at 4000 characters; storage writes, deletes, and clears plus cache stay on `/tools`. The dashboard-wide `Show private models` setting (default off) lives in dashboard KV and saves only for an admin account with an active operator seat; `/files` hides private entries and refuses private paths when off. Four reads and three reviewed tmp handoff writes added to `OPERATOR_TOOLS`. | `web/dashboard/test/files.test.tsx`; `web/dashboard/test/dashboard-settings.test.ts`; `tests/operator-seat-capability.test.js` D3f/D7; allowlist pin |
+
+### 14.2 Recorded for the next slice
+
+- **Tmp per-guest isolation and storage writes.** `/files` is operator-only; the MCP door classifies every storage and tmp tool as admin, so guest tokens are refused, while tmp spaces remain pod-wide rather than per guest. Adding storage write forms or per-guest tmp isolation needs its own security decision and pod tests.
+- **Schema-driven `/tools` forms.** Build fields from each tool's input schema, keeping raw JSON as the fallback. Each field needs its own permission/risk label and review step.
+- **Tools cross-links.** Link each `/tools` family row back to its guided page when the coverage map has one, and show the guided page path in the family header.
+- **Live-board depth.** Saved filters, per-family pause/resume, and jump links from events to the page that owns the event family.
+- **Mobile and accessibility polish.** Verify new tables and forms at 320px and 1280px, add keyboard navigation for family sections and palette rows, and check focus states.
+- **Docs and discovery.** Generate a dashboard guide page from the registry and coverage map, and add a short "what this page can do" line to each module blurb.
+- **More preview fixture packs.** Reuse the Workbench seed pattern for streams, forum votes, market skills, brain notes, and habitat roles; keep every pack operator-only and scratch-pod only.
+- **Workbench follow-ups.** Pod-side GitHub issue/PR and approval-queue tools once they exist, task subtree rows when the pod reports parent/child work links, and a task session follow view.

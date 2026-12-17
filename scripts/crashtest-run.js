@@ -100,7 +100,18 @@ async function main() {
         // the loader scans public/ + local/ UNDER each root, so the crate's
         // default packs ride ITS packs root
         if (process.env.CRASHTEST_SWEEP_DEFAULTS === '1') loadDirs.push(path.join(CT_DIR, 'packs'));
-        const loaded = await packsMod.loadPacks(loadDirs, seen);
+        // (pack-layout, the govstruct 1.2.0 adoption) packs/public/ now carries
+        // two profiles: the scenario packs this run root grades, and the four
+        // check-profile packs govstruct's `check` loads. The SPEC declares a
+        // profile by ENTRY SHAPE, not by a manifest field, and a host loads
+        // only the profiles it declares - this host is `scenario`. Load the
+        // manifest contract only (validateProfile:false) so the other profile
+        // is importable, then split it out: a check pack is never run as an
+        // attack pack and never planned onto a shard.
+        const allLoaded = await packsMod.loadPacks(loadDirs, seen, null, { validateProfile: false });
+        const isCheckProfile = (p) => Array.isArray(p.module && p.module.checks) && !Array.isArray(p.module && p.module.attacks);
+        const checkPacks = allLoaded.filter(isCheckProfile);
+        const loaded = allLoaded.filter((p) => !isCheckProfile(p));
         const onlyPack = (process.argv.find((a) => a.startsWith('--pack=')) || '').replace('--pack=', '') || null;
         // --shard=N/M partitions the work so CI can fan the run root out across
         // runners: the packs are independent (each speaks only to the harness,
@@ -135,6 +146,7 @@ async function main() {
             console.log(JSON.stringify({
                 shard: shard ? { index: shard.index, total: shard.total } : null,
                 packs: packNames,
+                checkPacks: checkPacks.map((p) => p.manifest.name),
                 library: libNames,
                 loadMs: {
                     packs: load(packNames, PACK_COST_MS),
@@ -699,9 +711,9 @@ const PLATE_CENSUS_CHILD = `${CHILD_STDOUT_GUARD}
         const hits = banned.filter((b) => src.includes(b));
         out.pureRenderer = hits.length === 0;
         // ---- 2. the typed refusal law (unknown lane is refused, never guessed)
-        out.refusalLaw = src.includes('E_CARRIER_SHAPE: unknown lane')
-            && src.includes('The caller names the carrier; the component decides nothing')
-            && src.includes('is not on that roster is');
+        out.refusalLaw = src.includes('This lane is not known (E_CARRIER_SHAPE)')
+            && src.includes("is not on this pod's list")
+            && src.includes('This page does not guess.');
         // ---- 3. decodeSentence word-for-word, evaluated live via the vm
         const tr = ts.transpileModule(src, { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.React, target: ts.ScriptTarget.ES2020 } });
         const mod = { exports: {} };
@@ -711,7 +723,7 @@ const PLATE_CENSUS_CHILD = `${CHILD_STDOUT_GUARD}
         const pins = {
             qr: 'a camera',
             svg: 'carriers.decode on the svg lane',
-            nsc9: 'the doorway digits into the NSC-9 window',
+            nsc9: 'type these digits into the NSC-9 window',
             json: 'carriers.decode on the json lane',
             stone: 'carriers.decode on the stone lane',
         };
@@ -726,10 +738,11 @@ const PLATE_CENSUS_CHILD = `${CHILD_STDOUT_GUARD}
         out.decodeUnknownCustomPlate = !!(dsOk && ds('vault-custom-x' + Date.now()).indexOf('custom plate lane') !== -1);
         // ---- 4. the pointer derivation + the always-rendered hash sentence
         out.pointerLaw = src.includes('replace(/^VANT:1:/');
-        out.hashVerifiedAlways = src.includes('hash-verified: ')
-            && src.includes('the address derives from the packet');
+        out.hashVerifiedAlways = src.includes('Packet address: ')
+            && src.includes("comes from the packet's own contents")
+            && src.includes('does not repair the packet');
         // ---- 5. the no-auto-download law (a user-picked link, honest words)
-        out.noAutoDownload = src.includes('never auto-downloaded')
+        out.noAutoDownload = src.includes('Download the SVG file (starts only when you click)')
             && !src.includes('autoDownload') && !src.includes('.click()');
         // ---- 6. the plate target of the ring: the vendored copy is the bytes
         const vendored = fs.readFileSync('./web/dashboard/src/frame/CarrierShare.tsx');
@@ -924,6 +937,31 @@ const CREW_CHILD = `${CHILD_STDOUT_GUARD}
         }
     } catch (e5) { out.rateError = out.rateError || ('drain probe threw: ' + e5.name); }
     try { const roster = agents.list(); out.rosterSize = roster.length; out.rosterNames = roster.map((a) => a.name); } catch (e6) { out.rosterSize = names.length; }
+    // (vant#586) per-agent runtime budget: drive ONE live agent into its step
+    // ceiling. No extra spawn, so the quota/rate facts above stay honest. The
+    // pack row reads out.budget; without this probe the row skipped in the
+    // real-harness lane even though the contract table graded it REFUSED.
+    out.budget = null;
+    try {
+        const live = (await agents.list() || []).find((a) => a && a.id);
+        if (!live) {
+            out.budget = { error: 'no live roster agent after the quota/rate probes' };
+        } else {
+            const set = agents.budget.set(live.id, { maxSteps: 3 });
+            const runs = [];
+            for (let i = 0; i < 5; i++) runs.push(await agents.delegate(live.id, { operation: 'observe' }));
+            const ref = runs.find((r) => r && r.code === 'E_AGENT_BUDGET') || null;
+            out.budget = {
+                set: set && set.limits ? set.limits.maxSteps : null,
+                allowed: runs.filter((r) => r && !r.error && !r.code).length,
+                code: ref ? ref.code : null,
+                limit: ref ? ref.limit : null,
+                used: ref ? ref.used : null,
+                ceiling: ref ? ref.ceiling : null,
+                auditRecorded: !!(ref && ref.audit && ref.audit.recorded === true)
+            };
+        }
+    } catch (e7) { out.budget = { error: e7.name + ': ' + e7.message }; }
     process.stdout.write('VANT_CT_JSON<<' + JSON.stringify(out) + '>>END');
 })().catch((e) => { process.stdout.write(JSON.stringify({ error: e.name + ': ' + e.message })); });
 `;
@@ -1092,6 +1130,25 @@ const DASH_CHILD = `
     try { spec = JSON.parse(raw || '{}'); } catch (e) { spec = {}; }
     const shapes = Array.isArray(spec.shapes) ? spec.shapes : [];
     const dir = String(spec.handlerDir || '').slice(0, 400);
+    // (round 186) the property-scoped doors verify a seat token against the
+    // POD's /mcp/exec; offline determinism stubs that hop here. A stub-missed
+    // URL answers a typed 599 so a row never hangs on DNS. Opt-in: a ride that
+    // does not seat a pod keeps Node's real fetch.
+    if (Array.isArray(spec.podStub) && spec.podStub.length) {
+        const podStubs = spec.podStub.slice(0, 12);
+        globalThis.fetch = (u, init) => {
+            const url = String(u);
+            for (const st of podStubs) {
+                if (url.indexOf(String(st.match)) !== -1) {
+                    return Promise.resolve(new Response(String(st.body == null ? '{"result":{}}' : st.body), {
+                        status: Number(st.status || 200),
+                        headers: { 'content-type': 'application/json' },
+                    }));
+                }
+            }
+            return Promise.resolve(new Response('{"error":"pod-stub-missed"}', { status: 599, headers: { 'content-type': 'application/json' } }));
+        };
+    }
     const results = [];
     let handlers = null;
     let libBridge = null;
@@ -1230,7 +1287,9 @@ const DASH_CHILD = `
                     // reset (Max-Age=0, HttpOnly, Secure, SameSite=Strict)
                     // - never a global session wipe.
                     if (typeof libBridge.clearSession !== 'function') { row.status = 'THREW'; row.bodyText = 'clearSession missing'; results.push(row); continue; }
-                    const res = libBridge.clearSession(String(meta.property || 'pod-alpha'));
+                    const clearProp = String(meta.property || 'pod-alpha');
+                    const req = new Request('https://dash-run-root.pages.dev/api/session?p=' + encodeURIComponent(clearProp), { method: 'DELETE', headers });
+                    const res = await libBridge.clearSession(req, env, clearProp);
                     row.status = res.status;
                     const setc = res.headers.get('set-cookie');
                     if (setc) row.headers['set-cookie'] = String(setc).slice(0, 400);
@@ -1536,43 +1595,39 @@ const BACKUP_CHILD = `${CHILD_STDOUT_GUARD}
 })().catch((e) => { process.stdout.write(JSON.stringify({ error: e.name + ': ' + e.message })); });
 `;
 
-// (brain battery, tmp-space slice 2026-10-27) the CRATE/DROPBOX +
-// STASH + HANDLERS census: the family the lib inventory census named
-// as the biggest unmeasured cluster (~15 keys). A FIXED script over a
-// fresh brain module grades every law's neutral facts: the hostile-name
-// honest records, the save/read/list/delete round-trips in both crates,
-// the stash lifecycle, the handler registry lifecycle, and the personal
-// files reader.
+// (brain battery, tmp-space slice 2026-10-27; Round 177 shared handoff)
+// The tmp-space census: the unified workspace/shared spaces, the handler
+// registry lifecycle, and the fail-closed unknown-space refusal.
 const TMPSPACE_CHILD = `${CHILD_STDOUT_GUARD}
 (async () => {
     delete require.cache[require.resolve('./lib/brain.js')];
-    try { require('./lib/sandbox').defaultSandbox.setCapabilities({ canRead: true, canWrite: true, canSpawn: true, canNetwork: true }); } catch (e0) {}
+    // (round 183) round 177 put tmp delete/clear behind canDelete; the probe
+    // grades those legs, so the child must grant the capability it exercises.
+    try { require('./lib/sandbox').defaultSandbox.setCapabilities({ canRead: true, canWrite: true, canDelete: true, canSpawn: true, canNetwork: true }); } catch (e0) {}
     const brain = require('./lib/brain.js');
-    const fsMod = require('fs');
-    const out = { family: 'tmp-space', hostileMyDrop: null, myDrop: null, myGet: null, myGetMiss: null,
-        MyList: null, myDelete: null, myDeleted: null, stashWrite: null, stashRead: null, stashStashStamp: null,
-        stashCleared: null, stashEmptyAfter: null, regStream: null, regMessage: null, handlersRead: null,
-        handlersCleared: null, handlersNullAfter: null, drop: null, get: null, getMiss: null,
-        fileDelete: null, dropCleared: null, listAfterClear: null, myStuffShape: null,
-        hostileUpdate: null, updateAck: null, updateConfined: null, ok: true };
+    const tmp = require('./lib/tmp.js');
+    const sudo = require('./lib/sudo.js');
+    const out = { family: 'tmp-space', hostilePut: null, unknownSpace: null, put: null, get: null,
+        getMiss: null, list: null, delete: null, deleted: null, clear: null, listAfterClear: null,
+        regStream: null, regMessage: null, handlersRead: null, handlersCleared: null,
+        handlersNullAfter: null, ok: true };
     try {
-        // the MY crate
-        out.hostileMyDrop = brain.myDropFile('../evil-x', 'c'); // the honest error record, never a throw?
-        out.myDrop = brain.myDropFile('notes-a', 'pack content');
-        out.myGet = brain.myGetFile('notes-a');
-        out.myGetMiss = brain.myGetFile('never-stored');
-        out.MyList = brain.myListFiles();
-        out.myDelete = brain.myDeleteFile('notes-a');
-        out.myDeleted = brain.myGetFile('notes-a');
-        // the STASH
-        const sw = brain.stashYourStuff({ note: 'pack-stash' });
-        out.stashWrite = sw && sw.stashed === true;
-        const sr = brain.yourStuff();
-        out.stashRead = !!(sr && sr.note === 'pack-stash');
-        out.stashStashStamp = !!(sr && typeof sr.stashed === 'number');
-        out.stashCleared = brain.clearYourStuff();
-        const se = brain.yourStuff();
-        out.stashEmptyAfter = !!(se && se.empty === true);
+        // (round 183) tmp delete/clear answer EPERM unless the task carries
+        // the delete scope; round 177 closed the space set and kept the gate.
+        sudo.createTask('ct-tmp', ['read', 'write', 'delete', 'exec']);
+        tmp.setTaskId('ct-tmp');
+        try { await tmp.put('shared', '../evil-x', 'c'); out.hostilePut = { threw: false }; }
+        catch (e5) { out.hostilePut = { threw: true, code: e5 && e5.code }; }
+        try { await tmp.put('myStuff', 'x', 'c'); out.unknownSpace = { threw: false }; }
+        catch (e6) { out.unknownSpace = { threw: true, code: e6 && e6.code }; }
+        out.put = await tmp.put('shared', 'shared-a', 'shared content');
+        out.get = await tmp.get('shared', 'shared-a');
+        out.getMiss = await tmp.get('shared', 'never-stored');
+        out.list = await tmp.list('shared');
+        out.delete = await tmp.delete('shared', 'shared-a');
+        out.deleted = await tmp.get('shared', 'shared-a');
+        out.clear = await tmp.clear('shared');
+        out.listAfterClear = await tmp.list('shared');
         // the HANDLERS registry
         out.regStream = brain.onStream(function streamHandler() {});
         out.regMessage = brain.onMessage(function messageHandler() {});
@@ -1581,24 +1636,6 @@ const TMPSPACE_CHILD = `${CHILD_STDOUT_GUARD}
         out.handlersCleared = brain.clearHandlers();
         const h2 = brain.getHandlers();
         out.handlersNullAfter = !!(h2 && h2.stream === null && h2.message === null);
-        // the SHARED dropbox
-        out.drop = brain.dropFile('shared-a', 'drop content');
-        out.get = brain.getFile('shared-a');
-        out.getMiss = brain.getFile('never-dropped');
-        out.fileDelete = brain.deleteFile('shared-a');
-        out.dropCleared = brain.clearDropbox();
-        out.listAfterClear = brain.listFiles();
-        // the PERSONAL files reader + the filestore write law
-        const st = brain.myStuff();
-        out.myStuffShape = st && typeof st.count === 'number' && Array.isArray(st.loaded) ? st.count : null;
-        try { brain.updateMyStuff('../evil-y', 'c'); out.hostileUpdate = { threw: false }; }
-        catch (e5) { out.hostileUpdate = { threw: true, code: e5 && e5.code }; }
-        try {
-            const upd = brain.updateMyStuff('census-note-update', 'census fs content');
-            out.updateAck = !!(upd && upd.success === true && upd.updated === 'census-note-update');
-            const vd = 'models' + '/private/vant/census-note-update.md';
-            out.updateConfined = !fsMod.existsSync('models/private/vant/NOT-corpus/census-note-update.md') && fsMod.readFileSync(vd, 'utf8') === 'census fs content';
-        } catch (e6) { out.updateAck = out.updateAck || null; out.updateConfined = out.updateConfined || null; }
     } catch (e1) {
         out.ok = false;
         out.err = String((e1 && e1.name) || '?') + ': ' + String(e1 && e1.message || '').slice(0, 140);
@@ -3489,20 +3526,23 @@ const MCP_CENSUS_CHILD = `${CHILD_STDOUT_GUARD}
 })().catch((e) => { process.stdout.write(JSON.stringify({ error: e.name + ': ' + e.message })); });
 `;
 // (api-object census 2026-10-27) the API object's OWN census: the doors
-// live behind NO port (execute/read/write + the memory and dropbox
+// live behind NO port (execute/read/write + the memory and shared tmp
 // families are in-process), so the child re-arms the whole ladder over
 // fresh modules: the auth LADDER (unconfigured = fail closed, the
 // configured ladder answers through the ONE validated executor,
 // getAuthStatus behind the same wall, the failure counter now faithful),
 // the generic execute door (function ops direct, tool ops through
-// lib/mcp with the schema gate), and the memory + dropbox families.
+// lib/mcp with the schema gate), and the memory + shared handoff families.
 const API_CENSUS_CHILD = `${CHILD_STDOUT_GUARD}
 (async () => {
     const fsMod = require('fs');
     const pathMod = require('path');
     const out = { family: 'api-object', ok: true, bail: null };
     try {
-        try { require('./lib/sandbox').defaultSandbox.setCapabilities({ canRead: true, canWrite: true }); } catch (e0) {}
+        // (round 183) the shared-handoff leg deletes what it put, and round 177
+        // put tmp delete behind canDelete - grant it or the round trip reads
+        // as a broken door.
+        try { require('./lib/sandbox').defaultSandbox.setCapabilities({ canRead: true, canWrite: true, canDelete: true }); } catch (e0) {}
         const freshApi = () => {
             delete require.cache[require.resolve('./lib/api.js')];
             return require('./lib/api.js');
@@ -3568,23 +3608,22 @@ const API_CENSUS_CHILD = `${CHILD_STDOUT_GUARD}
         let st2 = null;
         try { st2 = a2.getAuthStatus(KEY); } catch (e) { st2 = { threw: String(e.code || e.message).slice(0, 40) }; }
         out.statusShapeAuthed = !!(st2 && !st2.threw && st2.requireAuth === true && typeof st2.authFailures === 'number' && st2.authFailures >= 1);
-        // ---- rung 3: the memory + dropbox families (bare doors)
+        // ---- rung 3: the memory + shared handoff families (bare doors)
         try { await a2.memoryState('census-api-mem', 'v2'); out.memStateRecall = (await a2.memoryRecall('census-api-mem')) === 'v2'; } catch (e) { out.memStateRecall = false; }
         try { await a2.memoryLearn('census-api-learn', 'content api'); out.memLearnQuery = (await a2.memoryQuery('census-api-learn')) === 'content api'; } catch (e) { out.memLearnQuery = false; }
         try { out.memQueryMiss = (await a2.memoryQuery('census-api-learn-miss')) === null; } catch (e) { out.memQueryMiss = false; }
         try {
-            await a2.brainDropFile('census-api-drop', 'dropped payload');
-            const got = await a2.brainGetFile('census-api-drop');
-            const listed = await a2.brainListFiles();
-            await a2.brainDeleteFile('census-api-drop');
-            const gone = await a2.brainGetFile('census-api-drop');
-            out.dropSharedRoundTrip = !!(got && got.content === 'dropped payload' && Array.isArray(listed.files) && listed.files.some((f) => (typeof f === 'string' ? f.indexOf('census-api-drop') !== -1 : (f && f.name === 'census-api-drop'))) && gone && gone.error === 'not found');
+            const tmp = require('./lib/tmp.js');
+            const sudo = require('./lib/sudo.js');
+            sudo.createTask('ct-api-tmp', ['read', 'write', 'exec']);
+            tmp.setTaskId('ct-api-tmp');
+            await tmp.put('shared', 'census-api-shared', 'shared payload');
+            const got = await tmp.get('shared', 'census-api-shared');
+            const listed = await tmp.list('shared');
+            await tmp.delete('shared', 'census-api-shared');
+            const gone = await tmp.get('shared', 'census-api-shared');
+            out.dropSharedRoundTrip = !!(got && got.content === 'shared payload' && listed && Array.isArray(listed.files) && listed.files.some((f) => (typeof f === 'string' ? f.indexOf('census-api-shared') !== -1 : (f && f.name === 'census-api-shared'))) && gone && gone.error === 'not found');
         } catch (e) { out.dropSharedRoundTrip = false; }
-        try {
-            await a2.brainMyDropFile('census-api-my', 'my payload');
-            const got = await a2.brainMyGetFile('census-api-my');
-            out.dropPrivateRoundTrip = !!(got && got.content === 'my payload' && got.type === 'myStuff');
-        } catch (e) { out.dropPrivateRoundTrip = false; }
     } catch (e1) {
         out.ok = false;
         out.bail = String((e1 && e1.name) || '?') + ': ' + String((e1 && e1.message) || '').slice(0, 140);
@@ -3614,7 +3653,7 @@ const CIRCUIT_CHILD = `${CHILD_STDOUT_GUARD}
         out.nullFeedImmune = brain.getLoadCircuitStatus().failures === 0;
         // 2. the seed (for the half-open probe's SUCCESS leg: null returns
         // never record success, so the probe must answer real content)
-        brain.updateMyStuff('circuit-seed', 'seed content');
+        await brain.writeTo({ name: brain.getCurrentBrain(), type: 'private' }, 'circuit-seed', 'seed content');
         // 3. the REAL wedge: a poisoned CRITICAL pipeline handler (vaf) —
         // the documented failure path #1. DI threshold 2 makes the OPEN
         // transition reachable in-test.
@@ -3741,7 +3780,7 @@ const REMOTE_CHILD = `${CHILD_STDOUT_GUARD}
         brain.setRemoteURL('');
         out.urlRestore = brain.getRemoteURL() !== undefined;
         // 3. the cache laws over a REAL seed
-        brain.updateMyStuff('cache-census', 'V1');
+        await brain.writeTo({ name: brain.getCurrentBrain(), type: 'private' }, 'cache-census', 'V1');
         const a = await brain.load('cache-census');
         const b = await brain.load('cache-census');
         out.cacheHitLaw = !!(a && a.content === 'V1' && b && b.content === 'V1' && brain.getMetrics().cacheHits > 0);
@@ -4760,7 +4799,7 @@ const LIFECYCLE_CHILD = `${CHILD_STDOUT_GUARD}
         if (!shapes) return jsonRes({ error: 'shapes array required' }, 400);
         try {
             const out = execFileSync(process.execPath, ['--experimental-strip-types', '--import', pathToFileURL(DASH_REGISTER_FILE).href, DASH_CHILD_FILE], {
-                input: JSON.stringify({ shapes, handlerDir: path.join(ROOT, 'web', 'dashboard', 'functions', 'api', 'auth') }),
+                input: JSON.stringify({ shapes, podStub: (j && Array.isArray(j.podStub)) ? j.podStub.slice(0, 12) : null, handlerDir: path.join(ROOT, 'web', 'dashboard', 'functions', 'api', 'auth') }),
                 encoding: 'utf8', timeout: 120000,
             });
             const m = out.match(/VANT_CT_JSON<<([\s\S]*?)>>END/);
@@ -5411,8 +5450,8 @@ const LIFECYCLE_CHILD = `${CHILD_STDOUT_GUARD}
                         fs.writeFileSync(path.join(dir, 'models', 'private', 'vant', 'state', 'old-drop.md'), 'old drop content');
                         fs.writeFileSync(path.join(dir, 'models', 'state.json'), JSON.stringify({ stack: ['vant'], mode: 'dual', currentBrain: 'vant' }));
                         if (o.op === 'noClobber') {
-                            fs.mkdirSync(path.join(dir, 'models', 'tmp-space', 'myStuff'), { recursive: true });
-                            fs.writeFileSync(path.join(dir, 'models', 'tmp-space', 'myStuff', 'old-drop.md'), 'CURRENT WINS');
+                            fs.mkdirSync(path.join(dir, 'models', 'tmp-space', 'shared'), { recursive: true });
+                            fs.writeFileSync(path.join(dir, 'models', 'tmp-space', 'shared', 'old-drop.md'), 'CURRENT WINS');
                         }
                     } else {
                         fs.writeFileSync(path.join(dir, 'models', 'state.json'), JSON.stringify({ stack: ['vant'], mode: 'dual', currentBrain: 'vant' }));
@@ -5462,7 +5501,7 @@ const LIFECYCLE_CHILD = `${CHILD_STDOUT_GUARD}
                                 const st = pathmod.join('models', 'private', b, 'state');
                                 if (!fsmod.existsSync(st) || fsmod.readdirSync(st).length === 0) dropOk = true;
                             }
-                            const ms = pathmod.join('models', 'tmp-space', 'myStuff');
+                            const ms = pathmod.join('models', 'tmp-space', 'shared');
                             let myStuffOk = false;
                             if (fsmod.existsSync(ms)) {
                                 const files = fsmod.readdirSync(ms);
@@ -5895,7 +5934,7 @@ ${o.task === 'banner' ? '' : `    const out2 = await run();
                         const p = probe(`
                             const m = require(${MIG});
                             await m.migrate({ apply: true });
-                            const c = require('fs').readFileSync('models/tmp-space/myStuff/old-drop.md', 'utf8');
+                            const c = require('fs').readFileSync('models/tmp-space/shared/old-drop.md', 'utf8');
                             console.log('NO-CLOBBER:' + (c === 'CURRENT WINS'));
                         `);
                         out.push({ op: 'noClobber', ok: !p.error, noClobber: (p.stdout || '').includes('NO-CLOBBER:true') });
@@ -6284,7 +6323,7 @@ harness.registerRoute('carriers-lane', async (ctx) => {
                     const png = list.find((c) => c.id === 'png');
                     out.push({ op: 'roster', ok: true, real,
                         pngAvailable: png ? png.available === true : null,
-                        pngNamed: !!(png && png.available === false && png.blocker && png.blocker.length > 10),
+                        pngUnblocked: !!(png && png.available === true && !png.blocker),
                         qrReal: !!(list.find((c) => c.id === 'qr') || {}).available,
                         noOverstatements: list.every((c) => c.available === true || (c.available === false && c.blocker)) });
                     continue;

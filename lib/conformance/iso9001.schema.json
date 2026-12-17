@@ -1,0 +1,63 @@
+{
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$id": "https://vant.example/schema/iso9001-conformance.json",
+    "title": "ISO 9001 clause-to-mechanism registry",
+    "description": "The contract for labs/conformance/iso9001.json. scripts/conformance-registry.js enforces these rules without a new dependency: the repo's never-add-deps law outranks a validator library, and tests/conformance-registry.test.js pins the required-key list to this file so the two cannot drift.",
+    "type": "object",
+    "required": ["schema", "standard", "law", "clauses"],
+    "additionalProperties": false,
+    "properties": {
+        "schema": { "const": 1 },
+        "standard": { "type": "string", "minLength": 4 },
+        "law": { "type": "string", "minLength": 40 },
+        "clauses": {
+            "type": "array",
+            "minItems": 1,
+            "items": { "$ref": "#/definitions/clause" }
+        },
+        "gaps": {
+            "type": "array",
+            "items": { "$ref": "#/definitions/gap" }
+        }
+    },
+    "definitions": {
+        "clause": {
+            "type": "object",
+            "required": ["clause", "title", "mechanism", "record", "test"],
+            "additionalProperties": false,
+            "properties": {
+                "clause": {
+                    "type": "string",
+                    "pattern": "^[0-9]{1,2}(\\.[0-9]{1,2}){1,2}(\\s*/\\s*[0-9]{1,2}(\\.[0-9]{1,2}){1,2})?(\\s+[a-z][a-z ]*)?$",
+                    "description": "An ISO 9001 clause id, alone or paired (4.4 / 8.5.1), with an optional lowercase qualifier (8.5.2 retention)."
+                },
+                "title": { "type": "string", "minLength": 8 },
+                "mechanism": {
+                    "type": "object",
+                    "required": ["path"],
+                    "additionalProperties": false,
+                    "properties": {
+                        "path": { "type": "string", "minLength": 3 },
+                        "contains": { "type": "string", "minLength": 1 }
+                    }
+                },
+                "record": { "type": "string", "minLength": 10 },
+                "test": { "type": "string", "pattern": "^tests/[a-z0-9-]+\\.test\\.js$" },
+                "note": { "type": "string" }
+            }
+        },
+        "gap": {
+            "type": "object",
+            "required": ["clause", "title", "why"],
+            "additionalProperties": false,
+            "properties": {
+                "clause": {
+                    "type": "string",
+                    "pattern": "^[0-9]{1,2}(\\.[0-9]{1,2}){1,2}(\\s*/\\s*[0-9]{1,2}(\\.[0-9]{1,2}){1,2})?(\\s+[a-z][a-z ]*)?$"
+                },
+                "title": { "type": "string", "minLength": 8 },
+                "why": { "type": "string", "minLength": 10 }
+            }
+        }
+    }
+}

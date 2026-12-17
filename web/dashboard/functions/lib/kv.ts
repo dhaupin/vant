@@ -15,7 +15,7 @@ export const KV_BINDING = "BOLETE_KV";
 export class StoreUnavailableError extends Error {
   constructor() {
     super(
-      `the ${KV_BINDING} binding is not configured in this Pages project`,
+      `This site's account store is not set up. Add a ${KV_BINDING} binding in the Pages project settings.`,
     );
     this.name = "StoreUnavailable";
   }

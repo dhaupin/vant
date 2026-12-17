@@ -92,9 +92,17 @@ jobs:
   publish:
     if: github.event_name == 'push' || inputs.mode != 'verify-only'
     runs-on: ubuntu-latest
+    # (vant#678) The publishing job is the one that can put bytes on the public
+    # registry, so it sits behind an environment. The approval wait is the
+    # environment's protection rule (Settings -> Environments -> `npm-release`,
+    # required reviewers) - a repository setting this file cannot create. No
+    # npm token exists to scope: the job mints an OIDC token per run, which is
+    # strictly narrower than a granular token and expires in minutes.
+    environment: npm-release
     permissions:
       contents: read
-      id-token: write   # npm trusted publishing (OIDC)
+      id-token: write   # npm trusted publishing + keyless cosign (OIDC)
+      attestations: write   # actions/attest-build-provenance (vant#539)
     # prepublishOnly rides the whole battery (test + crashtest gate + the lint
     # set), which is the slow half of this job: the ceiling is generous on
     # purpose, but it is a ceiling - an unbounded publish job can only be
@@ -104,6 +112,10 @@ jobs:
       version: ${{ steps.gate.outputs.version }}
       tag: ${{ steps.gate.outputs.tag }}
       served: ${{ steps.served.outputs.served }}
+      # (vant#676) The digest of the provenance MANIFEST, carried as a job
+      # output because that is the one channel the mutable artifact store
+      # cannot rewrite. The files ride upload-artifact; this value pins them.
+      provenanceDigest: ${{ steps.provenance-manifest.outputs.sha256 }}
     steps:
       # fetch-depth: 0 - prepublishOnly's battery and the verify ladder's
       # git archive need the release commit reachable.
@@ -193,6 +205,89 @@ jobs:
         if: steps.gate.outputs.publishable == 'true' && steps.served.outputs.served == 'false'
         run: npm publish --provenance
 
+      # (vant#539) The npm attestation is one claim; the release also carries a
+      # SLSA provenance bundle and a cosign blob bundle over the SAME tarball,
+      # so a consumer can verify offline (digests + identity) and then run
+      # cosign verify-blob for the signature itself.
+      - name: pack the exact tarball for attestation
+        if: steps.gate.outputs.publishable == 'true' && steps.served.outputs.served == 'false'
+        run: |
+          mkdir -p "$RUNNER_TEMP/provenance"
+          npm pack --pack-destination "$RUNNER_TEMP/provenance"
+
+      - name: install cosign (keyless)
+        if: steps.gate.outputs.publishable == 'true' && steps.served.outputs.served == 'false'
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+
+      - name: SBOM for the tarball
+        if: steps.gate.outputs.publishable == 'true' && steps.served.outputs.served == 'false'
+        env:
+          BLOCK_VERSION: ${{ steps.gate.outputs.version }}
+        run: |
+          set -e
+          TAR="$RUNNER_TEMP/provenance/vant-os-$BLOCK_VERSION.tgz"
+          npm sbom --sbom-format=cyclonedx > "$TAR.sbom.json"
+          test -s "$TAR.sbom.json"
+
+      - id: attest
+        name: SLSA build provenance for the tarball
+        if: steps.gate.outputs.publishable == 'true' && steps.served.outputs.served == 'false'
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: ${{ runner.temp }}/provenance/vant-os-${{ steps.gate.outputs.version }}.tgz
+
+      - name: cosign sign-blob + attest-blob (bundles beside the tarball)
+        if: steps.gate.outputs.publishable == 'true' && steps.served.outputs.served == 'false'
+        env:
+          BLOCK_VERSION: ${{ steps.gate.outputs.version }}
+          ATTEST_BUNDLE: ${{ steps.attest.outputs.bundle-path }}
+        run: |
+          set -e
+          TAR="$RUNNER_TEMP/provenance/vant-os-$BLOCK_VERSION.tgz"
+          cosign sign-blob --yes --bundle "$TAR.sigstore.json" "$TAR"
+          cosign attest-blob --yes \
+            --predicate "$TAR.sbom.json" --type cyclonedx \
+            --bundle "$TAR.attestation.json" "$TAR"
+          cp "$ATTEST_BUNDLE" "$TAR.provenance.json"
+          test -s "$TAR.sigstore.json" && test -s "$TAR.provenance.json"
+
+      - name: provenance gate - a cut without registry attestations fails
+        if: steps.gate.outputs.publishable == 'true' && steps.served.outputs.served == 'false'
+        env:
+          BLOCK_VERSION: ${{ steps.gate.outputs.version }}
+        run: |
+          set -e
+          URL="$(npm view "vant-os@$BLOCK_VERSION" dist.attestations.url 2>/dev/null || true)"
+          if [ -z "$URL" ]; then
+            echo "::error::vant-os@$BLOCK_VERSION was published without provenance - the release gate refuses this cut (vant#539)"
+            exit 1
+          fi
+          echo "provenance gate: $URL"
+
+      # (vant#676) The provenance files travel through upload-artifact, whose
+      # store neither job owns. A manifest stored beside them pins nothing (a
+      # writer who replaces a file can replace the manifest too), so the
+      # manifest's OWN digest leaves this job as an output the next job
+      # receives through `needs`, not through the store.
+      - id: provenance-manifest
+        name: digest the provenance artifact for the handoff
+        if: steps.gate.outputs.publishable == 'true' && steps.served.outputs.served == 'false'
+        run: |
+          set -e
+          # The JSON record stays OUTSIDE the directory: --strict on the
+          # consuming side would otherwise name it as an unlisted file.
+          node scripts/artifact-digest.js manifest "$RUNNER_TEMP/provenance" \
+            --out "$RUNNER_TEMP/provenance/provenance.sha256" \
+            --json > "$RUNNER_TEMP/provenance-manifest.json"
+          node -e "const fs=require('fs');const j=JSON.parse(fs.readFileSync(process.argv[1],'utf8'));if(!/^[0-9a-f]{64}$/.test(j.manifestSha256)){console.error('no manifest digest');process.exit(1)};fs.appendFileSync(process.env.GITHUB_OUTPUT,'sha256='+j.manifestSha256+'\n')" "$RUNNER_TEMP/provenance-manifest.json"
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: steps.gate.outputs.publishable == 'true' && steps.served.outputs.served == 'false'
+        with:
+          name: release-provenance
+          path: ${{ runner.temp }}/provenance/*
+          if-no-files-found: error
+
   release:
     needs: publish
     runs-on: ubuntu-latest
@@ -214,6 +309,31 @@ jobs:
         env:
           BLOCK_VERSION: ${{ needs.publish.outputs.version }}
         run: node scripts/release-notes.js "$BLOCK_VERSION" > "$RUNNER_TEMP/notes.md"
+
+      # (vant#542) The expected digest is published with the release, because a
+      # digest nobody can reproduce is a claim and not evidence. Two clean
+      # builds of this commit must agree; a mismatch refuses the cut HERE,
+      # before the release object is minted, and prints both digests.
+      - name: two clean builds of this commit must be identical (vant#542)
+        env:
+          BLOCK_VERSION: ${{ needs.publish.outputs.version }}
+        run: |
+          set -e
+          node scripts/repro-build.js --json > "$RUNNER_TEMP/repro.json"
+          DIGEST="$(node -e "const fs=require('fs');const j=JSON.parse(fs.readFileSync(process.argv[1],'utf8'));if(!j.ok){console.error('not reproducible');process.exit(1)};process.stdout.write(j.digests[0])" "$RUNNER_TEMP/repro.json")"
+          NPM="$(node -e "process.stdout.write(require('$RUNNER_TEMP/repro.json').npm||'?')" 2>/dev/null || echo '?')"
+          NODE="$(node -e "process.stdout.write(require('$RUNNER_TEMP/repro.json').node||'?')" 2>/dev/null || echo '?')"
+          echo "reproducible build: $DIGEST (node $NODE, npm $NPM)"
+          printf '%s  %s\n' "$DIGEST" "vant-os-$BLOCK_VERSION.tgz" > "$RUNNER_TEMP/vant-os-$BLOCK_VERSION.tgz.repro.sha256"
+          {
+            echo ''
+            echo '### Reproducible build (vant#542)'
+            echo '```'
+            cat "$RUNNER_TEMP/vant-os-$BLOCK_VERSION.tgz.repro.sha256"
+            echo "node $NODE / npm $NPM, two clean packs of the release commit"
+            echo 'verify: node scripts/repro-build.js --ref <release commit>, then sha256sum the served tarball'
+            echo '```'
+          } >> "$RUNNER_TEMP/notes.md"
       - name: cut the GH release from the tag (idempotent)
         env:
           GH_TOKEN: ${{ github.token }}
@@ -252,7 +372,81 @@ jobs:
             if [ "$i" = "60" ]; then echo "the registry never served vant-os@$BLOCK_VERSION (60 attempts)"; exit 1; fi
             echo "waiting for vant-os@$BLOCK_VERSION on the registry (attempt $i/60)"; sleep 5
           done
-          gh release upload "$BLOCK_TAG" "$RUNNER_TEMP/vant-os-$BLOCK_VERSION.tgz" --clobber
+          # (vant#676) The asset store is mutable: a clobber, a re-run, or
+          # another workflow with the same token can replace the bytes between
+          # this job and verify. Emit the digest BEFORE the upload and publish
+          # it beside the tarball, so the PAIR is the claim and a lone
+          # replacement is caught by the verifier in the verify job.
+          node scripts/artifact-digest.js manifest "$RUNNER_TEMP" \
+            --only "vant-os-$BLOCK_VERSION.tgz" \
+            --out "$RUNNER_TEMP/vant-os-$BLOCK_VERSION.tgz.sha256"
+          gh release upload "$BLOCK_TAG" \
+            "$RUNNER_TEMP/vant-os-$BLOCK_VERSION.tgz" \
+            "$RUNNER_TEMP/vant-os-$BLOCK_VERSION.tgz.sha256" \
+            "$RUNNER_TEMP/vant-os-$BLOCK_VERSION.tgz.repro.sha256" \
+            --clobber
+          # Recorded where a reader of the run can see it. This is NOT an
+          # attestation: release.yml has no actions/attest step, and the npm
+          # side's provenance comes from `npm publish --provenance`.
+          {
+            echo "### release asset digest (vant#676)"
+            echo '```'
+            cat "$RUNNER_TEMP/vant-os-$BLOCK_VERSION.tgz.sha256"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # (vant#539) The three provenance files ride the release beside the
+      # bytes they describe. The verify job downloads them and refuses a cut
+      # that lacks them (verify-only warns, because an old release never had
+      # them).
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        # A manual-first or already-served cut skips publish, so the artifact
+        # does not exist; the attach step names the absence instead of failing
+        # the release object.
+        continue-on-error: true
+        with:
+          name: release-provenance
+          path: ${{ runner.temp }}/provenance
+
+      # (vant#676) The artifact store is mutable; the job output is not. If
+      # the downloaded manifest does not hash to the value the publish job
+      # recorded, the bytes changed in transit and nothing here is trustable.
+      - name: the provenance artifact must match the publish job's digest
+        if: needs.publish.outputs.provenanceDigest != ''
+        env:
+          EXPECT: ${{ needs.publish.outputs.provenanceDigest }}
+        run: |
+          set -e
+          DIR="$RUNNER_TEMP/provenance"
+          MAN="$DIR/provenance.sha256"
+          if [ ! -f "$MAN" ]; then
+            echo "::error::the release-provenance artifact carries no digest manifest - the publish job must emit provenance.sha256 (vant#676)"
+            exit 1
+          fi
+          GOT="$(sha256sum "$MAN" | cut -d' ' -f1)"
+          if [ "$GOT" != "$EXPECT" ]; then
+            echo "::error::the release-provenance artifact changed in transit: the publish job recorded $EXPECT, the downloaded manifest hashes to $GOT (vant#676)"
+            exit 1
+          fi
+          node scripts/artifact-digest.js verify "$DIR" "$MAN" --strict
+          echo "provenance artifact: $GOT matches the publish job's digest (vant#676)"
+
+      - name: attach provenance, SBOM and cosign bundle to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BLOCK_VERSION: ${{ needs.publish.outputs.version }}
+          BLOCK_TAG: ${{ needs.publish.outputs.tag }}
+        run: |
+          set -e
+          DIR="$RUNNER_TEMP/provenance"
+          TAR="vant-os-$BLOCK_VERSION.tgz"
+          for f in "$TAR.provenance.json" "$TAR.sbom.json" "$TAR.sigstore.json"; do
+            if [ -f "$DIR/$f" ]; then
+              gh release upload "$BLOCK_TAG" "$DIR/$f" --clobber
+            else
+              echo "note: $f is absent (publish skipped or a pre-vant#539 cut) - the verify gate decides"
+            fi
+          done
 
 
   # verify judges what the registry AND GitHub actually serve, so it must
@@ -278,6 +472,63 @@ jobs:
         with: { fetch-depth: 0 }
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version: 22 }
+      # (vant#676) The manifest is the producing job's claim about the bytes.
+      # Re-derive it from the downloaded asset and refuse on any difference
+      # BEFORE the trust ladder touches it. A cut by this lane must carry the
+      # manifest; a verify-only re-run of a release cut before it existed warns
+      # instead, because it cannot require a file that release never had - and
+      # the ladder below still pins the asset to the registry's sha512.
+      - name: the release asset must match its digest manifest
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MODE: ${{ inputs.mode }}
+        run: |
+          set -e
+          V="$(node -p "require('./package.json').version")"
+          ASSET="$RUNNER_TEMP/asset"
+          MANIFEST="$RUNNER_TEMP/manifest"
+          mkdir -p "$ASSET" "$MANIFEST"
+          gh release download "v$V" --pattern "vant-os-$V.tgz" --dir "$ASSET"
+          if gh release download "v$V" --pattern "vant-os-$V.tgz.sha256" --dir "$MANIFEST"; then
+            node scripts/artifact-digest.js verify "$ASSET" "$MANIFEST/vant-os-$V.tgz.sha256" --strict
+          elif [ "$MODE" = "verify-only" ]; then
+            echo "::warning::release v$V carries no digest manifest (cut before vant#676) - the trust ladder's registry sha512 check still pins the asset"
+          else
+            echo "::error::release v$V carries no digest manifest - the release job must publish vant-os-$V.tgz.sha256 beside the tarball (vant#676). A re-cut of this tag with the lane repairs it."
+            exit 1
+          fi
+
+      # (vant#539) A release without provenance fails this gate. The three
+      # files are the producing lane's claim; `vant verify` re-derives the
+      # artifact digest and parses the certificate SAN against the documented
+      # workflow identity. Signature mathematics is cosign's job (named in the
+      # docs); a missing file is a hard refusal for a lane cut.
+      - name: release provenance gate (vant verify)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MODE: ${{ inputs.mode }}
+        run: |
+          set -e
+          V="$(node -p "require('./package.json').version")"
+          D="$RUNNER_TEMP/provenance-check"
+          mkdir -p "$D"
+          TAR="vant-os-$V.tgz"
+          ok=1
+          for f in "$TAR.provenance.json" "$TAR.sbom.json" "$TAR.sigstore.json"; do
+            gh release download "v$V" --pattern "$f" --dir "$D" || ok=0
+          done
+          if [ "$ok" = "1" ]; then
+            node bin/verify.js "$RUNNER_TEMP/asset/$TAR" \
+              --provenance "$D/$TAR.provenance.json" \
+              --sbom "$D/$TAR.sbom.json" \
+              --bundle "$D/$TAR.sigstore.json"
+          elif [ "$MODE" = "verify-only" ]; then
+            echo "::warning::release v$V carries no provenance bundle (pre-vant#539 cut) - the registry sha512 check still pins the asset"
+          else
+            echo "::error::release v$V carries no provenance bundle or SBOM - a lane cut must publish them (vant#539)"
+            exit 1
+          fi
+
       - name: the post-publish trust ladder (npm + GH release)
         env:
           GH_TOKEN: ${{ github.token }}

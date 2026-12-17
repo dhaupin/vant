@@ -42,18 +42,27 @@ import Changelog        from './pages/Changelog.jsx'
 // build time; this keeps title/og/canonical in step when the user navigates in
 // the SPA (template hook usePageMeta contract, minimized for five routes).
 const META = {
-    '/':        { title: 'Vant - The memory-first agent OS', description: 'Vant is the memory-first agent OS: the soul is a brain of markdown memory files in your own repository, plus the transports, governance, and runtime agents live inside. Read when a session opens, written before it closes, inherited every time after.' },
+    '/':        { title: 'Vant - The memory-first agent OS', description: 'Vant is the memory-first agent OS: a brain of markdown memory files in your own repository, plus the transports, governance and runtime agents around it.' },
     '/install': { title: 'Install - Vant', description: 'Install Vant: clone and npm ci (the canon path), or docker pull dhaupin/vant for production. Node 18+, git, nothing else.' },
     '/security':{ title: 'Security - Vant', description: 'Report a vulnerability through a private GitHub advisory. The fail-closed chain: sandbox capabilities, input validation, rate budgets, escrow.' },
     '/showcase':{ title: 'Showcase - Vant', description: 'Real Vant installs: case studies and a portfolio of what agent fleets solve, with the submit door for yours.' },
     '/brain':   { title: 'Brain - Vant', description: 'The Brain is the dashboard side of Vant: a browser window into a running install. Sessions live, agent rosters, carrier packets, budgets, ledgers, decisions.' },
-    '/terms':   { title: 'Terms of Use - Vant', description: 'Terms of use for the Vant project and this site.' },
-    '/privacy': { title: 'Privacy - Vant', description: 'Vant privacy: your brain is your repo. This site collects nothing.' },
+    '/terms':   { title: 'Terms of Use - Vant', description: 'Terms of use for the Vant project and this site: open source software provided without warranty; you are responsible for everything your AI does.' },
+    '/privacy': { title: 'Privacy - Vant', description: 'Vant privacy: your brain is your repo. This site collects nothing: plain static files, no accounts, no tracking, no cookies.' },
     '/status':  { title: 'Status - Vant', description: 'Vant surfaces status: every public asset swept from the edge with 35 days of uptime history, an ongoing-issue alert spot, and an honest fallback.' },
-    '/contact': { title: 'Contact - Vant', description: 'Reach the Vant project: compose a GitHub issue from the browser.' },
+    '/contact': { title: 'Contact - Vant', description: 'Reach the Vant project: compose a GitHub issue from the browser, or use the docs and dashboard doors.' },
     '/ailments':{ title: 'Ailment checker - Vant', description: 'Paste vant CLI output, get the known-issue rows back: what it means, how bad it is, where it is tracked. Client-side matcher, nothing leaves the paste box.' },
-    '/changelog': { title: 'Changelog - Vant', description: 'The Vant changelog, rendered straight from the canonical CHANGELOG.md at build time and byte-gated against it.' },
+    '/changelog': { title: 'Changelog - Vant', description: 'The Vant changelog, rendered straight from the canonical CHANGELOG.md at build time and byte-gated against it; version truth stays in one place.' },
+    // (2026-12-14) /audit was MISSING here while ssr.config.js baked its title,
+    // so hydration rewrote "Struct audit - Vant" to the 404 fallback on a
+    // direct visit. Every prerendered route needs an entry; the pin in
+    // test/page-meta.test.mjs fails on a new route that forgets one.
+    '/audit':   { title: 'Struct audit - Vant', description: 'The five STRUCT families on one page: packstruct conformance, the crashtest packs floor, the eyestruct vision battery, the poststruct audit and the depstruct ledger.' },
 }
+
+// Exported for the parity pin: the client map and the prerendered routes are
+// two copies of the same truth, and a missing key is a 404 title at runtime.
+export const PAGE_META = META;
 
 function SyncPageMeta({ pathname }) {
     useEffect(() => {

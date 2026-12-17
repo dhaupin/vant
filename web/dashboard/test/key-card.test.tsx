@@ -18,7 +18,7 @@ afterEach(() => {
 describe("e2e key card — the sovereign profile's honest key manager", () => {
   it("an unbound profile points at /pairing (the only surface that delivers the key)", () => {
     const html = renderToString(<Settings />);
-    expect(html).toContain("e2e channel key");
+    expect(html).toContain("encryption key");
     expect(html).toContain("bind once at");
     expect(html).toContain("/pairing");
     expect(html).not.toContain("unbind this key");

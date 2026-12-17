@@ -135,6 +135,8 @@
   items:
   - title: Overview
     url: /vant/operations/
+  - title: Backups
+    url: /vant/operations/backups
   - title: Release Signing
     url: /vant/operations/release-signing
   - title: Limits
@@ -210,6 +212,12 @@
   items:
   - title: Overview
     url: /vant/security/
+  - title: Threat Model
+    url: /vant/security/threat-model
+  - title: Trust Boundaries
+    url: /vant/security/boundaries
+  - title: Edge Contract
+    url: /vant/security/edge-contract
   - title: Known Gaps
     url: /vant/security/known-gaps
   - title: Secure Defaults
@@ -246,6 +254,12 @@
     url: /vant/security/privacy
   - title: Encryption
     url: /vant/security/encryption
+  - title: Horcrux Shards
+    url: /vant/security/horcrux
+  - title: Verify a Release
+    url: /vant/security/verify
+  - title: Dependency Admission
+    url: /vant/security/dependency-admission
   - title: Content Taint
     url: /vant/security/taint
   - title: Delegation
@@ -381,6 +395,8 @@
 
 - title: Meta
   items:
+  - title: Trust
+    url: /vant/about/trust
   - title: Release Posts
     url: /vant/discussions
 

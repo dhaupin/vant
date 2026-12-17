@@ -1,5 +1,10 @@
 import type { Handler } from "../../types";
 import {
+    LIMITS,
+    acquire,
+    hmacHex,
+} from "../../lib/edge-control.cjs";
+import {
     CAPS_VERSION,
     SIGNATURE_HEADER,
     EVENTS,
@@ -36,6 +41,14 @@ import {
  *   6. origin guard  - https-only (the edge has NO lab escape), IP
  *                      literals range-checked; metadata/hard-private NEVER
  *                      pass; names by reachability at fetch time.
+ *   7. bounded fan-out - 16 forwards run, 64 wait, the next is refused
+ *                      with 503 + Retry-After (drop-new). The forward
+ *                      carries an x-relay-forward HMAC the upstream can
+ *                      verify with the same gate secret; the secret never
+ *                      rides upstream (vant#605).
+ *
+ * Method: POST only. Pages mounts onRequestPost, so every other method is
+ * the platform's 405/404 - the edge has no second verb.
  *
  * Ack shape (r/2): { received, event, handlers, dispatched, reply } - the
  * forward's answer rides the SAME post's ack back (reply.raw verbatim).
@@ -43,6 +56,16 @@ import {
 
 const BODY_LIMIT = 1024 * 1024;     // the doors' shared 1 MiB cap
 const FRESHNESS_WINDOW_MS = 10 * 60 * 1000;
+const FORWARD_HEADER = "x-relay-forward"; // HMAC over METHOD + origin + path + body
+
+/** Structured edge log. Fields only: never a body, a secret or a header. */
+function logEdge(fields: Record<string, unknown>): void {
+    try {
+        console.log(JSON.stringify({ edge: "relay", ...fields }));
+    } catch (_e) {
+        // A log line never fails a request.
+    }
+}
 
 /** A rooted path still resolves RELATIVE to the origin it is joined with:
  *  "//host/x" (and "/\host/x", which the URL parser reads the same way)
@@ -83,13 +106,14 @@ function ack(payload: RelayAck, status = 200): Response {
     });
 }
 
-function plain(status: number, payload: unknown): Response {
+function plain(status: number, payload: unknown, extra: Record<string, string> = {}): Response {
     return new Response(JSON.stringify(payload), {
         status,
         headers: {
             "content-type": "application/json",
             "x-content-type-options": "nosniff",
             "referrer-policy": "no-referrer",
+            ...extra,
         },
     });
 }
@@ -150,9 +174,15 @@ export const onRequestPost: Handler = async (context) => {
         });
     }
 
-    // body cap (the doors' shared posture) + raw bytes for the signature
+    // body cap (the doors' shared posture) + raw bytes for the signature.
+    // The declared length is refused before the body is read, so a huge
+    // request cannot make the edge buffer it just to answer 413.
+    const declared = Number(context.request.headers.get("content-length") || "0");
+    if (Number.isFinite(declared) && declared > BODY_LIMIT) {
+        return plain(TRANSPORT_STATUS.TOO_LARGE, { error: "Body too large (1 MiB cap)" });
+    }
     const raw = await context.request.text();
-    if (raw.length > BODY_LIMIT) {
+    if (new TextEncoder().encode(raw).length > BODY_LIMIT) {
         return plain(TRANSPORT_STATUS.TOO_LARGE, { error: "Body too large (1 MiB cap)" });
     }
 
@@ -290,23 +320,55 @@ export const onRequestPost: Handler = async (context) => {
         && (frameCast.seal as { ts?: unknown }).ts
         ? { sig: String((frameCast.seal as { sig: unknown }).sig), ts: Number((frameCast.seal as { ts: unknown }).ts) }
         : null;
+    // Bounded fan-out (vant#605): at most LIMITS.maxInFlight forwards run
+    // now, at most LIMITS.maxQueue wait, and the next request is refused
+    // with Retry-After. Drop-new, never drop-accepted.
+    const slot = await acquire(LIMITS);
+    if (!slot.ok) {
+        logEdge({ event: "forward_refused", code: slot.code, inFlight: slot.inFlight, queued: slot.queued });
+        return plain(503, {
+            ok: false,
+            code: slot.code,
+            error: "The edge is at its forward ceiling. Retry after the hint.",
+            inFlight: slot.inFlight,
+            queued: slot.queued,
+            retryAfter: slot.retryAfter,
+        }, { "retry-after": String(slot.retryAfter) });
+    }
+
     const t0 = Date.now();
     let text: string;
     try {
+        const forwardBody = JSON.stringify(forwardSeal ? { ct, seal: forwardSeal } : { ct });
+        // The forward credential (vant#605): the upstream verifies this
+        // digest with the same gate secret. The secret itself never rides.
+        const forwardSig = await hmacHex(
+            secret,
+            ["POST", target.origin, path, forwardBody].join("\n"),
+        );
         const up = await fetch(new URL(path, target), {
             method: "POST",
-            headers: { "content-type": "application/json", "x-vant-relay": CAPS_VERSION },
-            body: JSON.stringify(forwardSeal ? { ct, seal: forwardSeal } : { ct }),
+            headers: {
+                "content-type": "application/json",
+                "x-vant-relay": CAPS_VERSION,
+                [FORWARD_HEADER]: forwardSig,
+            },
+            body: forwardBody,
             signal: AbortSignal.timeout(HOP_TIMEOUT_MS),
         });
         text = await up.text();
         if (text.length > MAX_CTEXT) {
+            logEdge({ event: "forward", ok: false, code: CODES.UPST, ms: Date.now() - t0 });
             return ack({ received: true, event: incomingEvent, handlers: 0, dispatched: 0,
                 reply: { ok: false, code: CODES.UPST, error: "The hop target answered beyond the body cap.", ms: Date.now() - t0 } });
         }
+        logEdge({ event: "forward", ok: true, status: up.status, ms: Date.now() - t0 });
     } catch (e) {
+        logEdge({ event: "forward", ok: false, code: CODES.UPST, ms: Date.now() - t0 });
         return ack({ received: true, event: incomingEvent, handlers: 0, dispatched: 0,
             reply: { ok: false, code: CODES.UPST, error: "Upstream unreachable: " + (e instanceof Error ? e.message : "unknown"), ms: Date.now() - t0 } });
+    } finally {
+        slot.release();
     }
     return ack({
         received: true,

@@ -1,0 +1,32 @@
+# Cloudflare Pages static-asset headers for the relay lander.
+#
+# Applied to the built HTML, JS and CSS only. The relay's Functions routes
+# answer their own posture in code (nosniff + no-referrer on every route, see
+# web/relay/README.md), so this file is about the shell the browser renders.
+#
+# Measured before this file existed: the relay served its HTML with no CSP,
+# no nosniff and no referrer policy. It was the only frontend of the three
+# without one.
+#
+# The lander is a public page with no off-origin loads: src/ has no fetch,
+# no EventSource and no third-party script. The relay engine lives in
+# functions/, which is not covered by this file.
+/*
+  X-Frame-Options: DENY
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
+  Cross-Origin-Opener-Policy: same-origin
+  # Report-Only first, the same call the dashboard and the home page made.
+  #   style-src needs 'unsafe-inline': the lander sets inline style attributes.
+  #   script-src stays 'self': the bundle is local, no eval, no inline script.
+  # Flip to the enforcing header once a deploy has shown a clean report.
+  Content-Security-Policy-Report-Only: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self'; worker-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'
+
+# Hashed build assets are immutable: cache hard, and they need no policy.
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+
+# HSTS is the zone's job, not this file's. See web/dashboard/public/_headers
+# for the full reasoning: two Strict-Transport-Security headers on one
+# response make browsers ignore both.

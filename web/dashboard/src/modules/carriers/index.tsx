@@ -10,6 +10,8 @@ import {
 } from "../../api";
 import { Refusal } from "../../frame/Refusal";
 import CarrierShare from "../../frame/CarrierShare";
+import { AppLink } from "../../frame/AppLink";
+import { NotConnected, useDoorOpen, useOperatorSeat, useToolsQuery } from "../../frame/conn";
 
 /**
  * Module: carriers (prd-carrier-share.md 3.2, phase P5a). Four surfaces:
@@ -21,13 +23,14 @@ import CarrierShare from "../../frame/CarrierShare";
  * door-gated, the ops authoring face (prd-web 6.1 law).
  */
 
-type RosterRow = {
+export type RosterRow = {
   id: string;
   kind: string;
   carries: string;
   available?: boolean;
   family?: string;
   note?: string;
+  blocker?: string;
   frame?: { prefix?: string; suffix?: string };
 };
 
@@ -50,6 +53,7 @@ type ShareOut = {
   artifact?: string;
   png?: string;
   moduleCount?: number;
+  stonePassword?: string;
 };
 
 type StatusOut = {
@@ -82,22 +86,50 @@ function Section({
   );
 }
 
-function LaneRow({ lane }: { lane: RosterRow }) {
-  const up = lane.available !== false;
+/** Payload lanes carry extra caller text: gdscript needs source, binary needs base64. */
+export function needsSharePayload(lane: string): "code" | "base64" | null {
+  if (lane === "gdscript") return "code";
+  if (lane === "binary") return "base64";
+  return null;
+}
+
+/** Loose check for a standard base64 body (whitespace allowed, padding optional). */
+export function isValidBase64(value: string): boolean {
+  const clean = value.replace(/\s+/g, "");
+  if (!clean) return false;
+  if (clean.length % 4 === 1) return false;
+  return /^[A-Za-z0-9+/]+={0,2}$/.test(clean);
+}
+
+/** Declared-absent lanes are not errors: they are waiting on a named blocker. */
+export function laneAvailabilityText(lane: Pick<RosterRow, "available" | "blocker" | "note">): string | null {
+  if (lane.available === false) {
+    const why = lane.blocker || lane.note;
+    return why ? `Declared, not built yet — ${why}` : "Declared, not built yet.";
+  }
+  return lane.note || null;
+}
+
+/** Every lane the share panel can pick: built-in lanes plus this pod's custom plates.
+ *  The door encodes a plate by its id through the same carrier registry. */
+export function shareLaneOptions(roster: Roster | null): RosterRow[] {
+  const lanes = roster?.lanes ?? [];
+  const plates = (roster?.plates ?? [])
+    .filter((plate) => !lanes.some((lane) => lane.id === plate.id))
+    .map((plate) => ({ ...plate, kind: plate.kind || "plate", available: plate.available !== false }));
+  return [...lanes, ...plates];
+}
+
+export function LaneRow({ lane }: { lane: RosterRow }) {
+  const note = laneAvailabilityText(lane);
   return (
     <div className="rounded-lg border border-line bg-surface px-3 py-2 text-sm">
       <span className="font-mono">{lane.id}</span>
       <span className="ml-2 text-xs text-ink-soft">
-        {lane.kind} · carries {lane.carries}
+        {lane.kind === "builtin" ? "built in" : lane.kind} · carries {lane.carries}
         {lane.family ? ` · ${lane.family}` : ""}
       </span>
-      {!up ? (
-        <p className="mt-1 text-xs text-err">
-          declared NOT available {lane.note ? `— ${lane.note}` : ""}
-        </p>
-      ) : lane.note ? (
-        <p className="mt-1 text-xs text-ink-soft">{lane.note}</p>
-      ) : null}
+      {note ? <p className="mt-1 text-xs text-ink-soft">{note}</p> : null}
     </div>
   );
 }
@@ -114,8 +146,8 @@ function StampCard({ id }: { id: string }) {
       if (r.found === false) {
         return (
           <p className="text-xs text-ink-soft">
-            honest record: found:false — this node does not hold the body and
-            it refuses to fabricate one (the pass-265 ruling).
+            No stamp available. This node does not hold the packet, so it
+            cannot draw the stamp.
           </p>
         );
       }
@@ -126,10 +158,12 @@ function StampCard({ id }: { id: string }) {
               src={`data:image/png;base64,${r.png}`}
               alt={`pointer stamp ${r.moduleCount ?? "?"} modules`}
               width={120}
-              className="rounded border border-line bg-white"
+              className="shrink-0 rounded border border-line bg-white"
             />
           ) : null}
-          <code className="text-[11px] text-ink-soft">VANT:1:{r.id ?? id}</code>
+          <code className="min-w-0 break-all font-mono text-[11px] text-ink-soft">
+            VANT:1:{r.id ?? id}
+          </code>
         </div>
       );
     },
@@ -141,6 +175,7 @@ function StampCard({ id }: { id: string }) {
       <div className="flex items-center justify-between gap-2">
         <code className="text-[11px]">{id.slice(0, 12)}…</code>
         <button
+          type="button"
           onClick={() => {
             setSt({ s: "stub" });
             travelerStamp(id)
@@ -149,17 +184,17 @@ function StampCard({ id }: { id: string }) {
           }}
           className="rounded border border-line px-2 py-0.5 text-xs hover:bg-ink/5"
         >
-          pull stamp from the door
+          Show stamp
         </button>
       </div>
-      {st.s === "stub" ? <p className="mt-1 text-xs text-ink-soft">asking the door…</p> : null}
-      {st.s === "refused" ? <Refusal error={{ message: st.why }} /> : null}
+      {st.s === "stub" ? <p className="mt-1 text-xs text-ink-soft">Loading stamp…</p> : null}
+      {st.s === "refused" ? <Refusal error={{ message: podReply(st.why) }} /> : null}
       {st.s === "stamp" ? encodeStamp(st.r) : null}
     </div>
   );
 }
 
-function Letter({ id }: { id: string }) {
+function Letter({ id, canStatus, canAudit }: { id: string; canStatus: boolean; canAudit: boolean }) {
   const [st, setSt] = useState<
     | { s: "closed" }
     | { s: "stub" }
@@ -189,37 +224,50 @@ function Letter({ id }: { id: string }) {
         <code className="text-[11px]">{id.slice(0, 12)}…</code>
         <span className="flex gap-2">
           {st.s === "closed" ? (
+            canStatus ? (
+              <button
+                type="button"
+                onClick={open}
+                className="rounded border border-line px-2 py-0.5 text-xs hover:bg-ink/5"
+              >
+                Where has this been?
+              </button>
+            ) : (
+              <span className="text-xs text-ink-soft">Packet status needs read access</span>
+            )
+          ) : canAudit ? (
             <button
-              onClick={open}
-              className="rounded border border-line px-2 py-0.5 text-xs hover:bg-ink/5"
-            >
-              where has this been?
-            </button>
-          ) : (
-            <button
+              type="button"
               onClick={audit}
               className="rounded border border-line px-2 py-0.5 text-xs hover:bg-ink/5"
             >
-              auditor's copy
+              View audit record
             </button>
+          ) : (
+            <span className="text-xs text-ink-soft">Audit record needs an operator seat</span>
           )}
         </span>
       </div>
-      {st.s === "stub" ? <p className="mt-1 text-xs text-ink-soft">asking the door…</p> : null}
-      {st.s === "refused" ? <Refusal error={{ message: st.why }} /> : null}
+      {st.s === "stub" ? <p className="mt-1 text-xs text-ink-soft">Checking where this packet has been…</p> : null}
+      {st.s === "refused" ? <Refusal error={{ message: podReply(st.why) }} /> : null}
       {st.s === "open" ? (
         <div className="mt-1">
           <p className="text-xs text-ink-soft">
-            seq {st.status.seq ?? "?"} · {st.status.seen ?? 0} landings ·{" "}
-            {st.status.ledgerRows ?? 0} ledger rows
+            Step {typeof st.status.seq === "number" && Number.isFinite(st.status.seq) ? st.status.seq : "?"}{" · "}
+            {countLabel(countOf(st.status.seen), "stop", "stops")}{" · "}
+            {countLabel(countOf(st.status.ledgerRows), "history entry", "history entries")}
           </p>
-          <ol className="mt-1 list-decimal pl-5 text-xs">
-            {(st.status.stations ?? []).map((stn, i) => (
-              <li key={i}>
-                {stn.by ?? "(no station of record)"} — {stn.op ?? "carry"}
-              </li>
-            ))}
-          </ol>
+          {(st.status.stations ?? []).length === 0 ? (
+            <p className="mt-1 text-xs text-ink-soft">No stops recorded yet.</p>
+          ) : (
+            <ol className="mt-1 list-decimal pl-5 text-xs">
+              {(st.status.stations ?? []).map((stn, i) => (
+                <li key={i}>
+                  {stn.by ?? "(station not recorded)"} — {stn.op ?? "carry"}
+                </li>
+              ))}
+            </ol>
+          )}
           {st.audit ? (
             <pre className="mt-2 overflow-x-auto rounded border border-line bg-ink/5 p-2 text-[11px]">
               {JSON.stringify(st.audit.report, null, 2)}
@@ -231,85 +279,244 @@ function Letter({ id }: { id: string }) {
   );
 }
 
+/** The shared refusal panel already names the message as coming from the pod. */
+function podReply(message: string): string {
+  const cleaned = message.replace(/^The pod refused this request:\s*/i, "").trim();
+  return cleaned || message;
+}
+
+function countOf(value: unknown): number {
+  const n = Number(value);
+  return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
+}
+
+function countLabel(n: number, one: string, many: string): string {
+  return `${n} ${n === 1 ? one : many}`;
+}
+
 function SharePanel({ roster, ids }: { roster: Roster | null; ids: string[] }) {
-  const lanes: RosterRow[] = roster?.lanes ?? [];
+  const laneOptions = shareLaneOptions(roster);
   const [lane, setLane] = useState<string>("");
   const [addr, setAddr] = useState<string>("");
+  const [code, setCode] = useState<string>("");
+  const [base64, setBase64] = useState<string>("");
   const [st, setSt] = useState<
     | { s: "idle" }
     | { s: "stub" }
     | { s: "share"; r: ShareOut }
     | { s: "refused"; why: string }
   >({ s: "idle" });
+  const payloadNeed = needsSharePayload(lane);
+  const base64Valid = payloadNeed !== "base64" || isValidBase64(base64);
+  const canBuild =
+    lane !== "" &&
+    ADDRESS_RE.test(addr) &&
+    (payloadNeed === "code" ? code.trim().length > 0 : payloadNeed === "base64" ? base64Valid && base64.trim().length > 0 : true);
 
   const enc = useCallback(() => {
-    if (!lanes.some((l) => l.id === lane)) return;
+    if (!laneOptions.some((l) => l.id === lane)) return;
     setSt({ s: "stub" });
-    carrierEncode(addr, lane)
+    const opts =
+      payloadNeed === "code"
+        ? { code }
+        : payloadNeed === "base64"
+          ? { base64: base64.replace(/\s+/g, "") }
+          : undefined;
+    carrierEncode(addr, lane, opts)
       .then((raw) => setSt({ s: "share", r: raw as ShareOut }))
       .catch((e: ApiError) => setSt({ s: "refused", why: e.message }));
-  }, [addr, lane, lanes]);
+  }, [addr, base64, code, lane, laneOptions, payloadNeed]);
 
   const rosterPlates = roster?.plates ?? [];
-  const chosen = lanes.find((l) => l.id === lane);
-  const plate = chosen
-    ? rosterPlates.find((pl) => pl.id === lane)
-    : rosterPlates.find((pl) => pl.id === lane);
+  const plate = rosterPlates.find((pl) => pl.id === lane);
 
   return (
     <div className="rounded-lg border border-line bg-surface p-3 text-sm">
-      <div className="flex flex-wrap items-center gap-2">
-        <label className="text-xs text-ink-soft" htmlFor="share-lane">
-          lane (user pick — the component decides nothing)
+      <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
+        <label className="block text-xs text-ink-soft" htmlFor="share-lane">
+          Lane
+          <select
+            id="share-lane"
+            value={lane}
+            onChange={(e) => {
+              setLane(e.target.value);
+              setSt({ s: "idle" });
+            }}
+            className="mt-1 w-full rounded border border-line bg-surface px-2 py-1 text-xs"
+          >
+            <option value="">Pick a lane…</option>
+            {laneOptions.map((l) => (
+              <option key={l.id} value={l.id} disabled={l.available === false}>
+                {l.id} — carries {l.carries}
+                {l.available === false ? " (not built yet)" : ""}
+              </option>
+            ))}
+          </select>
         </label>
-        <select
-          id="share-lane"
-          value={lane}
-          onChange={(e) => {
-            setLane(e.target.value);
-            setSt({ s: "idle" });
-          }}
-          className="rounded border border-line bg-surface px-2 py-0.5 text-xs"
-        >
-          <option value="">pick a lane…</option>
-          {lanes.map((l) => (
-            <option key={l.id} value={l.id} disabled={l.available === false}>
-              {l.id} — carries {l.carries}
-              {l.available === false ? " (NOT available)" : ""}
-            </option>
-          ))}
-        </select>
+        <label className="block text-xs text-ink-soft" htmlFor="share-address">
+          Packet address
           <input
+            id="share-address"
             value={addr}
-            onChange={(e) => setAddr(e.target.value)}
-            placeholder="64-hex content address"
+            onChange={(e) => {
+              setAddr(e.target.value);
+              setSt({ s: "idle" });
+            }}
+            placeholder="64-character packet address"
+            aria-label="Packet content address"
             spellCheck={false}
-            className="w-72 rounded border border-line bg-surface px-2 py-0.5 font-mono text-xs"
+            className="mt-1 w-full min-w-0 rounded border border-line bg-surface px-2 py-1 font-mono text-xs"
           />
-        <button
-          onClick={enc}
-          disabled={!lane || !ADDRESS_RE.test(addr)}
-          className="rounded border border-line px-2 py-0.5 text-xs hover:bg-ink/5 disabled:opacity-40"
-        >
-          encode on the named lane
-        </button>
+        </label>
       </div>
-      {ids.length === 0 ? (
-        <p className="mt-1 text-ink-soft">no ledger addresses to prefill — paste one.</p>
+      {payloadNeed === "code" ? (
+        <label className="mt-2 block text-xs text-ink-soft" htmlFor="share-code">
+          GDScript source
+          <textarea
+            id="share-code"
+            value={code}
+            onChange={(e) => {
+              setCode(e.target.value);
+              setSt({ s: "idle" });
+            }}
+            rows={4}
+            spellCheck={false}
+            placeholder="extends Node\n\nfunc _ready():\n    pass"
+            className="mt-1 w-full min-w-0 rounded border border-line bg-surface px-2 py-1 font-mono text-xs"
+          />
+          <span className="mt-1 block text-[11px] text-ink-soft">
+            The gdscript lane carries this source in the packet frame. It does not run it.
+          </span>
+        </label>
       ) : null}
-      {st.s === "stub" ? <p className="mt-1 text-ink-soft">asking the door…</p> : null}
-      {st.s === "refused" ? <Refusal error={{ message: st.why }} /> : null}
-      {st.s === "share" ? (
-        <div className="mt-2">
+      {payloadNeed === "base64" ? (
+        <label className="mt-2 block text-xs text-ink-soft" htmlFor="share-base64">
+          Binary payload (base64)
+          <textarea
+            id="share-base64"
+            value={base64}
+            onChange={(e) => {
+              setBase64(e.target.value);
+              setSt({ s: "idle" });
+            }}
+            rows={3}
+            spellCheck={false}
+            placeholder="AAECAw=="
+            className="mt-1 w-full min-w-0 rounded border border-line bg-surface px-2 py-1 font-mono text-xs"
+          />
+          {base64.trim() && !base64Valid ? (
+            <span className="mt-1 block text-[11px] text-err">
+              Enter valid base64 using only A–Z, a–z, 0–9, +, /, and = padding.
+            </span>
+          ) : null}
+          <span className="mt-1 block text-[11px] text-ink-soft">
+            The binary lane seals these bytes with the packet in the frame. It does not run them.
+          </span>
+        </label>
+      ) : null}
+      <button
+        type="button"
+        onClick={enc}
+        disabled={!canBuild}
+        className="mt-2 w-full rounded border border-line px-2 py-1 text-xs hover:bg-ink/5 disabled:opacity-40 sm:w-auto"
+      >
+        Build share preview
+      </button>
+      {ids.length === 0 ? (
+        <p className="mt-1 text-ink-soft">
+          No packets in the history yet. You can still paste a packet address.
+        </p>
+      ) : null}
+      {addr.trim() && !ADDRESS_RE.test(addr.trim()) ? (
+        <p className="mt-1 text-xs text-ink-soft">
+          Enter a 64-character address using only 0–9 and a–f.
+        </p>
+      ) : null}
+      {st.s === "stub" ? <p className="mt-1 text-ink-soft">Building preview…</p> : null}
+      {st.s === "refused" ? <Refusal error={{ message: podReply(st.why) }} /> : null}
+      {st.s === "share" && lane === "png" ? (
+        <div className="mt-2 min-w-0 rounded-lg border border-line bg-surface p-3 text-sm">
+          <p className="font-medium">Share on the png lane</p>
+          {st.r.png ? (
+            <img
+              src={`data:image/png;base64,${st.r.png}`}
+              alt="PNG carrier raster"
+              className="mt-2 h-auto max-w-full rounded border border-line bg-white p-1"
+            />
+          ) : (
+            <p className="mt-1 text-xs text-ink-soft">The pod did not return a PNG image.</p>
+          )}
+          <p className="mt-3 text-xs text-ink-soft">
+            Recipient: decode this PNG with carriers.decode on the png lane. The
+            pod checks the carrier seal and the packet address again. Any change
+            is refused.
+          </p>
+          {st.r.stonePassword ? (
+            <div
+              className="mt-2 rounded border border-line bg-paper p-2 text-xs"
+              data-testid="share-password"
+            >
+              <p className="font-medium">Pair password, shown once</p>
+              <code className="mt-1 block break-all font-mono text-[11px]">
+                {st.r.stonePassword}
+              </code>
+              <p className="mt-1 text-ink-soft">
+                Save this with the PNG. The recipient needs it to decode the PNG.
+                The pod will not show it again.
+              </p>
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+      {st.s === "share" && (lane === "gdscript" || lane === "binary") ? (
+        <div className="mt-2 min-w-0 rounded-lg border border-line bg-surface p-3 text-sm">
+          <p className="font-medium">Share on the {lane} lane</p>
+          {st.r.artifact ? (
+            <pre className="mt-2 overflow-x-auto whitespace-pre-wrap break-all rounded border border-line bg-ink/5 p-2 font-mono text-[11px]">
+              {st.r.artifact}
+            </pre>
+          ) : (
+            <p className="mt-1 text-xs text-ink-soft">The pod did not return an artifact.</p>
+          )}
+          <p className="mt-3 text-xs text-ink-soft">
+            {lane === "gdscript"
+              ? "Recipient: decode this text with carriers.decode on the gdscript lane. The lane carries the source and the packet; it does not run the code."
+              : "Recipient: decode this text with carriers.decode on the binary lane. The lane carries the bytes and the packet; it does not run them."}
+          </p>
+        </div>
+      ) : null}
+      {st.s === "share" && lane !== "png" && lane !== "gdscript" && lane !== "binary" ? (
+        <div className="mt-2 min-w-0">
           <CarrierShare
             lane={lane}
             artifact={st.r.artifact}
             png={st.r.png}
             moduleCount={st.r.moduleCount}
             address={st.r.address}
-            note={lane === "qr" ? "full-object qr — pointer:false" : undefined}
+            note={
+              lane === "qr"
+                ? "Full-object QR code. No pointer."
+                : lane === "svg" && st.r.stonePassword
+                  ? "Encrypted SVG. Pair password below."
+                  : undefined
+            }
             plate={plate?.frame}
           />
+          {st.r.stonePassword ? (
+            <div
+              className="mt-2 rounded border border-line bg-paper p-2 text-xs"
+              data-testid="share-password"
+            >
+              <p className="font-medium">Pair password, shown once</p>
+              <code className="mt-1 block break-all font-mono text-[11px]">
+                {st.r.stonePassword}
+              </code>
+              <p className="mt-1 text-ink-soft">
+                Save this with the SVG. The recipient needs it to decode the
+                SVG. The pod will not show it again.
+              </p>
+            </div>
+          ) : null}
         </div>
       ) : null}
     </div>
@@ -317,46 +524,118 @@ function SharePanel({ roster, ids }: { roster: Roster | null; ids: string[] }) {
 }
 
 export default function Carriers() {
+  const open = useDoorOpen();
+  const operatorSeat = useOperatorSeat();
+  const toolsQ = useToolsQuery();
+  const offered = toolsQ.isSuccess
+    ? (toolsQ.data?.tools ?? []).filter((t) => typeof t.name === "string" && t.allowed !== false)
+    : [];
+  const usable = (name: string): boolean =>
+    offered.some((t) => t.name === name && (operatorSeat || t.guestClass === "read"));
+  const locked = offered.filter((t) => !(operatorSeat || t.guestClass === "read"));
+  const canLanes = usable("carrier_lane_list");
+  const canTravelers = usable("traveler_list");
+  const canStatus = usable("traveler_status");
+  const canStamp = usable("traveler_stamp");
+  const canEncode = usable("carrier_encode");
+  const canAudit = usable("traveler_audit");
+
   const [roster, setRoster] = useState<
-    { s: "stub" } | { s: "up"; r: Roster } | { s: "refused"; why: string; kind: string }
+    | { s: "stub" }
+    | { s: "locked" }
+    | { s: "up"; r: Roster }
+    | { s: "refused"; why: string; kind: string }
   >({ s: "stub" });
   const [ledger, setLedger] = useState<
-    { s: "stub" } | { s: "up"; r: Ledger } | { s: "refused"; why: string; kind: string }
+    | { s: "stub" }
+    | { s: "locked" }
+    | { s: "up"; r: Ledger }
+    | { s: "refused"; why: string; kind: string }
   >({ s: "stub" });
 
   useEffect(() => {
-    carrierLaneList()
-      .then((raw) => setRoster({ s: "up", r: raw as Roster }))
-      .catch((e: ApiError) =>
-        setRoster({ s: "refused", why: e.message, kind: e.kind }),
-      );
-    travelersList()
-      .then((raw) => setLedger({ s: "up", r: raw as Ledger }))
-      .catch((e: ApiError) =>
-        setLedger({ s: "refused", why: e.message, kind: e.kind }),
-      );
-  }, []);
+    if (!toolsQ.isSuccess) return;
+    if (!canLanes) {
+      setRoster({ s: "locked" });
+    } else {
+      carrierLaneList()
+        .then((raw) => setRoster({ s: "up", r: raw as Roster }))
+        .catch((e: ApiError) =>
+          setRoster({ s: "refused", why: e.message, kind: e.kind }),
+        );
+    }
+    if (!canTravelers) {
+      setLedger({ s: "locked" });
+    } else {
+      travelersList()
+        .then((raw) => setLedger({ s: "up", r: raw as Ledger }))
+        .catch((e: ApiError) =>
+          setLedger({ s: "refused", why: e.message, kind: e.kind }),
+        );
+    }
+  }, [toolsQ.isSuccess, canLanes, canTravelers]);
+
+  if (!open) {
+    return (
+      <div>
+        <h1 className="text-lg font-semibold">Carriers</h1>
+        <p className="mt-1 text-sm text-ink-soft">
+          Share a packet on a lane you choose. The lanes, custom plates, packet
+          history, stamps, and share preview all come from this pod.
+        </p>
+        <div className="mt-4" data-testid="carriers-not-connected">
+          <NotConnected why="You are not connected yet. Sign in or add a guest token in Settings to use carriers." />
+        </div>
+      </div>
+    );
+  }
+
+  if (toolsQ.isError) {
+    const e = toolsQ.error as ApiError;
+    return (
+      <div>
+        <h1 className="text-lg font-semibold">Carriers</h1>
+        <p className="mt-1 text-sm text-ink-soft">
+          Share a packet on a lane you choose. The lanes, custom plates, packet
+          history, stamps, and share preview all come from this pod.
+        </p>
+        <div className="mt-4" data-testid="carriers-tools-error">
+          {e.kind === "network" ? (
+            <NotConnected why="The dashboard cannot reach the pod, so carriers cannot load." />
+          ) : (
+            <Refusal error={e} onRetry={() => toolsQ.refetch()} />
+          )}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div>
       <h1 className="text-lg font-semibold">Carriers</h1>
       <p className="mt-1 text-sm text-ink-soft">
-        The one carrier-neutral lane family (prd-carrier-share.md): any
-        payload a surface hands across a non-API boundary renders through the
-        kit renderer, and the pod answers with typed verbs. The caller names
-        the carrier; nothing sniffs a format and nothing greenwashes.
+        Share a packet on a lane you choose. The lanes, custom plates, packet
+        history, stamps, and share preview all come from this pod.
       </p>
 
       <Section
-        title="Lane roster"
-        hint="carrier_lane_list verbatim — a lane not on this list is not on this pod."
+        title="Lanes this pod offers"
+        hint="If a lane is not listed here, this pod does not offer it. Lanes declared but not built yet are listed in plain text and cannot be picked."
       >
-        {roster.s === "stub" ? <p className="text-sm text-ink-soft">reading the roster…</p> : null}
+        {roster.s === "stub" ? <p className="text-sm text-ink-soft">Loading lanes…</p> : null}
+        {roster.s === "locked" ? (
+          <p className="text-sm text-ink-soft" data-testid="carriers-lanes-gate">
+            This account cannot read carrier lanes on this pod.
+          </p>
+        ) : null}
         {roster.s === "refused" ? (
           <Refusal
-            error={{ message: roster.why }}
-            detail={roster.kind === "network" ? "the pod bridge is unreachable" : undefined}
+            error={{ message: podReply(roster.why) }}
+            detail={roster.kind === "network" ? "The pod cannot be reached right now." : undefined}
           />
+        ) : null}
+        {roster.s === "up" && roster.r.lanes.length === 0 ? (
+          <p className="text-sm text-ink-soft">This pod offers no lanes right now.</p>
         ) : null}
         {roster.s === "up"
           ? roster.r.lanes.map((l) => <LaneRow key={l.id} lane={l} />)
@@ -364,46 +643,74 @@ export default function Carriers() {
       </Section>
 
       <Section
-        title="Letter ledger"
-        hint="traveler_list names; traveler_status verifies — the list never augments a row with unverified detail."
+        title="Packet history"
+        hint="Packets recorded on this pod. Open one to see where it has been."
       >
-        {ledger.s === "stub" ? <p className="text-sm text-ink-soft">reading the ledger…</p> : null}
+        {ledger.s === "stub" ? <p className="text-sm text-ink-soft">Loading packet history…</p> : null}
+        {ledger.s === "locked" ? (
+          <p className="text-sm text-ink-soft" data-testid="carriers-history-gate">
+            This account cannot read packet history on this pod.
+          </p>
+        ) : null}
         {ledger.s === "refused" ? (
           <Refusal
-            error={{ message: ledger.why }}
-            detail={ledger.kind === "network" ? "the pod bridge is unreachable" : undefined}
+            error={{ message: podReply(ledger.why) }}
+            detail={ledger.kind === "network" ? "The pod cannot be reached right now." : undefined}
           />
         ) : null}
         {ledger.s === "up" && ledger.r.ids.length === 0 ? (
-          <p className="text-sm text-ink-soft">empty ledger — nothing filed yet, and nothing invented here.</p>
+          <p className="text-sm text-ink-soft">
+            No packets yet. Send one from <AppLink to="/traveler">Traveler</AppLink> or the pod CLI to see it here.
+          </p>
         ) : null}
         {ledger.s === "up"
-          ? ledger.r.ids.map((id) => <Letter key={id} id={id} />)
+          ? ledger.r.ids.map((id) => (
+              <Letter key={id} id={id} canStatus={canStatus} canAudit={canAudit} />
+            ))
           : null}
       </Section>
 
       <Section
-        title="Stamp gallery"
-        hint="traveler_stamp pulls the pointer raster across the wire; found:false is an honest record, never a fabricated mark."
+        title="Stamps"
+        hint="Show a stamp for a packet. If this node does not hold the packet, it says so instead of drawing a stamp."
       >
-        {ledger.s === "up" && ledger.r.ids.length > 0
+        {!canStamp && locked.some((t) => t.name === "traveler_stamp") ? (
+          <p className="text-sm text-ink-soft" data-testid="carriers-stamp-gate">
+            Showing stamps is a write-class action and needs an operator seat.
+          </p>
+        ) : null}
+        {canStamp && ledger.s === "up" && ledger.r.ids.length === 0 ? (
+          <p className="text-sm text-ink-soft">
+            No packets yet. Stamps appear after a packet lands here.
+          </p>
+        ) : null}
+        {canStamp && ledger.s === "up" && ledger.r.ids.length > 0
           ? ledger.r.ids.slice(0, 24).map((id) => <StampCard key={id} id={id} />)
           : null}
       </Section>
 
       <Section
-        title="Share panel"
-        hint="the kit CarrierShare: you name the lane and the address; the render states what a recipient needs."
+        title="Share a packet"
+        hint="Pick a lane and paste a 64-character packet address. The preview shows what the recipient needs."
       >
-        <SharePanel roster={roster.s === "up" ? roster.r : null} ids={ledger.s === "up" ? ledger.r.ids : []} />
+        {canEncode ? (
+          <SharePanel roster={roster.s === "up" ? roster.r : null} ids={ledger.s === "up" ? ledger.r.ids : []} />
+        ) : locked.some((t) => t.name === "carrier_encode") ? (
+          <p className="text-sm text-ink-soft" data-testid="carriers-share-gate">
+            Building a share preview is a write-class action and needs an operator seat.
+          </p>
+        ) : null}
       </Section>
 
       <Section
-        title="Plates roster"
-        hint="custom plate lanes as pure data; the write stays carrier_plate_define, door-gated (prd-web 6.1)."
+        title="Custom plates"
+        hint="Custom lanes saved as plates. To add one, use the pod CLI; this page only shows them."
       >
+        {roster.s === "locked" ? (
+          <p className="text-sm text-ink-soft">This account cannot read custom plates on this pod.</p>
+        ) : null}
         {roster.s === "up" && roster.r.plates.length === 0 ? (
-          <p className="text-sm text-ink-soft">no plates defined on this brain yet.</p>
+          <p className="text-sm text-ink-soft">No custom plates yet.</p>
         ) : null}
         {roster.s === "up"
           ? roster.r.plates.map((pl) => <LaneRow key={pl.id} lane={pl} />)

@@ -1,0 +1,104 @@
+{
+    "schema": 1,
+    "standard": "ISO 9001:2015 quality management - the clauses this tree can evidence",
+    "law": "A mapping, not a certificate. ISO 9001 certifies an ORGANIZATION; no file in a repository can do that. Each row names the artefact in this tree that does the work, the record a reviewer reads, and the test that walks it. scripts/conformance-registry.js and tests/conformance-registry.test.js refuse a row whose path, symbol, record or test cannot be found, and refuse a clause the test walks but this file does not list. A clause this tree cannot evidence lives under `gaps`, never under `clauses`.",
+    "clauses": [
+        {
+            "clause": "4.4 / 8.5.1",
+            "title": "The process is a defined, ordered sequence",
+            "mechanism": { "path": "lib/carriers.js", "contains": "function carry(" },
+            "record": "a typed refusal E_CARRIER_TEMPLATE naming the station that broke the order",
+            "test": "tests/iso9001-carriers.test.js",
+            "note": "A template is the bill of stations. A route that reorders, skips or adds one refuses typed instead of riding clean."
+        },
+        {
+            "clause": "7.5.2",
+            "title": "Documented information keeps its identity in transit",
+            "mechanism": { "path": "lib/traveler.js", "contains": "function mint(" },
+            "record": "a content-addressed id: equal bytes give one address, different bytes give another",
+            "test": "tests/iso9001-carriers.test.js",
+            "note": "Identity is derived from the content plus its ledger, so it survives encode and decode and cannot be assigned by hand."
+        },
+        {
+            "clause": "7.5.3",
+            "title": "Records are retrievable and loss is detectable",
+            "mechanism": { "path": "lib/carriers.js", "contains": "function replay(" },
+            "record": "a walk report with gaps naming the missing sequence number",
+            "test": "tests/iso9001-carriers.test.js",
+            "note": "A replay walks every landing. A missing one is reported as a gap and never repaired in the copy."
+        },
+        {
+            "clause": "8.6",
+            "title": "Release requires the authorized sign-off",
+            "mechanism": { "path": "lib/carriers.js", "contains": "report.built = report.ok && unfilled.length === 0" },
+            "record": "built true or false, with unbuiltRecords naming every unsigned station",
+            "test": "tests/iso9001-carriers.test.js",
+            "note": "A required countersign is checked before the letter is built; the stations that failed are named, not summarised."
+        },
+        {
+            "clause": "5.3 / 7.5.2",
+            "title": "Privileged activity needs authorization, and can get it",
+            "mechanism": { "path": "lib/traveler.js", "contains": "function approvalForRoute(" },
+            "record": "an approval id, single-use: the second release with it refuses",
+            "test": "tests/iso9001-carriers.test.js",
+            "note": "The privileged hop is refused without an approval and lands with one. The approval burns on first use."
+        },
+        {
+            "clause": "8.7",
+            "title": "Nonconformity is contained and recorded",
+            "mechanism": { "path": "lib/carriers.js", "contains": "receiptRef: routeRootId" },
+            "record": "a records[] row { stage, verdict, receiptRef, at } whose verdict IS the typed refusal",
+            "test": "tests/iso9001-carriers.test.js",
+            "note": "The refused stage keeps a dated row, so the deviation is evidence rather than a log line."
+        },
+        {
+            "clause": "9.1",
+            "title": "Monitoring and measurement produce evidence",
+            "mechanism": { "path": "lib/carriers.js", "contains": "receiptRef" },
+            "record": "one receipt per stage, unique and anchored to the letter's address",
+            "test": "tests/iso9001-carriers.test.js",
+            "note": "Every stage is measured in time and anchored to the content address, so two stages cannot share a receipt."
+        },
+        {
+            "clause": "10.2",
+            "title": "A nonconformity reproduces (corrective-action evidence)",
+            "mechanism": { "path": "lib/carriers.js", "contains": "CODES.TEMPLATE" },
+            "record": "the same deviation yields the same typed code at the same stage",
+            "test": "tests/iso9001-carriers.test.js",
+            "note": "The refusal is deterministic, so a corrective action can be graded by re-running the same deviation."
+        },
+        {
+            "clause": "8.5.2 retention",
+            "title": "The auditor's copy names the retained artifacts and a retention period",
+            "mechanism": { "path": "lib/traveler.js", "contains": "retention period: the life of the brain" },
+            "record": "the audit copy names state/traveler-ledger.json, the per-id body and the sha256 pin",
+            "test": "tests/iso9001-carriers.test.js",
+            "note": "The copy is evidence OF a retained store, so it names the store and how long it keeps it."
+        },
+        {
+            "clause": "8.5.2 auditor access",
+            "title": "The audit command resolves a retained id, not only the session pointer",
+            "mechanism": { "path": "bin/traveler.js", "contains": "if (sub === 'audit')" },
+            "record": "the traceability record for the id that was asked for, with the session pointer removed",
+            "test": "tests/iso9001-carriers.test.js",
+            "note": "Removing traveler-current.json still audits the id, because the CLI resolves the retained address."
+        }
+    ],
+    "gaps": [
+        {
+            "clause": "6.1",
+            "title": "Actions to address risks and opportunities",
+            "why": "the tree records threats and known gaps, but nothing ranks a risk or states a treatment decision per risk; that is an organization's register"
+        },
+        {
+            "clause": "7.2",
+            "title": "Competence",
+            "why": "an organization trains people and keeps a competence record; a repository has no training record to point at"
+        },
+        {
+            "clause": "9.2",
+            "title": "Internal audit",
+            "why": "no dated audit programme with auditors, scope and findings lives in this tree; the red-team rounds are adversarial, not an internal audit"
+        }
+    ]
+}

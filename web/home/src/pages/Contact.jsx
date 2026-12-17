@@ -14,7 +14,7 @@ export default function Contact() {
     return (
         <section>
             <div className="container">
-                <div className="sec-head"><span className="sec-idx">01</span><h2>Contact</h2></div>
+                <div className="sec-head"><span className="sec-idx">01</span><h1>Contact</h1></div>
                 <p className="sub">There is no support desk behind this site: the doors below go straight at the project and its maintainers.</p>
 
                 <div className="contact-channels">

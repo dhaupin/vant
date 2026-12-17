@@ -18,10 +18,14 @@
  * report found anything, and writes `brain:import:adopt` to the audit chain
  * before the move counts (a failed audit row rolls the move back).
  *
- * DISCRIMINATION: the module did not exist, so every pin fails pre-fix by
- * ABSENCE. The behavioural contrast is P0/P1b: the old door writes the brain
- * it is pointed at; the quarantine door writes only `<name>-import` and leaves
- * the active brain byte-identical.
+ * DISCRIMINATION: the module did not exist, so the quarantine pins fail
+ * pre-fix by ABSENCE. P1e is the one behavioural flip on the adapter itself:
+ * pre-fix `importStore()` over the active brain wrote the file, so the pin
+ * answers no refusal and the sentinel brain gains a hijack.md. P0/P1b are the
+ * contrast: the old door writes the brain it is pointed at; the quarantine
+ * door writes only `<name>-import` and leaves the active brain byte-identical.
+ * P1f is the control: the refusal is narrow, and a non-active brain under the
+ * same `models/` root still accepts the write.
  *
  * Run: node tests/brain-import-quarantine.test.js
  */
@@ -53,7 +57,7 @@ const TREE = path.join(os.tmpdir(), 'vant-622-tree-' + process.pid);
 const STAGED = [
     'r622importer-import', 'r622tree-import', 'r622evil-import', 'cli622-import'
 ].map((d) => path.join(MODELS, 'private', d));
-const ADOPTED = ['r622tree', 'r622clash', 'r622unaudited', 'r622victim', 'cli622']
+const ADOPTED = ['r622tree', 'r622clash', 'r622unaudited', 'r622victim', 'r622other', 'cli622']
     .map((d) => path.join(MODELS, 'private', d));
 
 function cleanup() {
@@ -119,6 +123,31 @@ function seedTree() {
         prov.source === 'unit-test-store' && prov.importer === 'tester'
         && prov.format === 'memstruct@1' && /^[0-9a-f]{64}$/.test(prov.digest),
         JSON.stringify(prov));
+    // The low-level writer is the last way around the door: it must refuse the
+    // active brain by default. Pre-fix this write LANDED, so the pin flips.
+    let activeRefusal = null;
+    try {
+        new MemstructAdapter({ root: MODELS }).importStore({
+            memstruct: 1,
+            records: [{ id: 'private/' + path.basename(ACTIVE) + '/hijack.md', createdAt: 1, updatedAt: null, deletedAt: null, body: '# hijack\n' }]
+        });
+    } catch (e) { activeRefusal = e; }
+    ok('P1e the low-level writer refuses the ACTIVE brain by default',
+        !!activeRefusal && activeRefusal.code === 'E_MEMSTRUCT_ACTIVE_WRITE'
+        && !fs.existsSync(path.join(ACTIVE, 'hijack.md'))
+        && fs.readFileSync(SENTINEL, 'utf8') === 'UNTOUCHED\n',
+        JSON.stringify({ code: activeRefusal && activeRefusal.code, message: activeRefusal && activeRefusal.message }));
+    // Control: the guard names one path, not every write under models/.
+    let narrow = null;
+    try {
+        narrow = new MemstructAdapter({ root: MODELS }).importStore({
+            memstruct: 1,
+            records: [{ id: 'private/r622other/ok.md', createdAt: 1, updatedAt: null, deletedAt: null, body: 'ok\n' }]
+        });
+    } catch (e) { narrow = e; }
+    ok('P1f Ctrl: a non-active brain under the same models root still accepts the write',
+        narrow && narrow.written === 1 && fs.readFileSync(path.join(MODELS, 'private', 'r622other', 'ok.md'), 'utf8') === 'ok\n',
+        JSON.stringify(narrow && narrow.message ? narrow.message : narrow));
 
     // ---------------------------------------------------------------- P2 ---
     // The report names what the quarantine CONTAINS.
