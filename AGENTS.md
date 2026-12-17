@@ -3895,3 +3895,53 @@ five modules with no empty state. The team-vs-T read the round was asked for:
 ### Testing law
 Grade a gate through a CHILD process with a temp baseline (I6): a gate that
 always exits 0 cannot pass a pin that asserts exit 1 on a hidden open issue.
+
+## Discovery: 2026-12-02 - Round 186f (the dashboard red-team census, and the lane with no clock)
+
+Asked to red team the dashboard "in public" and stack the issues, the honest first
+move was to check whether the census could FAIL. It could: the 12 new red-team
+checks, run over 47 modules AND the client infrastructure (edge/frame/lib/app as
+`EDGE_TEAMS`, 1375 rows), fired on exactly one class.
+
+### The finding: the sign-in lane was the only fetch lane with no clock
+Round 185 gave the browser's pod/relay calls one shared `timeoutSignal()` helper and
+the modules adopted it — the auth path never did. `AuthGate` (5 calls), `settings/confirm`
+sign-out, the lander read/write/delete, `Frame`'s build-stamp read, `dashboard-settings`
+(2), the relay capability probe and the raw `/api/audit?limit=50` were all bare
+`fetch`. A wedged edge left the sign-in screen spinning forever, which is the one
+surface where "no answer" reads as "keep waiting". 16 sites now carry a signal
+(8s probe, 10s auth, 15s lander write).
+
+### The contract that a client scan cannot prove
+`Lander.tsx` injects `custom.html` via `dangerouslySetInnerHTML`; it is safe only
+because the edge strips the lane at write (`functions/lib/lander.ts sanitizeOwnedHtml`).
+So the census grades the WRITE path (`sanitizer-wired`, blocker) and marks the client
+sink `justified` with the sanitizer named as evidence — remove the server strip and
+BOTH rows flip. That pairing is the reusable trick: when trust crosses a boundary,
+grade the side that enforces it and cite it from the side that benefits.
+
+### Laws learned
+- A `fetch-signal` check must parse to the call's OWN closing paren and must treat a
+  forwarded options object (`fetch(url, init)`) as justified only when the file
+  threads a signal. A naive "signal within 400 chars" window both misses and lies.
+- A cookie built by a helper (`setCookieFor(...)`) must be graded where the helper is
+  defined, across the whole `functions/` tree, or every caller reads as flagless.
+  The definition regex must allow a return type (`function f(x): string {`).
+- `\b` before an alternation group (`/\b(ALLOWED|\.test\()/`) silently kills every
+  alternative that does not start with a word character — that single bug reported
+  a validated query param as untrusted.
+- `String(err)` is the plain form the house ASKS for; only `.stack` and
+  `JSON.stringify(err)` are error leaks. Grading `String(err)` produced 12 false opens.
+- Infrastructure is a team too. Lanes are registry sections OR the declared
+  `INFRA_LANES` (`edge`/`frame`/`lib`/`app`), and the pin asserts both directions so a
+  lane cannot appear without a team or a team without a lane.
+- `child-bounds.test.js` is right: every `execFileSync` in a suite needs a `timeout`,
+  including the one a gate pin uses to run the gate.
+
+### Pins
+`tests/dashboard-redteam.test.js` (8): hostile fixture fires all 12 checks, the
+disciplined form passes all of them, the sanitizer pair flips both ways, helper-cookie
+resolution both ways, forwarded-options both ways, every team carries all 13 rows, the
+live tree has no open red-team finding, and the 16 bounded sites still carry a signal.
+R7/R8 verified red against the pre-fix tree (`git stash push web/dashboard`).
+Dashboard Vitest 105 files / 939 tests green; `DASHBOARD ISSUES: PASS (21 open, 0 new)`.

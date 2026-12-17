@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { actions, getState, useApp, type DashRole } from "../state";
 import { Help } from "./Tooltip";
 import { Lander } from "./Lander";
+import { timeoutSignal } from "../api";
 
 /**
  * Login gate (prd-web.md 3.5, P2): email + one-time code is THE
@@ -52,7 +53,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
     let alive = true;
     // Probe even when a tab token was restored: the live account session
     // still supplies the dashboard role and the server-side bound seat.
-    fetch(`/api/auth/session?p=${encodeURIComponent(getProperty())}`)
+    fetch(`/api/auth/session?p=${encodeURIComponent(getProperty())}`, { signal: timeoutSignal() })
       .then(async (res) => {
         if (!alive) return;
         if (res.ok) {
@@ -83,7 +84,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!account || getState().boundFor.includes(property)) return;
     let alive = true;
-    fetch(`/api/auth/session?p=${encodeURIComponent(property)}`)
+    fetch(`/api/auth/session?p=${encodeURIComponent(property)}`, { signal: timeoutSignal() })
       .then(async (res) => {
         if (!alive || !res.ok) return;
         const data = (await res.json()) as { bound?: boolean; operator?: boolean };
@@ -158,6 +159,7 @@ export function SignInPanel() {
     try {
       const res = await fetch("/api/auth/request-otp", {
         method: "POST",
+        signal: timeoutSignal(10_000),
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email: clean }),
       });
@@ -183,6 +185,7 @@ export function SignInPanel() {
     try {
       const res = await fetch("/api/auth/verify-otp", {
         method: "POST",
+        signal: timeoutSignal(10_000),
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email: step.email, code: code.trim() }),
       });
@@ -399,6 +402,7 @@ function TokenMode({ err, setErr }: { err: string | null; setErr: (value: string
         try {
           const res = await fetch(`/api/session?p=${encodeURIComponent(property)}`, {
             method: "POST",
+            signal: timeoutSignal(10_000),
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ token: pasted }),
           });
