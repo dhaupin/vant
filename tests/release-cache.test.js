@@ -287,7 +287,8 @@ try {
     test('C9 this tree: 0 node_modules caches, 11 setup-node caches, 0 in either release lane', () => {
         const r = auditLib.audit(ROOT);
         assert.strictEqual(r.ok, true, 'the real tree must pass the gate: ' + JSON.stringify(r.findings));
-        assert.strictEqual(r.counts.workflows, 6, 'workflow count changed: ' + r.counts.workflows);
+        // 7, up from 6: dependabot-automerge.yml (vant#696) is the new lane.
+        assert.strictEqual(r.counts.workflows, 7, 'workflow count changed: ' + r.counts.workflows);
         assert.strictEqual(r.counts.releaseClassWorkflows, 2, 'release-class count changed: ' + r.counts.releaseClassWorkflows);
         assert.strictEqual(r.counts.cacheSteps, 0, 'an actions/cache step appeared: ' + r.counts.cacheSteps);
         assert.strictEqual(r.counts.nodeModulesCaches, 0, 'a node_modules cache appeared');

@@ -25,6 +25,8 @@
  */
 
 const mcp = require('../lib/mcp');
+const errors = require('../lib/error');
+const { statusForResult, formatRefusal } = require('../lib/status-result');
 
 const args = process.argv.slice(2);
 const action = args[0];
@@ -54,20 +56,19 @@ function fail(msg) {
 }
 
 // mcp.execute answers a tool/schema failure AS A VALUE ({error, code,
-// problems}), it does not throw. Treating that value as a result is how this
-// CLI reported success for a call the registry refused.
-function toolFailure(r) {
-    return (r && typeof r === 'object' && typeof r.error === 'string' && r.error) ? r : null;
-}
-
+// problems}), it does not throw. (round 115) The shape rules live in
+// lib/status-result.js - the one helper for a RETURNED refusal (which keeps
+// HTTP 200 by decision) - so this CLI prints the mapped class, not just
+// `result.error`.
 async function call(tool, params) {
     const r = await mcp.execute(tool, params);
-    const bad = toolFailure(r);
-    if (bad) {
-        const problems = Array.isArray(bad.problems) && bad.problems.length
-            ? ' (' + bad.problems.join('; ') + ')'
+    const verdict = statusForResult(r);
+    if (verdict.refusal) {
+        const problems = r && Array.isArray(r.problems) && r.problems.length
+            ? ' (' + r.problems.join('; ') + ')'
             : '';
-        fail(tool + ': ' + bad.error + problems);
+        const detail = verdict.detail || verdict.message || 'refused';
+        fail(tool + ': ' + detail + ' ' + formatRefusal(verdict) + problems);
     }
     return r;
 }
@@ -158,4 +159,11 @@ async function call(tool, params) {
         default:
             usage('Unknown trust command: ' + action);
     }
-})().catch(err => fail('trust: ' + (err && err.message ? err.message : String(err))));
+})().catch(err => {
+    // (round 122) a THROWN refusal carries its own mapped class too.
+    const code = err && typeof err.code === 'string' && err.code ? err.code : null;
+    const status = errors.httpStatusFor(err);
+    const retryAfterSeconds = status === 429 ? errors.retryAfterFor(err, {}) : null;
+    fail('trust: ' + (err && err.message ? err.message : String(err)) + ' ' +
+        formatRefusal({ code, status, retryAfterSeconds }));
+});

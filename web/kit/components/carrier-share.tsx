@@ -45,17 +45,17 @@ export interface CarrierShareProps {
 export function decodeSentence(lane: string): string {
   switch (lane) {
     case "qr":
-      return "Recipient needs: a camera — scan the raster (vant grammar; a pointer mark resolves on the node holding the body).";
+      return "Recipient: scan this code with a camera. A pointer mark finds the packet on the node that holds it.";
     case "svg":
-      return "Recipient needs: vant carriers.decode on the svg lane (sealed stone envelope; tamper refuses typed).";
+      return "Recipient: open this SVG, or decode it with vant carriers.decode on the svg lane. Any change to the file is refused.";
     case "nsc9":
-      return "Recipient needs: the doorway digits into the NSC-9 window — the 64-hex address below is the lattice-scale identity (the barcode is the doorway, the lattice is the space).";
+      return "Recipient: type these digits into the NSC-9 window; the 64-character address below names the packet.";
     case "json":
-      return "Recipient needs: carriers.decode on the json lane (the fenced text, addressed as-is).";
+      return "Recipient: paste this JSON as it is, or decode it with carriers.decode on the json lane.";
     case "stone":
-      return "Recipient needs: carriers.decode on the stone lane (the invariant frame; the seal walls re-apply).";
+      return "Recipient: decode this text with carriers.decode on the stone lane. The seal checks run again.";
     default:
-      return "Recipient needs: carriers.decode on this custom plate lane (the frame prefix/suffix below is the honest marker).";
+      return "Recipient: decode this text with carriers.decode on this custom plate lane. The prefix and suffix below mark the frame.";
   }
 }
 
@@ -78,7 +78,7 @@ function CapBadge({ label, on }: { label: string; on: boolean | undefined }) {
       }
     >
       {label}
-      {on === undefined ? " (roster did not say)" : on ? "" : "-"}
+      {on === undefined ? " (not stated)" : on ? "" : "-"}
     </span>
   );
 }
@@ -88,12 +88,11 @@ function Refuse({ lane }: { lane: string }) {
   return (
     <div className="rounded-lg border border-err/40 bg-err/5 p-3 text-sm">
       <p className="font-medium text-err">
-        E_CARRIER_SHAPE: unknown lane {JSON.stringify(lane)}
+        This lane is not known (E_CARRIER_SHAPE)
       </p>
       <p className="mt-1 text-ink-soft">
-        The caller names the carrier; the component decides nothing. Pick a
-        lane from carrier_lane_list — a lane that is not on that roster is
-        not on this pod, and nothing here pretends otherwise.
+        The lane {JSON.stringify(lane)} is not on this pod's list. Pick a lane
+        from carrier_lane_list. This page does not guess.
       </p>
     </div>
   );
@@ -114,7 +113,7 @@ export default function CarrierShare(p: CarrierShareProps): React.ReactElement {
   return (
     <div className="rounded-lg border border-line bg-surface p-3 text-sm">
       <div className="flex items-center justify-between">
-        <span className="font-medium">share — {p.lane} lane</span>
+        <span className="font-medium">Share on the {p.lane} lane</span>
         {p.note ? <span className="text-xs text-ink-soft">{p.note}</span> : null}
       </div>
 
@@ -128,8 +127,8 @@ export default function CarrierShare(p: CarrierShareProps): React.ReactElement {
           />
           {p.moduleCount ? (
             <p className="mt-1 text-xs text-ink-soft">
-              {p.moduleCount} modules — the bytes we hand a recipient are the
-              exact bytes shown never re-rendered.
+              {p.moduleCount} modules. This image shows the exact bytes a
+              recipient will scan. The page does not redraw it.
             </p>
           ) : null}
         </div>
@@ -139,7 +138,7 @@ export default function CarrierShare(p: CarrierShareProps): React.ReactElement {
         <div className="mt-2">
           <img
             src={`data:image/svg+xml;base64,${btoa(p.artifact)}`}
-            alt="sealed svg stone"
+            alt="Sealed SVG stone"
             width={300}
             className="rounded border border-line bg-white"
           />
@@ -148,7 +147,7 @@ export default function CarrierShare(p: CarrierShareProps): React.ReactElement {
             href={`data:image/svg+xml;base64,${btoa(p.artifact)}`}
             className="mt-1 inline-block text-xs text-accent hover:underline"
           >
-            download the svg stone — never auto-downloaded
+            Download the SVG file (starts only when you click)
           </a>
         </div>
       ) : null}
@@ -161,7 +160,7 @@ export default function CarrierShare(p: CarrierShareProps): React.ReactElement {
       {p.lane === "stone" && p.artifact ? <Fenced text={p.artifact} /> : null}
       {p.plate ? (
         <p className="mt-2 text-xs text-ink-soft">
-          custom plate honesty line: prefix{" "}
+          Custom plate markers: prefix{" "}
           <code className="font-mono">{p.plate.prefix ?? "(none)"}</code> suffix{" "}
           <code className="font-mono">{p.plate.suffix ?? "(none)"}</code>
         </p>
@@ -179,14 +178,14 @@ export default function CarrierShare(p: CarrierShareProps): React.ReactElement {
       ) : null}
 
       {addr ? (
-        <p className="mt-2 font-mono text-[11px] text-ink-soft">
-          {p.pointer ? p.pointer : `content address: ${addr}`}
+        <p className="mt-2 break-all font-mono text-[11px] text-ink-soft">
+          {p.pointer ? p.pointer : `Packet address: ${addr}`}
         </p>
       ) : null}
       {addr ? (
         <p className="mt-1 text-[11px] text-ink-soft">
-          hash-verified: {addr} — the address derives from the packet's own
-          contents; a tampered artifact refuses typed, never repairs.
+          This address comes from the packet's own contents. If the contents
+          change, the check fails and this page does not repair the packet.
         </p>
       ) : null}
     </div>

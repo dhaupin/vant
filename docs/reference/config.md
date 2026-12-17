@@ -126,6 +126,8 @@ The r/2 relay face (COMPOSED of webhook transport + MCP door + lib/api face; the
 | `relay.intranetOrigins` | No | RECOMMENDED LAN-scope posture: plain-http hop origins admitted ONLY for loopback/RFC1918/IPv6-ULA scopes; the outbound fetch keeps a scoped SSRF wall (cloud metadata 169.254/16, multicast, 0.0.0.0 refuse in EVERY posture - see docs/operations/relay.md) |
 | `relay.allowPrivateOrigins` | No | LAB ESCAPE ONLY: http anywhere + the private fetch wall lifted (`skipDomainCheck`). Host posture, never a default |
 
+The config read paths (`vant config get`, `vant config list`, and MCP `vant_config_get`) mask `relay.gateKey` and `relay.channelKey`, including section reads; the MCP config write door refuses them as secret keys. Rotate them on the host.
+
 Recommended order: `vant config set relay.enabled true`, `vant relay gate`, `vant relay channel`, then start the pod (`vant server` / `all` / `headless`) - the boot mounts the face onto the webhook transport (port 3467 default, loopback-bound like every listener; widen deliberately with `VANT_WEBHOOK_*`). OFF is first-class: no register, no server, no route. ON without a gate secret binds NOTHING (fail-closed).
 
 ### Notifications

@@ -1,6 +1,50 @@
-import { defineConfig, loadEnv } from "vite";
+import { defineConfig, loadEnv, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
+
+/**
+ * (dev parity) The vendored contracts under `functions/lib/*-contract.cjs` are
+ * CommonJS. Rollup converts them for the production build, but Vite's dev
+ * server serves the file raw: `module is not defined`, and every named import
+ * from it fails to LINK, so the whole SPA never boots - a blank page with no
+ * console error. Measured on `npm run dev`: `import('/src/main.tsx')` answered
+ * "The requested module '/functions/lib/traveler-contract.cjs?import' does not
+ * provide an export named 'TRAVEL_CODES'".
+ *
+ * This plugin wraps a contract into ESM for the dev server only, and reads
+ * the exported names from the module's own `module.exports = { ... }` block,
+ * so a kit bump adds an export without an edit here. Production is untouched
+ * (`apply: "serve"`).
+ */
+function cjsContracts(): Plugin {
+  return {
+    name: "vant-cjs-contracts",
+    apply: "serve",
+    enforce: "pre",
+    transform(code, id) {
+      const file = String(id).split("?")[0];
+      if (!/\/functions\/lib\/[a-z0-9-]+-contract\.cjs$/.test(file)) return null;
+      const exported = /module\.exports\s*=\s*\{([\s\S]*?)\}\s*;/.exec(code);
+      if (!exported) return null;
+      const keys = exported[1]
+        .split(",")
+        .map((part) => part.trim().split(/[:=]/)[0].trim())
+        .filter((k) => /^[A-Za-z_$][A-Za-z0-9_$]*$/.test(k));
+      // The body runs in its own scope: the contract declares its own top-level
+      // `const TRAVEL_VERSION`, which would collide with the re-export below.
+      return [
+        "const module = { exports: {} };",
+        "const exports = module.exports;",
+        "(function () {",
+        code,
+        "})();",
+        "const __vantCjs = module.exports;",
+        "export default __vantCjs;",
+        ...keys.map((k) => `export const ${k} = __vantCjs.${k};`),
+      ].join("\n");
+    },
+  };
+}
 
 /**
  * (prd-web.md 10, cache-busting framework) The deploy stamp. The shell bakes
@@ -18,7 +62,7 @@ const stampOf = (env: Record<string, string>): string => {
 };
 
 export default defineConfig(({ mode }) => ({
-  plugins: [react(), tailwindcss()],
+  plugins: [react(), tailwindcss(), cjsContracts()],
   define: { __BUILD_STAMP__: JSON.stringify(stampOf(loadEnv(mode, ".", ""))) },
   build: {
     outDir: "dist",

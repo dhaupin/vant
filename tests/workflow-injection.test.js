@@ -88,7 +88,8 @@ console.log('\n🧪 WORKFLOW INJECTION PINS (vant#673)\n');
 // the count it measured instead of trusting a green line.
 test('W1 the current workflows carry no untrusted interpolation', () => {
     const r = audit.scan(ROOT);
-    assert(r.workflows === 6, 'expected 6 workflows, scanned ' + r.workflows);
+    // 7, up from 6: dependabot-automerge.yml (vant#696) is scanned too.
+    assert(r.workflows === 7, 'expected 7 workflows, scanned ' + r.workflows);
     assert(r.runBlocks > 50, 'expected the run-block census to see the tree, got ' + r.runBlocks);
     assert(r.violations.length === 0,
         'untrusted interpolation(s): ' + JSON.stringify(r.violations.map((v) => v.file + ':' + v.line)));

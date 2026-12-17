@@ -85,7 +85,9 @@ Gate: `prepublishOnly` runs the battery (`test`, `test:crashtest`, `lint:claims`
 
 ### 4. Register the trusted publisher
 
-On npmjs.com, in the package's Settings under Trusted Publishing, add a GitHub Actions publisher: repository `dhaupin/vant`, workflow file `release.yml`, environment empty. There is nothing in the repo to run; the setting is the gate, and it is what lets later cuts mint through OIDC with no `NPM_TOKEN` secret.
+On npmjs.com, in the package's Settings under Trusted Publishing, add a GitHub Actions publisher: repository `dhaupin/vant`, workflow file `release.yml`, environment `npm-release`. There is nothing in the repo to run; the setting is the gate, and it is what lets later cuts mint through OIDC with no `NPM_TOKEN` secret. The environment must match the one the `publish` job declares, or the OIDC mint is refused by name.
+
+Then create the environment with **required reviewers** (Settings, Environments, `npm-release`). The `publish` job declares it, so a cut waits for that approval before it can reach the registry. There is no token to rotate: the credential is an OIDC token minted per run and valid for minutes, scoped to this repository, this workflow file and this job.
 
 ### 5. The release notes
 
@@ -112,6 +114,21 @@ Gate: `release.yml` refuses a pushed tag that is not `v` plus the packaged versi
 `publish` proves the tag and, for the manual-first version, loudly skips the npm push. Before the push it also refuses a cut whose package name is still absent from the registry, with the two-step remedy in the message: npm's OIDC lane cannot create a brand-new name (`npm/cli#8544`) and a trusted publisher cannot be registered for one, so that failure is named here instead of surfacing as an opaque 404 from `npm publish`. All three jobs carry a `timeout-minutes` ceiling. `release` extracts the notes, creates the GitHub release from the tag, and attaches the exact served tarball (it polls `npm pack` for up to 300 seconds, because the registry read replica lags a publish). `verify` runs the post-publish ladder: registry latest equals the tree version, the served tarball's sha512 equals the registry integrity, provenance attestations exist, the served file set matches `npm pack` of this tree with `--allowed web/` and `--forbidden models/,tmp/,labs/,tests/,packs/`, and the GitHub source tarball is byte-identical to `git archive` of the release commit.
 
 Gate: all three green, with the release carrying the same bytes the registry serves.
+
+## Reproducible builds
+
+Provenance proves who built a tarball; reproducibility proves what was built. Both are checked, and neither is a promise.
+
+```bash
+node scripts/repro-build.js          # two clean packs of HEAD, digests compared
+node scripts/repro-build.js --json   # one machine row (digest pair, node, npm)
+```
+
+The script exports the commit into two fresh directories and runs `npm pack` in each, exactly as a release does. The two SHA-256 values must agree; a mismatch exits 1 and prints both. Measured on this tree (2026-12-14, node 22, npm 11): two packs of `7eef2e24` both hashed `328b9227b66b28ebdedf9f4e0902dd456eb9b1f89549b4ce6aa857829c08af9f`.
+
+The CI `repro` job runs it on every PR. The release job runs it again on the release commit, appends the digest to the release notes, and uploads `vant-os-<version>.tgz.repro.sha256` beside the tarball - so a consumer can run the script on the tag and compare, after the CI logs are gone.
+
+The **Docker image is not covered**. Its base digest and layer ordering are a separate recipe and the next step for this lane; the script says so in its own header rather than implying coverage it does not have.
 
 ## Custody and rotation
 
@@ -147,3 +164,20 @@ Do not delete and re-push a tag to retry: the release object and the asset are k
 ## What a checkpoint does not include
 
 No version bump: the version in `package.json` is the owner's ruling, and the manual-first constant matches it. No changelog rewrite beyond the `[Unreleased]` to `[0.8.6]` re-label the owner ruled for on 2026-12-04: `lint:changelog` byte-compares the generated site data, so any further consolidation is its own editorial pass. No `release/*` branch: docker handles a tag directly, and a branch would only add another hardcoded ref to the workflow.
+
+## The digest manifest on the release asset
+
+The release job packs the served tarball and uploads it to the GitHub release; the verify job reads it back. A release asset is mutable (`gh release upload --clobber`), so the asset's name is not a claim about the bytes. `scripts/artifact-digest.js` closes that seam: the release job writes `vant-os-<version>.tgz.sha256` (a plain sha256sum file) from the bytes it just packed, uploads it beside the tarball, and prints it in the run summary; the verify job downloads both, re-derives the digest and refuses on a changed, missing or added file before the trust ladder touches the asset.
+
+The verify job requires the manifest on a cut by this lane. A `verify-only` re-run of a release cut before vant#676 warns instead, because that release never carried the file; the ladder's registry sha512 comparison still pins its bytes. To repair such a tag, upload both files once with `gh release upload <tag> vant-os-<version>.tgz vant-os-<version>.tgz.sha256 --clobber`.
+
+This is a digest, not an attestation: `release.yml` has no `actions/attest` step, and the npm side's provenance comes from `npm publish --provenance`. The manifest is recorded on the release and in the run summary, and a consumer can check it by hand:
+
+```bash
+sha256sum -c vant-os-0.8.6.tgz.sha256    # the format is sha256sum's
+node scripts/artifact-digest.js verify <dir> <manifest> --strict
+```
+
+## The provenance artifact handoff
+
+The three provenance files (SLSA bundle, SBOM, cosign bundle) move from the `publish` job to the `release` job through `actions/upload-artifact`. That store is mutable inside a run, so a manifest stored beside those files would pin nothing: a writer who replaces a file can replace the manifest too. The `publish` job therefore digests the provenance directory and passes the manifest's own sha256 to the next job as a **job output** (`needs.publish.outputs.provenanceDigest`), which does not travel through the artifact store. The `release` job re-hashes the downloaded `provenance.sha256`, refuses on any difference, and then verifies every file against that manifest with `--strict` before attaching anything. A cut with no digest output (manual-first or already-served) skips the check and says so, because `publish` uploaded no provenance for it.

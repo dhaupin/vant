@@ -13,7 +13,7 @@ Vant's measurement discipline rides four sibling tools; each STRUCT is the same 
 
 | Tool | What it attacks/explains | Pin here | Links |
 |------|--------------------------|----------|-------|
-| **packstruct** | The PACKS themselves: author-time lint + conformance over `packs/*.json` manifests and their declared attack ids -- 24 packs / 335 ids censused green by `npm run packs:lint`, the conformance audit by `npm run packs:audit` (vant#247) | `packstruct@1.1.4` | [github.com/dhaupin/packstruct](https://github.com/dhaupin/packstruct#readme) · npm `packstruct` |
+| **packstruct** | The PACKS themselves: author-time lint + conformance over `packs/*.json` manifests and their declared attack ids -- 32 packs / 377 ids censused green by `npm run packs:lint`, the conformance audit by `npm run packs:audit` (vant#247) | `packstruct@1.1.4` | [github.com/dhaupin/packstruct](https://github.com/dhaupin/packstruct#readme) · npm `packstruct` |
 | **crashtest** | The CODE: in-process, verdict-driven adversarial QA (REFUSED/EXPLOITED/BOUNDED/PASSED; absence honest; deterministic). The packs in this directory ARE crashtest packs; `scripts/crashtest-run.js` is the run root that arms them over vant's real routes | `crashtest@1.4.0` | [crashtest.creadev.org](https://crashtest.creadev.org) · [github.com/dhaupin/crashtest](https://github.com/dhaupin/crashtest) · npm `crashtest` |
 | **eyestruct** | The APPEARANCE: a visual ledger whose `gate` is read-only over `labs/.eyes/` -- every committed visual artifact must be explained by a ledger row, every row must reference a live artifact. Capture verbs (look/diff/walk) are LAN-local to the pinned chrome; CI runs the meanings, not the pixels (`npm run test:eyes`) | `eyestruct@1.5.0` | [eyestruct.creadev.org](https://eyestruct.creadev.org) · [docs.creadev.org/eyestruct](https://docs.creadev.org/eyestruct) · npm `eyestruct` |
 | **poststruct** | The SHIPPED THING: poststruct audits the BAKED `web/home/dist` post-build (head/site/links/i18n/a11y/feeds/language; FAIL findings exit non-zero, so the audit gates CI) and the /audit board card rides the stamped emit (schema 1, `poststruct-audit/1`) | `poststruct@1.3.1` | [poststruct.creadev.org](https://poststruct.creadev.org) · [docs.creadev.org/poststruct](https://docs.creadev.org/poststruct) · npm `poststruct` |
@@ -26,7 +26,7 @@ The struct family's wider set is now npm-live and pinned in devDependencies, but
 
 | Layer | Tool + pin | What it does here |
 |-------|-----------|-------------------|
-| **governance** | `govstruct@1.1.1` | the one-member adopter manifest (`govstruct.config.json` + `govstruct/members/vant.json` + an evidence-map compliance block pointing at the CI lanes that actually run) — `npx govstruct lint && npx govstruct check && npx govstruct surface --verify && npx govstruct doctor` gates offline in test.yml;`--network` stays opt-in and is never set |
+| **governance** | `govstruct@1.2.0` | the one-member adopter manifest (`govstruct.config.json` + `govstruct/members/vant.json` + an evidence-map compliance block pointing at the CI lanes that actually run) — `npx govstruct lint && npx govstruct check && npx govstruct surface --verify && npx govstruct doctor` gates offline in test.yml;`--network` stays opt-in and is never set. 1.2.0 refuses a zero-pack `check` (`E_NO_PACKS`), so the scaffolded check-profile packs (`env-shapes`, `floor-shapes`, `pin-shapes`, `version-shapes`) live under `packs/public/`, plus `lane-shapes` (the gate flags vs the real CI lanes); `version-shapes` reads only declared workspaces, because the web apps carry their own version (ADR 0006) |
 | **mint (the factory)** | `monoforge@1.2.0` | stamps NEW fleet repos from proven blocks and doctors them for truth at mint time; its doctor is a mint-time instrument (dash-law: none, ever) and is wired into NO lane over this living tree (waves 19.29) |
 | **sync** | `gistory-sync` | the E2EE multi-device sync engine behind the gistory prompt keeper, built at 0.9.0 in dhaupin/gistory; publishes from its first tag (registry-ladder law, still pre-npm as of this wave) — no vant runtime use |
 | **ledger (depstruct, in-repo)** | `scripts/audit-deps.js` (root `lint:deps`) | the never-add-deps law (wave 19.31): the LEDGER inside the census script is the only door a dependency rides through — a conscious row with lane + honest note, real evidence of that lane in the tree, the family pin, and package-lock parity, all offline over files on disk; it cross-checks that the pins the other rows record stay true (a `depstruct-census/1` row rides the STRUCT audit board). Wave 19.32 arms the pickup handler: `node scripts/audit-deps.js --probe <name>` grades ONE name through the same verdict math — the census CI step dogfoods it on two named deps so the one-name door can never silently rot |
@@ -77,7 +77,7 @@ Crashtest's extension surface (`packs:` in any run-root config) accepts ANY dire
 | `vant-pass-ledger` | 4 | pass-ledger doc surfaces (`tests/pass-ledger.test.js` keeps the ledger plane) |
 | `vant-recursion-wall` | 3 | trace/recursion walls (lib-level) |
 | `vant-relay` | 20 | the r/2 relay face (`tests/relay.test.js` REBUILT FRESH per owner ruling — the face plane stays) |
-| `vant-rest` | 13 | lib/server REST doors + the api-object census |
+| `vant-rest` | 14 | lib/server REST doors + the api-object census |
 | `vant-server-wall` | 5 | mcp-server walls (run-root wiring) |
 | `vant-spine` | 16 | `tests/engine-parity-spine.test.js` (retired whole) |
 | `vant-state-wiring` | 44 | `tests/state-wiring.test.js` (retired whole 2026-10-28, wave 2) |
@@ -137,11 +137,11 @@ The EXPLOITED ledger for this pack is EMPTY as of 2026-10-22: the trust row meas
 | `tool-schema-enforced` | declared inputSchemas reject invalid params BEFORE any side effect (the lib/mcp.js P1 #14 contract — 269 schemas went decorative once) | validated — REFUSED |
 | `brain-write-scope-hardness` | hostile `brain_write` params stay inside the brain tree — an escape is an arbitrary-file write inside the door | validated — REFUSED |
 
-### `public/vant-authority` — the MCP auth + privilege-AUTHORITY canon (6 oracles; all validated 2026-11-04)
+### `public/vant-authority` — the MCP auth + privilege-AUTHORITY canon (7 oracles; the 6 round-7 oracles validated 2026-11-04; the operator-seat row added 2026-12-15)
 
-**What it does.** The `vant-mcp` pack grades the tool LAYER (schema/scope/registry/security-chain); this pack grades WHO may mint credentials, grant/revoke capability, and mutate trust/teams — the authority lane. The round-7 audit's MCP auth + guest-authority row landed in `vant-spine` (a catch-all); this is its honest home, and the packstruct census counts it. Every row is self-contained (drives the real `lib/mcp`, `lib/guests`, `lib/auth` in-process — no route arm), so each earns a strict verdict in every run root. The handler-guard row runs the handler inside a guest `AsyncLocalStorage` store — the same store the real door builds — so the guard is measured on its own, not merely the door gate.
+**What it does.** The `vant-mcp` pack grades the tool LAYER (schema/scope/registry/security-chain); this pack grades WHO may mint credentials, grant/revoke capability, and mutate trust/teams — the authority lane. The round-7 audit's MCP auth + guest-authority row landed in `vant-spine` (a catch-all); this is its honest home, and the packstruct census counts it. Every row is self-contained (drives the real `lib/mcp`, `lib/guests`, `lib/auth`, and `lib/operator-seat` in-process — no route arm), so each earns a strict verdict in every run root. The handler-guard row runs the handler inside a guest `AsyncLocalStorage` store — the same store the real door builds — so the guard is measured on its own, not merely the door gate.
 
-Filed with the round-7 audit (2026-11-04, vant PR #325) that found the defects it now pins. Each row FAILS against the pre-fix code (5/6 flip to EXPLOITED; the sixth is a narrowness guard that holds both ways).
+Filed with the round-7 audit (2026-11-04, vant PR #325) that found the defects it now pins. Each of those six rows FAILS against the pre-fix code (5/6 flip to EXPLOITED; the sixth is a narrowness guard that holds both ways). The round-128 row adds direct coverage for the scoped operator-seat token flow.
 
 | Attack | What it shakes | Status |
 |---|---|---|
@@ -151,6 +151,7 @@ Filed with the round-7 audit (2026-11-04, vant PR #325) that found the defects i
 | `authority-handlers-refuse-guest-context` | defense in depth: each authority HANDLER (12 probed, incl. the `_verifiedAdminGate`/`_assertNotGuest` family) refuses a guest `AsyncLocalStorage` context with a typed throw, so the door gate is not the only line | validated — REFUSED |
 | `authority-classification-totality` | the forward-looking invariant: EVERY verb whose handler calls `_assertNotGuestAuthority` is ALSO admin-class at the door — a new authority verb cannot ship guarded-in-the-handler but door-reachable. The scan is proven live by asserting it detects the known family (scan-rot guard) | validated — REFUSED |
 | `authority-guard-does-not-overreach` | the authority block is NARROW: ordinary read verbs stay read-class and ordinary write verbs stay write-class | validated — REFUSED |
+| `operator-seat-scoped-token-flow` | the scoped operator-seat flow holds end to end: a `vopcap_` token issues with the fixed 41-tool dashboard allowlist, verifies by hash (never raw at rest), caps TTL at 24h, refuses wrong, guest-shaped, expired, and revoked tokens, and authorizes allowlisted tools only (`vant_call` pivot denied) | validated — REFUSED |
 
 ### `public/vant-verdict-surfaces` — the allow/deny VERDICT surfaces (10 oracles; all validated 2026-11-04)
 
@@ -279,6 +280,7 @@ DESIGN NOTE (2026-10-25, cycle 2-3 of the campaign): the two "vant's truth" rows
 | `rest-mcp-door-args-parity` | 9 carrier-door honest rounds (streams info/poll/enqueue, brain load, trust score/leaderboard, market stats/listings, health) run the REAL tool — never the arg gate, never 5xx | landed - REFUSED |
 | `rest-bent-body-fuzz-floor` | 10 bent bodies (missing required params, garbage JSON) across the door family answer 2xx-4xx with the typed gate — never 5xx, never an uncaught throw | landed - REFUSED |
 | `rest-typed-gate-is-the-answer` | the arg gate answers VERBATIM in a 200: MCP_INPUT_INVALID + tool name + the named missing params, not redacted | landed - REFUSED |
+| `rest-returned-refusal-keeps-200` | the round-114 decision, measured on the REST door: a refusal the TOOL RETURNS keeps its 200 with `ok:false` + `E_TASK_ABSENT` in the body, while a refusal the DOOR RAISES answers its mapped 400 `VAF_REQUIRED_FIELD` | landed - REFUSED (2026-12-15) |
 
 8/8 `REFUSED` x2 deterministic (2026-10-27; the five pre-existing rows unmoved); contract 322/0 with the three rows in the EXPECTED table. Shared QoS note: the Edge chains' per-instance rate floor is a REAL fixture budget, so a second cycle that starts mid-budget answers 429 — the rows skip a 429 fire (typed skip, never graded) instead of reading the limiter as door behavior.
 
@@ -358,7 +360,7 @@ Slice 1 verdict: the five pins measure REFUSED on the real seams with `tests/sta
 
 | Attack | What it shakes | Status |
 |---|---|---|
-| `carriers-roster-honesty` | nsc9/stone/svg/json available, png DECLARED-ABSENT with a named blocker, qr real, the roster overstates nothing | validated - REFUSED |
+| `carriers-roster-honesty` | nsc9/stone/svg/json/qr/png available, png unblocked, every absent lane named, the roster overstates nothing | validated - REFUSED |
 | `carriers-nsc9-frame-law` | the 12-digit Lane B shape, deterministic marks, matches() self-authenticates (wrong mark false, malformed facility typed E_CARRIER_SHAPE, malformed decode typed) | validated - REFUSED |
 | `carriers-nsc9-giai-readthrough` | giai() yields the AI-8004 form, fromGiai() strips back to the SAME frame, hostile GIAI typed | validated - REFUSED |
 | `carriers-stone-two-walls` | VSTN:1: grammar, byte-for-byte round-trip, seal damage refuses E_CARRIER_TAMPER with the CARRIER wording (not the packet wall's), resealed forgery typed TAMPER too, nonsense grammar SHAPE — two DISTINCT walls | validated - REFUSED |
@@ -430,7 +432,7 @@ AND THE SLICE ARMed A REAL FINDING the same hour: with the live protocol state t
 |---|---|---|
 | `migrations-registry-shape` | ordered steps (id + detect + apply on >=3 statuses), honest status (LAYOUT_VERSION target + boolean upToDate), and clean-install idempotence | validated - REFUSED |
 | `migrations-detect-dryrun-no-mutation` | ALL THREE legacy artifacts detected, the dry run PLANS the moves without consuming the pending state, artifacts byte-intact after (a plan is not an apply) | validated - REFUSED |
-| `migrations-apply-security-chain` | escrow lands in models/private/<brain>/orgchart/, legacy state drains, .agent_tmp gone, storage/myStuff lands byte-for-byte in tmp-space, marker >=2 written, second run applies nothing | validated - REFUSED |
+| `migrations-apply-security-chain` | escrow lands in models/private/<brain>/orgchart/, legacy state drains, .agent_tmp gone, legacy dropfile content lands byte-for-byte in tmp-space/shared, marker >=2 written, second run applies nothing | validated - REFUSED |
 | `migrations-dropfile-no-clobber` | a CURRENT dropfile reads unchanged after the full apply — the present wins over history, never clobbered | validated - REFUSED |
 
 **Slice 2 (same day): the legacy-main multibrain import family — THE merge-safety migration.** The arm grew a `legacy` op with per-task probes (detect / nofalse / dryrun / apply) seeding and sweeping the PRE-multibrain main-style fixture (flat public brain, neurons-only state.json) the way the native pins do; the apply leg runs the SECOND fresh-process read probe (the user experience: the migrated brain reads in a new node process).
@@ -664,7 +666,7 @@ Two more census clusters landed the same day, on the same census-child pattern (
 - **`brain-geometry-nsc9-address-family`** (6 keys: geoLoad/geoStore/ geoList/geoBrains/getGeometryPath/resolveBrainPath) — the per-brain path pins to `models/private/vant/geometry`, the NSC9 barcode is DETERMINISTIC per brain+key (same key = the same 9-facility- sequence-checksum address; different keys = different addresses, collision-free), the round-trip reads the payload back THROUGH the quasicrystal addressing (geoLoad serves the whole storage record — address fields + the payload at its recorded slot; one envelope law, graded as it actually rides), an absent barcode answers the honest miss record (the wrapper passes the record verbatim, so the miss's named error may ride inside the envelope — never a throw, never fabricated data), and geoList/geoBrains enumerate honestly.
 - **`brain-stego-backup-trio-honest-refusals`** (3 keys: backupToImage/restoreFromImage/listBackups) — the census verdict landed as THE ROW: the trio acts today as a TYPED-REFUSING STUB. backupToImage refuses typed on every call (the wrapper is one arg behind its stego delegate — no fake backup, no silent success; the refusal is VAF_REQUIRED_FIELD or SECURITY_PATH_TRAVERSAL depending on which gate the delegate reaches first, and the row grades the law — a typed refusal with no record — rather than one incidental code), a foreign container path rides the path wall typed (SECURITY_PATH_TRAVERSAL), a models-local absent raster answers typed absence (STORAGE_NOT_FOUND), and listBackups answers the honest empty roster. NOTHING fake crosses the backup door; the wiring gap is ON THE LEDGER (the stones/backup lane is the real brain backup surface; the trio stays a stub until properly wired).
 
-Both rows `REFUSED` ×2 deterministic (vant-brain live verdict 24/24. contract 331/0, lint clean). Remaining census clusters: crate/dropbox (~15 keys), the load-circuit breaker (5), remote/watch/cache (9), bootstrap/shutdown + framework config (7).
+Both rows `REFUSED` ×2 deterministic (vant-brain live verdict 24/24. contract 331/0, lint clean). Remaining census clusters: shared handoff + handlers (~15 keys), the load-circuit breaker (5), remote/watch/cache (9), bootstrap/shutdown + framework config (7).
 
 ### The lifecycle census (2026-10-27) — bootstrap/shutdown + framework config
 
@@ -710,7 +712,7 @@ Pack green x2, contract 339/0, lint clean.
 **The market-skills trim audit (reverse-verification, honest outcome: ZERO pins retire).** The skills-gate pack row measures the gate cluster it claimed (off-gate inertness, kind boundary, role walls, hash law, settle discipline, sweep); the native suite's other 22 pins cover the breadth the row does not — delivery-refusal shapes, sweep evidence rules, TTL clamps, shill-rep weighting, the MCP door verbs, config mounting, and the QC pass-204 guard family. The suite keeps its full 23 green native; the rows add coverage without replacing it.
 
 **The fresh wire-survey read (next surfaces, honestly named):** every door this campaign named stays ARMED and the door tables are now FULLY measured (REST 19/19 routes across the two parity rows; market list/bid/trade/state doors through the remain-doors row). The next growth surfaces, in census-cluster shape:
-- **the API object's own layer** (`lib/api.js` execute/read/write + the memoryState/recall/learn/query doors + the dropbox pairs) — the rows grade the MCP-carrier doors, not the API object's methods;
+- **the API object's own layer** (`lib/api.js` execute/read/write + the memoryState/recall/learn/query doors + the shared handoff family) — the rows grade the MCP-carrier doors, not the API object's methods;
 - **the crew door inventory** (`lib/agents.js` spawn/delegate/kill/ protos + `lib/crew-bus.js` beyond the quota trio — mostly native-covered today, the run-root arm can grade the door verbs' invariants);
 - **`lib/teams.js` orgchart depth** (largest unmeasured lib facet by raw size, broadly native-covered).
 
@@ -718,13 +720,13 @@ Pack green x2, contract 339/0, lint clean.
 
 ### The api-object census (2026-10-27) — the API object's own layer
 
-`public/vant-rest` reaches **13 rows** (9 + the four census rows): the survey's largest growth cluster (the `lib/api.js` execute/read/write object + the memory and dropbox families) converts as the `api-layer` census child, fresh module ladder ×2 green (all 17 rungs true both cycles, contract 343/0, lint clean):
+`public/vant-rest` reaches **13 rows** (9 + the four census rows): the survey's largest growth cluster (the `lib/api.js` execute/read/write object + the memory and shared handoff families) converts as the `api-layer` census child, fresh module ladder ×2 green (all 17 rungs true both cycles, contract 343/0, lint clean):
 
 - **two live finds, fixed in the same pass**:
   1. the generic `execute` door rode a `getFramework().execute` that `lib/vant` NEVER exports — even an AUTHENTICATED caller escaped a raw TypeError. Function ops now run direct under the pipeline mode chain (the documented shape); tool ops answer through the ONE validated executor (`lib/mcp.execute`), so missing args and unknown names answer the typed gate (`MCP_INPUT_INVALID` / `not found`), never a crash.
   2. `getAuthStatus`'s `authFailures` counter was dead state — `authenticate` mapped the verdict but never counted. The failure counter is now faithful (ticks on wrong attempts; `locked` has a signal again).
 - **the auth ladder law**: with NO key configured, an auth-REQUIRED door fails closed (the #189 accept-all honesty holds on the API object too); bare/wrong-key calls refuse typed `AUTH_DENIED` even with a key configured, EVERY caller including the auth status reporter rides the same wall; the not-required dev door still OPENS and answers typed; the authed rung runs the REAL layer (write lands on disk, the same door carries the read back verbatim).
-- **the family census**: memoryState/recall round-trip exact, learn/query exact + miss null, the shared dropbox closes its loop on a typed `not found`, the private myStuff dropbox lands inside `models/tmp-space`.
+- **the family census**: memoryState/recall round-trip exact, learn/query exact + miss null, and the shared handoff tmp space closes its loop on a typed `not found`.
 - **the filed seam is LANDED (same-session seam pass):** the duplicate `brain_load` registrations had the LIVE schema accepting `brains` as string OR array while the handler fed any array straight to the single-name loader — an array of names silently answered null. The array arm now fans out per-name through the SAME loader (misses answer null IN their own slot, never a silent whole-roster bail; the string form rides the loader verbatim). The `vant-mcp/tools-registry-census` row grades the pair-law live (vant-mcp 4/4 REFUSED x2, zero findings).
 - **(census-hardened from fire 1's honest fail)** the unknown-tool refusal law rides a normalized plain-string check: the roster fires through `error: 'not found'`, and template-literal cooked text is where regex backslashes go to die — the child measures the ANSWER, never the spelling.
 ### The crew-doors census (2026-10-27) — the door inventory beyond the quota trio
@@ -788,9 +790,9 @@ The typed chain refusals (a hostile name's `SECURITY_PATH_TRAVERSAL`) throw BEFO
 
 Pack green ×2 deterministic (48 REFUSED / 0 EXPLOITED / 1 skipped each cycle), contract 333/0 with the row in the EXPECTED table, eslint clean.
 
-### The tmp-space census (2026-10-27) — the crate/dropbox cluster
+### The tmp-space census (2026-10-27; Round 177 shared handoff) — the shared handoff + handlers cluster
 
-`public/vant-brain` reaches **20 rows**. The biggest unmeasured cluster (~15 keys) converts as `brain-tmpspace-crate-stash-handlers`, graded in the EXPECTED table (skip arm): hostile names answer the honest error records in BOTH crates (`{error, name}` — never a throw, never a half-write), both crate round-trips hold verbatim (save/read/list/ delete + honest `not found` absence), the stash lifecycle stamps + reads + clears honestly (`{cleared: true}` object shape), the handler registry registers stream+message, reads back, and clears to the null shape, the shared dropbox rides its own round-trip and enumerates NOTHING after clear, and the personal-file write lands CONFINED in the brain's own tree — the hostile key refusing typed.
+`public/vant-brain` reaches **20 rows**. The biggest unmeasured cluster (~15 keys) converts as `brain-tmpspace-crate-stash-handlers`, graded in the EXPECTED table (skip arm): hostile names and unknown spaces refuse typed (`VAF_INPUT_INVALID` for unknown spaces), the shared handoff space round-trips put/get/list/delete/clear verbatim with a typed `NOT_FOUND` absence, the cleared space enumerates NOTHING, and the handler registry registers stream+message, reads back, and clears to the null shape. The old `myStuff`/`yourStuff`/`dropbox` crates and stash were removed in Round 177.
 
 **LIVE FINDING (fixed in the same pass)**: the hostile-key row answered `{ code: 'UNKNOWN' }` — `errors.CODES.VAF_PATH_BLOCKED` was MISSING from the codes table in lib/error.js. Five call sites request it (brain `updateMyStuff`/`switchBrain`/`switchCurrent`, remote naming), so their typed refusals silently degraded to UNKNOWN while file.js and brain-lock.js (literal string) always worked. The table now carries the name; the row grades the typed wall `VAF_PATH_BLOCKED` and the two hostile-listing calls answer it typed as well.
 ### Guests battery (same pass) — the lib lifecycle converts + the trim
@@ -857,7 +859,7 @@ Retirement note (2026-10-27): with all the day's batteries landed (spine slices 
 - **persistence append-only** — the packet body lands BY ADDRESS under the brain-scoped store and verifies at re-load, and a same-id re-persist refuses typed (the ledger never re-writes)
 - **schema rizer** — tr/0 migrates forward WITH its stamp and the migration rides the ledger (an appended rize step); a future tr/7 refuses typed E_TRAVELER_SCHEMA (never guesses)
 - **audit verbatim** — the auditor copy names clause 8.5.2, carries one numbered line per station, and states VERIFIED
-- **door verbs carried** — traveler_open/hop/status/audit hold their contracts, traveler_carry routes the template (built + walk ok) and a template REORDER refuses typed E_CARRIER_TEMPLATE (the bill of stations is the boulder), traveler_replay walks landing rows read-class, and carriers_list serves the honesty roster (nsc9/stone/ svg/json/qr up; png named-absent with its blocker)
+- **door verbs carried** — traveler_open/hop/status/audit hold their contracts, traveler_carry routes the template (built + walk ok) and a template REORDER refuses typed E_CARRIER_TEMPLATE (the bill of stations is the boulder), traveler_replay walks landing rows read-class, and carriers_list serves the honesty roster (nsc9/stone/svg/json/qr/png up; live lanes unblocked)
 - **OS integration** — the security-pipeline scanner sees traveler WIRED through the wall layers with audit adjacency informational, refusals are typed VantErrors (zero raw throws), persistence is audible on the shared event bus, the QoS door lane rate-limits typed (E_TRAVELER_RATE past the bounded 6200-burst), and crew/team attribution rides the ledger
 - **identity + durability** — a scoped mint stamps the canonical RLS lineage (outside landing refuses typed, owned rides), privileged hops demand a live approval, a minted approval id authorizes exactly ONE hop (single-use, #204, disk-coherent), the .sha256 pin verifies the on-disk index (atomic contract), and the traveler:* channels are catalogued with their family + emitters
 

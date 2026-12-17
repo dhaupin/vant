@@ -45,21 +45,21 @@ export function ConfirmationModal() {
         onClose={() => setOpen(false)}
         detail={
           account
-            ? "The server-side session (any bound pod tokens with it) is destroyed."
-            : "The token is memory-only - closing the tab does this too."
+            ? "This ends your account session and removes any pod tokens saved with it."
+            : "This token lives only in this tab. Closing the tab also removes it."
         }
       >
         <p className="text-sm text-ink-soft">
           {account ? (
             <>
-              End the account session? Any pod tokens bound server-side
-              go with it; the dashboard returns to the login gate.
+              End your account session? Any pod tokens saved on the server
+              will be removed too, and you will return to the sign-in screen.
             </>
           ) : (
             <>
-              Drop the pasted token for property{" "}
-              <span className="font-mono">{property}</span>? The dashboard
-              returns to the login gate.
+              Forget the token for site{" "}
+              <span className="font-mono">{property}</span>? You will return
+              to the sign-in screen.
             </>
           )}
         </p>
@@ -68,7 +68,7 @@ export function ConfirmationModal() {
             onClick={() => setOpen(false)}
             className="rounded-md border border-line px-3 py-1.5 text-sm hover:bg-ink/5"
           >
-            Stay
+            Stay signed in
           </button>
           <button
             onClick={() => void signOut()}

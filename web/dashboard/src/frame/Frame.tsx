@@ -8,12 +8,14 @@ import { Footer } from "./Footer";
 import { ErrorBoundary } from "./ErrorBoundary";
 import { PanelSkeleton } from "./ui";
 import { AuthGate } from "./AuthGate";
+import { isPublicPage } from "./public-pages";
 import { useRouter } from "@tanstack/react-router";
 import { actions, getState, useApp } from "../state";
 import { Help } from "./Tooltip";
 import { closeBoard, setDesiredProperty } from "./events";
 import { BUILD_STAMP, stampsAgree, withBuildStamp } from "../lib/build";
-import { usePropertyList } from "./Properties";
+import { useProperties } from "./Properties";
+import { CommandPalette } from "./CommandPalette";
 
 /**
  * The frame (prd-web.md 3.3): nav + routes render FROM the module
@@ -25,6 +27,7 @@ import { usePropertyList } from "./Properties";
 export function Frame({ children }: { children?: React.ReactNode }) {
   const theme = useApp((s) => s.theme);
   const property = useApp((s) => s.property);
+  const location = useLocation();
   // (3.3-5c) the nav hierarchy: null = the root (category) sidebar. The
   // last open category is remembered per property (10, ui-state memory).
   const [category, setCategory] = useState<NavCategoryId | null>(() => loadUiState(property).category);
@@ -54,6 +57,31 @@ export function Frame({ children }: { children?: React.ReactNode }) {
     setCategory(id);
     setUiCategory(property, id);
   };
+
+  // A legal page is readable signed out: the gate would answer it with the
+  // lander, which is the one moment a person needs the page's own text.
+  if (isPublicPage(location.pathname)) {
+    return (
+      <div className="flex min-h-screen flex-col">
+        <header className="border-b border-line bg-surface">
+          <div className="mx-auto flex max-w-3xl items-center gap-3 px-4 py-3">
+            <Link to="/" className="flex items-center gap-2 font-semibold tracking-tight">
+              <img alt="" className="size-6 rounded-md" src="/vant-bolete-logo-sm.png" />
+              Bolete
+            </Link>
+          </div>
+        </header>
+        <main id="main" className="mx-auto w-full max-w-3xl flex-1 px-4 py-8">
+          <ErrorBoundary>
+            <Suspense fallback={<PanelSkeleton />}>
+              {children}
+            </Suspense>
+          </ErrorBoundary>
+        </main>
+        <Footer />
+      </div>
+    );
+  }
 
   return (
     <AuthGate>
@@ -122,19 +150,21 @@ function DeployCheck({ children }: { children: React.ReactNode }) {
 function StaleDeploy({ api }: { api: string }) {
   return (
     <div className="mx-auto flex min-h-screen max-w-md flex-col justify-center gap-4 px-6">
-      <h1 className="text-lg font-semibold tracking-tight">Stale deploy</h1>
+      <h1 className="text-lg font-semibold tracking-tight">This page is out of date</h1>
       <p className="text-sm text-ink-soft">
-        This page was built from one version of the app and the API answered from
-        another ({BUILD_STAMP} vs {api}). A cache is holding one half of the deploy
-        back. A hard refresh loads a matched pair.
+        This page and the server are from different versions of the app. A cached
+        copy is holding one side back. Reload to load a matching pair.
       </p>
       <button
         type="button"
         onClick={() => window.location.reload()}
-        className="self-start rounded-md border border-line px-3 py-1.5 text-sm hover:bg-ink/5"
+        className="self-start rounded-md bg-accent px-3 py-1.5 text-sm text-paper hover:bg-accent-deep"
       >
-        Hard refresh
+        Reload page
       </button>
+      <p className="font-mono text-xs text-ink-soft">
+        Page: {BUILD_STAMP} · Server: {api}
+      </p>
     </div>
   );
 }
@@ -214,7 +244,7 @@ function TopBar({
 }) {
   return (
     <header className="border-b border-line bg-surface">
-      <div className="mx-auto flex max-w-5xl items-center gap-3 px-4 py-3">
+      <div className="mx-auto flex min-w-0 max-w-5xl items-center gap-3 px-4 py-3">
         <button
           type="button"
           aria-label={navOpen ? "Hide module menu" : "Show module menu"}
@@ -225,7 +255,12 @@ function TopBar({
           <MenuIcon size={16} />
         </button>
         {/* the brand mark is also the way back to the root sidebar (5c) */}
-        <Link to="/" onClick={onHome} className="flex items-center gap-2 font-semibold tracking-tight">
+        <Link
+          to="/"
+          onClick={onHome}
+          aria-label="Bolete"
+          className="flex shrink-0 items-center gap-2 font-semibold tracking-tight"
+        >
           {/* (wave 19.25) the 96px cut of the master bolete art: the spot
               renders at 24px, so the browser was pulling the 221KB master
               for a stamp. One small creature, everywhere. */}
@@ -234,16 +269,21 @@ function TopBar({
             className="size-6 rounded-md"
             src="/vant-bolete-logo-sm.png"
           />
-          Bolete
+          <span className="hidden min-[390px]:inline">Bolete</span>
         </Link>
-        <PropertySwitcher active={property} />
+        <div className="flex min-w-0 flex-1 items-center justify-end gap-2 sm:justify-start">
+          <PropertySwitcher active={property} />
+          <CommandPalette />
+        </div>
       </div>
     </header>
   );
 }
 
 function PropertySwitcher({ active }: { active: string }) {
-  const list = usePropertyList();
+  const propsQ = useProperties();
+  const pending = propsQ.isPending;
+  const list = propsQ.data?.properties?.filter((p) => /^[a-z0-9-]{1,40}$/.test(p.id)) ?? [];
   const router = useRouter();
   const choose = (id: string) => {
     if (id === active) return;
@@ -253,41 +293,47 @@ function PropertySwitcher({ active }: { active: string }) {
     // schema (v1 quirk), and replace() keeps the router fully in sync.
     router.history.replace(`${router.history.location.pathname}?p=${encodeURIComponent(id)}`);
   };
-  if (list.length === 0) {
+  if (!pending && list.length === 0) {
     return (
-      <Help text="Each attached Vant install is a property. This deployment's registry is empty or the bridge cannot list it yet - add VANT_PROPERTY_<ID>_ORIGIN vars in Pages settings. Switching keeps your route and view.">
-        <span className="rounded-md border border-line px-2 py-1 text-xs text-ink-soft">
+      <Help text="Each connected Vant install is a property. This dashboard cannot list any properties yet. To attach one, add its origin in Pages settings as VANT_PROPERTY_<ID>_ORIGIN. Switching keeps your page and view.">
+        <span className="min-w-0 max-w-full truncate rounded-md border border-line px-2 py-1 text-xs text-ink-soft">
           property: <span className="font-mono text-ink">{active}</span>
         </span>
       </Help>
     );
   }
+  const attached = list.some((p) => p.id === active);
+  const help = pending
+    ? "Checking which Vant pods this dashboard can reach. You can switch pods when the list loads."
+    : list.length === 1
+      ? `One connected property (${list[0].id}). To attach more, add VANT_PROPERTY_<ID>_ORIGIN pairs in Pages settings. They show up here without rebuilding the app.`
+      : `${list.length} connected properties. Switching keeps your page, module, and filters, and reconnects live events to the chosen pod.`;
   return (
-    <Help
-      text={
-        list.length === 1
-          ? `One attached install (property ${list[0].id}). More attach by adding VANT_PROPERTY_<ID>_ORIGIN pairs in Pages settings; they appear here without a redeploy of app code.`
-          : `${list.length} attached installs. Switching keeps your route, module, and filters; the stream reconnects to the chosen pod only.`
-      }
-    >
+    <Help text={help}>
       <select
         aria-label="Active property"
+        disabled={pending}
         value={active}
         onChange={(e) => choose(e.target.value)}
-        className={`rounded-md border px-2 h-7 text-xs outline-none ${
-          list.some((p) => p.id === active)
-            ? "border-line bg-surface text-ink"
-            : "border-err/50 bg-err/5 text-err" // honest: URL rides an id the bridge does not serve
+        className={`h-7 w-full min-w-0 max-w-full truncate rounded-md border px-2 text-xs outline-none ${
+          pending
+            ? "border-line bg-surface text-ink-soft"
+            : attached
+              ? "border-line bg-surface text-ink"
+              : "border-err/50 bg-err/5 text-err" // honest: URL rides an id the bridge does not serve
         }`}
       >
-        {!list.some((p) => p.id === active) ? (
-          <option value={active}>{active} (not registered)</option>
+        {pending ? (
+          <option value={active}>{active}</option>
+        ) : !attached ? (
+          <option value={active}>{active} (not attached)</option>
         ) : null}
-        {list.map((p) => (
-          <option key={p.id} value={p.id}>
-            {p.id === p.name ? p.id : `${p.name} (${p.id})`}
-          </option>
-        ))}
+        {!pending &&
+          list.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.id === p.name ? p.id : `${p.name} (${p.id})`}
+            </option>
+          ))}
       </select>
     </Help>
   );

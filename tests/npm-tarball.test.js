@@ -272,7 +272,11 @@ function main() {
 
     // ---- T6: the ceiling ----
     test('T6 size ceiling: entries, unpacked bytes, packed bytes', () => {
-        const MAX_FILES = 700;
+        // 702 entries on the axolotl tip (lib 275, web 270, bin 152) after the
+        // security lane's modules: the entry count tracks module count, so it
+        // moves with real work, while the byte ceilings below are the guard
+        // that catches a build output or a binary sneaking in.
+        const MAX_FILES = 720;
         const MAX_UNPACKED = 11 * 1024 * 1024;
         const MAX_PACKED = 4 * 1024 * 1024;
         const problems = [];

@@ -49,9 +49,11 @@ const ok = (name, cond, extra) => {
 let calls = [];
 function fake(name, { down = false, guard = true } = {}) {
     const p = {
+        probes: { repoInfo: 0 },
         getType: () => name,
         isConfigured: () => true,
         async getRepoInfo() {
+            p.probes.repoInfo++;
             if (down) throw new Error(name + ' is down');
             return { owner: 'test', repo: 'brain' };
         },
@@ -127,6 +129,8 @@ function fake(name, { down = false, guard = true } = {}) {
         !!threw && Array.isArray(threw.refusedFallbacks) && threw.refusedFallbacks[0].provider === 'weak'
         && /refused fallback\(s\): weak lacks remoteMoveGuard/.test(threw.message),
         threw ? threw.message : 'no throw');
+    ok('F3e the refused fallback was never PROBED (refusal precedes getRepoInfo)',
+        weak.probes.repoInfo === 0, JSON.stringify(weak.probes));
 
     // ---------------------------------------------------------------- F4 ---
     // A MATCHING fallback still serves, and the serving provider is recorded.
@@ -154,12 +158,20 @@ function fake(name, { down = false, guard = true } = {}) {
     // what keeps every existing single-fake sync suite working.
     calls = [];
     sync._clearTestProviders();
-    sync._setTestProvider('weak', fake('weak', { guard: false }));
+    const soloProvider = fake('weak', { guard: false });
+    sync._setTestProvider('weak', soloProvider);
+    const servedBefore = audit.getLedger().entries.filter((e) => e.action === 'sync:pull:served').length;
     const solo = await sync.pullAny({});
     ok('F5 a solo provider without the guard still serves (honest verdict, nothing was downgraded)',
         solo.success === true && solo.servedBy === 'weak'
         && solo.results.weak.remote && solo.results.weak.remote.verdict === 'unsupported',
         JSON.stringify({ servedBy: solo.servedBy, remote: solo.results.weak.remote }));
+    const soloRows = audit.getLedger().entries.filter((e) => e.action === 'sync:pull:served');
+    const soloRow = soloRows[soloRows.length - 1];
+    ok('F5b the SOLO path records the serving provider too (fallback:false)',
+        soloRows.length === servedBefore + 1 && soloRow && soloRow.data
+        && soloRow.data.provider === 'weak' && soloRow.data.fallback === false,
+        JSON.stringify({ added: soloRows.length - servedBefore, row: soloRow && soloRow.data }));
 
     sync._clearTestProviders();
     console.log('\n--- RESULTS ---');

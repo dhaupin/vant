@@ -221,6 +221,10 @@ pre.term:hover .copy-btn, .copy-btn:focus-visible { opacity: 1; }
 /* ---------- sections ---------- */
 section { padding: 64px 0; }
 .sec-head { display: flex; align-items: baseline; gap: 18px; margin-bottom: 10px; }
+/* the page's ONE h1 wears the section-head size, not the hero's: the tag
+   carries the page title for a screen reader and a crawler, the design
+   keeps its own scale (home audit, 2026-12-14) */
+.sec-head h1 { font-size: clamp(1.55rem, 3vw, 2.1rem); line-height: 1.15; letter-spacing: -0.015em; color: var(--ink); margin-bottom: 0; max-width: none; }
 .sec-idx { font-family: ui-monospace, Menlo, monospace; font-size: 0.8rem; color: var(--signal); font-weight: 600; letter-spacing: 0.08em; }
 section h2 { font-size: clamp(1.55rem, 3vw, 2.1rem); letter-spacing: -0.015em; color: var(--ink); }
 p.sub { color: var(--text-muted); margin-bottom: 30px; max-width: 44rem; }

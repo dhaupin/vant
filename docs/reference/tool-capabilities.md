@@ -9,7 +9,7 @@ nav_order: 122
 
 # Tool capability contract
 
-Tool count: 356 (registry: 356). Generated: 2026-12-12.
+Tool count: 354 (registry: 354). Generated: 2026-12-16.
 
 Three questions per tool, each answered by the function the runtime asks:
 
@@ -23,6 +23,7 @@ Three questions per tool, each answered by the function the runtime asks:
 
 | Tool | Door class | Guest verdict | Delegation capability |
 |---|---|---|---|
+| `agent_get` | read | admin | `canExecute` |
 | `agent_kill` | write | write | `canExecute` |
 | `agent_list` | read | read | `canExecute` |
 | `agent_proto_list` | read | read | `canExecute` |
@@ -73,6 +74,7 @@ Three questions per tool, each answered by the function the runtime asks:
 | `compute_invoke` | write | write | `canExecute` |
 | `compute_list` | read | read | `canExecute` |
 | `compute_status` | read | read | `canExecute` |
+| `consciousness_status` | read | read | `canExecute` |
 | `consensus_create` | write | write | `canExecute` |
 | `consensus_get` | read | read | `canExecute` |
 | `consensus_list` | read | read | `canExecute` |
@@ -125,6 +127,8 @@ Three questions per tool, each answered by the function the runtime asks:
 | `guest_list` | read | admin | `canExecute` |
 | `guest_revoke` | write | admin | `canExecute` |
 | `islands_canAccess` | write | write | `canExecute` |
+| `leisure_autoPursue` | write | admin | `canExecute` |
+| `leisure_status` | read | read | `canExecute` |
 | `lineage_record` | write | write | `canExecute` |
 | `lineage_stats` | write | write | `canExecute` |
 | `lineage_trace` | write | write | `canExecute` |
@@ -133,12 +137,12 @@ Three questions per tool, each answered by the function the runtime asks:
 | `market_get` | read | read | `canExecute` |
 | `market_getBids` | write | write | `canExecute` |
 | `market_getTrade` | write | write | `canExecute` |
-| `market_list` | write | read | `canExecute` |
+| `market_list` | write | write | `canExecute` |
 | `market_search` | read | read | `canExecute` |
 | `market_skill_buy` | write | write | `canExecute` |
 | `market_skill_deliver` | write | write | `canExecute` |
-| `market_skill_gate` | write | write | `canExecute` |
-| `market_skill_list` | read | read | `canExecute` |
+| `market_skill_gate` | write | admin | `canExecute` |
+| `market_skill_list` | read | write | `canExecute` |
 | `market_skill_settle` | write | write | `canExecute` |
 | `market_skill_status` | read | read | `canExecute` |
 | `market_skill_sweep` | write | write | `canExecute` |
@@ -147,12 +151,21 @@ Three questions per tool, each answered by the function the runtime asks:
 | `msg_list` | read | read | `canExecute` |
 | `msg_send` | write | write | `canExecute` |
 | `msg_subscribe` | write | write | `canExecute` |
+| `nature_flick` | write | admin | `canExecute` |
+| `nature_status` | read | read | `canExecute` |
 | `nodes_list` | read | read | `canExecute` |
-| `pairing_voucher_generate` | write | write | `canExecute` |
+| `object_attach` | write | admin | `canExecute` |
+| `object_define` | write | admin | `canExecute` |
+| `object_delete` | write | admin | `canExecute` |
+| `object_detach` | write | admin | `canExecute` |
+| `object_get` | read | read | `canExecute` |
+| `object_list` | read | read | `canExecute` |
+| `pairing_voucher_generate` | write | admin | `canExecute` |
 | `pairing_voucher_redeem` | write | write | `canExecute` |
 | `qos_canProceed` | write | write | `canExecute` |
 | `qos_checkQuota` | write | write | `canExecute` |
 | `qos_recordFailure` | write | write | `canExecute` |
+| `qos_status` | read | read | `canExecute` |
 | `qos_withTimeout` | write | write | `canExecute` |
 | `recursion_batch` | write | write | `canExecute` |
 | `recursion_lookup` | write | write | `canExecute` |
@@ -161,7 +174,11 @@ Three questions per tool, each answered by the function the runtime asks:
 | `recursion_traverse` | write | write | `canExecute` |
 | `relay_ride` | write | write | `canExecute` |
 | `relay_status` | read | read | `canExecute` |
-| `security_pipeline_report` | write | write | `canExecute` |
+| `resolution_status` | read | read | `canExecute` |
+| `rules_evaluate` | write | write | `canExecute` |
+| `rules_list` | read | read | `canExecute` |
+| `security_pipeline_report` | write | admin | `canExecute` |
+| `settlements_list` | read | read | `canExecute` |
 | `skill_proto_list` | read | read | `canExecute` |
 | `skill_proto_load` | read | read | `canExecute` |
 | `stream_complete` | write | write | `canExecute` |
@@ -189,13 +206,17 @@ Three questions per tool, each answered by the function the runtime asks:
 | `teams_createTeam` | write | admin | `canExecute` |
 | `teams_getOrg` | write | write | `canExecute` |
 | `teams_hasPermission` | write | write | `canExecute` |
+| `teams_listAssignments` | write | admin | `canExecute` |
 | `teams_listDepts` | write | write | `canExecute` |
 | `teams_listOrgs` | write | write | `canExecute` |
+| `teams_listRoles` | write | admin | `canExecute` |
 | `teams_listTeams` | write | write | `canExecute` |
+| `tempo_receipts` | write | read | `canExecute` |
+| `tempo_status` | read | read | `canExecute` |
 | `traveler_audit` | write | write | `canExecute` |
-| `traveler_carry` | write | write | `canExecute` |
+| `traveler_carry` | write | admin | `canExecute` |
 | `traveler_fetch` | read | read | `canExecute` |
-| `traveler_hop` | write | write | `canExecute` |
+| `traveler_hop` | write | admin | `canExecute` |
 | `traveler_list` | read | read | `canExecute` |
 | `traveler_open` | write | write | `canExecute` |
 | `traveler_replay` | read | read | `canExecute` |
@@ -216,22 +237,9 @@ Three questions per tool, each answered by the function the runtime asks:
 | `vant_boot_status` | write | read | `canExecute` |
 | `vant_brain_backup` | write | write | `canExecute` |
 | `vant_brain_backups` | write | write | `canExecute` |
-| `vant_brain_clear` | write | write | `canExecute` |
-| `vant_brain_clear_dropbox` | write | write | `canExecute` |
 | `vant_brain_clear_handlers` | write | write | `canExecute` |
-| `vant_brain_delete_file` | write | write | `canExecute` |
-| `vant_brain_drop_file` | write | write | `canExecute` |
-| `vant_brain_get_file` | write | write | `canExecute` |
 | `vant_brain_handlers` | write | write | `canExecute` |
-| `vant_brain_list_files` | write | write | `canExecute` |
-| `vant_brain_my_drop` | write | write | `canExecute` |
-| `vant_brain_my_get` | read | read | `canExecute` |
-| `vant_brain_my_list` | read | read | `canExecute` |
-| `vant_brain_my_stuff` | write | write | `canExecute` |
 | `vant_brain_restore` | write | write | `canExecute` |
-| `vant_brain_stash` | write | write | `canExecute` |
-| `vant_brain_update_my_stuff` | write | write | `canExecute` |
-| `vant_brain_your_stuff` | write | write | `canExecute` |
 | `vant_branch_auto` | write | write | `canExecute` |
 | `vant_branch_changed_brains` | write | write | `canExecute` |
 | `vant_branch_is_dirty` | write | write | `canExecute` |
@@ -318,14 +326,14 @@ Three questions per tool, each answered by the function the runtime asks:
 | `vant_shell_spawn` | write | write | `canExecute` |
 | `vant_stego_decode` | write | write | `canExecute` |
 | `vant_stego_encode` | write | write | `canExecute` |
-| `vant_storage_cp` | write | write | `canExecute` |
-| `vant_storage_exists` | write | write | `canExecute` |
-| `vant_storage_list` | read | read | `canExecute` |
-| `vant_storage_listRecursive` | write | write | `canExecute` |
-| `vant_storage_mkdir` | write | write | `canExecute` |
-| `vant_storage_read` | read | read | `canExecute` |
-| `vant_storage_rm` | write | write | `canExecute` |
-| `vant_storage_write` | write | write | `canExecute` |
+| `vant_storage_cp` | write | admin | `canExecute` |
+| `vant_storage_exists` | write | admin | `canExecute` |
+| `vant_storage_list` | read | admin | `canExecute` |
+| `vant_storage_listRecursive` | write | admin | `canExecute` |
+| `vant_storage_mkdir` | write | admin | `canExecute` |
+| `vant_storage_read` | read | admin | `canExecute` |
+| `vant_storage_rm` | write | admin | `canExecute` |
+| `vant_storage_write` | write | admin | `canExecute` |
 | `vant_succession_info` | read | read | `canExecute` |
 | `vant_sudo_can` | write | write | `canExecute` |
 | `vant_sudo_createTask` | write | admin | `canExecute` |
@@ -343,25 +351,14 @@ Three questions per tool, each answered by the function the runtime asks:
 | `vant_sync_pushAll` | write | write | `canExecute` |
 | `vant_sync_rebase` | write | write | `canExecute` |
 | `vant_sync_status` | write | read | `canExecute` |
-| `vant_tmp_cacheClear` | write | write | `canExecute` |
-| `vant_tmp_cacheGet` | write | write | `canExecute` |
-| `vant_tmp_cacheSet` | write | write | `canExecute` |
-| `vant_tmp_dropboxClear` | write | write | `canExecute` |
-| `vant_tmp_dropboxDelete` | write | write | `canExecute` |
-| `vant_tmp_dropboxGet` | write | write | `canExecute` |
-| `vant_tmp_dropboxList` | write | write | `canExecute` |
-| `vant_tmp_dropboxPut` | write | write | `canExecute` |
-| `vant_tmp_get` | read | read | `canExecute` |
-| `vant_tmp_list` | read | read | `canExecute` |
-| `vant_tmp_myStuffDelete` | write | write | `canExecute` |
-| `vant_tmp_myStuffGet` | write | write | `canExecute` |
-| `vant_tmp_myStuffList` | write | write | `canExecute` |
-| `vant_tmp_myStuffPut` | write | write | `canExecute` |
-| `vant_tmp_put` | write | write | `canExecute` |
-| `vant_tmp_yourStuffDelete` | write | write | `canExecute` |
-| `vant_tmp_yourStuffGet` | write | write | `canExecute` |
-| `vant_tmp_yourStuffList` | write | write | `canExecute` |
-| `vant_tmp_yourStuffPut` | write | write | `canExecute` |
+| `vant_tmp_cacheClear` | write | admin | `canExecute` |
+| `vant_tmp_cacheGet` | write | admin | `canExecute` |
+| `vant_tmp_cacheSet` | write | admin | `canExecute` |
+| `vant_tmp_clear` | write | admin | `canExecute` |
+| `vant_tmp_delete` | write | admin | `canExecute` |
+| `vant_tmp_get` | read | admin | `canExecute` |
+| `vant_tmp_list` | read | admin | `canExecute` |
+| `vant_tmp_put` | write | admin | `canExecute` |
 | `vant_universe_diff` | write | write | `canExecute` |
 | `vant_universe_fork` | write | write | `canExecute` |
 | `vant_universe_record` | write | write | `canExecute` |
@@ -369,6 +366,7 @@ Three questions per tool, each answered by the function the runtime asks:
 | `vant_universe_snapshot` | write | write | `canExecute` |
 | `vant_universe_status` | read | read | `canExecute` |
 | `vant_update_island_triggers` | write | write | `canExecute` |
+| `vant_vaf_status` | read | read | `canExecute` |
 | `work_assign` | write | write | `canSpawn` |
 | `world_act` | write | write | `canExecute` |
 | `world_connect` | write | write | `canExecute` |
@@ -384,12 +382,12 @@ Three questions per tool, each answered by the function the runtime asks:
 
 | Group | Value | Tools |
 |---|---|---|
-| Door class | read | 64 |
-| Door class | write | 292 |
-| Guest verdict | read | 66 |
-| Guest verdict | write | 264 |
-| Guest verdict | admin | 26 |
-| Delegation capability | `canExecute` | 346 |
+| Door class | read | 74 |
+| Door class | write | 280 |
+| Guest verdict | read | 70 |
+| Guest verdict | write | 228 |
+| Guest verdict | admin | 56 |
+| Delegation capability | `canExecute` | 344 |
 | Delegation capability | `canRead` | 7 |
 | Delegation capability | `canSpawn` | 2 |
 | Delegation capability | `canWrite` | 1 |
@@ -405,7 +403,7 @@ node scripts/tool-contract.js --probe --sample agent_list,compute_list
 ```
 
 The rule: a tool is READ-ONLY when BOTH name-based classifiers answer `read`,
-the door class and the guest verdict. On this tree that is 62 of 356 tools.
+the door class and the guest verdict. On this tree that is 66 of 354 tools.
 
 The probe runs the sample through the real dispatch path, each call in its own
 child process with `VANT_BRAIN` pointed at a fresh temp directory, and

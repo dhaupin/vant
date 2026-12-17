@@ -21,11 +21,14 @@
  * Loosen SHA_RE to accept any ref and P2/P5/P6 flip; that is the property the
  * fixtures exist to hold.
  *
- * The real tree is graded as a CENSUS (P1). It currently has 45 refs across 6
+ * The real tree is graded as a CENSUS (P1). It currently has 51 refs across 6
  * workflows, all SHA-pinned, so P1 cannot flip on this tree - it is the guard
  * that the count and the "no floating ref" answer stay true. (39 -> 45 when
  * the #671/#694 batch added the crashtest-base and nightly jobs: each job
- * repeats a pinned checkout and setup-node, and the audit counts refs.)
+ * repeats a pinned checkout and setup-node, and the audit counts refs.
+ * 45 -> 49 when #539 added the cosign, attest and artifact steps; 49 -> 51
+ * when the docker lane gained its own cosign install and the image verify
+ * step, which the first count missed.)
  *
  * Run: node tests/action-pin-audit.test.js
  */
@@ -96,11 +99,11 @@ try {
     {
         const r = run(path.join(ROOT, '.github', 'workflows'));
         const c = r.json && r.json.counts;
-        report('P1 the real tree has 45 refs across 6 workflows, all SHA-pinned',
+        report('P1 the real tree has 55 refs across 7 workflows, all SHA-pinned',
             r.status === 0 && r.json && r.json.ok === true
-                && r.json.workflows === 6 && r.json.refs.length === 45
-                && c && c.sha === 45 && c.tag === 0 && c.local === 0 && c.docker === 0
-                && c.pinned === 45 && c.floating === 0,
+                && r.json.workflows === 7 && r.json.refs.length === 55
+                && c && c.sha === 55 && c.tag === 0 && c.local === 0 && c.docker === 0
+                && c.pinned === 55 && c.floating === 0,
             JSON.stringify({ status: r.status, workflows: r.json && r.json.workflows,
                 refs: r.json && r.json.refs.length, counts: c, problems: r.json && r.json.problems }));
     }

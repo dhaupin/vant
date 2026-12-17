@@ -30,12 +30,14 @@ description: Running Vant day to day - storage, sync, cron, CI, events, networki
 | [Testing](/vant/operations/testing) | Test suites and how to run them |
 | [Release](/vant/operations/release) | Cutting a version: the two checkpoint artefacts, the ordered cut, the gates, the blockers |
 | [Release Signing](/vant/operations/release-signing) | Custody of the release identity: who holds what, rotation, recovery, and the gaps |
+| [Release Checklist](/vant/operations/release-checklist) | Every step a cut performs, the command that proves it, and the three that still need a person |
 | [Limits](/vant/operations/limits) | One cap per surface: body, response, stream shard, travel - and what is not capped |
 | [Docker Hardening](/vant/operations/docker-hardening) | Run the image read-only, capabilities dropped, one tmpfs: the flags and the paths they need |
 | [Steward Runbook](/vant/operations/steward-runbook) | Running a group's router install: orgs sharing one decision chain |
 | [Runbook: Corrupted Brain](/vant/operations/runbook-brain-corruption) | Disaster runbook: name the damage, grade a backup before applying it, rebaseline the manifest last |
 | [Runbook: Lost Key](/vant/operations/runbook-key-loss) | Disaster runbook: name which key is lost, rotate the two that can be rotated, protect the one that cannot |
 | [Runbook: Mesh Split](/vant/operations/runbook-mesh-split) | Disaster runbook: decide the owner per topic, reconcile one topic at a time, never copy state |
+| [Incident Response](/vant/operations/incident-response) | The general runbook: the severity ladder, who decides, copy the evidence before you repair, end with a dated nonconformity record |
 | [Federation Playbooks](/vant/operations/federation-playbooks) | Join, vote, sync, settle, catch up: mesh participant recipes |
 | [Agora](/vant/operations/agora) | Cross-node votes and ledger sync: the `vant agora` verbs |
 | [Notices](/vant/operations/notices) | The board: post, catch up, bridge decisions |
@@ -47,6 +49,8 @@ description: Running Vant day to day - storage, sync, cron, CI, events, networki
 Something feels slow or broken: [Storage](/vant/operations/storage) first, then [Cache](/vant/operations/cache). Brain changes not landing on the remote: [Sync](/vant/operations/sync). Wiring Vant into scheduled work: [Cron](/vant/operations/cron) and [Automation](/vant/operations/automation).
 
 When it is a disaster rather than a slowdown, go straight to the runbook that matches: [Corrupted Brain](/vant/operations/runbook-brain-corruption), [Lost Key](/vant/operations/runbook-key-loss) or [Mesh Split](/vant/operations/runbook-mesh-split). Each one starts read-only, names the decisions, and has a `Do not` section for the moves that make the damage worse.
+
+When you do not yet know what happened, start with [Incident Response](/vant/operations/incident-response): it names the severity, keeps the evidence intact, and ends in a record rather than a paragraph.
 
 ## One command to remember
 

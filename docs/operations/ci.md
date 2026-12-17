@@ -169,6 +169,104 @@ npm test
 
 ---
 
+## Branch protection is verified, not assumed
+
+Every gate above depends on one repository setting: a red pull request cannot
+merge, and an admin cannot push past it. No file in this tree can see that
+setting, so `scripts/branch-protection.js` asks the API and answers one verdict
+for each property.
+
+| Property | It holds when |
+|----------|---------------|
+| `required-status-checks` | the required contexts cover `ci`, `sweep` and `crashtest` (a matrix job's `sweep (1)` counts) |
+| `required-reviews` | at least one approving review is required |
+| `code-owner-review` | `require_code_owner_reviews` is on, so `.github/CODEOWNERS` gates the merge |
+| `force-push` | `allow_force_pushes` is off |
+| `linear-history` | `required_linear_history` is on |
+| `admin-bypass` | `enforce_admins` is on, or the operator states the exception with `--allow-admin-bypass` |
+| `codeowners-file` | a CODEOWNERS file exists at one of the known paths |
+
+```bash
+# with an admin token
+GITHUB_TOKEN=... node scripts/branch-protection.js --repo dhaupin/vant --branch main
+
+# offline, against a saved answer
+node scripts/branch-protection.js --from protection.json --root .
+```
+
+Exit codes: `0` every property holds, `1` at least one is off and is named,
+`2` nothing was measured (no token, an HTTP error, an unreadable file). A `2`
+is never a pass.
+
+The check needs a repository admin token because that is what reading
+protection requires. The `ci` job's own `contents: read` token cannot read it,
+so this is an operator check, not a step the ordinary lane can run. `--from`
+exists for that: save the answer once, grade it anywhere. The answer holds
+settings, not secrets, so it is safe to keep beside a release record.
+
+Run it after any repository settings change and before a release cut. It
+records the setting; the setting is what enforces it.
+
+**Named gap:** nothing runs this on a schedule yet. A scheduled job needs a
+stored admin token, which this tree does not have. Until that arrives, the
+check is an operator step, and this section is where that is written down.
+
+---
+
+## The security fast lane
+
+A dependency fix driven by an advisory is not feature work, and it does not
+queue behind it. Each `dependabot.yml` entry carries two groups: a routine
+`version-updates` group (minor and patch together) and a `security-updates`
+group that is scoped to advisories only.
+
+| Everyday group | Fast-lane group | Covers |
+|----------------|-----------------|--------|
+| `npm-minor-patch` | `npm-security` | `/`, `/web/home`, `/web/dashboard`, `/web/relay`, `/docs` |
+| - | `docker-security` | the image base |
+| `github-actions` | `actions-security` | the SHA-pinned action refs |
+
+**Why the weekly schedule does not slow a fix down.** Dependabot raises a
+security update pull request when a fix is disclosed, independent of
+`schedule.interval`, and `cooldown` applies to version updates only (Dependabot
+options reference, read 2026-12-13). A per-group schedule is not expressible in
+`dependabot.yml`, and this lane does not need one.
+
+The queue rule is what makes it a lane rather than a label:
+
+1. A reviewer adds the `security` label. Nothing creates it; the reviewer does.
+2. The base is `axolotl`, like every other PR (`AGENTS.md`).
+3. It is reviewed next, and merged within the fix target SECURITY.md states:
+   30 days for Critical, 60 days for High.
+
+| What | Where | Gated by |
+|------|-------|----------|
+| the two groups per entry | `.github/dependabot.yml` | `DEP-SECURITY-GROUP` in `scripts/ci-workflow-posture.js`, and `tests/dependabot-lane.test.js` |
+| the queue rule and the two numbers | `CONTRIBUTING.md`, this page | `tests/security-fast-lane.test.js` (cross-file: a drift from `.github/SECURITY.md` fails) |
+| the advisory clock | `npm run security:clock` | `tests/security-intake-clock.test.js` |
+| the auto-merge lane and the eligibility rules | `.github/workflows/dependabot-automerge.yml`, `scripts/security-update-gate.js` | `tests/security-automerge.test.js` |
+| the weekly advisory report | the `sla-report` job in `test.yml` | `scripts/cve-clock.js` |
+
+**The merge itself.** `.github/workflows/dependabot-automerge.yml` runs after a
+green `VANT CI` run and ENABLES auto-merge on an eligible advisory PR; GitHub
+does the merge once the required checks pass, so the lane can never merge a red
+tree. `scripts/security-update-gate.js` decides eligibility and refuses by name:
+not Dependabot, not on `axolotl`, not `security`-labelled (and no OPEN advisory
+state), a draft or a conflict, or a diff outside a manifest and its lockfile.
+It uses `workflow_run` because a `pull_request` run from Dependabot gets a
+read-only token, and it never checks out PR code.
+
+**Named gaps.** Two settings are owner-side and no file here can verify them:
+"Allow auto-merge" on the repository and a required-check set naming the wall
+jobs. The workflow must also exist on the default branch, because `workflow_run`
+runs that copy, so the lane goes live on promotion. Until then the gate reports
+`AUTO-MERGE-UNAVAILABLE` and a maintainer merges - the documented manual step.
+The weekly clock rides the `sla-report` job in `test.yml` (the weekly cron); it
+grades the committed advisory ledger, and a row it cannot grade is a refusal,
+not a pass.
+
+---
+
 ## Troubleshooting
 
 ### Lint Errors

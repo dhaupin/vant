@@ -16,6 +16,7 @@
  */
 
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
 
@@ -64,6 +65,76 @@ console.log('\n🧙 INIT WIZARD PINS (issue #182)\n');
 
     if (!/(GITHUB_TOKEN=)[A-Za-z0-9_\-]{20,}/.test(out)) ok('no collected secrets echoed (token stays env-injected)');
     else bad('secrets echoed', 'wizard printed a token-like value');
+}
+
+// ---------- legacy upgrade on an isolated install --------------------------
+{
+    const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'vant-init-legacy-'));
+    try {
+        const brainName = 'legacy-init';
+        const brainDir = path.join(scratch, 'models', 'private', brainName);
+        fs.mkdirSync(brainDir, { recursive: true });
+        const configPath = path.join(brainDir, 'config.json');
+        const legacy = {
+            ui: { theme: 'keep-me' },
+            orgchart: {
+                operatorScopes: ['read', 'write', 'spawn', 'execute'],
+                operatorCapabilities: { canRead: true, canWrite: true, canSpawn: true },
+                customField: 'keep-this-too'
+            }
+        };
+        fs.writeFileSync(configPath, JSON.stringify(legacy, null, 2));
+        const r = spawnSync('node', [path.join(ROOT, 'bin', 'init.js'), '--yes'], {
+            cwd: scratch, encoding: 'utf8', timeout: 90000,
+            env: Object.assign({}, process.env, { VANT_BRAIN: brainName, VANT_BRAIN_STRICT: '0' })
+        });
+        const out = (r.stdout || '') + (r.stderr || '');
+        if (r.status === 0) ok('legacy init --yes exits 0 on an isolated install');
+        else bad('legacy init --yes exit', r.status + ': ' + out.slice(-140));
+        const saved = JSON.parse(fs.readFileSync(configPath, 'utf8'));
+        if (saved.orgchart && saved.orgchart.operatorCapabilities && saved.orgchart.operatorCapabilities.canDelete === true)
+            ok('legacy init rerun persists canDelete:true');
+        else bad('legacy init canDelete persisted', JSON.stringify(saved.orgchart && saved.orgchart.operatorCapabilities));
+        if (saved.orgchart && saved.orgchart.operatorCapabilities && saved.orgchart.operatorCapabilities.canTrade === true)
+            ok('legacy init rerun persists canTrade:true');
+        else bad('legacy init canTrade persisted', JSON.stringify(saved.orgchart && saved.orgchart.operatorCapabilities));
+        if (/operator capabilities upgraded/.test(out)) ok('legacy init rerun reports the capability upgrade');
+        else bad('legacy init upgrade output', out.slice(-160));
+        if (saved.ui && saved.ui.theme === 'keep-me' && saved.orgchart.customField === 'keep-this-too'
+            && saved.orgchart.operatorCapabilities.canRead === true && saved.orgchart.operatorCapabilities.canSpawn === true)
+            ok('legacy init rerun preserves unrelated settings and capabilities');
+        else bad('legacy init preserved settings', JSON.stringify(saved).slice(0, 180));
+
+        // Explicit canDelete:false must survive the same rerun untouched.
+        const denyDir = fs.mkdtempSync(path.join(os.tmpdir(), 'vant-init-deny-'));
+        try {
+            const denyBrain = path.join(denyDir, 'models', 'private', brainName);
+            fs.mkdirSync(denyBrain, { recursive: true });
+            const denyPath = path.join(denyBrain, 'config.json');
+            const deny = {
+                orgchart: {
+                    operatorScopes: ['read', 'write', 'spawn', 'execute'],
+                    operatorCapabilities: { canRead: true, canWrite: true, canSpawn: true, canDelete: false, canTrade: false }
+                }
+            };
+            fs.writeFileSync(denyPath, JSON.stringify(deny, null, 2));
+            const rd = spawnSync('node', [path.join(ROOT, 'bin', 'init.js'), '--yes'], {
+                cwd: denyDir, encoding: 'utf8', timeout: 90000,
+                env: Object.assign({}, process.env, { VANT_BRAIN: brainName, VANT_BRAIN_STRICT: '0' })
+            });
+            const savedDeny = JSON.parse(fs.readFileSync(denyPath, 'utf8'));
+            if (rd.status === 0 && savedDeny.orgchart.operatorCapabilities.canDelete === false)
+                ok('legacy init rerun preserves explicit canDelete:false');
+            else bad('legacy init explicit canDelete false', rd.status + ': ' + JSON.stringify(savedDeny.orgchart.operatorCapabilities));
+            if (rd.status === 0 && savedDeny.orgchart.operatorCapabilities.canTrade === false)
+                ok('legacy init rerun preserves explicit canTrade:false');
+            else bad('legacy init explicit canTrade false', rd.status + ': ' + JSON.stringify(savedDeny.orgchart.operatorCapabilities));
+        } finally {
+            fs.rmSync(denyDir, { recursive: true, force: true });
+        }
+    } finally {
+        fs.rmSync(scratch, { recursive: true, force: true });
+    }
 }
 
 // ---------- wizard artifacts on the CURRENT tree (if present) --------------

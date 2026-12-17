@@ -45,7 +45,7 @@ export interface StoredProfile {
 function assertStored(raw: unknown): StoredProfile {
   const r = raw as StoredProfile;
   if (!r || typeof r !== "object" || typeof r.ct !== "string" || typeof r.sealedAt !== "number") {
-    throw new Error("E_PROFILE_STORE: the device profile record is not a stored profile — refusing to open");
+    throw new Error("E_PROFILE_STORE: the saved profile record on this device is not valid — refusing to open it");
   }
   return r;
 }
@@ -57,11 +57,11 @@ function toHex(bytes: Uint8Array): string {
 }
 
 function fromHex(hex: string): Uint8Array {
-  if (hex.length % 2 !== 0) throw new Error("E_PROFILE_STORE: odd hex field");
+  if (hex.length % 2 !== 0) throw new Error("E_PROFILE_STORE: the saved record has an invalid hex field");
   const out = new Uint8Array(hex.length / 2);
   for (let i = 0; i < out.length; i++) {
     const v = Number.parseInt(hex.slice(i * 2, i * 2 + 2), 16);
-    if (Number.isNaN(v)) throw new Error("E_PROFILE_STORE: non-hex byte");
+    if (Number.isNaN(v)) throw new Error("E_PROFILE_STORE: the saved record contains a non-hex byte");
     out[i] = v;
   }
   return out;
@@ -71,17 +71,17 @@ function fromHex(hex: string): Uint8Array {
 export function indexeddbKV(): ProfileKV {
   let idb: IDBFactory | null = null;
   try { idb = globalThis.indexedDB ?? null; } catch { idb = null; }
-  if (!idb) throw new Error("E_PROFILE_STORE: IndexedDB is unavailable in this context (the device lane needs a browser)");
+  if (!idb) throw new Error("E_PROFILE_STORE: device storage (IndexedDB) is not available here; this feature needs a browser");
   const withDb = (mode: IDBTransactionMode, run: (store: IDBObjectStore) => IDBRequest): Promise<unknown> =>
     new Promise((resolve, reject) => {
       const open = idb!.open(DB_NAME, 1);
       open.onupgradeneeded = () => { open.result.createObjectStore(STORE_NAME); };
-      open.onerror = () => reject(new Error("E_PROFILE_STORE: the device store would not open"));
+      open.onerror = () => reject(new Error("E_PROFILE_STORE: the device storage could not be opened"));
       open.onsuccess = () => {
         const tx = open.result.transaction(STORE_NAME, mode);
         const req = run(tx.objectStore(STORE_NAME));
         req.onsuccess = () => resolve(mode === "readonly" ? (req.result ?? null) : undefined);
-        req.onerror = () => reject(new Error("E_PROFILE_STORE: store operation refused"));
+        req.onerror = () => reject(new Error("E_PROFILE_STORE: the device storage refused this action"));
       };
     });
   return {
@@ -110,7 +110,7 @@ async function deviceKey(kv: ProfileKV, mode: "encrypt" | "decrypt"): Promise<Cr
   const stored = (await kv.get(DEVICE_KEY_ID)) as CryptoKey | null;
   if (!stored) {
     if (mode === "decrypt") throw new Error("E_PROFILE_STORE: no profile is stored on this device yet");
-    if (!crypto?.subtle) throw new Error("E_PROFILE_STORE: WebCrypto subtle is unavailable in this context");
+    if (!crypto?.subtle) throw new Error("E_PROFILE_STORE: browser crypto is not available here");
     const generated = await crypto.subtle.generateKey(
       { name: "AES-GCM", length: 256 },
       false,                    // NON-EXTRACTABLE — the whole point (§2.2)
@@ -120,11 +120,11 @@ async function deviceKey(kv: ProfileKV, mode: "encrypt" | "decrypt"): Promise<Cr
     return generated;
   }
   if (!stored || stored.type !== "secret") {
-    throw new Error("E_PROFILE_STORE: the stored device key is not a usable key");
+    throw new Error("E_PROFILE_STORE: the saved device key cannot be used");
   }
   const uses = stored.usages ?? ([] as KeyUsage[]);
   if (!uses.includes(mode)) {
-    throw new Error(`E_PROFILE_STORE: the stored device key cannot ${mode} (usages: ${uses.join(",")})`);
+    throw new Error(`E_PROFILE_STORE: the saved device key cannot be used to ${mode === "encrypt" ? "seal" : "open"} profiles (allowed uses: ${uses.join(", ")})`);
   }
   return stored;
 }
@@ -141,9 +141,9 @@ async function sealWithKey(key: CryptoKey, plaintext: string): Promise<string> {
 
 async function openWithKey(key: CryptoKey, ct: string): Promise<string> {
   const parts = ct.split(":");
-  if (parts.length !== 4) throw new Error("E_PROFILE_STORE: invalid record format");
+  if (parts.length !== 4) throw new Error("E_PROFILE_STORE: the saved profile record has an invalid format");
   const iv = fromHex(parts[1]);
-  if (iv.length !== IV_BYTES && iv.length !== 16) throw new Error("E_PROFILE_STORE: unsupported IV length — not a Vant record");
+  if (iv.length !== IV_BYTES && iv.length !== 16) throw new Error("E_PROFILE_STORE: the saved profile record uses an unsupported IV length");
   const body = new Uint8Array([...fromHex(parts[3]), ...fromHex(parts[2])]);
   const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: iv as unknown as BufferSource, tagLength: 128 }, key, body as unknown as BufferSource);
   return new TextDecoder().decode(plain);
@@ -152,7 +152,7 @@ async function openWithKey(key: CryptoKey, ct: string): Promise<string> {
 /** Seal the profile to the device key (non-extractable) and store it. */
 export async function storeProfileOnDevice(kv: ProfileKV, profile: SovereignProfile): Promise<void> {
   const key = await deviceKey(kv, "encrypt");
-  if (!crypto?.subtle) throw new Error("E_PROFILE_STORE: WebCrypto subtle is unavailable in this context");
+  if (!crypto?.subtle) throw new Error("E_PROFILE_STORE: browser crypto is not available here");
   const ct = await sealWithKey(key, JSON.stringify(profile));
   await kv.put(RECORD_ID, { sealedAt: Date.now(), ct } satisfies StoredProfile);
 }
@@ -167,13 +167,13 @@ export async function loadProfileFromDevice(kv: ProfileKV): Promise<SovereignPro
   try {
     opened = await openWithKey(key, rec.ct);
   } catch {
-    throw new Error("E_PROFILE_STORE: the stored profile would not open with this device's key (the store was reset, or the record was tampered)");
+    throw new Error("E_PROFILE_STORE: the saved profile could not be opened with this device's key (the store was reset, or the record was changed)");
   }
   let parsed: unknown;
-  try { parsed = JSON.parse(opened); } catch { throw new Error("E_PROFILE_STORE: the stored profile payload was not JSON"); }
+  try { parsed = JSON.parse(opened); } catch { throw new Error("E_PROFILE_STORE: the saved profile is not valid JSON"); }
   const p = parsed as SovereignProfile;
   if (!p || p.kind !== "bolete-profile") {
-    throw new Error("E_PROFILE_STORE: the stored payload is not a bolete profile");
+    throw new Error("E_PROFILE_STORE: the saved data is not a bolete profile");
   }
   return p;
 }
@@ -217,7 +217,7 @@ export async function unlockWithPrf(opts: {
   loadSealedByPrf?: (prf: Uint8Array) => Promise<string | null>;
 }): Promise<SovereignProfile> {
   if (!prfAvailable()) {
-    throw new Error("E_PROFILE_PRF: WebAuthn is unavailable in this context — unlock path (b) needs a browser with passkeys");
+    throw new Error("E_PROFILE_PRF: passkeys are not available here — this unlock method needs a browser with passkeys");
   }
   const nav = (globalThis.navigator as Navigator) as Navigator & {
     credentials: { get: (o: unknown) => Promise<unknown> };
@@ -233,25 +233,25 @@ export async function unlockWithPrf(opts: {
   const ext = cred && cred.getClientExtensionResults ? cred.getClientExtensionResults() : null;
   const prf = ext?.prfResults?.[0];
   if (!prf) {
-    throw new Error("E_PROFILE_PRF: the authenticator returned no PRF output — it cannot serve unlock path (b)");
+    throw new Error("E_PROFILE_PRF: the passkey returned no PRF output — it cannot unlock this profile");
   }
   if (!opts.loadSealedByPrf) {
-    throw new Error("E_PROFILE_PRF: no PRF-sealed record is bound to this device");
+    throw new Error("E_PROFILE_PRF: no profile sealed by this passkey is bound to this device");
   }
   const sealed = await opts.loadSealedByPrf(new Uint8Array(prf));
-  if (!sealed) throw new Error("E_PROFILE_PRF: no record was stored under this passkey's PRF yet");
+  if (!sealed) throw new Error("E_PROFILE_PRF: no profile has been saved under this passkey yet");
   const kek = "prf:" + toHex(new Uint8Array(prf));
   let opened: string;
   try {
     const { openEnvelope } = await import("./seal");
     opened = await openEnvelope(sealed, kek, { minLen: 1, what: "prf kek" });
   } catch (e) {
-    throw new Error("E_PROFILE_PRF: the PRF-sealed record " + (e instanceof Error ? e.message : "would not open"));
+    throw new Error("E_PROFILE_PRF: the passkey-sealed profile could not be opened — " + (e instanceof Error ? e.message : "it would not open"));
   }
   let parsed: unknown;
-  try { parsed = JSON.parse(opened); } catch { throw new Error("E_PROFILE_PRF: the PRF-opened payload was not JSON"); }
+  try { parsed = JSON.parse(opened); } catch { throw new Error("E_PROFILE_PRF: the unlocked profile is not valid JSON"); }
   const p = parsed as SovereignProfile;
-  if (!p || p.kind !== "bolete-profile") throw new Error("E_PROFILE_PRF: the PRF-opened payload is not a bolete profile");
+  if (!p || p.kind !== "bolete-profile") throw new Error("E_PROFILE_PRF: the unlocked data is not a bolete profile");
   return p;
 }
 
@@ -295,10 +295,10 @@ function fromB64url(s: string): Uint8Array {
 function webauthn(): Navigator & { credentials: { get: (o: unknown) => Promise<unknown>; create?: (o: unknown) => Promise<unknown> } } {
   const nav = globalThis.navigator as Navigator;
   if (!nav || !("credentials" in nav)) {
-    throw new Error("E_PROFILE_PRF: WebAuthn is unavailable in this context — unlock path (b) needs a browser with passkeys");
+    throw new Error("E_PROFILE_PRF: passkeys are not available here — this unlock method needs a browser with passkeys");
   }
   if (!crypto?.subtle) {
-    throw new Error("E_PROFILE_PRF: WebCrypto subtle is unavailable in this context");
+    throw new Error("E_PROFILE_PRF: browser crypto is not available here");
   }
   return nav as unknown as ReturnType<typeof webauthn>;
 }
@@ -323,7 +323,7 @@ async function prfDerivation(credentialId: Uint8Array, salt: Uint8Array): Promis
   const ext = cred && cred.getClientExtensionResults ? cred.getClientExtensionResults() : null;
   const prf = ext?.prfResults?.[0];
   if (!prf) {
-    throw new Error("E_PROFILE_PRF: the authenticator returned no PRF output — it cannot serve unlock path (b)");
+    throw new Error("E_PROFILE_PRF: the passkey returned no PRF output — it cannot unlock this profile");
   }
   return new Uint8Array(prf);
 }
@@ -342,7 +342,7 @@ export async function bindPrfProfile(
 ): Promise<StoredPrfBinding> {
   const nav = webauthn();
   if (typeof nav.credentials.create !== "function") {
-    throw new Error("E_PROFILE_PRF: passkey creation is unavailable in this context");
+    throw new Error("E_PROFILE_PRF: creating a passkey is not available here");
   }
   const userId = crypto.getRandomValues(new Uint8Array(16));
   const username = opts.name ?? ("bolete-sovereign-" + Date.now().toString(36));
@@ -364,7 +364,7 @@ export async function bindPrfProfile(
     },
   })) as { rawId?: ArrayBuffer };
   if (!cred || !cred.rawId) {
-    throw new Error("E_PROFILE_PRF: the passkey creation refused (the browser or platform cancelled the request)");
+    throw new Error("E_PROFILE_PRF: the passkey was not created (the browser or device cancelled the request)");
   }
   const credentialId = new Uint8Array(cred.rawId);
   const salt = crypto.getRandomValues(new Uint8Array(32));
@@ -372,7 +372,7 @@ export async function bindPrfProfile(
   try {
     prf = await prfDerivation(credentialId, salt);
   } catch (e) {
-    throw new Error("E_PROFILE_PRF: the created passkey cannot serve PRF on this platform — " + (e instanceof Error ? e.message : "no output"));
+    throw new Error("E_PROFILE_PRF: the new passkey cannot unlock profiles on this device — " + (e instanceof Error ? e.message : "no output"));
   }
   const kek = "prf:" + toHex(prf);
   const { sealEnvelope } = await import("./seal");
@@ -396,7 +396,7 @@ export async function readPrfBinding(kv: ProfileKV): Promise<StoredPrfBinding | 
   const b = raw as StoredPrfBinding;
   if (!b || typeof b !== "object" || b.kind !== "bolete-prf-binding" || typeof b.ct !== "string"
     || typeof b.credentialId !== "string" || typeof b.salt !== "string") {
-    throw new Error("E_PROFILE_PRF: the stored PRF binding is not a binding record — refusing to open");
+    throw new Error("E_PROFILE_PRF: the saved passkey binding record is not valid — refusing to open it");
   }
   return b;
 }
@@ -417,12 +417,12 @@ export async function loadProfileFromPrfDevice(kv: ProfileKV): Promise<Sovereign
     const { openEnvelope } = await import("./seal");
     opened = await openEnvelope(binding.ct, kek, { minLen: 1, what: "prf kek" });
   } catch (e) {
-    throw new Error("E_PROFILE_PRF: the PRF-sealed record " + (e instanceof Error ? e.message : "would not open"));
+    throw new Error("E_PROFILE_PRF: the passkey-sealed profile could not be opened — " + (e instanceof Error ? e.message : "it would not open"));
   }
   let parsed: unknown;
-  try { parsed = JSON.parse(opened); } catch { throw new Error("E_PROFILE_PRF: the PRF-opened payload was not JSON"); }
+  try { parsed = JSON.parse(opened); } catch { throw new Error("E_PROFILE_PRF: the unlocked profile is not valid JSON"); }
   const p = parsed as SovereignProfile;
-  if (!p || p.kind !== "bolete-profile") throw new Error("E_PROFILE_PRF: the PRF-opened payload is not a bolete profile");
+  if (!p || p.kind !== "bolete-profile") throw new Error("E_PROFILE_PRF: the unlocked data is not a bolete profile");
   return p;
 }
 

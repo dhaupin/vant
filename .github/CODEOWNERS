@@ -55,6 +55,7 @@
 /lib/consensus.js          @dhaupin
 /lib/teams.js              @dhaupin
 /lib/guests.js             @dhaupin
+/lib/operator-seat.js      @dhaupin
 
 # --- the harness that grades everything ---
 /packs/                    @dhaupin

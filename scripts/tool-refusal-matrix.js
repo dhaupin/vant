@@ -1,0 +1,188 @@
+#!/usr/bin/env node
+/**
+ * Tool refusal matrix (follow-up 7 of the status-table work).
+ *
+ * Publishes, for every registered MCP tool, whether its door handler:
+ *   RETURNS  a refusal object in its RESULT  (HTTP 200 + payload; round 114)
+ *   THROWS   an error                        (the door answers the mapped status)
+ *   BOTH     the handler source carries both signals
+ *   UNKNOWN  neither signal in the handler source (it delegates or answers
+ *            only success; the module it calls decides)
+ *
+ * The matrix is read from the LIVE registry in `lib/mcp.js` (`mcp.methods`),
+ * so the list of tools is the list the door actually exposes. The class comes
+ * from the handler function's own source (`String(entry.handler)`), comments
+ * stripped - a static, read-only method with no tool calls and no side
+ * effects. Its limits are stated in the generated page.
+ *
+ * Usage:
+ *   node scripts/tool-refusal-matrix.js           write labs/tool-refusal-matrix.md
+ *   node scripts/tool-refusal-matrix.js --check   exit 1 when the committed page is stale
+ */
+
+'use strict';
+
+process.env.VANT_TOOL_TIER = 'all';
+process.env.VANT_GATE_QUIET = '1';
+
+const crypto = require('crypto');
+const fs = require('fs');
+const path = require('path');
+
+const ROOT = path.resolve(__dirname, '..');
+const OUT = path.join(ROOT, 'labs', 'tool-refusal-matrix.md');
+
+/** Strip block and line comments so a word in prose is not a signal. */
+function stripComments(src) {
+    return src
+        .replace(/\/\*[\s\S]*?\*\//g, ' ')
+        .replace(/(^|[^:])\/\/[^\n]*/g, '$1 ');
+}
+
+/** Find the end of an object literal starting at `{` at index start. */
+function matchBrace(s, start) {
+    let depth = 0;
+    let quote = null;
+    for (let k = start; k < s.length; k++) {
+        const c = s[k];
+        if (quote) {
+            if (c === '\\') { k++; continue; }
+            if (c === quote) quote = null;
+            continue;
+        }
+        if (c === "'" || c === '"' || c === '`') { quote = c; continue; }
+        if (c === '{') depth++;
+        else if (c === '}') {
+            depth--;
+            if (depth === 0) return k + 1;
+        }
+    }
+    return s.length;
+}
+
+/**
+ * True when the source has a `return { ... }` whose literal object carries a
+ * refusal shape: an explicit `false` verdict on a known result flag, or an
+ * `error` key. A bare `code:` on a success object (e.g. a voucher code) is
+ * NOT a refusal.
+ */
+function returnsRefusal(src) {
+    let i = 0;
+    while ((i = src.indexOf('return', i)) !== -1) {
+        if (/[A-Za-z0-9_$]/.test(src[i - 1] || '')) { i += 6; continue; }
+        let j = i + 6;
+        while (j < src.length && /\s/.test(src[j])) j++;
+        if (src[j] === '{') {
+            const end = matchBrace(src, j);
+            const obj = src.slice(j, end);
+            if (/\b(ok|success|cast|tracked|added|held|folded|shared|watching|enforcing|connected|cited)\s*:\s*false\b/.test(obj)) return true;
+            if (/(^|[{,\s])error\s*[:,]/.test(obj)) return true;
+            if (/(^|[{,\s])code\s*:/.test(obj) && /error/i.test(obj)) return true;
+        }
+        i += 6;
+    }
+    return false;
+}
+
+/** Modules the handler requires, sorted. A pointer for an UNKNOWN row. */
+function modulesRequired(src) {
+    const out = new Set();
+    const re = /(?:require|_lazyRequire)\(\s*['"]\.\/([a-z0-9-]+)['"]\s*\)/g;
+    let m;
+    while ((m = re.exec(src)) !== null) out.add(m[1]);
+    return [...out].sort();
+}
+
+function classify(handlerSource) {
+    const src = stripComments(handlerSource);
+    const throws = /\bthrow\b/.test(src);
+    const returns = returnsRefusal(src);
+    const cls = throws && returns ? 'BOTH' : returns ? 'RETURNS' : throws ? 'THROWS' : 'UNKNOWN';
+    return { cls, modules: modulesRequired(src) };
+}
+
+function build() {
+    const mcp = require(path.join(ROOT, 'lib', 'mcp'));
+    if (!mcp.methods || typeof mcp.methods.entries !== 'function') {
+        throw new Error('lib/mcp.js exposes no methods registry; the generator cannot read the tool list');
+    }
+    const rows = [];
+    for (const [name, entry] of mcp.methods.entries()) {
+        if (!entry || typeof entry.handler !== 'function') {
+            rows.push({ name, cls: 'UNKNOWN', modules: [] });
+            continue;
+        }
+        const r = classify(String(entry.handler));
+        rows.push({ name, cls: r.cls, modules: r.modules });
+    }
+    rows.sort((a, b) => a.name.localeCompare(b.name));
+    const digest = crypto.createHash('sha256')
+        .update(rows.map((r) => r.name + '\t' + r.cls).join('\n'))
+        .digest('hex');
+    return { rows, digest };
+}
+
+function render({ rows, digest }) {
+    const counts = { RETURNS: 0, THROWS: 0, BOTH: 0, UNKNOWN: 0 };
+    for (const r of rows) counts[r.cls]++;
+    const out = [];
+    out.push('# Tool refusal matrix (generated)');
+    out.push('');
+    out.push('Generated by `node scripts/tool-refusal-matrix.js`. Do not edit by hand; regenerate instead.');
+    out.push('');
+    out.push('## Method and limits');
+    out.push('');
+    out.push('The tool list is read from the live registry in `lib/mcp.js` (`mcp.methods`), with `VANT_TOOL_TIER=all`. The class comes from each handler function\'s own source (`String(entry.handler)`), comments stripped. This is a static, read-only method: no tool is called and nothing is written.');
+    out.push('');
+    out.push('- `RETURNS` - the handler source returns an object with a refusal shape: `ok: false` (or `success`/`cast`/`tracked`/`added`/`held`/`folded`/`shared`/`watching`/`enforcing`/`connected`/`cited: false`) or an `error` key. On the wire this is HTTP 200 with the refusal in the payload (see `docs/reference/errors.md`, "Returned Refusals Keep Their 200").');
+    out.push('- `THROWS` - the handler source contains `throw`. On the wire the door answers the status the thrown code maps to.');
+    out.push('- `BOTH` - the handler source carries both signals.');
+    out.push('- `UNKNOWN` - neither signal in the handler source. The handler delegates to a module or answers only success, so the module decides. The last column names the modules the handler requires, so a client can look there.');
+    out.push('');
+    out.push('Limits: the class is one hop of static reading, not a proof of what a tool returns on every path. A handler that says `return await brain.read(...)` is `UNKNOWN` even when `brain.read` throws or returns a refusal, and a handler can carry a refusal branch that is not an object literal (a helper call, a variable). Treat the matrix as a map of the handler surface, not as a guarantee for every input.');
+    out.push('');
+    out.push('## Totals');
+    out.push('');
+    out.push('| Class | Tools |');
+    out.push('|-------|-------|');
+    out.push('| RETURNS | ' + counts.RETURNS + ' |');
+    out.push('| THROWS | ' + counts.THROWS + ' |');
+    out.push('| BOTH | ' + counts.BOTH + ' |');
+    out.push('| UNKNOWN | ' + counts.UNKNOWN + ' |');
+    out.push('| **Total** | **' + rows.length + '** |');
+    out.push('');
+    out.push('Digest (sha256 of `name<TAB>class` lines, sorted by name): `' + digest + '`');
+    out.push('');
+    out.push('## Matrix');
+    out.push('');
+    out.push('| Tool | Class | Modules the handler requires |');
+    out.push('|------|-------|------------------------------|');
+    for (const r of rows) {
+        out.push('| `' + r.name + '` | ' + r.cls + ' | ' + (r.modules.length ? r.modules.map((m) => '`' + m + '`').join(', ') : '-') + ' |');
+    }
+    out.push('');
+    return out.join('\n');
+}
+
+function main() {
+    const result = build();
+    const text = render(result);
+    if (process.argv.includes('--check')) {
+        const current = fs.existsSync(OUT) ? fs.readFileSync(OUT, 'utf8') : '';
+        if (current !== text) {
+            console.error('tool-refusal-matrix.md is STALE. Run: node scripts/tool-refusal-matrix.js');
+            process.exit(1);
+        }
+        console.log('tool-refusal-matrix.md is current (' + result.rows.length + ' tools, digest ' + result.digest.slice(0, 12) + ')');
+        return;
+    }
+    fs.mkdirSync(path.dirname(OUT), { recursive: true });
+    fs.writeFileSync(OUT, text);
+    const counts = {};
+    for (const r of result.rows) counts[r.cls] = (counts[r.cls] || 0) + 1;
+    console.log('wrote labs/tool-refusal-matrix.md: ' + result.rows.length + ' tools ' + JSON.stringify(counts) + ' digest ' + result.digest.slice(0, 12));
+}
+
+if (require.main === module) main();
+
+module.exports = { build, render, classify, returnsRefusal, stripComments, modulesRequired };
