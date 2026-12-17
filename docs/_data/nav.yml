@@ -88,12 +88,8 @@
     url: /vant/multi-agent/brains
   - title: Agent Branch Workflow
     url: /vant/multi-agent/agents
-  - title: Branches
-    url: /vant/multi-agent/branches
   - title: Trust & Succession
     url: /vant/multi-agent/succession
-  - title: Multi-Agent Coordination
-    url: /vant/multi-agent/coordination
   - title: Federation
     url: /vant/multi-agent/federation
 
@@ -128,8 +124,6 @@
     url: /vant/integrations/github
   - title: Agent Skills
     url: /vant/integrations/agent-skills
-  - title: Linear
-    url: /vant/integrations/linear
   - title: Docker
     url: /vant/integrations/docker
   - title: Providers
@@ -203,8 +197,6 @@
     url: /vant/operations/sync
   - title: Automation
     url: /vant/operations/automation
-  - title: Webhooks
-    url: /vant/operations/webhooks
   - title: Cron
     url: /vant/operations/cron
   - title: Events
@@ -286,8 +278,6 @@
     url: /vant/security/advisories
   - title: Red-team Log
     url: /vant/security/red-team-log
-  - title: Hall of Fame
-    url: /vant/security/hall-of-fame
   - title: Sandbox
     url: /vant/security/sandbox
   - title: Tool Payloads
@@ -365,8 +355,6 @@
     url: /vant/security/rounds
   - title: Round Receipt Template
     url: /vant/security/rounds/template
-  - title: "Tabletop: December 2026"
-    url: /vant/security/tabletop-2026-12
 
 - title: Architecture Decisions
   items:
@@ -409,8 +397,6 @@
     url: /vant/advanced/audit
   - title: NSC9 Spec
     url: /vant/advanced/nsc9-spec
-  - title: RPC
-    url: /vant/advanced/rpc
   - title: Voice & Style
     url: /vant/advanced/style
   - title: Release Process
@@ -483,8 +469,6 @@
     url: /vant/reference/errors
   - title: Era
     url: /vant/reference/era
-  - title: Legal & Policies
-    url: /vant/reference/legal
   - title: CHANGELOG
     url: https://github.com/dhaupin/vant/blob/main/CHANGELOG.md
 
@@ -505,8 +489,6 @@
     url: /vant/legal/license-policy
   - title: Data Subject Access
     url: /vant/legal/subject-access
-  - title: Release Posts
-    url: /vant/discussions
 
 - title: Sites
   items:

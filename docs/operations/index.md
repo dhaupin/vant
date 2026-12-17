@@ -19,8 +19,7 @@ description: Running Vant day to day - storage, sync, cron, CI, events, networki
 | [Storage](/vant/operations/storage) | Storage API, CLI status and snapshots, WAL, and mirrors |
 | [Locks](/vant/operations/locks) | The lease and mutex locks, roots, failure postures |
 | [Sync](/vant/operations/sync) | Multi-provider sync, rewrite protection, and failover |
-| [Automation](/vant/operations/automation) | Scheduled and triggered workflows |
-| [Webhooks](/vant/operations/webhooks) | Inbound webhook routes and outbound sends |
+| [Automation](/vant/operations/automation) | Scheduled jobs, signed webhook routes, and triggered workflows |
 | [Cron](/vant/operations/cron) | Interval jobs inside Vant, leases, authority, and deadlines |
 | [Events](/vant/operations/events) | Event bus, pub/sub, queue, and the MCP event stream |
 | [QoS](/vant/operations/qos) | Rate limits, circuit breakers, throttling, and bulkheads |

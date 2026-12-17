@@ -40,7 +40,6 @@ description: Complete Vant reference - CLI, configuration, APIs, error codes, an
 | [Theme](/vant/reference/theme) | Theming |
 | [Tmp](/vant/reference/tmp) | Temp file API |
 | [Entropy](/vant/reference/entropy) | Entropy patching (.vpatch) |
-| [Legal](/vant/reference/legal) | License and disclaimer |
 | [CHANGELOG](https://github.com/dhaupin/vant/blob/main/CHANGELOG.md) | Release notes |
 
 ## Where to start

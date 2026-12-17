@@ -11,7 +11,7 @@ description: The headless server - booting, security chain, and every built-in p
 
 The headless server is the embedder door: plain HTTP routes on `lib/server.js`, registered by `lib/api.js`. It is how CI, containers, and any non-Node client drive Vant. Every registered route is a thin proxy to an MCP tool, so a response is simply that tool's result JSON - the MCP door (port 3457) stays the tool catalog; the REST sidecar's own `/tools` is retired (`410 Gone`, issue #187).
 
-For the protocol view of all Vant wires (MCP tool door, REST, crew bus), see [RPC](/vant/advanced/rpc).
+Vant has three wire surfaces, and all three default to loopback: the MCP tool door on port 3457 (see [MCP Server](/vant/runtime/mcp)), this REST sidecar on port 3456, and the signed crew bus between nodes (see [Agora](/vant/operations/agora)). The MCP door and REST sidecar are HTTP; the crew bus carries HMAC-signed webhook envelopes.
 
 ## Booting it
 
@@ -121,7 +121,7 @@ route tables).
 | `server` | `vant server`; bare `vant api` via `startFull({ mode: 'api' })` | `lib/server.js` bare | 3456 | the built-ins below only |
 | `mcp` | `vant mcp`; `api.startMCP()` | `lib/mcp.js` (its own http server); `lib/server.js` + `/mcp/tools`,`/mcp/exec` when started by `startMCP()` | 3457 | `/tools`, `/mcp/tools`, `/mcp/exec`, `/mcp/events`, `/health` |
 
-`vant api` has two forms. Bare `vant api` starts the bare server face through `startFull({ mode: 'api' })` (the built-ins below, no REST rows). `vant api status|routes|tools|call|docs` runs the utility CLI in `bin/api.js`. The REST rows are armed programmatically (`api.startREST` or `api.startAll`, see [RPC](/vant/advanced/rpc)); `vant server` is the bare face. `vant all` starts the MCP door plus the bare server face; it does not arm the REST rows.
+`vant api` has two forms. Bare `vant api` starts the bare server face through `startFull({ mode: 'api' })` (the built-ins below, no REST rows). `vant api status|routes|tools|call|docs` runs the utility CLI in `bin/api.js`. The REST rows are armed programmatically (`api.startREST` or `api.startAll`); `vant server` is the bare face. `vant all` starts the MCP door plus the bare server face; it does not arm the REST rows.
 
 Every face's `/health` names the face it answered from, so a client that hit
 the wrong port can see it:
@@ -251,7 +251,7 @@ serve the REST rows. Its full surface:
 
 ## Related
 
-- [RPC](/vant/advanced/rpc) - the wire map: MCP door, REST, crew bus
+- [Agora](/vant/operations/agora) - the signed crew bus between nodes
 - [MCP Server](/vant/runtime/mcp) - running and securing the tool door
 - [CLI Reference](/vant/reference/cli) - `vant api` and the `bin/api.js` utility CLI
 - [Docker](/vant/integrations/docker) - containerized deployment of the server

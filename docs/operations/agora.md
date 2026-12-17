@@ -28,6 +28,49 @@ Two layers share the name, and they connect:
 
 `vant agora` operates the sync layer. Your node votes on a PEER's topic; the owner's gate stack decides. You pull a peer's ledger to read it locally; the merge re-derives status, so the wire can never declare a topic passed.
 
+## The crew bus
+
+Cross-node transport for the multi-agent crew and agora lives in `lib/crew-bus.js`. Crew messages travel as HMAC-signed webhook envelopes between node processes. There is no shared process and no shared protocol state, only signed post between peers that registered each other.
+
+Envelope shape (JSON body):
+
+```json
+{
+  "event": "crew.vote",
+  "from": "node-a",
+  "type": "vote",
+  "payload": { "topic": "use-gold-theme", "choice": "aye" },
+  "ts": 1730000000000,
+  "nonce": 42,
+  "v": { "major": 1, "minor": 0 }
+}
+```
+
+Signed modes add `alg`, `kid`, and `sig` fields; `keyEpoch` carries the sender's revocation epoch.
+
+Contract:
+
+- Signing: HMAC-SHA256 over the canonical JSON encoding of the envelope, sent in the `X-Signature-256` header. Receivers verify timing-safe and reject unsigned or missigned POSTs with 401.
+- Envelope version: `v: { major: 1, minor: 0 }` is stamped on every envelope. A major version the receiver does not know is refused loudly; minor bumps are additive. Gates always run receiver-side.
+- Node names share the brain and topic charset `[A-Za-z0-9_-]` and become webhook route segments.
+- Outbound delivery rides `lib/network.fetch` with `system:true`, so the SSRF domain allowlist still applies. Nodes allowlist their crew peers with `network.setAllowedDomains([...])`.
+- A verified delivery emits `webhook:crew.<type>` into the event system and dispatches to the node's registered handler for that type.
+
+Setup sketch:
+
+```javascript
+const crewBus = require('./lib/crew-bus');
+
+crewBus.configure({ name: 'node-a', port: 4001, secret });
+crewBus.registerNode({ name: 'node-b', url: 'http://127.0.0.1:4002', secret });
+crewBus.onDispatch('vote', (env) => tally(env.payload));
+await crewBus.listen(4001);
+
+await crewBus.send('node-b', 'vote', { topic: 'use-gold-theme' });
+```
+
+Bootstrap between fresh nodes is the `genesis.hello` / `genesis.ack` handshake (`lib/genesis.js`). Operating verbs that ride this wire are in [Agora operations](/vant/operations/agora) and [Federation playbooks](/vant/operations/federation-playbooks); the webhook transport underneath is in [Automation](/vant/operations/automation#webhooks).
+
 ## CLI reference
 
 | Command | What it does |
@@ -94,5 +137,5 @@ Everything `vant agora` does rides the signed crew-bus (HMAC envelopes against y
 
 - [Federation](/vant/multi-agent/federation) - the concept layer: mesh, groups, stewards
 - [Federation Playbooks](/vant/operations/federation-playbooks) - task recipes using these verbs
-- [Webhooks](/vant/operations/webhooks) - the transport the legs ride
+- [Automation](/vant/operations/automation#webhooks) - the transport the legs ride
 - [CLI Reference](/vant/reference/cli) - federation verbs at a glance
