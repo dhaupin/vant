@@ -9,14 +9,9 @@ nav_order: 141
 
 # Architecture decision records
 
-A decision that lives only in a code comment is a decision the next person
-re-reads from scratch. A record keeps the reason beside the code. It also keeps
-the cost, so a reader knows what the choice gave up.
+A decision that lives only in a code comment is a decision the next person re-reads from scratch. A record keeps the reason beside the code. It also keeps the cost, so a reader knows what the choice gave up.
 
-These records cover security choices that `lib/` already enforces. Each one cites
-the file and the line that makes it true. A record that describes code which
-does not exist is a defect in the record, and `tests/adr-index.test.js` fails on
-it.
+These records cover security choices that `lib/` already enforces. Each one cites the file and the line that makes it true. A record that describes code which does not exist is a defect in the record, and `tests/adr-index.test.js` fails on it.
 
 ## The index
 
@@ -35,22 +30,13 @@ it.
 
 ## How to add a record
 
-1. Start from `docs/adr/TEMPLATE.md`, or copy the shape of an existing record. Frontmatter needs `version`,
-   `permalink` (start it with `/adr/`), `layout`, `title`, `description` and
-   `nav_order`.
-2. Number it with the next free four digits and name the file
-   `NNNN-short-slug.md`. Two records may not share a number.
-3. Keep the headings: `Status`, `Context`, `Decision`, `Consequences`,
-   `Alternatives rejected`, `Evidence`.
-4. In `Evidence`, start each bullet with a backticked path that exists on disk,
-   then say what it proves. The pin checks that every path resolves, so a
-   record cannot cite code that was renamed or deleted.
+1. Start from `docs/adr/TEMPLATE.md`, or copy the shape of an existing record. Frontmatter needs `version`, `permalink` (start it with `/adr/`), `layout`, `title`, `description` and `nav_order`.
+2. Number it with the next free four digits and name the file `NNNN-short-slug.md`. Two records may not share a number.
+3. Keep the headings: `Status`, `Context`, `Decision`, `Consequences`, `Alternatives rejected`, `Evidence`.
+4. In `Evidence`, start each bullet with a backticked path that exists on disk, then say what it proves. The pin checks that every path resolves, so a record cannot cite code that was renamed or deleted.
 5. Add the row to the table above. The pin fails when a record has no row.
 6. Write English prose with a hyphen, not an em dash or an en dash.
 
 ## What a record is not
 
-A record is not a roadmap and not a design document for code that does not
-exist. An open gap belongs in an issue. If a decision changes, add a new record
-and set the old one to `superseded by NNNN`. Do not edit history to match the
-new code.
+A record is not a roadmap and not a design document for code that does not exist. An open gap belongs in an issue. If a decision changes, add a new record and set the old one to `superseded by NNNN`. Do not edit history to match the new code.

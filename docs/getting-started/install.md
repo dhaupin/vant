@@ -12,7 +12,7 @@ Get Vant up and running in minutes. Choose your preferred method:
 
 | Method | Best For | Time | Requirements |
 |--------|----------|------|--------------|
-| [From Source](#from-source) | Quick setup | 5 min | Node.js 20.19+ (below 25), Git |
+| [From Source](#from-source) | Quick setup | 5 min | Node.js 20.19+ (below 27), Git |
 | [Docker](#docker) | Production | 1 min | Docker |
 | [AI Agent](#ai-agent-setup) | Self-setup | 2 min | GitHub token |
 
@@ -34,8 +34,8 @@ npm link
 # Verify installation
 vant --version
 
-# Run setup wizard
-vant setup
+# Run first-run setup (or `vant setup` for the interactive wizard)
+vant init
 ```
 
 ### Requirements
@@ -101,11 +101,13 @@ npm ci
 # Pull the image
 docker pull dhaupin/vant
 
-# Run with environment variables
-docker run -it \
+# Run the default all-mode image (MCP 3457 + REST 3456)
+docker run -d --name vant \
+  -p 127.0.0.1:3456:3456 -p 127.0.0.1:3457:3457 \
   -e GITHUB_TOKEN=your_token \
   -e GITHUB_REPO=owner/repo \
-  dhaupin/vant vant start
+  -v vant-models:/app/models \
+  dhaupin/vant
 ```
 
 ### With Config File (sync target only)
@@ -116,39 +118,44 @@ docker run -it \
 cp config.example.ini config.ini
 cp .env.example .env   # then put GITHUB_TOKEN in .env (never in config.ini)
 
-# Mount config and brain
-docker run -it \
+# Mount config and brain (the image default command is `node bin/vant.js all`)
+docker run -d --name vant \
+  -p 127.0.0.1:3456:3456 -p 127.0.0.1:3457:3457 \
+  --env-file .env \
   -v $(pwd)/config.ini:/app/config.ini \
   -v $(pwd)/models:/app/models \
-  dhaupin/vant vant start
+  dhaupin/vant
 ```
 
 ### Docker Compose
+The repo ships a compose file with the app runtime and an optional Telegram bot:
+
 ```yaml
-# docker-compose.yml
-version: 0.8.6
 services:
-  vant:
+  app:
     image: dhaupin/vant
+    ports:
+      - "127.0.0.1:3456:3456"
+      - "127.0.0.1:3457:3457"
     environment:
       - GITHUB_TOKEN=${GITHUB_TOKEN}
       - GITHUB_REPO=${GITHUB_REPO}
     volumes:
-      - vant-brain:/app/models
+      - vant-models:/app/models
     restart: unless-stopped
 volumes:
-  vant-brain:
+  vant-models:
 ```
 
 ```bash
 # Start
-docker-compose up -d
+docker compose up -d
 
 # View logs
-docker-compose logs -f
+docker compose logs -f
 
 # Stop
-docker-compose down
+docker compose down
 ```
 
 ### Build Locally
@@ -159,7 +166,8 @@ cd vant
 docker build -t my-vant .
 
 # Run
-docker run -it -e GITHUB_TOKEN=xxx my-vant vant start
+docker run -d --name vant -p 127.0.0.1:3456:3456 -p 127.0.0.1:3457:3457 \
+  -e GITHUB_TOKEN=xxx my-vant
 ```
 
 ---
@@ -196,7 +204,7 @@ Steps to run:
 - Edit config.ini with GITHUB_REPO=your-username/your-repo (this is what
   `vant sync` reads - the one runtime consumer; other settings go in .env)
 - Add GITHUB_TOKEN to .env
-- Test: node bin/build-test.js
+- Test: node bin/vant.js qc
 - Start: node bin/vant.js start
 ```
 
@@ -204,8 +212,8 @@ Steps to run:
 
 | Variable | Required | Description |
 |----------|----------|-------------|
-| `GITHUB_TOKEN` | Yes | GitHub Personal Access Token |
-| `GITHUB_REPO` | Yes | Brain repository (owner/name) |
+| `GITHUB_TOKEN` | For sync | GitHub Personal Access Token |
+| `GITHUB_REPO` | For sync | Brain repository (owner/name) |
 | `GITHUB_BRANCH` | No | Branch name (default: main) |
 | `VANT_AGENT_ID` | No | Agent identifier for multi-agent |
 
@@ -237,13 +245,7 @@ vant load
 vant sync
 ```
 
-You should see output like:
-```text
-✅ Vant v0.8.6
-✅ Config loaded
-✅ GitHub connected
-✅ Brain files present (62 files)
-```
+You should see `vant --version` print `Vant v0.8.6`, `vant health` report each layer (config, brain, security, sync), and `vant load` confirm the brain files loaded.
 
 ---
 
@@ -303,7 +305,7 @@ docker system prune -a
 docker pull dhaupin/vant
 
 # Check if container starts
-docker run -it dhaupin/vant vant health
+docker run --rm dhaupin/vant node bin/vant.js health
 ```
 
 ---

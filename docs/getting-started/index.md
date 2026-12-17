@@ -15,7 +15,7 @@ description: Install Vant, run setup, and get an agent wake-sleep loop working i
 |------|-----|
 | [Quick Start](/vant/getting-started/quick-start) | The 5-minute path |
 | [Vibe Coding](/vant/getting-started/vibe-coders) | One-liner memory for hobbyists |
-| [Install](/vant/getting-started/install) | npm install and requirements |
+| [Install](/vant/getting-started/install) | Source, Docker, and Node requirements |
 | [Setup](/vant/getting-started/setup) | Configuration and first-run wizard |
 | [Deploy](/vant/getting-started/deploy) | Local, Docker, VPS, and the port map (canonical guide: repo DEPLOY.md) |
 | [Agent Onboarding](/vant/getting-started/agent-onboarding) | The wake-work-sleep loop for agents |
@@ -31,7 +31,7 @@ Humans: [Install](/vant/getting-started/install), then [Quick Start](/vant/getti
 ## One command to remember
 
 ```bash
-vant setup   # Interactive wizard; creates config and .env scaffolding
+vant init    # First-run setup; creates config, .env scaffolding, and operator grant
 ```
 
 ## Related

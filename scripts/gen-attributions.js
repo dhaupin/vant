@@ -153,7 +153,7 @@ function render(lock, allow = ALLOW) {
     lines.push('');
     lines.push('## Build and test only');
     lines.push('');
-    lines.push('`npm install vant` does not install these. They run linters, gates, generators and');
+    lines.push('`npm install vant-os` does not install these. They run linters, gates, generators and');
     lines.push('the test wall, and their obligations apply to this repository, not to the consumer.');
     lines.push('');
     for (const line of table(build)) lines.push(line);

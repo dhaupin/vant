@@ -13,7 +13,7 @@ Every user-facing `vant` command. Signatures were verified against the command i
 
 Core commands live in `bin/vant.js`. Everything else is `bin/<command>.js`, dispatched by the main entrypoint.
 
-Alias map (same handler, several spellings; kept truth-listed): `bot` is the Telegram bot runner (documented as `vant telegram`); `mcp`/`api`/`all`/`headless`/`distributed` share one inline serving-pod path (`vant headless` and `vant mcp` below are the documented faces).
+Alias map (kept truth-listed): `bot` is the Telegram bot runner (documented as `vant telegram`). `mcp`, `api`, `all`, and `headless` share one inline serving loop: bare `vant mcp` starts the MCP face, `vant mcp <args>` delegates to `bin/mcp.js`, and `vant api <subcommand>` delegates to `bin/api.js`. `distributed` has its own inline handler. `vant headless` and `vant mcp` below are the documented serving faces.
 
 ## Exit codes
 
@@ -48,7 +48,7 @@ vant health
 | `vant watch` | Poll GitHub for changes (unknown flags and a valueless `--interval` are usage 2, before any watcher starts) |
 | `vant repos` | Mount and sync external repositories |
 | `vant load` | Load brain files (.md, .json, .yaml, .ini, .txt) |
-| `vant onboard` | Browse brain files interactively |
+| `vant onboard` | Read-only browser: status, wake briefing, summary, files, read, search, system |
 | `vant migrate` | Brain layout migration (multi-brain import; a preview unless `--apply`; `--rollback` restores the snapshot a migrate took; `--status` exits 1 on a corrupt layout marker, `--force` migrates over one keeping its bytes as evidence, unknown flags are usage 2) |
 | `vant lock` | Brain write lock for multi-agent safety |
 | `vant lineage` | Trace/audit trail for brain changes (`trace`/`children` read a PER-PROCESS store, so a fresh CLI answers absent with rc 1; `history`/`graph`/`parents`/`verify` are refused - the lib exports neither) |
@@ -111,6 +111,8 @@ vant watch                # Poll GitHub for changes
 vant watch --interval 30  # Poll every 30 seconds
 ```
 
+Opt-in polling is intended for self-hosted GitLab/Gitea. On GitHub.com, use `vant sync` manually; automated polling is not allowed there.
+
 ## Memory and search
 
 The unified memory surface: key-value state, documents, geometric addressing. See [Memory](/vant/memory/brain) and [Brain Search](/vant/memory/search).
@@ -160,7 +162,8 @@ vant embed batch "one" "two"       # Batch embeddings
 vant citations list               # List recorded sources
 vant citations add <ref>          # Record a source (ref = commit hash)
 vant citations verify <ref>       # Check whether a ref has been cited
-vant citations search <query>     # Placeholder - not wired to the lib yet
+vant citations search <query>     # Search commit hash or context; no match exits 1
+vant citations export             # Print citations as JSON
 
 vant geometry store <key> <val>    # Store in quasicrystal
 vant geometry retrieve <key>       # Retrieve by key
@@ -182,7 +185,7 @@ State entries are TTL-cached; set `ttl`/`expiresAt` through the memory lib API (
 | `vant mcp` | MCP server for AI tools |
 | `vant play` | Drive a world through the gamestruct lane (`--door`, `--steps`, `--want`): observe -> act -> wait -> events, one act per turn, a JSONL session log; a gated verb (trade/drop/destroy/spend/purchase/sell) is refused locally until the world's gate covers its act path; a recovered transport drop reconnects at the cursor and still exits 0, while a door never reached exits 1 |
 | `vant headless` | Serving pod front door (#187): MCP door as THE API, REST health-only, node registration, pairing code, one honest auth posture |
-| `vant api` | API utilities (status, routes, call) |
+| `vant api` | Bare `vant api` starts the bare server face via `startFull({ mode: 'api' })`; `vant api status|routes|tools|call|docs` runs the utility CLI in `bin/api.js` |
 | `vant org` | Operator grant utility (default `status`; `grant` persists unless `--session-only`; boot widens fresh processes) |
 | `vant trust` | Reputation and trust scores (`score`, `record`, `leaderboard`, `can` - which exits 1 on DENIED - and `required <permission> <minTrust>`) |
 | `vant resolution` | Thought resolution tracking |
@@ -241,8 +244,9 @@ vant resolution resolve          # Mark resolved
 vant resolution reject           # Mark rejected
 
 vant succession                  # Show current trust level (status)
-vant succession set <level>      # high | medium | low | none
-                                 # (there is no `get` verb - bare is the reader)
+vant succession trust <level>    # high | medium | low | none
+vant succession log <to> [label] # Record a succession (writes the ledger)
+                                 # (there is no `get` or `set` verb - bare is the reader)
 
 vant snapshot                    # Default output: <brain>/boot/<agent>-p_<pw>.svg
 vant snapshot --agent nova       # Snapshot under a specific agent name
@@ -298,7 +302,7 @@ Clients authenticate with `X-API-Key: <key>` or `Authorization: Bearer <key>`.
 | `vant wal` | Write-ahead journal status and recovery |
 | `vant mirror` | Storage replication |
 | `vant s3` | S3-compatible remote storage (S3, R2, MinIO, B2) |
-| `vant backup` | Brain backup and restore |
+| `vant backup` | Brain backup and restore (`create`, `restore`, `list`, `validate`, `info`, `schedule`) |
 | `vant horcrux` | Backup/restore brain to images |
 | `vant transform` | Data gather and horcrux packaging |
 | `vant compress` | Entropy encoder for brain files (.vpatch) |
@@ -345,14 +349,15 @@ vant s3 --ls [prefix]       # List remote keys
 vant s3 --push [--dry-run]  # Push local brain to remote
 vant s3 --pull [--dry-run]  # Pull remote brain to local
 
-vant backup create          # same backup-safety as snapshot/horcrux refresh:
-                            # existing targets go through tmp->validate->replace,
-                            # and the final file is re-verified after the swap
-                            # (original restored if verification fails)
+vant backup create [type]    # horcrux|json|incremental; horcrux when
+                             # VANT_BRAIN_PASSWORD is set, else json
 vant backup restore <file>   # validates the file first - wrong password /
                              # corrupt file fails before anything is restored
+vant backup restore --at <ts>          # nearest snapshot at or before <ts>
 vant backup list
-vant backup schedule         # not implemented - prints a cron recipe
+vant backup validate <file>            # decode + verify one artifact
+vant backup info <file>                # metadata + verdict
+vant backup schedule [start|stop|status]  # in-process backup scheduler
 
 vant horcrux inspect [path] [password]
 vant horcrux restore [path] [password]
@@ -434,7 +439,7 @@ vant telegram
 
 | Command | Description |
 |---------|-------------|
-| `vant sandbox` | Capability sandbox status |
+| `vant sandbox` | Sandbox status and counters (`status`/`list` are real; `create`/`destroy`/`info` are placeholder output) |
 | `vant vaf` | Input validation checks |
 | `vant sudo` | Privilege elevation and metrics |
 | `vant secret` | Secret management |
@@ -461,9 +466,11 @@ vant guest pair --code <code-from-vant-headless>
 Guest tokens are `vguest_<id>_<secret>` randoms, hashed at rest; roles ride the sandbox capability vocabulary (observer read-only, human +write+spawn, agent +exec), never a fourth permission system.
 
 ```bash
-vant sandbox status
-vant sandbox allow <capability>
-vant sandbox deny <capability>
+vant sandbox status         # real capability status
+vant sandbox list           # real counters + capability count
+vant sandbox info <id>      # placeholder info line
+vant sandbox create         # placeholder (no durable sandbox is created)
+vant sandbox destroy <id>   # placeholder (no sandbox is destroyed)
 
 vant secret list              # List secret types
 vant secret get <type>        # Get a secret (brain, github, ...)
@@ -508,14 +515,14 @@ vant conform --verify evidence.zip
 | `vant metrics` | Metrics registry dashboard (unknown subcommand is usage 2) |
 | `vant cron` | Cron job scheduler |
 | `vant clean` | Unified cleanup (logs, tmp, cache, prune) |
-| `vant config` | Configuration get/set/list |
+| `vant config` | Configuration get/set/list and `egress` model-provider filter |
 | `vant tools` | MCP tool tiers: `list [--tier]`, `enable [--grant] <name>`, `disable <name>` (each audited) |
 | `vant validate` | Schema, audit, and circuit validation: `--check` (schema + audit + circuits), `--schema` (schema verdict only), `--ledger` (the last 10 audit entries), `--circuits` (circuit breakers as JSON); exits 1 only for a genuine refusal, and a torn ledger names `audit.recoverLedger()` |
 | `vant auth` | Authentication management |
 | `vant update` | Check for new releases (any non-help argument is usage 2) |
 | `vant bump` | Bump version and tag a release |
 | `vant rate` | Rate limiter status and reset |
-| `vant docs` | Build docs for release |
+| `vant docs` | Build docs for release or serve locally (`build`/`serve`) |
 | `vant docs-build` | Docs build with version stamping |
 | `vant summary` | Session summary |
 | `vant changelog` | View recent changes |
@@ -641,21 +648,20 @@ Experimental social, governance, and meta surfaces. Each is a real module with i
 | `vant teams` | Organization and team management (create, list, get, dept, team, role, assign, perms) |
 | `vant governance` | Governance decision making (unknown subcommand is usage 2) |
 | `vant market` | Knowledge trading (list, bid, trade, search, stats; `get`/`list` answer an `{error}` object and exit 1 when the lookup fails) + paid skills (Wave U6.5/6.6 productized: `skill-list/buy/deliver/settle/status/sweep/gate` - delivery-confirmed settlement over real escrow, TTL evidence sweep for stale holds, shill-resistant pre-trade reputation; `skill-list --supply N|Infinity` opts a skill into scarcity (default unlimited labor, enforced `E_SKILL_SOLD_OUT`); settlement identity: only the buyer of record settles; gated by `market.skillsEnabled`, env alias `VANT_MARKET_SKILLS_ENABLED`, sweep TTL `VANT_MARKET_SKILLS_TRADE_TTL_MS`) ([reference](/vant/reference/escrow), [playbook](/vant/operations/skills-marketplace)) |
-| `vant forum` | Forum and discussion (list, post, view, message) - tenancy-aware: anonymous sees the global commons only; votes ride consensus; `decisions <barcode>` inspects a thread's deliberation->decision trail (link, ballots, escrow holds, voted outcome - Wave U4) |
-
-| `vant escrow` | Budgets and holds (status, hold, release, list, pool, cap, pools) ([reference](/vant/reference/escrow)) |
-| `vant consensus` | Consensus ledger operations (status, propose, vote) |
+| `vant forum` | Forum and discussion (list, post, view, message, decisions, links) - tenancy-aware: anonymous sees the global commons only; votes ride consensus; `decisions <barcode>` inspects a thread's deliberation->decision trail (link, ballots, escrow holds, voted outcome - Wave U4) |
+| `vant escrow` | Budgets and holds (status, hold, release, list, pool, cap, pools, daily, reconcile) ([reference](/vant/reference/escrow)) |
+| `vant consensus` | Consensus ledger operations (status, propose, vote, leaders) |
 | `vant context` | Prompt caching and context engine |
-| `vant consciousness` | Consciousness engine (status, think, journal) |
-| `vant recursion` | Recursion engine (run, unwind) |
+| `vant consciousness` | Consciousness engine (status, think, journal, aware, list) |
+| `vant recursion` | Recursion engine (run, unwind, status, list) |
 | `vant registry` | Agent registry (trust-gated: list, get, register, remove, count, summary) |
-| `vant connector` | Vector-DB connectors (list, status, connect, disconnect - the real getConnector factory) |
+| `vant connector` | Vector-DB connectors (list, status, connect, disconnect, configs - the real getConnector factory) |
 | `vant webhooks` | Webhook verbs (placeholders: they print their intent and store nothing; register routes with `lib/webhooks.register`) |
 | `vant webhook` | Alias of `vant webhooks` |
-| `vant zen` | Zen utilities |
-| `vant brain-registry` | Brain registration |
+| `vant zen` | Zen utilities (quote, breathe, clear, list) |
+| `vant brain-registry` | Brains on disk and the active stack (list, status) |
 | `vant node-registry` | Node registration (list, register, unregister, status - the real peer registry) |
-| `vant nodes` | Peer discovery view of the same registry (list/discover, ping, info, status) |
+| `vant nodes` | Peer discovery view of the same registry (list/discover, ping, info, register, revoke, status, metrics) |
 | `vant habitat` | Workspace/RLS management (status, list, init, use, roles, grant, policy, boundaries, can, identity, token) |
 | `vant framework` | Agent framework |
 | `vant runop` | Run operator |

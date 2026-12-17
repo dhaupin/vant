@@ -11,7 +11,7 @@ nav_order: 91
 
 ## The Problem
 
-Your brain lives in `models/private/` - thousands of files with learnings, decisions, context. When you search, it has to scan all of them. That's slow.
+Your brain lives in `models/private/<brain>/` - files with learnings, decisions, and context. When you search, it has to scan all of them. The LTC index and lazy loading keep that scan cheap.
 
 **Without optimization:**
 ```text
@@ -56,13 +56,11 @@ Heavy modules slow boot? Load on-demand.
 **Lazy load delays heavy module loading until first use. Fast boot.**
 
 ```javascript
-// Before: loaded at startup
-const search = require('vant-os').search;  // ~2s load
-
-// After: loaded on first use (~50ms boot)
+// Load the search module only on the path that needs it
+const search = require('./lib/search');
 ```
 
-The search-hybrid module loads only when you call `search.hybrid()` or `search.query()`.
+The search module loads on first use; `vant.search` is a lazy accessor over `lib/search.js`.
 
 ## Islands Architecture
 
@@ -74,7 +72,7 @@ Query → Find islands → Re-hydrate context
   Bridge  Discovery    Full content
 ```
 
-Each brain file (`models/private/*.md`) is an island:
+Each brain file in `models/private/<brain>/` (and the public fallback in `models/public/<brain>/`) is an island:
 - Contains specific learnings
 - Connected to other islands via topics
 - Discoverable via search
@@ -94,7 +92,7 @@ The LTC (Long Term Core) index is the "map". Git history is the "archive". Searc
 **Search module exposes all methods.**
 
 ```javascript
-const search = require('vant-os').search;
+const search = require('./lib/search');
 
 // Index access
 search.getLTC();        // current LTC index

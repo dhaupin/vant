@@ -14,8 +14,8 @@ nav_order: 55
 ## What You'll Build
 
 Two real automation surfaces:
-- **Webhook server** - `lib/webhooks.js`: an inbound HTTP receiver for HMAC-signed custom routes (`vant webhooks`)
-- **Scheduled jobs** - interval timers via `vant.cron` (brain prune, sync)
+- **Webhook server** - `lib/webhooks.js`: an inbound HTTP receiver for HMAC-signed custom routes. `vant webhooks list` explains the in-process registry
+- **Scheduled jobs** - interval timers via `lib/cron.js` (brain prune, sync)
 
 No prebuilt GitHub-push route ships - the server takes routes YOU register. To sync on GitHub activity, use `vant watch` (polling) or the scheduler below.
 
@@ -33,7 +33,7 @@ Vant ships its own webhook system (`bin/webhooks.js` + `lib/webhooks.js`), servi
 - a route may pin its senders with `register({ allowSources: ['10.0.0.0/8', '127.0.0.1'] })` (IPv4 literal, IPv4 CIDR, or an exact IPv6 literal): a peer outside the list gets 403 before the body is read, and a malformed, non-array or empty list refuses at registration, because an empty allowlist would be a wall that lets nothing through.
 - `webhooks.rotate(name, { windowMs })` mints a new secret and keeps the old one verifiable for the overlap window (default 24h, `previousValidUntil`), so a sender can switch without a dark period; `/info` publishes `allowSources`, `rotatedAt` and `previousValidUntil`, and still never the secret.
 
-The `vant webhooks` verbs print what they would do but are not wired to a store yet: `list` always answers "(No webhooks configured)", and `add`, `remove` and `test` persist nothing. Registration and outbound sends are library calls today:
+Routes are registered in process by `lib/webhooks.js`. There is no on-disk route registry. `vant webhooks list` explains this. `vant webhooks add`, `remove`, and `test` exit 2 with the same explanation. Registration and outbound sends are library calls:
 
 ```javascript
 const webhooks = require('./lib/webhooks');
@@ -45,10 +45,14 @@ await webhooks.send('https://example.com/hook', { event: 'brain.update' });
 Required env:
 
 ```bash
-VANT_WEBHOOK_SECRET=xxx   # the route refuses to bind without a secret
+VANT_WEBHOOK_SECRET=xxx   # route secret fallback; each route may pass secret: instead
 VANT_WEBHOOK_PORT=3467    # optional (default 3467)
 VANT_WEBHOOK_BIND=127.0.0.1  # default loopback; set deliberately to widen
 ```
+
+A route whose signed payload has no numeric timestamp is refused with 401 unless its route name is listed in `VANT_WEBHOOK_TSLESS_ALLOW`. Declare `timestampHeader` on a route when the sender puts a timestamp in a header. See [Replay Watermark](/vant/operations/replay-watermark).
+
+The r/2 relay mounts `POST /relay` on this same receiver when `relay.enabled` is true. See [Relay](/vant/operations/relay) and [Relay Playbook](/vant/operations/relay-playbook).
 
 Crew-bus events are also emitted as `webhook:crew.<type>` events you can subscribe to in-process.
 
@@ -57,7 +61,7 @@ Crew-bus events are also emitted as `webhook:crew.<type>` events you can subscri
 Use cron - schedules are interval timers in milliseconds (1000-86400000), not cron expressions:
 
 ```javascript
-const cron = require('vant-os').cron;
+const cron = require('./lib/cron');
 
 // Hourly sync
 const sync = require('./lib/sync');
@@ -80,9 +84,11 @@ For pruning, use the real prune CLI on a schedule outside the process (cron tab 
 
 (flags are `=`-joined, and `--force` is what takes it out of the default dry run)
 
-## Custom Webhooks
+## Call Vant from your own service
 
-### Trigger Agent Action
+### Express example
+
+The following route belongs in your own service. Vant does not ship an Express app or a `/webhook/trigger` endpoint.
 
 ```javascript
 const vant = require('vant-os');
@@ -132,6 +138,8 @@ curl -X POST https://your-domain.com/webhook/trigger \
 ```javascript
 const crypto = require('crypto');
 
+const WEBHOOK_SECRET = process.env.VANT_WEBHOOK_SECRET;
+
 function verifyGitHubSignature(payload, signature) {
     if (!signature) return false;
     const hmac = crypto.createHmac('sha256', WEBHOOK_SECRET);
@@ -158,7 +166,7 @@ app.post('/webhook', (req, res) => {
 ### API Key
 
 ```javascript
-const API_KEY = process.env.WEBHOOK_API_KEY;
+const API_KEY = process.env.MY_HOOK_API_KEY;
 
 app.post('/webhook/trigger', (req, res) => {
     const key = req.headers['x-api-key'];
@@ -207,3 +215,6 @@ app.post('/webhook/linear', async (req, res) => {
 - [CLI](/vant/reference/cli)
 - [Sync](/vant/operations/sync)
 - [Search](/vant/memory/search)
+- [Relay](/vant/operations/relay)
+- [Relay Playbook](/vant/operations/relay-playbook)
+- [Replay Watermark](/vant/operations/replay-watermark)

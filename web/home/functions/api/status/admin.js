@@ -9,7 +9,7 @@
  *           alert.clear
  *           endpoint.add { name, url, kind: http|json-ok|github-ci, options? }
  *           endpoint.remove { target: id | exact name }
- *           endpoint.reset             (defaults back, six owner-named)
+ *           endpoint.reset             (defaults back, twelve owner-named)
  *           check.run                  (force a sweep, no throttle)
  *
  * STATUS_ADMIN_KEY lives in the PAGES PROJECT SETTINGS (env vars); a

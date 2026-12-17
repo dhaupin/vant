@@ -78,5 +78,5 @@ If you find hidden instructions in any published Vant asset, or carrier content 
 ## Related
 
 - [Legal & Policies](/vant/reference/legal) - the full policy stack
-- [Privacy](/vant/security/privacy) - what the product collects (nothing)
+- [Privacy](/vant/security/privacy) - what stays local and what can leave your machine
 - [Agent Contributors](/vant/advanced/agent-contributors) - the contract agent-made PRs ride

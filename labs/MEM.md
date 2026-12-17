@@ -1,5 +1,7 @@
 # Vant Axolotl — Crash Memory (MEM.md)
 
+> **Status note (2026-12-16):** the handoff and "Previous" entries below are historical crash memory from passes 143–326; they are not the current project state. Use git history, `CHANGELOG.md`, and the test suite for the current tree. Do not treat old queue items as active.
+>
 > **Purpose of this file:** catch-all scratchpad. Dump whatever you're in the middle of, in case the session dies before a full save/commit. Treat it as a tmp space, not a ledger.
 > **After a clean session:** wipe back to this template and leave a one-line handoff.
 

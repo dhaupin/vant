@@ -39,7 +39,7 @@ describe("e2e key card — the sovereign profile's honest key manager", () => {
   it("the card states the rotation truth (unbind here never rotates the pod's key)", () => {
     actions.bindChannelKey("local", KEY);
     const html = renderToString(<Settings />);
-    expect(html).toContain("rotation stays operator-side");
+    expect(html).toContain("Rotation stays operator-side");
     expect(html).toContain("does");
   });
 });

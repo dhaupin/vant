@@ -9,11 +9,7 @@ description: Operating the credentialed marketplace - gate config, CLI verbs, MC
 
 # Skills Marketplace Playbook (U6.5 productized)
 
-> The Wave U6 prototype is now a **product**. The gate is still OFF by
-> default - turning it on is an explicit operator act. Design source:
-> [labs/prototype-marketplace.md](../../labs/prototype-marketplace.md)
-> (schema §1, trust feed §2, delivery contract §3, failure modes §4).
-> The full waves ledger (U1-U6): [prd-universe.md](../../labs/prd-universe.md).
+> The Wave U6 prototype is now a **product**. The gate is still OFF by default - turning it on is an explicit operator act. Design source: [labs/prototype-marketplace.md](../../labs/prototype-marketplace.md) (schema §1, trust feed §2, delivery contract §3, failure modes §4). The full waves ledger (U1-U6): [prd-universe.md](../../labs/prd-universe.md).
 
 ## 1. Turning the surface on
 
@@ -70,7 +66,7 @@ Every verb: exit 0 ok · 1 typed lib error (code on stderr) · 2 usage · 3 gate
 
 ## 3. The settlement economics (ESCROW is real)
 
-,U6.5 closed the prototype's honest gap. The invariant, verified against the real escrow store and pinned in `tests/market-skills.test.js`:
+U6.5 closed the prototype's honest gap. The invariant, verified against the real escrow store and pinned in `tests/market-skills.test.js`:
 
 | Stage | Escrow | Money |
 |-------|--------|-------|
@@ -162,13 +158,13 @@ The U6.6 disposition is FINAL: the whole credentialed-execution class (`launch`,
 | gate off | `E_SKILLS_DISABLED` (CLI exit 3 on a bare query) |
 | destroyed/truncated state | arch-A store hydrate semantics (denied ≠ absent) |
 
-## 10. Supply semantics (QC pass-204)
+## 9. Supply semantics (QC pass-204)
 
 market.list defaults a listing to `supply: 1` (a listing IS a scarce artifact). Skills are labor - the refute/timeout paths restore supply so the same unit resells and every trade re-delivers - so `listSkill` DEFAULTS skills to unlimited supply. Scarcity applies ONLY when the seller explicitly passes a finite `supply`; that count is then enforced at BUY time (per-listing trade lock, peer-counter adoption, typed `E_SKILL_SOLD_OUT`) exactly like market.trade does.
 
 The TTL clamp is also dual-path now: `market.skillsTradeTtlMs` is clamped to 60s-30d whether it arrives by env alias (`lib/config.js`) or brain config (`_skillsTtlMs`) - a 1ms brain-config TTL used to insta-sweep fresh trades (a stealth refute with no evidence).
 
-## 9. Pin map
+## 10. Pin map
 
 | Pin | Where |
 |---|---|

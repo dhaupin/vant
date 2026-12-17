@@ -59,6 +59,13 @@
   - title: RAG Tutorial
     url: /vant/memory/rag
 
+- title: Brain
+  items:
+  - title: Memory Conflicts
+    url: /vant/brain/memory-conflicts
+  - title: Retrieval Trust
+    url: /vant/brain/retrieval-trust
+
 - title: Runtime
   items:
   - title: Overview
@@ -327,6 +334,11 @@
   - title: Agent Contributors
     url: /vant/advanced/agent-contributors
 
+- title: Conformance
+  items:
+  - title: Evidence Bundle
+    url: /vant/conformance/evidence-bundle
+
 - title: Reference
   items:
   - title: Overview
@@ -397,6 +409,12 @@
   items:
   - title: Trust
     url: /vant/about/trust
+  - title: Data Minimization
+    url: /vant/about/data-minimization
+  - title: License Policy
+    url: /vant/legal/license-policy
+  - title: Data Subject Access
+    url: /vant/legal/subject-access
   - title: Release Posts
     url: /vant/discussions
 

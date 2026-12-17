@@ -18,22 +18,20 @@ Vant is persistent memory for AI agents, stored as plain files in your GitHub re
 
 ### Do I need GitHub?
 
-Yes. Vant keeps your brain as plain files on disk and uses GitHub for:
+No. Vant keeps your brain as plain files under `models/`, so a local install works offline. GitHub adds:
 - Sync (push/pull from anywhere)
 - Version control (every change is a commit)
 - Backup (the repo is your cold storage)
 
-A free GitHub account works fine.
+A free GitHub account works when you enable sync.
 
 ### Is my brain private?
 
-Yes. Use a private GitHub repo and only you can access it. Vant is just you + GitHub.
+Only if you keep it private. Files under `models/private/<brain>/` stay local and are gitignored by design; files under `models/public/<brain>/` sync to the repository you choose. If that repository is public, the public brain is public. Vant has no hosted service.
 
 ### Does Vant cost money?
 
-No - it's completely open source and free. You only need:
-- A free GitHub account
-- Your own AI API keys (OpenAI, Anthropic, etc.)
+No. Vant is open source under the MIT license. GitHub sync and AI API keys are optional and depend on the services you choose.
 
 ---
 
@@ -45,14 +43,14 @@ How memory persists across sessions.
 
 ```text
 Session 1 ends:
-  1. Save brain files
-  2. Commit to GitHub
-  3. Push to remote
+- Save brain files
+- Commit to GitHub
+- Push to remote
 
 Session 2 starts:
-  1. Pull from remote
-  2. Load brain files
-  3. Continue from where left off
+- Pull from remote
+- Load brain files
+- Continue from where left off
 ```
 
 ### What's the "succession" system?

@@ -178,6 +178,7 @@ check('R9 no raw throw new Error( reintroduced in lib/', () => {
     const offenders = out.split('\n').filter(Boolean).filter(l => !VENDORED.has(l.split(':')[0])).filter(l => !(l.startsWith('lib/primitives.js') && (
         l.includes("throw new Error('atomicWriteFile: filePath required')")
         || l.includes('throw new Error(`atomicWriteFile: cannot resolve ')
+        || l.includes("throw new Error('readFileSync: filePath required')")
     )));
     eq(offenders.length, 0, 'raw throws: ' + offenders.slice(0, 3).join(' | '));
 });
