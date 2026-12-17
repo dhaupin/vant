@@ -110,4 +110,15 @@ describe("the lander store lib (functions/lib/lander.ts)", () => {
     expect(await readLander(store as never)).toBe(null);
     expect(getState().account).toBeNull();
   });
+
+  it("the read verb sanitizes legacy html rows on read", async () => {
+    const store = {
+      get: async () => JSON.stringify({ html: "<p>ok</p><script>alert(1)</script>", md: "" }),
+      put: async () => undefined,
+      delete: async () => undefined,
+    };
+    const content = await readLander(store as never);
+    expect(content?.html).toContain("<p>ok</p>");
+    expect(content?.html).not.toContain("<script");
+  });
 });

@@ -9,12 +9,13 @@ import { StoreUnavailableError, storeFor } from "./kv";
  * does not already show). Writing is admin-gated at the route (the ONE
  * gate, ensure_admin), never here.
  *
- * The html lane is sanitized at WRITE: the operator's own content, but
- * hygiene is not censorship — a stray <script> inside a pasted widget is
- * an accident waiting at the anonymous surface, so script/iframe/object/
- * embed frames and on* handlers and javascript:/data: URLs are dropped
- * here, once, at the single choke point. The md lane is stored verbatim:
- * the client's lilmd renderer escapes everything before it renders.
+ * The html lane is sanitized at WRITE and again at READ: the operator's own
+ * content, but hygiene is not censorship — a stray <script> inside a pasted
+ * widget is an accident waiting at the anonymous surface, so script/iframe/
+ * object/embed frames and on* handlers and javascript:/data: URLs are dropped
+ * here. Read-side sanitization also covers rows saved before this choke point
+ * existed. The md lane is stored verbatim: the client's lilmd renderer escapes
+ * everything before it renders.
  */
 
 export const LANDER_KEY = "lander:content";
@@ -39,7 +40,7 @@ export async function readLander(store: StoreLike): Promise<LanderContent | null
   try {
     const parsed = JSON.parse(raw) as { html?: unknown; md?: unknown };
     if (typeof parsed !== "object" || parsed === null) return null;
-    const html = typeof parsed.html === "string" ? parsed.html : "";
+    const html = typeof parsed.html === "string" ? sanitizeOwnedHtml(parsed.html) : "";
     const md = typeof parsed.md === "string" ? parsed.md : "";
     if (!html && !md) return null;
     return { html, md };
