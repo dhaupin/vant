@@ -3767,3 +3767,10 @@ conservative direction. Pin: `tests/promotion-row-gate.test.js` (4) - three
 workflow-shape pins (red when the step is reverted) and one throwaway-repo pin
 grading the git semantics both ways (identical promotion diffs empty; a post-tip
 module still shows).
+
+### Lane note: a new test file drifts the home stats feed
+`web/home/src/generated/stats.json` counts the suites. Adding a test file reds
+BOTH the `ci` job's stats leg and `sweep`'s `gen-stats-check` with
+`STATS: DRIFT (testSuites: committed=N computed=N+1)`. Fix: `node
+web/home/scripts/gen-stats.mjs` in the same commit as the new test, then
+`--check` to prove it.
