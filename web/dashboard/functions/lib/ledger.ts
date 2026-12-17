@@ -30,6 +30,8 @@ export type LedgerKind =
   | "auth.seat.operator.bound"
   | "auth.seat.operator.refused"
   | "auth.seat.operator.released"
+  | "auth.seat.guest.bound"
+  | "auth.seat.guest.refused"
   | "bridge.refused"
   | "bridge.unreachable";
 

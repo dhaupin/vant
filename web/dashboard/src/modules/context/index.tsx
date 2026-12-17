@@ -4,6 +4,8 @@ import { AppLink } from "../../frame/AppLink";
 import { PermissionExplainer } from "../../frame/PermissionExplainer";
 import { ToolPage } from "../../frame/ToolPage";
 import { listFrom, ToolReadCard, useToolRead } from "../../frame/ToolRead";
+import { unwrapResult } from "../../lib/action-result";
+import { plainIslandLabel } from "../../lib/plain-display";
 import type { AccessTool, PodReadState } from "../../lib/tool-read";
 import { toolAccess } from "../workbench/model";
 
@@ -18,7 +20,16 @@ export function layersFrom(raw: unknown): string[] | null {
 }
 
 export function islandsFrom(raw: unknown): string[] | null {
-  return listFrom(raw, "islands");
+  const value = unwrapResult(raw);
+  const rows = Array.isArray(value)
+    ? value
+    : value && typeof value === "object" && !Array.isArray(value) && "islands" in value
+      ? (value as Record<string, unknown>).islands
+      : null;
+  if (!Array.isArray(rows)) return null;
+  return rows
+    .map(plainIslandLabel)
+    .filter((label): label is string => typeof label === "string" && label.length > 0);
 }
 
 /** Context inspect answer is an object; keep a few named fields only when reported. */
@@ -106,9 +117,9 @@ export function ContextCards({
         testId="context-islands"
       >
         {(islands) => (
-          <ul className="list-inside list-disc break-all text-xs">
+          <ul className="list-inside list-disc text-xs">
             {islands.map((island, index) => (
-              <li key={`${island}-${index}`} className="font-mono">
+              <li key={`${island}-${index}`} className="break-words">
                 {island}
               </li>
             ))}

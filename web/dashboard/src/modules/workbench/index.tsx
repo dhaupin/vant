@@ -25,6 +25,7 @@ import {
   taskAgentSeat,
   toolAccess,
   workbenchEvents,
+  workRefusalText,
   WORKBENCH_EVENT_FAMILIES,
   type AccessTool,
   type PodReadState,
@@ -360,7 +361,7 @@ export function TaskDetail({
         {task.workId}
         {task.timestamp ? ` · ${task.timestamp}` : ""}
         {task.seq !== null ? ` · seq ${task.seq}` : ""}
-        {task.code ? ` · ${task.code}` : ""}
+        {task.code ? ` · ${workRefusalText(task.code)}` : ""}
       </p>
 
       <div className="mt-4" data-testid="workbench-agent-seat">
@@ -415,10 +416,10 @@ export function TaskDetail({
           <ul className="mt-2 space-y-1">
             {task.refusals.map((entry, index) => {
               const data = isRecord(entry.data) ? entry.data : {};
-              const code = typeof data.code === "string" && data.code ? data.code : "code not reported";
+              const code = typeof data.code === "string" && data.code ? data.code : null;
               return (
                 <li key={`${entry.seq ?? "r"}-${index}`} className="rounded border border-err/40 bg-err/5 px-2 py-1 text-xs text-err">
-                  {code} · {entry.timestamp ?? "time not reported"}
+                  {workRefusalText(code)} · {entry.timestamp ?? "time not reported"}
                 </li>
               );
             })}
@@ -527,7 +528,7 @@ export function TaskTree({
                 </div>
                 <p className="mt-1 text-xs text-ink-soft">
                   Agent seat: {seat.label}
-                  {task.code ? ` · ${task.code}` : ""}
+                  {task.code ? ` · ${workRefusalText(task.code)}` : ""}
                 </p>
                 <p className="mt-0.5 break-all font-mono text-[10px] text-ink-soft">{task.workId}</p>
               </button>
@@ -640,7 +641,7 @@ export function DeliveryLoop({
               <p className="break-all font-mono text-[10px] text-ink-soft">{selected.workId}</p>
               <p className="text-ink-soft">
                 Status: {selected.status}
-                {selected.code ? ` (${selected.code})` : ""}
+                {selected.code ? ` — ${workRefusalText(selected.code)}` : ""}
               </p>
             </>
           ) : (
