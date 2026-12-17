@@ -228,7 +228,7 @@ MCP and REST handlers currently import modules directly; the runtime object is t
 
 ## Related
 
-- [Branch](/vant/multi-agent/branches) - Git branch isolation
+- [Agent Branch Workflow](/vant/multi-agent/agents#branch-api) - Git branch isolation
 - [Locks](/vant/operations/locks) - Lease + mutex coordination
 - [VAF](/vant/security/vaf) - Input filtering
 - [Sandbox](/vant/security/sandbox) - Security sandbox

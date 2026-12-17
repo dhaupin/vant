@@ -83,7 +83,7 @@ A report that cannot be reproduced is still answered, but it cannot be pinned, a
 - **Report privately** through [GitHub private vulnerability reporting](https://github.com/dhaupin/vant/security/advisories/new). It is private to maintainers, keeps a paper trail, and is the channel the response targets are measured against.
 - **We acknowledge and triage** inside the targets published on [Security Advisories](/vant/security/advisories): 3 business days for a critical or high report, 5 for medium, 10 for low.
 - **The window is 90 days from acknowledgement, or the release that fixes it, whichever comes first.** If a fix is genuinely hard, we will say so and ask for an extension rather than go quiet; an extension is agreed, never assumed.
-- **We publish an advisory at fix time**, with credit unless you prefer anonymity ([Hall of Fame](/vant/security/hall-of-fame)). If we miss the window without agreement, publishing after it is fair.
+- **We publish an advisory at fix time**, with credit unless you prefer anonymity (see [Security Advisories](/vant/security/advisories)). If we miss the window without agreement, publishing after it is fair.
 
 ## What happens to a finding
 

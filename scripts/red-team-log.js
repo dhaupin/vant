@@ -17,10 +17,6 @@
  * Every `## Round N` section needs at least one row, so a round cannot be
  * published with a heading and no findings.
  *
- * The hall of fame is checked too: with zero credits the page must say so
- * (the honest empty state), and a credit row must cite a `docs/*.md` page that
- * exists or a `#NNN` issue. A name with no receipt is refused.
- *
  * Run:
  *   node scripts/red-team-log.js
  *   node scripts/red-team-log.js --json
@@ -34,7 +30,6 @@ const { execFileSync } = require('child_process');
 
 const ROOT = path.resolve(__dirname, '..');
 const LOG_PATH = path.join(ROOT, 'docs', 'security', 'red-team-log.md');
-const HALL_PATH = path.join(ROOT, 'docs', 'security', 'hall-of-fame.md');
 
 const STATUSES = new Set(['fixed', 'accepted gap', 'open issue']);
 const PIN_FILE = /tests\/[A-Za-z0-9._/-]+\.js/g;
@@ -74,16 +69,15 @@ function _readPin(file) {
 }
 
 /**
- * Grade the log and the hall of fame.
+ * Grade the log.
  *
- * @param {{root?:string, logPath?:string, hallPath?:string}} [opts]
+ * @param {{root?:string, logPath?:string}} [opts]
  * @returns {{ok:boolean, rounds:number, rows:number, byStatus:object,
  *            commits:number, pins:number, errors:Array<{where:string, message:string}>}}
  */
 function lint(opts = {}) {
     const root = opts.root || ROOT;
     const logPath = opts.logPath || LOG_PATH;
-    const hallPath = opts.hallPath || HALL_PATH;
     const errors = [];
     const byStatus = {};
     let rounds = 0;
@@ -190,43 +184,6 @@ function lint(opts = {}) {
 
     if (rounds === 0) errors.push({ where: path.basename(logPath), message: 'no "## Round N" sections' });
 
-    // ---- the hall of fame -------------------------------------------------
-    let hall;
-    try {
-        hall = fs.readFileSync(hallPath, 'utf8');
-    } catch (e) {
-        errors.push({ where: path.basename(hallPath), message: 'hall of fame unreadable: ' + e.message });
-        hall = '';
-    }
-    if (hall) {
-        const hallLines = hall.split('\n');
-        const credits = [];
-        let inCredits = false;
-        for (const line of hallLines) {
-            if (/^##\s+Credits\b/.test(line)) { inCredits = true; continue; }
-            if (inCredits && /^##\s+/.test(line)) { inCredits = false; continue; }
-            if (!inCredits) continue;
-            if (!/^\|/.test(line)) continue;
-            if (/^\|\s*-+/.test(line) || /^\|\s*Reporter\s*\|/i.test(line)) continue;
-            credits.push(line);
-        }
-        if (credits.length === 0 && !/No external credit is published yet\./.test(hall)) {
-            errors.push({ where: path.basename(hallPath), message: 'no credits and no explicit "No external credit is published yet." sentence' });
-        }
-        for (const row of credits) {
-            const docs = (row.match(/docs\/[A-Za-z0-9._/-]+\.md/g) || []);
-            const issues = (row.match(/#\d+/g) || []);
-            if (docs.length === 0 && issues.length === 0) {
-                errors.push({ where: path.basename(hallPath), message: 'a credit row cites no docs page and no issue: ' + row.slice(0, 80) });
-            }
-            for (const rel of docs) {
-                if (!fs.existsSync(path.join(root, rel))) {
-                    errors.push({ where: path.basename(hallPath), message: 'credit cites a missing page: ' + rel });
-                }
-            }
-        }
-    }
-
     return { ok: errors.length === 0, rounds, rows, byStatus, commits, pins, shallow, unverified, errors };
 }
 
@@ -250,6 +207,6 @@ function main(argv) {
     process.exit(out.ok ? 0 : 1);
 }
 
-module.exports = { lint, LOG_PATH, HALL_PATH, STATUSES };
+module.exports = { lint, LOG_PATH, STATUSES };
 
 if (require.main === module) main(process.argv.slice(2));
