@@ -116,7 +116,10 @@ later('P4 the queue is capped: the cap+1 waiting call sheds typed, never queues'
     assert.ok(err, 'the 5th queued call was accepted: the queue has no cap');
     assert.strictEqual(err.code, SHED_CODE);
     assert.strictEqual(err.retryable, true);
-    assert.strictEqual(err.statusCode, 503);
+    // (round 119) E_SHED is mapped 429 by the status table (the REST door's
+    // class and Retry-After rule); the error's own field now agrees with it.
+    assert.strictEqual(err.statusCode, 429);
+    assert.strictEqual(require('../lib/error').httpStatusFor(err), err.statusCode);
     assert.strictEqual(err.details.surface, 'webhooks');
     assert.strictEqual(err.details.queueCap, b.queueCap);
     assert.strictEqual(err.details.depth, b.queueCap);

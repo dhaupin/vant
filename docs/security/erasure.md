@@ -18,6 +18,7 @@ A right to erasure asks for deletion. The two requests do not cancel each other,
 | Artefact | Erasable | Mechanism |
 |----------|----------|-----------|
 | A brain file that holds personal data | Yes | deleted through the shared `FileStorage` (containment, capability gate, write-ahead journal) |
+| A whole brain, with its ledger | Yes | `vant brain delete <name> --yes`: plan first, refuses the active brain, and prints `residue: none` only after a re-check. The ledger goes with the brain, so the record is the operator's git history (`tests/brain-delete.test.js`) |
 | An audit row's digest and link | No | the chain is never rewritten; rewriting it destroys the evidence the same operator needs |
 | A reference to the subject | Yes | one `legal:erase` tombstone row, carrying a one-way subject reference, never the plaintext |
 | A record of what was erased | Yes | the receipt in `<brain>/legal/erasures/`, outside the archive prune family |

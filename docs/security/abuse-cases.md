@@ -73,7 +73,7 @@ and its rotation.
 | R | A remote 5xx answer is recorded as a delivered webhook. | `test: tests/audit-round65-webhookguest.test.js` |
 | I | GET /info on a route returns its HMAC secret. | `test: tests/audit-round4.test.js` |
 | D | A client's bad bytes are answered as a 500 server fault, and the parser text is echoed. | `test: tests/webhook-body-verdict.test.js` |
-| E | A webhook route can be created or widened by a principal with no capability to do it. | `gap: #685 - no capability matrix proves each capability is checked where it matters; route creation is not covered by one.` |
+| E | A webhook route can be created or widened by a principal with no capability to do it. | `test: tests/webhook-hardening.test.js` |
 
 ### brain-write
 

@@ -92,31 +92,31 @@ export function verdictOf(feed: StructFeed): StructVerdict {
  */
 export function parsePoststructFeed(raw: unknown): { feed?: StructFeed; error?: string } {
   if (typeof raw !== "object" || raw === null) {
-    return { error: "E_POSTSTRUCT_SHAPE: emit is not an object" };
+    return { error: "E_POSTSTRUCT_SHAPE: the report is not an object" };
   }
   const r = raw as Record<string, unknown>;
   if (r.schema !== 1) {
-    return { error: `E_POSTSTRUCT_SHAPE: emit carries schema ${String(r.schema)} — the landed contract is schema 1` };
+    return { error: `E_POSTSTRUCT_SHAPE: the report uses schema ${String(r.schema)}; this page requires schema 1` };
   }
   const counts = r.counts;
   if (typeof counts !== "object" || counts === null) {
-    return { error: "E_POSTSTRUCT_SHAPE: emit carries no counts block" };
+    return { error: "E_POSTSTRUCT_SHAPE: the report has no counts block" };
   }
   if (!Array.isArray(r.findings)) {
-    return { error: "E_POSTSTRUCT_SHAPE: emit carries no findings array" };
+    return { error: "E_POSTSTRUCT_SHAPE: the report has no findings list" };
   }
   const findings: StructFinding[] = [];
   for (const f of r.findings) {
     if (typeof f !== "object" || f === null) {
-      return { error: "E_POSTSTRUCT_SHAPE: a finding row is not an object" };
+      return { error: "E_POSTSTRUCT_SHAPE: a finding entry is not an object" };
     }
     const fr = f as Record<string, unknown>;
     if (typeof fr.id !== "string" || typeof fr.level !== "string") {
-      return { error: "E_POSTSTRUCT_SHAPE: a finding row lacks id or level" };
+      return { error: "E_POSTSTRUCT_SHAPE: a finding entry needs an id and a level" };
     }
     const level = fr.level;
     if (level !== "fail" && level !== "warn" && level !== "info") {
-      return { error: `E_POSTSTRUCT_SHAPE: finding ${String(fr.id)} has unknown level ${level}` };
+      return { error: `E_POSTSTRUCT_SHAPE: finding ${String(fr.id)} has an unknown level (${level})` };
     }
     findings.push({
       id: fr.id,
@@ -154,31 +154,31 @@ export function parsePoststructFeed(raw: unknown): { feed?: StructFeed; error?: 
  */
 export function parseDepsFeed(raw: unknown): { feed?: StructFeed; error?: string } {
   if (typeof raw !== "object" || raw === null) {
-    return { error: "E_DEPSTRUCT_SHAPE: emit is not an object" };
+    return { error: "E_DEPSTRUCT_SHAPE: the report is not an object" };
   }
   const r = raw as Record<string, unknown>;
   if (r.schema !== 1) {
-    return { error: `E_DEPSTRUCT_SHAPE: emit carries schema ${String(r.schema)} — the census contract is schema 1` };
+    return { error: `E_DEPSTRUCT_SHAPE: the report uses schema ${String(r.schema)}; this page requires schema 1` };
   }
   const counts = r.counts;
   if (typeof counts !== "object" || counts === null) {
-    return { error: "E_DEPSTRUCT_SHAPE: emit carries no counts block" };
+    return { error: "E_DEPSTRUCT_SHAPE: the report has no counts block" };
   }
   if (!Array.isArray(r.findings)) {
-    return { error: "E_DEPSTRUCT_SHAPE: emit carries no findings array" };
+    return { error: "E_DEPSTRUCT_SHAPE: the report has no findings list" };
   }
   const findings: StructFinding[] = [];
   for (const f of r.findings) {
     if (typeof f !== "object" || f === null) {
-      return { error: "E_DEPSTRUCT_SHAPE: a finding row is not an object" };
+      return { error: "E_DEPSTRUCT_SHAPE: a finding entry is not an object" };
     }
     const fr = f as Record<string, unknown>;
     if (typeof fr.id !== "string" || typeof fr.level !== "string") {
-      return { error: "E_DEPSTRUCT_SHAPE: a finding row lacks id or level" };
+      return { error: "E_DEPSTRUCT_SHAPE: a finding entry needs an id and a level" };
     }
     const level = fr.level;
     if (level !== "fail" && level !== "warn" && level !== "info") {
-      return { error: `E_DEPSTRUCT_SHAPE: finding ${String(fr.id)} has unknown level ${level}` };
+      return { error: `E_DEPSTRUCT_SHAPE: finding ${String(fr.id)} has an unknown level (${level})` };
     }
     findings.push({
       id: fr.id,
@@ -224,7 +224,7 @@ export const MOCK_STRUCT_FEEDS: StructFeed[] = [
         id: "audit-conformance",
         page: "vant-spine",
         level: "info",
-        message: "7/8 conformance honored; 1 pinned known finding, honest and tracked in packs/README.md.",
+        message: "7 of 8 conformance checks pass. One known finding stays tracked in packs/README.md.",
       },
     ],
     sourceHref: "https://www.npmjs.com/package/packstruct",
@@ -240,7 +240,7 @@ export const MOCK_STRUCT_FEEDS: StructFeed[] = [
         id: "restamp-8",
         level: "info",
         message:
-          "Full packs 261 rows REFUSED x2 deterministic, 0 EXPLOITED/BOUNDED; contract 372/0; native floor 220 suites green. Live emit replaces this card when step (b) wires the run-root JSON.",
+          "All 261 pack rows were refused as expected twice, with 0 exploited or bounded. Contract 372/0 and 220 native suites pass. A live report replaces this sample card.",
       },
     ],
     sourceHref: "https://www.npmjs.com/package/crashtest",
@@ -255,7 +255,7 @@ export const MOCK_STRUCT_FEEDS: StructFeed[] = [
       {
         id: "npm-landing",
         level: "info",
-        message: "The eyestruct package is live on npm; the findings feed wires in at step (d). No vision findings are claimed by this mock.",
+        message: "The eyestruct package is live on npm. This sample card claims no visual findings.",
       },
     ],
     sourceHref: "https://www.npmjs.com/package/eyestruct",
@@ -264,14 +264,14 @@ export const MOCK_STRUCT_FEEDS: StructFeed[] = [
     source: "poststruct",
     ok: false,
     mock: true,
-    error: "mock: the kit's shape preview — poststruct's LIVE row rides the stamped emit in each flavor (web/*/src/generated/struct-feed-poststruct.json); the preview pins the contract, nothing is graded.",
+    error: "Sample only: this card shows the report shape. Nothing is graded. The live report loads from the site's saved feed file.",
     sourceHref: "https://www.npmjs.com/package/poststruct",
   },
   {
     source: "depstruct",
     ok: false,
     mock: true,
-    error: "mock: the kit's shape preview — depstruct's LIVE row rides the stamped census emit in each flavor (web/*/src/generated/struct-feed-deps.json); the preview pins the contract, nothing is graded.",
+    error: "Sample only: this card shows the report shape. Nothing is graded. The live report loads from the site's saved feed file.",
   },
 ];
 
@@ -290,11 +290,11 @@ const VERDICT_CLASS: Record<StructVerdict, string> = {
 };
 
 const SOURCE_LABEL: Record<StructSource, string> = {
-  packstruct: "packstruct (pack conformance)",
-  crashtest: "crashtest (the packs floor)",
-  eyestruct: "eyestruct (the vision battery)",
-  poststruct: "poststruct (the shipped audit)",
-  depstruct: "depstruct (the dependency ledger)",
+  packstruct: "Pack conformance (packstruct)",
+  crashtest: "Packs safety tests (crashtest)",
+  eyestruct: "Visual checks (eyestruct)",
+  poststruct: "Built page audit (poststruct)",
+  depstruct: "Dependency ledger (depstruct)",
 };
 
 function VerdictChip({ verdict }: { verdict: StructVerdict }) {
@@ -308,7 +308,7 @@ function VerdictChip({ verdict }: { verdict: StructVerdict }) {
 function MockChip() {
   return (
     <span className="rounded-full border border-warn/40 bg-warn/10 px-2 py-0.5 text-[11px] text-warn">
-      MOCK SKELETON
+      Sample data
     </span>
   );
 }
@@ -319,8 +319,8 @@ export function StructAuditRefuse({ reason }: { reason: string }) {
     <div className="rounded-lg border border-err/40 bg-err/5 p-3 text-sm">
       <p className="font-medium text-err">{reason}</p>
       <p className="mt-1 text-xs text-ink-soft">
-        The board renders only the five STRUCT sources (packstruct, crashtest,
-        eyestruct, poststruct, depstruct); the caller names the family, never the renderer.
+        This board shows only five checks: packstruct, crashtest, eyestruct,
+        poststruct, and depstruct. It shows a refusal for any other name.
       </p>
     </div>
   );
@@ -362,8 +362,8 @@ export function StructAuditBoard({ feeds, cap = 3 }: StructAuditBoardProps): Rea
             <p className="mt-1 text-xs text-ink-soft">
               {feed.ok
                 ? [
-                    feed.version ? `feed ${feed.version}` : null,
-                    feed.generatedAt ? `generated ${feed.generatedAt}` : null,
+                    feed.version ? `Report ${feed.version}` : null,
+                    feed.generatedAt ? `Saved ${feed.generatedAt}` : null,
                     feed.counts
                       ? Object.entries(feed.counts)
                           .filter(([, v]) => v !== undefined)
@@ -373,14 +373,14 @@ export function StructAuditBoard({ feeds, cap = 3 }: StructAuditBoardProps): Rea
                   ]
                     .filter(Boolean)
                     .join(" · ")
-                : feed.error || "absent (no reason stated)"}
+                : feed.error || "Not available (no reason given)"}
             </p>
             <div className="mt-3 space-y-2">
               {verdict === "ABSENT" ? (
                 <p className="text-xs text-ink-soft">
                   {feed.error
                     ? feed.error.split(";")[0]
-                    : "The feed is absent; the page states it and grades nothing."}
+                    : "There is no report, so this page does not grade it."}
                 </p>
               ) : (
                 evidenceSlice(feed, cap).map((fd) => (

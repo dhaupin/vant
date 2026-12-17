@@ -1,0 +1,1913 @@
+{
+  "schema": 1,
+  "note": "Dashboard tool coverage map for PRD §12.2. Every registered lib/mcp.js tool has one classification: guided, explorer-only, or cli-only. Check with node scripts/check-dashboard-coverage.js.",
+  "generatedFrom": "lib/mcp.js listTools()",
+  "lastPreviewWalk": "2026-12-16",
+  "counts": {
+    "guided": 242,
+    "explorer-only": 106,
+    "cli-only": 6
+  },
+  "classifications": {
+    "agent_get": {
+      "class": "guided",
+      "module": "agents",
+      "page": "/agents",
+      "reason": "Guided controls on /agents (agents module)."
+    },
+    "agent_kill": {
+      "class": "guided",
+      "module": "agents",
+      "page": "/agents",
+      "reason": "Guided controls on /agents (agents module)."
+    },
+    "agent_list": {
+      "class": "guided",
+      "module": "agents",
+      "page": "/agents",
+      "reason": "Guided controls on /agents (agents module)."
+    },
+    "agent_proto_list": {
+      "class": "guided",
+      "module": "agents",
+      "page": "/agents",
+      "reason": "Guided controls on /agents (agents module)."
+    },
+    "agent_proto_load": {
+      "class": "guided",
+      "module": "agents",
+      "page": "/agents",
+      "reason": "Guided controls on /agents (agents module)."
+    },
+    "agent_spawn": {
+      "class": "guided",
+      "module": "agents",
+      "page": "/agents",
+      "reason": "Guided controls on /agents (agents module)."
+    },
+    "agora_nodes": {
+      "class": "guided",
+      "module": "agora",
+      "page": "/agora",
+      "reason": "Guided controls on /agora (agora module)."
+    },
+    "agora_pull": {
+      "class": "guided",
+      "module": "agora",
+      "page": "/agora",
+      "reason": "Guided controls on /agora (agora module)."
+    },
+    "agora_push": {
+      "class": "guided",
+      "module": "agora",
+      "page": "/agora",
+      "reason": "Guided controls on /agora (agora module)."
+    },
+    "agora_sync_status": {
+      "class": "guided",
+      "module": "agora",
+      "page": "/agora",
+      "reason": "Guided controls on /agora (agora module)."
+    },
+    "agora_vote": {
+      "class": "guided",
+      "module": "agora",
+      "page": "/agora",
+      "reason": "Guided controls on /agora (agora module)."
+    },
+    "auth_create": {
+      "class": "explorer-only",
+      "reason": "Auth helper; /tools only."
+    },
+    "auth_require": {
+      "class": "explorer-only",
+      "reason": "Auth helper; /tools only."
+    },
+    "auth_verify": {
+      "class": "explorer-only",
+      "reason": "Auth helper; /tools only."
+    },
+    "brain_attend": {
+      "class": "guided",
+      "module": "brains",
+      "page": "/brain",
+      "reason": "Guided controls on /brain (brains module)."
+    },
+    "brain_connections": {
+      "class": "guided",
+      "module": "brains",
+      "page": "/brain",
+      "reason": "Guided controls on /brain (brains module)."
+    },
+    "brain_corpus": {
+      "class": "guided",
+      "module": "brains",
+      "page": "/brain",
+      "reason": "Guided controls on /brain (brains module)."
+    },
+    "brain_current": {
+      "class": "guided",
+      "module": "brains",
+      "page": "/brain",
+      "reason": "Guided controls on /brain (brains module)."
+    },
+    "brain_discover": {
+      "class": "guided",
+      "module": "brains",
+      "page": "/brain",
+      "reason": "Guided controls on /brain (brains module)."
+    },
+    "brain_evolution_end": {
+      "class": "guided",
+      "module": "brains",
+      "page": "/brain",
+      "reason": "Guided controls on /brain (brains module)."
+    },
+    "brain_evolution_history": {
+      "class": "guided",
+      "module": "brains",
+      "page": "/brain",
+      "reason": "Guided controls on /brain (brains module)."
+    },
+    "brain_evolution_insight": {
+      "class": "guided",
+      "module": "brains",
+      "page": "/brain",
+      "reason": "Guided controls on /brain (brains module)."
+    },
+    "brain_evolution_start": {
+      "class": "guided",
+      "module": "brains",
+      "page": "/brain",
+      "reason": "Guided controls on /brain (brains module)."
+    },
+    "brain_evolution_status": {
+      "class": "guided",
+      "module": "brains",
+      "page": "/brain",
+      "reason": "Guided controls on /brain (brains module)."
+    },
+    "brain_geo_brains": {
+      "class": "guided",
+      "module": "brains",
+      "page": "/brain",
+      "reason": "Guided controls on /brain (brains module)."
+    },
+    "brain_geo_list": {
+      "class": "guided",
+      "module": "brains",
+      "page": "/brain",
+      "reason": "Guided controls on /brain (brains module)."
+    },
+    "brain_geo_load": {
+      "class": "guided",
+      "module": "brains",
+      "page": "/brain",
+      "reason": "Guided controls on /brain (brains module)."
+    },
+    "brain_geo_store": {
+      "class": "guided",
+      "module": "brains",
+      "page": "/brain",
+      "reason": "Guided controls on /brain (brains module)."
+    },
+    "brain_link": {
+      "class": "guided",
+      "module": "brains",
+      "page": "/brain",
+      "reason": "Guided controls on /brain (brains module)."
+    },
+    "brain_list": {
+      "class": "guided",
+      "module": "brains",
+      "page": "/brain",
+      "reason": "Guided controls on /brain (brains module)."
+    },
+    "brain_load": {
+      "class": "guided",
+      "module": "brains",
+      "page": "/brain",
+      "reason": "Guided controls on /brain (brains module)."
+    },
+    "brain_migration_status": {
+      "class": "guided",
+      "module": "brains",
+      "page": "/brain",
+      "reason": "Guided controls on /brain (brains module)."
+    },
+    "brain_push": {
+      "class": "guided",
+      "module": "brains",
+      "page": "/brain",
+      "reason": "Guided controls on /brain (brains module)."
+    },
+    "brain_read": {
+      "class": "guided",
+      "module": "brains",
+      "page": "/brain",
+      "reason": "Guided controls on /brain (brains module)."
+    },
+    "brain_remove": {
+      "class": "guided",
+      "module": "brains",
+      "page": "/brain",
+      "reason": "Guided controls on /brain (brains module)."
+    },
+    "brain_save": {
+      "class": "guided",
+      "module": "brains",
+      "page": "/brain",
+      "reason": "Guided controls on /brain (brains module)."
+    },
+    "brain_share": {
+      "class": "guided",
+      "module": "brains",
+      "page": "/brain",
+      "reason": "Guided controls on /brain (brains module)."
+    },
+    "brain_stack": {
+      "class": "guided",
+      "module": "brains",
+      "page": "/brain",
+      "reason": "Guided controls on /brain (brains module)."
+    },
+    "brain_state": {
+      "class": "guided",
+      "module": "brains",
+      "page": "/brain",
+      "reason": "Guided controls on /brain (brains module)."
+    },
+    "brain_switch": {
+      "class": "guided",
+      "module": "brains",
+      "page": "/brain",
+      "reason": "Guided controls on /brain (brains module)."
+    },
+    "brain_synapses": {
+      "class": "guided",
+      "module": "brains",
+      "page": "/brain",
+      "reason": "Guided controls on /brain (brains module)."
+    },
+    "brain_write": {
+      "class": "explorer-only",
+      "reason": "Bridge relay write path; no direct dashboard form."
+    },
+    "carrier_decode": {
+      "class": "explorer-only",
+      "reason": "Carrier decode helper not wired to a guided form; /tools only."
+    },
+    "carrier_encode": {
+      "class": "guided",
+      "module": "carriers",
+      "page": "/carriers",
+      "reason": "Guided controls on /carriers (carriers module)."
+    },
+    "carrier_lane_list": {
+      "class": "guided",
+      "module": "carriers",
+      "page": "/carriers",
+      "reason": "Guided controls on /carriers (carriers module)."
+    },
+    "carrier_plate_define": {
+      "class": "explorer-only",
+      "reason": "Custom plate authoring helper not wired to a guided form; /tools only."
+    },
+    "carriers_list": {
+      "class": "explorer-only",
+      "reason": "Legacy carrier list helper not wired to a guided form; /tools only."
+    },
+    "compute_eval": {
+      "class": "explorer-only",
+      "reason": "High-risk compute tool; /tools only with risk confirmation."
+    },
+    "compute_invoke": {
+      "class": "explorer-only",
+      "reason": "High-risk compute tool; /tools only with risk confirmation."
+    },
+    "compute_list": {
+      "class": "guided",
+      "module": "runtime",
+      "page": "/runtime",
+      "reason": "Guided controls on /runtime (runtime module)."
+    },
+    "compute_status": {
+      "class": "guided",
+      "module": "runtime",
+      "page": "/runtime",
+      "reason": "Guided controls on /runtime (runtime module)."
+    },
+    "consciousness_status": {
+      "class": "guided",
+      "module": "nature",
+      "page": "/nature",
+      "reason": "Guided controls on /nature (nature module)."
+    },
+    "consensus_create": {
+      "class": "guided",
+      "module": "consensus",
+      "page": "/consensus",
+      "reason": "Guided controls on /consensus (consensus module)."
+    },
+    "consensus_get": {
+      "class": "guided",
+      "module": "consensus",
+      "page": "/consensus",
+      "reason": "Guided controls on /consensus (consensus module)."
+    },
+    "consensus_list": {
+      "class": "guided",
+      "module": "consensus",
+      "page": "/consensus",
+      "reason": "Guided controls on /consensus (consensus module)."
+    },
+    "consensus_tally": {
+      "class": "guided",
+      "module": "consensus",
+      "page": "/consensus",
+      "reason": "Guided controls on /consensus (consensus module)."
+    },
+    "consensus_vote": {
+      "class": "guided",
+      "module": "consensus",
+      "page": "/consensus",
+      "reason": "Guided controls on /consensus (consensus module)."
+    },
+    "context_build": {
+      "class": "explorer-only",
+      "reason": "Context cache/build internal; /tools only."
+    },
+    "context_cache": {
+      "class": "explorer-only",
+      "reason": "Context cache/build internal; /tools only."
+    },
+    "context_heartbeat": {
+      "class": "guided",
+      "module": "chain",
+      "page": "/chain",
+      "reason": "Guided controls on /chain (chain module)."
+    },
+    "context_inspect": {
+      "class": "guided",
+      "module": "context",
+      "page": "/context",
+      "reason": "Guided read-only context state card on /context; context writes stay explorer-only pending reviewed forms."
+    },
+    "context_layers": {
+      "class": "guided",
+      "module": "context",
+      "page": "/context",
+      "reason": "Guided read-only context layers card on /context; write-class at the guest door, operator seat required."
+    },
+    "context_refresh": {
+      "class": "explorer-only",
+      "reason": "Context cache/build internal; /tools only."
+    },
+    "cron_cancel": {
+      "class": "guided",
+      "module": "schedules",
+      "page": "/schedules",
+      "reason": "Guided controls on /schedules (schedules module)."
+    },
+    "cron_list": {
+      "class": "guided",
+      "module": "schedules",
+      "page": "/schedules",
+      "reason": "Guided controls on /schedules (schedules module)."
+    },
+    "cron_run": {
+      "class": "guided",
+      "module": "schedules",
+      "page": "/schedules",
+      "reason": "Guided controls on /schedules (schedules module)."
+    },
+    "cron_schedule": {
+      "class": "guided",
+      "module": "schedules",
+      "page": "/schedules",
+      "reason": "Guided controls on /schedules (schedules module)."
+    },
+    "era_close": {
+      "class": "guided",
+      "module": "era",
+      "page": "/era",
+      "reason": "Guided controls on /era (era module)."
+    },
+    "era_current": {
+      "class": "guided",
+      "module": "era",
+      "page": "/era",
+      "reason": "Guided controls on /era (era module)."
+    },
+    "era_list": {
+      "class": "guided",
+      "module": "era",
+      "page": "/era",
+      "reason": "Guided controls on /era (era module)."
+    },
+    "era_log": {
+      "class": "explorer-only",
+      "reason": "Era log read; /tools only."
+    },
+    "era_start": {
+      "class": "guided",
+      "module": "era",
+      "page": "/era",
+      "reason": "Guided controls on /era (era module)."
+    },
+    "era_trace": {
+      "class": "guided",
+      "module": "era",
+      "page": "/era",
+      "reason": "Guided controls on /era (era module)."
+    },
+    "escrow_canSpend": {
+      "class": "guided",
+      "module": "settlements",
+      "page": "/settlements",
+      "reason": "Guided controls on /settlements (settlements module)."
+    },
+    "escrow_create": {
+      "class": "guided",
+      "module": "settlements",
+      "page": "/settlements",
+      "reason": "Guided controls on /settlements (settlements module)."
+    },
+    "escrow_getWorkspacePool": {
+      "class": "guided",
+      "module": "settlements",
+      "page": "/settlements",
+      "reason": "Guided controls on /settlements (settlements module)."
+    },
+    "escrow_hold": {
+      "class": "guided",
+      "module": "settlements",
+      "page": "/settlements",
+      "reason": "Guided controls on /settlements (settlements module)."
+    },
+    "escrow_listWorkspacePools": {
+      "class": "guided",
+      "module": "settlements",
+      "page": "/settlements",
+      "reason": "Guided controls on /settlements (settlements module)."
+    },
+    "escrow_release": {
+      "class": "guided",
+      "module": "settlements",
+      "page": "/settlements",
+      "reason": "Guided controls on /settlements (settlements module)."
+    },
+    "escrow_setWorkspaceBudget": {
+      "class": "guided",
+      "module": "settlements",
+      "page": "/settlements",
+      "reason": "Guided controls on /settlements (settlements module)."
+    },
+    "escrow_setWorkspaceMemberLimit": {
+      "class": "guided",
+      "module": "settlements",
+      "page": "/settlements",
+      "reason": "Guided controls on /settlements (settlements module)."
+    },
+    "escrow_status": {
+      "class": "guided",
+      "module": "settlements",
+      "page": "/settlements",
+      "reason": "Guided controls on /settlements (settlements module)."
+    },
+    "escrow_workspaceCanSpend": {
+      "class": "guided",
+      "module": "settlements",
+      "page": "/settlements",
+      "reason": "Guided controls on /settlements (settlements module)."
+    },
+    "escrow_workspaceRecordSpend": {
+      "class": "guided",
+      "module": "settlements",
+      "page": "/settlements",
+      "reason": "Guided controls on /settlements (settlements module)."
+    },
+    "event_sink_enable": {
+      "class": "explorer-only",
+      "reason": "Event stream/sink control; /tools only."
+    },
+    "event_sink_stats": {
+      "class": "explorer-only",
+      "reason": "Event stream/sink control; /tools only."
+    },
+    "event_tail": {
+      "class": "explorer-only",
+      "reason": "Event stream/sink control; /tools only."
+    },
+    "forum_castVote": {
+      "class": "guided",
+      "module": "forum",
+      "page": "/forum",
+      "reason": "Guided controls on /forum (forum module)."
+    },
+    "forum_decisions": {
+      "class": "guided",
+      "module": "forum",
+      "page": "/forum",
+      "reason": "Guided controls on /forum (forum module)."
+    },
+    "forum_enter": {
+      "class": "guided",
+      "module": "forum",
+      "page": "/forum",
+      "reason": "Guided controls on /forum (forum module)."
+    },
+    "forum_list": {
+      "class": "guided",
+      "module": "forum",
+      "page": "/forum",
+      "reason": "Guided controls on /forum (forum module)."
+    },
+    "forum_message": {
+      "class": "guided",
+      "module": "forum",
+      "page": "/forum",
+      "reason": "Guided controls on /forum (forum module)."
+    },
+    "forum_publish": {
+      "class": "guided",
+      "module": "forum",
+      "page": "/forum",
+      "reason": "Guided controls on /forum (forum module)."
+    },
+    "forum_status": {
+      "class": "guided",
+      "module": "forum",
+      "page": "/forum",
+      "reason": "Guided controls on /forum (forum module)."
+    },
+    "forum_thread_links": {
+      "class": "guided",
+      "module": "forum",
+      "page": "/forum",
+      "reason": "Guided controls on /forum (forum module)."
+    },
+    "forum_vote": {
+      "class": "guided",
+      "module": "forum",
+      "page": "/forum",
+      "reason": "Guided controls on /forum (forum module)."
+    },
+    "governance_decide": {
+      "class": "guided",
+      "module": "governance",
+      "page": "/governance",
+      "reason": "Guided controls on /governance (governance module)."
+    },
+    "governance_history": {
+      "class": "guided",
+      "module": "governance",
+      "page": "/governance",
+      "reason": "Guided controls on /governance (governance module)."
+    },
+    "governance_isAllowed": {
+      "class": "guided",
+      "module": "governance",
+      "page": "/governance",
+      "reason": "Guided controls on /governance (governance module)."
+    },
+    "governance_stats": {
+      "class": "guided",
+      "module": "governance",
+      "page": "/governance",
+      "reason": "Guided controls on /governance (governance module)."
+    },
+    "guest_issue": {
+      "class": "guided",
+      "module": "guests",
+      "page": "/guests",
+      "reason": "Guided controls on /guests (guests module)."
+    },
+    "guest_list": {
+      "class": "guided",
+      "module": "guests",
+      "page": "/guests",
+      "reason": "Guided controls on /guests (guests module)."
+    },
+    "guest_revoke": {
+      "class": "guided",
+      "module": "guests",
+      "page": "/guests",
+      "reason": "Guided controls on /guests (guests module)."
+    },
+    "islands_canAccess": {
+      "class": "explorer-only",
+      "reason": "Island access check; /tools only."
+    },
+    "leisure_autoPursue": {
+      "class": "guided",
+      "module": "nature",
+      "page": "/nature",
+      "reason": "Guided controls on /nature (nature module)."
+    },
+    "leisure_status": {
+      "class": "guided",
+      "module": "nature",
+      "page": "/nature",
+      "reason": "Guided controls on /nature (nature module)."
+    },
+    "lineage_record": {
+      "class": "guided",
+      "module": "trust",
+      "page": "/trust",
+      "reason": "Guided controls on /trust (trust module)."
+    },
+    "lineage_stats": {
+      "class": "guided",
+      "module": "trust",
+      "page": "/trust",
+      "reason": "Guided controls on /trust (trust module)."
+    },
+    "lineage_trace": {
+      "class": "guided",
+      "module": "trust",
+      "page": "/trust",
+      "reason": "Guided controls on /trust (trust module)."
+    },
+    "market_bid": {
+      "class": "guided",
+      "module": "market",
+      "page": "/market",
+      "reason": "Guided controls on /market (market module)."
+    },
+    "market_cancelTrade": {
+      "class": "guided",
+      "module": "market",
+      "page": "/market",
+      "reason": "Guided controls on /market (market module)."
+    },
+    "market_get": {
+      "class": "guided",
+      "module": "market",
+      "page": "/market",
+      "reason": "Guided controls on /market (market module)."
+    },
+    "market_getBids": {
+      "class": "guided",
+      "module": "market",
+      "page": "/market",
+      "reason": "Guided controls on /market (market module)."
+    },
+    "market_getTrade": {
+      "class": "guided",
+      "module": "market",
+      "page": "/market",
+      "reason": "Guided controls on /market (market module)."
+    },
+    "market_list": {
+      "class": "guided",
+      "module": "market",
+      "page": "/market",
+      "reason": "Guided controls on /market (market module)."
+    },
+    "market_search": {
+      "class": "guided",
+      "module": "market",
+      "page": "/market",
+      "reason": "Guided controls on /market (market module)."
+    },
+    "market_skill_buy": {
+      "class": "guided",
+      "module": "market",
+      "page": "/market",
+      "reason": "Guided controls on /market (market module)."
+    },
+    "market_skill_deliver": {
+      "class": "guided",
+      "module": "market",
+      "page": "/market",
+      "reason": "Guided controls on /market (market module)."
+    },
+    "market_skill_gate": {
+      "class": "guided",
+      "module": "market",
+      "page": "/market",
+      "reason": "Guided controls on /market (market module)."
+    },
+    "market_skill_list": {
+      "class": "guided",
+      "module": "market",
+      "page": "/market",
+      "reason": "Guided controls on /market (market module)."
+    },
+    "market_skill_settle": {
+      "class": "guided",
+      "module": "market",
+      "page": "/market",
+      "reason": "Guided controls on /market (market module)."
+    },
+    "market_skill_status": {
+      "class": "guided",
+      "module": "market",
+      "page": "/market",
+      "reason": "Guided controls on /market (market module)."
+    },
+    "market_skill_sweep": {
+      "class": "guided",
+      "module": "market",
+      "page": "/market",
+      "reason": "Guided controls on /market (market module)."
+    },
+    "market_stats": {
+      "class": "guided",
+      "module": "market",
+      "page": "/market",
+      "reason": "Guided controls on /market (market module)."
+    },
+    "market_trade": {
+      "class": "guided",
+      "module": "market",
+      "page": "/market",
+      "reason": "Guided controls on /market (market module)."
+    },
+    "msg_list": {
+      "class": "guided",
+      "module": "chat",
+      "page": "/chat",
+      "reason": "Guided controls on /chat (chat module)."
+    },
+    "msg_send": {
+      "class": "guided",
+      "module": "chat",
+      "page": "/chat",
+      "reason": "Guided controls on /chat (chat module)."
+    },
+    "msg_subscribe": {
+      "class": "explorer-only",
+      "reason": "Live chat subscription not used; Chat polls msg_list."
+    },
+    "nature_flick": {
+      "class": "guided",
+      "module": "nature",
+      "page": "/nature",
+      "reason": "Guided controls on /nature (nature module)."
+    },
+    "nature_status": {
+      "class": "guided",
+      "module": "nature",
+      "page": "/nature",
+      "reason": "Guided controls on /nature (nature module)."
+    },
+    "nodes_list": {
+      "class": "guided",
+      "module": "nodes",
+      "page": "/nodes",
+      "reason": "Guided controls on /nodes (nodes module)."
+    },
+    "object_attach": {
+      "class": "guided",
+      "module": "objects",
+      "page": "/objects",
+      "reason": "Guided controls on /objects (objects module)."
+    },
+    "object_define": {
+      "class": "guided",
+      "module": "objects",
+      "page": "/objects",
+      "reason": "Guided controls on /objects (objects module)."
+    },
+    "object_delete": {
+      "class": "guided",
+      "module": "objects",
+      "page": "/objects",
+      "reason": "Guided controls on /objects (objects module)."
+    },
+    "object_detach": {
+      "class": "guided",
+      "module": "objects",
+      "page": "/objects",
+      "reason": "Guided controls on /objects (objects module)."
+    },
+    "object_get": {
+      "class": "guided",
+      "module": "objects",
+      "page": "/objects",
+      "reason": "Guided controls on /objects (objects module)."
+    },
+    "object_list": {
+      "class": "guided",
+      "module": "objects",
+      "page": "/objects",
+      "reason": "Guided controls on /objects (objects module)."
+    },
+    "pairing_voucher_generate": {
+      "class": "guided",
+      "module": "pairing",
+      "page": "/pairing",
+      "reason": "Guided controls on /pairing (pairing module)."
+    },
+    "pairing_voucher_redeem": {
+      "class": "guided",
+      "module": "pairing",
+      "page": "/pairing",
+      "reason": "Guided controls on /pairing (pairing module)."
+    },
+    "qos_canProceed": {
+      "class": "explorer-only",
+      "reason": "QoS internal; /tools only."
+    },
+    "qos_checkQuota": {
+      "class": "explorer-only",
+      "reason": "QoS internal; /tools only."
+    },
+    "qos_recordFailure": {
+      "class": "explorer-only",
+      "reason": "QoS internal; /tools only."
+    },
+    "qos_status": {
+      "class": "guided",
+      "module": "qos",
+      "page": "/qos",
+      "reason": "Guided controls on /qos (qos module)."
+    },
+    "qos_withTimeout": {
+      "class": "explorer-only",
+      "reason": "QoS internal; /tools only."
+    },
+    "recursion_batch": {
+      "class": "explorer-only",
+      "reason": "Recursion internal; /tools only."
+    },
+    "recursion_lookup": {
+      "class": "explorer-only",
+      "reason": "Recursion internal; /tools only."
+    },
+    "recursion_register": {
+      "class": "explorer-only",
+      "reason": "Recursion internal; /tools only."
+    },
+    "recursion_retry": {
+      "class": "explorer-only",
+      "reason": "Recursion internal; /tools only."
+    },
+    "recursion_traverse": {
+      "class": "explorer-only",
+      "reason": "Recursion internal; /tools only."
+    },
+    "relay_ride": {
+      "class": "explorer-only",
+      "reason": "Relay ride control; /tools only."
+    },
+    "relay_status": {
+      "class": "explorer-only",
+      "reason": "Relay status read; /tools only."
+    },
+    "resolution_status": {
+      "class": "guided",
+      "module": "resolution",
+      "page": "/resolution",
+      "reason": "Guided controls on /resolution (resolution module)."
+    },
+    "rules_evaluate": {
+      "class": "guided",
+      "module": "rules",
+      "page": "/rules",
+      "reason": "Guided controls on /rules (rules module)."
+    },
+    "rules_list": {
+      "class": "guided",
+      "module": "rules",
+      "page": "/rules",
+      "reason": "Guided controls on /rules (rules module)."
+    },
+    "security_pipeline_report": {
+      "class": "guided",
+      "module": "security",
+      "page": "/security",
+      "reason": "Guided controls on /security (security module)."
+    },
+    "settlements_list": {
+      "class": "guided",
+      "module": "settlements",
+      "page": "/settlements",
+      "reason": "Guided controls on /settlements (settlements module)."
+    },
+    "skill_proto_list": {
+      "class": "explorer-only",
+      "reason": "Skill proto tool; /tools only."
+    },
+    "skill_proto_load": {
+      "class": "explorer-only",
+      "reason": "Skill proto tool; /tools only."
+    },
+    "stream_complete": {
+      "class": "guided",
+      "module": "streams",
+      "page": "/streams",
+      "reason": "Guided controls on /streams (streams module)."
+    },
+    "stream_create": {
+      "class": "guided",
+      "module": "streams",
+      "page": "/streams",
+      "reason": "Guided controls on /streams (streams module)."
+    },
+    "stream_delete": {
+      "class": "guided",
+      "module": "streams",
+      "page": "/streams",
+      "reason": "Guided controls on /streams (streams module)."
+    },
+    "stream_enqueue": {
+      "class": "guided",
+      "module": "streams",
+      "page": "/streams",
+      "reason": "Guided controls on /streams (streams module)."
+    },
+    "stream_fail": {
+      "class": "guided",
+      "module": "streams",
+      "page": "/streams",
+      "reason": "Guided controls on /streams (streams module)."
+    },
+    "stream_info": {
+      "class": "guided",
+      "module": "streams",
+      "page": "/streams",
+      "reason": "Guided controls on /streams (streams module)."
+    },
+    "stream_lease": {
+      "class": "guided",
+      "module": "streams",
+      "page": "/streams",
+      "reason": "Guided controls on /streams (streams module)."
+    },
+    "stream_list": {
+      "class": "guided",
+      "module": "streams",
+      "page": "/streams",
+      "reason": "Guided controls on /streams (streams module)."
+    },
+    "stream_peek": {
+      "class": "guided",
+      "module": "streams",
+      "page": "/streams",
+      "reason": "Guided controls on /streams (streams module)."
+    },
+    "stream_poll": {
+      "class": "guided",
+      "module": "streams",
+      "page": "/streams",
+      "reason": "Guided controls on /streams (streams module)."
+    },
+    "stream_release": {
+      "class": "guided",
+      "module": "streams",
+      "page": "/streams",
+      "reason": "Guided controls on /streams (streams module)."
+    },
+    "stream_stats": {
+      "class": "guided",
+      "module": "streams",
+      "page": "/streams",
+      "reason": "Guided controls on /streams (streams module)."
+    },
+    "stream_watch": {
+      "class": "guided",
+      "module": "streams",
+      "page": "/streams",
+      "reason": "Guided controls on /streams (streams module)."
+    },
+    "sudo_can": {
+      "class": "cli-only",
+      "reason": "Legacy sudo_* alias stays CLI-only; use the guided vant_sudo_* controls."
+    },
+    "sudo_escalate": {
+      "class": "cli-only",
+      "reason": "Legacy sudo_* alias stays CLI-only; use the guided vant_sudo_* controls."
+    },
+    "sudo_grant": {
+      "class": "cli-only",
+      "reason": "Legacy sudo_* alias stays CLI-only; use the guided vant_sudo_* controls."
+    },
+    "sudo_listTasks": {
+      "class": "cli-only",
+      "reason": "Legacy sudo_* alias stays CLI-only; use the guided vant_sudo_* controls."
+    },
+    "sudo_revoke": {
+      "class": "cli-only",
+      "reason": "Legacy sudo_* alias stays CLI-only; use the guided vant_sudo_* controls."
+    },
+    "teams_assign": {
+      "class": "guided",
+      "module": "organizations",
+      "page": "/organizations",
+      "reason": "Guided controls on /organizations (organizations module)."
+    },
+    "teams_createDept": {
+      "class": "guided",
+      "module": "organizations",
+      "page": "/organizations",
+      "reason": "Guided controls on /organizations (organizations module)."
+    },
+    "teams_createOrg": {
+      "class": "guided",
+      "module": "organizations",
+      "page": "/organizations",
+      "reason": "Guided controls on /organizations (organizations module)."
+    },
+    "teams_createRole": {
+      "class": "guided",
+      "module": "organizations",
+      "page": "/organizations",
+      "reason": "Guided controls on /organizations (organizations module)."
+    },
+    "teams_createTeam": {
+      "class": "guided",
+      "module": "organizations",
+      "page": "/organizations",
+      "reason": "Guided controls on /organizations (organizations module)."
+    },
+    "teams_getOrg": {
+      "class": "guided",
+      "module": "organizations",
+      "page": "/organizations",
+      "reason": "Guided controls on /organizations (organizations module)."
+    },
+    "teams_hasPermission": {
+      "class": "guided",
+      "module": "organizations",
+      "page": "/organizations",
+      "reason": "Guided controls on /organizations (organizations module)."
+    },
+    "teams_listAssignments": {
+      "class": "guided",
+      "module": "organizations",
+      "page": "/organizations",
+      "reason": "Guided controls on /organizations (organizations module)."
+    },
+    "teams_listDepts": {
+      "class": "guided",
+      "module": "organizations",
+      "page": "/organizations",
+      "reason": "Guided controls on /organizations (organizations module)."
+    },
+    "teams_listOrgs": {
+      "class": "guided",
+      "module": "organizations",
+      "page": "/organizations",
+      "reason": "Guided controls on /organizations (organizations module)."
+    },
+    "teams_listRoles": {
+      "class": "guided",
+      "module": "organizations",
+      "page": "/organizations",
+      "reason": "Guided controls on /organizations (organizations module)."
+    },
+    "teams_listTeams": {
+      "class": "guided",
+      "module": "organizations",
+      "page": "/organizations",
+      "reason": "Guided controls on /organizations (organizations module)."
+    },
+    "tempo_receipts": {
+      "class": "guided",
+      "module": "nature",
+      "page": "/nature",
+      "reason": "Guided controls on /nature (nature module)."
+    },
+    "tempo_status": {
+      "class": "guided",
+      "module": "nature",
+      "page": "/nature",
+      "reason": "Guided controls on /nature (nature module)."
+    },
+    "traveler_audit": {
+      "class": "guided",
+      "module": "traveler",
+      "page": "/traveler",
+      "reason": "Guided controls on /traveler (traveler module)."
+    },
+    "traveler_carry": {
+      "class": "guided",
+      "module": "traveler",
+      "page": "/traveler",
+      "reason": "Guided controls on /traveler (traveler module)."
+    },
+    "traveler_fetch": {
+      "class": "explorer-only",
+      "reason": "Traveler fetch helper not wired to a guided form; /tools only."
+    },
+    "traveler_hop": {
+      "class": "guided",
+      "module": "traveler",
+      "page": "/traveler",
+      "reason": "Guided controls on /traveler (traveler module)."
+    },
+    "traveler_list": {
+      "class": "guided",
+      "module": "traveler",
+      "page": "/traveler",
+      "reason": "Guided controls on /traveler (traveler module)."
+    },
+    "traveler_open": {
+      "class": "explorer-only",
+      "reason": "Traveler open helper not wired to a guided form; /tools only."
+    },
+    "traveler_replay": {
+      "class": "explorer-only",
+      "reason": "Traveler replay helper not wired to a guided form; /tools only."
+    },
+    "traveler_stamp": {
+      "class": "guided",
+      "module": "carriers",
+      "page": "/carriers",
+      "reason": "Guided controls on /carriers (carriers module)."
+    },
+    "traveler_status": {
+      "class": "guided",
+      "module": "traveler",
+      "page": "/traveler",
+      "reason": "Guided controls on /traveler (traveler module)."
+    },
+    "trust_can": {
+      "class": "guided",
+      "module": "trust",
+      "page": "/trust",
+      "reason": "Guided controls on /trust (trust module)."
+    },
+    "trust_getScore": {
+      "class": "guided",
+      "module": "trust",
+      "page": "/trust",
+      "reason": "Guided controls on /trust (trust module)."
+    },
+    "trust_leaderboard": {
+      "class": "guided",
+      "module": "trust",
+      "page": "/trust",
+      "reason": "Guided controls on /trust (trust module)."
+    },
+    "trust_record": {
+      "class": "guided",
+      "module": "trust",
+      "page": "/trust",
+      "reason": "Guided controls on /trust (trust module)."
+    },
+    "trust_setRequired": {
+      "class": "guided",
+      "module": "trust",
+      "page": "/trust",
+      "reason": "Guided controls on /trust (trust module)."
+    },
+    "vant_agents_broadcast": {
+      "class": "explorer-only",
+      "reason": "Agent broadcast; /tools only."
+    },
+    "vant_agents_delegate_mcp": {
+      "class": "explorer-only",
+      "reason": "Agent MCP delegation; /tools only."
+    },
+    "vant_audit_list": {
+      "class": "guided",
+      "module": "audit",
+      "page": "/audit",
+      "reason": "Guided controls on /audit (audit module)."
+    },
+    "vant_audit_log": {
+      "class": "guided",
+      "module": "audit",
+      "page": "/audit",
+      "reason": "More audit actions ToolCall panel on /audit (audit module)."
+    },
+    "vant_boot_init": {
+      "class": "explorer-only",
+      "reason": "Boot lifecycle internal; /tools only."
+    },
+    "vant_boot_layers": {
+      "class": "explorer-only",
+      "reason": "Boot layer read; /tools only."
+    },
+    "vant_boot_reset": {
+      "class": "explorer-only",
+      "reason": "Boot lifecycle internal; /tools only."
+    },
+    "vant_boot_status": {
+      "class": "guided",
+      "module": "origins",
+      "page": "/origins",
+      "reason": "Guided controls on /origins (origins module)."
+    },
+    "vant_brain_backup": {
+      "class": "guided",
+      "module": "brains",
+      "page": "/brain",
+      "reason": "Guided controls on /brain (brains module)."
+    },
+    "vant_brain_backups": {
+      "class": "guided",
+      "module": "brains",
+      "page": "/brain",
+      "reason": "Guided controls on /brain (brains module)."
+    },
+    "vant_brain_clear_handlers": {
+      "class": "guided",
+      "module": "brains",
+      "page": "/brain",
+      "reason": "Guided controls on /brain (brains module)."
+    },
+    "vant_brain_handlers": {
+      "class": "guided",
+      "module": "brains",
+      "page": "/brain",
+      "reason": "Guided controls on /brain (brains module)."
+    },
+    "vant_brain_restore": {
+      "class": "guided",
+      "module": "brains",
+      "page": "/brain",
+      "reason": "Guided controls on /brain (brains module)."
+    },
+    "vant_branch_auto": {
+      "class": "explorer-only",
+      "reason": "Git branch control; /tools only."
+    },
+    "vant_branch_changed_brains": {
+      "class": "guided",
+      "module": "workbench",
+      "page": "/workbench",
+      "reason": "Guided changed-brain-file diff cards on /workbench (operator-seat read; not a GitHub code diff)."
+    },
+    "vant_branch_is_dirty": {
+      "class": "guided",
+      "module": "workbench",
+      "page": "/workbench",
+      "reason": "Guided working-tree status on /workbench (operator-seat read; brain branch manager)."
+    },
+    "vant_bulk_create_islands": {
+      "class": "explorer-only",
+      "reason": "Island lifecycle; /tools only."
+    },
+    "vant_call": {
+      "class": "explorer-only",
+      "reason": "Universal tool caller; advanced /tools use only."
+    },
+    "vant_citations_add": {
+      "class": "guided",
+      "module": "sources",
+      "page": "/sources",
+      "reason": "Guided controls on /sources (sources module)."
+    },
+    "vant_citations_format": {
+      "class": "guided",
+      "module": "sources",
+      "page": "/sources",
+      "reason": "Guided controls on /sources (sources module)."
+    },
+    "vant_citations_list": {
+      "class": "guided",
+      "module": "sources",
+      "page": "/sources",
+      "reason": "Guided controls on /sources (sources module)."
+    },
+    "vant_commit": {
+      "class": "explorer-only",
+      "reason": "Advanced commit control; /tools only."
+    },
+    "vant_compute_eval": {
+      "class": "explorer-only",
+      "reason": "High-risk compute tool; /tools only with risk confirmation."
+    },
+    "vant_compute_invoke": {
+      "class": "explorer-only",
+      "reason": "High-risk compute tool; /tools only with risk confirmation."
+    },
+    "vant_compute_status": {
+      "class": "explorer-only",
+      "reason": "Compute status read; /tools only."
+    },
+    "vant_config_get": {
+      "class": "guided",
+      "module": "config",
+      "page": "/config",
+      "reason": "Guided controls on /config (config module)."
+    },
+    "vant_config_set": {
+      "class": "cli-only",
+      "reason": "Owner decision: config writes stay on the pod host CLI (vant config set)."
+    },
+    "vant_connector_connect": {
+      "class": "explorer-only",
+      "reason": "Connector control; /tools only."
+    },
+    "vant_connector_list": {
+      "class": "guided",
+      "module": "connections",
+      "page": "/connections",
+      "reason": "Guided read-only connector list on /connections; connect and other writes stay explorer-only pending reviewed forms."
+    },
+    "vant_create_branch": {
+      "class": "explorer-only",
+      "reason": "Island branch create; /tools only."
+    },
+    "vant_create_island": {
+      "class": "explorer-only",
+      "reason": "Island lifecycle; /tools only."
+    },
+    "vant_delete_island": {
+      "class": "explorer-only",
+      "reason": "Island lifecycle; /tools only."
+    },
+    "vant_disable_island": {
+      "class": "explorer-only",
+      "reason": "Island lifecycle; /tools only."
+    },
+    "vant_embed": {
+      "class": "guided",
+      "module": "brains",
+      "page": "/brain",
+      "reason": "Guided controls on /brain (brains module)."
+    },
+    "vant_embed_similarity": {
+      "class": "guided",
+      "module": "brains",
+      "page": "/brain",
+      "reason": "Guided controls on /brain (brains module)."
+    },
+    "vant_enable_island": {
+      "class": "explorer-only",
+      "reason": "Island lifecycle; /tools only."
+    },
+    "vant_export_islands": {
+      "class": "explorer-only",
+      "reason": "Island export; /tools only."
+    },
+    "vant_find_islands_by_trigger": {
+      "class": "explorer-only",
+      "reason": "Island lookup; /tools only."
+    },
+    "vant_framework_status": {
+      "class": "guided",
+      "module": "security",
+      "page": "/security",
+      "reason": "Guided controls on /security (security module)."
+    },
+    "vant_geometry_init": {
+      "class": "explorer-only",
+      "reason": "Advanced geometry internal; /tools only."
+    },
+    "vant_geometry_knows": {
+      "class": "guided",
+      "module": "brains",
+      "page": "/brain",
+      "reason": "Guided controls on /brain (brains module)."
+    },
+    "vant_geometry_recall": {
+      "class": "guided",
+      "module": "brains",
+      "page": "/brain",
+      "reason": "Guided controls on /brain (brains module)."
+    },
+    "vant_geometry_remember": {
+      "class": "explorer-only",
+      "reason": "Advanced geometry write; /tools only."
+    },
+    "vant_get_island": {
+      "class": "explorer-only",
+      "reason": "Island read; /tools only."
+    },
+    "vant_get_islands": {
+      "class": "guided",
+      "module": "context",
+      "page": "/context",
+      "reason": "Guided read-only island roster on /context; write-class at the guest door, operator seat required; island writes stay explorer-only."
+    },
+    "vant_get_memory": {
+      "class": "explorer-only",
+      "reason": "Advanced memory read; /tools only."
+    },
+    "vant_habitat_addRole": {
+      "class": "guided",
+      "module": "habitats",
+      "page": "/habitats",
+      "reason": "Guided controls on /habitats (habitats module)."
+    },
+    "vant_habitat_agentContext": {
+      "class": "guided",
+      "module": "rls",
+      "page": "/rls",
+      "reason": "Guided controls on /rls (rls module)."
+    },
+    "vant_habitat_can": {
+      "class": "guided",
+      "module": "habitats",
+      "page": "/habitats",
+      "reason": "Guided controls on /habitats (habitats module)."
+    },
+    "vant_habitat_check": {
+      "class": "guided",
+      "module": "habitats",
+      "page": "/habitats",
+      "reason": "Guided controls on /habitats (habitats module)."
+    },
+    "vant_habitat_createWorkspace": {
+      "class": "guided",
+      "module": "habitats",
+      "page": "/habitats",
+      "reason": "Guided controls on /habitats (habitats module)."
+    },
+    "vant_habitat_getBoundaries": {
+      "class": "guided",
+      "module": "habitats",
+      "page": "/habitats",
+      "reason": "Guided controls on /habitats (habitats module)."
+    },
+    "vant_habitat_getUserRoles": {
+      "class": "guided",
+      "module": "habitats",
+      "page": "/habitats",
+      "reason": "Guided controls on /habitats (habitats module)."
+    },
+    "vant_habitat_listWorkspaces": {
+      "class": "guided",
+      "module": "habitats",
+      "page": "/habitats",
+      "reason": "Guided controls on /habitats (habitats module)."
+    },
+    "vant_habitat_mintToken": {
+      "class": "guided",
+      "module": "habitats",
+      "page": "/habitats",
+      "reason": "Guided controls on /habitats (habitats module)."
+    },
+    "vant_habitat_revokeToken": {
+      "class": "guided",
+      "module": "habitats",
+      "page": "/habitats",
+      "reason": "Guided controls on /habitats (habitats module)."
+    },
+    "vant_habitat_setPolicy": {
+      "class": "guided",
+      "module": "habitats",
+      "page": "/habitats",
+      "reason": "Guided controls on /habitats (habitats module)."
+    },
+    "vant_habitat_setWorkspace": {
+      "class": "guided",
+      "module": "habitats",
+      "page": "/habitats",
+      "reason": "Guided controls on /habitats (habitats module)."
+    },
+    "vant_habitat_status": {
+      "class": "guided",
+      "module": "habitats",
+      "page": "/habitats",
+      "reason": "Guided controls on /habitats (habitats module)."
+    },
+    "vant_habitat_verifyToken": {
+      "class": "guided",
+      "module": "habitats",
+      "page": "/habitats",
+      "reason": "Guided controls on /habitats (habitats module)."
+    },
+    "vant_health": {
+      "class": "explorer-only",
+      "reason": "Health probe; Status uses the edge health route instead."
+    },
+    "vant_help": {
+      "class": "explorer-only",
+      "reason": "Help text; /tools only."
+    },
+    "vant_island_status": {
+      "class": "explorer-only",
+      "reason": "Island status read; /tools only."
+    },
+    "vant_list_branches": {
+      "class": "guided",
+      "module": "workbench",
+      "page": "/workbench",
+      "reason": "Guided branch list on /workbench (operator-seat read; brain branches, not GitHub code branches)."
+    },
+    "vant_load_island": {
+      "class": "explorer-only",
+      "reason": "Island lifecycle; /tools only."
+    },
+    "vant_lock": {
+      "class": "explorer-only",
+      "reason": "Advanced lock control; /tools only."
+    },
+    "vant_memory_address": {
+      "class": "guided",
+      "module": "brains",
+      "page": "/brain",
+      "reason": "Guided controls on /brain (brains module)."
+    },
+    "vant_memory_clear": {
+      "class": "guided",
+      "module": "brains",
+      "page": "/brain",
+      "reason": "Guided controls on /brain (brains module)."
+    },
+    "vant_memory_learn": {
+      "class": "guided",
+      "module": "brains",
+      "page": "/brain",
+      "reason": "Guided controls on /brain (brains module)."
+    },
+    "vant_memory_locate": {
+      "class": "guided",
+      "module": "brains",
+      "page": "/brain",
+      "reason": "Guided controls on /brain (brains module)."
+    },
+    "vant_memory_query": {
+      "class": "guided",
+      "module": "brains",
+      "page": "/brain",
+      "reason": "Guided controls on /brain (brains module)."
+    },
+    "vant_memory_recall": {
+      "class": "guided",
+      "module": "brains",
+      "page": "/brain",
+      "reason": "Guided controls on /brain (brains module)."
+    },
+    "vant_memory_state": {
+      "class": "guided",
+      "module": "brains",
+      "page": "/brain",
+      "reason": "Guided controls on /brain (brains module)."
+    },
+    "vant_memory_stats": {
+      "class": "guided",
+      "module": "brains",
+      "page": "/brain",
+      "reason": "Guided controls on /brain (brains module)."
+    },
+    "vant_network_fetch": {
+      "class": "explorer-only",
+      "reason": "High-risk network tool; /tools only with risk confirmation."
+    },
+    "vant_network_fetchJson": {
+      "class": "explorer-only",
+      "reason": "High-risk network tool; /tools only with risk confirmation."
+    },
+    "vant_network_online": {
+      "class": "explorer-only",
+      "reason": "High-risk network tool; /tools only with risk confirmation."
+    },
+    "vant_remote_addProvider": {
+      "class": "explorer-only",
+      "reason": "Connection provider control; /tools only."
+    },
+    "vant_remote_call": {
+      "class": "explorer-only",
+      "reason": "Connection provider control; /tools only."
+    },
+    "vant_remote_listProviders": {
+      "class": "guided",
+      "module": "connections",
+      "page": "/connections",
+      "reason": "Guided read-only provider list on /connections; write-class at the guest door, operator seat required; provider writes stay explorer-only."
+    },
+    "vant_remote_removeProvider": {
+      "class": "explorer-only",
+      "reason": "Connection provider control; /tools only."
+    },
+    "vant_rerank": {
+      "class": "guided",
+      "module": "brains",
+      "page": "/brain",
+      "reason": "Guided controls on /brain (brains module)."
+    },
+    "vant_resolution_list": {
+      "class": "guided",
+      "module": "sources",
+      "page": "/sources",
+      "reason": "Guided controls on /sources (sources module)."
+    },
+    "vant_resolution_track": {
+      "class": "guided",
+      "module": "sources",
+      "page": "/sources",
+      "reason": "Guided controls on /sources (sources module)."
+    },
+    "vant_sandbox_status": {
+      "class": "guided",
+      "module": "security",
+      "page": "/security",
+      "reason": "Guided controls on /security (security module)."
+    },
+    "vant_scenario_crew": {
+      "class": "explorer-only",
+      "reason": "Scenario control; /tools only."
+    },
+    "vant_scenario_status": {
+      "class": "explorer-only",
+      "reason": "Scenario control; /tools only."
+    },
+    "vant_scenario_task": {
+      "class": "explorer-only",
+      "reason": "Scenario control; /tools only."
+    },
+    "vant_search": {
+      "class": "guided",
+      "module": "brains",
+      "page": "/brain",
+      "reason": "Guided controls on /brain (brains module)."
+    },
+    "vant_search_hybrid": {
+      "class": "guided",
+      "module": "brains",
+      "page": "/brain",
+      "reason": "Guided controls on /brain (brains module)."
+    },
+    "vant_search_hyde": {
+      "class": "guided",
+      "module": "brains",
+      "page": "/brain",
+      "reason": "Guided controls on /brain (brains module)."
+    },
+    "vant_search_multiquery": {
+      "class": "guided",
+      "module": "brains",
+      "page": "/brain",
+      "reason": "Guided controls on /brain (brains module)."
+    },
+    "vant_search_semantic": {
+      "class": "guided",
+      "module": "brains",
+      "page": "/brain",
+      "reason": "Guided controls on /brain (brains module)."
+    },
+    "vant_set_memory": {
+      "class": "explorer-only",
+      "reason": "Advanced memory write; /tools only."
+    },
+    "vant_shell_capture": {
+      "class": "explorer-only",
+      "reason": "High-risk exec tool; /tools only with risk confirmation."
+    },
+    "vant_shell_exec": {
+      "class": "explorer-only",
+      "reason": "High-risk exec tool; /tools only with risk confirmation."
+    },
+    "vant_shell_spawn": {
+      "class": "explorer-only",
+      "reason": "High-risk exec tool; /tools only with risk confirmation."
+    },
+    "vant_stego_decode": {
+      "class": "explorer-only",
+      "reason": "Stego encode/decode; /tools only."
+    },
+    "vant_stego_encode": {
+      "class": "explorer-only",
+      "reason": "Stego encode/decode; /tools only."
+    },
+    "vant_storage_cp": {
+      "class": "explorer-only",
+      "reason": "File/scratch browser deferred; /tools only with path containment and typed refusals."
+    },
+    "vant_storage_exists": {
+      "class": "explorer-only",
+      "reason": "File/scratch browser deferred; /tools only with path containment and typed refusals."
+    },
+    "vant_storage_list": {
+      "class": "guided",
+      "module": "files",
+      "page": "/files",
+      "reason": "Operator-only read-only directory list on /files; writes, deletes, and clears stay explorer-only."
+    },
+    "vant_storage_listRecursive": {
+      "class": "explorer-only",
+      "reason": "File/scratch browser deferred; /tools only with path containment and typed refusals."
+    },
+    "vant_storage_mkdir": {
+      "class": "explorer-only",
+      "reason": "File/scratch browser deferred; /tools only with path containment and typed refusals."
+    },
+    "vant_storage_read": {
+      "class": "guided",
+      "module": "files",
+      "page": "/files",
+      "reason": "Operator-only read-only file read on /files with preview cap and pod-side redaction; writes stay explorer-only."
+    },
+    "vant_storage_rm": {
+      "class": "explorer-only",
+      "reason": "File/scratch browser deferred; /tools only with path containment and typed refusals."
+    },
+    "vant_storage_write": {
+      "class": "explorer-only",
+      "reason": "File/scratch browser deferred; /tools only with path containment and typed refusals."
+    },
+    "vant_succession_info": {
+      "class": "guided",
+      "module": "origins",
+      "page": "/origins",
+      "reason": "Guided controls on /origins (origins module)."
+    },
+    "vant_sudo_can": {
+      "class": "guided",
+      "module": "security",
+      "page": "/security",
+      "reason": "Guided controls on /security (security module)."
+    },
+    "vant_sudo_createTask": {
+      "class": "guided",
+      "module": "security",
+      "page": "/security",
+      "reason": "Guided controls on /security (security module)."
+    },
+    "vant_sudo_escalate": {
+      "class": "guided",
+      "module": "security",
+      "page": "/security",
+      "reason": "Guided controls on /security (security module)."
+    },
+    "vant_sudo_getLayerStatus": {
+      "class": "guided",
+      "module": "security",
+      "page": "/security",
+      "reason": "Guided controls on /security (security module)."
+    },
+    "vant_sudo_getScopes": {
+      "class": "guided",
+      "module": "security",
+      "page": "/security",
+      "reason": "Guided controls on /security (security module)."
+    },
+    "vant_sudo_getTask": {
+      "class": "guided",
+      "module": "security",
+      "page": "/security",
+      "reason": "Guided controls on /security (security module)."
+    },
+    "vant_sudo_grant": {
+      "class": "guided",
+      "module": "security",
+      "page": "/security",
+      "reason": "Guided controls on /security (security module)."
+    },
+    "vant_sudo_listTasks": {
+      "class": "guided",
+      "module": "security",
+      "page": "/security",
+      "reason": "Guided controls on /security (security module)."
+    },
+    "vant_sudo_revoke": {
+      "class": "guided",
+      "module": "security",
+      "page": "/security",
+      "reason": "Guided controls on /security (security module)."
+    },
+    "vant_sudo_suggest": {
+      "class": "guided",
+      "module": "security",
+      "page": "/security",
+      "reason": "Guided controls on /security (security module)."
+    },
+    "vant_switch_branch": {
+      "class": "explorer-only",
+      "reason": "Git branch switch; /tools only."
+    },
+    "vant_sync": {
+      "class": "explorer-only",
+      "reason": "Sync control; /tools only."
+    },
+    "vant_sync_pullAny": {
+      "class": "explorer-only",
+      "reason": "Sync control; /tools only."
+    },
+    "vant_sync_pushAll": {
+      "class": "explorer-only",
+      "reason": "Sync control; /tools only."
+    },
+    "vant_sync_rebase": {
+      "class": "explorer-only",
+      "reason": "Sync control; /tools only."
+    },
+    "vant_sync_status": {
+      "class": "guided",
+      "module": "workbench",
+      "page": "/workbench",
+      "reason": "Guided sync provider count on /workbench (read-class; count only, no sync writes)."
+    },
+    "vant_tmp_cacheClear": {
+      "class": "explorer-only",
+      "reason": "Scratch/temp browser deferred; /tools only with path containment and typed refusals."
+    },
+    "vant_tmp_cacheGet": {
+      "class": "explorer-only",
+      "reason": "Scratch/temp browser deferred; /tools only with path containment and typed refusals."
+    },
+    "vant_tmp_cacheSet": {
+      "class": "explorer-only",
+      "reason": "Scratch/temp browser deferred; /tools only with path containment and typed refusals."
+    },
+    "vant_tmp_clear": {
+      "class": "guided",
+      "module": "files",
+      "page": "/files",
+      "reason": "Operator-only reviewed tmp handoff clear on /files; cache tools stay explorer-only."
+    },
+    "vant_tmp_delete": {
+      "class": "guided",
+      "module": "files",
+      "page": "/files",
+      "reason": "Operator-only reviewed tmp handoff delete on /files; cache tools stay explorer-only."
+    },
+    "vant_tmp_get": {
+      "class": "guided",
+      "module": "files",
+      "page": "/files",
+      "reason": "Operator-only tmp file get on /files; cache tools stay explorer-only."
+    },
+    "vant_tmp_list": {
+      "class": "guided",
+      "module": "files",
+      "page": "/files",
+      "reason": "Operator-only tmp space list on /files; cache tools stay explorer-only."
+    },
+    "vant_tmp_put": {
+      "class": "guided",
+      "module": "files",
+      "page": "/files",
+      "reason": "Operator-only reviewed tmp handoff put on /files; cache tools stay explorer-only."
+    },
+    "vant_universe_diff": {
+      "class": "explorer-only",
+      "reason": "Universe diff control; /tools only."
+    },
+    "vant_universe_fork": {
+      "class": "explorer-only",
+      "reason": "Universe fork control; /tools only."
+    },
+    "vant_universe_record": {
+      "class": "explorer-only",
+      "reason": "Universe record control; /tools only."
+    },
+    "vant_universe_resume": {
+      "class": "explorer-only",
+      "reason": "Universe resume control; /tools only."
+    },
+    "vant_universe_snapshot": {
+      "class": "explorer-only",
+      "reason": "Universe snapshot control; /tools only."
+    },
+    "vant_universe_status": {
+      "class": "guided",
+      "module": "origins",
+      "page": "/origins",
+      "reason": "Guided controls on /origins (origins module)."
+    },
+    "vant_update_island_triggers": {
+      "class": "explorer-only",
+      "reason": "Island trigger update; /tools only."
+    },
+    "vant_vaf_status": {
+      "class": "guided",
+      "module": "vaf",
+      "page": "/vaf",
+      "reason": "Guided controls on /vaf (vaf module)."
+    },
+    "work_assign": {
+      "class": "guided",
+      "module": "work",
+      "page": "/work",
+      "reason": "Guided controls on /work (work module)."
+    },
+    "world_act": {
+      "class": "explorer-only",
+      "reason": "World simulation control; /tools only."
+    },
+    "world_connect": {
+      "class": "explorer-only",
+      "reason": "World simulation control; /tools only."
+    },
+    "world_coord": {
+      "class": "explorer-only",
+      "reason": "World simulation control; /tools only."
+    },
+    "world_events": {
+      "class": "explorer-only",
+      "reason": "World simulation control; /tools only."
+    },
+    "world_observe": {
+      "class": "explorer-only",
+      "reason": "World simulation control; /tools only."
+    },
+    "world_see": {
+      "class": "explorer-only",
+      "reason": "World simulation control; /tools only."
+    },
+    "world_status": {
+      "class": "guided",
+      "module": "origins",
+      "page": "/origins",
+      "reason": "Guided controls on /origins (origins module)."
+    },
+    "world_turn": {
+      "class": "explorer-only",
+      "reason": "World simulation control; /tools only."
+    },
+    "world_wait": {
+      "class": "explorer-only",
+      "reason": "World simulation control; /tools only."
+    }
+  }
+}

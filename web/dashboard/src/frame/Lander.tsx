@@ -128,7 +128,7 @@ function ThemeButton({ theme }: { theme: string }) {
     <button
       type="button"
       aria-label={`Switch to the ${next} theme`}
-      title={`switch to ${next}`}
+      title={`Switch to the ${next} theme`}
       onClick={() => actions.setTheme(next as "light" | "dark")}
       className="rounded-md border border-line px-2 py-1.5 text-xs text-ink-soft hover:bg-ink/5"
     >
@@ -149,36 +149,34 @@ function BuiltInGloss() {
         Your agent OS, watched live.
       </h1>
       <p className="mt-2 max-w-2xl text-sm text-ink-soft">
-        Sign in and this becomes the board over your running Vant pod:
-        sessions, crews, carriers, ledgers. Sign-out state keeps only this
-        page — and your own words, if you give it any.
+        Sign in to see your running Vant pod at a glance: sessions, crews,
+        packets, and records. When signed out, only this page shows — plus any
+        text you add in settings.
       </p>
       <div className="mt-8 grid gap-3 sm:grid-cols-3">
         <div className="rounded-lg border border-line bg-surface p-4">
-          <p className="text-sm font-semibold">Sessions, live</p>
+          <p className="text-sm font-semibold">Live sessions</p>
           <p className="mt-1 text-xs text-ink-soft">
-            Agent work as it happens: tool calls, budgets, refusals.
+            See agent work as it happens: actions, budgets, and blocked calls.
           </p>
         </div>
         <div className="rounded-lg border border-line bg-surface p-4">
-          <p className="text-sm font-semibold">Crews and carriers</p>
+          <p className="text-sm font-semibold">Crews and packets</p>
           <p className="mt-1 text-xs text-ink-soft">
-            Rosters, brains, and sealed packets in flight between pods.
+            Rosters, brain notes, and sealed packets moving between pods.
           </p>
         </div>
         <div className="rounded-lg border border-line bg-surface p-4">
-          <p className="text-sm font-semibold">Ledgers with doors on them</p>
+          <p className="text-sm font-semibold">Records with proof</p>
           <p className="mt-1 text-xs text-ink-soft">
-            Audit trails and forum verdicts, scoped by your guest role.
+            Audit trails and forum decisions, limited by the access your seat gives you.
           </p>
         </div>
       </div>
       <p className="mt-6 max-w-2xl text-xs text-ink-soft">
-        A seat comes from a running Vant pod: the operator issues a{" "}
-        <code className="mx-0.5 rounded border border-line bg-paper px-1 font-mono">vguest_</code>
-        token with <code className="font-mono">vant guest issue</code>, and the
-        dashboard reads that pod over the gated dashboard bridge. New here? The
-        links below carry you.
+        Access comes from a running Vant pod. Ask the pod owner for a guest token,
+        then link it in Settings after you sign in. Admins can also use a
+        short-lived operator seat. New here? Start with the links below.
       </p>
     </div>
   );

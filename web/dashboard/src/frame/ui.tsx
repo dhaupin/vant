@@ -5,7 +5,8 @@ export function Spinner({ size = 16, label }: { size?: number; label?: string })
   return (
     <span
       role="status"
-      aria-label={label ?? "loading"}
+      aria-live="polite"
+      aria-label={label ?? "Loading"}
       style={{ width: size, height: size }}
       className="inline-block animate-spin rounded-full border-2 border-accent/25 border-t-accent"
     />
@@ -53,7 +54,7 @@ export function EmptyState({ title, detail }: { title: string; detail?: ReactNod
   return (
     <div className="rounded-lg border border-line bg-surface p-4 text-sm">
       <p className="font-medium">{title}</p>
-      {detail ? detail : null}
+      {detail ? detail : <p className="mt-1 text-ink-soft">Nothing to show yet.</p>}
     </div>
   );
 }

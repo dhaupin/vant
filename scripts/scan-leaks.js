@@ -12,9 +12,18 @@
  *   node scripts/scan-leaks.js                 # scan this tree, human output
  *   node scripts/scan-leaks.js --json          # machine output (mesh agents)
  *   node scripts/scan-leaks.js --target <dir>  # scan another checkout
+ *   node scripts/scan-leaks.js --dir <dir>     # scan a plain directory (a build artifact)
  *   node scripts/scan-leaks.js --fast          # STAGED content only (pre-commit)
  *
  * Exit 1 when any FAIL-severity finding exists, 0 otherwise.
+ *
+ * `--dir` grades an artifact that git does not track (vant#602): every regular
+ * text file under the directory is read, the same secret patterns run, and a
+ * private path inside the artifact fails. It never follows a symlink, skips a
+ * file over 512 KiB or a binary file, and does not run the git-only checks
+ * (`history-private`, `ignore-coverage`, `readable-secret`, `brain-in-tree`),
+ * because a `dist/` has no history and no brain. This is the mode a post-build
+ * step runs before the bundle is published.
  *
  * `--fast` is the pre-commit mode (vant#544). It reads the STAGED blob
  * (`git show :<path>`), not the working tree, so what it clears is what the
@@ -51,7 +60,7 @@ const PATTERNS = [
     { id: 'github-token', severity: 'fail', re: /\bgh[pousr]_[A-Za-z0-9]{36,}\b|\bgithub_pat_[A-Za-z0-9_]{40,}\b/ },
     { id: 'slack-token', severity: 'fail', re: /\bxox[abposr]-[A-Za-z0-9-]{10,}\b/ },
     { id: 'google-api-key', severity: 'fail', re: /\bAIza[0-9A-Za-z_-]{35}\b/ },
-    { id: 'secret-assign', severity: 'warn', re: /\b(api[_-]?key|secret|token|password|passwd|private[_-]?key)\b\s*[:=]\s*['"][A-Za-z0-9_\-./+=]{16,}['"]/i },
+    { id: 'secret-assign', severity: 'warn', re: /(?<![A-Za-z0-9])(?:api[_-]?key|secret|token|password|passwd|private[_-]?key)\b["']?\s*[:=]\s*(?:["'][A-Za-z0-9_\-.\/+=&%#@!]{16,}["']|(?=[A-Za-z0-9_\-.\/+=&%#@!]*\d)[A-Za-z0-9_\-.\/+=&%#@!]{16,})/i },
     { id: 'home-path', severity: 'warn', re: /(^|[\s'"`])(\/home\/[A-Za-z0-9._-]+\/|\/Users\/[A-Za-z0-9._-]+\/)/ },
 ];
 
@@ -65,6 +74,8 @@ function arg(name, dflt) {
 const JSON_OUT = process.argv.includes('--json');
 const FAST = process.argv.includes('--fast');
 const TARGET = path.resolve(arg('--target', path.resolve(__dirname, '..')));
+const DIR = arg('--dir', null);
+const DIR_ROOT = DIR ? path.resolve(DIR) : null;
 
 function git(args) {
     try {
@@ -112,6 +123,47 @@ function scanTrackedFiles() {
         if (!text.includes('\n') && text.length > MAX_FILE_BYTES) continue;
         checkText(rel, text);
     }
+}
+
+/**
+ * Directory pass (vant#602): grade a built artifact git cannot see.
+ *
+ * A bundle under web/<app>/dist is gitignored, so `git ls-files` never lists
+ * it and a planted token there passed every scan. This walk reads every
+ * regular text file under the root, applies the SAME patterns, and fails on a
+ * private path inside the artifact. Symlinks are not followed: an artifact
+ * that links outside its own tree is not the artifact this scan cleared.
+ */
+function scanDirectory(root) {
+    if (!fs.existsSync(root) || !fs.statSync(root).isDirectory()) {
+        console.error('scan-leaks: --dir needs an existing directory');
+        process.exit(2);
+    }
+    let seen = 0;
+    const walk = (dir, depth) => {
+        if (depth > 16) return;
+        let entries;
+        try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch (_e) { return; }
+        for (const e of entries) {
+            const abs = path.join(dir, e.name);
+            if (e.isSymbolicLink()) continue;
+            if (e.isDirectory()) { walk(abs, depth + 1); continue; }
+            if (!e.isFile()) continue;
+            const rel = path.relative(root, abs).split(path.sep).join('/');
+            if (PRIVATE_PATH.test(rel)) {
+                add('tracked-private', 'fail', rel, null, 'private path is present in the artifact directory');
+            }
+            let stat;
+            try { stat = fs.statSync(abs); } catch (_e) { continue; }
+            if (stat.size > MAX_FILE_BYTES || isBinary(abs)) continue;
+            let text;
+            try { text = fs.readFileSync(abs, 'utf8'); } catch (_e) { continue; }
+            seen++;
+            checkText(rel, text);
+        }
+    };
+    walk(root, 0);
+    if (!seen) add('empty-dir', 'info', root, null, 'no regular text files under the directory');
 }
 
 /** The per-file checks, shared by the full tree and the staged (pre-commit) run. */
@@ -233,7 +285,9 @@ function checkHistory() {
         'Remediate: git filter-repo --path models/private --path secrets --invert-paths, then force-push.');
 }
 
-if (FAST) {
+if (DIR_ROOT) {
+    scanDirectory(DIR_ROOT);
+} else if (FAST) {
     scanStagedFiles();
 } else {
     scanTrackedFiles();
@@ -250,11 +304,12 @@ if (JSON_OUT) {
     process.stdout.write(JSON.stringify({
         ok: fails.length === 0,
         target: TARGET,
+        mode: DIR_ROOT ? 'dir' : FAST ? 'staged' : 'tree',
         counts: { fail: fails.length, warn: warns.length, info: findings.length - fails.length - warns.length },
         findings
     }, null, 2) + '\n');
 } else {
-    console.log('\n\ud83d\udd0e private-leak scan' + (FAST ? ' (staged content)' : '') + ': ' + TARGET + '\n');
+    console.log('\n\ud83d\udd0e private-leak scan' + (DIR_ROOT ? ' (artifact directory)' : FAST ? ' (staged content)' : '') + ': ' + (DIR_ROOT || TARGET) + '\n');
     if (!findings.length) console.log('  clean — nothing to report');
     for (const f of findings) {
         const mark = f.severity === 'fail' ? '\u2717' : f.severity === 'warn' ? '!' : '\u00b7';

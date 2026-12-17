@@ -13,7 +13,10 @@
 const args = process.argv.slice(2);
 const subcmd = args[0] || 'status';
 
-if (subcmd === '-h' || subcmd === '--help') {
+// Bare `node bin/api.js` (the CI smoke invocation) shows the usage screen.
+// `vant api` with no subcommand is handled by bin/vant.js as all-mode; the
+// utility CLI requires a subcommand (status/routes/tools/call/docs).
+if (args.length === 0 || subcmd === '-h' || subcmd === '--help') {
     console.log(`
 Vant API CLI - API utilities
 
@@ -73,8 +76,24 @@ async function run() {
             process.exit(2);
         }
         const mcp = require('../lib/mcp');
+        const { statusForResult, formatRefusal } = require('../lib/status-result');
         const result = await mcp.call(endpoint, {});
         console.log('Result:', JSON.stringify(result, null, 2));
+        // (round 122) a returned refusal must not read as success: print the
+        // JSON contract (above) AND the mapped class on stderr, then exit 1.
+        let verdict = statusForResult(result);
+        // A door refusal marked isError without a code key (e.g. an unknown
+        // tool: { error:'not found', tool, isError:true }) is still a refusal.
+        if (!verdict.refusal && result && result.isError === true) {
+            verdict = statusForResult(Object.assign({}, result, { ok: false }));
+        }
+        if (verdict.refusal) {
+            const detail = verdict.detail || verdict.message || 'refused';
+            const problems = result && Array.isArray(result.problems) && result.problems.length
+                ? ' (' + result.problems.join('; ') + ')' : '';
+            console.error('vant api call ' + endpoint + ': ' + detail + ' ' + formatRefusal(verdict) + problems);
+            process.exit(1);
+        }
     } else if (subcmd === 'docs' || subcmd === 'documentation') {
         const mcp = require('../lib/mcp');
         const tools = mcp.listTools();
@@ -86,4 +105,15 @@ async function run() {
     }
 }
 
-run().catch(console.error);
+run().catch(err => {
+    // (round 122) a THROWN refusal prints its mapped class and exits non-zero
+    // instead of dumping the error object and leaving rc 0.
+    const errors = require('../lib/error');
+    const { formatRefusal } = require('../lib/status-result');
+    const code = err && typeof err.code === 'string' && err.code ? err.code : null;
+    const status = errors.httpStatusFor(err);
+    const retryAfterSeconds = status === 429 ? errors.retryAfterFor(err, {}) : null;
+    const msg = err && err.message ? err.message : String(err);
+    console.error('vant api ' + subcmd + ': ' + msg + ' ' + formatRefusal({ code, status, retryAfterSeconds }));
+    process.exit(1);
+});

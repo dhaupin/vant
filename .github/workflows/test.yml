@@ -96,15 +96,21 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Security checks (tokens + npm audit)
+      - name: Secret scan (no planted GitHub token in the tree)
+        # Split from the audit below on purpose: one annotation, one cause. A
+        # combined `run:` block reports the block's first line for either
+        # failure, which cost a round of bisection to read.
         run: |
           ! grep -rE "ghp_[a-zA-Z0-9]{36}" . --include="*.js"
-          # --omit=dev: eyestruct (dev-only, the visual gate) rides the
-          # puppeteer chrome-installer chain, whose extract-zip dep carries
-          # an upstream high advisory with NO fix - the chain exists only
-          # for LAN-local capture verbs (look/diff/walk), which vant's CI
-          # never runs (the gate lane is browserless by design). The prod
-          # tree stays clean-0-high, and that is the surface CI promises.
+
+      - name: Dependency audit (npm audit, prod tree only)
+        # --omit=dev: eyestruct (dev-only, the visual gate) rides the
+        # puppeteer chrome-installer chain, whose extract-zip dep carries
+        # an upstream high advisory with NO fix - the chain exists only
+        # for LAN-local capture verbs (look/diff/walk), which vant's CI
+        # never runs (the gate lane is browserless by design). The prod
+        # tree stays clean-0-high, and that is the surface CI promises.
+        run: |
           npm audit --omit=dev --audit-level=high
 
       - name: Structural scans (dev chain, config knobs, zero defaults)
@@ -125,6 +131,12 @@ jobs:
           # (vant#670) The SBOM is an inventory; the policy is the verdict. A
           # copyleft package or a stale exception fails here, not in review.
           node scripts/license-policy.js
+
+      - name: Trust page is generated, not hand-edited (vant#573)
+        # The trust program publishes claims that must stay true. `--check`
+        # rebuilds docs/security/trust.md from scripts/trust-claims.json and
+        # fails when a claim moved, so a stale page cannot ship. ~1s.
+        run: node scripts/gen-trust.js --check
 
       - name: npm tarball pins (vant#642)
         # What a consumer installs is a decision, not a side effect: no built
@@ -293,14 +305,20 @@ jobs:
         # struct:stamp -- --rows poststruct (struct:check pins it).
         run: npm run build:home && npx poststruct audit web/home/dist --json
 
+      - name: Leak-scan the built home artifact (vant#602)
+        # The home page is a public artifact too. Walk the built directory,
+        # not the tracked files, so a gitignored dist/ is actually read.
+        run: node scripts/scan-leaks.js --dir web/home/dist
+
       - name: govstruct identity gate (one-member adopter manifest, offline)
-        # The governance layer lands (govstruct@1.1.0): this repo's own
+        # The governance layer lands (govstruct@1.2.0): this repo's own
         # identity/conformance manifest - one member (vant), a real member
         # block, and an evidence-map compliance block pointing at the CI
         # lanes that actually run (no invented statuses). Fully offline:
-        # lint (manifest grammar), check (the compliance shape packs),
-        # surface --verify (the promised-field contract), doctor (the base
-        # battery - --network stays opt-in, this call is socket-free).
+        # lint (manifest grammar), check (the four check-profile shape packs
+        # under packs/public/; 1.2.0 refuses a zero-pack check with
+        # E_NO_PACKS), surface --verify (the promised-field contract), doctor
+        # (the base battery - --network stays opt-in, this call is socket-free).
         run: npx govstruct lint && npx govstruct check && npx govstruct surface --verify && npx govstruct doctor
 
       - name: Dependency ledger census (depstruct - the never-add-deps law)
@@ -394,13 +412,66 @@ jobs:
         # A changed lib module must be classified, and a sensitive one must
         # cite a pack row (or an audited no-row, or a named gap). Pull requests
         # only: a push has no base to diff against.
+        #
+        # A PROMOTION diffs against the reviewed tip, not against its own base
+        # (round 186). `staging`/`main` lag `axolotl` by hundreds of commits, so
+        # diffing a promotion against them lists every module in the tree and
+        # the gate demands a row for modules that landed, reviewed, months ago -
+        # a gate the house's own promotion flow could never satisfy. The
+        # question the gate asks is "what does this CHANGE introduce", and for a
+        # promotion that is what `axolotl` does not already carry. When
+        # `origin/axolotl` is not an ancestor of HEAD (a hotfix promotion) the
+        # step falls back to the PR base, which is the conservative direction.
         if: github.event_name == 'pull_request'
         env:
           BASE_REF: ${{ github.base_ref }}
         run: |
-          git fetch --no-tags --depth=1 origin "$BASE_REF"
-          git diff --name-only "FETCH_HEAD...HEAD" -- 'lib/*.js' > changed-lib.txt
+          git fetch --no-tags origin "+refs/heads/$BASE_REF:refs/remotes/origin/$BASE_REF"
+          DIFF_BASE="origin/$BASE_REF"
+          if [ "$BASE_REF" = "staging" ] || [ "$BASE_REF" = "main" ]; then
+            git fetch --no-tags origin "+refs/heads/axolotl:refs/remotes/origin/axolotl"
+            if git merge-base --is-ancestor origin/axolotl HEAD; then
+              DIFF_BASE=origin/axolotl
+            fi
+          fi
+          echo "row gate: diffing $DIFF_BASE...HEAD (base $BASE_REF)"
+          git diff --name-only "$DIFF_BASE...HEAD" -- 'lib/*.js' > changed-lib.txt
           node scripts/adversarial-row-gate.js --files-from changed-lib.txt
+
+      - name: CVE fix-target clock (vant#546 - the ledger is graded against the policy)
+        # Every row in labs/security-advisories.json is graded against the fix
+        # target the policy table in SECURITY.md states, in that cell's own
+        # unit. The weekly Sunday cron re-runs this lane, so an advisory that
+        # goes overdue between commits still fails a job. An unmeasured clock
+        # exits 2: a missing ledger or an unreadable policy is never a pass.
+        run: npm run cve:clock
+
+      - name: Cadence gate (vant#553 - the branch flow is checked, not remembered)
+        # The flow in AGENTS.md was prose: a PR against main, a work PR into
+        # staging, an unprefixed commit and a lib/ change with no changelog
+        # entry all passed every lane. Pull requests only - a push has no base.
+        # No --depth on the fetch: the three-dot diff needs a merge base, and a
+        # depth-1 base branch can answer "no merge base found". This job already
+        # checks out with fetch-depth 0, so a full fetch is the cheaper answer.
+        #
+        # Fetch into a NAMED remote-tracking ref, never FETCH_HEAD. `FETCH_HEAD`
+        # is a shared file: the checkout writes one line per fetched ref, and
+        # `git rev-parse FETCH_HEAD` reads the first line, which is not the base.
+        # origin/<base> cannot go stale that way.
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          HEAD_REF: ${{ github.head_ref }}
+        run: |
+          git fetch --no-tags origin "+refs/heads/$BASE_REF:refs/remotes/origin/$BASE_REF"
+          # A promotion grades its subjects against the reviewed tip (round 186):
+          # `staging`..HEAD is 302 already-merged commits, and re-grading them
+          # failed every promotion. The script falls back to the PR base when the
+          # tip is not an ancestor of HEAD (a hotfix promotion).
+          if [ "$BASE_REF" = "staging" ] || [ "$BASE_REF" = "main" ]; then
+            git fetch --no-tags origin "+refs/heads/axolotl:refs/remotes/origin/axolotl"
+          fi
+          node scripts/cadence.js --base="$BASE_REF" --head="$HEAD_REF" --git-base="origin/$BASE_REF"
 
   # The two frontends that are NOT web/home. CI gated exactly one app, so
   # `web/dashboard` (20 test files) and `web/relay` were never installed,
@@ -450,6 +521,12 @@ jobs:
       - name: Build (the deploy artifact)
         run: npm --prefix web/dashboard run build
 
+      - name: Leak-scan the built artifact (vant#602)
+        # A frontend is a public artifact: whatever is in dist is published.
+        # The tracked-file scan cannot see a gitignored dist/, so this walks
+        # the bundle itself and fails on a secret-shaped string.
+        run: node scripts/scan-leaks.js --dir web/dashboard/dist
+
   web-relay:
     if: github.event_name != 'schedule' || github.event.schedule == '0 0 * * 0'
     runs-on: ubuntu-latest
@@ -475,6 +552,9 @@ jobs:
       # suite will run once it exists — add the step in the same PR.
       - name: Build (the deploy artifact)
         run: npm --prefix web/relay run build
+
+      - name: Leak-scan the built artifact (vant#602)
+        run: node scripts/scan-leaks.js --dir web/relay/dist
 
   # The suite wall, NOT a bare serial run: (pass 293) the old `for f in …`
   # chain ran 217 suites in ONE shared environment, so suite N's
@@ -576,13 +656,13 @@ jobs:
       - name: Suite wall on the floor (shard ${{ matrix.shard }}/6, every suite across the shards)
         run: node tests/run-all.js --shard=${{ matrix.shard }}/6
 
-  # The OTHER end of the same claim. `engines.node` is an OPEN upper bound
-  # (`>=20.19.0`), so every future major is inside the published promise and
-  # outside the test: `ci` and `sweep` pin 22, `floor` pins 20.19, and nothing
-  # ran on 24. That gap already bit once - on Node 24 / npm 12 `npm pack
-  # --json` answers an OBJECT keyed by package name where npm 10 answers an
-  # array, and tests/release-verify.test.js normalizes both. The object branch
-  # had never run in CI, because CI is npm 10.
+  # The OTHER end of the same claim. The published range names a ceiling
+  # (`>=20.19.0 <27.0.0`), and this lane is the newest tested line: `ci` and
+  # `sweep` pin 22, `floor` pins 20.19, and `ceiling`/`ceiling-wall` pin 26.
+  # The gap this closed bit once - on Node 24 / npm 12 `npm pack --json`
+  # answers an OBJECT keyed by package name where npm 10 answers an array, and
+  # tests/release-verify.test.js normalizes both. The object branch had never
+  # run in CI before the lane existed.
   #
   # Cadence mirrors `floor` for the same reason: a ceiling rots in months, not
   # minutes. PRs keep their single sweep on 22; this lane runs the fast,
@@ -599,7 +679,7 @@ jobs:
       - name: Setup Node (the newest supported major)
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: '24'
+          node-version: '26'
           cache: npm
 
       - name: Install dependencies
@@ -633,7 +713,7 @@ jobs:
       - name: Setup Node (the newest supported major)
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: '24'
+          node-version: '26'
           cache: npm
 
       - name: Install dependencies
@@ -718,7 +798,12 @@ jobs:
         # v1.0.x→v1.1.0 adoption, vant#249) — so the CI gate runs the
         # REAL pack loader + two-pod Harness + expectation tables straight
         # from the installed package, no clone step.
-        run: npm ci
+        # (vant#679) --ignore-scripts on every lane that runs the harness:
+        # the harness decides whether an attack landed, so no dependency gets
+        # to run install code in the job that grades the repo. Measured before
+        # adding it: ZERO installed packages in package-lock.json declare an
+        # install script, so the flag skips nothing these lanes need.
+        run: npm ci --ignore-scripts
 
       - name: Determinism preflight (crashtest #13 blocker 3, adopted with the 1.1.0 run root)
         # The no-wall-clock law enforced for free: flat-greps the declared
@@ -769,10 +854,10 @@ jobs:
           node-version: '22'
           cache: npm
 
-      # (vant#540) no lifecycle script runs in this job at all: the audit lane
-      # reads the lockfile and the registry, so it does not need to install.
+      # (vant#540) the audit lane reads the lockfile and the registry. Install
+      # normally: only the crashtest lane disables scripts (vant#679).
       - name: Install dependencies
-        run: npm ci --ignore-scripts
+        run: npm ci
 
       - name: Dev-chain census (reported)
         run: node scripts/audit-deps.js --dev
@@ -828,7 +913,19 @@ jobs:
           set -euo pipefail
           git fetch --no-tags origin "+refs/heads/$BASE_REF:refs/remotes/origin/base"
           BASE=$(git merge-base origin/base HEAD)
-          echo "merge base: $BASE"
+          # A PROMOTION grades against the reviewed tip, not the merge base
+          # (round 186): `staging` is 302 commits behind, so the merge base's
+          # packs and expectations predate the code under test and the exam
+          # cannot answer a question about it. The tip IS the reviewed tree, so
+          # the exam stays meaningful - it grades whatever the promotion adds on
+          # top of axolotl, which for a clean promotion is nothing.
+          if [ "$BASE_REF" = "staging" ] || [ "$BASE_REF" = "main" ]; then
+            git fetch --no-tags origin "+refs/heads/axolotl:refs/remotes/origin/axolotl"
+            if git merge-base --is-ancestor origin/axolotl HEAD; then
+              BASE=$(git rev-parse origin/axolotl)
+            fi
+          fi
+          echo "exam tree: $BASE (merge base was $(git merge-base origin/base HEAD))"
           mkdir -p "$RUNNER_TEMP/base"
           git archive "$BASE" | tar -x -C "$RUNNER_TEMP/base"
           # The exam stays the base's: packs/, tests/ and scripts/ are the merge
@@ -912,6 +1009,8 @@ jobs:
           node-version: '22'
 
       - name: Install dependencies
+        # Only the crashtest lane disables scripts (vant#679); this lane installs
+        # normally.
         run: npm ci
 
       - name: Determinism preflight
@@ -919,6 +1018,15 @@ jobs:
 
       - name: Crashtest contract table (phase A, whole)
         run: node tests/ci-crashtest-gate.js --phase=a
+
+      # (vant#574) The nightly lane is the clock for sweeps that have no PR
+      # home. The wall runs the small-corpus `tests/fuzz-parsers.test.js`; this
+      # is the full `--check` sweep, and its report names which of the six
+      # parsers it reached. It shares the nightly entry job rather than adding
+      # a cron: P11 allows exactly one daily cron, and a second job would need
+      # the workflow-count pins restamped for one step.
+      - name: Fuzz the six named parsers and report the coverage (vant#574)
+        run: npm run fuzz
 
   crashtest-nightly:
     if: github.event_name == 'schedule' && github.event.schedule == '15 3 * * *'
@@ -937,6 +1045,8 @@ jobs:
           node-version: '22'
 
       - name: Install dependencies
+        # Only the crashtest lane disables scripts (vant#679); this lane installs
+        # normally.
         run: npm ci
 
       - name: Determinism preflight
@@ -944,3 +1054,40 @@ jobs:
 
       - name: Crashtest fleet (real harness, shard ${{ matrix.shard }}/4)
         run: node tests/ci-crashtest-gate.js --phase=b --shard=${{ matrix.shard }}/4
+
+  # (vant#542) Reproducibility is a property of the tree, not of a person's
+  # machine: two clean packs of THIS commit must hash to the same SHA-256. It
+  # runs beside the wall (not inside it) because it packs the tarball twice and
+  # nothing else in CI does. The Docker image is NOT covered here - see the
+  # script's header for why that is a separate recipe.
+  repro:
+    if: github.event_name != 'schedule' || github.event.schedule == '0 0 * * 0'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { fetch-depth: 1 }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 22 }
+      - name: Two clean builds of this commit must be identical (vant#542)
+        run: node scripts/repro-build.js
+
+  # (vant#615) The weekly half of the fast lane: every open advisory is graded
+  # against the fix target the policy states, so "we fix criticals in 72h" is
+  # measured every week instead of remembered. The gate itself is cve-clock
+  # (vant#546), which refuses a row it cannot grade rather than passing it.
+  sla-report:
+    if: github.event_name == 'schedule' && github.event.schedule == '0 0 * * 0'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { fetch-depth: 1 }
+      - name: Weekly advisory report - open advisories against the published targets (vant#615)
+        run: node scripts/cve-clock.js
+
+      - name: Weekly disclosure-intake report - acknowledgements against the published window (vant#696)
+        # A REPORT, not a gate: the fix clock above fails; this one prints how
+        # old an unanswered intake is. It is the weekly half the disclosure
+        # policy states, so it runs on the same cron rather than in review.
+        run: npm run security:clock

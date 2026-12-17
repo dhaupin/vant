@@ -8,6 +8,7 @@
  *   node scripts/audit-runtime.js                # human output, exit 1 on a finding
  *   node scripts/audit-runtime.js --json         # machine output
  *   node scripts/audit-runtime.js --target <dir> # scan another tree
+ *   node scripts/audit-runtime.js --stamp-fs     # record the current fs census
  *
  * What gates
  *   `http`, `https`, `net`, `dns`, `child_process`, `vm` in `lib/**` outside
@@ -16,14 +17,18 @@
  *   (`lib/shell.js`), the vm contexts with code generation off. A module that
  *   requires one of them without a ledger row is a finding, printed file:line.
  *
- * What does NOT gate, and why that is not a blessing
- *   `fs`. Measured today: 95 files under `lib/` call the `fs` built-in
- *   directly. A gate that is red on every run for 95 files is a gate that gets
- *   switched off in a week, and the migration to `lib/storage/*` is its own
- *   piece of work. So the scan PRINTS the fs census on every run (file count,
- *   call sites) and exits 0 on it. The number is in the output; it is not
- *   forgotten, and it is not allowed to grow silently either - the census line
- *   names the count, so a diff in CI shows a new one.
+ * What is a RATCHET, not a gate
+ *   `fs`. Measured at this cut: 98 files under `lib/` call the `fs` built-in
+ *   directly, at 681 call sites. A gate that is red on every run for 98 files
+ *   is a gate that gets switched off in a week, and the migration to
+ *   `lib/storage/*` is its own piece of work. So the census is recorded in
+ *   `scripts/runtime-fs-baseline.json` and can only SHRINK by choice: a new
+ *   file that requires `fs`, or a new call site, exceeds the baseline and
+ *   fails the scan with `E_FS_CENSUS_GROWTH`. A migration that lowers the
+ *   count passes and prints the headroom; running `--stamp-fs` lowers the
+ *   baseline in the same commit, so the next new call cannot hide under it.
+ *   This is the issue's own example (`a new module calling fs.readFileSync`)
+ *   made mechanical: the present 98 files keep passing, a 99th does not.
  *
  * A ledger row is a decision, not a silence
  *   decision 'ok'   this file IS the sanctioned path for that module (the
@@ -39,6 +44,8 @@
 
 const fs = require('fs');
 const path = require('path');
+
+const FS_BASELINE_PATH = path.join(__dirname, 'runtime-fs-baseline.json');
 
 const MODS = '(?:node:)?(fs|http|https|net|dns|child_process|vm)';
 
@@ -79,6 +86,7 @@ const ALLOW = [
     { file: 'lib/connectors/gitea.js', mods: 'child_process', decision: 'ok', why: 'one FIXED command: execSync(\'git remote get-url origin\'), no caller data' },
     { file: 'lib/connectors/selfhosted.js', mods: 'child_process', decision: 'ok', why: 'one FIXED command: execSync(\'git remote get-url origin\'), no caller data' },
     { file: 'lib/connectors/node.js', mods: 'vm', decision: 'ok', why: 'runs connector code in a vm context with an explicit timeout on every runInContext' },
+    { file: 'lib/connectors/sandbox-worker.js', mods: 'vm', decision: 'ok', why: 'the worker entry (#588) runs ONE snippet in a null-prototype vm context with codeGeneration off and a timeout, inside the parent thread resource limits' },
     { file: 'lib/config.js', mods: 'vm', decision: 'ok', why: 'evaluates a config module in a vm with codeGeneration off (the round-4 escape is pinned in tests/audit-round4.test.js)' },
     { file: 'lib/config.js', mods: 'child_process', decision: 'ok', why: 'the OPTIONAL OS keychain read (vant#599): execFileSync on the platform tool (security / secret-tool) with fixed argv, no shell, stdin ignored and a 1500ms timeout; an absent tool answers null' },
     { file: 'lib/storage/config.js', mods: 'vm', decision: 'ok', why: 'same shape as lib/config.js: vm with codeGeneration off (tests/audit-round4.test.js)' },
@@ -189,10 +197,26 @@ function listJsFiles(dir) {
 }
 
 /**
- * @returns {{findings: Array, allowed: Array, gaps: Array, stale: Array,
- *            fsCensus: {files: number, calls: number, sample: string[]}}}
+ * The fs ratchet. The present census is the ceiling; growth fails, a shrink
+ * passes and prints the headroom, and a missing baseline on a repo run fails so
+ * deleting the file cannot disarm the check. Pure: the test pins it.
  */
-function scan(target = path.resolve(__dirname, '..')) {
+function fsRatchet(census, baseline) {
+    if (!baseline || typeof baseline.files !== 'number' || typeof baseline.calls !== 'number') {
+        return { missing: true, growth: [], baseline: null };
+    }
+    const growth = [];
+    if (census.files > baseline.files) growth.push({ kind: 'files', now: census.files, baseline: baseline.files });
+    if (census.calls > baseline.calls) growth.push({ kind: 'calls', now: census.calls, baseline: baseline.calls });
+    return { missing: false, growth, baseline: { files: baseline.files, calls: baseline.calls } };
+}
+
+/**
+ * @returns {{findings: Array, allowed: Array, gaps: Array, stale: Array,
+ *            fsCensus: {files: number, calls: number, sample: string[]},
+ *            fsRatchet: {missing: boolean, growth: Array, baseline: object|null}}}
+ */
+function scan(target = path.resolve(__dirname, '..'), opts = {}) {
     const root = path.join(target, 'lib');
     const findings = [];
     const allowed = [];
@@ -220,7 +244,21 @@ function scan(target = path.resolve(__dirname, '..')) {
     }
     const gaps = allowed.filter((r) => r.decision === 'gap');
     const repoScan = target === path.resolve(__dirname, '..');
-    return { findings, allowed, gaps, stale: repoScan ? staleRows(ALLOW, allowed) : [], fsCensus };
+    const baselinePath = opts.baselinePath !== undefined
+        ? opts.baselinePath
+        : (repoScan ? FS_BASELINE_PATH : null);
+    let baseline = null;
+    if (baselinePath) {
+        try { baseline = JSON.parse(fs.readFileSync(baselinePath, 'utf8')); } catch (_e) { baseline = null; }
+    }
+    const ratchet = baselinePath
+        ? fsRatchet(fsCensus, baseline)
+        : { missing: false, growth: [], baseline: null };
+    return {
+        findings, allowed, gaps,
+        stale: repoScan ? staleRows(ALLOW, allowed) : [],
+        fsCensus, fsRatchet: ratchet,
+    };
 }
 
 /** A row that matches no live require is a stale blessing. Pure: the test pins it. */
@@ -233,25 +271,70 @@ function main() {
     const json = process.argv.includes('--json');
     const at = process.argv.indexOf('--target');
     const target = at > -1 && process.argv[at + 1] ? path.resolve(process.argv[at + 1]) : path.resolve(__dirname, '..');
-    const { findings, allowed, gaps, stale, fsCensus } = scan(target);
+    const blAt = process.argv.indexOf('--fs-baseline');
+    const baselinePath = blAt > -1 && process.argv[blAt + 1]
+        ? path.resolve(process.argv[blAt + 1])
+        : (target === path.resolve(__dirname, '..') ? FS_BASELINE_PATH : null);
+    const { findings, allowed, gaps, stale, fsCensus, fsRatchet } = scan(target, { baselinePath });
+
+    // A deliberate lowering of the ceiling. Growth never stamps itself.
+    if (process.argv.includes('--stamp-fs')) {
+        if (fsRatchet.missing) {
+            console.error(`✗ refusing to stamp: baseline ${baselinePath} is missing or unreadable`);
+            process.exit(1);
+        }
+        if (fsRatchet.growth.length) {
+            console.error('✗ refusing to stamp: the census GREW past the baseline. Migrate the call, or explain the growth in the commit that stamps it.');
+            process.exit(1);
+        }
+        const next = {
+            schemaVersion: 1,
+            note: 'The fs census ceiling for scripts/audit-runtime.js. It may only SHRINK by choice: a migration lowers the count and runs --stamp-fs in the same commit. Growth fails the scan (E_FS_CENSUS_GROWTH); never stamp growth away.',
+            stamped: new Date().toISOString().slice(0, 10),
+            files: fsCensus.files,
+            calls: fsCensus.calls,
+        };
+        fs.writeFileSync(baselinePath, JSON.stringify(next, null, 2) + '\n');
+        console.log(`fs baseline stamped: ${next.files} file(s), ${next.calls} call site(s) -> ${path.relative(process.cwd(), baselinePath) || baselinePath}`);
+        process.exit(0);
+    }
+
+    const failed = findings.length || stale.length || fsRatchet.missing || fsRatchet.growth.length;
     if (json) {
-        process.stdout.write(JSON.stringify({ findings, gaps, reviewed: allowed.length - gaps.length, stale, fsCensus }, null, 2) + '\n');
+        process.stdout.write(JSON.stringify({
+            findings, gaps, reviewed: allowed.length - gaps.length, stale, fsCensus, fsRatchet,
+        }, null, 2) + '\n');
     } else {
         console.log('\nruntime scan: http/https/net/dns/child_process/vm in lib outside the ledger\n');
         for (const f of findings) console.log(`  ✗ ${f.file}:${f.line}  requires '${f.mod}' with no ledger row`);
         for (const s of stale) console.log(`  ✗ stale ledger row: ${s.file} (${s.mods}) matched no live require`);
+        if (fsRatchet.missing) {
+            console.log(`  ✗ E_FS_BASELINE_MISSING  no readable baseline at ${baselinePath} - the fs ratchet is disarmed`);
+        }
+        for (const g of fsRatchet.growth) {
+            console.log(`  ✗ E_FS_CENSUS_GROWTH  ${g.now} ${g.kind} against a baseline of ${g.baseline}`);
+        }
         if (gaps.length) {
             console.log('\n  known gaps (reviewed bypasses - fix is named):');
             for (const g of gaps) console.log(`  · ${g.file}:${g.line}  '${g.mod}' - ${g.why}`);
         }
-        console.log(`\n  fs census (measured, NOT gated): ${fsCensus.files} file(s), ${fsCensus.calls} call site(s)`
-            + (fsCensus.files ? ` - e.g. ${fsCensus.sample.join(', ')}` : ''));
+        const ceiling = fsRatchet.baseline
+            ? ` - baseline ${fsRatchet.baseline.files}/${fsRatchet.baseline.calls} (ratchet: growth fails, --stamp-fs lowers)`
+            : ' - no baseline (ratchet off for this target)';
+        console.log(`\n  fs census (measured, ratcheted): ${fsCensus.files} file(s), ${fsCensus.calls} call site(s)`
+            + ceiling + (fsCensus.files ? ` - e.g. ${fsCensus.sample.join(', ')}` : ''));
+        if (fsRatchet.baseline) {
+            const spare = (fsRatchet.baseline.files - fsCensus.files) + (fsRatchet.baseline.calls - fsCensus.calls);
+            if (spare > 0 && !fsRatchet.growth.length) {
+                console.log(`  · under the ceiling by ${spare} - run --stamp-fs in this commit to lower it`);
+            }
+        }
         console.log(`\n  ${findings.length} finding(s), ${allowed.length - gaps.length} reviewed, `
             + `${gaps.length} known gap(s), ${stale.length} stale\n`);
     }
-    process.exit(findings.length || stale.length ? 1 : 0);
+    process.exit(failed ? 1 : 0);
 }
 
-module.exports = { scan, scanText, staleRows, ALLOW, GATED };
+module.exports = { scan, scanText, staleRows, fsRatchet, ALLOW, GATED, FS_BASELINE_PATH };
 
 if (require.main === module) main();

@@ -149,6 +149,7 @@ function stamp(rows, date) {
 }
 
 function renderPage(rows, date) {
+    const readOnly = rows.filter((r) => r.door === 'read' && r.guest === 'read').length;
     return `---
 version: 0.8.6
 permalink: ${PERMALINK}
@@ -189,7 +190,7 @@ node scripts/tool-contract.js --probe --sample agent_list,compute_list
 \`\`\`
 
 The rule: a tool is READ-ONLY when BOTH name-based classifiers answer \`read\`,
-the door class and the guest verdict. On this tree that is 62 of 356 tools.
+the door class and the guest verdict. On this tree that is ${readOnly} of ${rows.length} tools.
 
 The probe runs the sample through the real dispatch path, each call in its own
 child process with \`VANT_BRAIN\` pointed at a fresh temp directory, and

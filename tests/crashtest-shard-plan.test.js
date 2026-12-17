@@ -102,8 +102,13 @@ async function main() {
 
     await test('P1 unsharded plan carries every pack and every library module', async () => {
         const packDirs = fs.readdirSync(path.join(ROOT, 'packs', 'public'));
-        assert(whole.packs.length === packDirs.length,
-            `planned ${whole.packs.length} packs, tree has ${packDirs.length}`);
+        // A check-profile pack is imported and validated in the contract suite, but it
+        // is not a scenario pack, so the plan names it apart (`checkPacks`) instead of
+        // sharding it. Both lists together still cover every pack dir - the discovery
+        // pin this test exists for.
+        const checkPacks = whole.checkPacks || [];
+        assert(whole.packs.length + checkPacks.length === packDirs.length,
+            `planned ${whole.packs.length} scenario + ${checkPacks.length} check pack(s), tree has ${packDirs.length}`);
         assert(whole.library.length >= 10, `planned only ${whole.library.length} library modules`);
         assert(!whole.shard, 'an unsharded plan must not claim a shard');
     });

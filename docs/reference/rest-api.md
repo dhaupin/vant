@@ -85,7 +85,9 @@ The `Helmet` class in `lib/server.js` defines a security-header set (`Content-Se
 
 Cross-origin browser access is opt-in. The door sends no `Access-Control-Allow-Origin` at all unless the caller's `Origin` is listed in `VANT_SERVER_CORS_ORIGINS` (or `server.corsOrigins`), and it never sends a blanket `*`. A page the operator happens to visit therefore cannot read this door's answers or drive `POST /call`, which runs any registered tool. Scripts, curl and local processes are unaffected: CORS is a browser rule, not an authentication rule.
 
-A refusal keeps its class rather than collapsing into a 200: an unknown tool is `404` (`NOT_FOUND`), a missing or invalid API key is `401`, a capability or permission denial (a sandbox `canWrite` refusal, an RLS denial) is `403` with its own code, a malformed body or a JSON-RPC shape violation is `400`, and rate/escrow pressure is `429` with `Retry-After`. A tool that ANSWERS with an error object (many do) still returns `200`, because that is the tool's answer, not the door's verdict.
+A refusal the door RAISES keeps its class rather than collapsing into a 200: an unknown tool is `404` (`NOT_FOUND`), a missing or invalid API key is `401`, a capability or permission denial (a sandbox `canWrite` refusal, an RLS denial) is `403` with its own code, a malformed body or a JSON-RPC shape violation is `400`, and rate/escrow pressure is `429` with `Retry-After`. The hint comes from one table (`errors.RETRY_AFTER_RULES`): a refusal that knows its window puts `details.retryAfterSeconds` on the error and that value wins; otherwise the code's rule applies - the limiter's TTL for the QoS codes, the seconds to the next `escrow.dayReset` boundary for `E_DAILY_CAP_EXCEEDED`, 60s for the budget family and the 1-minute limiters, 1h for the escrow quota window (`ESCROW_LIMIT`), and 1s for `E_SHED`. A hard cap that waiting cannot clear (`E_QUOTA`, `E_MAX_LEDGER`, a step or wall-clock agent ceiling) sends NO `Retry-After`, and no code gets a silent default.
+
+A refusal a tool RETURNS is different. **A returned refusal keeps its 200.** Many tools answer with a refusal object instead of throwing one: `{ ok: false, code }`, `{ error, code }`, or the schema gate's `{ error: "MCP_INPUT_INVALID" }`. The door answers `200` and puts that object in the body, because the object is the tool's answer, not the door's verdict. A 4xx would replace the body with a door error body, so the caller would lose the workId, the batch rows or the partial result it asked for. The code is still classed by `httpStatusFor`, so a client that wants a status can map it. See [Returned Refusals Keep Their 200](/reference/errors#returned-refusals-keep-their-200).
 
 The QoS knobs are administrable in-process:
 
@@ -157,6 +159,8 @@ before any registered route runs:
 | GET | `/islands` | Status alias: `{ vant: "running", face, version }` - island verbs are MCP tools |
 | GET | `/brain` | RETIRED on a face with no router (`server`): `410 Gone` with a pointer to the MCP brain verbs; the `api` face's router serves the `/brain*` rows below instead |
 | POST | `/call` | Execute any tool; accepts the JSON-RPC 2.0 `tools/call` envelope or flat `{ "tool", "args" }` |
+
+`POST /call` answers `200` when the tool returns a refusal object. The refusal is the tool's answer; the door keeps the transport honest. A refusal the door raises still answers its mapped status. See [Returned Refusals Keep Their 200](/reference/errors#returned-refusals-keep-their-200).
 
 ```bash
 curl http://localhost:3456/health

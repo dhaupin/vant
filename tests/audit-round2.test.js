@@ -231,6 +231,21 @@ function check(name, ok, detail) {
             const out = cfg.redactSecrets({ providers: { github: { token: 'ghp_deep' } }, keys: [{ apiKey: 'k_arr' }] });
             return out.providers.github.token.includes('****') && out.keys[0].apiKey.includes('****');
         })(), `-> ${JSON.stringify(cfg.redactSecrets({ providers: { github: { token: 'ghp_deep' } }, keys: [{ apiKey: 'k_arr' }] }))}`);
+    check('G6: maskIfSecret masks relay gate and channel keys (including case variants)',
+        (() => {
+            const gate = cfg.maskIfSecret('relay.gateKey', 'relay-gate-secret-pin');
+            const channel = cfg.maskIfSecret('relay.channelKey', 'relay-channel-secret-pin');
+            const upper = cfg.maskIfSecret('Relay.GateKey', 'relay-gate-secret-pin');
+            return gate === '****' && channel === '****' && upper === '****';
+        })(), `gate=${JSON.stringify(cfg.maskIfSecret('relay.gateKey', 'relay-gate-secret-pin'))} channel=${JSON.stringify(cfg.maskIfSecret('relay.channelKey', 'relay-channel-secret-pin'))}`);
+    check('G7: redactSecrets masks relay gateKey and channelKey leaves in a section object',
+        (() => {
+            const src = { relay: { gateKey: 'relay-gate-secret-pin', channelKey: 'relay-channel-secret-pin', enabled: true } };
+            const out = cfg.redactSecrets(src);
+            const text = JSON.stringify(out);
+            return out.relay.gateKey === '****' && out.relay.channelKey === '****'
+                && out.relay.enabled === true && !text.includes('relay-gate-secret-pin') && !text.includes('relay-channel-secret-pin');
+        })(), `-> ${JSON.stringify(cfg.redactSecrets({ relay: { gateKey: 'relay-gate-secret-pin', channelKey: 'relay-channel-secret-pin', enabled: true } }))}`);
 
     // ---- H. The read-class, capless `vant_storage_read` door served the
     //         persisted config file (models/private/*/config.json) VERBATIM,

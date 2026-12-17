@@ -22,6 +22,7 @@ Vant talks to the outside world through a small set of well-worn doors. Some hav
 | [Agent Skills](/vant/integrations/agent-skills) | Skill packages agents can load |
 | [Hybrid Sync](/vant/integrations/hybrid) | Public/private brain split sync |
 | [Git Vector Mode](/vant/integrations/git-vector-mode) | Keep the vector index in git as a base plus a mergeable delta |
+| [Fleet Boundary](/vant/integrations/fleet-boundary) | What Vant takes from the family, and how a connector adapts railyard's contract |
 
 Sync is not GitHub-only. The sync layer auto-detects the host from the remote URL, so GitLab, Bitbucket, Gitea, and self-hosted Git work with the same `vant sync` door (see [Sync](/vant/operations/sync)).
 

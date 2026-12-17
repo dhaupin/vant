@@ -1,0 +1,79 @@
+---
+version: 0.8.6
+permalink: /security/dependency-admission
+layout: default
+title: Dependency Admission
+nav_order: 142
+description: What a new dependency must prove before it lands, the ledger row template, and the per-lane size budget the gate enforces.
+---
+
+# Dependency admission
+
+`scripts/audit-deps.js` is the dependency ledger. The ledger records a decision after it was made. The admission gate makes a **new** dependency prove itself before it lands.
+
+## Run the gate
+
+```bash
+npm run lint:deps -- --require-new
+```
+
+To grade a candidate manifest without touching the live tree:
+
+```bash
+node scripts/audit-deps.js --require-new --manifest path/to/package.json
+```
+
+The gate exits `0` when every new dependency has a complete ledger row and fits its lane budget. It exits `1` with a named failure otherwise, and `2` when the manifest cannot be read.
+
+## The baseline
+
+The 17 rows that existed when the gate landed are grandfathered. The gate skips them, so the current fleet passes unchanged. The check applies to every dependency added after that set.
+
+A dependency that is declared but has **no** row still fails the full census, as it always did.
+
+## Row template
+
+A new row in the `LEDGER` object in `scripts/audit-deps.js` names five fields:
+
+| Field | What it answers |
+|-------|-----------------|
+| `lane` | Where the dep serves: `code`, `ci`, `config`, `peer` or `record`. |
+| `license` | The licence the reviewer accepted. |
+| `why` | The job the dep does, in one honest sentence. |
+| `size` | The unpacked size, in bytes or as a `180 KB` / `2 MB` value. |
+| `alternatives` | What you ruled out, and why. |
+
+```js
+'example-dep': {
+    lane: 'code',
+    license: 'MIT',
+    why: 'runtime dep: the one parser the format lane reads',
+    size: '180 KB',
+    alternatives: 'the in-tree parser cannot read this format; a hand-written one is larger than the dep',
+    note: 'the longer note the census prints',
+},
+```
+
+The gate checks that the fields are present and that `size` fits the lane. It does not judge whether `why` or `alternatives` are true. A human reviewer does that. The gate stops a silent addition, not a dishonest sentence.
+
+## Size budget
+
+A dependency that ships in the artifact gets the tightest leash.
+
+| Lane | Budget |
+|------|--------|
+| `code` | 1 MiB |
+| `ci` | 4 MiB |
+| `config` | 1 MiB |
+| `peer` | 512 KiB |
+| `record` | 512 KiB |
+
+A 2 MB dependency on the `code` lane fails. A CI tool that never enters the artifact may be larger.
+
+## What this gate is not
+
+- It does not fetch the registry. Licence, size and maintenance signals are declarations, checked for presence and plausibility, not verified against npm.
+- It does not replace `npm audit`. The shipped and dev-chain advisories are separate lanes (`npm run audit:dev`).
+- It does not block a dependency that already has a row. Changing a row is a reviewed diff, not a gate event.
+
+The pins are in `tests/dep-admission.test.js`.
