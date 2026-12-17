@@ -3816,3 +3816,22 @@ edits and un-moves committed work.** Two of this round's edits were made while
 HEAD sat on the promote branch and were lost by a `git reset --hard
 origin/axolotl`; check `git branch --show-current` before every edit batch, and
 `git status` before any reset.
+
+### R186-6: a red tip is not someone else's problem (the base repair)
+`axolotl` moved to `04b17b53` (a concurrent lane's Round 185) and that tip was RED
+on five jobs. A red tip blocks every promotion, so each gap is fixed at its cause:
+`E_BRAIN_RUNTIME_STATE` (a new refusal at `mcp.js:417`) needed a 400 row in
+`lib/status-literals.js`; two generated matrices (`labs/{capability,tool-refusal}-matrix.md`)
+needed regenerating; and four `vant-dashboard` rows had never passed because a
+property-scoped door needs TWO seats the ride never gave it - the site origin
+(`VANT_PROPERTY_<ID>_ORIGIN`; absent = a documented 503) and the pod's `/mcp/exec`
+seat check (offline = DNS = a correct `E_GUEST_VERIFY_FAILED`).
+- Pack fix: `PROP_ENV` seated on every shape that names a `property:`.
+- Run-root fix: the `dash-auth` arm takes an opt-in `podStub` (stub-miss = typed
+  599, never a hang), mirroring the relay child's `spec.fetchStub` precedent.
+- **A skipped row looks exactly like a green row to the gate.** After the fix,
+  re-run the pack ALONE (`node scripts/crashtest-run.js --pack=vant-dashboard`)
+  and read the verdict text: "not armed" is a skip, not a pass.
+- **Watch the tip while you work.** A concurrent lane can push to `axolotl`
+  mid-session; `git ls-remote origin refs/heads/axolotl` before trusting your base,
+  and expect your PR's CI to inherit the tip's red.
