@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { actions, getState, useApp, type DashRole } from "../state";
 import { Help } from "./Tooltip";
 import { Lander } from "./Lander";
+import { AppLink } from "./AppLink";
 import { timeoutSignal } from "../api";
 
 /**
@@ -104,6 +105,9 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
         </div>
       );
     }
+    // Onboarding is the one page a visitor can read before sign-in: it can
+    // connect a pod with a tab-only seat, and it offers a sign-in link.
+    if (isOnboardingPath()) return children;
     return <Lander />;
   }
   return children;
@@ -115,6 +119,19 @@ function getProperty(): string {
   } catch {
     return "local";
   }
+}
+
+/** True only on /onboarding (trailing slash allowed); other routes stay gated. */
+export function isOnboardingPath(pathname?: string): boolean {
+  let p = pathname;
+  if (p === undefined) {
+    try {
+      p = window.location.pathname;
+    } catch {
+      return false;
+    }
+  }
+  return String(p || "").replace(/\/+$/, "") === "/onboarding";
 }
 
 type Step =
@@ -372,8 +389,8 @@ function EmailMode({
         )}
         {err ? <SupportErr err={err} /> : null}
         <p className="mt-4 text-xs text-ink-soft">
-          After sign-in, link your pod seat on the Settings page under
-          Pod access.
+          After sign-in, follow the setup steps on the{" "}
+          <AppLink to="/onboarding">Connect page</AppLink> to link your pod seat.
         </p>
       </div>
     );

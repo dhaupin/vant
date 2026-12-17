@@ -99,6 +99,8 @@ export function setUiInstance(property: string, moduleId: string, instance: stri
  *  navigation (a deep link, or 3.5's returnTo) always wins. */
 export function routeToRestore(state: UiState, currentPath: string, knownRoutes: readonly string[]): string | null {
   if (currentPath !== "/") return null;
-  if (!state.route || state.route === "/") return null;
+  // Setup is a task, not a content destination: restoring /onboarding would
+  // trap the root route after a full-page "Open the live board" link.
+  if (!state.route || state.route === "/" || state.route === "/onboarding") return null;
   return knownRoutes.includes(state.route) ? state.route : null;
 }

@@ -110,4 +110,8 @@ describe("boot route restore", () => {
     expect(routeToRestore({ category: null, route: "/gone", instance: {} }, "/", routes)).toBeNull();
     expect(routeToRestore({ category: null, route: null, instance: {} }, "/", routes)).toBeNull();
   });
+
+  it("never restores the onboarding task over the root board", () => {
+    expect(routeToRestore({ category: null, route: "/onboarding", instance: {} }, "/", ["/", "/onboarding", "/budgets"])).toBeNull();
+  });
 });

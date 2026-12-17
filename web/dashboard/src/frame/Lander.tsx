@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Modal, useModal } from "./Modal";
 import { SignInPanel } from "./AuthGate";
+import { AppLink } from "./AppLink";
 import { actions, useApp } from "../state";
 import { renderMarkdown } from "../lib/lilmd";
 import { timeoutSignal } from "../api";
@@ -176,8 +177,10 @@ function BuiltInGloss() {
       </div>
       <p className="mt-6 max-w-2xl text-xs text-ink-soft">
         Access comes from a running Vant pod. Ask the pod owner for a guest token,
-        then link it in Settings after you sign in. Admins can also use a
-        short-lived operator seat. New here? Start with the links below.
+        then follow the setup steps on the{" "}
+        <AppLink to="/onboarding">Connect page</AppLink> — no account needed for a
+        tab-only seat. Admins can also use a short-lived operator seat. New here?
+        Start with the links below.
       </p>
     </div>
   );
