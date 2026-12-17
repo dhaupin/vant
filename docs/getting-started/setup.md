@@ -26,6 +26,16 @@ vant setup
 
 If `vant` is not on your PATH yet, run the same commands as `node bin/vant.js init` and `node bin/vant.js setup` from the repo root.
 
+## Dashboard Onboarding
+
+Open the dashboard and follow its `/onboarding` page to connect a pod:
+
+1. Choose **This site's connection** when the hosting project already attaches a pod, or choose **Direct pod address** and enter `http://localhost:3457` after running `vant mcp`.
+2. Add a guest seat. Create one with `vant guest issue --name dashboard` and paste the `vguest_` token. Admins can bind a short-lived operator seat in `/settings` with `vant guest seat --name dashboard`.
+3. Open the live board.
+
+If another device shows a pairing code, redeem it on `/pairing`; that returns the guest token and links the profile encryption key in one step. `/status` checks the site connection, pod health, and pod actions.
+
 ## Upgrading an old (single-brain) install
 
 Vant (the axolotl line, v0.8.6) stores brains in per-brain directories (`models/public/<brain>/`, `models/private/<brain>/`) plus a brain stack in `models/state.json`. If your install predates this (files sitting flat in `models/public/`), **`vant start` migrates you automatically** on first run and shows a confirmation banner, your brain name defaults to `vant`.

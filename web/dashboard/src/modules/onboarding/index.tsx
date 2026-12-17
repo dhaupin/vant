@@ -1,37 +1,22 @@
-import { useState } from "react";
-import { Link } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
 import { actions, useApp } from "../../state";
-import { Help } from "../../frame/Tooltip";
-import { timeoutSignal } from "../../api";
+import { health, timeoutSignal, tools } from "../../api";
+import { AppLink } from "../../frame/AppLink";
+import { useDoorOpen, useOperatorSeat } from "../../frame/conn";
+import { EmptyState, Progress } from "../../frame/ui";
 
 /**
- * Module: onboarding (wave 19.25). THE CONNECT-your-vant walk: three
- * typed steps, live verdicts at each — no faked greens anywhere.
+ * Module: onboarding. The first-run connect walk: three typed steps, live
+ * verdicts at each, no faked greens anywhere.
  *
- *   1. Start the pod door — vant mcp, address check against /health and
- *                           /mcp/tools (same truth the Settings card pins)
- *   2. Add a guest token  — the vguest_ paste, right here (same bind law
- *                           as Settings: server-side with a session,
- *                           tab storage without)
- *   3. Open your board    — the live board, already riding the lane
+ *   1. Connection      — this site's built-in pod link, or a direct pod door
+ *                        address verified against /health and /mcp/tools
+ *   2. Guest token     — the vguest_ paste, with pairing and operator links
+ *   3. Open your board — the live board once a seat is active
  *
- * Nothing here calls a relay or a bridge it did not verify; every
- * refusal names why (the pass-217 honesty directive).
+ * A user who signs in with email lands on the board with a setup banner; this
+ * page turns that banner into a short, honest checklist.
  */
-
-function Step({ n, title, children }: { n: number; title: string; children: React.ReactNode }) {
-  return (
-    <section className="mt-6 rounded-lg border border-line bg-surface p-4">
-      <div className="mb-2 flex items-center gap-2">
-        <span className="rounded-full border border-line px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-ink-soft">
-          Step {n}
-        </span>
-        <h2 className="text-base font-semibold">{title}</h2>
-      </div>
-      {children}
-    </section>
-  );
-}
 
 /** Count tools from the /mcp/tools answer; null when the response is not a usable tools list. */
 export function readToolsCount(ok: boolean, body: unknown): number | null {
@@ -40,7 +25,221 @@ export function readToolsCount(ok: boolean, body: unknown): number | null {
   return Array.isArray(tools) ? tools.length : null;
 }
 
-function DoorStep() {
+export type NormalizedEndpoint =
+  | { ok: true; origin: string }
+  | { ok: false; why: string };
+
+/** Accept only an http(s) origin; a wrong scheme or junk text never gets saved. */
+export function normalizePodEndpoint(raw: string): NormalizedEndpoint {
+  const value = raw.trim().replace(/\/+$/, "");
+  if (!value) {
+    return { ok: false, why: "Enter a pod address with http:// or https://." };
+  }
+  let parsed: URL;
+  try {
+    parsed = new URL(value);
+  } catch {
+    return { ok: false, why: "Enter a valid URL with http:// or https://." };
+  }
+  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+    return { ok: false, why: "Use an http:// or https:// address." };
+  }
+  return { ok: true, origin: parsed.origin };
+}
+
+export type SiteProbe =
+  | { ok: true; tools: number }
+  | { ok: false; why: string };
+
+type HealthRead = () => Promise<{ status?: string | number; ok?: boolean }>;
+type ToolsRead = () => Promise<unknown>;
+
+/** Probe the site bridge's health and tool list; a half answer is not a pass. */
+export async function probeSiteConnection(
+  readHealth: HealthRead = health,
+  readTools: ToolsRead = tools,
+): Promise<SiteProbe> {
+  let h: { status?: string | number; ok?: boolean } | null;
+  try {
+    h = await readHealth();
+  } catch (error) {
+    return {
+      ok: false,
+      why: error instanceof Error ? error.message : "The site connection did not answer.",
+    };
+  }
+  if (!h || (h.status !== "ok" && h.ok !== true)) {
+    return {
+      ok: false,
+      why: "Something answered, but it is not a healthy Vant pod. Check the site connection.",
+    };
+  }
+  let list: unknown;
+  try {
+    list = await readTools();
+  } catch (error) {
+    return {
+      ok: false,
+      why: error instanceof Error ? error.message : "The site connection did not return the action list.",
+    };
+  }
+  const count = readToolsCount(true, list);
+  if (count === null) {
+    return {
+      ok: false,
+      why: "The pod health check passed, but its action list did not answer correctly.",
+    };
+  }
+  return { ok: true, tools: count };
+}
+
+export type SetupProgress = {
+  done: number;
+  total: number;
+  complete: boolean;
+  steps: Array<{ key: "connection" | "seat" | "board"; label: string; done: boolean }>;
+};
+
+export function setupProgress(input: {
+  directSaved: boolean;
+  siteOk: boolean;
+  seatReady: boolean;
+}): SetupProgress {
+  const connection = input.directSaved || input.siteOk;
+  const seat = input.seatReady;
+  const board = connection && seat;
+  const steps: SetupProgress["steps"] = [
+    { key: "connection", label: "Connection", done: connection },
+    { key: "seat", label: "Guest seat", done: seat },
+    { key: "board", label: "Live board", done: board },
+  ];
+  const done = steps.filter((step) => step.done).length;
+  return { done, total: steps.length, complete: done === steps.length, steps };
+}
+
+function Step({
+  n,
+  title,
+  ready,
+  children,
+}: {
+  n: number;
+  title: string;
+  ready?: boolean;
+  children: React.ReactNode;
+}) {
+  return (
+    <section
+      className="mt-4 rounded-lg border border-line bg-surface p-4"
+      data-testid={`onboarding-step-${n}`}
+    >
+      <div className="mb-2 flex flex-wrap items-center gap-2">
+        <span className="rounded-full border border-line px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-ink-soft">
+          Step {n}
+        </span>
+        <h2 className="text-base font-semibold">{title}</h2>
+        {ready ? (
+          <span className="ml-auto rounded-full border border-moss/40 bg-moss/10 px-2 py-0.5 text-[10px] font-medium text-moss">
+            Ready
+          </span>
+        ) : null}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+function CommandBlock({ command }: { command: string }) {
+  const [copyState, setCopyState] = useState<"idle" | "ok" | "fail">("idle");
+  const copy = async () => {
+    try {
+      if (typeof navigator === "undefined" || !navigator.clipboard?.writeText) {
+        throw new Error("Clipboard not available");
+      }
+      await navigator.clipboard.writeText(command);
+      setCopyState("ok");
+    } catch {
+      setCopyState("fail");
+    }
+  };
+  return (
+    <div className="mt-2">
+      <div className="flex flex-wrap items-center gap-2">
+        <pre className="min-w-0 flex-1 overflow-x-auto rounded-md border border-line bg-paper px-3 py-2 font-mono text-xs text-ink">
+          {command}
+        </pre>
+        <button
+          type="button"
+          onClick={() => void copy()}
+          className="rounded-md border border-line px-2 py-1 text-xs hover:bg-ink/5"
+        >
+          {copyState === "ok" ? "Copied" : "Copy"}
+        </button>
+      </div>
+      {copyState === "fail" ? (
+        <p role="status" className="mt-1 text-[10px] text-ink-soft">
+          Could not copy. Select the command and copy it yourself.
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+type SiteState =
+  | { kind: "idle" }
+  | { kind: "checking" }
+  | { kind: "ok"; tools: number }
+  | { kind: "bad"; why: string };
+
+function SiteConnectionPanel({
+  state,
+  onCheck,
+}: {
+  state: SiteState;
+  onCheck: () => void;
+}) {
+  return (
+    <div data-testid="site-connection">
+      <p className="text-sm text-ink-soft">
+        If your site owner attached a Vant pod to this dashboard, use the
+        built-in connection. No address is needed.
+      </p>
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          onClick={onCheck}
+          disabled={state.kind === "checking"}
+          className="rounded-md border border-line px-2.5 py-1.5 text-xs hover:bg-ink/5 disabled:opacity-50"
+        >
+          {state.kind === "checking" ? "Checking…" : "Check this site's connection"}
+        </button>
+        <AppLink to="/status" className="text-xs">
+          Open Status
+        </AppLink>
+      </div>
+      <p className="mt-2 text-xs text-ink-soft" role={state.kind === "bad" ? "alert" : "status"}>
+        {state.kind === "idle" && "The site connection has not been checked yet."}
+        {state.kind === "checking" && "Checking this site's connection…"}
+        {state.kind === "ok" && (
+          <span className="text-moss">
+            ✓ Connected through this site. This pod offers {state.tools} action
+            {state.tools === 1 ? "" : "s"}.
+          </span>
+        )}
+        {state.kind === "bad" && <span className="text-accent">✗ {state.why}</span>}
+      </p>
+      {state.kind === "bad" ? (
+        <p className="mt-1 text-xs text-ink-soft">
+          If you run the pod yourself, choose{" "}
+          <span className="font-medium text-ink">Direct pod address</span> above
+          and enter its address.
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+function DirectDoorStep() {
   const saved = useApp((s) => s.podEndpoint);
   const [draft, setDraft] = useState(saved);
   const [state, setState] = useState<
@@ -51,30 +250,29 @@ function DoorStep() {
   >({ kind: "idle" });
 
   const verify = () => {
-    const ep = draft.trim().replace(/\/+$/, "");
-    if (!ep) {
+    const restored = normalizePodEndpoint(draft);
+    if (!draft.trim()) {
       actions.setPodEndpoint("");
-      setState({ kind: "bad", why: "Address cleared. The dashboard will use this site's built-in connection again." });
+      setState({
+        kind: "bad",
+        why: "Address cleared. The dashboard will use this site's connection again.",
+      });
       return;
     }
-    let parsed: URL;
-    try {
-      parsed = new URL(ep);
-    } catch {
-      setState({ kind: "bad", why: "Enter a valid URL with http:// or https://." });
+    if (!restored.ok) {
+      setState({ kind: "bad", why: restored.why });
       return;
     }
-    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
-      setState({ kind: "bad", why: "Use an http:// or https:// address." });
-      return;
-    }
-    const origin = parsed.origin;
+    const origin = restored.origin;
     setState({ kind: "checking" });
     fetch(origin + "/health", { signal: timeoutSignal(8_000) })
       .then((r) => (r.ok ? r.json().then((j: { status?: unknown }) => j) : undefined))
-      .then(async (health) => {
-        if (!health || health.status !== "ok") {
-          setState({ kind: "bad", why: "Something answered, but it is not a Vant pod. The health check failed, so the address was not saved." });
+      .then(async (healthBody) => {
+        if (!healthBody || healthBody.status !== "ok") {
+          setState({
+            kind: "bad",
+            why: "Something answered, but it is not a Vant pod. The health check failed, so the address was not saved.",
+          });
           return;
         }
         try {
@@ -82,32 +280,40 @@ function DoorStep() {
           const j: unknown = await t.json().catch(() => null);
           const n = readToolsCount(t.ok, j);
           if (n === null) {
-            setState({ kind: "bad", why: "The pod health check passed, but its action list did not load from this browser." });
+            setState({
+              kind: "bad",
+              why: "The pod health check passed, but its action list did not load from this browser.",
+            });
             return;
           }
           actions.setPodEndpoint(origin);
           setState({ kind: "ok", origin, tools: n });
         } catch {
-          setState({ kind: "bad", why: "The pod health check passed, but its action list did not load from this browser." });
+          setState({
+            kind: "bad",
+            why: "The pod health check passed, but its action list did not load from this browser.",
+          });
         }
       })
       .catch(() => {
-        setState({ kind: "bad", why: "This browser cannot reach that address. Check that the pod is running and the URL is right. An https page can reach http://localhost but not another http:// address on your network." });
+        setState({
+          kind: "bad",
+          why: "This browser cannot reach that address. Check that the pod is running and the URL is right. An https page can reach http://localhost but not another http:// address on your network.",
+        });
       });
   };
 
   return (
-    <Step n={1} title="Start the MCP door and enter its address">
-      <p className="text-sm text-ink-soft">
+    <div data-testid="direct-connection">
+      <h3 className="text-sm font-semibold">Start the MCP door and enter its address</h3>
+      <p className="mt-1 text-sm text-ink-soft">
         Run the MCP door on the computer that hosts your pod, then enter its
         address below. The default local address is{" "}
-        <span className="font-mono text-ink">http://localhost:3457</span>.
-        The <span className="font-mono text-ink">vant all</span> command also
-        serves the REST API on 3456.
+        <span className="font-mono text-ink">http://localhost:3457</span>. The{" "}
+        <span className="font-mono text-ink">vant all</span> command also serves
+        the REST API on 3456.
       </p>
-      <pre className="mt-2 overflow-x-auto rounded-md border border-line bg-paper px-3 py-2 font-mono text-xs text-ink">
-        vant mcp
-      </pre>
+      <CommandBlock command="vant mcp" />
       <label className="mt-3 block">
         <span className="text-xs text-ink-soft">Pod address</span>
         <div className="mt-1 flex flex-col gap-2 sm:flex-row">
@@ -115,7 +321,9 @@ function DoorStep() {
             type="url"
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
-            onKeyDown={(e) => { if (e.key === "Enter") verify(); }}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") verify();
+            }}
             placeholder="http://localhost:3457"
             className="min-w-0 w-full rounded-md border border-line bg-surface px-2 py-1 font-mono text-xs sm:flex-1"
           />
@@ -139,19 +347,19 @@ function DoorStep() {
           </span>
         )}
         {state.kind === "idle" && !saved && (
-          <span>No pod address set. The dashboard uses this site&apos;s built-in connection.</span>
+          <span>No pod address set. Enter one above, or use this site&apos;s connection.</span>
         )}
         {state.kind === "bad" && <span className="text-accent">✗ {state.why}</span>}
         {state.kind === "ok" && (
           <span>
-            ✓ Connected to <span className="font-mono text-ink">{state.origin}</span>.
-            {" "}This pod offers {state.tools} action{state.tools === 1 ? "" : "s"}. The dashboard
+            ✓ Connected to <span className="font-mono text-ink">{state.origin}</span>.{" "}
+            This pod offers {state.tools} action{state.tools === 1 ? "" : "s"}. The dashboard
             now uses this address. If the pod needs a key, some calls from another site may
             still be refused; the pod&apos;s own checks apply.
           </span>
         )}
       </p>
-    </Step>
+    </div>
   );
 }
 
@@ -209,13 +417,11 @@ function TokenStep() {
   };
 
   return (
-    <Step n={2} title="Add a guest token">
+    <>
       <p className="text-sm text-ink-soft">
         Create a guest token on the pod, then paste it below:
       </p>
-      <pre className="mt-2 overflow-x-auto rounded-md border border-line bg-paper px-3 py-2 font-mono text-xs text-ink">
-        vant guest issue
-      </pre>
+      <CommandBlock command="vant guest issue --name dashboard" />
       <form onSubmit={submit} className="mt-3 flex flex-col items-stretch gap-2 sm:flex-row sm:items-end">
         <input
           type="password"
@@ -248,56 +454,210 @@ function TokenStep() {
       </p>
       {note ? <p role="status" className="mt-2 text-xs text-ink-soft">{note}</p> : null}
       {err ? <p role="alert" className="mt-2 text-xs text-err">{err}</p> : null}
-    </Step>
+      <p className="mt-3 text-xs text-ink-soft">
+        Have a pairing code? <AppLink to="/pairing">Redeem it on Pairing</AppLink> to
+        get a guest token and an encryption key in one step.
+      </p>
+      {account?.role === "admin" && !operatorActive ? (
+        <p className="mt-1 text-xs text-ink-soft">
+          Admin? Bind a short-lived operator seat in{" "}
+          <AppLink to="/settings">Settings</AppLink> to use admin actions.
+        </p>
+      ) : null}
+    </>
   );
 }
 
-function BoardStep() {
+function BoardStep({ ready, operatorSeat }: { ready: boolean; operatorSeat: boolean }) {
   const where = useApp((s) => !!s.podEndpoint);
   return (
-    <Step n={3} title="Open your board">
+    <>
       <p className="text-sm text-ink-soft">
         {where
           ? "Your pod address is set. The live board connects to it directly, and calls use the same path. Chain shows that path."
           : "No pod address is set. The board uses this site's built-in connection and its attached properties."}
       </p>
+      {!ready ? (
+        <div className="mt-3">
+          <EmptyState
+            title="No seat is connected yet"
+            detail={
+              <p className="mt-1 text-ink-soft">
+                Add a guest token in step 2 first. The live board opens when a seat
+                can reach this pod.
+              </p>
+            }
+          />
+        </div>
+      ) : null}
       <div className="mt-3 flex flex-wrap gap-2">
-        <Link
+        <AppLink
           to="/"
           className="rounded-md bg-accent px-3 py-1.5 text-xs font-medium text-paper hover:bg-accent-deep"
         >
           Open the live board
-        </Link>
-        <Link
+        </AppLink>
+        <AppLink
           to="/chain"
           className="rounded-md border border-line px-3 py-1.5 text-xs hover:bg-ink/5"
         >
           View the route
-        </Link>
+        </AppLink>
+        {ready ? (
+          <AppLink
+            to="/agents"
+            className="rounded-md border border-line px-3 py-1.5 text-xs hover:bg-ink/5"
+          >
+            See agents
+          </AppLink>
+        ) : null}
+        {ready && operatorSeat ? (
+          <AppLink
+            to="/work"
+            className="rounded-md border border-line px-3 py-1.5 text-xs hover:bg-ink/5"
+          >
+            Assign work
+          </AppLink>
+        ) : null}
       </div>
       <p className="mt-3 text-xs text-ink-soft">
-        Step 1 checks the pod address from this browser. An https page can
-        reach <span className="font-mono">http://localhost</span> but not
-        another http address. Step 2 keeps the guest token on the server when
-        you are signed in, or in this tab when you are not.
+        Step 1 checks the connection from this browser. An https page can reach{" "}
+        <span className="font-mono">http://localhost</span> but not another http
+        address. Step 2 keeps the guest token on the server when you are signed
+        in, or in this tab when you are not.
       </p>
-    </Step>
+    </>
   );
 }
 
 export default function Onboarding() {
+  const property = useApp((s) => s.property);
+  const savedEndpoint = useApp((s) => s.podEndpoint);
+  const open = useDoorOpen();
+  const operatorSeat = useOperatorSeat();
+  const [mode, setMode] = useState<"site" | "direct">(savedEndpoint ? "direct" : "site");
+  const [site, setSite] = useState<SiteState>({ kind: "idle" });
+
+  const checkSite = () => {
+    setSite({ kind: "checking" });
+    probeSiteConnection()
+      .then((result) =>
+        setSite(result.ok ? { kind: "ok", tools: result.tools } : { kind: "bad", why: result.why }),
+      )
+      .catch((error: unknown) =>
+        setSite({
+          kind: "bad",
+          why: error instanceof Error ? error.message : "The site connection did not answer.",
+        }),
+      );
+  };
+
+  useEffect(() => {
+    if (savedEndpoint) return;
+    let alive = true;
+    setSite({ kind: "checking" });
+    probeSiteConnection()
+      .then((result) => {
+        if (!alive) return;
+        setSite(result.ok ? { kind: "ok", tools: result.tools } : { kind: "bad", why: result.why });
+      })
+      .catch((error: unknown) => {
+        if (!alive) return;
+        setSite({
+          kind: "bad",
+          why: error instanceof Error ? error.message : "The site connection did not answer.",
+        });
+      });
+    return () => {
+      alive = false;
+    };
+  }, [savedEndpoint, property]);
+
+  const progress = setupProgress({
+    directSaved: !!savedEndpoint,
+    siteOk: site.kind === "ok",
+    seatReady: open,
+  });
+  const connectionReady = progress.steps[0].done;
+
   return (
     <div>
       <h1 className="text-lg font-semibold">Connect your Vant</h1>
       <p className="mt-1 text-sm text-ink-soft">
-        Connect this dashboard to your pod in three steps: start the pod and
-        enter its address, add a guest token, and open your board.
+        Set up this dashboard in three steps: connect to a pod, add a guest seat,
+        and open your board. Each step shows a real answer from the pod.
       </p>
-      <Help text="Each step checks a real answer from the pod. Nothing turns green unless the check passed.">
-        <DoorStep />
-      </Help>
-      <TokenStep />
-      <BoardStep />
+
+      <section
+        className="mt-4 rounded-lg border border-line bg-surface p-4"
+        data-testid="setup-progress"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-sm font-semibold">Setup progress</h2>
+          <span className="text-xs text-ink-soft">
+            {progress.done} of {progress.total} ready
+          </span>
+        </div>
+        <div className="mt-2">
+          <Progress value={progress.done} max={progress.total} />
+        </div>
+        <ul className="mt-2 grid gap-1 text-xs sm:grid-cols-3">
+          {progress.steps.map((step) => (
+            <li key={step.key} className={step.done ? "text-moss" : "text-ink-soft"}>
+              {step.done ? "✓" : "○"} {step.label}
+            </li>
+          ))}
+        </ul>
+        {progress.complete ? (
+          <p className="mt-2 text-xs font-medium text-moss" data-testid="setup-complete">
+            Setup complete. Your pod connection and seat are ready.
+          </p>
+        ) : null}
+      </section>
+
+      <Step n={1} title="Connect to your pod" ready={connectionReady}>
+        <div
+          role="tablist"
+          aria-label="Connection method"
+          className="mb-3 flex flex-wrap gap-1 rounded-md border border-line bg-paper p-1"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mode === "site"}
+            onClick={() => setMode("site")}
+            className={`rounded px-2.5 py-1 text-xs ${
+              mode === "site" ? "bg-surface font-medium text-ink shadow-sm" : "text-ink-soft hover:bg-ink/5"
+            }`}
+          >
+            This site&apos;s connection
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mode === "direct"}
+            onClick={() => setMode("direct")}
+            className={`rounded px-2.5 py-1 text-xs ${
+              mode === "direct" ? "bg-surface font-medium text-ink shadow-sm" : "text-ink-soft hover:bg-ink/5"
+            }`}
+          >
+            Direct pod address
+          </button>
+        </div>
+        {mode === "site" ? (
+          <SiteConnectionPanel state={site} onCheck={checkSite} />
+        ) : (
+          <DirectDoorStep />
+        )}
+      </Step>
+
+      <Step n={2} title="Add a guest token" ready={open}>
+        <TokenStep />
+      </Step>
+
+      <Step n={3} title="Open your board" ready={progress.steps[2].done}>
+        <BoardStep ready={progress.steps[2].done} operatorSeat={operatorSeat} />
+      </Step>
     </div>
   );
 }

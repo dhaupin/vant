@@ -566,13 +566,31 @@ export default function LiveBoard() {
           <EmptyState
             title={fan.status === "down" ? "Stream stopped" : fan.status === "connecting" ? "Connecting" : "Not connected"}
             detail={
-              <p className="mt-1 text-ink-soft">
-                {fan.status === "down"
-                  ? "The event stream stopped. Open Status to check the connection."
-                  : fan.status === "connecting"
-                    ? "Connecting to the live stream…"
-                    : "Sign in or connect a pod seat in Settings to start the live stream."}
-              </p>
+              <div className="mt-1 text-ink-soft">
+                <p>
+                  {fan.status === "down"
+                    ? "The event stream stopped. Open Status to check the connection."
+                    : fan.status === "connecting"
+                      ? "Connecting to the live stream…"
+                      : "Sign in or connect a pod seat to start the live stream."}
+                </p>
+                {!open ? (
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <AppLink
+                      to="/onboarding"
+                      className="rounded-md bg-accent px-2.5 py-1 text-xs font-medium text-paper hover:bg-accent-deep"
+                    >
+                      Connect your pod
+                    </AppLink>
+                    <AppLink
+                      to="/settings"
+                      className="rounded-md border border-line px-2.5 py-1 text-xs hover:bg-ink/5"
+                    >
+                      Open Settings
+                    </AppLink>
+                  </div>
+                ) : null}
+              </div>
             }
           />
         ) : null}
