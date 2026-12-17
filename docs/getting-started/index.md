@@ -30,8 +30,10 @@ Humans: [Install](/vant/getting-started/install), then [Quick Start](/vant/getti
 
 ## One command to remember
 
+After `npm link` (or from the repo root with `node bin/vant.js init`):
+
 ```bash
-vant init    # First-run setup; creates config, .env scaffolding, and operator grant
+vant init    # first-run setup; creates config, .env scaffolding, and operator grant
 ```
 
 ## Related

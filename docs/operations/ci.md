@@ -43,7 +43,7 @@ Vant uses GitHub Actions for CI. The workflow files under `.github/workflows/` a
 
 | Job | What it does |
 |-----|--------------|
-| `ci` | Runs the main gate set: secret scan, dependency and structural scans, quarantine and mutation gates, coverage floor, property invariants, action pin and workflow checks, upgrade paths, smoke doors, eyes gate, packs lint and audit, surface consistency, home and dashboard checks, govstruct, dependency ledger, changelog parity, prestruct pins, fiction and language gates, docs truthfulness, version truth, lint, docs style/links/frontmatter, coverage gates, and the open-items gate |
+| `ci` | Runs the main gate set: secret scan, dependency and structural scans, quarantine and mutation gates, coverage floor, property invariants, action pin and workflow checks, upgrade paths, smoke doors, eyes gate, packs lint and audit, surface consistency, home and dashboard checks, govstruct, dependency ledger, changelog parity, prestruct pins, fiction and language gates, docs truthfulness, version truth, lint, docs style/links/frontmatter/nav, coverage gates, and the open-items gate |
 | `web-dashboard` | Installs and checks `web/dashboard`: typecheck, tests, and build |
 | `web-relay` | Installs and checks `web/relay`: typecheck, tests, and build |
 | `sweep` | Runs the suite wall (`tests/run-all.js`) as a sharded matrix. Observed suite baselines are restored per shard; failures and timeouts fail the job |

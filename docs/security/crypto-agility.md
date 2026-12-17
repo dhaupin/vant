@@ -95,12 +95,13 @@ Single-algorithm records are not deprecated today. When one is, `deprecate(id)` 
 
 The discrimination limit, stated plainly: the tagged-write pins fail on the tree before this change only because the header has six fields there. They guard the shipped shape. The pins that carry the law are the refusal pins, and they are graded against a hand-built field 0, which the earlier tree could not express at all.
 
-`tests/alg-agility.test.js` holds 48 pins for signed records (G1-G11 below, printed as A1-A11):
+`tests/alg-agility.test.js` holds 55 pins for signed records (the G1-G11 groups below print as A1-A11 with lettered sub-pins, and A12 covers round manifests):
 
 - the registry names each algorithm and its kind (G1), a seal carries `alg` + `kid` and both are covered by the signature (G2), a wrong pinned key is `E_ALG_KID_MISMATCH` (G3);
 - an unknown name refuses and is never checked as ed25519 (G4), the legacy window opens and closes on its date and refuses an unparseable one (G5), a deprecated name verifies only inside the window and is never minted after it (G6);
 - a team roster and a traveler landing row carry the stamp, and an unknown name is refused on both (G7, G8);
 - every direct signing site routes through `lib/record-alg.js`, or is named in the pending ledger with its reason, and a stale entry fails (G9);
-- `ml-dsa-65` refuses as unavailable (G10), and a hybrid record verifies only when both halves verify - a missing or forged second half is refused (G11).
+- `ml-dsa-65` refuses as unavailable (G10), and a hybrid record verifies only when both halves verify - a missing or forged second half is refused (G11);
+- a round manifest carries `alg` + `kid` and refuses both a stripped stamp and an unknown algorithm (A12).
 
 Discrimination, measured: on the tree before this change the suite cannot load `lib/record-alg.js` at all, and every producer pin (G7, G8) fails because the row carries no `alg`. The stamp-stripping pins (G2, G4) are the ones that grade an attack the earlier tree could not express: it had no field to downgrade.

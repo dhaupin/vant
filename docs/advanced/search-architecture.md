@@ -40,7 +40,7 @@ Search hits the LTC (Long Term Core) index instead of scanning raw files. Rebuil
 **There is no compact mode yet.** `lib/search.js` has no `compact` key at all: `search.query('python', { compact: true })` returns exactly the same results and the same re-hydrated context as `search.query('python')`, and `vant search --compact` prints its own notice ("Accepted for compatibility; rehydration skipping is not wired yet"). Do not rely on it to shorten an answer - pass a smaller `limit`/`maxTokens` instead.
 
 ```javascript
-// Full search + rehydrate (rehydrateMaxSize: 5000 bytes default)
+// Full search + rehydrate (rehydrateMaxSize: 51200 bytes default)
 const { results, context } = await search.query('python');
 
 // Accepted for compatibility, NOT read: the answer is identical to the call above.
@@ -103,7 +103,7 @@ search.query('python');                       // RAG: search + rehydrate
 search.query('python', { compact: true });    // Accepted, NOT read (see Layer 2)
 search.hybrid('python');                      // keyword BM25 + resolved vector lane
 search.semantic('python', { limit: 10 });     // embedding-powered
-search.getSettings();  // { compressionThreshold: 2000, rehydrateMaxSize: 5000, ragLimitMax: 10, ragTokenLimit: 3000 }
+search.getSettings();  // { compressionThreshold: 5120, rehydrateMaxSize: 51200, ragLimitMax: 20, ragTokenLimit: 3000 }
 ```
 
 (The `getCacheStats`/`clearCache`/`searchLTC` surface was fiction - there is no query-result cache in lib/search.js and the text hop is `getLTC`.)
@@ -122,9 +122,9 @@ vant search python --mode rag -l 3   # --compact is accepted but does nothing ye
 
 Unchanged limits (lib/search.js getSettings + VAF check):
 - Query: 500 chars max (VAF-validated)
-- Re-hydrate: 5000 bytes max (`rehydrateMaxSize`)
-- Compression threshold: 2000 (`compressionThreshold`)
-- RAG limits: 10 results, 3000 tokens
+- Re-hydrate: 51200 bytes max (`rehydrateMaxSize`)
+- Compression threshold: 5120 (`compressionThreshold`)
+- RAG limits: 20 results, 3000 tokens
 
 ## Related
 

@@ -106,7 +106,7 @@ vant guest seat --name <name> [--expires 1h] [--brain <name>]
                                  # mint a short-lived operator seat token
 ```
 
-Admin-class MCP tools are invisible to guest tokens. This includes `guest_issue`, `guest_list`, `guest_revoke`, `pairing_voucher_generate`, `security_pipeline_report`, and the authority verbs. Use `vant tools list --tier` to see the current tier for every tool.
+Admin-class MCP tools are refused to guest tokens. This includes `guest_issue`, `guest_list`, `guest_revoke`, `pairing_voucher_generate`, `security_pipeline_report`, and the authority verbs. The door tool list (`GET /tools` or `/mcp/tools`) shows only exposed tiers, so admin and extended tools are hidden unless the tier includes them (the default is `core`). Use `vant tools list --tier` to see the current tier for every tool.
 
 ## Operator seat tokens
 

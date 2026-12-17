@@ -90,22 +90,19 @@ const { Queue } = require('./lib/event');
 
 const queue = new Queue({ concurrency: 2 });
 
+// Register a processor first: a job with no processor fails by name.
+queue.register('sync', async (data) => ({ synced: true, scope: data.scope }));
+
 // Enqueue work - the queue runs it itself
-const job = queue.enqueue('sync', { priority: 'high' });
-console.log(queue.get(job.id).state);  // track completion
+const job = queue.enqueue('sync', { scope: 'incremental' });
+console.log(queue.get(job.id).state);  // running, then completed or failed
 ```
 
 ---
 
-## Industrial router object (defined, not built)
+## Industrial router object (not built)
 
-The industrial lane (`labs/prd-automation.md`) defines three things that are **not in code and not scheduled**:
-
-- **Router object = horcrux**: one encrypted stone per part-step, content-addressed by sha256 over `{nsc9, seq, prev, step, payload}`, owned by the part, immutable and superseded rather than edited, with typed refusals (`E_ROUTER_ADDRESS` / `E_ROUTER_SHAPE` / `E_ROUTER_VERIFY`).
-- **Zero-resource ingest**: a node validates length and checksum only, persists the artifact plus an `ingest.jsonl` receipt, and forwards on its next pass. A refused forward is a visible gap, never a silent drop.
-- **Industrial carrier ladder**: GS1-128 and Code128 are DECLARED-ABSENT today; `qr`, `svg`/`stone`, `json` and `nsc9` are the real `lib/carriers.js` lanes the ladder rides.
-
-Gate: nothing in the tree consumes a router object yet, and the owner ruling puts this arc behind the security wave. Do not build on these rows. When it is picked up, the first slice is the PRD's P1 schema, pinned by `tests/router-schema.test.js`.
+The industrial router object and its phase plan are recorded in [labs/prd-automation.md](../../labs/prd-automation.md). Nothing in the tree consumes it yet, and no scheduled job uses it. The first planned slice is the P1 schema, pinned by `tests/router-schema.test.js`.
 
 ## Related
 

@@ -43,7 +43,7 @@ A new ingest seam must decide whether it marks its output. An unmarked seam is a
 ## Evidence
 
 - `lib/taint.js` line 56: the schema name, `vant.taint/1`, and line 65 the one field that carries taint across JSON.
-- `lib/taint.js` line 175: `carrier()` is the explicit envelope, and line 228 `verify()` is the named operator restatement.
-- `lib/taint.js` line 253: `assertAuthority` is the runtime law.
-- `lib/memory.js` line 397: `remember()` stores the record beside the sanitized value, and line 62 reads it back for a re-attach.
-- `tests/taint-authority.test.js` line 1: the suite, including the memory round trip and the MCP carrier.
+- `lib/taint.js` line 195: `carrier()` is the explicit envelope, and line 248 `verify()` is the named operator restatement.
+- `lib/taint.js` line 273: `assertAuthority` is the runtime law.
+- `lib/memory.js` line 568: `remember()` stores the record beside the sanitized value (provenance read at line 591), and `_attachTaint` at line 111 reads it back for a re-attach.
+- `tests/taint-authority.test.js` line 76: the T2 pin; T10 to T12 cover the memory round trip and the MCP carrier.

@@ -56,8 +56,11 @@ refuses it as future-dated even when the clock is trusted again.
 
 ## The callers
 
-Three freshness decisions ask the guard now. Each one is an answer whose wrong
+Eight freshness decisions ask the guard now. Three shipped first; the five
+sites from wave 2 (`vant#637`) followed. Each one is an answer whose wrong
 direction is a security promise.
+
+### Authority, rate and relay
 
 | Site | The decision | The wrong direction | Refusal on an untrusted clock |
 |---|---|---|---|
@@ -65,11 +68,25 @@ direction is a security promise.
 | `lib/qos.js` `RateLimiter.check()` | is this client inside its window? | a forward step empties the window and a flood is admitted | the check answers `false` (not admitted, the limiter's existing refusal path), warns once per window, and emits `qos:clock-untrusted` |
 | `lib/api.js` `_rideReplayDecision()` | was this ride nonce seen inside its TTL? | a forward step expires every nonce and a captured ride rides again | the ride is refused with `E_RIDE_CLOCK_UNTRUSTED`, and `_relayStats.rideClockRefused` counts it |
 
+### Network, memory, escrow, grants and habitat
+
+| Site | The decision | The wrong direction | Refusal on an untrusted clock |
+|---|---|---|---|
+| `lib/network.js` `isExpired()` | is a cached response or freshness stamp still live? | a forward step makes a stale stamp look fresh | throws `E_CLOCK_UNTRUSTED`; `network.clockRefusals()` counts it |
+| `lib/memory.js` `_isExpired()` | is a TTL row or cache entry still live? | a forward step empties a live row | throws `E_CLOCK_UNTRUSTED`; `recall()` propagates the refusal instead of reporting a miss; `memory.clockRefusals()` counts it |
+| `lib/escrow.js` hold, approval, prune and spend-rate checks | is a hold live, an approval still valid, the load-time prune safe, and the spend-rate window inside its span? | a forward step voids a live hold or approval; a backward step re-admits an approval or window | throws `E_CLOCK_UNTRUSTED`; the load-time prune deletes nothing; the approval mint and check read the same clock surface; `escrow.clockRefusals()` counts it |
+| `lib/persistent-grants.js` `allows()` and `list({ activeOnly })` | has a durable grant expired? | a backward step revives an expired grant | throws `E_CLOCK_UNTRUSTED`; `grants.clockRefusals()` counts it |
+| `lib/habitat.js` `verifyToken()` and `context()` | has a token or cached identity expired? | a backward step re-admits an expired token; a forward step serves a cached identity past its token | throws `E_CLOCK_UNTRUSTED`; `Habitat.clockRefusals()` counts it |
+
 Each site keeps one guard and makes a new one when the clock source changes. A
 pin that installs `clock.fake()` therefore gets a new baseline instead of an
-apparent jump on its first decision. The seams are `sudo._resetClockGuard()`,
-`qos._resetRateLimiterClockGuard()` and `api._resetRideClockGuard()`, and the
-censuses are `sudo.clockRefusals()` and `qos.clockRefusals()`.
+apparent jump on its first decision. The reset seams are
+`sudo._resetClockGuard()`, `qos._resetRateLimiterClockGuard()`,
+`api._resetRideClockGuard()`, `network._resetNetworkClockGuard()`,
+`memory._resetMemoryClockGuard()`, `escrow._resetEscrowClockGuard()`,
+`grants._resetGrantsClockGuard()` and `Habitat._resetHabitatClockGuard()`. The
+matching refusal counts are `clockRefusals()` on each module or class, and
+`_relayStats.rideClockRefused` for the relay ride.
 
 The ordinary clock is unchanged. A live grant authorises, a client inside its
 window is admitted, and a fresh nonce is accepted. The refusal appears only
@@ -78,11 +95,10 @@ it ends when the clock settles.
 
 ## What this does not change
 
-Five sites still answer freshness from `Date.now()` directly, and they are named
-here rather than claimed: `lib/escrow.js` (hold expiry and load prune),
-`lib/habitat.js` (`verifyToken`), `lib/persistent-grants.js`, `lib/memory.js`
-(`_isExpired`) and `lib/network.js` (`isExpired`). [Clock](/operations/clock)
-lists them.
+One freshness path still reads `Date.now()` directly: the webhook replay
+window and seal-age check in `lib/webhooks.js`. It is named in
+[Known Gaps](/vant/security/known-gaps), not claimed as covered. The five wave
+2 sites above now ask the guard.
 
 ## Pins
 
@@ -95,6 +111,10 @@ forward step, a flood admitted after a forward step, a ride admitted after a
 forward step); the other six are controls that grade the ordinary path and the
 return of trust after the settle. Every jump is injected, so the suite costs no
 wall time.
+
+`tests/clock-callers-wave2.test.js` holds 15 pins over the five wave-2 callers,
+including controls and the approval-stamp pairing pin E10. Every jump is
+injected, so this suite also costs no wall time.
 
 | Pin | Claim |
 |---|---|

@@ -13,9 +13,9 @@ Vant's state IS your files, so most efficiency work is about not doing needless 
 
 ## Rate budgets
 
-- `vant rate` shows your GitHub API rate limit (it is what sync draws on)
+- `vant rate` shows Vant's local QoS rate limiter, not GitHub's API quota; for GitHub's quota use `gh api rate_limit` (see [GitHub](/vant/integrations/github))
 - The server layer rate limits per client: 60 requests/minute by default, tunable via `lib/qos.js` (`maxPerMinute`) - see [QoS](/vant/operations/qos)
-- The MCP door has its own budget path: config `qos.maxPerMinute` (see [Configuration](/vant/reference/config))
+- The MCP door has its own per-client limiter: 240 requests per 30 seconds by default, with `VANT_MCP_RATE_LIMIT` to override (see [MCP Server](/vant/runtime/mcp))
 
 ## Cache, don't refetch
 
@@ -55,7 +55,7 @@ await embed.generateBatchStack(texts);            // batch across the whole brai
 `vant start` runs layout migration, the first-run brain seed, then the health check, then reports ready - and by design it does NOT sync automatically (pass 121 ruling):
 
 - `--no-migrate` skips the layout migration check
-- `--sync` opts INTO pulling/pushing (otherwise use `vant sync` when you want it)
+- `--sync` opts INTO pulling (`vant sync pull`); pushing is always explicit via `vant sync --push`
 
 So the cheapest startup is already the default: `vant start` and skip both migration and sync explicitly only when you know why.
 
