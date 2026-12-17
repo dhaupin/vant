@@ -22,6 +22,26 @@
           "items": []
         },
         {
+          "name": "Round 186b: The cadence gate re-graded three hundred merged commits",
+          "items": []
+        },
+        {
+          "name": "Round 186c: The base exam graded the promotion with a three-hundred-commit-stale ruler",
+          "items": []
+        },
+        {
+          "name": "Round 186d: The base tip's red, fixed at its cause (three mechanical gaps, one missing seat)",
+          "items": [
+            "`E_BRAIN_RUNTIME_STATE` is an input refusal (a runtime-state file is not a brain note) and now answers 400 in `lib/status-literals.js`; the status census and the VAF blocked-code contract both go green.",
+            "`labs/capability-matrix.md` and `labs/tool-refusal-matrix.md` regenerated from their own scripts (`node scripts/{capability,tool-refusal}-matrix.js`) - the committed pages had drifted from the tables they render.",
+            "The four `vant-dashboard` rows (`token-source-order`, `bound-token-property-scoped`, `token-intake-binding-law`, `disabled-account-knee-fail-closed`) drove property-scoped doors without seating the two things those doors need: the site origin (`VANT_PROPERTY_<ID>_ORIGIN`, absent = a documented 503) and the pod's `/mcp/exec` seat check (offline = DNS, so the door correctly refused `E_GUEST_VERIFY_FAILED`). The pack now seats a `PROP_ENV` for every shape that names a `property:`, and the run root's `dash-auth` arm accepts an opt-in `podStub` (a stub-miss answers a typed 599, never a hang) so the ride models a configured site and a reachable pod. All four rows now return real REFUSED verdicts instead of never-armed noise."
+          ]
+        },
+        {
+          "name": "Round 186e: The new dashboard work read as a backlog (lanes, teams, and 517 issues)",
+          "items": []
+        },
+        {
           "name": "Round 185: The egress filter could not see the shape a request actually has",
           "items": []
         },
