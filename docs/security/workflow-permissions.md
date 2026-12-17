@@ -9,22 +9,13 @@ nav_order: 126
 
 # Workflow token permissions
 
-`GITHUB_TOKEN` is not scoped by the tree unless a workflow says so. GitHub sets
-the default at the repository. A workflow with no `permissions:` block inherits
-that default, and every step and every third-party action in it inherits the
-same token. A compromised step then holds a token that can push to the default
-branch.
+`GITHUB_TOKEN` is not scoped by the tree unless a workflow says so. GitHub sets the default at the repository. A workflow with no `permissions:` block inherits that default, and every step and every third-party action in it inherits the same token. A compromised step then holds a token that can push to the default branch.
 
-The rule here: every workflow declares `permissions:`, and a `write` scope is
-allowed only where a job needs it and the allowance list names why.
+The rule here: every workflow declares `permissions:`, and a `write` scope is allowed only where a job needs it and the allowance list names why.
 
 ## What was measured
 
-Read on the tree before this change: 3 of 6 workflows declared no block at all,
-so the suite wall, the docker lane and the eyes lane ran with an unstated token
-scope. The release ladder declared the write at the WORKFLOW level, so the
-`publish` and `verify` jobs held `contents: write` and `id-token: write` while
-only `release` writes contents and only `publish` needs the token.
+Read on the tree before this change: 3 of 6 workflows declared no block at all, so the suite wall, the docker lane and the eyes lane ran with an unstated token scope. The release ladder declared the write at the WORKFLOW level, so the `publish` and `verify` jobs held `contents: write` and `id-token: write` while only `release` writes contents and only `publish` needs the token.
 
 | Workflow | Block before | Write before | Block after |
 |---|---|---|---|
@@ -38,9 +29,7 @@ only `release` writes contents and only `publish` needs the token.
 
 ## The release ladder
 
-The ladder is three jobs with three different needs. A job-level block replaces
-the workflow block; it does not merge with it. That is why the ladder reads like
-this:
+The ladder is three jobs with three different needs. A job-level block replaces the workflow block; it does not merge with it. That is why the ladder reads like this:
 
 ```yaml
 permissions:
@@ -60,13 +49,11 @@ jobs:
       contents: read      # judges what the registry and GitHub serve
 ```
 
-`publish` never writes contents, and `verify` never writes anything. Before this
-change both held the widest scope in the workflow.
+`publish` never writes contents, and `verify` never writes anything. Before this change both held the widest scope in the workflow.
 
 ## The allowance list
 
-Eight write scopes exist in this tree. Each one is a row in the census with the
-jobs that may hold it and the reason.
+Nine write-scope rows exist in this tree. Each one is a row in the census with the jobs that may hold it and the reason.
 
 | Workflow | Scope | Jobs | Why |
 |---|---|---|---|
@@ -80,31 +67,24 @@ jobs that may hold it and the reason.
 | `staging-ff-sync.yml` | `contents` | `ff-sync` | the sync job pushes the staging ref |
 | `dependabot-automerge.yml` | `pull-requests` | `gate` | enables auto-merge on an eligible Dependabot security PR; GitHub merges only after the required checks pass, so the scope cannot merge a red tree |
 
-The docs lane keeps its write at the workflow level because the deploy lives in
-the reusable workflow it calls, and the lane gates that deploy to `main` inside
-itself. The staging sync keeps its write for the one push it exists to make.
+The docs lane keeps its write at the workflow level because the deploy lives in the reusable workflow it calls, and the lane gates that deploy to `main` inside itself. The staging sync keeps its write for the one push it exists to make.
 
-A stale row fails the census too. When a write is removed, its row goes in the
-same change, so the list cannot grow by memory.
+A stale row fails the census too. When a write is removed, its row goes in the same change, so the list cannot grow by memory.
 
 ## How to add a job
 
 1. Declare the workflow block: `permissions: { contents: read }`.
 2. Add `permissions:` to the job that needs more, and name only that scope.
 3. Add a row to the allowance list with the reason.
-4. Run `node tests/workflow-permissions.test.js`. It names the file and the job
-   when a scope is unstated or unallowed.
+4. Run `node tests/workflow-permissions.test.js`. It names the file and the job when a scope is unstated or unallowed.
 
 Do not use `write-all`. The census fails on every scope it grants.
 
 ## What this does not cover
 
-- The repository default itself. `permissions:` in the tree makes the workflows
-  independent of it, and the setting is a repo-admin action, not a repo file.
-- Secrets. A token scope limits what a stolen token can do; it does not stop a
-  step from reading a repository secret it can reach.
-- The pin on `uses:` refs is a different gate. It lives in
-  `scripts/action-pin-audit.js`.
+- The repository default itself. `permissions:` in the tree makes the workflows independent of it, and the setting is a repo-admin action, not a repo file.
+- Secrets. A token scope limits what a stolen token can do; it does not stop a step from reading a repository secret it can reach.
+- The pin on `uses:` refs is a different gate. It lives in `scripts/action-pin-audit.js`.
 
 ## Pins
 
@@ -123,7 +103,4 @@ Do not use `write-all`. The census fails on every scope it grants.
 | R4 | no workflow asks for `write-all` |
 | R5 | this page names every workflow and every allowed scope |
 
-F1, F2, F4 and F5 build their workflows in a temp directory. F3 is the control
-that refuses a census which always answers fail. R1, R2 and R3 are red on the
-unscoped tree and green once the YAML is scoped per job. `vant` does not read a
-`permissions:` block at runtime, so no CLI command depends on this page.
+F1, F2, F4 and F5 build their workflows in a temp directory. F3 is the control that refuses a census which always answers fail. R1, R2 and R3 are red on the unscoped tree and green once the YAML is scoped per job. `vant` does not read a `permissions:` block at runtime, so no CLI command depends on this page.

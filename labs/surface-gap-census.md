@@ -1,6 +1,6 @@
 # Surface gap census (2026-12-04)
 
-What the surface gates already prove, what they never looked at, and what this pass did about it. Measured on `axolotl` at `553c5841`.
+What the surface gates already prove, what they never looked at, and what this pass did about it. Measured on `axolotl` at `553c5841`. **Historical snapshot:** resolved items are marked inline as of the 2026-12-16 review; everything else is the pass-553c5841 measurement.
 
 ## What was green before, and what it means
 
@@ -33,9 +33,9 @@ Green here means *a name resolves*, not *a behaviour works*. Both of this pass's
 
 ## Reported, not fixed (out of this lane)
 
-- **Two documented commands the dispatcher refuses.** `bin/audit-ledger.js` and `bin/events.js` each document `vant audit-ledger …` / `vant events …` in their own headers, and `docs/reference/cli.md` shows them, but `bin/vant.js`'s COMMANDS table has no row for either: the verb answers `Unknown command` and exits 1. The fix is one line each (`'audit-ledger': 'audit-ledger.js',` and `events: 'events.js',`). Surface section 8 now requires a route rather than a file, with these two named in an explicit `ROUTE_GAP` disposition that carries the exact patch, so a third unreachable command fails CI and these two are deletable the moment they are routed.
-- **`vant sudo run|enable|disable` are print-only stubs.** `run` prints `Running with sudo: <cmd>` and executes nothing; `enable`/`disable` print `Enabling sudo...` / `Disabling sudo...` and touch no state. `bin/sudo.js`'s help advertises `run` as "Run command with sudo". That is a code decision (wire them to `lib/shell` + `lib/sudo.escalate`, or retire the verbs), not a help-string edit; the CLI reference no longer presents `run` as the escalation path.
-- **The front-door banner lists 100 of 136 routed commands.** `vant --help` (and bare `vant`) prints `bin/vant.js`'s curated banner, which omits 36 routed verbs — `traveler`, `relay`, `carrier`, `secret`, `backup`, `webhook`, `play`, `mesh`, `org`, `trace`, `forum`, `git-branch` among them — and it offers no pointer to the complete list: its own `vant help` row reads "Show help (this message)", which is circular. Two one-line fixes live in `bin/vant.js` (a pointer line, and the banner is a curated front door by design), so the call is the dispatcher owner's.
+- **Two documented commands the dispatcher refuses — RESOLVED (2026-12-16).** `bin/vant.js` now routes `'audit-ledger': 'audit-ledger.js'` and `events: 'events.js'`; both answer `--help` with exit 0. The old `ROUTE_GAP` disposition in `scripts/check-surface-consistency.js` is now stale and should be removed in that lane.
+- **`vant sudo run|enable|disable` are print-only stubs — RESOLVED (2026-12-16).** `bin/sudo.js` now refuses `enable`/`disable` with exit 2 and explains that sudo is a per-task scope; `run` delegates to `bin/shell.js exec` through the shell gate. The CLI reference no longer presents `run` as the escalation path.
+- **The front-door banner lists 100 of 136 routed commands — RESOLVED (2026-12-16).** The banner now lists omitted verbs under "Also routed" and points at `vant help <verb>` and `docs/reference/cli.md`.
 
 ## Gates added
 

@@ -20,14 +20,14 @@ Automated workflows:
 
 ## Scheduling Model
 
-Vant's scheduler (`vant.cron`) is interval-based, not cron-expression based: `schedule({ id, interval, handler })` with interval in milliseconds (1000-86400000, 1 day max). For day-of-week style schedules, use your system crontab and invoke the CLI.
+Vant's scheduler (`lib/cron.js`) is interval-based, not cron-expression based: `schedule({ id, interval, handler })` with interval in milliseconds (1000-86400000, 1 day max). Jobs are in-process slots and are not persisted across restarts. For day-of-week style schedules or persistence, use your system crontab and invoke the CLI.
 
 ## Basic Setup
 
 ### Schedule Sync
 
 ```javascript
-const cron = require('vant-os').cron;
+const cron = require('./lib/cron');
 const sync = require('./lib/sync');
 
 // Sync brain every hour
@@ -68,7 +68,7 @@ vant watch --interval 30
 
 ```javascript
 // Daily report
-const cron = require('vant-os').cron;
+const cron = require('./lib/cron');
 
 cron.schedule({
     id: 'daily-report',

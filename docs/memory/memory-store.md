@@ -31,14 +31,11 @@ vant memory recall <key>
 Reads a key back. Learning a document instead of a scalar:
 
 ```bash
-vant memory learn <key> <content>
+vant memory learn <category>/<name> <content>
+vant memory query <category>/<name>
 ```
 
-Documents persist and are queryable:
-
-```bash
-vant memory query <key>
-```
+The key is a `category/name` pair. It writes `<category>/<name>.md` under the active brain root, not the core root brain files.
 
 List what exists:
 
@@ -58,8 +55,8 @@ The same surface in code (all calls are async):
 
 ```javascript
 const { memory } = require('./lib/memory');
-await memory.learn('deploy-notes', 'R2 needs path-style addressing.');
-const doc = await memory.query('deploy-notes');
+await memory.learn('deploy-notes/r2', 'R2 needs path-style addressing.');
+const doc = await memory.query('deploy-notes/r2');
 ```
 
 Key-value state:

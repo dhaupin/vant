@@ -3,323 +3,193 @@ version: 0.8.6
 permalink: /integrations/telegram-bot
 layout: default
 title: Telegram Bot Integration
-description: The Telegram bot - command your install's brain from any chat, with persistent-mounted state.
+description: The Telegram bot - command your install from chat and extend it with custom handlers.
 nav_order: 85
 ---
+
 # Tutorial: Telegram Bot with Vant
 
-> Control your Vant brain from anywhere using a Telegram bot
+> Control your Vant install from Telegram using a polling bot.
 
-## What You'll Build
+## What you get
 
-A Telegram bot that lets you:
-- Check Vant status and health
-- Query your brain memory
-- Trigger brain sync with GitHub
-- Get notified of events
+`vant bot` (and `node bin/bot.js`) starts a Telegram long-polling bot with five commands:
+
+| Command | Behavior |
+|---------|----------|
+| `/start` | Sends a welcome message |
+| `/status` | Sends the Vant version, Node version, current time, and configured GitHub repo |
+| `/brain` | Sends a placeholder that tells you to use `/sync`. It does not read the brain |
+| `/health` | Runs `lib/health.runChecks()` and sends each check name and status |
+| `/sync` | Sends a "syncing" message and a "sync complete" message. It is currently a stub and does not call `lib/sync` |
+
+The bot uses `TELEGRAM_BOT_TOKEN` from the environment. Without a token, `bin/bot.js` prints usage and exits 1.
 
 ## Prerequisites
 
-1. A Telegram bot token from [@BotFather](https://t.me/BotFather)
-2. Vant installed and configured
-3. GitHub token with repository access
+1. A Telegram bot token from [@BotFather](https://t.me/BotFather).
+2. Vant installed and configured.
+3. `GITHUB_TOKEN` and `GITHUB_REPO` only if you use the GitHub sync doors from the same environment.
 
-## Step 1: Create Your Bot
+## Step 1: Create your bot
 
-1. Open Telegram and chat with [@BotFather](https://t.me/BotFather)
-2. Send `/newbot`
-3. Follow prompts to name your bot
-4. Copy the bot token (looks like `123456789:ABCdef...`)
+1. Open Telegram and chat with [@BotFather](https://t.me/BotFather).
+2. Send `/newbot`.
+3. Follow the prompts to name the bot.
+4. Copy the bot token.
 
 ## Step 2: Configure Vant
 
+Set the token in the environment. There is no config.ini reader for this value, so putting it in `config.ini` does nothing.
+
 ```bash
-# Set your Telegram bot token (ENV ONLY - no config.ini reader exists
-# for this; pasting it into a config file does nothing)
 export TELEGRAM_BOT_TOKEN=123456789:ABCdef...
 ```
 
-## Step 3: Start the Bot
+## Step 3: Start the bot
 
 ```bash
-# Using CLI
+# Routed CLI command
 vant bot
 
-# Or directly
+# Or run the file directly
 node bin/bot.js
 
-# With custom token
+# With a custom token
 TELEGRAM_BOT_TOKEN=xxx vant bot
 ```
 
-You should see:
-```text
-🤖 Telegram bot started!
-Commands:
-  /start   - Welcome message
-  /status  - Show VANT status
-  /brain   - Show brain version
-  /health  - Run health check
-  /sync    - Trigger brain sync
-```
+The bot registers its command list with Telegram and then starts polling. If registration fails, it logs a warning and continues polling.
 
-## Step 4: Test Your Bot
+## Step 4: Test your bot
 
-Open Telegram and search for your bot's username. Try these commands:
+Open Telegram, find the bot's username, and send `/status`, `/health`, or `/brain`.
 
-### /start
-```text
-🤖 Welcome to Vant Bot!
+The source in v0.8.6 has two known limits:
 
-I help you manage your AI brain from Telegram.
+- The `/start` and `/status` message templates use a literal `' + version + '` inside backtick strings, so the version text is not interpolated. This is a code bug in `bin/bot.js`, not a configuration issue.
+- `/brain` and `/sync` are placeholders. Use the CLI or MCP tools for real brain reads and syncs until those handlers are wired.
 
-Commands:
-/status - Check system status
-/brain  - Show brain info
-/health - Run diagnostics
-/sync   - Sync with GitHub
-/help   - Show all commands
-```
-
-### /status
-```text
-📊 Vant Status
-
-Version: 0.8.6
-Branch: main
-Last Sync: 2 hours ago
-Brain Files: 19
-Lock Status: Available
-```
-
-### /brain
-```text
-🧠 Brain Info
-
-Version: 0.8.6
-Succession: trusted
-Last Updated: Today at 14:30
-Files:
-  - identity.md ✓
-  - ego.md ✓
-  - goals.md ✓
-  - lessons.md ✓
-  ... (15 more)
-```
-
-### /health
-```text
-✅ Health Check Passed
-
-✓ Config loaded
-✓ GitHub connected
-✓ Brain files present
-✓ No errors detected
-```
-
-### /sync
-```text
-🔄 Syncing with GitHub...
-
-Pulling changes... ✓
-Pushing changes... ✓
-Brain synced successfully!
-
-Last sync: Just now
-```
-
-## Bot Commands Reference
+## Commands reference
 
 | Command | Description |
 |---------|-------------|
 | `/start` | Welcome message |
-| `/help` | Show all commands |
-| `/status` | System status |
-| `/brain` | Brain info and version |
-| `/health` | Run diagnostics |
-| `/sync` | Sync with GitHub |
-| `/stats` | Session statistics |
+| `/status` | Version, Node version, time, and repo |
+| `/brain` | Placeholder message |
+| `/health` | Run health checks |
+| `/sync` | Placeholder sync message |
 
-## Custom Commands (Advanced)
+There are no `/help` or `/stats` command handlers in this build.
 
-You can add custom commands to the bot:
+## Custom handlers and keyboards
+
+The `lib/telegram.js` module exposes the polling client. You can build a custom bot script on top of it:
 
 ```javascript
 const telegram = require('./lib/telegram');
 
-// Add custom command
 telegram.onCommand('hello', async (msg) => {
-    await telegram.send(msg.chat, 'Hello from Vant! 🖐️');
+    await telegram.send(msg.chat, 'Hello from Vant.');
 });
 
-// Add message handler
 telegram.onMessage(async (msg) => {
     console.log('Received:', msg.text);
-    
-    if (msg.text.toLowerCase().includes('goals')) {
-        const goals = await brain.read('goals');
-        await telegram.send(msg.chat, goals);
-    }
 });
 
-// Start polling
-await telegram.startPolling();
+await telegram.startPolling(60);
 ```
 
-## Adding Keyboard Buttons
+`startPolling(timeout)` takes the long-poll timeout in seconds and defaults to 60. `send(chatId, text, options)` sends a message. `sendHTML` and `sendMarkdown` are also exported.
+
+Inline keyboards use the `inlineKeyboard` builder:
 
 ```javascript
-// Add inline keyboard
-telegram.onCommand('menu', async (msg) => {
-    await telegram.send(msg.chat, 'Choose an option:', {
-        reply_markup: {
-            inline_keyboard: [
-                [
-                    { text: '📊 Status', callback_data: 'status' },
-                    { text: '🧠 Brain', callback_data: 'brain' }
-                ],
-                [
-                    { text: '🔄 Sync', callback_data: 'sync' },
-                    { text: '❓ Help', callback_data: 'help' }
-                ]
-            ]
-        }
-    });
-});
+const keyboard = telegram.inlineKeyboard([
+    [{ text: 'Status', callback: 'status' }],
+    [{ text: 'Vant site', url: 'https://vant.creadev.org' }]
+]);
 
-// Handle callbacks
-telegram.onCallback(async (query) => {
-    const action = query.data;
-    let response;
-    
-    switch (action) {
-        case 'status':
-            response = 'System is running normally ✅';
-            break;
-        case 'brain':
-            response = 'Brain version: 0.8.6 🧠';
-            break;
-    }
-    
-    await telegram.answerCallback(query.id, response);
+await telegram.send(chatId, 'Choose an option:', {
+    reply_markup: keyboard
 });
 ```
 
-## Bot Security Best Practices
+Callback buttons dispatch to the command handler whose name matches `callback_data`. For example, a button with `callback: 'status'` calls the `onCommand('status', ...)` handler. `answerCallback` is used internally and is not exported.
 
-### Keep Your Token Secret
+## Access control and security
 
-Use environment variables instead of hardcoding:
+Keep the token secret. Use an environment variable or a secret manager and never commit the token.
 
-```bash
-# Use environment variable
-export TELEGRAM_BOT_TOKEN=xxx
-
-# Never commit to git
-echo "TELEGRAM_BOT_TOKEN=xxx" >> .env
-```
-
-### Limit Access (Optional)
-
-Restrict bot access to specific users:
+The stock `bin/bot.js` does not restrict users. If you need an allowlist, run your own script and check `msg.from.id` before acting:
 
 ```javascript
-const ALLOWED_USERS = ['user_id_1', 'user_id_2'];
+const ALLOWED_USERS = new Set(['user_id_1', 'user_id_2']);
 
 telegram.onMessage(async (msg) => {
-    if (!ALLOWED_USERS.includes(msg.from.id)) {
+    if (!ALLOWED_USERS.has(String(msg.from.id))) {
         await telegram.send(msg.chat, 'Access denied');
         return;
     }
-    // Process message
+    // Process the message.
 });
 ```
 
-### Rate Limit Commands
+Treat every inbound message as untrusted input. Do not pass message text directly to shell commands or to a privileged tool without a validation layer.
 
-Prevent spam with simple rate limiting:
+## Deployment options
 
-```javascript
-const lastCommand = {};
+### Local or foreground
 
-telegram.onCommand('sync', async (msg) => {
-    const userId = msg.from.id;
-    const now = Date.now();
-    
-    if (lastCommand[userId] && now - lastCommand[userId] < 60000) {
-        await telegram.send(msg.chat, 'Please wait 60 seconds between syncs');
-        return;
-    }
-    
-    lastCommand[userId] = now;
-    // Run sync
-});
+```bash
+TELEGRAM_BOT_TOKEN=xxx node bin/bot.js
 ```
 
-## Deployment Options
+### PM2
 
-### Local Development
 ```bash
-npm run dev
-# or
-node bin/bot.js
-```
-
-### Production (with PM2)
-```bash
-# Install PM2
 npm install -g pm2
-
-# Start bot
 pm2 start bin/bot.js --name vant-bot
-
-# Auto-restart on failure
 pm2 save
-
-# View logs
 pm2 logs vant-bot
 ```
 
 ### Docker
-```bash
-# Build
-docker build -t vant-bot .
 
-# Run
+Use the Vant image with the bot command. The repository `docker-compose.yml` includes a `bot` service for this shape.
+
+```bash
 docker run -d \
   -e TELEGRAM_BOT_TOKEN=xxx \
   -e GITHUB_TOKEN=xxx \
-  vant-bot
+  -e GITHUB_REPO=owner/repo \
+  -v vant-models:/app/models \
+  dhaupin/vant:latest \
+  node bin/bot.js
 ```
+
+`vant telegram` is a separate, small CLI wrapper. In this build its `status`, `send`, `list`, and `hook` verbs print placeholders and do not control a running bot. Use `vant bot` for the polling bot.
 
 ## Troubleshooting
 
-### Bot not responding
-1. Check token is correct
-2. Verify bot was started: `vant bot`
-3. Check logs for errors
+### Bot does not respond
 
-### "Bot is not running"
-```bash
-# Check if process is running
-ps aux | grep bot
-
-# Restart
-pkill -f "node bin/bot"
-vant bot
-```
+1. Check that `TELEGRAM_BOT_TOKEN` is set in the process environment.
+2. Confirm the bot process is running: `vant bot` or `node bin/bot.js`.
+3. Read the process logs for `[Telegram]` errors.
 
 ### Polling errors
-```bash
-# Check network connectivity
-curl -I https://api.telegram.org
 
-# Increase timeout if needed
-export TELEGRAM_TIMEOUT=30000
+```bash
+# Check network access to the Telegram API
+curl -I https://api.telegram.org
 ```
 
-## Next Steps
+A polling error logs the error and waits 5 seconds before retrying. There is no `TELEGRAM_TIMEOUT` environment variable; pass the timeout to `startPolling(timeout)` in a custom script.
 
-- [MCP Server](/vant/runtime/mcp) - Expose tools via HTTP API
-- [Slack/Discord Integration](/vant/operations/events) - Team notifications
-- [Multi-Agent](/vant/multi-agent/agents) - Coordinate multiple agents
+## Related
+
+- [MCP Server](/vant/runtime/mcp) - expose tools over HTTP
+- [Webhooks](/vant/operations/webhooks) - signed event delivery
+- [Events](/vant/operations/events) - outbound webhook events from Vant
+- [Docker](/vant/integrations/docker) - image and Compose setup

@@ -28,19 +28,25 @@ description: One-liner memory for hobbyists and solo devs - copy, paste, and you
 In your project folder:
 
 ```bash
-vant memory learn todos "ship the login page, then the settings page"
+vant memory learn todos/login-page "ship the login page, then the settings page"
 ```
 
 That's it. The note is in your project's brain, on disk, in plain markdown you can open and read.
 
 ## Five minutes: notes that stick
 
-The same verb does everything - the first word after `learn` is just a label you invent:
+The key is a `category/name` pair, and each key is its own markdown file under the brain, so different names do not overwrite each other:
 
 ```bash
-vant memory learn decisions "chose Postgres over Mongo - team already knows SQL"
-vant memory learn gotchas "the API rate-limits at 60 req/min - back off on 429s"
-vant memory learn vibe "this project uses tabs, not spaces. deal with it."
+vant memory learn decisions/postgres "chose Postgres over Mongo - team already knows SQL"
+vant memory learn gotchas/api-rate-limit "the API rate-limits at 60 req/min - back off on 429s"
+vant memory learn vibe/indentation "this project uses tabs, not spaces. deal with it."
+```
+
+Read one back:
+
+```bash
+vant memory query decisions/postgres
 ```
 
 Short-term scratchpad values (they expire, unlike learned notes):
@@ -91,8 +97,8 @@ This is the original premise: ship the memory with the repo. Plain markdown file
 If you code with an AI agent (Copilot, Claude, Cursor, anything with a shell), teach it two sentences:
 
 ```text
-Before we start, run: vant memory query decisions
-When we decide something, run: vant memory learn decisions "<what and why>"
+Before we start, run: vant memory query decisions/postgres
+When we decide something, run: vant memory learn decisions/<slug> "<what and why>"
 ```
 
 Now every session starts with the context and ends with the lesson. That loop - remember, decide, record - is the whole methodology at hobbyist scale. When your project grows into a crew of agents, it is the same loop with more structure:
@@ -112,11 +118,3 @@ Now every session starts with the context and ends with the lesson. That loop - 
 | Everything the CLI can do | [CLI Reference](/vant/reference/cli) |
 
 One honest note: `vant health` will mention setup and GitHub sync as "not initialized" when you skipped them. That is fine - the memory commands on this page work without any of it. The health check is guarding the full enterprise setup, not the one-liners.
-
----
-
-## Related
-
-- [The Brain](/vant/memory/brain) - what lies beneath the memory commands
-- [The Brain](/vant/memory/brain) - brain fundamentals for agents
-- [Sync](/vant/operations/sync) - pushing the public volume to GitHub

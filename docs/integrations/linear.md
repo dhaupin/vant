@@ -18,7 +18,7 @@ Not integrated (as of v0.8.6). The `linear` key exists in the island manifest (`
 
 ## How to actually connect Linear today
 
-Make a custom connector around the Linear GraphQL API yourself (a thin `fetch` wrapper in an external script, storing results with `vant learn linear/<issue-id> ...` so the brain indexes them), or use a generic webhook into `vant webhooks`. If you want this productized, file an issue with your workflow shape.
+Make a small script around the Linear GraphQL API yourself, then call the library API `vant.learn('linear/<issue-id>', content)` so the brain indexes the result. You can also register an in-process route with `lib/webhooks.js` if you need inbound events; the `vant webhooks` CLI does not persist routes. If you want this productized, file an issue with your workflow shape.
 
 ## Related
 

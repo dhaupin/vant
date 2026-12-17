@@ -3,302 +3,161 @@ version: 0.8.6
 permalink: /security/environment
 layout: default
 title: Environment & Limits
-description: Environment and limits - every env var, its scope, and the tunables it overrides.
+description: Platform requirements, ports, outbound behavior, and the environment variables that tune Vant.
 nav_order: 70
 ---
 
 # Environment & Limits
 
-> GitHub API usage, rate limits, environmental considerations. Updated: April 2025.
+> Platform requirements, network behavior, and the main environment variables. For the full config registry, see [Configuration](/vant/reference/config).
 
----
-## GITHUB API USAGE
-How Vant interacts with GitHub APIs.
-### What Vant Uses
-When configured with GitHub sync, Vant interacts with:
+## Platform requirements
 
-| API | Purpose | Method |
-|-----|---------|--------|
-| Repositories | Brain storage | GET, POST, PUT |
-| Contents | File read/write | GET, PUT |
-| Commits | Version history | GET, POST |
-| Branches | Isolation | GET, POST |
-| Git Data | Sync operations | GET, POST |
-### Not Used
-Vant does NOT use:
-- Issues (for storage)
-- Pull requests (as data)
-- Wiki (as storage)
-- Releases (for storage)
-- Projects (as database)
-### Rate Limits
-**GitHub API has rate limits:**
+| Requirement | Value |
+|-------------|-------|
+| Node.js | `>=20.19.0 <27.0.0` per `package.json`; `.nvmrc` pins 22 |
+| npm | A version that supports the committed lockfile |
+| Git | 2.x for brain sync and branch features |
+| Database | None. State is files in the repository and brain tree |
 
-| Plan | Requests/Hour | Burst |
-|------|--------------|-------|
-| Unauthenticated | 60 | 60 |
-| Authenticated | 5,000 | 5,000 |
-| GitHub Actions | 1,000 | 1,000 |
-**Source:** [GitHub Rate Limits](https://docs.github.com/en/rest/about-rest-api/rate-limits-and-concurrency)
-### Token Scopes
-**Recommended minimal scopes:**
-```text
-repo
-  - repo:status    (check)
-  - repo_deployment (read)
-```
-**Avoid:**
-- `admin:org`
-- `delete_repo`
-- `write:discussion` ---
+Runtime dependencies are small and declared in `package.json`: `yaml`, `gamestruct`, `jsqr`, and `qrcode-generator`. There is no Express, Redis, chalk, or `js-yaml` dependency. The HTTP and MCP servers use Node's built-in `http` module, and CLI color comes from `lib/theme.js`.
 
-## POLLING CONSIDERATIONS
-Timing and rate limit details.
+## Ports and binds
 
-### GitHub.com ToS Prohibition
+All listeners bind to `127.0.0.1` by default. The Docker image overrides the bind to `0.0.0.0` inside the container; keep published ports on host loopback or put TLS in front.
 
-**Automated polling of GitHub.com is prohibited.** Self-hosted GitLab/Gitea is fine.
+| Port | Service | Command or module | Override |
+|------|---------|-------------------|----------|
+| 3456 | REST sidecar | `vant server` | `VANT_SERVER_PORT`, `VANT_SERVER_BIND` |
+| 3457 | MCP door | `vant mcp` | `VANT_MCP_PORT`, `VANT_MCP_BIND` |
+| 3467 | Webhook receiver and relay face | `lib/webhooks.js` | `VANT_WEBHOOK_PORT`, `VANT_WEBHOOK_BIND` |
+| 3468 | Health and metrics HTTP | `lib/health.js start()` | `VANT_HEALTH_PORT`, `VANT_HEALTH_BIND` |
+| 4890 | Mesh crew bus default | `lib/genesis.js` | Per-call `port` option |
 
-> "Using GitHub as a database or for purposes unrelated to source code management."
->, [GitHub Acceptable Use Policies](https://docs.github.com/en/github/site-policy/github-acceptable-use-policies)
+Plaintext HTTP is allowed on loopback binds. A non-loopback bind without TLS refuses to start unless `--insecure` or `VANT_SERVER_INSECURE=1` is set on purpose. For a remote host, keep the port on loopback and use a TLS reverse proxy, or provide `VANT_SERVER_CERT` and `VANT_SERVER_KEY`.
 
-### What This Means
+Firewall example for a local-only install:
 
-| Allowed | Not Allowed |
-|---------|------------|
-| Manual sync (`vant sync`) | Polling every N seconds |
-| `git clone/fetch` | Checking every minute |
-| On-demand sync | Scheduled background sync |
-| User-initiated | Automated by default |
-
-### Vant's Approach
-
-Vant defaults to:
-- **Manual sync**, Run `vant sync` when you want
-- **No polling**, Must explicitly opt-in
-- **Opt-in warnings**, Clear GitHub ToS warnings
-- **Two confirmations**, Env var OR stdin
-
----
-## DATA CONSIDERATIONS
-How your data is handled.
-### What Gets Synced
-**Your brain files:**
-- Memory files (`models/private/*`)
-- Configuration (non-secret)
-- Settings **NOT synced:**
-- `.env` files (gitignored)
-- Tokens
-- Local state
-- Cache files
-### Repository Size
-**GitHub soft limit:** 1GB per repo **GitHub hard limit:** 2GB per repo **Best practices:**
-- Keep brain files concise
-- Don't commit binaries
-- Use `.gitignore` See: [GitHub Large Files](https://docs.github.com/en/repositories/working-with-files/managing-large-files/about-large-files-on-github)
-### Privacy
-Your brain is:
-- Stored on YOUR GitHub account
-- Visible to who you share with
-- Public or private - YOUR choice ---
-
-## TOKEN SECURITY
-Keeping your GitHub token safe.
-
-### Best Practices
-
-1. **Use Fine-Grained Tokens** - Created October 2022+ - Minimum permissions - Expiration dates
-
-2. **Rotate Regularly** - Every 90 days - After suspicious activity - When leaving organization
-
-3. **Never Commit** - Add `.env` to `.gitignore` - Don't paste in issues - Don't share in chat
-
-4. **Use .env Files**
-   ```bash
-   # .env (gitignored)
-   VANT_GITHUB_TOKEN=ghp_xxxx
-   ```
-
-### Token Exposure
-
-**If exposed:**
-
-1. **Immediate**: Revoke token - GitHub -> Settings -> Developer -> Tokens - Or: Settings -> Tokens (classic)
-
-2. **Check Audit Log** - GitHub -> Settings -> Audit log - Look for suspicious activity
-
-3. **Generate New** - Minimal scopes only - Set expiration
-
-4. **Update Vant** - Update `.env` - Restart node
-
----
-## SYSTEM REQUIREMENTS
-What you need to run Vant.
-### Minimum
-| Resource | Requirement |
-|----------|-------------|
-| Node.js | 18+ |
-| RAM | 512MB |
-| Disk | 100MB |
-| Git | 2.x |
-### Recommended
-| Resource | Requirement |
-|----------|-------------|
-| Node.js | 20+ |
-| RAM | 1GB |
-| Disk | 500MB |
-| Git | 2.x |
-
-### Dependencies
-
-Vant's runtime dependencies (package.json):
-- `yaml` - YAML parsing
-- `jsqr` + `qrcode-generator` - the QR carrier lane
-
-(CLI color is a zero-dependency ANSI face in `lib/theme.js` - there is no `chalk` package and no `js-yaml`. The HTTP/MCP servers are plain Node `http`
-- there is no express, cli-progress, or inquirer.) ---
-
-## NETWORK CONSIDERATIONS
-Network requirements and behavior.
-
-### Ports Used
-
-| Port | Service |
-|------|---------|
-| 3457 | MCP server (default) |
-| 3456 | HTTP server (default) |
-| 443 | HTTPS (GitHub) |
-
-### Firewall Rules
-
-**For MCP server:**
 ```bash
-# Allow local only
-ufw allow from 127.0.0.1 port 3456
-
-# Or specific IPs
-ufw allow from 192.168.1.0/24 port 3456
+ufw default deny incoming
+ufw allow from 127.0.0.1 to any port 3456 proto tcp
+ufw allow from 127.0.0.1 to any port 3457 proto tcp
 ```
 
-### Proxy Support
+If you intentionally expose a door to a LAN, allow the exact port and source range you need. Do not open 3456 for the MCP door; MCP uses 3457.
 
-Vant implements no proxy tunnel of its own. The proxy is the runtime's job.
+## GitHub and sync providers
 
-On Node 24, start the process with the env-proxy flag and set the variable:
+Vant syncs through git providers. GitHub is the default; GitLab, Bitbucket, Gitea, and self-hosted Git are also supported through the provider registry in `lib/remote.js`.
+
+GitHub API limits apply to sync and update checks:
+
+| Token type | Requests per hour |
+|------------|-------------------|
+| Unauthenticated | 60 |
+| Authenticated personal token | 5,000 |
+| `GITHUB_TOKEN` in GitHub Actions | 1,000 per repository |
+
+Use a fine-grained token with only the repository access you need. For a private brain repository, `Contents: read/write` is the core permission. Add pull request permissions only if your workflow opens pull requests. Keep the token in the environment or `.env`, never in `config.ini`, a commit, or a log.
+
+Vant does not poll GitHub by default. `vant sync` is manual. `vant node` polling requires explicit opt-in with `VANT_AGREE_AUTO_SYNC=true` and prints a warning about automated use. Prefer a scheduled sync job when you need periodic updates.
+
+## What is stored and what is sent
+
+The brain lives in `models/public/<brain>/` and `models/private/<brain>/`. The private tree is gitignored by default. Configuration and tokens stay local; `.env` is never synced. The audit ledger at `models/private/<brain>/.audit.json` records actions locally and masks known credential shapes, secret-named keys, and home paths. Other personal data can still appear in a row; see [Erasure](/vant/security/erasure) and [Privacy](/vant/security/privacy).
+
+Vant makes no analytics or telemetry calls. Outbound requests happen only through configured features: git sync, webhooks, relay, mesh peers, optional model embeddings, optional connectors, Telegram, update checks, and health probes. The complete call-site map is [Data Flow](/vant/security/data-flow). The model-provider filter is [Egress Filter](/vant/security/egress).
+
+## Proxy and TLS
+
+Vant implements no proxy tunnel of its own. On Node 24, start the process with `NODE_USE_ENV_PROXY=1` and set `HTTPS_PROXY`; without that flag Node ignores `HTTPS_PROXY`. Global `fetch()` is not covered by the proxy flag, so calls that use `fetch` go direct.
+
 ```bash
 export NODE_USE_ENV_PROXY=1
 export HTTPS_PROXY=http://proxy:8080
-export VANT_CA_BUNDLE=/etc/vant/proxy-ca.pem   # the proxy's own CA
+export VANT_CA_BUNDLE=/etc/vant/proxy-ca.pem
 ```
 
-Without `NODE_USE_ENV_PROXY=1`, Node ignores `HTTPS_PROXY`: the connection goes
-direct. Global `fetch()` is not covered even with the flag. Verification stays ON
-through the tunnel; trust the proxy's CA instead of disabling it. Measured
-details: [egress filter](/security/egress).
+`VANT_CA_BUNDLE` adds a private CA to the default trust roots. It cannot remove roots. TLS verification stays on; there is no switch to disable it. See [Egress Filter](/vant/security/egress) for the measured proxy and TLS behavior.
 
----
-## ENVIRONMENT VARIABLES
-Configuration via environment.
-### Required
+## Environment variables
+
+This table lists the variables operators use most. The full declared registry is in [Configuration](/vant/reference/config) and `config.example.ini`.
+
+### Core and runtime
+
 | Variable | Purpose |
 |----------|---------|
-| None | Works standalone |
-### Optional
+| `VANT_BRAIN` | Select the active brain for this process |
+| `VANT_MODE` | Force mode: `cli`, `mcp`, or `headless` |
+| `VANT_LOG_LEVEL` | Log level |
+| `VANT_TOOL_TIER` | Expose `core`, `extended`, or `all` on the MCP door |
+| `VANT_AGENT_ID` | Agent identity for isolation and lease checks |
+| `VANT_AGENTS_MAX` | Agent roster quota (default 10) |
+
+### Git sync
+
 | Variable | Purpose |
 |----------|---------|
-| `VANT_GITHUB_TOKEN` | GitHub sync |
-| `VANT_GITHUB_REPO` | Repository |
-| `VANT_MCP_PORT` | MCP port |
-| `VANT_AGREE_AUTO_SYNC` | Opt-in polling |
-### Security
-- Store in `.env` (gitignored)
-- Never in code
-- Never in logs ---
+| `GITHUB_TOKEN` | GitHub token for sync (canonical) |
+| `GITHUB_REPO` | Repository in `config.ini` |
+| `GITHUB_BRANCH` | Branch in `config.ini` |
+| `VANT_GITHUB_TOKEN` | Fallback token name read by `lib/config.js` |
+| `VANT_GITHUB_REPO` | Fallback repository name read by `lib/config.js` |
+| `VANT_AGREE_AUTO_SYNC` | Explicit opt-in for `vant node` polling |
+| `GITLAB_TOKEN`, `GITLAB_URL` | GitLab provider |
+| `GITEA_TOKEN`, `GITEA_URL` | Gitea provider |
+| `BITBUCKET_TOKEN` | Bitbucket provider |
 
-## ERROR HANDLING
-How errors are managed.
+### Doors and auth
 
-### Common Errors
+| Variable | Purpose |
+|----------|---------|
+| `VANT_AUTH_KEY` | Canonical shared auth key for the HTTP doors |
+| `VANT_API_KEY`, `VANT_MCP_API_KEY` | Deprecated aliases for `VANT_AUTH_KEY` |
+| `VANT_MCP_PORT`, `VANT_MCP_BIND` | MCP door port and bind address |
+| `VANT_MCP_REQUIRE_KEY` | Require a credential on `/mcp/exec` and `/mcp/events` |
+| `VANT_MCP_RATE_LIMIT` | Per-client MCP request budget |
+| `VANT_MCP_TRUST_PROXY` | Trust proxy forwarding headers for the limiter |
+| `VANT_MCP_SERVE_WEB` | Serve a built frontend from the MCP door |
+| `VANT_SERVER_PORT`, `VANT_SERVER_BIND` | REST sidecar port and bind address |
+| `VANT_SERVER_CERT`, `VANT_SERVER_KEY` | TLS certificate and key for the REST sidecar |
+| `VANT_SERVER_INSECURE` | Allow plaintext HTTP on a non-loopback bind |
+| `VANT_SERVER_AUTH_REQUIRED` | Require the shared key on the REST sidecar |
+| `VANT_WEBHOOK_PORT`, `VANT_WEBHOOK_BIND` | Webhook and relay listener |
+| `VANT_WEBHOOK_CORS_ORIGINS` | Explicit CORS origin allowlist for webhook routes |
+| `VANT_HEALTH_PORT`, `VANT_HEALTH_BIND` | Health and metrics listener |
+| `VANT_SIDECAR_HOST` | Language sidecar host (default loopback) |
 
-| Error | Cause | Fix |
-|-------|-------|-----|
-| `401` | Bad token | Regenerate token |
-| `403` | No permission | Check scopes |
-| `404` | No repo | Create or check |
-| `429` | Rate limit | Wait, reduce sync |
-| `500` | GitHub | Check status |
+### Crypto, storage, and guests
 
-### Recovery
+| Variable | Purpose |
+|----------|---------|
+| `VANT_TOKEN_SECRET` | Secret for signing auth tokens and audit head MACs |
+| `VANT_STORAGE_KEY` | Key for at-rest storage and brain encryption |
+| `VANT_STORAGE_ENCRYPT` | Enable at-rest encryption for storage and brain files |
+| `VANT_MSG_ENCRYPTED` | Message encryption (default on) |
+| `VANT_KEYCHAIN` | Use the OS keychain for the auth key |
+| `VANT_CA_BUNDLE` | Extra CA bundle for TLS verification |
+| `VANT_GCM_NONCE_BUDGET` | Pinned-salt GCM nonce budget (default 1,048,576) |
+| `VANT_GUESTS_READ_BUDGET` | Guest read requests per minute (default 120; 0 disables) |
+| `VANT_GUESTS_WRITE_BUDGET` | Guest write requests per minute (default 60; 0 disables) |
+| `VANT_GUESTS_MAX_RESPONSE_BYTES` | Guest response cap in bytes (default 262144; 0 disables) |
+| `VANT_GUESTS_MAX` | Maximum guest identities in the ledger (default 100) |
+| `VANT_CREW_SIGNATURES` | Mesh envelope signature posture: `auto`, `required`, or `legacy` |
 
-1. **Token issues**: Regenerate, update `.env`
-2. **Rate limit**: Wait 1 hour, use manual sync
-3. **GitHub down**: Use offline, wait
-4. **Conflict**: Pull rebase or merge manually
+## Limitations
 
----## LIMITATIONS Known limitations and workarounds.
-### Vant Limitations
-- Git-based sync for the brain files themselves (S3 backup is a separate CLI: `vant s3`)
-- No multi-user auth on the CLI (MCP/REST have key auth: `VANT_MCP_API_KEY`, `VANT_SERVER_AUTH_REQUIRED`)
-- Multi-brain exists (named brains per install) but one crew runtime per process
-### GitHub Limitations
-- Not a database
-- Not for real-time apps
-- Rate limited
-- Can revoke access
-### Alternative Backends
-Future support (not implemented):
-- GitLab
-- Gitea
-- Self-hosted Git
-- File system only ---
-
-## MONITORING
-Tracking Vant health and activity.
-
-### Local Monitoring
-Monitor Vant health locally.
-
-```bash
-# Check resource usage
-top
-htop
-
-# Check Node processes
-ps aux | grep node
-
-# Check disk usage
-du -sh models/private/
-```
-
-### GitHub Monitoring
-
-- **Tokens**: Settings -> Developer -> Tokens
-- **Audit Log**: Settings -> Audit log
-- **Usage**: Settings -> Repositories
-
----
-## COMPLIANCE CHECKLIST
-Before using Vant with GitHub:
-- [ ] Read GitHub Terms
-- [ ] Understood API rate limits
-- [ ] Token created with minimal scopes
-- [ ] Token has expiration
-- [ ] `.env` in `.gitignore`
-- [ ] Backup plan in place
-- [ ] Understand manual sync
-- [ ] No automated polling
-- [ ] Privacy implications understood ---
-
-## SEE ALSO
-
-- [Terms](/vant/reference/legal) - Legal disclaimer
-- [Privacy](/vant/security/privacy) - Privacy policy
-- [GitHub API Docs](https://docs.github.com/en/rest) - Full API reference
-- [GitHub ToS](https://docs.github.com/en/github/site-policy) - All policies
-
----
+- The CLI has no multi-user login. The operator shell is the trusted principal. Use guest tokens and operator seat tokens for the HTTP doors.
+- Multi-brain installs exist, but one process runs one crew runtime.
+- External providers and connectors are optional. Each has its own credentials and data handling.
+- The MCP door has no built-in TLS listener. Use a reverse proxy or the REST sidecar's TLS options.
+- `vant secret set` does not persist values. Use environment variables or `vant config set` for token-shaped keys.
 
 ## Related
 
-- [Config](/vant/reference/config) - config system architecture
-- [Sandbox](/vant/security/sandbox) - accessing env inside sandbox
+- [Configuration](/vant/reference/config) - full config registry and keys
+- [Privacy](/vant/security/privacy) - what stays local and what can leave
+- [Data Flow](/vant/security/data-flow) - every outbound call site
+- [Egress Filter](/vant/security/egress) - model-provider redaction and TLS policy
+- [Best Practices](/vant/security/best-practices) - hardening checklist

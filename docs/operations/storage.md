@@ -141,6 +141,22 @@ const results = vector.search('query text', { topK: 5 });
 
 The doc's old `vector.add(id, content, [0.1, 0.2, 0.3])` signature was fiction: the third parameter is a metadata object, not a vector.
 
+## CLI
+
+```bash
+vant storage status                 # Active brain, path, files, and bytes
+vant storage stats                  # Status plus the storage module version
+vant storage list                   # Backends that lib/storage exports
+vant storage snapshot <label>       # Capture the active models tree (prints an id)
+vant storage snapshots              # List snapshots
+vant storage restore <id>           # Restore the models tree to a snapshot
+vant storage unsnapshot <id>        # Delete a snapshot
+```
+
+The key-value verbs (`get`, `set`, `delete`, `keys`, `clear`) are not exposed by this CLI. There is no configured default store base, and the library factory defaults to `process.cwd()`. Use `FileStorage` with an explicit `basePath` for key-value storage.
+
+WAL recovery and mirror replication have their own CLIs: `vant wal` and `vant mirror`.
+
 ## Configuration
 
 Storage options (FileStorage constructor):

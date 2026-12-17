@@ -48,7 +48,7 @@ describe('ssr.config.js: the owner-face JSON-LD contract', () => {
         expect(app.downloadUrl).toBe('https://vant.creadev.org/install');
         expect(app.softwareHelp).toBe('https://docs.creadev.org/vant/');
         expect(app.applicationCategory).toBe('DeveloperApplication');
-        expect(app.operatingSystem).toContain('Node.js 18+');
+        expect(app.operatingSystem).toContain('Node.js 20.19+');
         expect(app.isAccessibleForFree).toBe(true);
     });
 

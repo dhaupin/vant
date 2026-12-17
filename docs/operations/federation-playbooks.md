@@ -9,9 +9,7 @@ description: Task-oriented playbooks for mesh participants - join, vote, sync, s
 
 # Federation Playbooks
 
-> Task-first recipes for working inside a mesh. Concepts and the
-> security model: [Federation](/vant/multi-agent/federation). Operator
-> setup of a group's steward: [Steward Runbook](/vant/operations/steward-runbook).
+> Task-first recipes for working inside a mesh. Concepts and the security model: [Federation](/vant/multi-agent/federation). Operator setup of a group's steward: [Steward Runbook](/vant/operations/steward-runbook).
 
 ## On this page
 

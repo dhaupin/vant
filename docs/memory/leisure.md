@@ -3,7 +3,7 @@ version: 0.8.6
 permalink: /memory/leisure
 layout: default
 title: Leisure
-nav_order: 31
+nav_order: 32
 description: The want-list keeper - play held between invocations, tied into the zen/dream/tempo loop.
 ---
 

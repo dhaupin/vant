@@ -29,6 +29,8 @@ description: Complete Vant reference - CLI, configuration, APIs, error codes, an
 | [Consensus](/vant/reference/consensus) | Voting mechanisms |
 | [Errors](/vant/reference/errors) | Error codes and meanings |
 | [Escrow API](/vant/reference/escrow) | Budgets, holds, approvals, quotas |
+| [Era](/vant/reference/era) | Resumable incarnation ledger (one record per wake) |
+| [Tool Capabilities](/vant/reference/tool-capabilities) | Door class, guest verdict, and delegation capability for every MCP tool |
 | [RLS](/vant/reference/rls) | Row-level security |
 | [Resolution](/vant/reference/resolution) | Thought resolution API |
 | [Runop](/vant/reference/runop) | Run operators |

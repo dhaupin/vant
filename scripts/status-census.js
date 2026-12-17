@@ -125,6 +125,7 @@ const FAULT_ALLOWLIST = {
     E_ESCROW_CAP_UNAUDITED: 'the daily-cap refusal could not be audited (event row)',
     E_ESCROW_RLS_UNAVAILABLE: 'the escrow workspace policy is unavailable',
     E_ESCROW_STORE_CORRUPT: 'the escrow store is corrupt',
+    E_OBJECT_STORE: 'the object store is unreadable, corrupt, or does not match its sha256 pin',
     E_GUEST_RESPONSE_UNMEASURABLE: 'the guest response size could not be measured',
     E_HOLD: 'the escrow hold threw while settling',
     E_HOLD_RELEASE: 'releasing the escrow hold failed',
@@ -209,6 +210,11 @@ const CODE_RE = /\bcode:\s*(?:['"]([A-Za-z0-9_]+)['"]|(?:errors|error|rErrors|_e
 const CODE_CONST_RE = /\bcode:\s*([A-Z][A-Z0-9_]+)\b/;
 const REFUSE_CONST_RE = /\b_refuse\(\s*([A-Z][A-Z0-9_]+)\s*,/;
 const CONST_DEF_RE = /const\s+([A-Z][A-Z0-9_]+)\s*=\s*['"]([A-Z][A-Z0-9_]*)['"]/g;
+// A module-local frozen code map (`const CODES = Object.freeze({ SHAPE: 'E_OBJECT_SHAPE' })`)
+// used through a helper (`throw coded(CODES.SHAPE, ...)`).
+const LOCAL_CODES_RE = /const\s+CODES\s*=\s*Object\.freeze\(\{([\s\S]*?)\}\);/;
+const LOCAL_CODE_PAIR_RE = /([A-Z][A-Z0-9_]*)\s*:\s*['"]([A-Z][A-Z0-9_]*)['"]/g;
+const CODED_RE = /\bcoded\(\s*CODES\.([A-Za-z0-9_]+)\s*,/;
 const EXPLICIT_4XX = /statusCode:\s*4[0-9]{2}/;
 // (round 115b) the code token must END the string or be followed by a colon:
 // `error: 'PINECONE_API_KEY Required'` is prose, not a code (`'MCP_INPUT_INVALID'` and
@@ -269,6 +275,11 @@ function census(opts = {}) {
         // (round 115b) per-file `const NAME = 'CODE'` map: a code can ride a constant
         const consts = new Map();
         for (const m of src.matchAll(CONST_DEF_RE)) consts.set(m[1], m[2]);
+        const localCodes = new Map();
+        const localMatch = src.match(LOCAL_CODES_RE);
+        if (localMatch) {
+            for (const m of localMatch[1].matchAll(LOCAL_CODE_PAIR_RE)) localCodes.set(m[1], m[2]);
+        }
         const codeFrom = (text) => {
             const m = text.match(CODE_RE);
             if (m) return codeName(m, errors);
@@ -276,6 +287,8 @@ function census(opts = {}) {
             if (mc && consts.has(mc[1])) return consts.get(mc[1]);
             const mr = text.match(REFUSE_CONST_RE);
             if (mr && consts.has(mr[1])) return consts.get(mr[1]);
+            const mcod = text.match(CODED_RE);
+            if (mcod && localCodes.has(mcod[1])) return localCodes.get(mcod[1]);
             return null;
         };
         const lines = src.split('\n');
@@ -287,7 +300,7 @@ function census(opts = {}) {
             const code = codeFrom(block);
             if (!code) return;
             let cl = i;
-            while (cl < i + 8 && !/\bcode:\s*/.test(lines[cl]) && !/\b_refuse\(/.test(lines[cl])) cl++;
+            while (cl < i + 8 && !/\bcode:\s*/.test(lines[cl]) && !/\b_refuse\(/.test(lines[cl]) && !/\bcoded\(/.test(lines[cl])) cl++;
             throwCodeLines.add(cl);
             if (EXPLICIT_4XX.test(block)) return; // the table honours the stated 4xx
             sites.push({ file: f, line: cl + 1, code, kind: 'throw' });

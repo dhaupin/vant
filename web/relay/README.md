@@ -1,10 +1,10 @@
-# vant-relay — the SOLO flavor (R1, prd-relay.md 4.0)
+# vant-relay: the SOLO flavor (R1, prd-relay.md 4.0)
 
-A **PURE relay**: anyone hosts it SOLO on its own Pages project. Chain hops only — no admin surfaces, no accounts, no KV, no default profile pin. The endpoint the headless runtime (pod CLI / MCP / lib) and the dashboard (Settings → **Run with a relay**) execute through.
+A **PURE relay**. Anyone hosts it SOLO on its own Pages project. It carries chain hops only: no admin surfaces, no accounts, no KV, and no default profile pin. The headless runtime (pod CLI, MCP, and lib) and the dashboard (Settings -> **Run with a relay**) execute through it.
 
 ## Deploy
 
-Cloudflare Pages → connect this repo → project root directory:
+Connect this repo to a Cloudflare Pages project with these settings:
 
 | Setting | Value |
 |---------|-------|
@@ -12,57 +12,66 @@ Cloudflare Pages → connect this repo → project root directory:
 | Root directory | `web/relay` |
 | Build command | `npm run build` |
 | Build output directory | `dist` |
-| Node version | 20+ |
+| Node version | 22 |
 
-The Mode R functions under `functions/` deploy automatically with the project (no wrangler config anywhere — prd-web.md 3.7). Then set the two Pages env keys (Production **and** Preview):
+The Mode R functions under `functions/` deploy automatically with the project. The repo ships no Wrangler config.
+
+Set these two variables in Pages settings for both Production and Preview:
 
 ```text
 VANT_RELAY_ENABLED=1
-VANT_RELAY_GATE_KEY=<256-bit hex>      # mint once: vant relay gate
+VANT_RELAY_GATE_KEY=<256-bit hex>      # mint one with: vant relay gate
 ```
 
-Off = no `/api/r` surface at all (404, parity with the pod). On without a key = serves nothing (fail-closed 503).
+The gate key must be at least 16 characters; `vant relay gate` mints a 256-bit hex value.
+
+- Both unset or disabled: no `/api/r` surface answers. The capability route and hop route return 404.
+- Enabled without a gate key: `/api/r/relay` and `/api/r/events` refuse with 503. `/api/r/capabilities` still answers 200 with `gateReady: false`, so operators and clients can see why relay calls are closed.
+- Enabled with a gate key: the hop and stream routes verify the key.
 
 ## Surfaces
 
-| Route | Gate | What |
-|-------|------|------|
-| `GET /api/r/capabilities` | public, cross-origin readable | the posture proof: flavor `solo-relay`, caps `r/2`, what the relay does NOT have |
-| `POST /api/r/relay` | `X-Signature-256` + AES-256-GCM envelope | the hop intake: posture and key gates, HMAC over the raw body bytes, freshness window, origin/path guards, ciphertext only, bounded fan-out; forwards `{ ct }` byte-verbatim |
-| `GET /api/r/events?origin=…&path=…&ts=…` | `X-Signature-256` over the query-string declaration | SSE stream-through: gated, blind, bytes ride untouched |
+| Route | Gate | What it does |
+|-------|------|--------------|
+| `GET /api/r/capabilities` | Public, cross-origin readable | The posture proof: flavor `solo-relay`, caps `r/2`, gate state, event surface, and what the relay does not have. Returns 404 when the relay is disabled. This route sets a wildcard CORS header because its data is public and secret-free. |
+| `POST /api/r/relay` | `X-Signature-256` over the raw body bytes, or a complete sealed payload (`ct` plus `seal.sig` and `seal.ts`) | The hop intake for `relay.hop`. Checks posture and key, signature or seal, a 10-minute freshness window, https-only origin with private and metadata IP-literal refusal, rooted path, and AES-256-GCM ciphertext shape. Body cap is 1 MiB. Refusals on a valid envelope ride the 200 ack with a typed code. Forwards `{ ct }` byte-verbatim, plus the seal when the payload carried one. |
+| `GET /api/r/events?origin=...&path=...&ts=...` | `X-Signature-256` over the exact query string | The r/2 SSE stream-through. Checks posture, key, signature, freshness, and the same origin and path guards, then pipes the upstream stream body byte-verbatim. The relay holds no keys and does not decode. Stream content shapes stay hop-visible until an end-to-end feed wrapper exists. |
 
-## The fallback arm (pass 234)
+Every active capability, relay, and stream response carries `x-content-type-options: nosniff` and `referrer-policy: no-referrer`. The relay forwards to explicit public https origins only; it has no lab escape for plain http or private addresses.
 
-Why this small app matters: when any primary relay goes dark (a shared host, an edge outage), ANY other `web/relay` deploy speaking r/2 can take the slot — **the client owns the chain and its order**, never the relay. And a takeover costs nothing because there is nothing to carry over:
+## The fallback role
 
-- the functions/lib holds the checksummed kit contract plus the small flow-control module (no account store, no KV, no ledger — source-pinned);
-- zero credential identifiers (`session`/`cookie`/`Bearer`/`channelKey`/`apiKey`) exist anywhere in the relay's request handlers — measured by `test/readme-truth.test.ts`, so the relay cannot learn logins even if compromised;
-- no data cache and no store binding: the only module-scope state is the forward counter in `functions/lib/edge-control.cjs`, which holds no request data — stateless hop to hop;
-- every hop body arrives as an AES-256-GCM envelope, encrypted by the client BEFORE it touches this host — the relay forwards byte-verbatim and holds no key (the posture page states the same law);
-- every route answers `x-content-type-options: nosniff` + `referrer-policy: no-referrer`.
+When a primary relay goes dark (a shared host or an edge outage), any other `web/relay` deploy speaking r/2 can take a slot. The client owns the chain and its order, never the relay. There is nothing to migrate:
 
-Pins: `tests/relay-parity.test.js` (the kit/face parity block, 19 pins), `web/relay/test/readme-truth.test.ts` (this deploy face), and the `vant-relay` crashtest pack.
+- The Functions lib holds the checksummed kit contract plus the small flow-control module. There is no account store, KV, or ledger; the vendored files are source-pinned.
+- The runtime path has zero credential identifiers (`session`, `cookie`, `Bearer`, `channelKey`, `apiKey`) in its request handlers. `test/readme-truth.test.ts` measures this, so the relay cannot learn logins even if compromised.
+- No data cache and no store binding exist. The only module-scope state is the forward counter in `functions/lib/edge-control.cjs`, which holds no request data. The hop is stateless.
+- Every hop body arrives as an AES-256-GCM envelope encrypted by the client before it reaches this host. The relay forwards ciphertext byte-verbatim and holds no key. The posture page states the same rule.
+
+Pins: `tests/relay-parity.test.js` (the kit and face parity checks, 19 pins), `web/relay/test/readme-truth.test.ts` (this deploy face), and the `vant-relay` crashtest pack.
 
 ## The contract
 
-The kit contract lives ONCE (`web/kit/contracts/relay-contract.js`); this app vendors a byte-identical, `.sha256`-pinned copy (run `node scripts/vendor-relay-kit.js` after any kit change — the parity pins fail closed on drift). The relay holds **no channel keys and no instance profile by construction**: it verifies envelope SHAPE and forwards; the e2e channel key belongs to the pairing-time end-to-end rung (prd-relay.md §5).
+The kit contract lives once in `web/kit/contracts/relay-contract.js`. This app vendors a byte-identical, `.sha256`-pinned copy. Run `node scripts/vendor-relay-kit.js` after any kit change; the parity pins fail on drift.
+
+The relay holds no channel keys and no instance profile by construction. It verifies envelope shape and forwards. The end-to-end channel key belongs to the pairing-time rung described in `prd-relay.md` section 5.
 
 ## Verify
 
 ```bash
-node tests/relay-parity.test.js        # the kit/face parity block + both vendored flavors
+node tests/relay-parity.test.js        # kit/face parity checks and both vendored flavors
 node scripts/vendor-relay-kit.js --check
-cd web/relay && npm test              # the app's suites (posture, caps, deploy-face truth)
-cd web/relay && npx tsc -b --noEmit   # the app + functions typecheck
+npm --prefix web/relay ci             # dependencies from package-lock.json
+npm --prefix web/relay test           # posture, capabilities, and deploy-face truth suites
+npm --prefix web/relay run typecheck  # tsc -b --noEmit
 ```
 
 ## Linting
 
-Linting is the POD's job. From the repo root:
+Linting runs from the repo root:
 
 ```bash
 npm run lint:web    # eslint web/dashboard/{src,test,functions} + web/relay/{src,functions}
 ```
 
-The app's own `lint` script was removed (issue #473): relay declares no eslint,
-so `npm run lint` here only worked when the root install happened to exist.
+The relay has no local eslint dependency, so the repo-level script owns linting (issue #473).

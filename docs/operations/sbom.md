@@ -32,7 +32,7 @@ Exit codes: `0` clean, `1` a package the lock cannot identify or a stale `--chec
 | lock entries | 188 |
 | components | 184 |
 | nested duplicates folded | 4 |
-| found in `node_modules` | 174 |
+| present in `node_modules` on this checkout | 0 (`node_modules` is not installed here; the script reports the live count) |
 | marked `scope: excluded` (build and test only) | 180 |
 | graph edges over 184 nodes | 238 |
 | licences recorded as `NOASSERTION` | 3 |

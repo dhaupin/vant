@@ -3,92 +3,70 @@ version: 0.8.6
 permalink: /integrations/hybrid
 layout: default
 title: Hybrid Sync
-description: Hybrid Sync - split public/private brain sync between repos with one push.
+description: Hybrid Sync - classify configured providers as public or private and push each group separately.
 nav_order: 87
 ---
 
-# Vant Hybrid Sync
+# Hybrid Sync
 
-> Public/Private brain - split sync
+> Split sync by provider classification: public providers receive public pushes, private providers receive private pushes.
 
-```text
-┌─────────────────────────────────────────────────────┐
-│           Hybrid Sync Architecture                  │
-│                                                      │
-│  ┌─────────────────────────────────────────────┐   │
-│  │              Brain                          │   │
-│  │                                             │   │
-│  │  Public (logs)  ────────▶ Public repo      │   │
-│  │       │                                    │   │
-│  │  Private (keys) ──────▶ Private repo      │   │
-│  └─────────────────────────────────────────────┘   │
-└─────────────────────────────────────────────────────┘
-```
+## What hybrid sync does
 
-## What Is Hybrid?
+Hybrid sync classifies configured sync provider names, such as `github` or `gitlab`, as `public` or `private`. `pushPublic()` pushes only the providers classified as public. `pushPrivate()` pushes only the providers classified as private. The classification is stored in the brain's sync privacy config.
 
-Sync different parts to different repos:
-- Sensitive state -> private repo
-- Public logs/summaries -> public repo
+This is a provider-level split, not a per-file split. If you need separate brain content in separate repositories, use separate brains or separate installs.
 
-## Why
+## API
 
-- **Privacy** - Keep secrets separate
-- **Sharing** - Publish without expose
-- **Compliance** - Data region requirements
-
-## Usage
-
-### Configure Privacy
+The functions live in `lib/sync.js`. The package root does not export `hybrid` in v0.8.6.
 
 ```javascript
-const hybrid = require('vant-os').hybrid;
+const hybrid = require('./lib/sync');
 
-// Set repo privacy
+// Classify providers
 hybrid.setPrivacy('github', 'private');
-hybrid.setPrivacy('logs', 'public');
-hybrid.setPrivacy('identity', 'private');
-```
+hybrid.setPrivacy('gitlab', 'public');
 
-### Push
+// Push only one group
+await hybrid.pushPublic();
+await hybrid.pushPrivate();
 
-```javascript
-// Push to specific
-await hybrid.pushPublic();   // Only public repos
-await hybrid.pushPrivate();  // Only private repos
-await hybrid.pushAll();      // Both
-```
+// Push every configured provider
+await hybrid.pushAll();
 
-### Get Summary
-
-```javascript
+// Read the current classification
 hybrid.getSummary();
-// { defaultPrivacy: 'private', publicRepos: [], privateRepos: [] }
+// { name: 'Sync', type: 'sync', enabled: true, defaultPrivacy: 'private',
+//   publicRepos: ['gitlab'], privateRepos: ['github'] }
 ```
+
+`setPrivacy(repo, privacy)` accepts only `public` or `private`. The value is matched against a configured provider's `getType()` name when a push runs.
 
 ## CLI
 
+The routed command is `vant hybrid` (the bin file is `bin/hybrid-sync.js`).
+
 ```bash
-vant hybrid                     # Summary
-vant hybrid --public            # Push to public
-vant hybrid --private           # Push to private
-vant hybrid --set github private  # Set a repo's privacy
+vant hybrid                       # Summary
+vant hybrid --public              # Push to providers classified public
+vant hybrid --private             # Push to providers classified private
+vant hybrid --set github private  # Classify a provider
 ```
 
-## Use Cases
+`vant hybrid --public` and `--private` fail with a config error when no provider is classified for that group or when the classified name is not a configured provider.
 
-| Data | Privacy | Why |
-|------|---------|------|
-| identity | private | PII |
-| learnings | private | IP |
-| decisions | private | Strategy |
-| logs | public | Sharing |
-| summaries | public | Team sync |
+## Use cases
 
----
+| Provider | Privacy | Why |
+|----------|---------|-----|
+| `github` | private | Private brain repository |
+| `gitlab` | public | Public mirror or shared team repository |
+| `gitea` | private | Self-hosted internal backup |
 
 ## Related
 
-- [Sandbox](/vant/security/sandbox) - what each trust level permits
-- [Remote Push/Pull](/vant/operations/sync) - how hybrid pushes store git history clones
-- [Untrusted Remote](/vant/advanced/nsc9-spec) - the colocation transport this trust model wraps
+- [Sync](/vant/operations/sync) - multi-provider sync and rewrite protection
+- [Providers](/vant/integrations/providers) - provider setup and capabilities
+- [GitHub](/vant/integrations/github) - GitHub setup
+- [Untrusted Remote](/vant/advanced/nsc9-spec) - the transport this trust model wraps

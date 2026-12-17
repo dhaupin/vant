@@ -128,7 +128,7 @@ Reproducibility by seed also means a run is reproducible in CI, where the log is
 - **`sane()` is a guess.** For five parsers a predicate decides whether a returned value is usable. It catches a non-finite number and a negative index. It cannot tell a wrong answer from a right one.
 - **The `slow` bound is per case, not per total.** It catches a pathological input. It does not catch a case that is 40 ms fast 50 times.
 - **A clean sweep is silence, not proof.** The PNG crash was found by adding the image parser, not by a longer run of the ten that preceded it.
-- **The sweep is a command, not a workflow step in this change.** `--check` exits 0/1 for a scheduler, and `npm run fuzz` runs it, but `.github/workflows/` was outside the files this change owned. The nightly step belongs in the crashtest nightly job: one step, `run: node scripts/fuzz-parsers.js --check --seed $(( $(date +%s) / 86400 ))`, so each night is a new sample and a regression fails the job.
+- **The sweep runs in a fixed lane.** The main wall runs the small-corpus `tests/fuzz-parsers.test.js`. The scheduled nightly lane runs `npm run fuzz` for the full `--check` sweep. A pull request does not run the full 3200-case sweep, and a fixed budget is still a sample, not continuous fuzzing.
 
 ## Pins
 

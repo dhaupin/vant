@@ -72,7 +72,7 @@ export default {
             meta: {
                 title: 'Install - Vant',
                 description:
-                    'Install Vant: clone and npm ci (the canon path), or docker pull dhaupin/vant for production. Node 18+, git, nothing else.',
+                    'Install Vant: clone and npm ci (the canon path), or docker pull dhaupin/vant for production. Node 20.19+, git, nothing else.',
             },
         },
         {
@@ -133,7 +133,7 @@ export default {
             meta: {
                 title: 'Privacy - Vant',
                 description:
-                    'Vant privacy: your brain is your repo. This site collects nothing: plain static files, no accounts, no tracking, no cookies.',
+                    'Vant privacy: your brain is your repo. This site collects no personal data: no accounts, no tracking, no cookies; public status data is aggregate.',
             },
         },
         {
@@ -217,7 +217,7 @@ description:
                 url: this.siteUrl,
                 softwareVersion: _pkg.version,
                 applicationCategory: 'DeveloperApplication',
-                operatingSystem: 'Node.js 18+ (Linux, macOS, Windows)',
+                operatingSystem: 'Node.js 20.19+ (Linux, macOS, Windows)',
                 keywords: this.keywords,
                 license: 'https://github.com/dhaupin/vant/blob/main/LICENSE',
                 codeRepository: 'https://github.com/dhaupin/vant',

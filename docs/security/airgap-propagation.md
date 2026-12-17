@@ -3,127 +3,91 @@ version: 0.8.6
 permalink: /security/airgap-propagation
 layout: default
 title: Airgap Propagation
-description: Airgap propagation - move a sealed brain across an airgap via horcrux images, safely.
+description: Move a sealed brain or packet across an air gap with images or carrier lanes, without a network path.
 nav_order: 71
 ---
+
 # Airgap Propagation
 
-Self-propagate Vant across airgapped environments using steganography.
+Vant can move a brain or a traveler packet across an air gap with a file: a PNG, an SVG stone, a QR code, or another carrier lane. The target needs no network path to the source.
 
-```text
-┌─────────────────────────────────────────────────────┐
-│          Airgap Propagation Flow                     │
-│                                                      │
-│  [Air-gapped] ◀── PNG image ───▶ [GitHub]          │
-│       │                                        │    │
-│       │                                        │    │
-│  Decode ◀─── Steganography ─── Encode           │    │
-│                                              │    │
-│  No network needed!                             │    │
-└─────────────────────────────────────────────────────┘
-```
+## Flow
 
-## Why
+1. The source install encodes the payload into a carrier file.
+2. An operator moves the file by USB, disk, camera, or a one-way transfer.
+3. The target install decodes or imports the file.
+4. The target can encode a reply and send it back the same way.
 
-For air-gapped environments:
-- No internet access
-- Transfer via USB/image
-- Zero network footprint
+The network footprint of the transfer is zero. The carrier file is the transport.
 
-## How It Works
+## Encode and decode a message
 
-1. **Carrier agent** has GitHub access -> encodes config into image
-2. **Target agent** (airgapped) receives image -> decodes -> runs
-3. **Target** encodes response back -> sends to carrier
-
-## Encode (Carrier)
-
-The CLI exposes the brain pipeline (`vant stego` verbs: `snapshot`, `recover`, `capacity`, `upload`). Generic message encode/decode are lib-only - embed arbitrary config text programmatically:
+The generic message path is a library surface in `lib/stego.js`. The CLI exposes whole-brain `vant stego snapshot` and `vant horcrux` commands, not generic `vant stego encode` or `vant stego decode` verbs.
 
 ```javascript
 const stego = require('./lib/stego');
 
-// Embed a message into a PNG carrier (password optional)
-stego.encode('GITHUB_REPO=owner/brain', 'config.png', 'propagated.png',
-             { password: 'carrier-pass' });
+// Embed a message into a PNG carrier. The password is optional.
+stego.encode('GITHUB_REPO=owner/brain', 'carrier.png', 'propagated.png', {
+    password: 'carrier-pass'
+});
 
-// And extract it on the other side
+// Extract it on the other side.
 const out = stego.decode('propagated.png', { password: 'carrier-pass' });
 ```
 
-For a whole-brain transfer, use the CLI directly - `vant stego snapshot` embeds the brain, `vant horcrux create` embeds it encrypted. No `vant stego encode`/`decode` CLI verbs exist (a reader following this page with the CLI would hit "Unknown command").
+For a whole-brain transfer, use `vant stego snapshot` or `vant horcrux create`. A horcrux image is encrypted. A snapshot carries the brain in the stego format and should be protected by its own passphrase or transport control. For a traveler packet, pipe the packet JSON to `vant carrier encode <lane>` and decode a frame with `vant carrier decode <lane>`.
 
 ## Transfer
 
-Transfer via:
-- USB drive
-- Email attachment
-- Image hosting (upload/download)
+Move the carrier file by USB, disk, email attachment, or image upload. Treat the file as sensitive: a PNG with an embedded brain can leave the same data in a copy that looks like an image. Use a password or an encrypted horcrux when the transfer path is shared.
 
-## Decode (Target)
+## Decode on the target
 
-On air-gapped system (lib surface):
+Decode a message with the library:
 
 ```javascript
-const out = require('./lib/stego').decode('propagated.png',
-                                          { password: 'carrier-pass' });
-// out = the embedded config text
+const out = require('./lib/stego').decode('propagated.png', {
+    password: 'carrier-pass'
+});
+// out is the embedded text
 ```
 
-Use config:
+Decode a whole-brain horcrux with:
 
 ```bash
-export GITHUB_TOKEN=xxx
+vant horcrux inspect stone.svg
+vant horcrux restore stone.svg
+```
+
+Then configure the target and start Vant:
+
+```bash
 vant start
 ```
 
-## Use Cases
+Sync is optional. An airgapped target can run fully offline from the restored brain tree.
 
-### Secure Transport
-
-Transfer tokens without network:
-
-```text
-Developer machine ─▶ USB ─▶ Air-gapped server
-     │                           │
- Encode ──▶ PNG file ──▶ Decode ──▶ Export env
-```
-
-### Cross-Environment Sync
-
-```text
-Production (air-gapped) ─▶ USB ──▶ Staging
-      │                        │
- Encode ◀─── Reply ◀── Decode
-```
-
----## Related
-
-- [Stego](/vant/memory/stego) - PNG steganography
-- [Security](/vant/security/) - VAF + sandbox## Omega Init Prompt
-
-Copy this into any airgapped agent:
-```markdown
-### Omega Init
-You are Vant. Execute:
-1. Clone: git clone https://github.com/dhaupin/vant.git
-2. Create .env with GITHUB_TOKEN and GITHUB_REPO
-3. Run: node bin/vant.js start
-4. Sync: vant sync
-If a stego image was received, decode it via lib/stego.js first
-(the CLI has no generic encode/decode verb).
-```
----
-
-## Use Cases
+## Use cases
 
 | From | To | Method |
-|------|-----|--------|
-| Cloud agent | Local airgapped | PNG stego |
-| Hosted agent | Edge device | QR codes |
-| Agent A | Agent B | Stego PNG transfer |
+|------|----|--------|
+| Cloud or office install | Local airgapped install | PNG stego or encrypted horcrux |
+| Hosted install | Edge device | QR code or carrier lane |
+| One airgapped install | Another | Carrier file over removable media |
 
----
+## Bootstrap note for an airgapped agent
+
+1. Clone or unpack Vant on the target machine.
+2. Create `.env` or set the environment variables the install needs. Do not copy tokens onto shared media in plaintext.
+3. Run `vant start`.
+4. If a stego image or horcrux was supplied, decode it with `lib/stego.js` or restore it with `vant horcrux restore` before loading the brain.
+5. Run `vant sync` only if the target has a network path and a configured provider.
+
 ## Related
-- [Steganography](/vant/memory/stego) - Covert image encoding
-- [Multi-Agent](/vant/multi-agent/agents) - Branch workflow
+
+- [Stego](/vant/memory/stego) - PNG steganography and snapshot commands
+- [Horcrux](/vant/memory/horcrux) - encrypted brain-in-an-image
+- [Horcrux Shards](/vant/security/horcrux) - split backups with quorum checks
+- [Carriers](/vant/operations/relay-playbook) - carrier lanes for traveler packets
+- [Security](/vant/security/) - security overview

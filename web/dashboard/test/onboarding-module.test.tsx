@@ -45,7 +45,7 @@ describe("onboarding page", () => {
     actions.setToken("local", null);
     const html = plain(renderToString(<Onboarding />));
     expect(html).toContain("Connect your Vant");
-    expect(html).toContain("Start your pod and enter its address");
+    expect(html).toContain("Start the MCP door and enter its address");
     expect(html).toContain("Add a guest token");
     expect(html).toContain("Open your board");
     expect(html).toContain("No guest token added yet.");
@@ -54,7 +54,7 @@ describe("onboarding page", () => {
     expect(html).toContain('href="/chain"');
   });
 
-  it("states when a guest token is kept in memory only", () => {
+  it("states when a guest token is kept in this tab only", () => {
     actions.setPodEndpoint("");
     actions.setToken("local", "vguest_test_token");
     const html = plain(renderToString(<Onboarding />));

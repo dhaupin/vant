@@ -73,7 +73,7 @@ Running the server, stdio mode, ports, TLS, and the security chain are covered i
 On top of it, `lib/api.js` registers the REST surface for embedders:
 
 ```javascript
-const api = require('vant/lib/api');
+const api = require('./lib/api');
 
 await api.startREST({ port: 3456 });  // REST routes only
 await api.startAll();                 // REST + MCP together
@@ -121,14 +121,17 @@ Envelope shape (JSON body):
   "type": "vote",
   "payload": { "topic": "use-gold-theme", "choice": "aye" },
   "ts": 1730000000000,
-  "nonce": "9f2c1b"
+  "nonce": 42,
+  "v": { "major": 1, "minor": 0 }
 }
 ```
 
+Signed modes add `alg`, `kid`, and `sig` fields; `keyEpoch` carries the sender's revocation epoch.
+
 Contract:
 
-- Signing: HMAC-SHA256 over the envelope, sent in the `X-Signature-256` header. Receivers verify timing-safe and reject unsigned or missigned POSTs with 401.
-- Envelope version: `{ major: 1, minor: 0 }` stamped on every envelope. A major version the receiver does not know is refused loudly, never silently misread; minor bumps are additive. The stamp lets a receiver refuse what it cannot parse, never widen what it accepts (gates always run receiver-side).
+- Signing: HMAC-SHA256 over the canonical JSON encoding of the envelope, sent in the `X-Signature-256` header. Receivers verify timing-safe and reject unsigned or missigned POSTs with 401.
+- Envelope version: `v: { major: 1, minor: 0 }` is stamped on every envelope. A major version the receiver does not know is refused loudly, never silently misread; minor bumps are additive. The stamp lets a receiver refuse what it cannot parse, never widen what it accepts (gates always run receiver-side).
 - Node names share the brain and topic charset `[A-Za-z0-9_-]` and become webhook route segments.
 - Outbound delivery rides `lib/network.fetch` with `system:true`, so the SSRF domain allowlist still applies: nodes allowlist their crew peers with `network.setAllowedDomains([...])`.
 - A verified delivery emits `webhook:crew.<type>` into the event system and dispatches to the node's registered handler for that type.

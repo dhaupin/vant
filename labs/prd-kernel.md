@@ -1,6 +1,8 @@
 # Vant Kernel (the Lifecycle Substrate) — Product Requirements Document
 
-**Version:** 0.1 (first sketch, NOT implementation-sequenced) **Branch:** axolotl **Date:** 2026-10-21 **Status:** Emergent design, slow-distillation phase. Captured tonight because months of passes finally made the verbs FINDABLE — escrow taught fail-closed, pass 169 taught gate teeth, the stone taught honest mass, LEGAL.md taught norms-vs-conditions, pass 328 handed over the negative proof. This document is the fossil record of that convergence, not a starting gun. There is a reason there was no kernel PRD until now, and the reason is that it may not have been designed yet. NO K-STEP GETS RUN UNTIL THIS DOC HAS BEEN SLOWLY ITERATED BY THE OWNER. **Powered-by lineage:** distilled from the census/attest/retire/succeed pattern observed across pipeline, sudo, rls, escrow, horcrux, prune, docs gates, the pass ledger, and the marketing channel tables.
+**Version:** 0.1 **Branch:** axolotl **Date:** 2026-10-21 **Status:** ACTIVE — substrate seeded and wired (updated 2026-12-16). K1–K9 landed: `lib/kernel.js` is live and registered consumers include escrow, test-harness, horcrux, prune, sudo, pipeline, docs-gates, pass-log, and marketing-tables (see the wiring map in §3). Further adoption stays opportunistic per §7. The original slow-distillation design record is kept below.
+
+> **Design history:** captured 2026-10-21 because months of passes finally made the verbs findable — escrow taught fail-closed, pass 169 taught gate teeth, the stone taught honest mass, LEGAL.md taught norms-vs-conditions, pass 328 handed over the negative proof. The original "no K-step runs until..." gate was passed; the design reasoning stays in §6 and the decision log. **Powered-by lineage:** distilled from the census/attest/retire/succeed pattern observed across pipeline, sudo, rls, escrow, horcrux, prune, docs gates, the pass ledger, and the marketing channel tables.
 
 ---
 
@@ -108,9 +110,9 @@ Rules for `lib/kernel.js`:
 - **Kernels nest.** A consumer of the kernel can itself issue the verbs to ITS consumers (pipeline -> pipeline steps; the harness -> its scratch brains). The substrate is recursive by design.
 - **Portable.** The contract ships as a spec + plain-JS reference lib with ZERO vant-internal imports in its core (journal + registry + gates are self-contained), so neighboring layers/projects (the friend-in-the-pipeline clause) can adopt the protocol in full without importing vant's lib graph. Vant consumers wire it in from outside the core file — the same one-way-boundary discipline web/ already follows. This is what makes the kernel a substrate for "other similar layers/tracking/carriers" and not just a vant internal.
 
-### The wiring map (callsites that register, all UNWIRED — dated 2026-10-24)
+### The wiring map (callsites that register — originally drafted 2026-10-24)
 
-The seed draft of `lib/kernel.js` exists (K1-shaped, self-contained, zero vant imports, in-process journal + registry + the invariants live). No runtime callsite wires it yet — the doc's law stands: adoption is registration, and nothing registers until its §4 row lands. This subsection is the honest MAP of where each future registration line goes, so the pass that adopts greps for no more than this. Until one of them exists, `kernel.census()` is an honest empty ledger — a census with zero consumers is TRUE, not broken.
+The seed draft of `lib/kernel.js` is now a live substrate (K1-shaped, self-contained, zero vant imports, in-process journal + registry + invariants). The original 2026-10-24 map started with every row unwired; as of 2026-12-16 the K1–K9 adoption rows are registered and `kernel.census()` reports the real consumer roster. The doc's law still stands: adoption is registration, row by row, never a rewrite. The table keeps the original row intent; inline notes record what landed.
 
 | Callsite | Registers as | Verbs wired first |
 |----------|--------------|-------------------|
@@ -437,7 +439,7 @@ K1+K2+K3 is the sellable core; K4 is the highest-payoff consumer and retires an 
 
 ## 10. Non-goals (locked)
 
-**Companion doc:** the port-level extension plan lives in [labs/prd-kernel-extensions.md](labs/prd-kernel-extensions.md) (v0.1, 2026-10-21): E1-E9 mapping the sibling-sighting evidence (pass 333 deep crawl) onto concrete vant surfaces (lib/ modules, pins, watch-for-the-reference's-own-bugs). Sequenced by evidence, not scheduled. When an open question settles beneath an E-row, that row's port pass becomes well-defined — the companion grows the construction plan so this constitution stays clean.
+**Companion doc:** the port-level extension plan lives in [prd-kernel-extensions.md](prd-kernel-extensions.md) (v0.1, 2026-10-21): E1-E9 mapping the sibling-sighting evidence (pass 333 deep crawl) onto concrete vant surfaces (lib/ modules, pins, watch-for-the-reference's-own-bugs). Sequenced by evidence, not scheduled. When an open question settles beneath an E-row, that row's port pass becomes well-defined — the companion grows the construction plan so this constitution stays clean.
 
 - No runtime daemon; the kernel is invoked, passive substrate.
 - No UI, no MCP door until at least three consumers live (door when the pattern is proven, not before).

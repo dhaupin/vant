@@ -19,7 +19,7 @@ This page states the position plainly: the paths are still there, the history wa
 
 | Measurement | Value |
 |---|---|
-| Paths in history | 4061 |
+| Paths in history | 4388 |
 | Private paths | 49 |
 | Commits that touch them | 71 |
 | Classes found | `brain` (49) |

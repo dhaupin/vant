@@ -103,7 +103,7 @@ async function main() {
     ok('D5 real tree --check exits 0', real.status === 0, real.stdout + real.stderr);
     // 78, up from 77 (round 128, 2026-12-15): the vant-authority row
     // operator-seat-scoped-token-flow names lib/operator-seat.js directly and
-    // removes it from the baseline (181).
+    // removes it from the baseline.
     ok('D5b real tree reports the attacked count', /78 attacked/.test(real.stdout), real.stdout);
 
     // D6 - a clean fixture passes: everything it has is named by a row.

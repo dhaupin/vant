@@ -9,7 +9,9 @@ nav_order: 17
 
 # Examples & Showcase
 
-> Real-world projects and code examples built with Vant## Ideas for Projects
+> Real-world projects and code examples built with Vant.
+
+## Ideas for Projects
 
 *(No community showcase yet - these are directions worth building, not shipped projects. Submit yours via [GitHub Issues](https://github.com/dhaupin/vant/issues) and it will land here with a real link.)*
 
@@ -71,47 +73,51 @@ Working examples for common tasks.
 
 ### Basic Memory Operations
 
-`lib/storage`'s BrainStorage store is the raw file layer under the brain (`get` / `write` / `append` / `has` / `list` / `query` - there is no `load`/`set`/`save`; every write persists as an atomic write, and the GitHub push is `vant sync --push`):
+Read core brain files with `lib/brain` and write category documents with `lib/memory`. Every write goes through the security chain and atomic storage; the GitHub push is `vant sync --push`:
 
 ```javascript
-const brain = require('./lib/storage').get('brain');
+const brain = require('./lib/brain');
+const { memory } = require('./lib/memory');
 
 async function basicExample() {
-  // Read a brain file (category/key, plain text)
-  const lessons = brain.get('vant', 'lessons.md');
+  // Read a core brain file (private-first, public fallback)
+  const lessons = await brain.read('lessons');
 
-  // Write a brain file (category/key; format option sets the extension)
-  brain.write('vant', 'goals', '# goals\n- Learn more about Vant\n');
+  // Write a category document (lands at lessons/sync-race.md under the active brain)
+  await memory.learn('lessons/sync-race', 'Use exit codes, not tail text.');
 
-  // Append to an existing file (get + write under one call)
-  brain.append('vant', 'lessons.md', '\n- Learned atomic writes\n');
+  // Read it back
+  const doc = await memory.query('lessons/sync-race');
 
-  // Existence check + category listing (key-less get lists subdirs)
-  brain.has('vant', 'lessons.md');
-  brain.get('');
+  // Raw category storage (through lib/storage): write and read
+  const store = require('./lib/storage').get('brain');
+  await brain.write('notes', 'goals', '# Notes\n- Learn more about Vant\n');
+  const notes = store.get('notes', 'goals.md');
+
+  return { lessons: lessons && lessons.content, doc, notes };
 }
 ```
 
 ### Persistent Agent Loop
 
 ```javascript
-const brain = require('./lib/storage').get('brain');
+const { memory } = require('./lib/memory');
 const execSync = require('child_process').execSync;
 
 async function agentLoop() {
   while (true) {
-    // Read previous context from the brain store (plain text)
-    const history = brain.get('vant', 'history.md') || '';
+    // Read previous run history (a category document)
+    const history = (await memory.query('runs/history')) || '';
     const lastTask = history.split('\n').filter(Boolean).pop();
 
     // Process task
     const task = await getNextTask();
     const result = await processTask(task);
 
-    // Persist results (atomic write)
-    brain.append('vant', 'history.md', `\n- [${Date.now()}] ${task}: ${result}`);
+    // Persist results (security chain + atomic write)
+    await memory.learn('runs/history', `${history}\n- [${Date.now()}] ${task}: ${result}`);
 
-    // Sync to GitHub (the real CLI verb; pull is the default direction)
+    // Sync to GitHub (pull is the default direction; --push sends changes)
     execSync('node bin/vant.js sync --push "agent loop checkpoint"', { stdio: 'inherit' });
   }
 }
@@ -154,59 +160,52 @@ async function safeWrite(agentId, content) {
 ### Reading Specific Files
 
 ```javascript
-const brain = require('./lib/storage').get('brain');
+const brain = require('./lib/brain');
 
-function queryBrain() {
-  // get(category, key) returns file CONTENT (or null when missing)
-  const lessons = brain.get('vant', 'lessons.md');
-  const goals = brain.get('vant', 'goals.md');
+async function queryBrain() {
+  // Core root files: private-first, public fallback; returns { content, format, source, data }
+  const lessons = await brain.read('lessons');
+  const goals = await brain.read('goals');
+  const custom = await brain.read('custom-file');
 
-  // has(category, key) - existence check
-  if (brain.has('vant', 'custom-file.md')) {
-    const custom = brain.get('vant', 'custom-file.md');
-  }
-
-  return { lessons, goals };
+  return {
+    lessons: lessons && lessons.content,
+    goals: goals && goals.content,
+    custom: custom && custom.content
+  };
 }
 ```
 
-(For the higher-level read with private-first fallback, use `brain.read('lessons')` from `lib/brain.js` - see [The Brain](/vant/memory/brain).)
+(For category storage under the active brain root, use `require('./lib/storage').get('brain')`, which exposes `get`, `write`, `append`, `has`, `list`, and `query`. See [The Brain](/vant/memory/brain).)
 
 ### Appending to Lessons
 
 ```javascript
-const brain = require('./lib/storage').get('brain');
+const { memory } = require('./lib/memory');
 
-function addLesson(lesson) {
+async function addLesson(lesson) {
   const timestamp = new Date().toISOString();
-  const entry = `## ${timestamp}\n\n${lesson}\n`;
-
-  // append(category, key, content) reads the existing file first
-  brain.append('vant', 'lessons.md', '\n---\n' + entry);
+  const key = `lessons/${timestamp.slice(0, 10)}-${Date.now()}`;
+  await memory.learn(key, `## ${timestamp}\n\n${lesson}\n`);
 }
 
-addLesson('Remember to always test edge cases');
+await addLesson('Remember to always test edge cases');
 ```
 
 ### MCP Server Integration
 
 ```javascript
-// Client code to interact with Vant MCP server
+// Client code for the Vant MCP door (default port 3457)
 async function mcpExample() {
-  const response = await fetch('http://localhost:3456/call', {
+  const response = await fetch('http://localhost:3457/mcp/exec', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      jsonrpc: '2.0',
-      method: 'tools/call',
-      params: {
-        name: 'vant_get_memory',
-        arguments: { category: 'goals', filename: 'goals.md' }
-      },
-      id: 1
+      tool: 'brain_load',
+      args: { brains: 'identity' }
     })
   });
-  
+
   const { result } = await response.json();
   console.log(result);
 }
@@ -222,7 +221,7 @@ async function botSetup() {
   telegram.onCommand('status', async (msg) => {
     const health = await runHealthCheck();
     await telegram.send(msg.chat, `
-📊 Vant Status
+Vant Status
 
 Version: ${health.version}
 Branch: ${health.branch}
@@ -230,11 +229,11 @@ Brain: ${health.files} files
 Last Sync: ${health.lastSync}
     `);
   });
-  
+
   telegram.onCommand('sync', async (msg) => {
-    await telegram.send(msg.chat, '🔄 Syncing...');
+    await telegram.send(msg.chat, 'Syncing...');
     await syncWithGitHub();
-    await telegram.send(msg.chat, '✅ Synced!');
+    await telegram.send(msg.chat, 'Synced!');
   });
   
   // Start listening
@@ -291,7 +290,7 @@ There is no `lib/auto-update` module. Auto-save-on-exit is what `lib/sync.js` pu
 const sync = require('./lib/sync');
 
 async function saveOnExit() {
-  await sync.push('session save'); // your own rate-limit guard applies
+  await sync.pushAll(); // your own rate-limit guard applies
 }
 ```
 

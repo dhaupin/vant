@@ -9,10 +9,7 @@ description: Standing up a group's router install - the dedicated steward node f
 
 # Steward Runbook
 
-> Operating a corporate group of separate orgs on Vant: separate
-> companies, one knowledge and decision chain. This guide encodes the
-> recorded design decisions and a proven live-fire exercise. Every
-> mechanism named here is shipped and pinned by the test suite.
+> Operating a corporate group of separate orgs on Vant: separate companies, one knowledge and decision chain. This guide encodes the recorded design decisions and a proven live-fire exercise. Every mechanism named here is shipped and pinned by the test suite.
 
 ## On this page
 

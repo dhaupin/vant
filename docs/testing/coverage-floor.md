@@ -33,17 +33,17 @@ The floors were measured on this tree on 2026-12-12 and each row records the num
 
 One row is set from the CI runner, not from a local run. `lib/network.js` measured 36 of 65 functions (55.4 percent) here and 30 of 61 (49.2 percent) on the CI runner of the same commit: the runner loads four fewer functions and covers one fewer. That is an environment difference, not a drop, and the floor is set from the LOWER number because that is the number CI grades. The allowance stays two points.
 
-| Module | Covered / functions | Measured | Floor | Allowance |
-|---|---|---|---|---|
-| `lib/delegation.js` | 14 / 14 | 100.0% | 98% | 2.0 |
-| `lib/taint.js` | 27 / 28 | 96.4% | 94.4% | 2.0 |
-| `lib/memory.js` | 54 / 64 | 84.4% | 82.4% | 2.0 |
-| `lib/escrow.js` | 77 / 143 | 53.8% | 51.8% | 2.0 |
-| `lib/network.js` | 36 / 65 local, 30 / 61 on the CI runner | 49.2% | 47.2% | 2.0 |
-| `lib/audit.js` | 31 / 84 | 36.9% | 34.9% | 2.0 |
-| `lib/server.js` | 26 / 99 | 26.3% | 24.3% | 2.0 |
-| `lib/sandbox.js` | 21 / 97 | 21.6% | 19.6% | 2.0 |
-| `lib/mcp.js` | 41 / 431 | 9.5% | 7.5% | 2.0 |
+| Module | Measured | Floor | Allowance |
+|---|---|---|---|
+| `lib/delegation.js` | 100.0% | 98% | 2.0 |
+| `lib/taint.js` | 96.4% | 94.4% | 2.0 |
+| `lib/memory.js` | 85.3% | 83.3% | 2.0 |
+| `lib/escrow.js` | 59.2% | 57.2% | 2.0 |
+| `lib/network.js` | 49.2% (CI runner; 55.4% local) | 47.2% | 2.0 |
+| `lib/audit.js` | 36.9% | 34.9% | 2.0 |
+| `lib/server.js` | 26.3% | 24.3% | 2.0 |
+| `lib/sandbox.js` | 21.6% | 19.6% | 2.0 |
+| `lib/mcp.js` | 9.5% | 7.5% | 2.0 |
 
 The low row is the honest one. A 9.5 percent floor does not bless `lib/mcp.js`. It puts a number on a known gap and stops the number from falling while the gap is closed, and two points there is 0.8 of a covered function, not a quarter of the module.
 

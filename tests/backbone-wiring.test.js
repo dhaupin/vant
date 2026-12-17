@@ -159,6 +159,7 @@ async function main() {
             .filter(l => !(l.startsWith('lib/primitives.js') && (
                 l.includes("throw new Error('atomicWriteFile: filePath required')")
                 || l.includes('throw new Error(`atomicWriteFile: cannot resolve ')
+                || l.includes("throw new Error('readFileSync: filePath required')")
             )));
         if (offenders.length === 0) {
             ok('gate: zero raw throw new Error( in lib/ (primitives bootstrap window documented)');

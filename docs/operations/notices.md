@@ -9,10 +9,7 @@ description: The federation noticeboard - inter-org broadcast, durable catch-up,
 
 # Notices
 
-> The board is the Post: plain announcements any member node can read,
-> durable across restarts, catch-up-able after downtime. It is not a
-> second forum - deliberation stays in the agora; the board carries
-> outcomes and announcements.
+> The board is the Post: plain announcements any member node can read, durable across restarts, catch-up-able after downtime. It is not a second forum - deliberation stays in the agora; the board carries outcomes and announcements.
 
 ## On this page
 

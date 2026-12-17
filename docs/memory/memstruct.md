@@ -3,7 +3,7 @@ version: 0.8.6
 permalink: /memory/memstruct
 layout: default
 title: memstruct Interchange
-nav_order: 23
+nav_order: 33
 description: The vant brain as a memstruct store - the record grammar git-backed memory shares with any system, and the adapter that bridges them.
 ---
 

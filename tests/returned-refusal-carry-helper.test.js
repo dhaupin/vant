@@ -188,10 +188,10 @@ async function run() {
     });
 
     await test('T1 TmpSpace.get missing file -> NOT_FOUND (404); put + get control', async () => {
-        const space = new Tmp.TmpSpace({ name: 'r121-helper-probe', secured: false });
+        const space = new Tmp.TmpSpace({ name: 'workspace', secured: false });
         const missing = await space.get('no-such-file.txt');
         assertRefusal(missing, 'NOT_FOUND', 404, 'not found');
-        assert.strictEqual(missing.space, 'r121-helper-probe');
+        assert.strictEqual(missing.space, 'workspace');
         await space.put('hello.txt', 'hello world');
         const got = await space.get('hello.txt');
         assert.strictEqual(got.content, 'hello world');

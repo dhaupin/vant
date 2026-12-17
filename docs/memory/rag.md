@@ -49,7 +49,7 @@ Context + User Query
 ## Step 1: Query Brain
 
 ```javascript
-const search = require('vant-os').search;
+const search = require('./lib/search');
 
 async function queryBrain(question) {
     // Search brain; returns { memories, results, context }
@@ -107,8 +107,8 @@ async function askWithRAG(question) {
 ## Step 4: Put It Together
 
 ```javascript
-const vant = require('vant-os');
-const search = require('vant-os').search;
+const vant = require('./lib/vant');
+const search = require('./lib/search');
 
 async function ragAgent(question) {
     // Initialize
@@ -187,7 +187,7 @@ User: How do I connect to PostgreSQL?
 ### Research Assistant
 
 ```text
-User: What do I know about量子计算?
+User: What do I know about quantum computing?
 → Query brain for quantum computing
 → Return all relevant notes
 ```
