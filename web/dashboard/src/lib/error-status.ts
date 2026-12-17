@@ -82,6 +82,7 @@ export const STATUS_BY_CODE: Readonly<Record<string, number>> = {
   "E_BRAIN_MISSING": 404,
   "E_BRAIN_NOT_A_FILE": 400,
   "E_BRAIN_QUOTA": 413,
+  "E_BRAIN_RUNTIME_STATE": 400,
   "E_BRAIN_SCRATCH": 409,
   "E_BUDGET": 429,
   "E_BUDGET_EXCEEDED": 429,
