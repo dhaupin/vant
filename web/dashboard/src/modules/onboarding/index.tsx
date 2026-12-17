@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { actions, useApp } from "../../state";
-import { health, timeoutSignal, tools } from "../../api";
+import { ApiError, health, timeoutSignal, tools } from "../../api";
 import { AppLink } from "../../frame/AppLink";
 import { useDoorOpen, useOperatorSeat } from "../../frame/conn";
 import { EmptyState, Progress } from "../../frame/ui";
@@ -54,6 +54,20 @@ export type SiteProbe =
 type HealthRead = () => Promise<{ status?: string | number; ok?: boolean }>;
 type ToolsRead = () => Promise<unknown>;
 
+/** Turn a bridge failure into plain words a first-time user can act on. */
+function probeError(error: unknown, fallback: string): string {
+  if (error instanceof ApiError) {
+    if (error.kind === "shape") {
+      return "This site did not answer like a Vant pod. The site connection may not be set up. Choose Direct pod address to connect directly.";
+    }
+    if (error.kind === "network") {
+      return "This site's pod connection did not answer. Check the site connection, or choose Direct pod address.";
+    }
+    return error.message;
+  }
+  return error instanceof Error ? error.message : fallback;
+}
+
 /** Probe the site bridge's health and tool list; a half answer is not a pass. */
 export async function probeSiteConnection(
   readHealth: HealthRead = health,
@@ -63,10 +77,7 @@ export async function probeSiteConnection(
   try {
     h = await readHealth();
   } catch (error) {
-    return {
-      ok: false,
-      why: error instanceof Error ? error.message : "The site connection did not answer.",
-    };
+    return { ok: false, why: probeError(error, "The site connection did not answer.") };
   }
   if (!h || (h.status !== "ok" && h.ok !== true)) {
     return {
@@ -78,10 +89,7 @@ export async function probeSiteConnection(
   try {
     list = await readTools();
   } catch (error) {
-    return {
-      ok: false,
-      why: error instanceof Error ? error.message : "The site connection did not return the action list.",
-    };
+    return { ok: false, why: probeError(error, "The site connection did not return the action list.") };
   }
   const count = readToolsCount(true, list);
   if (count === null) {
@@ -314,10 +322,13 @@ function DirectDoorStep() {
         the REST API on 3456.
       </p>
       <CommandBlock command="vant mcp" />
-      <label className="mt-3 block">
-        <span className="text-xs text-ink-soft">Pod address</span>
+      <div className="mt-3">
+        <label htmlFor="onboarding-pod-address" className="block text-xs text-ink-soft">
+          Pod address
+        </label>
         <div className="mt-1 flex flex-col gap-2 sm:flex-row">
           <input
+            id="onboarding-pod-address"
             type="url"
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
@@ -336,7 +347,7 @@ function DirectDoorStep() {
             {state.kind === "checking" ? "Checking…" : "Check connection"}
           </button>
         </div>
-      </label>
+      </div>
       <p className="mt-2 text-xs text-ink-soft">
         {state.kind === "checking" && <span>Checking the pod address…</span>}
         {state.kind === "idle" && saved && (
@@ -414,6 +425,7 @@ function TokenStep() {
     }
     setNote("No email session on this tab, so the token stays in this tab's session storage. It clears when the tab closes and is not logged.");
     actions.setToken(property, pasted);
+    setValue("");
   };
 
   return (
@@ -533,6 +545,7 @@ function BoardStep({ ready, operatorSeat }: { ready: boolean; operatorSeat: bool
 export default function Onboarding() {
   const property = useApp((s) => s.property);
   const savedEndpoint = useApp((s) => s.podEndpoint);
+  const account = useApp((s) => s.account);
   const open = useDoorOpen();
   const operatorSeat = useOperatorSeat();
   const [mode, setMode] = useState<"site" | "direct">(savedEndpoint ? "direct" : "site");
@@ -587,6 +600,12 @@ export default function Onboarding() {
         Set up this dashboard in three steps: connect to a pod, add a guest seat,
         and open your board. Each step shows a real answer from the pod.
       </p>
+      {!account && !open ? (
+        <p className="mt-2 text-xs text-ink-soft" data-testid="onboarding-signin-hint">
+          Have an account? <AppLink to="/">Go to sign in</AppLink> to save your
+          seat on the server instead of this tab.
+        </p>
+      ) : null}
 
       <section
         className="mt-4 rounded-lg border border-line bg-surface p-4"

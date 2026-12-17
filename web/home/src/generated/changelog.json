@@ -10,6 +10,10 @@
       "title": "the base tip's own gates were red",
       "sections": [
         {
+          "name": "Round 189: Onboarding opens signed out; the root route stops restoring it",
+          "items": []
+        },
+        {
           "name": "Round 188: Guided first-run dashboard onboarding with live progress and setup actions",
           "items": []
         },

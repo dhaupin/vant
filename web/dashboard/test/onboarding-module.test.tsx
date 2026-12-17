@@ -19,6 +19,7 @@ const {
   readToolsCount,
   setupProgress,
 } = await import("../src/modules/onboarding");
+const { ApiError } = await import("../src/api");
 const { actions } = await import("../src/state");
 
 const plain = (html: string) =>
@@ -78,6 +79,17 @@ describe("onboarding helpers", () => {
         async () => ({ tools: "nope" }),
       ),
     ).toMatchObject({ ok: false });
+    expect(
+      await probeSiteConnection(
+        async () => {
+          throw new ApiError("The pod sent a reply this page could not read.", "shape");
+        },
+        async () => ({ tools: [] }),
+      ),
+    ).toMatchObject({
+      ok: false,
+      why: expect.stringContaining("did not answer like a Vant pod"),
+    });
   });
 
   it("computes setup progress from the real connection and seat state", () => {
@@ -116,6 +128,16 @@ describe("onboarding page", () => {
     expect(html).toContain('href="/chain"');
     expect(html).toContain('href="/pairing"');
     expect(html).toContain('href="/settings"');
+  });
+
+  it("offers sign-in guidance when signed out with no seat", () => {
+    actions.setPodEndpoint("");
+    actions.clearAccount();
+    actions.setToken("local", null);
+    const html = plain(renderToString(<Onboarding />));
+    expect(html).toContain('data-testid="onboarding-signin-hint"');
+    expect(html).toContain("Go to sign in");
+    expect(html).not.toContain('href="/settings"');
   });
 
   it("states when a guest token is kept in this tab only", () => {

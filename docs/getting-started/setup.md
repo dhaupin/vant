@@ -34,6 +34,8 @@ Open the dashboard and follow its `/onboarding` page to connect a pod:
 2. Add a guest seat. Create one with `vant guest issue --name dashboard` and paste the `vguest_` token. Admins can bind a short-lived operator seat in `/settings` with `vant guest seat --name dashboard`.
 3. Open the live board.
 
+The onboarding page works signed out too. You can paste a tab-only guest token before you sign in, or sign in from the home page to save the seat on the server.
+
 If another device shows a pairing code, redeem it on `/pairing`; that returns the guest token and links the profile encryption key in one step. `/status` checks the site connection, pod health, and pod actions.
 
 ## Upgrading an old (single-brain) install
