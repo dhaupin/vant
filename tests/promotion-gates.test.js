@@ -54,7 +54,7 @@ function workflowFiles() {
 }
 
 function steps(text) {
-    const parts = text.split(/\n      - (?:name|uses): /);
+    const parts = text.split(/\n {6}- (?:name|uses): /);
     return parts.slice(1).map((body) => ({ name: body.split('\n')[0].trim(), body }));
 }
 
