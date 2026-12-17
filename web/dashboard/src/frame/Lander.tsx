@@ -3,6 +3,7 @@ import { Modal, useModal } from "./Modal";
 import { SignInPanel } from "./AuthGate";
 import { actions, useApp } from "../state";
 import { renderMarkdown } from "../lib/lilmd";
+import { timeoutSignal } from "../api";
 
 /**
  * THE LANDER (wave 19.28, owner) — the signed-out dashboard page.
@@ -37,7 +38,7 @@ export function Lander() {
   // (that is the honest default, not a hidden error).
   useEffect(() => {
     let alive = true;
-    fetch("/api/lander")
+    fetch("/api/lander", { signal: timeoutSignal() })
       .then(async (res) => {
         if (!alive) return;
         if (!res.ok) return;
