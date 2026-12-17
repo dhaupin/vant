@@ -1,20 +1,24 @@
 import { renderToString } from "react-dom/server";
-import type { ReactNode } from "react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 
 /**
- * Onboarding pins (#connect walk):
- *   - the pod address is saved only after /health AND a usable /mcp/tools
- *     answer both pass; a non-OK or malformed tools answer is a failed check,
- *     never a green "connected with 0 actions" state;
- *   - the page renders the three honest steps and the board/route links.
+ * Onboarding pins:
+ *   - the direct address is saved only after /health AND a usable /mcp/tools
+ *     answer both pass; a malformed tools answer is a failed check;
+ *   - the site probe reports the same two facts and never invents a pass;
+ *   - setup progress is computed from real state (saved address, site check,
+ *     active seat);
+ *   - the page renders the three honest steps, setup links, and an explicit
+ *     disconnected board state.
  */
 
-vi.mock("@tanstack/react-router", () => ({
-  Link: ({ to, children }: { to: string; children?: ReactNode }) => <a href={to}>{children}</a>,
-}));
-
-const { default: Onboarding, readToolsCount } = await import("../src/modules/onboarding");
+const {
+  default: Onboarding,
+  normalizePodEndpoint,
+  probeSiteConnection,
+  readToolsCount,
+  setupProgress,
+} = await import("../src/modules/onboarding");
 const { actions } = await import("../src/state");
 
 const plain = (html: string) =>
@@ -24,7 +28,12 @@ const plain = (html: string) =>
     .replace(/&quot;/g, '"')
     .replace(/&amp;/g, "&");
 
-describe("onboarding /mcp/tools verdict", () => {
+afterEach(() => {
+  actions.setPodEndpoint("");
+  actions.clearAccount();
+});
+
+describe("onboarding helpers", () => {
   it("counts tools only from an OK answer with an array", () => {
     expect(readToolsCount(true, { tools: [{ name: "a" }, { name: "b" }] })).toBe(2);
     expect(readToolsCount(true, { tools: [] })).toBe(0);
@@ -37,21 +46,76 @@ describe("onboarding /mcp/tools verdict", () => {
     expect(readToolsCount(true, {})).toBeNull();
     expect(readToolsCount(true, [])).toBeNull();
   });
+
+  it("normalizes an http(s) pod address and refuses junk", () => {
+    expect(normalizePodEndpoint("  http://localhost:3457///  ")).toEqual({
+      ok: true,
+      origin: "http://localhost:3457",
+    });
+    expect(normalizePodEndpoint("https://pod.example/path")).toEqual({
+      ok: true,
+      origin: "https://pod.example",
+    });
+    expect(normalizePodEndpoint("localhost:3457").ok).toBe(false);
+    expect(normalizePodEndpoint("ftp://pod.example").ok).toBe(false);
+    expect(normalizePodEndpoint("").ok).toBe(false);
+  });
+
+  it("probes the site bridge with health and tools together", async () => {
+    expect(
+      await probeSiteConnection(
+        async () => ({ status: "ok" }),
+        async () => ({ tools: [{ name: "a" }, { name: "b" }] }),
+      ),
+    ).toEqual({ ok: true, tools: 2 });
+
+    expect(await probeSiteConnection(async () => ({ status: "down" }), async () => ({ tools: [] }))).toMatchObject({
+      ok: false,
+    });
+    expect(
+      await probeSiteConnection(
+        async () => ({ status: "ok" }),
+        async () => ({ tools: "nope" }),
+      ),
+    ).toMatchObject({ ok: false });
+  });
+
+  it("computes setup progress from the real connection and seat state", () => {
+    expect(setupProgress({ directSaved: false, siteOk: false, seatReady: false })).toMatchObject({
+      done: 0,
+      total: 3,
+      complete: false,
+    });
+    expect(setupProgress({ directSaved: false, siteOk: true, seatReady: true })).toMatchObject({
+      done: 3,
+      complete: true,
+    });
+    expect(setupProgress({ directSaved: true, siteOk: false, seatReady: false })).toMatchObject({
+      done: 1,
+      complete: false,
+    });
+  });
 });
 
 describe("onboarding page", () => {
-  it("renders the three connect steps and links without a saved pod", () => {
+  it("renders the three guided steps, alternatives, and links without a saved pod", () => {
     actions.setPodEndpoint("");
-    actions.setToken("local", null);
+    actions.clearAccount();
+    actions.setAccount({ role: "admin" }, []);
     const html = plain(renderToString(<Onboarding />));
     expect(html).toContain("Connect your Vant");
-    expect(html).toContain("Start the MCP door and enter its address");
+    expect(html).toContain('data-testid="setup-progress"');
+    expect(html).toContain("0 of 3 ready");
+    expect(html).toContain("This site's connection");
+    expect(html).toContain("Direct pod address");
     expect(html).toContain("Add a guest token");
     expect(html).toContain("Open your board");
     expect(html).toContain("No guest token added yet.");
-    expect(html).toContain("No pod address set.");
+    expect(html).toContain("No seat is connected yet");
     expect(html).toContain('href="/"');
     expect(html).toContain('href="/chain"');
+    expect(html).toContain('href="/pairing"');
+    expect(html).toContain('href="/settings"');
   });
 
   it("states when a guest token is kept in this tab only", () => {
@@ -59,6 +123,18 @@ describe("onboarding page", () => {
     actions.setToken("local", "vguest_test_token");
     const html = plain(renderToString(<Onboarding />));
     expect(html).toContain("A guest token is kept for this tab only.");
-    actions.setToken("local", null);
+    expect(html).toContain("1 of 3 ready");
+    expect(html).not.toContain('data-testid="setup-complete"');
+  });
+
+  it("shows a complete setup when a verified direct pod and seat are present", () => {
+    actions.setPodEndpoint("http://localhost:3457");
+    actions.setToken("local", "vguest_test_token");
+    const html = plain(renderToString(<Onboarding />));
+    expect(html).toContain("3 of 3 ready");
+    expect(html).toContain('data-testid="setup-complete"');
+    expect(html).toContain('data-testid="direct-connection"');
+    expect(html).toContain("Start the MCP door and enter its address");
+    expect(html).toContain("Pod address saved:");
   });
 });

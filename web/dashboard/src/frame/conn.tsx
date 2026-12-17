@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { tools } from "../api";
 import { useApp } from "../state";
+import { AppLink } from "./AppLink";
 
 /**
  * The honest-connection layer (owner directive: NO fake data, NO bloat -
@@ -76,10 +77,27 @@ export function NotConnected({ why }: { why: string }) {
     <div className="rounded-lg border border-line bg-surface p-4 text-sm">
       <p className="font-medium">Not connected</p>
       <p className="mt-1 text-ink-soft">{why}</p>
-      <p className="mt-2 text-xs text-ink-soft">
-        What to do next: open Status to check the connection, paste a valid
-        token in Settings, or set the pod address in your hosting settings.
-      </p>
+      <p className="mt-2 text-xs text-ink-soft">What to do next:</p>
+      <div className="mt-2 flex flex-wrap gap-2">
+        <AppLink
+          to="/onboarding"
+          className="rounded-md bg-accent px-2.5 py-1 text-xs font-medium text-paper hover:bg-accent-deep"
+        >
+          Connect your pod
+        </AppLink>
+        <AppLink
+          to="/settings"
+          className="rounded-md border border-line px-2.5 py-1 text-xs hover:bg-ink/5"
+        >
+          Open Settings
+        </AppLink>
+        <AppLink
+          to="/status"
+          className="rounded-md border border-line px-2.5 py-1 text-xs hover:bg-ink/5"
+        >
+          Check Status
+        </AppLink>
+      </div>
     </div>
   );
 }

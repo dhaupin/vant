@@ -10,6 +10,10 @@
       "title": "the base tip's own gates were red",
       "sections": [
         {
+          "name": "Round 188: Guided first-run dashboard onboarding with live progress and setup actions",
+          "items": []
+        },
+        {
           "name": "Docs once-over: complete nav, reference truth, and onboarding accuracy",
           "items": [
             "Added a nav coverage gate (`scripts/check-docs-nav.js`) so every docs page appears in the manual nav once and every `/vant` nav link resolves.",

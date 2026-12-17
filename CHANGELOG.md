@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.8.6] - the base tip's own gates were red
 
+### Round 188: Guided first-run dashboard onboarding with live progress and setup actions
+
+**Turned the buried Connect page into a guided first-run flow, and put the fix where a disconnected user actually lands.** `web/dashboard/src/modules/onboarding/index.tsx` now renders three steps (Connect to your pod, Add a guest token, Open your board) with a live Setup progress bar computed from real state: a saved direct address, a passing site probe (`/api/health` plus `/api/tools`), and an active seat. Step 1 switches between This site's connection and Direct pod address; the site probe reports the tools count or the exact failure, and the direct probe still saves an address only after `/health` and a usable `/mcp/tools` answer. Commands have copy buttons, pairing and operator links sit next to the token form, and the board step shows an honest EmptyState with links to `/`, `/chain`, `/agents`, and (for operators) `/work`. `NotConnected` now offers Connect your pod, Open Settings, and Check Status; the Frame shows a SetupBanner for signed-in accounts with no pod seat (hidden on `/onboarding` and `/settings` and gone once a seat is bound); LiveBoard's disconnected state links to `/onboarding` and `/settings`. Setup steps are documented in `docs/getting-started/setup.md`. Pins: `web/dashboard/test/onboarding-module.test.tsx` (8), `door-open.test.tsx` (6), and `live-board.test.tsx` (8). Dashboard Vitest 106 files / 956 tests green, typecheck clean; `node scripts/dashboard-issues.js` reports 19 open issues after retiring `onboarding:docs`, `onboarding:empty-state`, and `pairing:docs` from the baseline.
+
 ### Docs once-over: complete nav, reference truth, and onboarding accuracy
 
 - Added a nav coverage gate (`scripts/check-docs-nav.js`) so every docs page appears in the manual nav once and every `/vant` nav link resolves.

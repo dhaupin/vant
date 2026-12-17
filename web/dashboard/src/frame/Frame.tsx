@@ -16,6 +16,8 @@ import { closeBoard, setDesiredProperty } from "./events";
 import { BUILD_STAMP, stampsAgree, withBuildStamp } from "../lib/build";
 import { useProperties } from "./Properties";
 import { CommandPalette } from "./CommandPalette";
+import { AppLink } from "./AppLink";
+import { useDoorOpen } from "./conn";
 import { timeoutSignal } from "../api";
 
 /**
@@ -106,6 +108,7 @@ export function Frame({ children }: { children?: React.ReactNode }) {
             onOpenCategory={openCategory}
           />
           <main id="main" className="min-w-0 flex-1">
+            <SetupBanner pathname={location.pathname} property={property} />
             <ErrorBoundary>
               <Suspense fallback={<PanelSkeleton />}>
                 {children}
@@ -117,6 +120,43 @@ export function Frame({ children }: { children?: React.ReactNode }) {
       </div>
       </DeployCheck>
     </AuthGate>
+  );
+}
+
+/** A first-run nudge for a signed-in account that has no pod seat for the
+ *  active property yet. It disappears as soon as the seat is bound and stays
+ *  off the two pages that own the fix. */
+export function SetupBanner({ pathname, property }: { pathname: string; property: string }) {
+  const open = useDoorOpen();
+  const account = useApp((s) => s.account);
+  if (open || !account) return null;
+  if (pathname === "/onboarding" || pathname === "/settings") return null;
+  return (
+    <section
+      className="mb-4 rounded-lg border border-accent/40 bg-accent/5 p-4 text-sm"
+      data-testid="setup-banner"
+    >
+      <p className="font-medium">Finish setting up your dashboard</p>
+      <p className="mt-1 text-xs text-ink-soft">
+        You are signed in as {account.role}, but this browser has no pod seat for{" "}
+        <span className="font-mono text-ink">{property}</span> yet. Add a guest token
+        so the pages can read live data.
+      </p>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <AppLink
+          to="/onboarding"
+          className="rounded-md bg-accent px-2.5 py-1 text-xs font-medium text-paper hover:bg-accent-deep"
+        >
+          Connect your pod
+        </AppLink>
+        <AppLink
+          to="/settings"
+          className="rounded-md border border-line px-2.5 py-1 text-xs hover:bg-ink/5"
+        >
+          Open Settings
+        </AppLink>
+      </div>
+    </section>
   );
 }
 
