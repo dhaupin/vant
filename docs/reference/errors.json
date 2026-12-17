@@ -242,6 +242,9 @@
     "E_BRAIN_QUOTA": {
       "status": 413
     },
+    "E_BRAIN_RUNTIME_STATE": {
+      "status": 400
+    },
     "E_BRAIN_SCRATCH": {
       "status": 409
     },
