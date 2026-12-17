@@ -66,14 +66,12 @@ vaf.CONFIG.BLOCK_PATH_TRAVERSAL;   // default true
 
 ## Integration
 
-VAF runs on all storage writes:
+VAF runs on brain writes in the pipeline (`lib/pipeline.js` checks the category, key and content), on MCP tool arguments and on headless server inputs. Storage paths also call `vaf.checkPathTraversal` before file access.
 
 ```javascript
-// All storage operations go through VAF
+// Brain writes pass through the pipeline's VAF checks
 brain.write('category', 'file', content);
 ```
-
-The same chain guards MCP tool arguments and headless server inputs.
 
 ## Related
 

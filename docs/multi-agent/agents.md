@@ -65,8 +65,8 @@ agent-yourname: Updated lessons
 ## Solo vs Multi-Agent
 
 ### Solo Agent
-- Work on main OR your own branch
-- Optional lock
+- Work on your own branch; keep main for reviewed merges
+- A lock is optional when you are the only writer
 
 ### Multi-Agent
 - Each agent has their own branch
@@ -87,7 +87,7 @@ If lock is held, wait or create your branch.
 
 ## Merging
 
-When done, merge via PR to main:
+When done, open a PR to main (or your repository's integration branch):
 
 1. Push your branch
 2. Create PR on GitHub

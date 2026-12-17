@@ -11,28 +11,32 @@ nav_order: 135
 
 Scratch-file spaces for an agent install: files under the models root (optional per-space namespaces), optionally secured (VAF-checked names, sandbox-gated, audit-logged).
 
-## Constructor
+## Constructor and module surface
 
 ```javascript
-const Tmp = require('vant/lib/tmp');
-const tmp = new Tmp(options);
+const tmp = require('vant/lib/tmp');
+
+// Per-space instance
+const space = new tmp.TmpSpace(options);
 ```
+
+The module export is an object, not a constructor (`new (require('vant/lib/tmp'))()` throws). Use `tmp.TmpSpace` for an instance, or the module-level helpers below.
 
 ## Methods
 
-All file methods are async:
+All file methods are async. The module-level helpers take the space first:
 
 | Method | What |
 |--------|------|
-| `put(name, content)` | Write a scratch file (same-name put replaces atomically) |
-| `get(name)` | Read one back |
-| `list()` | List scratch files |
-| `delete(name)` | Delete one |
-| `clear()` | Clear the space |
+| `put(space, name, content)` | Write a scratch file (same-name put replaces atomically) |
+| `get(space, name)` | Read one back |
+| `list(space)` | List scratch files |
+| `delete(space, name)` | Delete one |
+| `clear(space)` | Clear the space |
 | `rules(space)` | Return the space limits, overwrite rule, and retention policy |
 | `sweep(space, options)` | Delete old shared files; dry-run by default |
 
-The file methods take a leading `space` name when spaces are used: `put(space, name, content)` etc. Only `workspace` and `shared` exist. `shared` is the pod-wide handoff space.
+A `new tmp.TmpSpace(options)` instance exposes the file methods without the leading space: `put(name, content)`, `get(name)`, `list()`, `delete(name)`, `clear()`, and `sweep(options)`. Only `workspace` and `shared` exist. `shared` is the pod-wide handoff space.
 
 ## Shared handoff rules
 
@@ -43,7 +47,7 @@ The file methods take a leading `space` name when spaces are used: `put(space, n
 - Put, delete, clear, and sweep write metadata-only audit rows (`tmp:put`, `tmp:delete`, `tmp:clear`, `tmp:sweep`) and events. File contents are never logged.
 - Run `node scripts/legacy-tmp-report.js` for a dry-run report of old `myStuff`/`yourStuff`/`dropbox`/`tmp` directories. Add `--clean` to move eligible regular files into `shared` without replacing existing files.
 
-## Options
+## Options (`TmpSpace`)
 
 | Option | Default | Description |
 |--------|---------|-------------|
@@ -57,16 +61,16 @@ The file methods take a leading `space` name when spaces are used: `put(space, n
 ## Usage
 
 ```javascript
-const tmp = new Tmp();
+const tmp = require('vant/lib/tmp');
 
-// Write / read / drop
-await tmp.put('session-cache', JSON.stringify(data));
-const raw = await tmp.get('session-cache');
-await tmp.delete('session-cache');
+// Write / read / drop in the shared handoff space
+await tmp.put('shared', 'session-cache', JSON.stringify(data));
+const raw = await tmp.get('shared', 'session-cache');
+await tmp.delete('shared', 'session-cache');
 
 // Key-value in-memory helper (TTL'd, backed by lib/cache)
-tmp.cacheSet('session', data, 3600000);
-const val = tmp.cacheGet('session');
+await tmp.cacheSet('session', data, 3600000);   // { cached: 'session' }
+const val = tmp.cacheGet('session');            // { key: 'session', value: data }
 ```
 
 ---

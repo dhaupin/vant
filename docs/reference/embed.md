@@ -49,10 +49,8 @@ Providers (`hash`, `local`, `openai`) are managed with `setProvider` / `listProv
 
 | Event | When |
 |-------|------|
-| `embed:generating` | Before generation |
-| `embed:generated` | After completion |
-| `embed:batch:starting` | Before batch |
-| `embed:batch:complete` | After batch |
+| `embed:generated` | After one text is embedded (`provider`, `textLength`, `dimensions`) |
+| `embed:batch` | After a batch finishes (`provider`, `count`) |
 
 ---
 

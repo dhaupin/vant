@@ -22,7 +22,7 @@ models/
   state.json            { "stack": ["nova", "vant"], ... }
 ```
 
-The stack is ordered. The loader checks the current brain first and falls back through the stack, so a shared template brain can sit underneath a project brain.
+The stack is ordered. A normal read checks the current brain first, then the current brain's other scope (private then public in dual mode). It does not walk to another brain on the stack unless you opt in with `{ stackFallback: true }` on `brain.read()`; see [The Brain](/vant/memory/brain).
 
 ## Working with brains
 

@@ -115,7 +115,7 @@ async function ragAgent(question) {
     await vant.init({ name: 'RAGAgent' });
 
     // Think: runs the same retrieval internally and returns insights
-    const result = await vant.think(question);
+    const result = await vant.think(question, { verbose: true });
 
     return {
         question,

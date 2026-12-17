@@ -29,7 +29,7 @@ Creative output engine - generates geometry art for sharing.
 | `vote/voteSecured/getVote` | Canvas vote records |
 | `listStack/loadStack` | Multibrain stack access |
 
-Also exported: `getCanvasPath(name)`, `getState()`, `generateHorcruxTemplate(options)` (horcrux template art), and the art pack door `renderStoneArt(options)` / `artPacks()` (pack names).
+Also exported: `getCanvasPath(isPublic?)` (canvas directory for the current brain, or the public root when true), `getState()`, `generateHorcruxTemplate(options)` (horcrux template art), and the art pack door `renderStoneArt(options)` / `artPacks()` (pack names).
 
 ## Usage
 
