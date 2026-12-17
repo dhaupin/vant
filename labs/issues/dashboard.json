@@ -14,7 +14,7 @@
     "modules": 47,
     "folders": 47,
     "issues": 1375,
-    "open": 22,
+    "open": 19,
     "byLane": {
       "app": {
         "issues": 13,
@@ -38,7 +38,7 @@
       },
       "ops": {
         "issues": 456,
-        "open": 11
+        "open": 8
       },
       "work": {
         "issues": 336,
@@ -208,11 +208,11 @@
       },
       "onboarding": {
         "issues": 24,
-        "open": 2
+        "open": 0
       },
       "pairing": {
         "issues": 24,
-        "open": 1
+        "open": 0
       },
       "qos": {
         "issues": 24,
@@ -7880,8 +7880,8 @@
       "team": "onboarding",
       "check": "docs",
       "severity": "minor",
-      "verdict": "open",
-      "evidence": "no docs page names /onboarding"
+      "verdict": "pass",
+      "evidence": "a docs page names /onboarding"
     },
     {
       "id": "onboarding:door-verb",
@@ -7900,8 +7900,8 @@
       "team": "onboarding",
       "check": "empty-state",
       "severity": "minor",
-      "verdict": "open",
-      "evidence": "no empty state: an absent pod can render as blank"
+      "verdict": "pass",
+      "evidence": "has an explicit empty state"
     },
     {
       "id": "onboarding:error-leak",
@@ -8120,8 +8120,8 @@
       "team": "pairing",
       "check": "docs",
       "severity": "minor",
-      "verdict": "open",
-      "evidence": "no docs page names /pairing"
+      "verdict": "pass",
+      "evidence": "a docs page names /pairing"
     },
     {
       "id": "pairing:door-verb",

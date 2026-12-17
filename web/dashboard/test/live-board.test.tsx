@@ -200,6 +200,14 @@ describe("live board Pod today summary", () => {
     });
   });
 
+  it("shows a connect action when no seat is active", () => {
+    actions.clearAccount();
+    const html = renderToString(<LiveBoard />);
+    expect(html).toContain("Not connected");
+    expect(html).toContain('href="/onboarding"');
+    expect(html).toContain("Connect your pod");
+  });
+
   it("shows Pod today only for an operator seat", () => {
     actions.setAccount({ role: "viewer" }, ["local"], []);
     expect(renderToString(<LiveBoard />)).not.toContain("Pod today");
