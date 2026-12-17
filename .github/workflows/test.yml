@@ -464,6 +464,13 @@ jobs:
           HEAD_REF: ${{ github.head_ref }}
         run: |
           git fetch --no-tags origin "+refs/heads/$BASE_REF:refs/remotes/origin/$BASE_REF"
+          # A promotion grades its subjects against the reviewed tip (round 186):
+          # `staging`..HEAD is 302 already-merged commits, and re-grading them
+          # failed every promotion. The script falls back to the PR base when the
+          # tip is not an ancestor of HEAD (a hotfix promotion).
+          if [ "$BASE_REF" = "staging" ] || [ "$BASE_REF" = "main" ]; then
+            git fetch --no-tags origin "+refs/heads/axolotl:refs/remotes/origin/axolotl"
+          fi
           node scripts/cadence.js --base="$BASE_REF" --head="$HEAD_REF" --git-base="origin/$BASE_REF"
 
   # The two frontends that are NOT web/home. CI gated exactly one app, so

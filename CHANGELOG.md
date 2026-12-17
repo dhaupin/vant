@@ -23,6 +23,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 Measured after the fix: `node scripts/scan-config-readers.js` reports 96 declared, 81 read (was 80), 15 allow-listed, 0 unread, and one honest GAP left (`test.mode`, whose `isTest()` still gates nothing). Pins: `tests/escrow-persist-knob.test.js` (5) — the knob reaching the constructor and answering memory-only, an explicit caller value winning, the untouched default still persisting, the census naming neither knob as a gap, and the depth knob blocking a nested publish (the corroboration that the removed GAP was false); the two knob pins are red against the pre-fix module. `tests/scan-config-readers.test.js` keeps the recorded GAP list honest (`['test.mode']`).
 
+### Round 186b: The cadence gate re-graded three hundred merged commits
+
+**The promotion passed the row gate on its second run and then failed `CADENCE: FAIL (70 findings)` - every finding a PREFIX refusal against a commit that landed months ago.** The same class as the row gate, in a second gate: the PREFIX rule grades what a pull request introduces, and a promotion's range (`staging..HEAD`) is the whole 302 commits behind it, so history that was subject-graded when its own PRs landed on `axolotl` was re-graded as if the promotion had authored it. The remedy the finding asks for - renaming 302 merged commits - is not one, so the promotion could never pass.
+
+The subjects now come from the reviewed tip (`origin/axolotl`, overridable with `--prefix-base`) when the base is `staging` or `main`, guarded by an ancestry check; a hotfix promotion, whose range has no reviewed tip, keeps the full range - the conservative direction. The FILE list stays on the PR base, because a promotion's own diff IS the whole delta and that is what the changelog and code-touch rules should see. An empty subject range is now the correct state for a promotion rather than "the PR carries no commits to grade". Pins: `tests/promotion-cadence.test.js` (4) - the promotion grades clean against the tip, the same promotion with no resolvable tip still fails, a commit the tip does not carry is still named, and an ordinary work PR into `axolotl` still grades every commit it carries (the control); the first is red against the pre-fix script. `tests/cadence-gate.test.js` 22/22 unchanged.
+
 ### Round 185: The egress filter could not see the shape a request actually has
 
 **Started as round 183; the dashboard lane took 183 and 184 on the base while this was in review, so the entries are renumbered here.**
