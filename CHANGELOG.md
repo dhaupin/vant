@@ -33,6 +33,8 @@ Measured after the fix: `node scripts/scan-config-readers.js` reports 96 declare
 
 The guard now lives in the kit head as a pure inline helper (a 12-line function, no import - the file is copied into two frames and must stand alone), and the ring was regenerated: the vendored copies and their `.sha256` sidecars are byte-identical to the kit heads again. The real defect was never the query: a `javascript:`/`data:`/protocol-relative `sourceHref` from a remote STRUCT feed would have reached an `<a href>` unguarded the moment anyone re-vendored.
 
+A third stale artifact surfaced on the way: the SBOM restamp dropped the component count from 184 to 182 (the dependency merges genuinely removed two packages), which turned `license-policy` red on a literal `components === 184`. The pin now grades the property — every component allowed, with a floor so a gutted SBOM cannot pass — because a count literal makes every dependency bump a red suite.
+
 The ring had no direct suite either, which is why a broken vendored copy read as a flood of 500s instead of one file name. `tests/kit-vendor-ring.test.js` (6 pins) answers it directly: the script agrees the ring is clean, every vendored copy is byte-identical to its kit head, every sidecar names its own bytes, the pin discriminates on one mutated byte, no vendored component imports a frame-local path, and the feed href reaches `href` only through the guard. Five of the six fail against the pre-fix tree. Before: `node tests/ci-crashtest-gate.js --phase=b --shard=2/4` RED (one library finding). After: GREEN.
 
 ### Round 186f: The sign-in lane was the one door with no clock, and the census learned to attack
