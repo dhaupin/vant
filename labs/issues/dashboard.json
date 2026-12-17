@@ -14,7 +14,7 @@
     "modules": 47,
     "folders": 47,
     "issues": 1375,
-    "open": 21,
+    "open": 22,
     "byLane": {
       "app": {
         "issues": 13,
@@ -38,11 +38,11 @@
       },
       "ops": {
         "issues": 456,
-        "open": 9
+        "open": 11
       },
       "work": {
         "issues": 336,
-        "open": 7
+        "open": 6
       }
     },
     "byTeam": {
@@ -196,11 +196,11 @@
       },
       "connections": {
         "issues": 24,
-        "open": 0
+        "open": 1
       },
       "files": {
         "issues": 24,
-        "open": 0
+        "open": 1
       },
       "guests": {
         "issues": 24,
@@ -272,7 +272,7 @@
       },
       "objects": {
         "issues": 24,
-        "open": 1
+        "open": 0
       },
       "organizations": {
         "issues": 24,
@@ -7160,8 +7160,8 @@
       "team": "connections",
       "check": "docs",
       "severity": "minor",
-      "verdict": "pass",
-      "evidence": "a docs page names /connections"
+      "verdict": "open",
+      "evidence": "no docs page names /connections"
     },
     {
       "id": "connections:door-verb",
@@ -7400,8 +7400,8 @@
       "team": "files",
       "check": "docs",
       "severity": "minor",
-      "verdict": "pass",
-      "evidence": "a docs page names /files"
+      "verdict": "open",
+      "evidence": "no docs page names /files"
     },
     {
       "id": "files:door-verb",
@@ -11720,8 +11720,8 @@
       "team": "objects",
       "check": "docs",
       "severity": "minor",
-      "verdict": "open",
-      "evidence": "no docs page names /objects"
+      "verdict": "pass",
+      "evidence": "a docs page names /objects"
     },
     {
       "id": "objects:door-verb",
