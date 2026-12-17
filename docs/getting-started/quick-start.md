@@ -27,7 +27,7 @@ npm link        # puts the `vant` command on your PATH
 vant init
 ```
 
-The wizard writes `config.ini` (non-secret settings), a commented `.env` skeleton (secrets live there, never in `config.ini`), and the persisted operator grant that stops the next process from bouncing on its own writes. It collects no secrets: put `GITHUB_TOKEN` (repo scope) and `VANT_GITHUB_REPO` in `.env` when you are ready to sync.
+The wizard writes `config.ini` (non-secret settings, including `GITHUB_REPO` when you enter a repo), a 0600 `.env` skeleton with a generated `VANT_TOKEN_SECRET` (secrets live there, never in `config.ini`), and the persisted operator grant that stops the next process from bouncing on its own writes. It collects no secrets. Vant does not load `.env` automatically: add `GITHUB_TOKEN` (repo scope) and export it in your shell (or `set -a; . ./.env; set +a`) when you are ready to sync.
 
 With no terminal attached (an agent, a pipe, CI), `vant init` runs those same defaults instead of waiting on prompts you cannot answer:
 
@@ -53,7 +53,7 @@ Start Vant to load your brain and begin:
 vant start             # Layout migration, first-run seed, and health check
 vant health            # Verify system setup
 vant load              # Load brain from previous session
-vant sync --push "msg" # Commit and push brain changes to GitHub
+vant sync --push "msg" # Commit and push tracked brain changes (after sync setup)
 ```
 
 ## Next

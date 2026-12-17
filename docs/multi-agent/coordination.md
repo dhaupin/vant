@@ -110,33 +110,30 @@ Multi-agent workflow steps.
 Coordinate multiple AI agents with Vant.
 
 ### Pattern 1: Solo Agent (Safe)
-Coordination patterns for multi-agent.
+A single writer can work on its own branch without a coordination lock. Keep main for reviewed merges.
 ```javascript
-// Just commit to main directly
-await branch.checkout('main');
-await branch.commit('agent-1', 'Updated memory');
+await branch.checkout('agent-solo');
+await branch.commit('agent-solo', 'Updated memory');
 ```
 
 ### Pattern 2: Branch Isolation
-Coordination patterns for multi-agent.
+Each agent works on its own branch, so sibling writers do not edit the same checkout.
 ```javascript
-// Each agent uses own branch
 await branch.checkout('agent-1');
 // ... work ...
 await branch.commit('agent-1', 'Work complete');
 ```
 
 ### Pattern 3: Merge via PR
-Coordination patterns for multi-agent.
+Open a pull request and let a human review before merging to the integration branch.
 ```javascript
-// When done, merge to main via PR
-// Don't auto-merge - human reviews first
-// Prevents bad writes to main
+// Don't auto-merge. A human reviews the diff first.
+// This keeps unreviewed writes out of main.
 ```
 
 ## Best Practices
 
-1. **Always acquire lock** - Even single-agent prevents race conditions
+1. **Acquire the lock when writers overlap** - More than one process can write the same brain? Take the lock. A single writer does not need a second lock wrapper.
 2. **Branch per agent** - `agent-1`, `agent-2`, etc.
 3. **Commit frequently** - Small commits easier to review
 4. **Merge via PR** - Don't auto-merge to main

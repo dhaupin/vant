@@ -44,6 +44,15 @@ description: Running Vant day to day - storage, sync, cron, CI, events, networki
 | [SBOM](/vant/operations/sbom) | CycloneDX inventory generation and verification |
 | [Web Frontend Headers](/vant/operations/web-headers) | Required headers for each Pages frontend and the checker |
 
+## Testing and conformance
+
+| Page | Job |
+|------|-----|
+| [Coverage floor](/vant/testing/coverage-floor) | Function-coverage floors for security-critical modules |
+| [Mutation gate](/vant/testing/mutation) | Declared mutations that prove security suites kill wrong answers |
+| [Test quarantine](/vant/testing/quarantine) | Register and clock for skipped tests, plus the flake lane |
+| [Conformance evidence bundle](/vant/conformance/evidence-bundle) | Build, verify and sign ISO 9001 and ISO 27001 evidence bundles |
+
 ## Safety, recovery, and audit
 
 | Page | Job |
@@ -55,7 +64,7 @@ description: Running Vant day to day - storage, sync, cron, CI, events, networki
 | [Chain Witness](/vant/operations/chain-witness) | Per-process proof that the MCP security chain ran |
 | [Clock](/vant/operations/clock) | Wall versus monotonic time and the skew guard |
 | [Posture Metrics](/vant/operations/posture-metrics) | Refusal counts from the audit ledger |
-| [Doctor Security](/vant/operations/doctor-security) | Ten-check hardening self-check |
+| [Doctor Security](/vant/operations/doctor-security) | Eleven-check hardening self-check |
 | [Docker Hardening](/vant/operations/docker-hardening) | Read-only container, dropped capabilities, and writable paths |
 | [Crashtest Coverage](/vant/operations/crashtest-coverage) | Module coverage from attack packs and the ratchet |
 | [Layout Downgrade](/vant/operations/downgrade) | Read-only refusal on a newer brain layout |

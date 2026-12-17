@@ -135,6 +135,7 @@ function sweepHabitat(doc, reg) {
 const GATES = [
     ['frontmatter', 'scripts/check-docs-frontmatter.js'],
     ['links', 'scripts/check-docs-links.js'],
+    ['nav', 'scripts/check-docs-nav.js'],
     ['style', 'scripts/check-docs-style.js'],
     ['language', 'scripts/check-language.js'],
     ['fiction', 'scripts/check-fiction-signatures.js'],

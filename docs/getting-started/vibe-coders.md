@@ -76,21 +76,17 @@ Search runs keyword BM25 by default, so the words you stored match best; the `va
 
 ## When you want sync
 
-Everything above works offline with zero accounts. When you want the brain to travel with the repo, add two lines to `.env`:
+Everything above works offline with zero accounts. When you want the public brain to travel with the repo, set `GITHUB_REPO=your-username/your-brain-repo` in `config.ini` (interactive `vant init` asks for it) and export `GITHUB_TOKEN` in your shell. Vant does not load `.env` automatically; if you keep the token there, load it with `set -a; . ./.env; set +a` (or pass it to Docker with `--env-file`).
 
 ```bash
-VANT_GITHUB_REPO=your-username/your-brain-repo
-GITHUB_TOKEN=ghp_xxxxxxxxxxxx
-```
+# config.ini: GITHUB_REPO=your-username/your-brain-repo
+export GITHUB_TOKEN=ghp_xxxxxxxxxxxx
 
-Then push and pull the brain like code:
-
-```bash
 vant sync --push
 vant sync --pull
 ```
 
-This is the original premise: ship the memory with the repo. Plain markdown files in a git repo you own - never locked into a vendor.
+This is the original premise: ship the public memory with the repo. Plain markdown files in a git repo you own - never locked into a vendor. Private files stay local and are gitignored by default; use backup or Horcrux for those.
 
 ## A tiny agent habit
 
@@ -117,4 +113,4 @@ Now every session starts with the context and ends with the lesson. That loop - 
 | Group decisions across orgs | [Steward Runbook](/vant/operations/steward-runbook) |
 | Everything the CLI can do | [CLI Reference](/vant/reference/cli) |
 
-One honest note: `vant health` will mention setup and GitHub sync as "not initialized" when you skipped them. That is fine - the memory commands on this page work without any of it. The health check is guarding the full enterprise setup, not the one-liners.
+One honest note: `vant health` may warn that `config.ini` or `.env` is missing when you skipped setup, and it does not test GitHub sync. That is fine - the memory commands on this page work without any of it. The health check is guarding the full enterprise setup, not the one-liners.

@@ -30,18 +30,21 @@ Vant is the memory-first agent OS: the soul is a persistent brain of markdown me
 
 ## The 5 minute start
 
-Vant is not on npm (the `vant` package there is an unrelated Vue UI library). Clone and install:
+Vant is not published as the `vant` npm package (that name is an unrelated Vue UI library). Clone and install:
 
 ```bash
 git clone https://github.com/dhaupin/vant.git && cd vant
 npm ci
 ```
 
-Start the full sequence - layout check, health checks, ready:
+Start the first-run sequence - setup, layout check, health checks, ready:
 
 ```bash
-node bin/vant.js start
+node bin/vant.js init      # writes config.ini, .env skeleton, and operator grant
+node bin/vant.js start     # layout check, health checks, ready
 ```
+
+`init` asks for an optional GitHub repo (for sync). Vant does not auto-load `.env`, so export `GITHUB_TOKEN` in your shell when you sync.
 
 Then do it again from any agent: one command serves the brain as MCP tools.
 

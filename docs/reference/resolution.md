@@ -75,7 +75,7 @@ Behavior:
 
 One file holds everything:
 
-- `models/public/.resolution.json` - the ledger, under the active brain's public root (multibrain-aware; it resolves through the brain stack)
+- `models/public/<brain>/.resolution.json` - the ledger, under the active brain's public root (multibrain-aware; it resolves through the brain stack)
 
 Each resolution is recorded twice:
 

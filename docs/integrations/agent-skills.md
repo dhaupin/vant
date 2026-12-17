@@ -74,7 +74,7 @@ Activate a skill when:
 
 | Command | Description |
 |---------|-------------|
-| `vant start` | Full startup (health, sync, load, run) |
+| `vant start` | Full startup: layout migration, first-run seed, health check, ready (add `--sync` to pull) |
 | `vant sync` | Sync the brain with GitHub or another configured provider |
 | `vant islands list` | Show available islands |
 | `vant config set <key> <value>` | Set configuration |
