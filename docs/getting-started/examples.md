@@ -252,9 +252,10 @@ defaultEvent.on('sync:push:complete', (info) => {
 });
 
 // 2. Or send outbound HTTP webhooks in code with lib/webhooks:
-//    await webhooks.sendWebhook(url, payload) (the server refuses to bind
-//    without VANT_WEBHOOK_SECRET set; the `vant webhooks add` CLI is refused
-//    because there is no persistent registry).
+//    await webhooks.sendWebhook(url, 'POST', {}, payload). A webhook route
+//    refuses to register without a secret (VANT_WEBHOOK_SECRET or secret:);
+//    the `vant webhooks add` CLI is refused because there is no persistent
+//    registry.
 ```
 
 ### Version & Succession

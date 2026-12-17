@@ -9,7 +9,7 @@ nav_order: 89
 
 # External Repos
 
-The repos storage keeps a small registry of external git repositories. It lives at `<models>/repos/config.json` and stores each registration and the list of mounted names.
+The repos storage keeps a small registry of external git repositories. It lives under the active brain root (`models/private/<brain>/repos/config.json` by default) and stores each registration and the list of mounted names.
 
 This surface is a registry and a local-checkout puller. It does not clone a remote URL, and it does not auto-load skills from a repository. Use [Agent Skills](/vant/integrations/agent-skills) for skill packages and [Sync](/vant/operations/sync) for brain sync.
 

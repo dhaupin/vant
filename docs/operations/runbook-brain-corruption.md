@@ -20,7 +20,7 @@ Run this when any of these is true:
 - `node scripts/brain-checksums.js verify` answers `changed`, `missing`, `extra` or `unchecked`.
 - A crash left `<file>.<uuid>` write temps behind; `vant health` names them under write debris.
 
-The three answers that matter, from `scripts/brain-checksums.js`:
+The four answers that matter, from `scripts/brain-checksums.js`:
 
 | Answer | What it means | The likely cause |
 |---|---|---|
@@ -133,7 +133,7 @@ The exercise feeds the incident-response work in vant#613.
 
 ## Related
 
-- [Brain Integrity](/vant/operations/brain-integrity) - the manifest, the six answers, and the skip list
+- [Brain Integrity](/vant/operations/brain-integrity) - the manifest, the five answers, and the skip list
 - [Restore Verification](/vant/operations/restore-verification) - what `verify-backup.js` checks
 - [Storage](/vant/operations/storage) - snapshots, the WAL, and debris
 - [Health](/vant/operations/health) - every check this runbook reads
