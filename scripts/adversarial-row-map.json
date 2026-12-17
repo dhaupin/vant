@@ -527,6 +527,14 @@
         "why": "merged state writes still have no shipped adversarial row; the round-128 change only adds an optional brain argument to getStore so the new operator-seat ledger stays out of the fs census, and tests/state-store and tests/operator-seat-capability.test.js exercise the ledger path"
       }
     },
+    "lib/status-literals.js": {
+      "class": "parsing",
+      "noRow": {
+        "reviewedBy": "supreme-leader",
+        "at": "2026-12-17",
+        "why": "round 186d only adds the E_BRAIN_RUNTIME_STATE row to the status table; the table maps a lib/ refusal code to an HTTP status and has no input surface of its own. tests/status-census-gate.test.js grades that every refusal code raised in lib/ answers a coherent status, tests/vaf-blocked-contract.test.js grades the blocked-code contract end to end and tests/tool-refusal-matrix.test.js the tool matrix, so a pack row would duplicate the lib pins"
+      }
+    },
     "lib/storage.js": {
       "class": "storage",
       "gap": {
