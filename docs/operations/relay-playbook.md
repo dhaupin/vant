@@ -107,7 +107,7 @@ node tests/relay.test.js             # the r/2 face, REAL-socket loops
                                     # typed refusals, no-body-leak
 node tests/relay-parity.test.js      # face <-> kit <-> vendored parity,
                                     # shape agreement, retired-wire lies
-node tests/no-legacy-bloat.test.js   # 13 pins: lib/relay.js STAYS deleted
+node tests/no-legacy-bloat.test.js   # 13-pin suite: lib/relay.js STAYS deleted
 node tests/mcp.test.js               # the door incl. relay_status
 node scripts/vendor-relay-kit.js --check   # the checksummed contract
 ```

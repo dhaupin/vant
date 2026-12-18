@@ -53,16 +53,20 @@ vaf.check('input', { name: 'input', type: 'string', maxLength: 500 });
 
 ## Configuration
 
-Tuning happens through the `CONFIG` surface and config keys, not a runtime setter:
+Tuning happens through the `CONFIG` surface, config keys, or the module's runtime helpers:
 
 ```javascript
 const vaf = require('./lib/vaf');
 
 vaf.CONFIG.MAX_STRING_LENGTH;      // default 100000
 vaf.CONFIG.BLOCK_PATH_TRAVERSAL;   // default true
+
+vaf.setConfig('MAX_STRING_LENGTH', 50000); // current process only
+vaf.setConfig({ MAX_DEPTH: 6 });           // object form
+vaf.reloadConfig();                        // read the config-backed limits again
 ```
 
-`MAX_STRING_LENGTH` and `BLOCK_PATH_TRAVERSAL` can be set in config (`vant config set`) and are read at load time. Other exposed validators: `validateString`, `validateObject`, `validateSafePath`, `checkPathTraversal`, `checkContent`, `sanitizeContent`, `checkFileExtension`, `checkWordStacking`, `checkCommandStacking`, `sanitize`, `middleware`, `getStatus`, plus the rate-limit seam `checkRateLimit`/`recordFailedAttempt`/`isBlocked` and `reset`.
+`MAX_STRING_LENGTH` and `BLOCK_PATH_TRAVERSAL` can be set in config (`vant config set`, from the brain config or `vant.config.js`, not `config.ini` or the environment) and are read at load time. Other exposed validators: `validateString`, `validateObject`, `validateSafePath`, `checkPathTraversal`, `checkContent`, `sanitizeContent`, `checkFileExtension`, `checkWordStacking`, `checkCommandStacking`, `sanitize`, `middleware`, `getStatus`, plus the rate-limit seam `checkRateLimit`/`recordFailedAttempt`/`isBlocked` and `reset`.
 
 ## Integration
 

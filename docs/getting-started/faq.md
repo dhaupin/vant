@@ -79,7 +79,7 @@ How Vant compares to alternatives.
 | Full context (markdown) | Embeddings only |
 | Git-based | API-based |
 | Session inheritance | Semantic search |
-| Free (GitHub only) | Often paid |
+| Free (open source) | Often paid |
 
 ### vs Cloud Memory APIs
 

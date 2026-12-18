@@ -63,11 +63,11 @@ Nothing else is written. In particular the runtime does not need `/app` itself, 
 
 - **No custom seccomp profile ships.** Docker's default profile is the maintained baseline. A hand-trimmed allow-list for Node that nobody has run against this image breaks a release and then gets relaxed to `unconfined` - worse than the default. A host that needs a stricter profile passes `--security-opt seccomp=<file>` and runs the check below first.
 - **No `pids_limit` is set.** The runtime forks for shell, git, and connectors, so a low limit breaks `vant shell` before it limits an attacker. A host that does not use those verbs can add `pids_limit: 256`.
-- **No attestation or signature claim.** Image signing is its own issue; this page only describes the runtime flags.
+- **No attestation or signature claim is made here.** Image signing and provenance live in the Docker workflow; this page only describes the runtime flags.
 
 ## Check it on a real host
 
-This repository's CI cannot run the image (no docker in the build environment), so the checks below are the operator's. Run them after a release:
+The CI `verify` job in `.github/workflows/docker.yml` boots the image under these flags on every pull request and on pushes to `axolotl` and `staging`. To repeat the full check yourself after a release, run:
 
 ```bash
 # 1. The container comes up healthy under the flags.

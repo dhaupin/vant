@@ -28,7 +28,7 @@ const audit = require('./lib/audit');
 audit.setOutput(fs.createWriteStream('.log/my-audit.log'));
 ```
 
-- **Audit ledger** - the append-only, hash-chained `.audit.json` under the models path (see [Audit Ledger](#audit-ledger-v086) below). All service actions log there via `audit.log()`.
+- **Audit ledger** - the append-only, hash-chained `.audit.json` under the models path (see [Audit Ledger](#audit-ledger-v086) below). Service actions that write to the ledger call `audit.log()`.
 
 ## Events Logged
 
@@ -37,8 +37,8 @@ What you can actually hook (verified signatures on both surfaces):
 | Event | Where |
 |-------|-------|
 | `audit:info` / `audit:warn` / `audit:error` | event system, every logger line |
-| `island:hydrated` | event system when an island hydrates; the ledger action is `island:hydrate` (`logHydrate`) |
-| `stego:snapshot` / `raid:sync` | ledger actions (`logStego` / `logSync`) |
+| `island:hydrated` | event system when an island hydrates; hydration by itself does not write the `island:hydrate` ledger action |
+| `island:hydrate`, `stego:snapshot`, `raid:sync` | ledger actions you can write with `logHydrate`, `logStego`, and `logSync`; those helpers are explicit calls, not automatic hooks |
 | `webhook:registered` / `webhook:<eventType>` | inbound webhook intake (`lib/webhooks.js`) |
 
 ## Compliance
@@ -168,7 +168,7 @@ vant validate --schema    # Schema verdict only
 vant validate --circuits  # Circuit breakers as JSON
 ```
 
-Exit status follows the verdict: `0` passed/printed, `1` refused, `2` usage error.
+Exit status is `0` on success, `1` on refusal, and `2` on a usage error. For `--check`, the exit code follows the schema check only: audit or circuit problems print in the report but leave a schema-valid run at `0`. `--ledger` exits `1` when the ledger is unreadable.
 
 ### Recovery: a torn ledger
 
@@ -193,7 +193,7 @@ A row's digest covers its content, its position, and its predecessor:
 
 A per-row digest alone cannot notice a row that is *gone*, so the head is anchored too. `.audit-head.json` sits next to the ledger and records where the trail ended (`seq`, `hash`, `count`, `at`). Cutting rows off the end leaves the anchor higher than the ledger, which `verify()` reports as `truncated` with the missing count.
 
-`vant validate --check` reports either shape as a failure:
+`vant validate --check` prints either shape under `[Audit]` as an issue. Its exit code still follows only the schema check, so read that section rather than trusting exit 0:
 
 | verdict | what it means |
 |---|---|
@@ -210,16 +210,17 @@ Ledgers written before the chain existed (rows with no `seq`/`prev`, no anchor) 
 
 ### Integration
 
-Used automatically in:
+The ledger helpers are explicit calls. They do not run automatically on hydration, stego capture, or sync, so call them where you want a durable row:
 
 ```javascript
 const vant = require('./lib/vant');
 const audit = vant.audit;
 
-// After hydration
+// After hydration, if you want a ledger row
 audit.logHydrate('github');
 
-// After sync: lib/sync already logs in pushAll()
+// After sync, if you want a ledger row
+audit.logSync('github');
 ```
 
 ## Related

@@ -145,7 +145,7 @@ await branch.deleteBranch('agent-1');    // local
 await branch.merge('agent-1');           // into main
 ```
 
-Also exported: `commit(agentId, message)`, `push()`, `status()`, `createPR()`, and the aliases `switchBranch` (= checkout) and `getStatus` (= status). `branch.commit()` prefixes the commit subject with `[agent:<agentId>]` itself; use the `agent-<name>:` form above when you commit by hand for a pull request.
+Also exported: `commit(agentId, message)`, `push()`, `status()`, `createPR()`, and the aliases `switchBranch` (= checkout) and `getStatus` (= status). `branch.commit()` prefixes the commit subject with `[agent:<agentId>]` on the CLI path; use the `agent-<name>:` form above when you commit by hand for a pull request.
 
 Provider support covers GitHub, GitLab, Bitbucket, Gitea, and self-hosted remotes through `lib/remote.js`:
 
@@ -162,7 +162,9 @@ When multiple agents can write the same brain, isolate their work on branches an
 
 ```javascript
 const branch = require('./lib/branch');
+const brain = require('./lib/brain');
 const fs = require('fs');
+const path = require('path');
 
 const AGENT_ID = 'agent-1';
 const token = await require('./lib/brain-lock').acquireBrainLock(AGENT_ID, 10000);
@@ -172,7 +174,7 @@ if (!token) {
 }
 try {
     await branch.checkout(AGENT_ID);
-    const lessonsPath = `models/private/${AGENT_ID}/lessons.md`;
+    const lessonsPath = path.join(brain.getBrainPath(), 'lessons.md');
     fs.appendFileSync(lessonsPath, `\n- Agent ${AGENT_ID}: learned something`);
     await branch.commit(AGENT_ID, 'Updated lessons');
 } finally {

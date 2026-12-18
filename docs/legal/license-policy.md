@@ -56,7 +56,7 @@ An SPDX expression is graded by its own logic. `(MIT OR GPL-3.0-only)` passes: t
 
 The policy is reviewed with the release, and `reviewed` is the date of the last review. To agree a new exception:
 
-1. Read the package's actual LICENSE file. The SPdx id in the lock is a claim, not a reading.
+1. Read the package's actual LICENSE file. The SPDX id in the lock is a claim, not a reading.
 2. Add the exception with a reason that a later reviewer can check.
 3. Run `node scripts/license-policy.js` and keep the output with the change.
 4. Update `reviewed`.

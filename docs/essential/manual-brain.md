@@ -133,7 +133,7 @@ Create `models/public/<brain>/` - shared brain that travels with the repo. Agent
 
 4. Create `lessons.md` with empty
 
-5. Commit and push
+5. For a public brain, commit and push the files. For a private brain, keep the folder local (`models/private/` is gitignored by default) and back it up with `vant backup` or Horcrux.
 
 ---
 

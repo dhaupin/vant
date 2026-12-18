@@ -133,7 +133,7 @@ A restore verifies the archived bytes against the recorded `sha256` before it wr
 
 ## Importing a foreign brain
 
-An imported brain is untrusted input: its identity, lessons, preferences and island metadata are read as instructions by the next session that loads it. `vant brain import` never writes the active brain. It stages the foreign bytes in a quarantine brain, `models/private/<name>-import`, and writes a provenance manifest (`.vant-import.json`: source, importer, time, format, digest).
+An imported brain is untrusted input: its identity, lessons, preferences and island metadata are read as instructions by the next session that loads it. `vant brain import` never writes the active brain. It stages the foreign bytes in a quarantine brain, `models/private/<name>-import`, and writes a provenance manifest (`.vant-import.json`: source, importer, time (`at`), format, digest).
 
 ```bash
 vant brain import ./foreign-store.json --name partner   # a memstruct@1 store

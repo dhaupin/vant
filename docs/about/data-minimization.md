@@ -37,7 +37,7 @@ Nothing here is hidden in a database. Each row names the file or directory, what
 | `models/private/<brain>/.guests.json` | Guest identities, their roles and their per-guest tool lists | `lib/guests.js` | `.guests.json` |
 | `models/private/<brain>/legal/erasures/` | Erasure receipts, written before a delete and kept after it | `lib/erasure.js` | `legal/erasures` |
 | `.circuit-auth.json` | Circuit-breaker state for the token and auth path | `lib/auth.js` | `.circuit-auth.json` |
-| `.env` | Your tokens, if you keep them there instead of the environment. Read at boot, never written by the pod | `bin/boot.js` | `.env` |
+| `.env` | Your tokens and generated `VANT_TOKEN_SECRET`. Vant commands do not load it automatically (only `vant boot` reads `DEFAULT_BOOT_URL` from it as a fallback); `vant init` writes the skeleton | `bin/init.js` | `.env` |
 
 Retention is your policy, not a timer in the code. Three mechanisms exist: `vant erase` deletes named files and writes a receipt first (`docs/security/erasure.md`), `vant subject delete` erases the subject's brain files, traveler packet bodies and message rows and keeps a signed receipt (`docs/legal/subject-access.md`), and `vant brain delete` removes a whole brain (below). The audit ledger is never rewritten, and the erasure policy says why.
 
