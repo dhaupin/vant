@@ -4103,3 +4103,22 @@ one-line fix when the table is internal.
   but `describe()` still lists only own keys - correct by construction.
 - Pre-existing eslint warning in `tests/alg-agility.test.js` line 36
   (`scratch` unused) is not mine; left alone (0 errors).
+
+## Discovery: 2026-12-02 - Round 186k (horcrux CLI: a prompt nobody can answer)
+
+### The shape
+`vant horcrux create` in a non-TTY (CI, a pipe, a `spawn` from a test) with no
+password printed `❌ Password required` and stopped. Nothing said *why* there was
+no prompt, so the log reads like a hung prompt. It now names the condition on
+stderr before the usage lines (vant#766).
+
+The `--help` half of that branch was already on `axolotl` (`c7b184fd`): a
+subcommand-level `--help` used to be taken as the OUTPUT PATH, so asking how to
+use the verb minted a stone into a file literally named `--help`. Worth
+remembering when triaging a stale PR: **rebase first, then diff** — the branch
+may already be half-landed, and the remaining delta was 3 lines.
+
+### Pins
+`tests/horcrux-create-guard.test.js` G8/G8b (usage, and no `--help` file) and
+G9/G9b (non-TTY refusal names the terminal, mints nothing). G9 discriminates
+against the pre-fix CLI; G8/G8b hold both ways because their half is already in.
