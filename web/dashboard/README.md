@@ -27,6 +27,7 @@ functions/   Cloudflare Pages Functions (/api/* bridge and account routes,
 - Nav is a two-level category tree (`src/frame/nav.ts`, computed from the registry, never a second list). The root lists categories, a category lists its modules, and the brand mark or category header returns to the root. Depth stops at two.
 - UI-state memory (`src/frame/uistate.ts`) keeps the last category, module route, and per-module instance in localStorage, keyed per property. It stores positions, not payloads, tokens, or drafts. A deep link or return target always wins over the remembered route.
 - The deploy stamp (`src/lib/build.ts`) is baked at build time from `CF_PAGES_COMMIT_SHA` or `VANT_BUILD_STAMP`. Every bridge `/api/*` call carries it as `?h=`, and `GET /api/build` returns the bridge's own stamp. A mismatch shows the stale-deploy state instead of running a mixed deploy. An unversioned or `dev` build never raises a false alarm.
+- The live board keeps filters, search, status, and copy link in the page URL, stores saved views per property and seat in browser storage, opens event details in a focus-trapped drawer with pins, and shows an unread count in the tab title while paused. A property switch clears old events. The Audit page filters the app inbox and exports shown pod ledger rows as CSV or JSON.
 - The SSE stream, per-property circuit breaker, and deploy stamp are served by `functions/`. When the functions are not deployed, the app shows honest offline states instead of fake data.
 
 ## Functions and settings

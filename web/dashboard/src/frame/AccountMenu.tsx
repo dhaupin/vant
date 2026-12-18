@@ -3,6 +3,7 @@ import { UserRound } from "lucide-react";
 import { useApp } from "../state";
 import { AppLink } from "./AppLink";
 import { Modal } from "./Tooltip";
+import { useFocusTrap } from "./focus";
 import { signOutSession } from "./sign-out";
 
 /** The short trigger label for the account menu. */
@@ -52,6 +53,8 @@ export function AccountMenu() {
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const rootRef = useRef<HTMLDivElement | null>(null);
+  const menuRef = useRef<HTMLDivElement | null>(null);
+  useFocusTrap(open, menuRef);
 
   useEffect(() => {
     if (!open) return;
@@ -105,6 +108,7 @@ export function AccountMenu() {
       </button>
       {open ? (
         <div
+          ref={menuRef}
           role="dialog"
           aria-label="Account menu"
           data-testid="account-menu"
