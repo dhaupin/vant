@@ -2937,6 +2937,24 @@ With `models/state.json` absent and two brains present, `vant snapshot` minted u
 - Pins: `tests/brain-guess-guard.test.js` (19). The CLI pins build a fixture install the way `horcrux-create-guard` G11 does (copy `bin`+`lib`, symlink `node_modules`, two brain dirs, no `models/state.json`). Reverting `bin/snapshot.js` alone fails three: G6a (the ambiguous mint), G7 (the pinned mint lands in the named brain), G7b (the default brain's boot dir stays empty). G1 fails only if someone re-copies the decision table out of the resolver.
 - `vant snapshot`'s stone name is `<agent>-p_<pw>.svg` where the agent comes from config, NOT the brain - glob the boot dir in pins instead of hardcoding an agent name.
 
+### Round 195 addendum - two CI lanes a new lib module trips
+Adding `lib/brain-path-cli.js` failed two lanes that no local suite mentions:
+
+- **the adversarial row gate (vant#693)**: every CHANGED `lib/*.js` must be
+  classified in `scripts/adversarial-row-map.json` (class + a pack row, an
+  audited `noRow`, or a named `gap`). An unclassified module is a hard finding.
+  A row only credits a module it NAMES, so `lib/horcrux-safe.js`'s existing row
+  did not cover the new resolver - the row now loads `lib/brain-path-cli.js`
+  directly and asserts the re-export is the same function object (a copied
+  table would be a second decision, silently).
+- **capability-matrix M1/M1b/M2**: a new CLI flag (`snapshot --force`) moves
+  line numbers in `lib/brain.js`, so `labs/capability-matrix.md` goes stale and
+  the committed file must be regenerated (`node scripts/capability-matrix.js`).
+
+Run both before pushing a new lib module or a new CLI flag:
+`node scripts/adversarial-row-gate.js --files-from <(git diff --name-only origin/axolotl...HEAD -- 'lib/*.js')`
+and `node tests/capability-matrix.test.js`.
+
 ## Discovery: 2026-12-02 - Round 194 (the floor lane's other two suites, and the loader as the one door)
 
 Round 193 fixed the shallow clone and `status-result.test.js`'s `.ts` import. Main's push of the promoted tip (`7a18216e`) then ran the floor wall for the first time in weeks: `floor (2)` and `floor (5)` were the ONLY red jobs, and both were the same class round 193 had just named, in files it never opened.
