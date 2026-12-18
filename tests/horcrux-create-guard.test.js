@@ -136,6 +136,47 @@ fs.writeFileSync(STONE, ORIGINAL);
         !!noPwErr && noPwErr.code === 1 && /HORCRUX_CREATE_OVERWRITE/.test(noPwErr.stderr || ''),
         noPwErr ? 'exit ' + noPwErr.code + ' :: ' + String(noPwErr.stderr || '').slice(0, 200) : 'exit 0');
 
+
+    // ---------------------------------------------------------------- G8 ---
+    // (vant#765) A subcommand-level `--help` prints usage and exits 0. Pre-fix
+    // `--help` was taken as the OUTPUT PATH: the operator asked how to use the
+    // verb and got a stone minted into a file literally named `--help`.
+    const HELP_LEAK = path.join(ROOT, '--help');
+    let helpRun = null;
+    let helpErr = null;
+    try {
+        helpRun = await spawnCollect(process.execPath, [BIN, 'horcrux', 'create', '--help'], {
+            cwd: ROOT,
+            env: Object.assign({}, process.env, { VANT_GATE_QUIET: '1' }),
+            timeoutMs: 30000,
+            label: 'horcrux create --help'
+        });
+    } catch (e) { helpErr = e; }
+    ok('G8 `create --help` exits 0 and prints the usage block',
+        !helpErr && /vant horcrux create \[path\] \[password\]/.test((helpRun && helpRun.stdout) || ''),
+        helpErr ? 'exit ' + helpErr.code : String((helpRun && helpRun.stdout) || '').slice(0, 160));
+    ok('G8b `--help` is never used as an output path (no file named --help)',
+        !fs.existsSync(HELP_LEAK));
+
+    // ---------------------------------------------------------------- G9 ---
+    // A non-TTY run with no password says WHY it cannot prompt; the operator
+    // reading CI output should not be left guessing where the prompt went.
+    const freshPath = path.join(TMP, 'g9-new.svg');
+    let noPw = null;
+    let noPwCaught = null;
+    try {
+        noPw = await spawnCollect(process.execPath, [BIN, 'horcrux', 'create', freshPath], {
+            cwd: ROOT,
+            env: envNoPw,
+            timeoutMs: 30000,
+            label: 'horcrux create (fresh path, no password)'
+        });
+    } catch (e) { noPwCaught = e; }
+    ok('G9 a non-TTY create with no password exits 2 and names the missing terminal',
+        !!noPwCaught && noPwCaught.code === 2 && /not a terminal/.test(noPwCaught.stderr || ''),
+        noPwCaught ? 'exit ' + noPwCaught.code + ' :: ' + String(noPwCaught.stderr || '').slice(0, 200) : 'exit 0');
+    ok('G9b the refusal mints nothing', !fs.existsSync(freshPath));
+
     // --------------------------------------------------------------- G10 ---
     // (vant#765) WHICH BRAIN DID THIS STONE CAPTURE? A guessed brain (no
     // models/state.json) is allowed only when the guess cannot be wrong.
@@ -217,6 +258,7 @@ fs.writeFileSync(STONE, ORIGINAL);
     ok('G14 naming the brain opens the guard (reaches the password stage, exit 2)',
         !!namedErr && namedErr.code === 2 && !/HORCRUX_BRAIN_AMBIGUOUS/.test(namedErr.stderr || ''),
         namedErr ? 'exit ' + namedErr.code + ' :: ' + String(namedErr.stderr || '').slice(0, 200) : 'exit 0');
+
 
     console.log('\n--- RESULTS ---');
     console.log('  Passed:  ' + pass);
