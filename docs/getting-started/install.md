@@ -130,7 +130,7 @@ docker run -d --name vant \
 Vant's CLI does not load `.env` itself; export the variables in your shell when running from the repo (or use `set -a; . ./.env; set +a`). Docker's `--env-file` loads the file for the container.
 
 ### Docker Compose
-The repo ships a compose file with the app runtime and an optional Telegram bot:
+The app service in the repo compose file has this shape; the full file also adds container bind settings, a healthcheck, environment defaults, and an optional Telegram bot:
 
 ```yaml
 services:
@@ -303,7 +303,7 @@ nvm use 22
 1. Verify `GITHUB_TOKEN` is valid and exported in the shell (Vant does not auto-load `.env`)
 2. Check token has `repo` scope
 3. Verify `GITHUB_REPO` in `config.ini` exists and is accessible
-4. Run `vant health` for diagnostics
+4. Run `vant sync --status` for git state, and `vant health` for local config warnings
 
 ### Docker Issues
 ```bash

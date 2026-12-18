@@ -58,7 +58,7 @@ A write with **no** `expectRev` keeps last-wins, exactly as before. This is deli
 
 Covered:
 
-- `memory.state()` with `expectRev` (the state row family, `state/<key>.json`)
+- `memory.state()` with `expectRev` (the state row family, `state/<key>.json.md`)
 - `memory.forget()` with `expectRev`
 - `recall(key, { envelope: true })` reports `rev` and `legacyRevision`
 - `memory.learn()` with `expectRev` (a document; see below), and `memory.learnRev(key)` reads the revision to pass back

@@ -91,6 +91,8 @@ One row per surface. The enforcement point is the function that answers the ques
 
 These six surfaces have a row above and no `###` section in the [abuse-case catalog](/vant/security/abuse-cases) yet. The analysis lives here until it moves there; the catalog stays the canonical home because `scripts/abuse-catalog.js` keeps its cells honest. A cell names either a control or a finding id (`F1`-`F4`) defined under [Open findings](#open-findings).
 
+Two headings below are limit notes, not catalog surfaces: **Agent isolation** explains the storage seam, and **Agent exec** explains the worker behind the catalogued `agent-exec` surface.
+
 ### CLI (`bin/vant.js`)
 
 | STRIDE | Threat | Answer |

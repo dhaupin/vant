@@ -27,7 +27,7 @@ Create at: github.com/settings/tokens
 
 Required permissions:
 - Contents: Read/Write
-- Pull requests: Read/Write
+- Pull requests: Read/Write only if your workflow opens pull requests
 
 ```bash
 # Create token with minimal scope
@@ -39,8 +39,8 @@ Required permissions:
 ### Use HTTPS Only
 
 ```bash
-# Always use HTTPS for remote
-export GITHUB_REPO=https://github.com/user/repo
+# Use an HTTPS git remote, and set GITHUB_REPO=user/repo in config.ini.
+git remote set-url origin https://github.com/user/repo.git
 ```
 
 ### Firewall
@@ -78,7 +78,7 @@ const s = sandbox.create({
 
 ### Configure VAF
 
-VAF has no `configure()` - tuning happens through config keys read at module load (`vant config set MAX_STRING_LENGTH 50000`), or per-call options on `vaf.check()`:
+VAF has no `configure()`. Tuning happens through config keys read at load (`vant config set MAX_STRING_LENGTH 50000`, in the brain config or `vant.config.js`), the runtime `vaf.setConfig()`, or per-call options on `vaf.check()`:
 
 ```javascript
 const vaf = require('./lib/vaf');

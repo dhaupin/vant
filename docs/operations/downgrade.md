@@ -15,7 +15,7 @@ An older binary must not write to or migrate a newer tree. It knows the older ma
 
 ## The refusal
 
-When the marker names a version above the supported one, the library refuses:
+When the marker names a version above the supported one, the library refuses the write or migration. The current error text also says "read"; reads remain allowed:
 
 ```text
 brain layout models/private/.layout-version.json is v4, but this binary
@@ -52,8 +52,8 @@ Do not run `vant migrate --force`. The refusal is not a repair: there is no olde
 The migration gate covers every caller that runs steps: `vant migrate`, `vant start`, and the MCP migrations tool.
 
 ```bash
-vant migrate --dry-run   # ❌ refused, exit 1, code E_LAYOUT_DOWNGRADE
-vant migrate             # ❌ refused, exit 1, code E_LAYOUT_DOWNGRADE
+vant migrate --dry-run   # refused, exit 1, code E_LAYOUT_DOWNGRADE
+vant migrate             # refused, exit 1, code E_LAYOUT_DOWNGRADE
 vant migrate --status    # prints the blocked row; exit 0 (a report, not a write)
 ```
 

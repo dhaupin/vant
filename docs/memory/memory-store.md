@@ -22,7 +22,7 @@ All store operations run through the memory command:
 vant memory state <key> <value>
 ```
 
-Sets a key-value pair. The value is cached in memory and written to the brain as `state/<key>.json`, so it survives a restart. The default TTL is 7 days unless you pass `ttl` or `expiresAt`; durable rows never expire.
+Sets a key-value pair. The value is cached in memory and written to the brain as `state/<key>.json.md`, so it survives a restart. The default TTL is 7 days unless you pass `ttl` or `expiresAt`; durable rows never expire.
 
 ```bash
 vant memory recall <key>

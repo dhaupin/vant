@@ -76,6 +76,7 @@ Unknown families are skipped (never guessed). Folding is a strict NO-OP when no 
 | `era_close` | close + archive (`next` optional, capped 400 chars) |
 | `era_current` | open era + integrity flag, or `open:false` |
 | `era_list` | archived rollups with recomputed integrity |
+| `era_trace` | execution-span tail for this wake: span count, failed spans with typed codes, slowest span, and spans (`lib/trace`; debug aid) |
 
 ## Chat threads ride the era (pass 212, #185 H3)
 

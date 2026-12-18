@@ -151,7 +151,7 @@ Run it after any repository settings change and before a release cut. It records
 
 ## The security fast lane
 
-A dependency fix driven by an advisory is not feature work, and it does not queue behind it. Each `dependabot.yml` entry carries two groups: a routine `version-updates` group and a `security-updates` group scoped to advisories only.
+A dependency fix driven by an advisory is not feature work, and it does not queue behind it. The npm and `github-actions` entries in `dependabot.yml` each carry two groups: a routine `version-updates` group and a `security-updates` group scoped to advisories only. The Docker entry carries only `docker-security`; its routine bumps still arrive ungrouped.
 
 | Everyday group | Fast-lane group | Covers |
 |----------------|-----------------|--------|

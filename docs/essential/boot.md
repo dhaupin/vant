@@ -9,7 +9,7 @@ nav_order: 38
 
 # Ghost in the Machine - Stego Bootstrapping
 
-Boot Vant from zero local state by fetching a stego image. The agent becomes truly transient - no `.env` file needed if config is embedded in the image!
+Boot Vant from zero local state by fetching a stego image. The stone carries the brain, shared state, and non-secret config, but no tokens; set credentials in the shell after boot.
 
 ## How It Works
 
@@ -37,7 +37,7 @@ vant boot --image=./brain.svg --decrypt=secret123
 |-------|-------------|
 | HTTPS | Required for remote URLs |
 | No internal | Blocks localhost, 127.x, 10.x, 192.168.x |
-| No tokens | Config must be set separately |
+| No tokens | Credentials are not embedded; set them after boot |
 | Path traversal | Blocked in local paths |
 
 ## Embedded Config

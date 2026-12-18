@@ -89,7 +89,7 @@ async function basicExample() {
   // Read it back
   const doc = await memory.query('lessons/sync-race');
 
-  // Raw category storage (through lib/storage): write and read
+  // Raw category storage: write through lib/brain, read through lib/storage
   const store = require('./lib/storage').get('brain');
   await brain.write('notes', 'goals', '# Notes\n- Learn more about Vant\n');
   const notes = store.get('notes', 'goals.md');
@@ -212,6 +212,8 @@ async function mcpExample() {
 
 ```javascript
 const telegram = require('./lib/telegram');
+
+// Define runHealthCheck() and syncWithGitHub() for your bot.
 
 async function botSetup() {
   // Add command handlers

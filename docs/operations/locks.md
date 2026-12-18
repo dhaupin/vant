@@ -4,14 +4,14 @@ permalink: /operations/locks
 layout: default
 title: Locks
 nav_order: 66
-description: The two lock types (authorization lease and cross-process mutex), their roots, failure postures, and how to use each.
+description: The three lock types (authorization lease, cross-process mutex, and install-level writer lock), their roots, failure postures, and how to use each.
 ---
 
 # Locks
 
-> Two lock types, deliberately separate: the **lease** answers "who may write to this brain", the **mutex** answers "not at the same time". Neither substitutes for the other.
+> Three lock types, deliberately separate: the **lease** answers "who may write to this brain", the **mutex** answers "not at the same time", and the **install lock** answers "is another process using this models tree". None substitutes for another.
 
-## The two types
+## The two brain lock types
 
 | | `lib/brain-lock.js` | `lib/lock.js` |
 |---|---|---|
@@ -31,7 +31,7 @@ Why two roots: the lease is a **cross-brain registry** (one file per brain), so 
 An authorization lease with a token and a TTL. Acquire it before an agent takes exclusive write ownership of a brain; release it when done.
 
 ```bash
-vant lock acquire              # prints the token, saves it to .lock-brain-token
+vant lock acquire              # prints the token and saves a per-brain ownership record beside the lease
 vant lock status               # current brain + whole-stack view
 vant lock release              # token-verified release (refuses a wrong token)
 vant lock force                # admin: drop the lock file unconditionally
@@ -94,6 +94,17 @@ Key facts:
 | Repo root, shared across brains (`.circuit-auth.json`, `.circuit-vaf.json`, `models/public/insights.json`) | `pathForGlobal(kind, id)` | `models/.locks-global/` |
 
 A per-brain lock on a repo-root file would split-brain two processes pinned to different brains, hence the global root. Both roots are gitignored and scanned for leaked files by `npm run lint:locks`.
+
+## The install lock: `lib/install-lock.js`
+
+The install lock guards the shared `models/` tree itself. It answers "is another process using this models directory", which neither the lease nor the mutex answers. Every write-class MCP tool (`lib/mcp.js` `_executeTool`), `lib/migrations.js` apply/rollback, and `bin/erase.js --apply` take it before they mutate.
+
+- The lockfile is `models/.locks-global/install-root.lock`, one per models root.
+- `acquire()` waits about 1.5 seconds for a peer's short write. If the claim is still held, it returns `{ ok: false, reason: 'held', holder, detail }`; the detail names the pid, the age, and the override.
+- The stale window is 5 minutes. A long holder calls `heartbeat()` (about every 30 seconds) to keep its claim fresh.
+- A takeover from a dead holder writes `install-lock:stale-reclaimed` to the audit ledger. `forceReclaim()` is the deliberate override for a live-but-wrong holder and writes `install-lock:forced`.
+- The lock is re-entrant in one process and strict across processes. `withInstallLock(() => mutate())` takes and releases it for one call.
+- Operator door: `vant lock install` shows the lock, `--force` reclaims a live one, and `--release` removes this process's own lock.
 
 ## Failure postures
 

@@ -32,7 +32,7 @@ const qos = new QoS();
 
 ## Rate Limiter
 
-Sliding-window rate limiting per client id.
+Sliding-window rate limiting per client id, plus one global minute and hour window across all clients.
 
 Create a rate limiter:
 
@@ -52,7 +52,7 @@ const allowed = await limiter.check('client-1', 'read');
 console.log(limiter.getStatus());
 ```
 
-`check(clientId, operation)` is async and returns `true` when admitted and `false` when either the minute or hour window is full. It records the request when allowed and emits `qos:rate-limit` on a limit refusal; the caller decides whether to throw. The `QoS` facade's `check()` throws `RATE_LIMIT_EXCEEDED` with a `retryAfterSeconds` hint. There is no separate `isAllowed()`/`consume()` API. Reset a client with `limiter.reset(clientId)`.
+`check(clientId, operation)` is async and returns `true` when admitted and `false` when a global or client minute or hour window is full. The global windows stop a caller from bypassing the cap by rotating client ids. It records the request when allowed and emits `qos:rate-limit` on the global and hourly refusals; the per-client minute refusal returns `false` without an event. The caller decides whether to throw. The `QoS` facade's `check()` throws `RATE_LIMIT_EXCEEDED` with `details.retryAfterSeconds`. There is no separate `isAllowed()`/`consume()` API. Reset a client with `limiter.reset(clientId)`.
 
 Defaults come from `VANT_QOS_MAX_PER_MINUTE` (60), `VANT_QOS_MAX_PER_HOUR` (3600) and `VANT_QOS_WINDOW_MS` (60000) when options are omitted.
 

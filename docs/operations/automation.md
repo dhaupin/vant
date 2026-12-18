@@ -69,6 +69,7 @@ vant watch --interval 30
 ```javascript
 // Daily report
 const cron = require('./lib/cron');
+const vant = require('vant-os');
 
 cron.schedule({
     id: 'daily-report',
