@@ -144,7 +144,6 @@ const BASELINE_TRANSITIVE = [
     'lib/backup.js',
     'lib/boot.js',
     'lib/brain-lock.js',
-    'lib/brain-path-cli.js',
     'lib/brain-quota.js',
     'lib/branch.js',
     'lib/bus-durable.js',
