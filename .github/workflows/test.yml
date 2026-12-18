@@ -650,6 +650,14 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The floor runs the FULL wall, and the wall includes
+          # tests/history-paths.test.js, which grades git history against a
+          # frozen baseline. A depth-1 clone answers E_BASELINE_STALE ("49
+          # baseline path(s) are no longer in history") on a tree whose history
+          # is intact - the same trap the sweep checkout names for the red-team
+          # log gate. The floor was the one wall job still cloning shallow.
+          fetch-depth: 0
 
       - name: Setup Node (the declared floor)
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -719,6 +727,11 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Same reason as `floor`: the wall includes
+          # tests/history-paths.test.js, and a depth-1 clone reports
+          # E_BASELINE_STALE on intact history.
+          fetch-depth: 0
 
       - name: Setup Node (the newest supported major)
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
