@@ -4,6 +4,10 @@
 > errors/events/audit/WAL surface, whether it's actually consumed by live
 > code, and what remains. Maintained per pass; update the Status column
 > when you wire something. Created pass 171 (2026-10-08).
+>
+> **Dated ledger notice (2026-12-16):** this ledger records passes 169–195.
+> Later wiring is recorded in git history and TASKS.md. Rows superseded by
+> later sections are marked inline; read the newest section for current state.
 
 ---
 
@@ -38,14 +42,14 @@
 |---|---|---|---|---|
 | `canonical.js` | #146 | WIRED | tree, mesh, spine, checkpoint, delta | — |
 | `tree.js` (StateTree) | #145/#147/#148 | **WIRED** (pass 172) | state-store tree tier; **four live consumers**: trust (172), node-registry (173), consensus + market (174) — all via persistMerged/persist/hydrate with rootHash on events + audit | next: mesh deltas → checkpoint/WAL; geometry → spine/cellstore |
-| `seeds.js` (SeedChain) | #158 | WIRED | spine → mesh (pass 171). Env `VANT_UNIVERSE_SEED` → per-brain config `universeSeed` → fixed default | **RESOLVED (2026-10-08, owner):** fixed default stands — cross-install determinism is the point (mesh is the whole point). `VANT_UNIVERSE_SEED` is the sharding lever; per-brain `universeSeed` stays the durable override (READ path exists; nothing WRITES it yet) |
+| `seeds.js` (SeedChain) | #158 | WIRED | spine → mesh (pass 171). Env `VANT_UNIVERSE_SEED` → per-brain config `universeSeed` → fixed default | **RESOLVED (2026-10-08, owner):** fixed default stands — cross-install determinism is the point (mesh is the whole point). `VANT_UNIVERSE_SEED` is the sharding lever; per-brain `universeSeed` stays the durable override. Pass 184 added the first writer: genesis topology persists `universeSeed` without clobbering an explicit pin |
 | `mesh.js` (MeshTree) | #164 | **WIRED-PERSISTENT** (pass 175) | mesh-status report (pass 171, now `{ silent: true }`); pass 175: opt-in `{ dir }` persistence — deltas ride the #151 SnapshottedLog, recovery is snapshot + bounded replay, rejected writes + #161 provenance survive restarts; pass 176: every mutation emits on the shared bus (`mesh:register/heartbeat/aoi/write/write:rejected/recovered`), `{ silent: true }` keeps probes side-effect-free | in-memory by default (unchanged contract) |
 | `spine.js` (AddressingSpine) | #165 | **WIRED** (pass 175) | mesh (pass 171); **raid fragmenter cells (pass 175)** | geometry `quasicrystal.js` storage still bypasses it |
 | `cellstore.js` (#150 rebate) | #150 | **WIRED** (pass 175) | **raid.fragment({ cellStore })** — shard cells claimed under the spine's /raid/<doc> space; rebate measured by savings_ratio | geometry quasicrystal + world consumers still absent |
 | `checkpoint.js` (SnapshottedLog) | #151 | **WIRED** (pass 175) | **MeshTree `{ dir }`** — mesh deltas are the designed log; snapshot + replay recovery pinned in state-wiring | generic WAL/snapshot story for other consumers unproven |
 | `anchor.js` (StateAnchor) | #152 | **WIRED** (pass 176) | brain-verify (#166 tier) — `vant health` (brain-integrity section, auto-baselines fresh brains) + `vant horcrux verify` / `vant horcrux anchor` (exit-code contract 0/1/2). Ledger is PER-BRAIN (`<brainDir>/.brain-anchor.jsonl`); brain root EXCLUDES `state/`/`orgchart/` (protocol state has its own integrity story). **Pass 177: state-store tree tier anchors too** — every persist/persistMerged with a tree appends the root hash to a per-brain per-file ledger (`<brainDir>/.state-anchor.jsonl`, carrier = state file); unchanged roots dedupe (in-process + ledger check); `verifyStateRoot(file)` detects on-disk tampering against the last anchor; hydrate NEVER anchors (a restart must not re-bless disk) | — |
-| `hotset.js` | #153 | ORPHAN | none | hot-path cache for tree reads when a consumer lands |
-| `fold.js` (4-ary capacity law) | #149 | ORPHAN | none | structural constraint for a future nested tree; nothing nests yet |
+| `hotset.js` | #153 | **WIRED** (pass 184) | `state-store.js` `treeFor` bounded HotSet (cap 64, correctness fingerprint; tamper-aware miss) | — |
+| `fold.js` (4-ary capacity law) | #149 | ORPHAN | `geometry/fold.js` (itself an orphan) | structural constraint for a future nested tree; nothing nests yet |
 | `delta.js` (DeltaLedger) | #161 | **WIRED** (pass 175) | **MeshTree provenance** — every register/heartbeat/aoi/write/rejected delta is actor-stamped; deterministic ledgerHash (clock injectable) | other consumers (presence-only feeds) absent |
 
 ## 4. Geometry (`lib/geometry/*`)
@@ -54,8 +58,8 @@
 |---|---|---|---|
 | `raid.js` | #156 | **WIRED** (pass 175) | `fragment({ cellStore })` claims shard cells under `/raid/<doc>` via the spine's ONE PRF; identical shards across docs rebate (#150) |
 | `lattice-keys.js` | #155 | **WIRED** (pass 175) | **fragmenter.deriveLatticeKeys delegates to deriveShardKeys** — the last live Math.imul chain in the repo is retired; the legacy shim survives only as the tested lattice-keys export |
-| `precision.js` | #157 | ORPHAN | contract table + quantizer; no caller |
-| `fold.js` | #154 | ORPHAN | 1:4 + 24-bit budget; no caller |
+| `precision.js` | #157 | **WIRED** (pass 185) | quasicrystal metadata quantization; engine-parity pins |
+| `fold.js` | #154 | ORPHAN | 1:4 + 24-bit budget; no caller (consumes `state/fold.js`) |
 | `engine.js` / `fragmenter.js` / `quasicrystal.js` | pre-spine | **WIRED** (pass 176) | fragmenter on the #155 PRF (pass 175); **quasicrystal content barcodes on the #146 canonical encoder** (pass 176 — the last un-spined hash chain retired; same logical content → same barcode across key orders/processes). #165 thesis complete: no second hash chain in the repo | engine.js math is compute (julia/node), not state hashing — out of scope by design |
 
 ## 5. Targeted repairs (pass 170)
@@ -185,7 +189,7 @@ NEXT WIRING CANDIDATES (pass 194+):
 |---|---|---|
 | Duplicate `msg:` key retired | DONE | `config.load()` defined `msg:` twice (encryption defaults + publish-depth cap); last-key-wins silently killed `msg.encrypted`/`msg.autoEncrypt`. One merged object carries all three |
 | `steveframe` typo fixed | DONE | `_config.steveframe` → `_config.stegoframe`; `getStegoframe()` read the correct spelling and always got null — the template URL is reachable again. (Docs pass 187: the last live mention — ROADMAP.md's horcrux-sharing todo — also fixed) |
-| State-spine docs | DONE | [docs/memory/state-spine.md](docs/memory/state-spine.md) — new architecture page for the `lib/state/` system (canonical #146, tree #145/147/148, seeds #158, spine #165, cellstore #150, anchor #152, checkpoint #151, hotset #153 + brain-verify #166): tiers, usage, design laws. Crossed into the memory index, storage reference (split + spine disambiguation), architecture map, and operations storage doc |
+| State-spine docs | DONE | [docs/memory/state-spine.md](../docs/memory/state-spine.md) — new architecture page for the `lib/state/` system (canonical #146, tree #145/147/148, seeds #158, spine #165, cellstore #150, anchor #152, checkpoint #151, hotset #153 + brain-verify #166): tiers, usage, design laws. Crossed into the memory index, storage reference (split + spine disambiguation), architecture map, and operations storage doc |
 | Placeholder CLI verbs wired | DONE | citations search/export + node-registry list/register/unregister/status wired to their real libs (citations.js, node-registry.js consensus anchor); theme re-scoped to the real renderer surface (show/status/set). Config-precedence (4 layers) documented atop docs/reference/config.md. `getStorage('repos')` ReferenceError from the Wave-D rename fixed (CI smoke-caught, 453/453 green) |
 | CLI walk (all 122 bins) | DONE | Six more CLIs had canned/wrong-shape verbs, all rewired: nodes (discover/ping/info/register to the real registry), registry (agent-registry shapes), network (real measureLatency ping, instant status + explicit 5s probe verb, fantasy peer verbs retired), connector (real getConnector status/connect/disconnect, fake catalog removed), cache (post-T13b class-only export fixed + gzip b64 round-trip), backup schedule (drives the REAL BackupScheduler), brain geo search (real filter). Julia live-fire confirmed honest-skip; CI "1 skipped" is smoke:clean's deny-by-default, not julia |
 | MCP fiction audit (all 299 tools) | DONE | Six canned tools routed to their real libs: stego encode/decode (lib/stego.js, typed failures), resolution_track (logDelta reshaped + new resolution_list) — MCP audit caught the LIB bug that logDelta never persisted (every restart dropped delta history; now saves like the other ledger writers, fresh-process persist proven), citations list/add/format (listSources didn't exist; addSource merge-under-lock), stream_watch + qos_withTimeout made honest (one-shot/reality constraints stated, pointers to the real gates). Remaining 134 flagged handlers triaged: param-wrappers over real calls. mcp 6/6, schema 13/13, resolution 12/12, CI 453/0 |
@@ -199,7 +203,7 @@ NEXT WIRING CANDIDATES (pass 194+):
 
 ## Where the spine got large (the honest answer)
 
-`lib/state/` is 13 modules and `lib/geometry/` is 12; six of the state modules and four of the geometry modules are ORPHAN. That is not rot — it is the engine-parity series landing as primitives before consumers. The wiring order that pays the most per commit:
+**Snapshot note:** this paragraph was written at the pass-172/176 snapshot, when six state modules and four geometry modules were ORPHAN. `hotset` and `precision` were wired later (passes 184–185); see the tables above and §13–§14 for current status. Remaining ORPHANs are primitives waiting for a consumer, not rot — the engine-parity series landed before its consumers. The wiring order that pays the most per commit:
 
 1. **One real state-store consumer onto the tree tier** (trust or node-registry) — proves the tier, gives anchor/diff a reason to exist. ✅ DONE pass 172 (trust) + pass 173 (node-registry, incl. persistMerged tree support) + pass 174 (consensus + market — the protocol layer is now fully on the tier).
 2. **Mesh deltas → checkpoint + WAL** — turns MeshTree from in-memory into crash-safe with the primitives that already exist. ✅ DONE pass 175 (`MeshTree { dir }` → SnapshottedLog; snapshot+replay pinned; rejected writes + #161 provenance durable).

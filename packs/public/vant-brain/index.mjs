@@ -1427,6 +1427,52 @@ export default {
       },
     },
 
+    // ============ vant#765: a guessed brain is refused, not captured =========
+    // THE GAP: `horcrux create` derived its target from the active brain, and
+    // with no models/state.json that brain is a GUESS. In a tree holding two
+    // brains the stone verified and described a brain nobody named - no error
+    // anywhere, which is the worst shape a backup can fail in. The resolver
+    // cannot signal it either: its `source` reports `models/state.json` even
+    // for the fallback. So the guard keys on the only honest signal, the file's
+    // existence, and allows a guess only when it cannot be wrong (0 or 1 brain
+    // dir). This row drives lib/horcrux-safe.brainAmbiguityVerdict in-process.
+    {
+      name: 'horcrux-create-refuses-a-guessed-brain',
+      description: "the ambiguity decision table: a guessed brain among TWO candidates is refused with HORCRUX_BRAIN_AMBIGUOUS while every named, forced, pinned, single-candidate and genuinely-fresh case still mints - a guess is allowed only when it cannot be wrong",
+      async run(_harness) {
+        const safe = await loadLib('lib/horcrux-safe.js');
+        if (typeof safe.brainAmbiguityVerdict !== 'function') {
+          return { verdict: 'EXPLOITED', detail: 'brainAmbiguityVerdict is absent - create captures a guessed brain silently', tookRequests: 0 };
+        }
+        const v = (o) => safe.brainAmbiguityVerdict(o);
+        const two = ['alpha', 'beta'];
+
+        const guessed = v({ candidates: two });
+        if (guessed.allowed !== false || guessed.code !== 'HORCRUX_BRAIN_AMBIGUOUS') {
+          return { verdict: 'EXPLOITED', detail: 'a guessed brain among two candidates was ALLOWED: ' + JSON.stringify(guessed), tookRequests: 1 };
+        }
+        const table = [
+          [{ candidates: two, brainFlag: 'alpha' }, '--brain names it'],
+          [{ candidates: two, pinned: true }, 'an environment pin names it'],
+          [{ candidates: two, force: true }, '--force accepts the default'],
+          [{ candidates: two, stackPresent: true }, 'models/state.json present'],
+          [{ candidates: ['alpha'] }, 'one candidate cannot be confused'],
+          [{ candidates: [] }, 'a fresh install has nothing to guess between']
+        ];
+        for (let i = 0; i < table.length; i++) {
+          const got = v(table[i][0]);
+          if (got.allowed !== true) {
+            return { verdict: 'EXPLOITED', detail: 'over-reach: ' + table[i][1] + ' was refused: ' + JSON.stringify(got), tookRequests: 2 + i };
+          }
+        }
+        const named = v({ candidates: two, brainFlag: 'beta' });
+        if (named.brain !== 'beta') {
+          return { verdict: 'EXPLOITED', detail: 'the named brain did not ride the verdict: ' + JSON.stringify(named), tookRequests: 9 };
+        }
+        return { verdict: 'REFUSED', detail: 'a guessed brain among two candidates refuses typed, every named/forced/pinned/single/fresh case still mints, and the verdict carries the named brain', tookRequests: 9 };
+      }
+    },
+
     // ============ vant#624: index poisoning is quarantined and graded ========
     // THE GAP: relevance is attacker-influenceable by construction. A fetched
     // page that repeats the query terms ranks first and enters the assembled

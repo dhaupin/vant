@@ -3,7 +3,7 @@ version: 0.8.6
 permalink: /operations/network
 layout: default
 title: Network
-description: Network - the headless server face, peer transport, and the bind defaults.
+description: Network - fetch, retry, latency, domain allowlist, SSRF controls, and circuit state.
 nav_order: 60
 ---
 
@@ -15,12 +15,13 @@ Network layer for external connections (lib/network.js).
 
 The network layer handles HTTP/HTTPS communication:
 
-- Fetch with retries and exponential backoff (built into `fetch`)
+- Fetch with timeout, cache, circuit breaker and SSRF controls (`fetch`, `fetchJson`)
+- Retry wrapper with exponential backoff (`retry`)
 - Latency tracking (`measureLatency`, `getLatencyStats`)
 - Domain whitelist (`setAllowedDomains` / `isDomainAllowed`)
 - Online state (`isOnline`, `checkOnline`)
 
-Circuit breaking lives in `lib/qos.js` (`CircuitBreaker`), not here; there is no response cache in this module.
+Circuit breaking lives in `lib/qos.js` (`CircuitBreaker`). This module keeps its own in-memory GET response cache (`network.cache` is on by default; TTL comes from `network.cacheTTL`, default 60 seconds). Credential-bearing requests bypass the cache.
 
 ## Quick Start
 
@@ -60,7 +61,7 @@ const response = await network.fetch('https://api.example.com/data', {
 });
 ```
 
-Redirects (3xx + Location) are followed automatically, and every hop is a new URL: the domain allowlist and the DNS/IP wall run again on it, up to `MAX_REDIRECTS` (10).
+Redirects (3xx + Location) are followed automatically, and every hop is a new URL: the domain allowlist and the DNS/IP wall run again on it, up to `MAX_REDIRECTS` (10). An HTTPS request refuses a redirect to plain HTTP (`NETWORK_BLOCKED`), and a cross-origin hop strips credential-bearing headers before the next request.
 
 `skipDomainCheck` is a trust decision about the URL **you** name. A hop does not inherit it, because an open redirect on a peer you trust must not admit an address you never named. An allowlisted target passes the wall, so an allowlisted chain still works. `tests/ssrf-redirect-hops.test.js` pins this.
 
@@ -82,7 +83,7 @@ Track API latency:
 
 ```javascript
 const stats = network.getLatencyStats();
-console.log(stats);  // latency record set by measureLatency()
+console.log(stats);  // { avg, min, max, samples } from measureLatency() samples
 
 await network.measureLatency('https://api.example.com');
 ```
@@ -116,10 +117,13 @@ Network routes external calls through a circuit breaker (shared with QoS):
 
 ```javascript
 const stats = network.getCircuitStatus();
-console.log(stats.state);  // CLOSED | OPEN (time-based recovery)
+console.log(stats.state);  // one row per origin: { failures, open, backoff, lastFailure }
+
+const one = network.getCircuitStatus('https://api.example.com');
+console.log(one.state.state);  // 'open' | 'closed' | 'unknown'
 ```
 
-After repeated failures the circuit opens to prevent cascade; it closes again after the timeout elapses. Internal/reserved addresses are additionally guarded by `resolveAndCheckIP` (SSRF gate).
+Network runs the breaker in full mode with one row per origin. After repeated failures an origin opens; it uses exponential backoff (1s base, 30s ceiling) and retries when the backoff expires. A successful call closes that origin's breaker. `fetch` throws `NETWORK_CIRCUIT_OPEN` while an origin is open. Internal/reserved addresses are additionally guarded by `resolveAndCheckIP` (SSRF gate).
 
 ---
 

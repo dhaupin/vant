@@ -36,9 +36,10 @@ Error:
 Error: Config file not found
 ```
 
-Run setup wizard:
+Run first-run setup, or the interactive wizard:
 
 ```bash
+vant init
 vant setup
 ```
 
@@ -52,8 +53,8 @@ Error: Cannot connect to GitHub
 ```
 
 Debug steps:
-- Check GITHUB_TOKEN in .env
-- Verify repo exists
+- Check `GITHUB_TOKEN` is exported in your shell (Vant does not auto-load `.env`)
+- Verify `GITHUB_REPO` in `config.ini` exists and is accessible
 - Check network connection
 
 ## Sync Issues
@@ -69,8 +70,8 @@ Error: Merge conflict in brain
 ```
 
 Resolve:
-- `vant sync --pull` to see conflicts
-- Resolve manually in brain files
+- Fetch and inspect the branch (`git fetch origin`, `git status`); `vant sync --pull` is fast-forward only and refuses divergence
+- Merge or rebase manually in brain files
 - `vant sync --push`
 
 ### Rate limit exceeded
@@ -97,15 +98,15 @@ Error: Cannot load brain
 ```
 
 **Fix**:
-1. Check models/private/ exists
+1. Check the active brain directory under `models/private/<brain>/` or `models/public/<brain>/` exists (and run `vant migrate --status` on an old tree)
 2. Verify brain files are valid markdown
 3. Run `vant health`
 
 ### Memory lost
 
 **Fix**:
-1. Check GitHub for previous versions
-2. `vant sync --pull` to restore
+1. Check backups or Horcrux images for private brain files; private files are gitignored by default
+2. Check the remote history for tracked public files, then `vant sync --pull` to restore
 
 ## Node Issues
 Debug common issues.
@@ -113,8 +114,8 @@ Debug common issues.
 ### MCP not responding
 
 **Fix**:
-1. Check port isn't in use
-2. Restart node: `vant node --mcp`
+1. Check port `VANT_MCP_PORT` (default 3457) is not in use
+2. Restart the MCP server: `vant mcp`
 
 ### Connection refused
 
@@ -128,7 +129,7 @@ Available commands.
 ```bash
 vant health          # Diagnose issues
 vant health --quiet # Minimal output
-vant rate          # Check rate limit
+vant rate          # Show local QoS rate limiter
 vant update        # Check for updates
 ```
 
@@ -143,7 +144,8 @@ Error: Request timed out
 ```
 
 **Fix**:
-- Increase POLLING_INTERVAL in the environment (export POLLING_INTERVAL=...) - config.ini has no reader for it
+- Set `VANT_HTTP_TIMEOUT_MS` (default 15000) or `VANT_GIT_TIMEOUT_MS` (default 60000) for HTTP and git timeouts
+- `POLLING_INTERVAL` is a template default with no current runtime reader; for watch/node polling use `vant watch --interval <seconds>` or `vant node --poll-interval <sec>`
 - Check firewall/network
 - Use different network
 
@@ -188,22 +190,24 @@ Error: Token expired
 
 **Fix**:
 - Generate new token: https://github.com/settings/tokens
-- Update .env file
+- Update `.env`, then export the new token in your shell (Vant does not auto-load `.env`)
 
 ## VAF Blocked Input
 
 VAF (Vant Application Firewall) may block legitimate input:
 
-### Blocked: Newlines
-Handle blocked requests.
+### Allowed: Newlines in memory prose
+Memory prose can contain newlines. The brain write chain (`memory.learn`, `brain.write`, and the MCP memory tools) sends content through VAF's prose lane, so markdown notes are accepted. Structured fields such as keys, paths, and tool arguments still use the strict lane.
+
+A path-shaped key still fails:
 
 ```text
-Error: Content blocked: /\n/
+Error: Path blocked: ... (in key)
 ```
 
 **Fix**:
-- Write multi-line content directly to `models/private/vant/filename.md`
-- Don't pass newlines via MCP `setMemory`
+- Keep prose in `content`; keep path syntax out of the category and filename key.
+- Read the refusal text: it names the field and the rule that fired.
 
 ### Blocked: Path Traversal
 Handle blocked requests.
@@ -220,23 +224,23 @@ Error: Path traversal detected: ../etc/passwd
 Handle blocked requests.
 
 ```text
-Error: Content blocked: /<script>/
+Error: Content blocked (prose lane): /<script>/
 ```
 
 **Fix**:
-- Don't include `<script>`, `javascript:`, or `on*=` in inputs
-- For HTML content, write directly to files
+- Don't include `<script>`, `javascript:`, or `on*=` payloads in inputs
+- Quote or escape HTML in code examples; the prose lane still blocks executable markup
 
 ### Blocked: Shell Commands
 Handle blocked requests.
 
 ```text
-Error: Content blocked: /; rm -rf/
+Error: Content blocked: /rm -rf/
 ```
 
 **Fix**:
-- Don't include `;`, `|`, `&&`, or `$()` in inputs
-- These are blocked to prevent injection
+- Keep shell syntax out of structured fields (keys, paths, tool arguments).
+- Ordinary prose such as `;`, `|`, and `&&` is allowed in memory notes. Real payload shapes such as `$(...)`, `rm -rf`, `<script>`, and `curl ... | bash` are still blocked in the prose lane.
 
 ## Limitations
 

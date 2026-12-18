@@ -9,188 +9,132 @@ nav_order: 36
 
 # Vant Islands
 
-Implements Prestruct's "Islands of Interactivity" for AI memory. Each skill/knowledge block is a lazy-loadable "island."
+Vant's island system splits the brain into lazy-loadable components. Static islands always load from the brain corpus; lazy islands load on demand when their triggers match.
 
-## The Problem
+## Default islands
 
-Vant used to load one giant `current.json` - potentially massive, containing everything.
+Default definitions live in `lib/islands.js` (`DEFAULT_ISLANDS`). `models/private/islands.json` is merged over them at load time.
 
-## The Solution
+| Island | Type | Source | Triggers |
+|--------|------|--------|----------|
+| identity | static | corpus | always loaded |
+| learnings | static | corpus | always loaded |
+| decisions | static | corpus | always loaded |
+| github | lazy | storage | github, pr, issue, push, repo, commit, branch |
+| gitlab | lazy | storage | gitlab, merge, mr |
+| bitbucket | lazy | declared slot (loads null) | bitbucket |
+| linear | lazy | declared slot (loads null) | linear, project, issue, tracker |
+| trust | lazy | runtime (`lib/trust`) | trust, reputation, score |
+| market | lazy | runtime (`lib/market`) | market, trade, listing, bid |
+| evolution | lazy | runtime slot with no module (loads null) | evolution, session, insight, learning |
 
-**Componentized Brain** - Split into islands:
-- **Static Islands** (3): Identity, Learnings, Decisions (always loaded)
-- **Lazy Islands**: Trigger-based loading (github, gitlab, linear, etc.)
+A definition may name one of the closed source list (`corpus`, `storage`, `runtime`), or no source at all for a declared slot with nothing wired. An unknown source refuses with `E_ISLAND_SOURCE_UNKNOWN`; an unlisted runtime name refuses with `E_ISLAND_RUNTIME_UNKNOWN`.
 
-## Functions
+## Function surface
+
+All functions are exported by `lib/islands.js`:
 
 | Function | What |
 |----------|------|
-| `load(name)` | Load lazy island by name |
-| `save(name, data)` | Save island data |
-| `hydrate(name)` | Force hydrate specific island |
-| `dehydrate(name)` | Unload island from memory |
-| `autoHydrate(prompt)` | Auto-load based on prompt |
-| `getAvailable()` | List all available islands |
-| `getHydrated()` | List currently loaded |
-| `getManifest()` | Get island metadata |
-| `createIsland(opts)` | Create new island |
-| `updateTriggers(name, triggers)` | Update island triggers |
-| `deleteIsland(name)` | Remove island |
-| `enableIsland(name)` | Enable disabled island |
-| `disableIsland(name)` | Disable island (won't load) |
-| `bulkCreate(islands[])` | Create multiple islands |
-| `bulkDelete(names[])` | Delete multiple islands |
-
-## Architecture
-
-```text
-Brain = Static Islands + Lazy Islands
-
-Static (always, 3):
-  - identity   (who I am)
-  - learnings  (knowledge)
-  - decisions  (reasoning)
-
-Lazy (on trigger, 7):
-  - github     → trigger: "github", "pr", "issue", "repo"
-  - gitlab     → trigger: "gitlab", "mr"
-  - bitbucket → trigger: "bitbucket"
-  - linear    → trigger: "linear", "project", "issue"
-  - herbalism → trigger: "herb", "plant"
-  - vesc       → trigger: "vesc", "motor"
-  - automation → trigger: "automation", "webhook"
-```
+| `load(name, options)` | Load one island (async) |
+| `loadVerdict(name, options)` | Load with a structured verdict |
+| `save(name, data)` | Save data into an island's storage slot |
+| `hydrate(name, options)` | Load and record an island as hydrated (async) |
+| `dehydrate(name)` | Remove an island from the hydrated set |
+| `findTriggers(prompt)` | Return island names whose triggers match the prompt |
+| `autoHydrate(prompt, options)` | Find matching islands and hydrate them (async) |
+| `getAvailable(userCtx)` | List available islands |
+| `getHydrated()` | List currently hydrated islands |
+| `getManifest()` | Read the merged manifest (async) |
+| `status(name)` | Report one island's status |
+| `createIsland(name, options)` | Add a validated island definition |
+| `updateTriggers(name, triggers)` | Replace an island's triggers |
+| `deleteIsland(name)` | Remove an island definition |
+| `enableIsland(name)` / `disableIsland(name)` | Toggle an island |
+| `bulkCreate(islands)` / `bulkDelete(names)` | Apply create or delete to a list |
+| `islandTaxonomy(name, def)` | Validate a definition's declared source |
 
 ## CLI Usage
 
+The routed `vant islands` command exposes the runtime wrapper. `vant islands-boot` runs the boot-oriented helper.
+
 ```bash
-# List all islands
+# List islands
+vant islands list
+
+# Create a static corpus island with triggers (use islands.createIsland for lazy/runtime options)
+vant islands create herbalism --triggers herb,plant,medicine
+
+# Find triggers for a prompt
+vant islands trigger "fix github pr"
+
+# Load one island
+vant islands load github
+
+# List RLS-gated islands
+vant islands boundaries
+
+# Componentized boot: list, auto-hydrate, or hydrate one island
 vant islands-boot --list
-
-# Auto-hydrate based on prompt
 vant islands-boot --prompt "fix github pr"
-
-# Hydrate specific island
 vant islands-boot --island github
 ```
 
 ## API Usage
 
 ```javascript
-const islands = require('vant-os').islands;
-const state = require('vant-os').storage.get('state');
+const islands = require('./lib/islands');
 
-// Find islands that match a trigger
-const found = islands.findTriggers('github issue');
+// Find islands that match a trigger (substring match; more than one can match)
+const found = islands.findTriggers('fix github pr');
 // ['github']
 
-// Auto-hydrate based on prompt
-const toLoad = islands.autoHydrate('fix the pr in github');
-// ['identity', 'learnings', 'decisions', 'github']
+// A bare "issue" matches both the github and linear triggers
+const issueMatch = islands.findTriggers('github issue');
+// ['github', 'linear']
+
+// Auto-hydrate matching lazy islands (async); returns hydrated island names
+const hydrated = await islands.autoHydrate('fix github pr');
+// Hydrates matching islands with data; static islands are always available
 
 // Hydrate one island
 await islands.hydrate('github');
+
+// Inspect the merged manifest
+const manifest = await islands.getManifest();
 ```
 
-## State Separation
+## Manifest and state
 
-```javascript
-const state = require('vant-os').storage.get('state');
-
-// Static: Immutable (identity, facts)
-state.setStatic({ name: 'Vant', version: '0.8.6' });
-
-// Current: Active task
-state.setCurrent({ task: 'fix bug', target: 'github' });
-
-// Temp: Temporary variables (wiped on prune)
-state.setTemp({ cache: {}, debug: {} });
-```
-
-## Gallery (Stego Images)
-
-Each island can be its own stego PNG:
-
-```javascript
-const gallery = require('vant-os').gallery;
-
-// Save island as image
-gallery.saveImage('github', pngBuffer);
-
-// Load island image
-const img = gallery.loadImage('github');
-
-// Link to brain
-gallery.linkToBrain();
-```
-
-## The Win
-
-| Before | After |
-|--------|-------|
-| Load entire current.json | Load only needed islands |
-| ~full brain size | ~identity + triggers only |
-| All skills loaded | Lazy on use |
-
-## Trigger Mapping
-
-| Trigger Word | Island |
-|--------------|--------|
-| github, pr, issue, repo | github |
-| gitlab, merge | gitlab |
-| bitbucket | bitbucket |
-| herb, plant, medicine | herbalism |
-| vesc, skateboard, motor | vesc |
-| linear, project | linear |
-| cron, automation | automation |
-
-## Files
-
-- `lib/islands.js` - Island registry + lazy loader
-- `bin/islands-boot.js` - Islands boot CLI
-
----
-
-## Related
-
-- [Brain](/vant/memory/brain) - Public/Private brain split
-- [External Repos](/vant/integrations/repos) - Mount external repos
-
-## Next
-
-- [Runtime](/vant/runtime/runtime) - Runtime API
-
----
+Island definitions and data are brain data. The manifest write path is `models/private/islands.json`; reads also honor the legacy `models/public/<brain>/islands.json` fallback. Static islands live as brain files in the active brain directory (`models/private/<brain>/<name>.md`). `createIsland` validates the name, stores the definition, and creates a starter file for a corpus-backed island.
 
 ## Custom Islands
 
-Create your own island:
+Create an island without editing the module:
 
 ```javascript
-const islands = require('vant-os').islands;
+const islands = require('./lib/islands');
 
-islands.define({
-    name: 'myskills',
-    triggers: ['python', 'docker', 'kubernetes'],
-    load: async () => {
-        return await brain.get('skills', 'myskills');
-    }
+islands.createIsland('herbalism', {
+    type: 'lazy',
+    triggers: ['herb', 'plant', 'medicine']
 });
+
+islands.updateTriggers('herbalism', ['herb', 'plant', 'medicine', 'tea']);
 ```
 
-Then use:
+See [Tutorial: Custom Islands](/vant/essential/custom-island) for the full walkthrough.
 
-```javascript
-const result = await vant.think('How do I use Docker?');
-// → auto-loads python island when "Docker" detected
-```
+## Files
+
+- `lib/islands.js` - Island registry, manifest, taxonomy, and lazy loader
+- `bin/islands.js` - Routed `vant islands` CLI
+- `bin/islands-boot.js` - Boot-oriented island CLI
 
 ---
 
 ## Related
 
-- [Runtime](/vant/runtime/runtime) - where islands are loaded from brain modules
-- [The Brain](/vant/memory/brain) - how corpus parking and lazy islands are stored
-- [Multi-agent crews](/vant/multi-agent/agents) - the agent crew runtime that island loading neighbors
-
-See [Tutorial: Custom Islands](/vant/essential/custom-island) for full guide.
+- [Brain](/vant/memory/brain) - Public/private brain split and island definitions as data
+- [Custom Islands](/vant/essential/custom-island) - Create your own island
+- [Runtime](/vant/runtime/runtime) - Runtime API

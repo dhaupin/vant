@@ -3,7 +3,7 @@ version: 0.8.6
 permalink: /memory/tempo
 layout: default
 title: Tempo
-nav_order: 30
+nav_order: 31
 description: The time-dilation keeper - agent attention sampled across a stated wall-clock window, not dumped at T+0.
 ---
 
@@ -39,7 +39,7 @@ tempo.budgetActive() -> an active window's identity, or null (we're free)
 tempo.status() / tempo.reconcile()
 ```
 
-Events (catalogue-declared in `lib/event-types.js`): `tempo:budget-start`, `tempo:slice`, `tempo:budget-end`, `tempo:budget-cancelled`, `tempo:paced`.
+Events (catalogue-declared in `lib/event-types.js`): `tempo:budget-start`, `tempo:slice`, `tempo:budget-end`, `tempo:budget-cancelled`, `tempo:paced`. `controller.stop()` emits `tempo:budget-stopped`, which the catalogue does not list yet.
 
 ## Contracts
 

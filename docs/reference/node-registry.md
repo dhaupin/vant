@@ -16,16 +16,16 @@ Peer discovery system for distributed Vant nodes.
 | Function | What |
 |----------|------|
 | `register(node)` | Register peer (`{id, name, host, port}` - id = principal, name = node) |
-| `discover(filter)` | Find peers |
+| `discover(filter)` | Find peers (optional `status`, `name`, and `timeout` ms; timeout defaults to 30000) |
 | `heartbeat(nodeId)` | Keepalive |
-| `refresh(nodeId)` | Refresh peer record |
+| `refresh({ force }?)` | Re-read persisted peers and merge unknown ids (throttled 2s; `force: true` bypasses) |
 | `unregister(id)` | Remove peer |
 | `get(id)` | Get peer info |
 | `list()` | All peers |
 | `resolvePrincipal(id)` | Transport-id to principal mapping |
 | `getStats()` | Registry stats |
 
-Registration enforces a quarantine gate: a quarantined agent registers but their vote does not count (the consensus vetting anchor reads from here).
+Registration enforces a quarantine gate: a quarantined agent is refused with `{ error, code: 'E_QUARANTINED' }` and is not added as a peer. If the trust ledger cannot be read, registration fails closed with `E_TRUST_UNREADABLE`.
 
 ## Usage
 
@@ -36,7 +36,7 @@ const registry = require('vant/lib/node-registry');
 registry.register({ id: 'acme-1', name: 'acme-node', host: '192.0.2.10', port: 4891 });
 
 // Discover
-const peers = registry.discover({ capability: 'storage' });
+const peers = registry.discover({ status: 'alive' });
 
 // Heartbeat
 registry.heartbeat('acme-1');

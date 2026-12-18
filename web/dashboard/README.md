@@ -1,51 +1,74 @@
 # vant-dashboard (codename: Bolete)
 
-The Vant dashboard: **a guest identity with a browser** (labs/prd-web.md). Everything this app needs lives in this folder - see the self-containment rule (prd-web.md 3.7) and AGENTS.md's web/ boundary (the pod must never require anything here; this app never requires the pod's lib graph).
+The Vant dashboard: **a guest identity with a browser**. Everything this app needs lives in this folder. The one-way boundary holds in both directions: the pod never requires anything under `web/`, and this app never requires the pod's `lib/` graph. See `labs/prd-web.md` for the design source.
 
-## Stack (prd-web.md 2.6)
+## Stack
 
-React + Vite + TypeScript, Tailwind v4 tokens, shadcn-style components with **Base UI as the ONLY headless-primitive source**, TanStack Router (frame spine "registry" + routes), Query, Table; zod at the proxy boundary; lucide icons. Motion only where functional.
+React 19, Vite, and TypeScript with Tailwind v4 tokens. Local UI primitives use **Base UI as the only headless-primitive source**. TanStack Router owns the frame routes and TanStack Query owns server state. Zod validates the proxy boundary, and lucide-react provides icons. Motion is used only where it has a function.
 
 ## Layout
 
 ```
 src/
-  frame/     the ONE set of frame-owned pieces: registry, shell, auth
-             gate, footer, help layer, ONE loading system, ONE modal
-             system, refusal primitive, error boundary
+  frame/     frame-owned pieces: registry, shell, auth gate, footer,
+             help layer, loading and modal primitives, refusal, error boundary
   modules/   one folder per module (typed manifest; the frame code-splits)
   pages/     404, app-error, terms, privacy
-functions/   Cloudflare Pages Worker functions (/api/* proxy contract,
-             prd-web.md 3.1) - deployed with this Pages project
+functions/   Cloudflare Pages Functions (/api/* bridge and account routes,
+             deploy stamp, audit, relay mount) - deployed with this project
 ```
 
-## Bounds for this scaffold (P1)
+## Current behavior
 
-- Login is the paste-token gate (memory only); email-OTP accounts land at P2 (prd-web.md 3.5).
-- Module routes render from `src/frame/registry.ts`; new module = new folder + one registry row. Nav/tier gating is PRESENTATION only - the door still gates the data.
-- SSE fanout, breaker, and the door-visible board render when the Worker functions (3.1) are deployed beside a reachable pod.
-- Nav is a two-level category tree (prd-web.md 3.3-5c): the root lists categories (`src/frame/nav.ts`, computed from the registry - never a second list), a category lists its modules, the brand mark and the category header are the way back. Depth stops at two; a category over eight rows gains a render-order subheader instead of a third level.
-- UI-state memory (prd-web.md 10): `src/frame/uistate.ts` keeps the last category, the last module route and the last instance per module in localStorage, keyed per property. Positions, never payloads - no token, no draft, nothing the door gated. A boot on `/` restores the remembered route; an explicit deep link (or returnTo) always wins.
-- Deploy stamp (prd-web.md 10, cache-busting framework): the shell bakes `__BUILD_STAMP__` at build time (Cloudflare Pages' `CF_PAGES_COMMIT_SHA`, or `VANT_BUILD_STAMP`), every bridge `/api/*` call carries it as `?h=`, and `GET /api/build` answers the bridge's own stamp. A mismatch renders the stale-deploy state ("hard refresh") instead of limping on a half-old deploy; an unversioned build ("dev") never raises a false alarm.
+- Sign-in uses an email one-time code when `BOLETE_KV` and an email sender are configured. The account session lives on the server; the browser holds an opaque HttpOnly session cookie. A saved instance profile is stored sealed in IndexedDB under a non-extractable device key (see `src/lib/profile-store.ts`).
+- When email sign-in is not configured, the login panel falls back to a pasted guest token. With an admin account, an operator can also bind a short-lived `vopcap_` operator seat with `vant guest seat --name dashboard`.
+- A guest token bound to an account session is stored on the server. Without an account session, the token stays in this tab's session storage and clears when the tab closes. It is never logged.
+- Module routes render from `src/frame/registry.ts`. A new module is a new folder plus one registry row. Nav and tier gating are presentation only; the pod door still gates the data.
+- Nav is a two-level category tree (`src/frame/nav.ts`, computed from the registry, never a second list). The root lists categories, a category lists its modules, and the brand mark or category header returns to the root. Depth stops at two.
+- UI-state memory (`src/frame/uistate.ts`) keeps the last category, module route, and per-module instance in localStorage, keyed per property. It stores positions, not payloads, tokens, or drafts. A deep link or return target always wins over the remembered route.
+- The deploy stamp (`src/lib/build.ts`) is baked at build time from `CF_PAGES_COMMIT_SHA` or `VANT_BUILD_STAMP`. Every bridge `/api/*` call carries it as `?h=`, and `GET /api/build` returns the bridge's own stamp. A mismatch shows the stale-deploy state instead of running a mixed deploy. An unversioned or `dev` build never raises a false alarm.
+- The live board keeps filters, search, status, and copy link in the page URL, stores saved views per property and seat in browser storage, opens event details in a focus-trapped drawer with pins, and shows an unread count in the tab title while paused. A property switch clears old events. The Audit page filters the app inbox and exports shown pod ledger rows as CSV or JSON.
+- The SSE stream, per-property circuit breaker, and deploy stamp are served by `functions/`. When the functions are not deployed, the app shows honest offline states instead of fake data.
+
+## Functions and settings
+
+`web/dashboard/functions/README.md` lists every route and environment variable. The minimum setup is one `VANT_PROPERTY_<ID>_ORIGIN` per pod. Add `VANT_PROPERTY_<ID>_NAME` to label a property in the switcher.
+
+Accounts and dashboard state need the `BOLETE_KV` binding plus an email sender (`RESEND_API_KEY` with `EMAIL_FROM`, or `EMAIL_WEBHOOK_URL`). Set `VANT_EMAIL_SALT` with a long random value. The relay mount is optional and uses `VANT_RELAY_ENABLED=1` and `VANT_RELAY_GATE_KEY`. All of these live in Pages project settings, never in code. The repo ships no Wrangler config.
 
 ## Commands
 
+Run these inside `web/dashboard` (never at the repo root):
+
 ```bash
-npm install        # inside this folder (never at the repo root)
-npm run dev        # vite dev server
-npm run build      # tsc --noEmit && vite build -> dist/
+npm ci             # exact-pinned install; do not use npm install
+npm run dev        # Vite dev server
+npm run build      # tsc -b --noEmit && vite build -> dist/
 npm run typecheck
+npm run test       # Vitest run
 ```
+
+Use Node 22 (the repo `.nvmrc`). The root package accepts Node 20.19 or newer, below 27; the Cloudflare Pages build uses Node 22.
+
+## Deploy
+
+Create a Cloudflare Pages project connected to this repo:
+
+| Setting | Value |
+|---------|-------|
+| Root directory | `web/dashboard` |
+| Build command | `npm run build` |
+| Build output directory | `dist` |
+| Node version | 22 |
+
+`functions/` deploys automatically with the project. Set the property origins and optional bindings from `functions/README.md` in Pages settings for both Production and Preview. Do not put `VITE_*` private values in code or build settings: Vite inlines them into the public browser bundle.
 
 ## Linting
 
-Linting is the POD's job. From the repo root:
+Linting runs from the repo root:
 
 ```bash
 npm run lint:web    # eslint web/dashboard/{src,test,functions} + web/relay/{src,functions}
 ```
 
-`lint:web` resolves the root eslint config and typescript-eslint, covering
-exactly the file set this app used to alias. The app's own `lint` script was
-removed (issue #473): a fresh `npm ci --prefix web/dashboard` has no eslint
-binary, so that script only worked when the root install happened to exist.
+The app has no local eslint dependency, so a local lint script would only work when the root install exists (issue #473).

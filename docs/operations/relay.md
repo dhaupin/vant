@@ -46,11 +46,13 @@ relay.ride payload = { ct }                 this pod is the ENDPOINT: the
             tunnel), and the door's answer re-envelopes into ack.reply.ct.
 ```
 
+The route also dispatches the bridge family: `relay.sync` (brain_write entries), `relay.lost` (posture heartbeat), `relay.call` (any door tool) and `relay.travel` (a `tr/1` or `tr/0` traveler packet).
+
 Transport refusals ride HTTP statuses (the webhook transport's own): 401 unsigned/missigned/stale, 409 replay (identical signed bytes), 404 route missing (posture OFF is route-missing), 413 over 1 MiB. Application refusals ride typed replies INSIDE the 200 ack:
 
 | Reply code | Meaning |
 |------------|---------|
-| `E_RELAY_UNKNOWN_EVENT` | not `relay.hop` / `relay.ride` |
+| `E_RELAY_UNKNOWN_EVENT` | not a known relay event (hop, ride, or bridge family) |
 | `E_RELAY_BAD_ORIGIN` | the origin fails the posture's scheme/scope rule |
 | `E_RELAY_BAD_PATH` | unrooted/unsane path |
 | `E_RELAY_NEEDS_ENVELOPE` | `ct` is not an AES-256-GCM envelope |
@@ -59,6 +61,7 @@ Transport refusals ride HTTP statuses (the webhook transport's own): 401 unsigne
 | `E_RIDE_DECODE` | wrong/stale channel key, bent inner payload |
 | `E_RIDE_REPLAY` | inner nonce already spent (TTL window) |
 | `E_RIDE_DISPATCH` | the door could not be reached |
+| `E_RIDE_CLOCK_UNTRUSTED` | the clock guard refused the ride replay check after a wall jump |
 
 ## The kit: one contract, checksummed copies
 
@@ -112,7 +115,7 @@ const r = await relay.send(
 - Replay is NOT new code: the webhook transport's `_replayCheck` refuses byte-identical signed envelopes (409) and stale envelopes (401) for every route; the ride adds the inner-nonce TTL cache (rung 2) on top.
 - Freshness has two shapes: a payload `ts` (crew envelopes) is checked against the 5-minute window, and a route whose source stamps in a HEADER declares `timestampHeader` at register (Slack-style `X-Slack-Request-Timestamp`) - the header is then required and enforced, so a body with no `ts` still has a horizon. A route with neither is dedupe-only: a captured envelope is re-refused for `VANT_WEBHOOK_REPLAY_TTL_MS` (default 24h, one-week ceiling) and only replays after that. `GET /info/<route>` reports which posture a route is in.
 - The door stays the door: rides dispatch through the pod's own MCP door over loopback - its full auth chain executes; the relay layer margins nothing around auth.
-- The relay stays BLIND: the gate secret is spent at verification, the channel key is never held, and every body it carries is ciphertext.
+- The hop path stays BLIND: the gate secret is spent at verification and every body it carries is ciphertext. The endpoint holds `relay.channelKey` to open `relay.ride` envelopes; a pure hop never uses it.
 
 ## Pins, rebuilt fresh
 

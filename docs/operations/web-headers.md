@@ -4,29 +4,14 @@ permalink: /operations/web-headers
 layout: default
 title: Web Frontend Headers
 nav_order: 92
-description: The header set every Pages frontend must send, what each one sent before this was written down, and the check that keeps a new frontend from shipping without it.
+description: The header set every Pages frontend must send and the check that keeps a new frontend from shipping without it.
 ---
 
 # Web frontend headers
 
 Three frontends ship HTML: `web/dashboard` (brain.creadev.org), `web/home` (vant.creadev.org) and `web/relay`. Each is its own Cloudflare Pages project with its own `public/_headers` file. Nothing compared them, so the set was real in one project and absent in two.
 
-## What each one sent before
-
-Measured from the tree on 2026-12-13:
-
-| Header | dashboard | home | relay |
-|---|---|---|---|
-| `public/_headers` file | yes | **no** | **no** |
-| `X-Frame-Options` | `DENY` | **none** | **none** |
-| `X-Content-Type-Options` | `nosniff` | **none** | **none** |
-| `Referrer-Policy` | `strict-origin-when-cross-origin` | **none** | **none** |
-| `Permissions-Policy` | set | **none** | **none** |
-| `Cross-Origin-Opener-Policy` | `same-origin` | **none** | **none** |
-| CSP | report-only, full | **none** | **none** |
-| Off-origin script or stylesheet | 0 | 0 | 0 |
-
-So the dashboard was the only frontend with a policy, and a fourth frontend could have shipped with nothing and no check would have noticed.
+All three now ship a `public/_headers` file. Before this check, only `web/dashboard` sent a policy; `web/home` and `web/relay` sent none.
 
 ## The minimum set
 
@@ -61,6 +46,6 @@ node scripts/check-web-headers.js --json    # machine report
 node scripts/check-web-headers.js --root <dir>   # grade another tree
 ```
 
-Pins: `tests/check-web-headers.test.js`, 13. Twelve of them build a fixture that lacks exactly one thing and assert the named code, so a checker that always passed would fail them. The suite header says plainly that the checker did not exist before this change, so the pins guard shipped behaviour and are not a two-way control.
+Pins: `tests/check-web-headers.test.js`, 13. Most build a fixture that lacks one required header or rule and assert the named code, so a checker that always passed would fail them; W1 grades the shipped tree and W12 grades case-insensitive header names. The suite header says plainly that the checker did not exist before this change, so the pins guard shipped behaviour and are not a two-way control.
 
 Wiring `--check` into CI is the remaining step. It is not done yet.

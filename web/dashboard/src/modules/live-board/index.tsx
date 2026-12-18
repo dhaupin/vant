@@ -1,13 +1,77 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { exec, tools, ApiError } from "../../api";
 import { Refusal } from "../../frame/Refusal";
 import { Spinner, EmptyState } from "../../frame/ui";
 import { AppLink } from "../../frame/AppLink";
 import { Help } from "../../frame/Tooltip";
-import { MODULES } from "../../frame/registry";
-import { useEvents, type BoardEvent } from "../../frame/events";
+import { useEvents, reconnectBoard, type BoardEvent } from "../../frame/events";
+import { setDocumentUnread } from "../../frame/page-title";
 import { useApp } from "../../state";
 import { useDoorOpen, useOperatorSeat } from "../../frame/conn";
+import { LiveBoardTour, liveBoardTourSteps, readTourDone, writeTourDone } from "./tour";
+import {
+  LIVE_BOARD_KNOWN_FAMILIES,
+  LIVE_BOARD_SEARCH_MAX,
+  liveBoardCopyUrl,
+  liveBoardQueryFromSearch,
+  normalizeLiveBoardQuery,
+  normalizeLiveBoardSearch,
+  stripTourFromSearch,
+  validLiveBoardFilter,
+  validLiveBoardStatus,
+  wantsTourFromSearch,
+  withLiveBoardQuery,
+  type LiveBoardQuery,
+} from "./query";
+import {
+  LIVE_BOARD_VIEWS_MAX,
+  deleteSavedLiveBoardView,
+  findSavedLiveBoardView,
+  liveBoardSeatKey,
+  liveBoardViewId,
+  readSavedLiveBoardViews,
+  saveLiveBoardView,
+  writeSavedLiveBoardViews,
+  type SavedLiveBoardView,
+} from "./views";
+import { EventDetailDrawer } from "./drawer";
+
+export {
+  LIVE_BOARD_BASE_TITLE,
+  LIVE_BOARD_FILTER_PARAM,
+  LIVE_BOARD_SEARCH_MAX,
+  LIVE_BOARD_SEARCH_PARAM,
+  LIVE_BOARD_STATUS_PARAM,
+  liveBoardCopyUrl,
+  liveBoardFilterFromSearch,
+  liveBoardQueryFromSearch,
+  liveBoardTabTitle,
+  normalizeLiveBoardQuery,
+  normalizeLiveBoardSearch,
+  stripTourFromSearch,
+  validLiveBoardFilter,
+  validLiveBoardStatus,
+  wantsTourFromSearch,
+  withLiveBoardFilter,
+  withLiveBoardQuery,
+  type LiveBoardCopyParts,
+  type LiveBoardQuery,
+} from "./query";
+export { EventDetailDrawer } from "./drawer";
+export {
+  LIVE_BOARD_VIEWS_MAX,
+  LIVE_BOARD_VIEWS_PREFIX,
+  deleteSavedLiveBoardView,
+  findSavedLiveBoardView,
+  liveBoardSeatKey,
+  liveBoardViewId,
+  liveBoardViewsKey,
+  readSavedLiveBoardViews,
+  saveLiveBoardView,
+  sanitizeSavedLiveBoardViews,
+  writeSavedLiveBoardViews,
+  type SavedLiveBoardView,
+} from "./views";
 
 /**
  * Module: live-board (catalog #1). Renders off the frame's ONE SSE
@@ -16,9 +80,9 @@ import { useDoorOpen, useOperatorSeat } from "../../frame/conn";
  * Every event family the pod streams here is shown, with filters that
  * narrow the list and links to the page that owns the group.
  */
-const manifest = MODULES.find((m) => m.id === "live-board")!;
-const KNOWN_FAMILIES: readonly string[] = manifest.families;
+const KNOWN_FAMILIES: readonly string[] = LIVE_BOARD_KNOWN_FAMILIES;
 const BOARD_LIMIT = 50;
+export const LIVE_BOARD_PIN_LIMIT = 20;
 
 const FAMILY_LABELS: Record<string, string> = {
   era: "Eras",
@@ -115,6 +179,28 @@ const SUMMARY_FIELDS = [
 const ACTIVE_AGENT_STATES = new Set(["active", "running", "ready", "busy", "working"]);
 
 type SummaryKey = "era" | "agents" | "consensus" | "budgets" | "audit";
+
+type ToolCap = { name: string; allowed?: boolean; guestClass?: "read" | "write" | "admin" };
+
+/** Events that arrived after a paused snapshot (object identity, newest ring cap). */
+export function countNewEvents(snapshot: BoardEvent[], live: BoardEvent[]): number {
+  if (live.length === 0) return 0;
+  const seen = new Set(snapshot);
+  return live.filter((event) => !seen.has(event)).length;
+}
+
+/** A Pod today card is readable when the seat can call the tool safely.
+ *  null means the tool list is still loading for a non-operator seat. */
+export function summaryCardReadable(
+  tool: string,
+  operatorSeat: boolean,
+  tools: ToolCap[] | null | undefined,
+): boolean | null {
+  if (operatorSeat) return true;
+  if (!tools) return null;
+  const cap = tools.find((item) => item.name === tool);
+  return !!cap && cap.allowed !== false && cap.guestClass === "read";
+}
 
 export type SummaryParse =
   | { ok: true; value: string; detail: string }
@@ -368,38 +454,376 @@ export function eventDetails(raw: unknown): string {
   }
 }
 
+function eventHash(value: string): string {
+  let hash = 2166136261;
+  for (let i = 0; i < value.length; i += 1) {
+    hash ^= value.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  return (hash >>> 0).toString(36);
+}
+
+/** Stable key for one event row: family + time + a short hash of its data. */
+export function eventKey(event: BoardEvent): string {
+  const family = event.family.replace(/[^a-z0-9-]/gi, "").toLowerCase() || "event";
+  const at = Number.isFinite(event.at) ? Math.max(0, Math.trunc(event.at)) : 0;
+  return `evt-${at.toString(36)}-${family}-${eventHash(eventDetails(event.raw))}`;
+}
+
+function statusWord(value: unknown): string {
+  if (typeof value !== "string") return "";
+  const clean = value.trim().toLowerCase().replace(/\s+/g, "-");
+  return /^[a-z0-9][a-z0-9_-]{0,31}$/.test(clean) ? clean : "";
+}
+
+/** Read the event's own status or state, with honest fallbacks for ok/error rows. */
+export function eventStatus(event: BoardEvent): string {
+  if (event.raw && typeof event.raw === "object" && !Array.isArray(event.raw)) {
+    const record = event.raw as Record<string, unknown>;
+    for (const field of ["status", "state", "outcome", "phase"]) {
+      const word = statusWord(record[field]);
+      if (word) return word;
+    }
+    if (record.ok === false || record.error || record.refused) return "error";
+    if (record.ok === true) return "ok";
+  }
+  return "";
+}
+
+/** A small label for a status value; the raw word stays readable. */
+export function statusLabel(status: string): string {
+  const clean = validLiveBoardStatus(status);
+  if (clean === "all") return "All statuses";
+  const words = clean.replace(/[-_]+/g, " ");
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
+/** Status values present in the current stream snapshot, sorted for chips. */
+export function availableEventStatuses(ring: BoardEvent[]): string[] {
+  const seen = new Set<string>();
+  for (const event of ring) {
+    const status = eventStatus(event);
+    if (status) seen.add(status);
+  }
+  return [...seen].sort((a, b) => a.localeCompare(b));
+}
+
+/** True when the event text or data contains the search phrase. */
+export function eventMatchesSearch(event: BoardEvent, query: string): boolean {
+  const needle = normalizeLiveBoardSearch(query).toLowerCase();
+  if (!needle) return true;
+  const haystack = [
+    event.family,
+    familyLabel(event.family),
+    summarizeEvent(event.raw),
+    eventStatus(event),
+    eventDetails(event.raw),
+  ]
+    .join("\n")
+    .toLowerCase();
+  return haystack.includes(needle);
+}
+
+/** Newest first with family, status, and search filters applied together. */
+export function filterBoardEvents(
+  ring: BoardEvent[],
+  query: Partial<LiveBoardQuery> = {},
+  limit = BOARD_LIMIT,
+): BoardEvent[] {
+  const clean = normalizeLiveBoardQuery(query);
+  const rows = ring.filter(
+    (event) =>
+      (clean.family === "all" || event.family === clean.family) &&
+      (clean.status === "all" || eventStatus(event) === clean.status) &&
+      eventMatchesSearch(event, clean.q),
+  );
+  return rows.slice(-limit).reverse();
+}
+
+/** Pinned events stay first in the list and survive filters and ring eviction. */
+export function isEventPinned(pinned: BoardEvent[], event: BoardEvent): boolean {
+  const key = eventKey(event);
+  return pinned.some((item) => eventKey(item) === key);
+}
+
+export function togglePinnedEvent(pinned: BoardEvent[], event: BoardEvent): BoardEvent[] {
+  const key = eventKey(event);
+  if (pinned.some((item) => eventKey(item) === key)) {
+    return pinned.filter((item) => eventKey(item) !== key);
+  }
+  return [event, ...pinned].slice(0, LIVE_BOARD_PIN_LIMIT);
+}
+
+/** Put pinned events first, then matches, without duplicates. */
+export function mergePinnedEvents(
+  matching: BoardEvent[],
+  pinned: BoardEvent[],
+  limit = BOARD_LIMIT,
+): BoardEvent[] {
+  const out: BoardEvent[] = [];
+  const seen = new Set<string>();
+  for (const event of [...pinned, ...matching]) {
+    const key = eventKey(event);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(event);
+    if (out.length >= limit) break;
+  }
+  return out;
+}
+
+export function findEventByKey(events: BoardEvent[], key: string | null): BoardEvent | null {
+  if (!key) return null;
+  return events.find((event) => eventKey(event) === key) ?? null;
+}
+
 export default function LiveBoard() {
   const fan = useEvents();
   const property = useApp((s) => s.property);
+  const accountRole = useApp((s) => s.account?.role ?? null);
   const open = useDoorOpen();
   const operatorSeat = useOperatorSeat();
   const [attempt, setAttempt] = useState(0);
   const [bridgeError, setBridgeError] = useState<ApiError | null>(null);
-  const [filter, setFilter] = useState<string>("all");
+  const [query, setQuery] = useState<LiveBoardQuery>(() =>
+    typeof window !== "undefined"
+      ? liveBoardQueryFromSearch(window.location.search)
+      : { family: "all", status: "all", q: "" },
+  );
+  const { family: filter, status, q: search } = query;
+  const [pausedRing, setPausedRing] = useState<BoardEvent[] | null>(null);
+  const [toolCaps, setToolCaps] = useState<ToolCap[] | null>(null);
   const [summaryAttempt, setSummaryAttempt] = useState(0);
   const [summary, setSummary] = useState<SummaryMap>(loadingSummary);
+  const [lastReadAt, setLastReadAt] = useState<Date | null>(null);
+  const [tourStep, setTourStep] = useState<number | null>(null);
+  const [tourChecked, setTourChecked] = useState(false);
+  const [savedViews, setSavedViews] = useState<SavedLiveBoardView[]>([]);
+  const [activeViewId, setActiveViewId] = useState("");
+  const [viewName, setViewName] = useState("");
+  const [viewNote, setViewNote] = useState("");
+  const [pinned, setPinned] = useState<BoardEvent[]>([]);
+  const [focusedKey, setFocusedKey] = useState<string | null>(null);
+  const [focusedSnapshot, setFocusedSnapshot] = useState<BoardEvent | null>(null);
+  const [copyNote, setCopyNote] = useState<"" | "copied" | "failed" | "unavailable">("");
+  const tourSteps = useMemo(() => liveBoardTourSteps(operatorSeat), [operatorSeat]);
+  const tourActiveId = tourStep !== null ? tourSteps[tourStep]?.id ?? null : null;
+  const paused = pausedRing !== null;
+  const frozenRing = pausedRing ?? fan.ring;
+  const newEventCount = pausedRing ? countNewEvents(pausedRing, fan.ring) : 0;
+  const seatKey = liveBoardSeatKey(property, operatorSeat, accountRole);
+
+  useEffect(() => {
+    setSavedViews(readSavedLiveBoardViews(seatKey));
+    setActiveViewId("");
+    setViewName("");
+    setViewNote("");
+  }, [seatKey]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const onPop = () => setQuery(liveBoardQueryFromSearch(window.location.search));
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
+
+  useEffect(() => {
+    setDocumentUnread(newEventCount);
+  }, [newEventCount]);
+
+  useEffect(() => () => setDocumentUnread(0), []);
+
+  const replaceBoardSearch = useCallback((nextQuery: LiveBoardQuery) => {
+    if (typeof window === "undefined") return;
+    const next = withLiveBoardQuery(window.location.search, nextQuery);
+    window.history.replaceState(null, "", window.location.pathname + next + window.location.hash);
+  }, []);
+
+  const applyQuery = useCallback(
+    (patch: Partial<LiveBoardQuery>) => {
+      const next = normalizeLiveBoardQuery({ ...query, ...patch });
+      setQuery(next);
+      setCopyNote("");
+      replaceBoardSearch(next);
+    },
+    [query, replaceBoardSearch],
+  );
+
+  const chooseFilter = (next: string) => {
+    setActiveViewId("");
+    setViewNote("");
+    applyQuery({ family: validLiveBoardFilter(next) });
+  };
+
+  const chooseStatus = (next: string) => {
+    setActiveViewId("");
+    setViewNote("");
+    applyQuery({ status: validLiveBoardStatus(next) });
+  };
+
+  const chooseSearch = (next: string) => {
+    setActiveViewId("");
+    setViewNote("");
+    const clean = next.replace(/[\r\n]+/g, " ").slice(0, LIVE_BOARD_SEARCH_MAX);
+    const nextQuery = { ...query, q: clean };
+    setQuery(nextQuery);
+    setCopyNote("");
+    replaceBoardSearch(nextQuery);
+  };
+
+  const clearFilters = () => {
+    setActiveViewId("");
+    setViewNote("");
+    applyQuery({ family: "all", status: "all", q: "" });
+  };
+
+  const applySavedView = (view: SavedLiveBoardView | undefined) => {
+    if (!view) {
+      setActiveViewId("");
+      return;
+    }
+    const next = normalizeLiveBoardQuery({
+      family: view.family,
+      status: view.status,
+      q: view.q,
+    });
+    setQuery(next);
+    setCopyNote("");
+    replaceBoardSearch(next);
+    setActiveViewId(view.id);
+    setViewNote(`Applied ${view.name}.`);
+  };
+
+  const saveCurrentView = () => {
+    const name = viewName.replace(/\s+/g, " ").trim();
+    if (!name) {
+      setViewNote("Enter a view name first.");
+      return;
+    }
+    const id = liveBoardViewId(name);
+    if (!savedViews.some((view) => view.id === id) && savedViews.length >= LIVE_BOARD_VIEWS_MAX) {
+      setViewNote(`Saved view limit reached (${LIVE_BOARD_VIEWS_MAX}). Delete one first.`);
+      return;
+    }
+    const next = saveLiveBoardView(savedViews, name, query);
+    writeSavedLiveBoardViews(seatKey, next);
+    setSavedViews(next);
+    setActiveViewId(id);
+    setViewName("");
+    setViewNote(`Saved ${name}.`);
+  };
+
+  const deleteCurrentView = () => {
+    if (!activeViewId) return;
+    const next = deleteSavedLiveBoardView(savedViews, activeViewId);
+    writeSavedLiveBoardViews(seatKey, next);
+    setSavedViews(next);
+    setActiveViewId("");
+    setViewNote("Deleted saved view.");
+  };
+
+  const copyBoardLink = async () => {
+    if (typeof navigator === "undefined" || !navigator.clipboard?.writeText) {
+      setCopyNote("unavailable");
+      return;
+    }
+    const url =
+      typeof window !== "undefined"
+        ? liveBoardCopyUrl({
+            origin: window.location.origin,
+            pathname: window.location.pathname,
+            search: withLiveBoardQuery(window.location.search, query),
+            hash: window.location.hash,
+          })
+        : liveBoardCopyUrl({ pathname: "/", search: withLiveBoardQuery("", query) });
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopyNote("copied");
+    } catch {
+      setCopyNote("failed");
+    }
+  };
+
+  const openEvent = useCallback((event: BoardEvent) => {
+    setFocusedKey(eventKey(event));
+    setFocusedSnapshot(event);
+  }, []);
+
+  const closeEvent = useCallback(() => {
+    setFocusedKey(null);
+    setFocusedSnapshot(null);
+  }, []);
+
+  const togglePin = useCallback((event: BoardEvent) => {
+    setPinned((current) => togglePinnedEvent(current, event));
+  }, []);
+
+  // A property switch is a new pod: drop paused, pinned, and focused events.
+  useEffect(() => {
+    setPausedRing(null);
+    setPinned([]);
+    setFocusedKey(null);
+    setFocusedSnapshot(null);
+  }, [property]);
 
   useEffect(() => {
     let alive = true;
     setBridgeError(null);
+    setToolCaps(null);
     if (open) {
-      tools().catch((e: ApiError) => {
-        if (alive) setBridgeError(e);
-      });
+      tools()
+        .then((data) => {
+          if (alive) setToolCaps((data.tools ?? []) as ToolCap[]);
+        })
+        .catch((e: ApiError) => {
+          if (alive) {
+            setToolCaps([]);
+            setBridgeError(e);
+          }
+        });
     }
     return () => {
       alive = false;
     };
   }, [open, property, attempt]);
 
-  const showSummary = operatorSeat && open;
+  const showSummary = open;
+  const readableCards = useMemo(
+    () =>
+      operatorSeat
+        ? SUMMARY_CARDS
+        : SUMMARY_CARDS.filter((card) => summaryCardReadable(card.tool, false, toolCaps) === true),
+    [operatorSeat, toolCaps],
+  );
+  const summaryWaitingForTools = !operatorSeat && toolCaps === null;
 
   useEffect(() => {
-    if (!showSummary) return;
+    if (!open || tourChecked) return;
+    setTourChecked(true);
+    const search = typeof window !== "undefined" ? window.location.search : "";
+    if (wantsTourFromSearch(search)) {
+      setTourStep(0);
+      if (typeof window !== "undefined") {
+        const next = stripTourFromSearch(search);
+        window.history.replaceState(null, "", window.location.pathname + next + window.location.hash);
+      }
+      return;
+    }
+    if (!readTourDone()) setTourStep(0);
+  }, [open, tourChecked]);
+
+  const finishTour = () => {
+    writeTourDone(true);
+    setTourStep(null);
+  };
+
+  useEffect(() => {
+    if (!showSummary || summaryWaitingForTools) return;
     let alive = true;
     setSummary(loadingSummary());
+    setLastReadAt(null);
     Promise.all(
-      SUMMARY_CARDS.map(async (card) => {
+      readableCards.map(async (card) => {
         try {
           const raw = await exec(card.tool, card.args ?? {});
           const parsed = card.read(raw);
@@ -416,11 +840,12 @@ export default function LiveBoard() {
     ).then((entries) => {
       if (!alive) return;
       setSummary(Object.fromEntries(entries) as SummaryMap);
+      setLastReadAt(new Date());
     });
     return () => {
       alive = false;
     };
-  }, [showSummary, property, summaryAttempt]);
+  }, [showSummary, summaryWaitingForTools, readableCards, property, summaryAttempt]);
 
   const seen = useMemo(() => {
     const roots = new Set(fan.ring.map((e) => e.family));
@@ -430,8 +855,32 @@ export default function LiveBoard() {
   }, [fan.ring]);
 
   const chips = filter !== "all" && !seen.includes(filter) ? [filter, ...seen] : seen;
-  const visible = useMemo(() => filterEvents(fan.ring, filter), [fan.ring, filter]);
-  const summaryBusy = SUMMARY_CARDS.some((card) => summary[card.key].s === "loading");
+  const availableStatuses = useMemo(() => {
+    const seenStatuses = availableEventStatuses(frozenRing);
+    return status !== "all" && !seenStatuses.includes(status)
+      ? [status, ...seenStatuses]
+      : seenStatuses;
+  }, [frozenRing, status]);
+  const pinnedKeys = useMemo(() => new Set(pinned.map((event) => eventKey(event))), [pinned]);
+  const matching = useMemo(() => filterBoardEvents(frozenRing, query), [frozenRing, query]);
+  const visible = useMemo(() => mergePinnedEvents(matching, pinned), [matching, pinned]);
+  const focusedEvent = useMemo(() => {
+    if (!focusedKey) return null;
+    if (focusedSnapshot && eventKey(focusedSnapshot) === focusedKey) return focusedSnapshot;
+    return findEventByKey([...pinned, ...fan.ring, ...(pausedRing ?? [])], focusedKey);
+  }, [focusedKey, focusedSnapshot, pinned, fan.ring, pausedRing]);
+  const hasFilters = filter !== "all" || status !== "all" || search.trim() !== "";
+  const emptyTitle = hasFilters
+    ? status !== "all" || search.trim()
+      ? "No events match these filters"
+      : `No recent ${familyLabel(filter)} events`
+    : "Connected. No events yet";
+  const emptyDetailText = hasFilters
+    ? "Try another search, status, or event type. Clear filters to see all recent events."
+    : "The stream is open. New events appear here as the pod works.";
+  const summaryBusy =
+    summaryWaitingForTools ||
+    readableCards.some((card) => (summary[card.key] ?? { s: "loading" }).s === "loading");
 
   const statusChip =
     fan.status === "live"
@@ -449,24 +898,97 @@ export default function LiveBoard() {
 
   return (
     <div>
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="text-lg font-semibold">Live board</h1>
-        <span role="status" className={`rounded-full border px-2 py-0.5 text-xs ${statusChip.cls}`}>
-          {fan.status === "connecting" ? <Spinner size={10} /> : null} {statusChip.txt}
-        </span>
+        <div className="flex flex-wrap items-center gap-2">
+          {open ? (
+            <>
+              <button
+                type="button"
+                onClick={() => setPausedRing(paused ? null : fan.ring)}
+                data-testid="live-board-pause-toggle"
+                aria-pressed={paused}
+                aria-label={
+                  paused
+                    ? `Resume the live event list${newEventCount > 0 ? ` (${newEventCount} new)` : ""}`
+                    : "Pause the live event list"
+                }
+                className={`rounded-md border px-2.5 py-1 text-xs ${
+                  paused
+                    ? "border-accent/50 bg-accent/10 text-accent hover:bg-accent/15"
+                    : "border-line text-ink-soft hover:bg-ink/5"
+                }`}
+              >
+                {paused ? `Resume${newEventCount > 0 ? ` (${newEventCount} new)` : ""}` : "Pause"}
+              </button>
+              <button
+                type="button"
+                onClick={() => void copyBoardLink()}
+                data-testid="live-board-copy-link"
+                aria-label={
+                  copyNote === "copied" ? "Link copied" : "Copy a link to this live board view"
+                }
+                className="rounded-md border border-line px-2.5 py-1 text-xs text-ink-soft hover:bg-ink/5"
+              >
+                {copyNote === "copied"
+                  ? "Copied"
+                  : copyNote === "failed"
+                    ? "Copy failed"
+                    : copyNote === "unavailable"
+                      ? "Copy unavailable"
+                      : "Copy link"}
+              </button>
+              <button
+                type="button"
+                onClick={() => setTourStep(0)}
+                data-testid="live-board-tour-open"
+                aria-label="Open the live board tour"
+                className="rounded-md border border-line px-2.5 py-1 text-xs text-ink-soft hover:bg-ink/5"
+              >
+                Tour
+              </button>
+            </>
+          ) : null}
+          <span role="status" className={`rounded-full border px-2 py-0.5 text-xs ${statusChip.cls}`}>
+            {fan.status === "connecting" ? <Spinner size={10} /> : null} {statusChip.txt}
+          </span>
+        </div>
       </div>
       <p className="mt-1 text-sm text-ink-soft">
         Watch live events from this pod in one place. New events appear at the top.
       </p>
 
+      {tourStep !== null && tourSteps[tourStep] ? (
+        <LiveBoardTour
+          steps={tourSteps}
+          step={tourStep}
+          onBack={() => setTourStep((step) => (step === null ? null : Math.max(0, step - 1)))}
+          onNext={() => {
+            if (tourStep >= tourSteps.length - 1) finishTour();
+            else setTourStep((step) => (step === null ? null : step + 1));
+          }}
+          onSkip={finishTour}
+        />
+      ) : null}
+
       {showSummary ? (
-        <section className="mt-5" data-testid="pod-today">
+        <section
+          className={`mt-5 ${tourActiveId === "pod-today" ? "rounded-lg ring-2 ring-accent/40" : ""}`}
+          data-testid="pod-today"
+        >
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div>
-              <h2 className="text-sm font-semibold">Pod today</h2>
+              <Help text="Quick reads from this pod: current era, agents, open votes, budgets, and recent audit. Cards that need an operator seat say so. Each readable card opens its page.">
+                <h2 className="text-sm font-semibold">Pod today</h2>
+              </Help>
               <p className="mt-1 text-xs text-ink-soft">
                 A quick look at what needs your attention.
               </p>
+              {lastReadAt ? (
+                <p className="mt-0.5 text-[10px] text-ink-soft" data-testid="pod-today-updated">
+                  Last read at {lastReadAt.toLocaleTimeString()}
+                </p>
+              ) : null}
             </div>
             <button
               type="button"
@@ -474,12 +996,34 @@ export default function LiveBoard() {
               disabled={summaryBusy}
               className="rounded border border-line px-2 py-1 text-xs hover:bg-ink/5 disabled:opacity-50"
             >
-              {summaryBusy ? "Refreshing…" : "Refresh"}
+              {summaryWaitingForTools ? "Checking seat…" : summaryBusy ? "Refreshing…" : "Refresh"}
             </button>
           </div>
           <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
             {SUMMARY_CARDS.map((card) => {
-              const state = summary[card.key];
+              const readable = summaryCardReadable(card.tool, operatorSeat, toolCaps);
+              if (readable !== true) {
+                return (
+                  <div
+                    key={card.key}
+                    data-testid={`pod-card-${card.key}`}
+                    className="rounded-lg border border-dashed border-line bg-surface/60 p-3 text-sm"
+                  >
+                    <p className="text-[10px] font-semibold uppercase tracking-wider text-ink-soft">
+                      {card.label}
+                    </p>
+                    <p className="mt-1 text-xs text-ink-soft">
+                      {readable === null ? "Checking this seat…" : "Operator seat needed"}
+                    </p>
+                    {readable === false ? (
+                      <p className="mt-0.5 break-words text-[10px] text-ink-soft">
+                        This read is not open to a guest seat.
+                      </p>
+                    ) : null}
+                  </div>
+                );
+              }
+              const state = summary[card.key] ?? ({ s: "loading" } as const);
               return (
                 <AppLink
                   key={card.key}
@@ -509,7 +1053,10 @@ export default function LiveBoard() {
         </section>
       ) : null}
 
-      <div className="mt-4" data-testid="live-board-filters">
+      <div
+        className={`mt-4 ${tourActiveId === "filters" ? "rounded-lg ring-2 ring-accent/40" : ""}`}
+        data-testid="live-board-filters"
+      >
         <div className="flex flex-wrap items-center gap-2">
           <Help text="Every event group the pod sends appears here. Choose one group to narrow the list, or show all recent events.">
             <span className="text-xs font-semibold uppercase tracking-wider text-ink-soft">
@@ -519,7 +1066,7 @@ export default function LiveBoard() {
           <button
             type="button"
             aria-pressed={filter === "all"}
-            onClick={() => setFilter("all")}
+            onClick={() => chooseFilter("all")}
             className={chipClass(filter === "all")}
           >
             All event types
@@ -529,36 +1076,156 @@ export default function LiveBoard() {
               key={family}
               type="button"
               aria-pressed={filter === family}
-              onClick={() => setFilter(family)}
+              onClick={() => chooseFilter(family)}
               className={chipClass(filter === family)}
             >
               {familyLabel(family)}
             </button>
           ))}
         </div>
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          <input
+            type="search"
+            aria-label="Search live board events"
+            data-testid="live-board-search"
+            placeholder="Search events..."
+            value={search}
+            onChange={(e) => chooseSearch(e.target.value)}
+            className="min-w-[12rem] flex-1 rounded border border-line bg-paper px-2 py-1 text-xs"
+          />
+          <label className="flex items-center gap-1 text-xs text-ink-soft">
+            Status
+            <select
+              aria-label="Filter live board events by status"
+              data-testid="live-board-status"
+              value={status}
+              onChange={(e) => chooseStatus(e.target.value)}
+              className="rounded border border-line bg-paper px-1.5 py-1 text-xs"
+            >
+              <option value="all">All statuses</option>
+              {availableStatuses.map((value) => (
+                <option key={value} value={value}>
+                  {statusLabel(value)}
+                </option>
+              ))}
+            </select>
+          </label>
+          {hasFilters ? (
+            <button
+              type="button"
+              onClick={clearFilters}
+              data-testid="live-board-clear-filters"
+              className="rounded border border-line px-2 py-1 text-xs text-ink-soft hover:bg-ink/5"
+            >
+              Clear filters
+            </button>
+          ) : null}
+        </div>
+        {open ? (
+          <div className="mt-2 flex flex-wrap items-center gap-2" data-testid="live-board-views">
+            <Help text="Saved views belong to this property and seat. They store the event group, status, and search text. Choose one to apply it, or save the current view under a name.">
+              <span className="text-xs font-semibold uppercase tracking-wider text-ink-soft">
+                Saved views
+              </span>
+            </Help>
+            <select
+              aria-label="Saved live board views"
+              data-testid="live-board-view-select"
+              value={activeViewId}
+              onChange={(e) =>
+                applySavedView(findSavedLiveBoardView(savedViews, e.target.value))
+              }
+              className="rounded border border-line bg-paper px-1.5 py-1 text-xs"
+            >
+              <option value="">Choose a saved view</option>
+              {savedViews.map((view) => (
+                <option key={view.id} value={view.id}>
+                  {view.name}
+                </option>
+              ))}
+            </select>
+            <input
+              aria-label="Name for saved live board view"
+              data-testid="live-board-view-name"
+              placeholder="View name"
+              maxLength={40}
+              value={viewName}
+              onChange={(e) => setViewName(e.target.value)}
+              className="min-w-[8rem] rounded border border-line bg-paper px-2 py-1 text-xs"
+            />
+            <button
+              type="button"
+              onClick={saveCurrentView}
+              data-testid="live-board-save-view"
+              className="rounded border border-line px-2 py-1 text-xs text-ink-soft hover:bg-ink/5"
+            >
+              Save view
+            </button>
+            {activeViewId ? (
+              <button
+                type="button"
+                onClick={deleteCurrentView}
+                data-testid="live-board-delete-view"
+                className="rounded border border-line px-2 py-1 text-xs text-ink-soft hover:bg-ink/5"
+              >
+                Delete saved view
+              </button>
+            ) : null}
+            {viewNote ? (
+              <span
+                role="status"
+                data-testid="live-board-view-note"
+                className="text-[10px] text-ink-soft"
+              >
+                {viewNote}
+              </span>
+            ) : null}
+          </div>
+        ) : null}
         <p className="mt-2 text-xs text-ink-soft">
           Events from every group the pod sends land here. Open a group label to go
-          to its page, or open Details on a row to see the full event.
+          to its page, or open Details on a row to see the full event in a side
+          drawer. Search, status, and saved views narrow the list. The chosen
+          filters stay in the page link.
         </p>
+        {paused ? (
+          <p
+            role="status"
+            data-testid="live-board-paused"
+            className="mt-2 rounded-md border border-accent/40 bg-accent/5 px-3 py-2 text-xs text-ink-soft"
+          >
+            Paused. The list stays as it was when you paused.{" "}
+            {newEventCount === 0
+              ? "No new events yet."
+              : `${newEventCount} new event${newEventCount === 1 ? "" : "s"} arrived since you paused.`}
+          </p>
+        ) : null}
       </div>
 
-      <div className="mt-6" aria-live="polite">
+      <div
+        className={`mt-6 ${tourActiveId === "events" ? "rounded-lg ring-2 ring-accent/40" : ""}`}
+        aria-live="polite"
+      >
         {bridgeError ? (
           <Refusal error={bridgeError} onRetry={() => setAttempt((n) => n + 1)} />
         ) : null}
         {fan.status === "live" && visible.length === 0 ? (
           <EmptyState
-            title={
-              filter === "all"
-                ? "Connected. No events yet"
-                : `No recent ${familyLabel(filter)} events`
-            }
+            title={emptyTitle}
             detail={
-              <p className="mt-1 text-ink-soft">
-                {filter === "all"
-                  ? "The stream is open. New events appear here as the pod works."
-                  : "Choose All event types to see other activity from this pod."}
-              </p>
+              <div className="mt-1 text-ink-soft">
+                <p>{emptyDetailText}</p>
+                {hasFilters ? (
+                  <button
+                    type="button"
+                    onClick={clearFilters}
+                    data-testid="live-board-empty-clear"
+                    className="mt-2 rounded border border-line px-2 py-1 text-xs text-ink hover:bg-ink/5"
+                  >
+                    Clear filters
+                  </button>
+                ) : null}
+              </div>
             }
           />
         ) : null}
@@ -566,13 +1233,49 @@ export default function LiveBoard() {
           <EmptyState
             title={fan.status === "down" ? "Stream stopped" : fan.status === "connecting" ? "Connecting" : "Not connected"}
             detail={
-              <p className="mt-1 text-ink-soft">
-                {fan.status === "down"
-                  ? "The event stream stopped. Open Status to check the connection."
-                  : fan.status === "connecting"
-                    ? "Connecting to the live stream…"
-                    : "Sign in or connect a pod seat in Settings to start the live stream."}
-              </p>
+              <div className="mt-1 text-ink-soft">
+                <p>
+                  {fan.status === "down"
+                    ? "The event stream stopped. Reconnect to try again, or open Status to check the connection."
+                    : fan.status === "connecting"
+                      ? "Connecting to the live stream…"
+                      : "Sign in or connect a pod seat to start the live stream."}
+                </p>
+                {fan.status === "down" && open ? (
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={() => reconnectBoard()}
+                      data-testid="live-board-reconnect"
+                      className="rounded-md bg-accent px-2.5 py-1 text-xs font-medium text-paper hover:bg-accent-deep"
+                    >
+                      Reconnect
+                    </button>
+                    <AppLink
+                      to="/status"
+                      className="rounded-md border border-line px-2.5 py-1 text-xs hover:bg-ink/5"
+                    >
+                      Open Status
+                    </AppLink>
+                  </div>
+                ) : null}
+                {!open ? (
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <AppLink
+                      to="/onboarding"
+                      className="rounded-md bg-accent px-2.5 py-1 text-xs font-medium text-paper hover:bg-accent-deep"
+                    >
+                      Connect your pod
+                    </AppLink>
+                    <AppLink
+                      to="/settings"
+                      className="rounded-md border border-line px-2.5 py-1 text-xs hover:bg-ink/5"
+                    >
+                      Open Settings
+                    </AppLink>
+                  </div>
+                ) : null}
+              </div>
             }
           />
         ) : null}
@@ -580,14 +1283,19 @@ export default function LiveBoard() {
           <>
             <p className="mb-2 text-xs text-ink-soft" data-testid="live-board-count">
               Showing {visible.length} recent event{visible.length === 1 ? "" : "s"}
-              {filter === "all" ? "" : ` in ${familyLabel(filter)}`}.
+              {filter === "all" ? "" : ` in ${familyLabel(filter)}`}
+              {status === "all" ? "" : ` with status ${statusLabel(status)}`}
+              {search.trim() ? ` matching "${search.trim()}"` : ""}.
+              {pinned.length > 0 ? " Pinned events stay at the top." : ""}
             </p>
             <ul className="space-y-1.5">
               {visible.map((e, i) => {
                 const route = familyRoute(e.family);
+                const key = eventKey(e);
+                const pinnedRow = pinnedKeys.has(key);
                 return (
                   <li
-                    key={`${e.at}-${i}`}
+                    key={`${key}-${i}`}
                     className="rounded-md border border-line bg-surface px-3 py-2 text-xs"
                   >
                     <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
@@ -610,12 +1318,33 @@ export default function LiveBoard() {
                         {new Date(e.at).toLocaleTimeString()}
                       </span>
                     </div>
-                    <details className="mt-1 text-[10px] text-ink-soft">
-                      <summary className="cursor-pointer">Details</summary>
-                      <pre className="mt-1 overflow-x-auto whitespace-pre-wrap break-words rounded bg-paper p-2 font-mono text-[10px]">
-                        {eventDetails(e.raw)}
-                      </pre>
-                    </details>
+                    <div className="mt-1 flex flex-wrap items-center gap-2 text-[10px] text-ink-soft">
+                      {pinnedRow ? (
+                        <span
+                          data-testid="live-board-pinned-badge"
+                          className="rounded-full border border-accent/40 bg-accent/10 px-1.5 py-0.5 text-accent"
+                        >
+                          Pinned
+                        </span>
+                      ) : null}
+                      <button
+                        type="button"
+                        onClick={() => openEvent(e)}
+                        data-testid={`live-board-details-${i}`}
+                        className="underline decoration-line hover:text-ink"
+                      >
+                        Details
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => togglePin(e)}
+                        aria-pressed={pinnedRow}
+                        data-testid={`live-board-pin-${i}`}
+                        className="rounded border border-line px-1.5 py-0.5 hover:bg-ink/5"
+                      >
+                        {pinnedRow ? "Unpin" : "Pin"}
+                      </button>
+                    </div>
                   </li>
                 );
               })}
@@ -623,6 +1352,19 @@ export default function LiveBoard() {
           </>
         ) : null}
       </div>
+      {focusedEvent ? (
+        <EventDetailDrawer
+          event={focusedEvent}
+          familyLabel={familyLabel(focusedEvent.family)}
+          summary={summarizeEvent(focusedEvent.raw)}
+          details={eventDetails(focusedEvent.raw)}
+          status={eventStatus(focusedEvent) || undefined}
+          route={familyRoute(focusedEvent.family)}
+          pinned={isEventPinned(pinned, focusedEvent)}
+          onTogglePin={() => togglePin(focusedEvent)}
+          onClose={closeEvent}
+        />
+      ) : null}
     </div>
   );
 }

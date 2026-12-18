@@ -22,8 +22,9 @@ A suite that passes proves the code answers something. It does not prove the sui
 | `NOT_REACHED` | The suite never loaded the module, so it graded nothing. |
 | `TREE_MUTATED` | The source changed on disk during the run. The gate refuses. |
 | `TIMEOUT` | The suite did not finish inside the deadline. |
+| `ERROR` | The gate could not start or run the suite, so no verdict was reached. |
 
-Exit 0 means every declared mutation is `KILLED`. Exit 1 means a survivor or a gap. Exit 2 means a usage error or a stale mutation.
+Exit 0 means every declared mutation is `KILLED`. Exit 1 means a survivor or a gap. Exit 2 means a usage error, or a stale or ambiguous mutation.
 
 ## How the mutation is applied without writing the source
 
@@ -44,7 +45,7 @@ Every mutation is declared by hand, with the law it breaks. There is no random s
 | `D-INTERSECT` | `lib/delegation.js` | Attenuation returns the request instead of the intersection, so a deputy can widen |
 | `D-PARENT` | `lib/delegation.js` | A capability grant to the child of an unknown parent is made instead of refused |
 
-A mutation is a claim about a line. A `find` text that is no longer in the module is `STALE`, not survived, and the gate exits 2 with the id. A `find` text that matches more than once is `AMBIGUOUS`, because a verdict would not say which line it graded.
+A mutation is a claim about a line. A `find` text that is no longer in the module is `STALE`, not survived, and the gate exits 2 with the id. A `find` text that matches more than once is `AMBIGUOUS`, and the gate also exits 2, because a verdict would not say which line it graded.
 
 ## Usage
 

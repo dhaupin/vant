@@ -28,7 +28,7 @@ export default function Status() {
         <section>
             <div className="container">
                 <div className="sec-head"><span className="sec-idx">01</span><h1>Status</h1></div>
-                <p className="sub">Vant is software you fetch and run yourself; there is no central Vant server to be down. The board below sweeps each public surface from the edge and keeps 35 days of history - the stat cards are the static posture; the live monitor mounts right under them.</p>
+                <p className="sub">Vant is software you fetch and run yourself; there is no central Vant server to be down. The board below sweeps each public surface from the edge and keeps 35 days of history. The surface cards are the static posture; the live monitor mounts right under them.</p>
 
                 <div className="status-grid">
                     {SURFACES.map(s => (

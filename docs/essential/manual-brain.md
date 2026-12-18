@@ -105,13 +105,13 @@ PURPOSE: [What you're here to do]
 
 ---
 
-## System Files (DONT TOUCH)
+## System Files (DON'T TOUCH)
 
 | File | What |
 |------|------|
-| `meta.json` | Brain version |
 | `_succession.json` | Trust level (private brain; the public copy is a read-only fallback) |
-| `.ledger.json` | History |
+| `state/` | Per-brain protocol state, including the audit anchor and runtime ledgers |
+| `.audit.json` / `.audit-head.json` | Hash-chained audit ledger and anchor (when present) |
 
 ---
 
@@ -120,12 +120,12 @@ PURPOSE: [What you're here to do]
 > **IMPORTANT:** You have a choice for where to store your brain files:
 
 ### Option A: Your Private Brain (Recommended)
-Create `models/private/` - this is your personal brain that won't be affected by Vant updates.
+Create `models/private/<brain>/` - this is your personal brain that won't be affected by Vant updates.
 
 ### Option B: Shared/Public Brain
-Create `models/public/` - shared brain that gets updated with Vant. Agents can also write to this if you want to share with them.
+Create `models/public/<brain>/` - shared brain that travels with the repo. Agents can also write to this if you want to share it.
 
-1. Create folder: `models/private/` (or `models/public/`)
+1. Create one folder: `models/private/<brain>/` or `models/public/<brain>/` (default brain name: `vant`)
 
 2. Create `identity.md` with your name
 
@@ -133,14 +133,14 @@ Create `models/public/` - shared brain that gets updated with Vant. Agents can a
 
 4. Create `lessons.md` with empty
 
-5. Commit and push
+5. For a public brain, commit and push the files. For a private brain, keep the folder local (`models/private/` is gitignored by default) and back it up with `vant backup` or Horcrux.
 
 ---
 
 ## Related
 
 - [Brain](/vant/memory/brain) - Brain layout
-- [Getting Started/getting-started/index) - Getting started
+- [Getting Started](/vant/getting-started/) - Getting started
 
 ## Next
 

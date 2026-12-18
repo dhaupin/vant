@@ -4,14 +4,12 @@ permalink: /operations/runbook-key-loss
 layout: default
 title: "Runbook: Lost Key"
 nav_order: 84
-description: The disaster runbook for a lost key - name which key it is first, because one of them cannot be regenerated and two of them can.
+description: The disaster runbook for a lost key - name which key it is first, because two cannot be recovered in place and the rest can be rotated.
 ---
 
 # Disaster runbook: lost key
 
-> The most damaging move here is the fast one: generating a new key and
-> carrying on. Name the key first. One class of key cannot be regenerated,
-> and two can be rotated without losing a byte.
+> The most damaging move here is the fast one: generating a new key and carrying on. Name the key first. Two classes of key cannot be recovered in place, and the rest can be rotated at a cost you can state.
 
 ## When this applies
 

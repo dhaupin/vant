@@ -137,6 +137,7 @@ const FAULT_ALLOWLIST = {
     E_ESCROW_CAP_UNAUDITED: 'the daily-cap refusal could not be audited (event row)',
     E_ESCROW_RLS_UNAVAILABLE: 'the escrow workspace policy is unavailable',
     E_ESCROW_STORE_CORRUPT: 'the escrow store is corrupt',
+    E_OBJECT_STORE: 'the object store is unreadable, corrupt, or does not match its sha256 pin',
     E_GUEST_RESPONSE_UNMEASURABLE: 'the guest response size could not be measured',
     E_HOLD: 'the escrow hold threw while settling',
     E_HOLD_RELEASE: 'releasing the escrow hold failed',

@@ -102,5 +102,4 @@ naming the shape is not enough to pass.
 - **No streaming route ships today.** The 501 is deliberate: a connection nobody
   implemented is worse than a refusal that names the surface which does exist.
 
-Pin suite: `tests/upgrade-auth.test.js` (11 pins; U1-U4 discriminate, U5 is the
-control, U6-U9 drive the caps on a live socket, U10 is the structural gate).
+Pin suite: `tests/upgrade-auth.test.js` (11 pins; U1-U4 discriminate, U5 is the control, U6-U9 drive the caps on a live socket, U10 is the structural gate, U11 proves an unusable cap set refuses).

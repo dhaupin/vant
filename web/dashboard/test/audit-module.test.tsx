@@ -32,14 +32,31 @@ const {
   default: Audit,
   PodAuditLedgerPanel,
   POD_AUDIT_TOOL_RE,
+  AUDIT_SAVED_FILTERS_MAX,
   auditActions,
   auditDataSummary,
   auditDetailText,
+  auditEntriesCsv,
+  auditEntriesJson,
   auditEntryTime,
+  auditExportFilename,
   auditLedgerArgs,
+  auditSavedFiltersKey,
+  auditUrlStateFromSearch,
+  csvAuditCell,
+  downloadAuditExport,
   filterAuditEntries,
+  loadSavedAuditFilters,
+  parseSavedAuditFilters,
+  removeSavedAuditFilter,
+  saveSavedAuditFilters,
+  upsertSavedAuditFilter,
+  withAuditUrlState,
   formatAuditTime,
+  filterInboxEvents,
+  INBOX_LIMIT_OPTIONS,
   inboxFailureMessage,
+  inboxKinds,
   newestFirst,
   normalizeAuditEntries,
   otherAuditTools,
@@ -218,6 +235,34 @@ describe("pod audit ledger helpers", () => {
     expect(inboxFailureMessage({ detail: "boom" }, 500)).toBe("boom");
     expect(inboxFailureMessage({}, 502)).toBe("refused: HTTP 502");
   });
+
+  it("filters the app audit inbox by search and event kind with safe limits", () => {
+    expect([...INBOX_LIMIT_OPTIONS]).toEqual([50, 100, 200]);
+    const events = [
+      {
+        at: Date.parse("2026-12-15T10:00:00.000Z"),
+        kind: "sign_in",
+        detail: { property: "local", reason: "code_ok" },
+      },
+      {
+        at: Date.parse("2026-12-15T11:00:00.000Z"),
+        kind: "pod_refused",
+        detail: { property: "prod", reason: "bridge_timeout" },
+      },
+      { at: Number.NaN, kind: "session", detail: null },
+    ];
+    expect(inboxKinds(events)).toEqual(["pod_refused", "session", "sign_in"]);
+    expect(filterInboxEvents(events, "bridge", "all").map((e) => e.kind)).toEqual([
+      "pod_refused",
+    ]);
+    expect(filterInboxEvents(events, "LOCAL").map((e) => e.kind)).toEqual(["sign_in"]);
+    expect(filterInboxEvents(events, "", "sign_in").map((e) => e.kind)).toEqual(["sign_in"]);
+    expect(filterInboxEvents(events, "2026-12-15T11", "all").map((e) => e.kind)).toEqual([
+      "pod_refused",
+    ]);
+    expect(filterInboxEvents(events, "", "missing")).toEqual([]);
+    expect(filterInboxEvents(events)).toHaveLength(3);
+  });
 });
 
 const ROWS: PodAuditEntry[] = [
@@ -238,6 +283,153 @@ const ROWS: PodAuditEntry[] = [
     hash: "bbb",
   },
 ];
+
+describe("pod audit ledger URL state, saved filters, and export", () => {
+  it("reads and writes audit URL state without dropping other query params", () => {
+    expect(auditUrlStateFromSearch("")).toEqual({ search: "", action: "all", limit: 50 });
+    expect(
+      auditUrlStateFromSearch("?p=local&audit_q=error&audit_action=deploy&audit_limit=100"),
+    ).toEqual({ search: "error", action: "deploy", limit: 100 });
+    expect(auditUrlStateFromSearch("?audit_limit=999&audit_action=%20")).toEqual({
+      search: "",
+      action: "all",
+      limit: 50,
+    });
+    expect(
+      withAuditUrlState("?p=local&tour=1", { search: "guest", action: "deploy", limit: 25 }),
+    ).toBe("?p=local&tour=1&audit_q=guest&audit_action=deploy&audit_limit=25");
+    expect(
+      withAuditUrlState("?p=local&audit_q=old&audit_action=deploy&audit_limit=25", {
+        search: "",
+        action: "all",
+        limit: 50,
+      }),
+    ).toBe("?p=local");
+  });
+
+  it("validates saved filters and upserts by name without growing past the limit", () => {
+    expect(parseSavedAuditFilters("not json")).toEqual([]);
+    expect(
+      parseSavedAuditFilters([
+        { id: "a", name: "  Errors  ", search: 1, action: "", limit: 999 },
+        { id: "a", name: "Errors", search: "dup", action: "all", limit: 25 },
+        null,
+        { id: "b", name: "", search: "x", action: "all", limit: 50 },
+      ]),
+    ).toEqual([{ id: "a", name: "Errors", search: "", action: "all", limit: 50 }]);
+
+    expect(upsertSavedAuditFilter([], "  ", { search: "", action: "all", limit: 50 })).toEqual({
+      ok: false,
+      error: "Enter a name for this filter.",
+    });
+    const added = upsertSavedAuditFilter([], "  Recent   errors ", {
+      search: "error",
+      action: "deploy",
+      limit: 100,
+    });
+    expect(added.ok).toBe(true);
+    if (!added.ok) throw new Error("expected a saved filter");
+    expect(added.saved).toMatchObject({
+      id: "recent-errors",
+      name: "Recent errors",
+      search: "error",
+      action: "deploy",
+      limit: 100,
+    });
+    const updated = upsertSavedAuditFilter(added.filters, "RECENT ERRORS", {
+      search: "",
+      action: "all",
+      limit: 25,
+    });
+    expect(updated.ok).toBe(true);
+    if (!updated.ok) throw new Error("expected an updated filter");
+    expect(updated.filters).toHaveLength(1);
+    expect(updated.saved).toMatchObject({ id: "recent-errors", search: "", limit: 25 });
+    expect(removeSavedAuditFilter(updated.filters, "recent-errors")).toEqual([]);
+
+    const full = Array.from({ length: AUDIT_SAVED_FILTERS_MAX }, (_, i) => ({
+      id: `f-${i}`,
+      name: `Filter ${i}`,
+      search: "",
+      action: "all",
+      limit: 50,
+    }));
+    const over = upsertSavedAuditFilter(full, "One more", {
+      search: "",
+      action: "all",
+      limit: 50,
+    });
+    expect(over.ok).toBe(false);
+    if (!over.ok) expect(over.error).toContain("up to 12");
+  });
+
+  it("keeps saved filters under a per-seat key in browser storage", () => {
+    const store = new Map<string, string>();
+    const fake = {
+      getItem: (key: string) => store.get(key) ?? null,
+      setItem: (key: string, value: string) => void store.set(key, value),
+      removeItem: (key: string) => void store.delete(key),
+      clear: () => store.clear(),
+      key: (index: number) => [...store.keys()][index] ?? null,
+      get length() {
+        return store.size;
+      },
+    } as Storage;
+    vi.stubGlobal("localStorage", fake);
+    try {
+      const operatorKey = auditSavedFiltersKey("local", true, "admin");
+      const adminKey = auditSavedFiltersKey("local", false, "admin");
+      const viewerKey = auditSavedFiltersKey("local", false, "viewer");
+      const guestKey = auditSavedFiltersKey("local", false);
+      expect(operatorKey).toBe("bolete-audit-filters:local:operator");
+      expect(adminKey).toBe("bolete-audit-filters:local:admin");
+      expect(viewerKey).toBe("bolete-audit-filters:local:viewer");
+      expect(guestKey).toBe("bolete-audit-filters:local:guest");
+      const saved = saveSavedAuditFilters(operatorKey, [
+        { id: "errors", name: "Errors", search: "error", action: "all", limit: 25 },
+      ]);
+      const adminSaved = saveSavedAuditFilters(adminKey, [
+        { id: "deploy", name: "Admin Deploy", search: "", action: "deploy", limit: 50 },
+      ]);
+      expect(loadSavedAuditFilters(operatorKey)).toEqual(saved);
+      expect(loadSavedAuditFilters(adminKey)).toEqual(adminSaved);
+      expect(loadSavedAuditFilters(viewerKey)).toEqual([]);
+      expect(loadSavedAuditFilters(guestKey)).toEqual([]);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("exports shown rows as safe CSV and exact JSON without inventing data", () => {
+    expect(csvAuditCell("=cmd()")).toBe("'=cmd()");
+    expect(csvAuditCell("+1")).toBe("'+1");
+    expect(csvAuditCell("a,b\"c\n")).toBe('"a,b""c\n"');
+    const csv = auditEntriesCsv([
+      { ...ROWS[0], action: "=cmd()", data: { note: "a,b" } },
+      ROWS[1],
+    ]);
+    const lines = csv.split("\r\n");
+    expect(lines[0]).toBe("timestamp,action,seq,hash,data");
+    expect(lines[1]).toBe(
+      '2026-12-15T10:00:00.000Z,\'=cmd(),1,aaa,"{""note"":""a,b""}"',
+    );
+    expect(lines[2]).toBe(
+      '2026-12-15T11:00:00.000Z,deploy,2,bbb,"{""env"":""prod"",""count"":2}"',
+    );
+
+    const exportedAt = Date.parse("2026-12-15T12:00:00.000Z");
+    const json = JSON.parse(auditEntriesJson(ROWS, exportedAt)) as {
+      exportedAt: string;
+      count: number;
+      entries: PodAuditEntry[];
+    };
+    expect(json).toEqual({ exportedAt: "2026-12-15T12:00:00.000Z", count: 2, entries: ROWS });
+    expect(
+      auditExportFilename("my pod/../x", "csv", new Date("2026-12-15T11:00:00.000Z")),
+    ).toBe("vant-audit-my-pod-x-2026-12-15T11-00-00-000Z.csv");
+    expect(downloadAuditExport({ property: "local", format: "json", entries: ROWS })).toBe(false);
+  });
+});
 
 describe("PodAuditLedgerPanel — honest states", () => {
   it("shows the heading and honest loading copy, without counts", () => {
@@ -313,6 +505,41 @@ describe("PodAuditLedgerPanel — honest states", () => {
     expect(noMatchText).toContain("Total in ledger: 12 · Returned: 2 · Shown: 0");
     expect(noMatchText).toContain("No entries match this filter.");
     expect(noMatchText).toContain("The pod returned 2 entries. Try another search or event type.");
+  });
+
+  it("renders saved filters, save input, export buttons, and a note when handlers are supplied", () => {
+    const html = renderToString(
+      <PodAuditLedgerPanel
+        state={{ s: "ok", total: 12, entries: ROWS }}
+        savedFilters={[
+          { id: "errors", name: "Errors", search: "", action: "deploy", limit: 50 },
+        ]}
+        filterNote="Saved filter note"
+        onSaveFilter={() => {}}
+        onApplyFilter={() => {}}
+        onDeleteFilter={() => {}}
+        onExport={() => {}}
+      />,
+    );
+    const text = plain(html);
+    expect(text).toContain("Saved filters");
+    expect(text).toContain("Errors");
+    expect(text).toContain("Saved filters stay in this browser for this seat.");
+    expect(text).toContain("Saved filter note");
+    expect(html).toContain('aria-label="Delete saved filter Errors"');
+    expect(html).toContain('aria-label="Saved filter name"');
+    expect(html).toContain('data-testid="audit-saved-save"');
+    expect(html).toContain('data-testid="pod-audit-export-csv"');
+    expect(html).toContain('data-testid="pod-audit-export-json"');
+    expect(text).toContain("Export shown rows (no data added):");
+  });
+
+  it("keeps saved filters and export out of the panel when no handlers are supplied", () => {
+    const html = renderToString(
+      <PodAuditLedgerPanel state={{ s: "ok", total: 12, entries: ROWS }} />,
+    );
+    expect(html).not.toContain('data-testid="pod-audit-saved-filters"');
+    expect(html).not.toContain('data-testid="pod-audit-export"');
   });
 });
 

@@ -9,12 +9,9 @@ description: The container's runtime posture - a read-only root, no capabilities
 
 # Docker Hardening
 
-> The image already runs as a non-root user (`vant`) on a digest-pinned base.
-> This page covers the rest of the runtime posture: what must stay writable,
-> what can be taken away, and how to check the result on a real host.
+> The image already runs as a non-root user (`vant`) on a digest-pinned base. This page covers the rest of the runtime posture: what must stay writable, what can be taken away, and how to check the result on a real host.
 
-The compose override ships as `docker-compose.hardened.yml`. Layer it on the
-base file:
+The compose override ships as `docker-compose.hardened.yml`. Layer it on the base file:
 
 ```bash
 docker compose -f docker-compose.yml -f docker-compose.hardened.yml up -d
@@ -35,27 +32,22 @@ docker run -d --name vant \
 
 ## The writable path census
 
-Every path below comes from code that writes it. If a path is not on this list
-and the runtime writes it, the container dies on a read-only root - which is the
-point: a new write path becomes a crash in a test, not a silent image layer.
+Every path below comes from code that writes it. If a path is not on this list and the runtime writes it, the container dies on a read-only root - which is the point: a new write path becomes a crash in a test, not a silent image layer.
 
 | Path | Who writes it | Covered by |
 |------|---------------|------------|
 | `/app/models/private/<brain>/**` | brain files (`lib/brain.js` -> `primitives.atomicWriteFile`), the file store (`VANT_STORAGE_PATH`, default `models/private`, `lib/config.js`), and the infrastructure dirs named in `lib/boot.js` (`state`, `orgchart`, `bus`, `boot`, `stream`, `sessions`, `tmp`, `cache`) | `vant-models` volume |
-| `/app/models/private/<brain>/.locks/` | lease files for the brain, habitat, and escrow (`lib/brain-lock.js` `LOCK_DIR`, `lib/habitat.js`, `lib/escrow.js`) | `vant-models` volume |
-| `/app/models/private/.locks/.lock-<brain>.json` | the mutex root one level above the per-brain dirs (`lib/brain-lock.js`) | `vant-models` volume |
+| `/app/models/private/<brain>/.locks/` | mutex lock files for the brain, habitat, and escrow (`lib/lock.js` `LOCK_DIR`, `lib/habitat.js`, `lib/escrow.js`) | `vant-models` volume |
+| `/app/models/private/.locks/.lock-<brain>.json` | the authorization lease root one level above the per-brain dirs (`lib/brain-lock.js` `LOCK_DIR`) | `vant-models` volume |
 | `/app/models/state.json` | the brain stack pointer and receipts (`lib/brain.js`) | `vant-models` volume |
 | `/app/models/tmp-space/{workspace,shared}` | the tmp spaces (`lib/tmp.js` `_getPath()`, anchored at the brain storage base path; `shared` is the handoff area) | `vant-models` volume |
 | `/tmp/vant-events/` | the event spool (`lib/event.js`) | tmpfs `/tmp` |
 | `/tmp/vant-rust-*`, `/tmp/vant-rust-eval-*` | connector scratch dirs (`lib/connectors/rust.js`) | tmpfs `/tmp` |
 | `/tmp/vant-horcrux-*.svg` | the boot render (`bin/boot.js`) | tmpfs `/tmp` |
 
-`/app/models/public/**` ships inside the image as the OS template. A runtime
-write lands in the volume, so it needs no extra mount.
+`/app/models/public/**` ships inside the image as the OS template. A runtime write lands in the volume, so it needs no extra mount.
 
-Nothing else is written. In particular the runtime does not need `/app` itself,
-`/root`, `/home`, or a package cache: `npm ci` runs at build time only, and the
-image has no writable `node_modules` need after that.
+Nothing else is written. In particular the runtime does not need `/app` itself, `/root`, `/home`, or a package cache: `npm ci` runs at build time only, and the image has no writable `node_modules` need after that.
 
 ## What each flag addresses
 
@@ -69,21 +61,13 @@ image has no writable `node_modules` need after that.
 
 ## What this page does not claim
 
-- **No custom seccomp profile ships.** Docker's default profile is the
-  maintained baseline. A hand-trimmed allow-list for Node that nobody has run
-  against this image breaks a release and then gets relaxed to `unconfined` -
-  worse than the default. A host that needs a stricter profile passes
-  `--security-opt seccomp=<file>` and runs the check below first.
-- **No `pids_limit` is set.** The runtime forks for shell, git, and connectors,
-  so a low limit breaks `vant shell` before it limits an attacker. A host that
-  does not use those verbs can add `pids_limit: 256`.
-- **No attestation or signature claim.** Image signing is its own issue; this
-  page only describes the runtime flags.
+- **No custom seccomp profile ships.** Docker's default profile is the maintained baseline. A hand-trimmed allow-list for Node that nobody has run against this image breaks a release and then gets relaxed to `unconfined` - worse than the default. A host that needs a stricter profile passes `--security-opt seccomp=<file>` and runs the check below first.
+- **No `pids_limit` is set.** The runtime forks for shell, git, and connectors, so a low limit breaks `vant shell` before it limits an attacker. A host that does not use those verbs can add `pids_limit: 256`.
+- **No attestation or signature claim is made here.** Image signing and provenance live in the Docker workflow; this page only describes the runtime flags.
 
 ## Check it on a real host
 
-This repository's CI cannot run the image (no docker in the build environment),
-so the checks below are the operator's. Run them after a release:
+The CI `verify` job in `.github/workflows/docker.yml` boots the image under these flags on every pull request and on pushes to `axolotl` and `staging`. To repeat the full check yourself after a release, run:
 
 ```bash
 # 1. The container comes up healthy under the flags.
@@ -108,39 +92,25 @@ docker inspect -f '{{.HostConfig.CapDrop}} {{.HostConfig.ReadonlyRootfs}}' vant-
 docker exec vant-hardened node bin/vant.js events --tail 5
 ```
 
-Step 3 is the honest one: if `touch` succeeds, the root is not read-only and the
-rest of the posture is decoration.
+Step 3 is the honest one: if `touch` succeeds, the root is not read-only and the rest of the posture is decoration.
 
 ## The CI boot check
 
-The flags above are pinned by `tests/docker-hardening.test.js`, but a declared
-flag cannot prove that the image starts. The `verify` job in
-`.github/workflows/docker.yml` boots the image under the same flags and asserts
-four things:
+The flags above are pinned by `tests/docker-hardening.test.js`, but a declared flag cannot prove that the image starts. The `verify` job in `.github/workflows/docker.yml` boots the image under the same flags and asserts four things:
 
 1. `/health` answers 200 on 3456 while the root is read-only.
-2. `touch /app/.read-only-proof` inside the container fails, so the root really
-   is read-only.
+2. `touch /app/.read-only-proof` inside the container fails, so the root really is read-only.
 3. A write to `/app/models` succeeds and reaches the host directory.
 4. `docker inspect` reports `ReadonlyRootfs: true` and `CapDrop: [ALL]`.
 
-The job also waits 10 seconds after the probe and fails if the container has
-exited. The runtime writes state after it starts serving, so a crash after
-`/health` is a failed boot, not a pass.
+The job also waits 10 seconds after the probe and fails if the container has exited. The runtime writes state after it starts serving, so a crash after `/health` is a failed boot, not a pass.
 
 Two steps make the boot work, and the earlier attempts found both the hard way:
 
-- **Seed the brain tree.** An empty volume at `/app/models` hides the image's
-  own tree (`models/public`, `state.json`), so the runtime starts brainless. The
-  job copies `/app/models` out of the image into a host directory, then mounts
-  that directory.
-- **Own the mount.** The process runs as `vant` (uid 100). A host directory owned
-  by the CI runner refuses the first brain write. The job reads the uid and gid
-  from the image and chowns the seed directory to them.
+- **Seed the brain tree.** An empty volume at `/app/models` hides the image's own tree (`models/public`, `state.json`), so the runtime starts brainless. The job copies `/app/models` out of the image into a host directory, then mounts that directory.
+- **Own the mount.** The process runs as `vant` (uid 100). A host directory owned by the CI runner refuses the first brain write. The job reads the uid and gid from the image and chowns the seed directory to them.
 
-When the job fails, read the `::error` annotation on the run first: it carries
-the last 40 lines of the container log, so the red run names the write that
-failed instead of only the timeout.
+When the job fails, read the `::error` annotation on the run first: it carries the last 40 lines of the container log, so the red run names the write that failed instead of only the timeout.
 
 ## Run it yourself
 
@@ -157,9 +127,4 @@ docker run -d --name vant-h --read-only --cap-drop=ALL \
 docker logs vant-h
 ```
 
-`/health` answers 200 on 3456 under `node bin/vant.js all` on a normal
-filesystem (checked on this tree), so the failure is in the container's posture,
-not the route. The likely candidates, none proven: the mounted directory is
-owned by the runner while the process runs as `vant` (uid 100), and anything the
-runtime writes outside `/app/models` and `/tmp` meets a read-only root. Report
-the log line that names it.
+`/health` answers 200 on 3456 under `node bin/vant.js all` on a normal filesystem (checked on this tree), so the failure is in the container's posture, not the route. The likely candidates, none proven: the mounted directory is owned by the runner while the process runs as `vant` (uid 100), and anything the runtime writes outside `/app/models` and `/tmp` meets a read-only root. Report the log line that names it.

@@ -9,10 +9,7 @@ description: Standing up a group's router install - the dedicated steward node f
 
 # Steward Runbook
 
-> Operating a corporate group of separate orgs on Vant: separate
-> companies, one knowledge and decision chain. This guide encodes the
-> recorded design decisions and a proven live-fire exercise. Every
-> mechanism named here is shipped and pinned by the test suite.
+> Operating a corporate group of separate orgs on Vant: separate companies, one knowledge and decision chain. This guide encodes the recorded design decisions and a proven live-fire exercise. Every mechanism named here is shipped and pinned by the test suite.
 
 ## On this page
 
@@ -224,9 +221,9 @@ const note = notices.post({ title: 'Q3 platform call set: thursday-1400utc (3 or
 
 ## Related
 
-- [Webhooks](/vant/operations/webhooks) - the signed wire the steward's legs ride
+- [Automation](/vant/operations/automation#webhooks) - the signed wire the steward's legs ride
 - [Network](/vant/operations/network) - domains, allowlists, and transport posture
-- [Multi-Agent Coordination](/vant/multi-agent/coordination) - single-install crew patterns
+- [Agent Branch Workflow](/vant/multi-agent/agents#coordination-in-code) - single-install crew patterns
 - [Best Practices](/vant/security/best-practices) - hardening a self-hosted deployment
 - [Deployment](/vant/getting-started/deploy) - production install guidance
 - [Testing](/vant/operations/testing) - how the mechanisms above are pinned

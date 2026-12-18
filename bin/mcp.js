@@ -70,7 +70,8 @@ Environment:
   GITHUB_TOKEN    GitHub auth for sync
 
 Authentication:
-  MCP requires API key if VANT_MCP_API_KEY is set.
+  MCP requires an API key only when mcp.requireKey / VANT_MCP_REQUIRE_KEY is true.
+  Set the key with mcp.apiKey or VANT_MCP_API_KEY.
   Pass key via header: X-API-Key: <key> or Authorization: Bearer <key>
 
   Set key in config:

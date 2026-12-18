@@ -62,8 +62,12 @@ Julia's stdout/stderr capture is process-global.
 
 | Event | When |
 |-------|------|
-| `compute:invoking` | Before exec |
-| `compute:invoked` | After completion |
+| `compute:invoking` | Before an `invoke()` exec |
+| `compute:invoked` | After an `invoke()` completion |
+| `compute:eval:starting` | Before `evaluate()` runs |
+| `compute:eval:complete` | After `evaluate()` runs |
+| `compute:run:starting` | Before `run()` starts a script |
+| `compute:run:complete` | After `run()` completes |
 
 Also exported: `stopSidecars()` (tear the language sidecars down), the `Compute` class, and the multibrain config seams `getBrainComputeConfig`/`setBrainComputeConfig`/`getStackComputeConfigs`.
 

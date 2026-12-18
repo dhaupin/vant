@@ -1380,6 +1380,9 @@ const EXPECTED = {
         // the rest rebuild the payload, strict mode refuses typed, and a set
         // below quorum refuses instead of inventing bytes.
         'horcrux-shard-corruption-is-named-and-refused': 'REFUSED',
+        // (vant#765) A guessed brain is refused, not captured: the decision
+        // table holds and no named/forced/pinned case over-reaches.
+        'horcrux-create-refuses-a-guessed-brain': 'REFUSED',
         // (guests battery, 2026-10-26) the LIB-level guest lifecycle
         // converts in-process from lib/guests — self-contained rows, no
         // run-root arm, EARN strict REFUSED in BOTH phases. The socket

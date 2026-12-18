@@ -70,7 +70,7 @@ function main() {
         console.log('');
         console.log('  vant brain-registry list      # what is on disk');
         console.log('  vant brain-registry status    # active brain + stack');
-        console.log('  vant migrate --brain-name X   # move/import a brain (layout v3+)');
+        console.log('  vant migrate --apply --brain-name X   # import/name a brain (layout v3+)');
         return;
     }
 

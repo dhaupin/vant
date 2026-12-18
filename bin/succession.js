@@ -3,7 +3,7 @@
  * Vant Succession - Trust level management
  * Controls agent autonomy via trust levels
  *
- * Usage: vant succession [get|set <level>]
+ * Usage: vant succession [status|trust <level>|log [to] [label]]
  */
 
 const vaf = require("../lib/vaf");
@@ -31,7 +31,7 @@ function _checkWrite() {
 // -h/--help
 const args = process.argv.slice(2);
 if (args[0] === '-h' || args[0] === '--help') {
-    console.log("'Usage: vant succession [options]'");
+    console.log('Usage: vant succession [status|trust <level>|log [to] [label]]');
     process.exit(0);
 }
 // bin/succession.js - CLI for brain succession

@@ -9,9 +9,9 @@ nav_order: 113
 
 # MCP Tools Reference
 
-Reference for the core MCP tools. The live registry is larger and grows automatically (core libs are auto-wired). A running server exposes the current list via `tools/list` or `curl http://localhost:3457/tools`, and since 0.8.6 that list is the **exposed tier**, not the whole registry (see [Tool tiers](#tool-tiers) below).
+Reference for the registered MCP tools. The live registry can grow as core libraries are auto-wired; the tables below track the registry as of 0.8.6 (354 tools). A running server exposes the current list via `tools/list` or `curl http://localhost:3457/tools`, and since 0.8.6 that list is the **exposed tier**, not the whole registry (see [Tool tiers](#tool-tiers) below).
 
-Cross-org surfaces have their own sections below: [Agora and Mesh Tools](#agora-and-mesh-tools-11) (remote votes, ledger sync, consensus), [Market and Msg Tools](#market-and-msg-tools-8), and [Escrow Tools](#escrow-tools-5) (budgets, holds, ledger status). Escrow semantics in depth: [Escrow API](/vant/reference/escrow). Task-first usage: [Federation Playbooks](/vant/operations/federation-playbooks).
+Cross-org surfaces have their own sections below: [Agora and Mesh Tools](#agora-and-mesh-tools-13) (remote votes, ledger sync, consensus), [Market and Msg Tools](#market-and-msg-tools-8), and [Escrow Tools](#escrow-tools-5) (budgets, holds, ledger status). Escrow semantics in depth: [Escrow API](/vant/reference/escrow). Task-first usage: [Federation Playbooks](/vant/operations/federation-playbooks).
 
 ## Tool tiers
 
@@ -19,11 +19,11 @@ A fresh install registers every tool but exposes only the **core** tier on the M
 
 | Tier | Who gets it | How |
 |------|-------------|-----|
-| `core` | every install, always | the 15 read-only tools listed below |
+| `core` | every install, always | the 15 tools listed below |
 | `extended` | opt-in per brain | `vant tools enable <name>`, or `VANT_TOOL_TIER=extended` for the whole tier |
 | `admin` | explicit grant | `vant tools enable --grant <name>`; every verb `lib/guests` classifies admin is this tier too |
 
-The core tier: `brain_read`, `brain_list`, `brain_current`, `brain_stack`, `brain_load`, `brain_migration_status`, `vant_health`, `vant_boot_status`, `vant_sandbox_status`, `vant_island_status`, `vant_framework_status`, `vant_config_get`, `vant_sync_status`, `escrow_status`, `compute_status`.
+The core tier: `brain_read`, `brain_list`, `brain_current`, `brain_stack`, `brain_load`, `brain_migration_status`, `vant_health`, `vant_boot_status`, `vant_sandbox_status`, `vant_island_status`, `vant_framework_status`, `vant_config_get`, `vant_sync_status`, `escrow_status`, `compute_status`. Four of these (`brain_current`, `brain_stack`, `vant_boot_status`, and `vant_sync_status`) are classified `write` by the door name classifier, so core is a small default surface, not a read-only guarantee.
 
 ```bash
 vant tools                    # the effective surface: name, tier, exposed
@@ -43,7 +43,9 @@ An enable or disable writes `tool:tier:enable` / `tool:tier:disable` to the audi
 
 **Workbench reads.** The `/workbench` dashboard page builds task trees from `vant_audit_list` work rows, joins `agent_list` for per-task agent seats, and reads `vant_list_branches`, `vant_branch_is_dirty`, `vant_branch_changed_brains`, and `vant_sync_status` for branch, changed-brain-file, and sync cards (the pod reports a provider count, not provider details). Pull request cards stay explicitly unavailable because this pod exposes no PR tool; the page invents no branch, diff, or PR state.
 
-## Core Tools (9)
+## Classic core tools (9)
+
+These nine older convenience tools are documented first. Only `vant_health` is in the default core tier; `vant_lock` is admin tier, and the other seven are extended tier. Expose them with `vant tools enable` (or `vant tools enable --grant vant_lock`).
 
 ### vant_get_memory
 
@@ -114,17 +116,17 @@ vant_create_branch(name="agent-1")
 
 ### vant_switch_branch
 
-Switch branch.
+Switch the active brain.
 
 **Params:**
 
 | Param | Type | What |
 |-------|------|------|
-| name | string | Branch name |
+| name | string | Brain name |
 
 **Example:**
 ```bash
-vant_switch_branch(name="agent-1")
+vant_switch_branch(name="nova")
 ```
 
 ---
@@ -215,14 +217,11 @@ vant_get_islands
 
 Everything after this point is grouped by domain. Params listed are the **required[] first, then optional properties** - copied from each tool's `inputSchema` exactly as registered (`curl http://<host>:3457/tools` is the live source of truth for your install).
 
-> Registry facts (audited pass 190, recount pass 210, recount pass 211 -
-> guests #185, recount pass 212 - work_assign): ~300 hand-registered
-> tools across 67 domain prefixes (328 total `mcp.listTools()` entries
-> incl. generated/wrapper tools - the H1 guest layer added guest_issue/
-> guest_list/guest_revoke, pass 212 added the composed `work_assign`),
-> plus the `vant_call` umbrella. Every tool's handler
-> routes through a real lib call - the canned handlers found by audits
-> (configs pass 95/96, this pass) were rerouted. Two tools report honest
+> Registry facts (recount 2026-12-16): 354 `mcp.listTools()` entries,
+> including generated/wrapper tools and the `vant_call` umbrella. Earlier
+> pass counts (300-ish hand-registered, 328 total) are historical. Every
+> tool's handler routes through a real lib call - the canned handlers found
+> by audits (configs pass 95/96) were rerouted. Two tools report honest
 > not-applicable instead of pretending: `stream_watch`, `qos_withTimeout`.
 
 ### Agents (Vant-to-Vant spawns)
@@ -318,7 +317,10 @@ vant_boot_reset()
 ### Branches
 
 ```bash
-vant_list_branches(); vant_create_branch(name="feature-1"); vant_switch_branch(name="main")
+vant_list_branches(); vant_create_branch(name="feature-1")
+vant_commit(message="Update learnings")
+# vant_switch_branch switches the ACTIVE BRAIN, not a branch:
+vant_switch_branch(name="nova")
 brain_push(name="feature-1"); brain_switch(name="<previous>")   # no pop tool in the registry - unwind explicitly
 vant_branch_auto(prefix="agent/"); vant_branch_is_dirty(); vant_branch_changed_brains()
 ```
@@ -393,7 +395,7 @@ vant_help(query="events")      # discover
 | event_sink_enable | - |
 | event_sink_stats | - |
 
-### Forum and Consensus - see the [Agora section](#agora-and-mesh-tools-11).
+### Forum and Consensus - see the [Agora section](#agora-and-mesh-tools-13).
 
 ### Geometry
 
@@ -403,7 +405,7 @@ vant_geometry_remember(category="lessons", key="rust", content="...")
 vant_geometry_recall(brainPath="lessons/rust"); vant_geometry_knows(key="rust")
 ```
 
-### Habitat - see the [dedicated section](#habitat-tools-14) below.
+### Habitat - see the [dedicated section](#habitat-tools-14-and-door-helpers) below.
 
 ### Lineage
 
@@ -458,7 +460,7 @@ vant_remote_removeProvider(id="p"); vant_remote_call(host="acme", tool="brain_re
 
 ### Sandbox / Sudo / Trust / Teams / Storage / Tmp / Stream / Search / Optimization
 
-Complete tool/param lists in [the tables below](#domains-a--z-tables).
+Complete tool/param lists in [the Domains A-Z param tables](#domains-a-z-param-tables).
 
 ---
 
@@ -802,12 +804,12 @@ Log audit entry.
 
 | Param | Type | What |
 |-------|------|------|
-| type | string | Event type |
+| event | string | Event name |
 | data | string | Event data |
 
 **Example:**
 ```bash
-vant_audit_log(type="learn", data="New learning")
+vant_audit_log(event="learn", data="New learning")
 ```
 
 ---
@@ -861,19 +863,21 @@ vant_search(query="python")
 
 ### vant_rerank
 
-RAG rerank + compress.
+Rerank documents against the query.
 
 **Params:**
 
 | Param | Type | What |
 |-------|------|------|
 | query | string | Search query |
-| topK | number | Results count |
+| docs | array | Documents to rerank; each item is an object with `title` and `content` (optional `tags`, `date`) |
 
 **Example:**
 ```bash
-vant_rerank(query="authentication", topK=5)
+vant_rerank(query="authentication", docs=[{"title": "Token signing", "content": "Signed session tokens"}, {"title": "Session cookies", "content": "Cookie flags and expiry"}])
 ```
+
+The tool passes `docs` straight to `search.rerank()`. A plain string has no `title` or `content`, so it scores 0.
 
 ---
 
@@ -1485,9 +1489,11 @@ Check whether a member can draw an amount from its pool. **Params:** `workspaceI
 
 Record a pool-scoped spend: debits the member row AND the org pool. **Params:** `workspaceId`, `agentId`, `amount`.
 
-## Habitat Tools (14)
+## Habitat Tools (14) and door helpers
 
 Habitat is the RLS layer: workspaces (isolated containers), roles, and boundary policies. These replaced the dead `vant_environment_*` family in pass 81 - "environment" was a planned subsystem that never shipped (scrapped in favor of habitat), but its 7 tools stayed registered against a module that never existed: every call was MODULE_NOT_FOUND. All habitat tools route through the shared instance (`lib/habitat.js` `getShared()`), which boot adopts rather than replaces. Mutations auto-persist to the brain state store. Pass 82 added the enforcement surface (`vant_habitat_can`, `vant_habitat_check`, `vant_habitat_agentContext`) and agent identity - see [RLS](rls.md). Pass 86 added bearer tokens anchored to those identities (`vant_habitat_mintToken`, `vant_habitat_verifyToken`, `vant_habitat_revokeToken`), accepted by the MCP HTTP door as a verified RLS credential - see [RLS](rls.md).
+
+The 14 habitat tools come first. The remaining helper tools in this section (`guest_*`, `relay_ride`, `pairing_voucher_*`, `security_pipeline_report`, and `era_*`) are door and lifecycle helpers covered before the next section.
 
 ### vant_habitat_status
 
@@ -1597,7 +1603,7 @@ brain_migration_status()
   "targetVersion": 3,
   "upToDate": false,
   "legacy": true,
-  "guidance": "Run `vant migrate` (name it: vant migrate --brain-name <name>; default: vant)."
+  "guidance": "Run `vant migrate --apply` (name it: vant migrate --apply --brain-name <name>; default: vant)."
 }
 ```
 

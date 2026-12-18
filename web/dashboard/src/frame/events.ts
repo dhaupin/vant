@@ -73,8 +73,17 @@ export function seenFamilies(): Set<string> {
 export function setDesiredProperty(property: string): void {
   // idempotent: the same active property with a live stream reconnects NOTHING
   if (desiredProperty === property && es && es.readyState <= 1) return;
+  const changed = state.property !== "" && state.property !== property;
   desiredProperty = property;
+  // Events belong to one pod. A property switch starts with an empty ring so
+  // old events never look like activity from the new pod.
+  if (changed) setState({ ring: [] });
   reconnect();
+}
+
+/** Re-open the stream for the active property (for example after tap.revoked). */
+export function reconnectBoard(): void {
+  if (desiredProperty) reconnect();
 }
 
 /** (wave 19.25) the ONE stream-url law: a user-entered pod endpoint rides
@@ -158,5 +167,5 @@ export function closeBoard(): void {
     es.close();
     es = null;
   }
-  setState({ status: "idle" });
+  setState({ status: "idle", ring: [] });
 }

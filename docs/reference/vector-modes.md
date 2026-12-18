@@ -37,7 +37,7 @@ An unknown value is refused. It does not fall back to a mode that happens to wor
 
 `local` stays as the in-process fallback. It is what runs today when no connector is configured.
 
-## The two surfaces a mode must fill
+## The three surfaces a mode fills
 
 A mode is not a flag on one module. It fills three surfaces:
 
@@ -51,17 +51,14 @@ The `git` mode has no server. Its health answer is the base checksum, the delta 
 
 ## Example
 
-```text
-# config.ini
-[vector]
-mode = git
-path = models/public/vant/index.mycs3
-```
-
 ```sh
+# env (highest precedence), or set the same values with
+# `vant config set vector.mode git` and `vant config set vector.path ...`
 VANT_VECTOR_MODE=git VANT_VECTOR_PATH=models/public/vant/index.mycs3 \
   vant search "how does the audit chain work"
 ```
+
+`config.ini` is not read by the config layer; use an environment variable or brain config.
 
 Ask the resolver what it will do before you run it:
 

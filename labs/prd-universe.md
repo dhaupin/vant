@@ -1,6 +1,6 @@
 # Vant Universe & Scenario Kit — Product Requirements Document
 
-**Version:** 1.0 **Branch:** axolotl **Date:** 2026-10-10 **Status:** ACTIVE — Waves U1–U3 shipped (pass 197: U1 Genesis Snapshots + U2 Stored Content-Addressed Scenario Manifests + U3 Governance Scenario Playbook incl. resume's byte-restoring executor; CI green, MCP 309, grand-tour 18/18). Waves U4–U6 sequenced but not started. **Cadence note (owner correction):** the crew completes multiple passes per day, so all effort estimates here are in **passes**, not weeks. A "pass" = one landed, suite-pinned CI-green change (the TASKS.md unit).
+**Version:** 1.0 **Branch:** axolotl **Date:** 2026-10-10 **Status:** ACTIVE — Waves U1–U6 landed: U1 Genesis Snapshots, U2 Stored Content-Addressed Scenario Manifests, and U3 Governance Scenario Playbook shipped pass 197; U4 Deliberation→Decision Records shipped pass 199; U5 Provenance/Compliance Bundle shipped pass 200; U6 Credentialed Marketplace prototype shipped pass 201 and productized pass 202 (still OFF by default behind `market.skillsEnabled`). **Cadence note (owner correction):** the crew completes multiple passes per day, so all effort estimates here are in **passes**, not weeks. A "pass" = one landed, suite-pinned CI-green change (the TASKS.md unit).
 
 ---
 
@@ -104,7 +104,7 @@ Estimate was: **6–8 passes**, split: prototype in `labs/`, productize later. P
 
 ## 4. Open questions (proposals attached)
 
-- **Universe constant distribution** (U1): env (`VANT_UNIVERSE_SEED`, per seeds.js today) vs per-brain config key `universeSeed` (read supported, **no writer exists** — known husk from #158). Proposal: add the config writer in U1 (small), keep env as escape hatch.
+- **Universe constant distribution** (U1): env (`VANT_UNIVERSE_SEED`) vs per-brain config key `universeSeed`. Resolved after the PRD: the genesis topology writer persists `universeSeed` without clobbering an explicit pin (pass 184), while the env var remains the explicit escape hatch.
 - **Fork isolation for U3** (scenario crews): per-agent brains are already the pattern (`VANT_BRAIN`); proposal: scenario crews use one brain per agent, always — no shared-write state.
 - **Checkpoint expiry (U2)**: `keepK` is 3 by default in checkpoint.js; proposal: scenario checkpoints opt `keepK` up (8) since scenarios are intended to be revisited.
 

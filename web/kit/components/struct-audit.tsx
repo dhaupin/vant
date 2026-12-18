@@ -314,6 +314,24 @@ function MockChip() {
 }
 
 /** The typed refusal for an unknown source: the card names the shape law. */
+/**
+ * A feed's sourceHref is remote data, so it becomes an href only when it
+ * parses as http(s); anything else (javascript:, data:, protocol-relative)
+ * renders as plain text. Inlined rather than imported: this file is the
+ * vendored kit SOURCE, copied into the dashboard and home frames, so it
+ * stands alone.
+ */
+function safeExternalUrl(value: string | null | undefined): string | null {
+  const raw = typeof value === "string" ? value.trim() : "";
+  if (!raw) return null;
+  try {
+    const parsed = new URL(raw);
+    return parsed.protocol === "http:" || parsed.protocol === "https:" ? parsed.href : null;
+  } catch {
+    return null;
+  }
+}
+
 export function StructAuditRefuse({ reason }: { reason: string }) {
   return (
     <div className="rounded-lg border border-err/40 bg-err/5 p-3 text-sm">
@@ -395,9 +413,18 @@ export function StructAuditBoard({ feeds, cap = 3 }: StructAuditBoardProps): Rea
             </div>
             {feed.sourceHref ? (
               <p className="mt-2 text-[11px] text-ink-soft">
-                <a className="underline decoration-line hover:decoration-ink-soft" href={feed.sourceHref} target="_blank" rel="noopener noreferrer">
-                  {feed.sourceHref}
-                </a>
+                {safeExternalUrl(feed.sourceHref) ? (
+                  <a
+                    className="underline decoration-line hover:decoration-ink-soft"
+                    href={safeExternalUrl(feed.sourceHref) as string}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    {feed.sourceHref}
+                  </a>
+                ) : (
+                  <span>{feed.sourceHref}</span>
+                )}
               </p>
             ) : null}
           </div>

@@ -1,5 +1,19 @@
 import { useEffect, useState } from "react";
-import { ApiError, breakers, exec } from "../../api";
+import { ApiError, appAudit, breakers, exec, type AppAuditEvent } from "../../api";
+import {
+  AUDIT_LIMIT_OPTIONS,
+  auditSavedFiltersKey,
+  auditUrlStateFromSearch,
+  downloadAuditExport,
+  loadSavedAuditFilters,
+  removeSavedAuditFilter,
+  saveSavedAuditFilters,
+  upsertSavedAuditFilter,
+  withAuditUrlState,
+  type AuditExportFormat,
+  type AuditFilterState,
+  type AuditSavedFilter,
+} from "./ledger-tools";
 import { NotConnected, useDoorOpen, useOperatorSeat, useToolsQuery, type ToolCap } from "../../frame/conn";
 import { Refusal } from "../../frame/Refusal";
 import { AppLink } from "../../frame/AppLink";
@@ -10,6 +24,32 @@ import { useApp } from "../../state";
 import { PermissionExplainer } from "../../frame/PermissionExplainer";
 import { DashboardActionTrail } from "./action-trail-panel";
 import { plainDetail, plainValueText } from "../../lib/plain-display";
+
+export {
+  AUDIT_ACTION_PARAM,
+  AUDIT_LIMIT_OPTIONS,
+  AUDIT_LIMIT_PARAM,
+  AUDIT_SAVED_FILTERS_MAX,
+  AUDIT_SEARCH_PARAM,
+  auditEntriesCsv,
+  auditEntriesJson,
+  auditExportFilename,
+  auditFilterId,
+  auditSavedFiltersKey,
+  auditUrlStateFromSearch,
+  csvAuditCell,
+  downloadAuditExport,
+  loadSavedAuditFilters,
+  parseSavedAuditFilters,
+  removeSavedAuditFilter,
+  saveSavedAuditFilters,
+  upsertSavedAuditFilter,
+  withAuditUrlState,
+  type AuditExportFormat,
+  type AuditFilterState,
+  type AuditSavedFilter,
+  type SaveAuditFilterResult,
+} from "./ledger-tools";
 
 /**
  * Module: audit (/audit). Four sections:
@@ -22,11 +62,7 @@ import { plainDetail, plainValueText } from "../../lib/plain-display";
  * Empty means empty. Nothing is filled in.
  */
 
-interface AuditEvent {
-  at: number;
-  kind: string;
-  detail: Record<string, string | number>;
-}
+type AuditEvent = AppAuditEvent;
 
 type InboxState =
   | { s: "idle" }
@@ -285,6 +321,38 @@ export function inboxFailureMessage(data: { error?: string; detail?: string }, s
   return data.detail ?? data.error ?? `refused: HTTP ${status}`;
 }
 
+export const INBOX_LIMIT_OPTIONS = [50, 100, 200] as const;
+
+export function inboxKinds(events: readonly AuditEvent[]): string[] {
+  return Array.from(new Set(events.map((event) => event.kind).filter(Boolean))).sort((a, b) =>
+    a.localeCompare(b),
+  );
+}
+
+/** Filter this app's audit inbox by plain text and event kind. */
+export function filterInboxEvents(
+  events: readonly AuditEvent[],
+  search = "",
+  kind = "all",
+): AuditEvent[] {
+  const needle = search.trim().toLowerCase();
+  const kindFilter = kind && kind !== "all" ? kind : null;
+  return events.filter((event) => {
+    if (kindFilter && event.kind !== kindFilter) return false;
+    if (!needle) return true;
+    let timeText = String(event.at);
+    if (Number.isFinite(event.at)) {
+      try {
+        timeText = new Date(event.at).toISOString();
+      } catch {
+        /* keep the numeric time */
+      }
+    }
+    const haystack = `${event.kind}\n${auditDetailText(event.detail)}\n${timeText}`.toLowerCase();
+    return haystack.includes(needle);
+  });
+}
+
 export default function Audit() {
   const account = useApp((s) => s.account);
   const open = useDoorOpen();
@@ -390,27 +458,40 @@ export type PodAuditState =
   | { s: "ok"; total: number; entries: PodAuditEntry[] }
   | { s: "down"; err: ApiError };
 
-const LIMIT_OPTIONS = [25, 50, 100] as const;
+const LIMIT_OPTIONS = AUDIT_LIMIT_OPTIONS;
 
 export function PodAuditLedgerPanel({
   state,
   limit = 50,
   search = "",
   action = "all",
+  savedFilters = [],
+  filterNote = null,
   onLimit,
   onSearch,
   onAction,
+  onSaveFilter,
+  onApplyFilter,
+  onDeleteFilter,
+  onExport,
   onRefresh,
 }: {
   state: PodAuditState;
   limit?: number;
   search?: string;
   action?: string;
+  savedFilters?: AuditSavedFilter[];
+  filterNote?: string | null;
   onLimit?: (limit: number) => void;
   onSearch?: (value: string) => void;
   onAction?: (value: string) => void;
+  onSaveFilter?: (name: string) => void;
+  onApplyFilter?: (filter: AuditSavedFilter) => void;
+  onDeleteFilter?: (id: string) => void;
+  onExport?: (format: AuditExportFormat, entries: PodAuditEntry[]) => void;
   onRefresh?: () => void;
 }) {
+  const [presetName, setPresetName] = useState("");
   const entries = state.s === "ok" ? state.entries : [];
   const actions = auditActions(entries);
   const effectiveAction = action === "all" || actions.includes(action) ? action : "all";
@@ -519,6 +600,125 @@ export function PodAuditLedgerPanel({
                 </select>
               </div>
 
+              {onSaveFilter || savedFilters.length > 0 ? (
+                <div
+                  className="mt-3 rounded-md border border-line bg-paper/50 p-2"
+                  data-testid="pod-audit-saved-filters"
+                >
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-[10px] font-semibold uppercase tracking-wider text-ink-soft">
+                      Saved filters
+                    </span>
+                    {savedFilters.length === 0 ? (
+                      <span className="text-[10px] text-ink-soft">
+                        No saved filters for this seat yet.
+                      </span>
+                    ) : null}
+                  </div>
+                  {savedFilters.length > 0 ? (
+                    <div className="mt-1.5 flex flex-wrap gap-1.5">
+                      {savedFilters.map((filter) => (
+                        <span
+                          key={filter.id}
+                          className="inline-flex overflow-hidden rounded border border-line bg-surface text-xs"
+                        >
+                          <button
+                            type="button"
+                            onClick={() => onApplyFilter?.(filter)}
+                            data-testid={`audit-saved-apply-${filter.id}`}
+                            className="px-2 py-0.5 hover:bg-ink/5"
+                            title={`Apply ${filter.name}`}
+                          >
+                            {filter.name}
+                          </button>
+                          {onDeleteFilter ? (
+                            <button
+                              type="button"
+                              onClick={() => onDeleteFilter(filter.id)}
+                              aria-label={`Delete saved filter ${filter.name}`}
+                              data-testid={`audit-saved-delete-${filter.id}`}
+                              className="border-l border-line px-1.5 text-ink-soft hover:text-err"
+                            >
+                              ×
+                            </button>
+                          ) : null}
+                        </span>
+                      ))}
+                    </div>
+                  ) : null}
+                  {onSaveFilter ? (
+                    <form
+                      className="mt-2 flex flex-wrap gap-2"
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        const name = presetName.trim();
+                        if (!name) return;
+                        onSaveFilter(name);
+                        setPresetName("");
+                      }}
+                    >
+                      <input
+                        aria-label="Saved filter name"
+                        placeholder="Name this filter..."
+                        maxLength={60}
+                        value={presetName}
+                        onChange={(e) => setPresetName(e.target.value)}
+                        className="min-w-[10rem] flex-1 rounded border border-line bg-paper px-2 py-1 text-xs"
+                      />
+                      <button
+                        type="submit"
+                        disabled={!presetName.trim()}
+                        data-testid="audit-saved-save"
+                        className="rounded border border-line px-2 py-1 text-xs hover:bg-ink/5 disabled:opacity-50"
+                      >
+                        Save filter
+                      </button>
+                    </form>
+                  ) : null}
+                  <p className="mt-1 text-[10px] text-ink-soft">
+                    Saved filters stay in this browser for this seat.
+                  </p>
+                  {filterNote ? (
+                    <p
+                      role="status"
+                      data-testid="pod-audit-filter-note"
+                      className="mt-1 text-[10px] text-ink-soft"
+                    >
+                      {filterNote}
+                    </p>
+                  ) : null}
+                </div>
+              ) : null}
+
+              {onExport ? (
+                <div
+                  className="mt-2 flex flex-wrap items-center gap-2"
+                  data-testid="pod-audit-export"
+                >
+                  <span className="text-[10px] text-ink-soft">
+                    Export shown rows (no data added):
+                  </span>
+                  <button
+                    type="button"
+                    disabled={shown.length === 0}
+                    onClick={() => onExport("csv", shown)}
+                    data-testid="pod-audit-export-csv"
+                    className="rounded border border-line px-2 py-1 text-xs hover:bg-ink/5 disabled:opacity-50"
+                  >
+                    CSV
+                  </button>
+                  <button
+                    type="button"
+                    disabled={shown.length === 0}
+                    onClick={() => onExport("json", shown)}
+                    data-testid="pod-audit-export-json"
+                    className="rounded border border-line px-2 py-1 text-xs hover:bg-ink/5 disabled:opacity-50"
+                  >
+                    JSON
+                  </button>
+                </div>
+              ) : null}
+
               {shown.length === 0 ? (
                 <div className="mt-3" data-testid="pod-audit-no-match">
                   <p className="text-sm text-ink-soft">
@@ -593,11 +793,44 @@ export function PodAuditLedgerPanel({
 }
 
 export function PodAuditLedger() {
-  const [limit, setLimit] = useState<number>(50);
+  const property = useApp((s) => s.property);
+  const accountRole = useApp((s) => s.account?.role ?? null);
+  const operatorSeat = useOperatorSeat();
+  const savedKey = auditSavedFiltersKey(property, operatorSeat, accountRole);
+  const initialUrl: AuditFilterState =
+    typeof window !== "undefined"
+      ? auditUrlStateFromSearch(window.location.search)
+      : { search: "", action: "all", limit: 50 };
+  const [limit, setLimit] = useState<number>(initialUrl.limit);
   const [attempt, setAttempt] = useState(0);
   const [state, setState] = useState<PodAuditState>({ s: "loading" });
-  const [search, setSearch] = useState("");
-  const [action, setAction] = useState("all");
+  const [search, setSearch] = useState(initialUrl.search);
+  const [action, setAction] = useState(initialUrl.action);
+  const [savedFilters, setSavedFilters] = useState<AuditSavedFilter[]>([]);
+  const [filterNote, setFilterNote] = useState<string | null>(null);
+
+  useEffect(() => {
+    setSavedFilters(loadSavedAuditFilters(savedKey));
+    setFilterNote(null);
+  }, [savedKey]);
+
+  const syncUrl = (next: AuditFilterState) => {
+    if (typeof window === "undefined") return;
+    const query = withAuditUrlState(window.location.search, next);
+    window.history.replaceState(
+      null,
+      "",
+      window.location.pathname + query + window.location.hash,
+    );
+  };
+
+  const updateFilter = (patch: Partial<AuditFilterState>) => {
+    const next: AuditFilterState = { search, action, limit, ...patch };
+    if (patch.search !== undefined) setSearch(next.search);
+    if (patch.action !== undefined) setAction(next.action);
+    if (patch.limit !== undefined) setLimit(next.limit);
+    syncUrl(next);
+  };
 
   useEffect(() => {
     let alive = true;
@@ -641,13 +874,48 @@ export function PodAuditLedger() {
       limit={limit}
       search={search}
       action={action}
+      savedFilters={savedFilters}
+      filterNote={filterNote}
       onLimit={(next) => {
-        setSearch("");
-        setAction("all");
-        setLimit(next);
+        setFilterNote(null);
+        updateFilter({ search: "", action: "all", limit: next });
       }}
-      onSearch={setSearch}
-      onAction={setAction}
+      onSearch={(value) => {
+        setFilterNote(null);
+        updateFilter({ search: value });
+      }}
+      onAction={(value) => {
+        setFilterNote(null);
+        updateFilter({ action: value });
+      }}
+      onSaveFilter={(name) => {
+        const result = upsertSavedAuditFilter(savedFilters, name, { search, action, limit });
+        if (!result.ok) {
+          setFilterNote(result.error);
+          return;
+        }
+        setSavedFilters(saveSavedAuditFilters(savedKey, result.filters));
+        setFilterNote(`Saved filter "${result.saved.name}".`);
+      }}
+      onApplyFilter={(filter) => {
+        updateFilter({ search: filter.search, action: filter.action, limit: filter.limit });
+        setFilterNote(`Applied saved filter "${filter.name}".`);
+      }}
+      onDeleteFilter={(id) => {
+        const target = savedFilters.find((filter) => filter.id === id);
+        setSavedFilters(
+          saveSavedAuditFilters(savedKey, removeSavedAuditFilter(savedFilters, id)),
+        );
+        setFilterNote(target ? `Removed saved filter "${target.name}".` : null);
+      }}
+      onExport={(format, entries) => {
+        const ok = downloadAuditExport({ property, format, entries });
+        setFilterNote(
+          ok
+            ? `Exported ${entries.length} shown ${entries.length === 1 ? "entry" : "entries"} as ${format.toUpperCase()}.`
+            : "Export needs a browser download.",
+        );
+      }}
       onRefresh={() => setAttempt((n) => n + 1)}
     />
   );
@@ -656,6 +924,9 @@ export function PodAuditLedger() {
 function Inbox({ account }: { account: { role: "admin" | "viewer" } | null }) {
   const [state, setState] = useState<InboxState>({ s: "idle" });
   const [attempt, setAttempt] = useState(0);
+  const [limit, setLimit] = useState<number>(50);
+  const [search, setSearch] = useState("");
+  const [kind, setKind] = useState("all");
   const isAdmin = account?.role === "admin";
 
   const load = () => {
@@ -668,22 +939,24 @@ function Inbox({ account }: { account: { role: "admin" | "viewer" } | null }) {
       return;
     }
     setState({ s: "loading" });
-    fetch("/api/audit?limit=50")
-      .then(async (res) => {
-        const data = (await res.json().catch(() => ({}))) as { events?: AuditEvent[]; error?: string; detail?: string };
-        if (res.ok && Array.isArray(data.events)) {
-          setState({ s: "ok", events: data.events });
-        } else {
-          setState({ s: "down", msg: inboxFailureMessage(data, res.status) });
+    appAudit(limit)
+      .then(({ events }) => setState({ s: "ok", events }))
+      .catch((err: unknown) => {
+        if (err instanceof ApiError && err.kind !== "network") {
+          setState({
+            s: "down",
+            msg: inboxFailureMessage({ error: err.code, detail: err.message }, err.status ?? 0),
+          });
+          return;
         }
-      })
-      .catch(() => setState({ s: "down", msg: "The dashboard service is offline or not deployed, so this inbox cannot be read." }));
+        setState({ s: "down", msg: "The dashboard service is offline or not deployed, so this inbox cannot be read." });
+      });
   };
 
   useEffect(() => {
     load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [attempt, account?.role]);
+  }, [attempt, account?.role, limit]);
 
   return (
     <div className="mt-6 rounded-lg border border-line bg-surface p-4" data-testid="audit-inbox">
@@ -707,23 +980,91 @@ function Inbox({ account }: { account: { role: "admin" | "viewer" } | null }) {
             they appear here.
           </p>
         ) : (
-          <ul className="max-h-80 space-y-1.5 overflow-y-auto overscroll-contain pr-1">
-            {state.events.map((e, i) => (
-              <li key={`${e.at}-${i}`} className="rounded-md border border-line px-3 py-2 text-xs">
-                <div className="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:gap-3">
-                  <div className="flex shrink-0 flex-wrap items-baseline gap-2">
-                    <span className="font-mono text-[10px] text-ink-soft">
-                      {new Date(e.at).toISOString().slice(11, 19)}
-                    </span>
-                    <span className="min-w-0 break-words font-medium">{e.kind}</span>
-                  </div>
-                  <span className="min-w-0 break-words text-[10px] text-ink-soft [overflow-wrap:anywhere] sm:ml-auto sm:text-right">
-                    {auditDetailText(e.detail)}
-                  </span>
-                </div>
-              </li>
-            ))}
-          </ul>
+          <>
+            <div className="mb-2 flex flex-wrap items-center gap-2">
+              <input
+                type="search"
+                aria-label="Search app audit events"
+                placeholder="Search events or details..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                className="min-w-[12rem] flex-1 rounded border border-line bg-paper px-2 py-1 text-xs"
+              />
+              <select
+                aria-label="Filter app audit events by kind"
+                value={kind === "all" || inboxKinds(state.events).includes(kind) ? kind : "all"}
+                onChange={(e) => setKind(e.target.value)}
+                className="rounded border border-line bg-paper px-1.5 py-1 text-xs"
+              >
+                <option value="all">All kinds</option>
+                {inboxKinds(state.events).map((name) => (
+                  <option key={name} value={name}>
+                    {name}
+                  </option>
+                ))}
+              </select>
+              <label className="flex items-center gap-1 text-xs text-ink-soft">
+                Show
+                <select
+                  aria-label="App audit event limit"
+                  value={limit}
+                  onChange={(e) => setLimit(Number(e.target.value))}
+                  className="rounded border border-line bg-paper px-1.5 py-1 text-xs"
+                >
+                  {INBOX_LIMIT_OPTIONS.map((n) => (
+                    <option key={n} value={n}>
+                      {n}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+            {(() => {
+              const kindFilter =
+                kind === "all" || inboxKinds(state.events).includes(kind) ? kind : "all";
+              const shown = filterInboxEvents(state.events, search, kindFilter);
+              return (
+                <>
+                  <p className="mb-2 text-[10px] text-ink-soft" data-testid="audit-inbox-counts">
+                    Returned: {state.events.length} · Shown: {shown.length}
+                  </p>
+                  {shown.length === 0 ? (
+                    <div className="text-sm text-ink-soft" data-testid="audit-inbox-no-match">
+                      <p>No events match this filter. Try another search or kind.</p>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSearch("");
+                          setKind("all");
+                        }}
+                        className="mt-2 rounded border border-line px-2 py-1 text-xs hover:bg-ink/5"
+                      >
+                        Clear search and filter
+                      </button>
+                    </div>
+                  ) : (
+                    <ul className="max-h-80 space-y-1.5 overflow-y-auto overscroll-contain pr-1">
+                      {shown.map((e, i) => (
+                        <li key={`${e.at}-${i}`} className="rounded-md border border-line px-3 py-2 text-xs">
+                          <div className="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:gap-3">
+                            <div className="flex shrink-0 flex-wrap items-baseline gap-2">
+                              <span className="font-mono text-[10px] text-ink-soft">
+                                {new Date(e.at).toISOString().slice(11, 19)}
+                              </span>
+                              <span className="min-w-0 break-words font-medium">{e.kind}</span>
+                            </div>
+                            <span className="min-w-0 break-words text-[10px] text-ink-soft [overflow-wrap:anywhere] sm:ml-auto sm:text-right">
+                              {auditDetailText(e.detail)}
+                            </span>
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </>
+              );
+            })()}
+          </>
         )
       ) : null}
       {isAdmin ? (

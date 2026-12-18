@@ -12,14 +12,35 @@ nav_order: 14
 
 ## Quick Setup
 
-```bash
-# Interactive setup
-vant setup
+Use `vant init` for the first five minutes. It writes `config.ini` and `.env` scaffolding, persists the operator grant, and runs non-interactively when stdin is not a terminal:
 
-# Non-interactive
-export GITHUB_TOKEN=your_token
-vant start
+```bash
+vant init
 ```
+
+`vant setup` remains the interactive wizard for entering sync and transport details:
+
+```bash
+vant setup
+```
+
+If `vant` is not on your PATH yet, run the same commands as `node bin/vant.js init` and `node bin/vant.js setup` from the repo root.
+
+## Dashboard Onboarding
+
+Open the dashboard and follow its `/onboarding` page to connect a pod:
+
+1. Choose **This site's connection** when the hosting project already attaches a pod, or choose **Direct pod address** and enter `http://localhost:3457` after running `vant mcp`.
+2. Add a guest seat. Create one with `vant guest issue --name dashboard` and paste the `vguest_` token. Admins can bind a short-lived operator seat in `/settings` with `vant guest seat --name dashboard`.
+3. Open the live board.
+
+The onboarding page works signed out too. You can paste a tab-only guest token before you sign in, or sign in from the home page to save the seat on the server.
+
+If another device shows a pairing code, redeem it on `/pairing`; that returns the guest token and links the profile encryption key in one step. `/status` checks the site connection, pod health, and pod actions.
+
+The account menu in the top bar shows your role, your pod seat, and links to Settings and Connect. Use **Sign out** to end the account session, or **Forget tab token** to remove a token that lives in this tab only. On the live board, the first connected visit opens a short tour of the stream status, **Pod today** cards, event filters, and event rows. Use **Tour** in the board header, **Replay the live board tour** in Settings, or open `/?tour=1` to run it again.
+
+**Pod today** appears for every connected seat. A guest seat sees only cards that are read-class for that seat. A card that needs an operator seat says so and does not call the pod. Use **Pause** on the live board to hold the list while you read, then **Resume** to catch up with the count of new events. While paused, the browser tab title shows the unread count. Search by text, pick a status, or choose an event type to narrow the list. Those choices stay in the page link as `?event=<family>`, `?status=<value>`, and `?q=<text>`. **Copy link** copies that view link. **Save view** keeps the filter set for this property and seat in the browser. Open **Details** on a row to read the full event in a side drawer, and **Pin** to keep an event at the top. If the stream stops, use **Reconnect**. The Audit page also lets admins search the app inbox and lets ledgers be searched, filtered, saved, and exported as CSV or JSON. Settings has **Reset remembered view** to clear the last category and page this browser remembers for the active pod.
 
 ## Upgrading an old (single-brain) install
 
@@ -28,25 +49,27 @@ Vant (the axolotl line, v0.8.6) stores brains in per-brain directories (`models/
 Manual control:
 
 ```bash
-vant migrate --status              # what's pending / layout version
-vant migrate --dry-run             # preview the moves, touch nothing
-vant migrate --brain-name mybrain  # choose the imported brain's name
-vant migrate                       # apply (import name: --brain-name > VANT_BRAIN > "vant")
+vant migrate --status                       # what's pending / layout version
+vant migrate --dry-run                      # preview the moves, touch nothing
+vant migrate --apply --brain-name mybrain   # apply and choose the imported brain's name
+vant migrate --apply                        # apply (import name: --brain-name > VANT_BRAIN > "vant")
 ```
 
 Detection is content-based and idempotent, safe to run any time, no-op on already-multi-brain trees. `vant start --no-migrate` skips the auto-import. MCP clients can check via the `brain_migration_status` tool. The full contract, naming rules, and troubleshooting are in the [Migration Guide](/vant/getting-started/migration).
 
 ## Environment Variables
 
-This page lists the vars most installs touch. The full registry (every `VANT_*` var mapped to its config key, ~100 entries including RAG, prune, marking, webhook, and QoS knobs) lives in the [Config Reference](/vant/reference/config): `config.get`, the ini dialect, and the env registry are the same source of truth.
+This page lists the vars most installs touch. The full registry (every `VANT_*` var mapped to its config key, including RAG, prune, marking, webhook, and QoS knobs) lives in the [Config Reference](/vant/reference/config): `config.get`, the ini dialect, and the env registry are the same source of truth.
 
-### Required
+Vant reads the process environment, not a `.env` file automatically. `vant init` writes `.env` with a generated `VANT_TOKEN_SECRET`; load it with `set -a; . ./.env; set +a` or export vars directly. Docker's `--env-file` performs that injection for a container.
+
+### Required for sync
 
 | Variable | Description | How to Get |
 |----------|------------|------------|
-| `GITHUB_TOKEN` | GitHub API token (or `VANT_GITHUB_TOKEN`) | [Create token](https://github.com/settings/tokens) |
+| `GITHUB_TOKEN` | GitHub API token for `vant sync` (export it in the environment; Vant does not auto-load `.env`) | [Create token](https://github.com/settings/tokens) |
 
-`GITHUB_TOKEN` is only required when you use sync / the GitHub API. A local, sync-less install runs fine with no token at all.
+`GITHUB_TOKEN` is only required when you use sync / the GitHub API. A local, sync-less install runs fine with no token at all. `vant sync` reads the repository from `GITHUB_REPO` in `config.ini`; `VANT_GITHUB_TOKEN` is accepted by the wider config layer and connectors, not by `vant sync`.
 
 ### Optional - Server
 
@@ -67,9 +90,10 @@ This page lists the vars most installs touch. The full registry (every `VANT_*` 
 | Variable | Description |
 |----------|------------|
 | `VANT_AUTH_KEY` | API key for the REST/MCP doors (the canonical secret; `VANT_API_KEY` and `VANT_MCP_API_KEY` still work as deprecated aliases) |
-| `VANT_TOKEN_SECRET` | Secret for signing auth tokens (required for multi-instance) |
+| `VANT_TOKEN_SECRET` | Signing key for auth tokens and signed audit/delete receipts; without it, tokens are ephemeral per process and do not survive a restart. `vant init` mints one into `.env`. |
 | `VANT_MCP_REQUIRE_KEY` | `true` forces key auth on MCP POSTs |
-| `VANT_MODE` / `VANT_API_KEY` | headless/api mode + door key for server runs |
+| `VANT_MODE` | Force `cli`, `mcp`, or `headless` mode |
+| `VANT_API_KEY` | Deprecated alias for `VANT_AUTH_KEY` |
 
 ### Optional - AI
 
@@ -83,8 +107,8 @@ This page lists the vars most installs touch. The full registry (every `VANT_*` 
 
 | Variable | Description | Default |
 |----------|------------|---------|
-| `MODEL_PATH` / `VANT_BRAIN_PATH` | Brain root / override (multibrain sits under `models/<type>/<brain>/` inside it) | models/private |
-| `VANT_BRAIN` | Active brain name (also the `vant migrate` import fallback) | `vant` |
+| `MODEL_PATH` / `VANT_BRAIN_PATH` | Legacy brain path overrides read by a few CLI paths; libraries resolve the active brain through `VANT_BRAIN` and `models/state.json` instead | `models/private` from `vant init`; otherwise the active brain |
+| `VANT_BRAIN` | Active brain name (also the `vant migrate --apply` import fallback) | `vant` |
 | `VANT_STORAGE_PATH` | State-store path | models/private |
 | `VANT_STORAGE_ENCRYPT` / `VANT_STORAGE_KEY` | At-rest encryption for the file store | off / - |
 | `VANT_MCP_PORT` / `VANT_MCP_BIND` | MCP server port / bind | 3457 / 127.0.0.1 |
@@ -93,10 +117,12 @@ This page lists the vars most installs touch. The full registry (every `VANT_*` 
 
 | Variable | Description | Default |
 |----------|------------|---------|
-| `VANT_GITHUB_REPO` | GitHub repo for storage/sync | dhaupin/vant |
+| `VANT_GITHUB_REPO` | Config-layer/connector GitHub repo (not read by `vant sync`) | dhaupin/vant |
 | `GITLAB_TOKEN` + `_URL` / `GITEA_TOKEN` + `_URL` / `BITBUCKET_TOKEN` | Sync credentials per non-GitHub host (provider auto-detected from the remote URL) | - |
 | `VANT_REMOTE_PROVIDER` (+ `VANT_REMOTE_*` family) | S3-compatible remote store (S3, R2, MinIO, B2); CLI `vant s3` | - |
 | `VANT_MESH_SECRET` | Sealed-carrier mesh secret for distributed installs | - |
+
+For `vant sync`, put `GITHUB_REPO=owner/repo` in `config.ini` (interactive `vant init` or `vant setup` asks for it). `vant sync` targets the current git branch unless you pass `--branch <name>`.
 
 ## TLS Setup
 
@@ -127,30 +153,21 @@ vant server --cert /etc/letsencrypt/live/yourdomain.com/fullchain.pem \
 
 ## Docker Setup
 
-Match the real image env contract (see the repo `Dockerfile`):
+Use the repo `Dockerfile` directly. It pins Node 26 Alpine, installs production dependencies with `npm ci --omit=dev`, runs as a non-root `vant` user, exposes ports 3456 and 3457, and starts `node bin/vant.js all`.
 
-```dockerfile
-FROM node:20-alpine
+The shipped compose file starts the same runtime:
 
-WORKDIR /app
-COPY package.json ./
-RUN npm install --omit=dev
-
-COPY . .
-
-ENV GITHUB_TOKEN=your_token
-ENV GITHUB_REPO=your-username/your-brain-repo
-
-EXPOSE 3456
-
-CMD ["vant", "server"]
+```bash
+docker compose up -d
 ```
+
+Inside the image the binds default to `0.0.0.0` so Docker port mapping works. Restrict exposure at the host edge by publishing on `127.0.0.1` or putting a TLS reverse proxy in front. The authoritative image contract is the [Deploy guide](/vant/getting-started/deploy) and repo `DEPLOY.md`. The default container command is `node bin/vant.js all`, which does not run the layout migration; on a legacy `models/` volume, run `docker exec vant node bin/vant.js migrate --apply` once.
 
 ## Security Checklist
 
-- [ ] Set `GITHUB_TOKEN`
+- [ ] Set `GITHUB_TOKEN` (only if you sync) and export it in the shell
 - [ ] Use TLS in production
-- [ ] Set `VANT_API_KEY` for server auth
+- [ ] Set `VANT_AUTH_KEY` for server auth (`VANT_API_KEY` is a deprecated alias)
 - [ ] Bind to localhost in development
 - [ ] Review firewall rules
 - [ ] Enable rate limiting
@@ -163,7 +180,7 @@ Set `GITHUB_TOKEN` environment variable.
 
 ### "Connection refused"
 
-Check server is running: `vant health`
+Check the server process and port; `vant health` reports local state, not whether a server process is listening.
 
 ### "TLS certificate error"
 

@@ -3,7 +3,7 @@ version: 0.8.6
 permalink: /advanced/search-architecture
 layout: default
 title: Search Architecture
-description: The search architecture - indexers, embeddings, and the hybrid ranking stack.
+description: The search architecture - corpus loading, embeddings, and the hybrid ranking stack.
 nav_order: 91
 ---
 
@@ -11,7 +11,7 @@ nav_order: 91
 
 ## The Problem
 
-Your brain lives in `models/private/` - thousands of files with learnings, decisions, context. When you search, it has to scan all of them. That's slow.
+Your brain lives in `models/private/<brain>/` - files with learnings, decisions, and context. When you search, Vant loads that corpus and filters it by query terms. The LTC text and lazy loading keep the path light.
 
 **Without optimization:**
 ```text
@@ -23,24 +23,24 @@ Query "python"
 = SLOW (seconds)
 ```
 
-## Solution: 3-Layer Speed
+## How a search runs
 
-| Layer | What | Speed |
-|-------|------|-------|
-| **LTC index** | Pre-built Long-Term-Core index over the corpus | Fast first hop |
+| Layer | What | Effect |
+|-------|------|--------|
+| **Corpus search** | Query terms matched against the loaded brain corpus | Keyword retrieval |
 | **Compact** | Accepted flag, NOT wired: no re-hydration skipping, no summaries | - |
 | **Lazy Load** | Defer heavy module loading | Fast boot |
 
-### Layer 1: The LTC Index
+### Layer 1: Corpus search and the LTC
 
-Search hits the LTC (Long Term Core) index instead of scanning raw files. Rebuild or refresh it with `freshLTC()`; read it with `getLTC()` (both real exports of lib/search.js).
+Search loads the brain corpus through `loadCorpus()` and matches query terms against it. The LTC (Long Term Core) is optional context, not a lookup index: async `getLTC()` reads the active brain's `start.md` (private first, public fallback), or joins the first three corpus documents when `start.md` is absent. `queryBrain()` puts that text in the context ahead of the labelled hits. `freshLTC()` is an exported async alias that calls `getLTC()`; there is no index cache to rebuild.
 
 ### Layer 2: Compact Mode (accepted, not wired)
 
-**There is no compact mode yet.** `lib/search.js` has no `compact` key at all: `search.query('python', { compact: true })` returns exactly the same results and the same re-hydrated context as `search.query('python')`, and `vant search --compact` prints its own notice ("Accepted for compatibility; rehydration skipping is not wired yet"). Do not rely on it to shorten an answer - pass a smaller `limit`/`maxTokens` instead.
+**There is no compact mode yet.** `lib/search.js` has no `compact` key at all: `search.query('python', { compact: true })` returns exactly the same results and the same re-hydrated context as `search.query('python')`, and `vant search --help` labels `--compact` as accepted for compatibility and says rehydration skipping is not wired yet. Do not rely on it to shorten an answer - pass a smaller `limit`/`maxTokens` instead.
 
 ```javascript
-// Full search + rehydrate (rehydrateMaxSize: 5000 bytes default)
+// Full search + rehydrate (rehydrateMaxSize: 51200 bytes default)
 const { results, context } = await search.query('python');
 
 // Accepted for compatibility, NOT read: the answer is identical to the call above.
@@ -56,13 +56,11 @@ Heavy modules slow boot? Load on-demand.
 **Lazy load delays heavy module loading until first use. Fast boot.**
 
 ```javascript
-// Before: loaded at startup
-const search = require('vant-os').search;  // ~2s load
-
-// After: loaded on first use (~50ms boot)
+// Load the search module only on the path that needs it
+const search = require('./lib/search');
 ```
 
-The search-hybrid module loads only when you call `search.hybrid()` or `search.query()`.
+The search module loads on first use; `vant.search` is a lazy accessor over `lib/search.js`.
 
 ## Islands Architecture
 
@@ -74,7 +72,7 @@ Query → Find islands → Re-hydrate context
   Bridge  Discovery    Full content
 ```
 
-Each brain file (`models/private/*.md`) is an island:
+Each brain file in `models/private/<brain>/` (and the public fallback in `models/public/<brain>/`) is an island:
 - Contains specific learnings
 - Connected to other islands via topics
 - Discoverable via search
@@ -87,25 +85,25 @@ Each brain file (`models/private/*.md`) is an island:
 | 1000 | ~10s | ~200ms |
 | 10000 | timeout | ~500ms |
 
-The LTC (Long Term Core) index is the "map". Git history is the "archive". Search uses the map to find islands, then re-hydrates from the archive.
+The LTC is the short wake-up context (`start.md` or the corpus head), not a lookup map. Git history is the archive. Search matches query terms across the loaded corpus and re-hydrates bounded context from the hits.
 
 ## API
 
 **Search module exposes all methods.**
 
 ```javascript
-const search = require('vant-os').search;
+const search = require('./lib/search');
 
-// Index access
-search.getLTC();        // current LTC index
-await search.freshLTC(); // rebuild it
+// LTC access
+await search.getLTC();        // read start.md or the first three corpus docs
+await search.freshLTC();      // alias for getLTC()
 
 // Search modes
 search.query('python');                       // RAG: search + rehydrate
 search.query('python', { compact: true });    // Accepted, NOT read (see Layer 2)
 search.hybrid('python');                      // keyword BM25 + resolved vector lane
 search.semantic('python', { limit: 10 });     // embedding-powered
-search.getSettings();  // { compressionThreshold: 2000, rehydrateMaxSize: 5000, ragLimitMax: 10, ragTokenLimit: 3000 }
+search.getSettings();  // { compressionThreshold: 5120, rehydrateMaxSize: 51200, ragLimitMax: 20, ragTokenLimit: 3000 }
 ```
 
 (The `getCacheStats`/`clearCache`/`searchLTC` surface was fiction - there is no query-result cache in lib/search.js and the text hop is `getLTC`.)
@@ -124,9 +122,9 @@ vant search python --mode rag -l 3   # --compact is accepted but does nothing ye
 
 Unchanged limits (lib/search.js getSettings + VAF check):
 - Query: 500 chars max (VAF-validated)
-- Re-hydrate: 5000 bytes max (`rehydrateMaxSize`)
-- Compression threshold: 2000 (`compressionThreshold`)
-- RAG limits: 10 results, 3000 tokens
+- Re-hydrate: 51200 bytes max (`rehydrateMaxSize`)
+- Compression threshold: 5120 (`compressionThreshold`)
+- RAG limits: 20 results, 3000 tokens
 
 ## Related
 

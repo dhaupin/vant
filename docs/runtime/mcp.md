@@ -3,550 +3,348 @@ version: 0.8.6
 permalink: /runtime/mcp
 layout: default
 title: MCP Server
-description: Connect any MCP client to a running Vant install - JSON-RPC tools auto-wired from modules, the /tools browser, and the auth posture.
+description: The Vant MCP door - HTTP JSON endpoints, tool tiers, authentication, the one-shot stdio dispatch, and the security chain.
 nav_order: 33
 ---
 # MCP Server
 
-Model Context Protocol (MCP) server exposes Vant's brain as tools for AI agents. Connect any AI to your persistent memory.
+Vant exposes its tool registry through an HTTP JSON door on port 3457. The door lists the exposed tools, runs one tool per request, and applies authentication, tool tiers, and the shared security pipeline. A one-shot stdio mode reads one JSON or YAML request from stdin.
 
 ## Quick Start
 
-Start the server:
-
 ```bash
-# Start the server
+# Start the HTTP door (default port 3457)
+vant mcp
+
+# Or run the bin directly
 node bin/mcp.js --server
 
-# Or with CLI
-vant mcp
-```
-
-The MCP server runs on port **3457** by default:
-
-| Endpoint | Method | Description |
-|----------|--------|-------------|
-| `/mcp/tools` | GET | List all available tools (alias: `/tools`) |
-| `/mcp/exec` | POST | Execute a tool |
-| `/health` | GET | Server health check |
-
-### Connect a client
-
-Full MCP clients (Claude Desktop, Cursor, and similar) speak stdio. Point them at the command, not a URL:
-
-```json
-{
-  "mcpServers": {
-    "vant": {
-      "command": "vant",
-      "args": ["mcp", "--stdio"]
-    }
-  }
-}
-```
-
-Callers that prefer raw HTTP do not need an MCP client at all. Browse the catalog, then execute one tool:
-
-```bash
+# Check health and list the exposed tools
+curl -s http://127.0.0.1:3457/health
 curl -s http://127.0.0.1:3457/mcp/tools
-
-curl -s -X POST http://127.0.0.1:3457/mcp/exec \
-  -H "Content-Type: application/json" \
-  -d '{"tool": "vant_get_memory", "args": {"category": "learnings", "filename": "lessons"}}'
 ```
 
-Responses are plain JSON: `{"result": ...}` on success, `{"error": ...}` on failure. The JSON-RPC 2.0 `tools/call` envelope is a REST-server thing (`POST /call` on port 3456), not an MCP-server thing.
-
-### Port Configuration
-
-**Default: 3457**, Works out of the box. Change via environment:
-
-```bash
-# Via environment variable (recommended)
-export VANT_MCP_PORT=4000
-vant mcp --server
-
-# Via CLI flag
-vant mcp --server --port 4000
-```
-
-The server uses `VANT_MCP_PORT` from environment, falls back to 3457 if unset.
-
----
-
-## Remote Access
-
-By default, MCP binds to `127.0.0.1` (localhost only) for security. To expose to network:
-
-```bash
-# Bind to all interfaces (REMOTE - put TLS in front, see next section)
-export VANT_MCP_BIND=0.0.0.0
-vant mcp --server
-```
-
-### TLS / HTTPS
-
-The MCP door itself has no built-in TLS. For production remote access, front it with a reverse proxy. Caddy provisions certificates automatically:
-
-```bash
-# Caddyfile (place next to Caddyfile in project root)
-mcp.yourdomain.com:3457 {
-    reverse_proxy localhost:3457
-}
-```
-
-Then run Caddy:
-```bash
-caddy run
-```
-
-If you would rather serve TLS natively on a Vant door, the REST sidecar does it: `vant server --cert /path/to/cert.pem --key /path/to/key.pem` (port 3456; VANT_SERVER_CERT/VANT_SERVER_KEY, see the REST API reference).
-
-### Environment Variables
-
-| Variable | Default | Description |
-|----------|---------|-------------|
-| `VANT_MCP_PORT` | 3457 | Server port |
-| `VANT_MCP_BIND` | 127.0.0.1 | Bind address |
-| `VANT_MCP_REQUIRE_KEY` | false | Require auth on POSTs |
-| `VANT_MCP_API_KEY` | - | The API key (deprecated alias of VANT_AUTH_KEY) |
-| `VANT_SERVER_CERT` | - | TLS cert path (REST sidecar, `vant server`) |
-| `VANT_SERVER_KEY` | - | TLS key path (REST sidecar, `vant server`) |
-| `VANT_SERVER_INSECURE` | false | Allow HTTP off loopback (explicit opt-in) |
-
----
-
-## Security Chain
-
-MCP uses a security chain for all requests:
-
-1. **VAF** - Input validation, path traversal protection
-2. **Rate-Limit** - Per-IP request limiting
-3. **Auth** - API key validation (optional)
-4. **Escrow** - Budget checks for writes
-
-```bash
-# Require API key on POSTs
-VANT_MCP_REQUIRE_KEY=1 vant mcp
-```
-
-### Failed Attempts
-
-After 5 failed auth attempts, access is locked for 60 seconds.
-
----
-
-## Unified API
-
-MCP uses the **unified lib/api.js** for consistent execution:
-
-- **Hooks**: Pre/post execution hooks for logging
-- **Auth**: Unified authentication with lockout after 5 failures
-- **Mode**: MCP mode detection for framework
-
-```bash
-# Run the MCP server with debug output (always on in this mode)
-vant mcp
-```
-
-### Authentication
-
-Open on loopback by default. Require a key for POSTs, then send it in a header (never as a tool argument):
-
-```bash
-# Require keys
-VANT_MCP_REQUIRE_KEY=1 vant mcp
-
-# The key itself: env var, or `vant config set mcp.apiKey <key>`
-export VANT_MCP_API_KEY=your-secret-key
-
-curl -X POST http://localhost:3457/mcp/exec \
-  -H "x-api-key: $VANT_MCP_API_KEY" \
-  -H "Content-Type: application/json" \
-  -d '{"tool": "vant_health"}'
-```
-
-After 5 failed auth attempts, access is locked for 60 seconds (lockouts persist across restarts). A valid habitat token (`vant_...`) also satisfies the gate.
-
----
+The default port is **3457** and the default bind address is `127.0.0.1`.
 
 ## HTTP Endpoints
 
-The MCP server also speaks plain HTTP: two real endpoints and two kept aliases.
-
-| Method | Path | What |
-|--------|------|------|
-| GET | `/mcp/tools` | List registered tools with input schemas |
+| Method | Path | What it does |
+|--------|------|--------------|
+| GET | `/mcp/tools` | List the exposed tools with their input schemas and `guestClass` |
+| GET | `/tools` | Legacy alias. Returns the same tool array without the `{ tools }` wrapper |
 | POST | `/mcp/exec` | Execute one tool |
-| GET | `/tools` | Legacy alias of `/mcp/tools` |
-| GET | `/health` | Liveness ping (`{ "status": "ok" }`) |
+| GET | `/mcp/events` | Server-sent event stream (alias: `/events`) |
+| GET | `/health` | Liveness check with `face`, `version`, `status`, and `timestamp` |
 
-### List tools
-
-```bash
-curl http://localhost:3457/mcp/tools
-```
+`GET /mcp/tools` returns `{ "tools": [...] }`. The legacy `GET /tools` returns the array directly. Each tool row carries `name`, `description`, `inputSchema`, and `guestClass` (`read`, `write`, or `admin`). A valid operator seat token adds an `allowed` flag for each tool.
 
 ### Execute a tool
 
-The exec body accepts both the flat shape and a JSON-RPC-style shape:
+`POST /mcp/exec` accepts the flat shape or a JSON-RPC-style shape:
 
 ```bash
-curl -X POST http://localhost:3457/mcp/exec \
+curl -s -X POST http://127.0.0.1:3457/mcp/exec \
   -H "Content-Type: application/json" \
-  -d '{"tool": "vant_get_memory", "args": {"file": "identity.md"}}'
+  -d '{"tool": "brain_read", "args": {"name": "identity"}}'
 
-# Same call, JSON-RPC style
-curl -X POST http://localhost:3457/mcp/exec \
+# Same call in method/params form
+curl -s -X POST http://127.0.0.1:3457/mcp/exec \
   -H "Content-Type: application/json" \
-  -d '{"method": "vant_get_memory", "params": {"file": "identity.md"}}'
+  -d '{"method": "brain_read", "params": {"name": "identity"}}'
 ```
 
-Responses are plain JSON: `{"result": ...}` on success, `{"error": ...}` on failure. There is no `tools/call` envelope and no `POST /call` route.
+A successful call returns `{ "result": ... }` with HTTP 200. A refusal or fault thrown by the tool uses the HTTP status from `lib/error.js` and a typed error body; a 5xx body hides internal details and carries a `requestId`. A returned tool refusal stays inside `result` with `isError: true`.
 
-### Authentication
+The standalone REST sidecar on port 3456 is a separate surface. It has its own `POST /call` route (including a JSON-RPC `tools/call` shape) and is documented in [REST API Reference](/vant/reference/rest-api).
 
-Open on loopback by default. `vant config set mcp.requireKey true` (or env `VANT_MCP_REQUIRE_KEY=true`) requires `x-api-key` or `Authorization: Bearer` on POSTs; habitat tokens (`vant_...`) are accepted too and anchor the request to its RLS subject:
+### Event stream
+
+`GET /mcp/events` (or `GET /events`) streams server events as `text/event-stream`. When `mcp.requireKey` is on, this endpoint requires the same credential rule as `/mcp/exec`. It accepts dashboard event families only, sanitizes payloads, caps the pod at 32 concurrent taps, and re-checks guest tokens while the stream is open.
+
+### Port and bind
+
+Change the port with `VANT_MCP_PORT` or `-p/--port`. Change the bind address with `VANT_MCP_BIND`.
 
 ```bash
-curl -H "Authorization: Bearer $VANT_API_KEY" http://localhost:3457/mcp/tools
+VANT_MCP_PORT=4000 vant mcp --server
+node bin/mcp.js --server --port 4000
+VANT_MCP_BIND=0.0.0.0 vant mcp --server
 ```
 
-The curated REST route table (brain, streams, trust, market) is a separate embedder surface on port 3456: [REST API Reference](/vant/reference/rest-api), wire map in [RPC](/vant/advanced/rpc).
+`vant mcp` with extra flags delegates to `bin/mcp.js`, so `--port`, `--stdio`, and `--help` work through the main CLI.
 
----
+### TLS
 
-## Tool Reference
+The MCP door has no built-in TLS listener. For remote access, bind it to loopback and put a TLS reverse proxy in front of it. The REST sidecar (`vant server`) supports native TLS with `--cert` and `--key` (or `VANT_SERVER_CERT` and `VANT_SERVER_KEY`).
 
-The complete, current catalog lives in [MCP Tools Reference](/vant/reference/mcp-tools), kept true to the registry (each entry lists its params and examples and matches `mcp.execute` behavior). The registry GROWS by design - every core library pass auto-wires new verbs - so this page never hard-codes a count: run `tools/list` against the live server (or GET /tools) for the authoritative number.
+## Tool Tiers
 
-The nine core brain tools:
+A fresh install exposes only the read-only `core` tier. The MCP HTTP door lists and runs only exposed tools. A hidden tool answers the same `{ "error": "not found", "tool": "..." }` result as an unknown tool, so the door does not reveal whether a hidden tool exists.
 
-| Tool | Description | Params |
-|------|-------------|--------|
-| `vant_get_memory` | Read brain file | `category`, `filename` |
-| `vant_set_memory` | Write brain file | `category`, `filename`, `content` |
-| `vant_list_branches` | List branches | - |
-| `vant_create_branch` | Create branch | `name` |
-| `vant_switch_branch` | Switch branch | `name` |
-| `vant_commit` | Commit changes | `message` |
-| `vant_sync` | Push/pull | - |
-| `vant_lock` | Lock brain | `action` (acquire/release/status/force-release/mutex/lease) |
-| `vant_health` | Health check | - |
+| Tier | How it is exposed |
+|------|-------------------|
+| `core` | Exposed by default |
+| `extended` | `vant tools enable <name>`, or `VANT_TOOL_TIER=extended` for the whole tier |
+| `admin` | `vant tools enable --grant <name>` (explicit grant), or `VANT_TOOL_TIER=all` |
 
-Sample of the wider surface (full list in the reference):
-
-| Tool | Description | Params |
-|------|-------------|--------|
-| `vant_search_hybrid` | keyword BM25 plus the resolved vector lane | `query`, `topK` |
-| `vant_config_get` | Get config (flags then brain then global) | `key` |
-| `vant_config_set` | Set config (persists to current brain) | `key`, `value` |
-| `vant_habitat_mintToken` | Mint a bearer RLS token | `agentId`, `ttlMs?` |
-| `escrow_*` | Escrow budgets/holds/pools | see reference |
-| `stream_enqueue/poll/lease…` | The work queue | see reference |
-| `brain_migration_status` | Brain layout status | - |
-
----
-
-## Error Handling
-
-Failures cross the wire as JSON with a `result.error` payload (tool-level results) or a bare `{error: '...'}` (thrown handlers). Error codes follow [lib/error.js](https://github.com/dhaupin/vant/blob/main/lib/error.js) - the code's [Errors reference](/vant/reference/errors) is the catalog. Common ones:
-
-- `Security check failed` - input failed VAF validation
-- `Circuit open` - QoS circuit breaker open (too many failures); wait and retry
-- `Server busy` - max concurrent requests reached
-- `Unknown tool` - tool name not registered
-
-Handlers increasingly return typed not-blessed results, e.g. `{added:false, reason}` (citations lock unavailable) or `{encoded:false, error, code}` (stego path blocked) - check the flag, don't assume success.
-
-## Running Modes
-
-### HTTP Server (Default)
-Start the HTTP server:
+Inspect the current surface and counts with:
 
 ```bash
-vant mcp --server           # Default port 3457
-vant mcp --server --port 8080  # Custom port
-
-# Or directly
-node bin/mcp.js --server
+vant tools list --tier
+vant tools list --json
+vant tools enable vant_search_hybrid
+vant tools enable --grant vant_lock
 ```
 
-### STDIO Mode (for AI SDK)
-Run in STDIO mode for AI SDK integration:
+The current tree has 354 registered tools: 15 core, 280 extended, and 59 admin. The registry grows over time, so use `vant tools list --json` for the live counts. The full catalog is in [MCP Tools Reference](/vant/reference/mcp-tools).
 
-```bash
-vant mcp --stdio
-node bin/mcp.js --stdio
-```
-
-### With Configuration
-Set via environment variables (there is no config.ini reader in the MCP server - the `VANT_*` envs are the config surface):
-
-```bash
-VANT_MCP_PORT=3457 vant mcp --server
-# Optional key auth (header x-api-key / Bearer):
-export VANT_MCP_API_KEY=your-secret-key
-export VANT_MCP_REQUIRE_KEY=true
-```
-
-## Available Tools
-
-The registry is hand-registered and auto-wired per module, so the count drifts by design (it passed 300 in pass 205 and grows with every library wave) - do not trust any number printed HERE; the authoritative, kept-true catalog (params + examples per tool) is [MCP Tools Reference](/vant/reference/mcp-tools), and `tools/list` on the live server is always exact. This page deliberately keeps only the nine core brain tools and the integration examples.
-
-## API Examples
-
-### List Available Tools
-List available MCP tools:
-
-```bash
-curl http://localhost:3457/tools
-```
-
-Returns:
-```json
-{
-  "tools": [
-    {
-      "name": "vant_get_memory",
-      "description": "Read current brain state from Vant...",
-      "inputSchema": { "type": "object", "properties": { ... } }
-    }
-  ]
-}
-```
-
-### Get Brain Memory
-Read a brain file via MCP (category plus filename):
-
-```bash
-curl -X POST http://localhost:3457/mcp/exec \
-  -H "Content-Type: application/json" \
-  -d '{"tool": "vant_get_memory", "args": {"category": "learnings", "filename": "lessons"}}'
-```
-
-### Write to Brain
-Write content to a brain file (category, filename, content):
-
-```bash
-curl -X POST http://localhost:3457/mcp/exec \
-  -H "Content-Type: application/json" \
-  -d '{"tool": "vant_set_memory", "args": {"category": "lessons", "filename": "pass-137", "content": "# Lessons Learned\n\n- Test changes before committing"}}'
-```
-
-### List Branches
-List all brain branches:
-
-```bash
-curl -X POST http://localhost:3457/mcp/exec \
-  -H "Content-Type: application/json" \
-  -d '{"tool": "vant_list_branches"}'
-```
-
-### Create Branch
-Create a new brain branch:
-
-```bash
-curl -X POST http://localhost:3457/mcp/exec \
-  -H "Content-Type: application/json" \
-  -d '{"tool": "vant_create_branch", "args": {"name": "experiment-1"}}'
-```
-
-### Switch Branch
-Switch the active brain:
-
-```bash
-curl -X POST http://localhost:3457/mcp/exec \
-  -H "Content-Type: application/json" \
-  -d '{"tool": "vant_switch_branch", "args": {"name": "agent-1"}}'
-```
-
-### Commit Changes
-Commit current changes with a message:
-
-```bash
-curl -X POST http://localhost:3457/mcp/exec \
-  -H "Content-Type: application/json" \
-  -d '{"tool": "vant_commit", "args": {"message": "Updated memory with new learnings"}}'
-```
-
-### Sync with GitHub
-Push or pull the brain from GitHub:
-
-```bash
-curl -X POST http://localhost:3457/mcp/exec \
-  -H "Content-Type: application/json" \
-  -d '{"tool": "vant_sync", "args": {"direction": "push"}}'
-```
-
-### Acquire Lock (for multi-agent)
-Acquire the brain lock:
-
-```bash
-curl -X POST http://localhost:3457/mcp/exec \
-  -H "Content-Type: application/json" \
-  -d '{"tool": "vant_lock", "args": {"action": "acquire", "agentId": "agent-1"}}'
-```
-
-### Release Lock
-Release the brain lock:
-
-```bash
-curl -X POST http://localhost:3457/mcp/exec \
-  -H "Content-Type: application/json" \
-  -d '{"tool": "vant_lock", "args": {"action": "release", "agentId": "agent-1"}}'
-```
-
-### Health Check
-Check if MCP server is running:
-
-```bash
-curl http://localhost:3457/health
-```
+The current core tier is `brain_read`, `brain_list`, `brain_current`, `brain_stack`, `brain_load`, `brain_migration_status`, `vant_health`, `vant_boot_status`, `vant_sandbox_status`, `vant_island_status`, `vant_framework_status`, `vant_config_get`, `vant_sync_status`, `escrow_status`, and `compute_status`.
 
 ## Authentication
 
-### Enable API Key (Recommended)
-Set the key via env or brain config:
+Open on loopback by default. Set the key, then enable the gate:
 
 ```bash
-# Environment variable
-export VANT_MCP_API_KEY=your-secret-key
+# Canonical environment variables
+export VANT_AUTH_KEY=your-secret-key
+export VANT_MCP_REQUIRE_KEY=true
 
-# Or via config
+# Or persist the key and the gate in the current brain
 vant config set mcp.apiKey your-secret-key
 vant config set mcp.requireKey true
 ```
 
-### Authenticated Request
+When `mcp.requireKey` is on, POST `/mcp/exec` and GET `/mcp/events` require a credential. Send the shared key in `x-api-key` or `Authorization: Bearer`. A valid habitat token (`vant_...`), guest token (`vguest_...`), or operator seat token (`vopcap_...`) also satisfies the door boundary and carries its own identity and limits.
+
 ```bash
-curl -H "x-api-key: your-secret-key" \
+curl -X POST http://127.0.0.1:3457/mcp/exec \
+  -H "x-api-key: $VANT_AUTH_KEY" \
   -H "Content-Type: application/json" \
-  -X POST http://localhost:3457/mcp/exec \
   -d '{"tool": "vant_health"}'
 ```
 
-## Integration Examples
+`VANT_AUTH_KEY` is the canonical auth variable. `VANT_API_KEY` and `VANT_MCP_API_KEY` are deprecated aliases that still work for this release and warn once when used. The resolver order is explicit key, `VANT_AUTH_KEY`, deprecated aliases, persisted `mcp.apiKey`, then none.
 
-### Node.js Client
+Do not put a credential in a URL query string. Both HTTP doors refuse credential-shaped query parameters (`token`, `api_key`, `key`, `secret`, `password`, `signature`, and similar names) before routing.
+
+The MCP door applies a per-client request limiter (default 240 requests per 30-second window; `VANT_MCP_RATE_LIMIT` overrides it, and `VANT_MCP_TRUST_PROXY=1` makes the limiter use a trusted proxy header). Repeated failed key attempts are not wired to the `Auth` lockout helper at this door; the rate limiter is the bound in front of it.
+
+## Configuration
+
+| Variable | Default | What it controls |
+|----------|---------|------------------|
+| `VANT_MCP_PORT` | `3457` | HTTP listen port |
+| `VANT_MCP_BIND` | `127.0.0.1` | Listen address |
+| `VANT_MCP_REQUIRE_KEY` | `false` | Require a credential on `/mcp/exec` and `/mcp/events` |
+| `VANT_AUTH_KEY` | unset | Canonical auth key |
+| `VANT_API_KEY`, `VANT_MCP_API_KEY` | unset | Deprecated aliases for `VANT_AUTH_KEY` |
+| `VANT_MCP_RATE_LIMIT` | `240` per 30 s | Per-client request budget; `0` disables |
+| `VANT_MCP_TRUST_PROXY` | unset | Set to `1`/`true` to trust proxy forwarding headers |
+| `VANT_TOOL_TIER` | `core` | Expose `core`, `extended`, or `all` |
+| `VANT_MCP_SERVE_WEB` | unset | Directory of a built frontend served at `/` by the door |
+
+`mcp.requireKey` and `mcp.apiKey` can also be stored with `vant config set`. The port and bind address are read from the environment.
+
+### Permission keys
+
+The MCP door has no separate `config.ini` parser. The `VANT_*` variables above, persisted brain config keys (`mcp.requireKey`, `mcp.apiKey`, `mcp.serveWeb`), and stored tool-tier state are its configuration surfaces.
+
+## Security Chain
+
+Every `POST /mcp/exec` request goes through these gates before a handler runs:
+
+1. **Door authentication** when `mcp.requireKey` is on.
+2. **Credential checks** for guest tokens, operator seat tokens, and habitat tokens.
+3. **Tier gate** on the resolved tool. A hidden tool looks unknown. The Host header must be loopback (DNS-rebinding guard), cross-origin POSTs are refused, and bodies must be `application/json`.
+4. **Guest policy** when a guest token is present: role capability map, per-guest tool allowlist, admin-authority refusal, read budget, write budget, and response cap.
+5. **Operator seat policy** when a seat token is present: fixed tool allowlist and safe config key allowlist.
+6. **Payload gate**: the request body is capped at 1 MiB, and JSON text is checked for duplicate keys, excessive depth, oversized strings, and undeclared arguments before dispatch.
+7. **Shared security pipeline**: sandbox capability gate, VAF input validation, QoS rate limit, and escrow approval or quota, then the tool handler.
+
+The pipeline and payload rules are shared with the CLI and REST surfaces. See [Tool Payloads](/vant/security/tool-payloads), [Sandbox](/vant/security/sandbox), [VAF](/vant/security/vaf), and [Escrow](/vant/security/escrow).
+
+## Core Tool Examples
+
+The core tier is read-only and works without extra tool enablement.
+
+### Read a brain file
+
+```bash
+curl -s -X POST http://127.0.0.1:3457/mcp/exec \
+  -H "Content-Type: application/json" \
+  -d '{"tool": "brain_read", "args": {"name": "identity"}}'
+```
+
+### Load note files by name
+
+`brain_load` takes a single name or an array in `brains`:
+
+```bash
+curl -s -X POST http://127.0.0.1:3457/mcp/exec \
+  -H "Content-Type: application/json" \
+  -d '{"tool": "brain_load", "args": {"brains": ["identity", "lessons"]}}'
+```
+
+### Check health and status
+
+```bash
+curl -s -X POST http://127.0.0.1:3457/mcp/exec \
+  -H "Content-Type: application/json" \
+  -d '{"tool": "vant_health"}'
+
+curl -s -X POST http://127.0.0.1:3457/mcp/exec \
+  -H "Content-Type: application/json" \
+  -d '{"tool": "vant_sync_status"}'
+```
+
+### Read configuration
+
+```bash
+curl -s -X POST http://127.0.0.1:3457/mcp/exec \
+  -H "Content-Type: application/json" \
+  -d '{"tool": "vant_config_get", "args": {"key": "mcp.requireKey"}}'
+```
+
+### Wider tools
+
+Extended tools must be enabled first:
+
+```bash
+vant tools enable vant_search_hybrid
+curl -s -X POST http://127.0.0.1:3457/mcp/exec \
+  -H "Content-Type: application/json" \
+  -d '{"tool": "vant_search_hybrid", "args": {"query": "authentication", "topK": 5}}'
+```
+
+`vant_get_memory` and `vant_set_memory` are extended tools with `category` and `filename` arguments (`content` is also required for writes). `vant_lock` is an admin tool and needs `vant tools enable --grant vant_lock`.
+
+## Search Brain
+
+The base search tool (`vant_search`, extended) takes `query` and an optional `limit`:
+
+```bash
+vant tools enable vant_search
+curl -s -X POST http://127.0.0.1:3457/mcp/exec \
+  -H "Content-Type: application/json" \
+  -d '{"tool": "vant_search", "args": {"query": "python", "limit": 3}}'
+```
+
+Hybrid mode (`vant_search_hybrid`, extended) takes `query` and an optional `topK`. It runs keyword ranking and, when a vector lane is configured, fuses the resolved lane ranking into the result. See [Brain Search](/vant/memory/search) for the modes and result labels.
+
+```bash
+vant tools enable vant_search_hybrid
+curl -s -X POST http://127.0.0.1:3457/mcp/exec \
+  -H "Content-Type: application/json" \
+  -d '{"tool": "vant_search_hybrid", "args": {"query": "authentication", "topK": 5}}'
+```
+
+## Running Modes
+
+### HTTP Server (Default)
+
+```bash
+vant mcp --server
+vant mcp --server --port 8080
+node bin/mcp.js --server
+```
+
+### One-shot STDIO Dispatch
+
+`vant mcp --stdio` reads ONE JSON or YAML request from stdin, writes ONE JSON-RPC-style response to stdout, and exits. It is not a full MCP stdio transport: it does not implement the MCP initialize handshake or a long-lived request loop.
+
+```bash
+echo '{"method":"brain_list","params":{},"id":1}' | vant mcp --stdio
+```
+
+The `method` value is an exposed tool name. A hidden or unknown tool returns the same `not found` refusal. Payload text checks apply before dispatch, and a malformed or oversized request returns a JSON-RPC parse error (`-32700`).
+
+Do not configure a standard MCP stdio client to launch `vant mcp --stdio`. Use the HTTP endpoints, or bridge them through a client that supports custom JSON tools.
+
+## Error Handling
+
+Success returns `{ "result": ... }` with HTTP 200. Tool-level refusals stay in `result`:
+
+```json
+{
+  "result": {
+    "error": "Brain not found: missing",
+    "code": "BRAIN_NOT_FOUND",
+    "isError": true
+  }
+}
+```
+
+A thrown refusal or fault uses the shared HTTP status table. The body carries a typed `error`, usually a `code`, and a `requestId` for faults. A 500-class response never echoes internal paths or stack text.
+
+Pre-dispatch auth, guest, and operator seat refusals return HTTP 401, 403, or 429 with a JSON-RPC error body:
+
+```json
+{
+  "jsonrpc": "2.0",
+  "error": { "code": -32600, "message": "Unauthorized" },
+  "id": null
+}
+```
+
+Common codes:
+
+- `E_TOOL_ARGUMENT_UNKNOWN` - the tool schema does not declare that argument
+- `VAF_PATH_BLOCKED` - a path failed traversal or containment checks
+- `RATE_LIMITED` or `RATE_LIMIT_EXCEEDED` - the QoS or door limiter refused the call
+- `STORAGE_LIMIT_EXCEEDED` - a body or payload exceeded its cap
+- `not found` - unknown, hidden, or refused-by-tier tool
+
+See the [Errors reference](/vant/reference/errors) for the full code catalog.
+
+## Client Examples
+
+### Node.js
+
 ```javascript
 async function callVantTool(tool, args = {}) {
-    const response = await fetch('http://localhost:3457/mcp/exec', {
+    const response = await fetch('http://127.0.0.1:3457/mcp/exec', {
         method: 'POST',
         headers: {
             'Content-Type': 'application/json',
-            'x-api-key': process.env.VANT_MCP_API_KEY
+            'x-api-key': process.env.VANT_AUTH_KEY
         },
         body: JSON.stringify({ tool, args })
     });
     return response.json();
 }
 
-// Get brain
-const memory = await callVantTool('vant_get_memory', {
-    category: 'learnings',
-    filename: 'lessons'
-});
-
-// Write to brain
-await callVantTool('vant_set_memory', {
-    category: 'lessons',
-    filename: 'new-lesson',
-    content: '# New Lesson\n\nRemember to test first!'
-});
+const health = await callVantTool('vant_health');
+const identity = await callVantTool('brain_read', { name: 'identity' });
 ```
 
-### Python Client
+### Python
+
 ```python
 import requests
 
 def call_vant_tool(tool, args=None):
     response = requests.post(
-        'http://localhost:3457/mcp/exec',
+        'http://127.0.0.1:3457/mcp/exec',
         json={'tool': tool, 'args': args or {}},
         headers={'x-api-key': 'your-secret-key'}
     )
     return response.json()
 
-# Get memory
-memory = call_vant_tool('vant_get_memory', {'category': 'learnings', 'filename': 'lessons'})
-
-# Set memory
-call_vant_tool('vant_set_memory', {
-    'category': 'goals',
-    'filename': 'current',
-    'content': '# Goals\n\n- Complete the project'
-})
+health = call_vant_tool('vant_health')
+identity = call_vant_tool('brain_read', {'name': 'identity'})
 ```
 
-### Search Brain
-Search the brain via MCP. The base tool takes a query and a limit:
+## Security Notes
 
-```bash
-curl -X POST http://localhost:3457/mcp/exec \
-  -H "Content-Type: application/json" \
-  -d '{"tool": "vant_search", "args": {"query": "python", "limit": 3}}'
-```
-
-Hybrid mode (keyword BM25, fused with the resolved vector lane) is its own tool:
-
-```bash
-curl -X POST http://localhost:3457/mcp/exec \
-  -H "Content-Type: application/json" \
-  -d '{"tool": "vant_search_hybrid", "args": {"query": "authentication", "topK": 5}}'
-```
-
-The other flavors (`vant_search_semantic`, `vant_search_multiquery`, `vant_search_hyde`) follow the same pattern. What each mode does and when to reach for it: [Brain Search](/vant/memory/search).
-
-## Error Handling
-
-Errors come back two ways. A tool-level error rides inside the result:
-
-```json
-{
-  "result": {
-    "error": "Circuit open: too many failures. Wait and retry."
-  }
-}
-```
-
-A thrown handler error replaces the body entirely:
-
-```json
-{
-  "error": "Brain not found"
-}
-```
-
-Common errors:
-- `Security check failed` - Input validation failed (VAF)
-- `Circuit open` - Too many failures, wait and retry
-- `Server busy` - Max concurrent requests reached
-- `Unknown tool` - Tool name not found
-
-## Configuration Options
-
-| Setting | Default | Description |
-|---------|---------|-------------|
-| `VANT_MCP_PORT` | 3457 | Server port |
-| `VANT_MCP_BIND` | 127.0.0.1 | Bind address |
-| `VANT_MCP_API_KEY` | - | API key for auth |
-| `VANT_MCP_REQUIRE_KEY` | false | Force auth on POSTs |
-
-## Security
-
-MCP uses VAF (Vant Application Firewall) for input validation:
-
-- All endpoints validated with VAF
-- File parameters use `type: 'path'` to block traversal
-- String content blocks: newlines, XSS, shell commands
-- Rate limiting enabled
-- Circuit breaker prevents cascade failures
-
-For multi-line content, write directly to `models/private/` instead of via MCP.
+- All POST bodies are capped at 1 MiB, and JSON text is rejected for duplicate keys, excessive depth, and oversized strings before dispatch.
+- Declared tool schemas are closed when they define `properties`: an undeclared argument is refused. A legacy schema with no `properties` stays permissive. See [Tool Payloads](/vant/security/tool-payloads).
+- File and path arguments are validated with containment and traversal checks. Brain prose writes accept normal multiline text through VAF's prose mode; size and pattern limits still apply.
+- `vant_config_get` and `brain_read` redact secret values before returning them.
+- Guest and operator seat tokens have their own role, allowlist, budget, and response bounds. See [Multi-Guest Auth](/vant/security/multi-guest-auth).
 
 ## Related
 
-- [Security Guide](/vant/security/) - Input validation
-- [Multi-Agent](/vant/multi-agent/agents) - Branch workflow
-- [CLI Reference](/vant/reference/cli) - All commands
+- [Security Guide](/vant/security/) - input validation and the security chain
+- [MCP Tools Reference](/vant/reference/mcp-tools) - every registered tool and its parameters
+- [Multi-Agent](/vant/multi-agent/agents) - agent workflow
+- [CLI Reference](/vant/reference/cli) - all commands

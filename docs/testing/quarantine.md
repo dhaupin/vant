@@ -50,7 +50,7 @@ node scripts/test-quarantine.js --json   # machine report
 node scripts/test-quarantine.js --root DIR
 ```
 
-The gate reads `tests/**/*.test.js` and looks for literal skip forms:
+The gate walks `tests/` for test files and looks for literal skip forms:
 
 - `describe.skip(`, `suite.skip(`, `context.skip(` (`SUITE_SKIP`)
 - `it.skip(`, `test.skip(`, `spec.skip(` (`TEST_SKIP`)
@@ -58,7 +58,7 @@ The gate reads `tests/**/*.test.js` and looks for literal skip forms:
 - a `skip: true` option (`SKIP_OPTION`)
 - a `SKIP` comment marker (`SKIP_COMMENT`)
 
-It then refuses, with exit 1, on any of four problems:
+It then refuses, with exit 1, on any of six problems:
 
 | Code | Meaning |
 |---|---|
@@ -67,6 +67,7 @@ It then refuses, with exit 1, on any of four problems:
 | `EXPIRED` | The entry is past its `expires` date |
 | `INVALID_ENTRY` | The entry breaks the field rules above |
 | `SECURITY_QUARANTINE` | The entry would quarantine a suite that grades a security property |
+| `REGISTER_UNREADABLE` | The register file is not valid JSON or not a JSON array |
 
 Exit 2 is a usage error. Exit 0 means every skip in the tree is lodged and inside its clock.
 
@@ -92,7 +93,7 @@ The gate runs in the `ci` job of every push and pull request:
   run: npm run lint:quarantine
 ```
 
-A register entry past its `expires` date fails that job. So does a skip with no entry, an entry with no skip, and an entry that breaks the field rules. The gate is static and read-only, so it costs about a tenth of a second and never touches a suite.
+A register entry past its `expires` date fails that job. So does a skip with no entry, an entry with no skip, an entry that breaks the field rules, an unreadable register, and an entry for a security suite. The gate is static and read-only, so it costs about a tenth of a second and never touches a suite.
 
 Run it locally before a push: `npm run lint:quarantine`.
 
