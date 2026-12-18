@@ -10,6 +10,10 @@
       "title": "the base tip's own gates were red",
       "sections": [
         {
+          "name": "Round 193: The floor wall's shallow clone, and a mirror pin that no longer needs the runtime's type stripping",
+          "items": []
+        },
+        {
           "name": "Round 192: Live board search, views, pins, and drawer; audit export and saved filters; route titles and focus",
           "items": []
         },
