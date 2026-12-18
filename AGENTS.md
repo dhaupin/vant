@@ -4062,3 +4062,53 @@ The docs accuracy pass reported code drift that was cheap to fix:
 - `bin/stego.js` used the wrong arity and option names for `encodeBrain`/`decodeBrain`, called missing `brain.compress()`, and double-encoded recovered JSON. Snapshot now gathers `transform.gather({})`, checks `getCapacity`, and encodes with `{ password }`; recover decodes with `{ password }` and writes the payload text directly.
 
 Pins: `tests/vant-learn-think.test.js` and `tests/stego-cli-snapshot.test.js`.
+## Discovery: 2026-12-02 - Round 186j (a registry object answers inherited keys)
+
+### The defect (vant#773)
+`lib/record-alg.js` guarantees "an unknown algorithm is never minted". It
+minted them anyway:
+
+```
+__proto__   | statusOf: undefined | seal: MINTED alg=__proto__
+constructor | statusOf: undefined | seal: MINTED alg=constructor
+```
+
+`ALGORITHMS` is a plain object literal indexed directly, so
+`ALGORITHMS['__proto__']` answers `Object.prototype` - a TRUTHY non-entry - and
+the `if (!entry) return 'unknown'` guard never fires. `statusOf` then returned
+`entry.status` = `undefined`, which is OUTSIDE its own vocabulary
+(`current|deprecated|unsupported|unknown`), and `seal` tests only those three
+strings, so every refusal branch was skipped and the body was signed.
+
+**Impact is silent evidence loss, not forgery**: `verifySealed` refuses such a
+record, so the caller holds a "successful" seal that is permanently
+unverifiable. `algorithm()` also returned a bogus descriptor instead of `null`,
+and `deprecate('__proto__')` returned `true`.
+
+Fix: one own-property accessor (`_entry`) used by every lookup. Pins:
+`tests/alg-agility.test.js` A13a-A13e (4 fail pre-fix; A13e holds both ways
+because verification never had the hole - the MINT path did).
+
+### The class (walk this when you see a registry object)
+Any `const TABLE = { ... }` used as a registry and indexed with wire/CLI input:
+
+```bash
+grep -rnE "^\s*(const|let) [A-Z_]+ = \{" lib/ scripts/ bin/ | cut -d: -f1 | sort -u
+```
+
+then, per file, ask whether every lookup is `TABLE[id]` (bare) or
+`Object.prototype.hasOwnProperty.call(TABLE, id)`. Bare is only safe when the id
+is a constant the module itself wrote. Two shapes to look for:
+- a **verdict function** that can return `undefined` for a garbage key (it is
+  outside its own vocabulary, so every `=== 'x'` branch falls through), and
+- a **mint/write path** whose refusal branches all test known statuses, so an
+  unknown status means "no refusal applies" - the fail-OPEN direction.
+
+`Map` is immune; a plain object is not. `Object.create(null)` is the other
+one-line fix when the table is internal.
+
+### Loose ends this round
+- `statusOf` and `algorithm` now answer `unknown` / `null` for inherited keys,
+  but `describe()` still lists only own keys - correct by construction.
+- Pre-existing eslint warning in `tests/alg-agility.test.js` line 36
+  (`scratch` unused) is not mine; left alone (0 errors).
