@@ -22,7 +22,7 @@ All store operations run through the memory command:
 vant memory state <key> <value>
 ```
 
-Sets a key-value pair. Pairs live in a TTL cache, so this is the right home for session-scoped facts:
+Sets a key-value pair. The value is cached in memory and written to the brain as `state/<key>.json.md`, so it survives a restart. The default TTL is 7 days unless you pass `ttl` or `expiresAt`; durable rows never expire.
 
 ```bash
 vant memory recall <key>
@@ -31,16 +31,13 @@ vant memory recall <key>
 Reads a key back. Learning a document instead of a scalar:
 
 ```bash
-vant memory learn <key> <content>
+vant memory learn <category>/<name> <content>
+vant memory query <category>/<name>
 ```
 
-Documents persist and are queryable:
+The key is a `category/name` pair. It writes `<category>/<name>.md` under the active brain root, not the core root brain files.
 
-```bash
-vant memory query <key>
-```
-
-List what exists:
+Show memory statistics:
 
 ```bash
 vant memory list
@@ -58,8 +55,8 @@ The same surface in code (all calls are async):
 
 ```javascript
 const { memory } = require('./lib/memory');
-await memory.learn('deploy-notes', 'R2 needs path-style addressing.');
-const doc = await memory.query('deploy-notes');
+await memory.learn('deploy-notes/r2', 'R2 needs path-style addressing.');
+const doc = await memory.query('deploy-notes/r2');
 ```
 
 Key-value state:

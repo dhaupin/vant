@@ -26,6 +26,7 @@
 const fs = require('fs');
 const path = require('path');
 const { spawnSync } = require('child_process');
+const { BRAIN_SEGMENT_RE } = require('../lib/state-store');
 
 const ROOT = path.resolve(__dirname, '..');
 const CI = path.join(ROOT, 'tests', 'ci.js');
@@ -89,14 +90,24 @@ test('S1 --seed runs the seed bins and nothing else', () => {
 
 test('S2 the seed leaves the state the wall reads', () => {
     if (seedRun().status !== 0) return 'the seed run failed, so its state proves nothing';
+    // The fresh-install default is 'vant', but a workspace with a stacked
+    // active brain seeds that brain instead. Grade the active brain the wall
+    // will read rather than assuming the default name.
+    let active = 'vant';
+    try {
+        const state = JSON.parse(fs.readFileSync(path.join(ROOT, 'models', 'state.json'), 'utf8'));
+        if (typeof state.currentBrain === 'string' && BRAIN_SEGMENT_RE.test(state.currentBrain)) {
+            active = state.currentBrain;
+        }
+    } catch (e) { /* keep the fresh-install default */ }
     const needed = [
         path.join(ROOT, 'models', 'state.json'),
         path.join(ROOT, 'models', 'private', '.layout-version.json'),
-        path.join(ROOT, 'models', 'private', 'vant', '.state.json')
+        path.join(ROOT, 'models', 'private', active, '.state.json')
     ];
     const gone = needed.filter((p) => !fs.existsSync(p));
     if (gone.length) return `the seed did not create: ${gone.map((p) => path.relative(ROOT, p)).join(', ')}`;
-    const stateDir = path.join(ROOT, 'models', 'private', 'vant', 'state');
+    const stateDir = path.join(ROOT, 'models', 'private', active, 'state');
     if (!fs.existsSync(stateDir) || fs.readdirSync(stateDir).length === 0) {
         return 'the seed did not populate the brain state dir';
     }

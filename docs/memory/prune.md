@@ -38,7 +38,7 @@ Prune walks each brain's prune category directories (`learnings`, `memories`, `d
 
 ## Preview vs run
 
-A plain `vant prune` is a **preview**: it reports what it would remove and deletes nothing. It still records the pass - a scan that finds candidates appends a `dryRun: true` row to the brain's `.prune_ledger.json`, so the ledger shows what was previewed and when. A scan that finds no candidates writes nothing at all and prints what it walked (roots, category dirs, skipped brains) instead of claiming a clean prune. `--force` runs for real, and `--dry-run` always wins over it (a run that says preview never deletes). Set `prune.autoClean = true` to make a plain run clean without asking.
+A plain `vant prune` is a **preview**: it reports what it would remove and deletes nothing. It still records the pass - a scan that reads at least one file in a prune category dir appends a `dryRun: true` row to the brain's `.prune_ledger.json`, even when no file qualifies. A scan that finds no files writes nothing at all and prints what it walked (roots, category dirs, skipped brains) instead of claiming a clean prune. `--force` runs for real, and `--dry-run` always wins over it (a run that says preview never deletes). Set `prune.autoClean = true` to make a plain run clean without asking.
 
 ## Loop mode
 
@@ -84,5 +84,5 @@ Shows scheduled jobs; add a prune job through `vant cron`. Keep the interval hon
 ## Related
 
 - [Cron](/vant/operations/cron) - scheduling the prune pass
-- [Tempo](/vant/memory/tempo) - the attention ledger prune respects
+- [Tempo](/vant/memory/tempo) - the time-budget keeper
 - [Memory](/vant/memory/) - the section overview

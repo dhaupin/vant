@@ -1,10 +1,9 @@
-# migrate-test-to-tests.md
+# Archived plan: migrate test/ to tests/
 
-> **Status: SCHEDULED, WAITING (not started).** Filed 2026-10-30 out of the
-> vant#260 wave-19 session; full detail also lives on **vant#277**. The owner's
-> ruling: this is a **medium/large job**, it waits on its own wave, and this
-> file is its recorded plan. When the wave runs, execute from here and receipt
-> on vant#277.
+> **Status: COMPLETED (historical plan — archived 2026-12-16).** The pod
+> `test/` folder is now `tests/` (wave 20 / vant#277). This file is kept as
+> the recorded plan and execution receipt; commands and paths below describe
+> the pre-move tree. Filed 2026-10-30 out of the vant#260 wave-19 session.
 
 ---
 

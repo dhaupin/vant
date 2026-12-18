@@ -5,6 +5,8 @@ axolotl -> main merge (PR #91). Doc links go live the moment the merge
 lands and Cloudflare Pages redeploys the docs site.
 -->
 
+> **Historical draft (kept as a record, 2026-12-16).** One-time Discussion post for the axolotl -> main merge (PR #91). Its "0.9" label is historical; the project ships as 0.8.6. Do not use this as current onboarding copy.
+
 # Vant 0.9 is coming to main: your brain becomes multi-brain (you probably have to do nothing)
 
 ## What's happening

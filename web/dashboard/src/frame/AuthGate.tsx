@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { actions, getState, useApp, type DashRole } from "../state";
 import { Help } from "./Tooltip";
 import { Lander } from "./Lander";
+import { AppLink } from "./AppLink";
+import { timeoutSignal } from "../api";
 
 /**
  * Login gate (prd-web.md 3.5, P2): email + one-time code is THE
@@ -52,7 +54,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
     let alive = true;
     // Probe even when a tab token was restored: the live account session
     // still supplies the dashboard role and the server-side bound seat.
-    fetch(`/api/auth/session?p=${encodeURIComponent(getProperty())}`)
+    fetch(`/api/auth/session?p=${encodeURIComponent(getProperty())}`, { signal: timeoutSignal() })
       .then(async (res) => {
         if (!alive) return;
         if (res.ok) {
@@ -83,7 +85,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!account || getState().boundFor.includes(property)) return;
     let alive = true;
-    fetch(`/api/auth/session?p=${encodeURIComponent(property)}`)
+    fetch(`/api/auth/session?p=${encodeURIComponent(property)}`, { signal: timeoutSignal() })
       .then(async (res) => {
         if (!alive || !res.ok) return;
         const data = (await res.json()) as { bound?: boolean; operator?: boolean };
@@ -103,6 +105,9 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
         </div>
       );
     }
+    // Onboarding is the one page a visitor can read before sign-in: it can
+    // connect a pod with a tab-only seat, and it offers a sign-in link.
+    if (isOnboardingPath()) return children;
     return <Lander />;
   }
   return children;
@@ -114,6 +119,19 @@ function getProperty(): string {
   } catch {
     return "local";
   }
+}
+
+/** True only on /onboarding (trailing slash allowed); other routes stay gated. */
+export function isOnboardingPath(pathname?: string): boolean {
+  let p = pathname;
+  if (p === undefined) {
+    try {
+      p = window.location.pathname;
+    } catch {
+      return false;
+    }
+  }
+  return String(p || "").replace(/\/+$/, "") === "/onboarding";
 }
 
 type Step =
@@ -158,6 +176,7 @@ export function SignInPanel() {
     try {
       const res = await fetch("/api/auth/request-otp", {
         method: "POST",
+        signal: timeoutSignal(10_000),
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email: clean }),
       });
@@ -183,6 +202,7 @@ export function SignInPanel() {
     try {
       const res = await fetch("/api/auth/verify-otp", {
         method: "POST",
+        signal: timeoutSignal(10_000),
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email: step.email, code: code.trim() }),
       });
@@ -369,8 +389,8 @@ function EmailMode({
         )}
         {err ? <SupportErr err={err} /> : null}
         <p className="mt-4 text-xs text-ink-soft">
-          After sign-in, link your pod seat on the Settings page under
-          Pod access.
+          After sign-in, follow the setup steps on the{" "}
+          <AppLink to="/onboarding">Connect page</AppLink> to link your pod seat.
         </p>
       </div>
     );
@@ -399,6 +419,7 @@ function TokenMode({ err, setErr }: { err: string | null; setErr: (value: string
         try {
           const res = await fetch(`/api/session?p=${encodeURIComponent(property)}`, {
             method: "POST",
+            signal: timeoutSignal(10_000),
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ token: pasted }),
           });
@@ -423,8 +444,8 @@ function TokenMode({ err, setErr }: { err: string | null; setErr: (value: string
         <p className="mt-1 text-xs text-ink-soft">
           Email sign-in is not set up here, so this site uses a pasted guest
           token. With an account session, the server saves it for this
-          session. Without one, it stays in memory for this load only and is
-          never stored or logged.
+          session. Without one, it stays in this tab's session storage,
+          clears when the tab closes, and is never logged.
         </p>
         <form onSubmit={submit} className="mt-4 space-y-3">
           <input
@@ -444,7 +465,7 @@ function TokenMode({ err, setErr }: { err: string | null; setErr: (value: string
             Use token
           </button>
         </form>
-        <Help text="Make a token on the pod host with `vant guest issue`. The guest role decides what the token can do.">
+        <Help text="Make a token on the pod host with `vant guest issue --name <seat>`. The guest role decides what the token can do.">
           <span className="mt-2 inline-block text-xs text-ink-soft">Where do tokens come from?</span>
         </Help>
         {note ? <p className="mt-3 text-xs text-ink-soft">{note}</p> : null}

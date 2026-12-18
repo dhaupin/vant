@@ -12,7 +12,7 @@ description: The steganography mechanism - hide data, and whole brains, in image
 > Hide data in images. The mechanism underneath [horcrux](/vant/memory/horcrux), also
 > usable on its own for brain snapshots and recovery.
 
-Vant can encode an entire brain (memory, learnings, decisions) into an image using LSB (Least Significant Bit) steganography. The pipeline is: serialize the brain to JSON, compress with zlib (about 70 percent smaller), optionally encrypt with AES-256-GCM, then hide the payload in the image's low bits. Decoding reverses the process.
+Vant can encode an entire brain (memory, learnings, decisions) into an image using LSB (Least Significant Bit) steganography. The pipeline is: serialize the brain to JSON, optionally encrypt with AES-256-GCM, then hide the payload in the image's low bits. Decoding reverses the process.
 
 ## What it is for
 
@@ -50,35 +50,32 @@ vant stego capacity --image=avatar.png
 ```javascript
 const stego = require('./lib/stego');
 
-// Encode a brain into an image
-stego.encodeBrain('input.png', 'output.png', { encrypt: 'optional-password' });
+// Encode a message into a PNG carrier
+stego.encodeBrain(JSON.stringify(brainData), 'input.png', 'output.png', { password: 'optional-password' });
 
-// Decode it back
-const brainData = stego.decodeBrain('output.png', { decrypt: 'optional-password' });
+// Decode it back; the password is required for an encrypted payload
+const decoded = stego.decodeBrain('output.png', { password: 'optional-password' });
 ```
 
-Large brains can span several images:
-
-```javascript
-const outputs = stego.encodeBrainChunked(['img1.png', 'img2.png', 'img3.png']);
-const brainData = stego.decodeBrainChunked(outputs);
-```
+`stego.encodeBrainChunked(paths)` returns each image's capacity in bytes for planning a split payload; it does not write encoded chunks. Split the payload yourself and call `encodeBrain` for each carrier.
 
 The same module carries the SVG variant that horcrux uses (`encodeSvg` / `decodeSvg`) plus the manifest functions behind [horcrux](/vant/memory/horcrux) boot-from-image.
 
 ## Capacity
 
+One bit per pixel in the first channel is available, so capacity is roughly:
+
 | Image size | Max payload |
 |------------|-------------|
-| 100x100 | about 2.5 KB |
-| 256x256 | about 16 KB |
-| 512x512 | about 65 KB |
-| 1000x1000 | about 250 KB |
+| 100x100 | about 1.2 KB |
+| 256x256 | about 8 KB |
+| 512x512 | about 32 KB |
+| 1000x1000 | about 122 KB |
 
 ## Security notes
 
 - Encryption is AES-256-GCM with PBKDF2 key derivation.
-- Encoded payloads are prefixed with `BRN:ENC:` for detection.
+- Encoded payloads start with `BRN:`, or `BRN:ENC:` when encrypted, for detection.
 - The auth tag prevents tampering; a modified image fails validation.
 - Only PNG is supported for the snapshot flow.
 - Edits to an encoded image can corrupt the payload.

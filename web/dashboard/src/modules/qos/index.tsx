@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { ApiError, exec } from "../../api";
 import { Refusal } from "../../frame/Refusal";
 import { NotConnected, useDoorOpen, useOperatorSeat, useToolsQuery } from "../../frame/conn";
-import { PanelSkeleton } from "../../frame/ui";
+import { EmptyState, PanelSkeleton } from "../../frame/ui";
 
 /**
  * Module: qos. A read-only view of the pod's quality-of-service state: active
@@ -397,8 +397,16 @@ export default function QosModule() {
       <div>
         <h1 className="text-lg font-semibold">QoS</h1>
         <p className="mt-1 text-sm text-ink-soft">{INTRO}</p>
-        <div className="mt-4">
-          <NotConnected why="This pod does not offer quality-of-service status for this seat. Use the pod host configuration instead." />
+        <div className="mt-4" data-testid="qos-unavailable">
+          <EmptyState
+            title="No QoS status for this seat"
+            detail={
+              <p className="mt-1 text-ink-soft">
+                This pod does not offer quality-of-service status for this seat.
+                Use the pod host configuration instead.
+              </p>
+            }
+          />
         </div>
       </div>
     );

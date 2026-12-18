@@ -32,7 +32,7 @@ const qos = new QoS();
 
 ## Rate Limiter
 
-Sliding-window rate limiting per client id.
+Sliding-window rate limiting per client id, plus one global minute and hour window across all clients.
 
 Create a rate limiter:
 
@@ -41,19 +41,20 @@ const { RateLimiter } = require('./lib/qos');
 
 const limiter = new RateLimiter({
     windowMs: 60000,      // 1 minute window
-    maxPerMinute: 100     // max requests per window (default: 60)
+    maxPerMinute: 100,    // max requests per minute (default: 60)
+    maxPerHour: 3600      // max requests per hour (default: 3600)
 });
 
-// Check an operation - throws RATE_LIMIT_EXCEEDED when the limit is hit
-await limiter.check('client-1', 'read');
+// Check an operation - returns true when admitted, false when a window is full
+const allowed = await limiter.check('client-1', 'read');
 
 // Inspect current settings + unique clients
 console.log(limiter.getStatus());
 ```
 
-`check(clientId, operation)` is async and records the request when allowed; when the window is full it throws a retryable `RATE_LIMIT_EXCEEDED` error (and emits `qos:rate-limit`). There is no boolean `isAllowed()`/`consume()` API. Reset a client with `limiter.reset(clientId)`.
+`check(clientId, operation)` is async and returns `true` when admitted and `false` when a global or client minute or hour window is full. The global windows stop a caller from bypassing the cap by rotating client ids. It records the request when allowed and emits `qos:rate-limit` on the global and hourly refusals; the per-client minute refusal returns `false` without an event. The caller decides whether to throw. The `QoS` facade's `check()` throws `RATE_LIMIT_EXCEEDED` with `details.retryAfterSeconds`. There is no separate `isAllowed()`/`consume()` API. Reset a client with `limiter.reset(clientId)`.
 
-Defaults come from `VANT_QOS_MAX_PER_MINUTE` (60) and `VANT_QOS_WINDOW_MS` (60000) when options are omitted.
+Defaults come from `VANT_QOS_MAX_PER_MINUTE` (60), `VANT_QOS_MAX_PER_HOUR` (3600) and `VANT_QOS_WINDOW_MS` (60000) when options are omitted.
 
 ### Use with Sandbox
 
@@ -73,7 +74,8 @@ const s = sandbox.create({
 | Option | Default | What |
 |--------|---------|------|
 | windowMs | 60000 | Time window (ms) |
-| maxPerMinute | 60 | Max requests per window |
+| maxPerMinute | 60 | Max requests per minute |
+| maxPerHour | 3600 | Max requests per hour |
 
 ## Circuit Breaker
 
@@ -97,7 +99,7 @@ const breaker = new CircuitBreaker({
 | CLOSED | Normal operation |
 | OPEN | Failing - calls are refused until the timeout elapses |
 
-After the timeout passes, the circuit closes again and failure counting restarts. (`mode: 'full'` adds per-provider state with exponential backoff and optional persistence.)
+In the default mode, an OPEN breaker rejects calls until `timeout` has elapsed; `execute()` then closes it, while `recordSuccess()` and `reset()` close it immediately. `mode: 'full'` adds per-provider state with exponential backoff, optional persistence, and a retry once the backoff expires; a successful call then closes that provider's breaker.
 
 ### Record Outcomes
 
@@ -123,9 +125,9 @@ Calling a gated operation while open throws a retryable `SANDBOX_CIRCUIT_OPEN` e
 ### Inspect
 
 ```javascript
-breaker.getState();        // current state + failure count
-breaker.getStatus('api');  // per-key status
-breaker.reset('api');      // clear failures for one key
+breaker.getState();        // default: 'CLOSED' | 'OPEN'; full mode: { providers }
+breaker.getStatus('api');  // status object; in full mode this names the key's row
+breaker.reset('api');      // clear failures (and close the breaker)
 ```
 
 ## Bulkhead
@@ -152,7 +154,7 @@ const result = await bulkhead.run(async () => {
 });
 ```
 
-There is no `execute()` method or `BULKHEAD_REJECTED` rejection: calls beyond `concurrency` wait in the queue until a slot frees up.
+There is no `execute()` method or `BULKHEAD_REJECTED` rejection: calls beyond `concurrency` wait in the queue until a slot frees up. The queue has no depth cap here. For the bounded per-surface registry with typed `E_SHED` refusals, see [Bulkheads](/vant/operations/bulkheads).
 
 ### Options
 
@@ -225,10 +227,10 @@ debounced(arg3);  // replaced - only last runs after 150ms
 
 ### Cancel
 
-Cancel pending call:
+Cancel the pending call for a function:
 
 ```javascript
-debounced.cancel();
+debouncer.cancel(myFunction);
 ```
 
 ## Combined Usage
@@ -243,8 +245,8 @@ const breaker = new CircuitBreaker({ threshold: 5 });
 const bulkhead = new Bulkhead({ concurrency: 3 });
 
 async function apiCall(url, clientId) {
-    // 1. Rate limit (throws when exceeded)
-    await limiter.check(clientId, 'api');
+    // 1. Rate limit (returns false when either window is full)
+    if (!(await limiter.check(clientId, 'api'))) throw new Error('Rate limit exceeded');
     
     // 2. Bulkhead the concurrency, breaker-guard the failures
     if (!breaker.isClosed('api')) throw new Error('Circuit open');

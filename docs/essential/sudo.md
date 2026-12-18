@@ -29,11 +29,11 @@ Every escalation names the service requesting it. The service determines the pol
 | Service | Allowed scopes | Max TTL | Auto-approve | Callback required |
 |---------|----------------|---------|--------------|-------------------|
 | `boot`    | write, network, spawn, exec | 5 min | write, network | exec, spawn |
-| `network` | network                     | 10 min | network        |, |
-| `storage` | write                       | 5 min | write          |, |
+| `network` | network                     | 10 min | network        | none |
+| `storage` | write                       | 5 min | write          | none |
 | `mcp`     | read, write, network, exec  | 3 min | read           | write, network, exec |
-| `agents`  | spawn, write                | 5 min |,              | spawn, write |
-| `trust`   | write                       | 5 min | write          |, |
+| `agents`  | spawn, write                | 5 min | none           | spawn, write |
+| `trust`   | write                       | 5 min | write          | none |
 
 Untagged requests fall to the `default` policy: no scopes, 1 minute max. **Always pass `service`.** Example from the storage layer:
 

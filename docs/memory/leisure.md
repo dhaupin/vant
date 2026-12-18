@@ -3,7 +3,7 @@ version: 0.8.6
 permalink: /memory/leisure
 layout: default
 title: Leisure
-nav_order: 31
+nav_order: 32
 description: The want-list keeper - play held between invocations, tied into the zen/dream/tempo loop.
 ---
 
@@ -50,7 +50,7 @@ leisure.dreamReview()             -> { open, aging, oldestUntouchedDays, suggest
 leisure.status()
 ```
 
-Events (catalogue-declared in `lib/event-types.js`): `leisure:wanted`, `leisure:pursued`, `leisure:forgotten`, `leisure:zen_breath`, `leisure:dream_review`.
+Events (catalogue-declared in `lib/event-types.js`): `leisure:wanted`, `leisure:pursued`, `leisure:forgotten`, `leisure:zen_breath`, `leisure:dream_review`, `leisure:auto_pursued`, `leisure:auto_refused`.
 
 ## Contracts
 
@@ -64,5 +64,5 @@ See also: the psy-tree statements `models/public/vant/leisure.md` (the right to 
 ## Related
 
 - [Tempo](/vant/memory/tempo) - the attention budget its gate respects
-- [Pruning](/vant/memory/prune) - keeping the want-list ledger lean
+- [Pruning](/vant/memory/prune) - keeping the brain corpus lean
 - [Memory](/vant/memory/) - the section overview

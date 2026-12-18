@@ -22,7 +22,7 @@ models/
   state.json            { "stack": ["nova", "vant"], ... }
 ```
 
-The stack is ordered. The loader checks the current brain first and falls back through the stack, so a shared template brain can sit underneath a project brain.
+The stack is ordered. A normal read checks the current brain first, then the current brain's other scope (private then public in dual mode). It does not walk to another brain on the stack unless you opt in with `{ stackFallback: true }` on `brain.read()`; see [The Brain](/vant/memory/brain).
 
 ## Working with brains
 
@@ -32,7 +32,7 @@ The runtime API switches and manages brains:
 const brain = require('./lib/brain');
 
 brain.setMode('dual');        // 'dual' | 'public' | 'private' | 'remote'
-brain.getBrainPath();          // current private brain path
+brain.getBrainPath();          // active brain path
 brain.getPublicPath();         // current public brain path
 ```
 
@@ -49,7 +49,7 @@ const priv = await brain.read('notes', { type: 'private' });     // private only
 A legacy single-brain tree imports as one named brain covering both scopes:
 
 ```bash
-vant migrate --brain-name nova
+vant migrate --apply --brain-name nova
 ```
 
 Names are segment-validated. Migration is content-detected and idempotent; the [Migration Guide](/vant/getting-started/migration) has the full contract.

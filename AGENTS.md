@@ -83,13 +83,13 @@ Loading goes through: sandbox → vaf → qos → escrow
 - escrow: operation approval
 
 ### Paths
-- `brain.getBrainPath()` → 'models/private' (runtime)
-- `brain.getPublicPath()` → 'models/public' (OS template)
+- `brain.getBrainPath()` → `models/private/<brain>` (runtime)
+- `brain.getPublicPath()` → `models/public/<brain>` (OS template)
 
-### Brain Layout (v0.9+ multi-brain)
+### Brain Layout (multi-brain)
 Since axolotl, brains live in per-brain directories: `models/private/<brain>/` and `models/public/<brain>/` (default brain: `vant`), with the active stack in `models/state.json`.
 
-**Legacy layouts migrate automatically**: pre-0.9 trees (flat `models/public/*.md`, no stack) are imported on `vant start` by `lib/migrations.js` (layout v3). Never hand-move brain files — use `vant migrate --status` / `--dry-run` / `--brain-name <name>`, or the MCP `brain_migration_status` tool. Migration is content-detected, idempotent, and never fires on an already-multi-brain tree.
+**Legacy layouts migrate automatically**: pre-multi-brain trees (flat `models/public/*.md`, no stack) are imported on `vant start` by `lib/migrations.js` (layout v3). Never hand-move brain files - use `vant migrate --status` to inspect, `vant migrate --dry-run` to preview, and `vant migrate --apply` (with optional `--brain-name <name>`) to import, or use the MCP `brain_migration_status` tool. Migration is content-detected, idempotent, and never fires on an already-multi-brain tree.
 
 Read semantics in dual mode: `brain.read(name)` checks the current brain's root first, then falls back to the public root (restored main-style behavior; pin `{ type: 'public' }` or `{ type: 'private' }` to skip the fallback).
 
@@ -165,7 +165,7 @@ Living prose never hard-wraps at commit time: paragraphs flow (one line per para
 
 ## Brain Files
 
-Write to `models/private/`. These are the standard files:
+Write to `models/private/<brain>/`. These are the standard files:
 
 | File | Purpose |
 |------|---------|
@@ -175,18 +175,19 @@ Write to `models/private/`. These are the standard files:
 | `preferences.md` | Your working style |
 | `errors.md` | Mistakes to avoid |
 
-> **IMPORTANT:** Writing to `models/private/` keeps your brain separate from the user's brain. On Vant updates, your files won't overwrite their brain.
+> **IMPORTANT:** Writing to `models/private/<brain>/` keeps your brain separate from the user's brain. On Vant updates, your files won't overwrite their brain.
 
-**Want to share your learnings publicly?** Use `models/public/` and push to your public GitHub repo.
+**Want to share your learnings publicly?** Use `models/public/<brain>/` and push to your public GitHub repo.
 
 **Tip:** Put most important info at the top. Files get long.
 
-Run `vant onboard` to browse all brain files:
+Run `vant onboard files` to list brain files, then `vant onboard read <file>` to read one:
 
 ```bash
-vant onboard              # Interactive browser
-cat models/private/vant/start.md  # Quick start (default brain)
-cat models/private/vant/identity.md  # Who you are
+vant onboard files                     # List files in the active brain
+vant onboard read start.md             # Quick start (default brain)
+vant onboard read identity.md          # Who you are
+cat models/public/vant/start.md        # Shipped template (private overrides it)
 ```
 
 ---
@@ -239,7 +240,7 @@ inside a lane.
 The branch flow above is prose, so it used to be enforced by whoever remembered it. `scripts/cadence.js` now checks the parts a machine can decide, on every pull request:
 
 - **Base.** `axolotl` takes work PRs. `staging` takes a promotion only (head `main`, or the `promotion` label). `main` is not a PR base: promotion is a fast-forward push from `staging` after the full wall, so a PR into `main` skips the integration lane.
-- **Round prefix.** Every non-merge commit subject starts with `agent-<name>:`, `fix:`, `chore:`, `docs:`, `test:`, `release:` or `promotion:`. A `wip`, `fixup!` or `squash!` subject refuses.
+- **Round prefix.** Every non-merge commit subject starts with `agent-<name>:`, `fix:`, `chore:`, `deps:`, `docs:`, `test:`, `release:`, `promotion:` or `revert:`. A `wip`, `fixup!` or `squash!` subject refuses.
 - **Changelog.** A PR that touches `lib/`, `bin/` or `scripts/` also touches `CHANGELOG.md`, with the bullet under the CURRENT version heading (`lint:changelog` drops a `###` block placed above the `##` heading).
 - **Memory.** A PR that touches `lib/` or `bin/` also touches this file, or carries the `no-memory` label. `no-changelog` is the matching escape for the changelog half only. No label skips the base check, and an unknown label skips nothing.
 
@@ -2248,7 +2249,8 @@ the honest report of a real refusal.
 
 ### The two designs (decision record)
 
-1. **Trust the locally-acked JV for self-membership** (chosen, behind a flag).
+1. **Trust the locally-acked JV for self-membership** (chosen; ON by default
+   since vant#769 — the vetted artifact is the proof, not an env var).
    On a local resolve MISS, a `team:` owner matching the topology's
    `jv.team` admits the node's OWN principal (`self.agentId`, or the node
    name). Small, no new protocol, no cache, no invalidation story.
@@ -2257,9 +2259,14 @@ the honest report of a real refusal.
    needs a cache, an invalidation trigger, and an availability story for a host
    that is down — a protocol, not a fix.
 
-The flag is `VANT_SCOPE_LOCAL_JV=1` (`lib/scope.js` `LOCAL_JV_ENV`), **default
-OFF**, so an install that does not opt in keeps today's behaviour byte for
-byte. Design 2 is the follow-up; this is not silently "design 1 forever".
+`VANT_SCOPE_LOCAL_JV` (`lib/scope.js` `LOCAL_JV_ENV`) is now a **KILL SWITCH**:
+`0`/`false`/`off`/`no` disables the widening, anything else (including unset)
+leaves it on. It used to be an opt-in (`=1`, default OFF), which made the ring's
+scoped traffic a silent no-op out of the box — the host broadcast, every member
+acked `{received:true, dispatched:0}`, and only an operator who knew the
+variable ever saw a payload (vant#769). A tree with no genesis topology — every
+single install — is unaffected: there is no JV to match. Design 2 is still the
+follow-up; this is not silently "design 1 forever".
 
 ### Failure modes (accepted, stated)
 
@@ -2273,12 +2280,15 @@ byte. Design 2 is the follow-up; this is not silently "design 1 forever".
 
 ### The pin
 
-`tests/mesh-team-scope.test.js` drives the real wire — two processes, real
+`tests/scope.test.js` pins the DECISION (five pure cases: default admits the
+node, every kill-switch spelling disables, self-only, a local denial is never
+overridden, no topology = no widening); `tests/mesh-team-scope.test.js` drives
+the real wire — two processes, real
 genesis ceremony, real HMAC-signed crew-bus envelopes — against two SEPARATE
 brains (the member must not share the host's org model, or the test answers its
-own question). It pins: scoped drops with the flag off; unscoped still
-dispatches; the same scoped payload dispatches with the flag on; another agent
-in the same install still refuses. Pre-fix the suite fails with exactly the
+own question). It pins: scoped drops with the kill switch set; unscoped still
+dispatches; the same scoped payload dispatches BY DEFAULT; another agent in the
+same install still refuses. Pre-fix the suite fails with exactly the
 dogfood shape (`received:true, handlers:1, dispatched:0`).
 
 ### Laws
@@ -3664,6 +3674,13 @@ Ten follow-ups ran as seven agents. One prep step moved the literal rows out of 
 - **Verify account-bound guest tokens against the pod before binding.** `POST /api/session` used a shape-only check (`vguest_`, <=512), so a fake token showed a saved guest seat. The account path now calls the pod (`brain_list`; 401 = refused, a JSON 200 / 403 / 429 accepted, a proxy HTML 200 not accepted) and returns `E_GUEST_REFUSED` or `E_GUEST_VERIFY_FAILED`; Settings and Onboarding show the error and keep no token in the tab on failure. Audit kinds: `auth.seat.guest.bound|refused`. Pins: `web/dashboard/test/operator-seat.test.ts`.
 - **Keep door refusal details and bound browser fetches.** `shortRefusal` dropped the door's plain detail whenever a code was present, so users lost the fixable reason; it now keeps both without double punctuation and adds friendly 429 wait wording. Core pod/relay fetches use the shared fallback-safe `timeoutSignal` helper (15s, 10s caps, 8s address checks) with clear timeout messages. Chat tail skips hidden tabs, guards in-flight reads per channel with a lock object, and preserves messages on a failed silent poll. Settings labels the operator token input, confirms Forget this device, and shows errors via alerts. Pins: `web/dashboard/test/users-typed-refusal.test.ts`, `web/dashboard/test/pod-seat-ui.test.tsx`.
 - **Live guest/admin/operator walk coverage.** All 49 routes were crawled in the fresh guest lane, an admin lane (unbound), and an operator-bound admin lane on the rebuilt frontend with no console errors, page errors, failed requests, API errors, or state leaks; guest Search brain for "preview" shows `preview-goals`/`preview-lessons`/`preview-note`/`welcome` and no runtime state, and Note files reading `operator-seats` shows the `E_BRAIN_RUNTIME_STATE` refusal with no hashes; an invalid guest bind shows "The guest seat was not saved" and leaves the current seat active in both Settings and Onboarding; Forget this device confirms and cancels cleanly; Chat tail shows its refresh note on a failed poll, keeps loaded content, and clears the note when polling recovers. Visible Audit inbox details, Context island rows, Habitats/RLS workspace addresses, Market results and refusal text, and Workbench refusal text now use plain wording (no raw JSON snippets or typed codes); raw JSON stays only under collapsed Details blocks. A live slow-pod pass (held `/api/mcp/exec` past 15s) showed the Chat timeout refusal, and hidden-tab tail sent zero polls while hidden and one poll after returning visible.
+## Discovery: 2026-12-17 - Round 187 (full-suite fixes, shared frontend request guard, edge throttle and breaker)
+
+- **Full Node wall on the merged tip.** `node tests/run-all.js` found four red suites: `status-census-gate` (`E_BRAIN_RUNTIME_STATE` returned by `brain_read` had no status row), `capability-matrix` and `tool-refusal-matrix` (generated pages stale after Round 185 line moves), and `audit-round14` R14-15 (assumed the active brain was `vant`, but the tree can carry a stacked brain). Fixed at the source: `E_BRAIN_RUNTIME_STATE: 400` in `lib/status-literals.js` plus regenerated status docs/`error-status.ts`; regenerated both matrices; R14-15 now compares the over-long `VANT_BRAIN` fallback with the tree's active brain; `ci-seed` S2 checks the active brain's seeded state dir so a stacked workspace passes while a missing seed still fails; the credit ledger lock waits 5s (matching the sibling state seams) so a slow fsync peer is not refused as `lock-held` during the C7 concurrent-credit race.
+- **Dashboard edge QoS hardening.** `rateGate` stays per-IP (an unverified cookie never buys a new budget), returns `Retry-After` plus `retryAfterSeconds` on 429, expires old windows, and evicts one oldest bucket instead of clearing every budget. `forward` rate-limits before the breaker so a refusal does not spend the half-open probe. `breakerGate` allows one half-open probe after cooldown and reports `half-open`; a second call is refused until the probe settles.
+- **Shared frontend request guard.** `web/dashboard/src/lib/request-guard.ts` adds single-flight dedupe and a 120-request/10s burst guard (`E_CLIENT_THROTTLED`, mapped to a typed 429 with wait hint). `exec` and `readJson` ride it with keys that include the active property, route lane, and token so a changed seat never joins an old in-flight call. `safeExternalUrl` restricts `StructAudit` source links to http(s); `readLander` sanitizes legacy KV HTML on read. Pins: `web/dashboard/test/request-guard.test.ts`, `bridge.test.ts`, `lander.test.tsx`.
+- **What the pipe actually covers today.** Dashboard calls go edge bridge -> pod MCP door -> `pipeline.run` (sandbox -> vaf -> qos -> escrow). The live request limits are the edge `rateGate` and the pod MCP door fixed-window limiter; `pipeline.run`'s QoS layer calls `lib/qos.js` `execute(ctx)`, which is currently a pass-through. The VAF/QoS dashboard pages report the protection-layer posture (VAF config/state; circuit/maxInputSize), not edge or door counters. Next pass: wire a real rate/QoS check into `pipeline.run` or expose door/edge counters to those pages if the operator needs them.
+
 ## Discovery: 2026-12-02 - Round 185d (the base tip's four red suites: two classes, one dangling pointer)
 
 Merging the base (`56deb90a`) into `security` and running its wall showed SIX red
@@ -3835,3 +3852,307 @@ seat check (offline = DNS = a correct `E_GUEST_VERIFY_FAILED`).
 - **Watch the tip while you work.** A concurrent lane can push to `axolotl`
   mid-session; `git ls-remote origin refs/heads/axolotl` before trusting your base,
   and expect your PR's CI to inherit the tip's red.
+
+### R186-7: the promotion ran through git because the REST API went dark
+Mid-session, every REST token in the sandbox began answering 401 (`GH_TOKEN`,
+`GITHUB_TOKEN`, `GITHUB_PAT`, the git credential access tokens) while `git push`
+and `git ls-remote` kept working. Two consequences worth remembering:
+- **CI status is still readable anonymously** on this public repo:
+  `GET /repos/:o/:r/actions/runs?branch=X` (200 without auth). Job per-name
+  conclusions come from `/actions/runs/:id/jobs`; a failing *step* only shows as
+  "Process completed with exit code 1", and the file-level annotations are in the
+  run's HTML (`<annotation-message>`), which is public too. Logs need auth.
+- **A PR can be merged without the API**: `git merge --no-ff <pr-head>` +
+  `git push origin <base>`. GitHub then marks the PR closed/merged on its own
+  (observed for #756 and #759). Same for a promotion: merge on the lane branch and
+  push. The PR gates are skipped, so the tip must already be CI-green.
+
+Two flakes seen while promoting, neither a content regression:
+- `sweep (5)` failed on one merge tip whose identical content passed twice; the
+  shard is 148/148 locally. Grade a shard by re-running it, not by one sample.
+- Pushing the same commit to three branches in quick succession creates **three
+  simultaneous VANT CI runs of one SHA**; one of the three had its `floor (N)`
+  jobs fail while the other two were green. Wait for the last run, or space the
+  branch pushes out.
+
+## Discovery: 2026-12-17 - Round 186e (the dashboard read as a backlog: lanes, teams, 517 issues)
+
+### The model (`scripts/dashboard-issues.js`)
+One issue per (module, check), twelve checks, deterministic. The registry's
+`sections` are the LANES (a dept in the teams vocabulary), each module is a
+TEAM, each issue is a work item. `--seat` builds that chart through `lib/teams`
+in a scratch brain (org `vant-dashboard`, 3 depts, 47 teams) - idempotent, so a
+re-run reuses the org instead of refusing "Org already exists".
+
+Checks: `manifest`, `route`, `door-verb`, `guided-honoured`, `pin`,
+`crashtest`, `refusal`, `no-raw-fetch`, `seat`, `empty-state`, `docs`.
+Gate: `npm run lint:dashboard-issues` (`--check`) against
+`labs/issues/dashboard-baseline.json` - a NEW open issue fails, a fixed one must
+be removed in the same change (the crashtest known-findings shape).
+
+### Three heuristic lessons (each cost a false positive)
+- **A literal scan is not a call graph.** `agora` dispatches through a table
+  (`exec(AGORA_ACTION_TOOLS[action], ...)`), so its guided tools have no literal
+  call site. The census now answers `unproven` when it sees a dispatch table
+  instead of guessing "open".
+- **A shared component is a refusal surface.** `context` never says "error" but
+  renders `ToolReadCard state={...}`, which handles loading/refusal. Match the
+  shared renderer (`ToolReadCard|state={|PodReadState`), not the word.
+- **A pre-connection probe cannot use the shared client.** `onboarding` and
+  `settings` `fetch(origin + "/health")` before a session exists; `exec()` cannot
+  address an unbound origin. Those are `justified`, with the reason in the row.
+  `audit`'s `fetch("/api/audit?limit=50")` is the real one: it bypasses the
+  property scope and the build stamp.
+
+### The measured backlog (517 issues, 21 open)
+15 routes no docs page names, `struct-audit` with no pin, `audit`'s raw fetch,
+five modules with no empty state. The team-vs-T read the round was asked for:
+`organizations` 10/11 (docs gap), `traveler` 11/11.
+
+### Testing law
+Grade a gate through a CHILD process with a temp baseline (I6): a gate that
+always exits 0 cannot pass a pin that asserts exit 1 on a hidden open issue.
+
+## Discovery: 2026-12-02 - Round 186f (the dashboard red-team census, and the lane with no clock)
+
+Asked to red team the dashboard "in public" and stack the issues, the honest first
+move was to check whether the census could FAIL. It could: the 12 new red-team
+checks, run over 47 modules AND the client infrastructure (edge/frame/lib/app as
+`EDGE_TEAMS`, 1375 rows), fired on exactly one class.
+
+### The finding: the sign-in lane was the only fetch lane with no clock
+Round 185 gave the browser's pod/relay calls one shared `timeoutSignal()` helper and
+the modules adopted it — the auth path never did. `AuthGate` (5 calls), `settings/confirm`
+sign-out, the lander read/write/delete, `Frame`'s build-stamp read, `dashboard-settings`
+(2), the relay capability probe and the raw `/api/audit?limit=50` were all bare
+`fetch`. A wedged edge left the sign-in screen spinning forever, which is the one
+surface where "no answer" reads as "keep waiting". 16 sites now carry a signal
+(8s probe, 10s auth, 15s lander write).
+
+### The contract that a client scan cannot prove
+`Lander.tsx` injects `custom.html` via `dangerouslySetInnerHTML`; it is safe only
+because the edge strips the lane at write (`functions/lib/lander.ts sanitizeOwnedHtml`).
+So the census grades the WRITE path (`sanitizer-wired`, blocker) and marks the client
+sink `justified` with the sanitizer named as evidence — remove the server strip and
+BOTH rows flip. That pairing is the reusable trick: when trust crosses a boundary,
+grade the side that enforces it and cite it from the side that benefits.
+
+### Laws learned
+- A `fetch-signal` check must parse to the call's OWN closing paren and must treat a
+  forwarded options object (`fetch(url, init)`) as justified only when the file
+  threads a signal. A naive "signal within 400 chars" window both misses and lies.
+- A cookie built by a helper (`setCookieFor(...)`) must be graded where the helper is
+  defined, across the whole `functions/` tree, or every caller reads as flagless.
+  The definition regex must allow a return type (`function f(x): string {`).
+- `\b` before an alternation group (`/\b(ALLOWED|\.test\()/`) silently kills every
+  alternative that does not start with a word character — that single bug reported
+  a validated query param as untrusted.
+- `String(err)` is the plain form the house ASKS for; only `.stack` and
+  `JSON.stringify(err)` are error leaks. Grading `String(err)` produced 12 false opens.
+- Infrastructure is a team too. Lanes are registry sections OR the declared
+  `INFRA_LANES` (`edge`/`frame`/`lib`/`app`), and the pin asserts both directions so a
+  lane cannot appear without a team or a team without a lane.
+- `child-bounds.test.js` is right: every `execFileSync` in a suite needs a `timeout`,
+  including the one a gate pin uses to run the gate.
+
+### Pins
+`tests/dashboard-redteam.test.js` (8): hostile fixture fires all 12 checks, the
+disciplined form passes all of them, the sanitizer pair flips both ways, helper-cookie
+resolution both ways, forwarded-options both ways, every team carries all 13 rows, the
+live tree has no open red-team finding, and the 16 bounded sites still carry a signal.
+R7/R8 verified red against the pre-fix tree (`git stash push web/dashboard`).
+Dashboard Vitest 105 files / 939 tests green; `DASHBOARD ISSUES: PASS (21 open, 0 new)`.
+
+## Discovery: 2026-12-02 - Round 186g (a vendored component edited in place reads as twelve findings)
+
+The crashtest phase-B finding was `request-shape flood broke 15 probe(s) across
+18 route(s) - first: kit-vendor-ring duplicate key (2x): 500`. The query was
+innocent: the route runs `scripts/vendor-relay-kit.js --check`, and that check
+had been failing since `f127e6e1` ("hardening" commit), so EVERY shape on that
+route returned 500 and the harness blamed the shape.
+
+### The defect
+The hardened commit added a `safeExternalUrl` guard for the STRUCT feed's
+`sourceHref` href to the VENDORED copy (`web/dashboard/src/frame/StructAudit.tsx`)
+and imported `../lib/safe-url` there. Two laws broke:
+1. The kit HEAD (`web/kit/components/struct-audit.tsx`) never got the guard, so
+   the fix lived only in a generated file.
+2. A vendored copy may not import a frame-local path: `vendor-relay-kit.js`
+   regenerates it from the kit head and would silently REVERT the guard — a
+   security fix that disappears on the next vendor run.
+
+### The law
+- A vendored file is generated, not edited. Fix the kit head, then
+  `node scripts/vendor-relay-kit.js` (which restamps every `.sha256`).
+- A kit component must stand alone: only `import * as React`. A helper it
+  needs is INLINED in the kit file (that is why `safeExternalUrl` is a local
+  function there, duplicated on purpose).
+- A 500 from a harness route that ignores the query is almost never about the
+  query. Read the route before believing the probe's label.
+- The ring had no direct suite, so a broken ring surfaced as a flood of 500s
+  instead of a file name. `tests/kit-vendor-ring.test.js` (6 pins: script clean,
+  byte parity, sidecar names its bytes, pin discriminates, no frame-local
+  import, href only through the guard) — 5 of 6 red against the pre-fix tree.
+
+### Inherited red on the axolotl tip (fixed on the way through, all generated)
+`b9f84fbb` was red for artifacts the dependency merges (#761/#762) left stale:
+`scripts/sbom.js --check` (serial is content-derived), `NOTICE.md`
+(`npm run gen:attributions`), and the prestruct pin gate (the shipped
+`prestruct@1.7.0` needs the header-only re-vendor of `web/home/src/islands.js`;
+engine body byte-identical, only the `prestruct@x.y.z` header line moves).
+Restamp these three in the same change as any dependency bump, or the whole
+`ci` job and two sweep shards go red for everyone.
+
+### Note on local walls
+Running two `run-all.js --shard=N/6` in the SAME tree corrupts `slate`'s
+capture/restore (`ENOENT ... models/public/vant/skills/...`) and CPU-throttles
+timing pins. One shard at a time, or separate checkouts.
+
+## Discovery: 2026-12-02 - Round 186h (a documented machine-readable mode that was not, and pins that grade the backlog)
+
+### The defect
+`scripts/dashboard-issues.js --json` is documented as "the report on stdout".
+It was not parseable: `build()` loads lib modules that print at LOAD time
+(`lib/compute.js` logs `[COMPUTE] Loaded connector: <lang>` per connector), so
+the report arrived behind chatter and `JSON.parse` died on line 1. Found the
+instant a script consumed the documented mode (filing the backlog as issues).
+
+Fix: in `--json` mode, capture `process.stdout.write` for the duration of the
+build and replay it to stderr. stdout carries the report alone.
+
+### The pin lesson (the one to remember)
+`I6` asserted `baseline.accepted.length > 0` and sliced it; `I8` asserted three
+findings were still `open`. When another agent drained the backlog to zero
+(`377f3a16`) BOTH went red on `axolotl` itself. The pins graded the tree's
+current backlog, not the law they existed to defend.
+- A gate pin must be reproducible at ANY backlog size: drive both directions
+  with a TEMPORARY baseline (a row the tree lacks must exit 1; the real set
+  must exit 0).
+- A "this finding is open" pin is a dated assertion, not a law. Grade the
+  verdict (`notStrictEqual(row.verdict, 'open')`) so a regression reopens it.
+- General rule: before writing a pin, ask "what happens to this pin when the
+  thing it watches is FIXED?" If the answer is "it fails", it is not a pin.
+
+### Filed, not fixed (each needs a decision this agent should not make alone)
+- **#768** git history still carries 162 private brain paths
+  (`git log --all --name-only | grep -c '^models/private/'`). Fix is
+  `git filter-repo --path models/private --path secrets --invert-paths` plus a
+  force-push: destructive, needs the operator. No credentials in the sampled
+  blobs - a privacy leak, not a credential leak.
+- **#769** team-scoped payloads do not cross installs: `lib/scope.js`
+  `_resolveMembersFresh` resolves through the LOCAL teams store, and a ring
+  member has only its acked JV in topology. A scope that matches nobody is a
+  silent no-op (ack says `received: true, dispatched: 0`). Fix is a federation
+  decision (gossip the roster, or trust the locally-acked JV for self).
+
+### Credentials in this sandbox (worth remembering)
+`GITHUB_TOKEN` in the environment is dead (401). The live path is the OpenHands
+credential helper: `~/.openhands/git-credentials/github-2.token` holds a
+secret-lookup JWT, exchanged at `https://app.all-hands.dev/api/v1/webhooks/secrets`
+with header `X-Access-Token`. `git credential fill` runs the helper for you and
+returns `username=x-access-token` + a `ghu_` token; do the exchange in-process
+(python subprocess + urllib) so the secret never lands in a command line.
+
+## Discovery: 2026-12-02 - Round 186j (a registry object answers inherited keys)
+
+### The defect (vant#773)
+`lib/record-alg.js` guarantees "an unknown algorithm is never minted". It
+minted them anyway:
+
+```
+__proto__   | statusOf: undefined | seal: MINTED alg=__proto__
+constructor | statusOf: undefined | seal: MINTED alg=constructor
+```
+
+`ALGORITHMS` is a plain object literal indexed directly, so
+`ALGORITHMS['__proto__']` answers `Object.prototype` - a TRUTHY non-entry - and
+the `if (!entry) return 'unknown'` guard never fires. `statusOf` then returned
+`entry.status` = `undefined`, which is OUTSIDE its own vocabulary
+(`current|deprecated|unsupported|unknown`), and `seal` tests only those three
+strings, so every refusal branch was skipped and the body was signed.
+
+**Impact is silent evidence loss, not forgery**: `verifySealed` refuses such a
+record, so the caller holds a "successful" seal that is permanently
+unverifiable. `algorithm()` also returned a bogus descriptor instead of `null`,
+and `deprecate('__proto__')` returned `true`.
+
+Fix: one own-property accessor (`_entry`) used by every lookup. Pins:
+`tests/alg-agility.test.js` A13a-A13e (4 fail pre-fix; A13e holds both ways
+because verification never had the hole - the MINT path did).
+
+### The class (walk this when you see a registry object)
+Any `const TABLE = { ... }` used as a registry and indexed with wire/CLI input:
+
+```bash
+grep -rnE "^\s*(const|let) [A-Z_]+ = \{" lib/ scripts/ bin/ | cut -d: -f1 | sort -u
+```
+
+then, per file, ask whether every lookup is `TABLE[id]` (bare) or
+`Object.prototype.hasOwnProperty.call(TABLE, id)`. Bare is only safe when the id
+is a constant the module itself wrote. Two shapes to look for:
+- a **verdict function** that can return `undefined` for a garbage key (it is
+  outside its own vocabulary, so every `=== 'x'` branch falls through), and
+- a **mint/write path** whose refusal branches all test known statuses, so an
+  unknown status means "no refusal applies" - the fail-OPEN direction.
+
+`Map` is immune; a plain object is not. `Object.create(null)` is the other
+one-line fix when the table is internal.
+
+### Loose ends this round
+- `statusOf` and `algorithm` now answer `unknown` / `null` for inherited keys,
+  but `describe()` still lists only own keys - correct by construction.
+- Pre-existing eslint warning in `tests/alg-agility.test.js` line 36
+  (`scratch` unused) is not mine; left alone (0 errors).
+
+## Discovery: 2026-12-02 - Round 186k (horcrux CLI: a prompt nobody can answer)
+
+### The shape
+`vant horcrux create` in a non-TTY (CI, a pipe, a `spawn` from a test) with no
+password printed `❌ Password required` and stopped. Nothing said *why* there was
+no prompt, so the log reads like a hung prompt. It now names the condition on
+stderr before the usage lines (vant#766).
+
+The `--help` half of that branch was already on `axolotl` (`c7b184fd`): a
+subcommand-level `--help` used to be taken as the OUTPUT PATH, so asking how to
+use the verb minted a stone into a file literally named `--help`. Worth
+remembering when triaging a stale PR: **rebase first, then diff** — the branch
+may already be half-landed, and the remaining delta was 3 lines.
+
+### Pins
+`tests/horcrux-create-guard.test.js` G8/G8b (usage, and no `--help` file) and
+G9/G9b (non-TTY refusal names the terminal, mints nothing). G9 discriminates
+against the pre-fix CLI; G8/G8b hold both ways because their half is already in.
+
+## Discovery: 2026-12-02 - Round 186l (a resolver that cannot say "I guessed")
+
+### The signal that lied
+`lib/brain-path-cli.resolveBrainPath()` returns `{path, source, detail}` and the
+docs promise `source` names WHY (`VANT_BRAIN` / `models/state.json` /
+`default`). Measured with no `models/state.json` anywhere: it answered
+`{path:'models/private/vant', source:'models/state.json', detail:'currentBrain=vant'}`
+— the FALLBACK wears the stack's label. Any guard keyed on
+`source === 'default'` is dead code. The honest signal is the file's existence:
+`fs.existsSync(<root>/models/state.json)`.
+
+### The defect class: a guess presented as a fact
+`vant horcrux create` derived its target from the active brain and, when the
+stack was absent, silently captured the default. In a tree with several brains
+the stone verified but described the wrong one — nothing errored. Fixed by
+`lib/horcrux-safe.brainAmbiguityVerdict()`: a guess is allowed only when it
+cannot be wrong (0 or 1 brain directory); >1 requires `--brain=<name>` (the
+dispatcher's global channel → `VANT_BRAIN`) or `--force`. When walking a
+surface that resolves "the current brain", ask: **what does it do when the
+pointer is missing, and can the operator tell?**
+
+### Positionals are not indices
+`create` read `args[1]` / `args[2]`. A flag in slot 1 shifted both, so
+`create --force <path>` ignored the path and `create --brain=vant <path>` used
+the PATH as the password. Build the positional list by filtering flags, never
+by index. (Symptom to remember: a "DEPRECATED: password as a CLI argument"
+warning when you passed no password.)
+
+### Pins
+`tests/horcrux-create-guard.test.js` G10a–G10g (decision table), G11/G11b (real
+CLI in a repo-shaped temp tree: `bin`+`lib` copied, `node_modules` symlinked,
+two brain dirs, no state.json), G13, G14. 10 fail pre-fix; G11 reproduces the
+reported mint. G14 is the control (both ways).

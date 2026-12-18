@@ -9,7 +9,7 @@
  * in some contexts (redirected stdout, spawned children) and printed nothing.
  *
  * (pass 35) Now hosts the install/migration hub: `status` and `wake` are the
- * single "where am I" surface — fresh vs legacy (needs `vant migrate`) vs
+ * single "where am I" surface — fresh vs legacy (needs `vant migrate --apply`) vs
  * current — instead of each bin/ ad-hoc guessing at tree state.
  */
 const vaf = require("../lib/vaf");

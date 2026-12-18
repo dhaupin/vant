@@ -23,10 +23,10 @@ There is no cron-expression scheduler; for fixed system-time schedules ("daily a
 
 ## Schedule
 
-`lib/cron.js` exposes a scheduler backed by interval timers (not cron expressions). `vant.cron` returns it:
+`lib/cron.js` exposes a scheduler backed by interval timers (not cron expressions). The package root does not export `cron` in v0.8.6; require the module directly:
 
 ```javascript
-const cron = require('vant-os').cron;
+const cron = require('./lib/cron');
 
 // Interval scheduling: interval is milliseconds (1000 - 86400000, 1 day max)
 const id = cron.schedule({
@@ -134,7 +134,7 @@ cron.scheduleEmbed('reindex', options);                // vectorization
 
 ## CLI
 
-`vant cron` is also a routed command (see `vant cron --help`): `list` / `add <spec> <cmd>` / `remove <id>` / `run <id>` / `grant <id> --for 30d --by <you>` / `status`. `list` prints each job's authority and expiry (`grant` takes `30d` / `12h` / `45m` / `90s`, and only ever narrows the set). Specs are interval-style ("30s", "10m", "2h", or ms integer). Jobs are scheduler slots in the invoking process - they are not persisted across restarts; for durable system-time schedules use a real crontab entry. `status` names runs, failures, timeouts, refusals, overlaps, skips, `inFlight`, the `lease`, `lastRun`/`lastOutcome`/`lastError`/`lastSkip`, so "never ran", "ran and failed" and "refused because another process held the claim" are different answers.
+`vant cron` is also a routed command (see `vant cron --help`): `list` / `add <spec> <cmd>` / `remove <id>` / `run <id>` / `grant <id> --for 30d --by <you>` / `status`. `list` prints each job's authority and expiry (`grant` takes `30d` / `12h` / `45m` / `90s`, and only ever narrows the set). Specs are interval-style ("30s", "10m", "2h", or ms integer). Jobs are scheduler slots in the invoking process - they are not persisted across restarts; for durable system-time schedules use a real crontab entry. `cron.status(id)` names runs, failures, timeouts, refusals, overlaps, skips, `inFlight`, the `lease`, `lastRun`/`lastOutcome`/`lastError`/`lastSkip`, so "never ran", "ran and failed" and "refused because another process held the claim" are different answers. The `vant cron status` CLI prints the process task count, and `vant cron list` prints each job's lease, skip count, and authority.
 
 ---
 

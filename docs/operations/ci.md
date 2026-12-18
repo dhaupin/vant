@@ -3,156 +3,108 @@ version: 0.8.6
 permalink: /operations/ci
 layout: default
 title: CI
-description: The CI pipeline - what every PR runs, and how to reproduce it locally.
+description: The CI pipeline - what every PR runs, what each workflow does, and how to reproduce it locally.
 nav_order: 62
 ---
+
 # CI
 
 Continuous integration for Vant.
 
 ```text
-┌─────────────────────────────────────────────────┐
-│              CI Pipeline                         │
-│                                                  │
-│  push ──▶ lint ──▶ test ──▶ build ──▶ deploy    │
-│              ↓         ↓       ↓       ↓          │
-│           [fail]    [fail]  [fail]  [main]     │
-└─────────────────────────────────────────────────┘
+push or pull request
+        |
+        v
+  test.yml lanes: ci, web-dashboard, web-relay, sweep, crashtest, and more
+        |
+        v
+  docs.yml, docker.yml, release.yml handle their own triggers
 ```
-
----
 
 ## GitHub Actions
 
-Vant uses GitHub Actions for CI.
+Vant uses GitHub Actions for CI. The workflow files under `.github/workflows/` are the source of truth; this page describes their current shape.
 
 ### Workflows
 
-| Workflow | Trigger | Jobs | Status |
-|----------|---------|------|--------|
-| test.yml | push (main, staging, agent-* and axolotl), pull_request (main, staging, axolotl), weekly schedule, manual | `ci` (tests, security checks, validation) + `crashtest` (the contract battery) | Required |
-| docs.yml | push to main, staging, axolotl; manual | Thin caller of the family docs lane (`dhaupin/freestruct` docs-lane.yml @ SHA): builds the Jekyll docs, runs the pinned freestruct + pagefind layers, and deploys to GitHub Pages (main only; the lane gates the deploy) | Auto |
-| docker.yml | push to main, tags | Build and push container image | Auto |
+| Workflow | Trigger | Jobs |
+|----------|---------|------|
+| `test.yml` | Push to `main`, `staging`, `agent-*`, and `axolotl`; PRs whose base is `main`, `staging`, or `axolotl`; weekly schedule; nightly crashtest schedule; manual | The gates, frontend checks, suite shards, node floor and ceiling lanes, crashtest lanes, leak and dev-dependency scans, reproducibility, and advisory report |
+| `docs.yml` | Push and PRs for `docs/**` or the workflow file on `main`, `staging`, and `axolotl`; manual | Thin caller of `dhaupin/freestruct/.github/workflows/docs-lane.yml` at a pinned commit. Builds the Jekyll docs with pinned freestruct and pagefind versions. Deploys to GitHub Pages from `main` only |
+| `docker.yml` | Push to `main`, `staging`, `axolotl`, `release/v0.8.2`, and `release/v0.8.4`, plus `v*` and `checkpoint-*` tags; PRs to `main`, `staging`, and `axolotl`; manual | `verify` builds and smokes the image, including the hardened boot check. `build` pushes eligible images and signs and verifies them with cosign and build provenance |
+| `release.yml` | `v*` tag push; manual `publish` or `verify-only` dispatch | `publish`, `release`, and `verify`. See [Release](/vant/operations/release) |
+| `staging-ff-sync.yml` | Push to `main`, branch deletion, and manual | Fast-forwards `staging` to `main` after a promotion and restores `staging` if it is missing |
+| `dependabot-automerge.yml` | `workflow_run` for `VANT CI` | Enables auto-merge on eligible security advisory PRs after a green run. See the security fast lane below |
+| `eyes-spot.yml` | Weekly schedule on Wednesday and manual | Visual spot capture lane |
 
-CI keeps Actions minutes low: the `ci` job runs tests, security checks, and validation in one job, and the separate `crashtest` job runs the contract battery (`node tests/ci-crashtest-gate.js`) so the two verdicts stay independent. Concurrency is set to `cancel-in-progress`, so a new push cancels the stale run on the same branch or PR instead of queueing behind it. The trigger list follows the branch slate: the staging-rule canon made `staging` the permanent integration branch and retired `develop`, and pushes to `axolotl` are covered because batch passes land there before any PR exists. PR CI keys on the PR's **base** (`main`, `staging`, `axolotl`) - never the head - so every PR into `axolotl` gates, whatever its head branch is called. The old list stopped at `[main, staging]` deliberately: CI was slow then and the minutes were not worth spending on axolotl PRs. CI is fast now, so the gate is back on for all of them.
+### Test workflow lanes
 
-### Test Workflow
+`test.yml` splits work into independent jobs so wall time is a maximum, not a sum. The `ci` job, the frontend jobs, and most gates run on normal pushes, PRs, and the weekly schedule. They carry a schedule guard so the nightly crontab does not run them.
 
-The embedded copy below is the SHAPE (steps compressed, comments trimmed) - the canon lives in `.github/workflows/test.yml` and this page never overrides it:
+| Job | What it does |
+|-----|--------------|
+| `ci` | Runs the main gate set: secret scan, dependency and structural scans, quarantine and mutation gates, coverage floor, property invariants, action pin and workflow checks, upgrade paths, smoke doors, eyes gate, packs lint and audit, surface consistency, home and dashboard checks, govstruct, dependency ledger, changelog parity, prestruct pins, fiction and language gates, docs truthfulness, version truth, lint, docs style/links/frontmatter/nav, coverage gates, and the open-items gate |
+| `web-dashboard` | Installs and checks `web/dashboard`: typecheck, tests, and build |
+| `web-relay` | Installs and checks `web/relay`: typecheck, tests, and build |
+| `sweep` | Runs the suite wall (`tests/run-all.js`) as a sharded matrix. Observed suite baselines are restored per shard; failures and timeouts fail the job |
+| `floor` | Runs the full wall on the oldest supported Node version on `main` pushes and the weekly schedule |
+| `ceiling` | Runs the fast version-sensitive lane on the newest supported Node version on every push and PR |
+| `ceiling-wall` | Runs the wider wall sample on the newest Node version on `main` pushes and the weekly schedule |
+| `slow-timers` | Runs the four live-fire timer suites with real durations on the weekly schedule or manual dispatch |
+| `crashtest` | Runs the attack packs on the real harness with the known-findings whitelist. The matrix runs `tests/ci-crashtest-gate.js --phase=b` over four shards |
+| `crashtest-base` | Runs the contract half from the PR merge base so a PR cannot weaken its own grading |
+| `crashtest-contract` | Runs the crashtest contract table |
+| `crashtest-nightly-contract` | Runs the contract table on the nightly schedule |
+| `crashtest-nightly` | Runs the full nightly crashtest fleet on the nightly schedule |
+| `leak-scan` | Scans tracked files, history, and ignore coverage with `scripts/scan-leaks.js` |
+| `audit-dev` | Reports advisories in the development dependency tree. It is non-blocking unless run with strict posture |
+| `repro` | Runs `scripts/repro-build.js` and compares two clean pack digests |
+| `sla-report` | Grades open advisories against the response targets on the weekly schedule |
 
-```yaml
-# .github/workflows/test.yml
-name: VANT CI
+The trigger list follows the staging rule. `staging` is the permanent integration branch. `axolotl` is the free-bird dev branch, so push CI covers it before a PR exists. PR CI keys on the PR's base branch (`main`, `staging`, or `axolotl`), never on its head name. Concurrency uses `cancel-in-progress`, so a new push cancels a stale run for the same branch or PR.
 
-on:
-  workflow_dispatch:
-  push:
-    # The staging rule (poststruct#32's canon, adopted vant-wide):
-    # staging is the PERMANENT integration branch. `develop` no longer
-    # rides the list; `axolotl` is covered so batch passes never ship
-    # ungated.
-    branches: [main, staging, 'agent-*', axolotl]
-  pull_request:
-    branches: [main, staging, axolotl]
-  schedule:
-    - cron: '0 0 * * 0'
+The second schedule entry is the nightly crashtest fleet. Jobs without a schedule guard would wake on that event too, so each lane carries its own guard. Keep that guard when you add a job.
 
-concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+## Run locally
 
-jobs:
-  ci:
-    runs-on: ubuntu-latest
-    timeout-minutes: 12
-    steps:
-      # checkout+setup-node@v5 (pinned SHAs in the file), node 22, npm ci
-      - name: Security checks (tokens + scoped audit)
-        run: |
-          ! grep -rE "ghp_[a-zA-Z0-9]{36}" . --include="*.js"
-          npm audit --omit=dev --audit-level=high   # dev-only lang rides the eyestruct chain
-      - name: Run tests
-        run: |
-          node -e "console.log('vant', require('./package.json').version)"
-          node tests/ci.js
-          node tests/runner.js
-      - name: Eyes gate (eyestruct@1.5 visual ledger, browserless)
-        run: npx eyestruct gate
-      - name: Packs deep lint (packstruct@1)
-        run: npm run packs:lint
-      - name: Packs conformance audit (ALLOWED-pinned)
-        run: npm run packs:audit
-      - name: Surface consistency (no phantom endpoints, links, community doors)
-        run: npm run lint:surface
-      - name: web/home gate (links, fiction, stat truth)
-        run: npm run lint:home
-      - name: web/home config pin suite (vitest)
-        run: npm ci --prefix web/home && npm --prefix web/home run test:run
-      - name: Poststruct audit (the baked-HTML shipped contract)
-        run: npm run build:home && npx poststruct audit web/home/dist --json
-      - name: govstruct identity gate (lint/check/surface/doctor, offline)
-        run: npx govstruct lint && npx govstruct check && npx govstruct surface --verify && npx govstruct doctor
-      - name: Dependency ledger census (depstruct - the never-add-deps law)
-        run: |
-          npm run lint:deps
-          node scripts/audit-deps.js --probe jsqr
-          node scripts/audit-deps.js --probe crashtest
-      - name: changelog parity gate
-        run: npm run lint:changelog
-      - name: Fiction signatures (wrong-claims regression gate)
-        run: npm run lint:claims
-      - name: Language gate (prose is English-only)
-        run: node scripts/check-language.js
-      - name: Docs truthfulness gate (doc promises resolve to real tree)
-        run: node scripts/check-docs-truthfulness.js
-      - name: Pass-ledger open-items gate
-        run: npm run ledger:gate
-      - name: Run standalone suites
-        run: node tests/run-all.js
-
-  # The SECOND job of the same workflow, independent of ci: the contract
-  # battery rides the INSTALLED crashtest package (no clone step).
-  crashtest:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - name: Install dependencies
-        run: npm ci
-      - name: Determinism preflight (the no-wall-clock law, flat-greps pack sources)
-        run: npx crashtest lint-determinism
-      - name: Crashtest gate (contract table + real-harness run root)
-        run: node tests/ci-crashtest-gate.js
-```
-
----
-
-## Run Locally
-
-### Install Dependencies
+### Install dependencies
 
 ```bash
-npm install
+npm ci
 ```
 
-### Run Tests
+Use `npm ci` so the lockfile is authoritative.
 
-The runner surface is documented ONCE, on [Testing](/vant/operations/testing) - the smoke test, the component runner, the full suite wall, and running one suite. CI runs `node tests/ci.js` + `node tests/runner.js` plus every standalone suite via `node tests/run-all.js`; reproducing CI means running those three shapes locally.
+### Run tests
 
-### Lint
+The test commands are documented on [Testing](/vant/operations/testing). The main shapes are:
 
 ```bash
-# Full lint
-npm run lint
-
-# Fix auto-fixable
-npm run lint:fix
+npm test
+node tests/runner.js
+node tests/run-all.js
+node tests/ci.js
 ```
 
-There is no `npm run build` / `build:watch` - Vant is plain Node with no build step. The repo's other gates: `npm run lint:docs`, `npm run lint:surface`, `npm run lint:helpers`, `npm run lint:locks`.
+The full CI gate set is long. The short local pre-commit set is `npm run check`, `npm run lint`, and `npm test`. For the docs and coverage gates:
 
----
+```bash
+npm run lint:docs
+npm run lint:surface
+npm run lint:coverage
+npm run lint:helpers
+npm run lint:locks
+```
 
-## Pre-Commit Checks
+There is no build step for the Node pod. The frontends each have their own build:
+
+```bash
+npm run build:home
+npm --prefix web/dashboard run build
+npm --prefix web/relay run build
+```
+
+## Pre-commit checks
 
 Run before committing:
 
@@ -167,18 +119,13 @@ npm run lint
 npm test
 ```
 
----
-
 ## Branch protection is verified, not assumed
 
-Every gate above depends on one repository setting: a red pull request cannot
-merge, and an admin cannot push past it. No file in this tree can see that
-setting, so `scripts/branch-protection.js` asks the API and answers one verdict
-for each property.
+Every gate above depends on one repository setting: a red pull request cannot merge, and an admin cannot push past it. No file in this tree can see that setting, so `scripts/branch-protection.js` asks the API and answers one verdict for each property.
 
 | Property | It holds when |
 |----------|---------------|
-| `required-status-checks` | the required contexts cover `ci`, `sweep` and `crashtest` (a matrix job's `sweep (1)` counts) |
+| `required-status-checks` | the required contexts cover `ci`, `sweep`, and `crashtest` (a matrix job's `sweep (1)` counts) |
 | `required-reviews` | at least one approving review is required |
 | `code-owner-review` | `require_code_owner_reviews` is on, so `.github/CODEOWNERS` gates the merge |
 | `force-push` | `allow_force_pushes` is off |
@@ -194,31 +141,17 @@ GITHUB_TOKEN=... node scripts/branch-protection.js --repo dhaupin/vant --branch 
 node scripts/branch-protection.js --from protection.json --root .
 ```
 
-Exit codes: `0` every property holds, `1` at least one is off and is named,
-`2` nothing was measured (no token, an HTTP error, an unreadable file). A `2`
-is never a pass.
+Exit codes: `0` every property holds, `1` at least one is off and is named, `2` nothing was measured (no token, an HTTP error, or an unreadable file). A `2` is never a pass.
 
-The check needs a repository admin token because that is what reading
-protection requires. The `ci` job's own `contents: read` token cannot read it,
-so this is an operator check, not a step the ordinary lane can run. `--from`
-exists for that: save the answer once, grade it anywhere. The answer holds
-settings, not secrets, so it is safe to keep beside a release record.
+The check needs a repository admin token because that is what reading protection requires. The `ci` job's own `contents: read` token cannot read it, so this is an operator check, not a step the ordinary lane can run. `--from` exists for that: save the answer once and grade it anywhere. The answer holds settings, not secrets, so it is safe beside a release record.
 
-Run it after any repository settings change and before a release cut. It
-records the setting; the setting is what enforces it.
+Run it after any repository settings change and before a release cut. It records the setting; the setting is what enforces it.
 
-**Named gap:** nothing runs this on a schedule yet. A scheduled job needs a
-stored admin token, which this tree does not have. Until that arrives, the
-check is an operator step, and this section is where that is written down.
-
----
+**Named gap:** nothing runs this on a schedule yet. A scheduled job needs a stored admin token, which this tree does not have. Until that arrives, the check is an operator step.
 
 ## The security fast lane
 
-A dependency fix driven by an advisory is not feature work, and it does not
-queue behind it. Each `dependabot.yml` entry carries two groups: a routine
-`version-updates` group (minor and patch together) and a `security-updates`
-group that is scoped to advisories only.
+A dependency fix driven by an advisory is not feature work, and it does not queue behind it. The npm and `github-actions` entries in `dependabot.yml` each carry two groups: a routine `version-updates` group and a `security-updates` group scoped to advisories only. The Docker entry carries only `docker-security`; its routine bumps still arrive ungrouped.
 
 | Everyday group | Fast-lane group | Covers |
 |----------------|-----------------|--------|
@@ -226,62 +159,38 @@ group that is scoped to advisories only.
 | - | `docker-security` | the image base |
 | `github-actions` | `actions-security` | the SHA-pinned action refs |
 
-**Why the weekly schedule does not slow a fix down.** Dependabot raises a
-security update pull request when a fix is disclosed, independent of
-`schedule.interval`, and `cooldown` applies to version updates only (Dependabot
-options reference, read 2026-12-13). A per-group schedule is not expressible in
-`dependabot.yml`, and this lane does not need one.
+Dependabot raises a security update PR when a fix is disclosed, independent of the version-update schedule, and cooldown applies to version updates only. The queue rule makes it a lane rather than a label:
 
-The queue rule is what makes it a lane rather than a label:
-
-1. A reviewer adds the `security` label. Nothing creates it; the reviewer does.
-2. The base is `axolotl`, like every other PR (`AGENTS.md`).
-3. It is reviewed next, and merged within the fix target SECURITY.md states:
-   30 days for Critical, 60 days for High.
+1. A reviewer adds the `security` label. Nothing creates it automatically.
+2. The base is `axolotl`, like every other PR.
+3. It is reviewed next and merged within the fix target that `.github/SECURITY.md` states: 30 days for Critical and 60 days for High.
 
 | What | Where | Gated by |
 |------|-------|----------|
-| the two groups per entry | `.github/dependabot.yml` | `DEP-SECURITY-GROUP` in `scripts/ci-workflow-posture.js`, and `tests/dependabot-lane.test.js` |
-| the queue rule and the two numbers | `CONTRIBUTING.md`, this page | `tests/security-fast-lane.test.js` (cross-file: a drift from `.github/SECURITY.md` fails) |
-| the advisory clock | `npm run security:clock` | `tests/security-intake-clock.test.js` |
-| the auto-merge lane and the eligibility rules | `.github/workflows/dependabot-automerge.yml`, `scripts/security-update-gate.js` | `tests/security-automerge.test.js` |
-| the weekly advisory report | the `sla-report` job in `test.yml` | `scripts/cve-clock.js` |
+| The two groups per entry | `.github/dependabot.yml` | `DEP-SECURITY-GROUP` in `scripts/ci-workflow-posture.js` and `tests/dependabot-lane.test.js` |
+| The queue rule and response targets | `CONTRIBUTING.md` and this page | `tests/security-fast-lane.test.js`, which cross-checks `.github/SECURITY.md` |
+| The advisory clock | `npm run security:clock` | `tests/security-intake-clock.test.js` |
+| The auto-merge lane and eligibility rules | `.github/workflows/dependabot-automerge.yml` and `scripts/security-update-gate.js` | `tests/security-automerge.test.js` |
+| The weekly advisory report | The `sla-report` job in `test.yml` | `scripts/cve-clock.js` |
 
-**The merge itself.** `.github/workflows/dependabot-automerge.yml` runs after a
-green `VANT CI` run and ENABLES auto-merge on an eligible advisory PR; GitHub
-does the merge once the required checks pass, so the lane can never merge a red
-tree. `scripts/security-update-gate.js` decides eligibility and refuses by name:
-not Dependabot, not on `axolotl`, not `security`-labelled (and no OPEN advisory
-state), a draft or a conflict, or a diff outside a manifest and its lockfile.
-It uses `workflow_run` because a `pull_request` run from Dependabot gets a
-read-only token, and it never checks out PR code.
+The merge itself: `.github/workflows/dependabot-automerge.yml` runs after a green `VANT CI` run and enables auto-merge on an eligible advisory PR. GitHub performs the merge once the required checks pass, so the lane cannot merge a red tree. `scripts/security-update-gate.js` decides eligibility and refuses by name when a PR is not from Dependabot, is not based on `axolotl`, lacks the `security` label or an open advisory state, is a draft or in conflict, or touches files outside a manifest and its lockfile. The workflow uses `workflow_run` because a `pull_request` run from Dependabot gets a read-only token, and it never checks out PR code.
 
-**Named gaps.** Two settings are owner-side and no file here can verify them:
-"Allow auto-merge" on the repository and a required-check set naming the wall
-jobs. The workflow must also exist on the default branch, because `workflow_run`
-runs that copy, so the lane goes live on promotion. Until then the gate reports
-`AUTO-MERGE-UNAVAILABLE` and a maintainer merges - the documented manual step.
-The weekly clock rides the `sla-report` job in `test.yml` (the weekly cron); it
-grades the committed advisory ledger, and a row it cannot grade is a refusal,
-not a pass.
-
----
+**Named gaps.** Two settings are owner-side and no file here can verify them: "Allow auto-merge" on the repository and a required-check set naming the wall jobs. The workflow must also exist on the default branch, because `workflow_run` runs that copy. Until then the gate reports `AUTO-MERGE-UNAVAILABLE` and a maintainer merges. The weekly clock rides the `sla-report` job in `test.yml`. It grades the committed advisory ledger, and a row it cannot grade is a refusal, not a pass.
 
 ## Troubleshooting
 
-### Lint Errors
+### Lint errors
 
 ```bash
 # See detailed errors
 npm run lint 2>&1
 
-# Check specific file
+# Check a specific file
 npx eslint path/to/file.js
 ```
 
----
-
 ## Related
 
-- [Testing](/vant/operations/testing) - Test guide
-- [Release](/vant/advanced/release) - Release process
+- [Testing](/vant/operations/testing) - test commands and the crashtest harness
+- [Release](/vant/operations/release) - release process
+- [Release Cache Policy](/vant/operations/release-cache) - why release lanes cache nothing

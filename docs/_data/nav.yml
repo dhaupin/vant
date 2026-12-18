@@ -3,6 +3,11 @@
 # archived pages removed, previously-hidden real pages added, sections
 # grouped by job, one idea per line).
 
+- title: Home
+  items:
+  - title: Documentation Home
+    url: /vant/
+
 - title: Getting Started
   items:
   - title: Overview
@@ -59,6 +64,13 @@
   - title: RAG Tutorial
     url: /vant/memory/rag
 
+- title: Brain
+  items:
+  - title: Memory Conflicts
+    url: /vant/brain/memory-conflicts
+  - title: Retrieval Trust
+    url: /vant/brain/retrieval-trust
+
 - title: Runtime
   items:
   - title: Overview
@@ -67,8 +79,6 @@
     url: /vant/runtime/runtime
   - title: MCP Server
     url: /vant/runtime/mcp
-  - title: REST API
-    url: /vant/reference/rest-api
 
 - title: Multi-Agent
   items:
@@ -78,12 +88,8 @@
     url: /vant/multi-agent/brains
   - title: Agent Branch Workflow
     url: /vant/multi-agent/agents
-  - title: Branches
-    url: /vant/multi-agent/branches
   - title: Trust & Succession
     url: /vant/multi-agent/succession
-  - title: Multi-Agent Coordination
-    url: /vant/multi-agent/coordination
   - title: Federation
     url: /vant/multi-agent/federation
 
@@ -118,8 +124,6 @@
     url: /vant/integrations/github
   - title: Agent Skills
     url: /vant/integrations/agent-skills
-  - title: Linear
-    url: /vant/integrations/linear
   - title: Docker
     url: /vant/integrations/docker
   - title: Providers
@@ -130,19 +134,49 @@
     url: /vant/integrations/repos
   - title: Agents
     url: /vant/integrations/agents
+  - title: Fleet Boundary
+    url: /vant/integrations/fleet-boundary
+  - title: Git Vector Mode
+    url: /vant/integrations/git-vector-mode
 
 - title: Operations
   items:
   - title: Overview
     url: /vant/operations/
+  - title: Health
+    url: /vant/operations/health
+  - title: Doctor Security
+    url: /vant/operations/doctor-security
+  - title: Posture Metrics
+    url: /vant/operations/posture-metrics
+  - title: Incident Response
+    url: /vant/operations/incident-response
+  - title: "Runbook: Corrupted Brain"
+    url: /vant/operations/runbook-brain-corruption
+  - title: "Runbook: Lost Key"
+    url: /vant/operations/runbook-key-loss
+  - title: "Runbook: Mesh Split"
+    url: /vant/operations/runbook-mesh-split
   - title: Backups
     url: /vant/operations/backups
+  - title: Restore Verification
+    url: /vant/operations/restore-verification
+  - title: Release
+    url: /vant/operations/release
+  - title: Release Checklist
+    url: /vant/operations/release-checklist
   - title: Release Signing
     url: /vant/operations/release-signing
+  - title: SBOM
+    url: /vant/operations/sbom
   - title: Limits
     url: /vant/operations/limits
+  - title: Timeout budgets
+    url: /vant/operations/timeout-budget
   - title: Docker Hardening
     url: /vant/operations/docker-hardening
+  - title: Web Frontend Headers
+    url: /vant/operations/web-headers
   - title: Audit Anchor
     url: /vant/operations/audit-anchor
   - title: Chain Witness
@@ -153,14 +187,16 @@
     url: /vant/operations/downgrade
   - title: Storage
     url: /vant/operations/storage
+  - title: Brain Integrity
+    url: /vant/operations/brain-integrity
   - title: Locks
     url: /vant/operations/locks
+  - title: Clock
+    url: /vant/operations/clock
   - title: Sync
     url: /vant/operations/sync
   - title: Automation
     url: /vant/operations/automation
-  - title: Webhooks
-    url: /vant/operations/webhooks
   - title: Cron
     url: /vant/operations/cron
   - title: Events
@@ -169,6 +205,8 @@
     url: /vant/operations/ci
   - title: Testing
     url: /vant/operations/testing
+  - title: Crashtest Coverage
+    url: /vant/operations/crashtest-coverage
   - title: Test Quarantine
     url: /vant/testing/quarantine
   - title: Mutation Gate
@@ -177,6 +215,8 @@
     url: /vant/testing/coverage-floor
   - title: QoS
     url: /vant/operations/qos
+  - title: Bulkheads
+    url: /vant/operations/bulkheads
   - title: Network
     url: /vant/operations/network
   - title: Cache
@@ -214,10 +254,14 @@
     url: /vant/security/
   - title: Threat Model
     url: /vant/security/threat-model
+  - title: Abuse-case catalog
+    url: /vant/security/abuse-cases
   - title: Trust Boundaries
     url: /vant/security/boundaries
   - title: Edge Contract
     url: /vant/security/edge-contract
+  - title: Streams and Upgrades
+    url: /vant/security/streams
   - title: Known Gaps
     url: /vant/security/known-gaps
   - title: Secure Defaults
@@ -234,16 +278,20 @@
     url: /vant/security/advisories
   - title: Red-team Log
     url: /vant/security/red-team-log
-  - title: Hall of Fame
-    url: /vant/security/hall-of-fame
   - title: Sandbox
     url: /vant/security/sandbox
+  - title: Tool Payloads
+    url: /vant/security/tool-payloads
+  - title: Model Output Is Not Authority
+    url: /vant/security/model-output-law
   - title: VAF
     url: /vant/security/vaf
   - title: Multi-Guest Auth
     url: /vant/security/multi-guest-auth
   - title: Escrow
     url: /vant/security/escrow
+  - title: Traveler Policy Profiles
+    url: /vant/security/traveler-policy
   - title: Environment & Limits
     url: /vant/security/environment
   - title: Airgap
@@ -252,8 +300,12 @@
     url: /vant/security/best-practices
   - title: Privacy
     url: /vant/security/privacy
+  - title: Ethics
+    url: /vant/security/ethics
   - title: Encryption
     url: /vant/security/encryption
+  - title: Cipher Agility
+    url: /vant/security/crypto-agility
   - title: Horcrux Shards
     url: /vant/security/horcrux
   - title: Verify a Release
@@ -268,12 +320,41 @@
     url: /vant/security/clock
   - title: Security Events
     url: /vant/security/events
+  - title: Anomaly Signals
+    url: /vant/security/anomaly-signals
   - title: Egress Filter
     url: /vant/security/egress
   - title: Credentials and URLs
     url: /vant/security/token-urls
   - title: Cryptography Statement
     url: /vant/security/crypto-export
+
+- title: Assurance
+  items:
+  - title: Claims Bind to Tests
+    url: /vant/security/claims
+  - title: Clause Registry
+    url: /vant/security/clause-registry
+  - title: Nonconformity Workflow
+    url: /vant/security/nonconformity
+  - title: Structural Scans
+    url: /vant/security/structural-scans
+  - title: Evidence Bundles
+    url: /vant/security/evidence-bundles
+  - title: History Paths
+    url: /vant/security/history-paths
+  - title: Parser Fuzzing
+    url: /vant/security/fuzzing
+  - title: Injection Corpus
+    url: /vant/security/injection-corpus
+  - title: Prompt Templates
+    url: /vant/security/prompt-templates
+  - title: Red-Team Charter
+    url: /vant/security/red-team-charter
+  - title: Adversarial Rounds
+    url: /vant/security/rounds
+  - title: Round Receipt Template
+    url: /vant/security/rounds/template
 
 - title: Architecture Decisions
   items:
@@ -316,8 +397,6 @@
     url: /vant/advanced/audit
   - title: NSC9 Spec
     url: /vant/advanced/nsc9-spec
-  - title: RPC
-    url: /vant/advanced/rpc
   - title: Voice & Style
     url: /vant/advanced/style
   - title: Release Process
@@ -326,6 +405,11 @@
     url: /vant/advanced/troubleshooting
   - title: Agent Contributors
     url: /vant/advanced/agent-contributors
+
+- title: Conformance
+  items:
+  - title: Evidence Bundle
+    url: /vant/conformance/evidence-bundle
 
 - title: Reference
   items:
@@ -339,6 +423,8 @@
     url: /vant/reference/api-runtime
   - title: REST API
     url: /vant/reference/rest-api
+  - title: Dashboard
+    url: /vant/reference/dashboard
   - title: MCP Tools
     url: /vant/reference/mcp-tools
   - title: Tool Capabilities
@@ -351,6 +437,8 @@
     url: /vant/reference/stream
   - title: Storage API
     url: /vant/reference/storage
+  - title: Vector Modes
+    url: /vant/reference/vector-modes
   - title: Locks API
     url: /vant/reference/locks
   - title: Brain Schema
@@ -383,8 +471,6 @@
     url: /vant/reference/errors
   - title: Era
     url: /vant/reference/era
-  - title: Legal & Policies
-    url: /vant/reference/legal
   - title: CHANGELOG
     url: https://github.com/dhaupin/vant/blob/main/CHANGELOG.md
 
@@ -397,8 +483,14 @@
   items:
   - title: Trust
     url: /vant/about/trust
-  - title: Release Posts
-    url: /vant/discussions
+  - title: Trust Claims (generated)
+    url: /vant/security/trust
+  - title: Data Minimization
+    url: /vant/about/data-minimization
+  - title: License Policy
+    url: /vant/legal/license-policy
+  - title: Data Subject Access
+    url: /vant/legal/subject-access
 
 - title: Sites
   items:

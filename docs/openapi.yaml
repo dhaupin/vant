@@ -11,14 +11,14 @@ info:
 
     | x-face   | started by     | module                        | default port |
     |----------|----------------|-------------------------------|--------------|
-    | `api`    | `api.startREST()` / `api.startAll()` (programmatic — no bin starts it today; `vant api` is a utility CLI for status/routes/call, not a server) | `lib/api.js` onto `lib/server.js` | 3456 |
-    | `server` | `vant server`  | `lib/server.js` bare          | 3456         |
+    | `api`    | `api.startREST()` / `api.startAll()` (programmatic only - no CLI arms the REST rows today) | `lib/api.js` onto `lib/server.js` | 3456 |
+    | `server` | `vant server`; bare `vant api` (`startFull({ mode: 'api' })`); `vant all` | `lib/server.js` bare          | 3456         |
     | `mcp`    | `vant mcp`; `api.startMCP()` | `lib/mcp.js` (its own http server); `lib/server.js` + the two MCP rows when started by `startMCP()` | 3457 |
 
     The api face IS a `lib/server.js` instance with the REST table armed and
     `face:'api'`; the server face is the same class with no REST rows. Both
-    answer `GET /health` — and both now say which one they are
-    (`{"face":"api"|"server", "version":"…"}`), because the same path on two
+    answer `GET /health` - and both now say which one they are
+    (`{"face":"api"|"server", "version":"..."}`), because the same path on two
     doors used to hide two different payloads behind one name.
 
     `/health` is LIVENESS on every face. `/health?deep=1` is the VERDICT (the
@@ -26,13 +26,15 @@ info:
     `/health` is its own small shape. Nothing else is a health endpoint.
 
     ## Spec Alignment (verified against lib/server.js + lib/api.js)
-    - Auth: OPTIONAL API key — active only when VANT_SERVER_AUTH_REQUIRED=1
-      (or server.authRequired config); the credential is the x-api-key
-      header compared against VANT_API_KEY. There is NO JWT issuance
-      anywhere in the tree; bearerFormat JWT is not a thing Vant serves.
+    - Auth: OPTIONAL API key - active only when VANT_SERVER_AUTH_REQUIRED=1
+      (or server.authRequired config); the credential is the x-api-key header.
+      VANT_AUTH_KEY is canonical; VANT_API_KEY and VANT_MCP_API_KEY are
+      deprecated aliases, and a persisted mcp.apiKey is consulted last. There
+      is NO JWT issuance anywhere in the tree; bearerFormat JWT is not a thing
+      Vant serves.
     - QoS enforced via rate limiting (X-RateLimit-* headers)
     - Live surface: /health, /call plus the registered REST
-      routes (brain/streams/trust/market) from lib/api.js startREST —
+      routes (brain/streams/trust/market) from lib/api.js startREST -
       GET /tools answers 410 Gone (retired, issue #187; the MCP door is
       the tool surface and keeps its own /tools alias at 200)
       NOT /v1/embeddings or /api/v1/* (those endpoints do not exist in
@@ -42,7 +44,7 @@ info:
 
     ## Authentication (when authRequired is on)
     ```
-    x-api-key: <VANT_API_KEY>
+    x-api-key: <VANT_AUTH_KEY>
     ```
   version: 0.8.6
   contact:
@@ -54,6 +56,7 @@ servers:
     description: Local (loopback default)
 
 security:
+  - {}
   - ApiKeyAuth: []
 
 components:
@@ -76,12 +79,21 @@ components:
     Error:
       type: object
       properties:
-        error:
+        code:
           type: string
+          description: Typed refusal code on a 4xx. A 5xx omits code.
         message:
           type: string
-        code:
-          type: integer
+          description: Fixed sentence from the error catalogue.
+        error:
+          type: string
+          description: Historical alias of message.
+        correlationId:
+          type: string
+          description: Request id whose detail appears in the log.
+        requestId:
+          type: string
+          description: Historical alias of correlationId.
 
     BrainFile:
       type: object
@@ -212,6 +224,10 @@ tags:
     description: Configuration management
   - name: Stream
     description: Stream operations
+  - name: Trust
+    description: Trust score and reputation operations
+  - name: Market
+    description: Skill marketplace operations
   - name: System
     description: System operations
 
@@ -226,7 +242,7 @@ paths:
         - System
       summary: Liveness (api + server faces); identity on all three
       description: |
-        Always a cheap ping — a deep check on every probe is a load and DoS
+        Always a cheap ping - a deep check on every probe is a load and DoS
         concern. The body always names the answering face and version. Pass
         `?deep=1` on the api/server faces for the verdict.
       operationId: healthCheck
@@ -262,6 +278,8 @@ paths:
         x-face exists.
       operationId: listTools
       responses:
+        '200':
+          description: Tool list on the mcp face (same payload as /mcp/tools)
         '410':
           description: Retired with a pointer to the MCP door (GET /tools there stays 200)
 
@@ -358,7 +376,7 @@ paths:
     x-face: api
     get:
       tags:
-        - Streams
+        - Stream
       summary: List streams (stream_list)
       operationId: listStreams
       responses:
@@ -367,7 +385,7 @@ paths:
 
     post:
       tags:
-        - Streams
+        - Stream
       summary: Create a stream (stream_create)
       operationId: createStream
       requestBody:
@@ -384,7 +402,7 @@ paths:
     x-face: api
     get:
       tags:
-        - Streams
+        - Stream
       summary: Stream info (stream_info)
       operationId: streamInfo
       parameters:
@@ -401,7 +419,7 @@ paths:
     x-face: api
     post:
       tags:
-        - Streams
+        - Stream
       summary: Enqueue work (stream_enqueue)
       operationId: enqueueWork
       parameters:
@@ -424,7 +442,7 @@ paths:
     x-face: api
     post:
       tags:
-        - Streams
+        - Stream
       summary: Poll for work (stream_poll)
       operationId: pollStream
       parameters:
@@ -652,7 +670,7 @@ paths:
     get:
       tags:
         - System
-      summary: Rest-side status alias — {"vant":"running","face":…,"version":…}
+      summary: Rest-side status alias - {"vant":"running","face":...,"version":...}
       description: |
         A status alias on the REST sidecar, never the MCP surface. The MCP
         door serves its real rows under /mcp/tools, /mcp/exec and /mcp/events.
@@ -666,7 +684,7 @@ paths:
     get:
       tags:
         - System
-      summary: Rest-side status alias — {"vant":"running","face":…,"version":…}
+      summary: Rest-side status alias - {"vant":"running","face":...,"version":...}
       description: |
         A status alias, not an islands CRUD surface: island verbs live on the
         MCP tool surface.

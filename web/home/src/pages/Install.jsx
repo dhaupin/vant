@@ -21,12 +21,12 @@ export default function Install() {
         <section>
             <div className="container">
                 <div className="sec-head"><span className="sec-idx">01</span><h1>Install</h1></div>
-                <p className="sub">Two ways in, one cliff edge fewer than you expect. The full guide with troubleshooting lives in the docs; everything on this page is the canon commands.</p>
+                <p className="sub">Two install paths. The full guide with troubleshooting lives in the docs; every command here matches it.</p>
 
                 <div className="dual-cta" style={{ maxWidth: 'none' }}>
                     <div className="cta-card">
                         <h2>Clone: the honest default</h2>
-                        <p>Node.js 18+, npm, and git. That is the whole requirements list; `npm ci` pins the exact dependency tree.</p>
+                        <p>Node.js 20.19 or newer (below 27), npm, and git. That is the whole requirements list. <code>npm ci</code> pins the exact dependency tree.</p>
                         <Term copyLabel="Copy clone install commands">
                             <span className="prompt">$ </span>git clone https://github.com/dhaupin/vant.git &amp;&amp; cd vant{'\n'}<span className="prompt">$ </span>npm ci{'\n'}
 <span className="prompt">$ </span>npm link <span className="cmt"># puts the vant command on your PATH</span>{'\n'}
@@ -34,7 +34,7 @@ export default function Install() {
 <span className="prompt">$ </span><span className="cmd">vant</span> onboard
                         </Term>
                         <p className="contact-note" style={{ margin: '12px 0 0' }}>
-                            Updating later is the same two moves: <code>git pull origin main</code> and <code>npm ci</code>.
+                            To update later, run <code>git pull</code> and <code>npm ci</code>.
                         </p>
                     </div>
                     <div className="cta-card">
@@ -42,13 +42,15 @@ export default function Install() {
                         <p>The image is built and pushed by the repo's own pipeline on every main push: <strong>dhaupin/vant</strong> on Docker Hub, with version tags and the latest pointer.</p>
                         <Term copyLabel="Copy docker quick start">
                             <span className="prompt">$ </span>docker pull dhaupin/vant{'\n'}
-                            <span className="prompt">$ </span>docker run -it <span className="cmt">\\</span>{'\n'}
+                            <span className="prompt">$ </span>docker run -d --name vant <span className="cmt">\\</span>{'\n'}
+                            {'  '}-p 127.0.0.1:3456:3456 -p 127.0.0.1:3457:3457 <span className="cmt">\\</span>{'\n'}
                             {'  '}-e GITHUB_TOKEN=your_token <span className="cmt">\\</span>{'\n'}
                             {'  '}-e GITHUB_REPO=owner/repo <span className="cmt">\\</span>{'\n'}
-                            {'  '}dhaupin/vant <span className="cmd">vant</span> start
+                            {'  '}-v vant-models:/app/models <span className="cmt">\\</span>{'\n'}
+                            {'  '}dhaupin/vant
                         </Term>
                         <p className="contact-note" style={{ margin: '12px 0 0' }}>
-                            Mount the brain to keep it: <code>-v $(pwd)/models:/app/models</code>, files are the memory, so the volume outlives the container. Compose file in the docs.
+                            The image default command runs <code>node bin/vant.js all</code> (MCP on 3457 and REST on 3456). The ports above publish on host loopback only. The named volume <code>vant-models</code> keeps the brain and matches the non-root image user; a host bind mount works only when that user can write to the host directory. Compose file in the docs.
                         </p>
                     </div>
                 </div>
@@ -57,13 +59,13 @@ export default function Install() {
                     <div className="sec-head"><span className="sec-idx">02</span><h2>Requirements</h2></div>
                     <div className="grid-3">
                         <div className="card">
-                            <h3>Node.js 18+</h3>
-                            <p><code>node --version</code> should say v18.x.x or higher. Need it? nodejs.org, or nvm with <code>nvm install 18</code>.</p>
+                            <h3>Node.js 20.19+</h3>
+                            <p><code>node --version</code> should say v20.19.x or higher (below v27). Need it? Use nodejs.org, or nvm with <code>nvm install 22</code>.</p>
                             <a href="https://docs.creadev.org/vant/getting-started/install" className="learn-more">Full requirements →</a>
                         </div>
                         <div className="card">
                             <h3>Git host (optional, for sync)</h3>
-                            <p>GitHub, GitLab, Bitbucket, or self-hosted. Without one, Vant runs fully on local files; sync just adds Pull/PR review to the loop.</p>
+                            <p>GitHub, GitLab, Bitbucket, Gitea, or self-hosted. Without one, Vant runs fully on local files; sync just adds Pull/PR review to the loop.</p>
                             <a href="https://docs.creadev.org/vant/operations/sync" className="learn-more">Sync setup →</a>
                         </div>
                         <div className="card">
@@ -76,7 +78,7 @@ export default function Install() {
 
                 <section style={{ paddingTop: 34 }}>
                     <div className="sec-head"><span className="sec-idx">03</span><h2>The five-minute setup</h2></div>
-                    <p className="sub">The clone card above is the whole story: two commands for you, then <code>vant start</code> and <code>vant onboard</code> claim the brain and health-check the install. Five minutes gets you in at the five-minute surface level; the docs below go deeper on every leg.</p>
+                    <p className="sub">Clone, install, and link are the whole install. Then <code>vant start</code> and <code>vant onboard</code> check the install and open the brain. The docs below go deeper on every step.</p>
                     <div className="grid-3">
                         <div className="card">
                             <h3>The five-minute walkthrough</h3>

@@ -96,7 +96,7 @@ Get event stats:
 
 ```javascript
 console.log(emitter.stats());
-// { events: 2, uptime: 5000 }
+// { events: 2, blockedDropped: 0, uptime: 5000 }
 ```
 
 ## PubSub
@@ -144,14 +144,15 @@ Get pub/sub stats:
 
 ```javascript
 console.log(ps.stats());
-// { rooms: 1, listeners: 5, uptime: 5000 }
+// { rooms: 1, listeners: 0, uptime: 5000 }
+// listeners counts handlers on the wildcard '*' channel
 ```
 
 ## Queue
 
 Background job queue.
 
-Create a queue:
+Create a queue and register a processor for each job type:
 
 ```javascript
 const { Queue } = require('./lib/event');
@@ -159,25 +160,29 @@ const { Queue } = require('./lib/event');
 const queue = new Queue({
     concurrency: 3  // max concurrent jobs (default: 1)
 });
+
+queue.register('process', async (data) => ({ handled: data }));
 ```
+
+A job whose type has no registered processor fails with `no processor registered for job type: <type>`; it does not run.
 
 ### Enqueue
 
-Add a job - the queue processes it automatically:
+Add a job - the queue runs it automatically up to `concurrency` and calls the registered processor:
 
 ```javascript
 const job = queue.enqueue('process', { data: 'hello' });
 console.log(job.id);    // job id
-console.log(job.state); // pending -> completed/failed
+console.log(job.state); // running when returned, then completed or failed
 ```
 
 ### Track
 
-The queue runs jobs itself (there is no user `process()` handler API and the queue is not an EventEmitter - no `.on('job:complete')`). Track jobs by id and watch stats:
+The queue calls the registered processor itself (the queue is not an EventEmitter - no `.on('job:complete')`). Track jobs by id and watch stats:
 
 ```javascript
 const job = queue.get(jobId);  // job state after the fact
-console.log(queue.stats());    // { queued, running, total, uptime }
+console.log(queue.stats());    // { queued, running, total, processors, uptime }
 ```
 
 ### Job States
@@ -237,6 +242,9 @@ const { Queue } = require('./lib/event');
 
 const queue = new Queue({ concurrency: 2 });
 
+// Register the processor first. A job with no processor fails by name.
+queue.register('email', async (data) => ({ sent: true, to: data.to }));
+
 // Enqueue work - the queue tracks and processes it
 const job = queue.enqueue('email', {
     to: 'user@example.com',
@@ -244,8 +252,8 @@ const job = queue.enqueue('email', {
     body: 'Message'
 });
 
-// Check on it later
-console.log(queue.get(job.id).state);  // e.g. completed
+// Check its state
+console.log(queue.get(job.id).state);  // 'running' here, then 'completed' or 'failed'
 ```
 
 ### Notifications

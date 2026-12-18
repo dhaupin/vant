@@ -81,8 +81,8 @@ Single-algorithm records are not deprecated today. When one is, `deprecate(id)` 
 
 - It does not add a second cipher. This build writes and reads one AEAD. The point is that a record can now say which one, and that an unknown name refuses instead of being assumed.
 - It does not re-encrypt old records. They keep their original read path. There is no migration script and no operator action.
-- It does not remove the forward-compatibility cost. A record written by this build names its cipher, and a build that read records before this change cannot parse a seven-field header. An install that rolls back after writing tagged records cannot open them with the older code. Rolling forward is fine in both directions only from this build onward.
-- A signature on the header is not part of this change. An attacker who can rewrite field 0 can turn a record into an unknown-cipher refusal, which is a denial, not a disclosure. The auth tag still covers the ciphertext.
+- It does not remove the forward-compatibility cost. A record written by this build names its cipher, and a build that read records before this change cannot parse a header with a cipher name. An install that rolls back after writing tagged records cannot open them with the older code. Rolling forward is fine in both directions only from this build onward.
+- A signature on the header is not part of this change. Rewriting field 0 to an unknown cipher name refuses before decryption, which is a denial, not a disclosure. The auth tag covers the ciphertext and, when `aad-v1` is present, field 0 itself.
 
 ## Proof
 
@@ -95,12 +95,13 @@ Single-algorithm records are not deprecated today. When one is, `deprecate(id)` 
 
 The discrimination limit, stated plainly: the tagged-write pins fail on the tree before this change only because the header has six fields there. They guard the shipped shape. The pins that carry the law are the refusal pins, and they are graded against a hand-built field 0, which the earlier tree could not express at all.
 
-`tests/alg-agility.test.js` holds 48 pins for signed records (G1-G11 below, printed as A1-A11):
+`tests/alg-agility.test.js` holds 55 pins for signed records (the G1-G11 groups below print as A1-A11 with lettered sub-pins, and A12 covers round manifests):
 
 - the registry names each algorithm and its kind (G1), a seal carries `alg` + `kid` and both are covered by the signature (G2), a wrong pinned key is `E_ALG_KID_MISMATCH` (G3);
 - an unknown name refuses and is never checked as ed25519 (G4), the legacy window opens and closes on its date and refuses an unparseable one (G5), a deprecated name verifies only inside the window and is never minted after it (G6);
 - a team roster and a traveler landing row carry the stamp, and an unknown name is refused on both (G7, G8);
 - every direct signing site routes through `lib/record-alg.js`, or is named in the pending ledger with its reason, and a stale entry fails (G9);
-- `ml-dsa-65` refuses as unavailable (G10), and a hybrid record verifies only when both halves verify - a missing or forged second half is refused (G11).
+- `ml-dsa-65` refuses as unavailable (G10), and a hybrid record verifies only when both halves verify - a missing or forged second half is refused (G11);
+- a round manifest carries `alg` + `kid` and refuses both a stripped stamp and an unknown algorithm (A12).
 
 Discrimination, measured: on the tree before this change the suite cannot load `lib/record-alg.js` at all, and every producer pin (G7, G8) fails because the row carries no `alg`. The stamp-stripping pins (G2, G4) are the ones that grade an attack the earlier tree could not express: it had no field to downgrade.

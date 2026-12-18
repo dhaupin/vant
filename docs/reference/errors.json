@@ -983,6 +983,9 @@
     "HEALTH_PORT_INVALID": {
       "status": 400
     },
+    "HORCRUX_BRAIN_AMBIGUOUS": {
+      "status": 409
+    },
     "HORCRUX_CREATE_OVERWRITE": {
       "status": 409
     },

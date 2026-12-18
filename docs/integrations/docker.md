@@ -3,167 +3,157 @@ version: 0.8.6
 permalink: /integrations/docker
 layout: default
 title: Docker
-description: Vant in Docker - the image, the compose file, the volumes, and the loopback/bind posture.
+description: Vant in Docker - the image, Compose, volumes, ports, environment, and hardening.
 nav_order: 84
 ---
+
 # Docker
 
-Run Vant in containers. Two ports are involved:
+Run Vant in containers. The image's default command is `node bin/vant.js all`, which starts the REST server and the MCP door in one process.
 
 | Port | Service | Where |
 |------|---------|-------|
-| 3457 | MCP (JSON-RPC over HTTP) | `lib/mcp.js`, `VANT_MCP_PORT` |
-| 3456 | REST/health server | `lib/server.js`, `VANT_SERVER_PORT` |
+| 3456 | REST server and `/health` | `lib/server.js`, `VANT_SERVER_PORT` |
+| 3457 | MCP JSON-RPC over HTTP | `lib/mcp.js`, `VANT_MCP_PORT` |
+| 3467 | Webhook receiver when enabled | `lib/webhooks.js`, `VANT_WEBHOOK_PORT` |
+| 3468 | Metrics/health HTTP when started | `lib/health.js`, `VANT_HEALTH_PORT` |
 
-```text
-┌─────────────────────────────────────────────┐
-│          Vant Docker Setup                  │
-│                                             │
-│  ┌─────────────────────────────────────┐    │
-│  │        Docker Container             │    │
-│  │                                     │    │
-│  │  /app/models  <- brain volume       │    │
-│  │  /app/config  <- config volume      │    │
-│  │                                     │    │
-│  │  Port 3457    <- MCP                │    │
-│  │  Port 3456    <- API/Server         │    │
-│  └─────────────────────────────────────┘    │
-│                    │                        │
-│                    v                        │
-│          GitHub (external)                  │
-└─────────────────────────────────────────────┘
-```
+The image declares `EXPOSE 3456 3457`. Publish only the ports you need.
 
-## Quick Start
-
-### Run Container
+## Quick start
 
 ```bash
-# Basic run
-docker run -it dhaupin/vant vant start
-
-# With brain volume
-docker run -it -v vant-brain:/app/models dhaupin/vant vant load
-
-# With full config
-docker run -it \
-  -e GITHUB_REPO=owner/repo \
+# Basic run: REST on host loopback 3456, MCP on host loopback 3457
+docker run -d --name vant \
+  -p 127.0.0.1:3456:3456 \
+  -p 127.0.0.1:3457:3457 \
   -e GITHUB_TOKEN=xxx \
-  -v vant-brain:/app/models \
-  dhaupin/vant vant start
+  -v vant-models:/app/models \
+  dhaupin/vant:latest
 ```
 
-### MCP Server
+For `vant sync`, mount a `config.ini` with `GITHUB_REPO=owner/repo` at `/app/config.ini`; `vant sync` reads the file, not the environment variable.
+
+The image has no `vant` executable on `PATH`. Run a CLI command through Node:
 
 ```bash
-# Run MCP server (default port 3457)
-docker run -d -p 3457:3457 \
-  -e GITHUB_REPO=owner/repo \
-  -e GITHUB_TOKEN=xxx \
-  -v vant-brain:/app/models \
-  dhaupin/vant vant mcp
+docker run --rm -v vant-models:/app/models dhaupin/vant:latest \
+  node bin/vant.js health
 ```
 
-## Image Tags
+Inside the container, `VANT_SERVER_BIND` and `VANT_MCP_BIND` default to `0.0.0.0`, because Docker port forwarding reaches the container IP. Exposure is controlled at the host edge. Publish to `127.0.0.1` as shown, or put a TLS reverse proxy in front of the published port.
 
-| Tag | What | Use For |
-|-----|------|--------|
-| latest | Latest release | Development |
-| v0.8.x | Specific version | Production |
-| v0.8.6 | Pinned version | Reproducibility |
+## Docker Compose
+
+The repository ships `docker-compose.yml` with two services:
+
+- `app`: runs `node bin/vant.js all` and publishes 3456 and 3457 on host loopback.
+- `bot`: runs `node bin/bot.js` with the same brain volume. Remove it or omit its environment if you do not use the Telegram bot.
 
 ```bash
-# Pull specific version
-docker pull dhaupin/vant:v0.8.6
+# Start both services
+docker compose up -d
+
+# Start only the pod
+docker compose up -d app
 ```
+
+The app service mounts `vant-models:/app/models` and optionally mounts `./config.ini` at `/app/config.ini` read-only. For a hardened container, layer the override:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.hardened.yml up -d
+```
+
+See [Docker Hardening](/vant/operations/docker-hardening) for the flags and writable path census.
+
+## Building the image
+
+```bash
+# Local build
+docker build -t vant:local .
+
+# Multi-arch build and push
+docker buildx build --platform linux/amd64,linux/arm64 -t dhaupin/vant --push .
+```
+
+## Image tags
+
+| Tag | Built from | Use for |
+|-----|------------|---------|
+| `latest` | current `main` | Local use or a moving deployment |
+| `X.Y.Z` | a `vX.Y.Z` release tag | Pinned production version (no leading `v`) |
+| `checkpoint-<label>` | a `checkpoint-*` tag | Mid-flight snapshot |
+| `v0.8.2`, `v0.8.4` | the corresponding release branch | Legacy release lines |
+
+The Docker workflow (`docker.yml`) pushes signed images on eligible refs. See [Release Signing](/vant/operations/release-signing).
 
 ## Volumes
 
-| Volume | Purpose | Persists |
-|--------|---------|---------|
-| /app/models | Brain storage | Yes |
-| /app/config | Config files | Yes |
-| /app/logs | Log files | No |
+| Path | Purpose | Persists |
+|------|---------|----------|
+| `/app/models` | Brain files, state, snapshots, and runtime data | Yes |
+| `/app/config.ini` | Optional bind-mounted config file | Host file, read-only in the Compose example |
+
+The image does not write a log file or a `/app/logs` directory. Process output goes to stdout and stderr, so capture it with Docker or your supervisor.
 
 ```bash
-# Create volume
-docker volume create vant-brain
-
-# Use volume
-docker run -v vant-brain:/app/models dhaupin/vant vant start
+docker volume create vant-models
 ```
 
 ## Upgrading an existing volume (pre-multi-brain layout)
 
-If your volume predates the multi-brain layout (brain files flat in `models/public/`), the first `vant start` on the axolotl line (v0.8.6, the build you are now running) imports it automatically, default brain name `vant`, confirmation banner on the CLI. Skip with `--no-migrate`, or run manually:
+If your volume predates the multi-brain layout (brain files flat in `models/public/`), the first `vant start` or boot on the axolotl line (v0.8.6) imports it automatically with the default brain name `vant` and a confirmation banner. Skip with `--no-migrate`, or run the migration manually:
 
 ```bash
-docker run -v vant-brain:/app/models dhaupin/vant vant migrate --status
-docker run -v vant-brain:/app/models dhaupin/vant vant migrate --dry-run
-docker run -v vant-brain:/app/models dhaupin/vant vant migrate --brain-name mybrain
-docker run -v vant-brain:/app/models dhaupin/vant vant migrate
+docker run --rm -v vant-models:/app/models dhaupin/vant:latest \
+  node bin/vant.js migrate --status
+docker run --rm -v vant-models:/app/models dhaupin/vant:latest \
+  node bin/vant.js migrate --dry-run
+docker run --rm -v vant-models:/app/models dhaupin/vant:latest \
+  node bin/vant.js migrate --apply --brain-name mybrain
+docker run --rm -v vant-models:/app/models dhaupin/vant:latest \
+  node bin/vant.js migrate --apply
 ```
 
-Detection is content-based and idempotent; nothing is lost, and repeat runs are no-ops.
+Detection is content-based and idempotent. Repeat runs are no-ops.
 
-## Environment Variables
+## Environment variables
 
 | Variable | Required | What |
 |----------|----------|------|
-| GITHUB_TOKEN | Yes | GitHub API token |
-| GITHUB_REPO | Yes | Brain repository |
-| VANT_SERVER_PORT | No | REST/health port (default: 3456) |
-| VANT_MCP_PORT | No | MCP port (default: 3457) |
-| VANT_MCP_REQUIRE_KEY | No | Require API key for MCP (true/false) |
+| `GITHUB_TOKEN` | For GitHub sync | GitHub API token; never bake it into the image |
+| `GITHUB_REPO` | No (for sync, use `config.ini`) | Read by the GitHub provider connector from the environment; `vant sync` reads `GITHUB_REPO` from `/app/config.ini` |
+| `VANT_SERVER_PORT` | No | REST/health port (default 3456) |
+| `VANT_MCP_PORT` | No | MCP port (default 3457) |
+| `VANT_SERVER_BIND` | No | REST bind address. Image default is `0.0.0.0`; use `127.0.0.1` with host networking if you want loopback |
+| `VANT_MCP_BIND` | No | MCP bind address. Image default is `0.0.0.0` |
+| `VANT_WEBHOOK_PORT` | No | Webhook receiver port (default 3467) |
+| `VANT_HEALTH_PORT` | No | Metrics/health HTTP port (default 3468) |
+| `VANT_MCP_REQUIRE_KEY` | No | Require MCP authentication (`true`/`false`) |
+| `VANT_AUTH_KEY` | No | Canonical transport auth key |
+| `VANT_SERVER_CERT`, `VANT_SERVER_KEY` | No | TLS certificate and key paths for direct HTTPS |
+| `TELEGRAM_BOT_TOKEN` | For `bot` service | Telegram bot token |
 
-## Dockerfile
+Pass secrets as environment variables (or `--env-file`). Do not commit them into a compose file or image layer.
 
-```dockerfile
-FROM node:20-alpine
+## What the Dockerfile does
 
-WORKDIR /app
+The Dockerfile in the repository root is the source of truth. Its current shape:
 
-COPY package*.json ./
-RUN npm ci --production
+- Base image `node:26-alpine` pinned by digest.
+- Installs production dependencies with `npm ci --omit=dev`.
+- Copies `bin/`, `lib/`, `models/public/`, `index.js`, and the example config files.
+- Creates a non-root `vant` user and makes `/app` owned by it.
+- Creates `/app/models/private` and `/app/models/state.json` as a file, not a directory.
+- Sets `VANT_SERVER_PORT=3456`, `VANT_MCP_PORT=3457`, `VANT_WEBHOOK_PORT=3467`, `VANT_HEALTH_PORT=3468`, and binds `0.0.0.0` for REST and MCP.
+- Declares a `HEALTHCHECK` against `http://127.0.0.1:3456/health`.
+- Defaults to `CMD ["node", "bin/vant.js", "all"]`.
 
-COPY . .
-
-ENV NODE_ENV=production
-
-EXPOSE 3456 3457
-
-CMD ["node", "bin/vant.js", "server"]
-```
-
-## docker-compose.yaml
-
-```yaml
-version: '3.8'
-
-services:
-  vant:
-    image: dhaupin/vant:latest
-    ports:
-      - "3456:3456"
-      - "3457:3457"
-    environment:
-      - GITHUB_TOKEN=${GITHUB_TOKEN}
-      - GITHUB_REPO=${GITHUB_REPO}
-    volumes:
-      - vant-brain:/app/models
-    restart: unless-stopped
-
-volumes:
-  vant-brain:
-```
-
-Run:
-
-```bash
-docker-compose up -d
-```
+The CI `verify` job builds the image and boots it under read-only and capability-dropped flags. See `docker.yml` for the exact checks.
 
 ## Kubernetes
+
+The image works as a normal non-root container. A minimal Deployment and PVC look like this:
 
 ```yaml
 apiVersion: apps/v1
@@ -176,44 +166,51 @@ spec:
     matchLabels:
       app: vant
   template:
+    metadata:
+      labels:
+        app: vant
     spec:
       containers:
-      - name: vant
-        image: dhaupin/vant:latest
-        env:
-        - name: GITHUB_TOKEN
-          valueFrom:
-            secretKeyRef:
-              name: vant-secrets
-              key: github-token
-        - name: GITHUB_REPO
-          value: owner/brain
-        ports:
-        - containerPort: 3456
-        - containerPort: 3457
-        volumeMounts:
-        - name: brain
-          mountPath: /app/models
+        - name: vant
+          image: dhaupin/vant:latest
+          env:
+            - name: GITHUB_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: vant-secrets
+                  key: github-token
+            - name: GITHUB_REPO
+              value: owner/brain
+          ports:
+            - containerPort: 3456
+            - containerPort: 3457
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 3456
+          volumeMounts:
+            - name: brain
+              mountPath: /app/models
       volumes:
-      - name: brain
-        persistentVolumeClaim:
-          claimName: vant-brain
+        - name: brain
+          persistentVolumeClaim:
+            claimName: vant-brain
 ```
 
-## Health Check
+A single replica with a ReadWriteOnce volume is the default shape. Multiple replicas need a shared filesystem and external coordination, which Vant does not provide out of the box.
+
+## Health check
 
 ```bash
-# Check health
-curl http://localhost:3456/health
-
-# Response
-{"status": "ok", "uptime": 3600}
+curl http://127.0.0.1:3456/health
+# {"face":"server","version":"0.8.6","status":"ok","uptime":3600}
 ```
 
----
+The `face` field names the HTTP face that answered. The deep report is at `GET /health?deep=1` when auth permits it. See [Health](/vant/operations/health).
 
 ## Related
 
-- [Deployment](/vant/getting-started/deploy) - Deploy guidance
+- [Docker Hardening](/vant/operations/docker-hardening) - read-only root, dropped capabilities, writable paths
+- [Deployment](/vant/getting-started/deploy) - general deployment guidance
 - [REST API](/vant/reference/rest-api) - HTTP server
-- [Security](/vant/security/) - VAF + sandbox
+- [Security](/vant/security/) - VAF and sandbox

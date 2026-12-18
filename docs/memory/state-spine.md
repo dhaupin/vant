@@ -15,7 +15,7 @@ description: The content-addressed state tree, seed chain, anchors, and checkpoi
 
 ## The one-paragraph mental model
 
-Protocol state (who is trusted, who won the vote, where the org chart points) used to live in plain JSON blobs: correct but unverifiable - you could not tell tampered from stale from fresh. The state spine (`lib/state/`, 13 modules) gives every piece of protocol state a **root hash**: state files stay plain and human-readable on disk, but a content-addressed mirror lets anything compare, diff, snapshot, verify, and dedupe state with one hex string.
+Protocol state (who is trusted, who won the vote, where the org chart points) used to live in plain JSON blobs: correct but unverifiable - you could not tell tampered from stale from fresh. The state spine (`lib/state/`, 14 modules) gives every piece of protocol state a **root hash**: state files stay plain and human-readable on disk, but a content-addressed mirror lets anything compare, diff, snapshot, verify, and dedupe state with one hex string.
 
 The building blocks, in the order they stack:
 
@@ -29,7 +29,7 @@ The building blocks, in the order they stack:
 | State anchor | `lib/state/anchor.js` (#152) | Append-only root-hash ledger: "last known good" for tamper evidence. |
 | Snapshotted log | `lib/state/checkpoint.js` (#151) | WAL <-> snapshot interplay: every N records snapshot the root; recovery replays only entries after it. |
 | Hot set | `lib/state/hotset.js` (#153) | Bounded LRU over the store. A miss falls through and stays correct; eviction touches only the cache, never durability. |
-| Brain durability | `lib/state/brain-verify.js` (#166) | Brains become tree subtrees: verify = recompute root vs last anchor; a corrupted file is detected before it is read into context. |
+| Brain durability | `lib/state/brain-verify.js` (#166) | Brains become tree subtrees: verify = recompute root vs last anchor; health and horcrux verification use it to detect a corrupted file. |
 
 ## The tiers: where your state actually goes
 
@@ -166,7 +166,7 @@ spine.writeSharedFact(cellStore, fact, ['/world/w1', '/raid/doc']);
 
 ## Status and pointers
 
-The tier-tracking ledger is `labs/WIRING.md` ("is it wired" is a status column, not a checklist); the engine-parity harness that pins these modules is `tests/engine-parity-spine.test.js` (state core, world/clock, mesh, RAID + storage tier suites). Layered on top you will find: [hcom/federation](/vant/multi-agent/federation) uses the tree for cross-node presence/authority; [horcrux](/vant/memory/horcrux) rides brain-verify for its export/verify contract.
+The tier-tracking ledger is `labs/WIRING.md` ("is it wired" is a status column, not a checklist); the engine-parity harness that pins these modules is `tests/engine-parity-spine.test.js` (state core, world/clock, mesh, RAID + storage tier suites). Layered on top you will find: [Federation](/vant/multi-agent/federation) uses the tree for cross-node presence/authority; [horcrux](/vant/memory/horcrux) rides brain-verify for its export/verify contract.
 
 ## Related
 

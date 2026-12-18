@@ -9,9 +9,7 @@ description: The disaster runbook for a mesh split - decide which side owns each
 
 # Disaster runbook: mesh split
 
-> A split is not one fault. Each topic has an owner, and the owner's gate
-> decided whether a vote passed. The recovery is per topic, and the one move
-> that always makes it worse is copying state between nodes.
+> A split is not one fault. Each topic has an owner, and the owner's gate decided whether a vote passed. The recovery is per topic, and the one move that always makes it worse is copying state between nodes.
 
 ## When this applies
 

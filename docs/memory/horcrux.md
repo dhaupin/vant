@@ -11,17 +11,17 @@ description: Embed a whole brain in an image, encrypted. Transport memory as a f
 
 > A whole brain, hidden in an image, encrypted with a password.
 
-Horcrux takes the gathered brain state and embeds it into an SVG or PNG using steganography. The result is one portable file that carries the brain. Any Vant install can restore it. Nothing about the content is visible without the password.
+Horcrux takes the gathered brain state and embeds it into an SVG using steganography; the library falls back to a JSON carrier when the output path is not `.svg`. The result is one portable file that carries the brain. Any Vant install can restore it. Nothing about the content is visible without the password.
 
 ## Create one
 
 From the CLI, embedding the current brain into an image:
 
 ```bash
-vant horcrux create <path> <password>
+vant horcrux create [path] [password]
 ```
 
-The command gathers brain state, encrypts it, and embeds the payload into the carrier image. Output lands as a file you can copy, commit, or attach. Without a path it defaults to `models/public/<currentBrain>/boot/<brain>-p_<password>.svg`, the naming convention boot-time discovery scans for.
+The command gathers brain state, encrypts it, and embeds the payload into the carrier image. Output lands as a file you can copy, commit, or attach. Without a path it writes `models/public/<currentBrain>/boot/<currentBrain>-horcrux.svg`. To use the self-describing `<agent>-p_<password>.svg` boot convention, pass that filename explicitly.
 
 **Re-seal with `refresh`; `create` refuses to replace a stone that already exists.** The existing target may be the only copy of a brain, so the refusal names `refresh`, and `--force` (or `--overwrite`) is the deliberate override for a true re-mint. A new path is always allowed, with or without a live brain and with or without another stone on disk: it writes a new file, and a fresh install has no brain yet. The verdict still reports the discovered stone, so an operator can choose `refresh` on it.
 
@@ -35,7 +35,7 @@ A horcrux is a point-in-time snapshot; the live brain drifts from it every sessi
 vant horcrux refresh
 ```
 
-The password resolves the same way as restore: arg (deprecated on the CLI), then `VANT_BRAIN_PASSWORD` env, then the secret store, then the `p_<password>` filename (the boot-convention rule below - refresh's target IS a boot file). Run this after meaningful brain changes if you rely on horcrux restore for disaster recovery.
+`refresh` tries the positional argument (deprecated on the CLI), then `VANT_BRAIN_PASSWORD`, then `lib/secret.js`, then the boot-convention `p_<password>` filename. Run this after meaningful brain changes if you rely on horcrux restore for disaster recovery.
 
 ## Restore
 
@@ -45,18 +45,18 @@ On a fresh install:
 vant horcrux restore [path] [password]
 ```
 
-Without a path it scans the brain stack's boot dirs for `<agent>-p_*.svg`. Prompts for the password if not given, extracts the payload, and restores the brain state. Validation runs before anything is written; a corrupt or wrong-password carrier refuses cleanly.
+Without a path it scans the brain stack's boot dirs for `<agent>-p_*.svg`. It resolves the password from the sources below, extracts the payload, and restores the brain state. Validation runs before anything is written; a corrupt or wrong-password carrier refuses cleanly.
 
-### Password resolution order (v0.8.6)
+### Password resolution (v0.8.6)
 
-1. positional arg (deprecated on the CLI - it is readable in `ps`)
-2. `VANT_BRAIN_PASSWORD` env var
-3. the secret store (`lib/secret.js`)
-4. **`p_<password>` in the filename - BOOT CONVENTION, by default** (pass 290, issue #223): a stone named `<agent>-p_<pw>.svg` inside a `boot/` directory resolves its password automatically - that is the documented self-describing-stone flow, and the help chain above tells the truth end to end again. The rules around it stay deliberate:
+`vant horcrux restore` and `vant horcrux inspect` try these sources in order:
 
-   - `VANT_ALLOW_FILENAME_PW=false` turns the filename off entirely (explicit opt-OUT, for the security-minded - a filename is still world-readable metadata: anyone who can list the boot dir gets the brain password, so run with the env if your threat model demands it). - `VANT_ALLOW_FILENAME_PW=true` keeps the legacy behavior of trusting ANY p_-named path, boot dir or not. - Other (non-boot-convention) p_-named files still refuse without one of the two env states - the pass-246 posture stays for them.
+1. **Positional argument** (deprecated on the CLI - it is readable in `ps` and shell history)
+2. **`p_<password>` in the filename - boot convention, on by default.** A stone named `<agent>-p_<pw>.svg` inside a `boot/` directory resolves its password automatically. `VANT_ALLOW_FILENAME_PW=false` turns the filename off; `VANT_ALLOW_FILENAME_PW=true` trusts any `p_`-named path. Other non-boot `p_` names refuse without one of those settings. Separator-containing passwords round-trip fine: the parser takes everything after `p_` up to the reserved `-b_` token as the password (issue #218).
+3. **`VANT_BRAIN_PASSWORD`** environment variable, read through `lib/secret.js`
+4. **Interactive prompt** through `lib/secret.js` when stdin is a TTY
 
-   Separator-containing passwords round-trip fine: the parser treats everything after `p_` up to the reserved `-b_` token as the password (issue #218).
+`vant horcrux create` resolves a password from the positional argument, `VANT_BRAIN_PASSWORD`, or an interactive prompt. `refresh` tries the positional argument, `VANT_BRAIN_PASSWORD`, `lib/secret.js`, then the boot-convention filename.
 
 ## Inspect
 
@@ -83,17 +83,17 @@ And the restore side:
 const result = await transform.fromHorcrux('brain.svg', { password: 'passphrase' });
 ```
 
-(`transform.restore(data)` is the lower-level half that takes already- parsed horcrux data; `fromHorcrux` is the file-level entry.)
+(`transform.restore(data)` is the lower-level half that takes already-parsed horcrux data; `fromHorcrux` is the file-level entry.)
 
 ## Zero-config boot from an image
 
 Boot from zero local state - no config file, no .env scaffolding - by pointing the boot sequence at a horcrux image:
 
 ```bash
-vant boot --image https://example.com/horcrux.png --decrypt <password>
+vant boot --image https://example.com/horcrux.svg --decrypt <password>
 ```
 
-`--image` takes a URL or a local path. On boot the stego layer decodes the payload, the embedded manifest (URLs only - never tokens) configures the provider, tokens are set separately as environment values, and the session resumes from the restored brain. The manifest is generated by `stego.generateManifest` in `lib/stego.js` (provider, primary and secondary URLs, branch); encryption is AES-256-GCM and remote URLs are validated, so a hostile image cannot point the boot at localhost.
+`--image` takes a URL or a local path. On boot the stego layer decodes the payload and restores the brain tree, shared state, and gathered non-secret config it carries. Tokens are not embedded; set them separately as environment values. Encryption is AES-256-GCM. Remote URLs require HTTPS and the check blocks localhost, 127.x, 10.x and 192.168.x, so a hostile image cannot point the boot at a local service.
 
 Use cases: transient deployments that start from nothing but an image URL, disaster recovery from an old profile picture, provider migration between forges, and zero-config starts for fresh agent hardware.
 
@@ -111,6 +111,6 @@ The underlying hide-in-plain-sight mechanism is [stego](/vant/memory/stego), whi
 
 ## Related
 
-- [Stego](/vant/memory/stego) - the standmedia mechanism under the stones
+- [Stego](/vant/memory/stego) - the steganography mechanism under the stones
 - [Boot](/vant/essential/boot) - how a restored stone wakes and reads itself
 - [Memory](/vant/memory/) - the section overview

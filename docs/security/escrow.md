@@ -26,7 +26,7 @@ The rest of the chain answers *input shape* (vaf), *static capability* (sandbox)
 | **Budget** | Has this agent already used the authority it was given? (`canSpend` vs `limit`) | Refused with `budget_available`-class reason; recorded as an event |
 | **Quota** | Is this agent beating the rolling window? (per agent+operation, default 1000/hour) | Window resets automatically; no per-window knob |
 | **Hold** | Is a shared task still pending? (a reservation with a timeout, then release/check) | Holds expire at the constructor's `holdTimeout` (default 5 min) - a hold is NOT a debit; budget only moves on `recordSpend` |
-| **Approval** | Is a sensitive operation (default `delete`, `admin`, `write:critical`) human-approved? | Enforced and SINGLE-USE: the brain pipeline burns a matching, unexpired `approvalId` on success - one approve authorizes exactly one execution |
+| **Approval** | Is a sensitive operation (default `delete`, `admin`, `write:critical`, `traveler *`) human-approved? | Enforced and SINGLE-USE: the brain pipeline burns a matching, unexpired `approvalId` on success - one approve authorizes exactly one execution |
 | **Circuit** | Is a failing service being hammered? (breaker per service, threshold 5) | Opens on repeated failures, resets on success or manually |
 
 Two approval nuances that trip people up:

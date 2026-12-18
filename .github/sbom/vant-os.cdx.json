@@ -1,7 +1,7 @@
 {
   "bomFormat": "CycloneDX",
   "specVersion": "1.5",
-  "serialNumber": "urn:uuid:0b341aad-f789-5be0-ba8d-65bb29a8eb22",
+  "serialNumber": "urn:uuid:47422da5-b158-5d44-bf60-1c6e4d7a2682",
   "version": 1,
   "metadata": {
     "tools": [
@@ -36,15 +36,15 @@
       },
       {
         "name": "vant:components",
-        "value": "184"
+        "value": "182"
       },
       {
         "name": "vant:lockEntries",
-        "value": "188"
+        "value": "186"
       },
       {
         "name": "vant:installed",
-        "value": "174"
+        "value": "172"
       },
       {
         "name": "vant:noassertion",
@@ -1433,32 +1433,6 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:npm/%40types/esrecurse@4.3.1",
-      "group": "@types",
-      "name": "esrecurse",
-      "version": "4.3.1",
-      "purl": "pkg:npm/%40types/esrecurse@4.3.1",
-      "scope": "excluded",
-      "licenses": [
-        {
-          "license": {
-            "id": "MIT"
-          }
-        }
-      ],
-      "properties": [
-        {
-          "name": "vant:installed",
-          "value": "true"
-        },
-        {
-          "name": "vant:resolved",
-          "value": "package-lock.json"
-        }
-      ]
-    },
-    {
-      "type": "library",
       "bom-ref": "pkg:npm/%40types/estree@1.0.11",
       "group": "@types",
       "name": "estree",
@@ -2371,10 +2345,10 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:npm/eslint-scope@9.1.2",
+      "bom-ref": "pkg:npm/eslint-scope@9.1.3",
       "name": "eslint-scope",
-      "version": "9.1.2",
-      "purl": "pkg:npm/eslint-scope@9.1.2",
+      "version": "9.1.3",
+      "purl": "pkg:npm/eslint-scope@9.1.3",
       "scope": "excluded",
       "licenses": [
         {
@@ -2446,10 +2420,10 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:npm/eslint@10.16.0",
+      "bom-ref": "pkg:npm/eslint@10.17.0",
       "name": "eslint",
-      "version": "10.16.0",
-      "purl": "pkg:npm/eslint@10.16.0",
+      "version": "10.17.0",
+      "purl": "pkg:npm/eslint@10.17.0",
       "scope": "excluded",
       "licenses": [
         {
@@ -2505,31 +2479,6 @@
         {
           "license": {
             "id": "BSD-3-Clause"
-          }
-        }
-      ],
-      "properties": [
-        {
-          "name": "vant:installed",
-          "value": "true"
-        },
-        {
-          "name": "vant:resolved",
-          "value": "package-lock.json"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "bom-ref": "pkg:npm/esrecurse@4.3.0",
-      "name": "esrecurse",
-      "version": "4.3.0",
-      "purl": "pkg:npm/esrecurse@4.3.0",
-      "scope": "excluded",
-      "licenses": [
-        {
-          "license": {
-            "id": "BSD-2-Clause"
           }
         }
       ],
@@ -5044,10 +4993,6 @@
       "dependsOn": []
     },
     {
-      "ref": "pkg:npm/%40types/esrecurse@4.3.1",
-      "dependsOn": []
-    },
-    {
       "ref": "pkg:npm/%40types/estree@1.0.11",
       "dependsOn": []
     },
@@ -5276,11 +5221,9 @@
       ]
     },
     {
-      "ref": "pkg:npm/eslint-scope@9.1.2",
+      "ref": "pkg:npm/eslint-scope@9.1.3",
       "dependsOn": [
-        "pkg:npm/%40types/esrecurse@4.3.1",
         "pkg:npm/%40types/estree@1.0.11",
-        "pkg:npm/esrecurse@4.3.0",
         "pkg:npm/estraverse@5.3.0"
       ]
     },
@@ -5293,7 +5236,7 @@
       "dependsOn": []
     },
     {
-      "ref": "pkg:npm/eslint@10.16.0",
+      "ref": "pkg:npm/eslint@10.17.0",
       "dependsOn": [
         "pkg:npm/%40eslint-community/eslint-utils@4.10.1",
         "pkg:npm/%40eslint-community/regexpp@4.12.2",
@@ -5309,7 +5252,7 @@
         "pkg:npm/cross-spawn@7.0.6",
         "pkg:npm/debug@4.4.3",
         "pkg:npm/escape-string-regexp@4.0.0",
-        "pkg:npm/eslint-scope@9.1.2",
+        "pkg:npm/eslint-scope@9.1.3",
         "pkg:npm/eslint-visitor-keys@5.0.1",
         "pkg:npm/espree@11.2.0",
         "pkg:npm/esquery@1.7.0",
@@ -5337,12 +5280,6 @@
     },
     {
       "ref": "pkg:npm/esquery@1.7.0",
-      "dependsOn": [
-        "pkg:npm/estraverse@5.3.0"
-      ]
-    },
-    {
-      "ref": "pkg:npm/esrecurse@4.3.0",
       "dependsOn": [
         "pkg:npm/estraverse@5.3.0"
       ]

@@ -54,7 +54,7 @@ Every kind of input has a real door, and the doors are checked against reality:
 | Security vulnerability | [Private advisory](https://github.com/dhaupin/vant/security/advisories/new) - never a public issue | Impact, reproduction, which surface |
 | Documentation gap | [Issues](https://github.com/dhaupin/vant/issues) with the `documentation` label | The page, the claim, what reality says |
 
-Labels that exist on the tracker: `bug`, `documentation`, `enhancement`, `good first issue`, `help wanted`, `question`, plus project tags (`announcement`, `exploration`, `roadmap`, `testing`, `api`, `encryption`, `recursion`, `nova`). If a guide mentions a label that does not exist, that is a bug: the doors are part of the surface.
+Common labels include `bug`, `documentation`, `enhancement`, `good first issue`, `help wanted`, `question`, `security`, and the lane and priority tags (`lane:*`, `priority:P1`, `priority:P2`, `priority:P3`). Browse the [labels page](https://github.com/dhaupin/vant/labels) for the current set. If a guide mentions a label that does not exist, that is a bug: the doors are part of the surface.
 
 Security handling is credited and private per the project's [security policy](https://github.com/dhaupin/vant/blob/axolotl/.github/SECURITY.md); support routing lives in [SUPPORT.md](https://github.com/dhaupin/vant/blob/axolotl/.github/SUPPORT.md).
 
@@ -63,33 +63,32 @@ Contribute code to the project.
 
 ```text
 1. Fork the repo
-2. Create a branch: git checkout -b feature/your-feature
+2. Create a branch from axolotl: git checkout -b fix/your-fix axolotl
 3. Make changes
 4. Add tests if applicable
-5. Commit: git commit -m 'Add feature'
-6. Push: git push origin feature/your-feature
-7. Open a PR
+5. Commit: git commit -m 'fix: describe the change'
+6. Push: git push origin fix/your-fix
+7. Open a PR against axolotl (the dev branch)
 ```
 
 ### 4. Improve Docs
 
 Docs live in `docs/`. Just edit and PR!
 
-Two lint gates run over every docs change, so run them before you push:
+The docs gate chain runs on every docs change, so run it before you push:
 
 ```bash
-# Voice/format gate: fence language tags, heading order, em dashes,
-# emoji in prose, pipe-table shape, trailing whitespace
+# Style, links, frontmatter, language, and truthfulness checks
 npm run lint:docs
 ```
 
-Both scripts live in `scripts/` and pass silently when clean:
+The scripts live in `scripts/` and print one summary line when clean. Run one gate alone when iterating:
 
 ```bash
-# Style gate only
+# Style check: fence languages, heading order, dashes, tables, whitespace
 node scripts/check-docs-style.js
 
-# Link gate only: every internal link must resolve to a real page
+# Link check: every internal link resolves to a real page
 node scripts/check-docs-links.js
 ```
 
@@ -100,6 +99,8 @@ Content rules in short:
 - Every opening code fence gets a language tag
 - Pipe tables: every row starts and ends with `|`
 - Version-specific claims (ports, paths, APIs) get checked against `lib/` and `bin/` before you commit
+
+Release announcements follow the family convention when a version ships: one markdown file per released version, named `announcing-vX.Y.Z.md`, drafted against a shipped version only, then posted to GitHub Discussions. See the [crashtest convention](https://github.com/dhaupin/crashtest/blob/main/docs/discussions/index.md) for the format and posting mechanics.
 
 ### 5. Share
 
@@ -115,14 +116,17 @@ Get your local development environment ready.
 git clone https://github.com/dhaupin/vant.git
 cd vant
 
-# Install deps
-npm install
+# Install deps (lockfile-pinned)
+npm ci
 
-# Test
+# Script-load smoke checks
 npm test
 
+# Full test suite
+node tests/run-all.js
+
 # Run locally
-node bin/vant.js
+node bin/vant.js start
 ```
 
 ## Coding Standards
@@ -134,31 +138,32 @@ node bin/vant.js
 
 ## Commit Messages
 
-Format: `type: description` (this is the canonical commit format; agent-crew work on `agent-<name>` branches uses the `agent-name: did thing X` pass format instead. Both are documented, neither is accidental)
+Format: `type: description` for human PRs; agent-crew work on `agent-<name>` branches uses the `agent-name: did thing X` pass format instead. The PR cadence gate accepts these prefixes: `agent-<name>:`, `fix:`, `chore:`, `deps:`, `docs:`, `test:`, `release:`, `promotion:`, and `revert:`. `feat:` and `refactor:` are not accepted by that gate; use `fix:`, `chore:`, or an `agent-<name>:` prefix.
 
 Types:
-- `feat`: New feature
-- `fix`: Bug fix
+- `fix`: Bug fix or behavioral change
+- `chore`: Maintenance or cleanup
 - `docs`: Documentation
-- `refactor`: Code cleanup
 - `test`: Adding tests
+- `deps`: Dependency update
 
 Examples:
 ```yaml
-feat: Add multi-agent lock timeout
-fix: Handle missing brain repo gracefully
+fix: Add multi-agent lock timeout
+chore: Handle missing brain repo gracefully
 docs: Update CLI reference
 ```
 
 ## PR Process
 
-1. **Open early** - Gets feedback quickly
-2. **Keep small** - Smaller = faster to review
-3. **Respond to feedback** - Iterate until merged
+1. **Target `axolotl`** - Open pull requests against the dev branch, not `main`
+2. **Open early** - Gets feedback quickly
+3. **Keep small** - Smaller = faster to review
+4. **Respond to feedback** - Iterate until merged
 
 ## Recognition
 
-Contributors get added to README. Thanks for making Vant better!
+Contributors are visible in the GitHub contributor graph and release history. Thanks for making Vant better!
 
 ---
 

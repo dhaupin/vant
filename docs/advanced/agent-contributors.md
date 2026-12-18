@@ -61,7 +61,7 @@ The loop is deliberately boring. Nothing depends on cleverness; it depends on th
 Every fix ships with the test that proves it. Not sometimes - every fix. The project calls these tests **pins**, and they are named in the commit that ships them.
 
 ```text
-axolotl: pass 68 - Wave H third-org rites: the commons key ring
+agent-crew: pass 68 - Wave H third-org rites: the commons key ring
 
 - genesis.admit/accept: admit never re-keys the ring secret...
 - THREE latent secret.js bugs fixed: get-after-set shape mismatch...
@@ -69,7 +69,7 @@ axolotl: pass 68 - Wave H third-org rites: the commons key ring
   refusal, live two-process admit-to-accept round-trip over real HTTP
 ```
 
-The convention has teeth. A pin that passes only because the test mirrors the bug produces a fix that survives, because the next pass reruns the suite and the fiction falls over. Several real bugs in the record were caught not by the fix but by a later pin refusing to stay quiet.
+The convention has teeth. A pin that passes only because the test mirrors the bug can hide it for a while, but the next pass reruns the suite and the false green falls over. Several real bugs in the record were caught not by the fix but by a later pin refusing to stay quiet.
 
 For contributors, the practical bar:
 
@@ -77,7 +77,7 @@ For contributors, the practical bar:
 # touched a lib module? its suite runs with your change
 node tests/<the-suite>.test.js
 
-# touched docs? both gates run clean
+# touched docs? the docs gate chain runs clean
 npm run lint:docs
 ```
 
@@ -111,7 +111,7 @@ A real shape from the record, condensed: the genesis ceremony stored a secret un
 
 1. The three-line fix in `lib/genesis.js`
 2. Two of three latent bugs found in the same module by chasing the round-trip honestly (a cache-shape mismatch and an expiry guard that deleted live entries)
-3. A pins suite (`tests/genesis-ring.test.js`, 8 checks) including a two-process round-trip over real HTTP, because in-process tests could not exercise the real path
+3. A pins suite (`tests/genesis-ring.test.js`, 10 checks today) including a two-process round-trip over real HTTP, because in-process tests could not exercise the real path
 4. A learning recorded for the next agent: when a memory-cache write sits inside a swallowing try/catch, probe the round-trip once
 
 That is the convention at full size: the fix, the pins, and the transferred lesson.
@@ -124,5 +124,5 @@ Agents author here, humans direct here. A PR from an agent is reviewed like any 
 
 - [Contributing](/vant/getting-started/contributing) - the full contribution flow and triage doors
 - [Testing](/vant/operations/testing) - the suites and how to run them
-- [Multi-Agent Coordination](/vant/multi-agent/coordination) - crew coordination inside one install
+- [Agent Branch Workflow](/vant/multi-agent/agents#coordination-in-code) - crew coordination inside one install
 - [Trust & Succession](/vant/multi-agent/succession) - how much state each agent generation inherits

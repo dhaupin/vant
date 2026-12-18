@@ -16,7 +16,7 @@ The functions live in `lib/horcrux-census.js`.
 ## Split
 
 ```js
-const shards = require('vant/lib/horcrux-census');
+const shards = require('./lib/horcrux-census');  // or require('vant-os/lib/horcrux-census') when installed
 
 const set = shards.writeShardSet('/mnt/backup/brain-shards', payload, {
   total: 5,

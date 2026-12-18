@@ -9,15 +9,9 @@ nav_order: 82
 
 # Restore verification (vant#589)
 
-A backup used to be graded by two things: the file exists, and it decodes. Both
-are true of a backup that cannot restore you. Round 21 measured the shape: a
-JSON body clipped at 100 000 bytes opened, listed and could not be read back by
-its own reader.
+A backup used to be graded by two things: the file exists, and it decodes. Both are true of a backup that cannot restore you. Round 21 measured the shape: a JSON body clipped at 100 000 bytes opened, listed and could not be read back by its own reader.
 
-`lib/restore-verify.js` asks the question that matters. It takes an artifact the
-real code produced, decodes it, reassembles every file it claims to hold, writes
-the tree to a temp directory, reads it back, and verifies the audit chain over
-the restored rows. It never writes into the live brain.
+`lib/restore-verify.js` asks the question that matters. It takes an artifact the real code produced, decodes it, reassembles every file it claims to hold, writes the tree to a temp directory, reads it back, and verifies the audit chain over the restored rows. It never writes into the live brain.
 
 ## What is checked
 
@@ -49,24 +43,12 @@ node scripts/verify-backup.js models/backup/latest.svg --password "$VANT_BRAIN_P
 node scripts/verify-backup.js --latest --dir models/backup --json
 ```
 
-Exit 0 only for `restorable`. Exit 1 refuses, and every `failures[]` entry names
-a code, a place and a message. The temp copy is removed after every run.
+Exit 0 only for `restorable`. Exit 1 refuses, and every `failures[]` entry names a code, a place and a message. Exit 2 is a usage error. The temp copy is removed after every run.
 
 ## What this does not cover
 
-- **Applying the restore.** `transform.restore` is the applier. This answers
-  whether it has anything whole to apply; it does not prove the applier's own
-  behaviour, which `tests/backup-restore.test.js` covers on a real round trip.
-- **An encrypted artifact with no password.** A wrong or missing password is a
-  refusal (`E_ARTIFACT_UNDECODABLE`), never a pass. The verifier cannot say
-  "corrupt" and "wrong password" apart for an svg stone, and it says so.
-- **The head anchor's signature.** `.audit-head.json` is checked for existence
-  and shape only when held; its HMAC needs `VANT_TOKEN_SECRET`, which a backup
-  never carries. A ledger that was cut BEFORE the backup is a question for
-  `vant audit`, not for a restore.
-- **`.keep` markers.** Empty directories are held as zero-byte `.keep` records;
-  the verifier counts and writes them, and does not prove the directory came
-  back empty.
-- **Files the stone omitted.** `brainStorage.omitted` is reported as a warning,
-  not a failure: a stone that says what it could not hold is honest. A stone
-  that claims `complete` while holding less is a `E_FILE_COUNT_MISMATCH`.
+- **Applying the restore.** `transform.restore` is the applier. This answers whether it has anything whole to apply; it does not prove the applier's own behaviour, which `tests/backup-restore.test.js` covers on a real round trip.
+- **An encrypted artifact with no password.** A wrong or missing password is a refusal (`E_ARTIFACT_UNDECODABLE`), never a pass. The verifier cannot say "corrupt" and "wrong password" apart for an svg stone, and it says so.
+- **The head anchor's signature.** `.audit-head.json` is checked for existence and shape only when held; its HMAC needs `VANT_TOKEN_SECRET`, which a backup never carries. A ledger that was cut BEFORE the backup is a question for `vant audit`, not for a restore.
+- **`.keep` markers.** Empty directories are held as zero-byte `.keep` records; the verifier counts and writes them, and does not prove the directory came back empty.
+- **Files the stone omitted.** `brainStorage.omitted` is reported as a warning, not a failure: a stone that says what it could not hold is honest. A stone that claims `complete` while holding less is a `E_FILE_COUNT_MISMATCH`.

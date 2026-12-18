@@ -4,6 +4,8 @@ import { readToolsCount } from "../onboarding";
 import { useOperatorSeat } from "../../frame/conn";
 import { loadDashboardSettings, saveDashboardSettings } from "../../lib/dashboard-settings";
 import { Help } from "../../frame/Tooltip";
+import { AppLink } from "../../frame/AppLink";
+import { clearUiState } from "../../frame/uistate";
 import { ConfirmationModal } from "./confirm";
 import { readRelayPosture } from "./relay-posture";
 import { DOOR_DENIED_COPY, DOOR_DOWN_COPY, classifyDoorFailure } from "./door-probe";
@@ -238,7 +240,7 @@ function RelayEndpoint() {
       return;
     }
     setState({ kind: "checking" });
-    fetch(parsed.origin + "/api/r/capabilities")
+    fetch(parsed.origin + "/api/r/capabilities", { signal: timeoutSignal(8_000) })
       .then((r) => {
         if (r.status === 404) {
           setState({ kind: "bad", why: "This address answered, but it is not a relay." });
@@ -725,7 +727,7 @@ function E2eKeyCard() {
       <p className="mt-2 text-xs text-ink-soft">
         Removes the linked key from this tab and saved profile. It does{" "}
         <span className="font-medium text-ink">not</span> change the pod&apos;s
-        key — rotation stays operator-side. To link again, redeem a new
+        key. Rotation stays operator-side. To link again, redeem a new
         voucher at <span className="font-mono">/pairing</span> to get the pod&apos;s
         current key.
       </p>
@@ -834,6 +836,7 @@ function RelayPosture() {
  */
 export default function Settings() {
   const app = useAppRaw();
+  const [viewReset, setViewReset] = useState(false);
 
   return (
     <div>
@@ -885,6 +888,40 @@ export default function Settings() {
             Show help markers
           </label>
         </Help>
+      </Section>
+
+      <Section title="Help and tours">
+        <div className="space-y-2 text-sm" data-testid="help-tours">
+          <p className="text-ink-soft">
+            Open the live board tour again, or clear the last category and page
+            this browser remembers for this pod. Theme, seats, and profile stay
+            as they are.
+          </p>
+          <div className="flex flex-wrap items-center gap-2">
+            <AppLink
+              to="/?tour=1"
+              className="rounded-md border border-line px-2.5 py-1 text-xs hover:bg-ink/5"
+            >
+              Replay the live board tour
+            </AppLink>
+            <button
+              type="button"
+              data-testid="reset-view-memory"
+              onClick={() => {
+                clearUiState(app.property);
+                setViewReset(true);
+              }}
+              className="rounded-md border border-line px-2.5 py-1 text-xs hover:bg-ink/5"
+            >
+              Reset remembered view
+            </button>
+          </div>
+          {viewReset ? (
+            <p role="status" data-testid="reset-view-notice" className="text-xs text-moss">
+              Remembered view cleared for this pod.
+            </p>
+          ) : null}
+        </div>
       </Section>
 
       <Section title="Relay use (how you reach the pod)">
@@ -951,7 +988,7 @@ export default function Settings() {
 
 /**
  * One clear Pod seat card (admin-aware): shows the active seat kind for the
- * current property, whether it is server-bound or a memory-only tab token,
+ * current property, whether it is server-bound or a tab-only token,
  * how to leave it, and the admin-only short-lived operator seat. Viewer
  * accounts never see operator bind controls (the server enforces it too).
  */
@@ -1006,7 +1043,7 @@ function PodSeatCard() {
         setErr(`The guest seat was not saved. ${why}`);
         return;
       }
-      setNote("No signed-in session on this tab. The token stays in this tab only and is not stored or logged.");
+      setNote("No signed-in session on this tab. The token stays in this tab's session storage and clears when the tab closes. It is never logged.");
       actions.setToken(property, pasted);
     } catch {
       if (account) {
@@ -1110,9 +1147,9 @@ function PodSeatCard() {
           </>
         ) : carried ? (
           <>
-            <span className="font-medium text-ink">Memory-only guest token</span> in this
-            tab for pod <span className="font-mono text-ink">{property}</span>. It clears
-            when the tab closes and is not saved on the server.
+            <span className="font-medium text-ink">Tab-only guest token</span> in this
+            tab for pod <span className="font-mono text-ink">{property}</span>. It is kept
+            in this tab's session storage, clears when the tab closes, and is not saved on the server.
           </>
         ) : (
           <>
@@ -1191,7 +1228,7 @@ function PodSeatCard() {
         </button>
       </form>
       <p className="mt-2 text-xs text-ink-soft">
-        Create a guest token on the pod with <span className="font-mono">vant guest issue</span>.
+        Create a guest token on the pod with <span className="font-mono">vant guest issue --name &lt;seat&gt;</span>.
         Guest tokens stay guest-only. Using one replaces an operator seat.
       </p>
 
@@ -1261,7 +1298,7 @@ function LanderCard() {
   useEffect(() => {
     let alive = true;
     setBusy(true);
-    fetch("/api/lander")
+    fetch("/api/lander", { signal: timeoutSignal() })
       .then(async (res) => {
         const data = (await res.json().catch(() => null)) as
           | { custom?: { html?: string; md?: string } | null }
@@ -1288,6 +1325,7 @@ function LanderCard() {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ html: html ?? "", md: md ?? "" }),
+        signal: timeoutSignal(15_000),
       });
       const data = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string; detail?: string };
       if (res.ok && data.ok) {
@@ -1307,7 +1345,7 @@ function LanderCard() {
     setNote(null);
     setBusy(true);
     try {
-      const res = await fetch("/api/lander", { method: "DELETE" });
+      const res = await fetch("/api/lander", { method: "DELETE", signal: timeoutSignal(15_000) });
       const data = (await res.json().catch(() => ({}))) as { error?: string; detail?: string };
       if (res.ok) {
         setHtml(null);
@@ -1340,7 +1378,7 @@ function LanderCard() {
       <textarea
         aria-label="Lander markdown"
         className="h-24 w-full rounded-md border border-line bg-paper px-2 py-1.5 font-mono text-xs outline-none focus:border-accent"
-        placeholder={"## Your own heading\n\nYour own words in markdown — **bold**, `code`, [links](https://…), lists"}
+        placeholder={"## Your own heading\n\nYour own words in markdown - **bold**, `code`, [links](https://...), lists"}
         value={md ?? ""}
         onChange={(e) => {
           setMd(e.target.value);

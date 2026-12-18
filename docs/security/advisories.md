@@ -95,6 +95,8 @@ action, and we will credit the finding unless anonymity is requested. In
 return: do not touch data you do not own, do not degrade service, and give
 us reasonable time to fix and coordinate before publication.
 
+Credit uses the reporter's chosen handle (or "anonymous"), and every published credit carries a receipt. A published credit names the reporter's chosen handle, the issue or advisory that records the report, the commit that fixed it, and a link to the row in the [Red-team log](/vant/security/red-team-log). The project publishes no external credit until a report has a fix a reader can open; it would rather show an empty credit list than a name without consent or a finding without a fix. The policy in `.github/SECURITY.md` is credit unless the reporter asks for anonymity. This page still confirms the handle before publication, because a handle is the reporter's to publish.
+
 ## The clock is measured
 
 The targets above are graded, not remembered. `scripts/security-intake-clock.js`

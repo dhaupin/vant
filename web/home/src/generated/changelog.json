@@ -10,11 +10,74 @@
       "title": "the base tip's own gates were red",
       "sections": [
         {
+          "name": "Round 192: Live board search, views, pins, and drawer; audit export and saved filters; route titles and focus",
+          "items": []
+        },
+        {
+          "name": "Round 191: Live board pause and shareable filters, zero-issue dashboard backlog, help and accessibility loop",
+          "items": []
+        },
+        {
+          "name": "Round 190: Top-bar account menu and a first-visit live board tour",
+          "items": []
+        },
+        {
+          "name": "Round 189: Onboarding opens signed out; the root route stops restoring it",
+          "items": []
+        },
+        {
+          "name": "Round 188: Guided first-run dashboard onboarding with live progress and setup actions",
+          "items": []
+        },
+        {
+          "name": "Docs once-over: complete nav, reference truth, and onboarding accuracy",
+          "items": [
+            "Added a nav coverage gate (`scripts/check-docs-nav.js`) so every docs page appears in the manual nav once and every `/vant` nav link resolves.",
+            "Linked the 42 published pages missing from the manual nav, including health, recovery runbooks, release, assurance, and security reference pages.",
+            "Fixed reference drift in CLI, MCP, config, storage, and tool-capability docs; refreshed security and operations counts, ADR evidence, and getting-started setup, sync, and onboarding steps.",
+            "Fixed generator drift in `scripts/tool-contract.js` and broken relative links in `.github/SECURITY.md`; refreshed the stale schema path in `models/public/vant/schema/transport-protocol.md`.",
+            "Trimmed historical and internal-only sections from public docs (automation, bulkheads, web headers, storage, and the NSC9 industrial seed) and recorded page-level removal candidates in the docs review.",
+            "Merged useful content from nine redundant or placeholder pages into existing docs, then removed the pages: release posts, Linear status, Hall of Fame, RPC, branch and coordination deep dives, legal summary, legacy webhook tutorial, and the dated December 2026 tabletop record (archived under `labs/archives/docs`). Updated nav, links, stats, red-team log gate, tests, and clause-registry paths."
+          ]
+        },
+        {
+          "name": "Round 187: Shared frontend request guard, edge throttle and breaker hardening, and full-suite fixes",
+          "items": []
+        },
+        {
           "name": "Round 185: Guest brain state leak fix, verified guest binds, refusal details, fetch timeouts, chat tail safety",
           "items": []
         },
         {
           "name": "Round 186: The knob census told two lies, in opposite directions",
+          "items": []
+        },
+        {
+          "name": "Round 186k: `horcrux create` names the missing terminal (#766)",
+          "items": []
+        },
+        {
+          "name": "Round 186l: `horcrux create` no longer guesses which brain it captured (#765)",
+          "items": []
+        },
+        {
+          "name": "Round 186j: `record-alg` minted a record under an unknown algorithm id (#773)",
+          "items": []
+        },
+        {
+          "name": "Round 186i: A team-scoped payload now reaches a ring member by default (#769)",
+          "items": []
+        },
+        {
+          "name": "Round 186h: The gate's machine-readable mode was not machine-readable, and two pins outlived their backlog",
+          "items": []
+        },
+        {
+          "name": "Round 186g: A vendored component was edited in place, and the crashtest harness caught it as a \"shape flood\"",
+          "items": []
+        },
+        {
+          "name": "Round 186f: The sign-in lane was the one door with no clock, and the census learned to attack",
           "items": []
         },
         {
@@ -32,6 +95,10 @@
             "`labs/capability-matrix.md` and `labs/tool-refusal-matrix.md` regenerated from their own scripts (`node scripts/{capability,tool-refusal}-matrix.js`) - the committed pages had drifted from the tables they render.",
             "The four `vant-dashboard` rows (`token-source-order`, `bound-token-property-scoped`, `token-intake-binding-law`, `disabled-account-knee-fail-closed`) drove property-scoped doors without seating the two things those doors need: the site origin (`VANT_PROPERTY_<ID>_ORIGIN`, absent = a documented 503) and the pod's `/mcp/exec` seat check (offline = DNS, so the door correctly refused `E_GUEST_VERIFY_FAILED`). The pack now seats a `PROP_ENV` for every shape that names a `property:`, and the run root's `dash-auth` arm accepts an opt-in `podStub` (a stub-miss answers a typed 599, never a hang) so the ride models a configured site and a reachable pod. All four rows now return real REFUSED verdicts instead of never-armed noise."
           ]
+        },
+        {
+          "name": "Round 186e: The new dashboard work read as a backlog (lanes, teams, and 517 issues)",
+          "items": []
         },
         {
           "name": "Round 185: The egress filter could not see the shape a request actually has",
