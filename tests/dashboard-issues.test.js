@@ -82,20 +82,33 @@ pin('I5 the committed report matches the tree', () => {
     assert.deepStrictEqual(onDisk.issues.map((i) => i.id + '=' + i.verdict), report.issues.map((i) => i.id + '=' + i.verdict));
 });
 
-pin('I6 the gate refuses a baseline that hides an open issue', () => {
-    const baseline = JSON.parse(fs.readFileSync(path.join(ROOT, 'labs/issues/dashboard-baseline.json'), 'utf8'));
-    assert.ok(baseline.accepted.length > 0, 'the baseline is empty, so this pin proves nothing');
+pin('I6 the gate refuses a baseline that does not describe the tree', () => {
+    // The gate has two directions and the pin must not depend on the backlog
+    // being non-empty: a baseline that names a row the tree no longer has is
+    // just as wrong as one that hides an open row, and it is always
+    // reproducible. Both directions exit 1.
     const tmp = path.join(os.tmpdir(), 'dash-issues-baseline-' + process.pid + '.json');
-    fs.writeFileSync(tmp, JSON.stringify({ accepted: baseline.accepted.slice(1) }));
-    let code = 0;
+    const run = (accepted) => {
+        fs.writeFileSync(tmp, JSON.stringify({ accepted }));
+        try {
+            execFileSync(process.execPath, [SCRIPT, '--check', '--baseline', tmp], { cwd: ROOT, stdio: 'pipe', timeout: 180000 });
+            return 0;
+        } catch (e) {
+            return e.status;
+        }
+    };
     try {
-        execFileSync(process.execPath, [SCRIPT, '--check', '--baseline', tmp], { cwd: ROOT, stdio: 'pipe', timeout: 120000 });
-    } catch (e) {
-        code = e.status;
+        assert.strictEqual(run(['no-such-module:no-such-check']), 1,
+            'a baseline naming a row the tree does not have must fail the gate');
+        const open = report.issues.filter((i) => i.verdict === 'open').map((i) => i.id).sort();
+        if (open.length > 0) {
+            assert.strictEqual(run(open.slice(1)), 1,
+                'a baseline that hides an open issue must fail the gate');
+        }
+        assert.strictEqual(run(open), 0, 'the baseline that matches the tree must pass');
     } finally {
         fs.unlinkSync(tmp);
     }
-    assert.strictEqual(code, 1, 'a hidden open issue must fail the gate with exit 1, saw ' + code);
 });
 
 pin('I7 the baseline and the tree agree (a fixed issue is removed)', () => {
@@ -104,10 +117,15 @@ pin('I7 the baseline and the tree agree (a fixed issue is removed)', () => {
     assert.deepStrictEqual([...baseline.accepted].sort(), open, 'the baseline drifted from the census');
 });
 
-pin('I8 the findings this pass verified are open', () => {
-    const open = new Set(report.issues.filter((i) => i.verdict === 'open').map((i) => i.id));
+pin('I8 the classes this pass closed stay closed', () => {
+    // These three were open when the model landed (round 186f) and were closed
+    // in 377f3a16. The durable law is the VERDICT, not the history: a bare
+    // fetch, a module with no pin, or a docs page that names no route must
+    // reopen the row on its own.
     for (const id of ['audit:no-raw-fetch', 'struct-audit:pin', 'organizations:docs']) {
-        assert.ok(open.has(id), id + ' should be an open issue');
+        const row = report.issues.find((i) => i.id === id);
+        assert.ok(row, id + ' missing from the report');
+        assert.notStrictEqual(row.verdict, 'open', id + ' reopened: ' + row.evidence);
     }
 });
 
@@ -129,6 +147,31 @@ pin('I11 the pre-connection probes are justified, not open', () => {
         assert.ok(row, id + ' missing');
         assert.strictEqual(row.verdict, 'justified', id + ' probes an unbound origin and cannot use exec()');
     }
+});
+
+pin('I12 `--json` puts the report on stdout and nothing else', () => {
+    // The mode is documented as "the report on stdout", and a caller that
+    // JSON.parse()s it is the whole point. build() loads lib modules that print
+    // at load time (lib/compute.js), which used to arrive ahead of the report.
+    const out = require('child_process').execFileSync(process.execPath,
+        [path.join(ROOT, 'scripts', 'dashboard-issues.js'), '--json'],
+        { cwd: ROOT, encoding: 'utf8', timeout: 180000, maxBuffer: 64 * 1024 * 1024 });
+    let parsed;
+    try { parsed = JSON.parse(out); }
+    catch (e) {
+        throw new Error('stdout is not JSON (' + e.message.slice(0, 60) + ') — first line: ' +
+            JSON.stringify(String(out).split('\n')[0].slice(0, 80)));
+    }
+    assert.ok(Array.isArray(parsed.issues) && parsed.issues.length > 0, 'no issues in the report');
+    assert.ok(parsed.counts && typeof parsed.counts.issues === 'number', 'no counts in the report');
+});
+
+pin('I13 `--json` keeps its diagnostics off the report stream', () => {
+    const out = require('child_process').execFileSync(process.execPath,
+        [path.join(ROOT, 'scripts', 'dashboard-issues.js'), '--json'],
+        { cwd: ROOT, encoding: 'utf8', timeout: 180000, maxBuffer: 64 * 1024 * 1024 });
+    assert.ok(!/\[COMPUTE\]/.test(out), 'connector chatter leaked onto stdout');
+    assert.ok(!/^dashboard issues:/m.test(out), 'the human summary leaked onto stdout');
 });
 
 console.log('=== dashboard issue model: ' + passed + ' passed, ' + failed + ' failed ===');
