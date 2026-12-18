@@ -14,7 +14,7 @@ nav_order: 92
 Vant's rerank module provides **Retrieval-Augmented Generation** capabilities:
 - **Rerank** memories by keyword relevance to query
 - **Compress** content to fit token budgets
-- **Pipeline** mode runs both in sequence
+- **Refine** mode runs both in sequence
 
 This is distinct from search (keyword BM25 by default, embeddings via the semantic tool) - rerank does keyword matching on results.
 
@@ -25,8 +25,8 @@ This is distinct from search (keyword BM25 by default, embeddings via the semant
 vant rerank "lessons learned"
 vant rerank "security fixes" -k 10
 
-# Compress a file to token budget
-vant rerank compress lessons.md -t 2000
+# Compress memories to a token budget
+vant rerank compress -t 2000
 
 # Refine: rerank + compress
 vant rerank refine "security fixes" -k 10 -t 2000
@@ -35,7 +35,7 @@ vant rerank refine "security fixes" -k 10 -t 2000
 vant rerank -s
 ```
 
-(There is no `vant rerank pipeline` CLI verb - the pipeline shape lives in the lib as rerank-then-compress.)
+(There is no `vant rerank pipeline` CLI verb or `pipeline` export; the combined shape is `vant rerank refine` / `rerank.refine`.)
 
 ### Options
 
@@ -83,7 +83,7 @@ const compressed = rerank.compress(results, 2000);
 const refined = rerank.refine(memories, 'security', { topK: 10, maxTokens: 4000 });
 ```
 
-(The `pipeline` export name was fiction - the combined operation is `refine`.)
+(The `pipeline` export name was fiction; the combined operation is `refine`.)
 
 ## How It Works
 

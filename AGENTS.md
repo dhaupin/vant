@@ -4112,3 +4112,19 @@ one-line fix when the table is internal.
   but `describe()` still lists only own keys - correct by construction.
 - Pre-existing eslint warning in `tests/alg-agility.test.js` line 36
   (`scratch` unused) is not mine; left alone (0 errors).
+
+## Discovery: 2026-12-18 - Docs follow-up accuracy fixes (part 2)
+
+Closed the remaining docs accuracy follow-ups on the same branch:
+
+- `lib/cache.js` `configure()` ignored explicit 0 values; it now uses `!== undefined` for `maxSize`, `maxBytes`, `maxPools`, `defaultTTL`.
+- `bin/rerank.js` help used dotted verbs and a `compress <file>` argument the CLI never read; help/docs now list `compress` and `refine` without a file.
+- `bin/bump.js` created the tag before committing the version change (and had no commit at all); it now commits `package.json` as `release: v<version>` (path-scoped) and only then tags. Release docs updated.
+- `bin/help.js` and `bin/vant.js` described `vant rate` as GitHub quota; it is the local QoS limiter.
+- `bin/sync.js` accepts `--force` as a `--reset` alias; help/docs now list it.
+- `lib/brain-checksums.js` comment, tests and docs said six answers while verifying five; changed to five.
+- `lib/relay.js` does not exist in this repo (no lib relay module by ruling); the false "channel key never held" claim lived in `lib/api.js`, `bin/relay.js`, and `docs/operations/relay.md`; now it describes the blind hop face and the ride endpoint's channel key.
+- `lib/chain-witness.js` header and `docs/operations/chain-witness.md` omitted sandbox; added.
+- `docker-compose.yml` set `GITHUB_REPO` in the environment while `bin/sync.js` reads `config.ini`; removed from compose, fixed the Dockerfile comment, and corrected Docker, GitHub, Telegram, boot, best-practices and provider/sync docs.
+
+Pins: `tests/docs-code-followups-2.test.js` (9 pins: C1, R1, B1, H1, S1, K1, W1, Y1, D1).

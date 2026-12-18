@@ -21,8 +21,8 @@ const version = require('../lib/version');
  *   vant help         - Show help (this command)
  *   vant setup        - Interactive setup wizard
  *   vant update       - Check for new Vant releases
- *   vant rate         - Show GitHub API rate limit
- *   vant bump         - Bump version and tag release
+ *   vant rate         - Show local QoS rate limiter
+ *   vant bump         - Bump version, commit, and tag release
  *   vant docs         - Build or serve docs
  *   vant node         - Run as persistent node (MCP and/or opt-in polling)
  *   vant mcp          - Run MCP server for AI tools
@@ -662,7 +662,7 @@ Sync:
   vant repos       Mount external repos
   vant hybrid     Public/Private split sync
   vant search    Search (basic|rag|hybrid|hyde + rerank)
-  vant rerank    Rerank (query|compress|pipeline)
+  vant rerank    Rerank (query|compress|refine)
 
 Brain:
   vant onboard     Browse brain files
@@ -789,9 +789,9 @@ Config:
 Maintenance:
   vant boot       Ghost boot (stego image)
   vant stego      Encode/decode brain in images
-  vant bump      Bump version + tag release
-  vant update     Check for updates
-  vant rate      Show GitHub rate limit
+    vant bump      Bump version, commit, and tag release
+  vant update    Check for updates
+  vant rate      Show local QoS rate limiter
 
 Setup:
   vant setup     Interactive wizard

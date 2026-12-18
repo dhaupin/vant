@@ -9,7 +9,7 @@ nav_order: 87
 
 # Chain witness
 
-The MCP security chain runs `pipeline.run`, then VAF, QoS and escrow. In an earlier round this chain was dead code: a refactor orphaned it, every door call bypassed it, and no test noticed because the tools still worked. The chain witness is the property that makes a repeat visible.
+The MCP security chain runs inside `pipeline.run`: sandbox, VAF, QoS and escrow. In an earlier round this chain was dead code: a refactor orphaned it, every door call bypassed it, and no test noticed because the tools still worked. The chain witness is the property that makes a repeat visible.
 
 ## What it counts
 
@@ -28,7 +28,7 @@ The MCP security chain runs `pipeline.run`, then VAF, QoS and escrow. In an earl
 
 ## The runtime law
 
-`_executeTool` measures the witness delta across its own `pipeline.run` call. A delta of zero means the dispatch ran with no capability, VAF, QoS or escrow gate. It then throws typed `CHAIN_WITNESS_FAILED` and writes a `security:chain-witness-failed` audit row.
+`_executeTool` measures the witness delta across its own `pipeline.run` call. A delta of zero means the dispatch ran with no sandbox capability, VAF, QoS or escrow gate. It then throws typed `CHAIN_WITNESS_FAILED` and writes a `security:chain-witness-failed` audit row.
 
 The delta is at least one, not exactly one. A handler may call `pipeline.run` itself, so a stricter test would refuse a correct call.
 

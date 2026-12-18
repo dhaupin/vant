@@ -8,8 +8,8 @@
  * Usage:
  *   vant rerank -h|--help
  *   vant rerank <query> [-k|--top-k <n>] [-t|--max-tokens <n>]
- *   vant rerank.compress <file> [-t|--max-tokens <n>]
- *   vant rerank.refine <query> [-k|--top-k <n>] [-t|--max-tokens <n>]
+ *   vant rerank compress [-t|--max-tokens <n>]
+ *   vant rerank refine <query> [-k|--top-k <n>] [-t|--max-tokens <n>]
  *   vant rerank -s|--stats
  */
 
@@ -22,8 +22,8 @@ const term = require(path.join(DIR, 'lib', 'term'));
 const args = process.argv.slice(2);
 if (args.includes('-h') || args.includes('--help')) {
     console.log('Usage: vant rerank [-h|--help] <query> [options]');
-    console.log('       vant rerank.compress <file> [options]');
-    console.log('       vant rerank.refine <query> [options]');
+    console.log('       vant rerank compress [options]');
+    console.log('       vant rerank refine <query> [options]');
     console.log('       vant rerank -s|--stats');
     console.log('');
     console.log('RAG-powered memory reranking and compression.');
@@ -43,8 +43,8 @@ if (args.includes('-h') || args.includes('--help')) {
     console.log('Examples:');
     console.log('  vant rerank "lessons learned"');
     console.log('  vant rerank "security fixes" -k 10');
-    console.log('  vant rerank.refine "memory" -t 4000');
-    console.log('  vant rerank.compress lessons.md -t 1000');
+    console.log('  vant rerank refine "memory" -t 4000');
+    console.log('  vant rerank compress -t 1000');
     process.exit(0);
 }
 

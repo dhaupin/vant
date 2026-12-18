@@ -27,6 +27,7 @@ if (args[0] === '-h' || args[0] === '--help') {
     console.log('  -s, --status Show git status');
     console.log('  --branch <b> Target branch instead of the current one');
     console.log('  --reset      DESTRUCTIVE: hard-reset the current branch to origin/<b>.');
+    console.log('  --force      Alias for --reset.');
     console.log('               Discards local commits and uncommitted edits. Never the default.');
     console.log('');
     console.log('  message     Optional commit message for push');

@@ -133,7 +133,7 @@ The exercise feeds the incident-response work in vant#613.
 
 ## Related
 
-- [Brain Integrity](/vant/operations/brain-integrity) - the manifest, the six answers, and the skip list
+- [Brain Integrity](/vant/operations/brain-integrity) - the manifest, the five answers, and the skip list
 - [Restore Verification](/vant/operations/restore-verification) - what `verify-backup.js` checks
 - [Storage](/vant/operations/storage) - snapshots, the WAL, and debris
 - [Health](/vant/operations/health) - every check this runbook reads
