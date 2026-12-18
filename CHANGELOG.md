@@ -56,6 +56,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 Measured after the fix: `node scripts/scan-config-readers.js` reports 96 declared, 81 read (was 80), 15 allow-listed, 0 unread, and one honest GAP left (`test.mode`, whose `isTest()` still gates nothing). Pins: `tests/escrow-persist-knob.test.js` (5) — the knob reaching the constructor and answering memory-only, an explicit caller value winning, the untouched default still persisting, the census naming neither knob as a gap, and the depth knob blocking a nested publish (the corroboration that the removed GAP was false); the two knob pins are red against the pre-fix module. `tests/scan-config-readers.test.js` keeps the recorded GAP list honest (`['test.mode']`).
 
+### Round 186k: `horcrux create` names the missing terminal (#766)
+
+The `--help` half of this branch had already landed on `axolotl` (`c7b184fd`); what remained was the *silence*: a non-TTY `create` with no password printed `❌ Password required` and nothing about why no prompt appeared. It now says so on stderr — "no password and stdin is not a terminal, so there is nobody to prompt" — so a CI log or a piped invocation explains itself instead of looking like a hung prompt.
+
+Pins: `tests/horcrux-create-guard.test.js` G8/G8b (`create --help` exits 0 with the usage block, and `--help` is never taken as an output path) and G9/G9b (non-TTY, no password → exit 2, names the terminal, mints nothing). G9 fails against the pre-fix CLI; G8/G8b are regression controls for the already-landed half.
+
 ### Round 186l: `horcrux create` no longer guesses which brain it captured (#765)
 
 When `models/state.json` is absent the brain resolver still answers a name — its `source` reports `models/state.json` even for the fallback, so nothing in the resolver's answer said "this is a guess". In a tree holding several brains, `vant horcrux create` therefore minted a stone for the DEFAULT brain: it verified (the bytes were real) and described a brain the caller never named, with no error anywhere. The worst failure shape for a backup.
