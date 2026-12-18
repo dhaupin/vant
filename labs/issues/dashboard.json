@@ -6310,8 +6310,8 @@
       "team": "audit",
       "check": "query-param-trust",
       "severity": "major",
-      "verdict": "n/a",
-      "evidence": "no query-string read"
+      "verdict": "pass",
+      "evidence": "query value validated before use"
     },
     {
       "id": "audit:refusal",

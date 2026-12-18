@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { MODULES } from "./registry";
+import { useFocusTrap } from "./focus";
 import { useToolsQuery } from "./conn";
 import { propertyHref } from "./AppLink";
 import { useApp } from "../state";
@@ -204,6 +205,8 @@ export function CommandPalette({
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+  useFocusTrap(open, dialogRef);
   const tools: PaletteTool[] = (toolsQ.data?.tools ?? [])
     .filter((tool) => tool && typeof tool.name === "string")
     .map((tool) => ({
@@ -265,11 +268,11 @@ export function CommandPalette({
           onClick={close}
         >
           <div
+            ref={dialogRef}
             className="w-full max-w-xl rounded-lg border border-line bg-surface shadow-lg"
             onClick={(event) => event.stopPropagation()}
           >
             <input
-              autoFocus
               aria-label="Search pages, actions, and tools"
               placeholder="Search pages, actions, or tools…"
               value={query}
