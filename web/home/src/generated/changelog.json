@@ -48,6 +48,10 @@
           "items": []
         },
         {
+          "name": "Round 186h: The gate's machine-readable mode was not machine-readable, and two pins outlived their backlog",
+          "items": []
+        },
+        {
           "name": "Round 186g: A vendored component was edited in place, and the crashtest harness caught it as a \"shape flood\"",
           "items": []
         },
