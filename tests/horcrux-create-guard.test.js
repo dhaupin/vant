@@ -31,7 +31,7 @@ const os = require('os');
 const path = require('path');
 
 const ROOT = path.resolve(__dirname, '..');
-const { createOverwriteVerdict } = require(path.join(ROOT, 'lib', 'horcrux-safe'));
+const { createOverwriteVerdict, brainAmbiguityVerdict } = require(path.join(ROOT, 'lib', 'horcrux-safe'));
 const { spawnCollect } = require('./_child');
 
 let pass = 0, fail = 0;
@@ -135,6 +135,88 @@ fs.writeFileSync(STONE, ORIGINAL);
     ok('G7 the refusal wins before the password prompt (exit 1, not 2)',
         !!noPwErr && noPwErr.code === 1 && /HORCRUX_CREATE_OVERWRITE/.test(noPwErr.stderr || ''),
         noPwErr ? 'exit ' + noPwErr.code + ' :: ' + String(noPwErr.stderr || '').slice(0, 200) : 'exit 0');
+
+    // --------------------------------------------------------------- G10 ---
+    // (vant#765) WHICH BRAIN DID THIS STONE CAPTURE? A guessed brain (no
+    // models/state.json) is allowed only when the guess cannot be wrong.
+    const two = ['alpha', 'beta'];
+    // Pre-fix the verdict did not exist: answer 'absent' so the rest of the
+    // suite still runs and the pins fail individually instead of crashing.
+    const g10 = (o) => (typeof brainAmbiguityVerdict === 'function' ? brainAmbiguityVerdict(o) : { allowed: undefined, code: 'ABSENT' });
+    ok('G10a a GUESSED brain with two candidates is refused',
+        g10({ candidates: two }).allowed === false && g10({ candidates: two }).code === 'HORCRUX_BRAIN_AMBIGUOUS');
+    ok('G10b --brain names it, so the guard opens',
+        g10({ candidates: two, brainFlag: 'alpha' }).allowed === true);
+    ok('G10c an environment pin names it, so the guard opens',
+        g10({ candidates: two, pinned: true }).allowed === true);
+    ok('G10d --force accepts the default on purpose',
+        g10({ candidates: two, force: true }).allowed === true);
+    ok('G10e models/state.json present means nothing was guessed',
+        g10({ candidates: two, stackPresent: true }).allowed === true);
+    ok('G10f one brain cannot be confused with another',
+        g10({ candidates: ['alpha'] }).allowed === true);
+    ok('G10g a genuinely fresh install (no brain at all) still mints',
+        g10({ candidates: [] }).allowed === true);
+
+    // --------------------------------------------------------------- G11 ---
+    // The real CLI in a repo-shaped tree: two brains, no state.json.
+    const TREE = path.join(TMP, 'ambiguous-tree');
+    fs.mkdirSync(path.join(TREE, 'models', 'private', 'alpha'), { recursive: true });
+    fs.mkdirSync(path.join(TREE, 'models', 'private', 'beta'), { recursive: true });
+    for (const dir of ['bin', 'lib']) {
+        fs.cpSync(path.join(ROOT, dir), path.join(TREE, dir), { recursive: true });
+    }
+    fs.copyFileSync(path.join(ROOT, 'package.json'), path.join(TREE, 'package.json'));
+    try { fs.symlinkSync(path.join(ROOT, 'node_modules'), path.join(TREE, 'node_modules'), 'dir'); } catch (e) { /* best effort */ }
+    const TREE_STONE = path.join(TMP, 'ambiguous.svg');
+    let ambErr = null;
+    try {
+        await spawnCollect(process.execPath, [path.join(TREE, 'bin', 'vant.js'), 'horcrux', 'create', TREE_STONE], {
+            cwd: TREE,
+            env: Object.assign({}, process.env, { VANT_GATE_QUIET: '1', VANT_BRAIN_PASSWORD: 'probe-pw' }),
+            timeoutMs: 60000,
+            label: 'horcrux create (ambiguous brain)'
+        });
+    } catch (e) { ambErr = e; }
+    ok('G11 the CLI refuses a guessed brain before minting (exit 1, code named)',
+        !!ambErr && ambErr.code === 1 && /HORCRUX_BRAIN_AMBIGUOUS/.test(ambErr.stderr || ''),
+        ambErr ? 'exit ' + ambErr.code + ' :: ' + String(ambErr.stderr || '').slice(0, 200) : 'exit 0 (minted)');
+    ok('G11b the refusal mints nothing', !fs.existsSync(TREE_STONE));
+
+    // --------------------------------------------------------------- G13 ---
+    // (vant#765) `create --force <path>` must mint at <path>. Pre-fix the path
+    // was read by INDEX, so a flag in slot 1 left explicitPath null and the
+    // stone landed in the default brain's boot dir instead.
+    const forcedPath = path.join(TMP, 'forced-path.svg');
+    let forceErr = null;
+    try {
+        await spawnCollect(process.execPath, [path.join(TREE, 'bin', 'vant.js'), 'horcrux', 'create', '--force', forcedPath], {
+            cwd: TREE,
+            env: Object.assign({}, process.env, { VANT_GATE_QUIET: '1', VANT_BRAIN_PASSWORD: 'probe-pw' }),
+            timeoutMs: 120000,
+            label: 'horcrux create (--force + path)'
+        });
+    } catch (e) { forceErr = e; }
+    ok('G13 a flag before the path does not hide the path',
+        !forceErr && fs.existsSync(forcedPath),
+        forceErr ? 'exit ' + forceErr.code + ' :: ' + String(forceErr.stderr || '').slice(0, 200) : 'no stone at ' + forcedPath);
+
+    // --------------------------------------------------------------- G14 ---
+    // The same ambiguous tree, but the brain is NAMED through the dispatcher's
+    // global --brain channel: the guard opens (it reaches the password stage
+    // instead of the refusal).
+    let namedErr = null;
+    try {
+        await spawnCollect(process.execPath, [path.join(TREE, 'bin', 'vant.js'), 'horcrux', 'create', '--brain=alpha', path.join(TMP, 'named.svg')], {
+            cwd: TREE,
+            env: Object.assign({}, process.env, { VANT_GATE_QUIET: '1' }),
+            timeoutMs: 60000,
+            label: 'horcrux create (named brain)'
+        });
+    } catch (e) { namedErr = e; }
+    ok('G14 naming the brain opens the guard (reaches the password stage, exit 2)',
+        !!namedErr && namedErr.code === 2 && !/HORCRUX_BRAIN_AMBIGUOUS/.test(namedErr.stderr || ''),
+        namedErr ? 'exit ' + namedErr.code + ' :: ' + String(namedErr.stderr || '').slice(0, 200) : 'exit 0');
 
     console.log('\n--- RESULTS ---');
     console.log('  Passed:  ' + pass);
