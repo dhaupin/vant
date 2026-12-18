@@ -5,7 +5,7 @@ import { actions, getState } from "../src/state";
 
 /**
  * Pod seat UI pins: one unified card, admin-only operator controls, honest
- * active-seat/memory-only status, and per-property seat clearing.
+ * active-seat/tab-only status, and per-property seat clearing.
  */
 
 beforeEach(() => {
@@ -112,11 +112,11 @@ describe("unified pod seat card", () => {
     expect(html).not.toContain("Bind operator seat");
   });
 
-  it("shows memory-only token status and a clear button when no seat is server-bound", () => {
-    actions.setToken("local", "vguest_memory_only");
+  it("shows tab-only token status and a clear button when no seat is server-bound", () => {
+    actions.setToken("local", "vguest_tab_only");
     const html = renderToString(<Settings />);
 
-    expect(html).toContain("Memory-only guest token");
+    expect(html).toContain("Tab-only guest token");
     expect(html).toContain('data-testid="clear-tab-token-button"');
     expect(html).toContain('data-testid="seat-release-button"');
   });

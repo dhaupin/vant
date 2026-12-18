@@ -3,7 +3,7 @@ version: 0.8.6
 permalink: /security/sandbox
 layout: default
 title: Sandbox
-description: The sandbox - deny-by-default capabilities over every brain read and write.
+description: The sandbox - capability gates, quotas, and budget limits for agent operations.
 nav_order: 67
 ---
 
@@ -46,11 +46,12 @@ const s = sandbox.create({
 
 ## Capabilities
 
-What an agent can do. The defaults below are the EXPLICIT-CONFIG defaults in `DEFAULT_CAPABILITIES` (lib/sandbox.js:304): the moment you pass a `capabilities` option, everything not granted is denied. An UNTOUCHED sandbox instead allows (with a one-time warning) so CLI commands work out of the box:
+What an agent can do. The table below lists `DEFAULT_CAPABILITIES` (lib/sandbox.js:317): dangerous capabilities default to false and read capabilities default to true. Passing a `capabilities` option marks the sandbox explicitly configured, so the capability gate enforces the merged table. An UNTOUCHED sandbox instead allows (with a one-time warning) so CLI commands work out of the box:
 
 | Capability | Explicit default | What |
 |------------|-----------------|------|
 | read / load / list / exists / search | true | Brain reads, corpus load, search |
+| identity / start / goals / learnings | true | Reads for the shipped `identity`, `start`, `goals`, and `learnings` brain files |
 | write | **false** | Brain writes, commits |
 | canRead | true | File reads |
 | canWrite | **false** | File writes |
@@ -170,7 +171,7 @@ const agentA = sandbox.create({
     capabilities: { canWrite: false }
 });
 
-// Agent B - full access
+// Agent B - can read and write
 const agentB = sandbox.create({
     agentId: 'agent-b',
     capabilities: { canRead: true, canWrite: true }
@@ -180,13 +181,13 @@ const agentB = sandbox.create({
 agentA.write(() => doWork());
 agentB.write(() => doWork());
 
-console.log(agentA.getBudgetStatus()); // separate (getBudget(); the class
-console.log(agentB.getBudgetStatus()); // method is getBudgetStatus())
+console.log(agentA.getBudgetStatus()); // separate by agentId
+console.log(agentB.getBudgetStatus());
 ```
 
 ## Lock Requirement
 
-Require lock for write operations:
+Require lock for write operations. When `requireLock` is true and the lock cannot be acquired, `write()` throws a coded `VantError` with `LOCK_FAILED` rather than returning a result object:
 
 ```javascript
 const s = sandbox.create({
@@ -194,10 +195,11 @@ const s = sandbox.create({
     requireLock: true  // must acquire lock before write
 });
 
-// Without lock
-const result = await s.write(() => doWork());
-if (result.error) {
-    console.log(result.code); // "LOCK_REQUIRED"
+// Without a lock, write throws a coded VantError
+try {
+    await s.write(() => doWork());
+} catch (e) {
+    console.log(e.code); // "LOCK_FAILED"
 }
 ```
 

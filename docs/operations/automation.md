@@ -3,7 +3,7 @@ version: 0.8.6
 permalink: /operations/automation
 layout: default
 title: Automation
-description: Automation - triggers and schedules you can hang brain work on, no cron daemon required.
+description: Automation - scheduled jobs, event triggers, and the signed webhook receiver.
 nav_order: 54
 ---
 
@@ -20,14 +20,14 @@ Automated workflows:
 
 ## Scheduling Model
 
-Vant's scheduler (`vant.cron`) is interval-based, not cron-expression based: `schedule({ id, interval, handler })` with interval in milliseconds (1000-86400000, 1 day max). For day-of-week style schedules, use your system crontab and invoke the CLI.
+Vant's scheduler (`lib/cron.js`) is interval-based, not cron-expression based: `schedule({ id, interval, handler })` with interval in milliseconds (1000-86400000, 1 day max). Jobs are in-process slots and are not persisted across restarts. For day-of-week style schedules or persistence, use your system crontab and invoke the CLI.
 
 ## Basic Setup
 
 ### Schedule Sync
 
 ```javascript
-const cron = require('vant-os').cron;
+const cron = require('./lib/cron');
 const sync = require('./lib/sync');
 
 // Sync brain every hour
@@ -68,7 +68,8 @@ vant watch --interval 30
 
 ```javascript
 // Daily report
-const cron = require('vant-os').cron;
+const cron = require('./lib/cron');
+const vant = require('vant-os');
 
 cron.schedule({
     id: 'daily-report',
@@ -90,22 +91,34 @@ const { Queue } = require('./lib/event');
 
 const queue = new Queue({ concurrency: 2 });
 
+// Register a processor first: a job with no processor fails by name.
+queue.register('sync', async (data) => ({ synced: true, scope: data.scope }));
+
 // Enqueue work - the queue runs it itself
-const job = queue.enqueue('sync', { priority: 'high' });
-console.log(queue.get(job.id).state);  // track completion
+const job = queue.enqueue('sync', { scope: 'incremental' });
+console.log(queue.get(job.id).state);  // running, then completed or failed
 ```
 
 ---
 
-## Industrial router object (defined, not built)
+## Webhooks
 
-The industrial lane (`labs/prd-automation.md`) defines three things that are **not in code and not scheduled**:
+Vant ships an inbound webhook receiver (`lib/webhooks.js`) and an outbound sender. The receiver serves on port 3467 by default and accepts HMAC-signed custom routes.
 
-- **Router object = horcrux**: one encrypted stone per part-step, content-addressed by sha256 over `{nsc9, seq, prev, step, payload}`, owned by the part, immutable and superseded rather than edited, with typed refusals (`E_ROUTER_ADDRESS` / `E_ROUTER_SHAPE` / `E_ROUTER_VERIFY`).
-- **Zero-resource ingest**: a node validates length and checksum only, persists the artifact plus an `ingest.jsonl` receipt, and forwards on its next pass. A refused forward is a visible gap, never a silent drop.
-- **Industrial carrier ladder**: GS1-128 and Code128 are DECLARED-ABSENT today; `qr`, `svg`/`stone`, `json` and `nsc9` are the real `lib/carriers.js` lanes the ladder rides.
+- The CLI does not persist routes: `vant webhooks list` explains the in-process registry, and `vant webhooks add`, `remove`, and `test` exit 2 with the same explanation.
+- Register routes in process with `webhooks.register({ name, source, secret, dispatch, ... })`; send with `await webhooks.send(url, payload)`.
+- Requests POST to `<url>/<name>` with an HMAC signature. The ack reports `received`, `event`, `source`, `handlers`, `handlersFailed`, `delivered`, and `dispatched`; `delivered` is false when every subscriber throws.
+- Identical signed bytes replay as 409. The dedupe ledger is durable per brain (`VANT_WEBHOOK_REPLAY_LEDGER` overrides the path; default TTL is 24h with a one-week ceiling). Stale envelopes refuse 401. Routes can pin senders with `allowSources` and rotate secrets with `webhooks.rotate(name, { windowMs })`.
+- `GET /info/<name>` publishes non-secret route metadata only. CORS echoes an explicit origin allowlist from `VANT_WEBHOOK_CORS_ORIGINS`; the default is empty.
+- Environment: `VANT_WEBHOOK_SECRET` (route fallback), `VANT_WEBHOOK_PORT` (default 3467), `VANT_WEBHOOK_BIND` (default 127.0.0.1), and `VANT_WEBHOOK_TSLESS_ALLOW` for signed payloads without a numeric timestamp. See [Replay Watermark](/vant/operations/replay-watermark).
+- The r/2 relay mounts `POST /relay` on this receiver when `relay.enabled` is true. See [Relay](/vant/operations/relay) and [Relay Playbook](/vant/operations/relay-playbook).
+- Crew-bus events are also emitted as `webhook:crew.<type>` events.
 
-Gate: nothing in the tree consumes a router object yet, and the owner ruling puts this arc behind the security wave. Do not build on these rows. When it is picked up, the first slice is the PRD's P1 schema, pinned by `tests/router-schema.test.js`.
+---
+
+## Industrial router object (not built)
+
+The industrial router object and its phase plan are recorded in [labs/prd-automation.md](../../labs/prd-automation.md). Nothing in the tree consumes it yet, and no scheduled job uses it. The first planned slice is the P1 schema; `labs/prd-automation.md` names `tests/router-schema.test.js` as its future pin, but that test is not written yet.
 
 ## Related
 

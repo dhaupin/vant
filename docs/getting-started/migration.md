@@ -37,29 +37,29 @@ vant migrate --dry-run    # what would move, touches nothing
 vant migrate --status     # layout version, pending steps, detection evidence
 ```
 
-Already-multi-brain trees are a no-op: `vant migrate` reports up to date and changes nothing. `vant health` also tells you when a tree is still legacy.
+Already-multi-brain trees are a no-op: `vant migrate --status` reports up to date and changes nothing. `vant health` also tells you when a tree is still legacy.
 
 ## The manual path
 
 ```bash
-vant migrate --status              # what's pending and why
-vant migrate --dry-run             # preview the moves, no changes
-vant migrate --brain-name mybrain  # choose the imported brain's name
-vant migrate                       # apply the import
-vant start --no-migrate            # start without the auto-import (advanced)
+vant migrate --status                       # what's pending and why
+vant migrate --dry-run                      # preview the moves, no changes
+vant migrate --apply --brain-name mybrain   # choose the name and apply the import
+vant migrate --apply                        # apply the import
+vant start --no-migrate                     # start without the auto-import (advanced)
 ```
 
-`vant start` runs the same migration as `vant migrate`; both accept the same naming options. The full flag list is in the [CLI Reference](/vant/reference/cli).
+`vant start` runs the same migration automatically with `--apply`; `--no-migrate` skips it. The full flag list is in the [CLI Reference](/vant/reference/cli).
 
 ## How your brain gets named
 
 The imported brain needs a name, chosen in this order:
 
 1. `--brain-name <name>` if you pass it
-2. the brain-name environment variable, if your environment sets one
+2. `VANT_BRAIN`, if your environment sets one
 3. the default: `vant`
 
-Names are segment-validated. A hostile or invalid name falls back to the default instead of failing the import. Whatever name wins, the banner on `vant start` and `vant migrate --status` tell you which one was used and why.
+Names are segment-validated. A hostile or invalid name falls back to the default instead of failing the import. The `vant migrate --apply` output and the `vant start` banner name the brain they imported; `vant migrate --status` shows whether layout work is still pending.
 
 ## The safety contract
 
@@ -72,7 +72,7 @@ Names are segment-validated. A hostile or invalid name falls back to the default
 | Marked honestly | If verification fails, the success marker is withheld and the next run retries |
 | Idempotent    | Re-runs are no-ops; a missing marker falls back to content detection for crash recovery |
 
-In practice this means a broken import never reports success, and running `vant migrate` twice cannot corrupt anything.
+In practice this means a broken import never reports success, and running `vant migrate --apply` twice cannot corrupt anything.
 
 ## Verify after the import
 
@@ -85,12 +85,20 @@ MCP clients can ask the same question with the `brain_migration_status` tool, li
 
 ## Docker installs
 
-Pull the new image and start it as usual: the migration runs inside the container on first start, against your mounted `models/` volume, with the same guarantees. Nothing about your volume layout needs to change by hand. Deployment details, ports, and the image env contract are in the [Deploy guide](/vant/getting-started/deploy) and the repo's `DEPLOY.md`.
+Pull the new image and start it as usual. The default container command is `node bin/vant.js all`, which does not run the layout migration. On a mounted `models/` volume from an older release, run the migration once inside the container:
+
+```bash
+docker exec vant node bin/vant.js migrate --status
+docker exec vant node bin/vant.js migrate --dry-run
+docker exec vant node bin/vant.js migrate --apply
+```
+
+The migration uses the same snapshot and verification guarantees as a local run. Nothing about your volume layout needs to change by hand. Deployment details, ports, and the image env contract are in the [Deploy guide](/vant/getting-started/deploy) and the repo's `DEPLOY.md`.
 
 ## Troubleshooting
 
-- **The import says a step is pending forever.** Run `vant migrate` to apply it, then `vant migrate --status`. If verification failed, the marker was withheld on purpose: your content was moved, the layout was not marked done, and the next run retries. Inspect `models/public/<brain>/` and `models/private/<brain>/` if it keeps failing.
-- **The brain got the wrong name.** Re-run is a no-op on a settled tree, so choose the name during the first import: `vant migrate --brain-name <name>`.
+- **The import says a step is pending forever.** Run `vant migrate --apply` to apply it, then `vant migrate --status`. If verification failed, the marker was withheld on purpose: your content was moved, the layout was not marked done, and the next run retries. Inspect `models/public/<brain>/` and `models/private/<brain>/` if it keeps failing.
+- **The brain got the wrong name.** Re-run is a no-op on a settled tree, so choose the name during the first import: `vant migrate --apply --brain-name <name>`.
 - **Something looks stale.** `vant migrate --dry-run` is always safe and shows exactly what the detection sees, with per-step evidence.
 
 ---

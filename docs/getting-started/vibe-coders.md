@@ -28,19 +28,25 @@ description: One-liner memory for hobbyists and solo devs - copy, paste, and you
 In your project folder:
 
 ```bash
-vant memory learn todos "ship the login page, then the settings page"
+vant memory learn todos/login-page "ship the login page, then the settings page"
 ```
 
 That's it. The note is in your project's brain, on disk, in plain markdown you can open and read.
 
 ## Five minutes: notes that stick
 
-The same verb does everything - the first word after `learn` is just a label you invent:
+The key is a `category/name` pair, and each key is its own markdown file under the brain, so different names do not overwrite each other:
 
 ```bash
-vant memory learn decisions "chose Postgres over Mongo - team already knows SQL"
-vant memory learn gotchas "the API rate-limits at 60 req/min - back off on 429s"
-vant memory learn vibe "this project uses tabs, not spaces. deal with it."
+vant memory learn decisions/postgres "chose Postgres over Mongo - team already knows SQL"
+vant memory learn gotchas/api-rate-limit "the API rate-limits at 60 req/min - back off on 429s"
+vant memory learn vibe/indentation "this project uses tabs, not spaces. deal with it."
+```
+
+Read one back:
+
+```bash
+vant memory query decisions/postgres
 ```
 
 Short-term scratchpad values (they expire, unlike learned notes):
@@ -66,33 +72,29 @@ vant search "why did we choose postgres"
 vant search "rate limits" -l 3
 ```
 
-Search runs keyword BM25 by default, so the words you stored match best; the `vant_search_semantic` tool adds embedding search when you only remember the meaning. (`--compact` is accepted for compatibility but does not shorten the answer yet - use `-l`/`--max-tokens` to bound it.)
+Search runs keyword BM25 by default, so the words you stored match best; the `vant_search_semantic` tool adds embedding search when you only remember the meaning. (`--compact` is accepted for compatibility but does not shorten the answer yet. Use `-l`/`--limit` to cap results, or add `--rerank --max-tokens <N>` to cap reranked output.)
 
 ## When you want sync
 
-Everything above works offline with zero accounts. When you want the brain to travel with the repo, add two lines to `.env`:
+Everything above works offline with zero accounts. When you want the public brain to travel with the repo, set `GITHUB_REPO=your-username/your-brain-repo` in `config.ini` (interactive `vant init` asks for it) and export `GITHUB_TOKEN` in your shell. Vant does not load `.env` automatically; if you keep the token there, load it with `set -a; . ./.env; set +a` (or pass it to Docker with `--env-file`).
 
 ```bash
-VANT_GITHUB_REPO=your-username/your-brain-repo
-GITHUB_TOKEN=ghp_xxxxxxxxxxxx
-```
+# config.ini: GITHUB_REPO=your-username/your-brain-repo
+export GITHUB_TOKEN=ghp_xxxxxxxxxxxx
 
-Then push and pull the brain like code:
-
-```bash
 vant sync --push
 vant sync --pull
 ```
 
-This is the original premise: ship the memory with the repo. Plain markdown files in a git repo you own - never locked into a vendor.
+This is the original premise: ship the public memory with the repo. Plain markdown files in a git repo you own - never locked into a vendor. Private files stay local and are gitignored by default; use backup or Horcrux for those.
 
 ## A tiny agent habit
 
 If you code with an AI agent (Copilot, Claude, Cursor, anything with a shell), teach it two sentences:
 
 ```text
-Before we start, run: vant memory query decisions
-When we decide something, run: vant memory learn decisions "<what and why>"
+Before we start, run: vant memory query decisions/postgres
+When we decide something, run: vant memory learn decisions/<slug> "<what and why>"
 ```
 
 Now every session starts with the context and ends with the lesson. That loop - remember, decide, record - is the whole methodology at hobbyist scale. When your project grows into a crew of agents, it is the same loop with more structure:
@@ -111,12 +113,4 @@ Now every session starts with the context and ends with the lesson. That loop - 
 | Group decisions across orgs | [Steward Runbook](/vant/operations/steward-runbook) |
 | Everything the CLI can do | [CLI Reference](/vant/reference/cli) |
 
-One honest note: `vant health` will mention setup and GitHub sync as "not initialized" when you skipped them. That is fine - the memory commands on this page work without any of it. The health check is guarding the full enterprise setup, not the one-liners.
-
----
-
-## Related
-
-- [The Brain](/vant/memory/brain) - what lies beneath the memory commands
-- [The Brain](/vant/memory/brain) - brain fundamentals for agents
-- [Sync](/vant/operations/sync) - pushing the public volume to GitHub
+One honest note: `vant health` may warn that `config.ini` or `.env` is missing when you skipped setup, and it does not test GitHub sync. That is fine - the memory commands on this page work without any of it. The health check is guarding the full enterprise setup, not the one-liners.

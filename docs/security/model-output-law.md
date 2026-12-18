@@ -31,7 +31,7 @@ The three gates are:
 
 | Gate | Where | What it refuses |
 |---|---|---|
-| `assertArguments` | `lib/tool-payload.js:422`, called at `lib/mcp.js:6697` | an argument the tool's schema does not declare (`E_TOOL_ARGUMENT_UNKNOWN`) |
+| `assertArguments` | `lib/tool-payload.js:422`, called at `lib/mcp.js:6948` | an argument the tool's schema does not declare (`E_TOOL_ARGUMENT_UNKNOWN`) |
 | `checkPathTraversal` | `lib/vaf.js:430` | `..`, absolute paths and shell characters (`VAF_PATH_BLOCKED`) |
 | an allow-list | `lib/islands.js:346` (`RUNTIME_ISLANDS`), `lib/skills.js:171` (`_safeModulePath`) | a module name that is not a house module (`E_ISLAND_RUNTIME_UNKNOWN`, `E_SKILL_MODULE_REFUSED`) |
 
@@ -78,7 +78,7 @@ On this tree it reports **0 findings** and **2 known gaps**:
 
 | Gap | Why it stays open |
 |---|---|
-| `lib/connectors/sidecar.js:85` | `this.lang = options.lang` has no allow-list, so a caller can name a path outside `lib/connectors`. The fix is a frozen connector table |
+| `lib/connectors/sidecar.js:85` | `this.lang` comes from `options.lang` and reaches `require('./' + this.lang)` with no allow-list, so a caller can name a path outside `lib/connectors`. The fix is a frozen connector table |
 | `bin/build-test.js:68` | a dev-only script requires a path built from `__dirname`; no untrusted caller reaches it, and it should still use a literal |
 
 ## What this page does not claim

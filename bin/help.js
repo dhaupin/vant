@@ -26,24 +26,25 @@ const COMMANDS = {
         detail: 'Exit 0 = ok or warn, 1 = fail, 2 = unknown (a check could not\nread its input), 3 = usage. See: docs/operations/doctor-security'
     },
     start: {
-        desc: 'Full startup - health → sync → load → run',
-        usage: 'vant start'
+        desc: 'Startup - migrate, seed, then health (sync opt-in with --sync)',
+        usage: 'vant start [--sync] [--no-migrate] [--no-seed|--seed-starter] [--brain-name <name>]',
+        detail: 'Runs layout migration, asks before seeding a starter brain, then health.\nSee: docs/getting-started/quick-start'
     },
     sync: {
         desc: 'Pull/push brain from/to GitHub',
-        usage: 'vant sync [push|pull]'
+        usage: 'vant sync [--pull|--push <msg>|--status] [--branch <name>]'
     },
     health: {
         desc: 'System diagnostics and model check',
-        usage: 'vant health'
+        usage: 'vant health [--json] [--sweep]'
     },
     load: {
-        desc: 'Load brain from models/private or custom path',
-        usage: 'vant load [version]'
+        desc: 'Load brain files (md, json, yaml, ini, txt)',
+        usage: 'vant load [--version <ver>] [--latest]'
     },
     run: {
-        desc: 'Start runtime (long-running agent loop)',
-        usage: 'vant run'
+        desc: 'Quickstart stub - use vant start or vant node',
+        usage: 'vant run [-p|--prompt <task>] [-m|--mcp]  (flags accepted, not wired)'
     },
     
     // Info
@@ -86,7 +87,7 @@ const COMMANDS = {
     },
     watch: {
         desc: 'Monitor GitHub for changes (poll)',
-        usage: 'vant watch [interval]'
+        usage: 'vant watch [--interval <seconds>] [--daemon]'
     },
     help: {
         desc: 'Show this help message',
@@ -113,18 +114,19 @@ const COMMANDS = {
     
     // Advanced
     lock: {
-        desc: 'Brain write lock (multi-agent safety)',
-        usage: 'vant lock [acquire|release|status|force]',
+        desc: 'Brain write lock and install lock (multi-agent safety)',
+        usage: 'vant lock acquire|release|status|force|install [--agent <id>]',
         detail: `Brain lock for multi-agent writes.
-  acquire - Acquire lock (returns token)
-  release - Release lock (using token)
-  status   - Show lock status
-  force    - Force release (admin)
-See: vant lock --help`
+  acquire - Acquire lease (prints and saves the token)
+  release - Release lease (token-verified)
+  status  - Active brain + whole-stack status
+  force   - Force release (admin)
+  install - Show the install lock (--force takes it; --release removes yours)
+See: docs/reference/locks`
     },
     branch: {
         desc: 'Brain branch manager (auto-commit/push brain writes)',
-        usage: 'vant branch status|auto|commit|push|pr',
+        usage: 'vant branch status|auto|commit|push|pr|diff',
         detail: 'Git-backed brain branching.\nSee: vant branch --help'
     },
     
@@ -136,7 +138,7 @@ See: vant lock --help`
 
 Options:
   -p, --port <port>    Server port (default: 3456)
-  -h, --host <host>    Bind address (default: 127.0.0.1)
+  -H, --host <host>    Bind address (default: 127.0.0.1)
   -c, --cert <path>    TLS certificate path
   -k, --key <path>    TLS key path
   -i, --insecure      Allow HTTP (dev only)
@@ -147,16 +149,17 @@ See: vant server --help`,
     },
     mcp: {
         desc: 'Run MCP server for AI tools (use --help for auth)',
-        usage: 'vant mcp [--server|--stdio]',
+        usage: 'vant mcp [--server] [--stdio] [-p|--port <port>]',
         detail: `Run MCP server for AI tool access.
-Set VANT_MCP_API_KEY to enable auth.
-See: vant mcp --help`
+Require auth with mcp.requireKey / VANT_MCP_REQUIRE_KEY; set the key with
+mcp.apiKey or VANT_MCP_API_KEY. See: vant mcp --help`
     },
     node: {
-        desc: 'Run as persistent node (polls GitHub)',
-        usage: 'vant node [--mcp] [--poll-interval=60]',
+        desc: 'Run as persistent node (MCP door and/or opt-in polling)',
+        usage: 'vant node [--mcp] [--mcp-port <port>] [--enable-polling] [--poll-interval <sec>]',
         detail: `Run Vant as persistent node.
-Set VANT_GITHUB_REPO and VANT_GITHUB_TOKEN.
+Polling is opt-in and intended for self-hosted GitLab/Gitea; on GitHub.com
+use vant sync. Set VANT_GITHUB_REPO and VANT_GITHUB_TOKEN.
 See: vant node --help`
     },
     bot: {
@@ -166,19 +169,19 @@ See: vant node --help`
     
     // Info
     onboard: {
-        desc: 'Show onboarding summary',
-        usage: 'vant onboard [files|read|search]',
-        detail: 'View brain files.\nSee: vant onboard help'
+        desc: 'Show onboarding summary and install status',
+        usage: 'vant onboard [status|wake|summary|files|read <file>|search <term>|system|help]',
+        detail: 'View brain files and where this install stands.\nSee: vant onboard help'
     },
     resolution: {
         desc: 'Thought resolution system',
-        usage: 'vant resolution [status|list|resolve|deprecate|reject]',
-        detail: 'Mark thoughts resolved.\nSee: vant resolution help'
+        usage: 'vant resolution [status|list|deltas|resolve|deprecate|reject|is-active|evict]',
+        detail: 'Mark thoughts resolved, deprecated, or rejected.\nSee: docs/reference/resolution'
     },
     succession: {
-        desc: 'Brain succession status',
-        usage: 'vant succession [status|trust|log]',
-        detail: 'Manage brain trust levels.\nSee: vant succession help'
+        desc: 'Brain succession status and trust level',
+        usage: 'vant succession [status|trust <level>|log [to] [label]]',
+        detail: 'Trust levels: high, medium, low, none.\nSee: docs/reference/cli'
     },
 
     // New / Additional
@@ -188,8 +191,8 @@ See: vant node --help`
         detail: 'Manage trust scores and permissions.\nSee: vant trust --help'
     },
     market: {
-        desc: 'Knowledge trading market',
-        usage: 'vant market list|bid|search|trade|stats',
+        desc: 'Knowledge trading and paid skills market',
+        usage: 'vant market list|bid|search|trade|stats|get|bids|skill-list|skill-buy|skill-deliver|skill-settle|skill-status|skill-sweep|skill-gate',
         detail: 'Trade knowledge with escrow.\nSee: vant market --help'
     },
     agora: {
@@ -204,7 +207,7 @@ See: vant node --help`
     },
     mesh: {
         desc: 'Mesh observability — the coordinator one-command view (Wave F)',
-        usage: 'vant mesh status [--json]',
+        usage: 'vant mesh status [--json] [--peers]',
         detail: 'Peers, topics, decisions, budgets, channels, pending syncs\nfrom ONE node. Read-only; --json for CI. Per-peer verdicts\n(verified|stale|revoked); exit 2 when a peer is revoked.\nSee: vant mesh --help'
     },
     config: {
@@ -213,18 +216,18 @@ See: vant node --help`
         detail: 'Manage vant configuration. `egress` sets the model-provider prompt filter.'
     },
     teams: {
-        desc: 'Team permissions & roles',
-        usage: 'vant teams list|add|remove|perm',
+        desc: 'Organization, department, team, role, and permission management',
+        usage: 'vant teams create|list|get|dept|team|role|assign|perms',
         detail: 'Manage team permissions.\nSee: vant teams --help'
     },
     consensus: {
         desc: 'Voting & decision system',
-        usage: 'vant consensus vote|propose|results',
+        usage: 'vant consensus status|propose|vote|leaders',
         detail: 'Distributed decision making.\nSee: vant consensus --help'
     },
     escrow: {
         desc: 'Escrow quota management',
-        usage: 'vant escrow status|hold|release',
+        usage: 'vant escrow status|hold|release|list|pool|cap|pools|daily|reconcile',
         detail: 'Manage operation quotas.\nSee: vant escrow --help'
     },
     model: {
@@ -234,7 +237,7 @@ See: vant node --help`
     },
     governance: {
         desc: 'System governance rules',
-        usage: 'vant governance check|set',
+        usage: 'vant governance decide|status|list|stats',
         detail: 'Governance & consent.\nSee: vant governance --help'
     },
     repos: {
@@ -249,12 +252,12 @@ See: vant node --help`
     },
     search: {
         desc: 'Search brain with RAG',
-        usage: 'vant search [query]|--hybrid|--hyde',
+        usage: 'vant search <query> [--mode basic|rag|hybrid] [--hybrid|--hyde] [--stats] [--rerank]',
         detail: 'Search with RAG + HyDE.\nSee: vant search --help'
     },
     stego: {
-        desc: 'Encode/decode brain in images',
-        usage: 'vant stego encode|decode|snapshot|capacity',
+        desc: 'Hide or recover brain data in images',
+        usage: 'vant stego snapshot|recover|capacity|upload',
         detail: 'LSB steganography for brain transfer.\nSee: vant stego --help'
     },
     boot: {
@@ -269,7 +272,7 @@ See: vant node --help`
     },
     islands: {
         desc: 'Componentized brain boot',
-        usage: 'vant islands --list|--island|--prompt',
+        usage: 'vant islands [status|list|create|trigger|load|boundaries|mcp]',
         detail: 'Boot brain components on trigger.\nSee: vant islands --help'
     },
     validate: {
@@ -278,135 +281,135 @@ See: vant node --help`
         detail: 'Full validation suite.\nSee: vant validate --help'
     },
     compress: {
-        desc: 'Compress brain for transfer',
-        usage: 'vant compress',
-        detail: 'Compress brain to minimal form.'
+        desc: 'Entropy-patch compression (.vpatch)',
+        usage: 'vant compress <file_or_folder> [--output <dir>] [--window N] [--threshold 0-1] [--stats] [--decompress]',
+        detail: 'Compress brain files into lossless .vpatch envelopes.'
     },
     docs: {
-        desc: 'Build docs for release',
-        usage: 'vant docs',
-        detail: 'Generate documentation.'
+        desc: 'Docs build and local preview',
+        usage: 'vant docs [build|serve]',
+        detail: 'Build docs for release or serve locally.'
     },
     
     // Dev / Build
     audit: {
         desc: 'Generate AUDIT.md report',
-        usage: 'vant audit [--out FILE]',
+        usage: 'vant audit [--out FILE|--json]',
         detail: 'Codebase analysis report.\nSee: vant audit --help'
     },
     format: {
-        desc: 'Format code with prettier',
-        usage: 'vant format [--check]',
-        detail: 'Format all JS files.\nSee: vant format --help'
+        desc: 'Format detection, parsing, and serialization',
+        usage: 'vant format detect|parse|serialize|detect-path|pipeline ...',
+        detail: 'Detect/parse/serialize json, yaml, markdown, and text.\nSee: vant format --help'
     },
     schema: {
-        desc: 'Validate JSON schemas',
-        usage: 'vant schema validate',
-        detail: 'Validate schema files.\nSee: vant schema --help'
+        desc: 'Validate brain-storage files',
+        usage: 'vant schema validate <file> | lint <file>',
+        detail: 'Aliases validate a brain-storage file; check/generate are refused.\nSee: docs/reference/schema'
     },
     
     // Storage / Data
     cache: {
         desc: 'Cache operations',
-        usage: 'vant cache get|set|clear',
+        usage: 'vant cache get|set|clear|stats|compress|decompress',
         detail: 'In-memory cache.\nSee: vant cache --help'
     },
     storage: {
-        desc: 'Persistent storage',
-        usage: 'vant storage get|set|list',
+        desc: 'Storage status, backends, and snapshots',
+        usage: 'vant storage [status]|stats|list|snapshot <label>|snapshots|restore <id>|unsnapshot <id>',
         detail: 'File-based storage.\nSee: vant storage --help'
     },
     sandbox: {
-        desc: 'Sandbox permissions',
-        usage: 'vant sandbox allow|deny|status',
-        detail: 'Manage sandbox capabilities.\nSee: vant sandbox --help'
+        desc: 'Sandbox status and counters',
+        usage: 'vant sandbox status|list|create|destroy|info',
+        detail: 'status/list read the real sandbox; create/destroy/info are placeholders.\nSee: docs/reference/cli'
     },
     
     // Security
     security: {
-        desc: 'Security utilities',
-        usage: 'vant security scan|check',
-        detail: 'Security scanning.\nSee: vant security --help'
+        desc: 'Security utilities (audit, report, signals, metrics)',
+        usage: 'vant security audit|report|signals|metrics',
+        detail: 'audit runs the lib self-test; scan/check are refused.\nSee: docs/reference/cli'
     },
     encrypt: {
-        desc: 'Encrypt/decrypt files',
-        usage: 'vant encrypt <file>',
+        desc: 'Encryption utilities',
+        usage: 'vant encrypt generate-id|hash|encrypt|decrypt|verify|key ...',
         detail: 'AES-256 encryption.\nSee: vant encrypt --help'
     },
     
     // System
     system: {
         desc: 'System info and utils',
-        usage: 'vant system info',
+        usage: 'vant system status|healthy|layers|allow <op>',
         detail: 'System diagnostics.\nSee: vant system --help'
     },
     vaf: {
-        desc: 'Validate input (vaf)',
-        usage: 'vant vaf check|validate',
+        desc: 'Input validation (vaf)',
+        usage: 'vant vaf validate <input> | check <input> | audit',
         detail: 'Input validation.\nSee: vant vaf --help'
     },
     error: {
-        desc: 'Error handling utilities',
-        usage: 'vant error handle|parse',
+        desc: 'Error code lookup and stats',
+        usage: 'vant error list|code <code>|explain <code>',
         detail: 'Error utilities.\nSee: vant error --help'
     },
     event: {
         desc: 'Event emitter system',
-        usage: 'vant event emit|listen',
+        usage: 'vant event emit|listen|list|history',
         detail: 'Event system.\nSee: vant event --help'
     },
     
     // Network
     network: {
         desc: 'Network utilities',
-        usage: 'vant network status',
+        usage: 'vant network status|latency|ping <url>|domains',
         detail: 'Network diagnostics.\nSee: vant network --help'
     },
     connector: {
-        desc: 'External service connectors',
-        usage: 'vant connector list|add',
+        desc: 'Vector-DB connectors',
+        usage: 'vant connector list|status <name>|connect <name>|disconnect <name>|configs',
         detail: 'Connect to services.\nSee: vant connector --help'
     },
     
     // Data / Analytics
     metrics: {
         desc: 'Metrics collection',
-        usage: 'vant metrics get|set',
+        usage: 'vant metrics [summary|--prom|get|inc|gauge|observe|storage|reset]',
         detail: 'Metrics tracking.\nSee: vant metrics --help'
     },
     qos: {
         desc: 'Quality of service',
-        usage: 'vant qos status|limits',
+        usage: 'vant qos status|limits|stats|reset',
         detail: 'Rate limiting & QoS.\nSee: vant qos --help'
     },
     stream: {
-        desc: 'Stream processing',
-        usage: 'vant stream process',
+        desc: 'Async stream work queues',
+        usage: 'vant stream list|create <name>|push <name> <data>|pull <name>|delete <name>',
         detail: 'Stream utilities.\nSee: vant stream --help'
     },
     
     // External
     telegram: {
         desc: 'Telegram bot',
-        usage: 'vant telegram start',
+        usage: 'vant telegram',
         detail: 'Run Telegram bot.\nSee: vant telegram --help'
     },
     skills: {
         desc: 'Skill management',
-        usage: 'vant skills list|add',
+        usage: 'vant skills list|info <name>|remove <name>',
         detail: 'Manage skills.\nSee: vant skills --help'
     },
     
     // Integrations
     embed: {
-        desc: 'Embed brain in images',
-        usage: 'vant embed encode|decode',
-        detail: 'Steganography embed.\nSee: vant embed --help'
+        desc: 'Embedding provider management',
+        usage: 'vant embed list|set <provider>|info|generate <text>|batch <text...>',
+        detail: 'Providers: hash, local, openai.\nSee: docs/reference/embed'
     },
     // Brain / Memory
     brain: {
-        desc: 'Brain source mode switching',
-        usage: 'vant brain mode|modes|pipeline|set',
+        desc: 'Brain source mode switching and active-brain management',
+        usage: 'vant brain mode|modes|pipeline|current|import|adopt|set|get',
         detail: `Switch brain source (dual|public|private|remote).
   mode             Show current mode
   mode <mode>      Set mode (dual|public|private|remote)
@@ -422,19 +425,19 @@ See: vant brain --help`
     },
     compute: {
         desc: 'Compute engine',
-        usage: 'vant compute run',
+        usage: 'vant compute status|list|run <lang> <code>|eval <lang> <code>',
         detail: 'Run computations.\nSee: vant compute --help'
     },
     canvas: {
         desc: 'Canvas rendering',
-        usage: 'vant canvas render',
+        usage: 'vant canvas spiral|svg|markdown|share',
         detail: 'Canvas operations.\nSee: vant canvas --help'
     },
     
     // Advanced
     geometry: {
         desc: 'NSC9 Quasicrystal geometric storage',
-        usage: 'vant geometry store <key> <value>',
+        usage: 'vant geometry store|retrieve|barcode|address|locate',
         detail: `NSC9 Quasicrystal storage.
   store <key> <val>   Store in NSC9 (via memory)
   retrieve <key>       Retrieve from NSC9
@@ -444,18 +447,18 @@ See: vant brain --help`
 See: vant geometry --help`,
     },
     nature: {
-        desc: 'Nature simulation',
-        usage: 'vant nature simulate',
-        detail: 'Nature algorithms.\nSee: vant nature --help'
+        desc: 'Nature flywheel',
+        usage: 'vant nature status|config|info',
+        detail: 'Momentum, threshold, last spark, cosmic posture.\nSee: docs/reference/config'
     },
     habitat: {
-        desc: 'Habitat simulation',
-        usage: 'vant habitat run',
-        detail: 'Habitat engine.\nSee: vant habitat --help'
+        desc: 'Habitat workspace/RLS management',
+        usage: 'vant habitat status|list|init|use|roles|grant|policy|boundaries|can|identity|token',
+        detail: 'Workspaces, roles, boundary policies, and agent identities.\nSee: vant habitat --help'
     },
     theme: {
-        desc: 'Theme utilities',
-        usage: 'vant theme get|set',
+        desc: 'CLI/MCP rendering surface',
+        usage: 'vant theme show|status|set',
         detail: 'Theme management.\nSee: vant theme --help'
     },
     shell: {
@@ -465,42 +468,42 @@ See: vant geometry --help`,
     },
     legal: {
         desc: 'Legal/compliance utils',
-        usage: 'vant legal check',
+        usage: 'vant legal check|license|audit|report',
         detail: 'Compliance tools.\nSee: vant legal --help'
     },
     horcrux: {
-        desc: 'Split brain into shards',
-        usage: 'vant horcrux split|join',
-        detail: 'Shard brain.\nSee: vant horcrux --help'
+        desc: 'Backup/restore brain to images',
+        usage: 'vant horcrux inspect|restore|create|refresh',
+        detail: 'Encrypted brain-in-an-image backup and restore.\nSee: docs/reference/cli'
     },
     msg: {
         desc: 'Message handling',
-        usage: 'vant msg send|receive',
+        usage: 'vant msg send|read|list|channels|join',
         detail: 'Messaging system.\nSee: vant msg --help'
     },
     nodes: {
-        desc: 'Node management',
-        usage: 'vant nodes list|add',
+        desc: 'Peer discovery view of the node registry',
+        usage: 'vant nodes list|discover|ping|info|register|revoke|status|metrics',
         detail: 'Node operations.\nSee: vant nodes --help'
     },
     remote: {
-        desc: 'Remote operations',
-        usage: 'vant remote connect',
-        detail: 'Remote access.\nSee: vant remote --help'
+        desc: 'Git provider posture',
+        usage: 'vant remote list|status',
+        detail: 'Host add/remove and remote exec/ssh/copy are refused.\nSee: docs/reference/cli'
     },
     rules: {
         desc: 'Rule engine',
-        usage: 'vant rules evaluate',
+        usage: 'vant rules list|check <item>|export',
         detail: 'Rule system.\nSee: vant rules --help'
     },
     rls: {
         desc: 'Row-level security',
-        usage: 'vant rls check',
+        usage: 'vant rls init|workspace|get-workspace|context|allow|habitats',
         detail: 'RLS utilities.\nSee: vant rls --help'
     },
     tmp: {
         desc: 'Temp file handling',
-        usage: 'vant tmp create|cleanup',
+        usage: 'vant tmp list|create <content>|clean|stats',
         detail: 'Temp files.\nSee: vant tmp --help'
     },
     
@@ -512,12 +515,12 @@ See: vant geometry --help`,
     },
     auth: {
         desc: 'Authentication',
-        usage: 'vant auth login|logout',
+        usage: 'vant auth login|logout|session|token|verify',
         detail: 'Auth utilities.\nSee: vant auth --help'
     },
     citations: {
         desc: 'Citation management',
-        usage: 'vant citations add|list',
+        usage: 'vant citations list|add|verify|search|export',
         detail: 'Manage citations.\nSee: vant citations --help'
     },
     clean: {
@@ -527,7 +530,7 @@ See: vant geometry --help`,
     },
     cron: {
         desc: 'Scheduled tasks',
-        usage: 'vant cron list|add',
+        usage: 'vant cron list|add|remove|run|grant|status',
         detail: 'Schedule tasks.\nSee: vant cron --help'
     },
     // (usability pass 2026-12-04) `spawn`, `lineage` and `rerank` were each
@@ -605,12 +608,12 @@ code. See: vant headless --help (tracked: per-identity H1 in #185)`
 
     org: {
         desc: 'Org operator grant + org flow',
-        usage: 'vant org',
+        usage: 'vant org [status|grant|config|demo]',
         detail: 'Orgchart operations.\nSee: vant org --help'
     },
     snapshot: {
         desc: 'Create a verifiable stego-SVG brain snapshot',
-        usage: 'vant snapshot [--agent <name>] [--output <path>]',
+        usage: 'vant snapshot [--agent <name>] [--brain <name>] [--brains <a,b>] [--password <pw>] [--output <path>] [--no-verify]',
         detail: 'Stego-SVG horcrux snapshots.\nSee: vant snapshot --help'
     },
     "islands-boot": {
@@ -655,39 +658,39 @@ See: vant spawn --help`
         detail: 'Alias of `vant webhooks`.\nSee: vant webhooks --help'
     },
     "lineage": {
-        desc: 'Data lineage',
-        usage: 'vant lineage track',
-        detail: 'Track lineage.\nSee: vant lineage --help'
+        desc: 'Data lineage (per-process trace store)',
+        usage: 'vant lineage trace <id> | children <id>',
+        detail: 'history/graph/parents/verify are refused (lib has no such exports).\nSee: docs/reference/cli'
     },
     "rerank": {
         desc: 'Rerank results',
-        usage: 'vant rerank query',
-        detail: 'Rerank.\nSee: vant rerank --help'
+        usage: 'vant rerank <query> | compress <file> | pipeline',
+        detail: 'Rerank and compress results for context.\nSee: docs/reference/cli'
     },
     api: {
-        desc: 'API server mode (part of all mode)',
-        usage: 'vant api',
-        detail: 'Starts the API server via vant.startFull (all mode).\nStatus/routes: `node bin/api.js status|routes|call|docs` — the\nutility CLI is not routed as `vant api` to avoid shadowing the\nserver mode.\nSee: vant all --help'
+        desc: 'API server mode (bare) or API utility (with a subcommand)',
+        usage: 'vant api [status|routes|tools|call|docs]',
+        detail: 'Bare `vant api` starts the bare server face via vant.startFull (mode api).\n`vant api <subcommand>` runs the utility CLI (bin/api.js: status, routes,\ntools, call, docs). See: docs/reference/rest-api'
     },
     runop: {
         desc: 'Runtime operations (absorbed into pipeline)',
-        usage: 'vant runop init|status|stop',
+        usage: 'vant runop init|start|status|stop',
         detail: 'Pipeline runtime ops.\nSee: vant runop --help'
     },
     secret: {
-        desc: 'Secret management',
-        usage: 'vant secret get|set',
+        desc: 'Secret lookup (env-backed; set/clear are cache-only)',
+        usage: 'vant secret list|get <type>|info <type>|clear <type> [--all]',
         detail: 'Manage secrets.\nSee: vant secret --help'
     },
     sudo: {
-        desc: 'Elevated permissions',
-        usage: 'vant sudo',
-        detail: 'Run as admin.\nSee: vant sudo --help'
+        desc: 'Scoped privilege elevation',
+        usage: 'vant sudo status|run <cmd>|template ...|policies ...|audit|metrics|health',
+        detail: 'Per-task scopes; no global enable/disable switch.\nSee: docs/reference/sudo'
     },
     transform: {
-        desc: 'Transform data',
-        usage: 'vant transform',
-        detail: 'Data transform.\nSee: vant transform --help'
+        desc: 'Data gather and horcrux packaging',
+        usage: 'vant transform gather|full|horcrux|backup|extract|restore|status',
+        detail: 'Gather/restore brain state, including stego horcruxes.\nSee: docs/reference/cli'
     },
     context: {
         desc: 'Prompt caching & context engine',
@@ -706,8 +709,8 @@ See: vant context --help`
     // New from lib coverage
     backup: {
         desc: 'Brain backup & restore',
-        usage: 'vant backup create|restore|list',
-        detail: 'Backup brain.\nSee: vant backup --help'
+        usage: 'vant backup create|restore|list|schedule [start|stop|status]|validate|info',
+        detail: 'Create, validate, restore, and schedule backups.\nSee: docs/reference/cli'
     },
     memory: {
         desc: 'Memory & learning system',
@@ -723,43 +726,43 @@ See: vant context --help`
 See: vant memory --help`
     },
     registry: {
-        desc: 'General registry',
-        usage: 'vant registry get|set|list',
+        desc: 'Agent registry',
+        usage: 'vant registry list|get|register|remove|count|summary',
         detail: 'Registry operations.\nSee: vant registry --help'
     },
     webhooks: {
         desc: 'Webhook management',
-        usage: 'vant webhooks list|add|remove',
-        detail: 'Webhook handling.\nSee: vant webhooks --help'
+        usage: 'vant webhooks list|add|remove|test',
+        detail: 'Placeholder verbs: register routes with lib/webhooks.register.\nSee: vant webhooks --help'
     },
     zen: {
         desc: 'Zen utilities',
-        usage: 'vant zen quote|breathe',
+        usage: 'vant zen quote|breathe|clear|list',
         detail: 'Zen utilities.\nSee: vant zen --help'
     },
     consciousness: {
         desc: 'Consciousness engine',
-        usage: 'vant consciousness status|think',
+        usage: 'vant consciousness status|think|journal|aware|list',
         detail: 'Consciousness.\nSee: vant consciousness --help'
     },
     recursion: {
         desc: 'Recursion engine',
-        usage: 'vant recursion run|unwind',
+        usage: 'vant recursion run|unwind|status|list',
         detail: 'Recursion.\nSee: vant recursion --help'
     },
     forum: {
         desc: 'Forum/discussion',
-        usage: 'vant forum list|post|view',
+        usage: 'vant forum list|post|view|message|decisions|links',
         detail: 'Forum system.\nSee: vant forum --help'
     },
     "brain-registry": {
-        desc: 'Brain registration',
-        usage: 'vant brain-registry list|register',
+        desc: 'Brains on disk and the active stack',
+        usage: 'vant brain-registry list|status',
         detail: 'Brain registry.\nSee: vant brain-registry --help'
     },
     "node-registry": {
         desc: 'Node registration',
-        usage: 'vant node-registry list|register',
+        usage: 'vant node-registry list|register|unregister|status',
         detail: 'Node registry.\nSee: vant node-registry --help'
     },
 
@@ -781,7 +784,7 @@ See: vant memory --help`
     },
     traveler: {
         desc: 'The auditable pin through a distributed workflow',
-        usage: 'vant traveler open|hop|status|ledger|audit|finger',
+        usage: 'vant traveler open|hop|attach|carry|replay|status|audit|verify|finger|ledger',
         detail: `Immutable, append-only ledger; content-addressed (any edit = a new address).
   open   [--from <station>] [--title <t>]     Start a traveler
   hop    <id|latest> --op <op> --by <station> Append one step
@@ -792,12 +795,12 @@ See: vant traveler --help`
     },
     carrier: {
         desc: 'Carrier roster and the plates this brain carries',
-        usage: 'vant carrier list|plates|gate <id> <carries>',
+        usage: 'vant carrier list|plates|plate|gate <id> <carries>|encode|decode',
         detail: 'list = built-ins + plates; plates = the persisted set.\nSee: vant carrier --help'
     },
     era: {
         desc: 'Era rollups (one open era at a time, integrity-checked archive)',
-        usage: 'vant era [current]|start <intent>|close [--next "<sentence>"]|list [--json]',
+        usage: 'vant era [current]|start <intent>|close [--next "<sentence>"]|list [--json]|verify <id-prefix>',
         detail: 'Bare `vant era` is the alias of `current`.\nSee: vant era --help'
     },
     keys: {
@@ -837,12 +840,12 @@ See: vant traveler --help`
     },
     leisure: {
         desc: 'The want-list: record a want, pursue it, or ask what fits now',
-        usage: 'vant leisure want|list|pursued|forget|suggest|pursue',
+        usage: 'vant leisure want|list|pursued|forget|suggest|pursue|status',
         detail: 'Spirit-first order; `suggest` answers a free moment.\nSee: vant leisure --help'
     },
     guest: {
         desc: 'Guest tokens for a second dashboard or a working peer',
-        usage: 'vant guest issue|list|revoke|pair --code <code>',
+        usage: 'vant guest issue|list|revoke|pair --code <code>|seat',
         detail: 'vguest_<id>_<secret> randoms, hashed at rest; roles ride the\nsandbox capability vocabulary.\nSee: vant guest --help'
     },
     // The routed verbs that had NO row anywhere (usability pass, 2026-12-04):

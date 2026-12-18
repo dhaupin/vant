@@ -70,14 +70,17 @@ Notes:
 
 ## CLI: `vant lock`
 
-Drives the **lease** (`lib/brain-lock.js`). The token from `acquire` is saved to `.lock-brain-token` for cross-process release.
+Drives the **lease** (`lib/brain-lock.js`). The token from `acquire` is saved to `models/private/.locks/.lock-token-<brain>` for cross-process release. The legacy repo-root `.lock-brain-token` is still read as a fallback.
 
 | Command | Description |
 |---------|-------------|
-| `vant lock acquire [agentId]` | Acquire the lease; prints and saves the token |
+| `vant lock acquire [agentId]` | Acquire the lease; prints and saves the token (identity: `VANT_AGENT_ID`, `--agent <id>`, or `agent-<pid>`) |
 | `vant lock release [token]` | Token-verified release; exits non-zero and keeps the token file when denied |
 | `vant lock status` | Current brain + whole-stack lease status |
 | `vant lock force` | Force release (admin): deletes the lock file unconditionally |
+| `vant lock install` | Show the install lock the write entry points take |
+| `vant lock install --force` | Take a live install lock and record the takeover |
+| `vant lock install --release` | Remove this process's own install lock |
 
 (Short forms `acq`, `rel`, `stat` work. The MCP tool has a separate `stack` action returning the same whole-stack view `status` prints.)
 
@@ -103,7 +106,8 @@ Returns `{ action, acquired, token }` on acquire, `{ action, success, message }`
 
 | Path | Owner | Gitignored |
 |------|-------|------------|
-| `models/private/.locks/.lock-<brain>.json` | lease | yes (`.locks/`, `.lock-brain-token`) |
+| `models/private/.locks/.lock-<brain>.json` | lease | yes (`.locks/`) |
+| `models/private/.locks/.lock-token-<brain>` | CLI release token (mode 0600) | yes (`.locks/`) |
 | `models/private/<brain>/.locks/<kind>[__<id>].lock` | mutex (per-brain) | yes |
 | `models/.locks-global/<kind>[__<id>].lock` | mutex (repo-scoped) | yes |
 

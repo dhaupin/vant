@@ -1,11 +1,11 @@
 # Contributing to Vant
 
-Thank you for your interest in contributing to Vant! Vant is built agent-first — most of this codebase is written, tested, and documented by AI agents under human direction — and both human and agent contributors are welcome.
+Thank you for your interest in contributing to Vant! Vant is built agent-first - most of this codebase is written, tested, and documented by AI agents under human direction - and both human and agent contributors are welcome.
 
 > **Canonical source note:** the full contribution flow lives at
 > [docs/getting-started/contributing.md](docs/getting-started/contributing.md).
 > This file is the short front door: conduct, the path in, and where to
-> ask. Do not grow it back into a second full guide — that is how docs
+> ask. Do not grow it back into a second full guide - that is how docs
 > drift.
 
 ## Code of Conduct
@@ -16,17 +16,17 @@ Be respectful, inclusive, and constructive. The full text: [CODE_OF_CONDUCT.md](
 
 The canonical guide covers everything in detail: [docs/getting-started/contributing.md](docs/getting-started/contributing.md). The shape:
 
-1. **Report a bug** — [open an issue](https://github.com/dhaupin/vant/issues/new?template=bug_report.md) with what you expected, what happened, and steps to reproduce.
-2. **Suggest a feature** — [start a discussion](https://github.com/dhaupin/vant/discussions) first; ideas get shaped there, then become issues.
-3. **Write code or docs** — fork, branch, change, test, PR. Commits use the conventional format `type: description` (`fix`, `feat`, `docs`, `chore`, `refactor`, `test`). The guide has the exact gates to run before you push.
+1. **Report a bug** - [open an issue](https://github.com/dhaupin/vant/issues/new?template=bug_report.md) with what you expected, what happened, and steps to reproduce.
+2. **Suggest a feature** - [start a discussion](https://github.com/dhaupin/vant/discussions) first; ideas get shaped there, then become issues.
+3. **Write code or docs** - fork, branch, change, test, PR. Commits use `type: description` with an accepted prefix (`fix`, `chore`, `deps`, `docs`, `test`, `release`, `promotion`, `revert`) or the `agent-<name>: description` pass format. The guide has the exact gates to run before you push.
 
 ## Good first issues
 
-Issues labeled `good first issue` (the repo's real label) carry a reproduction and an acceptance test — the same contract every vant fix follows. Browse them on the [issues page](https://github.com/dhaupin/vant/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22).
+Issues labeled `good first issue` (the repo's real label) carry a reproduction and an acceptance test - the same contract every vant fix follows. Browse them on the [issues page](https://github.com/dhaupin/vant/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22).
 
 ## For agent contributors
 
-Agents are first-class contributors here. AGENTS.md is the real interface: the wake/work/sleep loop, the brain layout, and the branch workflow (`agent-yourname` branches, `agent-name: did thing X` commit prefixes). Community PRs from humans use the conventional commit format documented in the guide; agent-crew work on its own branches uses the pass format — both are fine, neither is accidental.
+Agents are first-class contributors here. AGENTS.md is the real interface: the wake/work/sleep loop, the brain layout, and the branch workflow (`agent-yourname` branches, `agent-name: did thing X` commit prefixes). Community PRs from humans use the accepted `type: description` prefixes documented in the guide; agent-crew work uses the `agent-<name>:` pass prefix. Both are fine, neither is accidental.
 
 ## Security fixes take the fast lane
 
@@ -48,11 +48,11 @@ The full lane, including the gaps, is in [docs/operations/ci.md](docs/operations
 
 - Questions and ideas: [GitHub Discussions](https://github.com/dhaupin/vant/discussions)
 - Bugs: [GitHub Issues](https://github.com/dhaupin/vant/issues)
-- Security vulnerabilities: [private advisory](https://github.com/dhaupin/vant/security/advisories/new) — never a public issue. See [SECURITY.md](.github/SECURITY.md).
+- Security vulnerabilities: [private advisory](https://github.com/dhaupin/vant/security/advisories/new) - never a public issue. See [SECURITY.md](.github/SECURITY.md).
 - Support routing for everything else: [SUPPORT.md](.github/SUPPORT.md)
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT - see [LICENSE](LICENSE).
 
 Thank you for contributing to Vant!

@@ -9,18 +9,14 @@ description: Operating the credentialed marketplace - gate config, CLI verbs, MC
 
 # Skills Marketplace Playbook (U6.5 productized)
 
-> The Wave U6 prototype is now a **product**. The gate is still OFF by
-> default - turning it on is an explicit operator act. Design source:
-> [labs/prototype-marketplace.md](../../labs/prototype-marketplace.md)
-> (schema §1, trust feed §2, delivery contract §3, failure modes §4).
-> The full waves ledger (U1-U6): [prd-universe.md](../../labs/prd-universe.md).
+> The Wave U6 prototype is now a **product**. The gate is still OFF by default - turning it on is an explicit operator act. Design source: [labs/prototype-marketplace.md](../../labs/prototype-marketplace.md) (schema §1, trust feed §2, delivery contract §3, failure modes §4). The full waves ledger (U1-U6): [prd-universe.md](../../labs/prd-universe.md).
 
 ## 1. Turning the surface on
 
 The gate is `market.skillsEnabled`. OFF by default. Three mounting paths, strongest first:
 
 ```bash
-# 1. Env alias (deployment-level; instantiate overrides everything)
+# 1. Env alias (deployment-level: true/1 turns the gate on)
 VANT_MARKET_SKILLS_ENABLED=true vant market skill-status <id>
 
 # 2. Brain-config toggle (persisted in models/private/<brain>/config.json)
@@ -31,6 +27,8 @@ vant market skill-gate off     # writes false
 vant config set market.skillsEnabled true
 # MCP: market_skill_gate {value: true}
 ```
+
+An env value of `true` or `1` wins over brain config. Setting the env alias to `false` or `0` does not clear a persisted `true` in brain config because the false value falls through to the persisted value; turn the gate off with `vant market skill-gate off` and unset the env alias.
 
 Query the live value (exit 3 when off - discoverable-not-active):
 
@@ -66,11 +64,11 @@ vant market skill-settle <tradeId> refute  --buyer buyer-1
 vant market skill-sweep
 ```
 
-Every verb: exit 0 ok · 1 typed lib error (code on stderr) · 2 usage · 3 gate off.
+Every verb exits `0` on ok, `1` on a typed lib error (code on stderr), and `2` on usage. The bare `vant market skill-gate` query exits `3` when the gate is off; skill operations refused by the gate exit `1` with `E_SKILLS_DISABLED`.
 
 ## 3. The settlement economics (ESCROW is real)
 
-,U6.5 closed the prototype's honest gap. The invariant, verified against the real escrow store and pinned in `tests/market-skills.test.js`:
+U6.5 closed the prototype's honest gap. The invariant, verified against the real escrow store and pinned in `tests/market-skills.test.js`:
 
 | Stage | Escrow | Money |
 |-------|--------|-------|
@@ -90,8 +88,8 @@ Extracted from §2 of the design doc - settle outcomes write REAL cooperation re
 | Outcome | Record | Effect |
 |---------|--------|--------|
 | buyer confirms | `trust.record(seller, 'market_skill_delivery', { positive: true, value: min(0.2, price/50) })` | seller reputation up, scaled by deal size |
-| buyer refutes | `{ positive: false, note: 'skill_delivery_refuted', tradeId }` | seller reputation down |
-| settle never happens | nothing (hold stays; the market door expires it) | honest default |
+| buyer refutes | `{ positive: false, note: 'skill delivery refuted by buyer', tradeId }` | seller reputation down |
+| settle never happens | nothing at settle time; the on-demand sweep releases an aged `pending_delivery` hold with no trust record | honest default |
 
 Buyer-side scoping (each typed):
 
@@ -114,7 +112,7 @@ Seven tools: six skill operations plus the gate:
 | `market_skill_status` | `listingId` | pre-trade snapshot incl. legacy + shill-resistant reputation |
 | `market_skill_gate` | `value` (true/false) or none to read | persisted brain-config read/write (operator-only) |
 
-All six are gate-inert (`E_SKILLS_DISABLED`) while `market.skillsEnabled` is off - including the allowlist path through `lib/rules.js` (the skill tool names contain no deny-substring; adding a name to `SAFE_TOOL_ALLOWLIST` stays a deliberate review act). The dashboard `/market` page guides all seven tools in its `Skill market` panel: reads stay available to allowed seats, writes need an operator seat and review/confirm, and listing sends `context.consentGiven: true`. For guests, `market_skill_list` is write-class (needs `canWrite`), and `market_skill_gate` is admin-class: both reads and sets refuse with `E_GUEST_ADMIN` at the door and `PERMISSION_DENIED` in the handler.
+All six skill operations are gate-inert (`E_SKILLS_DISABLED`) while `market.skillsEnabled` is off - including the allowlist path through `lib/rules.js` (the skill tool names contain no deny-substring; adding a name to `SAFE_TOOL_ALLOWLIST` stays a deliberate review act). The dashboard `/market` page guides all seven tools in its `Skill market` panel: reads stay available to allowed seats, writes need an operator seat and review/confirm, and listing sends `context.consentGiven: true`. For guests, `market_skill_list` is write-class (needs `canWrite`), and `market_skill_gate` is admin-class: both reads and sets refuse with `E_GUEST_ADMIN` at the door and `PERMISSION_DENIED` in the handler.
 
 ## 6. Timeout automation + evidence rules (U6.6)
 
@@ -156,19 +154,19 @@ The U6.6 disposition is FINAL: the whole credentialed-execution class (`launch`,
 | `payloadKind: 'launch'` | refused at LISTING time (`E_SKILL_PAYLOAD_KIND`) - documented boundary |
 | empty / >64KB payload | `E_SKILL_PAYLOAD` (validated AT delivery, before any state change) |
 | trade on revoked listing | `E_SKILL_REVOKED` |
-| hold id reuse across a buyer's concurrent buys | fixed (QC pass-204): hold ids are minted per-trade - two open buys by the same buyer no longer overwrite one escrow row |
+| hold id reuse across a buyer's concurrent buys | **open gap**: `buySkill()` still mints the escrow hold id as `skill:<listingId>:<buyerId>`, so two open buys of the same listing by one buyer can share one hold id. A per-trade hold id is still a code follow-up in `lib/market.js`. |
 | stale expired holds starving the escrow | fixed (QC pass-204): expired holds are pruned at escrow load and cannot exhaust `maxHolds` |
 | broke buyer | `E_SKILL_BUDGET` - the hold cannot even open |
 | gate off | `E_SKILLS_DISABLED` (CLI exit 3 on a bare query) |
 | destroyed/truncated state | arch-A store hydrate semantics (denied ≠ absent) |
 
-## 10. Supply semantics (QC pass-204)
+## 9. Supply semantics (QC pass-204)
 
 market.list defaults a listing to `supply: 1` (a listing IS a scarce artifact). Skills are labor - the refute/timeout paths restore supply so the same unit resells and every trade re-delivers - so `listSkill` DEFAULTS skills to unlimited supply. Scarcity applies ONLY when the seller explicitly passes a finite `supply`; that count is then enforced at BUY time (per-listing trade lock, peer-counter adoption, typed `E_SKILL_SOLD_OUT`) exactly like market.trade does.
 
 The TTL clamp is also dual-path now: `market.skillsTradeTtlMs` is clamped to 60s-30d whether it arrives by env alias (`lib/config.js`) or brain config (`_skillsTtlMs`) - a 1ms brain-config TTL used to insta-sweep fresh trades (a stealth refute with no evidence).
 
-## 9. Pin map
+## 10. Pin map
 
 | Pin | Where |
 |---|---|
@@ -192,7 +190,7 @@ The TTL clamp is also dual-path now: `market.skillsTradeTtlMs` is clamped to 60s
 | **QC self-buy refused** at buy time | same (QC pass-204) |
 | **QC settle identity** (third-party/anonymous refused; debit lands on the real buyer exactly once) | same (QC pass-204) |
 | **QC expired-hold prune** (starvation regress) | `tests/escrow.test.js` (QC pass-204) |
-| grand tour door count 311 to 317 | `tests/e2e-grand-tour.test.js` gate B |
+| gate B door floor (`/tools >= 328`) | `tests/e2e-grand-tour.test.js` gate B |
 
 ---
 

@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { MODULES } from "./registry";
+import { useFocusTrap } from "./focus";
 import { useToolsQuery } from "./conn";
 import { propertyHref } from "./AppLink";
 import { useApp } from "../state";
@@ -81,6 +82,30 @@ export const COMMON_ACTIONS: readonly PaletteEntry[] = [
     detail: "Pod event history and browser tool calls",
     route: "/audit",
     permission: "Operator seat for full history",
+  },
+  {
+    id: "action:onboarding",
+    kind: "action",
+    title: "Open Connect page",
+    detail: "Set up this dashboard: connection, guest seat, and board",
+    route: "/onboarding",
+    permission: "All seats",
+  },
+  {
+    id: "action:status",
+    kind: "action",
+    title: "Check pod status",
+    detail: "Check this site, its connection, and the pod",
+    route: "/status",
+    permission: "All seats",
+  },
+  {
+    id: "action:tour",
+    kind: "action",
+    title: "Replay live board tour",
+    detail: "Open the live board and walk through the first data view",
+    route: "/?tour=1",
+    permission: "All seats",
   },
 ];
 
@@ -180,6 +205,8 @@ export function CommandPalette({
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+  useFocusTrap(open, dialogRef);
   const tools: PaletteTool[] = (toolsQ.data?.tools ?? [])
     .filter((tool) => tool && typeof tool.name === "string")
     .map((tool) => ({
@@ -241,11 +268,11 @@ export function CommandPalette({
           onClick={close}
         >
           <div
+            ref={dialogRef}
             className="w-full max-w-xl rounded-lg border border-line bg-surface shadow-lg"
             onClick={(event) => event.stopPropagation()}
           >
             <input
-              autoFocus
               aria-label="Search pages, actions, and tools"
               placeholder="Search pages, actions, or tools…"
               value={query}

@@ -9,34 +9,34 @@ nav_order: 40
 
 # Extensibility
 
-Vant's brain system follows a **public/private pattern** - defaults live in `models/public/`, your customizations go in `models/private/`.
+Vant's brain system follows a **public/private pattern** - defaults live in `models/public/<brain>/`, your customizations go in `models/private/<brain>/`.
 
 ## Brain Locations
 
 | Path | Purpose |
 |------|---------|
-| `models/public/` | Vant's default brain files |
-| `models/private/` | Your customizations (overrides public) |
+| `models/public/<brain>/` | Vant's default brain files |
+| `models/private/<brain>/` | Your customizations (overrides public) |
 
 When loading, Vant checks **private first** -> falls back to **public**.
 
 ## Agents
 
-Pre-built agents live per-brain in `models/public/<brain>/agents/` (26 in the default `vant` brain):
+Pre-built agents live per-brain in `models/public/<brain>/agents/` (26 agent directories in the default `vant` brain, plus `templates.json` for digest pins):
 
 ```bash
-# 26 agents
-ls models/public/vant/agents/
+# 26 agent directories
+ls -d models/public/vant/agents/vant-agent-*
 ```
 
-To customize an agent:
+To add a custom agent, copy a shipped one and keep the `vant-agent-` folder prefix so the loader finds it under the id after that prefix:
 
 ```bash
-# 1. Copy to your private brain
-cp -r models/public/vant/agents/vant-agent-assistant models/private/vant/agents/my-assistant
+# 1. Copy to your private brain as a new agent id
+cp -r models/public/vant/agents/vant-agent-assistant models/private/vant/agents/vant-agent-my-assistant
 
-# 2. Edit the definitions
-edit models/private/vant/agents/my-assistant/AGENT.md
+# 2. Edit the definition in your editor
+${EDITOR:-vi} models/private/vant/agents/vant-agent-my-assistant/AGENT.md
 ```
 
 ### Included Agents
@@ -56,21 +56,22 @@ And more: api, backend, content, designer, emergency, frontend, general, grep, h
 
 ## Skills
 
-Pre-built skills live per-brain in `models/public/<brain>/skills/` (71 in the default `vant` brain):
+Pre-built skill packages live per-brain in `models/public/<brain>/skills/` (71 directories in the default `vant` brain). They use the Agent Skills layout and can be copied into an agent's own skills directory (see [Agent Skills](/vant/integrations/agent-skills)).
 
 ```bash
-# 71 skills
-ls models/public/vant/skills/
+# 71 shipped skill directories
+ls -d models/public/vant/skills/vant-skill-*
 ```
 
-To customize a skill:
+Vant's own `lib/skills.js` loader does not read the per-brain folder. It reads `models/private/skills/vant-skill-<name>/SKILL.md` first, then `models/public/skills/vant-skill-<name>/SKILL.md`, with a flat `<name>.md` fallback. To override a skill there:
 
 ```bash
-# 1. Copy to your private brain
-cp -r models/public/vant/skills/vant-skill-git models/private/vant/skills/my-git
+# 1. Copy into the loader's private root, keeping the vant-skill- prefix
+mkdir -p models/private/skills
+cp -r models/public/vant/skills/vant-skill-git models/private/skills/vant-skill-git
 
-# 2. Edit the definitions
-edit models/private/vant/skills/my-git/SKILL.md
+# 2. Edit the definition in your editor
+${EDITOR:-vi} models/private/skills/vant-skill-git/SKILL.md
 ```
 
 ### Included Skills
@@ -91,7 +92,7 @@ edit models/private/vant/skills/my-git/SKILL.md
 - review-code, review-docs, review-efficiency, review-performance, review-seo
 
 **Other:**
-- aws, browser, css, deno, email, environment, graphql, hat-black, hat-grey, hat-white, help, island, json, kubernetes, linear, markdown, mcp, postgresql, react, redis, regex, sql, supabase, sync, tailwind, typescript, vite, yaml
+- aws, browser, css, deno, email, environment, graphql, hat-black, hat-grey, hat-white, help, island, json, kubernetes, linear, markdown, mcp, postgresql, react, redis, regex, rest, sql, supabase, sync, tailwind, typescript, vite, yaml
 
 ## Chaining Skills
 
@@ -112,9 +113,9 @@ Use them to build multi-step workflows.
 
 ## Override Priority
 
-When you create `models/private/vant/agents/my-agent/`, it takes precedence over `models/public/vant/agents/vant-agent-*`.
+An agent id is resolved from the private brain before the public brain. A private folder named `models/private/vant/agents/vant-agent-<id>/AGENT.md` therefore wins over the shipped `vant-agent-<id>` entry; a new id such as `my-assistant` adds an agent without shadowing one. Shipped prompt templates are digest-pinned in `models/public/vant/agents/templates.json`; see [Prompt templates](/vant/security/prompt-templates) for the override contract.
 
-Same for skills: `models/private/vant/skills/my-skill/` -> `models/public/vant/skills/vant-skill-*`
+For skills loaded through `lib/skills.js`, the private root `models/private/skills/vant-skill-<name>/SKILL.md` wins over `models/public/skills/vant-skill-<name>/SKILL.md`.
 
 This lets you:
 - Extend Vant without forking
@@ -125,7 +126,7 @@ This lets you:
 
 1. **Copy, don't modify** - Start from public copies
 2. **Keep private changes** - Store in your private brain
-3. **Use descriptive names** - `vant-agent-fork` -> `my-custom-agent`
+3. **Use descriptive names** - the folder `vant-agent-my-custom-agent` has agent id `my-custom-agent`
 
 ## Related
 

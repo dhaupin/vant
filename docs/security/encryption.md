@@ -23,16 +23,9 @@ Vant uses AES-256-GCM for message encryption. Every method returns an authTag, s
 
 ## GCM nonce budget
 
-AES-256-GCM breaks catastrophically on a nonce reuse: two messages under one
-key and one nonce leak the XOR of their plaintexts and hand out enough keystream
-to forge. The budget for a random 96-bit nonce is a birthday bound on a 2^96
-space - about **2^32 messages per key** before the collision probability is
-worth worrying about.
+AES-256-GCM breaks catastrophically on a nonce reuse: two messages under one key and one nonce leak the XOR of their plaintexts and hand out enough keystream to forge. The budget for a random 96-bit nonce is a birthday bound on a 2^96 space - about **2^32 messages per key** before the collision probability is worth worrying about.
 
-`Encrypt.encrypt(data, key)` never reaches that bound, and the reason is worth
-stating plainly: the salt is random **per message**, so the KDF derives a fresh
-key for every message and the budget is per-message. There is no long-lived key
-to exhaust.
+`Encrypt.encrypt(data, key)` never reaches that bound, and the reason is worth stating plainly: the salt is random **per message**, so the KDF derives a fresh key for every message and the budget is per-message. There is no long-lived key to exhaust.
 
 The bound becomes real the moment a caller pins the salt:
 
@@ -42,8 +35,7 @@ const salt = Buffer.from('…16 bytes…', 'hex');
 Encrypt.encrypt(data, key, { salt });
 ```
 
-That path is now counted per `(key, salt)` pair and **refuses** at the budget
-with `ENCRYPT_NONCE_BUDGET`:
+That path is now counted per `(key, salt)` pair and **refuses** at the budget with `ENCRYPT_NONCE_BUDGET`:
 
 | setting | default | meaning |
 |---|---|---|
@@ -51,23 +43,15 @@ with `ENCRYPT_NONCE_BUDGET`:
 | `VANT_GCM_NONCE_BUDGET` | unset | raise or lower it (a positive integer) |
 | `Encrypt.nonceUsage(key, salt)` | - | `{used, budget, remaining}` for a pinned key |
 
-**Rekeying means a new salt** - that is what changes the derived key, and every
-ciphertext carries its own salt, so old data still decrypts after a rekey.
+**Rekeying means a new salt** - that is what changes the derived key, and every ciphertext carries its own salt, so old data still decrypts after a rekey.
 
-That counter is per process: it bounds one long-lived runtime, not a fleet. An
-install that pins a salt should also rotate it on a schedule (a salt per
-reporting period, say), because a restart resets the count.
+That counter is per process: it bounds one long-lived runtime, not a fleet. An install that pins a salt should also rotate it on a schedule (a salt per reporting period, say), because a restart resets the count.
 
 ### The counting nonce, and why it needs a durable sequence (vant#699)
 
-A **random** nonce spends budget. A **counter** nonce spends nothing - but only
-if the sequence it counts with can never repeat. A per-process Map cannot give
-that guarantee: it restarts at zero on every boot, so two runs of the same
-install would mint the same nonce under the same key. That is worse than
-random, because the collision is certain instead of unlikely.
+A **random** nonce spends budget. A **counter** nonce spends nothing - but only if the sequence it counts with can never repeat. A per-process Map cannot give that guarantee: it restarts at zero on every boot, so two runs of the same install would mint the same nonce under the same key. That is worse than random, because the collision is certain instead of unlikely.
 
-So the counter is not a Map. It lives in protocol state, one row per `keyId`
-(`sha256(key + salt)`), in `state/nonce-ledger.json`:
+So the counter is not a Map. It lives in protocol state, one row per `keyId` (`sha256(key + salt)`), in `state/nonce-ledger.json`:
 
 | field | meaning |
 |---|---|
@@ -76,29 +60,13 @@ So the counter is not a Map. It lives in protocol state, one row per `keyId`
 
 The rules the ledger enforces:
 
-- **durable** - the sequence survives a restart. The next boot resumes after
-  the last number it issued, it never starts again at zero;
-- **single-writer** - every allocation runs under the brain's cross-process
-  lock. Two writers cannot read the same value and both mint it. A lock that
-  cannot be taken refuses with `ENCRYPT_NONCE_BUSY`; it never falls back to a
-  random nonce under a pinned salt, which is the collision it exists to stop;
-- **behind the world refuses** - a caller may pass `floor`, the highest
-  sequence it has already seen, and the lane adds the PEER's mark on its own
-  (see below). A ledger whose `issued` is below that floor is a restored
-  backup or a cloned brain, and it refuses with `ENCRYPT_NONCE_ROLLBACK`
-  rather than replay numbers already used elsewhere;
-- **a replay refuses** - opening a record whose sequence is at or below
-  `opened` refuses with `ENCRYPT_NONCE_REPLAY`. The AEAD tag is checked FIRST,
-  so a forged record can never move the high-water mark;
-- **bounded** - one row per key, capped at 512 keys, refusing a new key past
-  the cap with `ENCRYPT_NONCE_LEDGER_FULL`. Forgetting a row would forget a
-  high-water mark, which is the one thing the ledger is for.
+- **durable** - the sequence survives a restart. The next boot resumes after the last number it issued, it never starts again at zero;
+- **single-writer** - every allocation runs under the brain's cross-process lock. Two writers cannot read the same value and both mint it. A lock that cannot be taken refuses with `ENCRYPT_NONCE_BUSY`; it never falls back to a random nonce under a pinned salt, which is the collision it exists to stop;
+- **behind the world refuses** - a caller may pass `floor`, the highest sequence it has already seen, and the lane adds the PEER's mark on its own (see below). A ledger whose `issued` is below that floor is a restored backup or a cloned brain, and it refuses with `ENCRYPT_NONCE_ROLLBACK` rather than replay numbers already used elsewhere;
+- **a replay refuses** - opening a record whose sequence is at or below `opened` refuses with `ENCRYPT_NONCE_REPLAY`. The AEAD tag is checked FIRST, so a forged record can never move the high-water mark;
+- **bounded** - one row per key, capped at 512 keys, refusing a new key past the cap with `ENCRYPT_NONCE_LEDGER_FULL`. Forgetting a row would forget a high-water mark, which is the one thing the ledger is for.
 
-Only the two lanes that have a real order may use it - **traveler packets**
-(steps in sequence) and **audit rows** (`seq`). Every other caller keeps the
-random nonce, because nothing else in this tree can prove a non-repeating
-order. The lane list is `Encrypt.orderedLanes()`, and any other lane refuses
-with `ENCRYPT_NONCE_LANE`:
+Only the two lanes that have a real order may use it - **traveler packets** (steps in sequence) and **audit rows** (`seq`). Every other caller keeps the random nonce, because nothing else in this tree can prove a non-repeating order. The lane list is `Encrypt.orderedLanes()`, and any other lane refuses with `ENCRYPT_NONCE_LANE`:
 
 ```javascript
 // Ordered lane: the sequence rides the record as `nonce-ctr-<n>` in field 0.
@@ -109,58 +77,25 @@ const { plaintext, seq } = await Encrypt.openLane('audit', rec, key);
 const plain = Encrypt.encrypt(value, key);
 ```
 
-The record is still the same four `:` fields. A record with no `nonce-ctr-<n>`
-took a random nonce, and every record written before this pass keeps opening -
-no migration script, no rewrap.
+The record is still the same four `:` fields. A record with no `nonce-ctr-<n>` took a random nonce, and every record written before this pass keeps opening - no migration script, no rewrap.
 
-The first real caller is the traveler wire. `lib/crew-bus.js` seals a packet
-with `laneSeal` and opens it on landing with `laneOpen`, both on the `traveler`
-lane. The bus derives the key from the route's shared secret and the SENDER's
-name (`sha256(domain, lane, sender, secret)`), so the HMAC secret never leaves
-the transport and two nodes never count into one sequence. The salt is a fixed
-public constant: a salt is not a secret, and a stable salt is what keeps the
-ledger row stable across restarts (a new salt is a rekey, with a new sequence).
-A retry is a fresh seal (a new number) and still lands; a byte-identical wire
-record refuses with `ENCRYPT_NONCE_REPLAY`. The audit lane stays available and
-unclaimed - audit rows are HMAC-chained, and a sealed row store is its own
-slice.
+The first real caller is the traveler wire. `lib/crew-bus.js` seals a packet with `laneSeal` and opens it on landing with `laneOpen`, both on the `traveler` lane. The bus derives the key from the route's shared secret and the SENDER's name (`sha256(domain, lane, sender, secret)`), so the HMAC secret never leaves the transport and two nodes never count into one sequence. The salt is a fixed public constant: a salt is not a secret, and a stable salt is what keeps the ledger row stable across restarts (a new salt is a rekey, with a new sequence). A retry is a fresh seal (a new number) and still lands; a byte-identical wire record refuses with `ENCRYPT_NONCE_REPLAY`. The audit lane stays available and unclaimed - audit rows are HMAC-chained, and a sealed row store is its own slice.
 
-The lane must be a message consumed once. Do not seal an at-rest store this
-way: a reader that opens the same file twice would refuse its own second read.
+The lane must be a message consumed once. Do not seal an at-rest store this way: a reader that opens the same file twice would refuse its own second read.
 
 ### The floor comes from the peer (offsite high-water)
 
-`issued` is what THIS install handed out. It cannot know what a peer has
-already accepted, so a brain restored from an older backup reads a low `issued`
-and would mint numbers the peer has consumed. The peer refuses them, but only
-after the sender has shipped a doomed record - and the sender learns nothing.
+`issued` is what THIS install handed out. It cannot know what a peer has already accepted, so a brain restored from an older backup reads a low `issued` and would mint numbers the peer has consumed. The peer refuses them, but only after the sender has shipped a doomed record - and the sender learns nothing.
 
-So the landing ACK for a sealed traveler carries `lane: { keyId, opened }`: the
-highest sequence that peer opened for the lane. It rides a success AND a
-replay refusal, because a refusal is exactly when the sender needs to learn it
-is behind. `sendTraveler` persists the mark in `state/nonce-offsite.json` -
-its own file, so restoring the ledger alone does not restore the mark - and
-`allocate()` reads it for the keyId it is about to mint. A ledger below the
-mark refuses `ENCRYPT_NONCE_ROLLBACK` locally, before the wire. The caller
-cannot forget the floor because it is not the caller's argument.
+So the landing ACK for a sealed traveler carries `lane: { keyId, opened }`: the highest sequence that peer opened for the lane. It rides a success AND a replay refusal, because a refusal is exactly when the sender needs to learn it is behind. `sendTraveler` persists the mark in `state/nonce-offsite.json` - its own file, so restoring the ledger alone does not restore the mark - and `allocate()` reads it for the keyId it is about to mint. A ledger below the mark refuses `ENCRYPT_NONCE_ROLLBACK` locally, before the wire. The caller cannot forget the floor because it is not the caller's argument.
 
-The offsite store follows the ledger's own law: the mark is monotonic (a lower
-report never lowers it), it takes the same cross-process lock, and a present
-file that does not parse refuses with `ENCRYPT_NONCE_LEDGER_CORRUPT` instead of
-reading as zero. A missing file means "no peer has reported a mark yet".
+The offsite store follows the ledger's own law: the mark is monotonic (a lower report never lowers it), it takes the same cross-process lock, and a present file that does not parse refuses with `ENCRYPT_NONCE_LEDGER_CORRUPT` instead of reading as zero. A missing file means "no peer has reported a mark yet".
 
-Two more limits are stated rather than implied. **A damaged ledger refuses.** A
-missing `state/nonce-ledger.json` is a fresh install; a present file that does
-not parse refuses with `ENCRYPT_NONCE_LEDGER_CORRUPT` instead of resetting the
-marks, for the same reason the audit ledger never reads a torn file as empty.
-**Field 0 is authenticated** for every at-rest record this build writes; the
-section below names the marker and the compatibility rule.
+Two more limits are stated rather than implied. **A damaged ledger refuses.** A missing `state/nonce-ledger.json` is a fresh install; a present file that does not parse refuses with `ENCRYPT_NONCE_LEDGER_CORRUPT` instead of resetting the marks, for the same reason the audit ledger never reads a torn file as empty. **Field 0 is authenticated** for every at-rest record this build writes; the section below names the marker and the compatibility rule.
 
 ## Key derivation and its cost floor
 
-A passphrase is not a key. `Encrypt.encrypt(data, passphrase)` derives one with
-**scrypt**, which is memory-hard: the GPU advantage a fast KDF leaves open is
-the difference between "encrypted" and "encrypted in name".
+A passphrase is not a key. `Encrypt.encrypt(data, passphrase)` derives one with **scrypt**, which is memory-hard: the GPU advantage a fast KDF leaves open is the difference between "encrypted" and "encrypted in name".
 
 | Parameter | Value | Meaning |
 |-----------|-------|---------|
@@ -171,29 +106,21 @@ the difference between "encrypted" and "encrypted in name".
 | salt | 16 bytes, random per message | carried in the record |
 | measured cost | ~32-44 ms | this runner class, 5-run mean |
 
-For comparison, the old path used PBKDF2-SHA256 with 100,000 iterations,
-~14.7 ms on the same runner. scrypt at these parameters is the write policy.
+For comparison, the old path used PBKDF2-SHA256 with 100,000 iterations, ~14.7 ms on the same runner. scrypt at these parameters is the write policy.
 
-**The parameters ride the record.** The ciphertext still has four fields, and
-field 0 names the KDF and its cost:
+**The parameters ride the record.** The ciphertext still has four fields, and field 0 names the KDF and its cost:
 
 ```text
 vant-kdf-v2$scrypt$16384$8$1$<salt hex>$<cipher>$aad-v1:<iv hex>:<authTag hex>:<ciphertext hex>
 ```
 
-A record written after vantage#595 names its cipher in field 0 (`aes-256-gcm` today). A record without that part is read as `aes-256-gcm`, so older data still opens; an unknown cipher refuses with `E_DECRYPT_ALGORITHM`. The full rule, and the older shapes, are in [crypto-agility.md](crypto-agility.md).
+A record written after vant#595 names its cipher in field 0 (`aes-256-gcm` today). A record without that part is read as `aes-256-gcm`, so older data still opens; an unknown cipher refuses with `E_DECRYPT_ALGORITHM`. The full rule, and the older shapes, are in [crypto-agility.md](crypto-agility.md).
 
 ### Field 0 is authenticated
 
-The AEAD tag covers the plaintext. It did not cover field 0, and field 0 carries
-the counter sequence (`nonce-ctr-<n>`) that `openLane()` uses to move the durable
-high-water mark. A holder of a ciphertext could rewrite that number under a valid
-tag, and one edited field would then deny every later genuine row on the lane.
+The AEAD tag covers the plaintext. It did not cover field 0, and field 0 carries the counter sequence (`nonce-ctr-<n>`) that `openLane()` uses to move the durable high-water mark. A holder of a ciphertext could rewrite that number under a valid tag, and one edited field would then deny every later genuine row on the lane.
 
-Every at-rest record now ends field 0 with `aad-v1`, and the tag is computed over
-`vant-field0-v1 NUL <field 0 as written>` (`cipher.setAAD` on write,
-`decipher.setAAD` on read). The marker lives inside field 0, so the record keeps
-its four colon-separated fields.
+Every at-rest record now ends field 0 with `aad-v1`, and the tag is computed over `vant-field0-v1 NUL <field 0 as written>` (`cipher.setAAD` on write, `decipher.setAAD` on read). The marker lives inside field 0, so the record keeps its four colon-separated fields.
 
 | Record | Field 0 ends with | How it reads |
 |--------|-------------------|--------------|
@@ -201,32 +128,13 @@ its four colon-separated fields.
 | At rest, before this pass | `...$<cipher>`, or six fields | no AAD, exactly as written, forever |
 | Relay wire (`envelope: 'legacy'`) | `<salt hex>` | no AAD, the frozen wire shape |
 
-The only fallback keys on the ABSENCE of a marker. An unknown marker (`aad-v2`)
-or an unknown `vant-kdf-v<N>` header refuses with `E_DECRYPT_FORMAT`; it never
-falls back to "no AAD". Removing the marker from a marked record fails the tag -
-it does not downgrade the record. `tests/encrypt-field0-aad.test.js` holds both
-directions, and its tamper pins fail on the pre-fix tree.
+The only fallback keys on the ABSENCE of a marker. An unknown marker (`aad-v2`) or an unknown `vant-kdf-v<N>` header refuses with `E_DECRYPT_FORMAT`; it never falls back to "no AAD". Removing the marker from a marked record fails the tag - it does not downgrade the record. `tests/encrypt-field0-aad.test.js` holds both directions, and its tamper pins fail on the pre-fix tree.
 
+A record written before this format has a bare salt in field 0 and is read with PBKDF2-SHA256 at 100,000 iterations forever. That is why no migration is needed, and it is why the cost could change at all: a reader takes the parameters from the record, not from the code.
 
-A record written before this format has a bare salt in field 0 and is read with
-PBKDF2-SHA256 at 100,000 iterations forever. That is why no migration is
-needed, and it is why the cost could change at all: a reader takes the
-parameters from the record, not from the code.
+**One exception, and it is a wire.** The r/2 relay hop envelope has a frozen shape (`web/kit/contracts/relay-contract.js`: 32-hex salt first, four fields), so the relay seal calls `Encrypt.encrypt(..., { envelope: 'legacy' })` and writes the bare-salt record. A peer that has not upgraded can still read it. At-rest records - storage, memory, stego, msg - use the v2 header. A decrypt reads both, and `tests/encrypt-kdf.test.js` D9 holds the split.
 
-**One exception, and it is a wire.** The r/2 relay hop envelope has a frozen
-shape (`web/kit/contracts/relay-contract.js`: 32-hex salt first, four fields),
-so the relay seal calls `Encrypt.encrypt(..., { envelope: 'legacy' })` and
-writes the bare-salt record. A peer that has not upgraded can still read it.
-At-rest records - storage, memory, stego, msg - use the v2 header. A decrypt
-reads both, and `tests/encrypt-kdf.test.js` D9 holds the split.
-
-**The floor is tested, not tunable.** There is no env knob for these values: a
-knob that can weaken a cost floor is the defect wearing a configuration name.
-`tests/encrypt-kdf.test.js` hardcodes the floor (N >= 16384, r >= 8, p >= 1)
-and compares it to `Encrypt.KDF`; lowering the constants fails the suite in
-three places (the recorded cost, the floor, and the >= 20 ms timing pin). The
-same suite proves a pre-v2 record and a v2 record under an older parameter set
-both still decrypt.
+**The floor is tested, not tunable.** There is no env knob for these values: a knob that can weaken a cost floor is the defect wearing a configuration name. `tests/encrypt-kdf.test.js` hardcodes the floor (N >= 16384, r >= 8, p >= 1) and compares it to `Encrypt.KDF`; lowering the constants fails the suite in three places (the recorded cost, the floor, and the >= 20 ms timing pin). The same suite proves a pre-v2 record and a v2 record under an older parameter set both still decrypt.
 
 ## Token signing
 
@@ -235,16 +143,11 @@ both still decrypt.
 | `Encrypt.signToken` | HMAC-SHA256 |
 | `Encrypt.verifyToken` | HMAC-SHA256 |
 
-Fail-closed laws (audit rounds 4/5): a non-string or EMPTY secret is refused -
-`signToken` throws typed `ENCRYPT_KEY_REQUIRED`, and a token minted under the
-empty key no longer verifies; `hmacSign`/`hmacVerify` are total (an
-unverifiable body/key answers a typed refusal or `false`, never a raw throw).
+Fail-closed laws (audit rounds 4/5): a non-string or EMPTY secret is refused - `signToken` throws typed `ENCRYPT_KEY_REQUIRED`, and a token minted under the empty key no longer verifies; `hmacSign`/`hmacVerify` are total (an unverifiable body/key answers a typed refusal or `false`, never a raw throw).
 
 ## Key hierarchy and separation
 
-One secret must not do two jobs: a leak of the MAC key would become a token
-forgery, and a protocol flaw in one use would contaminate the other. `lib/keys`
-holds the rule and the derivation.
+One secret must not do two jobs: a leak of the MAC key would become a token forgery, and a protocol flaw in one use would contaminate the other. `lib/keys` holds the rule and the derivation.
 
 ```text
 root key (a secret the caller holds, optional)
@@ -253,10 +156,7 @@ root key (a secret the caller holds, optional)
   -> key id        kid_<12 hex> - a public label for logs and audit rows
 ```
 
-A purpose key is either its **own** material (`VANT_TOKEN_SECRET`,
-`VANT_STORAGE_KEY`, a bus secret handed to `configure()`, a signing key file) or
-**derived** from the root. Both are supported. The same material under two
-purposes is refused.
+A purpose key is either its **own** material (`VANT_TOKEN_SECRET`, `VANT_STORAGE_KEY`, a bus secret handed to `configure()`, a signing key file) or **derived** from the root. Both are supported. The same material under two purposes is refused.
 
 | Call | What it answers |
 |------|-----------------|
@@ -266,30 +166,13 @@ purposes is refused.
 | `keys.assertSeparated(records)` | the same verdict, or a typed `ENCRYPT_KEY_INVALID` refusal naming the colliding purposes |
 | `keys.kid(material)` | the public `kid_...` label for one key |
 
-A runtime secret (the crew-bus HMAC key, a signing key file) is not visible to
-`fromEnv()`. A caller that holds one passes it as a record, and the audit grades
-it the same way. A root that doubles as a working key is refused: a root that is
-used directly is not a root.
+A runtime secret (the crew-bus HMAC key, a signing key file) is not visible to `fromEnv()`. A caller that holds one passes it as a record, and the audit grades it the same way. A root that doubles as a working key is refused: a root that is used directly is not a root.
 
-**Enforced at boot.** `lib/config.js` `assertKeySeparation()` puts the resolved
-environment through the rule, and BOTH boot doors call it before any state
-moves: `lib/vant.js` init (the programmatic runtime) and `lib/boot.js` init (the
-layer boot used by the API and MCP doors). A configuration where
-`VANT_TOKEN_SECRET` and `VANT_STORAGE_KEY` are the same material is refused with
-the typed `ENCRYPT_KEY_INVALID`; the message names the colliding purposes and
-their sources, never the material. A stock install with one key, or none, still
-starts: an absent key is skipped, not a collision.
+**Enforced at boot.** `lib/config.js` `assertKeySeparation()` puts the resolved environment through the rule, and BOTH boot doors call it before any state moves: `lib/vant.js` init (the programmatic runtime) and `lib/boot.js` init (the layer boot used by the API and MCP doors). A configuration where `VANT_TOKEN_SECRET` and `VANT_STORAGE_KEY` are the same material is refused with the typed `ENCRYPT_KEY_INVALID`; the message names the colliding purposes and their sources, never the material. A stock install with one key, or none, still starts: an absent key is skipped, not a collision.
 
-`vant health` carries the same verdict as a `keys` row: `ok` with the accounted
-purpose keys and their `kid` labels, or `fail` naming the collision. The row is
-computed from the live environment, so a health process that never booted still
-answers honestly.
+`vant health` carries the same verdict as a `keys` row: `ok` with the accounted purpose keys and their `kid` labels, or `fail` naming the collision. The row is computed from the live environment, so a health process that never booted still answers honestly.
 
-**What boot cannot see**, stated because a green row must not imply more:
-runtime-only purposes. The crew-bus HMAC secret and a signing key file are not
-environment variables; a caller that holds one passes it as a record to
-`assertKeySeparation(extra)` / `keys.audit(records)` and it is graded the same
-way.
+**What boot cannot see**, stated because a green row must not imply more: runtime-only purposes. The crew-bus HMAC secret and a signing key file are not environment variables; a caller that holds one passes it as a record to `assertKeySeparation(extra)` / `keys.audit(records)` and it is graded the same way.
 
 ## RSA
 
@@ -305,7 +188,7 @@ A secret is only a secret while nobody else can read it. Vant keeps two files th
 
 On the read side, `lib/config.js` checks the mode of the brain config before it parses it. A file with group or other bits set (0644, 0640, 0664) is still read - refusing to read the operator's own config would lock them out of their install - but the read logs a warning that names the mode and the exact command that fixes it (`chmod 600 <absolute path>`). A stricter mode such as 0400 is left alone: a read never loosens a mode.
 
-`vant config get` masks secret keys (`****`, with no part of the value), and so do `vant config list` and `vant config list env`. The one plain-text path is `vant config get <key> --reveal`, which needs an interactive terminal and an explicit `y`; a piped or CI invocation refuses with exit 2 instead of writing the key to a log.
+`vant config get` and `vant config list` mask secret keys as `****`, with no part of the value. `vant config list env` masks a set secret as a four-character prefix plus `****` (for example `abcd****`), so four characters of the value still print there. The one plain-text path is `vant config get <key> --reveal`, which needs an interactive terminal and an explicit `y`; a piped or CI invocation refuses with exit 2 instead of writing the key to a log.
 
 An OS keychain is an OPTIONAL backend, off by default, with no added dependency. Set `VANT_KEYCHAIN=1` and `resolveAuthKey()` asks the platform's own tool for service `vant`, account `auth`: `security find-generic-password -s vant -a auth -w` on macOS, `secret-tool lookup service vant account auth` on Linux. Store the value with the same tool (`security add-generic-password` or `secret-tool store --label='vant auth' service vant account auth`). A missing tool, a locked keychain or no entry answers null and the resolver falls through to its other sources. An exported `VANT_AUTH_KEY` still wins over the keychain, and the keychain wins over the persisted `mcp.apiKey`, so moving off the file needs no other change. `vant` ships no keychain writer; that command is the operator's.
 
@@ -361,7 +244,8 @@ A successful recovery appends `key:recover` to the audit chain (set id, threshol
 | Variable | Purpose |
 |----------|---------|
 | `VANT_TOKEN_SECRET` | Secret for signing auth tokens |
-| `VANT_API_KEY` | Server authentication |
+| `VANT_AUTH_KEY` | Canonical shared auth key for the HTTP doors |
+| `VANT_API_KEY`, `VANT_MCP_API_KEY` | Deprecated aliases for `VANT_AUTH_KEY` |
 | `VANT_MSG_ENCRYPTED` | Enable message encryption (default: true) |
 | `VANT_KEYCHAIN` | Use the OS keychain for the transport key (default: false) |
 | `VANT_STORAGE_KEY` | Key for at-rest storage and brain encryption (no default) |

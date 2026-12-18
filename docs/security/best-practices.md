@@ -27,7 +27,7 @@ Create at: github.com/settings/tokens
 
 Required permissions:
 - Contents: Read/Write
-- Pull requests: Read/Write
+- Pull requests: Read/Write only if your workflow opens pull requests
 
 ```bash
 # Create token with minimal scope
@@ -39,16 +39,18 @@ Required permissions:
 ### Use HTTPS Only
 
 ```bash
-# Always use HTTPS for remote
-export GITHUB_REPO=https://github.com/user/repo
+# Use an HTTPS git remote, and set GITHUB_REPO=user/repo in config.ini.
+git remote set-url origin https://github.com/user/repo.git
 ```
 
 ### Firewall
 
 ```bash
-# Block non-essential ports
+# Block incoming traffic; allow only loopback doors you use
 ufw default deny incoming
-ufw allow 3456/tcp  # Vant only
+ufw allow from 127.0.0.1 to any port 3456 proto tcp  # REST sidecar
+ufw allow from 127.0.0.1 to any port 3457 proto tcp  # MCP door
+# Add 3467 for webhooks and 3468 for health when you use them
 ```
 
 ## Sandbox
@@ -70,13 +72,13 @@ const s = sandbox.create({
 });
 ```
 
-(An untouched sandbox ALLOWS with a warning - the moment you pass `capabilities`, everything not granted is denied. See [Sandbox](/vant/security/sandbox).)
+(An untouched sandbox allows with a warning. Passing `capabilities` marks it explicitly configured, so the gate enforces the merged table: dangerous capabilities default to false, read defaults stay true. See [Sandbox](/vant/security/sandbox).)
 
 ## VAF
 
 ### Configure VAF
 
-VAF has no `configure()` - tuning happens through config keys read at module load (`vant config set MAX_STRING_LENGTH 50000`), or per-call options on `vaf.check()`:
+VAF has no `configure()`. Tuning happens through config keys read at load (`vant config set MAX_STRING_LENGTH 50000`, in the brain config or `vant.config.js`), the runtime `vaf.setConfig()`, or per-call options on `vaf.check()`:
 
 ```javascript
 const vaf = require('./lib/vaf');

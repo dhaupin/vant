@@ -17,6 +17,7 @@ description: Complete Vant reference - CLI, configuration, APIs, error codes, an
 | [Configuration](/vant/reference/config) | Config keys and `.env` values |
 | [API Runtime](/vant/reference/api-runtime) | The programmatic Vant API (`lib/vant.js`) |
 | [REST API](/vant/reference/rest-api) | Headless server endpoints |
+| [Dashboard](/vant/reference/dashboard) | Bolete frame, live board, seats, and all module routes |
 | [MCP Tools](/vant/reference/mcp-tools) | Tool surface exposed over MCP |
 | [Embed](/vant/reference/embed) | Embedding providers |
 | [Vector Modes](/vant/reference/vector-modes) | The retrieval mode key: git, vector, or local |
@@ -29,6 +30,8 @@ description: Complete Vant reference - CLI, configuration, APIs, error codes, an
 | [Consensus](/vant/reference/consensus) | Voting mechanisms |
 | [Errors](/vant/reference/errors) | Error codes and meanings |
 | [Escrow API](/vant/reference/escrow) | Budgets, holds, approvals, quotas |
+| [Era](/vant/reference/era) | Resumable incarnation ledger (one record per wake) |
+| [Tool Capabilities](/vant/reference/tool-capabilities) | Door class, guest verdict, and delegation capability for every MCP tool |
 | [RLS](/vant/reference/rls) | Row-level security |
 | [Resolution](/vant/reference/resolution) | Thought resolution API |
 | [Runop](/vant/reference/runop) | Run operators |
@@ -38,7 +41,6 @@ description: Complete Vant reference - CLI, configuration, APIs, error codes, an
 | [Theme](/vant/reference/theme) | Theming |
 | [Tmp](/vant/reference/tmp) | Temp file API |
 | [Entropy](/vant/reference/entropy) | Entropy patching (.vpatch) |
-| [Legal](/vant/reference/legal) | License and disclaimer |
 | [CHANGELOG](https://github.com/dhaupin/vant/blob/main/CHANGELOG.md) | Release notes |
 
 ## Where to start

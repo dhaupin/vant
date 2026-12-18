@@ -1,16 +1,15 @@
 /**
  * functions/api/status/scheduled.js (vant-home)
  * =============================================
- * onScheduled - the daily-sweep door on a cron trigger. Configure the
- * schedule in the Pages dashboard (Settings > Functions > Cron triggers),
- * e.g. every 30 minutes: the handler runs the SAME sweep
- * (www check per endpoint + daily rollup, force=true so it skips the GET
- * throttle) so quiet days still get fresh samples.
+ * onScheduled - the sweep handler kept for a future Workers cron trigger.
+ * Cloudflare Pages has no cron triggers (see web/home/functions/README.md),
+ * so direct HTTP requests to this route answer 404. The handler runs the
+ * SAME sweep (check per endpoint + daily rollup, force=true so it skips the
+ * GET throttle) if this project is moved to Workers with a schedule.
  *
- * If a trigger is not configured, history is NOT lost: every summary
- * visitor drives the throttled sweep, and days with no samples render as
- * "no data" rather than as downtime. This notes-file honest posture lives
- * in web/home/functions/README.md.
+ * History does not depend on a cron trigger: every public GET of
+ * /api/status/summary drives the throttled sweep, and days with no samples
+ * render as "no data" rather than as downtime.
  */
 
 import { ensureSchema, seedDefaults, runSweep } from '../../_lib/status.js'

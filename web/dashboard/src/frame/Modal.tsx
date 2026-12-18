@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useFocusTrap } from "./focus";
 
 /**
  * Modal — the homebrew dialog (wave 19.28, no deps). One card on a scrim:
@@ -19,6 +20,7 @@ export function Modal({
   width?: string;
 }) {
   const cardRef = useRef<HTMLDivElement | null>(null);
+  useFocusTrap(true, cardRef, "container");
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -32,10 +34,10 @@ export function Modal({
   // hide is minted per render), and re-running the focus here yanked focus
   // out of the field being typed in - the lander's own content arriving
   // while the sign-in modal was open swallowed the next keystrokes.
+  // Focus is handled once by useFocusTrap above; this effect only locks scroll.
   useEffect(() => {
     const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    cardRef.current?.focus();
     return () => {
       document.body.style.overflow = prev;
     };

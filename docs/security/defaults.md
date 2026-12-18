@@ -13,10 +13,7 @@ nav_order: 78
 > with it. This page lists every security-relevant one, with the code path that
 > produces it.
 
-Each row is checked against the code by `tests/security-defaults.test.js`: the
-test reads the source line and the row, and fails when either side changes
-without the other. A default that moves without a page update is a finding, not
-a documentation chore.
+Each row is checked against the code by `tests/security-defaults.test.js`: the test reads the source line and the row, and fails when either side changes without the other. A default that moves without a page update is a finding, not a documentation chore.
 
 ## The table
 
@@ -28,14 +25,14 @@ a documentation chore.
 | `sandbox.canExec` | `false` | `lib/sandbox.js` `canExec: false, // shell exec - DENY by default` | `setCapabilities({ canExec: true })`, or a sudo scope |
 | `sandbox.canSpawn` | `false` | `lib/sandbox.js` `canSpawn: false, // create sub-agents - DENY by default` | `setCapabilities({ canSpawn: true })` |
 | `gate.unconfigured` | `allow with a one-time advisory` | `lib/gate.js` header, `untouched default stub -> allow with ONE-TIME warning` | configure a sandbox posture at boot, and the gate enforces |
-| `mcp.bind` | `127.0.0.1` | `lib/config.js` `mcpBindAddress()` | `VANT_MCP_BIND` or `vant config set mcp.bind` |
+| `mcp.bind` | `127.0.0.1` | `lib/config.js` `mcpBindAddress()` | `VANT_MCP_BIND` in the environment before start |
 | `mcp.requireKey` | `false` | `lib/config.js` env registry, `fallback: false` | `vant config set mcp.requireKey true` or `VANT_MCP_REQUIRE_KEY=true` |
-| `server.bind` | `127.0.0.1` | `lib/config.js` `serverBind()` | `VANT_SERVER_BIND` or `vant config set server.bind` |
+| `server.bind` | `127.0.0.1` | `lib/config.js` `serverBind()` | `VANT_SERVER_BIND` in the environment before start |
 | `server.authRequired` | `false` | `lib/config.js` env registry, `fallback: false` | `VANT_SERVER_AUTH_REQUIRED=1` |
 | `server.plaintext` | `loopback only` | `lib/server.js` listen refusal text, `plaintext HTTP is only allowed on a loopback bind` | provide `VANT_SERVER_CERT` and `VANT_SERVER_KEY`, or pass `--insecure` on purpose |
-| `webhook.bind` | `127.0.0.1` | `lib/config.js` `webhookBind()` | `VANT_WEBHOOK_BIND` |
-| `health.bind` | `127.0.0.1` | `lib/health.js` listen host | `VANT_HEALTH_BIND` |
-| `sidecar.host` | `127.0.0.1` | `lib/sidecar.js` default host | `VANT_SIDECAR_HOST` |
+| `webhook.bind` | `127.0.0.1` | `lib/config.js` `webhookBind()` | `VANT_WEBHOOK_BIND` in the environment before start |
+| `health.bind` | `127.0.0.1` | `lib/health.js` listen host | `VANT_HEALTH_BIND` in the environment before start |
+| `sidecar.host` | `127.0.0.1` | `lib/sidecar.js` default host | `VANT_SIDECAR_HOST` in the environment before start |
 | `guests.role` | `human` | `lib/guests.js` `issue()`, unknown role falls back to `human` | `vant guest issue --role observer` for a read-only guest |
 | `guests.trustLevel` | `medium` | `lib/guests.js` `issue()`, unknown level falls back to `medium` | `vant guest issue` with an explicit trust level |
 | `guests.writeBudget` | `60 writes per 60 s` | `lib/guests.js` `POLICY_DEFAULTS` `ratePerMin: 60` | `VANT_GUESTS_WRITE_BUDGET` (0 disables) |
@@ -45,9 +42,11 @@ a documentation chore.
 | `escrow.approvalTtl` | `300000 ms` | `lib/escrow.js` `approvalTtlMs` default 5 minutes | pass `approvalTtlMs` (0 means no expiry) |
 | `network.allowlist` | `empty` | `lib/network.js` `allowedDomains` default | `vant config set network.allowedDomains` or `network.setAllowedDomains()` |
 | `network.blockExternal` | `false` | `lib/network.js` `blockExternal` default | `vant config set network.blockExternal true` |
-| `vaf.maxStringLength` | `100000` | `lib/vaf.js` `MAX_STRING_LENGTH` default | `MAX_STRING_LENGTH` in `config.ini` |
-| `vaf.maxDepth` | `5` | `lib/vaf.js` `MAX_DEPTH` default | `MAX_DEPTH` in `config.ini` |
-| `vaf.pathTraversal` | `blocked` | `lib/vaf.js` `BLOCK_PATH_TRAVERSAL` default | `BLOCK_PATH_TRAVERSAL=false` in `config.ini` |
+| `vaf.maxStringLength` | `100000` | `lib/vaf.js` `MAX_STRING_LENGTH` default | `vant config set MAX_STRING_LENGTH 50000` |
+| `vaf.maxDepth` | `5` | `lib/vaf.js` `MAX_DEPTH` default | `vant config set MAX_DEPTH 5` |
+| `vaf.pathTraversal` | `blocked` | `lib/vaf.js` `BLOCK_PATH_TRAVERSAL` default | `vant config set BLOCK_PATH_TRAVERSAL false` |
+
+The VAF keys come from the config layer (`vant config set` writes the brain config, and `vant.config.js` works too), not from `config.ini` or the environment. `lib/vaf.js` reads them at load time.
 | `clock.skewBudget` | `5000 ms` | `lib/clock.js` `SKEW_BUDGET_MS` | not tunable: a budget that moves is not a budget |
 | `brainLock.ttl` | `3600000 ms` | `lib/brain-lock.js` `DEFAULT_TIMEOUT_MS` | pass a `timeout` to the lease; `MAX_TTL_MS` caps it at 30 days |
 | `lock.staleWindow` | `5000 ms plus 2000 ms grace` | `lib/lock.js` `DEFAULT_STALE_MS` and `DEFAULT_GRACE_MS` | pass `staleMs`/`graceMs` to the lock call |
@@ -60,16 +59,10 @@ a documentation chore.
 
 ## What the table does not cover
 
-- Defaults that depend on the install. The repo default branch, branch
-  protection and repository permissions live in GitHub, not in this tree.
-- The stealth defaults of a third-party provider. A connector sends to the
-  endpoint in its config; the endpoint is the operator's choice.
-- A default that a boot posture overrides. `vant start` configures a sandbox,
-  so the `gate.unconfigured` row describes standalone library use and a stock
-  install before its first boot.
+- Defaults that depend on the install. The repo default branch, branch protection and repository permissions live in GitHub, not in this tree.
+- The stealth defaults of a third-party provider. A connector sends to the endpoint in its config; the endpoint is the operator's choice.
+- A default that a boot posture overrides. `vant start` configures a sandbox, so the `gate.unconfigured` row describes standalone library use and a stock install before its first boot.
 
 ## The review cadence
 
-Re-read this table at each adversarial round, and after any change that touches
-a default. The test fails on a code value that moved; it cannot fail on a
-default that should have moved and did not, so that half stays a human read.
+Re-read this table at each adversarial round, and after any change that touches a default. The test fails on a code value that moved; it cannot fail on a default that should have moved and did not, so that half stays a human read.

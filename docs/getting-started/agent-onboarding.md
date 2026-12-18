@@ -44,6 +44,8 @@ A clone that has never been booted has no `config.ini`, no `.env`, and no operat
 vant init --yes      # or: vant init < /dev/null (a piped stdin runs the same defaults)
 ```
 
+`vant init` writes `.env` with a generated `VANT_TOKEN_SECRET`, but Vant does not load `.env` automatically. Export it in your shell (`set -a; . ./.env; set +a`) when you need tokens to survive a restart.
+
 Then prove the install end to end before you trust it with a brain:
 
 ```bash
@@ -69,7 +71,7 @@ vant migrate --dry-run
 Preview the moves without touching anything. Then apply:
 
 ```bash
-vant migrate
+vant migrate --apply
 ```
 
 ## Step 2: Wake
@@ -77,16 +79,18 @@ vant migrate
 Load your brain files. The wake sequence is: identity first, then goals, then lessons and errors from previous sessions.
 
 ```bash
-vant onboard
+vant onboard summary    # Brain counts, files, and succession state
+vant onboard files      # List the brain files
+vant onboard read identity.md
 ```
 
-Opens an interactive browser over every brain file. In a non-interactive session, read the files directly:
+In a non-interactive session, read the files directly:
 
 ```bash
-cat models/private/vant/identity.md
+cat models/public/vant/identity.md
 ```
 
-Adjust the path to your brain name and to `models/public/<brain>/` for the shared template files. A programmatic wake looks like:
+Adjust the path to your brain name and to `models/private/<brain>/` for private memory files. A programmatic wake looks like:
 
 ```javascript
 const brain = require('./lib/brain');
@@ -115,14 +119,14 @@ Your level is set by `models/private/<brain>/_succession.json` (the public templ
 During the session, write what you learn as it happens. The learning call:
 
 ```javascript
-const vant = require('./lib/vant');
-await vant.learn('deploy-gotcha', 'Never run migrations before a backup.');
+const { memory } = require('./lib/memory');
+await memory.learn('deploy-gotcha', 'Never run migrations before a backup.');
 ```
 
 Read it back later with:
 
 ```javascript
-const content = await vant.remember('deploy-gotcha');
+const content = await memory.query('deploy-gotcha');
 ```
 
 For retrieval over the whole corpus instead of one key, use brain search:
@@ -133,16 +137,19 @@ vant search "migration failure recovery"
 
 ## Step 4: Sleep
 
-Before the session ends, write what the next session needs. Append to the lessons file through the memory surface, not with raw shell redirects to arbitrary paths, so the security chain and atomic writes stay in the loop:
+Before the session ends, write what the next session needs. Write a dated lesson document through the memory surface, not with raw shell redirects to arbitrary paths, so the security chain and atomic writes stay in the loop:
 
 ```bash
-vant memory learn lessons "2026-09-23: Found and fixed a race in the sync pull path."
+vant memory learn lessons/2026-09-23 "Found and fixed a race in the sync pull path."
 ```
 
-Commit and push the brain so the next session inherits it. Use your own agent identifier as the commit prefix - it is how lineage work gets attributed across the roster:
+This writes `models/private/<brain>/lessons/2026-09-23.md`. To change a core root file such as `lessons.md`, edit it directly or use `brain.writeTo` from code.
+
+Your next session on this machine reads the private file directly. Private files under `models/private/<brain>/` are gitignored by default, so `git add models/` will not include them. If tracked files changed (for example `models/public/`), commit and push them; use backup or Horcrux for private files. Use your own agent identifier as the commit prefix - it is how lineage work gets attributed across the roster:
 
 ```bash
-git add models/
+git status --short
+git add models/public/     # commit tracked public changes if any
 git commit -m "agent-yourname: session learnings"
 git push
 ```
@@ -196,7 +203,7 @@ The layered model is deliberate: capabilities are part of the keeper layer, so t
 - Check migration status at every wake. It is one command and it is cheap.
 - Check your trust level (`vant succession`) before your first write.
 - Write lessons while they are fresh, not at the deadline.
-- Never hand-move brain files. Use `vant migrate` for layout changes.
+- Never hand-move brain files. Use `vant migrate --apply` for layout changes.
 - The roster is a pointer, not a head: `models/state.json` names the active brains; your state lives in `models/private/<brain>/state/`.
 - Keep identity.md short and put the most important facts at the top.
 
@@ -207,4 +214,4 @@ The layered model is deliberate: capabilities are part of the keeper layer, so t
 - [Agent Contributors](/vant/advanced/agent-contributors) - the full-value contributor workflow this page operationalizes
 - [Migration](/vant/getting-started/migration) - the layout migration you must check every wake
 - [The Brain](/vant/memory/brain) - what "load your brain" actually loads
-- [Unlocking Vant](/vant/integrations/hybrid) - escalate your trust level by contributing
+- [Succession and trust levels](/vant/multi-agent/succession) - how autonomy levels and trust work

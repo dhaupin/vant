@@ -19,13 +19,13 @@ We are transparent that AI agents contribute to this project.
 
 ## Principles
 
-### 1. Use Short Dashes
+### 1. Use Plain Hyphens
 
 Use the plain hyphen in prose. Avoid em and en dashes entirely.
 
 | Right | Wrong |
 |--------|----------|
-| "Git is memory - every commit is a checkpoint" | "Git is memory, every commit is a checkpoint" |
+| "Git is memory - every commit is a checkpoint" | "Git is memory &mdash; every commit is a checkpoint" |
 
 ### 2. Avoid AI Cliches
 
@@ -99,7 +99,7 @@ nav_order: 75
 | title | Required | Display title |
 | nav_order | Required | Sort order (lower = earlier) |
 
-**Always include all 5 fields.** Guides without frontmatter won't render on docs.creadev.org.
+**Always include all 5 fields.** The frontmatter gate fails the build without them; a page missing `layout` renders without the site chrome.
 
 | Element | Style |
 |---------|-------|
@@ -119,7 +119,7 @@ Steps to run:
 - Configure: cp config.example.ini config.ini
 ```
 
-Why: Markdown parsers may render numbered lists incorrectly inside fenced code blocks.
+Why: fenced code blocks show literal text, and a dash list keeps command recipes visually distinct from real numbered steps in the surrounding prose.
 
 ### Avoid Placeholder Content
 
@@ -127,7 +127,7 @@ Never use "This section covers..." as a section intro. Write actual content:
 
 | Placeholder | Real Content |
 |--------------|--------------|
-| "Track system events for debugging and compliance." | "Track system events for debugging and compliance." |
+| "This section covers event tracking." | "Track system events for debugging and compliance." |
 | "This section covers setup." | "Configure Vant to sync with your GitHub repository." |
 
 ### Code Blocks Need Briefs

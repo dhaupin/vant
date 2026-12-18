@@ -8,25 +8,25 @@ const version = require('../lib/version');
  * Usage: vant <command> [args]
  *
  * Commands:
- *   vant start        - Full startup (health → sync → load → run)
+ *   vant start        - Migrate, seed, then health (sync with --sync)
  *   vant start --distributed - Start as distributed agent node
  *   vant sync         - Pull/push brain from/to GitHub
  *   vant health       - System diagnostics and model check
- *   vant load         - Load brain from models/private
- *   vant run          - Start runtime (long-running agent loop)
- *   vant test        - Run build tests
- *   vant changelog   - View recent changes
- *   vant summary     - Session summary - memory, state, stats
- *   vant watch       - Monitor GitHub for changes (poll)
- *  vant help        - Show help (this command)
- *   vant setup       - Interactive setup wizard
- *   vant update      - Check for new Vant releases
- *   vant rate        - Show GitHub API rate limit
- *   vant bump       - Bump version and tag release
- *   vant docs       - Build docs for release
- *   vant node       - Run as persistent node
- *   vant mcp        - Run MCP server for AI tools
- *   vant play       - Drive a world through the gamestruct lane (L1)
+ *   vant load         - Load brain files (md, json, yaml, ini, txt)
+ *   vant run          - Quickstart stub (use start or node)
+ *   vant test         - Run build tests
+ *   vant changelog    - View recent changes
+ *   vant summary      - Session summary - memory, state, stats
+ *   vant watch        - Monitor GitHub for changes (poll)
+ *   vant help         - Show help (this command)
+ *   vant setup        - Interactive setup wizard
+ *   vant update       - Check for new Vant releases
+ *   vant rate         - Show GitHub API rate limit
+ *   vant bump         - Bump version and tag release
+ *   vant docs         - Build or serve docs
+ *   vant node         - Run as persistent node (MCP and/or opt-in polling)
+ *   vant mcp          - Run MCP server for AI tools
+ *   vant play         - Drive a world through the gamestruct lane (L1)
  */
 
 const { spawn } = require('child_process');
@@ -608,13 +608,13 @@ Start here:
   vant start        Wake — load the brain + health check
 
 Core:
-  vant start        Full startup (health → sync → load → run)
+  vant start        Startup: migrate, seed, then health (sync opt-in with --sync)
                     first run asks to seed a brain; --brain-name <x> names it,
                     --seed-starter seeds silently, --no-seed opts out
   vant health      System diagnostics
   vant sync        Pull/push brain
-  vant load       Load brain
-  vant run        Long-running agent loop
+  vant load       Load brain files
+  vant run        Quickstart stub (use vant start or vant node)
   vant version     Show version (-v, --version)
 
 Additional:
@@ -631,7 +631,7 @@ Ecosystem:
   vant cron     Cron job scheduler
   vant connector External services
   vant lineage  Trace/audit trail
-  vant remote   Remote operations
+  vant remote   Git provider posture (list/status)
 
 System:
   vant msg      Messaging system
@@ -673,7 +673,7 @@ Brain:
   vant lock       Brain write lock (acquire/release/status)
   vant horcrux    Backup/restore brain to images
   vant stego      Stego brain recovery
-  vant migrate    Brain layout versioning (--status | --dry-run | apply)
+  vant migrate    Brain layout versioning (--status | --dry-run | --apply)
   vant wal        Storage crash-recovery journal (--status | --drill | --reset <basePath>)
   vant s3         Remote storage connectors — S3/R2/MinIO/B2 (--status | --test | --ls | --push | --pull)
   vant mirror     Storage replication (--status | --verify <path> | --resync)
@@ -684,8 +684,8 @@ State:
 
 Integrations:
   vant mcp        MCP server for AI tools
-  vant node       Persistent node
-  vant webhooks   Webhook management (list/add/remove/test)
+  vant node       Persistent node (MCP door and/or opt-in polling)
+  vant webhooks   Webhook management (placeholder verbs)
   vant server     HTTP/HTTPS server with security chain
 
 Utilities:
@@ -719,14 +719,14 @@ System Utilities:
   vant stream     Stream operations
   vant sudo      Privilege management
   vant telegram   Telegram bot
-  vant docs       Docs management
+  vant docs       Docs build and local preview
   vant islands-boot Island initialization
   vant tmp        Temp file management
   vant vaf        Validation framework
 
 Core:
   vant agents     Agent management
-  vant api        API utilities
+  vant api        API server (bare) or utility CLI (status/routes/tools/call/docs)
   vant error      Error handling
   vant escrow     Escrow operations
   vant nature     Nature module
@@ -745,15 +745,16 @@ NSC9 Geometric:
   vant geometry address <data>      Store at random barcode
   vant geometry locate <barcode>    Retrieve by barcode
 
-Auth:
-  MCP requires API key if VANT_MCP_REQUIRE_KEY=true.
-  Set: vant config set mcp.requireKey true
+  Auth:
+  MCP requires API key only when mcp.requireKey / VANT_MCP_REQUIRE_KEY=true.
+  Set:  vant config set mcp.requireKey true
   Key:  vant config set mcp.apiKey "your-secret-key"
-  Or:   export VANT_MCP_API_KEY=your-secret-key
-  Env:  export VANT_MCP_REQUIRE_KEY=true
+  Or:   export VANT_MCP_REQUIRE_KEY=true
+        export VANT_MCP_API_KEY=your-secret-key
   Use:  Header X-API-Key: <key> or Authorization: Bearer <key>
   REST: server auth is optional by default — set VANT_SERVER_AUTH_REQUIRED=1
-        + VANT_API_KEY to require it (see: vant server --help)
+        + VANT_AUTH_KEY (canonical; VANT_API_KEY is a deprecated alias) to require it
+        (see: vant server --help)
 
 TTL:
   Use --ttl flag with learn/remember to auto-expire entries:

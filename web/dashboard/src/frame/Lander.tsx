@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
 import { Modal, useModal } from "./Modal";
 import { SignInPanel } from "./AuthGate";
+import { AppLink } from "./AppLink";
 import { actions, useApp } from "../state";
 import { renderMarkdown } from "../lib/lilmd";
+import { timeoutSignal } from "../api";
 
 /**
  * THE LANDER (wave 19.28, owner) — the signed-out dashboard page.
@@ -37,7 +39,7 @@ export function Lander() {
   // (that is the honest default, not a hidden error).
   useEffect(() => {
     let alive = true;
-    fetch("/api/lander")
+    fetch("/api/lander", { signal: timeoutSignal() })
       .then(async (res) => {
         if (!alive) return;
         if (!res.ok) return;
@@ -132,7 +134,7 @@ function ThemeButton({ theme }: { theme: string }) {
       onClick={() => actions.setTheme(next as "light" | "dark")}
       className="rounded-md border border-line px-2 py-1.5 text-xs text-ink-soft hover:bg-ink/5"
     >
-      {theme === "dark" ? "☀" : "☾"}
+      {theme === "dark" ? "Light" : "Dark"}
     </button>
   );
 }
@@ -150,7 +152,7 @@ function BuiltInGloss() {
       </h1>
       <p className="mt-2 max-w-2xl text-sm text-ink-soft">
         Sign in to see your running Vant pod at a glance: sessions, crews,
-        packets, and records. When signed out, only this page shows — plus any
+        packets, and records. When signed out, only this page shows, plus any
         text you add in settings.
       </p>
       <div className="mt-8 grid gap-3 sm:grid-cols-3">
@@ -175,8 +177,10 @@ function BuiltInGloss() {
       </div>
       <p className="mt-6 max-w-2xl text-xs text-ink-soft">
         Access comes from a running Vant pod. Ask the pod owner for a guest token,
-        then link it in Settings after you sign in. Admins can also use a
-        short-lived operator seat. New here? Start with the links below.
+        then follow the setup steps on the{" "}
+        <AppLink to="/onboarding">Connect page</AppLink> — no account needed for a
+        tab-only seat. Admins can also use a short-lived operator seat. New here?
+        Start with the links below.
       </p>
     </div>
   );

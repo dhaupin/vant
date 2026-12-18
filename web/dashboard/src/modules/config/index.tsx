@@ -3,6 +3,7 @@ import { ApiError, exec } from "../../api";
 import { Refusal } from "../../frame/Refusal";
 import { NotConnected, useDoorOpen, useOperatorSeat, useToolsQuery } from "../../frame/conn";
 import { actionErrorText } from "../../lib/action-result";
+import { EmptyState } from "../../frame/ui";
 
 /**
  * Module: config (catalog #16, Tier S). The dashboard reads a fixed small
@@ -124,7 +125,14 @@ function SafeConfigPanel() {
           Safe settings could not load: {err}
         </p>
       ) : null}
-      {rows ? (
+      {rows && rows.length === 0 ? (
+        <div className="mt-3" data-testid="config-safe-empty">
+          <EmptyState
+            title="No safe settings to show"
+            detail="The pod returned no safe settings for this seat."
+          />
+        </div>
+      ) : rows ? (
         <dl className="mt-3 grid gap-2 sm:grid-cols-2" data-testid="config-safe-rows">
           {rows.map((row) => (
             <div
@@ -208,22 +216,23 @@ export default function Config() {
       {canReadSafe ? (
         <SafeConfigPanel />
       ) : (
-        <section
-          className="mt-4 rounded-lg border border-line bg-surface p-4"
-          data-testid="config-safe-unavailable"
-        >
-          <h2 className="text-sm font-semibold">Safe settings to read</h2>
-          <p className="mt-1 text-sm text-ink-soft">
-            This account cannot read safe settings on this pod. Use{" "}
-            <code className="break-all font-mono text-xs">
-              vant config get &lt;key&gt;
-            </code>{" "}
-            or{" "}
-            <code className="break-all font-mono text-xs">
-              vant config set &lt;key&gt; &lt;value&gt;
-            </code>{" "}
-            in a terminal on the pod host.
-          </p>
+        <section className="mt-4" data-testid="config-safe-unavailable">
+          <EmptyState
+            title="Safe settings are not available for this seat"
+            detail={
+              <p className="mt-1 text-ink-soft">
+                This account cannot read safe settings on this pod. Use{" "}
+                <code className="break-all font-mono text-xs">
+                  vant config get &lt;key&gt;
+                </code>{" "}
+                or{" "}
+                <code className="break-all font-mono text-xs">
+                  vant config set &lt;key&gt; &lt;value&gt;
+                </code>{" "}
+                in a terminal on the pod host.
+              </p>
+            }
+          />
         </section>
       )}
     </div>

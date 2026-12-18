@@ -4,7 +4,7 @@ permalink: /runtime/
 layout: default
 title: Runtime
 nav_order: 31
-description: The Vant runtime - programmatic API, MCP server, and headless REST mode.
+description: The Vant runtime - programmatic API, MCP door, and headless REST mode.
 ---
 
 # Runtime
@@ -13,10 +13,10 @@ description: The Vant runtime - programmatic API, MCP server, and headless REST 
 
 | Page | Job |
 |------|-----|
-| [Runtime API](/vant/runtime/runtime) | Programmatic API: init, learn, remember, agents, sync |
-| [MCP](/vant/runtime/mcp) | JSON-RPC tools for any MCP client, auto-wired from modules |
+| [Runtime API](/vant/runtime/runtime) | Programmatic API: init, think, learn, remember, act, memory, events, and discovery |
+| [MCP](/vant/runtime/mcp) | HTTP JSON tool door, tool tiers, auth, and the one-shot stdio dispatch |
 | [REST API](/vant/reference/rest-api) | Headless server: booting, security chain, and every route |
 
 ## Picking a channel
 
-Driving an agent harness that speaks MCP: [MCP](/vant/runtime/mcp). Writing Node code against Vant: the [runtime API](/vant/runtime/runtime). Everything else, including CI and containers: the [CLI](/vant/reference/cli) and the [headless REST server](/vant/reference/rest-api).
+Calling the tool registry over HTTP JSON: [MCP](/vant/runtime/mcp). Writing Node code against Vant: the [runtime API](/vant/runtime/runtime). Everything else, including CI and containers: the [CLI](/vant/reference/cli) and the [headless REST server](/vant/reference/rest-api).

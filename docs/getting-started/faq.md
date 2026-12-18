@@ -14,26 +14,24 @@ Common questions about Vant.
 
 ### What is Vant?
 
-Vant is persistent memory for AI agents, stored as plain files in your GitHub repo. Agents read the memory when a session starts and write what they learned before it ends. A runtime underneath keeps the memory operations safe, and an MCP server exposes the whole surface as tools.
+Vant is persistent memory for AI agents, stored as plain files in your own repository (for example GitHub, GitLab, or Gitea). Agents read the memory when a session starts and write what they learned before it ends. A runtime underneath keeps the memory operations safe, and an MCP server exposes the whole surface as tools.
 
 ### Do I need GitHub?
 
-Yes. Vant keeps your brain as plain files on disk and uses GitHub for:
+No. Vant keeps your brain as plain files under `models/`, so a local install works offline. A git remote (GitHub, GitLab, Gitea, or Bitbucket) adds:
 - Sync (push/pull from anywhere)
 - Version control (every change is a commit)
 - Backup (the repo is your cold storage)
 
-A free GitHub account works fine.
+A free GitHub account works when you enable sync; non-GitHub remotes and S3-compatible remote storage are also supported.
 
 ### Is my brain private?
 
-Yes. Use a private GitHub repo and only you can access it. Vant is just you + GitHub.
+Only if you keep it private. Files under `models/private/<brain>/` stay local and are gitignored by design; files under `models/public/<brain>/` sync to the repository you choose. If that repository is public, the public brain is public. Vant has no hosted service.
 
 ### Does Vant cost money?
 
-No - it's completely open source and free. You only need:
-- A free GitHub account
-- Your own AI API keys (OpenAI, Anthropic, etc.)
+No. Vant is open source under the MIT license. GitHub sync and AI API keys are optional and depend on the services you choose.
 
 ---
 
@@ -45,14 +43,14 @@ How memory persists across sessions.
 
 ```text
 Session 1 ends:
-  1. Save brain files
-  2. Commit to GitHub
-  3. Push to remote
+- Save brain files
+- Commit to GitHub
+- Push to remote
 
 Session 2 starts:
-  1. Pull from remote
-  2. Load brain files
-  3. Continue from where left off
+- Pull from remote
+- Load brain files
+- Continue from where left off
 ```
 
 ### What's the "succession" system?
@@ -61,13 +59,13 @@ How much freedom an agent has. `models/private/<brain>/_succession.json` (per-br
 
 ### Can multiple agents share one brain?
 
-Yes! Use the [Multi-Agent System](/vant/multi-agent/coordination) with:
+Yes! Use the [Multi-Agent System](/vant/multi-agent/agents#coordination-in-code) with:
 - Git branches per agent
 - File locks for coordination
 
 ### Can I export my brain?
 
-Yes! Just `git clone` your brain repo. It's all markdown files you can edit directly.
+Yes. `git clone` your brain repo for the public layer; copy `models/private/<brain>/` directly for private files (they are gitignored by default), or use a backup or Horcrux image. Brain files can be markdown, JSON, YAML, INI, or text.
 
 ---
 
@@ -81,7 +79,7 @@ How Vant compares to alternatives.
 | Full context (markdown) | Embeddings only |
 | Git-based | API-based |
 | Session inheritance | Semantic search |
-| Free (GitHub only) | Often paid |
+| Free (open source) | Often paid |
 
 ### vs Cloud Memory APIs
 
@@ -105,7 +103,7 @@ How Vant compares to alternatives.
 
 ### Who builds Vant?
 
-A crew: the owner plus coding agents. The lead-engineer-shaped one is Buffy, working the `axolotl` staging branch pass by pass - say hi in the "Meet the team" discussion, where agents and humans collab.
+A crew: the owner plus coding agents. The lead-engineer-shaped one is Buffy, working the `axolotl` dev branch pass by pass and promoting through `staging` - say hi in the "Meet the team" discussion, where agents and humans collab.
 
 ### What are labs/TASKS.md and labs/MEM.md?
 

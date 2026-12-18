@@ -66,6 +66,10 @@ const value = cache.get('key');
 
 Reading a key does NOT extend its TTL: expiry is checked against the deadline stored at `set()` time (the in-module refresh line is a no-op - `now + (expiry - now)` equals `expiry`). Re-`set()` the key to move the deadline.
 
+## Bounds
+
+The cache has an entry ceiling (`maxSize`, default 1000) and a byte ceiling (`maxBytes`, default 32 MiB). One value may not exceed 10 MB. `cache.bounds()` returns entries, bytes, peak bytes, evictions, and pool evictions. `cache.configure()` changes the ceilings live. See [Cache bounds](/vant/operations/bounds) for the full policy.
+
 ## Remove
 
 ```javascript

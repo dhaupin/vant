@@ -291,6 +291,17 @@ async function run() {
         console.log('✅ Restore complete');
         
     } else if (subcmd === 'create') {
+        // A subcommand-level --help must print usage, not become the output path.
+        if (args[1] === '-h' || args[1] === '--help') {
+            console.log(`vant horcrux create [path] [password]
+
+  path      where to write the stone (default: <brain>/boot/<agent>-p_<password>.svg)
+  password  the decryption key; the text after p_ in the filename is the key
+
+Non-interactive: pass the password as the second argument. When stdin is not a
+terminal and no password is given, create refuses instead of waiting.`);
+            process.exit(0);
+        }
         // (pass 21) Default lands in the CURRENT BRAIN's boot dir with the
         // p_<password> naming convention, so boot-time discovery can find it.
         // The old default (models/public/boot/brain-<ts>.svg) was outside
@@ -312,9 +323,47 @@ async function run() {
         // with a fresh (often empty) one - silently, because the stone stays
         // valid. The guard runs BEFORE the password prompt: an operator who
         // typed the wrong verb should not have to authenticate first.
-        const explicitPath = args[1] && !String(args[1]).startsWith('-') ? args[1] : null;
+        // (vant#765) Positionals are the arguments that are NOT flags. Reading
+        // them by index made `create --brain=vant <path>` pass <path> as the
+        // PASSWORD, and `create --force <path>` ignore the path entirely.
+        const positionals = args.slice(1).filter((a) => typeof a === 'string' && !a.startsWith('-'));
+        const explicitPath = positionals[0] || null;
         const outputPath = explicitPath || path.join(REPO_ROOT, 'models', 'public', currentBrain, 'boot', `${currentBrain}-horcrux.svg`);
         const force = args.includes('--force') || args.includes('--overwrite');
+
+        // (vant#765) A guessed brain is only acceptable when the guess cannot be
+        // wrong. Runs before the password prompt and before the overwrite guard:
+        // an operator should not authenticate to learn the target is ambiguous.
+        try {
+            const resolved = resolveBrainPath();
+            let candidates = [];
+            try {
+                const dir = path.join(REPO_ROOT, 'models', 'private');
+                candidates = fs.readdirSync(dir, { withFileTypes: true })
+                    .filter((d) => d.isDirectory() && !d.name.startsWith('.'))
+                    .map((d) => d.name);
+            } catch (e) { candidates = []; }
+            const { brainAmbiguityVerdict } = require('../lib/horcrux-safe');
+            const brainVerdict = brainAmbiguityVerdict({
+                // The resolver's `source` reports `models/state.json` even for
+                // its fallback, so the FILE's existence is the honest signal.
+                stackPresent: fs.existsSync(path.join(REPO_ROOT, 'models', 'state.json')),
+                // `--brain=<name>` is the dispatcher's global channel: bin/vant.js
+                // validates it and sets VANT_BRAIN, which is the pin read here.
+                pinned: !!(process.env.VANT_BRAIN || resolved.pinned),
+                candidates,
+                force
+            });
+            if (!brainVerdict.allowed) {
+                console.error('\u274c ' + brainVerdict.message);
+                console.error('   [' + brainVerdict.code + ']');
+                process.exit(1);
+            }
+        } catch (e) {
+            console.error('\u274c horcrux create refused: the brain guard could not answer (' + e.message + ')');
+            process.exit(1);
+        }
+
         const brainPath = (() => {
             try {
                 const resolved = resolveBrainPath();
@@ -348,7 +397,7 @@ async function run() {
         // disclosure (a filename is world-readable metadata). A non-TTY
         // run with no password now REFUSES with guidance instead of
         // guessing; interactive runs get a terminal-hidden prompt.
-        const positionalPw = args[2];
+        const positionalPw = positionals[1];
         let password = positionalPw || process.env.VANT_BRAIN_PASSWORD || null;
         if (positionalPw) {
             console.error('⚠️  Passing the brain password as a CLI argument is DEPRECATED (it is readable in ps/cmdline).');
@@ -356,6 +405,11 @@ async function run() {
         }
         if (!password && process.stdin.isTTY) {
             const readline = require('readline');
+            if (!process.stdin.isTTY) {
+                console.error('vant horcrux create: a password is required and stdin is not a terminal.');
+                console.error('Pass it as the second argument: vant horcrux create <path> <password>');
+                process.exit(1);
+            }
             const rl = readline.createInterface({ input: process.stdin, output: process.stderr, terminal: true });
             process.stderr.write('Brain password: ');
             password = await new Promise((resolve) => {
@@ -367,6 +421,9 @@ async function run() {
             });
         }
         if (!password) {
+            if (!process.stdin.isTTY) {
+                console.error('vant horcrux create: no password and stdin is not a terminal, so there is nobody to prompt.');
+            }
             console.log('❌ Password required');
             console.log('Usage: vant horcrux create <path> <password>');
             console.log('   Or set VANT_BRAIN_PASSWORD env var');

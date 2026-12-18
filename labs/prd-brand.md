@@ -1,6 +1,6 @@
 # Vant Brand Voice & Naming — Product Requirements Document
 
-**Version:** 1.0 **Branch:** axolotl **Date:** 2026-09-23 **Status:** Approved by dhaupin, pending implementation **Companion:** prd-content.md (where and how this voice gets applied)
+**Version:** 1.0 **Branch:** axolotl **Date:** 2026-09-23 **Status:** Approved; voice, naming, and tagline rules are in active use across README, docs, and the site (updated 2026-12-16) **Companion:** prd-content.md (where and how this voice gets applied)
 
 ---
 

@@ -377,16 +377,26 @@ jobs:
           npm run lint
           npm run lint:web
 
-      - name: Docs style, links and frontmatter (the three halves CI never ran)
-        # `lint:docs` is five scripts; check-language.js and
+      - name: Docs style, links, frontmatter and nav (the four halves CI never ran)
+        # `lint:docs` is six scripts; check-language.js and
         # check-docs-truthfulness.js already run above as their own steps, so
-        # running `npm run lint:docs` here would duplicate them. These three ran
-        # NOWHERE in CI before this step: a dead link, a broken table or a bad
-        # frontmatter block merged green.
+        # running `npm run lint:docs` here would duplicate them. These four ran
+        # NOWHERE in CI before this step: a dead link, a broken table, a bad
+        # frontmatter block or a page missing from the sidebar merged green.
         run: |
           node scripts/check-docs-style.js
           node scripts/check-docs-links.js
           node scripts/check-docs-frontmatter.js
+          node scripts/check-docs-nav.js
+
+      - name: Dashboard issue gate (one issue per module check; a new open one fails)
+        # The dashboard is 47 module folders and every claim about a module
+        # ("it guides these tools", "it is pinned", "a pack attacks it") lived
+        # in a different file. The census joins them and refuses a NEW open
+        # issue; the accepted backlog is labs/issues/dashboard-baseline.json.
+        run: |
+          node scripts/dashboard-issues.js --check
+          node tests/dashboard-issues.test.js
 
       - name: Surface census gates (doc coverage, stateful helpers, locks, struct feeds)
         # The rest of `check:battery`'s local half: an MCP tool or bin with no

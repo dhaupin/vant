@@ -230,6 +230,15 @@
       "class": "not-sensitive",
       "why": "renders rows lib/health-report already judged; it decides nothing"
     },
+    "lib/horcrux-safe.js": {
+      "class": "storage",
+      "rows": [
+        {
+          "pack": "vant-brain",
+          "attack": "horcrux-create-refuses-a-guessed-brain"
+        }
+      ]
+    },
     "lib/islands.js": {
       "class": "storage",
       "noRow": {

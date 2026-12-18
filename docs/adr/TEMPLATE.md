@@ -9,13 +9,9 @@ nav_order: 152
 
 # ADR template
 
-Copy this file to `docs/adr/NNNN-short-slug.md`, with the next free four digits.
-The headings are required: `tests/adr-index.test.js` fails when one is missing.
+Copy this file to `docs/adr/NNNN-short-slug.md`, with the next free four digits. The headings are required: `tests/adr-index.test.js` fails when one is missing.
 
-A record is required when a change makes or changes a security decision: a
-capability gate, key material, a wall or a filter, taint, the audit chain, a
-freshness rule or the quarantine policy. A change that only repairs a defect
-inside an existing decision does not need one.
+A record is required when a change makes or changes a security decision: a capability gate, key material, a wall or a filter, taint, the audit chain, a freshness rule or the quarantine policy. A change that only repairs a defect inside an existing decision does not need one.
 
 ```markdown
 ---
@@ -75,6 +71,4 @@ each one, so a record cannot cite code that was renamed or deleted.
 
 ## What a record is not
 
-A record is not a roadmap. An open gap belongs in an issue. If the gap is worth
-naming beside the decision, name it in `Consequences` and link the issue, the way
-records 0007 and 0009 do.
+A record is not a roadmap. An open gap belongs in an issue. If the gap is worth naming beside the decision, name it in `Consequences` and link the issue, the way records 0007 and 0009 do.

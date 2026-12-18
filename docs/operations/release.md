@@ -9,9 +9,7 @@ description: Cutting a release - the two checkpoint artefacts, the ordered cut w
 
 # Release
 
-> The operational page for cutting a version. The readiness analysis behind it
-> (measured sizes, the exact registry 404s, the ancestry probe) lives in
-> `labs/checkpoint-0.8.6.md`; this page is what an operator follows.
+> The operational page for cutting a version. The readiness analysis behind it (measured sizes, the exact registry 404s, the ancestry probe) lives in `labs/checkpoint-0.8.6.md`; this page is what an operator follows.
 
 ## The two artefacts
 
@@ -54,7 +52,7 @@ Gate: the `test` workflow is green on `axolotl` and on both promotion PRs. Promo
 
 ### 2. Verify the promoted tree locally
 
-CI does not build every frontend, so a handful of signals are local-only:
+CI covers the frontends in its own jobs. Repeat the same checks locally against the promoted tree before a cut:
 
 ```bash
 npm ci
@@ -70,7 +68,7 @@ npm --prefix web/relay run build && npm --prefix web/relay run test:run
 node tests/release-verify.test.js
 ```
 
-Gate: every line exits 0. `web/dashboard` and `web/relay` are built here only; CI builds `web/home` alone.
+Gate: every line exits 0. CI builds `web/home` in `ci` and runs the `web-dashboard` and `web-relay` jobs; the list above repeats those checks on the promoted tree.
 
 ### 3. The first npm publish, by hand
 
@@ -132,10 +130,7 @@ The **Docker image is not covered**. Its base digest and layer ordering are a se
 
 ## Custody and rotation
 
-There is no long-lived signing key: the cut trusts a per-run OIDC identity and
-the registry's provenance attestation. Who holds each credential, how to rotate
-it, how to recover from a lost or compromised one, and what a consumer must do
-when it changes is on [Release Signing and Key Custody](/vant/operations/release-signing).
+There is no long-lived signing key: the cut trusts a per-run OIDC identity and the registry's provenance attestation. Who holds each credential, how to rotate it, how to recover from a lost or compromised one, and what a consumer must do when it changes is on [Release Signing and Key Custody](/vant/operations/release-signing).
 
 ## Do not dispatch a publish
 
@@ -171,7 +166,7 @@ The release job packs the served tarball and uploads it to the GitHub release; t
 
 The verify job requires the manifest on a cut by this lane. A `verify-only` re-run of a release cut before vant#676 warns instead, because that release never carried the file; the ladder's registry sha512 comparison still pins its bytes. To repair such a tag, upload both files once with `gh release upload <tag> vant-os-<version>.tgz vant-os-<version>.tgz.sha256 --clobber`.
 
-This is a digest, not an attestation: `release.yml` has no `actions/attest` step, and the npm side's provenance comes from `npm publish --provenance`. The manifest is recorded on the release and in the run summary, and a consumer can check it by hand:
+This file is a digest manifest, not an attestation. The lane also emits SLSA build provenance with `actions/attest-build-provenance` and keyless cosign bundles, and attaches them as `.provenance.json`, `.sbom.json`, and `.sigstore.json`. The npm side comes from `npm publish --provenance`. The digest manifest pins the served tarball bytes independently. It is recorded on the release and in the run summary, and a consumer can check it by hand:
 
 ```bash
 sha256sum -c vant-os-0.8.6.tgz.sha256    # the format is sha256sum's
