@@ -89,7 +89,7 @@ async function basicExample() {
   // Read it back
   const doc = await memory.query('lessons/sync-race');
 
-  // Raw category storage (through lib/storage): write and read
+  // Raw category storage: write through lib/brain, read through lib/storage
   const store = require('./lib/storage').get('brain');
   await brain.write('notes', 'goals', '# Notes\n- Learn more about Vant\n');
   const notes = store.get('notes', 'goals.md');
@@ -127,7 +127,7 @@ async function agentLoop() {
 
 ### With Locking (Multi-Agent Safe)
 
-Hold the brain lease while writing so two local agents do not overlap. Private memory files stay local and are gitignored by default; use backup or Horcrux for those, and commit tracked public files when you need them in git. For git branch isolation, see [Branches](/vant/multi-agent/branches).
+Hold the brain lease while writing so two local agents do not overlap. Private memory files stay local and are gitignored by default; use backup or Horcrux for those, and commit tracked public files when you need them in git. For git branch isolation, see [Agent Branch Workflow](/vant/multi-agent/agents#branch-api).
 
 ```javascript
 const brainLock = require('./lib/brain-lock');
@@ -213,6 +213,8 @@ async function mcpExample() {
 ```javascript
 const telegram = require('./lib/telegram');
 
+// Define runHealthCheck() and syncWithGitHub() for your bot.
+
 async function botSetup() {
   // Add command handlers
   telegram.onCommand('status', async (msg) => {
@@ -252,9 +254,10 @@ defaultEvent.on('sync:push:complete', (info) => {
 });
 
 // 2. Or send outbound HTTP webhooks in code with lib/webhooks:
-//    await webhooks.sendWebhook(url, payload) (the server refuses to bind
-//    without VANT_WEBHOOK_SECRET set; the `vant webhooks add` CLI is refused
-//    because there is no persistent registry).
+//    await webhooks.sendWebhook(url, 'POST', {}, payload). A webhook route
+//    refuses to register without a secret (VANT_WEBHOOK_SECRET or secret:);
+//    the `vant webhooks add` CLI is refused because there is no persistent
+//    registry.
 ```
 
 ### Version & Succession
@@ -318,6 +321,6 @@ Open a pull request with your example, or open an issue with the link and a shor
 ## Related
 
 - [Build Agent Tutorial](/vant/getting-started/agent-onboarding)
-- [Multi-Agent Tutorial](/vant/multi-agent/coordination)
+- [Multi-Agent Tutorial](/vant/multi-agent/agents#coordination-in-code)
 - [Telegram Bot Tutorial](/vant/integrations/telegram-bot)
 - [GitHub](https://github.com/dhaupin/vant) - star us!

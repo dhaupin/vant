@@ -94,6 +94,10 @@ Agent states:
 |-------|------|
 | idle | Spawned, waiting for work |
 | paused | Paused via `pause()` |
+| working | Running work handed to it through `delegate()` or `pollWork()` |
+| delegated | Async work queued through `delegateAsync()` |
+| approved | Last delegated work signed off with `approve()` |
+| rejected | Last delegated work rejected with `reject()` |
 | (removed) | After `terminate()` / `kill()` the agent is deleted from the roster |
 
 ---

@@ -794,8 +794,9 @@ export function PodAuditLedgerPanel({
 
 export function PodAuditLedger() {
   const property = useApp((s) => s.property);
+  const accountRole = useApp((s) => s.account?.role ?? null);
   const operatorSeat = useOperatorSeat();
-  const savedKey = auditSavedFiltersKey(property, operatorSeat);
+  const savedKey = auditSavedFiltersKey(property, operatorSeat, accountRole);
   const initialUrl: AuditFilterState =
     typeof window !== "undefined"
       ? auditUrlStateFromSearch(window.location.search)

@@ -13,7 +13,7 @@ The audit ledger chains rows with `seq` and `prev`, and signs a local head file.
 
 ## Sinks
 
-`lib/audit-anchor.js` publishes `{seq, hash, ts}` to each configured sink.
+`lib/audit-anchor.js` publishes the head (`version`, `seq`, `hash`, `count`, `at`, plus a MAC when `VANT_TOKEN_SECRET` is set) to each configured sink.
 
 | Sink | State |
 |---|---|
@@ -39,7 +39,7 @@ The local anchor and the offsite copy are written on the same append. The sink d
 
 ## Rotation
 
-`rotate()` returns a seam: `lastArchivedSeq`, `lastArchivedHash`, `firstKeptSeq`, `firstKeptPrev` and `linked`. Sequence numbers continue across the seam, so the archived file and the live file verify as one chain.
+`lib/audit.js` `rotate()` returns a seam: `lastArchivedSeq`, `lastArchivedHash`, `firstKeptSeq`, `firstKeptPrev` and `linked`. Sequence numbers continue across the seam, so the archived file and the live file verify as one chain.
 
 ## Posture
 

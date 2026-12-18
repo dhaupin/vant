@@ -34,6 +34,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Fixed reference drift in CLI, MCP, config, storage, and tool-capability docs; refreshed security and operations counts, ADR evidence, and getting-started setup, sync, and onboarding steps.
 - Fixed generator drift in `scripts/tool-contract.js` and broken relative links in `.github/SECURITY.md`; refreshed the stale schema path in `models/public/vant/schema/transport-protocol.md`.
 - Trimmed historical and internal-only sections from public docs (automation, bulkheads, web headers, storage, and the NSC9 industrial seed) and recorded page-level removal candidates in the docs review.
+- Merged useful content from nine redundant or placeholder pages into existing docs, then removed the pages: release posts, Linear status, Hall of Fame, RPC, branch and coordination deep dives, legal summary, legacy webhook tutorial, and the dated December 2026 tabletop record (archived under `labs/archives/docs`). Updated nav, links, stats, red-team log gate, tests, and clause-registry paths.
 
 ### Round 187: Shared frontend request guard, edge throttle and breaker hardening, and full-suite fixes
 

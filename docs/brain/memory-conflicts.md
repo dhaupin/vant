@@ -58,7 +58,7 @@ A write with **no** `expectRev` keeps last-wins, exactly as before. This is deli
 
 Covered:
 
-- `memory.state()` with `expectRev` (the state row family, `state/<key>.json`)
+- `memory.state()` with `expectRev` (the state row family, `state/<key>.json.md`)
 - `memory.forget()` with `expectRev`
 - `recall(key, { envelope: true })` reports `rev` and `legacyRevision`
 - `memory.learn()` with `expectRev` (a document; see below), and `memory.learnRev(key)` reads the revision to pass back
@@ -74,7 +74,7 @@ const { rev } = await memory.learnRev('notes/plan');        // 1
 await memory.learn('notes/plan', 'v2', { expectRev: rev }); // rev 2, or E_MEMORY_CONFLICT
 ```
 
-The revision is **reserved before the document bytes move**, so two checked writers cannot both pass the check and then overwrite each other. Two honest limits: a crash between the reservation and the document write leaves the revision one ahead of the file, and a write with **no** `expectRev` is still last-wins - the 8 existing `learn()` call sites are unchanged, exactly like the state doors.
+The revision is **reserved before the document bytes move**, so a checked writer that reads the reserved revision is refused before it writes the document. This narrows the window; it does not make the reservation atomic, as the limits below note. Two honest limits: a crash between the reservation and the document write leaves the revision one ahead of the file, and a write with **no** `expectRev` is still last-wins - the existing `learn()` call sites are unchanged, exactly like the state doors.
 
 The **semantic store** (`memory/experiences`, one JSON array rewritten whole) now **merges** instead of overwriting. An append re-reads the on-disk list and unions it with this process's rows by row `id` (older rows fall back to type + timestamp + payload), then applies the size cap to the OLDEST end. So a writer that loaded before a peer appended no longer erases the peer's row. `clear()` and `clearType()` pass no merge: a wipe must not resurrect what it erased.
 
@@ -105,7 +105,7 @@ try {
 
 - `keep: 'current'` keeps the stored value, `keep: 'attempted'` writes the refused one, and `keep: 'merged'` writes the value the caller supplies.
 - The resolution takes the next revision and writes a `memory_conflict_resolved` row to the audit chain: `{ key, kept, fromRev, toRev, resolvedBy, reason, currentWriters }`.
-- A tombstoned row is refused (`MEMORY_INPUT_INVALID`): there is nothing to resolve, and resurrecting takes an explicit `expectRev` write. The same code answers a bad `keep`, a missing `value` and an absent row.
+- A tombstoned row is refused (`MEMORY_INPUT_INVALID`): there is nothing to resolve, and resurrecting takes a separate explicit write (use `expectRev` when you want the revision check). The same code answers a bad `keep`, a missing `value` and an absent row.
 
 ## The operator verb
 

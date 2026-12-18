@@ -45,7 +45,7 @@ The `qdrant` and `weaviate` factories exist in `lib/connectors/index.js`, but th
 
 ## Not integrated (on purpose, for now)
 
-[Linear](/vant/integrations/linear) is a manifest stub only. The page exists so nobody mistakes it for a shipped door. It has no client code, no CLI, and no MCP tools.
+Linear is a manifest stub only. The `linear` key exists in `lib/islands.js` as a lazy slot, but no Linear client code ships: there is no connector, no `vant.linear` module, no MCP tools, and `islands.load('linear')` returns `null`. `linear.apiKey` is a masked placeholder with no consumer. To connect today, write a small script against the Linear GraphQL API and save the result to the brain. If you want this productized, open an issue with your workflow shape.
 
 ## Elsewhere in the docs
 

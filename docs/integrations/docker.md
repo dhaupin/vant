@@ -27,11 +27,12 @@ The image declares `EXPOSE 3456 3457`. Publish only the ports you need.
 docker run -d --name vant \
   -p 127.0.0.1:3456:3456 \
   -p 127.0.0.1:3457:3457 \
-  -e GITHUB_REPO=owner/repo \
   -e GITHUB_TOKEN=xxx \
   -v vant-models:/app/models \
   dhaupin/vant:latest
 ```
+
+For `vant sync`, mount a `config.ini` with `GITHUB_REPO=owner/repo` at `/app/config.ini`; `vant sync` reads the file, not the environment variable.
 
 The image has no `vant` executable on `PATH`. Run a CLI command through Node:
 
@@ -80,11 +81,11 @@ docker buildx build --platform linux/amd64,linux/arm64 -t dhaupin/vant --push .
 | Tag | Built from | Use for |
 |-----|------------|---------|
 | `latest` | current `main` | Local use or a moving deployment |
-| `vX.Y.Z` | a `v*` release tag | Pinned production version |
+| `X.Y.Z` | a `vX.Y.Z` release tag | Pinned production version (no leading `v`) |
 | `checkpoint-<label>` | a `checkpoint-*` tag | Mid-flight snapshot |
 | `v0.8.2`, `v0.8.4` | the corresponding release branch | Legacy release lines |
 
-The release workflow pushes signed images on eligible refs. See [Release Signing](/vant/operations/release-signing).
+The Docker workflow (`docker.yml`) pushes signed images on eligible refs. See [Release Signing](/vant/operations/release-signing).
 
 ## Volumes
 
@@ -121,7 +122,7 @@ Detection is content-based and idempotent. Repeat runs are no-ops.
 | Variable | Required | What |
 |----------|----------|------|
 | `GITHUB_TOKEN` | For GitHub sync | GitHub API token; never bake it into the image |
-| `GITHUB_REPO` | For GitHub sync | Brain repository, `owner/repo` |
+| `GITHUB_REPO` | No (for sync, use `config.ini`) | Read by the GitHub provider connector from the environment; `vant sync` reads `GITHUB_REPO` from `/app/config.ini` |
 | `VANT_SERVER_PORT` | No | REST/health port (default 3456) |
 | `VANT_MCP_PORT` | No | MCP port (default 3457) |
 | `VANT_SERVER_BIND` | No | REST bind address. Image default is `0.0.0.0`; use `127.0.0.1` with host networking if you want loopback |
@@ -133,7 +134,7 @@ Detection is content-based and idempotent. Repeat runs are no-ops.
 | `VANT_SERVER_CERT`, `VANT_SERVER_KEY` | No | TLS certificate and key paths for direct HTTPS |
 | `TELEGRAM_BOT_TOKEN` | For `bot` service | Telegram bot token |
 
-Secrets can be passed as environment variables or secret files. Do not commit them into a compose file or image layer.
+Pass secrets as environment variables (or `--env-file`). Do not commit them into a compose file or image layer.
 
 ## What the Dockerfile does
 

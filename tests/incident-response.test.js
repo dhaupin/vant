@@ -32,7 +32,7 @@ const path = require('path');
 
 const ROOT = path.resolve(__dirname, '..');
 const RUNBOOK = 'docs/operations/incident-response.md';
-const TABLETOP = 'docs/security/tabletop-2026-12.md';
+const TABLETOP = 'labs/archives/docs/tabletop-2026-12.md';
 const INDEX = 'docs/operations/index.md';
 const POLICY = '.github/SECURITY.md';
 

@@ -214,6 +214,13 @@ Surface: `lib/config.js` - env and config keys, the token secret and the purpose
 
 An accepted gap is a decision with an owner. It is not a blank cell and it is not a promise that nothing happens: the issue says what is built and what is missing. Read the list as the catalog's honest edge, and read [Known Gaps](/vant/security/known-gaps) for the same posture in prose.
 
+The accepted gaps in the tables above are:
+
+- `escrow-authority` R: #634 - metering is unverified; escrow debits are not reconciled against provider usage.
+- `escrow-authority` I: #587 - per-brain storage isolation landed, but escrow budget reads are still caller-addressed.
+- `islands` R: #625 - island definitions are brain data that can change runtime behaviour, and the source taxonomy needs pinning.
+- `islands` D: #625 - no declared bound on what an island may add.
+
 ## Related
 
 - [Security](/vant/security/) - the layer map this catalog measures
