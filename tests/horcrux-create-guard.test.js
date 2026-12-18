@@ -214,7 +214,7 @@ fs.writeFileSync(STONE, ORIGINAL);
     try {
         await spawnCollect(process.execPath, [path.join(TREE, 'bin', 'vant.js'), 'horcrux', 'create', TREE_STONE], {
             cwd: TREE,
-            env: Object.assign({}, process.env, { VANT_GATE_QUIET: '1', VANT_BRAIN_PASSWORD: 'probe-pw' }),
+            env: Object.assign({}, process.env, { VANT_GATE_QUIET: '1', VANT_BRAIN: '', VANT_BRAIN_PASSWORD: 'probe-pw' }),
             timeoutMs: 60000,
             label: 'horcrux create (ambiguous brain)'
         });
@@ -233,7 +233,7 @@ fs.writeFileSync(STONE, ORIGINAL);
     try {
         await spawnCollect(process.execPath, [path.join(TREE, 'bin', 'vant.js'), 'horcrux', 'create', '--force', forcedPath], {
             cwd: TREE,
-            env: Object.assign({}, process.env, { VANT_GATE_QUIET: '1', VANT_BRAIN_PASSWORD: 'probe-pw' }),
+            env: Object.assign({}, process.env, { VANT_GATE_QUIET: '1', VANT_BRAIN: '', VANT_BRAIN_PASSWORD: 'probe-pw' }),
             timeoutMs: 120000,
             label: 'horcrux create (--force + path)'
         });
