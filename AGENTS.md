@@ -2910,6 +2910,37 @@ The REST logs endpoint 401s with this token. What works: list the job's STEPS (`
 
 ### The permanent lane
 `security` is a red-team lane, not a promotion lane: preserve whatever it carries on a named branch (`redteam/...`) and then reset it to the promoted tip. Resetting first loses work; preserving first costs one push.
+## Discovery: 2026-12-02 - Round 198 (frontend keys: a dropped key and a lying hex check)
+
+A red-team walk over the dashboard's own `src/lib` (the newest, least-covered
+code in the tree) found two validators that disagreed with their own text.
+
+- **`stableKey` dropped a `__proto__` key.** The single-flight key is a sorted
+  copy built with `out[k] = ...` on `{}`; for `k === "__proto__"` that
+  re-parents the copy and the key never reaches the serialized form, so two
+  payloads differing only under `__proto__` produced ONE key and the guard
+  answered the second request with the first one's promise. Fix: null-prototype
+  copy (`Object.create(null)`), which makes the key an own property again.
+  Pin: the collision, the surviving key, and that the copy never inherits.
+- **`fromHex` truncated trailing garbage.** `Number.parseInt("1g", 16) === 1`,
+  so a per-byte NaN check accepted `1g` as a byte while the adjacent error text
+  claimed non-hex is refused. Fix: test the whole field (`^[0-9a-fA-F]*$`).
+  GCM bounded the impact; the defect is the lie, and the honest refusal now
+  arrives. Pins: strict refusal, odd-length refusal, and a real
+  seal/open round-trip as the over-rejection control.
+
+Laws:
+- `x[key] = v` is not a map write when `key` can be `__proto__`. Any "copy this
+  object with sorted keys" helper is a `__proto__` surface: use
+  `Object.create(null)`, and pin that the copy's prototype is `Object.prototype`.
+- A per-byte `parseInt` check is not a hex check. Test the whole string.
+- **Check before you build.** `vant#463` asked for the dashboard traveler
+  emit + ledger frame; both already existed (`src/lib/travel.ts` + `api.ts`,
+  `modules/traveler/lineage.tsx`) with 36 pins. Reading the tree first turned a
+  build into a closure.
+- The dashboard suite is now 1014 pins across 115 files (was 1010), and the
+  `stableKey`/`seal` fixes are the only changes: no pod code moved.
+
 ## Discovery: 2026-12-02 - Round 194 (the floor lane's other two suites, and the loader as the one door)
 
 Round 193 fixed the shallow clone and `status-result.test.js`'s `.ts` import. Main's push of the promoted tip (`7a18216e`) then ran the floor wall for the first time in weeks: `floor (2)` and `floor (5)` were the ONLY red jobs, and both were the same class round 193 had just named, in files it never opened.
