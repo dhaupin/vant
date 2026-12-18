@@ -61,6 +61,8 @@ Create a Cloudflare Pages project connected to this repo:
 | Build output directory | `dist` |
 | Node version | 22 |
 
+**Deploy lanes (vant#783).** This app deploys as a Cloudflare Pages project and nothing else: there is no container image and no npm package. The runtime IS the Pages Functions under `functions/` (workerd), and the repo ships no Wrangler config, so a container would have to re-implement that runtime with `wrangler pages dev` and would silently drop the functions it forgot to wire. Any family publish matrix that lists this app must say `docker: false`. `tests/check-web-headers.test.js` pins that no app under `web/` carries a `Dockerfile`: if one is ever added, the pin fails so this decision moves with the artifact.
+
 `functions/` deploys automatically with the project. Set the property origins and optional bindings from `functions/README.md` in Pages settings for both Production and Preview. Do not put `VITE_*` private values in code or build settings: Vite inlines them into the public browser bundle.
 
 ## Linting
