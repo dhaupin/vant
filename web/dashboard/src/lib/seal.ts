@@ -26,11 +26,13 @@ function toHex(bytes: Uint8Array): string {
 
 function fromHex(hex: string): Uint8Array {
   if (hex.length % 2 !== 0) throw new Error("the sealed data has an odd-length hex field");
+  // Strict, not per-byte parseInt: `parseInt("1g", 16)` answers 1, so a
+  // trailing-garbage field was silently truncated while the error text below
+  // claimed non-hex bytes are refused. A field is hex or it is not.
+  if (!/^[0-9a-fA-F]*$/.test(hex)) throw new Error("the sealed data contains a non-hex byte");
   const out = new Uint8Array(hex.length / 2);
   for (let i = 0; i < out.length; i++) {
-    const v = Number.parseInt(hex.slice(i * 2, i * 2 + 2), 16);
-    if (Number.isNaN(v)) throw new Error("the sealed data contains a non-hex byte");
-    out[i] = v;
+    out[i] = Number.parseInt(hex.slice(i * 2, i * 2 + 2), 16);
   }
   return out;
 }

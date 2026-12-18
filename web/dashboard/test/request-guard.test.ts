@@ -58,6 +58,19 @@ describe("shared frontend request guard", () => {
     expect(stableKey({ a: 1 })).not.toBe(stableKey({ a: 2 }));
   });
 
+  it("stableKey keeps a __proto__ key, so two payloads cannot share one single-flight key", () => {
+    // JSON.parse creates `__proto__` as an OWN property; assigning that key onto
+    // a `{}` copy re-parents the copy and drops the key, which collapsed two
+    // different requests onto one in-flight promise.
+    const a = JSON.parse('{"path":"/x","body":{"__proto__":{"evil":1},"q":1}}');
+    const b = JSON.parse('{"path":"/x","body":{"__proto__":{"evil":2},"q":1}}');
+    expect(Object.keys(a.body)).toContain("__proto__");
+    expect(stableKey(a)).toContain('"__proto__"');
+    expect(stableKey(a)).not.toBe(stableKey(b));
+    // the sort copies keys, it never inherits them
+    expect(Object.getPrototypeOf(JSON.parse(stableKey(a)).body)).toBe(Object.prototype);
+  });
+
   it("safeExternalUrl allows only absolute http(s) links", () => {
     expect(safeExternalUrl("https://example.com/a?x=1")).toBe("https://example.com/a?x=1");
     expect(safeExternalUrl("javascript:alert(1)")).toBeNull();
