@@ -24,6 +24,7 @@ require('./scratch-brain').scratchBrain('r122-integration');
 process.env.VANT_GATE_QUIET = '1';
 
 const assert = require('assert');
+const { importTypeScript } = require('./import-ts');
 const fs = require('fs');
 const path = require('path');
 
@@ -99,7 +100,7 @@ async function main() {
         assert.strictEqual(statusForResult(bare).refusal, false);
 
         const tsPath = path.join(ROOT, 'web', 'dashboard', 'src', 'lib', 'status-result.ts');
-        const mirror = await import(require('url').pathToFileURL(tsPath).href);
+        const mirror = await importTypeScript(tsPath);
         for (const shape of [flagged, bare]) {
             const js = statusForResult(shape);
             const ts = mirror.refusalOf(shape);
