@@ -56,6 +56,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 Measured after the fix: `node scripts/scan-config-readers.js` reports 96 declared, 81 read (was 80), 15 allow-listed, 0 unread, and one honest GAP left (`test.mode`, whose `isTest()` still gates nothing). Pins: `tests/escrow-persist-knob.test.js` (5) — the knob reaching the constructor and answering memory-only, an explicit caller value winning, the untouched default still persisting, the census naming neither knob as a gap, and the depth knob blocking a nested publish (the corroboration that the removed GAP was false); the two knob pins are red against the pre-fix module. `tests/scan-config-readers.test.js` keeps the recorded GAP list honest (`['test.mode']`).
 
+### Round 186j: `record-alg` minted a record under an unknown algorithm id (#773)
+
+**`statusOf()` answered `undefined` — a verdict outside its own vocabulary — and `seal()` went on to mint.** `ALGORITHMS` is a plain object literal and every lookup indexed it directly, so `ALGORITHMS['__proto__']` answered `Object.prototype`: a truthy non-entry that slipped past the `if (!entry) return 'unknown'` guard. `entry.status` was then `undefined`, so `seal()` skipped every refusal branch (it tests `'unknown'`, `'unsupported'`, `'deprecated'`) and signed the body under that id — directly contradicting the module's own guarantee that an unknown algorithm is never minted.
+
+The consequence is silent evidence loss, not forgery: `verifySealed` refuses such a record (`not-a-signature-record` / `alg-unavailable`), so a caller gets a "successful" seal that is permanently unverifiable. `algorithm()` also returned a bogus descriptor (`{kind: undefined, status: undefined}`) instead of `null`, and `deprecate('__proto__')` returned true.
+
+Fixed with one own-property accessor (`_entry`) used by `statusOf`, `algorithm`, `deprecate`, `seal`, `verifySealed` and `registerAlgorithm`. Pins: `tests/alg-agility.test.js` A13a–A13e — four fail against the pre-fix module (`seal` printed `MINTED alg=__proto__`), the fifth (verification stays closed) holds both ways by design. Neighbours green: mesh-team-snapshot 6, mesh-team-snapshot-wire 1, alg-agility 60.
+
 ### Round 186i: A team-scoped payload now reaches a ring member by default (#769)
 
 **The widening existed, tested and correct, behind an opt-in nobody would guess.** `lib/scope.js` widens `canAccess` on a local resolve MISS for a `team:` owner matching the topology's `jv.team`, for the node's OWN principal only — but it required `VANT_SCOPE_LOCAL_JV=1`, default OFF. So in a real ring the host broadcast, every member acked `{received:true, handlers:1, dispatched:0}`, and only an operator who knew the variable ever saw a payload: scoped traffic was a silent no-op out of the box (#769, reproduced on the four-node dogfood).

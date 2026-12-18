@@ -53,6 +53,10 @@
           "items": []
         },
         {
+          "name": "Round 186j: `record-alg` minted a record under an unknown algorithm id (#773)",
+          "items": []
+        },
+        {
           "name": "Round 186i: A team-scoped payload now reaches a ring member by default (#769)",
           "items": []
         },
