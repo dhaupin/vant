@@ -126,7 +126,7 @@ This lets you:
 
 1. **Copy, don't modify** - Start from public copies
 2. **Keep private changes** - Store in your private brain
-3. **Use descriptive names** - `vant-agent-fork` -> `my-custom-agent`
+3. **Use descriptive names** - the folder `vant-agent-my-custom-agent` has agent id `my-custom-agent`
 
 ## Related
 

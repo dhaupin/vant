@@ -37,8 +37,8 @@ Every path below comes from code that writes it. If a path is not on this list a
 | Path | Who writes it | Covered by |
 |------|---------------|------------|
 | `/app/models/private/<brain>/**` | brain files (`lib/brain.js` -> `primitives.atomicWriteFile`), the file store (`VANT_STORAGE_PATH`, default `models/private`, `lib/config.js`), and the infrastructure dirs named in `lib/boot.js` (`state`, `orgchart`, `bus`, `boot`, `stream`, `sessions`, `tmp`, `cache`) | `vant-models` volume |
-| `/app/models/private/<brain>/.locks/` | lease files for the brain, habitat, and escrow (`lib/brain-lock.js` `LOCK_DIR`, `lib/habitat.js`, `lib/escrow.js`) | `vant-models` volume |
-| `/app/models/private/.locks/.lock-<brain>.json` | the mutex root one level above the per-brain dirs (`lib/brain-lock.js`) | `vant-models` volume |
+| `/app/models/private/<brain>/.locks/` | mutex lock files for the brain, habitat, and escrow (`lib/lock.js` `LOCK_DIR`, `lib/habitat.js`, `lib/escrow.js`) | `vant-models` volume |
+| `/app/models/private/.locks/.lock-<brain>.json` | the authorization lease root one level above the per-brain dirs (`lib/brain-lock.js` `LOCK_DIR`) | `vant-models` volume |
 | `/app/models/state.json` | the brain stack pointer and receipts (`lib/brain.js`) | `vant-models` volume |
 | `/app/models/tmp-space/{workspace,shared}` | the tmp spaces (`lib/tmp.js` `_getPath()`, anchored at the brain storage base path; `shared` is the handoff area) | `vant-models` volume |
 | `/tmp/vant-events/` | the event spool (`lib/event.js`) | tmpfs `/tmp` |
@@ -63,11 +63,11 @@ Nothing else is written. In particular the runtime does not need `/app` itself, 
 
 - **No custom seccomp profile ships.** Docker's default profile is the maintained baseline. A hand-trimmed allow-list for Node that nobody has run against this image breaks a release and then gets relaxed to `unconfined` - worse than the default. A host that needs a stricter profile passes `--security-opt seccomp=<file>` and runs the check below first.
 - **No `pids_limit` is set.** The runtime forks for shell, git, and connectors, so a low limit breaks `vant shell` before it limits an attacker. A host that does not use those verbs can add `pids_limit: 256`.
-- **No attestation or signature claim.** Image signing is its own issue; this page only describes the runtime flags.
+- **No attestation or signature claim is made here.** Image signing and provenance live in the Docker workflow; this page only describes the runtime flags.
 
 ## Check it on a real host
 
-This repository's CI cannot run the image (no docker in the build environment), so the checks below are the operator's. Run them after a release:
+The CI `verify` job in `.github/workflows/docker.yml` boots the image under these flags on every pull request and on pushes to `axolotl` and `staging`. To repeat the full check yourself after a release, run:
 
 ```bash
 # 1. The container comes up healthy under the flags.

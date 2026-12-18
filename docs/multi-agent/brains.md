@@ -32,7 +32,7 @@ The runtime API switches and manages brains:
 const brain = require('./lib/brain');
 
 brain.setMode('dual');        // 'dual' | 'public' | 'private' | 'remote'
-brain.getBrainPath();          // current private brain path
+brain.getBrainPath();          // active brain path
 brain.getPublicPath();         // current public brain path
 ```
 

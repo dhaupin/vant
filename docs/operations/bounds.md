@@ -20,7 +20,7 @@ nav_order: 122
 
 A write is admitted only when both ceilings accept it. Whichever trips first evicts.
 
-A ceiling read from options uses `??`, not `||`. An explicit `0` is a value and is not replaced by the default: a zero `maxBytes` refuses every write, and a zero `maxPools` keeps no buffer. Both are fail-closed readings of an operator who asked for nothing, never a silent fall back to the default.
+In the constructor, `maxBytes` and `maxPools` use `??`, not `||`. An explicit `0` is a value and is not replaced by the default: a zero `maxBytes` refuses every write, and a zero `maxPools` keeps no buffer. Both are fail-closed readings of an operator who asked for nothing, never a silent fall back to the default. The entry ceiling and `defaultTTL` still use `||`, so an explicit `0` there becomes the default.
 
 The unit is the length of the string that sits in memory, or the length of the JSON text for a value that is not a string. That is the same unit the 10 MB per-value check uses. For ASCII this is also the byte count. For text with wide characters it undercounts, so treat it as a lower bound on memory, not a byte meter.
 
@@ -64,7 +64,7 @@ const b = cache.bounds();
 
 ## Changing a ceiling
 
-`configure({ maxBytes: n })` and `configure({ maxSize: n })` take effect at once. A tighter ceiling evicts down to the new limit in the same call, so a caller that lowers the ceiling for a low-memory lane does not keep the old bytes until the next write.
+`configure({ maxBytes: n })` and `configure({ maxSize: n })` take effect at once for a positive value. A tighter ceiling evicts down to the new limit in the same call, so a caller that lowers the ceiling for a low-memory lane does not keep the old bytes until the next write. The current `configure()` path checks truthiness, so `0` is ignored there; pass `0` to the constructor to refuse every write or pool.
 
 ## What this page does not bound
 

@@ -221,9 +221,9 @@ const note = notices.post({ title: 'Q3 platform call set: thursday-1400utc (3 or
 
 ## Related
 
-- [Webhooks](/vant/operations/webhooks) - the signed wire the steward's legs ride
+- [Automation](/vant/operations/automation#webhooks) - the signed wire the steward's legs ride
 - [Network](/vant/operations/network) - domains, allowlists, and transport posture
-- [Multi-Agent Coordination](/vant/multi-agent/coordination) - single-install crew patterns
+- [Agent Branch Workflow](/vant/multi-agent/agents#coordination-in-code) - single-install crew patterns
 - [Best Practices](/vant/security/best-practices) - hardening a self-hosted deployment
 - [Deployment](/vant/getting-started/deploy) - production install guidance
 - [Testing](/vant/operations/testing) - how the mechanisms above are pinned

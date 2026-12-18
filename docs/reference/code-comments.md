@@ -79,7 +79,7 @@ Use for:
 
 ### Don't
 
-- Use em dashes (,) - use short dashes (-)
+- Do not use em dashes. Use short dashes (-).
 - Use AI clichés (leverage, unlock, empower, seamless)
 - Restate obvious code
 - Use passive voice
@@ -139,7 +139,7 @@ function getUser(name) {
 - [ ] SECURITY section if handling credentials
 - [ ] No stale TODO/FIXME
 - [ ] No AI clichés
-- [ ] Short dashes (- not ,)
+- [ ] No em dashes (use -)
 
 ---
 

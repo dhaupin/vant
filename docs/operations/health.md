@@ -28,7 +28,7 @@ description: What `vant health` checks, the --json contract, strict mode, the ca
 | `debris` | Are there stranded `<file>.<uuid>` temps left by a crash? |
 | `migration` | Is the brain layout current, or is a migration pending? A corrupt marker or a newer layout is a fail. |
 | `state` | Has any module state write been refused in this process, and why (`locked`, `read-denied`, `disk-corrupt`, `merge-failed`, `write-failed`, `unavailable`, `capability-denied`, or a hydrate refusal)? A refusal protects the file, so this is a WARN, not a break, but it means that module's state is not being saved. |
-| `audit-ledger` | Does the audit ledger match its own digests and chain? Torn, salvaged, truncated or unreadable trails are reported. |
+| `audit-ledger` | Is the audit ledger file readable JSON with an entries array, and is there evidence of a prior salvage? Unreadable or torn trails fail, and `.audit.json.corrupt-*` evidence warns. It does not recompute row digests or check truncation; `vant doctor --security` (`audit-chain`) and `audit.verify()` do. |
 | `audit-archives` | Are the archives under `models/audit-rotate/` inside the file and byte ceilings? See [Log Bounds](/vant/operations/logs). |
 | `escrow-budget` | Is the escrow ledger readable, and are its budget rows well-formed and within their limits? |
 | `chain-witness` | Did every settled MCP tool call in this process ride the security chain? |
@@ -47,7 +47,7 @@ The list is per process. A refusal is an event, not a fact about the disk, and r
 | `--json` | Print one JSON object on stdout and nothing else |
 | `--strict` | Treat `warn` rows as fatal too, so only a fully green tree exits 0 |
 | `--sweep` | Remove age-guarded stranded write temps instead of only reporting them |
-| `-q`, `--quiet` | Minimal output |
+| `-q`, `--quiet` | Accepted for compatibility; the report is already terse |
 | `-h`, `--help` | Show usage |
 
 There are four check statuses: `ok`, `warn`, `unknown`, and `fail`. Ranking is `fail` over `unknown` over `warn` over `ok`.
@@ -117,11 +117,13 @@ When a legacy value is set and disagrees with the resolved brain, health prints 
 
 `GET /health` on the REST sidecar is cheap liveness: `{ face, version, status, uptime }`. It stays cheap because a deep check on every probe is a load and DoS concern. The `face` names which door answered (`api`, `mcp`, or `server`), because all three HTTP faces serve `/health`.
 
-`GET /health?deep=1` returns the same verdicts as `vant health --json` through `lib/health-report.js`. It is auth-gated by the server's existing chain: when `authRequired` is on and no valid key arrives, the door answers `401` instead of a report. The deep path uses a short internal budget (3 seconds) and answers `{ ok: false, error: "timeout", budgetMs }` rather than hanging.
+`GET /health?deep=1` returns the same verdicts as `vant health --json` through `lib/health-report.js`. It is auth-gated by the server's existing chain: when `authRequired` is on and no valid key arrives, the door answers `401` instead of a report. The deep path uses a short internal budget (3 seconds) and answers a failed verdict with `status: "fail"`, `exitCode: 1`, `error: "timeout"`, and `budgetMs` rather than hanging.
 
 ## Sweeping debris
 
 ```bash
-vant health            # REPORT stranded write temps (never mutates)
+vant health            # REPORT stranded write temps (it does not remove them)
 vant health --sweep    # REMOVE them (age-guarded; fresh temps are untouched)
 ```
+
+Without `--sweep`, `vant health` reports debris and leaves it. The human run can still write one thing: a first `.brain-anchor.jsonl` baseline when the tree has no failing check and no anchor yet. `--json` and the deep door never write.

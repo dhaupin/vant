@@ -33,7 +33,7 @@ The attenuation law is the intersection:
 - request is absent: the child inherits the parent set, never wider.
 - both are sets: the result is parent intersect request.
 
-A spawn that names a capability set and no parent is REFUSED with `E_DELEGATION_PARENT_UNKNOWN`. A grant that cannot be verified is not made. A grant and a refusal both write an audit row, and the row carries the chain (`actor <- delegator <- operator`) so the evidence names who asked.
+A spawn that names a capability set and no parent is REFUSED with `E_DELEGATION_PARENT_UNKNOWN`. A grant that cannot be verified is not made. A grant and a refusal both write an audit row, and work rows carry the chain (`actor <- delegator <- operator`) so the evidence names who asked.
 
 Minting or handing off work requires `canSpawn`, not the generic execute power.
 

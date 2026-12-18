@@ -11,7 +11,7 @@ description: Vant memory systems - the brain files, the memory store, brain sear
 
 > The reason Vant exists. Three systems, all in your repo.
 
-Vant memory is not one thing. It is three systems with different jobs, plus two specialist formats. All of them store data as files under `models/` in your repository.
+Vant memory is not one thing. It is three systems with different jobs, plus specialist formats. All of them store data as files under `models/` in your repository.
 
 | System | Job | Page |
 |--------|-----|------|

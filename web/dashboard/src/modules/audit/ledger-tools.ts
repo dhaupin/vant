@@ -92,8 +92,17 @@ export function withAuditUrlState(search: string, state: Partial<AuditFilterStat
 }
 
 /** Saved filters stay per property and seat in this browser. */
-export function auditSavedFiltersKey(property: string, operatorSeat: boolean): string {
-  return `${AUDIT_SAVED_FILTERS_PREFIX}${safeProperty(property)}:${operatorSeat ? "operator" : "guest"}`;
+export function auditSavedFiltersKey(
+  property: string,
+  operatorSeat: boolean,
+  role?: string | null,
+): string {
+  const seat = operatorSeat
+    ? "operator"
+    : role === "admin" || role === "viewer"
+      ? role
+      : "guest";
+  return `${AUDIT_SAVED_FILTERS_PREFIX}${safeProperty(property)}:${seat}`;
 }
 
 export function auditFilterId(name: string, taken: readonly string[] = []): string {
