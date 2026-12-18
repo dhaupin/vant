@@ -717,6 +717,29 @@ function seat(report, root) {
     return { brain, org: org.id, depts: report.lanes.length, teams: seats.length, seats };
 }
 
+/**
+ * `--json` promises "the report on stdout", but `build()` loads lib modules
+ * that print at load time (lib/compute.js logs one line per connector), so the
+ * report arrived behind a wall of `[COMPUTE]` chatter and no caller could
+ * JSON.parse it. In `--json` mode stdout carries the report alone: whatever the
+ * build writes goes to stderr instead.
+ */
+function withStdoutCaptured(fn) {
+    const original = process.stdout.write.bind(process.stdout);
+    const captured = [];
+    process.stdout.write = (chunk, enc, cb) => {
+        captured.push(typeof chunk === 'string' ? chunk : String(chunk));
+        if (typeof cb === 'function') cb();
+        return true;
+    };
+    try {
+        return fn();
+    } finally {
+        process.stdout.write = original;
+        if (captured.length > 0) process.stderr.write(captured.join(''));
+    }
+}
+
 function main() {
     const opts = parseArgs(process.argv.slice(2));
     if (opts.error) { console.error(opts.error); process.exit(2); }
@@ -724,7 +747,7 @@ function main() {
         console.log('node scripts/dashboard-issues.js [--check] [--json] [--seat] [--pair a,b]');
         process.exit(0);
     }
-    const report = build(ROOT);
+    const report = opts.json ? withStdoutCaptured(() => build(ROOT)) : build(ROOT);
     if (report.error) { console.error(report.error); process.exit(2); }
 
     const open = report.issues.filter((i) => i.verdict === 'open');
