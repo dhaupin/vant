@@ -182,7 +182,21 @@ function s2ChildSource(tag) {
             for (let i = 0; i < 40; i++) {
                 const batch = {};
                 batch['p' + tag + '_' + i] = i + 1;
-                await brain.saveNeuronState(batch);
+                // A loaded shard can starve the peer past the default 500ms
+                // lock wait. An explicit refusal is safe to retry; a silent
+                // lost update (the defect this pin grades) still fails the
+                // final key-count assertions.
+                let saved = false;
+                for (let attempt = 0; attempt < 20 && !saved; attempt++) {
+                    try {
+                        await brain.saveNeuronState(batch);
+                        saved = true;
+                    } catch (e) {
+                        if (!/state\.json write refused: locked/.test(String(e && e.message))) throw e;
+                        await new Promise((r) => setTimeout(r, 25));
+                    }
+                }
+                if (!saved) throw new Error('state.json lock stayed held for key ' + ('p' + tag + '_' + i));
             }
             console.log(JSON.stringify({ ok: true, tag }));
         })().catch((e) => console.log(JSON.stringify({ error: e.message, tag })));
