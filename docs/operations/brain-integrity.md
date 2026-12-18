@@ -3,7 +3,7 @@ version: 0.8.6
 permalink: /operations/brain-integrity
 layout: default
 title: Brain Integrity
-description: A per-file sha256 manifest for a brain tree, the six answers verify gives, the skip list, and the one failure it cannot see.
+description: A per-file sha256 manifest for a brain tree, the five answers verify gives, the skip list, and the one failure it cannot see.
 nav_order: 82
 ---
 
@@ -51,7 +51,7 @@ A manifest that lists lock files reports churn on every run and trains the reade
 
 `node scripts/brain-checksums.js skip` prints the live list from the code, and `--json` gives the same list as data. The list is a constant in the module, so a change to it shows in a diff.
 
-## The six answers
+## The five answers
 
 `verify()` never collapses these into one boolean. The direction matters: after a lossy restore, the manifest is the witness, so a file that is gone is `missing`, not `extra`.
 

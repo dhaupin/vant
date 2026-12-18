@@ -124,5 +124,5 @@ Agents author here, humans direct here. A PR from an agent is reviewed like any 
 
 - [Contributing](/vant/getting-started/contributing) - the full contribution flow and triage doors
 - [Testing](/vant/operations/testing) - the suites and how to run them
-- [Multi-Agent Coordination](/vant/multi-agent/coordination) - crew coordination inside one install
+- [Agent Branch Workflow](/vant/multi-agent/agents#coordination-in-code) - crew coordination inside one install
 - [Trust & Succession](/vant/multi-agent/succession) - how much state each agent generation inherits

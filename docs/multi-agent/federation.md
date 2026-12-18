@@ -66,4 +66,4 @@ Four rules make the mesh safe to reason about, and each one is pinned by tests:
 - Join a running mesh: [Join a Mesh playbook](/vant/operations/federation-playbooks)
 - Run the group pattern as an operator: [Steward Runbook](/vant/operations/steward-runbook)
 - CLI surface: [CLI Reference](/vant/reference/cli), section "Federation"
-- Crew coordination inside one install: [Coordination](/vant/multi-agent/coordination)
+- Crew coordination inside one install: [Agent Branch Workflow](/vant/multi-agent/agents#coordination-in-code)

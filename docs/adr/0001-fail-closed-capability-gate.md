@@ -3,7 +3,7 @@ version: 0.8.6
 permalink: /adr/0001-fail-closed-capability-gate
 layout: default
 title: "ADR 0001: A capability gate that cannot answer refuses"
-description: Absent sandbox allows with one warning, present but unusable sandbox refuses typed, and a rate limiter that answers nothing is not a permission.
+description: Absent sandbox allows, an untouched default stub warns once, a present but unusable sandbox refuses typed, and a rate limiter that answers nothing is not a permission.
 nav_order: 142
 ---
 
@@ -21,9 +21,9 @@ Two more shapes read as consent. A sandbox module that failed to load fell into 
 
 ## Decision
 
-- A process with no sandbox at all allows, with one advisory per message per minute. This is the standalone posture: `npx vant` must work without a sandbox.
+- A process with no sandbox at all allows. An untouched default stub allows with one advisory per message per minute. The absent case is the standalone posture: `npx vant` must work without a sandbox.
 - A sandbox that is present but cannot be asked refuses with `GATE_SANDBOX_UNAVAILABLE`, and the refusal names the cause. Presence without a verdict is not absence.
-- A rate limiter that is missing, injected without `check()`, throws, or answers no verdict refuses, and the refusal sticks for the process.
+- A rate limiter that answers nothing is not a permission: an injected limiter without `check()`, that throws, or that answers no verdict refuses, and the refusal sticks for the process. The built-in limiter is a per-key sliding window with no dependency on `qos`.
 - The one warning is keyed by message, not by scope, so one invocation prints one sentence.
 
 ## Consequences
@@ -38,7 +38,7 @@ A partial build or a broken dependency stops traffic instead of running open. Th
 
 ## Evidence
 
-- `lib/gate.js` line 169: `checkCapability` answers a verdict, and line 178 refuses when the sandbox module is present but unusable.
+- `lib/gate.js` line 169: `checkCapability` answers a verdict, and line 178 starts the refusal branch when the sandbox module is present but unusable (it returns at line 180).
 - `lib/gate.js` line 379: `getSandbox()` hands back `_unavailableSandbox()` (line 352) that carries `_sandboxUnavailable` (line 356), never `null`, for that case.
 - `lib/security.js` line 49: the security layer routes its read and write probes (lines 49 and 56) through `gate.checkCapability` instead of probing the sandbox directly.
 - `tests/security-hardening.test.js` line 234: the regression block that keeps the configured-sandbox hole closed (pins at lines 239, 248 and 258).

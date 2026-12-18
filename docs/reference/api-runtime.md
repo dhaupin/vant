@@ -74,7 +74,9 @@ await vant.learn(key, content, { ttl, expiresAt })
 | options.ttl | number | TTL in milliseconds (clamped to 1 minute through 100 years) |
 | options.expiresAt | Date | Absolute expiry; overrides `ttl` |
 
-**Returns:** `{ success: true, key, ttl }`.
+**Returns:** `{ success: true, key, ttl }` when the audit call succeeds.
+
+**Current caveat:** `learn()` passes an object to `audit.log()` where the audit API expects an action string. That call throws `E_AUDIT_ACTION_INVALID` after the brain write and memoize step. If the call rejects with that code, treat the document as written and cached. For a working audited write today, use `pkg.memory.learn()`.
 
 ---
 
@@ -101,7 +103,7 @@ await vant.remember(key)            // recall
 
 ### act(operation, opts)
 
-Run an operation through the security chain and the lease serializer.
+Run an operation through the security chain, under the brain authorization lease and an in-process serializer.
 
 ```javascript
 await vant.act(() => doWork(), { validation })

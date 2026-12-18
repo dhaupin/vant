@@ -43,12 +43,12 @@ The validator refuses nine ways a row can go false: a bad id, a duplicate id, a 
 | A.5.7 | Threat intelligence | `scripts/cve-clock.js` | `tests/cve-clock.test.js` |
 | A.5.15 | Access control | `lib/gate.js` `checkCapability` | `scripts/capability-matrix.js` |
 | A.5.17 | Authentication information | `lib/encrypt.js` `hmacSign` | `tests/encrypt.test.js` |
-| A.5.24 | Incident management planning | `docs/operations/incident-response.md` | `docs/security/tabletop-2026-12.md` |
+| A.5.24 | Information security incident management planning | `docs/operations/incident-response.md` | `labs/archives/docs/tabletop-2026-12.md` |
 | A.5.28 | Collection of evidence | `lib/audit.js` `verify` | `tests/audit-chain-truncation.test.js` |
 | A.5.33 | Protection of records | `docs/security/erasure.md` | `tests/erasure-chain.test.js` |
-| A.5.34 | Privacy and personal data | `lib/redact.js` | `docs/security/privacy.md` |
+| A.5.34 | Privacy and protection of personal data | `lib/redact.js` | `docs/security/privacy.md` |
 | A.8.2 | Privileged access rights | `lib/sandbox.js` `can` | `tests/sandbox.test.js` |
-| A.8.8 | Technical vulnerability management | `scripts/sbom.js` | `docs/security/advisories.md` |
+| A.8.8 | Management of technical vulnerabilities | `scripts/sbom.js` | `docs/security/advisories.md` |
 | A.8.10 | Information deletion | `lib/erasure.js` `subjectRef` | `tests/erasure-chain.test.js` |
 | A.8.12 | Data leakage prevention | `scripts/scan-leaks.js` | `docs/security/egress.md` |
 | A.8.16 | Monitoring activities | `scripts/doctor-security.js` | `docs/security/clock.md` |
@@ -81,10 +81,10 @@ The quality clauses have their own registry: `lib/conformance/iso9001.json`, doc
 
 The binding runs both ways. Every row's test must declare `clause('<id>'`, and every clause the test walks must have a row, so an assertion without a row fails and a row without an assertion fails. `tests/iso9001-carriers.test.js` also reads the registry and refuses a clause the registry does not list. The registry names three clauses this tree cannot evidence (6.1 risks, 7.2 competence, 9.2 internal audit) under `gaps`, because a map that only holds green rows says nothing about the clauses nobody wrote.
 
-The pins are `tests/conformance-registry.test.js` (D1, D3). D4 to D10 build a broken registry and assert the named refusal, and D12 to D14 grade the CLI exit codes: 0 on a clean file, 1 on a dangling row, and 2 when the file cannot be read, because unmeasurable is not all clear. The schema ships as JSON Schema for other tools, and the validator enforces the same rules without a new dependency; D3 pins the two required-key lists to each other so they cannot drift.
+The pins are in `tests/conformance-registry.test.js`, D1 to D14. D1 and D2 grade the committed file and its rows, D3 pins the schema and validator required-key lists to each other, D4 to D10 build a broken registry and assert the named refusal, D11 pins the test-file binding, and D12 to D14 grade the CLI exit codes: 0 on a clean file, 1 on a dangling row, and 2 when the file cannot be read, because unmeasurable is not all clear. The schema ships as JSON Schema for other tools, and the validator enforces the same rules without a new dependency.
 
 ## What this is not
 
 This is a mapping, not a certificate. ISO 27001 certifies an organisation against an audited management system; no file in a repository can do that. The validator proves that a path exists and, when a string is named, that the string is in the file. It does not prove the artefact satisfies the clause: that is the reviewer's decision, and each row's `note` records the reason it was taken.
 
-The pins live in `tests/clause-registry.test.js`. C3 to C11 build a broken registry and assert the named refusal, so a validator that only checked JSON syntax fails them. C10 and C11 grade the CLI exit code, because a gate that always exits 0 cannot fail a build.
+The pins live in `tests/clause-registry.test.js`. C1 and C2 grade the committed registry and its rows, C3 to C9 build a broken registry and assert the named refusal, so a validator that only checked JSON syntax fails them, and C10 and C11 grade the CLI exit code on the clean and broken registries, because a gate that always exits 0 cannot fail a build.

@@ -78,7 +78,7 @@ On this tree it reports **0 findings** and **2 known gaps**:
 
 | Gap | Why it stays open |
 |---|---|
-| `lib/connectors/sidecar.js:85` | `this.lang = options.lang` has no allow-list, so a caller can name a path outside `lib/connectors`. The fix is a frozen connector table |
+| `lib/connectors/sidecar.js:85` | `this.lang` comes from `options.lang` and reaches `require('./' + this.lang)` with no allow-list, so a caller can name a path outside `lib/connectors`. The fix is a frozen connector table |
 | `bin/build-test.js:68` | a dev-only script requires a path built from `__dirname`; no untrusted caller reaches it, and it should still use a literal |
 
 ## What this page does not claim

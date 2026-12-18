@@ -74,6 +74,6 @@ The classes gated are `models/private/`, `secrets/`, `state/` and `.env`, anchor
 ## What is not covered
 
 - The old 49 paths are still fetchable. This page and the ratchet do not change that.
-- The script is not wired into a workflow yet. It runs by hand and in its test suite (`tests/history-paths.test.js`, 32 pins). A CI step is the natural next move.
+- The script is not wired into a workflow yet. It runs by hand and in its test suite (`tests/history-paths.test.js`, 33 checks). A CI step is the natural next move.
 - The baseline is a path list, not a content audit. It proves which files are in history, not what a stranger can learn from them.
 - A rewrite would need a follow-up measurement: after `filter-repo`, the honest move is to shrink `BASELINE` to what remains, which is what `E_BASELINE_STALE` will demand.
