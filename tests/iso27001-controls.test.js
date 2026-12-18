@@ -160,7 +160,7 @@ async function cli(args) {
         const runbook = fs.readFileSync(path.join(ROOT, 'docs', 'operations', 'incident-response.md'), 'utf8');
         assert.ok(/contain/i.test(runbook), 'the runbook names containment');
         assert.ok(/Step|##/.test(runbook), 'the runbook is ordered, not a paragraph');
-        const tabletop = fs.readFileSync(path.join(ROOT, 'docs', 'security', 'tabletop-2026-12.md'), 'utf8');
+        const tabletop = fs.readFileSync(path.join(ROOT, 'labs', 'archives', 'docs', 'tabletop-2026-12.md'), 'utf8');
         assert.ok(/2026-12/.test(tabletop), 'the tabletop record is dated');
         return 'the runbook is written and a dated tabletop walked it';
     });

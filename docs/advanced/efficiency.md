@@ -22,8 +22,10 @@ Vant's state IS your files, so most efficiency work is about not doing needless 
 `lib/cache.js` is the process-local cache with TTL semantics, and `lib/tmp.js` fronts it for scratch values:
 
 ```javascript
-tmp.cacheSet('session', data, 3600000);  // 1 hour TTL
-const val = tmp.cacheGet('session');     // null when expired
+const tmp = require('./lib/tmp');
+
+tmp.cacheSet('session', data, 3600000);  // 1 hour TTL; resolves to { cached: 'session' }
+const val = tmp.cacheGet('session');     // { key, value } or { error: 'not found', code: 'NOT_FOUND' }
 ```
 
 There is no automatic HTTP conditional-get layer in the connectors today: if a GitHub call is hot in your loop, cache its result yourself with the helper above rather than waiting on the rate budget.
@@ -42,8 +44,8 @@ await embed.generateBatchStack(texts);            // batch across the whole brai
 ## Compress what you keep
 
 - `vant compress <file_or_folder>` emits entropy-patched `.vpatch` files (see [Entropy Patching](/vant/reference/entropy))
-- `vant rerank compress <file>` squeezes a results file down before it feeds an LLM context (see [Rerank](/vant/advanced/rerank))
-- `vant prune` drops stale and fluff files from a brain's prune category dirs; the brain's own markdown is never a candidate (see [Pruning](/vant/memory/prune))
+- `vant rerank compress` squeezes brain memories down before they feed an LLM context (see [Rerank](/vant/advanced/rerank))
+- `vant prune --force` drops stale and fluff files from a brain's prune category dirs (a plain `vant prune` is a preview unless `prune.autoClean` is true); the brain's own markdown is never a candidate (see [Pruning](/vant/memory/prune))
 
 ## Trim the context, not the data
 
@@ -57,7 +59,7 @@ await embed.generateBatchStack(texts);            // batch across the whole brai
 - `--no-migrate` skips the layout migration check
 - `--sync` opts INTO pulling (`vant sync pull`); pushing is always explicit via `vant sync --push`
 
-So the cheapest startup is already the default: `vant start` and skip both migration and sync explicitly only when you know why.
+So the cheapest startup is already the default: `vant start` skips sync, and `--no-migrate` skips the layout check when you know why.
 
 ---
 

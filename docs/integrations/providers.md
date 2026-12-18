@@ -68,6 +68,8 @@ export GITEA_REPO=owner/repo
 export GITEA_TOKEN=xxx
 ```
 
+The repository variables above configure the provider API and branch operations. The `vant sync` CLI reads `GITHUB_REPO` from `config.ini` instead.
+
 ## Usage in Code
 
 ```javascript

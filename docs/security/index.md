@@ -9,7 +9,7 @@ description: The Vant security chain, controls, evidence, and operating guides -
 
 # Security
 
-> Four layers run on every operation: validate the input, gate the capability, track the budget, and protect the wire.
+> Four gates run on every operation: gate the capability, validate the input, bound the request rate, and track the budget. Wire protection is separate: TLS where configured, HMAC for signed traffic, and encryption for sealed envelopes.
 
 ## Get started
 
@@ -81,9 +81,7 @@ description: The Vant security chain, controls, evidence, and operating guides -
 | [Advisories](/vant/security/advisories) | How a report becomes an advisory, the severity ladder, and the response clocks |
 | [Red-Team Charter](/vant/security/red-team-charter) | Who may test which install, rules of engagement, and disclosure window |
 | [Red-team log](/vant/security/red-team-log) | The last two rounds, with fix commits and pins |
-| [Hall of Fame](/vant/security/hall-of-fame) | Opt-in credit for external reports |
 | [Adversarial rounds](/vant/security/rounds) | Quarterly round schedule, receipt template, and open gaps |
-| [Tabletop 2026-12](/vant/security/tabletop-2026-12) | A recorded incident tabletop against the response runbook |
 | [Workflow Injection](/vant/security/workflow-injection) | Why PR text never reaches a `run:` block, and the safe pattern |
 | [Workflow Permissions](/vant/security/workflow-permissions) | Every workflow declares its token scope; write scopes are named |
 | [Dependency Admission](/vant/security/dependency-admission) | What a new dependency must prove, the ledger row template, and size budgets |
@@ -98,7 +96,7 @@ The CLI prints text written by agents, guests, and remote peers: message bodies,
 | `ESC [ 2 K` or `\r` | Erase the line above, then overwrite it with a forged verdict |
 | `ESC ] 52 ; ...` | Write to the operator's clipboard (OSC 52) |
 | `ESC ] 0 ; ...` | Retitle the window or tab |
-| `ESC [ 8 ; ...` | Render a clickable hyperlink (OSC 8) |
+| `ESC ] 8 ; ...` | Render a clickable hyperlink (OSC 8) |
 
 `lib/term.js` strips these at every print site that shows untrusted text (`msg read`, `forum list`, `search`, `onboard read`, `brain list`, `rerank --verbose`, `canvas`). It sanitizes the **value**, never the output stream, because Vant's own color comes from `lib/theme` and stripping the pipe would strip that too.
 
@@ -114,7 +112,7 @@ vant sudo status                 # check elevation state
 
 `vant secret set` cannot persist a value: the secret store is per-process memory, so it refuses with rc 1 and names the env key for the type. Durable routes are the environment and `vant config set` for token-shaped keys.
 
-Write paths validate input (VAF), check capabilities (sandbox and gate), and honor budgets (escrow) before touching disk. The same chain guards the MCP surface and the headless server.
+Write paths gate capabilities (sandbox and gate), validate input (VAF), pass the rate limiter (QoS), and honor budgets (escrow) before touching disk. The same chain guards the MCP surface and the headless server.
 
 ## Where to start
 

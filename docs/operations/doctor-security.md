@@ -26,8 +26,11 @@ Exit codes:
 | 0 | ok, warn | Working install. A warn is a finding, not a breakage. |
 | 1 | fail | The install cannot do what it claims. |
 | 2 | unknown | A check could not read its input. This is not a pass. |
+| 3 | usage | Unknown argument or malformed invocation. |
 
-The two non-zero codes are different on purpose. `vant health` folds `unknown` into 1 because a person or `vant start` reads it; a script that automates a posture gate needs to tell "bad" from "blind". The ranking is the one `lib/health-verdict.js` already owns: fail > unknown > warn > ok. This module calls that classifier instead of copying it.
+The `fail` and `unknown` codes are different on purpose. `vant health` folds `unknown` into 1 because a person or `vant start` reads it; a script that automates a posture gate needs to tell "bad" from "blind". The ranking is the one `lib/health-verdict.js` already owns: fail > unknown > warn > ok. This module calls that classifier instead of copying it.
+
+The CLI also exits `1` when the brain layout is read-only or the Node version is below the support floor, even if every security row is `ok` or `warn`; the layout and Node lines above the checks name that condition. It also scans for orphan holds, travelers, and locks through `lib/orphan-reaper.js`. Orphan findings print beside the checks and appear in `--json` as `orphans` and `orphanProblems`, not as one of the eleven graded rows.
 
 ## Version pins it prints
 

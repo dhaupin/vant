@@ -377,14 +377,23 @@ describe("pod audit ledger URL state, saved filters, and export", () => {
     } as Storage;
     vi.stubGlobal("localStorage", fake);
     try {
-      const operatorKey = auditSavedFiltersKey("local", true);
+      const operatorKey = auditSavedFiltersKey("local", true, "admin");
+      const adminKey = auditSavedFiltersKey("local", false, "admin");
+      const viewerKey = auditSavedFiltersKey("local", false, "viewer");
       const guestKey = auditSavedFiltersKey("local", false);
       expect(operatorKey).toBe("bolete-audit-filters:local:operator");
+      expect(adminKey).toBe("bolete-audit-filters:local:admin");
+      expect(viewerKey).toBe("bolete-audit-filters:local:viewer");
       expect(guestKey).toBe("bolete-audit-filters:local:guest");
       const saved = saveSavedAuditFilters(operatorKey, [
         { id: "errors", name: "Errors", search: "error", action: "all", limit: 25 },
       ]);
+      const adminSaved = saveSavedAuditFilters(adminKey, [
+        { id: "deploy", name: "Admin Deploy", search: "", action: "deploy", limit: 50 },
+      ]);
       expect(loadSavedAuditFilters(operatorKey)).toEqual(saved);
+      expect(loadSavedAuditFilters(adminKey)).toEqual(adminSaved);
+      expect(loadSavedAuditFilters(viewerKey)).toEqual([]);
       expect(loadSavedAuditFilters(guestKey)).toEqual([]);
     } finally {
       vi.unstubAllGlobals();

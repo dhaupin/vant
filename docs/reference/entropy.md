@@ -29,15 +29,15 @@ LLMs are token-limited. Loading 60+ brain files on startup is expensive. Entropy
 
 Input and output paths go through the VAF path gate (`lib/vaf.js checkPathTraversal`): **operate inside the repository tree**. Paths typed as system locations (`/tmp/`, `/home/`, `/etc/`, `/var/`, `/bin/`, `/opt/`, `/boot/`, `/dev/`, `/sys/`, `/proc/`, `/snap/`, `/lib*`), Windows drive letters, `~`/`$HOME` expansions, encoded traversal (`%2e%2e`, double-encoding), or anything containing `..` are blocked with `SECURITY_PATH_TRAVERSAL`.
 
-In practice this means the file 19-mind-fusion compression examples below run on files under `models/`, `docs/`, or the repo root - not on `/tmp` scratch files. Use a project-local working directory if you need scratch space.
+In practice, the compression examples below must use files under `models/`, `docs/`, or the repo root, not `/tmp` scratch files. Use a project-local working directory if you need scratch space.
 
 This gate is deliberate and shared with every other CLI input path; do not file it as a bug.
 
 ## How It Works
 
-### 1. Windowed Entropy Scan
+### 1. Fixed-Chunk Entropy Scan
 
-The algorithm scans data with a sliding window (default 8 bytes), calculating Shannon entropy for each position:
+The algorithm splits data into consecutive fixed-size chunks (default 8 bytes) and calculates Shannon entropy for each chunk:
 
 ```text
 Input: "aaaaaaaaXYaabcdefg..."
@@ -50,8 +50,8 @@ Output: [stable][spike][stable][spike]...
 H = -Σ P(x) log₂ P(x)  (normalized 0-1)
 ```
 
-- `H < 0.5` = predictable, repetitive (stable)
-- `H > 0.85` = unique, random-looking (spike)
+- `H < threshold` (default `0.85`) = predictable, repetitive (stable)
+- `H >= threshold` = unique, random-looking (spike)
 
 ### 2. Stable vs Spike
 
@@ -68,7 +68,7 @@ The seed is a STATUS ANCHOR: we sha256 the original source file to create:
 "latentSeed": "93f2e8bbb696dddb..."  // = lib/hash.sha256(original bytes)
 ```
 
-This enables lightweight "what changed" queries without full hydration.
+You can compare the latent seed of two envelopes for the same source to see whether the source bytes changed, without decompressing them.
 
 ## Use Cases
 
@@ -86,17 +86,18 @@ vant compress models/private/ -o models/latent
 
 ### Use Case 2: Generational Evolution
 
-When updating a chapter in your novel, only the spike that changed gets a new commit:
+When a source file changes, run `vant compress` again. The new `.vpatch` stores the whole new source, not a spike-only diff, and Vant does not create a git commit for you:
 
 ```bash
-# Update chapter 4 (creates new spike commit, not full file)
+# Compress the new chapter bytes, then commit the new envelope yourself
 vant compress novel/chapter4.md --output novel/latent
+git add novel/latent/chapter4.vpatch
 git commit -m "Updated chapter 4"
 ```
 
-### Use Case 3: Delta Queries
+### Use Case 3: Entropy Stats
 
-Ask lightweight questions without full hydration:
+Read scan statistics without writing a `.vpatch` or hydrating it:
 
 ```bash
 # Get stats on any file
@@ -133,7 +134,7 @@ vant compress <file> -t 0.9       # Custom threshold
 vant compress <file.vpatch> -d     # -d / --decompress
 ```
 
-(The older `--output` long spelling is accepted too; `-o` and `--output` are the same flag, as are `-d` and `--decompress`.)
+`-o` and `--output` set the output directory (default `models/latent`); `-d` and `--decompress` restore a `.vpatch` file.
 
 ## API Reference
 
@@ -145,7 +146,7 @@ const entropy = require('./lib/entropy-patch');
 
 ### scan()
 
-Windowed entropy scan (the classifier behind everything else):
+Fixed-chunk entropy scan (the classifier behind everything else):
 
 ```javascript
 const scanned = entropy.scan(buffer, { windowSize: 8, threshold: 0.85 });
@@ -168,13 +169,13 @@ Lossless: segments store the ORIGINAL bytes verbatim (base64 in the envelope); `
 
 ```javascript
 const result = entropy.compress(bufferOrPath, outputDir, { windowSize, threshold });
-// { path: '<out>/<name>.vpatch', latentSeed: <sha256 of ORIGINAL>, metadata }
+// { path: '<out>/<name>.vpatch', latentSeed: <sha256 of ORIGINAL>, metadata, segments }
 
 const back = entropy.decompress(vpatchPath, outputPath);
 // { path, byteCount } - original byte length restored exactly
 ```
 
-Tamper-EVIDENCE: the latent seed is `lib/hash.sha256` of the original content. `decompress()` recomputes it over the restored bytes and REFUSES on mismatch - a mutated .vpatch fails loudly, never restores silently.
+Tamper-evidence: the latent seed is `lib/hash.sha256` of the original content. `decompress()` recomputes it over the restored bytes and throws `ENTROPY_TAMPERED` on mismatch. The current code writes the output file before this check, so delete that file if the call refuses.
 
 ### shannonEntropy()
 
@@ -188,7 +189,7 @@ entropy.shannonEntropy(buffer); // H(bytes), normalized 0-1
 
 | Parameter | Default | Range | Description |
 |-----------|---------|-------|-------------|
-| `windowSize` | 8 | 1-1024 | Bytes per sliding window |
+| `windowSize` | 8 | 1-1024 | Bytes per chunk |
 | `threshold` | 0.85 | 0-1 | Entropy cutoff (H below = stable) |
 
 ### Adaptive Mode
@@ -202,13 +203,12 @@ const patch = entropy.createAdaptivePatch(buffer, { sensitivity: 1.5, windowSize
 // patch.metadata: spike/stable counts at the calibrated threshold
 ```
 
-**Algorithm:** `threshold = μ + k × σ` (rolling mean + k × standard deviation)
+**Algorithm:** `threshold = μ + k × σ` (mean + k × standard deviation of the file's chunk entropies, clamped to 0.01-0.99)
 
 | Option | Default | Range | Description |
 |--------|---------|-------|-------------|
 | `sensitivity` | 1.5 | 0.1-10 | k-factor for threshold (lower = more spikes) |
-| `windowSize` | 64 | 1-1024 | Bytes per sliding window |
-| `historyLimit` | 1000 | 10-10000 | Max entropy history to track |
+| `windowSize` | 8 | 1-1024 | Bytes per chunk |
 
 **CLI Usage:**
 ```bash
@@ -247,13 +247,13 @@ vant compress file.md --stats           # view entropy stats first
 }
 ```
 
-Lossless by construction: the concatenation of `segmentsData` (in `segments` offset order) IS the original file. `decompress()` restores it exactly and verifies the latent seed.
+Lossless by construction: the concatenation of `segmentsData` (in `segments` offset order) IS the original file. `decompress()` restores it exactly and then checks the latent seed; see the tamper-evidence note above.
 
 ## Security
 
 - Capability gate: output requires sandbox `canWrite`. A fresh default sandbox self-grants with a printed notice (same posture as `vant snapshot`/`vant clean`); an explicitly locked-down sandbox refuses.
-- Tamper-EVIDENCE: latent seed (sha256 of original) is verified on every `decompress()`; a mutated envelope refuses loudly.
-- Writes go to the requested output dir only (`models/latent` default).
+- Tamper-evidence: `decompress()` verifies the latent seed and throws `ENTROPY_TAMPERED` on mismatch. It writes the output file before the check, so delete that file on refusal.
+- The `vant compress` command writes under the requested output directory (`models/latent` default). The `createAdaptivePatch` helper also writes `adaptive.vpatch` and a temporary `entropy-adaptive-*` directory in the current working directory.
 - Hash source: `lib/hash.js` (the one hash source).
 
 ## Related
@@ -289,7 +289,7 @@ const patch = entropy.createAdaptivePatch(sample, { sensitivity: 1.5 });
 console.log('Auto-calibrated threshold:', patch.stats.threshold);
 ```
 
-Recommended: Add to `vant start` sequence for auto k-detection.
+`vant start` does not call this; run `createAdaptivePatch` yourself if you want the calibration during setup.
 
 ### 3. Semantic Seed (Anchoring)
 
@@ -297,7 +297,7 @@ The latent seed is a CONTENT anchor (sha256 of the original bytes), used for tam
 
 ### 4. Generational Evolution
 
-Track entropy drift across sessions by comparing the `overall` stat of two .vpatch files for the same source:
+Track entropy drift across sessions by comparing `getEntropyStats()` on two versions of the source content (not on the `.vpatch` envelopes):
 
 ```javascript
 const a = entropy.getEntropyStats(oldContent);

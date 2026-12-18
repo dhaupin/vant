@@ -17,7 +17,7 @@ description: The essential Vant surfaces - islands, boot, onboard, and manual br
 | [Islands](/vant/essential/islands) | Lazy-loaded brain modules, triggered by context |
 | [Architecture](/vant/essential/architecture) | How the pieces fit, source of truth map |
 | [Boot](/vant/essential/boot) | Startup sequence and the brain bootstrap window |
-| [Knowledge Base Browser](/vant/essential/onboard) | Interactive brain browser for agents and humans |
+| [Knowledge Base Browser](/vant/essential/onboard) | Read-only command-line brain browser and search for agents and humans |
 | [Extensibility](/vant/essential/extensibility) | Where Vant accepts new behavior |
 | [Custom Islands](/vant/essential/custom-island) | Write your own lazy-loaded module |
 | [Manual Brain](/vant/essential/manual-brain) | Drive the brain by hand, no runtime |

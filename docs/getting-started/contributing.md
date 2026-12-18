@@ -100,6 +100,8 @@ Content rules in short:
 - Pipe tables: every row starts and ends with `|`
 - Version-specific claims (ports, paths, APIs) get checked against `lib/` and `bin/` before you commit
 
+Release announcements follow the family convention when a version ships: one markdown file per released version, named `announcing-vX.Y.Z.md`, drafted against a shipped version only, then posted to GitHub Discussions. See the [crashtest convention](https://github.com/dhaupin/crashtest/blob/main/docs/discussions/index.md) for the format and posting mechanics.
+
 ### 5. Share
 
 - Star the repo
@@ -117,7 +119,7 @@ cd vant
 # Install deps (lockfile-pinned)
 npm ci
 
-# Build smoke checks
+# Script-load smoke checks
 npm test
 
 # Full test suite

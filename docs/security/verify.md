@@ -9,7 +9,7 @@ description: Check a downloaded vant tarball against its SLSA provenance, SBOM a
 
 # Verify a release
 
-A release is four files: the tarball and three claims about it. Download all four from the GitHub release for the version you run.
+The verify command reads four inputs: the tarball and three claims about it. Download them from the GitHub release for the version you run. The release also carries digest files; `vant verify` does not need them.
 
 ```sh
 V=0.8.6
@@ -33,7 +33,7 @@ vant verify "vant-os-$V.tgz" \
 | --- | --- |
 | provenance | A subject digest in the SLSA statement equals the tarball's sha512 (or sha256). |
 | sbom | A checksum in the CycloneDX SBOM equals the tarball. |
-| bundle | The cosign bundle carries a certificate whose URI SAN is this repository's release workflow. |
+| bundle | The cosign bundle carries a signature field and a certificate whose URI SAN is this repository's release workflow. |
 
 The certificate identity defaults to:
 

@@ -242,6 +242,9 @@ const { Queue } = require('./lib/event');
 
 const queue = new Queue({ concurrency: 2 });
 
+// Register the processor first. A job with no processor fails by name.
+queue.register('email', async (data) => ({ sent: true, to: data.to }));
+
 // Enqueue work - the queue tracks and processes it
 const job = queue.enqueue('email', {
     to: 'user@example.com',
@@ -249,8 +252,8 @@ const job = queue.enqueue('email', {
     body: 'Message'
 });
 
-// Check on it later
-console.log(queue.get(job.id).state);  // e.g. completed
+// Check its state
+console.log(queue.get(job.id).state);  // 'running' here, then 'completed' or 'failed'
 ```
 
 ### Notifications
