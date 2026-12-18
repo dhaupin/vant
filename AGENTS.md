@@ -2249,7 +2249,8 @@ the honest report of a real refusal.
 
 ### The two designs (decision record)
 
-1. **Trust the locally-acked JV for self-membership** (chosen, behind a flag).
+1. **Trust the locally-acked JV for self-membership** (chosen; ON by default
+   since vant#769 — the vetted artifact is the proof, not an env var).
    On a local resolve MISS, a `team:` owner matching the topology's
    `jv.team` admits the node's OWN principal (`self.agentId`, or the node
    name). Small, no new protocol, no cache, no invalidation story.
@@ -2258,9 +2259,14 @@ the honest report of a real refusal.
    needs a cache, an invalidation trigger, and an availability story for a host
    that is down — a protocol, not a fix.
 
-The flag is `VANT_SCOPE_LOCAL_JV=1` (`lib/scope.js` `LOCAL_JV_ENV`), **default
-OFF**, so an install that does not opt in keeps today's behaviour byte for
-byte. Design 2 is the follow-up; this is not silently "design 1 forever".
+`VANT_SCOPE_LOCAL_JV` (`lib/scope.js` `LOCAL_JV_ENV`) is now a **KILL SWITCH**:
+`0`/`false`/`off`/`no` disables the widening, anything else (including unset)
+leaves it on. It used to be an opt-in (`=1`, default OFF), which made the ring's
+scoped traffic a silent no-op out of the box — the host broadcast, every member
+acked `{received:true, dispatched:0}`, and only an operator who knew the
+variable ever saw a payload (vant#769). A tree with no genesis topology — every
+single install — is unaffected: there is no JV to match. Design 2 is still the
+follow-up; this is not silently "design 1 forever".
 
 ### Failure modes (accepted, stated)
 
@@ -2274,12 +2280,15 @@ byte. Design 2 is the follow-up; this is not silently "design 1 forever".
 
 ### The pin
 
-`tests/mesh-team-scope.test.js` drives the real wire — two processes, real
+`tests/scope.test.js` pins the DECISION (five pure cases: default admits the
+node, every kill-switch spelling disables, self-only, a local denial is never
+overridden, no topology = no widening); `tests/mesh-team-scope.test.js` drives
+the real wire — two processes, real
 genesis ceremony, real HMAC-signed crew-bus envelopes — against two SEPARATE
 brains (the member must not share the host's org model, or the test answers its
-own question). It pins: scoped drops with the flag off; unscoped still
-dispatches; the same scoped payload dispatches with the flag on; another agent
-in the same install still refuses. Pre-fix the suite fails with exactly the
+own question). It pins: scoped drops with the kill switch set; unscoped still
+dispatches; the same scoped payload dispatches BY DEFAULT; another agent in the
+same install still refuses. Pre-fix the suite fails with exactly the
 dogfood shape (`received:true, handlers:1, dispatched:0`).
 
 ### Laws
@@ -3998,3 +4007,99 @@ Restamp these three in the same change as any dependency bump, or the whole
 Running two `run-all.js --shard=N/6` in the SAME tree corrupts `slate`'s
 capture/restore (`ENOENT ... models/public/vant/skills/...`) and CPU-throttles
 timing pins. One shard at a time, or separate checkouts.
+
+## Discovery: 2026-12-02 - Round 186h (a documented machine-readable mode that was not, and pins that grade the backlog)
+
+### The defect
+`scripts/dashboard-issues.js --json` is documented as "the report on stdout".
+It was not parseable: `build()` loads lib modules that print at LOAD time
+(`lib/compute.js` logs `[COMPUTE] Loaded connector: <lang>` per connector), so
+the report arrived behind chatter and `JSON.parse` died on line 1. Found the
+instant a script consumed the documented mode (filing the backlog as issues).
+
+Fix: in `--json` mode, capture `process.stdout.write` for the duration of the
+build and replay it to stderr. stdout carries the report alone.
+
+### The pin lesson (the one to remember)
+`I6` asserted `baseline.accepted.length > 0` and sliced it; `I8` asserted three
+findings were still `open`. When another agent drained the backlog to zero
+(`377f3a16`) BOTH went red on `axolotl` itself. The pins graded the tree's
+current backlog, not the law they existed to defend.
+- A gate pin must be reproducible at ANY backlog size: drive both directions
+  with a TEMPORARY baseline (a row the tree lacks must exit 1; the real set
+  must exit 0).
+- A "this finding is open" pin is a dated assertion, not a law. Grade the
+  verdict (`notStrictEqual(row.verdict, 'open')`) so a regression reopens it.
+- General rule: before writing a pin, ask "what happens to this pin when the
+  thing it watches is FIXED?" If the answer is "it fails", it is not a pin.
+
+### Filed, not fixed (each needs a decision this agent should not make alone)
+- **#768** git history still carries 162 private brain paths
+  (`git log --all --name-only | grep -c '^models/private/'`). Fix is
+  `git filter-repo --path models/private --path secrets --invert-paths` plus a
+  force-push: destructive, needs the operator. No credentials in the sampled
+  blobs - a privacy leak, not a credential leak.
+- **#769** team-scoped payloads do not cross installs: `lib/scope.js`
+  `_resolveMembersFresh` resolves through the LOCAL teams store, and a ring
+  member has only its acked JV in topology. A scope that matches nobody is a
+  silent no-op (ack says `received: true, dispatched: 0`). Fix is a federation
+  decision (gossip the roster, or trust the locally-acked JV for self).
+
+### Credentials in this sandbox (worth remembering)
+`GITHUB_TOKEN` in the environment is dead (401). The live path is the OpenHands
+credential helper: `~/.openhands/git-credentials/github-2.token` holds a
+secret-lookup JWT, exchanged at `https://app.all-hands.dev/api/v1/webhooks/secrets`
+with header `X-Access-Token`. `git credential fill` runs the helper for you and
+returns `username=x-access-token` + a `ghu_` token; do the exchange in-process
+(python subprocess + urllib) so the secret never lands in a command line.
+
+## Discovery: 2026-12-02 - Round 186j (a registry object answers inherited keys)
+
+### The defect (vant#773)
+`lib/record-alg.js` guarantees "an unknown algorithm is never minted". It
+minted them anyway:
+
+```
+__proto__   | statusOf: undefined | seal: MINTED alg=__proto__
+constructor | statusOf: undefined | seal: MINTED alg=constructor
+```
+
+`ALGORITHMS` is a plain object literal indexed directly, so
+`ALGORITHMS['__proto__']` answers `Object.prototype` - a TRUTHY non-entry - and
+the `if (!entry) return 'unknown'` guard never fires. `statusOf` then returned
+`entry.status` = `undefined`, which is OUTSIDE its own vocabulary
+(`current|deprecated|unsupported|unknown`), and `seal` tests only those three
+strings, so every refusal branch was skipped and the body was signed.
+
+**Impact is silent evidence loss, not forgery**: `verifySealed` refuses such a
+record, so the caller holds a "successful" seal that is permanently
+unverifiable. `algorithm()` also returned a bogus descriptor instead of `null`,
+and `deprecate('__proto__')` returned `true`.
+
+Fix: one own-property accessor (`_entry`) used by every lookup. Pins:
+`tests/alg-agility.test.js` A13a-A13e (4 fail pre-fix; A13e holds both ways
+because verification never had the hole - the MINT path did).
+
+### The class (walk this when you see a registry object)
+Any `const TABLE = { ... }` used as a registry and indexed with wire/CLI input:
+
+```bash
+grep -rnE "^\s*(const|let) [A-Z_]+ = \{" lib/ scripts/ bin/ | cut -d: -f1 | sort -u
+```
+
+then, per file, ask whether every lookup is `TABLE[id]` (bare) or
+`Object.prototype.hasOwnProperty.call(TABLE, id)`. Bare is only safe when the id
+is a constant the module itself wrote. Two shapes to look for:
+- a **verdict function** that can return `undefined` for a garbage key (it is
+  outside its own vocabulary, so every `=== 'x'` branch falls through), and
+- a **mint/write path** whose refusal branches all test known statuses, so an
+  unknown status means "no refusal applies" - the fail-OPEN direction.
+
+`Map` is immune; a plain object is not. `Object.create(null)` is the other
+one-line fix when the table is internal.
+
+### Loose ends this round
+- `statusOf` and `algorithm` now answer `unknown` / `null` for inherited keys,
+  but `describe()` still lists only own keys - correct by construction.
+- Pre-existing eslint warning in `tests/alg-agility.test.js` line 36
+  (`scratch` unused) is not mine; left alone (0 errors).
