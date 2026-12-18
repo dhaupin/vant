@@ -16,6 +16,7 @@ import {
   actionResult,
   type ActionResult,
 } from "../../lib/action-result";
+import { plainActionResult, plainDetail } from "../../lib/plain-display";
 import { SkillMarketPanel } from "./skill-actions";
 
 /**
@@ -200,16 +201,28 @@ function isGuestReadCap(cap: { guestClass?: string }): boolean {
 
 function ResultView({ result }: { result: ActionResult | null }) {
   if (!result) return null;
+  const text = plainActionResult(result);
+  const raw = result.text.trim();
   return (
-    <pre
-      role={result.bad ? "alert" : "status"}
-      aria-live="polite"
-      className={`mt-3 overflow-auto whitespace-pre-wrap break-words rounded border px-3 py-2 font-mono text-xs ${
-        result.bad ? "border-err/40 text-err" : "border-line"
-      }`}
-    >
-      {result.text}
-    </pre>
+    <div>
+      <pre
+        role={result.bad ? "alert" : "status"}
+        aria-live="polite"
+        className={`mt-3 overflow-auto whitespace-pre-wrap break-words rounded border px-3 py-2 text-xs ${
+          result.bad ? "border-err/40 text-err" : "border-line"
+        }`}
+      >
+        {text}
+      </pre>
+      {raw && raw !== text ? (
+        <details className="mt-1 text-[10px] text-ink-soft">
+          <summary className="cursor-pointer">Technical details</summary>
+          <pre className="mt-1 overflow-auto whitespace-pre-wrap break-words rounded border border-line bg-paper p-2 font-mono text-[10px]">
+            {raw}
+          </pre>
+        </details>
+      ) : null}
+    </div>
   );
 }
 
@@ -374,7 +387,7 @@ function valueText(value: unknown): string {
   if (Array.isArray(value)) {
     return value.length ? value.map((item) => valueText(item)).filter(Boolean).join(", ") : "none";
   }
-  if (typeof value === "object") return JSON.stringify(value);
+  if (typeof value === "object") return plainDetail(value, "");
   return String(value);
 }
 

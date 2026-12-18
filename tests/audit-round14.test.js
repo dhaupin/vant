@@ -335,11 +335,16 @@ async function main() {
     // --------------------------------------------------------------- R14-15
     check('R14-15: the state store ignores an over-long brain name (canon bound)', () => {
         const prev = process.env.VANT_BRAIN;
+        // The fallback is the active brain in models/state.json, not always
+        // 'vant' (a sweep may run against a stacked scratch brain). Ask the
+        // resolver with no pin so the expected fallback matches the tree.
+        delete process.env.VANT_BRAIN;
+        const fallback = stateStore.currentBrain();
         process.env.VANT_BRAIN = 'x'.repeat(70);
         try {
             const who = stateStore.currentBrain();
             assert(who !== 'x'.repeat(70), 'unbounded name pinned the state store (' + who.length + ' chars)');
-            assert(who === 'vant', 'expected the default brain, got ' + String(who).slice(0, 12));
+            assert(who === fallback, 'expected fallback to ' + fallback + ', got ' + String(who).slice(0, 12));
         } finally {
             if (prev === undefined) delete process.env.VANT_BRAIN;
             else process.env.VANT_BRAIN = prev;

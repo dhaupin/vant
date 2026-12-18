@@ -126,14 +126,15 @@ describe("QoS page gate", () => {
   it("says plainly when the pod does not offer the status tool", () => {
     mock.tools = [];
     const html = renderToString(<QosModule />);
-    expect(html).toContain("Not connected");
+    expect(html).toContain("No QoS status for this seat");
     expect(html).toContain("does not offer quality-of-service status");
+    expect(html).toContain('data-testid="qos-unavailable"');
   });
 
   it("hides QoS status when qos_status is marked allowed:false", () => {
     mock.tools = [{ name: "qos_status", allowed: false }];
     const html = renderToString(<QosModule />);
-    expect(html).toContain("Not connected");
+    expect(html).toContain("No QoS status for this seat");
     expect(html).toContain("does not offer quality-of-service status for this seat");
     expect(html).not.toContain("Circuit breaker");
   });

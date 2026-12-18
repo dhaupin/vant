@@ -1,5 +1,13 @@
-import { describe, expect, it } from "vitest";
-import { bridgeOptions, podTokenFor, rateGate, type PagesContext } from "../functions/lib/bridge";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+  breakerGate,
+  breakerNote,
+  breakerStates,
+  bridgeOptions,
+  podTokenFor,
+  rateGate,
+  type PagesContext,
+} from "../functions/lib/bridge";
 
 /**
  * Pins for the bridge audit scan (the three picked edges):
@@ -16,6 +24,8 @@ function fakeContext(env: Record<string, string> = {}): PagesContext {
     params: {},
   } as unknown as PagesContext;
 }
+
+afterEach(() => vi.useRealTimers());
 
 describe("bridge audit fixes", () => {
   it("podTokenFor answers null (not a throw) on a malformed cookie escape", async () => {
@@ -48,14 +58,39 @@ describe("bridge audit fixes", () => {
     expect(withJunk.init.signal).toBeDefined();
   });
 
+  it("rateGate answers 429 with Retry-After and retryAfterSeconds", async () => {
+    const ctx = fakeContext({ VANT_EDGE_RATE_PER_MIN: "1" });
+    expect(rateGate(ctx, "rate-retry", "203.0.113.20")).toBeNull();
+    const second = rateGate(ctx, "rate-retry", "203.0.113.20");
+    expect(second?.status).toBe(429);
+    expect(second?.headers.get("Retry-After")).toMatch(/^\d+$/);
+    const body = await second!.json();
+    expect(body.error).toBe("E_EDGE_THROTTLED");
+    expect(typeof body.retryAfterSeconds).toBe("number");
+  });
+
+  it("breakerGate lets one half-open probe through after cooldown", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(1_000_000);
+    const property = "breaker-probe-test";
+    for (let i = 0; i < 5; i++) breakerNote(property, false);
+    expect(breakerGate(property).allow).toBe(false);
+    vi.setSystemTime(1_000_000 + 15_001);
+    expect(breakerGate(property).allow).toBe(true);
+    expect(breakerGate(property).allow).toBe(false);
+    expect(breakerStates()[property].state).toBe("half-open");
+    breakerNote(property, true);
+    expect(breakerGate(property).allow).toBe(true);
+    expect(breakerStates()[property].state).toBe("closed");
+  });
+
   it("rateGate stays bounded under spoofed-IP spray", () => {
     for (let i = 0; i < 6000; i++) {
       const refusal = rateGate(fakeContext({ VANT_EDGE_RATE_PER_MIN: "50" }), "local", `10.0.0.${i % 250}.${i % 250}`);
       void refusal;
     }
-    // No exported size probe needed: the pin is that repeated hard lines
-    // still answer a clean 429-eligible 200-track without throwing — the
-    // cap path (buckets.clear()) must not crash the gate.
+    // No exported size probe needed: the pin is that the capped bucket map
+    // eviction path must not throw under a spray.
     expect(() => {
       rateGate(fakeContext({ VANT_EDGE_RATE_PER_MIN: "50" }), "local", "203.0.113.9");
     }).not.toThrow();

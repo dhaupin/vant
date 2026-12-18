@@ -34,6 +34,17 @@
  * A code that maps to 501 is MAPPED (not a 500): `E_UPGRADE_NO_SURFACE` is
  * the upgrade door's own answer.
  *
+ * (round 183b) A code can also ride an OBJECT MAP rather than a scalar:
+ * `const CODES = Object.freeze({ SHAPE: 'E_OBJECT_SHAPE' })` used as
+ * `code: CODES.SHAPE` or `throw coded(CODES.SHAPE, ...)`. The walk resolves
+ * those for codes the status tables ALREADY declare, which is what the
+ * "no stale row" pin (lib-status-table L17) needs: lib/objects.js carried five
+ * declared codes invisibly, so their rows read as stale. Measured gap, kept
+ * here on purpose: following EVERY map-borne code surfaces 50 undeclared ones
+ * (carriers.js, zip-store.js, restore-verify.js, limits.js, anomaly.js) and
+ * each needs its own 4xx-or-fault decision. That classification is its own
+ * pass, not a silent widening of this one.
+ *
  * `node scripts/status-census.js` prints the summary and the unmapped list.
  * `node scripts/status-census.js --json` prints machine-readable rows.
  */
@@ -52,6 +63,7 @@ const errors = require(path.join(ROOT, 'lib', 'error'));
  * with no entry here must map below 500 (a row in lib/status-literals.js).
  */
 const FAULT_ALLOWLIST = {
+    E_OBJECT_STORE: 'the object store on disk is unreadable, corrupt, or would not take its sha256 pin; the disk is wrong, not the request',
     // ---- the round 109-114 allowlists (kept for the old pins) ----
     GIT_ERROR: 'a git command failed; the repository or the tool is wrong, not the request',
     GITHUB_SYNC_FAIL: 'a provider sync failed (auth, transport, or the provider itself)',
@@ -204,17 +216,29 @@ const FAULT_ALLOWLIST = {
     STORAGE_SNAPSHOT_CORRUPT: 'the snapshot manifest on disk is missing or corrupt'
 };
 
+// Codes the status tables already declare: the scope the map-following above
+// resolves (see the round 183b note in the header for the measured remainder).
+const DECLARED = new Set([
+    ...Object.values(errors.CODES),
+    ...Object.keys(FAULT_ALLOWLIST),
+    ...Object.keys(require(path.join(ROOT, 'lib', 'status-literals')))
+]);
+
 const CODE_RE = /\bcode:\s*(?:['"]([A-Za-z0-9_]+)['"]|(?:errors|error|rErrors|_e)\.CODES\.([A-Za-z0-9_]+))/;
 // (round 115b) a code can also be a local string constant: `const TOO_LARGE =
 // 'E_TOOL_PAYLOAD_TOO_LARGE'` then `code: TOO_LARGE`, or `throw _refuse(TOO_LARGE, 413, ...)`.
 const CODE_CONST_RE = /\bcode:\s*([A-Z][A-Z0-9_]+)\b/;
 const REFUSE_CONST_RE = /\b_refuse\(\s*([A-Z][A-Z0-9_]+)\s*,/;
 const CONST_DEF_RE = /const\s+([A-Z][A-Z0-9_]+)\s*=\s*['"]([A-Z][A-Z0-9_]*)['"]/g;
-// A module-local frozen code map (`const CODES = Object.freeze({ SHAPE: 'E_OBJECT_SHAPE' })`)
-// used through a helper (`throw coded(CODES.SHAPE, ...)`).
-const LOCAL_CODES_RE = /const\s+CODES\s*=\s*Object\.freeze\(\{([\s\S]*?)\}\);/;
-const LOCAL_CODE_PAIR_RE = /([A-Z][A-Z0-9_]*)\s*:\s*['"]([A-Z][A-Z0-9_]*)['"]/g;
-const CODED_RE = /\bcoded\(\s*CODES\.([A-Za-z0-9_]+)\s*,/;
+// (round 183b) A code can ride an OBJECT MAP instead of a scalar constant:
+// `const CODES = Object.freeze({ SHAPE: 'E_OBJECT_SHAPE' })` used as
+// `code: CODES.SHAPE` or `throw coded(CODES.SHAPE, ...)`. Without this the
+// whole module's codes are invisible to the census (lib/objects.js was).
+const CODE_MAP_DEF_RE = /const\s+([A-Z][A-Z0-9_]*)\s*=\s*(?:Object\.freeze\(\s*)?\{([\s\S]*?)\n\};?/g;
+const MAP_ENTRY_RE = /([A-Z][A-Z0-9_]*)\s*:\s*['"]([A-Z][A-Z0-9_]{2,})['"]/g;
+const CODE_MAP_RE = /\bcode:\s*([A-Z][A-Z0-9_]*)\s*\.\s*([A-Z][A-Z0-9_]*)\b/;
+const HELPER_DOTTED_RE = /\b[A-Za-z_$][\w$]*\(\s*([A-Z][A-Z0-9_]*)\s*\.\s*([A-Z][A-Z0-9_]*)\s*[,)]/;
+const HELPER_BARE_RE = /\b[A-Za-z_$][\w$]*\(\s*([A-Z][A-Z0-9_]{2,})\s*[,)]/;
 const EXPLICIT_4XX = /statusCode:\s*4[0-9]{2}/;
 // (round 115b) the code token must END the string or be followed by a colon:
 // `error: 'PINECONE_API_KEY Required'` is prose, not a code (`'MCP_INPUT_INVALID'` and
@@ -275,11 +299,18 @@ function census(opts = {}) {
         // (round 115b) per-file `const NAME = 'CODE'` map: a code can ride a constant
         const consts = new Map();
         for (const m of src.matchAll(CONST_DEF_RE)) consts.set(m[1], m[2]);
-        const localCodes = new Map();
-        const localMatch = src.match(LOCAL_CODES_RE);
-        if (localMatch) {
-            for (const m of localMatch[1].matchAll(LOCAL_CODE_PAIR_RE)) localCodes.set(m[1], m[2]);
+        // (round 183b) per-file object maps: MAP NAME -> (KEY -> CODE)
+        const maps = new Map();
+        for (const m of src.matchAll(CODE_MAP_DEF_RE)) {
+            const rows = new Map();
+            for (const e of m[2].matchAll(MAP_ENTRY_RE)) rows.set(e[1], e[2]);
+            if (rows.size) maps.set(m[1], rows);
         }
+        const fromMap = (mapName, key) => {
+            const rows = maps.get(mapName);
+            const code = rows && rows.has(key) ? rows.get(key) : null;
+            return code && DECLARED.has(code) ? code : null;
+        };
         const codeFrom = (text) => {
             const m = text.match(CODE_RE);
             if (m) return codeName(m, errors);
@@ -287,8 +318,12 @@ function census(opts = {}) {
             if (mc && consts.has(mc[1])) return consts.get(mc[1]);
             const mr = text.match(REFUSE_CONST_RE);
             if (mr && consts.has(mr[1])) return consts.get(mr[1]);
-            const mcod = text.match(CODED_RE);
-            if (mcod && localCodes.has(mcod[1])) return localCodes.get(mcod[1]);
+            const mm = text.match(CODE_MAP_RE);
+            if (mm) { const c = fromMap(mm[1], mm[2]); if (c) return c; }
+            const hd = text.match(HELPER_DOTTED_RE);
+            if (hd) { const c = fromMap(hd[1], hd[2]); if (c) return c; }
+            const hb = text.match(HELPER_BARE_RE);
+            if (hb && consts.has(hb[1])) return consts.get(hb[1]);
             return null;
         };
         const lines = src.split('\n');
@@ -300,7 +335,8 @@ function census(opts = {}) {
             const code = codeFrom(block);
             if (!code) return;
             let cl = i;
-            while (cl < i + 8 && !/\bcode:\s*/.test(lines[cl]) && !/\b_refuse\(/.test(lines[cl]) && !/\bcoded\(/.test(lines[cl])) cl++;
+            while (cl < i + 8 && !/\bcode:\s*/.test(lines[cl]) && !/\b_refuse\(/.test(lines[cl])
+                && !HELPER_DOTTED_RE.test(lines[cl]) && !HELPER_BARE_RE.test(lines[cl])) cl++;
             throwCodeLines.add(cl);
             if (EXPLICIT_4XX.test(block)) return; // the table honours the stated 4xx
             sites.push({ file: f, line: cl + 1, code, kind: 'throw' });
