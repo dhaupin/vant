@@ -49,20 +49,27 @@ function _getSandbox() {
 // install (bin/succession.js and bin/snapshot.js already special-cased it).
 function _checkRead() { require('../lib/gate').requireCapability('canRead', { scope: 'stego-cli' }); }
 function _checkWrite() { require('../lib/gate').requireCapability('canWrite', { scope: 'stego-cli' }); }
-const path = require('path');
 const stego = require('../lib/stego');
-const brain = require('../lib/storage').get('brain');
 
 const stegoArgs = process.argv.slice(2);
 const command = stegoArgs[0];
 
+function argValue(args, longName, shortName) {
+    const long = `--${longName}=`;
+    const short = `-${shortName}`;
+    const withValue = args.find(a => a.startsWith(long) || a.startsWith(short + '='));
+    if (withValue) return withValue.slice(withValue.indexOf('=') + 1);
+    const shortAttached = args.find(a => a.startsWith(short) && a.length > short.length && !a.startsWith('--'));
+    if (shortAttached) return shortAttached.slice(short.length);
+    const index = args.findIndex(a => a === long.slice(0, -1) || a === short);
+    if (index >= 0 && index + 1 < args.length) return args[index + 1];
+    return undefined;
+}
+
 async function snapshot(args) {
-    const output = args.find(a => a.startsWith('--output=') || a.startsWith('-o='))?.split('=')[1] || 
-                args.find(a => a.startsWith('-o'))?.slice(2) || 'brain.png';
-    const encrypt = args.find(a => a.startsWith('--encrypt=') || a.startsWith('-e='))?.split('=')[1] ||
-                   args.find(a => a.startsWith('-e'))?.slice(2);
-    const input = args.find(a => a.startsWith('--input=') || a.startsWith('-i='))?.split('=')[1] ||
-                  args.find(a => a.startsWith('-i'))?.slice(2) || 'avatar.png';
+    const output = argValue(args, 'output', 'o') || 'brain.png';
+    const encrypt = argValue(args, 'encrypt', 'e');
+    const input = argValue(args, 'input', 'i') || 'avatar.png';
     
     if (!fs.existsSync(input)) {
         console.error(`Input image not found: ${input}`);
@@ -70,23 +77,17 @@ async function snapshot(args) {
         process.exit(1);
     }
     
-    // Check capacity
-    const capacity = stego.getCapacity(input);
-    const compressedSize = brain.compress().length;
-    
-    console.log(`[Stego] Brain size: ${compressedSize} bytes`);
-    console.log(`[Stego] Image capacity: ${capacity} bytes`);
-    
-    if (compressedSize > capacity) {
-        console.log('[Stego] Brain too large, using chunked encoding...');
-        const chunks = Math.ceil(compressedSize / capacity);
-        console.log(`[Stego] Requires ${chunks} images`);
-        // For now, just output single image with warning
-        console.warn('[Stego] WARNING: Single image too small. Use larger carrier image.');
-    }
-    
     try {
-        stego.encodeBrain(input, output, { encrypt: encrypt || null });
+        const payload = JSON.stringify(await require('../lib/transform').gather({}));
+        const payloadSize = Buffer.byteLength(payload, 'utf8');
+        const capacity = stego.getCapacity(input);
+        console.log(`[Stego] Brain size: ${payloadSize} bytes`);
+        console.log(`[Stego] Image capacity: ${capacity} bytes`);
+        if (payloadSize > capacity) {
+            console.error('[Stego] Brain does not fit in this image. Use a larger carrier image.');
+            process.exit(1);
+        }
+        stego.encodeBrain(payload, input, output, { password: encrypt || null });
         console.log(`[Stego] Snapshot saved to: ${output}`);
     } catch (e) {
         console.error(`[Stego] Error: ${e.message}`);
@@ -95,9 +96,9 @@ async function snapshot(args) {
 }
 
 async function recover(args) {
-    const input = args.find(a => a.startsWith('--input='))?.slice(8);
-    const decrypt = args.find(a => a.startsWith('--decrypt='))?.slice(10);
-    const output = args.find(a => a.startsWith('--output='))?.slice(9);
+    const input = argValue(args, 'input', 'i');
+    const decrypt = argValue(args, 'decrypt', 'd');
+    const output = argValue(args, 'output', 'o');
     
     if (!input) {
         console.error('Usage: node bin/stego.js recover --input=brain.png [--decrypt=password] [--output=brain.json]');
@@ -110,14 +111,17 @@ async function recover(args) {
     }
     
     try {
-        const brainData = stego.decodeBrain(input, { decrypt: decrypt || null });
-        
+        const brainData = stego.decodeBrain(input, { password: decrypt || null });
+        if (brainData && typeof brainData === 'object' && brainData.error) {
+            throw new Error(brainData.error);
+        }
+        const text = typeof brainData === 'string' ? brainData : JSON.stringify(brainData, null, 2);
         if (output) {
             _checkWrite();
-            fs.writeFileSync(output, JSON.stringify(brainData, null, 2));
+            fs.writeFileSync(output, text);
             console.log(`[Stego] Recovered brain to: ${output}`);
         } else {
-            console.log(JSON.stringify(brainData, null, 2));
+            console.log(text);
         }
     } catch (e) {
         console.error(`[Stego] Error: ${e.message}`);
@@ -126,7 +130,7 @@ async function recover(args) {
 }
 
 function capacity(args) {
-    const input = args.find(a => a.startsWith('--image='))?.slice(8);
+    const input = argValue(args, 'image', 'i') || argValue(args, 'input', 'i');
     
     if (!input) {
         console.error('Usage: node bin/stego.js capacity --image=avatar.png');
