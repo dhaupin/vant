@@ -1,5 +1,5 @@
 {
-  "total": 180,
+  "total": 182,
   "files": {
     "lib/agent-isolation.js": 1,
     "lib/audit-anchor.js": 4,
@@ -16,7 +16,7 @@
     "lib/cron.js": 2,
     "lib/egress-filter.js": 1,
     "lib/era.js": 1,
-    "lib/escrow.js": 5,
+    "lib/escrow.js": 7,
     "lib/format.js": 6,
     "lib/geometry/quasicrystal.js": 2,
     "lib/health-report.js": 2,

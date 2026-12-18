@@ -13,14 +13,16 @@ export function AppLink({
   to,
   children,
   className = "underline decoration-line hover:decoration-ink-soft",
+  onClick,
 }: {
   to: string;
   children: ReactNode;
   className?: string;
+  onClick?: () => void;
 }) {
   const property = useApp((s) => s.property);
   return (
-    <a href={propertyHref(to, property)} className={className}>
+    <a href={propertyHref(to, property)} className={className} onClick={onClick}>
       {children}
     </a>
   );

@@ -69,8 +69,19 @@ ok('L3 a pin that names a missing test file is refused',
 // A fix commit that does not resolve.
 const deadSha = fixture('## Round 99\n\n' + HEADER + GOOD_ROW.replace('9a0fbadc', 'deadbee'));
 const deadShaOut = lint(deadSha);
+// A depth-1 clone cannot prove a SHA dead (L10 pins that verdict), so the
+// same fixture answers "unverified" here. Assert the honest verdict for the
+// tree under test instead of assuming full history.
+const REPO_IS_SHALLOW = (() => {
+    try {
+        return execFileSync('git', ['rev-parse', '--is-shallow-repository'], { cwd: ROOT, encoding: 'utf8', timeout: 10000 }).trim() === 'true';
+    } catch (_e) { return false; }
+})();
 ok('L4 a fix commit that does not resolve is refused',
-    deadShaOut.ok === false && /does not resolve/.test(errText(deadShaOut)), errText(deadShaOut));
+    REPO_IS_SHALLOW
+        ? (deadShaOut.ok === true && deadShaOut.unverified === 1)
+        : (deadShaOut.ok === false && /does not resolve/.test(errText(deadShaOut))),
+    REPO_IS_SHALLOW ? 'shallow clone: the verdict is unverified (L10 pins the rule)' : errText(deadShaOut));
 
 // ------------------------------------------------------------------ L5 ---
 // A status outside the closed set.

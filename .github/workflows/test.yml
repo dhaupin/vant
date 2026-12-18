@@ -389,6 +389,15 @@ jobs:
           node scripts/check-docs-frontmatter.js
           node scripts/check-docs-nav.js
 
+      - name: Dashboard issue gate (one issue per module check; a new open one fails)
+        # The dashboard is 47 module folders and every claim about a module
+        # ("it guides these tools", "it is pinned", "a pack attacks it") lived
+        # in a different file. The census joins them and refuses a NEW open
+        # issue; the accepted backlog is labs/issues/dashboard-baseline.json.
+        run: |
+          node scripts/dashboard-issues.js --check
+          node tests/dashboard-issues.test.js
+
       - name: Surface census gates (doc coverage, stateful helpers, locks, struct feeds)
         # The rest of `check:battery`'s local half: an MCP tool or bin with no
         # docs, a throwaway helper on a stateful class, a lock path that bypasses
@@ -413,12 +422,30 @@ jobs:
         # A changed lib module must be classified, and a sensitive one must
         # cite a pack row (or an audited no-row, or a named gap). Pull requests
         # only: a push has no base to diff against.
+        #
+        # A PROMOTION diffs against the reviewed tip, not against its own base
+        # (round 186). `staging`/`main` lag `axolotl` by hundreds of commits, so
+        # diffing a promotion against them lists every module in the tree and
+        # the gate demands a row for modules that landed, reviewed, months ago -
+        # a gate the house's own promotion flow could never satisfy. The
+        # question the gate asks is "what does this CHANGE introduce", and for a
+        # promotion that is what `axolotl` does not already carry. When
+        # `origin/axolotl` is not an ancestor of HEAD (a hotfix promotion) the
+        # step falls back to the PR base, which is the conservative direction.
         if: github.event_name == 'pull_request'
         env:
           BASE_REF: ${{ github.base_ref }}
         run: |
           git fetch --no-tags origin "+refs/heads/$BASE_REF:refs/remotes/origin/$BASE_REF"
-          git diff --name-only "origin/$BASE_REF...HEAD" -- 'lib/*.js' > changed-lib.txt
+          DIFF_BASE="origin/$BASE_REF"
+          if [ "$BASE_REF" = "staging" ] || [ "$BASE_REF" = "main" ]; then
+            git fetch --no-tags origin "+refs/heads/axolotl:refs/remotes/origin/axolotl"
+            if git merge-base --is-ancestor origin/axolotl HEAD; then
+              DIFF_BASE=origin/axolotl
+            fi
+          fi
+          echo "row gate: diffing $DIFF_BASE...HEAD (base $BASE_REF)"
+          git diff --name-only "$DIFF_BASE...HEAD" -- 'lib/*.js' > changed-lib.txt
           node scripts/adversarial-row-gate.js --files-from changed-lib.txt
 
       - name: CVE fix-target clock (vant#546 - the ledger is graded against the policy)
@@ -447,6 +474,13 @@ jobs:
           HEAD_REF: ${{ github.head_ref }}
         run: |
           git fetch --no-tags origin "+refs/heads/$BASE_REF:refs/remotes/origin/$BASE_REF"
+          # A promotion grades its subjects against the reviewed tip (round 186):
+          # `staging`..HEAD is 302 already-merged commits, and re-grading them
+          # failed every promotion. The script falls back to the PR base when the
+          # tip is not an ancestor of HEAD (a hotfix promotion).
+          if [ "$BASE_REF" = "staging" ] || [ "$BASE_REF" = "main" ]; then
+            git fetch --no-tags origin "+refs/heads/axolotl:refs/remotes/origin/axolotl"
+          fi
           node scripts/cadence.js --base="$BASE_REF" --head="$HEAD_REF" --git-base="origin/$BASE_REF"
 
   # The two frontends that are NOT web/home. CI gated exactly one app, so
@@ -889,7 +923,19 @@ jobs:
           set -euo pipefail
           git fetch --no-tags origin "+refs/heads/$BASE_REF:refs/remotes/origin/base"
           BASE=$(git merge-base origin/base HEAD)
-          echo "merge base: $BASE"
+          # A PROMOTION grades against the reviewed tip, not the merge base
+          # (round 186): `staging` is 302 commits behind, so the merge base's
+          # packs and expectations predate the code under test and the exam
+          # cannot answer a question about it. The tip IS the reviewed tree, so
+          # the exam stays meaningful - it grades whatever the promotion adds on
+          # top of axolotl, which for a clean promotion is nothing.
+          if [ "$BASE_REF" = "staging" ] || [ "$BASE_REF" = "main" ]; then
+            git fetch --no-tags origin "+refs/heads/axolotl:refs/remotes/origin/axolotl"
+            if git merge-base --is-ancestor origin/axolotl HEAD; then
+              BASE=$(git rev-parse origin/axolotl)
+            fi
+          fi
+          echo "exam tree: $BASE (merge base was $(git merge-base origin/base HEAD))"
           mkdir -p "$RUNNER_TEMP/base"
           git archive "$BASE" | tar -x -C "$RUNNER_TEMP/base"
           # The exam stays the base's: packs/, tests/ and scripts/ are the merge

@@ -16,6 +16,7 @@ import {
   classifyActionResult,
   recordBrowserAction,
 } from "./lib/action-trail";
+import { RequestGuardError, requestGuard, stableKey } from "./lib/request-guard";
 
 /**
  * The ONE typed client every module uses (prd-web.md 3.3 resp. 4). It
@@ -97,8 +98,47 @@ export class ApiError extends Error {
   }
 }
 
+async function guarded<T>(key: string, fn: () => Promise<T>): Promise<T> {
+  try {
+    return await requestGuard.run(key, fn);
+  } catch (error) {
+    if (error instanceof RequestGuardError) {
+      throw new ApiError(error.message, "refused", 429, {
+        code: error.code,
+        retryAfterSeconds: error.retryAfterSeconds,
+      });
+    }
+    throw error;
+  }
+}
+
+const POD_FETCH_TIMEOUT_MS = 15_000;
+
+/** Browsers fail closed on a hanging fetch; keep the same promise for tests. */
+export function timeoutSignal(ms = POD_FETCH_TIMEOUT_MS): AbortSignal | undefined {
+  return typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function"
+    ? AbortSignal.timeout(ms)
+    : undefined;
+}
+
+function timedOut(err: unknown): boolean {
+  return err instanceof Error && (err.name === "TimeoutError" || err.name === "AbortError");
+}
+
 function token(): string | undefined {
   return getState().tokens[getState().property];
+}
+
+/** Include the active route and credentials so an in-flight call never
+ *  answers a later call made under another seat or lane. */
+function guardIdentity(): string {
+  const s = getState();
+  const lane = s.podEndpoint
+    ? `door:${s.podEndpoint}`
+    : s.relayUsage && s.channelKeys[s.property]
+      ? `sealed:${s.channelKeys[s.property]}`
+      : "edge";
+  return `${s.property}:${lane}:${token() ?? ""}`;
 }
 
 /** The bridge picks the pod per request from ?p= (functions/lib/bridge.ts
@@ -133,14 +173,25 @@ function headers(json: boolean): HeadersInit {
  * recorded, never silent — so the dashboard still works. The lane that
  * actually answered is named in state.lastRoute (the /chain badge). */
 export async function exec(tool: string, args: Record<string, unknown> = {}): Promise<unknown> {
+  const key = `exec:${guardIdentity()}:${tool}:${stableKey(args)}`;
   try {
-    const raw = await routeExec(tool, args);
-    const outcome = classifyActionResult(raw);
-    recordBrowserAction(tool, outcome.ok, outcome.code);
-    return raw;
+    return await guarded(key, async () => {
+      try {
+        const raw = await routeExec(tool, args);
+        const outcome = classifyActionResult(raw);
+        recordBrowserAction(tool, outcome.ok, outcome.code);
+        return raw;
+      } catch (error) {
+        const outcome = classifyActionError(error);
+        recordBrowserAction(tool, false, outcome.code);
+        throw error;
+      }
+    });
   } catch (error) {
-    const outcome = classifyActionError(error);
-    recordBrowserAction(tool, false, outcome.code);
+    if (error instanceof ApiError && error.code === "E_CLIENT_THROTTLED") {
+      const outcome = classifyActionError(error);
+      recordBrowserAction(tool, false, outcome.code);
+    }
     throw error;
   }
 }
@@ -189,8 +240,12 @@ async function execDoorDirect(tool: string, args: Record<string, unknown> = {}):
       method: "POST",
       headers: head,
       body: JSON.stringify({ tool, args }),
+      signal: timeoutSignal(),
     });
-  } catch {
+  } catch (err) {
+    if (timedOut(err)) {
+      throw new ApiError("The pod did not answer at this address in time. Check that it is running and the address in Settings, then try again.", "network");
+    }
     throw new ApiError("The pod did not answer at this address. It may be offline, the address may be wrong, or the pod may not allow this site to connect. Check the address in Settings, then try again.", "network");
   }
   if (!res.ok) throw await doorRefusal(res);
@@ -208,8 +263,12 @@ async function execDirect(tool: string, args: Record<string, unknown> = {}): Pro
       method: "POST",
       headers: headers(true),
       body: JSON.stringify(tool === undefined ? undefined : { tool, args }),
+      signal: timeoutSignal(),
     });
-  } catch {
+  } catch (err) {
+    if (timedOut(err)) {
+      throw new ApiError("The pod did not answer in time. Check that it is running, then try again.", "network");
+    }
     throw new ApiError("The dashboard could not reach the pod. Check that the pod is running, then try again.", "network");
   }
   if (!res.ok) throw await doorRefusal(res);
@@ -323,6 +382,51 @@ export async function breakers() {
   return readJson("/api/breakers", BreakersOut);
 }
 
+/** GET /api/audit?limit=N - this app's own audit inbox (admin-only).
+ *  Uses the shared client so it carries the build stamp, a timeout, and the
+ *  burst guard like every other dashboard call. */
+export const AppAuditOut = z
+  .object({
+    events: z
+      .array(
+        z
+          .object({ at: z.number(), kind: z.string() })
+          .passthrough(),
+      ),
+  })
+  .passthrough();
+
+export type AppAuditEvent = { at: number; kind: string; detail: unknown };
+
+export async function appAudit(limit = 50): Promise<{ events: AppAuditEvent[] }> {
+  const safeLimit = Number.isFinite(limit) ? Math.min(Math.max(Math.floor(limit), 1), 200) : 50;
+  return guarded(`get:/api/audit:${guardIdentity()}:${safeLimit}`, async () => {
+    let res: Response;
+    try {
+      res = await fetch(withBuildStamp(`/api/audit?limit=${safeLimit}`), {
+        headers: headers(false),
+        signal: timeoutSignal(10_000),
+      });
+    } catch (err) {
+      if (timedOut(err)) {
+        throw new ApiError("The dashboard did not answer in time. Try again.", "network");
+      }
+      throw new ApiError("The dashboard could not reach its audit service. Check that this site is deployed, then try again.", "network");
+    }
+    const body = (await res.json().catch(() => null)) as Record<string, unknown> | null;
+    if (!res.ok) {
+      const rawCode = typeof body?.error === "string" ? body.error : "";
+      const code = DOOR_CODE_SHAPE.test(rawCode) ? rawCode : undefined;
+      const detail = typeof body?.detail === "string" && body.detail.trim() ? body.detail.trim() : undefined;
+      const message = detail ?? (code ? `The dashboard refused this request: ${code} (HTTP ${res.status}).` : `The dashboard refused this request (HTTP ${res.status}).`);
+      throw new ApiError(message, "refused", res.status, code ? { code } : {});
+    }
+    const parsed = AppAuditOut.safeParse(body);
+    if (!parsed.success) throw new ApiError("The dashboard sent an audit reply this page could not read. Try again.", "shape");
+    return { events: parsed.data.events as AppAuditEvent[] };
+  });
+}
+
 /** GET /api/properties - ids + labels of attached installs; origins
  *  stay server-side (the bridge resolves them for forwarding only). */
 export const PropertiesOut = z
@@ -391,8 +495,12 @@ export async function setUserStatus(emailHash: string, status: "active" | "disab
       method: "POST",
       headers: headers(true),
       body: JSON.stringify({ emailHash, status }),
+      signal: timeoutSignal(),
     });
-  } catch {
+  } catch (err) {
+    if (timedOut(err)) {
+      throw new ApiError("The pod did not answer in time. Check that it is running, then try again.", "network");
+    }
     throw new ApiError("The dashboard could not reach the pod. Check that the pod is running, then try again.", "network");
   }
   if (!res.ok) throw await accountStatusRefusal(res);
@@ -432,8 +540,13 @@ export const E2E_LAW = "envelope-required";
 export async function relayCaps(origin: string): Promise<RelayCaps> {
   let res: Response;
   try {
-    res = await fetch(withBuildStamp(origin.replace(/\/+$/, "") + "/api/r/capabilities"));
-  } catch {
+    res = await fetch(withBuildStamp(origin.replace(/\/+$/, "") + "/api/r/capabilities"), {
+      signal: timeoutSignal(10_000),
+    });
+  } catch (err) {
+    if (timedOut(err)) {
+      throw new ApiError("The relay did not answer in time. Check the address and that the server is running, then try again.", "network");
+    }
     throw new ApiError("This address did not answer. Check the address and that the server is running, then try again.", "network");
   }
   if (res.status === 404) {
@@ -460,16 +573,21 @@ export async function relayCaps(origin: string): Promise<RelayCaps> {
 }
 
 async function readJson<S extends z.ZodTypeAny>(path: string, schema: S): Promise<z.infer<S>> {
-  let res: Response;
-  try {
-    res = await fetch(withBuildStamp(path), { headers: headers(false) });
-  } catch {
-    throw new ApiError("The dashboard could not reach the pod. Check that the pod is running, then try again.", "network");
-  }
-  if (!res.ok) throw await doorRefusal(res);
-  const parsed = schema.safeParse(await res.json().catch(() => null));
-  if (!parsed.success) throw new ApiError("The pod sent a reply this page could not read. Check that the pod is running, then try again.", "shape");
-  return parsed.data;
+  return guarded(`get:${path}:${guardIdentity()}`, async () => {
+    let res: Response;
+    try {
+      res = await fetch(withBuildStamp(path), { headers: headers(false), signal: timeoutSignal() });
+    } catch (err) {
+      if (timedOut(err)) {
+        throw new ApiError("The pod did not answer in time. Check that it is running, then try again.", "network");
+      }
+      throw new ApiError("The dashboard could not reach the pod. Check that the pod is running, then try again.", "network");
+    }
+    if (!res.ok) throw await doorRefusal(res);
+    const parsed = schema.safeParse(await res.json().catch(() => null));
+    if (!parsed.success) throw new ApiError("The pod sent a reply this page could not read. Check that the pod is running, then try again.", "shape");
+    return parsed.data;
+  });
 }
 
 // (round 122) A door refusal code is an uppercase identifier. The door's JSON
@@ -483,32 +601,55 @@ function _waitSeconds(value: unknown): number | undefined {
   return Number.isFinite(n) && n >= 1 ? Math.ceil(n) : undefined;
 }
 
-function shortRefusal(status: number, detail: string, jsonCode: string | null = null): string {
-  // A typed JSON code wins over the legacy regexes: it is the door's own field
-  // and it also covers table codes without the E_ prefix.
-  if (jsonCode) return `The pod refused this request: ${jsonCode} (HTTP ${status}).`;
+function shortRefusal(status: number, detail: string, jsonCode: string | null = null, plainDetail = ""): string {
+  // Keep the gate's typed code (E_* or a table code) and, when the door sent
+  // one, its plain explanation. Users should not lose the reason they need to
+  // fix the problem just because the response also carries a code.
+  const detailCode = /\b(E_[A-Z_]+)\b/.exec(detail);
+  const code = jsonCode ?? detailCode?.[1] ?? null;
+  const hint = plainDetail.trim().replace(/[.!?…]+$/, "").trim();
+  if (status === 429) {
+    if (!code) return "The pod is getting too many requests right now (HTTP 429). Wait a moment, then try again.";
+    return `The pod is getting too many requests right now (${code}, HTTP 429).${hint ? ` ${hint}.` : ""} Wait a moment, then try again.`;
+  }
   if (status === 401 || status === 403) {
     // keep the gate's typed code: the users module words E_FORBIDDEN /
     // E_NO_SESSION for the person by finding it in this message
-    const code = /\b(E_[A-Z_]+)\b/.exec(detail);
+    const reason = hint ? `: ${hint}` : "";
+    const codePart = code ? ` (${code}, HTTP ${status})` : ` (HTTP ${status})`;
     if (status === 401) {
-      return code
-        ? `The pod refused this sign-in: ${code[1]} (HTTP 401). Sign in again or paste a fresh access token.`
-        : "The pod refused this sign-in (HTTP 401). Sign in again or paste a fresh access token.";
+      return `The pod refused this sign-in${reason}${codePart}. Sign in again or paste a fresh access token.`;
     }
-    return code
-      ? `The pod refused this request: ${code[1]} (HTTP 403). This account does not have permission for this action.`
-      : "The pod refused this request (HTTP 403). This account does not have permission for this action.";
+    return `The pod refused this request${reason}${codePart}. This account does not have permission for this action.`;
   }
-  if (status === 429) return "The pod is getting too many requests right now (HTTP 429). Wait a moment, then try again.";
   // the bridge's unattached-property 503 names its missing key; flattening
   // it into "breaker open" sent first-run operators after a breaker that
   // never tripped (Refusal.tsx keys its "not attached yet" mode on this)
   const unattached = /\bVANT_PROPERTY_[A-Z0-9_-]+_ORIGIN is not configured\b/.exec(detail);
   if (status === 503 && unattached) return `The pod address is not set: ${unattached[0]}. Add it in the hosting project settings, then reload the page.`;
-  if (status === 503) return "The dashboard paused calls to this pod after several failures (breaker open). Check the last error, then try again shortly.";
-  const e = /\b(E_[A-Z_]+)\b/.exec(detail);
-  return e ? `The pod refused this request: ${e[1]} (HTTP ${status}).` : `The pod refused this request (HTTP ${status}).`;
+  if (status === 503) {
+    const extra = hint && !/breaker open/i.test(hint) ? ` ${hint}` : "";
+    return `The dashboard paused calls to this pod after several failures (breaker open)${code ? ` (${code})` : ""}.${extra} Check the last error, then try again shortly.`;
+  }
+  if (hint) {
+    return `The pod refused this request: ${hint}${code ? ` (${code}, HTTP ${status})` : ` (HTTP ${status})`}.`;
+  }
+  return code
+    ? `The pod refused this request: ${code} (HTTP ${status}).`
+    : `The pod refused this request (HTTP ${status}).`;
+}
+
+function plainDoorDetail(obj: Record<string, unknown> | null): string {
+  if (!obj) return "";
+  for (const value of [obj.detail, obj.message, obj.error]) {
+    if (typeof value !== "string") continue;
+    const text = value.replace(/\s+/g, " ").trim();
+    if (!text || DOOR_CODE_SHAPE.test(text)) continue;
+    if (/^[\[{]/.test(text)) continue;
+    if (/<\s*(?:!doctype|html|body)/i.test(text)) continue;
+    return text.length > 240 ? text.slice(0, 237).trimEnd() + "…" : text;
+  }
+  return "";
 }
 
 /**
@@ -533,15 +674,16 @@ function parseDoorRefusal(
   }
   const code = obj && typeof obj.code === "string" && DOOR_CODE_SHAPE.test(obj.code) ? obj.code : null;
   const detailText = obj
-    ? [obj.error, obj.message].filter((v): v is string => typeof v === "string" && v.length > 0).join(" ") || bodyText
+    ? [obj.error, obj.message, obj.detail].filter((v): v is string => typeof v === "string" && v.length > 0).join(" ") || bodyText
     : bodyText;
+  const plainDetail = plainDoorDetail(obj);
   const requestId = obj && typeof obj.requestId === "string" && obj.requestId
     ? obj.requestId
     : (obj && typeof obj.correlationId === "string" && obj.correlationId ? obj.correlationId : undefined);
   const retryAfterSeconds = (obj ? _waitSeconds(obj.retryAfterSeconds) : undefined)
     ?? _waitSeconds(retryAfterHeader);
   const out: { message: string; code?: string; requestId?: string; retryAfterSeconds?: number } = {
-    message: shortRefusal(status, detailText, code),
+    message: shortRefusal(status, detailText, code, plainDetail),
   };
   if (code) out.code = code;
   if (requestId) out.requestId = requestId;
@@ -621,8 +763,12 @@ async function bridgeSend(event: string, payload: Record<string, unknown>): Prom
         payload,
         v: { major: 2 },
       }),
+      signal: timeoutSignal(),
     });
-  } catch {
+  } catch (err) {
+    if (timedOut(err)) {
+      throw new ApiError("The relay service did not answer in time. Try again shortly.", "network");
+    }
     throw new ApiError("The dashboard could not reach its relay service. Try again shortly.", "network");
   }
   if (!res.ok) {
@@ -825,8 +971,12 @@ export async function cruisePodWebhook(
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(envelope),
+      signal: timeoutSignal(),
     });
-  } catch {
+  } catch (err) {
+    if (timedOut(err)) {
+      throw new ApiError("The pod's webhook did not answer in time. Check the address and that the pod is running, then try again.", "network");
+    }
     throw new ApiError("The dashboard could not reach the pod's webhook. Check the address and that the pod is running.", "network");
   }
   if (res.status === 401) {

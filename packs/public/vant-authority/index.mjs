@@ -257,7 +257,8 @@ export default {
         const brain = 'authority-seat-probe';
         const ledgerFile = operatorSeat._ledgerPath(brain);
         const allowedExpected = [
-          "guest_issue", "guest_list", "guest_revoke", "pairing_voucher_generate", "pairing_voucher_redeem", "security_pipeline_report", "context_heartbeat",
+          "guest_issue", "guest_list", "guest_revoke", "pairing_voucher_generate", "pairing_voucher_redeem",
+          "vant_tmp_put", "vant_tmp_delete", "vant_tmp_clear", "security_pipeline_report", "context_heartbeat",
           "vant_config_get", "brain_current", "brain_write", "brain_corpus", "brain_read", "brain_list",
           "brain_load", "brain_save", "brain_remove", "vant_brain_backup", "vant_brain_backups", "vant_brain_restore",
           "vant_brain_handlers", "vant_brain_clear_handlers", "brain_stack", "brain_state", "brain_migration_status", "brain_geo_brains",

@@ -238,37 +238,62 @@ function ChannelView({ channel, canSend }: { channel: string; canSend: boolean }
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
   const [tail, setTail] = useState(false);
+  const [tailNote, setTailNote] = useState("");
   const [sendError, setSendError] = useState("");
   // the channel on screen NOW: a tail read that answers after the person
   // opened another channel must not paint its messages under the new name
   const shown = useRef(channel);
   shown.current = channel;
+  // One request per channel at a time: a slow poll must not overlap the next.
+  // The lock object keeps a fast channel switch from clearing a newer read.
+  const inFlightFor = useRef<{ channel: string } | null>(null);
 
   const load = async (silent = false) => {
+    if (inFlightFor.current?.channel === channel) return;
+    const requestChannel = channel;
+    const lock = { channel: requestChannel };
+    inFlightFor.current = lock;
     if (!silent) setState("loading");
     try {
       const r = (await exec("msg_list", { channel, limit: 50 })) as unknown;
-      if (shown.current !== channel) return;
+      if (shown.current !== requestChannel) return;
       const parsed = readMessageList(r);
       if (!parsed.ok) {
+        if (silent) {
+          setTailNote("Could not refresh messages just now. Showing the last loaded messages.");
+          return;
+        }
         setRefusal(parsed.text);
         setState("refused");
         return;
       }
       setMsgs(parsed.messages);
+      setTailNote("");
       setState(parsed.messages.length === 0 ? "empty" : "ok");
     } catch (err) {
-      if (shown.current !== channel) return;
+      if (shown.current !== requestChannel) return;
+      if (silent) {
+        setTailNote("Could not refresh messages just now. Showing the last loaded messages.");
+        return;
+      }
       setRefusal(actionErrorText(err));
       setState("refused");
+    } finally {
+      if (inFlightFor.current === lock) inFlightFor.current = null;
     }
   };
 
-  useEffect(() => { void load(); }, [channel]);
+  useEffect(() => {
+    setTailNote("");
+    void load();
+  }, [channel]);
 
   useEffect(() => {
     if (!tail) return;
-    const id = setInterval(() => { void load(true); }, TAIL_INTERVAL_MS);
+    const id = setInterval(() => {
+      if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
+      void load(true);
+    }, TAIL_INTERVAL_MS);
     return () => clearInterval(id);
   }, [tail, channel]);
 
@@ -320,6 +345,9 @@ function ChannelView({ channel, canSend }: { channel: string; canSend: boolean }
       <p className="mt-2 text-[10px] text-ink-soft">
         Tail polls every {TAIL_INTERVAL_MS / 1000} seconds. It is not a push stream.
       </p>
+      {tailNote ? (
+        <p role="status" className="mt-1 text-[10px] text-ink-soft">{tailNote}</p>
+      ) : null}
 
       <div aria-live="polite">
         {state === "loading" ? (

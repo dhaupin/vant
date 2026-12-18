@@ -23,6 +23,7 @@ vi.mock("../src/api", async (importOriginal) => {
 });
 
 const { default: Work } = await import("../src/modules/work");
+const { SetupBanner } = await import("../src/frame/Frame");
 const { actions } = await import("../src/state");
 
 const NOT_CONNECTED = "No identity is active yet";
@@ -56,5 +57,32 @@ describe("door identity — a server-bound session opens the tool consoles", () 
     actions.setToken("local", "vguest_test_token");
     const html = renderWork();
     expect(html).not.toContain(NOT_CONNECTED);
+  });
+
+  it("D4: a disconnected page links to onboarding, settings, and status", () => {
+    const html = renderWork();
+    expect(html).toContain('href="/onboarding"');
+    expect(html).toContain('href="/settings"');
+    expect(html).toContain('href="/status"');
+    expect(html).toContain("Connect your pod");
+  });
+});
+
+describe("setup banner", () => {
+  it("shows for a signed-in account with no pod seat and links to onboarding", () => {
+    actions.setAccount({ role: "viewer" }, []);
+    const html = renderToString(<SetupBanner pathname="/" property="local" />);
+    expect(html).toContain('data-testid="setup-banner"');
+    expect(html).toContain('href="/onboarding"');
+    expect(html).toContain("Connect your pod");
+    expect(html).toContain("Finish setting up your dashboard");
+  });
+
+  it("hides once a seat is bound or on the pages that own the fix", () => {
+    actions.setAccount({ role: "viewer" }, ["local"]);
+    expect(renderToString(<SetupBanner pathname="/" property="local" />)).not.toContain("setup-banner");
+    actions.setAccount({ role: "viewer" }, []);
+    expect(renderToString(<SetupBanner pathname="/onboarding" property="local" />)).not.toContain("setup-banner");
+    expect(renderToString(<SetupBanner pathname="/settings" property="local" />)).not.toContain("setup-banner");
   });
 });

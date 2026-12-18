@@ -76,6 +76,7 @@ const {
   parseSyncStatus,
   readToolState,
   workbenchEvents,
+  workRefusalText,
   eventSummary,
   eventMatchesTask,
 } = await import("../src/modules/workbench/model");
@@ -516,7 +517,9 @@ describe("workbench rendering and gates", () => {
         />,
       ),
     );
-    expect(refused).toContain("E_AGENT_ABSENT");
+    expect(refused).toContain("The agent is not in the pod's roster.");
+    expect(workRefusalText("E_DELEGATE_REFUSED")).toBe("The pod refused this assignment.");
+    expect(workRefusalText("E_UNKNOWN")).toBe("The pod refused this task.");
     expect(refused).toContain("Refusal log");
     expect(refused).toContain("The pod's current roster does not list this agent.");
   });

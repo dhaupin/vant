@@ -430,12 +430,15 @@ describe("operator seat binding", () => {
     await sessionForEmail(store, "admin@x.dev");
     const second = await sessionForEmail(store, "viewer@x.dev");
     expect(second.role).toBe("viewer");
+    const podCalls = stubPodVerify(true);
 
     const res = await bindSession(
       ctx(store, `bdash_session=${second.sid}`, { token: GUEST }),
     );
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ ok: true, bound: true });
+    expect(podCalls).toHaveLength(1);
+    expect(podCalls[0].body).toEqual({ tool: "brain_list", args: {} });
 
     const probe = await readAuthSession(authCtx(store, `bdash_session=${second.sid}`));
     expect(await probe.json()).toEqual({ role: "viewer", bound: true, operator: false });
@@ -445,5 +448,52 @@ describe("operator seat binding", () => {
     expect(anon.status).toBe(200);
     expect(await anon.json()).toEqual({ ok: true, bound: false });
     expect(anon.headers.get("Set-Cookie")).toContain("vg_session_local=");
+  });
+
+  it("refuses a guest token the pod rejects and keeps the old seat", async () => {
+    const store = memoryStore();
+    const viewer = await sessionForEmail(store, "viewer@x.dev");
+    const cookie = `bdash_session=${viewer.sid}`;
+    stubPodVerify(false);
+
+    const res = await bindSession(ctx(store, cookie, { token: GUEST }));
+    expect(res.status).toBe(400);
+    expect(await errorCode(res)).toBe("E_GUEST_REFUSED");
+    const session = await makeAccounts(store, "salt").sessionFor(viewer.sid);
+    expect(session?.tokens["local"]).toBeUndefined();
+    const refused = (await auditEvents(store)).find((e) => e.kind === "auth.seat.guest.refused");
+    expect(refused?.detail.reason).toBe("pod_refused");
+  });
+
+  it("refuses a guest bind when a proxy answers 200 with a non-JSON page", async () => {
+    const store = memoryStore();
+    const viewer = await sessionForEmail(store, "viewer@x.dev");
+    const cookie = `bdash_session=${viewer.sid}`;
+    vi.stubGlobal("fetch", async () =>
+      new Response("<html><body>Sign in to this proxy</body></html>", {
+        status: 200,
+        headers: { "content-type": "text/html" },
+      }),
+    );
+
+    const res = await bindSession(ctx(store, cookie, { token: GUEST }));
+    expect(res.status).toBe(503);
+    expect(await errorCode(res)).toBe("E_GUEST_VERIFY_FAILED");
+  });
+
+  it("refuses a guest bind when the pod cannot verify the token", async () => {
+    const store = memoryStore();
+    const viewer = await sessionForEmail(store, "viewer@x.dev");
+    const cookie = `bdash_session=${viewer.sid}`;
+    stubPodDown();
+    const down = await bindSession(ctx(store, cookie, { token: GUEST }));
+    expect(down.status).toBe(503);
+    expect(await errorCode(down)).toBe("E_GUEST_VERIFY_FAILED");
+
+    const noOrigin = ctx(store, cookie, { token: GUEST });
+    delete noOrigin.env["VANT_PROPERTY_LOCAL_ORIGIN"];
+    const missing = await bindSession(noOrigin);
+    expect(missing.status).toBe(503);
+    expect(await errorCode(missing)).toBe("E_GUEST_VERIFY_FAILED");
   });
 });

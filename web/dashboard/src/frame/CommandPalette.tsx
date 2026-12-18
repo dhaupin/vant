@@ -82,6 +82,30 @@ export const COMMON_ACTIONS: readonly PaletteEntry[] = [
     route: "/audit",
     permission: "Operator seat for full history",
   },
+  {
+    id: "action:onboarding",
+    kind: "action",
+    title: "Open Connect page",
+    detail: "Set up this dashboard: connection, guest seat, and board",
+    route: "/onboarding",
+    permission: "All seats",
+  },
+  {
+    id: "action:status",
+    kind: "action",
+    title: "Check pod status",
+    detail: "Check this site, its connection, and the pod",
+    route: "/status",
+    permission: "All seats",
+  },
+  {
+    id: "action:tour",
+    kind: "action",
+    title: "Replay live board tour",
+    detail: "Open the live board and walk through the first data view",
+    route: "/?tour=1",
+    permission: "All seats",
+  },
 ];
 
 export function buildPaletteEntries(tools: PaletteTool[] = []): PaletteEntry[] {

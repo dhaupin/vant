@@ -60,7 +60,7 @@ const PATTERNS = [
     { id: 'github-token', severity: 'fail', re: /\bgh[pousr]_[A-Za-z0-9]{36,}\b|\bgithub_pat_[A-Za-z0-9_]{40,}\b/ },
     { id: 'slack-token', severity: 'fail', re: /\bxox[abposr]-[A-Za-z0-9-]{10,}\b/ },
     { id: 'google-api-key', severity: 'fail', re: /\bAIza[0-9A-Za-z_-]{35}\b/ },
-    { id: 'secret-assign', severity: 'warn', re: /\b(api[_-]?key|secret|token|password|passwd|private[_-]?key)\b\s*[:=]\s*['"][A-Za-z0-9_\-./+=]{16,}['"]/i },
+    { id: 'secret-assign', severity: 'warn', re: /(?<![A-Za-z0-9])(?:api[_-]?key|secret|token|password|passwd|private[_-]?key)\b["']?\s*[:=]\s*(?:["'][A-Za-z0-9_\-.\/+=&%#@!]{16,}["']|(?=[A-Za-z0-9_\-.\/+=&%#@!]*\d)[A-Za-z0-9_\-.\/+=&%#@!]{16,})/i },
     { id: 'home-path', severity: 'warn', re: /(^|[\s'"`])(\/home\/[A-Za-z0-9._-]+\/|\/Users\/[A-Za-z0-9._-]+\/)/ },
 ];
 

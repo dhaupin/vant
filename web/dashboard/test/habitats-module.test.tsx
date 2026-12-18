@@ -37,6 +37,8 @@ vi.mock("../src/frame/conn", () => ({
 }));
 
 const api = await import("../src/api");
+import { plainGeometryAddress } from "../src/lib/plain-display";
+
 const {
   default: Habitats,
   normalizeWorkspaces,
@@ -147,6 +149,20 @@ describe("habitat shape helpers", () => {
     expect(formatTime(1700000000000)).toContain("2023-11-14");
     expect(formatTime("yesterday")).toBe("yesterday");
     expect(formatTime(null)).toBe("not reported");
+  });
+
+  it("reads a workspace address as plain text, not raw geometry JSON", () => {
+    expect(
+      plainGeometryAddress({
+        workspaceId: "default",
+        address: "ws-default@3.6430,0.6030",
+        barcode: "9-57982-19203-0",
+      }),
+    ).toBe("ws-default@3.6430,0.6030");
+    expect(plainGeometryAddress({ workspaceId: "default", barcode: "9-1" })).toBe(
+      "Workspace ID: default · Barcode: 9-1",
+    );
+    expect(plainGeometryAddress({ workspaceId: "default" })).not.toContain("{");
   });
 });
 

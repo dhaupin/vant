@@ -4,6 +4,8 @@
  * the fail-closed default (private models hidden).
  */
 
+import { timeoutSignal } from "../api";
+
 export interface DashboardSettings {
   showPrivateModels: boolean;
 }
@@ -34,7 +36,7 @@ export function dashboardSettingsUrl(property: string): string {
 
 export async function loadDashboardSettings(property: string): Promise<DashboardSettings> {
   try {
-    const res = await fetch(dashboardSettingsUrl(property));
+    const res = await fetch(dashboardSettingsUrl(property), { signal: timeoutSignal() });
     if (!res.ok) return { ...DEFAULT_DASHBOARD_SETTINGS };
     return parseDashboardSettings(await res.json().catch(() => null));
   } catch {
@@ -47,6 +49,7 @@ export async function saveDashboardSettings(
   settings: DashboardSettings,
 ): Promise<DashboardSettings> {
   const res = await fetch(dashboardSettingsUrl(property), {
+    signal: timeoutSignal(),
     method: "PUT",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ showPrivateModels: settings.showPrivateModels }),

@@ -26,6 +26,22 @@ vant setup
 
 If `vant` is not on your PATH yet, run the same commands as `node bin/vant.js init` and `node bin/vant.js setup` from the repo root.
 
+## Dashboard Onboarding
+
+Open the dashboard and follow its `/onboarding` page to connect a pod:
+
+1. Choose **This site's connection** when the hosting project already attaches a pod, or choose **Direct pod address** and enter `http://localhost:3457` after running `vant mcp`.
+2. Add a guest seat. Create one with `vant guest issue --name dashboard` and paste the `vguest_` token. Admins can bind a short-lived operator seat in `/settings` with `vant guest seat --name dashboard`.
+3. Open the live board.
+
+The onboarding page works signed out too. You can paste a tab-only guest token before you sign in, or sign in from the home page to save the seat on the server.
+
+If another device shows a pairing code, redeem it on `/pairing`; that returns the guest token and links the profile encryption key in one step. `/status` checks the site connection, pod health, and pod actions.
+
+The account menu in the top bar shows your role, your pod seat, and links to Settings and Connect. Use **Sign out** to end the account session, or **Forget tab token** to remove a token that lives in this tab only. On the live board, the first connected visit opens a short tour of the stream status, **Pod today** cards, event filters, and event rows. Use **Tour** in the board header, **Replay the live board tour** in Settings, or open `/?tour=1` to run it again.
+
+**Pod today** appears for every connected seat. A guest seat sees only cards that are read-class for that seat. A card that needs an operator seat says so and does not call the pod. Use **Pause** on the live board to hold the list while you read, then **Resume** to catch up with the count of new events. The chosen event group stays in the page link as `?event=<family>`. Settings also has **Reset remembered view** to clear the last category and page this browser remembers for the active pod.
+
 ## Upgrading an old (single-brain) install
 
 Vant (the axolotl line, v0.8.6) stores brains in per-brain directories (`models/public/<brain>/`, `models/private/<brain>/`) plus a brain stack in `models/state.json`. If your install predates this (files sitting flat in `models/public/`), **`vant start` migrates you automatically** on first run and shows a confirmation banner, your brain name defaults to `vant`.

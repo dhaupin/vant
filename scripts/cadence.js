@@ -83,7 +83,8 @@ function cadenceFindings(input) {
         headRef = '',
         files = [],
         subjects = [],
-        labels = []
+        labels = [],
+        promotionTip = false
     } = input || {};
 
     const findings = [];
@@ -125,7 +126,9 @@ function cadenceFindings(input) {
     // branch, so the range can carry base commits the PR did not author. The
     // human controls the bump, not the message; grade the other halves.
     const botBranch = /^dependabot\//i.test(head);
-    if (!subjects.length && !botBranch) {
+    // A promotion whose subject range is empty introduced nothing beyond the
+    // reviewed tip: that is the correct state, not an empty PR.
+    if (!subjects.length && !botBranch && !promotionTip) {
         findings.push({
             rule: 'PREFIX',
             message: 'the PR carries no commits to grade: an empty range usually means the head is already merged or the base fetch is stale (`git fetch origin <base>`)'
@@ -212,7 +215,8 @@ function parseArgs(argv) {
         files: null,
         commits: null,
         labels: null,
-        gitBase: null
+        gitBase: null,
+        prefixBase: null
     };
     for (const arg of argv) {
         if (arg === '--json') { out.json = true; continue; }
@@ -226,6 +230,7 @@ function parseArgs(argv) {
         else if (key === 'commits') out.commits = value;
         else if (key === 'labels') out.labels = value;
         else if (key === 'git-base') out.gitBase = value;
+        else if (key === 'prefix-base') out.prefixBase = value;
         else if (key === 'event') out.event = value;
     }
     return out;
@@ -293,11 +298,35 @@ function main() {
     const labels = readLabels(opts);
 
     let measured;
+    let promotionTip = false;
     try {
         measured = measure(opts, process.cwd());
     } catch (e) {
         console.error('CADENCE: CANNOT MEASURE - ' + e.message);
         return 2;
+    }
+
+    // A PROMOTION is a merge of already-reviewed history (round 186). The
+    // PREFIX rule grades what a PR INTRODUCES, and for a promotion that is what
+    // the reviewed tip does not already carry - the 302 commits behind an
+    // axolotl -> staging promotion were subject-graded when their own PRs
+    // landed on axolotl, and re-grading them made every promotion fail (70
+    // findings on a clean tree). The FILE list stays on the PR base: a
+    // promotion's own diff is the whole delta, which is what the changelog and
+    // code-touch rules should see.
+    if ((baseRef === 'staging' || baseRef === 'main') && String(measured.source).startsWith('git ')) {
+        const tip = opts.prefixBase || 'origin/axolotl';
+        try {
+            git(['rev-parse', '--verify', '--quiet', tip + '^{commit}'], process.cwd());
+            git(['merge-base', '--is-ancestor', tip, 'HEAD'], process.cwd());
+            measured.subjects = git(['log', '--no-merges', '--format=%s', tip + '..HEAD'], process.cwd())
+                .split('\n').map((s) => s.trim()).filter(Boolean);
+            measured.source = measured.source + ' (subjects from ' + tip + ')';
+            promotionTip = true;
+        } catch (e) {
+            // No reviewed tip here (a hotfix promotion): grade the whole range,
+            // which is the conservative direction.
+        }
     }
 
     const findings = cadenceFindings({
@@ -306,7 +335,8 @@ function main() {
         headRef,
         labels,
         files: measured.files,
-        subjects: measured.subjects
+        subjects: measured.subjects,
+        promotionTip
     });
 
     if (opts.json) {

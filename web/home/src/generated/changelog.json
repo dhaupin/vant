@@ -10,6 +10,22 @@
       "title": "the base tip's own gates were red",
       "sections": [
         {
+          "name": "Round 191: Live board pause and shareable filters, zero-issue dashboard backlog, help and accessibility loop",
+          "items": []
+        },
+        {
+          "name": "Round 190: Top-bar account menu and a first-visit live board tour",
+          "items": []
+        },
+        {
+          "name": "Round 189: Onboarding opens signed out; the root route stops restoring it",
+          "items": []
+        },
+        {
+          "name": "Round 188: Guided first-run dashboard onboarding with live progress and setup actions",
+          "items": []
+        },
+        {
           "name": "Docs once-over: complete nav, reference truth, and onboarding accuracy",
           "items": [
             "Added a nav coverage gate (`scripts/check-docs-nav.js`) so every docs page appears in the manual nav once and every `/vant` nav link resolves.",
@@ -19,6 +35,66 @@
             "Trimmed historical and internal-only sections from public docs (automation, bulkheads, web headers, storage, and the NSC9 industrial seed) and recorded page-level removal candidates in the docs review.",
             "Merged useful content from nine redundant or placeholder pages into existing docs, then removed the pages: release posts, Linear status, Hall of Fame, RPC, branch and coordination deep dives, legal summary, legacy webhook tutorial, and the dated December 2026 tabletop record (archived under `labs/archives/docs`). Updated nav, links, stats, red-team log gate, tests, and clause-registry paths."
           ]
+        },
+        {
+          "name": "Round 187: Shared frontend request guard, edge throttle and breaker hardening, and full-suite fixes",
+          "items": []
+        },
+        {
+          "name": "Round 185: Guest brain state leak fix, verified guest binds, refusal details, fetch timeouts, chat tail safety",
+          "items": []
+        },
+        {
+          "name": "Round 186: The knob census told two lies, in opposite directions",
+          "items": []
+        },
+        {
+          "name": "Round 186g: A vendored component was edited in place, and the crashtest harness caught it as a \"shape flood\"",
+          "items": []
+        },
+        {
+          "name": "Round 186f: The sign-in lane was the one door with no clock, and the census learned to attack",
+          "items": []
+        },
+        {
+          "name": "Round 186b: The cadence gate re-graded three hundred merged commits",
+          "items": []
+        },
+        {
+          "name": "Round 186c: The base exam graded the promotion with a three-hundred-commit-stale ruler",
+          "items": []
+        },
+        {
+          "name": "Round 186d: The base tip's red, fixed at its cause (three mechanical gaps, one missing seat)",
+          "items": [
+            "`E_BRAIN_RUNTIME_STATE` is an input refusal (a runtime-state file is not a brain note) and now answers 400 in `lib/status-literals.js`; the status census and the VAF blocked-code contract both go green.",
+            "`labs/capability-matrix.md` and `labs/tool-refusal-matrix.md` regenerated from their own scripts (`node scripts/{capability,tool-refusal}-matrix.js`) - the committed pages had drifted from the tables they render.",
+            "The four `vant-dashboard` rows (`token-source-order`, `bound-token-property-scoped`, `token-intake-binding-law`, `disabled-account-knee-fail-closed`) drove property-scoped doors without seating the two things those doors need: the site origin (`VANT_PROPERTY_<ID>_ORIGIN`, absent = a documented 503) and the pod's `/mcp/exec` seat check (offline = DNS, so the door correctly refused `E_GUEST_VERIFY_FAILED`). The pack now seats a `PROP_ENV` for every shape that names a `property:`, and the run root's `dash-auth` arm accepts an opt-in `podStub` (a stub-miss answers a typed 599, never a hang) so the ride models a configured site and a reachable pod. All four rows now return real REFUSED verdicts instead of never-armed noise."
+          ]
+        },
+        {
+          "name": "Round 186e: The new dashboard work read as a backlog (lanes, teams, and 517 issues)",
+          "items": []
+        },
+        {
+          "name": "Round 185: The egress filter could not see the shape a request actually has",
+          "items": []
+        },
+        {
+          "name": "Round 185b: The base tip's own wall, and the sixteen suites it was failing",
+          "items": []
+        },
+        {
+          "name": "Round 185d: The base tip's four red suites, and the two classes behind them",
+          "items": []
+        },
+        {
+          "name": "Round 185c: What CI could see and the local wall could not",
+          "items": []
+        },
+        {
+          "name": "Round 184: Sign-out walk, remaining operator multi-option forms and guest read variants; rerank string docs and dotfile corpus leak",
+          "items": []
         },
         {
           "name": "Round 183: Full live dashboard walk in guest, operator, and admin modes; proto loading, Chain probe, and directory reads",
