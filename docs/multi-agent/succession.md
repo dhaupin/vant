@@ -35,6 +35,8 @@ When you wake up, check `models/private/<brain>/_succession.json` (the `vant` br
 | low | Limited | Ask before acting |
 | none | Wait | Don't act, wait for input |
 
+Trust is enforced on private reads. At `high` and `medium`, private files read normally. At `low`, private files read only when `succession.trust.core` names them. At `none`, only `identity` reads privately. Explicit public reads stay available for reference at every level.
+
 **Check your trust level every session.**
 
 ---
@@ -55,13 +57,13 @@ Inherit core memory. Ask for significant decisions.
 
 ### low - Limited
 
-Load minimal. Ask before major actions.
+Only the private files named in `succession.trust.core` resolve. Ask before major actions.
 
 **Use for:** Testing, experimental work
 
 ### none - Fresh Start
 
-Start fresh. Only identity matters.
+Private reads resolve only `identity`. Start fresh.
 
 **Use for:** Rollback, recovery
 

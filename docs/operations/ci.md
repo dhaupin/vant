@@ -33,7 +33,7 @@ Vant uses GitHub Actions for CI. The workflow files under `.github/workflows/` a
 | `docs.yml` | Push and PRs for `docs/**` or the workflow file on `main`, `staging`, and `axolotl`; manual | Thin caller of `dhaupin/freestruct/.github/workflows/docs-lane.yml` at a pinned commit. Builds the Jekyll docs with pinned freestruct and pagefind versions. Deploys to GitHub Pages from `main` only |
 | `docker.yml` | Push to `main`, `staging`, `axolotl`, `release/v0.8.2`, and `release/v0.8.4`, plus `v*` and `checkpoint-*` tags; PRs to `main`, `staging`, and `axolotl`; manual | `verify` builds and smokes the image, including the hardened boot check. `build` pushes eligible images and signs and verifies them with cosign and build provenance |
 | `release.yml` | `v*` tag push; manual `publish` or `verify-only` dispatch | `publish`, `release`, and `verify`. See [Release](/vant/operations/release) |
-| `staging-ff-sync.yml` | Push to `main`; manual | Fast-forwards `staging` to `main` after a promotion and restores `staging` if it is missing |
+| `staging-ff-sync.yml` | Push to `main`, branch deletion, and manual | Fast-forwards `staging` to `main` after a promotion and restores `staging` if it is missing |
 | `dependabot-automerge.yml` | `workflow_run` for `VANT CI` | Enables auto-merge on eligible security advisory PRs after a green run. See the security fast lane below |
 | `eyes-spot.yml` | Weekly schedule on Wednesday and manual | Visual spot capture lane |
 

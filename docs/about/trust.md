@@ -41,7 +41,7 @@ A row is never "should be fine". If a claim cannot be measured, it is a gap.
 | The attack harness can still catch a failure | `packs/control` drives the real harness: one row must be caught, one must pass | `node tests/harness-control.test.js` | PROVEN |
 | The image starts under the hardened flags | the `verify` job boots the built image read-only, checks `/health`, a refused root write and `ReadonlyRootfs` | `.github/workflows/docker.yml` | PROVEN |
 | A documentation promise resolves to the tree | `scripts/check-docs-truthfulness.js` resolves every `require('./lib/...')` and every `vant` verb a page names | `node scripts/check-docs-truthfulness.js` | PROVEN |
-| A release carries a signature and provenance | none ships yet: the trust ladder verifies what the registry serves, and signing is a separate lane | tracked in #539 | GAP |
+| A release carries a signature and provenance | `release.yml` runs `npm publish --provenance`, mints SLSA and cosign bundles, attaches them with the SBOM, and fails a lane cut without them; `vant verify` checks the artifact | `node tests/release-provenance.test.js` | PROVEN |
 | Branch protection is verified, not assumed | the check exists, but it needs an owner token and nothing schedules it | tracked in #677 | GAP |
 | Private vulnerability reporting is open and measured | an owner-side GitHub setting; no gate reads it, and the disclosure clock measures what the API answers | tracked in #696 | GAP |
 | An independent party has reviewed this tree | no external review has run | tracked in #576 | GAP |

@@ -131,7 +131,7 @@ git push origin agent-yourname
 
 ## Branch API
 
-Branches live in `lib/branch.js` (there is no `vant.branch` getter; `vant.agents` covers the runtime crew):
+Branches live in `lib/branch.js` (there is no `vant.branch` getter; `vant.agents` covers the runtime crew). These helpers name branches `agents/<agentId>`:
 
 ```javascript
 const branch = require('./lib/branch');
@@ -142,13 +142,12 @@ await branch.checkout('agent-1');        // creates if absent (default)
 await branch.fork('agent-1', 'agent-2'); // copy one agent's branch to another
 await branch.checkout('agent-1', true);  // (agentId, create = true)
 await branch.deleteBranch('agent-1');    // local
-await branch.deleteBranch('agent-1', true); // also on the remote
-await branch.merge('agent-1');           // into current
+await branch.merge('agent-1');           // into main
 ```
 
-Also exported: `commit(agentId, message)`, `push()`, `status()`, `createPR()`, and the aliases `switchBranch` (= checkout) and `getStatus` (= status).
+Also exported: `commit(agentId, message)`, `push()`, `status()`, `createPR()`, and the aliases `switchBranch` (= checkout) and `getStatus` (= status). `branch.commit()` prefixes the commit subject with `[agent:<agentId>]` itself; use the `agent-<name>:` form above when you commit by hand for a pull request.
 
-Provider support covers GitHub, GitLab, Bitbucket, and Gitea through `lib/remote.js`:
+Provider support covers GitHub, GitLab, Bitbucket, Gitea, and self-hosted remotes through `lib/remote.js`:
 
 ```javascript
 const { getProvider } = require('./lib/remote');

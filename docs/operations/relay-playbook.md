@@ -71,7 +71,7 @@ Same r/2 contract, vendored kit, no separate Pages project:
 
 3. Redeploy; then verify from the browser:
 
-   - `GET https://<your-dashboard>.pages.dev/api/r/capabilities` answers the caps shape (`"flavor":"dashboard-relay"`, wire r/2). - Settings - **Run a relay (piggyback)** shows the same truth (re-read posture button included - the card never stale-caches). - The edge intake is `POST /api/r/relay`, the same wire as the pod: HMAC-signed crew envelope, ack with reply.
+   - `GET https://<your-dashboard>.pages.dev/api/r/capabilities` answers the caps shape (`"flavor":"dashboard-relay"`, wire r/2). - Settings - **Let this site act as a relay** shows the same truth, with a **Check again** button so the card never stale-caches. - The edge intake is `POST /api/r/relay`, the same wire as the pod: HMAC-signed crew envelope, ack with reply.
 
 ## Recipe 3 - host the PURE relay (solo flavor, web/relay)
 
@@ -88,14 +88,14 @@ Solo posture, stated on the relay's own page (the authless public / end): flavor
 
 ## Recipe 4 - use relays (the user's side)
 
-Dashboard - Settings - **Use relays (your reach):**
+Dashboard - Settings - **Relay use (how you reach the pod)**:
 
-- **on** = reach this pod through relay hops when available (persisted to your profile, non-sensitive pref).
-- **off** = direct Mode A/B (the default, always first-class).
+- **Checked** (`Reach this pod through the relay route when one is set up`) sends sealed requests through the relay route when a channel key is bound, and is persisted to your profile as a non-sensitive pref. Without a channel key it says traffic stays direct.
+- **Unchecked** (the default) is direct Mode A/B.
 
 Honest-by-construction, and live as of the P6b rung: with usage ON and a channel key bound at pairing, door calls seal to the pod's channel key and ride the edge's relay.ride family; any sealed-lane refusal fails over to the direct pod bridge, and `/chain` names the lane that actually answered. The one rung still missing is chain-ORDER routing: the exec path does not yet walk your verified hops in order, so `/chain` reports the hop record plus the route that answered, never a hop it did not use.
 
-**Run WITH a relay:** Settings - **Run with a relay (web/relay endpoint)** takes the relay's ORIGIN, and the card verifies it LIVE against that relay's public caps page (cross-origin readable by contract). The saved endpoint is a non-sensitive pref (`bolete-relay-endpoint`). The card states the today-truth: verified and remembered now; execution through it rides the e2e lane when a channel key is bound (P6b), with the answering lane named in `/chain`.
+**Connect through a relay:** Settings - **Connect through a relay** takes the relay's ORIGIN, and **Check and save** verifies it LIVE against that relay's public caps page (cross-origin readable by contract). The saved endpoint is a non-sensitive pref (`bolete-relay-endpoint`). The card states the today-truth: verified and remembered now; execution through it rides the e2e lane when a channel key is bound (P6b), with the answering lane named in `/chain`. The separate **Relay route (your relays, in order)** section stores the ordered hop list; add each hop with **Check and add** after the same live check.
 
 ## Verify the whole pipe (the pins already prove it)
 

@@ -13,7 +13,7 @@ description: Deep dives - search architecture, rerank, NSC9 geometry, style, and
 
 | Page | Job |
 |------|-----|
-| [Search Architecture](/vant/advanced/search-architecture) | How hybrid search and indexing work |
+| [Search Architecture](/vant/advanced/search-architecture) | How search loads the corpus and ranks results |
 | [Rerank](/vant/advanced/rerank) | The rerank pipeline and model |
 | [NSC9 Spec](/vant/advanced/nsc9-spec) | Quasicrystal addressing format |
 | [Schema](/vant/reference/schema) | Brain schema validation |

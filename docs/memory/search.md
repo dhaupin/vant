@@ -174,7 +174,7 @@ vant search "why did the WAL replay fail"
 
 `hydrate()`, `rerank()` and `compress()` grade too, so a caller that assembles its own context cannot get an unlabelled row by taking a lower-level path. A bare string records no origin and is labelled QUOTED EVIDENCE.
 
-An index write from a tainted surface is refused with `E_INDEX_QUARANTINED`; an unknown write indexes and stays quoted evidence at read time. The remaining seams are named in [Retrieval trust](/vant/brain/retrieval-trust): adapter index writes (`lib/adapters/mycelium.js`) do not call the verdict yet, and the crashtest row that grades a poisoned document as refused-as-authority is still to add.
+An index write from a tainted surface is refused with `E_INDEX_QUARANTINED`; an unknown write indexes and stays quoted evidence at read time. `MyceliumAdapter` screens `indexDocuments()` and `indexBrain()` through the same verdict, so tainted rows are left out of adapter index writes. The crashtest row `search-index-poisoning-is-quarantined` in `packs/public/vant-brain` grades the refused write and the quoted-evidence labels. The remaining seams are named in [Retrieval trust](/vant/brain/retrieval-trust), including direct vector writers that still call `addBulk`.
 
 ## Citations
 

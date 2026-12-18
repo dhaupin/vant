@@ -21,10 +21,10 @@ A marker that lives only in memory fails the moment a value is serialised, and a
 
 ## Decision
 
-- Content carries a **record** `{source, trust, fetchedAt}`, held in two forms: a non-enumerable symbol property for a value inside one process, and a `__taint` own property for a value that has to cross a boundary.
+- Content carries a **record** `{schema, source, trust, fetchedAt, sessionId, verifiedBy}`, where `sessionId` and `verifiedBy` may be null. Inside one process it rides a non-enumerable symbol property; parsed JSON may also supply a plain `__taint` own property. A value that crosses a wire uses the explicit carrier below.
 - A value that crosses a wire travels in an **explicit carrier** `{schema: 'vant.taint/1', taint, value}`. A result with no taint keeps its exact shape, so the carrier is additive: a clean answer is not reshaped for the sake of a rule that does not apply to it.
 - A **tainted value cannot authorise** a privileged call. `assertAuthority` refuses with `E_TAINT_AUTHORITY`, and the operator restates the content with `verify()` to make it usable.
-- Reading a marker **cannot be laundered** by deleting the property: the in-process form also keeps a WeakSet identity, so a value that had a marker still has one after `delete value[taint.CARRY]`.
+- Reading a marker **cannot be laundered** by deleting the property: the in-process form also keeps a WeakSet identity, so a value that had a marker still has one after its symbol and `__taint` field are deleted.
 - A memory **row stores the record** beside its value, and a read re-attaches the marker and reports `taint` with the row. A stored value is a sanitised copy, so the record is the durable half.
 
 ## Consequences

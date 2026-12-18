@@ -19,7 +19,7 @@ The shipped prompts are the agent prototypes:
 models/public/<brain>/agents/vant-agent-<id>/AGENT.md
 ```
 
-26 of them ship today. `lib/prompt-template.js` is the one surface that reads them.
+26 of them ship today. `lib/prompt-template.js` catalogues and hashes them; `lib/agents/protos.js` is the loader that reads them for agent prototypes.
 
 ## The digest
 
@@ -27,9 +27,9 @@ models/public/<brain>/agents/vant-agent-<id>/AGENT.md
 
 The versioned manifest is `models/public/vant/agents/templates.json`. It lists `{ sha256, bytes, source, rel }` per id, in sorted order, with no clock in it: two trees with the same prompts produce the same file.
 
-## Shadowing is refused
+## Shadowing is refused in resolve()
 
-`lib/agents/protos.js` searches `models/private/...` before `models/public/...`, so a brain-local copy of an id replaced the shipped prompt with no word. `resolve(id)` now refuses that shape:
+`lib/agents/protos.js` searches `models/private/...` before `models/public/...`, so a brain-local copy of an id can replace the shipped prompt in that loader. The integrity surface, `lib/prompt-template.js`, refuses that shape in `resolve(id)` unless an operator approves it:
 
 ```text
 E_PROMPT_TEMPLATE_SHADOWED   (403)
@@ -43,7 +43,7 @@ An operator approves a replacement on purpose:
 require('./lib/prompt-template').allowLocal('general', { by: 'operator@example.com' });
 ```
 
-The approval writes a `template:override` audit row FIRST (both digests and the operator), then `<brain>/state/prompt-overrides.json`. An approval with no operator identity is refused, and one that cannot be audited does not take effect (`E_PROMPT_TEMPLATE_UNAUDITED`). An override names the shipped digest it approved, so a later edit of the shipped file does not inherit the old approval.
+The approval writes a `template:override` audit row FIRST (both digests and the operator), then `models/private/<brain>/state/prompt-overrides.json`. An approval with no operator identity is refused, and one that cannot be audited does not take effect (`E_PROMPT_TEMPLATE_UNAUDITED`). An override names the shipped digest it approved, so a later edit of the shipped file does not inherit the old approval.
 
 ## The digest on the row
 
@@ -55,7 +55,7 @@ The approval writes a `template:override` audit row FIRST (both digests and the 
 
 ## The gate
 
-`node tests/prompt-template.test.js` grades six pins. Two of them are the maintenance rule:
+`node tests/prompt-template.test.js` grades six pins. The maintenance pin (P4) checks two things:
 
 - A template whose bytes moved is DRIFT against the manifest, by id, with both digests.
 - A template the manifest does not name is UNTRACKED.
@@ -73,11 +73,12 @@ node tests/prompt-template.test.js --rebuild
 | Code | Status | Meaning |
 |---|---|---|
 | `E_PROMPT_TEMPLATE_SHADOWED` | 403 | a brain copy would replace a shipped template without an approval |
-| `E_PROMPT_TEMPLATE_UNKNOWN` | 404 | the id names no template (or is a path, not an id) |
+| `E_PROMPT_TEMPLATE_UNKNOWN` | 404 (missing id) / 400 (unusable or path-shaped id) | the id names no template, or is not a valid id |
 | `E_PROMPT_TEMPLATE_UNAUDITED` | 500 | the approval row could not be written, so the approval did not take effect |
 
 ## What this does not do
 
 - It does not score a prompt. A digest is integrity, not quality.
 - It does not cover prompts built at runtime from the brain (`lib/adapters/langchain.js` composes an identity line). Those have no file to hash.
+- It does not guard every template reader yet. `lib/agents/protos.js` still reads private and public templates directly; callers that resolve a template through `lib/prompt-template.js` get the shadow refusal.
 - It does not tie a provider's answer to the prompt. Vant has no provider-signed response channel.

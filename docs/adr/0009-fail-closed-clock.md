@@ -46,4 +46,4 @@ The guard is now called by the expiry and TTL seams in escrow, sudo, QoS, networ
 - `lib/clock-guard.js` line 236: the shared guard a caller adopts.
 - `tests/clock-window.test.js`: the pins, six of which fail against the pre-fix guard, with one labelled control.
 - `docs/security/known-gaps.md` line 24 (row "Webhook freshness trusts the wall clock"): the remaining wall-clock gap beside the decision.
-- `lib/escrow.js` line 110: one caller seam that creates the guard, and line 117 asserts trust before the expiry decision.
+- `lib/escrow.js` lines 110 to 113: one caller seam that requires the guard and creates it, and line 117 asserts trust before the expiry decision.

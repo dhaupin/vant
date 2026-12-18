@@ -39,7 +39,7 @@ Steps for a successful release.
 
 ### 2. Release
 
-`vant bump` needs an explicit bump type and `--yes`. Without both it prints what it would do and writes nothing:
+`vant bump` needs an explicit bump type and `--yes`. Without a type it prints usage and exits 2; with a type but no `--yes` it prints what it would do and writes nothing:
 
 ```bash
 vant bump patch --yes   # patch
