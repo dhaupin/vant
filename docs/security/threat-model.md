@@ -153,7 +153,7 @@ The compute connector runs untrusted snippets in a worker thread with `resourceL
 
 | STRIDE | Threat | Answer |
 |---|---|---|
-| S | A browser tab calls a door with a token it was not given. | A Bearer token from a Pages setting, never baked into the bundle (`web/dashboard/src/api.ts:100`). |
+| S | A browser tab calls a door with a token it was not given. | A Bearer token from a pasted guest token or a server-bound session, never baked into the bundle (`web/dashboard/src/api.ts:159`). |
 | T | A frontend build ships a secret into the bundle. | The one-way boundary plus the Pages-setting rule; a leak scan reads the tree. |
 | R | A frontend action cannot be traced to a person. | The door records the request; the token identifies the guest, not the human. |
 | I | A dashboard shows another habitat's data. | The door's own habitat scoping, not the page. |
