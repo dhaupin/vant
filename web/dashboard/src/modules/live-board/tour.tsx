@@ -16,7 +16,7 @@ export function liveBoardTourSteps(operatorSeat: boolean): LiveBoardTourStep[] {
     {
       id: "stream",
       title: "Live status",
-      body: "The badge at the top right shows the stream state. Live means this page is receiving events from the pod. New events appear at the top of the list. Use Pause to hold the list while you read, then Resume to catch up.",
+      body: "The badge at the top right shows the stream state. Live means this page is receiving events from the pod. New events appear at the top of the list. Use Pause to hold the list while you read, then Resume to catch up. Copy link copies the page link with your current filters.",
     },
     {
       id: "pod-today",
@@ -28,12 +28,12 @@ export function liveBoardTourSteps(operatorSeat: boolean): LiveBoardTourStep[] {
     {
       id: "filters",
       title: "Narrow by event type",
-      body: "Use the chips to show one event group. All event types shows every group. The chosen group stays in the page link, so reloading keeps it. A chip appears only after the pod sends an event from that group.",
+      body: "Use the chips to show one event group. All event types shows every group. Search by text and pick a status to narrow the list more. Saved views keep a filter set for this property and seat. The chosen view stays in the page link, so reloading keeps it. A chip appears only after the pod sends an event from that group.",
     },
     {
       id: "events",
       title: "Read an event",
-      body: "Each row shows the group, a plain summary, and the time. Open Details to see the full event data. Open the group label to go to the page that owns it.",
+      body: "Each row shows the group, a plain summary, and the time. Open Details to see the full event data in a side drawer. Pin an event to keep it at the top, even when filters change. Open the group label to go to the page that owns it.",
     },
     {
       id: "next",

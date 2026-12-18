@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation } from "@tanstack/react-router";
 import { ChevronLeft, ChevronRight, Menu as MenuIcon } from "lucide-react";
 import { MODULES } from "./registry";
@@ -20,6 +20,8 @@ import { AccountMenu } from "./AccountMenu";
 import { AppLink } from "./AppLink";
 import { SkipLink } from "./SkipLink";
 import { useDoorOpen } from "./conn";
+import { useFocusTrap } from "./focus";
+import { setDocumentRoute } from "./page-title";
 import { timeoutSignal } from "../api";
 
 /**
@@ -51,6 +53,10 @@ export function Frame({ children }: { children?: React.ReactNode }) {
       (theme === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
     document.documentElement.classList.toggle("dark", dark);
   }, [theme]);
+
+  useEffect(() => {
+    setDocumentRoute(location.pathname);
+  }, [location.pathname]);
 
   // A property switch re-reads ITS remembered sidebar (positions are per
   // property, like the theme prefs).
@@ -408,6 +414,20 @@ function SideNav({
   onOpenCategory: (id: NavCategoryId | null) => void;
 }) {
   const location = useLocation();
+  const panelRef = useRef<HTMLDivElement | null>(null);
+  const [mobile, setMobile] = useState(() =>
+    typeof window !== "undefined" && typeof window.matchMedia === "function"
+      ? window.matchMedia("(max-width: 639px)").matches
+      : false,
+  );
+  useEffect(() => {
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
+    const mq = window.matchMedia("(max-width: 639px)");
+    const onChange = (event: MediaQueryListEvent) => setMobile(event.matches);
+    setMobile(mq.matches);
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
+  }, []);
   useEffect(() => {
     if (!open) return;
     const onKey = (event: KeyboardEvent) => {
@@ -416,6 +436,7 @@ function SideNav({
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [open, onClose]);
+  useFocusTrap(open && mobile, panelRef);
   // ONE nav truth (registry), two presentations:
   //   ≥sm: static column, burger toggles it open/closed (CF-dashboard)
   //   <sm: left drawer overlay, burger opens, backdrop click closes
@@ -508,6 +529,7 @@ function SideNav({
         className={`sm:hidden fixed inset-0 z-40 ${open ? "" : "hidden"}`}
         role="dialog"
         aria-modal="true"
+        aria-label="Module menu"
       >
         <button
           type="button"
@@ -515,7 +537,10 @@ function SideNav({
           onClick={onClose}
           className="absolute inset-0 bg-ink/30"
         />
-        <div className="absolute inset-y-0 left-0 w-60 max-w-[80vw] overflow-y-auto border-r border-line bg-surface p-4 shadow-xl">
+        <div
+          ref={panelRef}
+          className="absolute inset-y-0 left-0 w-60 max-w-[80vw] overflow-y-auto border-r border-line bg-surface p-4 shadow-xl"
+        >
           {nav}
         </div>
       </div>
