@@ -119,6 +119,10 @@ Recommended files transported between instances:
 | `succession.md` | Version management |
 | `qc.md` | Quality standards |
 | `gratitude.md` | Appreciation |
+| `errors.md` | Mistakes, fixes |
+| `verbosity.ini` | Logging configuration |
+| `meta.json` | Model metadata |
+| `_succession.json` | Version history, trust levels |
 
 ---
 

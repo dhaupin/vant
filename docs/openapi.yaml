@@ -44,7 +44,7 @@ info:
 
     ## Authentication (when authRequired is on)
     ```
-    x-api-key: <VANT_API_KEY>
+    x-api-key: <VANT_AUTH_KEY>
     ```
   version: 0.8.6
   contact:

@@ -54,13 +54,13 @@ const state = Storage.get('state');
 
 ## Brain Operations
 
-BrainStorage keys files by (category, key):
+BrainStorage keys files by (category, key). `write` and `append` add `.md` to a bare key, while `get` and `has` look up the stored name, so include the extension when reading back:
 
 ```javascript
 // Get file content
-const content = brain.get('learnings', 'lesson-1');
+const content = brain.get('learnings', 'lesson-1.md');
 
-// List a category
+// List a category (returns stored file names, with .md)
 const files = brain.list('learnings');
 ```
 
@@ -74,7 +74,7 @@ brain.write('learnings', 'lesson-1', '# New Learning\n\nContent here');
 brain.append('learnings', 'lesson-1', '- New lesson\n');
 ```
 
-There is no `brain.getIdentity()` or `brain.getVersion()` on the storage class - identity lives in the brain files themselves (read them with `get('identity')`) and versioning is the CLI's (`vant load --version`, brain.json's version field).
+There is no `brain.getIdentity()` or `brain.getVersion()` on the storage class - identity lives in the brain files themselves (read them with `lib/brain.js` `read('identity')`) and versioning is the CLI's (`vant load --version`, brain.json's version field).
 
 ### Get Version
 
@@ -91,7 +91,7 @@ Atomic writes ensure data integrity:
 brain.write('learnings', 'new', 'content');
 
 // Read with error handling: sandbox denials return { error }
-const content = brain.get('learnings', 'new');
+const content = brain.get('learnings', 'new.md');
 if (content && content.error) {
     console.log(content.error);
 }
@@ -153,7 +153,7 @@ vant storage restore <id>           # Restore the models tree to a snapshot
 vant storage unsnapshot <id>        # Delete a snapshot
 ```
 
-The key-value verbs (`get`, `set`, `delete`, `keys`, `clear`) are not exposed by this CLI. There is no configured default store base, and the library factory defaults to `process.cwd()`. Use `FileStorage` with an explicit `basePath` for key-value storage.
+The key-value verbs (`get`, `set`, `delete`, `keys`, `clear`) are refused by this CLI with exit 2. There is no configured default store base, and the library factory defaults to `process.cwd()`. Use `FileStorage` with an explicit `basePath` for key-value storage.
 
 WAL recovery and mirror replication have their own CLIs: `vant wal` and `vant mirror`.
 

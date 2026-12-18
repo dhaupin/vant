@@ -61,7 +61,7 @@ const response = await network.fetch('https://api.example.com/data', {
 });
 ```
 
-Redirects (3xx + Location) are followed automatically, and every hop is a new URL: the domain allowlist and the DNS/IP wall run again on it, up to `MAX_REDIRECTS` (10).
+Redirects (3xx + Location) are followed automatically, and every hop is a new URL: the domain allowlist and the DNS/IP wall run again on it, up to `MAX_REDIRECTS` (10). An HTTPS request refuses a redirect to plain HTTP (`NETWORK_BLOCKED`), and a cross-origin hop strips credential-bearing headers before the next request.
 
 `skipDomainCheck` is a trust decision about the URL **you** name. A hop does not inherit it, because an open redirect on a peer you trust must not admit an address you never named. An allowlisted target passes the wall, so an allowlisted chain still works. `tests/ssrf-redirect-hops.test.js` pins this.
 
@@ -83,7 +83,7 @@ Track API latency:
 
 ```javascript
 const stats = network.getLatencyStats();
-console.log(stats);  // latency record set by measureLatency()
+console.log(stats);  // { avg, min, max, samples } from measureLatency() samples
 
 await network.measureLatency('https://api.example.com');
 ```

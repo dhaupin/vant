@@ -91,6 +91,8 @@ One row per surface. The enforcement point is the function that answers the ques
 
 These six surfaces have a row above and no `###` section in the [abuse-case catalog](/vant/security/abuse-cases) yet. The analysis lives here until it moves there; the catalog stays the canonical home because `scripts/abuse-catalog.js` keeps its cells honest. A cell names either a control or a finding id (`F1`-`F4`) defined under [Open findings](#open-findings).
 
+Two headings below are limit notes, not catalog surfaces: **Agent isolation** explains the storage seam, and **Agent exec** explains the worker behind the catalogued `agent-exec` surface.
+
 ### CLI (`bin/vant.js`)
 
 | STRIDE | Threat | Answer |
@@ -151,7 +153,7 @@ The compute connector runs untrusted snippets in a worker thread with `resourceL
 
 | STRIDE | Threat | Answer |
 |---|---|---|
-| S | A browser tab calls a door with a token it was not given. | A Bearer token from a Pages setting, never baked into the bundle (`web/dashboard/src/api.ts:95`). |
+| S | A browser tab calls a door with a token it was not given. | A Bearer token from a pasted guest token or a server-bound session, never baked into the bundle (`web/dashboard/src/api.ts:159`). |
 | T | A frontend build ships a secret into the bundle. | The one-way boundary plus the Pages-setting rule; a leak scan reads the tree. |
 | R | A frontend action cannot be traced to a person. | The door records the request; the token identifies the guest, not the human. |
 | I | A dashboard shows another habitat's data. | The door's own habitat scoping, not the page. |

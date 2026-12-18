@@ -61,13 +61,13 @@ const status = await sync.getStatus();
 // { providers: { github: { connected, branches, current }, ... } }
 ```
 
-`pullAny` returns the pulled corpus plus per-provider results; a provider that fails is skipped and the next is tried. Also exported: `rebase(provider)`, `diffCorpus()`, `scanConflictMarkers()`, `getConfiguredProviders()`, plus the round-trip verify seams `verifyProvider(name)` / `verifyAllProviders()`.
+`pullAny` returns `{ success, results, errors, servedBy, servedFallback, refusedFallbacks }`; each successful provider row carries `applied` with the change set (`added`, `updated`, `removed`, `unchanged`, `total`). A provider that fails is skipped and the next is tried. Also exported: `rebase(provider)`, `diffCorpus()`, `scanConflictMarkers()`, `getConfiguredProviders()`, plus the round-trip verify seams `verifyProvider(name)` / `verifyAllProviders()`.
 
 The `vant sync` CLI operates on the current git branch and the configured origin. The multi-provider `pushAll()` and `pullAny()` calls above are library calls over the configured provider tokens. See [GitHub](/vant/integrations/github) for the CLI flags.
 
 ## Remote history rewrites (vant#628)
 
-A sync must tell "the remote advanced" from "the remote was rewritten". Each successful sync records the remote tip it accepted, per branch, in the provider's `.providers.json` row (`tips`). The next sync fetches the branch and asks one question: is the last accepted tip an ancestor of the new one?
+A sync must tell "the remote advanced" from "the remote was rewritten". Each successful sync records the remote tip it accepted, per branch, in the active brain's `.providers.json`, under the provider's row (`tips`). The next sync fetches the branch and asks one question: is the last accepted tip an ancestor of the new one?
 
 | Verdict | Meaning | Answer |
 |---|---|---|
