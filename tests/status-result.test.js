@@ -53,7 +53,7 @@ const assert = require('assert');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { pathToFileURL } = require('url');
+const { importTypeScript } = require('./import-ts');
 
 const ROOT = path.resolve(__dirname, '..');
 const { statusForResult, classifyRows } = require(path.join(ROOT, 'lib', 'status-result.js'));
@@ -210,45 +210,6 @@ test('S24: refused count and row indexes are exact for an array', () => {
     assert.strictEqual(out.refused, 2);
     assert.deepStrictEqual(out.rows.filter((r) => r.refusal).map((r) => r.index), [1, 3]);
 });
-
-/**
- * Load a TypeScript browser mirror on ANY supported node. Importing a `.ts`
- * file relies on type stripping, which node added in 22.18 - the floor lane
- * runs this suite on 20.19 and answered `Unknown file extension ".ts"`. The
- * tree carries `typescript` (a devDependency `npm ci` installs), so transpile
- * the mirror and its relative imports into a temp dir and import from there.
- * The pin keeps measuring the mirror on the floor instead of skipping there.
- */
-async function importTypeScript(entry) {
-    let ts = null;
-    try { ts = require('typescript'); } catch (e) { /* no devDeps: let the runtime try */ }
-    if (!ts) return import(pathToFileURL(entry).href);
-
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vant-mirror-'));
-    const emit = (abs) => {
-        const outName = path.basename(abs).replace(/\.ts$/, '.mjs');
-        if (fs.existsSync(path.join(dir, outName))) return outName;
-        const compiled = ts.transpileModule(fs.readFileSync(abs, 'utf8'), {
-            fileName: abs,
-            compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 }
-        }).outputText;
-        const rewritten = compiled.replace(
-            /(from\s+['"])(\.{1,2}\/[^'"]+?)\.ts(['"])/g,
-            (m, pre, spec, post) => {
-                const sibling = path.resolve(path.dirname(abs), spec + '.ts');
-                return pre + './' + emit(sibling) + post;
-            });
-        fs.writeFileSync(path.join(dir, outName), rewritten);
-        return outName;
-    };
-
-    try {
-        const outName = emit(entry);
-        return await import(pathToFileURL(path.join(dir, outName)).href);
-    } finally {
-        try { fs.rmSync(dir, { recursive: true, force: true }); } catch (e) { /* best effort */ }
-    }
-}
 
 (async () => {
     await atest('S25: the mirror loader transpiles a synthetic .ts (the floor node has no type stripping)', async () => {
