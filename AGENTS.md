@@ -2910,6 +2910,21 @@ The REST logs endpoint 401s with this token. What works: list the job's STEPS (`
 
 ### The permanent lane
 `security` is a red-team lane, not a promotion lane: preserve whatever it carries on a named branch (`redteam/...`) and then reset it to the promoted tip. Resetting first loses work; preserving first costs one push.
+## Discovery: 2026-12-02 - Round 196 (the tarball is a published surface; a decision becomes a gate)
+
+### #782: `vant-os` shipped every frontend's source
+`files: ['index.js','NOTICE.md','bin/','lib/','web/']` with negations for `node_modules`/`dist`/`test`/build residue - but not for the SOURCES. 285 files / 3.24 MB, ~31% of the unpacked tarball, including the private `vant-home` app shipping publicly with the server.
+
+The issue named the thing to confirm first: does the pod read `web/<app>` at runtime? Answer: no. The one consumer is Mode B (`config.mcpServeWeb()` -> `lib/mcp.js`), which serves `<app>/dist/index.html` and, when it is missing, warns and leaves serving OFF - it never falls back to source. And `dist` was ALREADY excluded, so the package could never have served a frontend anyway; the sources were pure surface.
+
+Measured after: **717 -> 432 files, 10.46 -> 7.22 MB unpacked, 3.21 -> 2.07 MB packed.**
+
+### Laws learned
+- **A `files` allowlist with negations is a promise you have to read twice.** `!web/*/dist` excluded the build output, which reads like "we ship sources but not builds" - the opposite of what a server package wants. Negations document what you thought of, not what you want.
+- **Turn the decision into a gate in the same pass.** `PACK_SHIP_WEB` was a warning; a warning is a decision nobody re-reads. It is now a finding, and the release lane's `--forbidden` list carries `web/` so the SERVED tarball is scanned by name. The battery grew a doctored-tar case (`web/home/src/App.jsx` -> exit 1, file named) - the `models/` doctor pattern, reused.
+- **The release lane's `--allowed`/`--forbidden` pair is asserted by a test** (`tests/release-verify.test.js` `LADDER_ARGS` + a workflow-binding case). Changing a rider means changing three places: `package.json` files, `release.yml`'s verify args, and that constant. The binding case now also refuses an `--allowed` that covers `web/`, so the exemption cannot quietly come back.
+- A "ship fewer files" change has a runtime question hiding in it. Answer it with a grep for the path in `lib/`+`bin/`+`index.js`, and by reading the one consumer's fallback behavior, before editing `files`.
+
 ## Discovery: 2026-12-02 - Round 194 (the floor lane's other two suites, and the loader as the one door)
 
 Round 193 fixed the shallow clone and `status-result.test.js`'s `.ts` import. Main's push of the promoted tip (`7a18216e`) then ran the floor wall for the first time in weeks: `floor (2)` and `floor (5)` were the ONLY red jobs, and both were the same class round 193 had just named, in files it never opened.

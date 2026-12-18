@@ -13,8 +13,13 @@
  *      (`models/`), env files, source maps, key material and node_modules must
  *      never ship.
  *
- * `web/` is reported, not refused: the frontends deploy separately, but
- * dropping them from the tarball is a release decision, not a hygiene fix.
+ *   3. NO FRONTEND SOURCE. The apps under `web/<app>` deploy as their own
+ *      artifacts (Pages projects, and `vant-dashboard`/`vant-relay` publish
+ *      as their own packages), and the pod never reads them at runtime: Mode
+ *      B serves `web/<app>/dist`, which the tarball already excluded. So a
+ *      `web/` entry is a refusal now, not a warning (vant#782) - shipping a
+ *      private app's source inside a public package is a surface decision
+ *      that must not regress silently.
  *
  * Usage:
  *   node scripts/check-package-posture.js            # gate (exit 1 on a finding)
@@ -65,11 +70,18 @@ function checkPkg(pkg) {
                 if (rule.re.test(entry)) findings.push({ code: rule.code, entry, why: rule.why });
             }
         }
-        if (files.some((f) => typeof f === 'string' && /^web\/?$/.test(f))) {
-            warnings.push({
+        // (vant#782) A `web/` entry ships frontend source (and a private app's
+        // source) inside a public package. The frontends deploy separately and
+        // the pod reads only `web/<app>/dist`, which was already excluded - so
+        // this is a refusal. Negations (`!web/...`) are skipped above: they
+        // only ever subtract.
+        const webEntry = files.find((f) => typeof f === 'string' && /^web\/?$/.test(f))
+            || files.find((f) => typeof f === 'string' && /^web\//.test(f));
+        if (webEntry) {
+            findings.push({
                 code: 'PACK_SHIP_WEB',
-                entry: 'web/',
-                why: 'every frontend ships in the tarball; the frontends deploy separately (web/<app>), so this is a size and surface decision - not a refusal'
+                entry: webEntry,
+                why: 'frontend source ships in the package; the apps deploy separately (web/<app>) and the pod reads only their dist/ builds (vant#782)'
             });
         }
     }
