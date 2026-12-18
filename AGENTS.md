@@ -2910,6 +2910,28 @@ The REST logs endpoint 401s with this token. What works: list the job's STEPS (`
 
 ### The permanent lane
 `security` is a red-team lane, not a promotion lane: preserve whatever it carries on a named branch (`redteam/...`) and then reset it to the promoted tip. Resetting first loses work; preserving first costs one push.
+## Discovery: 2026-12-02 - Round 194 (the floor lane's other two suites, and the loader as the one door)
+
+Round 193 fixed the shallow clone and `status-result.test.js`'s `.ts` import. Main's push of the promoted tip (`7a18216e`) then ran the floor wall for the first time in weeks: `floor (2)` and `floor (5)` were the ONLY red jobs, and both were the same class round 193 had just named, in files it never opened.
+
+### The class, stated once
+A suite that leans on node's own TypeScript support is green on the dev box (node 24) and dead on the floor node (20.19). Two shapes:
+- **A direct `.ts` import** - `await import(pathToFileURL(x.ts).href)` -> `Unknown file extension ".ts"`. `tests/round122-integration.test.js` I3 did exactly what `status-result.test.js` S12 had done.
+- **A child spawned with `--experimental-strip-types`** - the flag landed in 22.6, so node 20 answers `bad option` and the child never starts. `tests/edge-contract.test.js` lost all 7 pins that way.
+
+### One loader, three call sites
+`tests/import-ts.js` is the door: `importTypeScript(entry)` for in-process, `stageTypeScript(entry)` -> `{url, cleanup}` when a child needs a URL. Both transpile with the tree's `typescript` (a devDependency the floor job's `npm ci` installs) and rewrite EVERY relative specifier, because a mirror's `from "./error-status.ts"` breaks the moment the file moves: a `.ts` sibling is emitted beside it, a `.cjs`/`.js` sibling becomes an absolute `file://` URL (so `relay.ts`'s `from "../../lib/edge-control.cjs"` resolves from a temp dir unchanged). No flag, no runtime feature, same assertions on every node.
+
+### The gate that keeps the class closed
+`tests/floor-node-parity.test.js` (3 pins): F1 stages a fixture mirror importing a sibling `.ts` AND a `.cjs` and asserts the values survive the rewrite; F2 refuses any suite containing a quoted `'--experimental-strip-types'` argv entry; F3 refuses any suite importing a `.ts` path directly. F2/F3 are censuses over `tests/*.js`, so the next suite cannot quietly reintroduce the trap.
+
+### Laws learned
+- **A lane that only runs on a push to the protected branch is a lane nobody watches.** The floor failure was visible for a week only in main's run list. When you touch CI, read the run history of the branch, not the PR checks.
+- **"Fixed the class" means grep for the shape, not the one file that failed.** Round 193 fixed one `.ts` import; three sites shared the pattern.
+- **Verify the floor locally with a real old binary**: `npm i --prefix /tmp/node20 node-linux-x64@20.19.0` gives you `/tmp/node20/node_modules/node-linux-x64/bin/node`, and `$N20 tests/run-all.js --shard=2/6` is a true floor simulation (the runner spawns children with `process.execPath`). Shards 2 and 5 measured 147/147 and 149/149 there; before the fix, round122 and edge-contract failed on that same binary.
+- **Prose that names a removed flag is a doc lie the census cannot see**: the F2 census matches the QUOTED argv entry, so the docblock in `edge-contract.test.js` had to be rewritten by hand. Do that edit when you remove a mechanism.
+- **A `.cjs` named import needs `exports.x = ...`**, not `module.exports = { x: ... }`, for cjs-module-lexer to expose it as a named export. The fixture in F1 pins that shape.
+
 ## Discovery: 2026-12-02 - Round 193 (main's floor lane: a shallow clone and a runtime feature the floor node does not have)
 
 Main's `floor` lane had been red since 2026-12-13 and nobody could see it: the lane runs ONLY on a main push (or the weekly cron), so every PR and every staging push stayed green. Both causes are mechanical.
