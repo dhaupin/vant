@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ApiError, breakers, exec, timeoutSignal } from "../../api";
+import { ApiError, appAudit, breakers, exec, type AppAuditEvent } from "../../api";
 import { NotConnected, useDoorOpen, useOperatorSeat, useToolsQuery, type ToolCap } from "../../frame/conn";
 import { Refusal } from "../../frame/Refusal";
 import { AppLink } from "../../frame/AppLink";
@@ -22,11 +22,7 @@ import { plainDetail, plainValueText } from "../../lib/plain-display";
  * Empty means empty. Nothing is filled in.
  */
 
-interface AuditEvent {
-  at: number;
-  kind: string;
-  detail: Record<string, string | number>;
-}
+type AuditEvent = AppAuditEvent;
 
 type InboxState =
   | { s: "idle" }
@@ -668,16 +664,18 @@ function Inbox({ account }: { account: { role: "admin" | "viewer" } | null }) {
       return;
     }
     setState({ s: "loading" });
-    fetch("/api/audit?limit=50", { signal: timeoutSignal() })
-      .then(async (res) => {
-        const data = (await res.json().catch(() => ({}))) as { events?: AuditEvent[]; error?: string; detail?: string };
-        if (res.ok && Array.isArray(data.events)) {
-          setState({ s: "ok", events: data.events });
-        } else {
-          setState({ s: "down", msg: inboxFailureMessage(data, res.status) });
+    appAudit(50)
+      .then(({ events }) => setState({ s: "ok", events }))
+      .catch((err: unknown) => {
+        if (err instanceof ApiError && err.kind !== "network") {
+          setState({
+            s: "down",
+            msg: inboxFailureMessage({ error: err.code, detail: err.message }, err.status ?? 0),
+          });
+          return;
         }
-      })
-      .catch(() => setState({ s: "down", msg: "The dashboard service is offline or not deployed, so this inbox cannot be read." }));
+        setState({ s: "down", msg: "The dashboard service is offline or not deployed, so this inbox cannot be read." });
+      });
   };
 
   useEffect(() => {

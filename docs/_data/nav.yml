@@ -437,6 +437,8 @@
     url: /vant/reference/api-runtime
   - title: REST API
     url: /vant/reference/rest-api
+  - title: Dashboard
+    url: /vant/reference/dashboard
   - title: MCP Tools
     url: /vant/reference/mcp-tools
   - title: Tool Capabilities

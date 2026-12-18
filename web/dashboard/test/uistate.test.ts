@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import {
+  clearUiState,
   loadUiState,
   parseUiState,
   routeToRestore,
@@ -73,6 +74,15 @@ describe("ui-state memory", () => {
   it("survives a corrupt JSON blob", () => {
     store.set(uiStateKey("prop-a"), "{not json");
     expect(loadUiState("prop-a")).toEqual({ category: null, route: null, instance: {} });
+  });
+
+  it("clears only one property's remembered view", () => {
+    setUiCategory("prop-a", "ops");
+    setUiRoute("prop-a", "/budgets");
+    setUiCategory("prop-b", "work");
+    clearUiState("prop-a");
+    expect(loadUiState("prop-a")).toEqual({ category: null, route: null, instance: {} });
+    expect(loadUiState("prop-b").category).toBe("work");
   });
 
   it("survives a blocked localStorage (private mode)", () => {

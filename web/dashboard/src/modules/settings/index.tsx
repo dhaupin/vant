@@ -4,6 +4,8 @@ import { readToolsCount } from "../onboarding";
 import { useOperatorSeat } from "../../frame/conn";
 import { loadDashboardSettings, saveDashboardSettings } from "../../lib/dashboard-settings";
 import { Help } from "../../frame/Tooltip";
+import { AppLink } from "../../frame/AppLink";
+import { clearUiState } from "../../frame/uistate";
 import { ConfirmationModal } from "./confirm";
 import { readRelayPosture } from "./relay-posture";
 import { DOOR_DENIED_COPY, DOOR_DOWN_COPY, classifyDoorFailure } from "./door-probe";
@@ -834,6 +836,7 @@ function RelayPosture() {
  */
 export default function Settings() {
   const app = useAppRaw();
+  const [viewReset, setViewReset] = useState(false);
 
   return (
     <div>
@@ -885,6 +888,40 @@ export default function Settings() {
             Show help markers
           </label>
         </Help>
+      </Section>
+
+      <Section title="Help and tours">
+        <div className="space-y-2 text-sm" data-testid="help-tours">
+          <p className="text-ink-soft">
+            Open the live board tour again, or clear the last category and page
+            this browser remembers for this pod. Theme, seats, and profile stay
+            as they are.
+          </p>
+          <div className="flex flex-wrap items-center gap-2">
+            <AppLink
+              to="/?tour=1"
+              className="rounded-md border border-line px-2.5 py-1 text-xs hover:bg-ink/5"
+            >
+              Replay the live board tour
+            </AppLink>
+            <button
+              type="button"
+              data-testid="reset-view-memory"
+              onClick={() => {
+                clearUiState(app.property);
+                setViewReset(true);
+              }}
+              className="rounded-md border border-line px-2.5 py-1 text-xs hover:bg-ink/5"
+            >
+              Reset remembered view
+            </button>
+          </div>
+          {viewReset ? (
+            <p role="status" data-testid="reset-view-notice" className="text-xs text-moss">
+              Remembered view cleared for this pod.
+            </p>
+          ) : null}
+        </div>
       </Section>
 
       <Section title="Relay use (how you reach the pod)">
