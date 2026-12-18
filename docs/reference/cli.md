@@ -57,6 +57,7 @@ vant health
 ```bash
 vant sync               # Pull from GitHub (the default direction)
 vant sync --push <msg>  # Push only (with an optional commit message)
+vant sync --reset       # DESTRUCTIVE: hard-reset current branch (alias: --force)
 
 vant hybrid --public    # Push public brain only
 vant hybrid --private   # Push private brain only
@@ -148,7 +149,7 @@ vant search <query> -r             # Rerank results
 vant search --stats                # Index stats
 
 vant rerank <query>                # Rerank for context
-vant rerank compress <file>        # Compress a results file
+vant rerank compress -t 2000       # Compress memories to a token budget
 
 vant embed list                    # List AVAILABLE providers (always: hash;
                                     # openai only with OPENAI_API_KEY set,
@@ -520,8 +521,8 @@ vant conform --verify evidence.zip
 | `vant validate` | Schema, audit, and circuit validation: `--check` (schema + audit + circuits), `--schema` (schema verdict only), `--ledger` (the last 10 audit entries), `--circuits` (circuit breakers as JSON); exits 1 only for a genuine refusal, and a torn ledger names `audit.recoverLedger()` |
 | `vant auth` | Authentication management |
 | `vant update` | Check for new releases (any non-help argument is usage 2) |
-| `vant bump` | Bump version and tag a release |
-| `vant rate` | Rate limiter status and reset |
+| `vant bump` | Bump version, commit the change, and tag a release |
+| `vant rate` | Local QoS rate limiter status and reset |
 | `vant docs` | Build docs for release or serve locally (`build`/`serve`) |
 | `vant docs-build` | Docs build with version stamping |
 | `vant summary` | Session summary |
@@ -580,12 +581,12 @@ vant validate --circuits        # Circuit breakers as JSON
 vant auth login <user>
 vant auth logout
 
-vant bump patch --yes           # Explicit type plus --yes is required
+vant bump patch --yes           # Bumps, commits package.json, then tags v<version>
 vant bump minor --yes
 vant bump major --yes
 vant bump --major               # The documented flags are aliases: -p/--patch, -m/--minor, -M/--major
 
-vant rate                       # Rate limiter status
+vant rate                       # Local QoS rate limiter status
 vant rate -s                    # Same read via the documented flag (-s/--status)
 vant rate reset <clientId>
 
@@ -670,7 +671,7 @@ Experimental social, governance, and meta surfaces. Each is a real module with i
 | `vant branch` | Branch management (routes bin/branch-manager.js) |
 | `vant event` | Event bus (emit, listen, list, history, clear) |
 | `vant qos` | Quality of service (status, limits, stats, reset) |
-| `vant rate` | Rate limiter (status, reset clientId) |
+| `vant rate` | Local QoS rate limiter (status, reset clientId) |
 | `vant nature` | The flywheel: `status` (momentum, threshold, last spark, cosmic posture), `config` (nature.* + entropy.cosmic), `info` |
 | `vant rules` | Rule engine (`list`, `check <op>` - rc 1 when DENIED - and `export`); `add` and `validate` are REFUSED because the lib takes a rule OBJECT and has no shape validator |
 | `vant mesh` | The coordinator's one-command mesh view (Wave F) |

@@ -9,7 +9,7 @@
  *
  *   P1-P3   the walk: deterministic order, schema, skip rules (with the
  *           manifest never listing itself)
- *   P4-P8   the six answers: ok, changed, missing (not extra), extra, unchecked
+ *   P4-P8   the five answers: ok, changed, missing (not extra), extra, unchecked
  *   P9      the repair path is explicit: rewrite the manifest, and the new
  *           bytes are accepted (there is no auto-repair)
  *   P10-P11 the manifest digest is content-only, and no absolute path leaks in
@@ -103,7 +103,7 @@ pin('P3 the skip rule drops locks, node_modules, dot-dirs and dot-files, and nev
     assert.deepStrictEqual(after, rels, 'writing the manifest changed the file list');
 });
 
-// ---------------------------------------------------------- the six answers ---
+// ---------------------------------------------------------- the five answers ---
 pin('P4 verify() on an untouched tree answers ok with zero counts', () => {
     const manifest = bc.compute(A);
     const r = bc.verify(A, manifest);

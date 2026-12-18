@@ -104,12 +104,12 @@ const COMMANDS = {
         usage: 'vant update'
     },
     rate: {
-        desc: 'Show GitHub API rate limit status',
-        usage: 'vant rate'
+        desc: 'Show or reset Vant\'s local QoS rate limiter',
+        usage: 'vant rate [status|reset <clientId>]'
     },
     bump: {
-        desc: 'Bump version and tag release',
-        usage: 'vant bump [major|minor|patch]'
+        desc: 'Bump version, commit the change, and tag a release',
+        usage: 'vant bump <major|minor|patch> [--yes]'
     },
     
     // Advanced
@@ -664,7 +664,7 @@ See: vant spawn --help`
     },
     "rerank": {
         desc: 'Rerank results',
-        usage: 'vant rerank <query> | compress <file> | pipeline',
+        usage: 'vant rerank <query> | compress | refine',
         detail: 'Rerank and compress results for context.\nSee: docs/reference/cli'
     },
     api: {

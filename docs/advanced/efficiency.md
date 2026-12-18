@@ -42,7 +42,7 @@ await embed.generateBatchStack(texts);            // batch across the whole brai
 ## Compress what you keep
 
 - `vant compress <file_or_folder>` emits entropy-patched `.vpatch` files (see [Entropy Patching](/vant/reference/entropy))
-- `vant rerank compress <file>` squeezes a results file down before it feeds an LLM context (see [Rerank](/vant/advanced/rerank))
+- `vant rerank compress` squeezes memories to a token budget before they feed an LLM context (see [Rerank](/vant/advanced/rerank))
 - `vant prune` drops stale and fluff files from a brain's prune category dirs; the brain's own markdown is never a candidate (see [Pruning](/vant/memory/prune))
 
 ## Trim the context, not the data

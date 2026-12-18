@@ -23,15 +23,18 @@ The image declares `EXPOSE 3456 3457`. Publish only the ports you need.
 ## Quick start
 
 ```bash
+# For sync, create config.ini with GITHUB_REPO=owner/repo first.
 # Basic run: REST on host loopback 3456, MCP on host loopback 3457
 docker run -d --name vant \
   -p 127.0.0.1:3456:3456 \
   -p 127.0.0.1:3457:3457 \
-  -e GITHUB_REPO=owner/repo \
   -e GITHUB_TOKEN=xxx \
+  -v "$(pwd)/config.ini:/app/config.ini:ro" \
   -v vant-models:/app/models \
   dhaupin/vant:latest
 ```
+
+`vant sync` reads `GITHUB_REPO` from `config.ini`, not from the environment.
 
 The image has no `vant` executable on `PATH`. Run a CLI command through Node:
 
@@ -57,7 +60,7 @@ docker compose up -d
 docker compose up -d app
 ```
 
-The app service mounts `vant-models:/app/models` and optionally mounts `./config.ini` at `/app/config.ini` read-only. For a hardened container, layer the override:
+The app service mounts `vant-models:/app/models` and mounts `./config.ini` at `/app/config.ini` read-only; set `GITHUB_REPO=owner/repo` in that file for sync. For a hardened container, layer the override:
 
 ```bash
 docker compose -f docker-compose.yml -f docker-compose.hardened.yml up -d
@@ -121,7 +124,6 @@ Detection is content-based and idempotent. Repeat runs are no-ops.
 | Variable | Required | What |
 |----------|----------|------|
 | `GITHUB_TOKEN` | For GitHub sync | GitHub API token; never bake it into the image |
-| `GITHUB_REPO` | For GitHub sync | Brain repository, `owner/repo` |
 | `VANT_SERVER_PORT` | No | REST/health port (default 3456) |
 | `VANT_MCP_PORT` | No | MCP port (default 3457) |
 | `VANT_SERVER_BIND` | No | REST bind address. Image default is `0.0.0.0`; use `127.0.0.1` with host networking if you want loopback |
@@ -133,7 +135,7 @@ Detection is content-based and idempotent. Repeat runs are no-ops.
 | `VANT_SERVER_CERT`, `VANT_SERVER_KEY` | No | TLS certificate and key paths for direct HTTPS |
 | `TELEGRAM_BOT_TOKEN` | For `bot` service | Telegram bot token |
 
-Secrets can be passed as environment variables or secret files. Do not commit them into a compose file or image layer.
+Secrets can be passed as environment variables or secret files. Do not commit them into a compose file or image layer. `GITHUB_REPO` is not an environment variable for `vant sync`; set it in `config.ini` and mount that file at `/app/config.ini`.
 
 ## What the Dockerfile does
 
@@ -178,8 +180,6 @@ spec:
                 secretKeyRef:
                   name: vant-secrets
                   key: github-token
-            - name: GITHUB_REPO
-              value: owner/brain
           ports:
             - containerPort: 3456
             - containerPort: 3457
@@ -196,7 +196,7 @@ spec:
             claimName: vant-brain
 ```
 
-A single replica with a ReadWriteOnce volume is the default shape. Multiple replicas need a shared filesystem and external coordination, which Vant does not provide out of the box.
+A single replica with a ReadWriteOnce volume is the default shape. Multiple replicas need a shared filesystem and external coordination, which Vant does not provide out of the box. For sync, mount a `config.ini` containing `GITHUB_REPO=owner/repo` at `/app/config.ini`; the environment variable is not read by `vant sync`.
 
 ## Health check
 

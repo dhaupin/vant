@@ -14,6 +14,10 @@
           "items": []
         },
         {
+          "name": "Docs follow-up fixes: CLI help, bump order, cache zeros, comments, and Docker sync config",
+          "items": []
+        },
+        {
           "name": "Round 192: Live board search, views, pins, and drawer; audit export and saved filters; route titles and focus",
           "items": []
         },

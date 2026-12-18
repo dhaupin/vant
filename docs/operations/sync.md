@@ -90,6 +90,8 @@ A provider is configured when its token + repo resolve. Tokens come from config 
 ```bash
 # GitHub
 export GITHUB_TOKEN=ghp_xxx
+# The `vant sync` CLI reads GITHUB_REPO from config.ini; the provider
+# library reads GITHUB_REPO from the environment.
 
 # GitLab
 export GITLAB_TOKEN=glpat_xxx

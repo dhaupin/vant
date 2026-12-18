@@ -41,8 +41,11 @@ git remote add origin https://bitbucket.org/owner/repo
 ### GitHub
 
 ```bash
+# Provider layer environment for library calls:
 export GITHUB_TOKEN=ghp_xxx
 export GITHUB_REPO=owner/repo
+
+# The `vant sync` CLI reads GITHUB_REPO from config.ini instead.
 ```
 
 ### GitLab

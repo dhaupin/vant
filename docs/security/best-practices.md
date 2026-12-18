@@ -40,7 +40,7 @@ Required permissions:
 
 ```bash
 # Always use HTTPS for remote
-export GITHUB_REPO=https://github.com/user/repo
+git remote set-url origin https://github.com/user/repo
 ```
 
 ### Firewall

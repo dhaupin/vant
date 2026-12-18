@@ -31,8 +31,11 @@ Or create it in the GitHub web UI.
 
 ```bash
 export GITHUB_TOKEN=ghp_xxxxxxxxxxxx
-export GITHUB_REPO=your-username/vant-brain
+# config.ini (interactive `vant init` writes it):
+# GITHUB_REPO=your-username/vant-brain
 ```
+
+`vant sync` reads `GITHUB_REPO` from `config.ini`, not from the environment.
 
 Set the repository remote too:
 
@@ -94,7 +97,7 @@ Branch behavior:
 
 - Sync works on the current branch. It never switches to a hard-coded branch.
 - `main` and `master` are protected. A pull that would reset them is refused unless you pass `--branch <name>` explicitly.
-- `--reset` is the explicit destructive option that hard-resets the current branch to `origin/<branch>` and discards local changes. There is no `--force` alias; `--reset` is never the default.
+- `--reset` (alias `--force`) is the explicit destructive option that hard-resets the current branch to `origin/<branch>` and discards local changes. It is never the default.
 - Multi-provider push and pull are library calls in `lib/sync.js`. See [Sync](/vant/operations/sync).
 
 ## Branching strategy
@@ -115,7 +118,7 @@ For agent work, use an `agent-<name>` branch and commit with the `agent-<name>:`
 | Symptom | Fix |
 |---------|-----|
 | `403 Forbidden` | Check the token scopes and that the token is not expired |
-| `404 Not Found` | Verify `GITHUB_REPO`, the remote URL, and repository access |
+| `404 Not Found` | Verify `GITHUB_REPO` in `config.ini`, the remote URL, and repository access |
 | Rate limit exceeded | Wait for the reset or use a different token or provider |
 | Merge conflict | Pull the latest branch and resolve conflicts manually before pushing |
 | Protected branch refused | Work on a feature branch or pass `--branch <name>` deliberately |
