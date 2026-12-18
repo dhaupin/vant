@@ -36,7 +36,7 @@ A row is evidence for a clause when its dated surface is the surface the clause'
 - the traveler pin ledger and the retained traveler bodies evidence the traveler and carrier clauses;
 - the audit ledger evidences the audit clauses.
 
-A row proves the mechanism ran at that time. It does not prove the clause is satisfied; that decision stays with a reviewer, as the map's notes say. A clause with no matching row in the window is reported `unevidenced` and the command exits 1.
+A row proves the mechanism ran at that time. It does not prove the clause is satisfied; that decision stays with a reviewer, as the map's notes say. A clause with no matching row in the window is reported `UNEVIDENCED` and the command exits 1.
 
 ## The ISO 27001 profile
 
@@ -62,4 +62,4 @@ Verification re-reads the archive, checks every listed entry against its manifes
 
 Without a key, the bundle proves internal consistency, not authorship: someone who rewrites a record and its manifest digest produces a consistent bundle.
 
-Set `VANT_TOKEN_SECRET` before `vant conform` and the manifest carries an HMAC over its own body. A later edit to a record or to the manifest then fails `--verify` unless the editor also holds the key. The manifest states which of the two modes produced it, so a reader does not have to guess.
+Set `VANT_TOKEN_SECRET` before `vant conform` and the manifest carries an HMAC over its own body. Run `vant conform --verify` with the same key so verification checks that HMAC; a later edit then fails unless the editor also holds the key. Verification without the key still checks the internal digests, but cannot detect a manifest rewritten together with its digests; verification with the key set refuses a manifest that carries no HMAC. The manifest states which of the two modes produced it, so a reader does not have to guess.

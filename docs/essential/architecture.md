@@ -76,7 +76,7 @@ Start → Check layout + health → Load brain → Think/Learn → Commit → Pu
 |--------|---------|-------------|
 | vant.js | Runtime facade | init(), think(), learn(), remember(), act() |
 | brain.js | Brain read and corpus | read(), loadCorpus(), invalidateCorpusCache() |
-| storage.js | Storage facade | getStorage(), FileStorage, BrainStorage |
+| storage.js | Storage facade | get(), FileStorage, BrainStorage |
 | islands.js | Lazy-load | load(), hydrate(), getAvailable() |
 | branch.js | Isolation | checkout(), commit(), status() |
 | brain-lock.js | Coordination | acquireBrainLock(), releaseBrainLock() |
@@ -121,8 +121,9 @@ const identity = await vant.brain.read('identity');
 // 4. Think with context
 const result = await vant.think('What should I do?');
 
-// 5. Learn new things
-await vant.learn('key', 'content');
+// 5. Learn new things through the memory surface
+const { memory } = require('./lib/memory');
+await memory.learn('learnings/key', 'content');
 
 // 6. Commit (via branch module)
 const { commit } = require('./lib/branch');
@@ -228,7 +229,7 @@ MCP and REST handlers currently import modules directly; the runtime object is t
 
 ## Related
 
-- [Branch](/vant/multi-agent/branches) - Git branch isolation
+- [Agent Branch Workflow](/vant/multi-agent/agents#branch-api) - Git branch isolation
 - [Locks](/vant/operations/locks) - Lease + mutex coordination
 - [VAF](/vant/security/vaf) - Input filtering
 - [Sandbox](/vant/security/sandbox) - Security sandbox

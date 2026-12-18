@@ -43,14 +43,15 @@ Vant comes with built-in islands (`DEFAULT_ISLANDS` in `lib/islands.js`):
 
 ### Step 1: Extend Islands
 
-The no-fork path is `islands.createIsland(name, { type, triggers })` from `lib/islands.js` (shown under [Island Manifest](#island-manifest) below); editing `DEFAULT_ISLANDS` in `lib/islands.js` is the fork-and-ship alternative:
+The no-fork path is `islands.createIsland(name, { type, triggers, source })` from `lib/islands.js` (shown under [Island Manifest](#island-manifest) below); editing `DEFAULT_ISLANDS` in `lib/islands.js` is the fork-and-ship alternative. This tutorial uses a static corpus island so its content lives in a brain file:
 
 ```javascript
 const DEFAULT_ISLANDS = {
     // ... existing islands ...
     herbalism: { 
         name: 'Herbalism', 
-        type: 'lazy', 
+        type: 'static',
+        source: 'corpus',
         triggers: ['herb', 'plant', 'medicine'] 
     },
     // Add more...
@@ -66,9 +67,9 @@ const islands = require('./lib/islands');
 const available = islands.getAvailable();
 // [{ key: 'identity', name: 'Identity', type: 'static' }, ...]
 
-// Find triggers in prompt
-const triggers = islands.findTriggers('What herbs help with sleep?');
-// ['herb', 'plant', 'medicine'] once an herbalism island is registered
+// Find islands whose triggers match the prompt
+const matches = islands.findTriggers('What herbs help with sleep?');
+// ['herbalism'] once an herbalism island is registered
 
 // Auto-hydrate from prompt
 await islands.autoHydrate('I need to work with GitHub PRs');
@@ -76,10 +77,10 @@ await islands.autoHydrate('I need to work with GitHub PRs');
 
 ### Step 2: Add Content
 
-Add content to your brain:
+A static island loads `<name>.md` from the active brain root. Write the file there (for example `models/private/vant/herbalism.md`):
 
 ```markdown
-# skills/herbalism.md
+# herbalism.md
 
 ## Teas
 - Chamomile: sleep, anxiety
@@ -129,25 +130,26 @@ Islands live in a manifest (`models/private/islands.json`) merged over `DEFAULT_
 const islands = require('./lib/islands');
 
 islands.createIsland('herbalism', {
-    type: 'lazy',
+    type: 'static',
+    source: 'corpus',
     triggers: ['herb', 'plant']
 });
-// -> { name: 'herbalism', type: 'lazy', source: 'storage', triggers: ['herb', 'plant'] }
+// -> { name: 'herbalism', type: 'static', source: 'corpus', triggers: ['herb', 'plant'] }
 
 // Triggers are adjustable later
 islands.updateTriggers('herbalism', ['herb', 'plant', 'medicine']);
 ```
 
-(There is no exported `saveManifest` - `save(name, data)` persists island DATA into the registered island's storage slot.)
+A lazy island uses `source: 'storage'` and stores JSON data with `islands.save(name, data)`; a runtime island reads live state from a named module in `RUNTIME_ISLANDS`. There is no exported `saveManifest` - `save(name, data)` persists island DATA into the registered island's storage slot.
 
 ## Use Cases
 
 ### Skills Island
 
-```markdown
-# skills/python.md
-# skills/javascript.md
-# skills/docker.md
+```text
+models/private/vant/python.md
+models/private/vant/javascript.md
+models/private/vant/docker.md
 ```
 
 Tools you've learned, triggers on tool names:
@@ -159,8 +161,8 @@ const result = await vant.think('How do I use Docker?');
 
 ### Project Island
 
-```markdown
-# projects/myapp.md
+```text
+models/private/vant/myapp.md
 ```
 
 Project context, triggers on project name:
@@ -172,8 +174,8 @@ const result = await vant.think('Update myapp');
 
 ### Client Island
 
-```markdown
-# clients/acme.md
+```text
+models/private/vant/acme.md
 ```
 
 Client context, triggers on client name:

@@ -59,7 +59,7 @@ How much freedom an agent has. `models/private/<brain>/_succession.json` (per-br
 
 ### Can multiple agents share one brain?
 
-Yes! Use the [Multi-Agent System](/vant/multi-agent/coordination) with:
+Yes! Use the [Multi-Agent System](/vant/multi-agent/agents#coordination-in-code) with:
 - Git branches per agent
 - File locks for coordination
 
@@ -79,7 +79,7 @@ How Vant compares to alternatives.
 | Full context (markdown) | Embeddings only |
 | Git-based | API-based |
 | Session inheritance | Semantic search |
-| Free (GitHub only) | Often paid |
+| Free (open source) | Often paid |
 
 ### vs Cloud Memory APIs
 

@@ -29,7 +29,7 @@ The bundle directory holds the manifests, a copy of every artefact, and the regi
 | `artefacts/<path>` | a byte-for-byte copy of each artefact, at its tree-relative path |
 | `nonconformities.json` | the nonconformity register snapshot: counts plus every row that is not closed |
 
-`manifestSha256` is the sha256 over the manifest text, so the manifest has a single address: the name of the bundle is a digest, not a label.
+`manifestSha256` is the sha256 over the manifest text, so the manifest has a single address: its digest, not the bundle name.
 
 `verify` reads the copy under `artefacts/` first, so copying the bundle directory to a clean machine is enough to verify it. A bundle built before copies existed has no `artefacts/` directory; `verify` then re-reads the tree it names, so old bundles keep working. The copy is authoritative when it is present: editing the source tree after the build does not change what the bundle proves.
 

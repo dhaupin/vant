@@ -42,9 +42,11 @@ Each row is checked against the code by `tests/security-defaults.test.js`: the t
 | `escrow.approvalTtl` | `300000 ms` | `lib/escrow.js` `approvalTtlMs` default 5 minutes | pass `approvalTtlMs` (0 means no expiry) |
 | `network.allowlist` | `empty` | `lib/network.js` `allowedDomains` default | `vant config set network.allowedDomains` or `network.setAllowedDomains()` |
 | `network.blockExternal` | `false` | `lib/network.js` `blockExternal` default | `vant config set network.blockExternal true` |
-| `vaf.maxStringLength` | `100000` | `lib/vaf.js` `MAX_STRING_LENGTH` default | `MAX_STRING_LENGTH` in `config.ini` |
-| `vaf.maxDepth` | `5` | `lib/vaf.js` `MAX_DEPTH` default | `MAX_DEPTH` in `config.ini` |
-| `vaf.pathTraversal` | `blocked` | `lib/vaf.js` `BLOCK_PATH_TRAVERSAL` default | `BLOCK_PATH_TRAVERSAL=false` in `config.ini` |
+| `vaf.maxStringLength` | `100000` | `lib/vaf.js` `MAX_STRING_LENGTH` default | `vant config set MAX_STRING_LENGTH 50000` |
+| `vaf.maxDepth` | `5` | `lib/vaf.js` `MAX_DEPTH` default | `vant config set MAX_DEPTH 5` |
+| `vaf.pathTraversal` | `blocked` | `lib/vaf.js` `BLOCK_PATH_TRAVERSAL` default | `vant config set BLOCK_PATH_TRAVERSAL false` |
+
+The VAF keys come from the config layer (`vant config set` writes the brain config, and `vant.config.js` works too), not from `config.ini` or the environment. `lib/vaf.js` reads them at load time.
 | `clock.skewBudget` | `5000 ms` | `lib/clock.js` `SKEW_BUDGET_MS` | not tunable: a budget that moves is not a budget |
 | `brainLock.ttl` | `3600000 ms` | `lib/brain-lock.js` `DEFAULT_TIMEOUT_MS` | pass a `timeout` to the lease; `MAX_TTL_MS` caps it at 30 days |
 | `lock.staleWindow` | `5000 ms plus 2000 ms grace` | `lib/lock.js` `DEFAULT_STALE_MS` and `DEFAULT_GRACE_MS` | pass `staleMs`/`graceMs` to the lock call |

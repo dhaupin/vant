@@ -74,4 +74,4 @@ The rules are `node-modules-cache`, `release-cache`, `pr-controlled-key` and `re
 
 ## Pins
 
-`tests/release-cache.test.js` (11 pins). C2, C3, C4, C6, C7 and C8 are behavioural: each goes green only while its rule is in the gate, verified by removing one rule at a time. C1, C5 and C9 are the controls: a cache that is not a dependency tree, on a lane that is not release-class, stays allowed. C9 pins the numbers in the table above, so a new cache in a release lane fails here.
+`tests/release-cache.test.js` (11 pins). C2, C3, C4, C6, C7 and C8 are behavioural: each goes green only while its rule is in the gate, verified by removing one rule at a time. C1, C5 and C9 are the controls: a cache that is not a dependency tree, on a lane that is not release-class, stays allowed. C10 checks the release lane's installs, and C11 checks the CLI exit codes. C9 pins the numbers in the table above, so a new cache in a release lane fails here.

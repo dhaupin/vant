@@ -39,7 +39,7 @@ tempo.budgetActive() -> an active window's identity, or null (we're free)
 tempo.status() / tempo.reconcile()
 ```
 
-Events (catalogue-declared in `lib/event-types.js`): `tempo:budget-start`, `tempo:slice`, `tempo:budget-end`, `tempo:budget-cancelled`, `tempo:paced`.
+Events (catalogue-declared in `lib/event-types.js`): `tempo:budget-start`, `tempo:slice`, `tempo:budget-end`, `tempo:budget-cancelled`, `tempo:paced`. `controller.stop()` emits `tempo:budget-stopped`, which the catalogue does not list yet.
 
 ## Contracts
 

@@ -11,7 +11,7 @@ description: The headless server - booting, security chain, and every built-in p
 
 The headless server is the embedder door: plain HTTP routes on `lib/server.js`, registered by `lib/api.js`. It is how CI, containers, and any non-Node client drive Vant. Every registered route is a thin proxy to an MCP tool, so a response is simply that tool's result JSON - the MCP door (port 3457) stays the tool catalog; the REST sidecar's own `/tools` is retired (`410 Gone`, issue #187).
 
-For the protocol view of all Vant wires (MCP tool door, REST, crew bus), see [RPC](/vant/advanced/rpc).
+Vant has three wire surfaces, and all three default to loopback: the MCP tool door on port 3457 (see [MCP Server](/vant/runtime/mcp)), this REST sidecar on port 3456, and the signed crew bus between nodes (see [Agora](/vant/operations/agora)). The MCP door and REST sidecar are HTTP; the crew bus carries HMAC-signed webhook envelopes.
 
 ## Booting it
 
@@ -78,10 +78,10 @@ Every request passes the server's security chain before a route runs:
 1. **VAF** - input validation on the URL and the body (path traversal, injection, size guards)
 2. **QoS** - rate limiting plus concurrency: per-client rate limit (60/min default), a circuit breaker that opens after 5 consecutive failures and retries after 60s, and a bulkhead capping concurrent requests at 10. Responses carry `X-RateLimit-Limit` and `X-RateLimit-Remaining` headers (remaining is a static placeholder today)
 3. **API key check** - when `VANT_SERVER_AUTH_REQUIRED=1` (or the `server.authRequired` config), the `x-api-key` header must carry a valid key. `VANT_AUTH_KEY` is the canonical source; `VANT_API_KEY` and `VANT_MCP_API_KEY` still work as deprecated aliases (warn-once), and a persisted `mcp.apiKey` in the brain config is consulted last
-4. **Escrow** - budget tracking for the one charged route: each `POST /call` costs 10 and is refused (`429`, `ESCROW_DENIED`) when the budget is exhausted; no other route is charged
+4. **Escrow** - budget tracking for mutating requests: every POST to `/call` and every matched `POST`, `PUT`, `PATCH`, or `DELETE` route checks `canSpend('request', 10)` and is refused (`429`, `ESCROW_DENIED`) when the budget is exhausted. `GET` routes are not charged.
 5. Every response carries an `X-Request-Id` header for tracing and the rate-limit headers above; every POST answer (2xx or refusal) also carries `Cache-Control: no-store` and `Pragma: no-cache`, so a mutated write can never be replayed from a shared cache
 
-The `Helmet` class in `lib/server.js` defines a security-header set (`Content-Security-Policy: default-src 'self'`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `X-XSS-Protection: 1; mode=block`, `Strict-Transport-Security`, `Referrer-Policy`), and `Server` builds the same map into `this._securityHeaders` - but neither is applied on the request path today. A live response carries `X-Request-Id`, the two rate-limit headers and `Content-Type`, and no CSP/nosniff/frame/referrer header (this page says that plainly rather than claiming headers the door does not send; wiring the map into `_handleRequest` is the fix).
+`Server` applies its `this._securityHeaders` map at the start of every request, before CORS and before the `OPTIONS` 204. Every answer carries `Content-Security-Policy: default-src 'self'`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `X-XSS-Protection: 1; mode=block`, `Strict-Transport-Security: max-age=31536000; includeSubDomains`, and `Referrer-Policy: strict-origin-when-cross-origin`. Live responses also carry `X-Request-Id`, the two rate-limit headers, and `Content-Type`.
 
 Cross-origin browser access is opt-in. The door sends no `Access-Control-Allow-Origin` at all unless the caller's `Origin` is listed in `VANT_SERVER_CORS_ORIGINS` (or `server.corsOrigins`), and it never sends a blanket `*`. A page the operator happens to visit therefore cannot read this door's answers or drive `POST /call`, which runs any registered tool. Scripts, curl and local processes are unaffected: CORS is a browser rule, not an authentication rule.
 
@@ -121,7 +121,7 @@ route tables).
 | `server` | `vant server`; bare `vant api` via `startFull({ mode: 'api' })` | `lib/server.js` bare | 3456 | the built-ins below only |
 | `mcp` | `vant mcp`; `api.startMCP()` | `lib/mcp.js` (its own http server); `lib/server.js` + `/mcp/tools`,`/mcp/exec` when started by `startMCP()` | 3457 | `/tools`, `/mcp/tools`, `/mcp/exec`, `/mcp/events`, `/health` |
 
-`vant api` has two forms. Bare `vant api` starts the bare server face through `startFull({ mode: 'api' })` (the built-ins below, no REST rows). `vant api status|routes|tools|call|docs` runs the utility CLI in `bin/api.js`. The REST rows are armed programmatically (`api.startREST` or `api.startAll`, see [RPC](/vant/advanced/rpc)); `vant server` is the bare face. `vant all` starts the MCP door plus the bare server face; it does not arm the REST rows.
+`vant api` has two forms. Bare `vant api` starts the bare server face through `startFull({ mode: 'api' })` (the built-ins below, no REST rows). `vant api status|routes|tools|call|docs` runs the utility CLI in `bin/api.js`. The REST rows are armed programmatically (`api.startREST` or `api.startAll`); `vant server` is the bare face. `vant all` starts the MCP door plus the bare server face; it does not arm the REST rows.
 
 Every face's `/health` names the face it answered from, so a client that hit
 the wrong port can see it:
@@ -251,7 +251,7 @@ serve the REST rows. Its full surface:
 
 ## Related
 
-- [RPC](/vant/advanced/rpc) - the wire map: MCP door, REST, crew bus
+- [Agora](/vant/operations/agora) - the signed crew bus between nodes
 - [MCP Server](/vant/runtime/mcp) - running and securing the tool door
 - [CLI Reference](/vant/reference/cli) - `vant api` and the `bin/api.js` utility CLI
 - [Docker](/vant/integrations/docker) - containerized deployment of the server

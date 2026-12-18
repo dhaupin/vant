@@ -125,7 +125,7 @@ Every claim in this section links to a runnable artifact. That is the standard t
 
 | Claim | Evidence | Artifact |
 |-------|----------|----------|
-| Memory survives death | Crash-restore drill; wake/work/sleep across 75+ sessions; the dying-session dump has caught multiple sessions mid-flight | [the brain](../memory/brain.md), the [memory store](../memory/memory-store.md) - the crew's own drill is described in the [FAQ](../getting-started/faq.md) |
+| Memory survives death | Crash-restore drill; wake/work/sleep across 75+ sessions; the dying-session dump has caught multiple sessions mid-flight | [the brain](../memory/brain.md), the [memory store](../memory/memory-store.md) - the crew's own handoff ledger is described in the [FAQ](../getting-started/faq.md) |
 | The methodology scales | 75+ passes, each shipping code + pins + a learning | [the crew ledger](../getting-started/faq.md) |
 | Agents hold the sovereignty line | Pass-50 owner-side gates; scope resolves where the team registry lives; verified in every live-fire | [The Commons Frame, section 4](https://github.com/dhaupin/vant/blob/axolotl/labs/frame.md) |
 | The mesh works | Three real node processes; remote votes and reads; a cold third process tallies restarted state; 4/4 phases ×3 consecutive runs | [`labs/node-crew/demo-v02.js`](https://github.com/dhaupin/vant/blob/axolotl/labs/node-crew/demo-v02.js), the 11-node exercise |
