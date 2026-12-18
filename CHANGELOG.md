@@ -70,7 +70,7 @@ A guessed brain is now allowed only when the guess cannot be wrong: no brain dir
 
 Found while fixing it: `create` read its positionals by INDEX, so a flag in slot 1 shifted everything — `create --force <path>` ignored the path, and `create --brain=vant <path>` passed the PATH as the PASSWORD. Positionals are now the non-flag arguments.
 
-Pins: `tests/horcrux-create-guard.test.js` G10a–G10g (the decision table), G11/G11b (the real CLI in a repo-shaped temp tree: refuses, mints nothing), G13 (a flag before the path does not hide the path), G14 (naming the brain opens the guard). 10 of them fail against the pre-fix tree — G11 reproduces the reported defect exactly, minting a stone into the ambiguous tree.
+Pins: `tests/horcrux-create-guard.test.js` G10a–G10g (the decision table), G11/G11b (the real CLI in a repo-shaped temp tree: refuses, mints nothing), G13 (a flag before the path does not hide the path), G14 (naming the brain opens the guard). 10 of them fail against the pre-fix tree — G11 reproduces the reported defect exactly, minting a stone into the ambiguous tree. The class also gets an attack home: `packs/public/vant-brain` row `horcrux-create-refuses-a-guessed-brain` (REFUSED), and `lib/horcrux-safe.js` is classified `storage` in the adversarial row map, so the next change to the guard cannot land unexamined.
 
 ### Round 186j: `record-alg` minted a record under an unknown algorithm id (#773)
 
