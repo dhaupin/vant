@@ -57,6 +57,22 @@ describe("command palette helpers", () => {
     const action = entries.find((entry) => entry.id === "action:workbench");
     expect(action).toMatchObject({ kind: "action", route: "/workbench" });
 
+    expect(entries.find((entry) => entry.id === "action:onboarding")).toMatchObject({
+      kind: "action",
+      title: "Open Connect page",
+      route: "/onboarding",
+    });
+    expect(entries.find((entry) => entry.id === "action:status")).toMatchObject({
+      kind: "action",
+      title: "Check pod status",
+      route: "/status",
+    });
+    expect(entries.find((entry) => entry.id === "action:tour")).toMatchObject({
+      kind: "action",
+      title: "Replay live board tour",
+      route: "/?tour=1",
+    });
+
     const tool = entries.find((entry) => entry.id === "tool:work_assign");
     expect(tool).toMatchObject({
       kind: "tool",
@@ -77,6 +93,12 @@ describe("command palette helpers", () => {
     ]);
     expect(filterPaletteEntries(entries, "operator settings").map((entry) => entry.id)).toContain(
       "action:settings",
+    );
+    expect(filterPaletteEntries(entries, "replay tour").map((entry) => entry.id)).toContain(
+      "action:tour",
+    );
+    expect(filterPaletteEntries(entries, "connect page").map((entry) => entry.id)).toContain(
+      "action:onboarding",
     );
     expect(filterPaletteEntries(entries, "zzz-no-match")).toEqual([]);
     expect(filterPaletteEntries(entries, "   ")).toHaveLength(entries.length);

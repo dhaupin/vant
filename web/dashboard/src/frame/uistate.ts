@@ -75,6 +75,15 @@ export function saveUiState(property: string, next: UiState): UiState {
   return clean;
 }
 
+/** Forget the remembered category, route, and instances for one pod only. */
+export function clearUiState(property: string): void {
+  try {
+    globalThis.localStorage?.removeItem(uiStateKey(property));
+  } catch {
+    // storage blocked: the next read already falls back to empty
+  }
+}
+
 export function setUiCategory(property: string, category: NavCategoryId | null): UiState {
   const cur = loadUiState(property);
   return saveUiState(property, { ...cur, category });

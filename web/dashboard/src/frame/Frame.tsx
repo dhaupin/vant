@@ -18,6 +18,7 @@ import { useProperties } from "./Properties";
 import { CommandPalette } from "./CommandPalette";
 import { AccountMenu } from "./AccountMenu";
 import { AppLink } from "./AppLink";
+import { SkipLink } from "./SkipLink";
 import { useDoorOpen } from "./conn";
 import { timeoutSignal } from "../api";
 
@@ -67,6 +68,7 @@ export function Frame({ children }: { children?: React.ReactNode }) {
   if (isPublicPage(location.pathname)) {
     return (
       <div className="flex min-h-screen flex-col">
+        <SkipLink />
         <header className="border-b border-line bg-surface">
           <div className="mx-auto flex max-w-3xl items-center gap-3 px-4 py-3">
             <Link to="/" className="flex items-center gap-2 font-semibold tracking-tight">
@@ -92,6 +94,7 @@ export function Frame({ children }: { children?: React.ReactNode }) {
       <PropertySync />
       <DeployCheck>
       <div className="flex min-h-screen flex-col">
+        <SkipLink />
         <TopBar
           property={property}
           navOpen={navOpen}
@@ -382,6 +385,17 @@ function PropertySwitcher({ active }: { active: string }) {
   );
 }
 
+/** Escape closes the phone drawer only, never the desktop sidebar. */
+export function shouldCloseMobileNav(key: string, isMobile: boolean): boolean {
+  return key === "Escape" && isMobile;
+}
+
+function isMobileNavViewport(): boolean {
+  if (typeof window === "undefined") return false;
+  if (typeof window.matchMedia === "function") return window.matchMedia("(max-width: 639px)").matches;
+  return window.innerWidth < 640;
+}
+
 function SideNav({
   open,
   onClose,
@@ -394,6 +408,14 @@ function SideNav({
   onOpenCategory: (id: NavCategoryId | null) => void;
 }) {
   const location = useLocation();
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (shouldCloseMobileNav(event.key, isMobileNavViewport())) onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open, onClose]);
   // ONE nav truth (registry), two presentations:
   //   ≥sm: static column, burger toggles it open/closed (CF-dashboard)
   //   <sm: left drawer overlay, burger opens, backdrop click closes

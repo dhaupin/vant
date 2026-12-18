@@ -17,6 +17,7 @@ description: Complete Vant reference - CLI, configuration, APIs, error codes, an
 | [Configuration](/vant/reference/config) | Config keys and `.env` values |
 | [API Runtime](/vant/reference/api-runtime) | The programmatic Vant API (`lib/vant.js`) |
 | [REST API](/vant/reference/rest-api) | Headless server endpoints |
+| [Dashboard](/vant/reference/dashboard) | Bolete frame, live board, seats, and all module routes |
 | [MCP Tools](/vant/reference/mcp-tools) | Tool surface exposed over MCP |
 | [Embed](/vant/reference/embed) | Embedding providers |
 | [Vector Modes](/vant/reference/vector-modes) | The retrieval mode key: git, vector, or local |

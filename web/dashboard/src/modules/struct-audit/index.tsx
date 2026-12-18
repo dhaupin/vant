@@ -6,6 +6,7 @@ import liveEyestructFeed from "../../generated/struct-feed-eyestruct.json";
 import livePoststructFeed from "../../generated/struct-feed-poststruct.json";
 import liveDepsFeed from "../../generated/struct-feed-deps.json";
 import { Help } from "../../frame/Tooltip";
+import { EmptyState } from "../../frame/ui";
 
 /**
  * Module: struct-audit (vant issue #264). One page, the five STRUCT
@@ -55,7 +56,14 @@ export default function StructAudit() {
       </Help>
 
       <div className="min-w-0 [overflow-wrap:anywhere]">
-        <StructAuditBoard feeds={FEEDS} />
+        {FEEDS.length === 0 ? (
+          <EmptyState
+            title="No saved reports yet"
+            detail="No saved check reports are available. Run the checks and stamp the feeds, then reload this page."
+          />
+        ) : (
+          <StructAuditBoard feeds={FEEDS} />
+        )}
       </div>
 
       <div className="mt-6 rounded-lg border border-line bg-surface p-4 text-sm text-ink-soft">
