@@ -2249,7 +2249,8 @@ the honest report of a real refusal.
 
 ### The two designs (decision record)
 
-1. **Trust the locally-acked JV for self-membership** (chosen, behind a flag).
+1. **Trust the locally-acked JV for self-membership** (chosen; ON by default
+   since vant#769 — the vetted artifact is the proof, not an env var).
    On a local resolve MISS, a `team:` owner matching the topology's
    `jv.team` admits the node's OWN principal (`self.agentId`, or the node
    name). Small, no new protocol, no cache, no invalidation story.
@@ -2258,9 +2259,14 @@ the honest report of a real refusal.
    needs a cache, an invalidation trigger, and an availability story for a host
    that is down — a protocol, not a fix.
 
-The flag is `VANT_SCOPE_LOCAL_JV=1` (`lib/scope.js` `LOCAL_JV_ENV`), **default
-OFF**, so an install that does not opt in keeps today's behaviour byte for
-byte. Design 2 is the follow-up; this is not silently "design 1 forever".
+`VANT_SCOPE_LOCAL_JV` (`lib/scope.js` `LOCAL_JV_ENV`) is now a **KILL SWITCH**:
+`0`/`false`/`off`/`no` disables the widening, anything else (including unset)
+leaves it on. It used to be an opt-in (`=1`, default OFF), which made the ring's
+scoped traffic a silent no-op out of the box — the host broadcast, every member
+acked `{received:true, dispatched:0}`, and only an operator who knew the
+variable ever saw a payload (vant#769). A tree with no genesis topology — every
+single install — is unaffected: there is no JV to match. Design 2 is still the
+follow-up; this is not silently "design 1 forever".
 
 ### Failure modes (accepted, stated)
 
@@ -2274,12 +2280,15 @@ byte. Design 2 is the follow-up; this is not silently "design 1 forever".
 
 ### The pin
 
-`tests/mesh-team-scope.test.js` drives the real wire — two processes, real
+`tests/scope.test.js` pins the DECISION (five pure cases: default admits the
+node, every kill-switch spelling disables, self-only, a local denial is never
+overridden, no topology = no widening); `tests/mesh-team-scope.test.js` drives
+the real wire — two processes, real
 genesis ceremony, real HMAC-signed crew-bus envelopes — against two SEPARATE
 brains (the member must not share the host's org model, or the test answers its
-own question). It pins: scoped drops with the flag off; unscoped still
-dispatches; the same scoped payload dispatches with the flag on; another agent
-in the same install still refuses. Pre-fix the suite fails with exactly the
+own question). It pins: scoped drops with the kill switch set; unscoped still
+dispatches; the same scoped payload dispatches BY DEFAULT; another agent in the
+same install still refuses. Pre-fix the suite fails with exactly the
 dogfood shape (`received:true, handlers:1, dispatched:0`).
 
 ### Laws
