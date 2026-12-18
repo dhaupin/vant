@@ -38,6 +38,19 @@ export interface WorkTask {
   refusals: PodAuditEntry[];
 }
 
+const WORK_REFUSAL_TEXT: Record<string, string> = {
+  E_DELEGATE_REFUSED: "The pod refused this assignment.",
+  E_AGENT_ABSENT: "The agent is not in the pod's roster.",
+  E_BUDGET_REFUSED: "The budget refused this assignment.",
+  E_SPAWN_REFUSED: "The pod could not start a worker for this task.",
+  E_HOLD_REFUSED: "The pod could not hold budget for this task.",
+};
+
+/** Plain wording for a work:refused code; unknown codes stay general. */
+export function workRefusalText(code: string | null | undefined): string {
+  return (code && WORK_REFUSAL_TEXT[code]) || "The pod refused this task.";
+}
+
 function workData(entry: PodAuditEntry): Record<string, unknown> {
   return isRecord(entry.data) ? entry.data : {};
 }

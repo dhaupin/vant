@@ -5,6 +5,7 @@ import {
   SkillMarketPanel,
   buildSkillAction,
   isSkillWrite,
+  plainSkillResult,
   runSkillAction,
 } from "../src/modules/market/skill-actions";
 import Market from "../src/modules/market";
@@ -253,6 +254,12 @@ describe("skill market run helper", () => {
     const refused = await runSkillAction("status", { listingId: "listing_1" });
     expect(refused.bad).toBe(true);
     expect(refused.text).toContain("refused — E_SKILLS_DISABLED: skills prototype disabled");
+    expect(plainSkillResult(refused)).toBe(
+      "The skills gate is off. Ask an operator to turn it on, then try again.",
+    );
+    expect(
+      plainSkillResult({ text: "refused — E_SKILL_BUDGET: denied\n\n{}", bad: true }),
+    ).toBe("The pod refused this action: denied");
 
     vi.mocked(api.exec).mockResolvedValueOnce({ bought: false, reason: "budget refused" });
     const falseFlag = await runSkillAction("buy", { listingId: "l", buyerId: "ada" });
@@ -313,12 +320,12 @@ describe("skill market panel SSR", () => {
     expect(sweep).toContain("releases stale pending-delivery escrow holds with no debit and no trust penalty");
   });
 
-  it("names the skills gate, its default OFF state, and its typed refusal", () => {
+  it("names the skills gate, its default off state, and its plain refusal", () => {
     const html = renderToString(<SkillMarketPanel caps={[{ name: "market_skill_gate" }]} />);
     expect(html).toContain("Read gate");
-    expect(html).toContain("market.skillsEnabled is OFF by default");
-    expect(html).toContain("E_SKILLS_DISABLED");
-    expect(html).toContain("set market.skillsEnabled true");
+    expect(html).toContain("The skills gate is off by default");
+    expect(html).not.toContain("E_SKILLS_DISABLED");
+    expect(html).toContain("turn the skills gate on");
     expect(html).not.toContain("Confirm gate");
   });
 
@@ -332,7 +339,7 @@ describe("skill market panel SSR", () => {
     expect(html).not.toContain("List a skill");
     expect(html).not.toContain("Buy a skill");
     expect(html).not.toContain("Settle a skill trade");
-    expect(html).not.toContain("set market.skillsEnabled true");
+    expect(html).not.toContain("turn the skills gate on");
 
     const gateOnly = renderToString(
       <SkillMarketPanel caps={[{ name: "market_skill_gate", guestClass: "read" }]} />,
@@ -341,8 +348,8 @@ describe("skill market panel SSR", () => {
     expect(gateOnly).toContain("Read the skills gate");
     expect(gateOnly).toContain("Read gate");
     expect(gateOnly).not.toContain("Skill market actions need an operator seat");
-    expect(gateOnly).not.toContain("set market.skillsEnabled true");
-    expect(gateOnly).not.toContain("set market.skillsEnabled false");
+    expect(gateOnly).not.toContain("turn the skills gate on");
+    expect(gateOnly).not.toContain("turn the skills gate off");
   });
 
   it("hides read-labeled market_skill_list when the guest door marks it write", () => {

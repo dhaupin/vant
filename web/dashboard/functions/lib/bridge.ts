@@ -196,6 +196,41 @@ async function verifyOperatorToken(
   }
 }
 
+/** Verify a guest token against the pod with a safe read call. A pod 401
+ *  means the token is invalid/expired/revoked; a JSON 200, 403, or 429 (valid
+ *  token, tool not allowed for its allowlist) prove the pod accepted the
+ *  identity. A non-JSON 200 (a proxy page) is not proof of anything. */
+async function verifyGuestToken(
+  origin: string,
+  token: string,
+): Promise<{ ok: true } | { ok: false; kind: "refused" | "unreachable" }> {
+  try {
+    const res = await fetch(`${origin}/mcp/exec`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ tool: "brain_list", args: {} }),
+      signal: AbortSignal.timeout(5_000),
+    });
+    if (res.status === 401) return { ok: false, kind: "refused" };
+    if (res.status === 403 || res.status === 429) return { ok: true };
+    if (res.status === 200) {
+      let body: unknown = null;
+      try {
+        body = await res.json();
+      } catch {
+        body = null;
+      }
+      if (body && typeof body === "object" && !Array.isArray(body)) return { ok: true };
+    }
+    return { ok: false, kind: "unreachable" };
+  } catch {
+    return { ok: false, kind: "unreachable" };
+  }
+}
+
 /** Token intake: ACCOUNT-bound sessions store the pasted token
  *  SERVER-SIDE (prd-web.md 3.5 session binding); the raw-token cookie
  *  path remains the unbound MVP fallback for installs without an
@@ -335,6 +370,40 @@ export async function establishSession(
         return json({ error: "E_ACCOUNT_DISABLED", detail: "This account is disabled. An admin must turn it back on." }, 403);
       }
       if (session) {
+        const origin = podOriginFor(ctx, property);
+        if (!origin) {
+          await auditSeat(ctx, "auth.seat.guest.refused", { property, reason: "origin_missing" });
+          return json(
+            {
+              error: "E_GUEST_VERIFY_FAILED",
+              detail: `${originKeyFor(property)} is not configured, so this site cannot check the guest token`,
+            },
+            503,
+          );
+        }
+        const verify = await verifyGuestToken(origin, token);
+        if (!verify.ok) {
+          await auditSeat(ctx, "auth.seat.guest.refused", {
+            property,
+            reason: verify.kind === "refused" ? "pod_refused" : "pod_unreachable",
+          });
+          if (verify.kind === "refused") {
+            return json(
+              {
+                error: "E_GUEST_REFUSED",
+                detail: "The pod refused this guest token. Create a new one with `vant guest issue` and try again.",
+              },
+              400,
+            );
+          }
+          return json(
+            {
+              error: "E_GUEST_VERIFY_FAILED",
+              detail: "The pod did not answer the guest token check. Check that the pod is running, then try again.",
+            },
+            503,
+          );
+        }
         const hadOperator = session.seatKinds?.[property] === "operator";
         // guest bind replaces any previous seat kind (an operator key is
         // never kept behind a guest token's seat label)
@@ -345,6 +414,7 @@ export async function establishSession(
             reason: "guest_bind",
           });
         }
+        await auditSeat(ctx, "auth.seat.guest.bound", { property });
         return json({ ok: true, bound: true });
       }
     } catch {
@@ -396,21 +466,31 @@ export async function clearSession(
   });
 }
 
-// ---- per-session rate budget (edge mirror of EW4; the door stays boss) ----
+// ---- per-client IP rate budget (edge mirror of EW4; the door stays boss) ----
 
 const buckets = new Map<string, { window: number; count: number }>();
 const RATE_PER_MIN_DEFAULT = 120;
+const RATE_BUCKET_CAP = 5_000;
 
 export function rateGate(context: PagesContext, scope: string, ip: string): Response | null {
   const limitSetting = context.env["VANT_EDGE_RATE_PER_MIN"];
   const limit =
     typeof limitSetting === "string" && limitSetting !== "" ? Number(limitSetting) || RATE_PER_MIN_DEFAULT : RATE_PER_MIN_DEFAULT;
-  const now = Math.floor(Date.now() / 60000);
-  // (audit) The bucket map is isolate-scoped but never cleaned: a scanner
-  // spraying spoofed CF-Connecting-IP values grows it without bound.
-  // Cap it hard — the budget is a best-effort mirror, the pod door stays boss.
-  if (buckets.size > 5_000) buckets.clear();
+  const nowMs = Date.now();
+  const now = Math.floor(nowMs / 60000);
+  // Never key on an unverified client cookie: rotating it would buy a new budget.
   const key = `${scope}:${ip}`;
+  // The bucket map is isolate-scoped. Expire old windows first, then evict
+  // only the oldest live bucket so one spray of IPs cannot reset every budget.
+  if (!buckets.has(key) && buckets.size >= RATE_BUCKET_CAP) {
+    for (const [bucketKey, bucket] of buckets) {
+      if (bucket.window !== now) buckets.delete(bucketKey);
+    }
+    if (buckets.size >= RATE_BUCKET_CAP) {
+      const oldest = buckets.keys().next().value;
+      if (oldest !== undefined) buckets.delete(oldest);
+    }
+  }
   const bucket = buckets.get(key);
   if (!bucket || bucket.window !== now) {
     buckets.set(key, { window: now, count: 1 });
@@ -418,7 +498,16 @@ export function rateGate(context: PagesContext, scope: string, ip: string): Resp
   }
   bucket.count += 1;
   if (bucket.count > limit) {
-    return json({ error: "E_EDGE_THROTTLED", detail: "This session made too many requests. Wait a moment, then try again." }, 429);
+    const retryAfterSeconds = Math.max(1, Math.ceil(((now + 1) * 60000 - nowMs) / 1000));
+    return json(
+      {
+        error: "E_EDGE_THROTTLED",
+        detail: "This client made too many requests. Wait a moment, then try again.",
+        retryAfterSeconds,
+      },
+      429,
+      { "Retry-After": String(retryAfterSeconds) },
+    );
   }
   return null;
 }
@@ -436,15 +525,17 @@ export function clientIp(request: Request): string {
 interface Breaker {
   fails: number;
   openUntil: number;
+  probeUntil: number;
 }
 const breakers = new Map<string, Breaker>();
 const OPEN_AFTER = 5;
 const COOLDOWN_MS = 15_000;
+const PROBE_WINDOW_MS = 10_000;
 
 function breakerFor(property: string): Breaker {
   let b = breakers.get(property);
   if (!b) {
-    b = { fails: 0, openUntil: 0 };
+    b = { fails: 0, openUntil: 0, probeUntil: 0 };
     breakers.set(property, b);
   }
   return b;
@@ -453,8 +544,16 @@ function breakerFor(property: string): Breaker {
 /** half-open: ONE request passes while the breaker cools down. */
 export function breakerGate(property: string): { allow: boolean; reason?: string } {
   const b = breakerFor(property);
-  if (b.openUntil > Date.now()) {
+  const now = Date.now();
+  if (b.openUntil > now) {
     return { allow: false, reason: "The pod paused new tries after several failed calls (breaker open). Try again in about 15 seconds." };
+  }
+  if (b.fails >= OPEN_AFTER) {
+    if (b.probeUntil > now) {
+      return { allow: false, reason: "The pod is testing one request after several failed calls. Try again shortly." };
+    }
+    b.probeUntil = now + PROBE_WINDOW_MS;
+    return { allow: true };
   }
   return { allow: true };
 }
@@ -464,18 +563,25 @@ export function breakerNote(property: string, ok: boolean): void {
   if (ok) {
     b.fails = 0;
     b.openUntil = 0;
+    b.probeUntil = 0;
     return;
   }
   b.fails += 1;
+  b.probeUntil = 0;
   if (b.fails >= OPEN_AFTER) b.openUntil = Date.now() + COOLDOWN_MS;
 }
 
 export function breakerStates(): Record<string, { fails: number; state: string }> {
   const out: Record<string, { fails: number; state: string }> = {};
+  const now = Date.now();
   for (const [property, b] of breakers) {
     out[property] = {
       fails: b.fails,
-      state: b.openUntil > Date.now() ? "open" : b.fails > 0 ? "degraded" : "closed",
+      state: b.openUntil > now
+        ? "open"
+        : b.fails >= OPEN_AFTER && b.probeUntil > now
+          ? "half-open"
+          : b.fails > 0 ? "degraded" : "closed",
     };
   }
   return out;
@@ -542,13 +648,13 @@ export async function forward(
       503,
     );
   }
+  const budget = rateGate(context, property, clientIp(request));
+  if (budget) return budget;
   const gate = breakerGate(property);
   if (!gate.allow) {
     ledgerRecord(context, "bridge.refused", { reason: "breaker_open", property });
     return json({ error: "E_BRIDGE_BREAKER", detail: gate.reason }, 503);
   }
-  const budget = rateGate(context, property, clientIp(request));
-  if (budget) return budget;
 
   try {
     const upstream = await fetch(origin + path + upstreamSearch(request.url), init);
@@ -598,10 +704,10 @@ function streamResponse(upstream: Response): Response {
 }
 
 // ---- note: import ordering (json used before definition) ----
-export function json(payload: unknown, status = 200): Response {
+export function json(payload: unknown, status = 200, extraHeaders: Record<string, string> = {}): Response {
   return new Response(JSON.stringify(payload), {
     status,
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", ...extraHeaders },
   });
 }
 

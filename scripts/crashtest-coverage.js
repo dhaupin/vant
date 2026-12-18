@@ -169,7 +169,6 @@ const BASELINE_TRANSITIVE = [
     'lib/consciousness.js',
     'lib/context.js',
     'lib/docs.js',
-    'lib/egress-filter.js',
     'lib/embed.js',
     'lib/embedders/hash.js',
     'lib/embedders/index.js',
@@ -208,9 +207,6 @@ const BASELINE_TRANSITIVE = [
     'lib/nature.js',
     'lib/node-registry.js',
     'lib/num.js',
-    // (2026-12-16) two modules reached only through attacked modules have no
-    // pack row naming them. Recorded here as known transitive gaps so the
-    // coverage ratchet stays honest and green.
     'lib/objects.js',
     'lib/operator-capabilities.js',
     'lib/org-sync.js',

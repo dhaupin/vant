@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ApiError, setUserStatus, users } from "../src/api";
+import { ApiError, exec, setUserStatus, users } from "../src/api";
 import { formatCreated } from "../src/modules/users";
 
 /**
@@ -104,5 +104,49 @@ describe("setUserStatus(): account refusals keep the dashboard's detail", () => 
   it("accepts the dashboard's {ok:true} success reply", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ ok: true }), { status: 200 })));
     await expect(setUserStatus("d".repeat(32), "active")).resolves.toBeUndefined();
+  });
+});
+
+describe("door refusals keep the plain detail next to the typed code", () => {
+  it("400 body with code and detail names both", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () =>
+      new Response(
+        JSON.stringify({ code: "E_NOT_READY", detail: "The pod is still starting. Wait a moment." }),
+        { status: 400 },
+      ),
+    ));
+    const err = await refusalOf(exec("brain_list", {}));
+    expect(err.status).toBe(400);
+    expect(err.code).toBe("E_NOT_READY");
+    expect(err.message).toContain("The pod is still starting");
+    expect(err.message).toContain("E_NOT_READY");
+  });
+
+  it("403 body with table code and detail keeps both", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () =>
+      new Response(
+        JSON.stringify({ code: "PERMISSION_DENIED", detail: "You need the admin role to change another account." }),
+        { status: 403 },
+      ),
+    ));
+    const err = await refusalOf(users());
+    expect(err.message).toContain("You need the admin role");
+    expect(err.message).toContain("PERMISSION_DENIED");
+    expect(err.message).toContain("does not have permission");
+  });
+
+  it("429 body keeps the friendly wait wording and the typed code", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () =>
+      new Response(
+        JSON.stringify({ code: "RATE_LIMIT_EXCEEDED", detail: "Slow down for a moment." }),
+        { status: 429 },
+      ),
+    ));
+    const err = await refusalOf(exec("brain_list", {}));
+    expect(err.message).toContain("too many requests");
+    expect(err.message).toContain("RATE_LIMIT_EXCEEDED");
+    expect(err.message).toContain("Slow down for a moment");
+    expect(err.message).toContain("Wait a moment");
+    expect(err.message).not.toContain("..");
   });
 });

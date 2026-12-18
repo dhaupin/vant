@@ -53,9 +53,16 @@ const NOTE_TOOLS = [
 const BRAIN_DIR = path.join(ROOT, 'models', 'private', SCRATCH);
 const NOTE_NAME = 'note-one';
 const NOTE_PATH = path.join(BRAIN_DIR, NOTE_NAME + '.md');
+const DOTFILE_PATH = path.join(BRAIN_DIR, '.runtime-secret.json');
+const SEATS_PATH = path.join(BRAIN_DIR, 'operator-seats.json');
+const CONFIG_PATH = path.join(BRAIN_DIR, 'config.json');
 
 async function main() {
     console.log('\n🛠  BRAIN NOTE MCP TESTS (Round 164)\n');
+    fs.writeFileSync(DOTFILE_PATH, JSON.stringify({ secret: 'dotfile-secret' }));
+    fs.writeFileSync(SEATS_PATH, JSON.stringify({ brain: SCRATCH, seats: [{ tokenHash: 'runtime-seat-hash' }] }));
+    fs.writeFileSync(CONFIG_PATH, JSON.stringify({ mcp: { apiKey: 'runtime-config-secret' } }));
+    require(path.join(ROOT, 'lib', 'brain')).invalidateCorpusCache();
 
     await test('all 6 note tools are registered', async () => {
         const names = new Set(mcp.listTools().map(t => t.name));
@@ -153,6 +160,25 @@ async function main() {
         ));
         assert(row, 'corpus did not include the saved markdown note: ' + JSON.stringify(out.corpus.map(x => x && (x.id || x.title || x.name))));
         assert(row.content === '# Second version\n', 'corpus row content wrong: ' + JSON.stringify(row));
+        assert(!out.corpus.some((item) => item && (
+            item.id === '.runtime-secret' || item.title === '.runtime-secret' || item.name === '.runtime-secret'
+            || (typeof item.content === 'string' && item.content.includes('dotfile-secret'))
+        )), 'runtime dotfile leaked into the brain corpus: ' + JSON.stringify(out.corpus.map(x => x && (x.id || x.title || x.name))));
+        const body = JSON.stringify(out);
+        assert(!body.includes('runtime-seat-hash'), 'operator-seats.json leaked into the brain corpus');
+        assert(!body.includes('runtime-config-secret'), 'config.json leaked into the brain corpus');
+        assert(!out.corpus.some((item) => item && (item.id === 'operator-seats' || item.id === 'config')),
+            'runtime state file listed in corpus ids: ' + JSON.stringify(out.corpus.map(x => x && x.id)));
+    });
+
+    await test('brain_read refuses runtime state files and still redacts config', async () => {
+        const seats = await mcp.execute('brain_read', { name: 'operator-seats' });
+        assert(seats && seats.code === 'E_BRAIN_RUNTIME_STATE',
+            'operator-seats was readable through the note door: ' + JSON.stringify(seats));
+        assert(!JSON.stringify(seats).includes('runtime-seat-hash'), 'seat hash crossed the note door');
+        const cfg = await mcp.execute('brain_read', { name: 'config' });
+        assert(cfg && cfg.redacted === true, 'config read lost its redaction flag: ' + JSON.stringify(cfg));
+        assert(!JSON.stringify(cfg).includes('runtime-config-secret'), 'config secret crossed the note door');
     });
 
     await test('brain_load reads a single note, arrays return miss slots, and missing single is typed NOT_FOUND', async () => {
@@ -211,6 +237,9 @@ async function main() {
             'missing note not typed BRAIN_NOT_FOUND: ' + JSON.stringify(missingNote));
     });
 
+    fs.rmSync(DOTFILE_PATH, { force: true });
+    fs.rmSync(SEATS_PATH, { force: true });
+    fs.rmSync(CONFIG_PATH, { force: true });
     console.log(`\n${results.passed} passed, ${results.failed} failed\n`);
     process.exit(results.failed ? 1 : 0);
 }

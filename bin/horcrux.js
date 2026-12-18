@@ -291,6 +291,17 @@ async function run() {
         console.log('✅ Restore complete');
         
     } else if (subcmd === 'create') {
+        // A subcommand-level --help must print usage, not become the output path.
+        if (args[1] === '-h' || args[1] === '--help') {
+            console.log(`vant horcrux create [path] [password]
+
+  path      where to write the stone (default: <brain>/boot/<agent>-p_<password>.svg)
+  password  the decryption key; the text after p_ in the filename is the key
+
+Non-interactive: pass the password as the second argument. When stdin is not a
+terminal and no password is given, create refuses instead of waiting.`);
+            process.exit(0);
+        }
         // (pass 21) Default lands in the CURRENT BRAIN's boot dir with the
         // p_<password> naming convention, so boot-time discovery can find it.
         // The old default (models/public/boot/brain-<ts>.svg) was outside
@@ -356,6 +367,11 @@ async function run() {
         }
         if (!password && process.stdin.isTTY) {
             const readline = require('readline');
+            if (!process.stdin.isTTY) {
+                console.error('vant horcrux create: a password is required and stdin is not a terminal.');
+                console.error('Pass it as the second argument: vant horcrux create <path> <password>');
+                process.exit(1);
+            }
             const rl = readline.createInterface({ input: process.stdin, output: process.stderr, terminal: true });
             process.stderr.write('Brain password: ');
             password = await new Promise((resolve) => {

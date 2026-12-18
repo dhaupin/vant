@@ -45,7 +45,7 @@ Digest (sha256 of `name<TAB>class` lines, sorted by name): `542ed00c91665ce80c2b
 | `auth_verify` | UNKNOWN | - |
 | `brain_attend` | UNKNOWN | - |
 | `brain_connections` | UNKNOWN | - |
-| `brain_corpus` | UNKNOWN | - |
+| `brain_corpus` | UNKNOWN | `config` |
 | `brain_current` | UNKNOWN | - |
 | `brain_discover` | UNKNOWN | - |
 | `brain_evolution_end` | RETURNS | - |

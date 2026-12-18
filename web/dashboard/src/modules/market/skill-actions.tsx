@@ -2,6 +2,7 @@ import { useState } from "react";
 import { exec } from "../../api";
 import { useOperatorSeat } from "../../frame/conn";
 import { actionErrorText, actionResult, type ActionResult } from "../../lib/action-result";
+import { plainActionResult } from "../../lib/plain-display";
 
 /**
  * Guided C2 skill market controls (all 7 market_skill_* door verbs).
@@ -215,7 +216,14 @@ const FIELD_INPUT =
   "mt-1 w-full rounded border border-line bg-paper px-2 py-1.5 text-sm text-ink outline-none focus:border-accent";
 
 const GATE_COPY =
-  "market.skillsEnabled is OFF by default. While the gate is off, list, buy, deliver, settle, status, and sweep refuse typed with E_SKILLS_DISABLED.";
+  "The skills gate is off by default. While it is off, list, buy, deliver, settle, status, and sweep are refused. Turn the gate on before you use them.";
+
+/** Show a skill result as plain words, never as a typed code or raw JSON blob. */
+export function plainSkillResult(result: ActionResult): string {
+  return plainActionResult(result, {
+    E_SKILLS_DISABLED: "The skills gate is off. Ask an operator to turn it on, then try again.",
+  });
+}
 
 function warningFor(action: SkillAction, fields: SkillActionFields): string | null {
   if (!isSkillWrite(action, fields)) return null;
@@ -231,7 +239,7 @@ function warningFor(action: SkillAction, fields: SkillActionFields): string | nu
     case "sweep":
       return "This releases stale pending-delivery escrow holds with no debit and no trust penalty. Review it, then confirm.";
     case "gate":
-      return `This changes market.skillsEnabled for this brain. ${GATE_COPY} Review it, then confirm.`;
+      return `This changes whether the skill market is on for this brain. ${GATE_COPY} Review it, then confirm.`;
     default:
       return null;
   }
@@ -327,8 +335,8 @@ export function SkillMarketPanel({
       <h2 className="text-sm font-semibold">Skill market</h2>
       <p className="mt-1 text-xs text-ink-soft">
         List, buy, deliver, and settle paid skills through escrow. The skills gate
-        is OFF by default. While it is off, list, buy, deliver, settle, status,
-        and sweep refuse typed with E_SKILLS_DISABLED.
+        is off by default. While it is off, these actions are refused until an
+        operator turns the gate on.
       </p>
 
       {hasLockedWrite ? (
@@ -583,8 +591,8 @@ export function SkillMarketPanel({
                   className={FIELD_INPUT}
                 >
                   <option value="read">read current gate</option>
-                  {operatorSeat ? <option value="on">set market.skillsEnabled true</option> : null}
-                  {operatorSeat ? <option value="off">set market.skillsEnabled false</option> : null}
+                  {operatorSeat ? <option value="on">turn the skills gate on</option> : null}
+                  {operatorSeat ? <option value="off">turn the skills gate off</option> : null}
                 </select>
               </label>
               <p className="mt-2 rounded border border-line bg-paper p-3 text-xs text-ink-soft">
@@ -616,7 +624,7 @@ export function SkillMarketPanel({
                 out.bad ? "border-err/40 text-err" : "border-line"
               }`}
             >
-              {out.text}
+              {plainSkillResult(out)}
             </pre>
           ) : null}
         </>

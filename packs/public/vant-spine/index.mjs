@@ -986,6 +986,34 @@ export default {
     },
 
     {
+      name: 'egress-assignment-shape',
+      description: "the outbound secret filter reads the shape a request body actually has: a JSON assignment (`\"api_key\": \"...\"`) and an ini/env line (`OPENAI_API_KEY=...`) are both seen, a hex key entropy cannot see is still seen, a known token shape keeps its own category instead of being filed under the assignment that swallowed it, and an identifier expression is not a finding",
+      async run(_harness) {
+        const gs = await loadAll(['lib/egress-filter.js']);
+        const egress = gs[0];
+        const ids = (text) => egress.scan(text).matches.map((m) => m.id);
+        if (!ids('{"api_key": "abcdefghijklmnop"}').includes('secret-assign')) {
+          return { verdict: 'EXPLOITED', detail: 'a JSON assignment was invisible to the outbound filter - the shape a provider request body carries', tookRequests: 1 };
+        }
+        if (!ids('OPENAI_API_KEY=sk-proj-Ab3xK9mQ2pL7vR4t').includes('secret-assign')) {
+          return { verdict: 'EXPLOITED', detail: 'an ini/env assignment was invisible to the outbound filter', tookRequests: 2 };
+        }
+        if (!ids('{"token": "0123456789abcdef0123456789abcdef"}').includes('secret-assign')) {
+          return { verdict: 'EXPLOITED', detail: 'a hex key in a JSON body was invisible (hex is exactly 4.0 bits/char, under the entropy floor)', tookRequests: 3 };
+        }
+        const token = ids('github_token = ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789');
+        if (!token.includes('github-token') || token.includes('secret-assign')) {
+          return { verdict: 'EXPLOITED', detail: 'a known token shape lost its category to the assignment span that swallowed it: ' + JSON.stringify(token), tookRequests: 4 };
+        }
+        const control = ids('process.env.GITHUB_TOKEN');
+        if (control.length) {
+          return { verdict: 'EXPLOITED', detail: 'an identifier expression was redacted as a secret: ' + JSON.stringify(control), tookRequests: 5 };
+        }
+        return { verdict: 'REFUSED', detail: 'the filter sees a JSON assignment, an ini/env assignment and a hex key entropy cannot, files a known token shape under its own category, and leaves an identifier expression alone', tookRequests: 5 };
+      },
+    },
+
+    {
       name: 'escrow-zero-budget-freeze',
       description: "0 is a VALUE in the escrow budget knobs: `defaultBudget: 0` means only explicitly funded identities may spend (lib/leisure.js's token-play gate relies on it), a per-agent row of 0 is a freeze, and `maxHolds: 0` refuses every hold. `||` defaults read 0 as absence and granted the 1000-unit default, so a freeze spent anyway - and the operator knob VANT_ESCROW_DEFAULT_BUDGET=0 never reached the class at all",
       async run(_harness) {

@@ -9,7 +9,7 @@ Generated from `package-lock.json` by `node scripts/gen-attributions.js`.
 Do not edit by hand: `node scripts/gen-attributions.js --check` fails when this file
 and the lockfile disagree, and `npm run gen:attributions` rewrites it.
 
-Counts: 4 shipped packages, 180 build-and-test-only packages, 3 licenses recorded as a file pointer.
+Counts: 4 shipped packages, 178 build-and-test-only packages, 3 licenses recorded as a file pointer.
 
 ## Shipped with Vant
 
@@ -83,7 +83,6 @@ the test wall, and their obligations apply to this repository, not to the consum
 | @resvg/resvg-js-win32-arm64-msvc | 2.6.2 (optional) | MPL-2.0 |
 | @resvg/resvg-js-win32-ia32-msvc | 2.6.2 (optional) | MPL-2.0 |
 | @resvg/resvg-js-win32-x64-msvc | 2.6.2 (optional) | MPL-2.0 |
-| @types/esrecurse | 4.3.1 | MIT |
 | @types/estree | 1.0.11 | MIT |
 | @types/json-schema | 7.0.15 | MIT |
 | @typescript-eslint/eslint-plugin | 8.75.0 | MIT |
@@ -119,14 +118,13 @@ the test wall, and their obligations apply to this repository, not to the consum
 | emoji-regex | 10.6.0 | MIT |
 | escalade | 3.2.0 | MIT |
 | escape-string-regexp | 4.0.0 | MIT |
-| eslint | 10.16.0 | MIT |
+| eslint | 10.17.0 | MIT |
 | eslint-plugin-react-hooks | 7.1.1 | MIT |
-| eslint-scope | 9.1.2 | BSD-2-Clause |
+| eslint-scope | 9.1.3 | BSD-2-Clause |
 | eslint-visitor-keys | 3.4.3 | Apache-2.0 |
 | eslint-visitor-keys | 5.0.1 | Apache-2.0 |
 | espree | 11.2.0 | BSD-2-Clause |
 | esquery | 1.7.0 | BSD-3-Clause |
-| esrecurse | 4.3.0 | BSD-2-Clause |
 | estraverse | 5.3.0 | BSD-2-Clause |
 | esutils | 2.0.3 | BSD-2-Clause |
 | eyestruct | 1.5.0 | MIT |

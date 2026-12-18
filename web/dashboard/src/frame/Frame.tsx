@@ -16,6 +16,11 @@ import { closeBoard, setDesiredProperty } from "./events";
 import { BUILD_STAMP, stampsAgree, withBuildStamp } from "../lib/build";
 import { useProperties } from "./Properties";
 import { CommandPalette } from "./CommandPalette";
+import { AccountMenu } from "./AccountMenu";
+import { AppLink } from "./AppLink";
+import { SkipLink } from "./SkipLink";
+import { useDoorOpen } from "./conn";
+import { timeoutSignal } from "../api";
 
 /**
  * The frame (prd-web.md 3.3): nav + routes render FROM the module
@@ -63,6 +68,7 @@ export function Frame({ children }: { children?: React.ReactNode }) {
   if (isPublicPage(location.pathname)) {
     return (
       <div className="flex min-h-screen flex-col">
+        <SkipLink />
         <header className="border-b border-line bg-surface">
           <div className="mx-auto flex max-w-3xl items-center gap-3 px-4 py-3">
             <Link to="/" className="flex items-center gap-2 font-semibold tracking-tight">
@@ -88,6 +94,7 @@ export function Frame({ children }: { children?: React.ReactNode }) {
       <PropertySync />
       <DeployCheck>
       <div className="flex min-h-screen flex-col">
+        <SkipLink />
         <TopBar
           property={property}
           navOpen={navOpen}
@@ -105,6 +112,7 @@ export function Frame({ children }: { children?: React.ReactNode }) {
             onOpenCategory={openCategory}
           />
           <main id="main" className="min-w-0 flex-1">
+            <SetupBanner pathname={location.pathname} property={property} />
             <ErrorBoundary>
               <Suspense fallback={<PanelSkeleton />}>
                 {children}
@@ -119,6 +127,43 @@ export function Frame({ children }: { children?: React.ReactNode }) {
   );
 }
 
+/** A first-run nudge for a signed-in account that has no pod seat for the
+ *  active property yet. It disappears as soon as the seat is bound and stays
+ *  off the two pages that own the fix. */
+export function SetupBanner({ pathname, property }: { pathname: string; property: string }) {
+  const open = useDoorOpen();
+  const account = useApp((s) => s.account);
+  if (open || !account) return null;
+  if (pathname === "/onboarding" || pathname === "/settings") return null;
+  return (
+    <section
+      className="mb-4 rounded-lg border border-accent/40 bg-accent/5 p-4 text-sm"
+      data-testid="setup-banner"
+    >
+      <p className="font-medium">Finish setting up your dashboard</p>
+      <p className="mt-1 text-xs text-ink-soft">
+        You are signed in as {account.role}, but this browser has no pod seat for{" "}
+        <span className="font-mono text-ink">{property}</span> yet. Add a guest token
+        so the pages can read live data.
+      </p>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <AppLink
+          to="/onboarding"
+          className="rounded-md bg-accent px-2.5 py-1 text-xs font-medium text-paper hover:bg-accent-deep"
+        >
+          Connect your pod
+        </AppLink>
+        <AppLink
+          to="/settings"
+          className="rounded-md border border-line px-2.5 py-1 text-xs hover:bg-ink/5"
+        >
+          Open Settings
+        </AppLink>
+      </div>
+    </section>
+  );
+}
+
 /** (prd-web.md 10, layer 3) The shell and the bridge must agree on the
  *  deploy stamp. A disagreement is a CDN pinning one half of the deploy
  *  against the other - the honest answer is a stale-deploy state, not a
@@ -127,7 +172,7 @@ function DeployCheck({ children }: { children: React.ReactNode }) {
   const [staleApi, setStaleApi] = useState<string | null>(null);
   useEffect(() => {
     let live = true;
-    fetch(withBuildStamp("/api/build"), { headers: { accept: "application/json" } })
+    fetch(withBuildStamp("/api/build"), { headers: { accept: "application/json" }, signal: timeoutSignal() })
       .then((r) => (r.ok ? r.json() : null))
       .then((body: unknown) => {
         if (!live || !body || typeof body !== "object") return;
@@ -274,6 +319,7 @@ function TopBar({
         <div className="flex min-w-0 flex-1 items-center justify-end gap-2 sm:justify-start">
           <PropertySwitcher active={property} />
           <CommandPalette />
+          <AccountMenu />
         </div>
       </div>
     </header>
@@ -339,6 +385,17 @@ function PropertySwitcher({ active }: { active: string }) {
   );
 }
 
+/** Escape closes the phone drawer only, never the desktop sidebar. */
+export function shouldCloseMobileNav(key: string, isMobile: boolean): boolean {
+  return key === "Escape" && isMobile;
+}
+
+function isMobileNavViewport(): boolean {
+  if (typeof window === "undefined") return false;
+  if (typeof window.matchMedia === "function") return window.matchMedia("(max-width: 639px)").matches;
+  return window.innerWidth < 640;
+}
+
 function SideNav({
   open,
   onClose,
@@ -351,6 +408,14 @@ function SideNav({
   onOpenCategory: (id: NavCategoryId | null) => void;
 }) {
   const location = useLocation();
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (shouldCloseMobileNav(event.key, isMobileNavViewport())) onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open, onClose]);
   // ONE nav truth (registry), two presentations:
   //   ≥sm: static column, burger toggles it open/closed (CF-dashboard)
   //   <sm: left drawer overlay, burger opens, backdrop click closes

@@ -3,16 +3,23 @@ import { afterEach, describe, expect, it } from "vitest";
 import { MODULES } from "../src/frame/registry";
 import type { BoardEvent } from "../src/frame/events";
 import {
+  countNewEvents,
   eventDetails,
   familyLabel,
   familyRoute,
   filterEvents,
+  liveBoardFilterFromSearch,
   readAgentSummary,
   readAuditSummary,
   readBudgetSummary,
   readConsensusSummary,
   readEraSummary,
+  stripTourFromSearch,
   summarizeEvent,
+  summaryCardReadable,
+  validLiveBoardFilter,
+  wantsTourFromSearch,
+  withLiveBoardFilter,
 } from "../src/modules/live-board";
 import LiveBoard from "../src/modules/live-board";
 import { actions } from "../src/state";
@@ -200,9 +207,22 @@ describe("live board Pod today summary", () => {
     });
   });
 
-  it("shows Pod today only for an operator seat", () => {
+  it("shows a connect action when no seat is active", () => {
+    actions.clearAccount();
+    const html = renderToString(<LiveBoard />);
+    expect(html).toContain("Not connected");
+    expect(html).toContain('href="/onboarding"');
+    expect(html).toContain("Connect your pod");
+  });
+
+  it("shows Pod today to every connected seat with operator gating for guests", () => {
     actions.setAccount({ role: "viewer" }, ["local"], []);
-    expect(renderToString(<LiveBoard />)).not.toContain("Pod today");
+    const viewer = renderToString(<LiveBoard />);
+    expect(viewer).toContain("Pod today");
+    expect(viewer).toContain("Current era");
+    expect(viewer).toContain("Checking this seat");
+    expect(viewer).toContain("Checking seat…");
+    expect(viewer).not.toContain("Refreshing");
 
     actions.setAccount({ role: "admin" }, ["local"], ["local"]);
     const html = renderToString(<LiveBoard />);
@@ -211,5 +231,48 @@ describe("live board Pod today summary", () => {
     expect(html).toContain("Open votes");
     expect(html).toContain("Recent audit");
     expect(html).toContain("Refreshing");
+  });
+});
+
+describe("live board review helpers", () => {
+  it("validates and stores the event filter in the URL while keeping other params", () => {
+    expect(validLiveBoardFilter("agent")).toBe("agent");
+    expect(validLiveBoardFilter("bogus")).toBe("all");
+    expect(liveBoardFilterFromSearch("?event=task&p=prod")).toBe("task");
+    expect(liveBoardFilterFromSearch("?event=<script>")).toBe("all");
+    expect(withLiveBoardFilter("?p=prod", "agent")).toBe("?p=prod&event=agent");
+    expect(withLiveBoardFilter("?p=prod&event=agent", "all")).toBe("?p=prod");
+    expect(withLiveBoardFilter("", "all")).toBe("");
+    expect(liveBoardFilterFromSearch("?event=unknown")).toBe("all");
+  });
+
+  it("detects and strips the one-shot tour parameter without losing other params", () => {
+    expect(wantsTourFromSearch("?tour=1&p=prod")).toBe(true);
+    expect(wantsTourFromSearch("?tour=0")).toBe(false);
+    expect(stripTourFromSearch("?tour=1&p=prod")).toBe("?p=prod");
+    expect(stripTourFromSearch("?tour=1")).toBe("");
+  });
+
+  it("counts only events that arrived after a paused snapshot", () => {
+    const a: BoardEvent = { family: "agent", raw: {}, at: 1 };
+    const b: BoardEvent = { family: "task", raw: {}, at: 2 };
+    const c: BoardEvent = { family: "audit", raw: {}, at: 3 };
+    expect(countNewEvents([a], [a])).toBe(0);
+    expect(countNewEvents([a], [a, b, c])).toBe(2);
+    expect(countNewEvents([], [a, b])).toBe(2);
+    expect(countNewEvents([a, b], [])).toBe(0);
+  });
+
+  it("opens a Pod today card only when the seat may call the read tool", () => {
+    const tools = [
+      { name: "agent_list", guestClass: "read" as const },
+      { name: "era_current", guestClass: "write" as const },
+      { name: "vant_audit_list", guestClass: "read" as const, allowed: false },
+    ];
+    expect(summaryCardReadable("era_current", true, tools)).toBe(true);
+    expect(summaryCardReadable("agent_list", false, tools)).toBe(true);
+    expect(summaryCardReadable("era_current", false, tools)).toBe(false);
+    expect(summaryCardReadable("vant_audit_list", false, tools)).toBe(false);
+    expect(summaryCardReadable("agent_list", false, null)).toBeNull();
   });
 });
