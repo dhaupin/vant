@@ -8,6 +8,7 @@ import { MODULES } from "../../frame/registry";
 import { useEvents, type BoardEvent } from "../../frame/events";
 import { useApp } from "../../state";
 import { useDoorOpen, useOperatorSeat } from "../../frame/conn";
+import { LiveBoardTour, liveBoardTourSteps, readTourDone, writeTourDone } from "./tour";
 
 /**
  * Module: live-board (catalog #1). Renders off the frame's ONE SSE
@@ -378,6 +379,10 @@ export default function LiveBoard() {
   const [filter, setFilter] = useState<string>("all");
   const [summaryAttempt, setSummaryAttempt] = useState(0);
   const [summary, setSummary] = useState<SummaryMap>(loadingSummary);
+  const [tourStep, setTourStep] = useState<number | null>(null);
+  const [tourChecked, setTourChecked] = useState(false);
+  const tourSteps = useMemo(() => liveBoardTourSteps(operatorSeat), [operatorSeat]);
+  const tourActiveId = tourStep !== null ? tourSteps[tourStep]?.id ?? null : null;
 
   useEffect(() => {
     let alive = true;
@@ -393,6 +398,17 @@ export default function LiveBoard() {
   }, [open, property, attempt]);
 
   const showSummary = operatorSeat && open;
+
+  useEffect(() => {
+    if (!open || tourChecked) return;
+    setTourChecked(true);
+    if (!readTourDone()) setTourStep(0);
+  }, [open, tourChecked]);
+
+  const finishTour = () => {
+    writeTourDone(true);
+    setTourStep(null);
+  };
 
   useEffect(() => {
     if (!showSummary) return;
@@ -449,21 +465,52 @@ export default function LiveBoard() {
 
   return (
     <div>
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="text-lg font-semibold">Live board</h1>
-        <span role="status" className={`rounded-full border px-2 py-0.5 text-xs ${statusChip.cls}`}>
-          {fan.status === "connecting" ? <Spinner size={10} /> : null} {statusChip.txt}
-        </span>
+        <div className="flex items-center gap-2">
+          {open ? (
+            <button
+              type="button"
+              onClick={() => setTourStep(0)}
+              data-testid="live-board-tour-open"
+              aria-label="Open the live board tour"
+              className="rounded-md border border-line px-2.5 py-1 text-xs text-ink-soft hover:bg-ink/5"
+            >
+              Tour
+            </button>
+          ) : null}
+          <span role="status" className={`rounded-full border px-2 py-0.5 text-xs ${statusChip.cls}`}>
+            {fan.status === "connecting" ? <Spinner size={10} /> : null} {statusChip.txt}
+          </span>
+        </div>
       </div>
       <p className="mt-1 text-sm text-ink-soft">
         Watch live events from this pod in one place. New events appear at the top.
       </p>
 
+      {tourStep !== null && tourSteps[tourStep] ? (
+        <LiveBoardTour
+          steps={tourSteps}
+          step={tourStep}
+          onBack={() => setTourStep((step) => (step === null ? null : Math.max(0, step - 1)))}
+          onNext={() => {
+            if (tourStep >= tourSteps.length - 1) finishTour();
+            else setTourStep((step) => (step === null ? null : step + 1));
+          }}
+          onSkip={finishTour}
+        />
+      ) : null}
+
       {showSummary ? (
-        <section className="mt-5" data-testid="pod-today">
+        <section
+          className={`mt-5 ${tourActiveId === "pod-today" ? "rounded-lg ring-2 ring-accent/40" : ""}`}
+          data-testid="pod-today"
+        >
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div>
-              <h2 className="text-sm font-semibold">Pod today</h2>
+              <Help text="Five quick reads from this pod: current era, agents, open votes, budgets, and recent audit. Each card opens its page.">
+                <h2 className="text-sm font-semibold">Pod today</h2>
+              </Help>
               <p className="mt-1 text-xs text-ink-soft">
                 A quick look at what needs your attention.
               </p>
@@ -509,7 +556,10 @@ export default function LiveBoard() {
         </section>
       ) : null}
 
-      <div className="mt-4" data-testid="live-board-filters">
+      <div
+        className={`mt-4 ${tourActiveId === "filters" ? "rounded-lg ring-2 ring-accent/40" : ""}`}
+        data-testid="live-board-filters"
+      >
         <div className="flex flex-wrap items-center gap-2">
           <Help text="Every event group the pod sends appears here. Choose one group to narrow the list, or show all recent events.">
             <span className="text-xs font-semibold uppercase tracking-wider text-ink-soft">
@@ -542,7 +592,10 @@ export default function LiveBoard() {
         </p>
       </div>
 
-      <div className="mt-6" aria-live="polite">
+      <div
+        className={`mt-6 ${tourActiveId === "events" ? "rounded-lg ring-2 ring-accent/40" : ""}`}
+        aria-live="polite"
+      >
         {bridgeError ? (
           <Refusal error={bridgeError} onRetry={() => setAttempt((n) => n + 1)} />
         ) : null}
