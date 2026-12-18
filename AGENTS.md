@@ -2910,3 +2910,16 @@ The REST logs endpoint 401s with this token. What works: list the job's STEPS (`
 
 ### The permanent lane
 `security` is a red-team lane, not a promotion lane: preserve whatever it carries on a named branch (`redteam/...`) and then reset it to the promoted tip. Resetting first loses work; preserving first costs one push.
+## Discovery: 2026-12-02 - Round 193 (main's floor lane: a shallow clone and a runtime feature the floor node does not have)
+
+Main's `floor` lane had been red since 2026-12-13 and nobody could see it: the lane runs ONLY on a main push (or the weekly cron), so every PR and every staging push stayed green. Both causes are mechanical.
+
+### A wall job that clones shallow grades history it cannot see
+`tests/history-paths.test.js` compares git history against a frozen baseline of private paths. The `floor` job ran the full wall from a `fetch-depth: 1` checkout, so it answered `E_BASELINE_STALE: 49 baseline path(s) are no longer in history` on a tree whose history was intact. The gate's own message names the two readings ("the history was rewritten" or "the source is incomplete") - a shallow clone is the second one. `sweep` had already been fixed for this (vant#695, the red-team log gate); `floor` and `ceiling-wall` had not. `tests/wall-checkout-depth.test.js` now refuses any job that runs `node tests/run-all.js` without `fetch-depth: 0`, and it refuses to be vacuous (it must still find `sweep`, `floor` and `ceiling-wall`).
+
+### A test that imports a `.ts` file needs the RUNTIME to strip types
+`tests/status-result.test.js` imported the dashboard mirror directly (`await import('..../status-result.ts')`). Type stripping arrived in node 22.18, so on the declared floor (20.19) the import died with `Unknown file extension ".ts"` and S12/S12b failed. The fix is not a skip: the tree already carries `typescript` (a devDependency, and the floor job runs a full `npm ci`), so the suite transpiles the mirror AND its relative imports into a temp dir and imports from there, falling back to native stripping when the compiler is absent. A relative `from './error-status.ts'` breaks when the file moves, so the loader rewrites those specifiers while it emits.
+
+### Two habits worth keeping
+- **A lane that runs only on `main` is invisible until you read main's own runs.** `gh`-less check: `GET /actions/runs?branch=main&event=push`, then `GET /actions/jobs/<id>` for the failed job's step names, then `GET /check-runs/<id>/annotations` for the `::error` text. Three calls name a week-old red lane.
+- **A timing pin can be red under load and green alone.** `sweep (4)` L1b ("the contended wait took 404ms for a 50ms body") failed in the same run as four floor shards; it passes standalone. Do not chase it as a regression.
