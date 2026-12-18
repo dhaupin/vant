@@ -52,6 +52,10 @@
           "items": []
         },
         {
+          "name": "Round 186l: `horcrux create` no longer guesses which brain it captured (#765)",
+          "items": []
+        },
+        {
           "name": "Round 186j: `record-alg` minted a record under an unknown algorithm id (#773)",
           "items": []
         },
