@@ -20,7 +20,7 @@ Run this when any of these is true:
 - `node scripts/brain-checksums.js verify` answers `changed`, `missing`, `extra` or `unchecked`.
 - A crash left `<file>.<uuid>` write temps behind; `vant health` names them under write debris.
 
-The three answers that matter, from `scripts/brain-checksums.js`:
+`scripts/brain-checksums.js` has five answers: `ok` when everything matches, and these four divergence answers:
 
 | Answer | What it means | The likely cause |
 |---|---|---|
@@ -49,7 +49,7 @@ The three answers that matter, from `scripts/brain-checksums.js`:
    node scripts/brain-checksums.js verify models/private/<brain> --json
    ```
 
-   `vant health --json` exits `1` when a check fails and `0` when nothing fails; a `warn` is a finding, not a break. `validate --check` exits `1` on a refusal and `2` on a usage error.
+   `vant health --json` exits `1` when a check fails or cannot answer, and `0` when every check is `ok` or `warn`; a `warn` is a finding, not a break. `validate --check` exits `1` when the schema check fails and `0` otherwise; audit problems print under `[Audit]` but do not change its exit code. Exit `2` is a usage error.
 
 3. **Copy the damaged tree aside before anything overwrites it.** A snapshot is one command and a byte copy is the fallback if storage itself is the thing that is broken:
 
@@ -133,7 +133,7 @@ The exercise feeds the incident-response work in vant#613.
 
 ## Related
 
-- [Brain Integrity](/vant/operations/brain-integrity) - the manifest, the six answers, and the skip list
+- [Brain Integrity](/vant/operations/brain-integrity) - the manifest, the five answers, and the skip list
 - [Restore Verification](/vant/operations/restore-verification) - what `verify-backup.js` checks
 - [Storage](/vant/operations/storage) - snapshots, the WAL, and debris
 - [Health](/vant/operations/health) - every check this runbook reads

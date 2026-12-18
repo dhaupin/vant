@@ -155,7 +155,7 @@ Every `POST /mcp/exec` request goes through these gates before a handler runs:
 
 1. **Door authentication** when `mcp.requireKey` is on.
 2. **Credential checks** for guest tokens, operator seat tokens, and habitat tokens.
-3. **Tier gate** on the resolved tool. A hidden tool looks unknown.
+3. **Tier gate** on the resolved tool. A hidden tool looks unknown. The Host header must be loopback (DNS-rebinding guard), cross-origin POSTs are refused, and bodies must be `application/json`.
 4. **Guest policy** when a guest token is present: role capability map, per-guest tool allowlist, admin-authority refusal, read budget, write budget, and response cap.
 5. **Operator seat policy** when a seat token is present: fixed tool allowlist and safe config key allowlist.
 6. **Payload gate**: the request body is capped at 1 MiB, and JSON text is checked for duplicate keys, excessive depth, oversized strings, and undeclared arguments before dispatch.

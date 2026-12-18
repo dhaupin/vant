@@ -26,7 +26,7 @@ The same branch had already been narrowed twice. A cross-origin hop strips every
 A permission for one URL is not a permission for the next one. The hop is a new URL, so it gets the full wall:
 
 - `skipDomainCheck` is set to `false` on the hop. An allowlisted target still passes the allowlist, so an allowlisted chain keeps working.
-- The LAN posture is not spread by the hop either; a caller that needs a private LAN target names it.
+- The caller's `internalPolicy` travels with the hop as policy, not as a per-URL permission; an allowlisted private LAN chain keeps working under it, and it does not disable the allowlist or the DNS guard.
 - The hop counter is a Symbol key, so caller JSON cannot preset it and lift the redirect bound.
 - A downgrade from `https` to another scheme is refused, not followed.
 

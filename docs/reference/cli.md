@@ -121,7 +121,7 @@ The unified memory surface: key-value state, documents, geometric addressing. Se
 |---------|-------------|
 | `vant memory` | Full memory CLI (state, learn, query, address, locate) |
 | `vant search` | Search the brain corpus (basic, rag, hybrid, hyde) |
-| `vant rerank` | Rerank and compress results for LLM context |
+| `vant rerank` | Rerank and compress brain memories for LLM context |
 | `vant embed` | Embedding provider management |
 | `vant citations` | Citation management |
 | `vant geometry` | NSC9 quasicrystal storage (barcode addressing) |
@@ -147,8 +147,9 @@ vant search --hyde <query>         # HyDE transform
 vant search <query> -r             # Rerank results
 vant search --stats                # Index stats
 
-vant rerank <query>                # Rerank for context
-vant rerank compress <file>        # Compress a results file
+vant rerank <query>                # Rerank brain memories against a query
+vant rerank refine <query>         # Rerank + compress memories
+vant rerank compress               # Compress loaded brain memories (no file argument)
 
 vant embed list                    # List AVAILABLE providers (always: hash;
                                     # openai only with OPENAI_API_KEY set,
@@ -306,7 +307,7 @@ Clients authenticate with `X-API-Key: <key>` or `Authorization: Bearer <key>`.
 | `vant horcrux` | Backup/restore brain to images |
 | `vant transform` | Data gather and horcrux packaging |
 | `vant compress` | Entropy encoder for brain files (.vpatch) |
-| `vant stego` | Steganography encode/decode for images |
+| `vant stego` | Image steganography CLI: brain `snapshot`/`recover`, `capacity`, `upload` (`bin/stego.js`) |
 | `vant brain` | Brain mode control (dual/public/private/remote); `vant brain current` prints the active brain, its path, and WHY it is active (`--brain`, `VANT_BRAIN`, or the state.json stack) |
 | `vant format` | Format detection and conversion |
 | `vant schema` | Brain-storage schema validation (`validate`/`lint`, rc 1 when invalid); a schema-vs-data check and schema generation are refused - lib/schema.js has neither |
@@ -364,12 +365,12 @@ vant horcrux restore [path] [password]
 vant horcrux create [path] [password] [--brains <a,b>]   # issue #219 payload scope
 vant horcrux refresh [password] [--brains <a,b>]         # regenerate boot horcrux in place
 
-vant transform gather [--brains <a,b>]   # issue #219 payload scope — captures ONLY those brains
+vant transform gather [--brains <a,b>]   # issue #219 payload scope: captures ONLY those brains
 vant transform full [--brains <a,b>]     # everything, same filter
 vant transform horcrux <svg> <pass> [--brains <a,b>]  # full gather + stego embed, same filter
 vant transform backup [--brains <a,b>]   # JSON backup, same filter
                                          # without --brains, ALL brains in the install ride the
-                                         # artifact (file bodies included) — not just state.json's
+                                         # artifact (file bodies included), not just state.json's
 vant transform extract <file> [pass]     # Decode horcrux, print data
 vant transform restore <file> [pass]     # Decode + full restore
 vant transform status
@@ -380,9 +381,15 @@ vant compress <file> --window 16 --threshold 0.9
 vant compress <file> --stats           # Entropy stats only
 vant compress models/latent/x.vpatch --decompress
 
-vant stego encode <input.txt> <image.png>   # Encode text in image
-vant stego decode <stego.png>               # Decode from image
+vant stego snapshot --input=avatar.png --output=brain.png
+vant stego snapshot --input=avatar.png --output=brain.png --encrypt=secret123
+vant stego recover --input=brain.png --output=brain.json
+vant stego capacity --image=avatar.png
+```
 
+Use the `--flag=value` form shown for `vant stego`. Current status: `bin/stego.js` calls `lib/stego` with mismatched arguments, so `snapshot` fails and encrypted `recover` fails; `capacity` works. The follow-up is a CLI call-site fix.
+
+```bash
 vant brain mode dual            # dual | public | private | remote
 vant brain current              # name, path, source, mode (--json for scripts)
 ```
@@ -410,7 +417,7 @@ Guard rails, all fail-closed:
 | Command | Description |
 |---------|-------------|
 | `vant server` | HTTP/HTTPS server with security chain |
-| `vant relay` | Headless relay posture (Mode R status + gate key; prd-relay.md R0) |
+| `vant relay` | Relay posture and key generation (`status`, `gate`, `channel`; the route mounts from `relay.enabled`) |
 | `vant carrier` | The carrier lanes (roster/plates/encode/decode - the ops surface for the certified letter's transport lanes; passes 262-270) |
 | `vant network` | Peer network operations |
 | `vant nodes` | Peer discovery |
@@ -517,11 +524,11 @@ vant conform --verify evidence.zip
 | `vant clean` | Unified cleanup (logs, tmp, cache, prune) |
 | `vant config` | Configuration get/set/list and `egress` model-provider filter |
 | `vant tools` | MCP tool tiers: `list [--tier]`, `enable [--grant] <name>`, `disable <name>` (each audited) |
-| `vant validate` | Schema, audit, and circuit validation: `--check` (schema + audit + circuits), `--schema` (schema verdict only), `--ledger` (the last 10 audit entries), `--circuits` (circuit breakers as JSON); exits 1 only for a genuine refusal, and a torn ledger names `audit.recoverLedger()` |
+| `vant validate` | Validation: `--check` prints schema, audit, and circuit results but exits 0/1 from the schema verdict only; `--schema` prints only the schema verdict; `--ledger` prints the last 10 audit entries (a torn ledger names `audit.recoverLedger()`); `--circuits` prints circuit breakers as JSON |
 | `vant auth` | Authentication management |
 | `vant update` | Check for new releases (any non-help argument is usage 2) |
 | `vant bump` | Bump version and tag a release |
-| `vant rate` | Rate limiter status and reset |
+| `vant rate` | Local QoS rate limiter status and reset |
 | `vant docs` | Build docs for release or serve locally (`build`/`serve`) |
 | `vant docs-build` | Docs build with version stamping |
 | `vant summary` | Session summary |
@@ -538,7 +545,7 @@ vant conform --verify evidence.zip
 | `vant trace` | Event-trail tracing |
 | `vant init` | The First Five Minutes wizard (interactive first-boot setup; #182) |
 | `vant qc` | First-user self-check battery (reality, brain, membrane, doors; #181 Part B) |
-| `vant doctor` | Hardening self-check, 10 checks, `unknown` is not a pass (`--security`, `--json`; #577) |
+| `vant doctor` | Hardening self-check, 11 checks, `unknown` is not a pass (`--security`, `--json`; #577) |
 
 ```bash
 vant metrics                    # Registry summary
@@ -572,7 +579,7 @@ vant tools enable brain_write   # opt one extended tool in (audited)
 vant config egress redact openai   # allow|redact|block, per provider (default redact)
 vant config egress block           # global mode: egress.mode
 
-vant validate --check           # Full validation (schema + audit + circuits)
+vant validate --check           # Print schema, audit, and circuit results (exit is the schema verdict)
 vant validate --schema          # Schema verdict only
 vant validate --ledger          # The last 10 audit entries
 vant validate --circuits        # Circuit breakers as JSON
@@ -585,7 +592,7 @@ vant bump minor --yes
 vant bump major --yes
 vant bump --major               # The documented flags are aliases: -p/--patch, -m/--minor, -M/--major
 
-vant rate                       # Rate limiter status
+vant rate                       # Local QoS rate limiter status
 vant rate -s                    # Same read via the documented flag (-s/--status)
 vant rate reset <clientId>
 
@@ -670,7 +677,7 @@ Experimental social, governance, and meta surfaces. Each is a real module with i
 | `vant branch` | Branch management (routes bin/branch-manager.js) |
 | `vant event` | Event bus (emit, listen, list, history, clear) |
 | `vant qos` | Quality of service (status, limits, stats, reset) |
-| `vant rate` | Rate limiter (status, reset clientId) |
+| `vant rate` | Local QoS rate limiter (status, reset clientId) |
 | `vant nature` | The flywheel: `status` (momentum, threshold, last spark, cosmic posture), `config` (nature.* + entropy.cosmic), `info` |
 | `vant rules` | Rule engine (`list`, `check <op>` - rc 1 when DENIED - and `export`); `add` and `validate` are REFUSED because the lib takes a rule OBJECT and has no shape validator |
 | `vant mesh` | The coordinator's one-command mesh view (Wave F) |

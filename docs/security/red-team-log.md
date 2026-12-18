@@ -57,4 +57,4 @@ This log starts at round 85. Earlier rounds have `CHANGELOG.md` rows and `AGENTS
 
 A row's `fixed` status says the behaviour is pinned in this tree. It does not say that every deployment upgraded, and it does not replace an advisory: the private report path and the severity clock live in [Advisories](/vant/security/advisories).
 
-No external report has been published as an advisory yet (checked on 2026-12-13: zero published advisories on the repository). That is why there is no external credit on the [Hall of Fame](/vant/security/hall-of-fame), and the page says so rather than filling the space.
+No external report has been published as an advisory yet (checked on 2026-12-13: zero published advisories on the repository). No external credit is published; the project credits reporters only with consent and after a fix, as described on [Security Advisories](/vant/security/advisories).

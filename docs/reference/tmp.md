@@ -34,7 +34,7 @@ All file methods are async. The module-level helpers take the space first:
 | `delete(space, name)` | Delete one |
 | `clear(space)` | Clear the space |
 | `rules(space)` | Return the space limits, overwrite rule, and retention policy |
-| `sweep(space, options)` | Delete old shared files; dry-run by default |
+| `sweep(space, options)` | Delete old files past the retention window; dry-run by default |
 
 A `new tmp.TmpSpace(options)` instance exposes the file methods without the leading space: `put(name, content)`, `get(name)`, `list()`, `delete(name)`, `clear()`, and `sweep(options)`. Only `workspace` and `shared` exist. `shared` is the pod-wide handoff space.
 
@@ -42,16 +42,16 @@ A `new tmp.TmpSpace(options)` instance exposes the file methods without the lead
 
 - Each file is limited to 1 MB and each space to 100 flat files.
 - A same-name put replaces the file atomically. The new bytes win; no partial file is visible.
-- `shared` files older than 7 days are sweep candidates. `sweep` defaults to a dry-run; pass `{ dryRun: false }` to delete them.
+- Files older than 7 days are sweep candidates by default (pass `{ days }` or `{ maxAgeMs }` to change the window). `sweep` defaults to a dry-run; pass `{ dryRun: false }` to delete them.
 - Symlinked space directories, symlinked entries, and path escapes refuse with typed errors. `clear` leaves symlinked entries in place and counts them as refused.
-- Put, delete, clear, and sweep write metadata-only audit rows (`tmp:put`, `tmp:delete`, `tmp:clear`, `tmp:sweep`) and events. File contents are never logged.
+- Read, put, delete, clear, and sweep write metadata-only audit rows (`tmp:get`, `tmp:put`, `tmp:delete`, `tmp:clear`, `tmp:sweep`); the write paths also emit events. File contents are never logged.
 - Run `node scripts/legacy-tmp-report.js` for a dry-run report of old `myStuff`/`yourStuff`/`dropbox`/`tmp` directories. Add `--clean` to move eligible regular files into `shared` without replacing existing files.
 
 ## Options (`TmpSpace`)
 
 | Option | Default | Description |
 |--------|---------|-------------|
-| `name` | 'default' | Space name |
+| `name` | 'default' | Space name. Only `workspace` and `shared` pass the space gate, so pass one of those. |
 | `maxFileSize` | 1MB | Per-file size cap |
 | `maxFiles` | 100 | Per-space file cap |
 | `secured` | true | VAF/sandbox gates + audit logging |
@@ -70,7 +70,7 @@ await tmp.delete('shared', 'session-cache');
 
 // Key-value in-memory helper (TTL'd, backed by lib/cache)
 await tmp.cacheSet('session', data, 3600000);   // { cached: 'session' }
-const val = tmp.cacheGet('session');            // { key: 'session', value: data }
+const val = tmp.cacheGet('session');            // { key: 'session', value: data } or { error: 'not found', code: 'NOT_FOUND' }
 ```
 
 ---

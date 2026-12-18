@@ -9,7 +9,7 @@ nav_order: 89
 
 # External Repos
 
-The repos storage keeps a small registry of external git repositories. It lives at `<models>/repos/config.json` and stores each registration and the list of mounted names.
+The repos storage keeps a small registry of external git repositories. It lives under the active brain root (`models/private/<brain>/repos/config.json` by default) and stores each registration and the list of mounted names.
 
 This surface is a registry and a local-checkout puller. It does not clone a remote URL, and it does not auto-load skills from a repository. Use [Agent Skills](/vant/integrations/agent-skills) for skill packages and [Sync](/vant/operations/sync) for brain sync.
 
@@ -48,7 +48,7 @@ repos.forget('my-skills');
 | `forget(name)` | Removes both the mount and the registration. Returns `{ removed, name, wasRegistered, wasMounted }` or `{ removed: false, reason }` |
 | `has(name)` | Returns true when the name is registered |
 | `list()` | Returns registered names |
-| `pull(name?)` | Pulls one mounted repo or all mounted repos that have a local checkout. See below |
+| `pull(name?)` | Pulls one named repo or every mounted repo that has a local checkout. See below |
 
 ### Pull requirements
 
