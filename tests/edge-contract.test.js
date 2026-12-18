@@ -26,8 +26,9 @@
  *       complete after the gate opens (bounded fan-out, no dropped accept)
  *   E7  shape guards on the sources and the published contract
  *
- * E1-E3 and E6 are behavioural. E4/E5 drive the real handler in a child
- * under --experimental-strip-types. E7 is a shape guard and says so.
+ * E1-E3 and E6 are behavioural. E4/E5 drive the real handler in a child,
+ * staged as ESM through tests/import-ts.js so the floor node (no type
+ * stripping) can run this suite too. E7 is a shape guard and says so.
  *
  * Run: node tests/edge-contract.test.js
  */
@@ -35,6 +36,7 @@
 'use strict';
 
 const assert = require('assert');
+const { stageTypeScript } = require('./import-ts');
 const fs = require('fs');
 const http = require('http');
 const os = require('os');
@@ -144,11 +146,15 @@ async function main() {
     // ------------------------------------------------------------- E4-E6 ---
     const child = path.join(os.tmpdir(), 'vant-edge-contract-' + process.pid + '.mjs');
     fs.writeFileSync(child, EDGE_CHILD);
-    const handlerUrl = 'file://' + path.join(ROOT, 'web/relay/functions/api/r/relay.ts');
+    // The handler is TypeScript. `--experimental-strip-types` only exists on
+    // node >= 22.6, so the floor node (20.19) refused the flag and the whole
+    // suite died. Stage it through the tree's own typescript instead: the child
+    // then imports plain ESM and needs no runtime feature at all.
+    const handler = stageTypeScript(path.join(ROOT, 'web/relay/functions/api/r/relay.ts'));
     const contractUrl = 'file://' + path.join(ROOT, 'web/relay/functions/lib/relay-contract.cjs');
     let out;
     try {
-        const run = await spawnCollect(process.execPath, ['--experimental-strip-types', child, handlerUrl, contractUrl], {
+        const run = await spawnCollect(process.execPath, [child, handler.url, contractUrl], {
             cwd: ROOT,
             timeoutMs: 120000,
             label: 'edge-child'
@@ -159,6 +165,7 @@ async function main() {
         out = JSON.parse(m[1]);
     } finally {
         try { fs.rmSync(child, { force: true }); } catch (_e) { /* tmp */ }
+        handler.cleanup();
     }
 
     await pin('E4 the real edge refuses an unsigned hop (401) and calls no upstream', async () => {
