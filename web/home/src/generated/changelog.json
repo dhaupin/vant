@@ -53,6 +53,10 @@
           "items": []
         },
         {
+          "name": "Round 186k: `horcrux create` names the missing terminal (#766)",
+          "items": []
+        },
+        {
           "name": "Round 186j: `record-alg` minted a record under an unknown algorithm id (#773)",
           "items": []
         },
