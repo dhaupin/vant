@@ -4122,3 +4122,37 @@ may already be half-landed, and the remaining delta was 3 lines.
 `tests/horcrux-create-guard.test.js` G8/G8b (usage, and no `--help` file) and
 G9/G9b (non-TTY refusal names the terminal, mints nothing). G9 discriminates
 against the pre-fix CLI; G8/G8b hold both ways because their half is already in.
+
+## Discovery: 2026-12-02 - Round 186l (a resolver that cannot say "I guessed")
+
+### The signal that lied
+`lib/brain-path-cli.resolveBrainPath()` returns `{path, source, detail}` and the
+docs promise `source` names WHY (`VANT_BRAIN` / `models/state.json` /
+`default`). Measured with no `models/state.json` anywhere: it answered
+`{path:'models/private/vant', source:'models/state.json', detail:'currentBrain=vant'}`
+— the FALLBACK wears the stack's label. Any guard keyed on
+`source === 'default'` is dead code. The honest signal is the file's existence:
+`fs.existsSync(<root>/models/state.json)`.
+
+### The defect class: a guess presented as a fact
+`vant horcrux create` derived its target from the active brain and, when the
+stack was absent, silently captured the default. In a tree with several brains
+the stone verified but described the wrong one — nothing errored. Fixed by
+`lib/horcrux-safe.brainAmbiguityVerdict()`: a guess is allowed only when it
+cannot be wrong (0 or 1 brain directory); >1 requires `--brain=<name>` (the
+dispatcher's global channel → `VANT_BRAIN`) or `--force`. When walking a
+surface that resolves "the current brain", ask: **what does it do when the
+pointer is missing, and can the operator tell?**
+
+### Positionals are not indices
+`create` read `args[1]` / `args[2]`. A flag in slot 1 shifted both, so
+`create --force <path>` ignored the path and `create --brain=vant <path>` used
+the PATH as the password. Build the positional list by filtering flags, never
+by index. (Symptom to remember: a "DEPRECATED: password as a CLI argument"
+warning when you passed no password.)
+
+### Pins
+`tests/horcrux-create-guard.test.js` G10a–G10g (decision table), G11/G11b (real
+CLI in a repo-shaped temp tree: `bin`+`lib` copied, `node_modules` symlinked,
+two brain dirs, no state.json), G13, G14. 10 fail pre-fix; G11 reproduces the
+reported mint. G14 is the control (both ways).

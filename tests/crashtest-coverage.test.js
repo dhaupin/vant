@@ -101,10 +101,10 @@ async function main() {
     // D5 - the real tree is clean: the baseline matches the modules on disk.
     const real = await run([SCRIPT, '--check']);
     ok('D5 real tree --check exits 0', real.status === 0, real.stdout + real.stderr);
-    // 79, up from 78 (round 183, 2026-12-16): vant-spine's
-    // egress-assignment-shape row names lib/egress-filter.js directly and
-    // removes it from the baseline (183).
-    ok('D5b real tree reports the attacked count', /79 attacked/.test(real.stdout), real.stdout);
+    // 80, up from 79 (round 186l, 2026-12-02): vant-brain's
+    // horcrux-create-refuses-a-guessed-brain row names lib/horcrux-safe.js
+    // directly and removes it from the baseline (vant#765).
+    ok('D5b real tree reports the attacked count', /80 attacked/.test(real.stdout), real.stdout);
 
     // D6 - a clean fixture passes: everything it has is named by a row.
     const clean = fixture({ modules: ['lib/one.js', 'lib/two.js'], named: ['lib/one.js', 'lib/two.js'], withBaseline: true });

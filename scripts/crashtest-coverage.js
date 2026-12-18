@@ -189,7 +189,6 @@ const BASELINE_TRANSITIVE = [
     'lib/health-report.js',
     'lib/health-verdict.js',
     'lib/health.js',
-    'lib/horcrux-safe.js',
     'lib/install-lock.js',
     'lib/islands.js',
     'lib/keys.js',
