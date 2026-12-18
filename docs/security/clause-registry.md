@@ -43,12 +43,12 @@ The validator refuses nine ways a row can go false: a bad id, a duplicate id, a 
 | A.5.7 | Threat intelligence | `scripts/cve-clock.js` | `tests/cve-clock.test.js` |
 | A.5.15 | Access control | `lib/gate.js` `checkCapability` | `scripts/capability-matrix.js` |
 | A.5.17 | Authentication information | `lib/encrypt.js` `hmacSign` | `tests/encrypt.test.js` |
-| A.5.24 | Incident management planning | `docs/operations/incident-response.md` | `labs/archives/docs/tabletop-2026-12.md` |
+| A.5.24 | Information security incident management planning | `docs/operations/incident-response.md` | `labs/archives/docs/tabletop-2026-12.md` |
 | A.5.28 | Collection of evidence | `lib/audit.js` `verify` | `tests/audit-chain-truncation.test.js` |
 | A.5.33 | Protection of records | `docs/security/erasure.md` | `tests/erasure-chain.test.js` |
-| A.5.34 | Privacy and personal data | `lib/redact.js` | `docs/security/privacy.md` |
+| A.5.34 | Privacy and protection of personal data | `lib/redact.js` | `docs/security/privacy.md` |
 | A.8.2 | Privileged access rights | `lib/sandbox.js` `can` | `tests/sandbox.test.js` |
-| A.8.8 | Technical vulnerability management | `scripts/sbom.js` | `docs/security/advisories.md` |
+| A.8.8 | Management of technical vulnerabilities | `scripts/sbom.js` | `docs/security/advisories.md` |
 | A.8.10 | Information deletion | `lib/erasure.js` `subjectRef` | `tests/erasure-chain.test.js` |
 | A.8.12 | Data leakage prevention | `scripts/scan-leaks.js` | `docs/security/egress.md` |
 | A.8.16 | Monitoring activities | `scripts/doctor-security.js` | `docs/security/clock.md` |

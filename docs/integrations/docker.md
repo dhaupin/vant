@@ -81,11 +81,11 @@ docker buildx build --platform linux/amd64,linux/arm64 -t dhaupin/vant --push .
 | Tag | Built from | Use for |
 |-----|------------|---------|
 | `latest` | current `main` | Local use or a moving deployment |
-| `vX.Y.Z` | a `v*` release tag | Pinned production version |
+| `X.Y.Z` | a `vX.Y.Z` release tag | Pinned production version (no leading `v`) |
 | `checkpoint-<label>` | a `checkpoint-*` tag | Mid-flight snapshot |
 | `v0.8.2`, `v0.8.4` | the corresponding release branch | Legacy release lines |
 
-The release workflow pushes signed images on eligible refs. See [Release Signing](/vant/operations/release-signing).
+The Docker workflow (`docker.yml`) pushes signed images on eligible refs. See [Release Signing](/vant/operations/release-signing).
 
 ## Volumes
 

@@ -4,7 +4,7 @@ permalink: /security/prompt-templates
 layout: default
 title: Prompt Templates
 nav_order: 66
-description: A system prompt is policy. Every shipped template is hashed, a brain copy may not replace one silently, and the digest travels on the audit row and in the bundle.
+description: A system prompt is policy. Every shipped template is hashed, the integrity resolver refuses a silent brain copy, and the digest travels on the audit row and in the bundle.
 ---
 
 # Prompt Templates

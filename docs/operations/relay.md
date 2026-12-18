@@ -46,13 +46,13 @@ relay.ride payload = { ct }                 this pod is the ENDPOINT: the
             tunnel), and the door's answer re-envelopes into ack.reply.ct.
 ```
 
-The route also dispatches the bridge family: `relay.sync` (brain_write entries), `relay.lost` (posture heartbeat), `relay.call` (any door tool) and `relay.travel` (a `tr/1` traveler packet).
+The route also dispatches the bridge family: `relay.sync` (brain_write entries), `relay.lost` (posture heartbeat), `relay.call` (any door tool) and `relay.travel` (a `tr/1` or `tr/0` traveler packet).
 
 Transport refusals ride HTTP statuses (the webhook transport's own): 401 unsigned/missigned/stale, 409 replay (identical signed bytes), 404 route missing (posture OFF is route-missing), 413 over 1 MiB. Application refusals ride typed replies INSIDE the 200 ack:
 
 | Reply code | Meaning |
 |------------|---------|
-| `E_RELAY_UNKNOWN_EVENT` | not `relay.hop` / `relay.ride` |
+| `E_RELAY_UNKNOWN_EVENT` | not a known relay event (hop, ride, or bridge family) |
 | `E_RELAY_BAD_ORIGIN` | the origin fails the posture's scheme/scope rule |
 | `E_RELAY_BAD_PATH` | unrooted/unsane path |
 | `E_RELAY_NEEDS_ENVELOPE` | `ct` is not an AES-256-GCM envelope |

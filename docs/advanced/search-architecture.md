@@ -33,7 +33,7 @@ Query "python"
 
 ### Layer 1: Corpus search and the LTC
 
-Search loads the brain corpus through `loadCorpus()` and matches query terms against it. The LTC (Long Term Core) is optional context, not a lookup index: `getLTC()` reads the active brain's `start.md` (private first, public fallback), or joins the first three corpus documents when `start.md` is absent. `queryBrain()` puts that text in the context ahead of the labelled hits. `freshLTC()` is an exported alias that calls `getLTC()`; there is no index cache to rebuild.
+Search loads the brain corpus through `loadCorpus()` and matches query terms against it. The LTC (Long Term Core) is optional context, not a lookup index: async `getLTC()` reads the active brain's `start.md` (private first, public fallback), or joins the first three corpus documents when `start.md` is absent. `queryBrain()` puts that text in the context ahead of the labelled hits. `freshLTC()` is an exported async alias that calls `getLTC()`; there is no index cache to rebuild.
 
 ### Layer 2: Compact Mode (accepted, not wired)
 
@@ -95,8 +95,8 @@ The LTC is the short wake-up context (`start.md` or the corpus head), not a look
 const search = require('./lib/search');
 
 // LTC access
-search.getLTC();        // read start.md or the first three corpus docs
-await search.freshLTC(); // alias for getLTC()
+await search.getLTC();        // read start.md or the first three corpus docs
+await search.freshLTC();      // alias for getLTC()
 
 // Search modes
 search.query('python');                       // RAG: search + rehydrate

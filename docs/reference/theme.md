@@ -26,7 +26,7 @@ Styling utility for CLI/UI output.
 | `warn` | `⚠` yellow |
 | `info(text)` | Blue info shortcut - shares its name with the `ℹ` icon and shadows it in the export list (JS last-key-wins) |
 
-Also exported: `default` (a `Theme` in `cli` mode), `status` helpers, `success`/`error`/`warning`/`primary`/`dim`/`bold`, `sanitize`, `chalk`, `mcp` helpers, `applyToMCP`, `STATUS_ICONS`, `STATUS_COLORS`, and the multibrain `getBrainThemeConfig`/`setBrainThemeConfig`/`getStackThemeConfigs`.
+Also exported: `default` (a `Theme` in `cli` mode), `status`, `label`, `section`, `subsection`, `value`, `vantError`, `success`/`error`/`warning`/`primary`/`dim`/`bold`, `sanitize`, `chalk`, `mcp` helpers, `applyToMCP`, `STATUS_ICONS`, `STATUS_COLORS`, and the multibrain `getBrainThemeConfig`/`setBrainThemeConfig`/`getStackThemeConfigs`.
 
 ## Modes
 

@@ -81,7 +81,7 @@ A report that cannot be reproduced is still answered, but it cannot be pinned, a
 ## The disclosure window
 
 - **Report privately** through [GitHub private vulnerability reporting](https://github.com/dhaupin/vant/security/advisories/new). It is private to maintainers, keeps a paper trail, and is the channel the response targets are measured against.
-- **We acknowledge and triage** inside the targets published on [Security Advisories](/vant/security/advisories): 3 business days for a critical or high report, 5 for medium, 10 for low.
+- **We acknowledge and triage** inside the targets published on [Security Advisories](/vant/security/advisories): acknowledgement within 3 business days for critical or high, 5 for medium, and 10 for low, with triage and fix targets set by severity.
 - **The window is 90 days from acknowledgement, or the release that fixes it, whichever comes first.** If a fix is genuinely hard, we will say so and ask for an extension rather than go quiet; an extension is agreed, never assumed.
 - **We publish an advisory at fix time**, with credit unless you prefer anonymity (see [Security Advisories](/vant/security/advisories)). If we miss the window without agreement, publishing after it is fair.
 
@@ -121,7 +121,7 @@ GITHUB_TOKEN=… node scripts/security-intake-clock.js --json # one machine row
 
 It exits 0 when every open advisory is inside its target, 1 when one is past it, and 2 when it could not measure at all - an unmeasured clock is never reported as a pass.
 
-The limit is stated rather than hidden: GitHub timestamps an advisory when a maintainer triages it, not when the report arrived, so this measures the fix half of the clock. The acknowledgement half is a human habit, recorded in the advisory body.
+The limit is stated rather than hidden: GitHub timestamps an advisory when a maintainer triages it, not when the report arrived, so `scripts/security-intake-clock.js` measures the fix half of the clock. The acknowledgement half is graded from the committed `labs/security-intake.json` ledger by `scripts/ack-clock.js`; a report with no ledger row, or a reply outside the repository, stays invisible to that clock.
 
 ## Contact
 

@@ -119,7 +119,7 @@ cd vant
 # Install deps (lockfile-pinned)
 npm ci
 
-# Build smoke checks
+# Script-load smoke checks
 npm test
 
 # Full test suite

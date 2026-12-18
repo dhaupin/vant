@@ -37,12 +37,14 @@ const memstruct = connectors.memstruct();      // defaults to ./models
 
 const store = memstruct.exportStore();         // { memstruct: 1, records: [...] }
 memstruct.lint(store);                         // { ok, records, violations }
-memstruct.importStore(store);                  // writes live records back
+
+// A deliberate write into the active brain needs allowActive; the default refuses:
+connectors.memstruct({ allowActive: true }).importStore(store);
 ```
 
-`exportStore()` is deterministic: records are sorted by id, so the store is diffable and lint-stable across runs. `importStore()` refuses any id that escapes the brain root and any id that does not name a markdown file, so a store from a foreign system never writes outside `models/`.
+`exportStore()` is deterministic: records are sorted by id, so the store is diffable and lint-stable across runs. `importStore()` skips records whose id does not name a markdown file and refuses any id that escapes the brain root, so a store from a foreign system never writes outside `models/`.
 
-`importStore()` is the low-level record writer, and it refuses a target under the ACTIVE brain with `E_MEMSTRUCT_ACTIVE_WRITE` unless the caller passes `{ allowActive: true }`. Every target is checked before the first write, so a refused store leaves no partial import. A store from a foreign system is untrusted input, so the operator door is `vant brain import`, which stages it in a quarantine brain and reports what it contains before any explicit `vant brain adopt` (see [The Brain](/vant/memory/brain#importing-a-foreign-brain)).
+`importStore()` is the low-level record writer, and it refuses a target under the ACTIVE brain with `E_MEMSTRUCT_ACTIVE_WRITE` unless the adapter is constructed with `{ allowActive: true }`. Every target is checked before the first write, so a refused store leaves no partial import. A store from a foreign system is untrusted input, so the operator door is `vant brain import`, which stages it in a quarantine brain and reports what it contains before any explicit `vant brain adopt` (see [The Brain](/vant/memory/brain#importing-a-foreign-brain)).
 
 ## Sync (the replicated tier)
 
