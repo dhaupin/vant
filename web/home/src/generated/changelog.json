@@ -10,6 +10,10 @@
       "title": "the base tip's own gates were red",
       "sections": [
         {
+          "name": "Docs follow-up fixes: learn audit, think hydrate wait, and stego CLI round-trip",
+          "items": []
+        },
+        {
           "name": "Round 192: Live board search, views, pins, and drawer; audit export and saved filters; route titles and focus",
           "items": []
         },

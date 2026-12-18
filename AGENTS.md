@@ -4052,3 +4052,13 @@ secret-lookup JWT, exchanged at `https://app.all-hands.dev/api/v1/webhooks/secre
 with header `X-Access-Token`. `git credential fill` runs the helper for you and
 returns `username=x-access-token` + a `ghu_` token; do the exchange in-process
 (python subprocess + urllib) so the secret never lands in a command line.
+
+## Discovery: 2026-12-18 - Docs follow-up fixes (learn audit, think hydrate, stego CLI)
+
+The docs accuracy pass reported code drift that was cheap to fix:
+
+- `lib/vant.js` `learn()` passed an object to `audit.log(action, data)`, so the row was refused with `E_AUDIT_ACTION_INVALID` after the brain write and `learn:saved` never fired. Use `audit.log('learn', ...)`; keep the audit call in try/catch like `act()`.
+- `lib/vant.js` `think()` returned `getIslands().autoHydrate(query)` without `await`; the result was a Promise, not hydrated island names.
+- `bin/stego.js` used the wrong arity and option names for `encodeBrain`/`decodeBrain`, called missing `brain.compress()`, and double-encoded recovered JSON. Snapshot now gathers `transform.gather({})`, checks `getCapacity`, and encodes with `{ password }`; recover decodes with `{ password }` and writes the payload text directly.
+
+Pins: `tests/vant-learn-think.test.js` and `tests/stego-cli-snapshot.test.js`.
