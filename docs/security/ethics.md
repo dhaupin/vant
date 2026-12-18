@@ -22,7 +22,7 @@ The trio:
 
 | Policy | Question it answers | Page |
 |--------|---------------------|------|
-| Terms | What do we owe you, and what do we disclaim? | [Legal & Policies](/vant/reference/legal) + [LEGAL.md](https://github.com/dhaupin/vant/blob/main/LEGAL.md) |
+| Terms | What do we owe you, and what do we disclaim? | [LEGAL.md](https://github.com/dhaupin/vant/blob/main/LEGAL.md) |
 | Privacy | What do we collect, send, and never send? | [Privacy](/vant/security/privacy) |
 | Ethics | How do we influence, and what do we refuse to do? | This page |
 
@@ -77,6 +77,7 @@ If you find hidden instructions in any published Vant asset, or carrier content 
 
 ## Related
 
-- [Legal & Policies](/vant/reference/legal) - the full policy stack
+- [LEGAL.md](https://github.com/dhaupin/vant/blob/main/LEGAL.md) - the legal framework and governance norms
+- [Environment & Limits](/vant/security/environment) - platform requirements and GitHub limits
 - [Privacy](/vant/security/privacy) - what stays local and what can leave your machine
 - [Agent Contributors](/vant/advanced/agent-contributors) - the contract agent-made PRs ride

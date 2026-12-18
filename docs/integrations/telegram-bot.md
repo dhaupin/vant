@@ -190,6 +190,6 @@ A polling error logs the error and waits 5 seconds before retrying. There is no 
 ## Related
 
 - [MCP Server](/vant/runtime/mcp) - expose tools over HTTP
-- [Webhooks](/vant/operations/webhooks) - signed event delivery
+- [Automation](/vant/operations/automation#webhooks) - signed event delivery
 - [Events](/vant/operations/events) - outbound webhook events from Vant
 - [Docker](/vant/integrations/docker) - image and Compose setup

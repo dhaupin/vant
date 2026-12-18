@@ -3,7 +3,7 @@ version: 0.8.6
 permalink: /multi-agent/agents
 layout: default
 title: Agent Branch Workflow
-description: The agent branch workflow - create your branch, commit with your prefix, and push your brain's history.
+description: The agent branch workflow, the branch API, and lock discipline for crews that share one brain.
 nav_order: 49
 ---
 # Agent Branch Workflow
@@ -129,6 +129,65 @@ git push origin agent-yourname
 
 ---
 
+## Branch API
+
+Branches live in `lib/branch.js` (there is no `vant.branch` getter; `vant.agents` covers the runtime crew). These helpers name branches `agents/<agentId>`:
+
+```javascript
+const branch = require('./lib/branch');
+
+const current = await branch.currentBranch();
+const branches = await branch.listBranches();
+await branch.checkout('agent-1');        // creates if absent (default)
+await branch.fork('agent-1', 'agent-2'); // copy one agent's branch to another
+await branch.checkout('agent-1', true);  // (agentId, create = true)
+await branch.deleteBranch('agent-1');    // local
+await branch.merge('agent-1');           // into main
+```
+
+Also exported: `commit(agentId, message)`, `push()`, `status()`, `createPR()`, and the aliases `switchBranch` (= checkout) and `getStatus` (= status). `branch.commit()` prefixes the commit subject with `[agent:<agentId>]` on the CLI path; use the `agent-<name>:` form above when you commit by hand for a pull request.
+
+Provider support covers GitHub, GitLab, Bitbucket, Gitea, and self-hosted remotes through `lib/remote.js`:
+
+```javascript
+const { getProvider } = require('./lib/remote');
+
+const provider = getProvider();
+const branches = await provider.listBranches();
+```
+
+## Coordination in code
+
+When multiple agents can write the same brain, isolate their work on branches and take the brain lease before a shared write:
+
+```javascript
+const branch = require('./lib/branch');
+const brain = require('./lib/brain');
+const fs = require('fs');
+const path = require('path');
+
+const AGENT_ID = 'agent-1';
+const token = await require('./lib/brain-lock').acquireBrainLock(AGENT_ID, 10000);
+if (!token) {
+    console.log('Brain locked, retrying...');
+    return;
+}
+try {
+    await branch.checkout(AGENT_ID);
+    const lessonsPath = path.join(brain.getBrainPath(), 'lessons.md');
+    fs.appendFileSync(lessonsPath, `\n- Agent ${AGENT_ID}: learned something`);
+    await branch.commit(AGENT_ID, 'Updated lessons');
+} finally {
+    await require('./lib/brain-lock').releaseBrainLock(AGENT_ID, token);
+}
+```
+
+`lib/lock.js` is the lower-level path-lockfile primitive (`acquire(lockPath, { staleMs, waitMs })` returns `{ ok, reason }`); `lib/brain-lock.js` is a separate lease with its own create-or-fail CAS, tokens, staleness sweeps, and the capability gates most brain writes require. The two modules never require each other, which `npm run lint:locks` enforces.
+
+Patterns: a solo agent can use a branch without a coordination lock; sibling writers should use one branch per agent and take the lock when their writes overlap; merge through a pull request so a human reviews the diff. In-node broadcast uses `msg.send(channel, message)` from `lib/msg.js`, and skill templates use `skill_proto_list` and `skill_proto_load`; see [Agent skills](/vant/integrations/agent-skills).
+
+---
+
 ## Runtime budget per agent
 
 An agent can loop on cheap calls forever. Spend budgets, process throttles
@@ -164,11 +223,9 @@ not print the remaining budget yet.
 
 ## Related
 
-- [Coordination](/vant/multi-agent/coordination) - Locks in practice
 - [Brain](/vant/memory/brain) - Files
 - [Succession](/vant/multi-agent/succession) - Trust levels
 
 ## Next
 
-- [Branches](/vant/multi-agent/branches) - Git branch isolation
 - [Locks](/vant/operations/locks) - Coordination

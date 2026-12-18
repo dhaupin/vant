@@ -20,13 +20,13 @@ Escrow is one of the middleware layers in the brain's chain (sandbox, vaf, qos, 
 
 | Concept | What it is | Key calls |
 |---------|-----------|-----------|
-| **Budget** | Per-agent spend ledger (`spent`, `limit`, `available`) | `canSpend`, `recordSpend`, `refund`, `setBudgetLimit` |
+| **Budget** | Per-agent spend ledger (`spent`, `limit`, `available`) | `canSpend`, `recordSpend`, `Escrow#refund`, `Escrow#setBudgetLimit` |
 | **Hold** | A named reservation with a timeout (default 5 min) | `hold`, `release`, `checkHold` |
 | **Approval** | Gate for sensitive operations (`delete`, `admin`, `write:critical`) | `requestApproval`, `approve`, `checkApproval` |
-| **Quota** | Per-agent, per-operation counters in a rolling window (default 1000/hour) | `checkQuota`, `incrementQuota`, `getQuota` |
-| **Circuit** | Per-service breaker (threshold 5, exponential backoff) | `isOpen`, `recordFailure`, `recordSuccess` |
+| **Quota** | Per-agent, per-operation counters in a rolling window (default 1000/hour) | `checkQuota`, `Escrow#incrementQuota`, `Escrow#getQuota` |
+| **Circuit** | Per-service breaker (threshold 5, exponential backoff) | `isOpen`, `Escrow#recordFailure`, `Escrow#recordSuccess` |
 
-The default cost table: `read` 1, `write` 5, `delete` 10, `admin` 50. Costs are adjustable per operation with `setCost(op, cost)`.
+The default cost table: `read` 1, `write` 5, `delete` 10, `admin` 50. Costs are adjustable per operation with `Escrow#setCost(op, cost)` on an instance.
 
 ## A hold is a reservation, not a debit
 
@@ -214,15 +214,17 @@ A torn or unreadable escrow file freezes the ledger for EVERY instance in the pr
 
 ## Function reference
 
-| Function | What |
+Unless marked `Escrow#`, each row is a module export from `require('./lib/escrow')`. `Escrow#` rows are methods on an `Escrow` instance from `new Escrow()` or `escrow.create()`. The module does not export standalone `refund`, `getBudget`, `setBudgetLimit`, `setBudget`, `incrementQuota`, `getQuota`, `recordFailure`, or `recordSuccess` wrappers.
+
+| Function or method | What |
 |----------|------|
 | `canSpend(agentId, amount, opts?)` | Budget check; `{ allowed, reason, available }`; `opts.workspace` scopes to an org pool |
 | `recordSpend(agentId, amount, opts?)` | Debit; runaway detector first; workspace form debits member AND pool; `opts.retries` charges every retry |
 | `recordUsage(agentId, spec)` | Record local estimate vs provider usage; over-threshold variance is audited and reaches posture metrics |
 | `reconcile(opts?)` | Per-agent variance over `since` (1d/24h/30m/90s/ISO) from the audit ledger |
-| `refund(agentId, amount, opts?)` | Credit back; never above limit; workspace form restores both rows |
-| `getBudget(agentId, opts?)` | `{ spent, limit, available }`; auto-creates; workspace form resolves pool/member rows |
-| `setBudgetLimit(agentId, limit, opts?)` | Change the limit, keep spent metrics; workspace form sets member cap or pool size |
+| `Escrow#refund(agentId, amount, opts?)` | Credit back; never above limit; workspace form restores both rows |
+| `Escrow#getBudget(agentId, opts?)` | `{ spent, limit, available }`; auto-creates; workspace form resolves pool/member rows |
+| `Escrow#setBudgetLimit(agentId, limit, opts?)` | Change the limit, keep spent metrics; workspace form sets member cap or pool size |
 | `setWorkspaceBudget(ws, amount)` | Set a workspace org-pool budget |
 | `getWorkspacePool(ws)` / `listWorkspacePools()` | Read one / all org pools |
 | `setWorkspaceMemberLimit(ws, agentId, limit)` | Cap a member's draw from its pool |
@@ -231,8 +233,8 @@ A torn or unreadable escrow file freezes the ledger for EVERY instance in the pr
 | `release(holdId)` / `checkHold(holdId)` | Drop / inspect (expired holds self-clean) |
 | `requestApproval(op, reason)` | `{ approvalId }` for sensitive ops |
 | `approve(id, by)` / `checkApproval(id)` | Owner-side grant / verify |
-| `checkQuota(agentId, op)` / `incrementQuota(agentId, op)` | Rolling-window counters |
-| `isOpen(service)` / `recordFailure` / `recordSuccess` | Circuit breaker per service |
+| `checkQuota(agentId, op)` / `Escrow#incrementQuota(agentId, op)` | Rolling-window counters |
+| `isOpen(service)` / `Escrow#recordFailure(service)` / `Escrow#recordSuccess(service)` | Circuit breaker per service |
 | `beforeExecute(ctx)` / `afterExecute(ctx)` | The combined gate |
 | `execute(ctx)` | Strict middleware variant; throws on denial |
 | `getBrainEscrowStatus()` / `setBrainQuota(budget)` | Current-brain ledger |
@@ -241,14 +243,15 @@ A torn or unreadable escrow file freezes the ledger for EVERY instance in the pr
 
 > **Export note:** `escrow.resetBudget` was advertised on the
 > module exports but called a method that never existed - any call
-> threw `TypeError`. Use `setBudgetLimit(agentId, limit)` (keeps
-> spent metrics) or `setBudget(agentId, budget)` (resets spent to
-> zero). Fixed in pass 77; the export now delegates to `setBudget`.
+> threw `TypeError`. Use `Escrow#setBudgetLimit(agentId, limit)` (keeps
+> spent metrics) or `Escrow#setBudget(agentId, budget)` (resets spent to
+> zero). Fixed in pass 77; the exported `escrow.resetBudget(agentId, budget)`
+> wrapper now delegates to `setBudget` and returns the budget.
 
 ---
 
 ## Related
 
 - [Escrow Concepts](/vant/security/escrow) - concepts, guarantees, and market integration
-- [Sudo](/vant/reference/sudo) - the fontsize used to gate spend
+- [Sudo](/vant/reference/sudo) - the privilege layer used to gate spend
 - [Settlement](/vant/operations/settlement) - federation pool settlement built on escrow

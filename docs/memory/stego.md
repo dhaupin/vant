@@ -63,17 +63,19 @@ The same module carries the SVG variant that horcrux uses (`encodeSvg` / `decode
 
 ## Capacity
 
+One bit per pixel in the first channel is available, so capacity is roughly:
+
 | Image size | Max payload |
 |------------|-------------|
-| 100x100 | about 2.5 KB |
-| 256x256 | about 16 KB |
-| 512x512 | about 65 KB |
-| 1000x1000 | about 250 KB |
+| 100x100 | about 1.2 KB |
+| 256x256 | about 8 KB |
+| 512x512 | about 32 KB |
+| 1000x1000 | about 122 KB |
 
 ## Security notes
 
 - Encryption is AES-256-GCM with PBKDF2 key derivation.
-- Encoded payloads are prefixed with `BRN:ENC:` for detection.
+- Encoded payloads start with `BRN:`, or `BRN:ENC:` when encrypted, for detection.
 - The auth tag prevents tampering; a modified image fails validation.
 - Only PNG is supported for the snapshot flow.
 - Edits to an encoded image can corrupt the payload.

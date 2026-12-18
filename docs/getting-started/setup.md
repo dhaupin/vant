@@ -107,7 +107,7 @@ Vant reads the process environment, not a `.env` file automatically. `vant init`
 
 | Variable | Description | Default |
 |----------|------------|---------|
-| `MODEL_PATH` / `VANT_BRAIN_PATH` | Brain root / override (multibrain sits under `models/<type>/<brain>/` inside it) | models/private |
+| `MODEL_PATH` / `VANT_BRAIN_PATH` | Legacy brain path overrides read by a few CLI paths; libraries resolve the active brain through `VANT_BRAIN` and `models/state.json` instead | `models/private` from `vant init`; otherwise the active brain |
 | `VANT_BRAIN` | Active brain name (also the `vant migrate --apply` import fallback) | `vant` |
 | `VANT_STORAGE_PATH` | State-store path | models/private |
 | `VANT_STORAGE_ENCRYPT` / `VANT_STORAGE_KEY` | At-rest encryption for the file store | off / - |

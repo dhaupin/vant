@@ -863,19 +863,21 @@ vant_search(query="python")
 
 ### vant_rerank
 
-RAG rerank + compress.
+Rerank documents against the query.
 
 **Params:**
 
 | Param | Type | What |
 |-------|------|------|
 | query | string | Search query |
-| docs | array | Documents to rerank against the query |
+| docs | array | Documents to rerank; each item is an object with `title` and `content` (optional `tags`, `date`) |
 
 **Example:**
 ```bash
-vant_rerank(query="authentication", docs=["token signing", "session cookies"])
+vant_rerank(query="authentication", docs=[{"title": "Token signing", "content": "Signed session tokens"}, {"title": "Session cookies", "content": "Cookie flags and expiry"}])
 ```
+
+The tool passes `docs` straight to `search.rerank()`. A plain string has no `title` or `content`, so it scores 0.
 
 ---
 

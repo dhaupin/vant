@@ -3,7 +3,7 @@ version: 0.8.6
 permalink: /security/sandbox
 layout: default
 title: Sandbox
-description: The sandbox - deny-by-default capabilities over every brain read and write.
+description: The sandbox - capability gates, quotas, and budget limits for agent operations.
 nav_order: 67
 ---
 
@@ -51,6 +51,7 @@ What an agent can do. The table below lists `DEFAULT_CAPABILITIES` (lib/sandbox.
 | Capability | Explicit default | What |
 |------------|-----------------|------|
 | read / load / list / exists / search | true | Brain reads, corpus load, search |
+| identity / start / goals / learnings | true | Reads for the shipped `identity`, `start`, `goals`, and `learnings` brain files |
 | write | **false** | Brain writes, commits |
 | canRead | true | File reads |
 | canWrite | **false** | File writes |
@@ -170,7 +171,7 @@ const agentA = sandbox.create({
     capabilities: { canWrite: false }
 });
 
-// Agent B - full access
+// Agent B - can read and write
 const agentB = sandbox.create({
     agentId: 'agent-b',
     capabilities: { canRead: true, canWrite: true }

@@ -19,7 +19,7 @@ Every listed row carries a `digest`, the sha256 of the artifact's bytes. Two ide
 
 A row is `verified` when it is a full artifact with bytes and one of these holds:
 
-- an `.svg` horcrux: the create path encoded it and round-tripped it once (the listing does not decode every artifact, because that needs the password);
+- an `.svg` horcrux: the file is non-empty (the listing does not decode it, because that needs the password);
 - a `.json` artifact: the envelope parses, carries `type: vant-horcrux`, and has a payload.
 
 ## Selecting a snapshot
@@ -52,5 +52,5 @@ Retention counts old artifacts; it does not grant permission to delete the row a
 
 - Snapshots exist only when a scheduled backup or `vant backup create` writes one. This feature does not add an hourly or daily cadence of its own.
 - The listing computes a digest for every artifact, so `vant backup list` reads each file once.
-- An svg's `verified` flag records the create-time round trip. A restore still decodes and validates the file before writing anything.
+- An svg's `verified` flag is shape-and-bytes only; the listing cannot validate the bytes without the password. A restore still decodes and validates the file before writing anything.
 - Point-in-time restore restores one snapshot. It does not replay deltas.
