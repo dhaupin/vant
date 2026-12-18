@@ -6,19 +6,7 @@
     "index.js",
     "NOTICE.md",
     "bin/",
-    "lib/",
-    "web/",
-    "!web/*/node_modules",
-    "!web/*/.*",
-    "!web/home/.prestruct",
-    "!web/home/.eslintignore",
-    "!web/*/package-lock.json",
-    "!web/*/tsconfig.tsbuildinfo",
-    "!web/*/*.tsbuildinfo",
-    "!web/*/dist",
-    "!web/*/test",
-    "!web/home/scripts",
-    "!web/home/migrations"
+    "lib/"
   ],
   "bin": {
     "vant": "bin/vant.js",

@@ -51,9 +51,11 @@ name: release
 #                   served tarball (forbidden scan BY NAME against vant's
 #                   own additions, served set == npm pack of this tree,
 #                   identity, consumer install + probe, bin --version).
-#                   vant rider: web/ is ALLOWED in the tarball (dashboards,
-#                   relay, home ride - vant#275) and models/tmp/labs/tests/
-#                   packs/ are forbidden additions.
+#                   vant rider: the tarball ships the POD (bin/, lib/,
+#                   index.js) only. models/tmp/labs/tests/packs/ are
+#                   forbidden additions, and so is web/ (vant#782: the
+#                   frontends deploy separately, and the pod reads only
+#                   their dist/ builds, which never shipped either).
 #                   --gh: the release object exists for the tag, its target
 #                   commit == `git rev-parse tag^{commit}`, and the source
 #                   tarball's file list diffs byte-identical against
@@ -538,6 +540,5 @@ jobs:
           V="$(node -p "require('./package.json').version")"
           PROBE="const p=require('vant-os');if(p.getVersion()!=='$V')process.exit(1)"
           node scripts/verify-release.cjs --npm --version "$V" --probe "$PROBE" \
-            --allowed 'web/' \
-            --forbidden 'models/,tmp/,labs/,tests/,packs/'
+            --forbidden 'models/,tmp/,labs/,tests/,packs/,web/'
           node scripts/verify-release.cjs --gh --tag "v$V" --asset "vant-os-$V.tgz"
