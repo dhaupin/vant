@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * (vant#447) A team-scoped payload must reach a ring member.
+ * (vant#447, vant#769) A team-scoped payload must reach a ring member by default.
  *
  * The four-install dogfood found the gap: the host broadcast with
  * `scope:{owner:'team:<id>', visibility:'scope'}` and every member acked
@@ -10,15 +10,16 @@
  * was vetted into, in its own topology. Unscoped payloads crossed; scoped ones
  * were dropped at the receiver's gate.
  *
- * Design 1 (`VANT_SCOPE_LOCAL_JV=1`, default OFF) widens `canAccess` ONLY on a
- * local resolve MISS, ONLY for `team:` owners matching the locally-acked
- * `jv.team`, and ONLY for the node's own principal. This suite drives the real
- * wire — two processes, real genesis ceremony, real signed crew-bus envelopes —
- * and pins all four properties:
+ * Design 1 widens `canAccess` ONLY on a local resolve MISS, ONLY for `team:`
+ * owners matching the locally-acked `jv.team`, and ONLY for the node's own
+ * principal. (vant#769) It is ON whenever the topology carries a vetted JV —
+ * the artifact IS the proof — and `VANT_SCOPE_LOCAL_JV=0` is the kill switch.
+ * This suite drives the real wire — two processes, real genesis ceremony, real
+ * signed crew-bus envelopes — and pins all four properties:
  *
- *   M1  a team-scoped payload is DROPPED with the flag off  (pre-fix shape)
+ *   M1  a team-scoped payload is DROPPED with the kill switch set (opt-out)
  *   M2  an unscoped payload still dispatches               (no regression)
- *   M3  the same team-scoped payload DISPATCHES with the flag on
+ *   M3  the same team-scoped payload DISPATCHES by DEFAULT (no flag needed)
  *   M4  the widening is self-only: another agent in the same install refuses,
  *       and an owner the local model resolves is never overridden
  *
@@ -135,6 +136,9 @@ const genesis = require('./lib/genesis');
 const bus = require('./lib/crew-bus');
 const scope = require('./lib/scope');
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+// (vant#769) The widening is ON by default; the M1 window asks for the opt-out
+// so the pre-fix shape (a scoped envelope dropped) stays pinned.
+process.env.VANT_SCOPE_LOCAL_JV = '0';
 (async () => {
     const r = await genesis.join({
         name: 'm447-join', agentId: 'm447-join-agent', port: ${PJ},
@@ -153,8 +157,14 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
         if (!env.payload || env.payload.n !== 2) return;
         setTimeout(async () => {
             console.log('JOIN_BEFORE_FLAG:' + JSON.stringify(scope.canAccess({ scope: S }, 'm447-join-agent')));
-            process.env.VANT_SCOPE_LOCAL_JV = '1';
+            delete process.env.VANT_SCOPE_LOCAL_JV; // back to the DEFAULT: the JV alone admits
             console.log('JOIN_AFTER_FLAG:' + JSON.stringify(scope.canAccess({ scope: S }, 'm447-join-agent')));
+            console.log('JOIN_FORCED_OFF:' + JSON.stringify((() => {
+                process.env.VANT_SCOPE_LOCAL_JV = 'false';
+                const v = scope.canAccess({ scope: S }, 'm447-join-agent');
+                delete process.env.VANT_SCOPE_LOCAL_JV;
+                return v;
+            })()));
             console.log('JOIN_OUTSIDER:' + JSON.stringify(scope.canAccess({ scope: S }, 'm447-outsider')));
             console.log('JOIN_UNSCOPED:' + JSON.stringify(scope.canAccess({ scope: null }, 'm447-join-agent')));
             try { await bus.send('m447-host', 'm447-ready2', {}); } catch (e) { console.log('JOIN_FAIL:ready2 ' + e.message); }
@@ -234,7 +244,7 @@ function grab(out, prefix) {
         assert(ackOff[0].ok === true, 'member did not receive the scoped envelope (transport): ' + JSON.stringify(ackOff));
         assert(ackOff[0].handlers === 1, 'member did not register the handler: ' + JSON.stringify(ackOff));
         assert(ackOff[0].dispatched === 0,
-            'M1: a team-scoped envelope DISPATCHED with the flag off — the gate did not hold (or the flag leaked): ' + JSON.stringify(ackOff));
+            'M1: a team-scoped envelope DISPATCHED with the kill switch set — the opt-out did not hold: ' + JSON.stringify(ackOff));
 
         const ackOpen = grab(host.out, 'HOST_ACK_OPEN:');
         assert(ackOpen && ackOpen[0] && ackOpen[0].ok === true && ackOpen[0].dispatched === 1,
@@ -243,19 +253,21 @@ function grab(out, prefix) {
         const ackOn = grab(host.out, 'HOST_ACK_ON:');
         assert(ackOn && ackOn[0] && ackOn[0].ok === true, 'member did not receive the flag-on envelope: ' + JSON.stringify(ackOn));
         assert(ackOn[0].dispatched === 1,
-            'M3: a team-scoped envelope was received but NOT dispatched with the flag on — the member still cannot see its own JV: ' + JSON.stringify(ackOn));
+            'M3: a team-scoped envelope was received but NOT dispatched by DEFAULT — the member still cannot see its own JV: ' + JSON.stringify(ackOn));
 
         const seen = grab(joiner.out, 'JOIN_SEEN:');
         assert(seen && seen.off === 0 && seen.open === 1 && seen.on === 1,
             'member dispatch counters wrong (off/open/on): ' + JSON.stringify(seen));
     });
 
-    await test('M4: the widening is self-only — no flag, another agent, and no unscoped regression', async () => {
+    await test('M4: the widening is self-only — kill switch, default, another agent, no unscoped regression', async () => {
         assert(joiner, 'no joiner output to grade');
         assert(grab(joiner.out, 'JOIN_BEFORE_FLAG:') === false,
-            'canAccess admitted the member BEFORE the flag was set: ' + JSON.stringify(grab(joiner.out, 'JOIN_BEFORE_FLAG:')));
+            'canAccess admitted the member with the kill switch set: ' + JSON.stringify(grab(joiner.out, 'JOIN_BEFORE_FLAG:')));
         assert(grab(joiner.out, 'JOIN_AFTER_FLAG:') === true,
-            'canAccess did not admit the member after the flag was set: ' + JSON.stringify(grab(joiner.out, 'JOIN_AFTER_FLAG:')));
+            'canAccess did not admit the member by DEFAULT (a vetted JV is the proof): ' + JSON.stringify(grab(joiner.out, 'JOIN_AFTER_FLAG:')));
+        assert(grab(joiner.out, 'JOIN_FORCED_OFF:') === false,
+            'VANT_SCOPE_LOCAL_JV=false did not disable the widening: ' + JSON.stringify(grab(joiner.out, 'JOIN_FORCED_OFF:')));
         assert(grab(joiner.out, 'JOIN_OUTSIDER:') === false,
             'the local-JV widening admitted an agent that is NOT this node: ' + JSON.stringify(grab(joiner.out, 'JOIN_OUTSIDER:')));
         assert(grab(joiner.out, 'JOIN_UNSCOPED:') === true, 'an unscoped entity stopped being visible (regression)');
