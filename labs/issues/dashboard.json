@@ -14,7 +14,7 @@
     "modules": 47,
     "folders": 47,
     "issues": 1375,
-    "open": 19,
+    "open": 0,
     "byLane": {
       "app": {
         "issues": 13,
@@ -34,15 +34,15 @@
       },
       "observe": {
         "issues": 336,
-        "open": 5
+        "open": 0
       },
       "ops": {
         "issues": 456,
-        "open": 8
+        "open": 0
       },
       "work": {
         "issues": 336,
-        "open": 6
+        "open": 0
       }
     },
     "byTeam": {
@@ -164,15 +164,15 @@
       },
       "nodes": {
         "issues": 24,
-        "open": 1
+        "open": 0
       },
       "origins": {
         "issues": 24,
-        "open": 1
+        "open": 0
       },
       "struct-audit": {
         "issues": 24,
-        "open": 3
+        "open": 0
       },
       "trust": {
         "issues": 24,
@@ -180,11 +180,11 @@
       },
       "audit": {
         "issues": 24,
-        "open": 1
+        "open": 0
       },
       "budgets": {
         "issues": 24,
-        "open": 1
+        "open": 0
       },
       "carriers": {
         "issues": 24,
@@ -192,15 +192,15 @@
       },
       "config": {
         "issues": 24,
-        "open": 1
+        "open": 0
       },
       "connections": {
         "issues": 24,
-        "open": 1
+        "open": 0
       },
       "files": {
         "issues": 24,
-        "open": 1
+        "open": 0
       },
       "guests": {
         "issues": 24,
@@ -216,7 +216,7 @@
       },
       "qos": {
         "issues": 24,
-        "open": 1
+        "open": 0
       },
       "rls": {
         "issues": 24,
@@ -228,7 +228,7 @@
       },
       "schedules": {
         "issues": 24,
-        "open": 1
+        "open": 0
       },
       "security": {
         "issues": 24,
@@ -248,7 +248,7 @@
       },
       "users": {
         "issues": 24,
-        "open": 1
+        "open": 0
       },
       "vaf": {
         "issues": 24,
@@ -256,7 +256,7 @@
       },
       "chat": {
         "issues": 24,
-        "open": 1
+        "open": 0
       },
       "consensus": {
         "issues": 24,
@@ -264,11 +264,11 @@
       },
       "governance": {
         "issues": 24,
-        "open": 1
+        "open": 0
       },
       "habitats": {
         "issues": 24,
-        "open": 1
+        "open": 0
       },
       "objects": {
         "issues": 24,
@@ -276,7 +276,7 @@
       },
       "organizations": {
         "issues": 24,
-        "open": 1
+        "open": 0
       },
       "resolution": {
         "issues": 24,
@@ -288,11 +288,11 @@
       },
       "settlements": {
         "issues": 24,
-        "open": 1
+        "open": 0
       },
       "sources": {
         "issues": 24,
-        "open": 1
+        "open": 0
       },
       "streams": {
         "issues": 24,
@@ -4630,8 +4630,8 @@
       "team": "live-board",
       "check": "query-param-trust",
       "severity": "major",
-      "verdict": "n/a",
-      "evidence": "no query-string read"
+      "verdict": "pass",
+      "evidence": "query value validated before use"
     },
     {
       "id": "live-board:refusal",
@@ -5240,8 +5240,8 @@
       "team": "nodes",
       "check": "docs",
       "severity": "minor",
-      "verdict": "open",
-      "evidence": "no docs page names /nodes"
+      "verdict": "pass",
+      "evidence": "a docs page names /nodes"
     },
     {
       "id": "nodes:door-verb",
@@ -5480,8 +5480,8 @@
       "team": "origins",
       "check": "docs",
       "severity": "minor",
-      "verdict": "open",
-      "evidence": "no docs page names /origins"
+      "verdict": "pass",
+      "evidence": "a docs page names /origins"
     },
     {
       "id": "origins:door-verb",
@@ -5720,8 +5720,8 @@
       "team": "struct-audit",
       "check": "docs",
       "severity": "minor",
-      "verdict": "open",
-      "evidence": "no docs page names /struct-audit"
+      "verdict": "pass",
+      "evidence": "a docs page names /struct-audit"
     },
     {
       "id": "struct-audit:door-verb",
@@ -5740,8 +5740,8 @@
       "team": "struct-audit",
       "check": "empty-state",
       "severity": "minor",
-      "verdict": "open",
-      "evidence": "no empty state: an absent pod can render as blank"
+      "verdict": "pass",
+      "evidence": "has an explicit empty state"
     },
     {
       "id": "struct-audit:error-leak",
@@ -5820,8 +5820,8 @@
       "team": "struct-audit",
       "check": "pin",
       "severity": "major",
-      "verdict": "open",
-      "evidence": "no web/dashboard/test pin imports the module"
+      "verdict": "pass",
+      "evidence": "a vitest pin imports the module"
     },
     {
       "id": "struct-audit:query-param-trust",
@@ -6290,8 +6290,8 @@
       "team": "audit",
       "check": "no-raw-fetch",
       "severity": "blocker",
-      "verdict": "open",
-      "evidence": "calls fetch() directly instead of exec()"
+      "verdict": "pass",
+      "evidence": "every door call goes through exec()"
     },
     {
       "id": "audit:pin",
@@ -6440,8 +6440,8 @@
       "team": "budgets",
       "check": "docs",
       "severity": "minor",
-      "verdict": "open",
-      "evidence": "no docs page names /budgets"
+      "verdict": "pass",
+      "evidence": "a docs page names /budgets"
     },
     {
       "id": "budgets:door-verb",
@@ -6940,8 +6940,8 @@
       "team": "config",
       "check": "empty-state",
       "severity": "minor",
-      "verdict": "open",
-      "evidence": "no empty state: an absent pod can render as blank"
+      "verdict": "pass",
+      "evidence": "has an explicit empty state"
     },
     {
       "id": "config:error-leak",
@@ -7160,8 +7160,8 @@
       "team": "connections",
       "check": "docs",
       "severity": "minor",
-      "verdict": "open",
-      "evidence": "no docs page names /connections"
+      "verdict": "pass",
+      "evidence": "a docs page names /connections"
     },
     {
       "id": "connections:door-verb",
@@ -7400,8 +7400,8 @@
       "team": "files",
       "check": "docs",
       "severity": "minor",
-      "verdict": "open",
-      "evidence": "no docs page names /files"
+      "verdict": "pass",
+      "evidence": "a docs page names /files"
     },
     {
       "id": "files:door-verb",
@@ -8380,8 +8380,8 @@
       "team": "qos",
       "check": "empty-state",
       "severity": "minor",
-      "verdict": "open",
-      "evidence": "no empty state: an absent pod can render as blank"
+      "verdict": "pass",
+      "evidence": "has an explicit empty state"
     },
     {
       "id": "qos:error-leak",
@@ -9080,8 +9080,8 @@
       "team": "schedules",
       "check": "docs",
       "severity": "minor",
-      "verdict": "open",
-      "evidence": "no docs page names /schedules"
+      "verdict": "pass",
+      "evidence": "a docs page names /schedules"
     },
     {
       "id": "schedules:door-verb",
@@ -10280,8 +10280,8 @@
       "team": "users",
       "check": "docs",
       "severity": "minor",
-      "verdict": "open",
-      "evidence": "no docs page names /users"
+      "verdict": "pass",
+      "evidence": "a docs page names /users"
     },
     {
       "id": "users:door-verb",
@@ -10760,8 +10760,8 @@
       "team": "chat",
       "check": "docs",
       "severity": "minor",
-      "verdict": "open",
-      "evidence": "no docs page names /chat"
+      "verdict": "pass",
+      "evidence": "a docs page names /chat"
     },
     {
       "id": "chat:door-verb",
@@ -11240,8 +11240,8 @@
       "team": "governance",
       "check": "docs",
       "severity": "minor",
-      "verdict": "open",
-      "evidence": "no docs page names /governance"
+      "verdict": "pass",
+      "evidence": "a docs page names /governance"
     },
     {
       "id": "governance:door-verb",
@@ -11480,8 +11480,8 @@
       "team": "habitats",
       "check": "docs",
       "severity": "minor",
-      "verdict": "open",
-      "evidence": "no docs page names /habitats"
+      "verdict": "pass",
+      "evidence": "a docs page names /habitats"
     },
     {
       "id": "habitats:door-verb",
@@ -11960,8 +11960,8 @@
       "team": "organizations",
       "check": "docs",
       "severity": "minor",
-      "verdict": "open",
-      "evidence": "no docs page names /organizations"
+      "verdict": "pass",
+      "evidence": "a docs page names /organizations"
     },
     {
       "id": "organizations:door-verb",
@@ -12680,8 +12680,8 @@
       "team": "settlements",
       "check": "docs",
       "severity": "minor",
-      "verdict": "open",
-      "evidence": "no docs page names /settlements"
+      "verdict": "pass",
+      "evidence": "a docs page names /settlements"
     },
     {
       "id": "settlements:door-verb",
@@ -12920,8 +12920,8 @@
       "team": "sources",
       "check": "docs",
       "severity": "minor",
-      "verdict": "open",
-      "evidence": "no docs page names /sources"
+      "verdict": "pass",
+      "evidence": "a docs page names /sources"
     },
     {
       "id": "sources:door-verb",

@@ -119,13 +119,18 @@ t('R8 every sign-in and settings fetch still carries the shared signal', () => {
         ['web/dashboard/src/lib/dashboard-settings.ts', 2],
         ['web/dashboard/src/frame/sign-out.ts', 1],
         ['web/dashboard/src/modules/settings/index.tsx', 4],
-        ['web/dashboard/src/modules/audit/index.tsx', 1]
+        ['web/dashboard/src/api.ts', 1]
     ];
     for (const [rel, atLeast] of sites) {
         const src = fs.readFileSync(path.join(ROOT, rel), 'utf8');
         const bounded = (src.match(/signal:\s*timeoutSignal\(/g) || []).length;
         assert.ok(bounded >= atLeast, rel + ' carries ' + bounded + ' signal(s), expected >= ' + atLeast);
     }
+    // Round 191 moved the Audit inbox fetch into the shared typed client;
+    // the module must keep using it and never call raw fetch again.
+    const auditSrc = fs.readFileSync(path.join(ROOT, 'web/dashboard/src/modules/audit/index.tsx'), 'utf8');
+    assert.match(auditSrc, /\bappAudit\(/, 'audit module no longer calls the bounded appAudit client');
+    assert.ok(!/\bfetch\(/.test(auditSrc), 'audit module makes a raw fetch again');
 });
 
 console.log('=== dashboard red-team census: ' + pass + ' passed, ' + fail + ' failed ===');

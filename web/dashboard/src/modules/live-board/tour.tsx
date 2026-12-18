@@ -9,27 +9,26 @@ export interface LiveBoardTourStep {
   links?: Array<{ to: string; label: string }>;
 }
 
-/** The first-run tour steps for the live board. Operator seats also see Pod today. */
+/** The first-run tour steps for the live board. Pod today is visible to every
+ *  connected seat; a guest sees which cards need an operator seat there. */
 export function liveBoardTourSteps(operatorSeat: boolean): LiveBoardTourStep[] {
   const steps: LiveBoardTourStep[] = [
     {
       id: "stream",
       title: "Live status",
-      body: "The badge at the top right shows the stream state. Live means this page is receiving events from the pod. New events appear at the top of the list.",
+      body: "The badge at the top right shows the stream state. Live means this page is receiving events from the pod. New events appear at the top of the list. Use Pause to hold the list while you read, then Resume to catch up.",
     },
-  ];
-  if (operatorSeat) {
-    steps.push({
+    {
       id: "pod-today",
       title: "Pod today",
-      body: "These five cards show the current era, agents, open votes, budgets, and recent audit. Each card opens its page. Use Refresh to read them again.",
-    });
-  }
-  steps.push(
+      body: operatorSeat
+        ? "These five cards show the current era, agents, open votes, budgets, and recent audit. Each card opens its page. Use Refresh to read them again."
+        : "These cards show the quick reads your seat can use. Cards that need an operator seat say so. Each readable card opens its page, and Refresh reads them again.",
+    },
     {
       id: "filters",
       title: "Narrow by event type",
-      body: "Use the chips to show one event group. All event types shows every group. A chip appears only after the pod sends an event from that group.",
+      body: "Use the chips to show one event group. All event types shows every group. The chosen group stays in the page link, so reloading keeps it. A chip appears only after the pod sends an event from that group.",
     },
     {
       id: "events",
@@ -46,7 +45,7 @@ export function liveBoardTourSteps(operatorSeat: boolean): LiveBoardTourStep[] {
         { to: "/settings", label: "Open Settings" },
       ],
     },
-  );
+  ];
   return steps;
 }
 

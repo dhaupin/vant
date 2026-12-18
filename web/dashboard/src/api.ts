@@ -382,6 +382,51 @@ export async function breakers() {
   return readJson("/api/breakers", BreakersOut);
 }
 
+/** GET /api/audit?limit=N - this app's own audit inbox (admin-only).
+ *  Uses the shared client so it carries the build stamp, a timeout, and the
+ *  burst guard like every other dashboard call. */
+export const AppAuditOut = z
+  .object({
+    events: z
+      .array(
+        z
+          .object({ at: z.number(), kind: z.string() })
+          .passthrough(),
+      ),
+  })
+  .passthrough();
+
+export type AppAuditEvent = { at: number; kind: string; detail: unknown };
+
+export async function appAudit(limit = 50): Promise<{ events: AppAuditEvent[] }> {
+  const safeLimit = Number.isFinite(limit) ? Math.min(Math.max(Math.floor(limit), 1), 200) : 50;
+  return guarded(`get:/api/audit:${guardIdentity()}:${safeLimit}`, async () => {
+    let res: Response;
+    try {
+      res = await fetch(withBuildStamp(`/api/audit?limit=${safeLimit}`), {
+        headers: headers(false),
+        signal: timeoutSignal(10_000),
+      });
+    } catch (err) {
+      if (timedOut(err)) {
+        throw new ApiError("The dashboard did not answer in time. Try again.", "network");
+      }
+      throw new ApiError("The dashboard could not reach its audit service. Check that this site is deployed, then try again.", "network");
+    }
+    const body = (await res.json().catch(() => null)) as Record<string, unknown> | null;
+    if (!res.ok) {
+      const rawCode = typeof body?.error === "string" ? body.error : "";
+      const code = DOOR_CODE_SHAPE.test(rawCode) ? rawCode : undefined;
+      const detail = typeof body?.detail === "string" && body.detail.trim() ? body.detail.trim() : undefined;
+      const message = detail ?? (code ? `The dashboard refused this request: ${code} (HTTP ${res.status}).` : `The dashboard refused this request (HTTP ${res.status}).`);
+      throw new ApiError(message, "refused", res.status, code ? { code } : {});
+    }
+    const parsed = AppAuditOut.safeParse(body);
+    if (!parsed.success) throw new ApiError("The dashboard sent an audit reply this page could not read. Try again.", "shape");
+    return { events: parsed.data.events as AppAuditEvent[] };
+  });
+}
+
 /** GET /api/properties - ids + labels of attached installs; origins
  *  stay server-side (the bridge resolves them for forwarding only). */
 export const PropertiesOut = z

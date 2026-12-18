@@ -49,7 +49,7 @@ afterEach(() => {
 });
 
 describe("live board tour steps", () => {
-  it("adds Pod today only for an operator seat", () => {
+  it("includes Pod today for every connected seat with seat-aware copy", () => {
     const operator = liveBoardTourSteps(true);
     const viewer = liveBoardTourSteps(false);
     expect(operator.map((step) => step.id)).toEqual([
@@ -59,15 +59,25 @@ describe("live board tour steps", () => {
       "events",
       "next",
     ]);
-    expect(viewer.map((step) => step.id)).toEqual(["stream", "filters", "events", "next"]);
+    expect(viewer.map((step) => step.id)).toEqual([
+      "stream",
+      "pod-today",
+      "filters",
+      "events",
+      "next",
+    ]);
+    expect(operator[1].body).toContain("five cards");
+    expect(viewer[1].body).toContain("operator seat");
   });
 
-  it("names the stream status, filters, rows, and next-step links", () => {
+  it("names the stream status, pause, filters, rows, and next-step links", () => {
     const steps = liveBoardTourSteps(false);
     expect(steps[0].title).toBe("Live status");
-    expect(steps[1].body).toContain("All event types");
-    expect(steps[2].body).toContain("Details");
-    expect(steps[3].links?.map((link) => link.to)).toEqual(["/agents", "/status", "/settings"]);
+    expect(steps[0].body).toContain("Pause");
+    expect(steps[2].body).toContain("All event types");
+    expect(steps[2].body).toContain("page link");
+    expect(steps[3].body).toContain("Details");
+    expect(steps[4].links?.map((link) => link.to)).toEqual(["/agents", "/status", "/settings"]);
   });
 });
 
@@ -116,7 +126,7 @@ describe("live board tour card", () => {
       ),
     );
     expect(html).toContain('data-testid="live-board-tour"');
-    expect(html).toContain("Step 1 of 4");
+    expect(html).toContain("Step 1 of 5");
     expect(html).toContain("Live status");
     expect(html).toContain("Skip tour");
     expect(html).toContain('data-testid="live-board-tour-back"');

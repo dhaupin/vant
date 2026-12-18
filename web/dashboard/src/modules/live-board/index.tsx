@@ -117,6 +117,78 @@ const ACTIVE_AGENT_STATES = new Set(["active", "running", "ready", "busy", "work
 
 type SummaryKey = "era" | "agents" | "consensus" | "budgets" | "audit";
 
+type ToolCap = { name: string; allowed?: boolean; guestClass?: "read" | "write" | "admin" };
+
+/** The URL parameter that keeps the chosen event group across reloads. */
+export const LIVE_BOARD_FILTER_PARAM = "event";
+
+/** Only a known event family is a valid filter; anything else means all. */
+export function validLiveBoardFilter(value: string | null | undefined): string {
+  const v = (value ?? "").trim();
+  return KNOWN_FAMILIES.includes(v) ? v : "all";
+}
+
+export function liveBoardFilterFromSearch(search: string): string {
+  try {
+    return validLiveBoardFilter(new URLSearchParams(search).get(LIVE_BOARD_FILTER_PARAM));
+  } catch {
+    return "all";
+  }
+}
+
+export function withLiveBoardFilter(search: string, filter: string): string {
+  let params: URLSearchParams;
+  try {
+    params = new URLSearchParams(search.startsWith("?") ? search.slice(1) : search);
+  } catch {
+    params = new URLSearchParams();
+  }
+  const clean = validLiveBoardFilter(filter);
+  if (clean === "all") params.delete(LIVE_BOARD_FILTER_PARAM);
+  else params.set(LIVE_BOARD_FILTER_PARAM, clean);
+  const q = params.toString();
+  return q ? `?${q}` : "";
+}
+
+export function wantsTourFromSearch(search: string): boolean {
+  try {
+    return new URLSearchParams(search).get("tour") === "1";
+  } catch {
+    return false;
+  }
+}
+
+export function stripTourFromSearch(search: string): string {
+  try {
+    const params = new URLSearchParams(search.startsWith("?") ? search.slice(1) : search);
+    params.delete("tour");
+    const q = params.toString();
+    return q ? `?${q}` : "";
+  } catch {
+    return "";
+  }
+}
+
+/** Events that arrived after a paused snapshot (object identity, newest ring cap). */
+export function countNewEvents(snapshot: BoardEvent[], live: BoardEvent[]): number {
+  if (live.length === 0) return 0;
+  const seen = new Set(snapshot);
+  return live.filter((event) => !seen.has(event)).length;
+}
+
+/** A Pod today card is readable when the seat can call the tool safely.
+ *  null means the tool list is still loading for a non-operator seat. */
+export function summaryCardReadable(
+  tool: string,
+  operatorSeat: boolean,
+  tools: ToolCap[] | null | undefined,
+): boolean | null {
+  if (operatorSeat) return true;
+  if (!tools) return null;
+  const cap = tools.find((item) => item.name === tool);
+  return !!cap && cap.allowed !== false && cap.guestClass === "read";
+}
+
 export type SummaryParse =
   | { ok: true; value: string; detail: string }
   | { ok: false; error: string };
@@ -376,32 +448,74 @@ export default function LiveBoard() {
   const operatorSeat = useOperatorSeat();
   const [attempt, setAttempt] = useState(0);
   const [bridgeError, setBridgeError] = useState<ApiError | null>(null);
-  const [filter, setFilter] = useState<string>("all");
+  const [filter, setFilter] = useState<string>(() =>
+    typeof window !== "undefined" ? liveBoardFilterFromSearch(window.location.search) : "all",
+  );
+  const [pausedRing, setPausedRing] = useState<BoardEvent[] | null>(null);
+  const [toolCaps, setToolCaps] = useState<ToolCap[] | null>(null);
   const [summaryAttempt, setSummaryAttempt] = useState(0);
   const [summary, setSummary] = useState<SummaryMap>(loadingSummary);
+  const [lastReadAt, setLastReadAt] = useState<Date | null>(null);
   const [tourStep, setTourStep] = useState<number | null>(null);
   const [tourChecked, setTourChecked] = useState(false);
   const tourSteps = useMemo(() => liveBoardTourSteps(operatorSeat), [operatorSeat]);
   const tourActiveId = tourStep !== null ? tourSteps[tourStep]?.id ?? null : null;
+  const paused = pausedRing !== null;
+  const frozenRing = pausedRing ?? fan.ring;
+  const newEventCount = pausedRing ? countNewEvents(pausedRing, fan.ring) : 0;
+
+  const chooseFilter = (next: string) => {
+    const clean = validLiveBoardFilter(next);
+    setFilter(clean);
+    if (typeof window !== "undefined") {
+      const search = withLiveBoardFilter(window.location.search, clean);
+      window.history.replaceState(null, "", window.location.pathname + search + window.location.hash);
+    }
+  };
 
   useEffect(() => {
     let alive = true;
     setBridgeError(null);
+    setToolCaps(null);
     if (open) {
-      tools().catch((e: ApiError) => {
-        if (alive) setBridgeError(e);
-      });
+      tools()
+        .then((data) => {
+          if (alive) setToolCaps((data.tools ?? []) as ToolCap[]);
+        })
+        .catch((e: ApiError) => {
+          if (alive) {
+            setToolCaps([]);
+            setBridgeError(e);
+          }
+        });
     }
     return () => {
       alive = false;
     };
   }, [open, property, attempt]);
 
-  const showSummary = operatorSeat && open;
+  const showSummary = open;
+  const readableCards = useMemo(
+    () =>
+      operatorSeat
+        ? SUMMARY_CARDS
+        : SUMMARY_CARDS.filter((card) => summaryCardReadable(card.tool, false, toolCaps) === true),
+    [operatorSeat, toolCaps],
+  );
+  const summaryWaitingForTools = !operatorSeat && toolCaps === null;
 
   useEffect(() => {
     if (!open || tourChecked) return;
     setTourChecked(true);
+    const search = typeof window !== "undefined" ? window.location.search : "";
+    if (wantsTourFromSearch(search)) {
+      setTourStep(0);
+      if (typeof window !== "undefined") {
+        const next = stripTourFromSearch(search);
+        window.history.replaceState(null, "", window.location.pathname + next + window.location.hash);
+      }
+      return;
+    }
     if (!readTourDone()) setTourStep(0);
   }, [open, tourChecked]);
 
@@ -411,11 +525,12 @@ export default function LiveBoard() {
   };
 
   useEffect(() => {
-    if (!showSummary) return;
+    if (!showSummary || summaryWaitingForTools) return;
     let alive = true;
     setSummary(loadingSummary());
+    setLastReadAt(null);
     Promise.all(
-      SUMMARY_CARDS.map(async (card) => {
+      readableCards.map(async (card) => {
         try {
           const raw = await exec(card.tool, card.args ?? {});
           const parsed = card.read(raw);
@@ -432,11 +547,12 @@ export default function LiveBoard() {
     ).then((entries) => {
       if (!alive) return;
       setSummary(Object.fromEntries(entries) as SummaryMap);
+      setLastReadAt(new Date());
     });
     return () => {
       alive = false;
     };
-  }, [showSummary, property, summaryAttempt]);
+  }, [showSummary, summaryWaitingForTools, readableCards, property, summaryAttempt]);
 
   const seen = useMemo(() => {
     const roots = new Set(fan.ring.map((e) => e.family));
@@ -446,8 +562,10 @@ export default function LiveBoard() {
   }, [fan.ring]);
 
   const chips = filter !== "all" && !seen.includes(filter) ? [filter, ...seen] : seen;
-  const visible = useMemo(() => filterEvents(fan.ring, filter), [fan.ring, filter]);
-  const summaryBusy = SUMMARY_CARDS.some((card) => summary[card.key].s === "loading");
+  const visible = useMemo(() => filterEvents(frozenRing, filter), [frozenRing, filter]);
+  const summaryBusy =
+    summaryWaitingForTools ||
+    readableCards.some((card) => (summary[card.key] ?? { s: "loading" }).s === "loading");
 
   const statusChip =
     fan.status === "live"
@@ -467,17 +585,37 @@ export default function LiveBoard() {
     <div>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="text-lg font-semibold">Live board</h1>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {open ? (
-            <button
-              type="button"
-              onClick={() => setTourStep(0)}
-              data-testid="live-board-tour-open"
-              aria-label="Open the live board tour"
-              className="rounded-md border border-line px-2.5 py-1 text-xs text-ink-soft hover:bg-ink/5"
-            >
-              Tour
-            </button>
+            <>
+              <button
+                type="button"
+                onClick={() => setPausedRing(paused ? null : fan.ring)}
+                data-testid="live-board-pause-toggle"
+                aria-pressed={paused}
+                aria-label={
+                  paused
+                    ? `Resume the live event list${newEventCount > 0 ? ` (${newEventCount} new)` : ""}`
+                    : "Pause the live event list"
+                }
+                className={`rounded-md border px-2.5 py-1 text-xs ${
+                  paused
+                    ? "border-accent/50 bg-accent/10 text-accent hover:bg-accent/15"
+                    : "border-line text-ink-soft hover:bg-ink/5"
+                }`}
+              >
+                {paused ? `Resume${newEventCount > 0 ? ` (${newEventCount} new)` : ""}` : "Pause"}
+              </button>
+              <button
+                type="button"
+                onClick={() => setTourStep(0)}
+                data-testid="live-board-tour-open"
+                aria-label="Open the live board tour"
+                className="rounded-md border border-line px-2.5 py-1 text-xs text-ink-soft hover:bg-ink/5"
+              >
+                Tour
+              </button>
+            </>
           ) : null}
           <span role="status" className={`rounded-full border px-2 py-0.5 text-xs ${statusChip.cls}`}>
             {fan.status === "connecting" ? <Spinner size={10} /> : null} {statusChip.txt}
@@ -508,12 +646,17 @@ export default function LiveBoard() {
         >
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div>
-              <Help text="Five quick reads from this pod: current era, agents, open votes, budgets, and recent audit. Each card opens its page.">
+              <Help text="Quick reads from this pod: current era, agents, open votes, budgets, and recent audit. Cards that need an operator seat say so. Each readable card opens its page.">
                 <h2 className="text-sm font-semibold">Pod today</h2>
               </Help>
               <p className="mt-1 text-xs text-ink-soft">
                 A quick look at what needs your attention.
               </p>
+              {lastReadAt ? (
+                <p className="mt-0.5 text-[10px] text-ink-soft" data-testid="pod-today-updated">
+                  Last read at {lastReadAt.toLocaleTimeString()}
+                </p>
+              ) : null}
             </div>
             <button
               type="button"
@@ -521,12 +664,34 @@ export default function LiveBoard() {
               disabled={summaryBusy}
               className="rounded border border-line px-2 py-1 text-xs hover:bg-ink/5 disabled:opacity-50"
             >
-              {summaryBusy ? "Refreshing…" : "Refresh"}
+              {summaryWaitingForTools ? "Checking seat…" : summaryBusy ? "Refreshing…" : "Refresh"}
             </button>
           </div>
           <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
             {SUMMARY_CARDS.map((card) => {
-              const state = summary[card.key];
+              const readable = summaryCardReadable(card.tool, operatorSeat, toolCaps);
+              if (readable !== true) {
+                return (
+                  <div
+                    key={card.key}
+                    data-testid={`pod-card-${card.key}`}
+                    className="rounded-lg border border-dashed border-line bg-surface/60 p-3 text-sm"
+                  >
+                    <p className="text-[10px] font-semibold uppercase tracking-wider text-ink-soft">
+                      {card.label}
+                    </p>
+                    <p className="mt-1 text-xs text-ink-soft">
+                      {readable === null ? "Checking this seat…" : "Operator seat needed"}
+                    </p>
+                    {readable === false ? (
+                      <p className="mt-0.5 break-words text-[10px] text-ink-soft">
+                        This read is not open to a guest seat.
+                      </p>
+                    ) : null}
+                  </div>
+                );
+              }
+              const state = summary[card.key] ?? ({ s: "loading" } as const);
               return (
                 <AppLink
                   key={card.key}
@@ -569,7 +734,7 @@ export default function LiveBoard() {
           <button
             type="button"
             aria-pressed={filter === "all"}
-            onClick={() => setFilter("all")}
+            onClick={() => chooseFilter("all")}
             className={chipClass(filter === "all")}
           >
             All event types
@@ -579,7 +744,7 @@ export default function LiveBoard() {
               key={family}
               type="button"
               aria-pressed={filter === family}
-              onClick={() => setFilter(family)}
+              onClick={() => chooseFilter(family)}
               className={chipClass(filter === family)}
             >
               {familyLabel(family)}
@@ -588,8 +753,21 @@ export default function LiveBoard() {
         </div>
         <p className="mt-2 text-xs text-ink-soft">
           Events from every group the pod sends land here. Open a group label to go
-          to its page, or open Details on a row to see the full event.
+          to its page, or open Details on a row to see the full event. The chosen
+          group stays in the page link.
         </p>
+        {paused ? (
+          <p
+            role="status"
+            data-testid="live-board-paused"
+            className="mt-2 rounded-md border border-accent/40 bg-accent/5 px-3 py-2 text-xs text-ink-soft"
+          >
+            Paused. The list stays as it was when you paused.{" "}
+            {newEventCount === 0
+              ? "No new events yet."
+              : `${newEventCount} new event${newEventCount === 1 ? "" : "s"} arrived since you paused.`}
+          </p>
+        ) : null}
       </div>
 
       <div
