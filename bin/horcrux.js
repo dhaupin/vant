@@ -383,6 +383,9 @@ terminal and no password is given, create refuses instead of waiting.`);
             });
         }
         if (!password) {
+            if (!process.stdin.isTTY) {
+                console.error('vant horcrux create: no password and stdin is not a terminal, so there is nobody to prompt.');
+            }
             console.log('❌ Password required');
             console.log('Usage: vant horcrux create <path> <password>');
             console.log('   Or set VANT_BRAIN_PASSWORD env var');
