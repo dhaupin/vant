@@ -343,5 +343,28 @@ console.log('\n\u{1F511} RECORD ALGORITHM AGILITY\n');
         throwsCode(() => alg.seal('no-such-principal-!', BODY), 'E_ALG_NO_KEY') === 'E_ALG_NO_KEY');
 }
 
+// ---------------------------------------------------------------- A13 ---
+// (vant#773) An id that is NOT an own key of the registry must be UNKNOWN, not
+// a truthy inherited value. `ALGORITHMS['__proto__']` answers Object.prototype,
+// so a bare index made `statusOf` return `undefined` (outside its own
+// vocabulary) and `seal` MINT a record stamped with an id no verifier accepts.
+{
+    const INHERITED = ['__proto__', 'constructor', 'toString', 'hasOwnProperty', 'valueOf'];
+    let allUnknown = true;
+    let allNull = true;
+    const minted = [];
+    for (const id of INHERITED) {
+        if (alg.statusOf(id) !== 'unknown') allUnknown = false;
+        if (alg.algorithm(id) !== null) allNull = false;
+        try { alg.seal('proto-probe', BODY, { alg: id }); minted.push(id); } catch (e) { /* refused is the point */ }
+    }
+    ok('A13a an inherited object key is an UNKNOWN algorithm id (never a status of undefined)', allUnknown);
+    ok('A13b algorithm() answers null for an inherited key, never a bogus descriptor', allNull);
+    ok('A13c seal() refuses an inherited-key id instead of minting an unverifiable record', minted.length === 0);
+    ok('A13d deprecate() refuses an inherited key', alg.deprecate('__proto__') === false);
+    const v = alg.verifySealed({ record: { alg: 'constructor', sig: 'x' }, body: BODY, pem: 'nope' });
+    ok('A13e verifySealed refuses an inherited-key id (fail closed)', v.ok === false);
+}
+
 console.log('\n  ' + passed + ' passed, ' + failed + ' failed\n');
 process.exitCode = failed ? 1 : 0;
