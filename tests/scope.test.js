@@ -143,6 +143,79 @@ test('resolveMembers: team set is exact; unknown = null', () => {
     assert(scope.resolveMembers('agent:aria') instanceof Set, 'agent resolves to itself');
 });
 
+// ---------- 9. (vant#769) the locally-acked JV admits the node itself ----------
+// A ring member has no local org model; its proof of membership is the JV it
+// was vetted into. The widening is ON by default (the artifact is the proof)
+// and VANT_SCOPE_LOCAL_JV=0 is the kill switch.
+const genesis = require('../lib/genesis');
+const realTopology = genesis.topology;
+function withTopology(t, fn) {
+    genesis.topology = () => t;
+    try { return fn(); } finally { genesis.topology = realTopology; }
+}
+
+test('local JV: a vetted JV admits THIS node to its own team by default', () => {
+    const topology = { jv: { org: 'o1', dept: 'd1', team: 'team_remote', scope: { owner: 'team:team_remote', visibility: 'scope' } }, self: { name: 'n1', agentId: 'node-agent' } };
+    const entity = { scope: { owner: 'team:team_remote', visibility: 'scope' } };
+    withTopology(topology, () => {
+        const before = process.env.VANT_SCOPE_LOCAL_JV;
+        delete process.env.VANT_SCOPE_LOCAL_JV;
+        try {
+            const v = scope.explain(entity, 'node-agent');
+            assert(v.allowed === true && v.source === 'local-jv', 'a vetted JV must admit its own node by default, got ' + JSON.stringify(v));
+        } finally { if (before !== undefined) process.env.VANT_SCOPE_LOCAL_JV = before; }
+    });
+});
+
+test('local JV: the env var is a KILL SWITCH, not a prerequisite', () => {
+    const topology = { jv: { team: 'team_remote' }, self: { agentId: 'node-agent' } };
+    const entity = { scope: { owner: 'team:team_remote', visibility: 'scope' } };
+    withTopology(topology, () => {
+        const before = process.env.VANT_SCOPE_LOCAL_JV;
+        try {
+            for (const off of ['0', 'false', 'off', 'no']) {
+                process.env.VANT_SCOPE_LOCAL_JV = off;
+                const v = scope.explain(entity, 'node-agent');
+                assert(v.allowed === false, 'VANT_SCOPE_LOCAL_JV=' + off + ' must disable the widening, got ' + JSON.stringify(v));
+            }
+        } finally {
+            if (before === undefined) delete process.env.VANT_SCOPE_LOCAL_JV;
+            else process.env.VANT_SCOPE_LOCAL_JV = before;
+        }
+    });
+});
+
+test('local JV: the widening is self-only and cannot enumerate a team', () => {
+    const topology = { jv: { team: 'team_remote' }, self: { agentId: 'node-agent' } };
+    const entity = { scope: { owner: 'team:team_remote', visibility: 'scope' } };
+    withTopology(topology, () => {
+        const v = scope.explain(entity, 'some-other-agent');
+        assert(v.allowed === false && v.reason === 'no-snapshot', 'the JV must never admit another agent, got ' + JSON.stringify(v));
+        assert(scope.resolveMembers('team:team_remote') === null, 'the JV must not answer a member SET (no enumeration)');
+    });
+});
+
+test('local JV: a team the LOCAL model resolves is never overridden', () => {
+    // 'backend' exists locally with aria in it; the JV names the same team.
+    // volt is not a member, and a local resolve means the widening is closed.
+    const topology = { jv: { team: 'backend' }, self: { agentId: 'volt' } };
+    const entity = { scope: { owner: 'team:backend', visibility: 'scope' } };
+    withTopology(topology, () => {
+        const v = scope.explain(entity, 'volt');
+        assert(v.allowed === false, 'a local DENIAL must not be widened by the JV, got ' + JSON.stringify(v));
+        const aria = scope.explain(entity, 'aria');
+        assert(aria.allowed === true && aria.source === 'local', 'the local model stays authoritative, got ' + JSON.stringify(aria));
+    });
+});
+
+test('local JV: a tree with no topology is unaffected (single install)', () => {
+    const entity = { scope: { owner: 'team:team_remote', visibility: 'scope' } };
+    withTopology(null, () => {
+        const v = scope.explain(entity, 'node-agent');
+        assert(v.allowed === false, 'no JV means no widening, got ' + JSON.stringify(v));
+    });
+});
+
 // cleanup
 teams.unassign('aria');
 teams.unassign('volt');
