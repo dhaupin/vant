@@ -16,6 +16,7 @@ import { closeBoard, setDesiredProperty } from "./events";
 import { BUILD_STAMP, stampsAgree, withBuildStamp } from "../lib/build";
 import { useProperties } from "./Properties";
 import { CommandPalette } from "./CommandPalette";
+import { AccountMenu } from "./AccountMenu";
 import { AppLink } from "./AppLink";
 import { useDoorOpen } from "./conn";
 import { timeoutSignal } from "../api";
@@ -315,6 +316,7 @@ function TopBar({
         <div className="flex min-w-0 flex-1 items-center justify-end gap-2 sm:justify-start">
           <PropertySwitcher active={property} />
           <CommandPalette />
+          <AccountMenu />
         </div>
       </div>
     </header>

@@ -38,6 +38,8 @@ The onboarding page works signed out too. You can paste a tab-only guest token b
 
 If another device shows a pairing code, redeem it on `/pairing`; that returns the guest token and links the profile encryption key in one step. `/status` checks the site connection, pod health, and pod actions.
 
+The account menu in the top bar shows your role, your pod seat, and links to Settings and Connect. Use **Sign out** to end the account session, or **Forget tab token** to remove a token that lives in this tab only. On the live board, the first connected visit opens a short tour of the stream status, **Pod today** cards, event filters, and event rows. Use **Tour** in the board header to open it again.
+
 ## Upgrading an old (single-brain) install
 
 Vant (the axolotl line, v0.8.6) stores brains in per-brain directories (`models/public/<brain>/`, `models/private/<brain>/`) plus a brain stack in `models/state.json`. If your install predates this (files sitting flat in `models/public/`), **`vant start` migrates you automatically** on first run and shows a confirmation banner, your brain name defaults to `vant`.

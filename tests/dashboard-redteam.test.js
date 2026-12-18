@@ -117,7 +117,7 @@ t('R8 every sign-in and settings fetch still carries the shared signal', () => {
         ['web/dashboard/src/frame/Lander.tsx', 1],
         ['web/dashboard/src/frame/Frame.tsx', 1],
         ['web/dashboard/src/lib/dashboard-settings.ts', 2],
-        ['web/dashboard/src/modules/settings/confirm.tsx', 1],
+        ['web/dashboard/src/frame/sign-out.ts', 1],
         ['web/dashboard/src/modules/settings/index.tsx', 4],
         ['web/dashboard/src/modules/audit/index.tsx', 1]
     ];

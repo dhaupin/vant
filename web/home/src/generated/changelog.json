@@ -10,6 +10,10 @@
       "title": "the base tip's own gates were red",
       "sections": [
         {
+          "name": "Round 190: Top-bar account menu and a first-visit live board tour",
+          "items": []
+        },
+        {
           "name": "Round 189: Onboarding opens signed out; the root route stops restoring it",
           "items": []
         },
