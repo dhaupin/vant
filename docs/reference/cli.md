@@ -259,6 +259,12 @@ vant snapshot --brains <a,b>     # Scope the STONE payload to those brains
                                  #  filter = full-install capture, and a
                                  #  multi-brain stone says so at create time)
 vant snapshot --output <path>    # Custom output path (inside the repo)
+vant snapshot --force            # Accept a GUESSED brain on purpose
+                                 # (vant#765: with no models/state.json and
+                                 #  more than one brain, the default sink
+                                 #  would name a brain nobody chose, so the
+                                 #  verb refuses instead - name it with
+                                 #  --brain, give --output, or force it)
 vant snapshot --no-verify        # Skip the round-trip verification
                                  # (REFUSED when overwriting an existing
                                  #  horcrux - see below)
