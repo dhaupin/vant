@@ -31,7 +31,7 @@ The gate runs offline. It reads two files and compares them.
 | `strong-copyleft` | A combined, distributed artifact must carry the same terms (`GPL-*`, `AGPL-*`, `SSPL-1.0`, `OSL-3.0`). | refused |
 | `unknown` | The record carries no SPDX id: a file pointer (`SEE LICENSE IN LICENSE`), a missing field, or an id nobody has decided on. | refused |
 
-The policy lists the SPDX ids of each class and states why the boundary sits there. An id listed in two classes, a class with no written reason, or a name in `allowedClasses` that is not a class is a tool fault. The gate refuses to run rather than guess.
+The policy lists the SPDX ids of each named class and states why the boundary sits there. `unknown` is the fallback for anything no class names. An id listed in two classes, a named class with no written reason, or a name in `allowedClasses` that is not a class is a tool fault. The gate refuses to run rather than guess.
 
 ## Exceptions
 
@@ -46,11 +46,11 @@ An exception is a written decision, not a blanket exemption. It has three fields
 - `NOASSERTION` covers the two spellings of a pointer: the SBOM says `NOASSERTION`, the lock echoes the file text.
 - An exception that matches no component fails as **stale**, like the `ALLOW` list in `NOTICE.md`. The list cannot rot.
 
-Today the policy carries four exceptions: `MPL-2.0` for the build-only `resvg-js` platform bindings (file-scoped, and it does not touch this repository's code), and the three struct-family tarballs whose lock value is a LICENSE pointer.
+Today the policy carries four exceptions: one per-license exception for `MPL-2.0` (today used by the build-only `resvg-js` platform bindings; file-scoped, so it does not touch this repository's code), and three per-package exceptions for the struct-family tarballs whose lock value is a LICENSE pointer.
 
 ## Expressions
 
-An SPDX expression is graded by its own logic. `(MIT OR GPL-3.0-only)` passes: the consumer may choose MIT. `MIT AND GPL-3.0-only` fails: every obligation applies. Parentheses are stripped, not interpreted; a nested expression degrades to its stricter token, never its looser one.
+An SPDX expression is graded by its own logic. `(MIT OR GPL-3.0-only)` passes: the consumer may choose MIT. `MIT AND GPL-3.0-only` fails: every obligation applies. Parentheses are stripped, not parsed as a tree; the grader splits on `OR` before `AND`, so a mix inside parentheses is not evaluated with SPDX precedence. `(MIT OR GPL-3.0-only) AND Apache-2.0` passes on `MIT` alone. The tree uses no nested expressions today; do not use parentheses to group a mix of `OR` and `AND`.
 
 ## Reviewing a change
 

@@ -41,19 +41,24 @@ vant rerank -s
 
 | Flag | Description | Default |
 |------|-------------|---------|
-| `-k, --top-k` | Top K results | 5 |
-| `-t, --max-tokens` | Max tokens for compression | 2000 |
+| `-k <n>` / `--top-k=<n>` | Top K results | 5 |
+| `-t <n>` / `--max-tokens=<n>` | Max tokens for compression | 2000 |
 | `-s, --stats` | Show rerank statistics | - |
 | `-v, --verbose` | Verbose output | - |
 
+The long options use the `=` form (`--top-k=10`, `--max-tokens=2000`); the short options take the value as the next argument.
+
 ## MCP Tools
 
-The registered `vant_rerank` tool takes `{ query, docs }` and reranks the docs array:
+The registered `vant_rerank` tool takes `{ query, docs }` and reranks the docs array. Each doc should be an object with `title` and/or `content`, plus optional `tags` and `date`; plain strings have no fields for the scorer to read, so they score zero.
 
 ```javascript
 await mcp.call('vant_rerank', {
     query: 'lessons learned',
-    docs: ['doc one...', 'doc two...']
+    docs: [
+        { title: 'Security', content: 'security fixes' },
+        { title: 'Lessons', content: 'lessons learned' }
+    ]
 });
 // { query, results } - reranked docs
 ```
@@ -89,19 +94,24 @@ const refined = rerank.refine(memories, 'security', { topK: 10, maxTokens: 4000 
 
 ### Rerank
 
-1. Extract query terms (words > 2 chars)
-2. Score each memory by: - Title match (+10) - Query term in content (+1 each) - Query term in title (+2 each) - Recency boost (+0.5)
-3. Return top-K sorted by score
+1. Extract query terms (words longer than 2 characters)
+2. Score each memory from its `title`, `content`, optional `tags`, and optional `date`:
+   - Exact query substring in `content` or `title`: +0.5
+   - Share of query terms found in `content` or `title`: up to +0.3 (matched terms / total terms * 0.3)
+   - Each query term found in `tags`: +0.2
+   - Recency: `max(0, 1 - days / 365) * 0.1`; an unparseable date adds nothing
+3. Sort by score descending and return the top K, with each row annotated for provenance
 
 ### Compress
 
-1. Strip markdown fluff (headers, bold, empty lines)
-2. Truncate to token budget
-3. Mark truncated entries
+1. Estimate each memory at 4 characters per token
+2. Keep memories that fit the remaining token budget; truncate a memory that crosses it and mark it `truncated`
+3. Count any memory that cannot fit in `dropped`; the returned array carries `dropped` and `truncated` properties
+4. `stripFluff()` is a separate helper that removes link syntax and emphasis characters; `compress()` does not call it
 
 ### Pipeline
 
-Runs rerank -> compress in sequence, returns stats.
+`refine()` runs rerank then compress in sequence and returns `{ memories, stats: { input, output, estimatedTokens } }`.
 
 ## Integration
 

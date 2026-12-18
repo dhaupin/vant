@@ -18,7 +18,7 @@ This page is the general runbook. It is not the steward cookbook in [Steward Run
 Run this when any of these is true:
 
 - `vant health --json` reports a check that is `fail` or `warn` and was clean before (it exits `1` when a check fails or is `unknown`, `0` when none does).
-- `vant validate --check` answers `chain.brokenTotal > 0`, `truncated: true`, `anchorMissing: true` or `anchorForged: true`.
+- `vant validate --check` reports an audit chain problem; the `audit.verify()` result behind it carries `chain.brokenTotal > 0`, `truncated: true`, `anchorMissing: true` or `anchorForged: true`.
 - A private report arrives, or a credential is found outside its env var.
 - A guest, a peer, or an agent did something its role does not allow.
 - Two operators disagree about whether the runtime is behaving as designed.
@@ -62,7 +62,7 @@ vant validate --check
 vant lock status
 ```
 
-These three are read-only. `vant validate --check` runs the schema, the audit chain and the circuit breakers; `vant lock status` tells you whether a writer still holds the brain lease, which decides whether containment means "stop" or "wait".
+These three are read-only. `vant validate --check` runs the schema, the audit chain and the circuit breakers; its exit status follows schema validity, so read its `[Audit]` and `[Circuit Breaker]` sections as well as its code. `vant lock status` tells you whether a writer still holds the brain lease, which decides whether containment means "stop" or "wait".
 
 ### 2. Contain
 

@@ -69,7 +69,7 @@ git log models/private/vant/identity.md
 ```
 
 ## Reporting
-Generate reports from audit data.
+Generate a codebase audit report from a repository census. This report is separate from the append-only audit ledger below: `vant audit` counts modules, executables, dependencies, and try/catch blocks, and renders a fixed template of engineering, security, and external-audit rows.
 
 ### Generate Report
 Create audit reports.
@@ -87,27 +87,30 @@ vant audit --json
 
 ### Report Contents
 
-- Access summary
-- Changes made
-- Security events
-- Rate limit usage
+- Architectural census (core modules, executables, external dependencies)
+- Engineering summary (test CI, CI/CD, Node row, and pass/fail counters)
+- Security control summary (VAF pattern count, path and command injection, rate limiting)
+- Quality control (try/catch block count)
+- External scanner links and commands (npm audit, OSV Scanner, Semgrep, Trivy)
+
+The pass/fail counters and the Node version label in the generated report are static template values in `lib/audit-report.js`, not a live test run.
 
 ## SIEM Integration
 
-Vant does not ship a Splunk, Datadog, or Elastic app. Export audit data and forward it through your existing collector.
+Vant does not ship a Splunk, Datadog, or Elastic app. Forward the audit ledger or the report through your existing collector.
 
 ### Export Logs
-Export audit logs for analysis:
+Export audit data for analysis:
 
 ```bash
-# JSON format for collectors
+# JSON format for the codebase audit report
 vant audit --json
 
-# Markdown report for people
+# Markdown codebase audit report for people
 vant audit
 ```
 
-The live ledger is `models/private/<brain>/.audit.json`; `vant audit --json` is the supported machine-readable export. Your collector owns forwarding, retention, and SIEM field mapping.
+The live audit ledger is `models/private/<brain>/.audit.json`. Vant has no separate SIEM export command for the ledger: forward that JSON file (or read it with `audit.getLedger()`), and use `vant audit --json` for the codebase report. Your collector owns forwarding, retention, and SIEM field mapping.
 
 ## Compliance Checklist
 
@@ -145,8 +148,9 @@ audit.logHydrate('github');
 audit.logStego('manifest.png');
 audit.logSync('github');
 
-// Get ledger (throws E_AUDIT_LEDGER_CORRUPT on an unparseable ledger:
-// it is never answered as an empty one, and the bytes are left untouched)
+// Get ledger (an unrecoverable ledger throws E_AUDIT_LEDGER_CORRUPT: it is
+// never answered as an empty one, and the bytes are left untouched; a torn
+// prefix with intact leading rows is salvaged and recorded as tamper)
 const ledger = audit.getLedger();   // { version, entries: [...] }
 const entries = ledger.entries;
 
@@ -168,13 +172,13 @@ Exit status follows the verdict: `0` passed/printed, `1` refused, `2` usage erro
 
 ### Recovery: a torn ledger
 
-A ledger that no longer parses is a refusal, not an empty trail: every read throws `E_AUDIT_LEDGER_CORRUPT` and the bytes are kept as `.audit.json.corrupt-<timestamp>` evidence next to the ledger. `vant validate --ledger` names that and exits 1.
+An unrecoverable ledger with no salvageable prefix is a refusal, not an empty trail: reads throw `E_AUDIT_LEDGER_CORRUPT` and the bytes are kept as `.audit.json.corrupt-<timestamp>` evidence next to the ledger. `vant validate --ledger` names that and exits 1. A torn ledger with intact leading rows is salvaged by `getLedger()`; the tear goes to the tamper journal and degrades health until acknowledged.
 
 The way out is explicit:
 
 ```javascript
 const r = audit.recoverLedger();
-// { recovered: true, salvaged: 0, quarantinedBytes: 2080, evidence: '.audit.json.corrupt-…', entries: 1 }
+// { recovered: true, reason: '...', quarantinedBytes: 2080, evidence: '.audit.json.corrupt-…', entries: 1 }
 ```
 
 `recoverLedger()` copies the torn bytes to their `.corrupt-*` evidence file first, then reopens a writable trail whose first entry is `audit:ledger-quarantined` (carrying the evidence name, byte count and reason). It refuses to act on a readable ledger (`reason: 'readable'`) or on one whose tail the next `log()` can still salvage (`reason: 'salvageable'`); pass `{ force: true }` to override. A killed process is also survivable: the ledger write is an atomic replace, so the file is the previous complete ledger or the new one - and the ledger lock's wait now outlives its own stale window, so the next `log()` reclaims a dead holder's lock instead of timing out.
@@ -183,7 +187,7 @@ const r = audit.recoverLedger();
 
 A row's digest covers its content, its position, and its predecessor:
 
-- `SHA256({timestamp, action, data, seq, prev})` -> first 16 hex chars
+- `SHA256(JSON.stringify({timestamp, action, data, seq, prev, hash: ''}))` -> first 16 hex chars
 
 `seq` counts from 1 and `prev` is the previous row's hash, so the trail is a chain, not a list. Deleting a row breaks the link that follows it; swapping two rows breaks both links.
 
@@ -198,7 +202,7 @@ A per-row digest alone cannot notice a row that is *gone*, so the head is anchor
 | `anchorMissing: true` | the ledger is chained but the anchor is gone |
 | `anchorForged: true` | the anchor was edited after signing |
 
-Set `VANT_TOKEN_SECRET` and the anchor is HMAC-signed, so editing it is detectable; without a secret the anchor still catches a ledger-only cut, and `verify()` reports `anchor.verified: null` rather than pretending otherwise.
+Set `VANT_TOKEN_SECRET` (at least 16 characters) and the anchor is HMAC-signed, so editing it is detectable; without a usable secret the anchor still catches a ledger-only cut, and `verify()` reports `anchor.verified: null` rather than pretending otherwise.
 
 An append after a cut heals the trail forward, and the alarm stays in the tamper journal (`.audit-tamper.json`) until an operator acknowledges it with `audit.acknowledgeTamper()`. A later write must not launder a cut.
 

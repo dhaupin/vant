@@ -3,7 +3,7 @@ version: 0.8.6
 permalink: /advanced/search-architecture
 layout: default
 title: Search Architecture
-description: The search architecture - indexers, embeddings, and the hybrid ranking stack.
+description: The search architecture - corpus loading, embeddings, and the hybrid ranking stack.
 nav_order: 91
 ---
 
@@ -11,7 +11,7 @@ nav_order: 91
 
 ## The Problem
 
-Your brain lives in `models/private/<brain>/` - files with learnings, decisions, and context. When you search, it has to scan all of them. The LTC index and lazy loading keep that scan cheap.
+Your brain lives in `models/private/<brain>/` - files with learnings, decisions, and context. When you search, Vant loads that corpus and filters it by query terms. The LTC text and lazy loading keep the path light.
 
 **Without optimization:**
 ```text
@@ -23,21 +23,21 @@ Query "python"
 = SLOW (seconds)
 ```
 
-## Solution: 3-Layer Speed
+## How a search runs
 
-| Layer | What | Speed |
-|-------|------|-------|
-| **LTC index** | Pre-built Long-Term-Core index over the corpus | Fast first hop |
+| Layer | What | Effect |
+|-------|------|--------|
+| **Corpus search** | Query terms matched against the loaded brain corpus | Keyword retrieval |
 | **Compact** | Accepted flag, NOT wired: no re-hydration skipping, no summaries | - |
 | **Lazy Load** | Defer heavy module loading | Fast boot |
 
-### Layer 1: The LTC Index
+### Layer 1: Corpus search and the LTC
 
-Search hits the LTC (Long Term Core) index instead of scanning raw files. Rebuild or refresh it with `freshLTC()`; read it with `getLTC()` (both real exports of lib/search.js).
+Search loads the brain corpus through `loadCorpus()` and matches query terms against it. The LTC (Long Term Core) is optional context, not a lookup index: `getLTC()` reads the active brain's `start.md` (private first, public fallback), or joins the first three corpus documents when `start.md` is absent. `queryBrain()` puts that text in the context ahead of the labelled hits. `freshLTC()` is an exported alias that calls `getLTC()`; there is no index cache to rebuild.
 
 ### Layer 2: Compact Mode (accepted, not wired)
 
-**There is no compact mode yet.** `lib/search.js` has no `compact` key at all: `search.query('python', { compact: true })` returns exactly the same results and the same re-hydrated context as `search.query('python')`, and `vant search --compact` prints its own notice ("Accepted for compatibility; rehydration skipping is not wired yet"). Do not rely on it to shorten an answer - pass a smaller `limit`/`maxTokens` instead.
+**There is no compact mode yet.** `lib/search.js` has no `compact` key at all: `search.query('python', { compact: true })` returns exactly the same results and the same re-hydrated context as `search.query('python')`, and `vant search --help` labels `--compact` as accepted for compatibility and says rehydration skipping is not wired yet. Do not rely on it to shorten an answer - pass a smaller `limit`/`maxTokens` instead.
 
 ```javascript
 // Full search + rehydrate (rehydrateMaxSize: 51200 bytes default)
@@ -85,7 +85,7 @@ Each brain file in `models/private/<brain>/` (and the public fallback in `models
 | 1000 | ~10s | ~200ms |
 | 10000 | timeout | ~500ms |
 
-The LTC (Long Term Core) index is the "map". Git history is the "archive". Search uses the map to find islands, then re-hydrates from the archive.
+The LTC is the short wake-up context (`start.md` or the corpus head), not a lookup map. Git history is the archive. Search matches query terms across the loaded corpus and re-hydrates bounded context from the hits.
 
 ## API
 
@@ -94,9 +94,9 @@ The LTC (Long Term Core) index is the "map". Git history is the "archive". Searc
 ```javascript
 const search = require('./lib/search');
 
-// Index access
-search.getLTC();        // current LTC index
-await search.freshLTC(); // rebuild it
+// LTC access
+search.getLTC();        // read start.md or the first three corpus docs
+await search.freshLTC(); // alias for getLTC()
 
 // Search modes
 search.query('python');                       // RAG: search + rehydrate

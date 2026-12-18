@@ -43,7 +43,7 @@ node scripts/verify-backup.js models/backup/latest.svg --password "$VANT_BRAIN_P
 node scripts/verify-backup.js --latest --dir models/backup --json
 ```
 
-Exit 0 only for `restorable`. Exit 1 refuses, and every `failures[]` entry names a code, a place and a message. The temp copy is removed after every run.
+Exit 0 only for `restorable`. Exit 1 refuses, and every `failures[]` entry names a code, a place and a message. Exit 2 is a usage error. The temp copy is removed after every run.
 
 ## What this does not cover
 
