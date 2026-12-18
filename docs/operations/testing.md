@@ -95,11 +95,11 @@ const vant = require('../lib/vant');
     const inited = await vant.init({ name: 'Test' });
     assert(!inited.error);
 
-    const thought = await vant.think('test query');
+    const thought = await vant.think('test query', { verbose: true });
     assert(Array.isArray(thought.insights));
 
-    const learned = await vant.learn('test', 'content');
-    assert(learned.success);
+    const stored = await vant.remember('test', 'content');
+    assert(stored.success);
 
     process.exit(0);
 })().catch(e => { console.error(e); process.exit(1); });

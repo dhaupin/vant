@@ -25,7 +25,7 @@ Three providers are shipped: `hash` (default, always works, no network), `local`
 | `listProviders()` | List available |
 | `getProviderInfo()` | Active provider info |
 
-Also exported: `getProvider()`, `getStatus()`, `project2d(vectors, options)` (the seeded Johnson-Lindenstrauss 2D projection the dashboard semantic map consumes), and the `EMBED_DIM: 384` constant.
+Also exported: `getProvider()`, `getStatus()`, `project2d(vectors, seed?)` (the seeded Johnson-Lindenstrauss 2D projection the dashboard semantic map consumes; default seed `9`; returns `{ dims: 2, seed, points }`), and the `EMBED_DIM: 384` constant.
 
 ## Usage
 

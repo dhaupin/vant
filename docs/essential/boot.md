@@ -9,11 +9,11 @@ nav_order: 38
 
 # Ghost in the Machine - Stego Bootstrapping
 
-Boot Vant from zero local state by fetching a stego image. The agent becomes truly transient - no `.env` file needed if config is embedded in the image!
+Boot Vant from zero local state by fetching a stego image. The stone carries the brain, shared state, and non-secret config, but no tokens; set credentials in the shell after boot.
 
 ## How It Works
 
-1. **Fetch**: Load PNG from URL or local file
+1. **Fetch**: Load the horcrux image (SVG) from a URL or local file
 2. **Decode**: Extract brain from steganographic data
 3. **Extract**: Get embedded config (no tokens!)
 4. **Resume**: Load brain state, continue session
@@ -22,13 +22,13 @@ Boot Vant from zero local state by fetching a stego image. The agent becomes tru
 
 ```bash
 # From GitHub raw URL
-vant boot --image=https://raw.githubusercontent.com/user/repo/main/brain.png
+vant boot --image=https://raw.githubusercontent.com/user/repo/main/brain.svg
 
 # From local file
-vant boot --image=./brain.png
+vant boot --image=./brain.svg
 
 # Decrypt password
-vant boot --image=./brain.png --decrypt=secret123
+vant boot --image=./brain.svg --decrypt=secret123
 ```
 
 ## Security
@@ -37,7 +37,7 @@ vant boot --image=./brain.png --decrypt=secret123
 |-------|-------------|
 | HTTPS | Required for remote URLs |
 | No internal | Blocks localhost, 127.x, 10.x, 192.168.x |
-| No tokens | Config must be set separately |
+| No tokens | Credentials are not embedded; set them after boot |
 | Path traversal | Blocked in local paths |
 
 ## Embedded Config
@@ -45,12 +45,11 @@ vant boot --image=./brain.png --decrypt=secret123
 The stone gathers its own config; there is no separate embed API. Non-sensitive configuration lives in the brain (write it with `vant config set`), and a stego-SVG horcrux packs the brain tree plus shared state and the gathered config, so a restored stone comes back up configured:
 
 ```bash
-vant config set GITHUB_REPO owner/repo
-vant config set GITHUB_BRANCH main
+vant config set <key> <value>
 vant snapshot --password mypass
 ```
 
-On boot the stone is decoded and restored whole; config is included, tokens are not - set credentials by hand after boot (see Caveats).
+The stone carries the brain tree, shared state, and the gathered non-secret config. Sync settings are the exception: `GITHUB_REPO` is read from `config.ini`, not from brain config (see [Install](/vant/getting-started/install)). On boot the stone is decoded and restored whole; tokens are not included - set credentials by hand after boot (see Caveats).
 
 ## Use Cases
 
@@ -84,7 +83,7 @@ vant boot --image=https://raw.githubusercontent.com/user/repo/main/<agent>-p_<pw
 
 ## Amnesia mode (all boot sources fail)
 
-When `vant boot` cannot find any usable boot source (no `--image`, every source in the auto-boot order fails), it enters **Amnesia Mode**: an explicit on-screen banner ("VANT AMNESIA MODE") that records an amnesia state marker and keeps going WITHOUT the booted brain.
+When `vant boot` cannot find any usable boot source (no `--image`, every source in the auto-boot order fails), it enters **Amnesia Mode**: an explicit on-screen banner ("VANT AMNESIA MODE") that records an amnesia state marker and exits 1 WITHOUT the booted brain.
 
 Important, verified against the code (`bin/boot.js enterAmnesiaMode`): **the brain tree is NOT modified - nothing is wiped.** An older build printed "Cleaning brain and starting fresh" but never deleted anything; the current wording says exactly what happens. Recovery is manual:
 

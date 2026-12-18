@@ -84,7 +84,7 @@ Activate a skill when:
 
 Islands are lazy-loadable brain components. The manifest in `lib/islands.js` declares static corpus islands such as `identity`, `learnings`, and `decisions`, plus lazy islands such as `github`, `gitlab`, `bitbucket`, `trust`, `market`, and `evolution`.
 
-`linear` is declared as a lazy slot but has no data source wired. See [Linear](/vant/integrations/linear). `stego` is not an island; steganography is a separate CLI and library surface.
+`linear` is declared as a lazy slot but has no data source wired. See [Integrations](/vant/integrations/#not-integrated-on-purpose-for-now). `stego` is not an island; steganography is a separate CLI and library surface.
 
 ## Context tips
 

@@ -34,8 +34,8 @@ flowchart LR
 
     op -->|"command line"| cli
     cli -->|"in-process call"| pod
-    web -->|"HTTP + Bearer"| rest
-    web -->|"HTTP + Bearer"| mcp
+    web -->|"HTTP + x-api-key"| rest
+    web -->|"HTTP + x-api-key or Bearer"| mcp
     rest -->|"validated call"| pod
     mcp -->|"tool + arguments"| pod
     src -->|"HMAC-signed event"| wh

@@ -81,8 +81,8 @@ Single-algorithm records are not deprecated today. When one is, `deprecate(id)` 
 
 - It does not add a second cipher. This build writes and reads one AEAD. The point is that a record can now say which one, and that an unknown name refuses instead of being assumed.
 - It does not re-encrypt old records. They keep their original read path. There is no migration script and no operator action.
-- It does not remove the forward-compatibility cost. A record written by this build names its cipher, and a build that read records before this change cannot parse a seven-field header. An install that rolls back after writing tagged records cannot open them with the older code. Rolling forward is fine in both directions only from this build onward.
-- A signature on the header is not part of this change. An attacker who can rewrite field 0 can turn a record into an unknown-cipher refusal, which is a denial, not a disclosure. The auth tag still covers the ciphertext.
+- It does not remove the forward-compatibility cost. A record written by this build names its cipher, and a build that read records before this change cannot parse a header with a cipher name. An install that rolls back after writing tagged records cannot open them with the older code. Rolling forward is fine in both directions only from this build onward.
+- A signature on the header is not part of this change. Rewriting field 0 to an unknown cipher name refuses before decryption, which is a denial, not a disclosure. The auth tag covers the ciphertext and, when `aad-v1` is present, field 0 itself.
 
 ## Proof
 

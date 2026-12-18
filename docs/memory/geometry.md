@@ -11,7 +11,7 @@ description: Quasicrystal addressing for memory - collision-free spatial keys. E
 
 > Memory addressed by position in a quasicrystal instead of by name.
 
-Geometry stores data at geometric addresses derived from content. Keys spread across a quasicrystal projection, which means addresses do not collide the way hashed keys can, and neighbors in space tend to be related in content. **Experimental:** the format and spec may change.
+Geometry stores data at geometric positions in a quasicrystal. The projection maps a barcode to one position; a content hash can generate a deterministic barcode, or a caller can choose one. **Experimental:** the format and spec may change.
 
 ## Store and locate
 
@@ -69,5 +69,5 @@ The projection math, address space, and collision properties are specified in [N
 ## Related
 
 - [NSC9 Spec](/vant/advanced/nsc9-spec) - the addressing format of record
-- [Stego](/vant/memory/stego) - the hide-in-plain-sight layer geometry rides
+- [Stego](/vant/memory/stego) - the separate hide-in-plain-sight image layer
 - [Memory](/vant/memory/) - the section overview
