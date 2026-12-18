@@ -55,6 +55,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 Measured after the fix: `node scripts/scan-config-readers.js` reports 96 declared, 81 read (was 80), 15 allow-listed, 0 unread, and one honest GAP left (`test.mode`, whose `isTest()` still gates nothing). Pins: `tests/escrow-persist-knob.test.js` (5) — the knob reaching the constructor and answering memory-only, an explicit caller value winning, the untouched default still persisting, the census naming neither knob as a gap, and the depth knob blocking a nested publish (the corroboration that the removed GAP was false); the two knob pins are red against the pre-fix module. `tests/scan-config-readers.test.js` keeps the recorded GAP list honest (`['test.mode']`).
 
+### Round 186l: `horcrux create` no longer guesses which brain it captured (#765)
+
+When `models/state.json` is absent the brain resolver still answers a name — its `source` reports `models/state.json` even for the fallback, so nothing in the resolver's answer said "this is a guess". In a tree holding several brains, `vant horcrux create` therefore minted a stone for the DEFAULT brain: it verified (the bytes were real) and described a brain the caller never named, with no error anywhere. The worst failure shape for a backup.
+
+A guessed brain is now allowed only when the guess cannot be wrong: no brain directory yet (a genuinely fresh install — the documented first mint), or exactly one. More than one, and `create` refuses with `HORCRUX_BRAIN_AMBIGUOUS`, names the candidates, and points at both escapes: `--brain=<name>` (the dispatcher's global channel, which sets `VANT_BRAIN`) or `--force` to accept the default on purpose. The guard runs before the password prompt and before the overwrite guard, so an operator never authenticates to learn the target was ambiguous.
+
+Found while fixing it: `create` read its positionals by INDEX, so a flag in slot 1 shifted everything — `create --force <path>` ignored the path, and `create --brain=vant <path>` passed the PATH as the PASSWORD. Positionals are now the non-flag arguments.
+
+Pins: `tests/horcrux-create-guard.test.js` G10a–G10g (the decision table), G11/G11b (the real CLI in a repo-shaped temp tree: refuses, mints nothing), G13 (a flag before the path does not hide the path), G14 (naming the brain opens the guard). 10 of them fail against the pre-fix tree — G11 reproduces the reported defect exactly, minting a stone into the ambiguous tree.
+
 ### Round 186j: `record-alg` minted a record under an unknown algorithm id (#773)
 
 **`statusOf()` answered `undefined` — a verdict outside its own vocabulary — and `seal()` went on to mint.** `ALGORITHMS` is a plain object literal and every lookup indexed it directly, so `ALGORITHMS['__proto__']` answered `Object.prototype`: a truthy non-entry that slipped past the `if (!entry) return 'unknown'` guard. `entry.status` was then `undefined`, so `seal()` skipped every refusal branch (it tests `'unknown'`, `'unsupported'`, `'deprecated'`) and signed the body under that id — directly contradicting the module's own guarantee that an unknown algorithm is never minted.
