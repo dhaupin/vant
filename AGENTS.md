@@ -2949,7 +2949,7 @@ The REST logs endpoint 401s with this token. What works: list the job's STEPS (`
 
 - **0** private paths reachable from any remote ref (verified by a fresh bare fetch and a `git log --all --name-only` sweep)
 - **every branch keeps its exact tree** - all 99 branch trees and both tag trees compare identical before and after, so only SHAs move
-- final tips: `axolotl` = `0843a0a0`, `staging`/`main`/`security` = `cb46ad04`
+- final tips: `staging`/`main`/`security` = `cb46ad04`; `axolotl` = `0843a0a0` at the rewrite, then `7af43ac4` once the two history-reading gates were fixed (a tip is a moving target - the SHAs that matter are the ones recorded in a receipt)
 - both tags (`v0.8.2`, `v0.8.4`) rewritten and pushed
 
 **Two lessons that cost time.** (1) `filter-repo` is **not idempotent**: a second pass over already-rewritten commits re-derives parents and moves every SHA again, so rewrite ONCE from a mirror that already has every ref, then push that one graph. Rewriting the four long-lived branches first and the other 95 second leaves two parallel rewritten graphs. (2) A branch-level purge is not a repository-level purge: `refs/pull/*` keeps every PR's old head, so the old blobs stay fetchable through `refs/pull/<n>/head` until GitHub garbage-collects them - measured: 49 private paths still reachable from `refs/pull/788/head` after the branches were clean. The definitive purge is a **GitHub Support request** to remove unreachable objects and the PR refs.
