@@ -10,6 +10,10 @@
       "title": "the base tip's own gates were red",
       "sections": [
         {
+          "name": "Round 197: The frontends' deploy lanes are declared, not assumed (vant#783)",
+          "items": []
+        },
+        {
           "name": "Round 196: The tarball ships the pod, not the frontends (vant#782)",
           "items": []
         },

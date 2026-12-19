@@ -2910,6 +2910,31 @@ The REST logs endpoint 401s with this token. What works: list the job's STEPS (`
 
 ### The permanent lane
 `security` is a red-team lane, not a promotion lane: preserve whatever it carries on a named branch (`redteam/...`) and then reset it to the promoted tip. Resetting first loses work; preserving first costs one push.
+## Discovery: 2026-12-02 - Round 197 (a declared lane vs a missing file)
+
+`vant#783` reported "`web/relay` has no Dockerfile" and asked for one of two
+things: write the image, or ship it npm-only and document the decision. The
+first measurement changed the question: **no app under `web/` ships a
+Dockerfile**, not just relay. `docker.yml` builds the pod's root image only.
+
+So the finding is not a missing file, it is a wrong lane. Each app is a
+Cloudflare Pages project whose runtime is the Pages Functions under
+`functions/` (workerd), and `web/relay/README.md` says outright "The repo ships
+no Wrangler config". A Dockerfile would have to re-implement workerd via
+`wrangler pages dev` and would drop any function it did not wire - an image
+that builds green and serves a dead relay.
+
+Laws:
+- **"X is missing" is often "X should not exist".** Before writing the missing
+  artifact, check whether its siblings exist. A family-wide absence is a
+  design statement, not an oversight.
+- **A declaration that no gate reads is a comment.** The READMEs now state the
+  lane, and `tests/check-web-headers.test.js` grades it: the app set is pinned,
+  every app must declare Pages-only, and a `Dockerfile` appearing under `web/`
+  fails the pin. The doc and the artifact move together or CI says so.
+- The decision for the external matrix is `docker: false` for every app; that
+  edit lives in coreforge, and the README statement is the receipt it has to
+  match.
 ## Discovery: 2026-12-02 - Round 196 (the tarball is a published surface; a decision becomes a gate)
 
 ### #782: `vant-os` shipped every frontend's source

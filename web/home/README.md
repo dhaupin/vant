@@ -47,6 +47,8 @@ The build output is `dist/`. `web/home/functions/` and `web/home/migrations/` de
 
 ## Cloudflare Pages setup
 
+**Deploy lanes (vant#783).** This app deploys as a Cloudflare Pages project and nothing else: there is no container image and no npm package. The runtime IS the Pages Functions under `functions/` (workerd), and the repo ships no Wrangler config, so a container would have to re-implement that runtime with `wrangler pages dev` and would silently drop the functions it forgot to wire. Any family publish matrix that lists this app must say `docker: false`. `tests/check-web-headers.test.js` pins that no app under `web/` carries a `Dockerfile`: if one is ever added, the pin fails so this decision moves with the artifact.
+
 Create a Pages project connected to this repo with these settings:
 
 | Setting | Value |

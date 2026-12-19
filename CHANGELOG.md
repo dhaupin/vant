@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.8.6] - the base tip's own gates were red
 
+### Round 197: The frontends' deploy lanes are declared, not assumed (vant#783)
+
+The family publish matrix declared a container lane for `web/relay`, but the repo has no `web/relay/Dockerfile` - and neither does any other app. That is not a missing file: it is the wrong lane. Every app under `web/` deploys as a Cloudflare Pages project, its runtime is the Pages Functions under `functions/` (workerd), and the repo ships no Wrangler config by design. A container would have to re-implement that runtime with `wrangler pages dev` and would silently drop whichever functions it forgot to wire - an image that builds, runs, and serves a broken relay.
+
+So the decision is declared instead of guessed: each app's README now carries a **Deploy lanes** statement (Pages only, no container image, no npm package, and why), and `tests/check-web-headers.test.js` pins the declaration - every app with a `package.json` must say it, and no app may carry a `Dockerfile`. Add a container and the pin fails, which forces the README and the publish matrix to move with the artifact. The pod's own image at the repo root is unaffected; it is the only container vant ships.
 ### Round 196: The tarball ships the pod, not the frontends (vant#782)
 
 `vant-os` shipped every frontend's source: 285 files, 3.24 MB unpacked (about 31% of the package) of `web/dashboard`, `web/home`, `web/relay` and `web/kit`. That was a reasonable default while the apps had no package of their own; now `vant-dashboard` and `vant-relay` publish separately, so their source would ride in two or three tarballs, and the private `vant-home` shipped publicly with the server for no reason.
