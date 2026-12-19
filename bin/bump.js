@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Vant Bump - Version bump and tag release
- * Updates version in package.json and creates git tag
+ * Updates version in package.json, commits it, and creates git tag
  *
  * Usage: vant bump [major|minor|patch]
  */
@@ -23,7 +23,7 @@ if (args[0] === '-h' || args[0] === '--help') {
  *   (the flags are aliases for the positional type; --yes still gates the write)
  */
 
-const { execSync, execFileSync } = require('child_process');
+const { execFileSync } = require('child_process');
 const fs = require('fs');
 
 // Lazy-load sandbox
@@ -99,6 +99,22 @@ function updatePackageJson(version) {
 }
 
 /**
+ * Commit the version change before the tag points at it.
+ */
+function commitVersion(version) {
+    try {
+        execFileSync('git', ['add', PACKAGE_JSON], { stdio: 'pipe' });
+        execFileSync('git', ['commit', '-m', `release: v${version}`, '--', PACKAGE_JSON], { stdio: 'pipe' });
+        console.log(`[Bump] Committed version ${version}`);
+        return true;
+    } catch (e) {
+        const detail = e.stderr ? String(e.stderr).trim().split('\n')[0] : e.message;
+        console.error(`[Bump] Commit failed: ${detail}`);
+        return false;
+    }
+}
+
+/**
  * Create git tag
  */
 function tag(version) {
@@ -152,7 +168,14 @@ function main() { _checkRead();
         _checkWrite();
         updatePackageJson(newVersion);
 
-        const tagged = tag(newVersion);
+        if (!commitVersion(newVersion)) {
+            process.exitCode = 1;
+            return;
+        }
+        if (!tag(newVersion)) {
+            process.exitCode = 1;
+            return;
+        }
 
         console.log(`\n[Bump] Version ${newVersion} set!\n`);
         console.log('Next: git push && git push --tags');

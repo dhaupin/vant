@@ -10,6 +10,14 @@
       "title": "the base tip's own gates were red",
       "sections": [
         {
+          "name": "Docs follow-up fixes: learn audit, think hydrate wait, and stego CLI round-trip",
+          "items": []
+        },
+        {
+          "name": "Docs follow-up fixes: CLI help, bump order, cache zeros, comments, and Docker sync config",
+          "items": []
+        },
+        {
           "name": "Round 198: Two frontend keys that were not what they said they were (vant#463)",
           "items": []
         },

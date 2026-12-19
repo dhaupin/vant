@@ -14,7 +14,7 @@
 #
 # Environment:
 #   GITHUB_TOKEN - Required for sync
-#   GITHUB_REPO  - Required (owner/repo)
+# Sync repository: mount config.ini with GITHUB_REPO=owner/repo (not an env var).
 #
 # Pass 127 (remote-ready): installs runtime deps, runs as non-root, binds
 # all interfaces INSIDE the container, healthcheck on the real REST endpoint.

@@ -46,8 +46,10 @@ like a crew node registers:
              refuse by nonce (TTL window) AND at the transport (webhook
              signature replay gate).
 
-The relay stays BLIND: the gate secret is spent at HMAC verification, the
-channel key is never held, and every body it carries is ciphertext.
+The hop face stays BLIND: the gate secret is spent at HMAC verification
+and forwarded bodies are ciphertext. A relay.ride endpoint opens the
+envelope with its own channel key (vant relay channel) and re-seals the
+answer; hop forwarders do not need that channel key.
 
 Posture:
   1. vant config set relay.enabled true   (persisted to the current brain)

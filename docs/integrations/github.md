@@ -41,7 +41,8 @@ Then export the token:
 export GITHUB_TOKEN=ghp_xxxxxxxxxxxx
 ```
 
-The GitHub provider connector also accepts `GITHUB_REPO` in the environment; `vant sync` reads only `config.ini`.
+
+`vant sync` reads `GITHUB_REPO` from `config.ini`, not from the environment. The GitHub provider connector also accepts `GITHUB_REPO` in the environment; `vant sync` does not.
 
 Set the repository remote too:
 

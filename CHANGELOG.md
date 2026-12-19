@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.8.6] - the base tip's own gates were red
 
+### Docs follow-up fixes: learn audit, think hydrate wait, and stego CLI round-trip
+
+**Fixed three code follow-ups that the docs accuracy pass reported.** `lib/vant.js` `learn()` now calls `audit.log('learn', {...})` with the action as a string, so a successful write also emits `learn:saved`; `think()` awaits `autoHydrate()` and returns the hydrated names; `bin/stego.js` `snapshot` serializes gathered brain data, refuses a carrier that is too small, and passes `(payload, input, output, { password })` to `encodeBrain`; `recover` passes `{ password }` and writes the decoded JSON without double-encoding; `capacity` accepts `-i`/`--image`/`--input`. Pins: `tests/vant-learn-think.test.js` (L1-L2) and `tests/stego-cli-snapshot.test.js` (S1-S3).
+
+### Docs follow-up fixes: CLI help, bump order, cache zeros, comments, and Docker sync config
+
+**Closed the rest of the docs accuracy follow-ups.** `lib/cache.js` `configure()` now keeps explicit `0` values for `maxSize`, `maxBytes`, `maxPools` and `defaultTTL` instead of treating them as unset. `bin/rerank.js` help and docs use the real `compress` and `refine` verbs and no longer promise dotted verbs or a file argument; `bin/sync.js` help lists `--force` as the `--reset` alias and the GitHub guide agrees. `bin/bump.js` commits `package.json` as `release: v<version>` before creating the annotated tag, and `vant bump` fails instead of tagging when the commit fails. `bin/help.js` and `bin/vant.js` describe `vant rate` as Vant's local QoS rate limiter. `lib/brain-checksums.js`, its tests, and docs say five answers, not six. `lib/chain-witness.js` and its docs include sandbox in the chain. Relay comments in `bin/relay.js`, `lib/api.js`, and `docs/operations/relay.md` describe the hop/ride split instead of saying the channel key is never held. `docker-compose.yml`, `Dockerfile`, and Docker, GitHub, Telegram and boot docs keep `GITHUB_REPO` in `config.ini`, not the environment. Pins: `tests/docs-code-followups-2.test.js` (C1, R1, B1, H1, S1, K1, W1, Y1, D1).
 ### Round 198: Two frontend keys that were not what they said they were (vant#463)
 
 A red-team pass over the dashboard's own libraries - the newest code in the tree and the least covered by the pod's crashtest fleet - found two validators whose behaviour disagreed with their own text. Both are small, both are pinned, and neither needed a pod change.

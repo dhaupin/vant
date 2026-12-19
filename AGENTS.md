@@ -2821,6 +2821,15 @@ Fix: in `--json` mode, capture `process.stdout.write` for the duration of the bu
 ### Credentials in this sandbox (worth remembering)
 `GITHUB_TOKEN` in the environment is dead (401). The live path is the OpenHands credential helper: `~/.openhands/git-credentials/github-2.token` holds a secret-lookup JWT, exchanged at `https://app.all-hands.dev/api/v1/webhooks/secrets` with header `X-Access-Token`. `git credential fill` runs the helper for you and returns `username=x-access-token` + a `ghu_` token; do the exchange in-process (python subprocess + urllib) so the secret never lands in a command line.
 
+## Discovery: 2026-12-18 - Docs follow-up fixes (learn audit, think hydrate, stego CLI)
+
+The docs accuracy pass reported code drift that was cheap to fix:
+
+- `lib/vant.js` `learn()` passed an object to `audit.log(action, data)`, so the row was refused with `E_AUDIT_ACTION_INVALID` after the brain write and `learn:saved` never fired. Use `audit.log('learn', ...)`; keep the audit call in try/catch like `act()`.
+- `lib/vant.js` `think()` returned `getIslands().autoHydrate(query)` without `await`; the result was a Promise, not hydrated island names.
+- `bin/stego.js` used the wrong arity and option names for `encodeBrain`/`decodeBrain`, called missing `brain.compress()`, and double-encoded recovered JSON. Snapshot now gathers `transform.gather({})`, checks `getCapacity`, and encodes with `{ password }`; recover decodes with `{ password }` and writes the payload text directly.
+
+Pins: `tests/vant-learn-think.test.js` and `tests/stego-cli-snapshot.test.js`.
 ## Discovery: 2026-12-02 - Round 186j (a registry object answers inherited keys)
 
 ### The defect (vant#773)
@@ -2851,6 +2860,26 @@ then, per file, ask whether every lookup is `TABLE[id]` (bare) or `Object.protot
 `Map` is immune; a plain object is not. `Object.create(null)` is the other one-line fix when the table is internal.
 
 ### Loose ends this round
+- `statusOf` and `algorithm` now answer `unknown` / `null` for inherited keys,
+  but `describe()` still lists only own keys - correct by construction.
+- Pre-existing eslint warning in `tests/alg-agility.test.js` line 36
+  (`scratch` unused) is not mine; left alone (0 errors).
+
+## Discovery: 2026-12-18 - Docs follow-up accuracy fixes (part 2)
+
+Closed the remaining docs accuracy follow-ups on the same branch:
+
+- `lib/cache.js` `configure()` ignored explicit 0 values; it now uses `!== undefined` for `maxSize`, `maxBytes`, `maxPools`, `defaultTTL`.
+- `bin/rerank.js` help used dotted verbs and a `compress <file>` argument the CLI never read; help/docs now list `compress` and `refine` without a file.
+- `bin/bump.js` created the tag before committing the version change (and had no commit at all); it now commits `package.json` as `release: v<version>` (path-scoped) and only then tags. Release docs updated.
+- `bin/help.js` and `bin/vant.js` described `vant rate` as GitHub quota; it is the local QoS limiter.
+- `bin/sync.js` accepts `--force` as a `--reset` alias; help/docs now list it.
+- `lib/brain-checksums.js` comment, tests and docs said six answers while verifying five; changed to five.
+- `lib/relay.js` does not exist in this repo (no lib relay module by ruling); the false "channel key never held" claim lived in `lib/api.js`, `bin/relay.js`, and `docs/operations/relay.md`; now it describes the blind hop face and the ride endpoint's channel key.
+- `lib/chain-witness.js` header and `docs/operations/chain-witness.md` omitted sandbox; added.
+- `docker-compose.yml` set `GITHUB_REPO` in the environment while `bin/sync.js` reads `config.ini`; removed from compose, fixed the Dockerfile comment, and corrected Docker, GitHub, Telegram, boot, best-practices and provider/sync docs.
+
+Pins: `tests/docs-code-followups-2.test.js` (9 pins: C1, R1, B1, H1, S1, K1, W1, Y1, D1).
 - `statusOf` and `algorithm` now answer `unknown` / `null` for inherited keys, but `describe()` still lists only own keys - correct by construction.
 - Pre-existing eslint warning in `tests/alg-agility.test.js` line 36 (`scratch` unused) is not mine; left alone (0 errors).
 

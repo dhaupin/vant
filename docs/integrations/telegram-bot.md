@@ -29,7 +29,7 @@ The bot uses `TELEGRAM_BOT_TOKEN` from the environment. Without a token, `bin/bo
 
 1. A Telegram bot token from [@BotFather](https://t.me/BotFather).
 2. Vant installed and configured.
-3. `GITHUB_TOKEN` and `GITHUB_REPO` only if you use the GitHub sync doors from the same environment.
+3. `GITHUB_TOKEN` in the environment and `GITHUB_REPO` in `config.ini` only if you use `vant sync` from the same setup.
 
 ## Step 1: Create your bot
 
@@ -162,7 +162,6 @@ Use the Vant image with the bot command. The repository `docker-compose.yml` inc
 docker run -d \
   -e TELEGRAM_BOT_TOKEN=xxx \
   -e GITHUB_TOKEN=xxx \
-  -e GITHUB_REPO=owner/repo \
   -v vant-models:/app/models \
   dhaupin/vant:latest \
   node bin/bot.js

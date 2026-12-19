@@ -193,7 +193,7 @@ vant sync --status                # git status
 Behavior worth knowing before you script around it:
 
 - Sync works on the **current branch**. It never hard-codes a branch. Use `--branch <name>` when you need another branch.
-- `--pull` is fast-forward only: it refuses a dirty tree, a branch that is ahead, or a diverged branch. `--reset` is the only path that discards local work, and only when you name it explicitly.
+- `--pull` is fast-forward only: it refuses a dirty tree, a branch that is ahead, or a diverged branch. `--reset` (alias `--force`) is the only path that discards local work, and only when you name it explicitly.
 - Pass `GITHUB_TOKEN` in the environment. Vant never persists credentials; the token is not written into config files or git helpers.
 - The remote repo comes from `GITHUB_REPO` in `config.ini`. `GITHUB_BRANCH` in the template is not read; sync follows the current git branch.
 - Pulling a protected branch (`main`, `master`) requires an explicit `--branch <name>` confirmation.

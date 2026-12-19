@@ -115,7 +115,7 @@ const r = await relay.send(
 - Replay is NOT new code: the webhook transport's `_replayCheck` refuses byte-identical signed envelopes (409) and stale envelopes (401) for every route; the ride adds the inner-nonce TTL cache (rung 2) on top.
 - Freshness has two shapes: a payload `ts` (crew envelopes) is checked against the 5-minute window, and a route whose source stamps in a HEADER declares `timestampHeader` at register (Slack-style `X-Slack-Request-Timestamp`) - the header is then required and enforced, so a body with no `ts` still has a horizon. A route with neither is dedupe-only: a captured envelope is re-refused for `VANT_WEBHOOK_REPLAY_TTL_MS` (default 24h, one-week ceiling) and only replays after that. `GET /info/<route>` reports which posture a route is in.
 - The door stays the door: rides dispatch through the pod's own MCP door over loopback - its full auth chain executes; the relay layer margins nothing around auth.
-- The hop path stays BLIND: the gate secret is spent at verification and every body it carries is ciphertext. The endpoint holds `relay.channelKey` to open `relay.ride` envelopes; a pure hop never uses it.
+- The hop face stays BLIND: the gate secret is spent at verification and forwarded bodies are ciphertext. A `relay.ride` endpoint opens its envelope with its own channel key and re-seals the answer; hop forwarders do not need that key.
 
 ## Pins, rebuilt fresh
 

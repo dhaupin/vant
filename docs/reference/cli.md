@@ -57,6 +57,7 @@ vant health
 ```bash
 vant sync               # Pull from GitHub (the default direction)
 vant sync --push <msg>  # Push only (with an optional commit message)
+vant sync --reset       # DESTRUCTIVE: hard-reset current branch (alias: --force)
 
 vant hybrid --public    # Push public brain only
 vant hybrid --private   # Push private brain only
@@ -149,7 +150,7 @@ vant search --stats                # Index stats
 
 vant rerank <query>                # Rerank brain memories against a query
 vant rerank refine <query>         # Rerank + compress memories
-vant rerank compress               # Compress loaded brain memories (no file argument)
+vant rerank compress -t 2000       # Compress loaded brain memories to a token budget (no file argument)
 
 vant embed list                    # List AVAILABLE providers (always: hash;
                                     # openai only with OPENAI_API_KEY set,
@@ -533,7 +534,7 @@ vant conform --verify evidence.zip
 | `vant validate` | Validation: `--check` prints schema, audit, and circuit results but exits 0/1 from the schema verdict only; `--schema` prints only the schema verdict; `--ledger` prints the last 10 audit entries (a torn ledger names `audit.recoverLedger()`); `--circuits` prints circuit breakers as JSON |
 | `vant auth` | Authentication management |
 | `vant update` | Check for new releases (any non-help argument is usage 2) |
-| `vant bump` | Bump version and tag a release |
+| `vant bump` | Bump version, commit the change, and tag a release |
 | `vant rate` | Local QoS rate limiter status and reset |
 | `vant docs` | Build docs for release or serve locally (`build`/`serve`) |
 | `vant docs-build` | Docs build with version stamping |
@@ -593,7 +594,7 @@ vant validate --circuits        # Circuit breakers as JSON
 vant auth login <user>
 vant auth logout
 
-vant bump patch --yes           # Explicit type plus --yes is required
+vant bump patch --yes           # Bumps, commits package.json, then tags v<version>
 vant bump minor --yes
 vant bump major --yes
 vant bump --major               # The documented flags are aliases: -p/--patch, -m/--minor, -M/--major
