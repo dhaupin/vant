@@ -9,7 +9,7 @@ nav_order: 87
 
 # Chain witness
 
-The MCP security chain is `pipeline.run`, which runs the sandbox capability check, VAF, QoS and escrow for every tool call. In an earlier round this chain was dead code: a refactor orphaned it, every door call bypassed it, and no test noticed because the tools still worked. The chain witness is the property that makes a repeat visible.
+The MCP security chain is `pipeline.run`, which runs sandbox, VAF, QoS and escrow for every tool call (the sandbox step is the capability check). In an earlier round this chain was dead code: a refactor orphaned it, every door call bypassed it, and no test noticed because the tools still worked. The chain witness is the property that makes a repeat visible.
 
 ## What it counts
 

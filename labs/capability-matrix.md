@@ -115,7 +115,7 @@ trimmed source line, so a renamed function or a dropped check is visible.
 | `canRead` | gate.check | `bin/stego.js:50` | `function _checkRead() { require('../lib/gate').requireCapability('canRead', { scope: 'stego-cli' }); }` |
 | `canWrite` | gate.check | `bin/stego.js:51` | `function _checkWrite() { require('../lib/gate').requireCapability('canWrite', { scope: 'stego-cli' }); }` |
 | `canWrite` | gate.check | `bin/succession.js:23` | `require('../lib/gate').requireCapability('canWrite', { scope: 'succession-cli', operation: 'succession log' });` |
-| `canRead` | gate.check | `bin/sync.js:63` | `function _checkRead() { require('../lib/gate').requireCapability('canRead', { scope: 'sync-cli' }); }` |
+| `canRead` | gate.check | `bin/sync.js:64` | `function _checkRead() { require('../lib/gate').requireCapability('canRead', { scope: 'sync-cli' }); }` |
 | `canRead` | gate.check | `bin/watch.js:38` | `function _checkRead() { require('../lib/gate').requireCapability('canRead', { scope: 'watch-cli' }); }` |
 | `canWrite` | gate.check | `bin/watch.js:39` | `function _checkWrite() { require('../lib/gate').requireCapability('canWrite', { scope: 'watch-cli' }); }` |
 | `canSpawn` | sandbox.can | `lib/agents/core.js:92` | `if (sb && typeof sb.can === 'function' && !sb.can('canSpawn')) {` |
