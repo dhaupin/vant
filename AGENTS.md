@@ -2965,6 +2965,10 @@ The REST logs endpoint 401s with this token. What works: list the job's STEPS (`
 
 Law: **a history rewrite is a whole-repository operation.** Every ref that can reach the old commits (branches, tags, PR refs) is part of the blast radius, the rewrite must run once over all of them, and the tool is not idempotent.
 
+**The rewrite's two dependents (both went red in CI and had to be fixed).** A history rewrite does not just move SHAs; it invalidates everything that described the old history. (1) `scripts/history-paths.js` held the 49 paths as a frozen `BASELINE`, and its own `E_BASELINE_STALE` fired - correctly. Post-scrub the baseline is **empty** (any private path is growth), and the old `E_EMPTY_BASELINE` refusal had to go: emptying the list now makes the gate stricter, not weaker, so the pin that refused an empty list was pinning the old posture. (2) `docs/security/red-team-log.md` records a fix commit per finding, and `scripts/red-team-log` resolves each one in git - every SHA died with the rewrite. They were remapped through `filter-repo/commit-map` (old -> new), which is the receipt the tool leaves for exactly this.
+
+Law: **after a rewrite, grep for the SHAs and for the baselines.** Anything that names a commit or measures the old history is now a lie, and the gates that check them are the first place it shows.
+
 ## Discovery: 2026-12-02 - Round 198 (frontend keys: a dropped key and a lying hex check)
 
 A red-team walk over the dashboard's own `src/lib` (the newest, least-covered

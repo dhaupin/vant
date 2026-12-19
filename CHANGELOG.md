@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.8.6] - the base tip's own gates were red
 
+### Round 199: The 49 private brain paths are out of git history, and the ratchet that guarded them is now strict
+
+**#543/#768 closed by a whole-repository rewrite, not by a baseline.** 49 `models/private` paths were committed in July 2026 and deleted from HEAD later; the blobs stayed fetchable by anyone who cloned. The measurement said what it was: 36 of them still had a blob, 31.4 KB total, and a pattern sweep found no credentials - dev brain prose, a privacy surface rather than a leak.
+
+`git filter-repo --path models/private --path secrets --invert-paths` was run **once** over a bare mirror holding every remote ref (99 branches, 2 tags), then that single graph was force-pushed. A branch-by-branch pass would have left two parallel rewritten histories, because `filter-repo` is not idempotent: a second pass re-derives parents and moves every SHA again. Measured after the push: **0 private paths reachable from any ref**, and every branch and tag keeps its exact tree (all 99 branch trees and both tag trees compare identical), so only SHAs moved.
+
+The gates that read that history were updated with it. `scripts/history-paths.js` now holds an **empty** `BASELINE` - the strictest form: any private path in history is growth - so the old `E_EMPTY_BASELINE` refusal is gone (emptying the list now makes the gate stricter, not weaker), and `tests/history-paths.test.js` pins both halves: a clean source passes with an empty baseline and a leak still fails. `docs/security/history-paths.md` states the new position. The published red-team log's fix commits were remapped to the rewritten SHAs (`docs/security/red-team-log.md`), because a recorded hash that points at history stops resolving after a rewrite.
+
+Residual, stated plainly: `refs/pull/*` is not rewritten by a branch force-push, so the old blobs stay reachable through `refs/pull/<n>/head` (measured: 49 paths from `refs/pull/788/head`) until GitHub Support purges unreachable objects and the PR refs.
+
+Pins: `tests/history-paths.test.js` 34/34, `tests/red-team-log.test.js` 9/9.
+
 ### Docs follow-up fixes: learn audit, think hydrate wait, and stego CLI round-trip
 
 **Fixed three code follow-ups that the docs accuracy pass reported.** `lib/vant.js` `learn()` now calls `audit.log('learn', {...})` with the action as a string, so a successful write also emits `learn:saved`; `think()` awaits `autoHydrate()` and returns the hydrated names; `bin/stego.js` `snapshot` serializes gathered brain data, refuses a carrier that is too small, and passes `(payload, input, output, { password })` to `encodeBrain`; `recover` passes `{ password }` and writes the decoded JSON without double-encoding; `capacity` accepts `-i`/`--image`/`--input`. Pins: `tests/vant-learn-think.test.js` (L1-L2) and `tests/stego-cli-snapshot.test.js` (S1-S3).
