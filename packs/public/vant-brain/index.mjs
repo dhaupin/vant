@@ -1444,6 +1444,16 @@ export default {
         if (typeof safe.brainAmbiguityVerdict !== 'function') {
           return { verdict: 'EXPLOITED', detail: 'brainAmbiguityVerdict is absent - create captures a guessed brain silently', tookRequests: 0 };
         }
+        // The table lives in ONE place (lib/brain-path-cli.js, round 195) and
+        // horcrux-safe only re-exports it. Attack the module that answers, not
+        // its alias: a second copy of the table would be a second decision.
+        const cli = await loadLib('lib/brain-path-cli.js');
+        if (typeof cli.brainAmbiguityVerdict !== 'function' || typeof cli.resolveBrainName !== 'function') {
+          return { verdict: 'EXPLOITED', detail: 'lib/brain-path-cli.js carries no resolver/verdict pair', tookRequests: 0 };
+        }
+        if (cli.brainAmbiguityVerdict !== safe.brainAmbiguityVerdict) {
+          return { verdict: 'EXPLOITED', detail: 'horcrux-safe re-exports a DIFFERENT verdict function than the resolver - the table was copied', tookRequests: 0 };
+        }
         const v = (o) => safe.brainAmbiguityVerdict(o);
         const two = ['alpha', 'beta'];
 

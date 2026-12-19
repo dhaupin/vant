@@ -106,6 +106,8 @@ function parseArgs(argv) {
         else if (argv[i] === '--agent' || argv[i] === '-a') args.agent = argv[++i];
         else if (argv[i] === '--no-verify') args.verify = false;
         else if (argv[i] === '--brain') args.brain = argv[++i];
+        // (vant#765) the deliberate escape for a guessed brain (see deriveOutput)
+        else if (argv[i] === '--force') args.force = true;
         // (issue #219) THE PAYLOAD FILTER: --brains <a,b> scopes the stone to
         // those brains (the output --brain only moves the file). No filter =
         // full-install capture today's behavior; a multi-brain capture warns.
@@ -120,7 +122,7 @@ function parseArgs(argv) {
         // A flag-only CLI that ignores a stray positional TAKES A SNAPSHOT for
         // it: `vant snapshot zzz-bogus` wrote a stone and exited 0.
         console.error(`Unknown argument: ${args.unknown}`);
-        console.error('Usage: vant snapshot [--output <file>] [--brain <name>] [--brains a,b] [--password <pw>] [--no-verify]');
+        console.error('Usage: vant snapshot [--output <file>] [--brain <name>] [--brains a,b] [--password <pw>] [--no-verify] [--force]');
         process.exit(2);
     }
     return args;
@@ -147,6 +149,21 @@ function deriveOutput(args) {
         const check = vaf.checkPathTraversal(rel);
         if (check.blocked) throw new Error('Output path blocked: ' + check.reason);
         return rel;
+    }
+    // (vant#765) The default sink is the ACTIVE brain's boot dir. When
+    // models/state.json is absent that brain is a guess: the stone would land
+    // under a brain nobody named, and `horcrux list`/boot scans would file it
+    // there. Same decision table as `horcrux create` — refuse only when the
+    // guess CAN be wrong, and name both escapes.
+    if (!args.brain) {
+        const { activeBrainVerdict } = require(path.join(REPO_ROOT, 'lib', 'brain-path-cli'));
+        const verdict = activeBrainVerdict({ force: args.force === true, op: 'snapshot' });
+        if (!verdict.allowed) {
+            console.error('\u274c ' + verdict.message);
+            console.error('   [' + verdict.code + ']');
+            console.error('   Escape without naming a brain: --output <file> (an explicit sink needs no guess).');
+            process.exit(1);
+        }
     }
     // (pass 22) Convention: <agent>-p_<password>.svg in the CURRENT BRAIN's
     // boot dir (models/public/<brain>/boot/), resolved from state.json via
@@ -175,13 +192,19 @@ async function getPassword(args) {
     }
 }
 
-// (pass 22) Current brain name for the default output path. Mirrors the
-// resolution order horcrux.js create uses: brain.getCurrentBrain() first,
-// then state.json's stack head, then 'vant'.
+// (vant#765) Current brain name for the default output path.
+//
+// The RESOLVER decides (VANT_BRAIN / --brain > models/state.json > default).
+// `brain.getCurrentBrain()` is the module-load pointer: it freezes when
+// brain.js loads, so a process pinned with `--brain=alpha` (the dispatcher
+// turns that into VANT_BRAIN) still answered the operator's default and put
+// the stone in `models/public/vant/boot/` - the wrong brain's boot dir, with
+// nothing erroring. lib/brain-path-cli.js exists for exactly this; it was
+// never adopted here.
 function _currentBrainName() {
     try {
-        const brainMod = require(path.join(REPO_ROOT, 'lib', 'brain'));
-        const name = brainMod.getCurrentBrain ? brainMod.getCurrentBrain() : null;
+        const { resolveBrainName } = require(path.join(REPO_ROOT, 'lib', 'brain-path-cli'));
+        const name = resolveBrainName();
         if (typeof name === 'string' && /^[a-zA-Z0-9][a-zA-Z0-9._-]*$/.test(name)) return name;
     } catch (e) { /* fall through */ }
     try {

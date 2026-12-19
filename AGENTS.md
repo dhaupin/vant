@@ -2910,6 +2910,51 @@ The REST logs endpoint 401s with this token. What works: list the job's STEPS (`
 
 ### The permanent lane
 `security` is a red-team lane, not a promotion lane: preserve whatever it carries on a named branch (`redteam/...`) and then reset it to the promoted tip. Resetting first loses work; preserving first costs one push.
+## Discovery: 2026-12-02 - Round 195 (the guessed-brain trickle: one door, and the pin that a sink ignored)
+
+`#765` fixed `vant horcrux create`'s guess. The user's instinct that "this seemingly little fix might trickle" was right twice over: the same guess was live on `vant snapshot`, and a *split-brain* sat under it.
+
+### F1 (HIGH): the snapshot sink read the module-load pointer, not the resolver
+`bin/snapshot.js` `_currentBrainName()` called `brain.getCurrentBrain()`. That is the pointer `brain.js` sets when it LOADS, so it never sees `VANT_BRAIN` set later in the process - and `bin/vant.js` turns `--brain=alpha` into exactly that env var. Receipt: `vant snapshot --brain=alpha --password pw1` printed `[brain] alpha (models/private/alpha) via --brain` and then sealed the stone **and its `.sha256` sidecar** into `models/public/vant/boot/`. Two answers to one question in one process, both printed, nothing erroring. `lib/brain-path-cli.js` was written for this ("Read from the RESOLVER's answer, never `brain.getCurrentBrain()`") and this bin had never adopted it. Fix: `resolveBrainName()` first.
+
+### F2 (MEDIUM): the default sink had no ambiguity guard
+With `models/state.json` absent and two brains present, `vant snapshot` minted under the default brain and exited 0. The payload is unscoped, so nothing inside was wrong - but the artifact was FILED under a brain nobody named (`horcrux list`, boot scans), which is the #765 shape. Fix: `lib/brain-path-cli.js` now owns the decision table (`brainAmbiguityVerdict` moved there, re-exported from `lib/horcrux-safe.js` so every existing pin and the `vant-brain` crashtest pack keep working), plus `activeBrainContext()` / `activeBrainVerdict()` so a surface reads the runtime through the resolver instead of hand-assembling five inputs. `snapshot` runs it before deriving a path; `--force` is the deliberate escape, `--output` needs no guess.
+
+### The census (do this before claiming a class is closed)
+| Surface | Artifact names a brain? | Verdict |
+|---|---|---|
+| `horcrux create` | yes (stone path + payload) | guarded (#776) |
+| `snapshot` | yes (default sink) | guarded (round 195) |
+| `backup create` | no - `models/backup/backup-<type>-<stamp>.<ext>`, whole-tree payload | not the class |
+| `export bundle` | no - unscoped horcrux + registry manifest | not the class |
+| `carriers.define` `definedBy` | provenance label only; the plate store resolves identically | self-consistent, not the class |
+| `qc` / `summary` / `config` reports | a printed name, no write | documented, not guarded |
+
+### Laws learned
+- **A "fix the class" round must grep the SHAPE, and the shape here is `getCurrentBrain()`.** Every bin that derives a path or a name from the active brain is a candidate: `resolveBrainName()` is the only correct source (it honors `VANT_BRAIN`, `--brain`, legacy escapes and state.json). `bin/brain-registry.js`, `bin/org.js`, `bin/init.js`, `bin/qc.js`, `bin/summary.js` still call the pointer - all report-only today, but a future write behind them inherits the bug.
+- **A guard is only as good as the value it guards.** The snapshot guard said `pinned: true` (correct) and then the sink ignored the pin (F1) - two independent reads of one question. When you add a guard, make sure the value the guarded code uses comes from the SAME resolver the guard consulted.
+- **Reuse the code when the artifact is the same kind**: a snapshot IS a horcrux, so `HORCRUX_BRAIN_AMBIGUOUS` (409) is honest and needs no new errors.json row.
+- Pins: `tests/brain-guess-guard.test.js` (19). The CLI pins build a fixture install the way `horcrux-create-guard` G11 does (copy `bin`+`lib`, symlink `node_modules`, two brain dirs, no `models/state.json`). Reverting `bin/snapshot.js` alone fails three: G6a (the ambiguous mint), G7 (the pinned mint lands in the named brain), G7b (the default brain's boot dir stays empty). G1 fails only if someone re-copies the decision table out of the resolver.
+- `vant snapshot`'s stone name is `<agent>-p_<pw>.svg` where the agent comes from config, NOT the brain - glob the boot dir in pins instead of hardcoding an agent name.
+
+### Round 195 addendum - two CI lanes a new lib module trips
+Adding `lib/brain-path-cli.js` failed two lanes that no local suite mentions:
+
+- **the adversarial row gate (vant#693)**: every CHANGED `lib/*.js` must be
+  classified in `scripts/adversarial-row-map.json` (class + a pack row, an
+  audited `noRow`, or a named `gap`). An unclassified module is a hard finding.
+  A row only credits a module it NAMES, so `lib/horcrux-safe.js`'s existing row
+  did not cover the new resolver - the row now loads `lib/brain-path-cli.js`
+  directly and asserts the re-export is the same function object (a copied
+  table would be a second decision, silently).
+- **capability-matrix M1/M1b/M2**: a new CLI flag (`snapshot --force`) moves
+  line numbers in `lib/brain.js`, so `labs/capability-matrix.md` goes stale and
+  the committed file must be regenerated (`node scripts/capability-matrix.js`).
+
+Run both before pushing a new lib module or a new CLI flag:
+`node scripts/adversarial-row-gate.js --files-from <(git diff --name-only origin/axolotl...HEAD -- 'lib/*.js')`
+and `node tests/capability-matrix.test.js`.
+
 ## Discovery: 2026-12-02 - Round 194 (the floor lane's other two suites, and the loader as the one door)
 
 Round 193 fixed the shallow clone and `status-result.test.js`'s `.ts` import. Main's push of the promoted tip (`7a18216e`) then ran the floor wall for the first time in weeks: `floor (2)` and `floor (5)` were the ONLY red jobs, and both were the same class round 193 had just named, in files it never opened.
