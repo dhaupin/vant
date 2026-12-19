@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.8.6] - the base tip's own gates were red
 
+### Round 198: Two frontend keys that were not what they said they were (vant#463)
+
+A red-team pass over the dashboard's own libraries - the newest code in the tree and the least covered by the pod's crashtest fleet - found two validators whose behaviour disagreed with their own text. Both are small, both are pinned, and neither needed a pod change.
+
+**`stableKey` dropped a `__proto__` key, so two requests shared one answer.** The single-flight key is a sorted copy of the request, and the copy was built with `out[key] = ...` on a plain `{}`. For the key `__proto__` that assignment re-parents the copy instead of storing the value, so the key vanished from the serialized form: two payloads that differed *only* under `__proto__` produced the identical key, and the guard answered the second request with the first one's in-flight promise. The copy is now null-prototype, which makes `__proto__` an own key again. The pin asserts the collision, the surviving key, and that the sorted copy never inherits from the payload.
+
+**`fromHex` silently truncated a hex field with trailing garbage.** The per-byte check was `Number.parseInt(pair, 16)` plus a `NaN` test - but `parseInt("1g", 16)` answers `1`, so `1g` passed as a byte while the very next line's error text claimed non-hex bytes are refused. The field is now tested as a whole (`^[0-9a-fA-F]*$`). Impact was bounded by GCM (the auth tag still refused the record), but the caller got "wrong key or corrupted data" instead of the honest hex refusal, and a validator that lies about what it checks is the class this house keeps closing. Pins cover the strict refusal, the odd-length refusal, and a real seal/open round-trip as the over-rejection control.
+
+**`vant#463` (travelers in the UI) was already built.** The issue asked for one real dashboard action to emit a traveler and a frame to read its ledger with gaps shown as gaps. Both landed earlier (the client-side mint in `web/dashboard/src/lib/travel.ts` + `api.ts`, the ledger frame in `modules/traveler/lineage.tsx`, which renders a missing seq as a gap row and refuses to invent one), with 36 pins across four suites. The issue was verified and closed rather than re-implemented.
 ### Round 197: The frontends' deploy lanes are declared, not assumed (vant#783)
 
 The family publish matrix declared a container lane for `web/relay`, but the repo has no `web/relay/Dockerfile` - and neither does any other app. That is not a missing file: it is the wrong lane. Every app under `web/` deploys as a Cloudflare Pages project, its runtime is the Pages Functions under `functions/` (workerd), and the repo ships no Wrangler config by design. A container would have to re-implement that runtime with `wrangler pages dev` and would silently drop whichever functions it forgot to wire - an image that builds, runs, and serves a broken relay.

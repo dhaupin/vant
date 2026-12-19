@@ -70,7 +70,11 @@ export function stableKey(value: unknown): string {
   const sort = (v: unknown): unknown => {
     if (Array.isArray(v)) return v.map(sort);
     if (v && typeof v === "object") {
-      const out: Record<string, unknown> = {};
+      // A null prototype, not `{}`: `out["__proto__"] = x` on a plain object
+      // re-parents the copy and DROPS the key, so two payloads that differ
+      // only under `__proto__` produced the SAME single-flight key and the
+      // second request was answered with the first one's response.
+      const out: Record<string, unknown> = Object.create(null) as Record<string, unknown>;
       for (const key of Object.keys(v as Record<string, unknown>).sort()) {
         out[key] = sort((v as Record<string, unknown>)[key]);
       }
