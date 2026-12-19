@@ -90,10 +90,11 @@ function packTree() {
     return tgz;
 }
 
-// The battery's ladder invocation args - vant ships web/ (owner decision,
-// vant#275) and keeps its dev rigs (models/, tmp/, labs/, tests/, packs/)
-// off the runtime tar.
-const LADDER_ARGS = ['--allowed', 'web/', '--forbidden', 'models/,tmp/,labs/,tests/,packs/'];
+// The battery's ladder invocation args. vant ships the POD (bin/, lib/,
+// index.js) and keeps its dev rigs (models/, tmp/, labs/, tests/, packs/) AND
+// its frontends (web/, vant#782: the apps deploy separately and the pod reads
+// only their dist/ builds) off the runtime tar.
+const LADDER_ARGS = ['--forbidden', 'models/,tmp/,labs/,tests/,packs/,web/'];
 
 function run(copyPath, args, env) {
     return spawnSync(process.execPath, [copyPath, ...args], {
@@ -245,6 +246,23 @@ const BOOTSTRAP = [
         } catch (e) { flunk(name, e.message); }
     }
     {
+        const name = 'pack ladder: a tar carrying web/ -> exit 1, file named (vant#782)';
+        try {
+            const d = fs.mkdtempSync(path.join(os.tmpdir(), 'release-verify-web-'));
+            if (spawnSync('tar', ['-xzf', honestTgz, '-C', d]).status !== 0) throw new Error('seed extraction failed');
+            fs.mkdirSync(path.join(d, 'package', 'web', 'home', 'src'), { recursive: true });
+            fs.writeFileSync(path.join(d, 'package', 'web', 'home', 'src', 'App.jsx'), '// frontend source must not ship');
+            const bad = path.join(d, 'web.tgz');
+            if (spawnSync('tar', ['-czf', bad, 'package'], { cwd: d }).status !== 0) throw new Error('web tar build failed');
+            const r = run(LADDER, ['--pack', bad, ...LADDER_ARGS]);
+            if (r.status !== 1) throw new Error(`exit ${r.status}, wanted 1 (frontend source must be refused)`);
+            if (!/FORBIDDEN contents in the tarball/.test(r.stderr)) throw new Error(`wrong refusal: ${r.stderr.trim()}`);
+            if (!/web\/home\/src\/App\.jsx/.test(r.stderr)) throw new Error('the frontend file was not NAMED');
+            fs.rmSync(d, { recursive: true, force: true });
+            pass(name);
+        } catch (e) { flunk(name, e.message); }
+    }
+    {
         const name = 'pack ladder: version-lying tar -> exit 1, named';
         try {
             const d = fs.mkdtempSync(path.join(os.tmpdir(), 'release-verify-liar-'));
@@ -372,14 +390,18 @@ const BOOTSTRAP = [
             const wfSrc = fs.readFileSync(wfPath, 'utf8');
             const wf = YAML.parse(wfSrc);
             const verifyRun = (wf.jobs.verify.steps || []).map((s) => s.run || '').join('\n');
-            const allowed = /--allowed\s+'([^']*)'/.exec(verifyRun);
             const forbidden = /--forbidden\s+'([^']*)'/.exec(verifyRun);
-            if (!allowed || !forbidden) {
-                throw new Error('the verify step no longer passes --allowed/--forbidden - the lane stopped stating vant\'s own tarball rules');
+            if (!forbidden) {
+                throw new Error('the verify step no longer passes --forbidden - the lane stopped stating vant\'s own tarball rules');
             }
-            // LADDER_ARGS = ['--allowed', 'web/', '--forbidden', 'models/,tmp/,labs/,tests/,packs/']
-            if (allowed[1] !== LADDER_ARGS[1]) throw new Error(`--allowed drifted: lane '${allowed[1]}' != battery '${LADDER_ARGS[1]}'`);
-            if (forbidden[1] !== LADDER_ARGS[3]) throw new Error(`--forbidden drifted: lane '${forbidden[1]}' != battery '${LADDER_ARGS[3]}'`);
+            // LADDER_ARGS = ['--forbidden', 'models/,tmp/,labs/,tests/,packs/,web/']
+            if (forbidden[1] !== LADDER_ARGS[1]) throw new Error(`--forbidden drifted: lane '${forbidden[1]}' != battery '${LADDER_ARGS[1]}'`);
+            // (vant#782) web/ is FORBIDDEN now: an --allowed exemption that
+            // covers it would silently re-open the decision.
+            const allowed = /--allowed\s+'([^']*)'/.exec(verifyRun);
+            if (allowed && allowed[1].split(',').some((p) => p && 'web/'.startsWith(p.trim()))) {
+                throw new Error(`the lane still exempts web/ from the forbidden scan: --allowed '${allowed[1]}'`);
+            }
             pass(name);
         } catch (e) { flunk(name, e.message); }
     }

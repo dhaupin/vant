@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.8.6] - the base tip's own gates were red
 
+### Round 196: The tarball ships the pod, not the frontends (vant#782)
+
+`vant-os` shipped every frontend's source: 285 files, 3.24 MB unpacked (about 31% of the package) of `web/dashboard`, `web/home`, `web/relay` and `web/kit`. That was a reasonable default while the apps had no package of their own; now `vant-dashboard` and `vant-relay` publish separately, so their source would ride in two or three tarballs, and the private `vant-home` shipped publicly with the server for no reason.
+
+The issue asked for the runtime question to be answered before the `files` list changed, so it was: the pod never reads those sources. The one consumer is Mode B (`mcp.serveWeb`), and `lib/mcp.js` serves `<app>/dist`, which the tarball already excluded (`!web/*/dist`) - with `dist` absent it warns and leaves serving OFF, it never reaches for source. Nothing else in `lib/` or `bin/` opens a path under `web/` (the three matches are comments).
+
+So `files` is now `index.js`, `NOTICE.md`, `bin/`, `lib/`. Measured: **717 -> 432 files, 10.46 -> 7.22 MB unpacked, 3.21 -> 2.07 MB packed.**
+
+The decision is now a gate rather than a comment. `scripts/check-package-posture.js` refuses a `web/` entry (`PACK_SHIP_WEB`, previously a warning) and still passes a negation-only list, and the release lane moved `web/` from `--allowed` to `--forbidden`, so the served tarball is scanned for frontend source BY NAME - `tests/release-verify.test.js` grows the matching battery case (a doctored tar carrying `web/home/src/App.jsx` exits 1 with the file named) plus a workflow-binding assertion that no `--allowed` exemption covers `web/`.
+
+Pins: `tests/package-posture.test.js` P5 (three shapes refused, a negation control still passes), P7 (a real `npm pack --dry-run` ships zero `web/` paths), P1 (the real manifest passes); `tests/release-verify.test.js` 16/16 including the new battery case.
 ### Round 195: The guessed-brain policy becomes one door, and the snapshot sink stops ignoring the pin
 
 **#765 was fixed for `horcrux create`; the same guess was live on `vant snapshot`, and a deeper split-brain sat under it.** Two defects, both silent.
