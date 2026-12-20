@@ -3226,3 +3226,39 @@ pass standalone and pass on the re-run). A single red step is worth one re-run b
 an investigation - but a *re-run* cannot clear a label-driven finding, so read WHICH step failed
 before re-running.
 
+
+## Discovery: 2026-12-17 - Round 293: the roster save was six lock acquisitions where one would do
+
+`_saveAgents()` queues a **whole-snapshot** write: after the cross-process merge, the only correct
+thing to write is `_agents` itself, read under the lock (pass 95). So a burst of N mutations queued
+N lock acquisitions and N full-roster writes, and every write but the last was obsolete before it
+started - `Promise.all([save(), save(), save()])` took the lock **six** times for six calls
+(measured by wrapping `lib/lock.withLock`, `tests/agents-save-coalesce.test.js`).
+
+The rule that fixes it is pipestruct's `abort` on a coalescible plan: the superseded write becomes a
+**cancellation**, and the caller makes the stop real. Here the stop is a lock that is never acquired.
+`_saveGeneration` is the key: every call bumps it, a queued save that finds a newer generation
+returns `null` before `withLock`, and the burst takes the lock **once**.
+
+Four properties the fix has to keep, each pinned:
+
+- **A save that arrives while one is IN FLIGHT must not cancel.** The in-flight save snapshotted
+  before the mutation, so its write is not superseded - only *queued* saves can be. `holdMs` in the
+  pin holds the first body open and proves the second acquires.
+- **A cancelled save reports the newest save's verdict.** It has no outcome of its own, and
+  `terminate`/`prune` surface `E_SAVE_REFUSED` from exactly this value - a cancel that read as
+  success would resurrect a killed agent on the next boot. `_saveChain` swallows failures to keep
+  the chain alive, so the cancelled path awaits `_saveTail` (the rejecting reference) instead.
+- **It never clears `_dirty`.** Pass 116 already paid for this once: a cancelled save that cleared
+  the flag killed the retry path and left the mutation memory-only until an unrelated write healed it.
+- **Serial saves are untouched.** Awaiting each save gives every one its own generation, so every
+  one writes - the coalescing only ever removes a save nobody was waiting for.
+
+### Testing laws learned this round
+- **Count the unit of work, not the calls.** `_saveAgents()` was always six calls; the waste was six
+  *locks*. Wrapping `lib/lock.withLock` (the module `internal.js` actually requires - not
+  `lib/brain-lock`, which has no `withLock`) turns "it feels wasteful" into 6 vs 1.
+- **`lock.stats().bodies` is process-global.** A delta around one burst also counts the brain-state
+  save and anything else that takes a lock in the same tick; assert on the wrapper's count.
+- **A suite that writes the real roster restores it itself** (`_loadAgents()` on require, put back
+  in the tail) rather than trusting the runner's slate to be the only writer.
