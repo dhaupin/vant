@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.8.6] - the base tip's own gates were red
 
+### Round 297: A stone names its scope (T1011-VANT-0F67H cont., vant#792)
+
+**`vant horcrux create` in a tree with more than one brain swept EVERY brain into the stone.** A stone is a brain backup; a multi-brain stone is a full-install archive wearing that name, and a restore then wrote every unrelated project back into the tree. The default was the footgun: silence meant "all of them".
+
+- `create` now refuses when the tree holds more than one brain and no `--brains` was given. The refusal counts the brains, names them, and gives both ways forward: `--brains <names>` for a brain backup, `--brains all` for a full-install archive. It fires before the gather, so nothing is written.
+- `--brains all` (or `*`) is the explicit full-install opt-in; a name list is trimmed and de-duplicated; `all` anywhere in a list means the whole install; an empty value stays the #219 caller error.
+- A tree with exactly one brain proceeds without a flag and says which brain it sealed.
+- `vant transform horcrux` mints stones, so it takes the same explicit scope. `vant snapshot` and `vant transform gather|full|backup` keep their documented full sweep: those verbs are install-wide by design.
+- New: `transform.resolveStoneScope()` / `transform._stoneScope()` - the scope math as one pure function plus a live resolver, so a library caller gets the same law the CLI does.
+- Pins: `tests/horcrux-brain-scope.test.js` 10/10 (S1-S10), including the end-to-end property that `--brains <one>` mints a stone holding exactly that brain and an unscoped `create` writes no file at all.
+
+
 ### Round 296: A stone is real when it can be verified and restored (T1011-VANT-0F67H, vant#792)
 
 **vant#792 asks what it takes for a horcrux to be real: not "does `create` exit 0", but "if the process, the host and the context window all die tonight, does the next one resume with the same understanding, and can we prove it?"** Two of its eight requirements were missing outright.

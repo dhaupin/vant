@@ -54,6 +54,11 @@ Usage:
                                          (path may be absolute - a mounted
                                          drive, $HOME or /tmp - while '..'
                                          and system dirs are refused)
+                                         Payload scope is explicit (#792):
+                                         --brains <a,b> seals those brains,
+                                         --brains all seals the whole install.
+                                         In a tree holding more than one brain,
+                                         no --brains is a refusal, not a sweep.
                                          Refuses to replace an EXISTING stone:
                                          use 'refresh' to re-seal it in place.
                                          A new path is always allowed.
@@ -444,17 +449,32 @@ terminal and no password is given, create refuses instead of waiting.`);
             }
             console.log('Art pack:', templateStyle);
         }
-        // Gather full corpus (now default; issue #219: --brains <names> scopes
-        // the payload — a multi-brain stone is a full-install backup, say so)
-        let brainsFilter = null;
+        // (#792) PAYLOAD SCOPE IS EXPLICIT. A stone is a brain backup, and a
+        // multi-brain stone is a full-install archive wearing that name - a
+        // restore then writes every unrelated project back. So: no --brains in
+        // a tree that holds more than one brain is a refusal, not a sweep.
+        // `--brains all` is the opt-in for the old full-install behavior.
         const _brainsIdx = args.indexOf('--brains');
-        if (_brainsIdx >= 0) {
-            brainsFilter = String(args[_brainsIdx + 1] || '').split(',').map((s) => s.trim()).filter(Boolean);
-            if (brainsFilter.length === 0) {
-                console.error('❌ --brains resolved to zero names');
-                process.exit(1);
-            }
-            console.log('Payload scope: only ' + brainsFilter.join(', '));
+        const scopeArg = _brainsIdx >= 0 ? args[_brainsIdx + 1] : null;
+        if (_brainsIdx >= 0 && (!scopeArg || scopeArg.startsWith('-'))) {
+            console.error('❌ --brains needs a value: <names> or all');
+            process.exit(1);
+        }
+        let scope;
+        try {
+            scope = transform.resolveStoneScope(scopeArg);
+        } catch (e) {
+            console.error('❌ ' + e.message);
+            process.exit(1);
+        }
+        const brainsFilter = scope.brains;
+        if (scope.scope === 'all') {
+            console.log('Payload scope: every brain (' + scope.available.length + ')');
+        } else if (scope.scope === 'list') {
+            console.log('Payload scope: only ' + scope.brains.join(', '));
+        } else {
+            console.log('Payload scope: ' + scope.brains.join(', ')
+                + ' (the only brain here; --brains all captures every brain)');
         }
         const result = await transform.toHorcrux(outputPath, { password, templateStyle, brains: brainsFilter, trustedOutputPath: true });
         

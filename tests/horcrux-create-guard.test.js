@@ -228,10 +228,12 @@ fs.writeFileSync(STONE, ORIGINAL);
     // (vant#765) `create --force <path>` must mint at <path>. Pre-fix the path
     // was read by INDEX, so a flag in slot 1 left explicitPath null and the
     // stone landed in the default brain's boot dir instead.
+    // (#792) TREE holds two brains, so the payload scope is now required: the
+    // law under test here is the PATH index, not the scope, so name one brain.
     const forcedPath = path.join(TMP, 'forced-path.svg');
     let forceErr = null;
     try {
-        await spawnCollect(process.execPath, [path.join(TREE, 'bin', 'vant.js'), 'horcrux', 'create', '--force', forcedPath], {
+        await spawnCollect(process.execPath, [path.join(TREE, 'bin', 'vant.js'), 'horcrux', 'create', '--force', forcedPath, '--brains', 'alpha'], {
             cwd: TREE,
             env: Object.assign({}, process.env, { VANT_GATE_QUIET: '1', VANT_BRAIN: '', VANT_BRAIN_PASSWORD: 'probe-pw' }),
             timeoutMs: 120000,

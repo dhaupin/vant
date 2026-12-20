@@ -98,11 +98,31 @@ async function main() {
             }
             console.log('=== CREATING HORCRUX ===');
             console.log('SVG:', svgPath);
-            // toHorcrux handles full gather + stego embed; returns the path written
-            // (--brains rides through: issue #219 payload scope, same as
-            // `vant horcrux create --brains`.)
-            const brains = parseBrainsFilter(args);
-            const result = await transform.toHorcrux(svgPath, brains ? { password, brains } : { password });
+            // (#792) A stone needs an explicit payload scope: this face mints
+            // stones, so the multi-brain tree refusal applies here too (the
+            // dump verbs below keep their documented full sweep).
+            const _brainsIdx = args.indexOf('--brains');
+            const scopeArg = _brainsIdx >= 0 ? args[_brainsIdx + 1] : null;
+            if (_brainsIdx >= 0 && (!scopeArg || scopeArg.startsWith('-'))) {
+                console.error('❌ --brains needs a value: <names> or all');
+                process.exit(1);
+            }
+            let scope;
+            try {
+                scope = transform.resolveStoneScope(scopeArg);
+            } catch (e) {
+                console.error('❌ ' + e.message);
+                process.exit(1);
+            }
+            if (scope.scope === 'all') {
+                console.log('Payload scope: every brain (' + scope.available.length + ')');
+            } else if (scope.scope === 'list') {
+                console.log('Payload scope: only ' + scope.brains.join(', '));
+            } else {
+                console.log('Payload scope: ' + scope.brains.join(', ')
+                    + ' (the only brain here; --brains all captures every brain)');
+            }
+            const result = await transform.toHorcrux(svgPath, scope.brains ? { password, brains: scope.brains } : { password });
             console.log('Result:', result);
             break;
         }

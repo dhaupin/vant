@@ -27,6 +27,19 @@ The command gathers brain state, encrypts it, and embeds the payload into the ca
 
 The path you give is honoured as typed, so a backup can land on a mounted drive, under `$HOME`, or in `/tmp`: the CLI tells the library this destination is the operator's own (`trustedOutputPath`). What still refuses, by name, is `..` traversal, an unexpanded `~`/`$HOME`, a null byte and the system directories (`/etc`, `/usr`, `/bin`, `/sbin`, `/boot`, `/dev`, `/sys`, `/proc`, `/lib`). Callers of the library API (`transform.toHorcrux(path)` without that flag) keep the full VAF path wall, because a library path may come from data rather than from the operator.
 
+## Payload scope (which brains go in)
+
+A stone is a brain backup. In a tree that holds more than one brain, `create` will not guess which ones you meant:
+
+```bash
+vant horcrux create brain.svg pw --brains vant        # seal these brains
+vant horcrux create install.svg pw --brains all       # seal the whole install
+```
+
+With no `--brains` in a multi-brain tree the command refuses and names the brains it found, because the old behaviour (sweep every brain) minted a full-install archive wearing a brain backup's name, and a restore then wrote every unrelated project back. In a tree with exactly one brain the command proceeds and says so. `--brains all` and `--brains *` are the explicit full-install opt-in; a name list is trimmed and de-duplicated; an empty value is still a caller error.
+
+`vant snapshot` and `vant transform gather|full|backup` keep their documented full sweep: those verbs are install-wide by design, and `--brains` narrows them when you want that. `vant transform horcrux` mints a stone, so it takes the same explicit scope as `create`.
+
 ## Refresh (keep it current)
 
 A horcrux is a point-in-time snapshot; the live brain drifts from it every session. Regenerate the discovered boot horcrux IN PLACE with fresh state:

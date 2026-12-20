@@ -116,7 +116,9 @@ test('#100 horcrux create auto-appends its stone dir to .ignore; rg skips it', (
     fs.writeFileSync(IGNORE, sanitized);
     try {
         fs.mkdirSync(path.join(ROOT, 'p89-stones'), { recursive: true });
-        const r = runNode(['bin/horcrux.js', 'create', 'p89-stones/p89-rg-p_x.svg', 'x', '--add-to-ignore']);
+        // (#792) the payload scope is explicit: this pin grades the .ignore side
+        // effect, so name one brain instead of sweeping the tree.
+        const r = runNode(['bin/horcrux.js', 'create', 'p89-stones/p89-rg-p_x.svg', 'x', '--add-to-ignore', '--brains', 'p89-stone']);
         const out = (r.stdout || '') + (r.stderr || '');
         if (r.status !== 0) return { error: `create exited ${r.status}: ${out.slice(-400)}` };
         if (!out.includes('Search hygiene: added p89-stones/*.svg')) {

@@ -369,12 +369,16 @@ vant backup schedule [start|stop|status]  # in-process backup scheduler
 
 vant horcrux inspect [path] [password]
 vant horcrux restore [path] [password]
-vant horcrux create [path] [password] [--brains <a,b>]   # issue #219 payload scope
+vant horcrux create [path] [password] [--brains <a,b>|all]
+                                         # payload scope is REQUIRED in a tree
+                                         # with more than one brain (#792):
+                                         # <a,b> seals those, all seals the
+                                         # install, and silence refuses
 vant horcrux refresh [password] [--brains <a,b>]         # regenerate boot horcrux in place
 
 vant transform gather [--brains <a,b>]   # issue #219 payload scope: captures ONLY those brains
 vant transform full [--brains <a,b>]     # everything, same filter
-vant transform horcrux <svg> <pass> [--brains <a,b>]  # full gather + stego embed, same filter
+vant transform horcrux <svg> <pass> [--brains <a,b>|all]  # mints a stone: same required scope as create
 vant transform backup [--brains <a,b>]   # JSON backup, same filter
                                          # without --brains, ALL brains in the install ride the
                                          # artifact (file bodies included), not just state.json's

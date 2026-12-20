@@ -3416,5 +3416,9 @@ restored a stone it created - "we have stones" and "our stones work" were the sa
   Split the branch instead of hiding the code in an expression.
 - A new `lib/` module is also UNREVIEWED for `tests/crashtest-coverage.test.js` until a pack
   row attacks it; entering `BASELINE_UNREACHED` with the reason is the sanctioned deferral.
+- A silent default is a policy, and the dangerous ones read as "do everything": `vant horcrux create`
+  swept every brain in the tree until #792 made an unscoped stone a REFUSAL in a multi-brain tree
+  (`--brains <names>` or `--brains all`). When you walk a verb whose absent flag means "all", ask
+  what the artifact becomes in a shared tree, and make silence an answer, not a sweep.
 - `node script.js | tail` reports TAIL's exit code: a failing census looked green until run
   without the pipe. Grade the exit code of the process, not of the pipe.

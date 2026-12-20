@@ -797,3 +797,4 @@ This is the working pass ledger through pass 354 (2026-10-25). Newer work is rec
 | T1008-VANT-7XM88 | a foreign pack is accepted on its own terms (mycelium-content) | landed |
 | T1010-VANT-SVAQR | the 403 deferral had no consumer: a retryable deferral was one attempt, and the ladder ignored the server wait | landed |
 | T1011-VANT-0F67H | a stone carried a carrier digest and no content claim, and no verb graded a stone or restored it | landed |
+| T1012-VANT-Q3WSD | an unscoped stone swept every brain in the tree, so a restore wrote unrelated projects back | landed |
